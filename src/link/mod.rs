@@ -62278,9 +62278,12 @@ mod tests {
         .await;
     }
 
-    /// What skiff says over `lines` through `minutes` of its keeps, each
-    /// ending as it says its machine again, after that minute's
-    /// catch-up.
+    /// What skiff says over `lines` through `minutes` of its rounds:
+    /// the link's clock moved on a keep's minute, then all it says
+    /// until it says its machine again. A keep says its machine
+    /// after that minute's catch-up, and a machine is said apart
+    /// from a keep too ([`until_kept_as_held`]), so a round is no
+    /// count of keeps.
     async fn through_keeps(
         lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
         minutes: usize,
@@ -62642,9 +62645,12 @@ mod tests {
 
     /// What skiff says over `lines` through its rounds until `done`
     /// holds of it ([`keeps_until`]), and on until it has said its
-    /// machine twice more: a line that goes wrongly once the wait
-    /// holds is seen by as much as the cases before this helper saw
-    /// (U30BT9's row, b6af5a30). Two rounds bound it, and no more.
+    /// machine twice more. Where a keep runs in those two rounds, a
+    /// line that goes wrongly once the wait holds is among what
+    /// this answers, by as much as the cases before this helper saw
+    /// (U30BT9's row, b6af5a30); where both end on a machine said
+    /// apart from a keep, which [`until_kept_as_held`] counts, it
+    /// is not. Two rounds bound it, and no more.
     async fn keeps_past(
         lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
         done: impl Fn(&[Frame]) -> bool,
@@ -62660,16 +62666,18 @@ mod tests {
     /// round ends and remembered from then: the store forgets one
     /// a quarter of an hour of the link's clock after it was made
     /// (`KEPT_FOR` of `store/far.rs`), each round moves that clock
-    /// on, and a wait that runs out is sixty of them, so what is
-    /// read once such a wait is over says nothing of a line noted
-    /// early in it. Read so, a wait that fell short by its count
-    /// named a line that was noted (council 000016: F1, F7, F11;
+    /// on a minute or more (`KEEP_EVERY`), and a wait that runs out
+    /// is sixty of them: a note is forgotten within fifteen rounds
+    /// of its making, so what is read once such a wait is over says
+    /// nothing of a line noted early in it. Read so, a wait that
+    /// fell short by its count named a line that was noted
+    /// (council 000016: F1, F7, F11;
     /// shown by a hand fault, 11 December 2026). The wait under it
     /// ends at its sixtieth round saying nothing, a round ending as
     /// skiff says its machine, so one of `left` never seen noted by
-    /// then is a red here that names it and says how many of `said`
-    /// went; that `many` went is its caller's to hold, by what it
-    /// asserts went.
+    /// then is a red here that names it, and fewer than `many` of
+    /// `said` gone by then is a red here that says how many went
+    /// ([`own_gone`]: a line is counted once, however often it went).
     async fn heard_until_noted(
         skiff: &Memory,
         lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
@@ -62680,19 +62688,27 @@ mod tests {
         let done = |heard: &[Frame]| {
             let noted = left.iter().filter(|id| noted_as_left(skiff, far, id));
             seen.borrow_mut().extend(noted.map(|id| id.as_str()));
-            seen.borrow().len() == left.len() && own_among(heard, said).len() >= many
+            let seen = seen.borrow();
+            left.iter().all(|id| seen.contains(id.as_str())) && own_gone(heard, said) >= many
         };
         let heard = keeps_past(lines, done).await;
         let seen = seen.into_inner();
         let never: Vec<_> = (left.iter())
             .filter(|id| !seen.contains(id.as_str()))
             .collect();
+        let went = own_gone(&heard, said);
         assert!(
             never.is_empty(),
             "sixty rounds on, skiff was never seen to note {never:?} as {far}'s by another \
-             way; {} of the {} lines watched went",
-            own_among(&heard, said).len(),
+             way; {went} of the {many} lines waited for went, of {} watched",
             said.len()
+        );
+        assert!(
+            went >= many,
+            "sixty rounds on, {went} of the {many} lines waited for went, of {} watched, \
+             with each of the {} left seen noted as {far}'s by another way",
+            said.len(),
+            left.len()
         );
         heard
     }
@@ -62723,18 +62739,18 @@ mod tests {
 
     /// Which of `said` skiff, kept in `kept`, says `far`, lowest
     /// first, each as often as it went, until `many` have gone and
-    /// each of `left` is noted as left ([`went_until_left`]); with
-    /// that skiff.
+    /// each of `left` was seen noted as left ([`went_until_left`]);
+    /// with those lines.
     async fn caught_up(
         kept: &std::path::Path,
         far: Far,
         (many, left): (usize, &[usize]),
-    ) -> (Memory, [String; 5], Vec<usize>) {
+    ) -> ([String; 5], Vec<usize>) {
         let (skiff, said) = skiff_holding_anothers();
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (kept, true), far).await;
         let until = (many, far.machine, left);
         let went = went_until_left(&skiff, &mut lines, &said, until).await;
-        (skiff, said, went)
+        (said, went)
     }
 
     // What a catch-up says of the lines a room keeps as its own, by
@@ -62755,7 +62771,7 @@ mod tests {
             ..SIBLING
         };
         for (kept, far) in [("made", made), ("peer", peer)] {
-            let (_, _, went) = caught_up(&dir.path().join(kept), far, (5, &[])).await;
+            let (_, went) = caught_up(&dir.path().join(kept), far, (5, &[])).await;
             assert_eq!(
                 went,
                 [0, 1, 2, 3, 4],
@@ -62785,7 +62801,7 @@ mod tests {
             let kept = dir.path().join(far.machine);
             // Each left was seen noted as the far end's another way,
             // or the wait under this is a red that names it.
-            let (_, said, went) = caught_up(&kept, far, (3, &[1, 3])).await;
+            let (said, went) = caught_up(&kept, far, (3, &[1, 3])).await;
             assert_eq!(
                 went,
                 [0, 2, 4],
@@ -62968,17 +62984,14 @@ mod tests {
     /// Which of the lines of [`skiff_holding_one_that_ended`] skiff,
     /// kept in `kept`, says `far`, lowest first, each as often as it
     /// went, until three have gone and the one under that session's
-    /// id is noted as left ([`went_until_left`]); with that skiff
-    /// and those lines.
-    async fn caught_up_past_an_end(
-        kept: &std::path::Path,
-        far: Far,
-    ) -> (Memory, [String; 4], Vec<usize>) {
+    /// id was seen noted as left ([`went_until_left`]); with those
+    /// lines.
+    async fn caught_up_past_an_end(kept: &std::path::Path, far: Far) -> ([String; 4], Vec<usize>) {
         let (skiff, said) = skiff_holding_one_that_ended();
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (kept, true), far).await;
         let until = (3, far.machine, &[2][..]);
         let went = went_until_left(&skiff, &mut lines, &said, until).await;
-        (skiff, said, went)
+        (said, went)
     }
 
     // What a catch-up leaves stands on who HOLDS a name, as the end
@@ -62996,7 +63009,7 @@ mod tests {
             let kept = dir.path().join(far.machine);
             // The one left was seen noted as the far end's another
             // way, or the wait under this is a red that names it.
-            let (_, _, went) = caught_up_past_an_end(&kept, far).await;
+            let (_, went) = caught_up_past_an_end(&kept, far).await;
             assert!(
                 went.contains(&0) && went.contains(&3) && !went.contains(&2),
                 "{}: its own and one under a name none answers to go, and not the one \
@@ -63026,7 +63039,7 @@ mod tests {
         for far in [SIBLING, HOME] {
             let before = crate::lines::said().len();
             let kept = dir.path().join(far.machine);
-            let (_, said, went) = caught_up_past_an_end(&kept, far).await;
+            let (said, went) = caught_up_past_an_end(&kept, far).await;
             assert_eq!(
                 went,
                 [0, 1, 3],
@@ -63114,14 +63127,16 @@ mod tests {
         for far in [SIBLING, HOME] {
             let before = crate::lines::said().len();
             let (skiff, said) = skiff_holding_one_ended_beside_one_standing();
-            // What the case stands on, held before anything is said.
-            let herons = skiff
-                .presences()
-                .into_iter()
-                .find(|one| one.session == "lane-7");
-            let herons = herons.expect("heron's session is held");
+            // What the case stands on, held before anything is said
+            // and again once the link has said what it says.
+            let unweighed = || {
+                let mut held = skiff.presences().into_iter();
+                let herons = held.find(|one| one.session == "lane-7");
+                let herons = herons.expect("heron's session is held");
+                long_gone(&herons, now()) && !holds_name(&herons, "HER0N7", now())
+            };
             assert!(
-                long_gone(&herons, now()) && !holds_name(&herons, "HER0N7", now()),
+                unweighed(),
                 "{}: heron isn't read here as long out of reach, or its session holds \
                  HER0N7 against a worker's word still, so nothing here shows what the \
                  rule leaves unweighed",
@@ -63136,6 +63151,11 @@ mod tests {
                 [0],
                 "{}: its own goes, once, and neither the line under an address a \
                  session of gull's still holds nor the one under heron's",
+                far.machine
+            );
+            assert!(
+                unweighed(),
+                "{}: heron is read so no more once the link has said what it says",
                 far.machine
             );
             let told = format!(
@@ -63215,14 +63235,16 @@ mod tests {
         for far in [SIBLING, HOME] {
             let (skiff, said) = skiff_holding_one_ended_beside("lane-e2", "lane-7");
             // What the case stands on, held before anything is said
-            // (U30BT9's row, 6d8e2e1c).
-            let herons = skiff
-                .presences()
-                .into_iter()
-                .find(|one| one.session == "lane-7");
-            let herons = herons.expect("heron's session is held");
+            // (U30BT9's row, 6d8e2e1c) and again once the link has
+            // said what it says.
+            let held_all_the_same = || {
+                let mut held = skiff.presences().into_iter();
+                let herons = held.find(|one| one.session == "lane-7");
+                let herons = herons.expect("heron's session is held");
+                long_gone(&herons, now()) && holds_name(&herons, "lane-7", now())
+            };
             assert!(
-                long_gone(&herons, now()) && holds_name(&herons, "lane-7", now()),
+                held_all_the_same(),
                 "{}: heron isn't read here as long out of reach, or its session holds \
                  its own id no more, so nothing here shows the id held all the same",
                 far.machine
@@ -63236,6 +63258,11 @@ mod tests {
                 [0],
                 "{}: its own goes, once, and not the line under the id of heron's \
                  session",
+                far.machine
+            );
+            assert!(
+                held_all_the_same(),
+                "{}: heron is read so no more once the link has said what it says",
                 far.machine
             );
         }
@@ -63256,27 +63283,46 @@ mod tests {
         for far in [SIBLING, HOME] {
             let (skiff, said) = skiff_holding_one_ended_beside("lane-e2", "lane-e1");
             store::out_of_reach(&skiff, "gull", now() - 20 * 60_000, None, i64::MAX);
-            let gulls = skiff
-                .presences()
-                .into_iter()
-                .find(|one| one.session == "lane-e1");
-            let gulls = gulls.expect("gull's session that ended is held");
+            // What the case stands on, by the rule's own word for an
+            // id, held before anything is said and again once the
+            // link has said what it says.
+            let gulls = || {
+                let mut held = skiff.presences().into_iter();
+                let gulls = held.find(|one| one.session == "lane-e1");
+                gulls.expect("gull's session that ended is held")
+            };
+            let together = |one: &store::Presence| {
+                says_ended(&one.body) && long_gone(one, now()) && holds_name(one, "lane-e1", now())
+            };
+            let before = gulls();
             assert!(
-                says_ended(&gulls.body) && long_gone(&gulls, now()) && kept_standing(&gulls),
+                together(&before),
                 "{}: gull's session doesn't say it ended, or isn't read here as long out \
-                 of reach, or the store keeps it standing no more, so nothing here shows \
-                 the three together: {gulls:?}",
+                 of reach, or holds its own id no more, so nothing here shows the three \
+                 together: {before:?}",
                 far.machine
             );
             let kept = dir.path().join(far.machine);
             let (_end, mut lines, _writing) = skiff_linking(&skiff, (&kept, true), far).await;
-            let until = (1, far.machine, &[1, 2][..]);
+            // The line under the address gull's other session holds
+            // is the cases' above to tell: it is neither waited on
+            // nor weighed here, so a rule wrong of an address alone
+            // reds them and not this (hand faults, 11 December 2026).
+            let until = (1, far.machine, &[2][..]);
             let went = went_until_left(&skiff, &mut lines, &said, until).await;
+            let but_the_address: Vec<usize> = went.into_iter().filter(|n| *n != 1).collect();
             assert_eq!(
-                went,
+                but_the_address,
                 [0],
-                "{}: its own goes, once, and neither the line under the address gull's \
-                 other session still holds nor the one under the id of the one that ended",
+                "{}: its own goes, once, and not the line under the id of gull's session \
+                 that ended",
+                far.machine
+            );
+            let after = gulls();
+            assert!(
+                together(&after),
+                "{}: gull's session is read so no more once the link has said what it \
+                 says: {after:?}",
                 far.machine
             );
         }
@@ -64213,7 +64259,7 @@ mod tests {
         }
         assert!(
             marked(),
-            "the reading was never marked, its home heard after each of sixty keeps"
+            "the reading was never marked, its home heard after each of sixty rounds"
         );
         assert_eq!(
             times(&heard, &old),
@@ -64483,6 +64529,13 @@ mod tests {
             _ => None,
         };
         heard.iter().filter_map(which).collect()
+    }
+
+    /// How many of `own` are among `heard`, each counted once however
+    /// often it went.
+    fn own_gone(heard: &[Frame], own: &[String]) -> usize {
+        let went: BTreeSet<usize> = own_among(heard, own).into_iter().collect();
+        went.len()
     }
 
     // KP0L6A (cbebc817, 2bbb2e8a), 7 December 2026: a busy room's
