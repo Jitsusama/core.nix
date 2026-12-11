@@ -184,11 +184,11 @@ const LINK_RAW: [&str; 8] = [
 #[test]
 fn the_link_prints_only_through_said() {
     let folder = src().join("link");
-    let mut files: Vec<PathBuf> = std::fs::read_dir(&folder)
-        .expect("the link's folder is read")
-        .map(|entry| entry.expect("a file of the link's").path())
-        .filter(|path| path.extension().is_some_and(|kind| kind == "rs"))
-        .collect();
+    // Those in the folders under it too, so a piece cut from a file
+    // there into a folder is held as it was. A folder or a file of
+    // tests alone is left, as a file's own `mod tests` is below.
+    let mut files = Vec::new();
+    walk(&folder, &["tests", "tests.rs"], &mut files);
     files.sort();
     assert!(files.len() > 1, "the link's files are found: {files:?}");
     for path in files {
