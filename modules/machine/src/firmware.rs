@@ -80,6 +80,17 @@ pub fn is_hidden(flags: Option<u64>) -> bool {
     flags.is_some_and(|flags| flags & HIDDEN != 0)
 }
 
+/// Whether fwupd shows its asker a device with these flags, so what
+/// it answers of it is an answer (`declined`): one it doesn't hide,
+/// or any once it was `told` its asker shows a held device. Here and
+/// not beside the bus call that reads it, where no case reached it: a
+/// hidden device untold taken as shown reads its held update as none,
+/// and a plain one taken as unshown marks every device unanswered (a
+/// council, 2026-12-11).
+pub fn shown_to_its_asker(told: bool, flags: Option<u64>) -> bool {
+    told || !is_hidden(flags)
+}
+
 /// The error fwupd answers with, by its name on the bus, where it has
 /// nothing to say: no history kept, and no update for a device.
 const NOTHING_TO_DO: &str = "org.freedesktop.fwupd.NothingToDo";
@@ -462,9 +473,27 @@ mod tests {
         ] {
             assert_eq!(is_no_history(error), none, "whether {error} is {what}");
         }
-        assert!(
-            is_hidden(Some(1 | 1 << 37)) && !is_hidden(Some(1 << 1)) && !is_hidden(None),
-            "only a device with fwupd's hidden flag is hidden"
+    }
+
+    #[test]
+    fn a_hidden_device_is_shown_only_to_an_asker_fwupd_was_told_shows_them() {
+        let (hidden, plain) = (Some(1 | 1 << 37), Some(1 << 1));
+        assert_eq!(
+            [is_hidden(hidden), is_hidden(plain), is_hidden(None)],
+            [true, false, false],
+            "whether fwupd hides one with its hidden flag, one without, and one with no flags"
+        );
+        assert_eq!(
+            [
+                shown_to_its_asker(false, hidden),
+                shown_to_its_asker(true, hidden),
+                shown_to_its_asker(false, plain),
+                shown_to_its_asker(true, plain),
+                shown_to_its_asker(false, None),
+            ],
+            [false, true, true, true, true],
+            "whether fwupd shows its asker a hidden device untold then told, a plain one \
+             untold then told, and one with no flags untold"
         );
     }
 
@@ -525,6 +554,12 @@ mod tests {
         assert!(
             unknown_first(None, &said).is_empty() && unknown_first(Some(1 << 14), &said).is_empty(),
             "no mask and a mask of known bits say none"
+        );
+        // Most devices name no unknown bit, and each is asked in turn:
+        // one that names none forgets none said before it.
+        assert!(
+            unknown_first(mask, &said).is_empty(),
+            "a bit said is said again once a mask without it came between"
         );
     }
 
