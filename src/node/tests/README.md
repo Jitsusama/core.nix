@@ -890,8 +890,10 @@ areas sharing one would hide one from a reader:
   line not asked yet is told with what it waits on; five on a
   machine with memory for three are begun three at one look and two
   at a later one, the look allowing each session it began that isn't
-  here yet half a gibibyte; and five that each say they are here
-  before the next is asked are all begun at one look.
+  here yet half a gibibyte; five that each say they are here
+  before the next is asked are all begun at one look; and a hand's
+  start of a session whose kept line still waits is taken, no hold
+  listed for it before, its old line taken away by the look after.
 - `returning.rs`: what a session's row says of its return after a
   boot. One a line is kept of says it waits, the hold the boot ended
   and why, from the node's first judgement and before any look; one

@@ -25,6 +25,32 @@ use crate::record::Session;
 use crate::store::Store;
 use crate::wire::KeptHold;
 
+/// What the log says once, and a row whose session waits says, of a
+/// node started to begin no session again after a boot.
+const BEGINS_NONE: &str = "this node was started to begin no session again after a boot \
+                           (--boot-begins-none): each one the boot before this one ended is \
+                           kept and told, and none is begun until a hand begins it";
+
+/// Whether a node begins again the sessions the boot before it
+/// ended: as it does unless it was started to begin none, which a
+/// machine is whose shell brings its person's sessions back itself.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum AfterBoot {
+    /// It begins each at its first look.
+    #[default]
+    Begins,
+    /// It begins none: each is kept and told, and a hand begins it.
+    BeginsNone,
+}
+
+impl AfterBoot {
+    /// What a node told `none`, that it begins none, does.
+    #[must_use]
+    pub fn of(none: bool) -> Self {
+        if none { Self::BeginsNone } else { Self::Begins }
+    }
+}
+
 /// The hold among `lying` that `session` was begun again in: said
 /// only where exactly one names it, by the very word
 /// ([`hold::turn::names`]), and is no view of a host's session.
@@ -161,6 +187,20 @@ impl<S: Store> Shared<S> {
         Ok(said)
     }
 
+    /// Whether this node was started to begin no session again
+    /// after a boot, which the log says once while it runs.
+    ///
+    /// What it gives: a machine whose shell brings its person's
+    /// sessions back itself can run a build that begins them, with
+    /// that begin off, and its log says why none came back.
+    pub(super) fn begins_none(&self) -> bool {
+        let none = self.after_boot == AfterBoot::BeginsNone;
+        if none && self.unreadable.first(BEGINS_NONE) {
+            said!("{BEGINS_NONE}");
+        }
+        none
+    }
+
     /// What `line`, one an earlier boot left that this boot's looks
     /// haven't asked, waits on, in words a person can act on: the
     /// cause the last look said held it back, read from what the
@@ -176,7 +216,12 @@ impl<S: Store> Shared<S> {
         let pace = &self.begun_again;
         let twice = pace.twice.lock().unwrap_or_else(PoisonError::into_inner);
         let held = pace.held.lock().unwrap_or_else(PoisonError::into_inner);
-        let (short, whole) = if twice.contains(&line.session) {
+        let (short, whole) = if self.after_boot == AfterBoot::BeginsNone {
+            (
+                "its machine's node begins no session after a restart: a hand begins it",
+                BEGINS_NONE.to_owned(),
+            )
+        } else if twice.contains(&line.session) {
             (
                 "two kept records name this session, so neither is begun",
                 "another line keeps this session as its own, and nothing here tells which \

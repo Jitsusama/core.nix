@@ -1646,6 +1646,8 @@ struct Node {
         )
     )]
     holds_kept: Option<PathBuf>,
+    #[command(flatten)]
+    after_boot: AfterBootAsked,
     /// The socket this machine's own health daemon answers on in the
     /// daemon interface, whose words its machine record carries as
     /// `health`; PROTOCOL.md says what is asked.
@@ -5136,6 +5138,22 @@ fn gates_given(
         .transpose()
 }
 
+/// Whether a node is asked to begin no session again after a boot.
+#[derive(clap::Args)]
+struct AfterBootAsked {
+    /// Has this node begin no session again after a boot: the
+    /// sessions the boot before it ended are kept and told as ever,
+    /// and a hand begins each, as the person's press does. A unit
+    /// says it as `MYCELIUM_BOOT_BEGINS_NONE` in the node's
+    /// environment, set to any word but an empty one, which a build
+    /// from before this flag reads past. It is for a machine whose
+    /// shell brings its person's sessions back itself and can't yet
+    /// give a window to one the node began: it comes off once that
+    /// shell's press reaches such a session. No room takes it.
+    #[arg(long)]
+    boot_begins_none: bool,
+}
+
 /// Whether a node is asked to let the links nothing keeps rest.
 #[derive(clap::Args)]
 struct RestsAsked {
@@ -5320,16 +5338,16 @@ fn queue_unlooked_said(untold: bool) {
     }
 }
 
-/// The folder a node keeps the lines of its holds in, as it was told
-/// `named`, said on its standard error as it starts: made for its
+/// The folder a node keeps the lines of its holds in, as `node` was
+/// told it, said on its standard error as it starts: made for its
 /// account alone where it can be; one not named whole from the root
 /// is said and left out, so the lines are kept in its state. A
 /// folder that can't be made is still the one it keeps them in, and
 /// it keeps none until it can: a disk that comes later isn't
 /// answered by lines kept elsewhere, which a later boot would begin
 /// sessions from beside the ones the disk holds.
-fn holds_kept_said(named: Option<&Path>) -> Option<PathBuf> {
-    let named = named?;
+fn holds_kept_said(node: &Node) -> Option<PathBuf> {
+    let named = node.holds_kept.as_deref()?;
     if !named.is_absolute() {
         tell!(
             "mycelium: this node keeps the lines of its holds in its own state: {} isn't named \
@@ -5362,8 +5380,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     let state = node.here.state.clone().unwrap_or_else(place::state);
     let mut builds = builds_given(&node, &state, &realm);
     let (queue_record, stops) = (node.queue_record()?, node.stops_kept()?);
-    let holds_kept = holds_kept_said(node.holds_kept.as_deref());
-    let (builders, copies) = (node.builders(), node.copies());
+    let (holds_kept, builders, copies) = (holds_kept_said(&node), node.builders(), node.copies());
     queue_unlooked_said(queue_record.is_none());
     let (socket, former) = node_sockets(&realm, named);
     // The node names its machine for every command there: what it was
@@ -5445,6 +5462,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         entries: node.entries_with.unwrap_or_default(),
         here_mark: node.here_mark,
         holds_kept,
+        after_boot: node::AfterBoot::of(node.after_boot.boot_begins_none),
     };
     let said = mycelium::declared::said_at_start(&declared, &given.runs.declarers);
     tell!("mycelium: {said}");
@@ -5567,6 +5585,11 @@ const STOPS_SAID: &str = "MYCELIUM_STOPS";
 /// ([`QUEUE_RECORD_SAID`]).
 const HOLDS_KEPT_SAID: &str = "MYCELIUM_HOLDS_KEPT";
 
+/// The variable a node's unit says in that it begins no session
+/// again after a boot, as `--boot-begins-none` says it, for the same
+/// reason ([`QUEUE_RECORD_SAID`]).
+const BOOT_BEGINS_NONE_SAID: &str = "MYCELIUM_BOOT_BEGINS_NONE";
+
 /// Where this node's unit said something of its start in its
 /// environment, starts the node again as it was asked for, with each
 /// said as its flag instead, unless `node` was given that flag too, and
@@ -5584,7 +5607,9 @@ const HOLDS_KEPT_SAID: &str = "MYCELIUM_HOLDS_KEPT";
 /// not whole from the root, is none, the node saying so of the name,
 /// and its stops folder ([`STOPS_SAID`]), read as that record is,
 /// and the folder of its holds' lines ([`HOLDS_KEPT_SAID`]), which
-/// said as nothing is none and is otherwise passed on as it is said.
+/// said as nothing is none and is otherwise passed on as it is said,
+/// and that it begins no session again after a boot
+/// ([`BOOT_BEGINS_NONE_SAID`]), which said as nothing is unsaid.
 /// Whatever the node starts inherits its environment, and a node a
 /// session started with these there would take builds by the key,
 /// count no start of its own, let its link go for a build its own unit
@@ -5606,8 +5631,9 @@ fn started_with_what_its_unit_said(node: &Node) -> io::Result<()> {
     );
     let stops = std::env::var_os(STOPS_SAID);
     let holds = std::env::var_os(HOLDS_KEPT_SAID);
+    let begins = std::env::var_os(BOOT_BEGINS_NONE_SAID);
     let unsaid = key.is_none() && also.is_none() && counted.is_none() && stops.is_none();
-    let unsaid = unsaid && holds.is_none();
+    let unsaid = unsaid && holds.is_none() && begins.is_none();
     if unsaid && own.is_none() && record.is_none() {
         return Ok(());
     }
@@ -5620,7 +5646,11 @@ fn started_with_what_its_unit_said(node: &Node) -> io::Result<()> {
         .env_remove(OWN_BUILD)
         .env_remove(QUEUE_RECORD_SAID)
         .env_remove(STOPS_SAID)
-        .env_remove(HOLDS_KEPT_SAID);
+        .env_remove(HOLDS_KEPT_SAID)
+        .env_remove(BOOT_BEGINS_NONE_SAID);
+    if begins.is_some_and(|said| !said.is_empty()) && !node.after_boot.boot_begins_none {
+        again.arg("--boot-begins-none");
+    }
     // As the stops folder below: an empty name is none, and one not
     // whole from the root is said by the node it starts.
     if let Some(holds) = holds.filter(|holds| !holds.is_empty() && node.holds_kept.is_none()) {
@@ -14395,6 +14425,40 @@ mod tests {
         };
         assert_eq!(says(false), Some(false), "a start line without says none");
         assert_eq!(says(true), Some(true), "and one with does");
+    }
+
+    // A person's machine whose shell brings his sessions back itself
+    // can't yet give a window to one its node began, so its node is
+    // started to begin none after a boot until that shell's press
+    // reaches such a session. The word is a flag a unit may say in
+    // its environment, and its help says what stays as it was.
+    #[test]
+    fn a_node_is_told_to_begin_no_session_again_after_a_boot() {
+        let told = |words: &[&str]| {
+            Command::try_parse_from([["mycelium", "node"].as_slice(), words].concat())
+                .map(|asked| matches!(asked.action, Some(Action::Node(_))))
+                .map_err(|refused| refused.to_string())
+        };
+        assert_eq!(
+            told(&["--boot-begins-none"]),
+            Ok(true),
+            "a node takes the word"
+        );
+        let node = Command::command();
+        let node = node.find_subcommand("node").expect("the node's command");
+        let flag = node
+            .get_arguments()
+            .find(|flag| flag.get_id() == "boot_begins_none");
+        let help = flag.and_then(|flag| flag.get_long_help().or_else(|| flag.get_help()));
+        let help = help.map(ToString::to_string).unwrap_or_default();
+        let help = help.split_whitespace().collect::<Vec<_>>().join(" ");
+        for said in [
+            "MYCELIUM_BOOT_BEGINS_NONE",
+            "kept and told as ever",
+            "No room takes it",
+        ] {
+            assert!(help.contains(said), "the flag's help says {said}: {help:?}");
+        }
     }
 
     #[test]
