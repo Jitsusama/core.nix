@@ -70,6 +70,13 @@ pub(in crate::node::worker) struct Sprouting {
     pub(super) typed: Option<Typed>,
 }
 
+impl Sprouting {
+    /// Whether its read kept what it says was typed.
+    pub(in crate::node::worker) fn says_typed(&self) -> bool {
+        self.typed.is_some()
+    }
+}
+
 /// What this node says asked the sprout whose lane is told `first`
 /// first, which the session at `address` asks from the hold `own`:
 /// that cell, now, and the hash a seed of those first words and no

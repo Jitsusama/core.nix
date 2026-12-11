@@ -170,6 +170,7 @@ pub use tie::{
     records as tie_records, talk,
 };
 mod turns;
+mod typed_said;
 mod unbegun;
 mod weighed;
 use weighed::{Ask, Owing};
@@ -26384,7 +26385,7 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             daemon::speak(Arc::new(shared), hello, lines, writing).await;
             return;
         }
-        let request = secret::request_said(line).map(acted::as_its_run);
+        let request = typed_said::request_said(line).map(acted::as_its_run);
         if let Ok(Request::Present) = request {
             be_present(&shared, process, lines, writing).await;
             return;
