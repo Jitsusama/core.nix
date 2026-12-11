@@ -71,6 +71,7 @@ pub mod modes;
 pub mod mouse;
 pub mod node;
 mod objects;
+pub mod opener;
 pub mod outline;
 pub mod places;
 #[cfg(test)]

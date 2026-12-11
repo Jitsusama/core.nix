@@ -78,6 +78,13 @@ impl<Out: Write> Window<Out> {
         self.modes.wakes().into_iter().chain(self.named).min()
     }
 
+    /// Takes down, at a wake-up come at `at`, what stood for a
+    /// moment that has passed: the line's note and the cell's name.
+    pub(super) fn woke(&mut self, at: Instant) {
+        self.modes.woke(at);
+        self.named_until(at);
+    }
+
     /// Takes the cell's name down once its moment has passed by `now`.
     pub(super) fn named_until(&mut self, now: Instant) {
         if self.named.is_some_and(|until| now >= until) {
