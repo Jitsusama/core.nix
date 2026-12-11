@@ -20,6 +20,8 @@ use crate::wire::{Reply, Response};
 
 /// What a room asks to be told of an outside source
 /// ([`Frame::Senses`]).
+///
+/// [`Frame::Senses`]: crate::link::Frame::Senses
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Senses {
     /// Which ask, so what it answers finds it.
@@ -36,6 +38,8 @@ pub struct Senses {
     /// only where [`Fences::HandedOn`]: as the room's node asked
     /// ([`starts::Asks::senses`]), and none from an end built before the
     /// word.
+    ///
+    /// [`starts::Asks::senses`]: crate::link::starts::Asks::senses
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub fences: BTreeMap<String, crate::declared::Kind>,
 }
@@ -124,6 +128,8 @@ pub(in crate::link) enum Fences {
 /// has a way ([`Store::reached_over`]). A read that fails hands none
 /// by it. `name_booked` itself, which a lend follows, is left as it
 /// is: a place or a way's names book nothing.
+///
+/// [`dialled_over`]: crate::link::dialled_over
 pub(in crate::link) fn fences_of(
     releases: bool,
     name_booked: bool,
