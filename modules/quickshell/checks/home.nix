@@ -5,7 +5,6 @@
   account,
   copied,
   graphical,
-  lib,
   noFonts,
   nowShown,
   pkgs,
@@ -105,35 +104,6 @@
       export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml look-cells.qml
-      touch $out
-    '';
-
-  # The whole file a look from another machine names is copied out of its
-  # quest's folder by look-whole (modules/looks) only where no part of its
-  # path is a link, it is a plain file of at most 5 MiB and its bytes are
-  # the ones the look named, through each of those
-  # (modules/looks/look-whole-doors.sh), and a copy an earlier Open made is
-  # left as it was where it isn't. The program run through them is the one
-  # the shell's Options name and the account's path holds, so the launcher
-  # and a program in a terminal take a file by the one rule. The whole is
-  # cut at a minute.
-  a-looks-whole-file-is-copied-through-no-link =
-    let
-      home = account graphical;
-      program = lib.getExe (pkgs.callPackage ../../looks/package.nix { });
-      # Compared as plain words: a pattern may hold no store path's context.
-      plain = builtins.unsafeDiscardStringContext;
-      options = plain home.xdg.configFile."quickshell/Options.qml".text;
-      shells = lib.hasInfix "\"${plain program}\"" options;
-      his = lib.any (package: plain (lib.getExe package) == plain program) (
-        lib.filter (package: (package.meta.mainProgram or "") == "look-whole") home.home.packages
-      );
-    in
-    pkgs.runCommandLocal "a-looks-whole-file-is-copied-through-no-link" { } ''
-      ${lib.optionalString (!shells) "echo 'the shell runs another than ${program}'; exit 1"}
-      ${lib.optionalString (!his) "echo 'the account has no ${program} on its path'; exit 1"}
-      ${pkgs.coreutils}/bin/timeout 60 ${pkgs.bash}/bin/bash \
-        ${../../looks/look-whole-doors.sh} ${program}
       touch $out
     '';
 

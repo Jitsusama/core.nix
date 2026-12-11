@@ -6,8 +6,11 @@
 # and at its quest's folder, each pointing at a file outside whose sum is
 # the one asked for, so only the path is what refuses it; a link that
 # points nowhere; a quest that steps out of the quests' folder; a folder
-# where a file is asked; a name with a space and one led by a dash; and
-# a folder to copy to that can't be written. Each door is held to how it
+# where a file is asked; a name with a space and one led by a dash; a
+# sum of no sum's shape; a folder standing where the copy goes; and a
+# folder to copy to that can't be written. Each runs with no tool on
+# its path but what the program brings. Its help and a wrong count of
+# words are held as every command's are. Each door is held to how it
 # ends, to what it leaves in the folder it copies to, which is the copy
 # alone where it copied and the copy an earlier Open made, untouched,
 # where it didn't, with no file of its own run's beside either, and to
@@ -62,7 +65,7 @@ door() {
     local name=$1 ends=$2 from=$3 code=0 left said
     shift 3
     printf 'an earlier copy\n' > "$to/out"
-    "$program" "$quests" "$@" "$to/out" 2> "$work/said" || code=$?
+    env PATH=/nowhere "$program" "$quests" "$@" "$to/out" 2> "$work/said" || code=$?
     left=$(ls -A "$to")
     said=$(< "$work/said")
     if [ "$code" != "$ends" ]; then
@@ -83,27 +86,65 @@ door() {
 }
 
 door "the file, by its sum" 0 "$inside/a.md" "$quest" attachments/looks/a.md "$whole"
-door "the file, by another's sum" 6 - "$quest" attachments/looks/a.md "$secret"
+door "the file, by another's sum" 65 - "$quest" attachments/looks/a.md "$secret"
 door "a file of the most it may be" 0 "$inside/most.bin" "$quest" attachments/looks/most.bin "$most"
-door "a file a byte past the most" 5 - "$quest" attachments/looks/past.bin "$past"
-door "a file not here yet" 3 - "$quest" attachments/looks/none.md "$whole"
-door "a quest not here" 3 - QEST-20261109-NOTHER attachments/looks/a.md "$whole"
-door "a link at its name" 4 - "$quest" attachments/looks/link.txt "$secret"
-door "a link at a folder on its way" 4 - "$quest" attachments/aside/secret.txt "$secret"
-door "a quest's folder that is a link" 4 - QEST-20261109-LINKED attachments/looks/a.md "$whole"
-door "a folder where a file is asked" 4 - "$quest" attachments/looks/folder "$whole"
-door "a link that points nowhere" 4 - "$quest" attachments/looks/dangling.txt "$whole"
-door "a quest that steps out of the folder" 4 - "../else" secret.txt "$secret"
-door "a quest that is the folder itself" 4 - . "$quest/attachments/looks/a.md" "$whole"
+door "a file a byte past the most" 65 - "$quest" attachments/looks/past.bin "$past"
+door "a file not here yet" 66 - "$quest" attachments/looks/none.md "$whole"
+door "a quest not here" 66 - QEST-20261109-NOTHER attachments/looks/a.md "$whole"
+door "a link at its name" 77 - "$quest" attachments/looks/link.txt "$secret"
+door "a link at a folder on its way" 77 - "$quest" attachments/aside/secret.txt "$secret"
+door "a quest's folder that is a link" 77 - QEST-20261109-LINKED attachments/looks/a.md "$whole"
+door "a folder where a file is asked" 77 - "$quest" attachments/looks/folder "$whole"
+door "a link that points nowhere" 77 - "$quest" attachments/looks/dangling.txt "$whole"
+door "a quest that steps out of the folder" 64 - "../else" secret.txt "$secret"
+door "a quest that is the folder itself" 64 - . "$quest/attachments/looks/a.md" "$whole"
+door "a sum that is no sum" 64 - "$quest" attachments/looks/a.md ""
+door "a sum in capitals" 64 - "$quest" attachments/looks/a.md "${whole^^}"
+door "a sum a letter short" 64 - "$quest" attachments/looks/a.md "${whole%?}"
 door "a name with a space" 0 "$inside/a file.md" "$quest" "attachments/looks/a file.md" "$spaced"
 door "a name led by a dash" 0 "$inside/-n.md" "$quest" attachments/looks/-n.md "$dashed"
 
-# A folder to copy to that can't be written ends 7, said, with nothing
+# A folder standing where the copy goes is never copied into: it ends 1,
+# said, the folder left empty and nothing of the run's beside it.
+mkdir "$to/stands"
+code=0
+env PATH=/nowhere "$program" "$quests" "$quest" attachments/looks/a.md "$whole" "$to/stands" \
+    2> "$work/said" || code=$?
+[ "$code" = 1 ] || fail "a folder where the copy goes: it ended $code, where 1 is wanted"
+[ -s "$work/said" ] || fail "a folder where the copy goes: it said nothing of why"
+laid=$(ls -A "$to")
+within=$(ls -A "$to/stands")
+[ "$laid" = stands ] || fail "a folder where the copy goes: it left $laid beside it"
+[ -z "$within" ] || fail "a folder where the copy goes: $within was laid inside it"
+rmdir "$to/stands"
+
+# Asked for its help it answers on its output alone, opening with its
+# name, and ends 0; given too few words or too many it copies nothing,
+# says so and ends 64.
+code=0
+help=$(env PATH=/nowhere "$program" --help 2> "$work/said") || code=$?
+[ "$code" = 0 ] || fail "its help: it ended $code, where 0 is wanted"
+[ "${help%% *}" = look-whole ] || fail "its help: it opens with ${help%% *}, not its name"
+said=$(< "$work/said")
+[ -z "$said" ] || fail "its help: it said $said on its error stream"
+for words in "" "$quests $quest attachments/looks/a.md $whole" \
+    "$quests $quest attachments/looks/a.md $whole $to/out more"; do
+    code=0
+    # The words are split on purpose: each is one of the program's.
+    # shellcheck disable=SC2086
+    env PATH=/nowhere "$program" $words 2> "$work/said" || code=$?
+    [ "$code" = 64 ] || fail "a wrong count of words: it ended $code, where 64 is wanted"
+    [ -s "$work/said" ] || fail "a wrong count of words: it said nothing of why"
+    laid=$(ls -A "$to")
+    [ -z "$laid" ] || fail "a wrong count of words: $laid was laid"
+done
+
+# A folder to copy to that can't be written ends 1, said, with nothing
 # laid there.
 code=0
-"$program" "$quests" "$quest" attachments/looks/a.md "$whole" "$work/shut/out" \
-    2> "$work/said" || code=$?
-[ "$code" = 7 ] || fail "a folder that can't be written: it ended $code, where 7 is wanted"
+env PATH=/nowhere "$program" "$quests" "$quest" attachments/looks/a.md "$whole" \
+    "$work/shut/out" 2> "$work/said" || code=$?
+[ "$code" = 1 ] || fail "a folder that can't be written: it ended $code, where 1 is wanted"
 [ -s "$work/said" ] || fail "a folder that can't be written: it said nothing of why"
 laid=$(ls -A "$work/shut")
 [ -z "$laid" ] || fail "a folder that can't be written: $laid was laid there"

@@ -3475,7 +3475,8 @@ ShellRoot {
             longWhole.began === true && JSON.stringify(longWhole.before) === "[0,0]"
                 && longWhole.walk === null && longWhole.asks.length === 1
                 && longWhole.asks[0].slice(0, 2).join(" ") === "timeout 20"
-                && longWhole.asks[0][2].endsWith("/bin/look-whole")
+                && longWhole.asks[0][2] === Options.lookWhole
+                && Options.lookWhole.endsWith("/bin/look-whole")
                 && longWhole.asks[0][3].endsWith("/pi/agentic-harness.pi/quest-workflow/quests")
                 && JSON.stringify(longWhole.asks[0].slice(4)) === JSON.stringify([wholeQuest,
                     "attachments/looks/0123456789ab-long.md", wholeSum, `${wholeAt}-whole.txt`]),
@@ -3484,8 +3485,8 @@ ShellRoot {
             JSON.stringify([longWhole.opens, longWhole.answers, longWhole.told])
                 === JSON.stringify([[["xdg-open", `${wholeAt}-whole.txt`]], ["seen"], []]),
             JSON.stringify(longWhole));
-        const longStart = wholeOpened(longLook, 3);
-        const longBroken = wholeOpened(longLook, 6);
+        const longStart = wholeOpened(longLook, 66);
+        const longBroken = wholeOpened(longLook, 65);
         expect("not here yet, the words its want carried open in its place, as before a look "
             + "named its whole file, and it is answered as seen; and he's told at his next "
             + "opening that only its start opened, not yet here said only of one not found",
@@ -3504,8 +3505,8 @@ ShellRoot {
             JSON.stringify([shotWhole.opens, shotWhole.answers, shotWhole.told])
                 === JSON.stringify([[["xdg-open", `${wholeAt}-whole.png`]], ["seen"], []]),
             JSON.stringify(shotWhole));
-        const shotMissing = wholeOpened(shotLook, 3);
-        const shotAway = wholeOpened(shotLook, 6);
+        const shotMissing = wholeOpened(shotLook, 66);
+        const shotAway = wholeOpened(shotLook, 65);
         expect("a picture whose file isn't here, or isn't the one its look named, opens "
             + "nothing and is answered nothing, which he is told with which of the two it was",
             JSON.stringify([shotAway.began, shotAway.opens, shotAway.answers, shotAway.told,
@@ -3550,7 +3551,7 @@ ShellRoot {
         // the copy is under way, since it ends before the copy does: told nothing, it
         // answered done for a look that then opened nothing (a council, 2026-12-11).
         const walkedWhole = wholeOpened(shotLook, 0, true);
-        const walkedUnopened = wholeOpened(shotLook, 3, true);
+        const walkedUnopened = wholeOpened(shotLook, 66, true);
         expect("a walk's opening of one answers nothing as seen and tells his foot nothing, "
             + "and the walk is told its file is being copied out",
             JSON.stringify([walkedWhole.opens.length, walkedWhole.answers, walkedWhole.walk,
