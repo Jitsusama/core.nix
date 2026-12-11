@@ -16,6 +16,7 @@ import {
   stamps,
   standingSaid,
   unheardSaid,
+  unheardStands,
   when,
 } from "../words.ts";
 import { at, GIB, nameless, read, since, theDay, told } from "./day.ts";
@@ -427,6 +428,12 @@ it("a daemon never heard is said by why: none on this machine, or one that didn'
   for (const reason of [
     `${socket}: Connection refused (os error 111)`,
     `${socket}: Is a directory (os error 21)`,
+    // What a daemon that was reached may say as it refuses, the server's own words among
+    // it: none is the server's line for a socket that isn't there.
+    "the watch was refused: the disk at / isn't there (os error 2)",
+    `the watch was refused: ${socket}: No such file or directory (os error 2)`,
+    `${socket}: No such file or directory (os error 2), or so its daemon said`,
+    "/ isn't there (os error 2)",
     "its daemon didn't answer",
     undefined,
   ]) {
@@ -434,6 +441,30 @@ it("a daemon never heard is said by why: none on this machine, or one that didn'
       unheardSaid(reason),
       "Its daemon isn't answering on this machine; the line below says why.",
       `a daemon that is there and said "${reason}" is one that isn't answering`,
+    );
+  }
+});
+
+it("the standing line of a daemon never heard says why, without the socket's path", () => {
+  const socket = "/run/user/1000/daemons/disk-account.sock doesn't answer";
+  const stands: readonly (readonly [string | undefined, string])[] = [
+    [`${socket}: No such file or directory (os error 2)`, "No daemon to reach here."],
+    [
+      `${socket}: Connection refused (os error 111)`,
+      "Not reaching its daemon: Connection refused (os error 111).",
+    ],
+    [
+      "the watch was refused: the disk at / isn't there (os error 2)",
+      "Its daemon isn't answering: the watch was refused: the disk at / isn't there (os error 2).",
+    ],
+    [undefined, "Its daemon isn't answering."],
+  ];
+  for (const [reason, said] of stands) {
+    const line = unheardStands(reason);
+    assert.equal(line, said, `a daemon never heard for "${reason}" stands as "${line}"`);
+    assert.ok(
+      !(line.includes("how it stood") || line.includes(".sock")),
+      `"${line}" says the socket's path, or that something stood where nothing was drawn`,
     );
   }
 });

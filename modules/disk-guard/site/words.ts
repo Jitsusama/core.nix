@@ -349,29 +349,67 @@ function sinceSaid(mark: Mark): string {
 }
 
 /**
- * How the sites' server ends its reason where the socket it asks at isn't there: the
- * kernel's number for no such file, as the server writes one
- * (modules/local-sites/src/upstream.rs).
+ * How the sites' server says a daemon it couldn't reach, the one reason it opens with the
+ * socket it asks at, by its whole path: "<socket> doesn't answer: <why>", why being the
+ * kernel's words for the connection it refused (modules/local-sites/src/upstream.rs).
  */
+const UNREACHED = " doesn't answer: ";
+/** How that line ends where the socket isn't there: the kernel's number for no such file. */
 const NO_SOCKET = "(os error 2)";
 
-/** Whether the server's `reason` for a daemon never heard says no daemon runs here. */
+/**
+ * Why the server couldn't reach the daemon, from its `reason` less the socket's path, or
+ * nothing where the reason is no such line. Any other reason is one a daemon that was
+ * reached gave, a refusal in its own words among them: it may hold any of the server's
+ * words, and opens with no path.
+ */
+function unreached(reason: string | undefined): string | undefined {
+  const at = reason?.indexOf(UNREACHED) ?? -1;
+  if (reason === undefined || at < 0 || !reason.startsWith("/")) {
+    return undefined;
+  }
+  return reason.slice(at + UNREACHED.length);
+}
+
+/**
+ * Whether the server's `reason` for a daemon never heard says no daemon runs here: its own
+ * line for a socket it couldn't reach, ending in the kernel's number for one that isn't
+ * there, and no reason that merely holds those characters.
+ */
 function runsNone(reason: string | undefined): boolean {
-  return reason?.includes(NO_SOCKET) ?? false;
+  return unreached(reason)?.endsWith(NO_SOCKET) ?? false;
 }
 
 /**
  * What the page says after "Not hearing the disk's account" of a daemon it never heard,
  * from the server's reason for it. Systemd holds the daemon's socket from login on every
- * machine that runs it, so a socket that isn't there is a machine that runs none, as a Mac
- * is, whose guard counts no classes: the page says so in its own words. Any other reason
- * is a daemon that is there and didn't answer, which the standing line says as the server
- * said it.
+ * machine that runs it, so a socket that isn't there is a machine that runs none: one that
+ * imports the local sites without the daemon's module, which the workstation role brings
+ * beside them, or one whose socket is gone. The page says so in its own words. Any other
+ * reason is a daemon that is there and didn't answer, which the standing line says why of.
  */
 function unheardSaid(reason: string | undefined): string {
   return runsNone(reason)
     ? "No disk-account daemon runs on this machine, so there is no account to draw."
     : "Its daemon isn't answering on this machine; the line below says why.";
+}
+
+/**
+ * What the standing line says of a daemon the page has no account from, by the server's
+ * `reason`. The kit's words for a feed that stopped end "This is how it stood then", and
+ * here nothing stood; and the server's line for a socket it couldn't reach opens with the
+ * socket's whole path, which takes lines the head keeps no room for. So the page says why
+ * without the path, and where the socket isn't there only that no daemon is here to reach,
+ * since its lede has said the rest.
+ */
+function unheardStands(reason: string | undefined): string {
+  const why = unreached(reason);
+  if (why === undefined) {
+    return reason === undefined
+      ? "Its daemon isn't answering."
+      : `Its daemon isn't answering: ${reason}.`;
+  }
+  return why.endsWith(NO_SOCKET) ? "No daemon to reach here." : `Not reaching its daemon: ${why}.`;
 }
 
 export type { Headline, Standing };
@@ -393,5 +431,6 @@ export {
   standingOf,
   standingSaid,
   unheardSaid,
+  unheardStands,
   when,
 };

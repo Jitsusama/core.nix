@@ -15,6 +15,8 @@
   into no account and drawn nowhere, a disk off Btrfs promised no count, one not yet counted
   or held to no line, a record it can't read said; its sizes as the guard's command writes
   them to the digit, the moments it was read and counted, a daemon never heard said by why,
+  as none on this machine only by the server's own line for a socket that isn't there, its
+  standing line saying why and no socket's path,
   the sentence's turns, the lede counting classes alone as classes and naming a row beside
   them past its line by its own name; every crate of the hold to scale and never over the
   water, a name drawn as words where it fits, each figure clear of the lines, and what has

@@ -100,7 +100,10 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
   much, or at its line, in MiB where its line is far under a GiB, and
   as told no line where its class is told no name; and what is said of
   a daemon never heard, by the server's reason: that none runs on this
-  machine, or that one isn't answering.
+  machine, only where that reason is the server's own line for a socket
+  that isn't there, or that one isn't answering, as for a daemon's
+  refusal that merely holds those words; and that page's standing line,
+  which says why without the socket's path and never how anything stood.
 - `hold.test.ts` tries the hold: each crate's area its share of the disk,
   the cargo standing to where the disk's use is and never over the water
   once more has gone than the count knows, the filesystem's own across
@@ -152,8 +155,9 @@ Each of those needs no browser and no daemon.
   the moments said again as the clock moves with nothing told and
   nothing shifting, a disk whose record goes, the daemon and the server
   going, a daemon never reached, said as none running on this machine
-  where its socket isn't there, at both widths with nothing shifting as
-  it arrives, a record it can't read with the disk
+  where its socket isn't there and as not answering, with why and no
+  path, where its socket refuses, each at both widths and held to the
+  skill's shift probe as it arrives, a record it can't read with the disk
   shown named beside it, a disk named where it stands in place of the
   root's, a line of the feed the page couldn't take said until the
   records come whole again, a path or a folder's name an older daemon
