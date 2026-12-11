@@ -984,6 +984,24 @@ fn seatable(shares: &Places, quest: &str) -> Result<crate::share::ledger::Held, 
     }
 }
 
+impl Through {
+    /// Each of `done` with the hash of its done file in the handover
+    /// here, read as a carry reads one to start from ([`plain`],
+    /// [`Plain::whole`]), so nothing left at a done file's name
+    /// holds a look or floods it; none for one that can't be read
+    /// so.
+    fn done_read<'a>(&self, done: &'a [Done]) -> Vec<(&'a str, Option<String>)> {
+        let hash = |one: &Done| {
+            let path = self.handover.join(format!("{}{DONE}", one.session));
+            let read = plain(&path).ok()?.whole().ok()?;
+            Some(content(&read).hash)
+        };
+        done.iter()
+            .map(|one| (one.session.as_str(), hash(one)))
+            .collect()
+    }
+}
+
 impl Hands for Through {
     fn machines(&mut self) -> Result<Vec<String>, String> {
         match self.ask(&Request::Machines)? {
@@ -1442,15 +1460,7 @@ impl Hands for Through {
     fn done_owed(&mut self, quest: &str, to: &str, done: &[Done]) -> Result<Vec<String>, String> {
         let here = self.handover.file_name().and_then(OsStr::to_str);
         let here = here.ok_or_else(|| format!("{quest}'s handover here has no name"))?;
-        let hash = |one: &Done| {
-            let path = self.handover.join(format!("{}{DONE}", one.session));
-            let read = plain(&path).ok()?.whole().ok()?;
-            Some(content(&read).hash)
-        };
-        let read: Vec<(&str, Option<String>)> = done
-            .iter()
-            .map(|one| (one.session.as_str(), hash(one)))
-            .collect();
+        let read = self.done_read(done);
         let read: Vec<(&str, Option<&str>)> = read
             .iter()
             .map(|(session, hash)| (*session, hash.as_deref()))
@@ -1461,6 +1471,22 @@ impl Hands for Through {
             Ok(None) => Ok(done.iter().map(|one| one.session.clone()).collect()),
             Err(error) => Err(format!("{quest}'s ledger can't be read: {error}")),
         }
+    }
+
+    /// Read as [`Self::done_owed`] reads: each done file from this
+    /// disk, and the quest's ledger as last kept. Not so where the
+    /// handover here has no name or the ledger can't be read, since
+    /// nothing then proves this machine's part.
+    fn done_stands(&mut self, quest: &str, done: &[Done]) -> bool {
+        let Some(here) = self.handover.file_name().and_then(OsStr::to_str) else {
+            return false;
+        };
+        let read = self.done_read(done);
+        let read: Vec<(&str, Option<&str>)> = read
+            .iter()
+            .map(|(session, hash)| (*session, hash.as_deref()))
+            .collect();
+        crate::share::crossing::done_looked(&self.shares, quest, here, &read).unwrap_or(false)
     }
 
     fn note(&mut self, line: &str) {

@@ -248,10 +248,8 @@ pub fn done_owed(
     let Some(theirs) = ledger.theirs.get(to).or_else(|| ledger.read.get(to)) else {
         return Ok(None);
     };
-    let short = crate::carry::through::short_host(here);
     let held = |session: &str, stands: Option<&str>| {
-        let name = format!("{session}{}", crate::carry::through::DONE);
-        let key = format!("scratch/{HANDOVER}/{short}/{name}");
+        let key = done_key(here, session);
         let kept = ledger.files.get(&key)?;
         let looked = stands.is_some() && kept.hash.as_deref() == stands;
         let here = BTreeMap::from([(key, kept.state())]);
@@ -263,6 +261,39 @@ pub fn done_owed(
     Ok(Some(
         owed.map(|(session, _)| (*session).to_owned()).collect(),
     ))
+}
+
+/// Whether this machine's own part of each of `read` stands: the
+/// carry read its done file on this disk, and the ledger of `quest`
+/// as last kept holds that file, under `here`'s own folder of the
+/// handover, by the hash the carry read. Where it does, a session
+/// still owed ([`done_owed`]) lacks nothing but the other machine's
+/// word of it; where it doesn't, the session is owed whatever that
+/// machine holds, by this machine's own read or its ledger's look.
+///
+/// # Errors
+///
+/// When `quest` isn't a quest's id, or its ledger can't be read.
+pub fn done_looked(
+    places: &Places,
+    quest: &str,
+    here: &str,
+    read: &[(&str, Option<&str>)],
+) -> io::Result<bool> {
+    let ledger = places.ledgers().look(quest)?;
+    let looked = |(session, stands): &(&str, Option<&str>)| {
+        let kept = ledger.files.get(&done_key(here, session));
+        stands.is_some() && kept.is_some_and(|kept| kept.hash.as_deref() == *stands)
+    };
+    Ok(read.iter().all(looked))
+}
+
+/// The key a quest's ledger keeps the done file of `session` by,
+/// under the folder of its handover that the machine `here` writes.
+fn done_key(here: &str, session: &str) -> String {
+    let short = crate::carry::through::short_host(here);
+    let name = format!("{session}{}", crate::carry::through::DONE);
+    format!("scratch/{HANDOVER}/{short}/{name}")
 }
 
 /// How long the file at `key` lies on this disk, following no link, or
