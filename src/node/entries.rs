@@ -306,7 +306,10 @@ impl<S: Store> Shared<S> {
 /// reader. A client that hangs up, or says anything more, ends it;
 /// one that has not taken the answer's end [`LAST_WITHIN`] past
 /// [`LONGEST`] is hung up on, within a line where one was being
-/// written, which frees its turn.
+/// written, which frees its turn. The one deadline holds every
+/// line of the answer, the first among them: until the change
+/// after 11 December 2026 it held all but that one, so a client
+/// whose connection held no more as it asked was never hung up on.
 pub(super) async fn hand_on<S: Store>(
     shared: &Shared<S>,
     asked: Entries,
@@ -321,31 +324,28 @@ pub(super) async fn hand_on<S: Store>(
             return;
         }
     };
-    // Read before the first line is written, so it runs for every
-    // asker that has read that line.
     let by = Instant::now() + LONGEST + LAST_WITHIN;
     let machine = shared.machine.clone();
-    if write(&mut writing, &Reply::Ok(Response::Entering { machine }))
-        .await
-        .is_err()
-    {
-        return;
-    }
-    loop {
-        // Dropping what it says ends the reader.
-        let entered = tokio::select! {
-            entered = said.recv() => entered.unwrap_or_else(|| {
-                Entered::Failed("the reader's end went unsaid".to_owned())
-            }),
-            _ = lines.next_line() => return,
-            () = tokio::time::sleep_until(by) => return,
-        };
-        let wrote = tokio::select! {
-            wrote = write(&mut writing, &entered) => wrote,
-            () = tokio::time::sleep_until(by) => return,
-        };
-        if wrote.is_err() || entered.ends() {
+    let answering = async {
+        if write(&mut writing, &Reply::Ok(Response::Entering { machine }))
+            .await
+            .is_err()
+        {
             return;
         }
-    }
+        loop {
+            let entered = tokio::select! {
+                entered = said.recv() => entered.unwrap_or_else(|| {
+                    Entered::Failed("the reader's end went unsaid".to_owned())
+                }),
+                _ = lines.next_line() => return,
+            };
+            if write(&mut writing, &entered).await.is_err() || entered.ends() {
+                return;
+            }
+        }
+    };
+    // One deadline over all of it, whichever line the asker left
+    // untaken. Returning drops what the reader says, which ends it.
+    let _ = tokio::time::timeout_at(by, answering).await;
 }
