@@ -648,6 +648,14 @@ areas sharing one would hide one from a reader:
   cut after the last entry it said whole, or failed where it said
   none; one that ends badly failed, the log saying so and naming
   no session.
+- `entries_afar.rs`: a session's entries a link's end asks for
+  another machine. The machine that made this one is answered,
+  where a person works here and where none does, by this machine's
+  own reader and as the person's own ask is; every other asker is
+  refused in a recall's one fixed line before a reader hears of
+  it. Four are answered at once, apart from the person's own four,
+  and a fifth refused at once, saying the count; an ask is held to
+  ids and to this machine's sessions, no machine asked on.
 - `recall_start.rs`: a recall on a connection whose asker's start
   the node read none of as it took it up. It is refused in words of
   its own, told to connect again, and a connection made again is

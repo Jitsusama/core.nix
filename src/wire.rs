@@ -806,6 +806,16 @@ pub enum Request {
     /// A variant of its own: a node too old to know it refuses it
     /// whole.
     Entries(Entries),
+    /// Say the entries of the log a session on this machine writes,
+    /// as the node of the linked machine `from` asks for the person,
+    /// answered as [`Request::Entries`] is, by this machine's reader
+    /// alone: a node asks no other machine on. Only the end of the
+    /// link to `from` is to ask it. The request proves nothing of
+    /// who asks, so a node answers it only where it would answer a
+    /// recall asked in these words ([`Request::Recall`]): the
+    /// machine it reads as its maker, and no other. A variant of its
+    /// own: a node too old to know it refuses it whole.
+    EntriesFor(EntriesFor),
     /// What the room `room`, a machine this node made or holds as a
     /// worker, wants told of `source`: the units its own cells sense
     /// there, said whole in place of all it said of that source
@@ -1343,6 +1353,26 @@ pub struct RecallFor {
     /// it to a recall's bounds itself, whatever the node that asked
     /// read of it.
     pub asked: serde_json::Value,
+    /// Whether the link's key proved `from` the machine asking, said
+    /// by the link's end. Left out when not.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub proven: bool,
+    /// Whether `from` is the machine kept as having made this one,
+    /// said by the link's end. Left out when not.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub made: bool,
+}
+
+/// The entries the end of a link asks its node for the machine at
+/// the link's other end, for [`Request::EntriesFor`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EntriesFor {
+    /// The machine whose node asks.
+    pub from: String,
+    /// The entries asked, as [`Request::Entries`] names them. The
+    /// node that answers holds them to an ask's shape itself,
+    /// whatever the node that asked read of them.
+    pub asked: Entries,
     /// Whether the link's key proved `from` the machine asking, said
     /// by the link's end. Left out when not.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
