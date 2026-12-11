@@ -13,8 +13,9 @@
 //! does and a call never does, it's compiled then and let go.
 //!
 //! Each take of theirs, once Parakeet has heard it, is also given to the
-//! speaker model, loaded and let go with Parakeet and kept compiled where
-//! it is, for an embedding of how each 3 s piece of it sounds
+//! speaker model, loaded and let go with Parakeet and kept compiled
+//! beside Parakeet's models, where a load of Parakeet leaves it, for an
+//! embedding of how each 3 s piece of it sounds
 //! (`dictation::pieces`); once the call is written down whole the pieces
 //! are grouped by voice (voices.rs), unless the record already names
 //! their side, a line is split where its pieces' voice changes
@@ -662,7 +663,8 @@ fn embed(
     let Some(model) = settings.voices.as_deref() else {
         return Ok(None);
     };
-    let Some(voices) = speakers.get(|| Voices::load(model, settings.cache.as_deref())) else {
+    let cache = settings.voices_cache();
+    let Some(voices) = speakers.get(|| Voices::load(model, cache.as_deref())) else {
         return Ok(None);
     };
     voices.embed(samples)

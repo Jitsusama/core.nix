@@ -349,6 +349,18 @@ impl Settings {
         )
     }
 
+    /// Where the speaker model's compiled model is kept: in Parakeet's
+    /// own folder of the cache, which a load of Parakeet leaves, so it
+    /// goes when a new build's Parakeet is compiled and not before. Kept
+    /// loose in the cache, every call's first load of Parakeet removed
+    /// it as compiled for another, and the call's first take of theirs
+    /// waited while it was compiled again (2026-12-11).
+    pub fn voices_cache(&self) -> Option<PathBuf> {
+        self.cache
+            .as_deref()
+            .map(|cache| Parakeet::kept(&self.model, &self.device, cache))
+    }
+
     /// Parakeet, at the NPU's background priority.
     pub fn load(&self) -> Result<Parakeet, String> {
         Parakeet::load(

@@ -24,7 +24,7 @@
 //! so it's held to English: no token with a letter outside ASCII, and no
 //! special token, is ever chosen.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 mod vocab;
@@ -141,12 +141,26 @@ impl Parakeet {
         cache: Option<&Path>,
         priority: Priority,
     ) -> Result<Self> {
-        let kept = cache.map(|cache| cache::kept(cache, &Self::parts(dir, device)));
+        let kept = cache.map(|cache| Self::kept(dir, device, cache));
         let parakeet = Self::load_in(dir, device, kept.as_deref(), priority)?;
-        if let (Some(cache), Some(kept)) = (cache, &kept) {
-            cache::forget_others(cache, kept);
+        if let Some(cache) = cache {
+            Self::forget_others(dir, device, cache);
         }
         Ok(parakeet)
+    }
+
+    /// The folder of `cache` that `load` keeps the models compiled for
+    /// `dir` on `device` by this build in, and leaves when it removes
+    /// the rest. What else a program compiles for the same build is kept
+    /// there too, to stay through a load and go when this folder does.
+    pub fn kept(dir: &Path, device: &str, cache: &Path) -> PathBuf {
+        cache::kept(cache, &Self::parts(dir, device))
+    }
+
+    /// Removes everything in `cache` but the folder `load` keeps for
+    /// `dir` on `device`, as a load does once it succeeds.
+    pub fn forget_others(dir: &Path, device: &str, cache: &Path) {
+        cache::forget_others(cache, &Self::kept(dir, device, cache));
     }
 
     /// Whether the models for `dir` on `device` are compiled in `cache`
@@ -156,8 +170,8 @@ impl Parakeet {
     /// load compiles only what's missing.
     pub fn compiled(dir: &Path, device: &str, cache: Option<&Path>) -> bool {
         cache.is_some_and(|cache| {
-            let kept = cache::kept(cache, &Self::parts(dir, device));
-            std::fs::read_dir(kept).is_ok_and(|mut held| held.next().is_some())
+            std::fs::read_dir(Self::kept(dir, device, cache))
+                .is_ok_and(|mut held| held.next().is_some())
         })
     }
 

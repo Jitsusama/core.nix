@@ -1326,6 +1326,42 @@ fn voices_are_told_apart_only_where_their_side_is_unnamed_and_no_more_than_were_
 }
 
 #[test]
+fn the_speaker_models_compiled_model_stays_through_a_load_of_parakeet() {
+    let cache = tempfile::tempdir().unwrap();
+    let settings = Settings {
+        model: PathBuf::from("/models/parakeet"),
+        device: "NPU".to_owned(),
+        cache: Some(cache.path().to_owned()),
+        voices: None,
+    };
+    let kept = settings.voices_cache().expect("a cache was given");
+    std::fs::create_dir_all(&kept).unwrap();
+    let compiled = kept.join("8588553731441661755.blob");
+    std::fs::write(&compiled, b"compiled").unwrap();
+    // What a load of Parakeet does to its cache once it succeeds, at
+    // every call's first take.
+    Parakeet::forget_others(&settings.model, &settings.device, cache.path());
+    assert!(
+        compiled.exists(),
+        "a load of Parakeet removed the speaker model's compiled model, to be compiled again \
+         at every call"
+    );
+    assert!(
+        kept.starts_with(cache.path()),
+        "it's kept outside the cache, where nothing removes one compiled for another build"
+    );
+    let unset = Settings {
+        cache: None,
+        ..settings
+    };
+    assert_eq!(
+        unset.voices_cache(),
+        None,
+        "with no cache it's compiled as it loads, kept nowhere"
+    );
+}
+
+#[test]
 fn a_speaker_model_that_wont_load_is_tried_once_until_let_go() {
     let mut speakers = Speakers::default();
     let mut tries = 0;
