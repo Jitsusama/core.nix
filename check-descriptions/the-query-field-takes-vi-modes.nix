@@ -8,8 +8,10 @@
   with an Escape that cancels a c or a count begun before it steps back, normal's moves through
   the rows as Vim's, with counts: j k, gg G, H M L and Ctrl+D U F B, its - out, its q, ZZ and
   Space w closing, its : opening the command line with the range a count before it gives, Tab
-  to the place used last, and Space ? and F1 listing every key, while / ? n N search nothing on
-  the rows; and Vim's d and y over the rows, dd 3dd d3j dgg dG yy y{motion}, each row's ending
+  to the place used last, and Space ? and F1 listing every key, each arrow after the letter it
+  moves as, Ctrl+W and an arrow into the drawer and back as Ctrl+W l and h, while / ? n N
+  search nothing on the rows; and Vim's d and y over the rows, dd 3dd d3j dgg dG yy
+  y{motion}, each row's ending
   action and copy, the ask once before what costs a lot and can't be put back, the rest done
   at once, and yG or dG over 400 rows
   within half a key's 4 ms, u and Ctrl+R taking back and doing again as many changes as counted,

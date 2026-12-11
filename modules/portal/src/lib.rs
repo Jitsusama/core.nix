@@ -29,6 +29,7 @@
 //! - `help`: every key the portal takes, as the finder lists them.
 //! - `quests`: the quests those cells work on, as the finder lists them.
 //! - `outline`: the parts a cell's screen falls into, as Vim's `gO` lists.
+//! - `places`: where new work can begin, completed as he types one.
 //! - `reach`: what the window asks the node of a cell while it's open.
 //! - `record`: a session's own record, read into the lines of a page.
 //! - `seek`: what Vim's search finds on a cell's screen, and lights.
@@ -66,6 +67,7 @@ pub mod mouse;
 pub mod node;
 mod objects;
 pub mod outline;
+pub mod places;
 #[cfg(test)]
 mod pressed;
 mod pty;

@@ -55,30 +55,70 @@ function named(windows, pid) {
 // end), as `{ cell, pid }`, or null for anything else, two lines, a line
 // that doesn't end or a pid of no digits among them: a line cut short
 // names a low pid that nearly always runs, and a pid that is a word would
-// be read as a path. Whether the cell has an address's shape is its
-// reader's to say, where that shape is kept (Sessions.qml's focusCell).
-const LINE = /^(?<cell>\S+) (?<pid>[1-9]\d*)\n$/u;
+// be read as a path. A pid is seven figures at most, the kernel counting
+// to 4194304, so a longer one is no line and none is said back at length.
+// Whether the cell has an address's shape is its reader's to say, where
+// that shape is kept (Sessions.qml's focusCell).
+const LINE = /^(?<cell>\S+) (?<pid>[1-9]\d{0,6})\n$/u;
 function shown(text) {
     const said = LINE.exec(String(text ?? ""));
     return said === null ? null : { cell: said[1], pid: said[2] };
 }
 
-// Why a portal's file that says something isn't believed, for the journal:
-// `said` its line as shown reads it, `comm` what the kernel names the
-// program under its pid, or "" for none, and `portals` whether that is a
-// portal's name. The line's own words are any program's, so none is
-// repeated but a pid, which is digits, and the kernel's name with all but
-// plain characters as question marks.
+// Why a portal's file that says something isn't believed, for the journal,
+// as its `kind` and the words said of it (`why`): `said` its line as shown
+// reads it, `comm` what the kernel names the program under its pid, or ""
+// for none, and `portals` whether that is a portal's name. The line's own
+// words are any program's, so none is repeated but a pid, which is seven
+// figures at most, and the kernel's name, which its program chooses, less
+// the line end the kernel adds and with all but plain characters as
+// question marks: a name that nearly is the portal's shows how it differs,
+// and one holding a line end writes no second line under the shell's name.
 const UNPLAIN = /[^A-Za-z0-9._-]/gu;
+const ENDS = /\n$/u;
 function disbelieved(said, comm, portals) {
     if (said === null) {
-        return "its line being no cell, a space, a pid and its end";
+        return { kind: "line",
+            why: "isn't believed, its line being no cell, a space, a pid and its end" };
     }
     if (comm === "") {
-        return `pid ${said.pid} running no program`;
+        return { kind: "gone", why: `isn't believed, pid ${said.pid} running no program` };
     }
-    return portals ? "its cell being no address"
-        : `pid ${said.pid} running ${comm.trim().replace(UNPLAIN, "?")}, no portal`;
+    if (portals) {
+        return { kind: "cell", why: "isn't believed, its cell being no address" };
+    }
+    const name = comm.replace(ENDS, "").replace(UNPLAIN, "?");
+    const running = name === "" ? "a program of no name" : name;
+    return { kind: "program",
+        why: `isn't believed, pid ${said.pid} running ${running}, no portal` };
+}
+
+// How many lines the journal is given of one portal's file while the shell
+// runs: a file rewritten wrongly and rightly in turn is said that often
+// and no more, the last saying until when.
+const TOLD_MOST = 8;
+
+// What is kept of one file's lines to the journal (`kept`, or undefined
+// for none yet) once it is disbelieved for a reason of `kind`, and what
+// its line ends with (`says`), null for no line: each kind is said once
+// until the file is next read believed or empty, whatever pid or name its words
+// carry, so two reasons taking turns are two lines and not one an ask; and
+// the last line the file is given says it is the last.
+function told(kept, kind) {
+    const was = kept ?? { kinds: [], lines: 0 };
+    if (was.kinds.includes(kind) || was.lines >= TOLD_MOST) {
+        return { kept: was, says: null };
+    }
+    const lines = was.lines + 1;
+    return { kept: { kinds: was.kinds.concat([kind]), lines },
+        says: lines === TOLD_MOST
+            ? "; no more is said of this file until the shell starts again" : "" };
+}
+
+// What is kept of a file's lines once it is read believed or empty: its
+// count, so a reason that comes back after is said again.
+function believed(kept) {
+    return { kinds: [], lines: kept.lines };
 }
 
 // Whether `word` is a pid as niri and the kernel write one: digits alone,

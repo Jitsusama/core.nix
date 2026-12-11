@@ -15,7 +15,7 @@ fn the_list_gives_each_thing_one_row_with_every_way_to_type_it() {
         .iter()
         .find(|(_, does)| *does == "Down a line")
         .expect("a line down");
-    assert_eq!(down.0, ["j"], "the letter alone, no arrow named");
+    assert_eq!(down.0, ["j", "Down"], "the letter, then its arrow");
     assert!(
         moving.iter().any(|(ways, _)| ways == &["Ctrl+E"]),
         "Moving lists no row typed Ctrl+E"
@@ -70,14 +70,16 @@ fn the_list_says_left_and_right_selecting_text_objects_and_copying_by_letters() 
         ";",
         ",",
     ] {
+        // h and l have their arrows after them, so a row is known by its
+        // first way.
         assert!(
-            along.iter().any(|(ways, _)| ways == &[way]),
+            along.iter().any(|(ways, _)| ways[0] == way),
             "Left and Right lists no row typed {way}"
         );
     }
     let selecting = rows_of("Selecting");
     assert!(
-        !selecting.iter().any(|(ways, _)| ways == &["h"]),
+        !selecting.iter().any(|(ways, _)| ways[0] == "h"),
         "Selecting still lists h, which is along a line"
     );
     assert!(
@@ -293,20 +295,39 @@ fn a_letter_moves_at_once() {
 }
 
 #[test]
-fn no_list_names_an_arrow() {
-    let named = |chord: &str| chords().iter().any(|c| c.chord == chord);
-    for arrow in ["Up", "Down", "Left", "Right"] {
-        assert!(!named(arrow), "the key map names {arrow}");
-    }
-    let shown = listing()
-        .into_iter()
-        .flat_map(|(_, rows)| rows)
-        .flat_map(|(ways, _)| ways)
-        .collect::<Vec<_>>();
-    for arrow in ["Up", "Down", "Left", "Right"] {
+fn each_list_names_an_arrow_after_its_letter() {
+    // His keyboard has h, j, k and l on no row (Joel, 2026-12-10: "hjkl
+    // really don't work for me"), so a list says the arrow that moves as
+    // each does, with the letter's act and words.
+    let listed = chords();
+    let rows: Vec<Row> = listing().into_iter().flat_map(|(_, rows)| rows).collect();
+    for (letter, arrow) in [("j", "Down"), ("k", "Up"), ("h", "Left"), ("l", "Right")] {
+        let of = |chord: &str| {
+            listed
+                .iter()
+                .find(|c| c.chord == chord && c.group != "commands")
+                .map(|c| (c.act, c.does, c.group.clone()))
+        };
+        assert!(of(arrow).is_some(), "the key map names no {arrow}");
+        assert_eq!(of(arrow), of(letter), "{arrow} isn't listed as {letter}");
+        let row = rows
+            .iter()
+            .find(|(ways, _)| ways.iter().any(|way| way == letter))
+            .unwrap_or_else(|| panic!("Space ? shows no {letter}"));
+        let at = |way: &str| row.0.iter().position(|shown| shown == way);
         assert!(
-            !shown.iter().any(|way| way == arrow),
-            "Space ? shows {arrow}"
+            at(arrow).is_some_and(|place| Some(place) > at(letter)),
+            "Space ? shows {:?} for {letter}, with no {arrow} after it",
+            row.0
+        );
+    }
+    // On the command line an arrow is no letter's: it chooses in the menu.
+    for (arrow, act) in [("Down", "next-row"), ("Up", "previous-row")] {
+        assert!(
+            listed
+                .iter()
+                .any(|c| c.chord == arrow && c.group == "commands" && c.act == act),
+            "the key map names no {arrow} on the command line for {act}"
         );
     }
 }
