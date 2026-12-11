@@ -3,7 +3,9 @@
 //! a sessions answers a talk?"). An answer is said calmly, as a count
 //! with the rest of how the sessions stand and on its session's row,
 //! never as a notice, and its drawer leads with what he asked and what
-//! came back, where he replies in place.
+//! came back, where he replies in place; under its fold where the
+//! session asks him at length, whose ask the glance gives way to
+//! (`drawer::talked`).
 //!
 //! A talk is the node's `talk` record of the session's steer inbox, its
 //! lines in the order they were written: what Joel sent (`delivered`),
@@ -12,7 +14,9 @@
 //! so one he's since sent, or one the machine sent it on its own, has
 //! moved it on. Its sign and count go once he's read it (`read`), but
 //! the drawer keeps it, so it stays as he reads it there, until the talk
-//! is over (`over`) or its session is gone. The harness keeps each
+//! is over (`over`) or its session is gone. A drawer that folds it is
+//! no reading of it, so its sign and count stay until the session asks
+//! at length no more and its drawer leads with it. The harness keeps each
 //! talk's lines (lib/mesh/talk.ts): a reader tags on the stage, passes
 //! over stages and fields it doesn't know, and finds a field absent
 //! rather than null; `read` is the daemon's alone to write.
@@ -21,7 +25,8 @@
 //! stands in Talks' own words (delivered, reading, replying) and its
 //! drawer leads with what he asked and how it went, so what he said is
 //! seen to have landed somewhere rather than in the void (Joel, through
-//! MY3HPU: "saying to an agent feels like the void"). It's never counted,
+//! MY3HPU: "saying to an agent feels like the void"); where the session
+//! asks him at length its row alone says so, the two folded. It's never counted,
 //! since nothing waits on him.
 
 use std::fs::OpenOptions;
@@ -219,7 +224,8 @@ pub fn read(steer: &Path, answer: &Answer, now: i64) -> std::io::Result<()> {
         .write_all(format!("{line}\n").as_bytes())
 }
 
-/// What a drawer says first of a session that answered: what Joel asked,
+/// What a drawer says of a session that answered, first in its glance
+/// or its fold (`drawer::talked`): what Joel asked,
 /// then its answer and when it came, each a sentence or more, so he
 /// reads it in place (`names`, the drawer's names for its facts). An
 /// answer that only passes his words on, as the void's "→ WCJQSG" does,
@@ -237,10 +243,11 @@ pub fn facts(answer: &Answer, names: &Said, called: &dyn Fn(&str) -> Option<Stri
     ]
 }
 
-/// What a drawer says first of a session Joel's talk waits on: what he
-/// asked, then how it went in Talks' words (`stages`, by its stage) and
-/// when it was delivered, under Talks' and the drawer's names for them
-/// (`names`, `parts`).
+/// What a drawer says of a session Joel's talk waits on, first in its
+/// glance or its fold (`drawer::talked`): what he asked, then how it
+/// went in Talks' words (`stages`, by its stage) and when it was
+/// delivered, under Talks' and the drawer's names for them (`names`,
+/// `parts`).
 pub fn waiting_facts(waiting: &Waiting, names: &Said, parts: &Said, stages: &Said) -> Vec<Value> {
     let mut went = json!({"label": parts.word("went"), "value": stages.word(&waiting.stage)});
     if let Some(at) = waiting.at {

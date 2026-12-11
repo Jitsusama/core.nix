@@ -1,0 +1,96 @@
+{
+  "key": "disk-account:/",
+  "kind": "disk-account",
+  "read_at": 100.0,
+  "size_bytes": 100,
+  "free_bytes": 40,
+  "used_bytes": 60,
+  "lines": [{ "name": "data stored", "bytes": 7 }],
+  "btrfs": {
+    "devices_bytes": 100,
+    "unallocated_bytes": 30,
+    "data": { "chunks_bytes": 9, "stored_bytes": 7, "empty_bytes": 2 },
+    "metadata": { "chunks_bytes": 9, "stored_bytes": 7, "empty_bytes": 2 },
+    "system": { "chunks_bytes": 9, "stored_bytes": 7, "empty_bytes": 2 }
+  },
+  "divided_bytes": 7,
+  "classes": [
+    {
+      "name": "work trees",
+      "own_bytes": 5,
+      "shared_bytes": 1,
+      "made_by": "the work broker",
+      "for": "checkouts",
+      "items": [{ "own_bytes": 3, "shared_bytes": 1 }, { "own_bytes": 2, "shared_bytes": 0 }]
+    }
+  ],
+  "counted_at": 50.0,
+  "count_notes": 2,
+  "shared_between_classes_bytes": 1,
+  "uncounted_bytes": 1,
+  "swap_files": [{ "bytes": 8, "used_bytes": 4 }],
+  "swap_peaks": [
+    {
+      "day": "2026-12-10",
+      "used_bytes": 4,
+      "on_disk_bytes": 3,
+      "programs_bytes": 6
+    }
+  ],
+  "written": [
+    {
+      "day": "2026-12-10",
+      "swapped_out_bytes": 2,
+      "disks": [
+        {
+          "name": "nvme0n1",
+          "written_bytes": 11,
+          "discarded_bytes": 1,
+          "used_percent": 3,
+          "written_in_life_bytes": 99,
+          "hours_on": 12
+        }
+      ]
+    }
+  ],
+  "store": {
+    "at": 60.0,
+    "paths": 20,
+    "bytes": 30,
+    "kinds": [
+      {
+        "name": "generations",
+        "roots": 4,
+        "alone_bytes": 10,
+        "shared_bytes": 5,
+        "made_by": "a switch",
+        "for": "rollbacks"
+      },
+      { "name": "running", "roots": 2, "alone_bytes": 1, "shared_bytes": 0 }
+    ],
+    "other_roots": [{ "roots": 1, "alone_bytes": 2, "shared_bytes": 1 }],
+    "more_roots": 1,
+    "more_alone_bytes": 1,
+    "unrooted_paths": 2,
+    "unrooted_bytes": 3,
+    "shared_bytes": 5,
+    "keeps_outputs": true
+  },
+  "budgets": [
+    {
+      "on": "item",
+      "class": "work trees",
+      "bytes": 3,
+      "budget_bytes": 2,
+      "over_bytes": 1,
+      "last_within": "2026-12-08",
+      "days_past_since": 2,
+      "days_past": null,
+      "past_each_day_since": null,
+      "oldest_day_kept": "2026-12-01"
+    }
+  ],
+  "budgets_unread": false,
+  "holders_measured_at": 70.0,
+  "holders_owed_since": 80.0
+}

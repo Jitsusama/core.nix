@@ -108,6 +108,34 @@ fn a_source_named_as_podmans_second_prune_is_refused() {
     );
 }
 
+/// A command's candidate is named for its folder and its source, a `#`
+/// between, and where its clear took from is read back out of that
+/// name: a source's name holding a `/` or a `#` had the clear noted
+/// at a path no place lies in, so a command's source so named is
+/// refused. A source that runs no command is named as it likes.
+#[test]
+fn a_commands_source_whose_name_holds_a_slash_or_the_mark_is_refused() {
+    for name in ["go/gc", "a#b", "/", "#"] {
+        let refused = format!(
+            "source {name}: its command's candidate is named for its folder and this name, \
+             a `#` between, so the name may hold no `/` or `#`: give this source another"
+        );
+        for (was, kind) in [(r#""gc": {"#, "producer"), (r#""podman": {"#, "podman")] {
+            let named = with(USER, was, &format!(r#""{name}": {{"#));
+            assert_eq!(
+                Config::parse(&named).unwrap_err(),
+                refused,
+                "a {kind} source named {name:?} was read"
+            );
+        }
+        let cache = with(USER, r#""npm": {"#, &format!(r#""{name}": {{"#));
+        assert!(
+            Config::parse(&cache).is_ok(),
+            "a cache named {name:?} runs no command, and was refused"
+        );
+    }
+}
+
 /// The store's collection is a command of the guard's own, by the name
 /// `garbage`, so a source whose command would go by that name is
 /// refused: each would be held off by the other's last run, and a

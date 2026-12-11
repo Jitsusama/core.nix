@@ -11,7 +11,7 @@ use crate::holders::Taken;
 use crate::host::{Elsewhere, FRESH, Scan};
 use crate::journal::Line;
 use crate::parks::Parks;
-use crate::pass::{End, Goal, Outcome, Report};
+use crate::pass::{Acted, End, Goal, Outcome, Report};
 use crate::plan::Class;
 use crate::survey::{Action, Offer, World, survey};
 use crate::{finished, garbage};
@@ -177,16 +177,13 @@ pub(super) fn pinned_trees(config: &Config) -> Vec<PathBuf> {
 
 /// How many replaced builds a pass took from each target among `here`'s
 /// offers, and their bytes.
-pub(super) fn replaced_taken(
-    here: &[Offer],
-    actions: &[(PathBuf, Outcome)],
-) -> BTreeMap<PathBuf, (u64, u64)> {
+pub(super) fn replaced_taken(here: &[Offer], actions: &[Acted]) -> BTreeMap<PathBuf, (u64, u64)> {
     let mut taken: BTreeMap<PathBuf, (u64, u64)> = BTreeMap::new();
-    for (path, outcome) in actions {
-        if *outcome != Outcome::Reclaimed {
+    for acted in actions {
+        if acted.outcome != Outcome::Reclaimed {
             continue;
         }
-        let offered = here.iter().find(|offer| &offer.candidate.path == path);
+        let offered = here.iter().find(|offer| acted.is_of(&offer.candidate));
         if let Some(Offer {
             candidate,
             action: Action::Build { target, .. },
@@ -290,7 +287,7 @@ pub(super) fn teaches_pass_length(goal: Goal, why: Why, report: &Report) -> bool
         && report
             .actions
             .iter()
-            .any(|(_, outcome)| matches!(outcome, Outcome::Reclaimed))
+            .any(|acted| matches!(acted.outcome, Outcome::Reclaimed))
         && !matches!(report.end, End::Waiting | End::Stopped | End::Unfinished)
 }
 
@@ -335,6 +332,7 @@ fn offered(offers: &[Offer]) -> crate::holders::Offers {
             .iter()
             .map(|offer| crate::holders::Offered {
                 path: offer.candidate.path.clone(),
+                kind: offer.candidate.class.kind(),
                 size: offer.candidate.size,
                 now: crate::plan::clears(&offer.candidate),
             })
@@ -598,7 +596,7 @@ impl Guard {
                 || report
                     .actions
                     .iter()
-                    .any(|(_, outcome)| matches!(outcome, Outcome::Kept(_))))
+                    .any(|acted| matches!(acted.outcome, Outcome::Kept(_))))
     }
 
     /// Makes upkeep due at the next spare moment, for a reason of its own,
@@ -726,25 +724,27 @@ impl Guard {
     pub(super) fn note_actions(
         &mut self,
         here: &[Offer],
-        actions: &[(PathBuf, Outcome)],
+        actions: &[Acted],
         (wall, given_up): (f64, &[String]),
-        held: &BTreeSet<PathBuf>,
+        held: &BTreeSet<crate::plan::Key>,
     ) {
-        for (taken, outcome) in actions {
-            self.tried.insert(taken.clone());
-            if held.contains(taken) {
+        for acted in actions {
+            let (taken, outcome) = (&acted.path, &acted.outcome);
+            let key = acted.key();
+            let held = held.contains(&key);
+            self.tried.insert(key);
+            if held {
                 continue;
             }
-            let offered = here.iter().find(|offer| &offer.candidate.path == taken);
+            // By its class too: an entry may lie at a command's name.
+            let offered = here.iter().find(|offer| acted.is_of(&offer.candidate));
             if outcome.took() {
-                // An action of no offer here is an entry's, by its name.
-                let kind = offered.map_or("", |offer| offer.candidate.class.kind());
-                self.remeasure.took(&Taken::of(kind, taken), wall);
+                self.remeasure.took(&Taken::of(acted.kind, taken), wall);
             }
             if *outcome == Outcome::Reclaimed
                 && let Some(offered) = &mut self.offered
             {
-                offered.forget(taken);
+                offered.forget(taken, acted.kind);
             }
             match offered.map(|offer| &offer.action) {
                 Some(Action::Run { source, .. }) => {

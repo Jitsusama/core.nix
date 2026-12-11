@@ -892,7 +892,7 @@ fn an_offer_is_gone_once_a_pass_this_round_tried_it_or_what_it_names_is() {
     };
     assert!(gone(&missing), "a target no longer there read as standing");
     // A taken target stays an empty folder, and a command leaves nothing.
-    let tried = BTreeSet::from([whole.path.clone(), command.path.clone()]);
+    let tried = BTreeSet::from([whole.key(), command.key()]);
     assert!(
         disk_guard::survey::gone(&whole, &tried),
         "a target this round's passes tried read as left to try again"
@@ -900,6 +900,17 @@ fn an_offer_is_gone_once_a_pass_this_round_tried_it_or_what_it_names_is() {
     assert!(
         disk_guard::survey::gone(&command, &tried),
         "a command this round ran read as left to run again"
+    );
+    // An entry lying at the command's very name is another offer, told
+    // by its kind: the command tried says nothing of it.
+    let entry = Candidate {
+        class: Class::Scratch { healthy: None },
+        ..command.clone()
+    };
+    fs::create_dir(&entry.path).unwrap();
+    assert!(
+        !disk_guard::survey::gone(&entry, &tried),
+        "an entry that stands read as gone for the command tried at its name"
     );
 }
 

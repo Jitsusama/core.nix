@@ -451,8 +451,8 @@ pub(crate) fn named(path: &Path, source: &str) -> PathBuf {
 /// what this round's passes tried, or else no longer there. A command is
 /// no file, so only `tried` says. A build's offer names a file only an
 /// executable has, so its own files say.
-pub fn gone(candidate: &Candidate, tried: &BTreeSet<PathBuf>) -> bool {
-    if tried.contains(&candidate.path) {
+pub fn gone(candidate: &Candidate, tried: &BTreeSet<crate::plan::Key>) -> bool {
+    if tried.contains(&candidate.key()) {
         true
     } else if candidate.class.command() {
         false

@@ -11,7 +11,7 @@ use crate::decide::Decision;
 use crate::dedupe::Deduped;
 use crate::garbage::{BATCH_BYTES, Batch, GC_TIMEOUT, Listing};
 use crate::generations::Boot;
-use crate::journal::Line;
+use crate::journal::{DEDUPE, Line};
 use crate::pass::Outcome;
 use crate::plan::{Candidate, Class};
 use crate::pool::pool;
@@ -41,9 +41,6 @@ pub(super) fn min_free_again(failures: u32) -> f64 {
     let doublings = failures.saturating_sub(1).min(4);
     (MIN_FREE_AGAIN * f64::from(1_u32 << doublings)).min(MIN_FREE_EVERY)
 }
-
-/// What linking the store's identical files is journaled and run as.
-pub(super) const DEDUPE: &str = "dedupe";
 
 /// How long after a failed run linking the store's files the next waits.
 pub(super) const DEDUPE_RETRY: f64 = 86400.0;
@@ -407,12 +404,20 @@ impl Guard {
                     self.saved_at = None;
                     (Outcome::Reclaimed, freed)
                 }
-                Ok(None) => (Outcome::Kept("stopped as the moment ended".to_owned()), 0),
+                Ok(None) => (Outcome::Kept(crate::pass::LINKED_IN_PART.to_owned()), 0),
                 Err(why) => {
                     self.dedupe_failed = Some(tick.wall);
                     (Outcome::Failed(why), 0)
                 }
             };
+            // Linked, failed or stopped part way, it took from the
+            // store's place, a stopped run keeping what it linked, as a
+            // guard started again reads its line: unnoted here, the place
+            // rested on its size from before until a restart.
+            if outcome.took() {
+                let taken = crate::holders::Taken::of(DEDUPE, &store);
+                self.remeasure.took(&taken, tick.wall);
+            }
             return self.journal.write(&Line::Action {
                 at: tick.wall,
                 band,
