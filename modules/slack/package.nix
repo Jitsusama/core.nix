@@ -1,5 +1,6 @@
-# slack-people and slack-unreads, built from this directory, their tests run
-# as they build. Their rows take the form every daemon's do (../ready-rows),
+# slack-people, slack-unreads and slack-senses (which reads what cells sense
+# of Slack through a tool gateway, on a machine with no sign-in of its own),
+# built from this directory, their tests run as they build. Their rows take the form every daemon's do (../ready-rows),
 # and slack-unreads serves them as every daemon does (../daemon-serve) and
 # says Slack's receptor as every daemon does (../receptor-say), and reads
 # what cells sense of Slack by the reader's own units and its way of
