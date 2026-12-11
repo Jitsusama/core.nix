@@ -510,6 +510,24 @@ impl Modes {
         self.fits()
     }
 
+    /// What `:Sprout` does with what follows it: the work is started,
+    /// or, with a `!` and no place named, he is asked where it begins
+    /// before the node is (placing.rs), which only the window's keys
+    /// at rest can be. With no work said it starts none, and says
+    /// what it takes.
+    fn sprouts(&mut self, asks: bool, after: &str) -> Vec<Does> {
+        let Some(asked) = sprout(after) else {
+            // Vim's own words for it, E471.
+            let takes = ":Sprout WORDS, or ++in=FOLDER WORDS";
+            self.note = Some(parts(&["argument required", takes]));
+            return vec![];
+        };
+        match &asked {
+            Does::Sprout { words, place: None } if asks && self.asks_where(words) => vec![],
+            _ => vec![asked],
+        }
+    }
+
     /// Runs the line at Return. Over the finder's list the command
     /// that closes takes the finder away and leaves the window, as
     /// `:q` in his editor closes the float his cursor is in; any
@@ -562,15 +580,7 @@ impl Modes {
                 self.mode = Mode::Listed(after.to_owned());
                 vec![Does::Keys]
             }
-            Some(Runs::Sprouts) => {
-                let asked = sprout(after);
-                if asked.is_none() {
-                    // Vim's own words for it, E471.
-                    let takes = ":Sprout WORDS, or ++in=FOLDER WORDS";
-                    self.note = Some(parts(&["argument required", takes]));
-                }
-                asked.into_iter().collect()
-            }
+            Some(Runs::Sprouts) => self.sprouts(rest.starts_with('!'), after),
             // A command of the window's own that loses nothing takes
             // no `!`, as one his editor is given with no `-bang`
             // takes none. Vim's own words for it, E477.
@@ -750,11 +760,23 @@ mod tests {
         };
         // A command of his own is named by a capital, as in Vim, and
         // this one by its whole word in small letters too.
-        for name in ["Sp", "Spr", "Sprout", "sprout", "Sprout!"] {
+        for name in ["Sp", "Spr", "Sprout", "sprout"] {
             let line = format!("{name}  mend the gate's hinge ");
             let does = ran(&mut normal(), &line);
             assert_eq!(does, sprouts("mend the gate's hinge", None), ":{line}");
         }
+        // A `!` has him asked where it begins before the node is,
+        // where no place is named and the keys are the window's.
+        let mut modes = normal();
+        assert_eq!(ran(&mut modes, "Sprout! mend it"), [], "started unasked");
+        assert!(modes.places(), "a ! asked for no place");
+        assert_eq!(noted(&modes)[1], "for: mend it");
+        let placed = "Sp! //system/reef mend it";
+        let within = sprouts("//system/reef mend it", Some("//system/reef"));
+        assert_eq!(ran(&mut normal(), placed), within, "asked for one named");
+        let mut modes = listing();
+        assert_eq!(ran(&mut modes, "Sp! mend it"), sprouts("mend it", None));
+        assert!(!modes.places(), "asked over a list");
         // What follows is the work whole, whatever it holds.
         let pull = "https://github.com/Jitsusama/core.nix/pull/9488";
         let asked = format!("Sprout {pull}");
