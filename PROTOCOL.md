@@ -8404,9 +8404,13 @@ A change found while hearing the other end is said at the next look:
   262,144 bytes as it would land, each home mark written back,
   written here where those first bytes leave its front matter
   open: a quarter of what a look reads, so that what this
-  machine's sessions add to it after has room. It is put beside
-  this machine's, the quest's sessions told to leave its front
-  matter out; a merge of the two that would land so isn't made,
+  machine's sessions add to it after has room. Nor is one whose
+  first line, as it would land, runs past the 1,048,576 bytes a
+  look reads, of which a look would read nothing. Either is put
+  beside this machine's, the quest's sessions told why, and of an
+  open front matter to leave it out, beside what they are told of
+  a mark it takes off; a merge of the two that would land so isn't
+  made,
   and they settle as two that can't be merged do, the worker's
   beside this machine's. Where this machine holds no README of
   the quest it isn't taken, the quest's other files crossing as
@@ -8416,8 +8420,11 @@ A change found while hearing the other end is said at the next look:
   again, or the quest is no longer its to write or shared here.
   So a seat can hold its own room from being let go by one such
   README, as by a file at such a path, and the seat that wrote
-  it ends that by closing its front matter. The log says either
-  refusal once a link a quest. Whose
+  it ends that by closing its front matter within its first
+  262,144 bytes as it lands here, or by ending its first line
+  sooner. The log says a refusal once a link a quest for each
+  reason, and again where it is not taken rather than put beside.
+  Whose
   end it is is forgotten as a worker's README saying the quest live
   is taken, and at the first look that reads the README here as
   text saying it live, never one that finds none or can't read it,
