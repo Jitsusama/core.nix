@@ -2385,7 +2385,12 @@ works the same way everywhere.
   sound from his word that he's leaving until his word that he's back,
   as the machine's node says its mark; what gathered is listed in For
   You, and none of it rings as he sits down. Those two silences are all
-  (his words, 2026-12-10: "otherwise, let the bell ring"). A session
+  (his words, 2026-12-10: "otherwise, let the bell ring"). A reply to
+  a line he wrote that lands where no window shows it is a want too,
+  but one to read: it strikes once where the bell strikes twice, shorter
+  and softer (`sounds.answered`; his words, 2026-12-11: "softer sound
+  makes sense, and a slightly different one"), and is held and silenced
+  as the bell is. A session
   he's looking at as it stops has nothing to ring for and raises no
   notice: the window with the keys is its own, or a portal showing its
   cell, a session on another machine as one of this machine's. A want's
