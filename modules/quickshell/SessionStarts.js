@@ -465,3 +465,34 @@ function begunSaid(text, id) {
     return String(text ?? "").trim() === "" ? { failed: "its node didn't answer" }
         : { failed: "its node didn't answer", unread: true };
 }
+
+// The last boot's sessions the shell brings back by itself, once, as it
+// first starts in a boot (Sessions.qml's bootBrings says why). `known`
+// is what the shell knows: `before`, the boot it noted as it last
+// started, "" where it noted none; `boot`, this one; `done`, once it
+// has decided; `heard`, whether the node has answered, by which those
+// running or parked here are known; `restoring`, the boot the daemon
+// restores, which must be the boot noted, and `kept`, its places; `lost`,
+// the last boot's sessions, and `counted`, how many the daemon says;
+// `rows`, each one's row, whose `gone` says its folder is.
+// Null while nothing is decided. Else `go`, each to reopen, opened
+// unfocused and told nothing, but one another machine holds, whose join opens
+// where he is; or `waits`, why they wait for his press: with no place
+// kept, which had a window isn't known, and each would get one.
+function bootsOwn(known) {
+    const armed = !known.done && known.before !== "" && known.boot !== ""
+        && known.before !== known.boot;
+    if (!armed || !known.heard || known.restoring !== known.before
+        || known.lost.length !== (known.counted ?? 0)) {
+        return null;
+    }
+    if (known.lost.length === 0) {
+        return { go: [], waits: "" };
+    }
+    if (Object.keys(known.kept ?? {}).length === 0) {
+        return { go: [], waits: "the boot before this one kept no places" };
+    }
+    const comes = one => one.machine === undefined && known.rows[one.id]?.gone !== true;
+    const unasked = { quiet: true, focused: false, untold: true };
+    return { go: known.lost.filter(comes).map(one => Object.assign({}, one, unasked)), waits: "" };
+}

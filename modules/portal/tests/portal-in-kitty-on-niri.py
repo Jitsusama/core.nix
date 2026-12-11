@@ -258,7 +258,7 @@ COME_TO = "2 %a"
 CHOSEN_NAMED = "The Steward Keeps What Waits on Joel"
 # What the portal's line opens with while the keys are the cell's, and the
 # word that heads the finder's list.
-CELL = "Esc"
+CELL = "INS"
 FINDER = "Cells"
 # The list a level out names the list of what needs Joel by this, and in
 # that list the stand-in node's one cell that needs him asks this.
