@@ -9,6 +9,12 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixListener;
 use tokio::sync::{mpsc, oneshot};
 
+use crate::lend::forge::BORROWER;
+use crate::lend::{BACKLOG, Lend, Lent};
+
+use super::answering::{answer, carry, lent};
+use super::drain::CUT;
+use super::refusal::CUTS_UNREAD;
 use super::spend::SPEND_WATCH;
 use super::*;
 
