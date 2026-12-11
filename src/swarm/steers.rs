@@ -1005,6 +1005,20 @@ mod tests {
         assert_eq!(addresses(&listed), ["ALONE"], "and still by the one listed");
     }
 
+    // An address two sessions say and neither is listed by names
+    // neither, as it named none before: which was meant can't be told.
+    #[test]
+    fn an_address_two_sessions_say_and_neither_is_listed_by_names_neither() {
+        let mut swarm = swarm();
+        swarm.sessions[4]["presence"] = json!({"addresses": ["0A1B2C3D"]});
+        swarm.sessions[5]["presence"] = json!({"addresses": ["ALONE", "0A1B2C3D"]});
+        assert_eq!(
+            aim(&swarm, say("Hi"), "0a1b2c3d"),
+            Err("nothing in the swarm is named 0a1b2c3d".to_owned()),
+            "neither is told"
+        );
+    }
+
     #[test]
     fn a_name_matching_nothing_or_several_is_said_plainly() {
         assert_eq!(
