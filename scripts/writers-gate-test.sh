@@ -218,7 +218,10 @@ fi
 # lost its place in is said in, are red-first's own.
 alone_said=' is named by the plain reading alone"'
 lost_said='" is read here with no place kept in it: '
-for words in "${alone_said}" "${lost_said}"; do
+# And the words a case that only changed file is said in, which the
+# run looks for where the tests ran.
+moved_said='echo "moved, the same words in another file: '
+for words in "${alone_said}" "${lost_said}" "${moved_said}"; do
   if ! grep -qF "${words}" "${gate%/*}/red-first.sh"; then
     echo "FAIL red-first.sh beside the run says a line the run keeps as the run reads it: ${words}" >&2
     failed=1
@@ -231,6 +234,7 @@ echo "main named by \${RED_FIRST_MAIN-nothing}, cargo by \${RED_FIRST_CARGO-noth
 echo "src/tests.rs: draft is named by the plain reading alone"
 echo "a hook says: draft is named by the plain reading alone, it says"
 echo "red-first: src/ahead.rs is read here with no place kept in it: it stands in." >&2
+[[ ! -f \${STUB}/moved ]] || cat "\${STUB}/moved"
 echo "0 red first, 0 pins that passed before. Named by the plain reading alone: 1."
 EOF
 printf '%s\n' '[package]' 'name = "fixture"' > Cargo.toml
@@ -1145,6 +1149,56 @@ echo "test result: ok. 2 passed; 0 failed; 0 ignored" > "${STUB}/rest"
 ran "${work}/origin" "${plain}"
 check 1 has "${log}" "COUNT IS RED: 3 test programs said a result and cargo lists 4" \
   "a test program that said no result is a red"
+
+# A case red-first says only changed file is looked for where the
+# tests ran: a test of its name that passed, or one that should
+# panic and did. Red-first asks it of no run, and what stands over
+# it where it arrives is read by nothing else. A head with none
+# says nothing of them.
+orders
+ran "${work}/origin" "${plain}"
+check 0 lacks "${log}" "only changed file" "a head that moves no case says nothing of one"
+orders
+was="moved, the same words in another file:"
+printf '%s\n' "${was} kept_whole" "${was} trips" "${was} twice" \
+  "a hook says: ${was} said_by_a_hook" > "${STUB}/moved"
+printf '%s\n' "test share::tests::kept_whole ... ok" \
+  "test share::trips - should panic ... ok" "test link::twice ... ignored" \
+  "test share::twice ... ok" \
+  "test result: ok. 4 passed; 0 failed; 1 ignored" > "${STUB}/lib"
+ran "${work}/origin" "${plain}"
+check 0 has "${log}" "moved: 3 cases only changed file, by red-first's word, and a test of each name passed where the tests ran" \
+  "cases that only changed file and ran where the tests ran are said and counted"
+check 0 lacks "${log}" "MOVED IS RED" "and nothing is red"
+# One that cargo ignored where the tests ran, and that passed
+# nowhere, is a red, named apart: both of red-first's readings can
+# miss an `#[ignore]` laid over a case as it moves, and a case they
+# read as moved that ran nowhere is one that stopped running. Until
+# the change after the one of 11 December 2026 that said a case
+# moved, a moved case cargo ignored was taken as one that ran.
+orders
+printf '%s\n' "${was} kept_whole" "${was} left_out" "${was} slow_one" > "${STUB}/moved"
+printf '%s\n' "test share::tests::kept_whole ... ok" "test left_out ... ignored" \
+  "test share::slow_one ... ignored, it is slow" \
+  "test result: ok. 1 passed; 0 failed; 2 ignored" > "${STUB}/lib"
+ran "${work}/origin" "${plain}"
+check 1 has "${log}" "MOVED IS RED: 2 of the 3 cases that only changed file, by red-first's word, were ignored where the tests ran and passed nowhere: left_out slow_one" \
+  "a case that only changed file and is ignored where the tests ran is a red, named"
+check 1 lacks "${log}" "passed in no test program" "and it isn't said as one no program ran"
+# One that no line of cargo's says passed is a red, named: a longer
+# name that ends or begins as it does and a line a test wrote
+# don't stand in for it, and a line of a shell's hook that holds
+# red-first's words further along names no case.
+orders
+printf '%s\n' "${was} kept_whole" "${was} lost" "${was} never_built" \
+  "a hook says: ${was} said_by_a_hook" > "${STUB}/moved"
+printf '%s\n' "test share::tests::kept_whole ... ok" "test share::not_lost ... ok" \
+  "test share::lost_too ... ok" "it says: test lost ... ok" \
+  "test result: ok. 5 passed; 0 failed; 0 ignored" > "${STUB}/lib"
+ran "${work}/origin" "${plain}"
+check 1 has "${log}" "MOVED IS RED: 2 of the 3 cases that only changed file, by red-first's word, passed in no test program where the tests ran: lost never_built" \
+  "a case that only changed file and no test program ran is a red, named"
+check 1 lacks "${log}" "said_by_a_hook" "and a hook's line names none"
 
 # The Mac's step: red where cargo's check is; not run, and no red,
 # where the dev shell's rustc doesn't say where its library is.

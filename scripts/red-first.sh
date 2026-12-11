@@ -786,7 +786,8 @@ named() {
 # The tests that stood and a patch changes, a file and a name a line
 # with a tab between: a function under a test attribute that both
 # sides of the patch hold under one name in one file, where the
-# lines of the two differ. A test is read from its test attribute
+# lines of the two differ. A test is read from its test attribute,
+# and the attributes straight over it as said below,
 # to the line that closes it, the first that is a `}` as far in as
 # its function's line, or to that line where it ends in one; an
 # empty line and one that is all comment are no lines of it. So a
@@ -840,8 +841,92 @@ named() {
 # line, so a `test` commit that asked less of it, laying the line
 # or finding it there, was said to change no test that stood, and
 # it never ran on main's code.
+#
+# Asked as `stood_by texts` it says none of that. It says each test
+# only one side of a file holds, a line each: the file, `-` where
+# BASE alone holds it there and `+` where the head alone does, its
+# name, and its lines from its test attribute to its end as one
+# word, every blank out and a comma before what closes a bracket
+# out too, since rustfmt lays a line again, and drops such a comma,
+# where the margin moves. A line that holds `//` keeps its end,
+# told as a byte no source holds: what follows a comment on its
+# line is the comment's, so a line joined onto one is a line the
+# test lost, and with every line's end out the two read alike.
+# What stands between two double quotes on
+# one line is kept as written, since a blank a string holds is the
+# test's own: the quotes are paired as they come, with no reading
+# of Rust, so a quote in a character's or a raw string's keeps the
+# wrong half of a line as written, on both sides alike; a line's
+# end or a tab kept so is told as a byte no source holds, since a
+# line of this is one test and a tab parts its fields. A file
+# whose tests are read less surely says none, and a name a side
+# holds twice there is said once, its tests' lines one after
+# another.
+#
+# The attributes that stand straight over a test attribute, with
+# nothing between them and it but empty lines and comments, `//`
+# and `/* */` alike, on a line, over lines or opened on an
+# attribute's own line, are the test's lines too, each as far as
+# its brackets run, and the `/* */` comments' lines with them:
+# `#[ignore]`, `#[should_panic]` and `#[cfg(...)]` may be laid
+# there, and a test that gains or loses one is another test
+# asked. Until the change after the one of 11 December 2026 that
+# read a case that only changed file, a test's lines began at its
+# test attribute: a case that gained `#[ignore]` over it as it
+# moved read as moved, in the same words, and a test that stood
+# and gained one stood unchanged. An attribute is one all the
+# same where a `/* */` comment stands before it on its line, or
+# shuts there with no `//` before the mark, and a line that opens
+# with one, or stands in one laid over lines, is read whole and
+# never from past a mark: until the change after the next,
+# `#[ignore] // why */` was read from past its mark and so was
+# none, and so was an attribute's own line whose string held one.
+# The first reading of them, raw lines and raw brackets, is run
+# beside this one, each run the lines since its reading last met
+# one that is no attribute's, and a test's words are kept twice,
+# once under each reading's run, each whole by itself: a test is
+# in the same words only where both keepings are, on BASE's side
+# as on the head's, so the two together let by nothing either
+# refuses. Until the change after the one that held both runs as
+# one word with a byte between, a quote the first's run left open
+# paired with one of this reading's, and a file that held the
+# byte could spell two runs with one. This reading's brackets are
+# counted on its lines less
+# their comments and the strings a line holds whole, never below
+# none, and anew in each file: until the change after that one, a
+# comment before `#[ignore]` on its line hid it, a `]` in a string
+# or a comment of an attribute over lines ended it early, and a
+# bracket one file left open was open still in the next. A file a
+# side of which holds one of the three bytes a test's words are
+# told with is read less surely and says none: written into a
+# comment, the byte a line's end is kept as would stand for one.
 stood_by() {
-  awk '
+  awk -v texts="${1:-}" '
+  function bare(words) {
+    gsub(/[[:space:]]+/, "", words)
+    gsub(/,\)/, ")", words)
+    gsub(/,\]/, "]", words)
+    gsub(/,\}/, "}", words)
+    return words
+  }
+  function squeezed(words,  out, kept, lines, count, at) {
+    count = split(words, lines, "\n")
+    words = ""
+    for (at = 1; at <= count; at++) {
+      words = words lines[at]
+      if (at < count) words = words "\n"
+      if (lines[at] ~ /\/\//) words = words "\036"
+    }
+    out = ""
+    while (match(words, /"([^"\\\n]|\\.)*"/)) {
+      kept = substr(words, RSTART, RLENGTH)
+      gsub(/\n/, "\034", kept)
+      gsub(/\t/, "\035", kept)
+      out = out bare(substr(words, 1, RSTART - 1)) kept
+      words = substr(words, RSTART + RLENGTH)
+    }
+    return out bare(words)
+  }
   function of(line) {
     sub(/^[[:space:]]*(pub[^ ]* )?(async )?fn /, "", line)
     sub(/[^A-Za-z0-9_].*$/, "", line)
@@ -852,13 +937,14 @@ stood_by() {
     return opened - gsub(/\]/, "", line)
   }
   function ends(s) {
-    held[s, named[s]] = held[s, named[s]] text[s]
+    held[s, named[s]] = held[s, named[s]] lead[s] text[s]
+    held[s "0", named[s]] = held[s "0", named[s]] lead[s "0"] text[s]
     pieces[s, named[s]]++
     if (!((s, named[s]) in seen)) {
       seen[s, named[s]] = 1
       order[s, ++count[s]] = named[s]
     }
-    text[s] = ""
+    text[s] = lead[s] = lead[s "0"] = ""
   }
   # The test being read on a side ends here, cut short by `line`:
   # where it truly ends is not known, so that line and every one
@@ -868,6 +954,7 @@ stood_by() {
     ends(s)
     cut[s, ++short[s]] = named[s]
     held[s, named[s]] = held[s, named[s]] line "\n"
+    held[s "0", named[s]] = held[s "0", named[s]] line "\n"
   }
   # A line under a test attribute less the `/* */` comments it
   # opens or stands in, each within another counted, and less what
@@ -898,10 +985,32 @@ stood_by() {
     while (sub(/^[[:space:]]*(pub\([^()]*\)|pub|async|const|unsafe|extern[[:space:]]+"[^"]*"|extern)([[:space:]]+|$)/, "", bare)) continue
     return bare == ""
   }
+  # A line over a test as the first reading of attributes took it,
+  # the raw line asked whether it opens `#[` and its brackets
+  # counted raw, under state of its own, `was`: the letter of the
+  # side and `0`. What it kept over a test stays in that test.
+  function firstly(was, line,    probe) {
+    if (high[was] > 0 || (!veil[was] && line ~ /^[[:space:]]*#\[/)) {
+      over[was] = over[was] line "\n"
+      high[was] += spans(line)
+      probe = line
+      gsub(/"([^"\\]|\\.)*"/, "", probe)
+      if (high[was] <= 0) bared(was, probe)
+    } else if (over[was] != "" && bared(was, line) ~ /^[[:space:]]*$/) {
+      over[was] = over[was] line "\n"
+    } else {
+      over[was] = ""
+      veil[was] = 0
+    }
+  }
   # One line of a side, `b` as BASE held it and `h` as the head does.
-  function reads(s, line,    probe, at, bare) {
+  function reads(s, line,    probe, at, bare, plain) {
+    if (index(line, "\034") || index(line, "\035") || index(line, "\036")) astray = 1
     if (line ~ /^[[:space:]]*(\/\/.*)?$/) return
-    for (at = 1; at <= short[s]; at++) held[s, cut[s, at]] = held[s, cut[s, at]] line "\n"
+    for (at = 1; at <= short[s]; at++) {
+      held[s, cut[s, at]] = held[s, cut[s, at]] line "\n"
+      held[s "0", cut[s, at]] = held[s "0", cut[s, at]] line "\n"
+    }
     if (body[s]) {
       if (line !~ /^[[:space:]]*#\[(tokio::)?test([](]|$)/) {
         text[s] = text[s] line "\n"
@@ -926,10 +1035,34 @@ stood_by() {
       veil[s] = 0
       deep[s] = spans(line)
       first[s] = ""
+      lead[s] = over[s]
+      lead[s "0"] = over[s "0"]
       text[s] = line "\n"
+      over[s] = over[s "0"] = ""
+      high[s] = high[s "0"] = veil[s "0"] = 0
       return
     }
-    if (!armed[s]) return
+    if (!armed[s]) {
+      firstly(s "0", line)
+      probe = line
+      gsub(/"([^"\\]|\\.)*"/, "", probe)
+      at = index(probe, "*/")
+      plain = !veil[s] && line ~ /^[[:space:]]*#\[/
+      if (!plain && high[s] <= 0 && !veil[s] && at && !index(substr(probe, 1, at), "/*") &&
+        !index(substr(probe, 1, at), "//")) probe = substr(probe, at + 2)
+      bare = bared(s, probe)
+      if (high[s] > 0 || plain || bare ~ /^[[:space:]]*#\[/) {
+        over[s] = over[s] line "\n"
+        high[s] += spans(bare)
+        if (high[s] < 0) high[s] = 0
+      } else if (over[s] != "" && bare ~ /^[[:space:]]*$/) {
+        over[s] = over[s] line "\n"
+      } else {
+        over[s] = ""
+        veil[s] = 0
+      }
+      return
+    }
     if (!veil[s] && (deep[s] > 0 || line ~ /^[[:space:]]*#/)) {
       if (deep[s] > 0 && first[s] == "" &&
         line ~ /^[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/) {
@@ -981,10 +1114,26 @@ stood_by() {
   function told(  at, name) {
     left("b")
     left("h")
+    if (texts) {
+      for (at = 1; !astray && at <= count["b"]; at++) {
+        name = order["b", at]
+        if (!(("h", name) in seen)) {
+          print file "\t-\t" name "\t" squeezed(held["b", name]) "\t" squeezed(held["b0", name])
+        }
+      }
+      for (at = 1; !astray && at <= count["h"]; at++) {
+        name = order["h", at]
+        if (!(("b", name) in seen)) {
+          print file "\t+\t" name "\t" squeezed(held["h", name]) "\t" squeezed(held["h0", name])
+        }
+      }
+      astray = 0
+      split("", count)
+    }
     for (at = 1; at <= count["h"]; at++) {
       name = order["h", at]
       if (("b", name) in seen) {
-        if (held["b", name] != held["h", name] ||
+        if (held["b", name] != held["h", name] || held["b0", name] != held["h0", name] ||
           (astray && (pieces["b", name] > 1 || pieces["h", name] > 1))) {
           print file "\t" name
         }
@@ -1008,10 +1157,13 @@ stood_by() {
     split("", armed)
     split("", body)
     split("", text)
+    split("", lead)
     split("", cut)
     split("", short)
     split("", first)
     split("", veil)
+    split("", over)
+    split("", high)
     lines = 0
   }
   /^diff / {
@@ -1134,6 +1286,74 @@ shared() {
   awk 'NR == FNR { held[$0] = 1; next } $0 != "" && ($0 in held)' \
     <(printf '%s\n' "$2") <(printf '%s\n' "$1")
 }
+# The cases that only changed file: a name the head adds, each
+# time one file of the change holds it on the head's side alone,
+# in the words a file of the change holds it in on BASE's side
+# alone, as `stood_by texts` says both, one that left for each
+# that arrives. Such a test is moved, not added: it is said,
+# counted on the line a run ends on, and asked of no run, since
+# on main's code it passes as it always did. A name that arrives
+# anywhere in other words, or more often than it left, is a test
+# added, as before. So is a name the head adds oftener than it
+# arrives in its own words: one more test of that name, laid in
+# a file that held the name already and so tells nothing of it,
+# or in one read less surely, would ride the move unjudged.
+# A test that left a file and arrives in none,
+# under that name, or left more files than take it, is said and
+# counted too, and nothing more: a case that lost its attribute
+# as it moved is one. Until the
+# change after the one of 11 December 2026 that read a test under
+# a comment's line, a case moved to another file read as added
+# there, so a `refactor` commit that moved one was refused for a
+# test that proves nothing, and a test that left was said nowhere.
+moved_read=$(stood_by texts <<< "${shown}" | awk -F '\t' '
+  {
+    side[NR] = $2
+    name[NR] = $3
+    text[NR] = $4 "\t" $5
+    if ($2 == "-") {
+      left[$3, text[NR]]++
+      leaves[$3]++
+    } else {
+      arrives[$3]++
+    }
+  }
+  END {
+    for (at = 1; at <= NR; at++) {
+      if (side[at] != "+") continue
+      if (left[name[at], text[at]] > 0) {
+        left[name[at], text[at]]--
+        same[name[at]]++
+      } else if (name[at] in leaves) {
+        other[name[at]] = 1
+      }
+    }
+    for (one in same) if (!(one in other)) print "M\t" one "\t" same[one]
+    for (one in other) print "O\t" one
+    for (one in leaves) if (leaves[one] > arrives[one]) print "G\t" one
+  }
+')
+moved=$(awk -F '\t' '
+  NR == FNR { if ($0 != "") added[$0]++; next }
+  $1 == "M" && added[$2] <= $3 { print $2 }
+' <(printf '%s\n' "${found}") <(printf '%s\n' "${moved_read}") | sort -u)
+moved_other=$(awk -F '\t' '$1 == "O" { print $2 }' <<< "${moved_read}" | sort -u)
+gone=$(awk -F '\t' '$1 == "G" { print $2 }' <<< "${moved_read}" | sort -u)
+moved=$(shared "${moved}" "${names}")
+moved_said=""
+if [[ -n ${moved} ]]; then
+  while read -r name; do
+    echo "moved, the same words in another file: ${name}"
+  done <<< "${moved}"
+  moved_said=" Cases that only changed file: $(grep -c '' <<< "${moved}")."
+  names=$(lacked "${names}" "${moved}")
+fi
+if [[ -n ${gone} ]]; then
+  while read -r name; do
+    echo "left its file, and no file of the change takes it: ${name}"
+  done <<< "${gone}"
+  moved_said+=" Tests that left: $(grep -c '' <<< "${gone}")."
+fi
 # A file told with `?` for a name is one a test's end wasn't found
 # in, or an attribute's over one, over the whole range or in a
 # `test` commit of it: a test a
@@ -1233,7 +1453,7 @@ if [[ -z ${names} && -z ${reads} && -z ${stood_alone} ]]; then
     done
   stood_unbuilt
   echo "HEAD adds no test over BASE, so there's nothing to judge. ${lone_said}" \
-    "${stood_said}"
+    "${stood_said}${moved_said}"
   exit 0
 fi
 
@@ -1984,6 +2204,18 @@ if [[ -n ${pins} && -n ${stands} ]]; then
   printf '%s' "${stands}"
   pins=""
 fi
+# A pin is taken on its commit's word that it passed before. One
+# whose name left another file of the change in other words has no
+# such word to give: it may be that case, asked less of as it
+# moved, which no run here would tell from one that pins.
+unkept=$(shared "${pins}" "${moved_other}")
+if [[ -n ${unkept} ]]; then
+  echo "These leave one file and arrive in another file in other words:" \
+    "${unkept//$'\n'/ }. A commit that says it pins brings them, so nothing here" \
+    "shows what they asked before: move a case in its own words, and give a" \
+    "new one a name of its own."
+  exit 1
+fi
 declare -A pin=()
 while read -r name; do
   [[ -n ${name} ]] || continue
@@ -2063,7 +2295,7 @@ if ((reverted == 0)) && [[ -n ${pins} && ${pins} == "${names}" ]]; then
     echo "Nothing judged: no commit of BASE..HEAD is other than a \`test\` commit, and the" \
       "change, ${count} ${plural}, touches tests alone, so main's code here is HEAD's own tree," \
       "which the suite at HEAD builds and runs; it isn't built here a second time." \
-      "${lone_said} ${stood_said}"
+      "${lone_said} ${stood_said}${moved_said}"
     exit 0
   fi
   echo "Every commit of BASE..HEAD is a \`test\` commit, so main's code here is HEAD's own" \
@@ -2428,9 +2660,9 @@ if [[ -n ${stood_alone} ]]; then
       stood_ran="were asked of main's code, and none said one result."
   fi
   echo "HEAD adds no test over BASE, so none is judged red first: those that stood" \
-    "and a \`test\` commit changed ${stood_ran} ${lone_said} ${stood_said}"
+    "and a \`test\` commit changed ${stood_ran} ${lone_said} ${stood_said}${moved_said}"
   exit 0
 fi
 plural=pins
 ((held_pins != 1)) || plural=pin
-echo "${reds} red first, ${held_pins} ${plural} that passed before. ${lone_said} ${stood_said}"
+echo "${reds} red first, ${held_pins} ${plural} that passed before. ${lone_said} ${stood_said}${moved_said}"

@@ -1028,6 +1028,69 @@ wait "${op}" || bad=1
   grep -hE ' \.\.\. FAILED$|panicked at' "${out}/lib.out" "${out}/rest.out" "${out}/doc.out" |
     cut -c1-300 | sed -n '1,40p'
 } >> "${L}"
+# A case red-first says only changed file is asked of no run by it:
+# its own words are the same, and what stands over them where it
+# arrives isn't read there, as a module the build leaves out or a
+# file no `mod` names. So each is looked for where the tests ran: a
+# line of cargo's that says a test of that name passed. One that no
+# line says so is a red, the first forty named, and so is one cargo
+# ignored there, named apart: both of red-first's readings can miss
+# an `#[ignore]` laid over a case as it moves, and a case that ran
+# nowhere is one that stopped running, whatever was read. Until the
+# change after the one that said a case moved, an ignored case was
+# taken as one that ran, on the word that its kept words would have
+# it so, which nothing looked at. So a case that is ignored as it
+# stands moves in no head this passes: the tree held none on 11
+# December 2026. A test of the same name in
+# another module stands in for it; and a case built for another
+# system alone is said by no line here, so a head that moves one is
+# a red. Until the change after the one of 11 December 2026 that
+# read a test under a comment's line, red-first said no case moved.
+moved_said='^moved, the same words in another file: '
+moved_count=$(grep -c "${moved_said}" "${out}/red-first.out" 2>> "${L}")
+[[ ${moved_count} =~ ^[0-9]+$ ]] || moved_count=0
+if ((moved_count > 0)); then
+  moved_unrun=$(awk -v first="${out}/red-first.out" -v said="${moved_said}" '
+    FILENAME == first {
+      if (sub(said, "")) want[$0] = 1
+      next
+    }
+    /^test / && / \.\.\. ok$/ {
+      name = $2
+      sub(/^.*::/, "", name)
+      delete want[name]
+      next
+    }
+    /^test / && / \.\.\. ignored(, .*)?$/ {
+      name = $2
+      sub(/^.*::/, "", name)
+      quiet[name] = 1
+    }
+    END { for (name in want) print ((name in quiet) ? "I" : "U") "\t" name }
+  ' "${out}/red-first.out" "${out}/lib.out" "${out}/rest.out" | sort)
+  moved_quiet=$(awk -F '\t' '$1 == "I" { print $2 }' <<< "${moved_unrun}")
+  moved_unrun=$(awk -F '\t' '$1 == "U" { print $2 }' <<< "${moved_unrun}")
+  if [[ -n ${moved_unrun} ]]; then
+    unrun_count=$(grep -c . <<< "${moved_unrun}")
+    unrun_named=$(sed -n '1,40p' <<< "${moved_unrun}")
+    echo "MOVED IS RED: ${unrun_count} of the ${moved_count} cases that only changed file," \
+      "by red-first's word, passed in no test program where the tests ran:" \
+      "${unrun_named//$'\n'/ }" >> "${L}"
+    bad=1
+  fi
+  if [[ -n ${moved_quiet} ]]; then
+    quiet_count=$(grep -c . <<< "${moved_quiet}")
+    quiet_named=$(sed -n '1,40p' <<< "${moved_quiet}")
+    echo "MOVED IS RED: ${quiet_count} of the ${moved_count} cases that only changed file," \
+      "by red-first's word, were ignored where the tests ran and passed nowhere:" \
+      "${quiet_named//$'\n'/ }" >> "${L}"
+    bad=1
+  fi
+  if [[ -z ${moved_unrun}${moved_quiet} ]]; then
+    echo "moved: ${moved_count} cases only changed file, by red-first's word, and a test of" \
+      "each name passed where the tests ran" >> "${L}"
+  fi
+fi
 # The last step: every test program cargo lists said a result. Cargo
 # lists the library, the command and each file under tests/, asked
 # where the tests ran, since the tip may hold a program the head

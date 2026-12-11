@@ -430,7 +430,35 @@ Programs run beside the repository rather than built into the command:
   main back reads no names and says no count. That line, and the
   one a run that builds nothing ends on, then says how many tests
   that stood the head changed, a test both BASE and HEAD hold under
-  one name in one file whose lines differ. A run that ends 1 or 2
+  one name in one file whose lines differ. A case that only
+  changed file is no test added: a name one file of the change
+  loses and another gains in the same words, read from the first
+  attribute that stands straight over its test attribute to its
+  end, an attribute a `/* */` comment stands before on its line
+  among them and each as far as its own brackets run, a string's
+  or a comment's bracket ending none, with every blank out, and a
+  comma before
+  what closes a bracket out too, since rustfmt lays lines again
+  where the margin moves; what stands between two double quotes
+  on a line is kept as written, and a line that holds `//` keeps
+  its end, since what follows a comment on its line is the
+  comment's. It is said on a line of its own,
+  asked of no run and counted last on those lines, `Cases that
+  only changed file: N.`, where there is one. A name that arrives in
+  other words, or more often than it left, or that the head adds
+  oftener than it arrives in its own words, is a test added and is
+  judged as one; a pin whose name left another file in other words
+  is refused, since nothing shows what it asked before. A test
+  that left its file and arrives in none under its name, as one
+  cut whole or one that lost its attribute as it moved, is said
+  and counted there too, `Tests that left: N.`, and nothing is
+  refused for it. Not read: what stands over a case where it
+  arrives, as a module the build leaves out or a file no `mod`
+  names, which `writers-gate.sh` looks for where the tests ran;
+  a line that is no test's, as a helper beside the cases; and a
+  file whose tests are read less surely, which moves none, as one
+  that holds a byte a test's words are told with here, octal 034,
+  035 or 036. A run that ends 1 or 2
   says no count of them in its last line, nor does a head that only
   takes main back or an ask of what is read. Each is said on a line
   of its own above: one a `test` commit changed as failing, passing
@@ -454,8 +482,8 @@ Programs run beside the repository rather than built into the command:
   one that kills its test program takes the results of the tests
   added in it with it, and the run then ends 2, and one that never
   ends holds the run. Not said: a test changed only through a
-  helper it calls; one cut whole; one an attribute laid above its
-  test attribute switches off; one whose name a test the head adds
+  helper it calls; one cut whole; one an attribute laid over the
+  module it stands in switches off; one whose name a test the head adds
   has; and one a `test` commit changed that a later commit laid
   back as BASE held it. One a `test` commit changed and
   a later commit of another kind changed again is said as the
@@ -626,7 +654,24 @@ Programs run beside the repository rather than built into the command:
   where it names a program, red-first's word of why a head
   wasn't read as one that only takes main back, and each line of
   red-first's that says a name the plain reading alone has or a
-  file its reader lost its place in. It lays the head
+  file its reader lost its place in. Each case red-first says only
+  changed file is looked for where the tests ran: a line of cargo's
+  that says a test of that name passed. One with no
+  such line is a red, `MOVED IS RED`, the first forty named, so a
+  case moved under a module the build leaves out, or into a file
+  no `mod` names, doesn't land as moved. One cargo ignored there
+  is a red too, named apart: red-first's readings can miss an
+  `#[ignore]` laid over a case as it moves, so a case that ran
+  nowhere is taken as one that stopped running. A test of the
+  same name in another module stands in for it. A case built for
+  another system alone, and one ignored as it stands, can't be
+  moved by a head this run passes: the tree held no ignored test
+  on 11 December 2026. Known wrong: a case that didn't run on
+  BASE, under a module the build left out there or inside a
+  comment, and arrives running reads as moved and passes here;
+  until every test of the tip's tree is counted, a writer says
+  the count of tests listed at main and at the tip.
+  It lays the head
   in the checkout it stands in, so it refuses one standing on a
   branch at another commit. Run main's copy, as the gate is run;
   its opening comment says the rest.
@@ -661,3 +706,12 @@ Programs run beside the repository rather than built into the command:
   git's settings, the checks kept as passed, and `expect`; it sets
   aside what a shell holds of a repository, as `red-first-test.sh`
   does, so neither commits in a repository a hook named
+
+A landing line's "files past 800" is one count, said by this
+command in a checkout of the head until a script says it: each
+`.rs` file the tree holds whose `wc -l` is over 800.
+
+```sh
+git ls-tree -r --name-only HEAD | grep '\.rs$' |
+  xargs wc -l | awk '$2 != "total" && $1 > 800' | wc -l
+```
