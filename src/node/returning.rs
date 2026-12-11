@@ -193,12 +193,31 @@ impl Book {
 /// and the row each makes of its session, both by session.
 type Lines = (HashMap<String, Returning>, HashMap<String, Session>);
 
+/// The word a row made of a line says in its presence, where no
+/// presence's body lies: the hold whose line made it.
+const KEPT: &str = "kept";
+
+/// Whether `session` is a row this node made of a kept line
+/// ([`row_of`]) and of no presence: its presence says the hold
+/// whose line made it and names no session. No presence makes
+/// such a row: one that names the machine reading it is listed
+/// with an empty presence, and any other with its body, which
+/// names its session whatever else it says.
+///
+/// What it gives: a reader that knows a record naming its reader
+/// by a presence that names no session doesn't take for one a
+/// session this node keeps a line to begin again.
+pub(in crate::node) fn made_of_a_line(session: &Session) -> bool {
+    session.presence.get("session").is_none() && session.presence.get(KEPT).is_some()
+}
+
 /// The row made of `line`, one an earlier boot left on `machine`,
 /// for its session where no presence here makes one: ended, held by
 /// nothing, with the address and the quest the line kept and no
 /// title, which a line doesn't keep. Its `at` is when the hold was
 /// found ended, or else when it began, since no presence says a
-/// later time; its presence is empty, as no file lies behind it.
+/// later time; its presence says the hold whose line made it
+/// ([`KEPT`]) and nothing else, as no file lies behind it.
 fn row_of(line: &Line, machine: &str) -> Session {
     Session {
         id: line.session.clone(),
@@ -232,7 +251,7 @@ fn row_of(line: &Line, machine: &str) -> Session {
         conversation: None,
         twice: Vec::new(),
         at: line.ended.clone().unwrap_or_else(|| line.since.clone()),
-        presence: Arc::new(serde_json::json!({})),
+        presence: Arc::new(serde_json::json!({ KEPT: line.id })),
     }
 }
 

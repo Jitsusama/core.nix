@@ -13,6 +13,9 @@
 //! line.
 
 use super::begins_again::{begun, booted, left_by_a_boot};
+use super::carried::carried;
+use super::lost_asked::{gone_from_tern, handed_nothing, terns_end};
+use super::told_lost::{booked, looks_in, runs_here, told_lost};
 use super::*;
 
 /// Lays in `dir` the line an earlier boot left of the hold `id`,
@@ -90,8 +93,8 @@ async fn a_session_a_boot_ended_with_no_presence_here_has_a_row_that_says_it_wai
     );
     assert_eq!(
         (&made["quest"], &made["presence"]),
-        (&json!("QEST-20261115-HARBOR"), &json!({})),
-        "on the quest the line kept, with no presence behind it: {made}"
+        (&json!("QEST-20261115-HARBOR"), &json!({"kept": "w1"})),
+        "on the quest the line kept, its presence the line's hold alone: {made}"
     );
     let says = &made["returning"];
     assert!(
@@ -125,7 +128,7 @@ async fn a_row_made_of_a_line_gives_way_to_its_sessions_presence() {
     let (given, _let_go) = begun(dir.path(), 1).await;
     let asked = returns(&skiff, "s-back", "asked").await;
     assert!(
-        asked["held"].is_null() && asked["presence"] == json!({}),
+        asked["held"].is_null() && asked["presence"] == json!({"kept": "a1"}),
         "asked, and still made of its line: {asked}"
     );
     let new = given_after(&given[0], "--id").to_owned();
@@ -170,4 +173,63 @@ async fn a_row_made_of_a_line_goes_with_its_line() {
     })
     .await
     .unwrap_or_else(|_| panic!("its row goes with its line: {}", row(&skiff, "s-gone")));
+}
+
+// A reading of the lost-lane look against that row (11 December
+// 2026): the row was made with an empty presence, and an empty
+// presence is how that look knows a record under this machine's
+// name that names this machine, which is no session standing and
+// keeps every other machine's word of its id out. So the row of a
+// session waiting to be begun again read as such a record: a going
+// of the same id from another machine was asked of that machine's
+// node and marked as shut out, and known anew when the row went.
+// The row says the hold whose line made it, and is read as a
+// session of this machine's, as a presence a boot left is: its
+// machine's node is asked nothing, and nobody is told.
+#[tokio::test]
+async fn a_row_made_of_a_line_is_a_session_of_its_machine_to_a_look_for_lost_lanes() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "k1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    gone_from_tern(&store, ("s-waits", "WAIT01"), "k1");
+    kept_before(dir.path(), "w1", ("s-waits", "WAIT01"));
+    let first = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(48);
+    let kept = json!({"first": first.to_string()});
+    fs::write(
+        dir.path().join("lost-asked-work.jsonl"),
+        format!("{kept}\n"),
+    )
+    .expect("kept");
+    let processes = Processes::Folder("/nowhere/proc".into()).unattended();
+    let mut skiff = holding_skiff(dir.path(), store.clone(), None, processes);
+    skiff.held = dir.path().join("held");
+    skiff.carries = dir.path().join("carries.jsonl");
+    let (mut lines, _writing) = carried(&skiff, &terns_end()).await;
+    looks_in(&skiff, 0);
+
+    let made = row(&skiff, "s-waits");
+    assert_eq!(
+        made["returning"]["state"],
+        json!("waits"),
+        "its row is made of the line and says it waits: {made}"
+    );
+    assert!(
+        handed_nothing(&mut lines).await,
+        "tern's node is asked nothing of a session this node keeps a line to begin again"
+    );
+    assert_eq!(
+        made["presence"],
+        json!({"kept": "w1"}),
+        "the row says the hold whose line made it, and no session's word: {made}"
+    );
+    looks_in(&skiff, 12);
+    let told = told_lost(&store);
+    assert!(told.is_empty(), "and nobody is told it is lost: {told:?}");
+    let shut = "keeps any other machine's word of it out";
+    let said = crate::lines::said();
+    assert!(
+        !said.iter().any(|line| line.contains(shut)),
+        "nor does the log say a presence keeps words of it out: {said:?}"
+    );
 }
