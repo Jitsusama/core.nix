@@ -1059,7 +1059,8 @@ impl<Out: Write> Window<Out> {
         let (Some(menu), Mode::Command(typed)) = (self.modes.suggested(), &self.modes.mode) else {
             return;
         };
-        let finishing = typed.get(menu.from..).unwrap_or_default();
+        let finishing = typed.get(menu.from..self.modes.caret());
+        let finishing = finishing.unwrap_or_default();
         let wide = u16::try_from(width(finishing)).unwrap_or(u16::MAX);
         menu::draw(frame, under, caret.saturating_sub(wide), &menu, &self.theme);
     }
@@ -6667,6 +6668,23 @@ mod tests {
             (Some((nth, name)), many),
             "the row chosen over :{written}"
         );
+    }
+
+    #[test]
+    fn the_menu_stands_over_the_word_at_the_caret_whatever_is_typed_after_it() {
+        let mut opened = among_lanes();
+        opened.type_in(":bu x");
+        opened.press(KeyCode::Left, KeyModifiers::NONE);
+        opened.press(KeyCode::Left, KeyModifiers::NONE);
+        // Tab finishes the word the caret stands after, and its
+        // rows stand over that word as they do at a line's end.
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        let frame = opened.window.frame();
+        assert_eq!(frame.row_text(14), ":buffer x");
+        let caret = frame.caret.expect("a caret");
+        assert_eq!((caret.column, caret.row), (7, 14), "not after the word");
+        let over = ["  buffer   opens", "  buffers  lists"];
+        assert_eq!(opened.rows()[10..12], over, "not over the word");
     }
 
     #[test]

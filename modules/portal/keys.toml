@@ -1963,10 +1963,11 @@ group = "commands/caret"
 
 # The menu his editor's command line has: what could finish the line,
 # a command's name or after `:b` a cell, each written on the line in
-# its turn. Where nothing could finish the line the keys do nothing,
-# and on an empty line all but Tab and Shift+Tab do nothing: there his
-# editor's Ctrl+N and Ctrl+P recall what he typed before, which this
-# line doesn't keep. Up and Down recall there too, and aren't listed.
+# its turn. What's finished is the word the caret stands after, and
+# what follows the caret stays. Where nothing could finish the line
+# the keys do nothing, and on an empty line Ctrl+N and Ctrl+P go
+# through the lines he ran before, as his editor's do. Up and Down
+# recall those that begin as the line does up to the caret.
 [[key]]
 chord = "Tab"
 does = "Write the next thing that could finish the line"
