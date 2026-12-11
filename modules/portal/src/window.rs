@@ -4709,6 +4709,56 @@ mod tests {
     }
 
     #[test]
+    fn a_buffer_follows_its_session_to_the_address_the_node_holds_it_under_now() {
+        let mut opened = among_turns();
+        buffered(&mut opened, &["MIRROR", "NEARBY"]);
+        let hears = |opened: &mut Opened, said: Value| {
+            opened
+                .window
+                .hear(Told::Node(Heard::Answer(said)))
+                .expect("it hears");
+        };
+        // The lanes' session as the node holds it under another
+        // address: a cell goes by its session's letters until its
+        // quest names it, and is one cell to him all the while.
+        let under = |address: &str| {
+            let mut lanes = turned(address, "lanes Are Woven", "quiet", 31);
+            lanes["id"] = json!("NEARBY");
+            lanes
+        };
+        // The node lets the old address go and holds the session
+        // under a new one: the buffer is that one, under its number,
+        // and the cell before the one shown still.
+        hears(&mut opened, json!({"gone": ["cell:NEARBY"]}));
+        hears(&mut opened, json!({"changed": [under("LANES2")]}));
+        runs(&mut opened, "ls");
+        let row = row_of(&opened, "lanes Are Woven");
+        assert!(row.contains("3 #h lanes Are Woven"), "{row:?} isn't it");
+        assert!(row.ends_with("LANES2"), "{row:?} is at the old address");
+        assert!(!row.contains("gone"), "{row:?} is said gone");
+        // Its number opens it where it is now, the list left.
+        runs(&mut opened, "b 3");
+        let asked = opened.asked();
+        assert_eq!(asked.last().map(String::as_str), Some("join LANES2"));
+        opened.hears_joined("LANES2", "echo at LANES2; sleep 30");
+        opened.until("at LANES2");
+        shows_in_normal(&opened, "LANES2");
+        // Named anew while it is the cell shown, the node holding
+        // both for a moment: the window is on the same cell under
+        // its new address once the old is let go, and joins nothing
+        // again, the join it has being the session's.
+        hears(&mut opened, json!({"changed": [under("WOVEN3")]}));
+        assert_eq!(opened.window.cell.address, "LANES2", "it moved early");
+        hears(&mut opened, json!({"gone": ["cell:LANES2"]}));
+        assert_eq!(opened.window.cell.address, "WOVEN3");
+        assert_eq!(opened.window.buffers.number("WOVEN3"), Some(3));
+        assert_eq!(opened.window.buffers.number("LANES2"), None);
+        let joins = |ask: &String| ask.starts_with("join");
+        assert!(!opened.asked().iter().any(joins), "it was joined again");
+        shows_in_normal(&opened, "WOVEN3");
+    }
+
+    #[test]
     fn a_buffer_asked_for_before_its_cell_is_up_opens_once_the_node_holds_it() {
         let mut opened = among_turns();
         buffered(&mut opened, &["MIRROR", "NEARBY"]);
@@ -4972,6 +5022,9 @@ mod tests {
             &[says("ROOMS1", "Rooms Link to Rooms", "moving")],
         );
         assert_eq!(opened.asked(), [""; 0], "another cell came");
+        // The node's cells moved and none is of that address: the
+        // session that holds the start is asked after as well, once.
+        assert_eq!(sprouts_asked(&opened), ["find fc4a5671"]);
         node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "quiet")]);
         asked_for_and_shown(&mut opened, "NEARBY");
         assert_eq!(sprouts_asked(&opened), [""; 0], "an address names it");
@@ -4981,6 +5034,35 @@ mod tests {
         asked_for_and_shown(&mut opened, "GATE01");
         node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "moving")]);
         assert_eq!(opened.asked(), [""; 0], "it was opened again");
+    }
+
+    #[test]
+    fn a_sprout_whose_address_names_no_cell_is_found_by_the_session_that_holds_it() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        runs(&mut opened, "sprout mend it");
+        sprouts_asked(&opened);
+        // The node said an address: nothing more is asked of it until
+        // its cells move with no cell of that address among them.
+        hears_sprouted(&mut opened, Ok(started(Some("ELSEWHERE"))));
+        assert_eq!(sprouts_asked(&opened), [""; 0], "asked with nothing moved");
+        node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "quiet")]);
+        assert_eq!(sprouts_asked(&opened), ["find fc4a5671"]);
+        assert_eq!(opened.asked(), [""; 0], "a cell was opened");
+        // A session no cell here is yet holds it: the node is asked
+        // no more as its cells move, and that session's cell is the
+        // one once it's here, whatever address the node had said.
+        let holder = Some("LATER1".to_owned());
+        let heard = Told::Reach(Answered::Held(started(Some("ELSEWHERE")), holder));
+        opened.window.hear(heard).expect("it hears");
+        node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "moving")]);
+        assert_eq!(sprouts_asked(&opened), [""; 0], "asked, its session known");
+        assert_eq!(opened.asked(), [""; 0], "a cell was opened");
+        node_says(&mut opened, &[says("LATER1", "Mend It", "quiet")]);
+        asked_for_and_shown(&mut opened, "LATER1");
+        node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "quiet")]);
+        assert_eq!(sprouts_asked(&opened), [""; 0], "it was looked for still");
     }
 
     #[test]

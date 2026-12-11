@@ -41,6 +41,7 @@ use crate::verbs;
 
 mod command;
 mod ending;
+mod history;
 mod jumping;
 mod lettered;
 mod registered;
@@ -562,6 +563,9 @@ pub struct Modes {
     /// What the menu's keys are going through on the command line,
     /// from the first of them pressed until any other key.
     completing: Option<command::Completing>,
+    /// The lines he ran on the command line, which its keys go
+    /// back through (modes/history.rs).
+    history: history::History,
     /// The kind of selection standing on the cell's screen, while
     /// one does.
     selects: Option<Span>,
@@ -603,6 +607,7 @@ impl Default for Modes {
             letter: None,
             over: None,
             completing: None,
+            history: history::History::default(),
             selects: None,
             rows: false,
             flash: None,
