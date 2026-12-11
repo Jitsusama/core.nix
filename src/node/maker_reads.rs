@@ -37,10 +37,11 @@
 //! unit of a source is shut no ask of it stands to fail, so an end
 //! that started again, and may judge this room's fences anew, is
 //! known by its link alone. And each one a cell here is refused is
-//! asked of again ten minutes after that end last said it is shut,
+//! asked of again ten to fifteen minutes after that end last said it
+//! is shut, drawn once a word so rooms it refused together ask apart,
 //! since its table, or its judgement of this room's fences, may move
 //! without its starting again: said shut once more, it is asked of
-//! again ten minutes on; answered without that word, at the fence
+//! again as long on, drawn anew; answered without that word, at the fence
 //! it was shut at or stricter, it is let go, and each cell refused
 //! it senses it once more
 //! ([`super::sensing::Sensing::opened_by_maker`]).
@@ -374,7 +375,7 @@ fn waited(failed: u32) -> Duration {
 
 /// `seed` with each bit stirred into the rest, by the last step of
 /// the 32-bit Murmur hash, beside this process's number.
-fn mixed(seed: u32) -> u32 {
+pub(super) fn mixed(seed: u32) -> u32 {
     let mut mixed = seed ^ std::process::id();
     mixed ^= mixed >> 16;
     mixed = mixed.wrapping_mul(0x85eb_ca6b);

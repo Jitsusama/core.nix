@@ -103,6 +103,7 @@ mod rousing;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -170,11 +171,16 @@ pub(super) const LONGEST_WHY: usize = 200;
 const SHUT_BY_MAKER_MOST: usize = crate::link::SENSES_MOST;
 
 /// How long after the machine that made a room last said a unit is
-/// shut that it is asked of the unit again while a cell here is
-/// refused it ([`Sensing::asked_again`]): its table, or its judgement
-/// of this room's fences, may have moved since without its starting
-/// again, as when its own fences were at fault for a time.
+/// shut, at the soonest, that it is asked of the unit again while a
+/// cell here is refused it ([`Sensing::asked_again`]): its table, or
+/// its judgement of this room's fences, may have moved since without
+/// its starting again, as when its own fences were at fault for a
+/// time.
 pub(super) const SHUT_ASKED_AGAIN: Duration = Duration::from_secs(10 * 60);
+
+/// How much longer than [`SHUT_ASKED_AGAIN`] it may be, drawn at each
+/// word ([`shut_due`]).
+const SHUT_DRAWN_OVER: Duration = Duration::from_secs(5 * 60);
 
 /// A unit the machine that made a room says is shut to the cells
 /// there held as strictly as `fence` ([`Sensing::shut_by_maker`]).
@@ -183,8 +189,24 @@ struct Shut {
     fence: Kind,
     /// The machine that said so.
     maker: String,
-    /// When it last said so.
-    said: tokio::time::Instant,
+    /// When it is asked of again, drawn as it last said so.
+    due: tokio::time::Instant,
+}
+
+/// When units the machine that made a room says now are shut are
+/// asked of again: [`SHUT_ASKED_AGAIN`] on and up to
+/// [`SHUT_DRAWN_OVER`] more, drawn evenly once a word, as every retry
+/// toward a room draws its waits, so rooms it refused in one instant,
+/// as when it started again, ask of it apart. A count beside the
+/// clock's nanoseconds keeps two draws in one tick apart.
+fn shut_due(said: tokio::time::Instant) -> tokio::time::Instant {
+    static DRAWN: AtomicU32 = AtomicU32::new(0);
+    let nanos = jiff::Timestamp::now().subsec_nanosecond().unsigned_abs();
+    let nth = DRAWN
+        .fetch_add(1, Ordering::Relaxed)
+        .wrapping_mul(0x9e37_79b9);
+    let drawn = super::maker_reads::mixed(nanos ^ nth) % 1000;
+    said + SHUT_ASKED_AGAIN + SHUT_DRAWN_OVER * drawn / 1000
 }
 
 /// Why a gathering stopped where the store's reading of the presences
@@ -987,8 +1009,8 @@ impl Sensing {
     /// after asks of it failed or a new link reaches it
     /// ([`Self::let_go_of_maker`]), or answers an ask of it without
     /// saying so ([`Self::opened_by_maker`]), as it is asked
-    /// [`SHUT_ASKED_AGAIN`] after it last said so; one said again is
-    /// kept as said now. At most
+    /// [`SHUT_ASKED_AGAIN`] or a little longer after it last said so
+    /// ([`shut_due`]); one said again is kept as said now. At most
     /// [`SHUT_BY_MAKER_MOST`] are, and one past them is asked of again
     /// as cells sense it. What the tray held of one newly kept is let
     /// go of ([`Tray::let_go_of_shut`]): it is no newer than the word.
@@ -1002,7 +1024,7 @@ impl Sensing {
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         let (mut moved, mut again, mut newly) = (false, false, Vec::new());
-        let said = tokio::time::Instant::now();
+        let due = shut_due(tokio::time::Instant::now());
         for unit in shut {
             let Some(&fence) = fences.get(unit) else {
                 continue;
@@ -1011,13 +1033,13 @@ impl Sensing {
             let maker = maker.to_owned();
             match kept.get_mut(unit) {
                 Some(held) if held.fence <= fence => {
-                    held.said = said;
+                    held.due = due;
                     again = true;
                     continue;
                 }
-                Some(held) => *held = Shut { fence, maker, said },
+                Some(held) => *held = Shut { fence, maker, due },
                 None if room => {
-                    kept.insert(unit.clone(), Shut { fence, maker, said });
+                    kept.insert(unit.clone(), Shut { fence, maker, due });
                 }
                 None => continue,
             }
@@ -1115,15 +1137,13 @@ impl Sensing {
     /// Each unit a cell here was refused at the last gathering as the
     /// machine that made this room said it is shut
     /// ([`Self::refused_by_maker`]), where it last said so
-    /// [`SHUT_ASKED_AGAIN`] or longer ago, with the strictest fence of
+    /// [`SHUT_ASKED_AGAIN`] or longer ago, as drawn then
+    /// ([`shut_due`]), with the strictest fence of
     /// the cells refused it: that machine is asked of each again, so
     /// one it opens since is told ([`Self::opened_by_maker`]). Its
     /// cells stay refused till then, so none is told twice.
     pub(super) fn asked_again(&self) -> Vec<(Unit, Kind)> {
-        let due = tokio::time::Instant::now().checked_sub(SHUT_ASKED_AGAIN);
-        let Some(due) = due else {
-            return Vec::new();
-        };
+        let now = tokio::time::Instant::now();
         let refused = (self.refused_last)
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -1133,7 +1153,7 @@ impl Sensing {
             .unwrap_or_else(PoisonError::into_inner);
         refused
             .into_iter()
-            .filter(|(unit, _)| kept.get(unit).is_some_and(|held| held.said <= due))
+            .filter(|(unit, _)| kept.get(unit).is_some_and(|held| held.due <= now))
             .filter_map(|(unit, fence)| Some((Unit::parse(&unit).ok()?, fence)))
             .collect()
     }
@@ -1155,7 +1175,7 @@ impl Sensing {
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         kept.values()
-            .map(|held| held.said + SHUT_ASKED_AGAIN)
+            .map(|held| held.due)
             .filter(|due| *due > now)
             .min()
     }
