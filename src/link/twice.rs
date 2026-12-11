@@ -26,11 +26,13 @@
 //! session not held here, is counted too where it says its session
 //! lives, and the node's record leaves it out.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::time::Duration;
 
 use serde_json::Value;
 use tokio::sync::watch;
+
+use crate::store::Reading;
 
 /// The most sessions one link's word of those it holds twice keeps:
 /// those past them, least first, are counted and not kept, so a far
@@ -160,6 +162,68 @@ impl Refused {
             .filter(|(session, since)| past(since) && unkept.get(*session).is_some_and(lives))
             .map(|(session, _)| session.clone())
             .collect()
+    }
+}
+
+/// The sessions this machine's own word says ended
+/// ([`super::says_ended`]), as the reading a link last gathered them
+/// from has them. Such a word holds its id here for as long as its
+/// writer runs, and no session, so another machine's living word of
+/// it, which the store refuses, is of a session that lives in one
+/// place at most: no session held twice.
+#[derive(Default)]
+pub(super) struct Ended {
+    /// The store's count of presence's moves
+    /// ([`crate::store::Store::presence_moved`]) as they were last
+    /// read for.
+    at: Option<u64>,
+    /// Each id every word of this machine's that claims it says ended.
+    ids: HashSet<String>,
+}
+
+impl Ended {
+    /// Whether they were read for already with presence moved as far
+    /// as `moved`: nothing a reading says of them changes until it
+    /// moves again.
+    pub(super) fn read_at(&self, moved: u64) -> bool {
+        self.at == Some(moved)
+    }
+
+    /// Gathers them from `reading`, made with presence moved as far as
+    /// `moved`, or from none where presence couldn't be read. Two
+    /// files may claim one id, and the store refuses a far word by
+    /// the one that stands, so an id any word of this machine's
+    /// claims without saying it ended is none of them. A reading that
+    /// came up short, or left a file out, says nothing of the
+    /// sessions it lacks: what was gathered before stands, less each
+    /// id a word it does hold claims without saying it ended, so one
+    /// that comes to stand here again is hidden by no reading that
+    /// shows it. None is read again until presence moves.
+    pub(super) fn read(&mut self, reading: Option<&Reading>, moved: u64) {
+        self.at = Some(moved);
+        let Some(reading) = reading else {
+            return;
+        };
+        let own = || (reading.presences.iter()).filter(|presence| presence.elsewhere.is_none());
+        let stands: HashSet<&str> = own()
+            .filter(|presence| !super::says_ended(&presence.body))
+            .map(|presence| presence.session.as_str())
+            .collect();
+        if !reading.whole || reading.left_out {
+            self.ids.retain(|id| !stands.contains(id.as_str()));
+            return;
+        }
+        self.ids = own()
+            .filter(|presence| super::says_ended(&presence.body))
+            .map(|presence| presence.session.as_str())
+            .filter(|session| !stands.contains(session))
+            .map(str::to_owned)
+            .collect();
+    }
+
+    /// Whether `session` is one of them.
+    pub(super) fn holds(&self, session: &str) -> bool {
+        self.ids.contains(session)
     }
 }
 

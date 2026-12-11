@@ -106,13 +106,14 @@ That holds of two files judged here alone: a session parked here this
 boot stands over a far machine's living word of it too, and the word
 is only refused. Where a link has held such a word 45 seconds, and it
 says the session lives there (neither parked nor ended), the session
-is held twice. 45 seconds is longer than the carries measured so far
-took on their way, and no bound on one: a large tree's carry may take
-longer, so nothing that acts on `twice` may lean on it as one. Each
-link says those it holds so to this machine's node, the 64 least and
-a count of the rest; one another machine dialled says them on the line
-that carries its node's asks, and a node that refuses that line hears
-none.
+is held twice, unless this machine's own word of it says it ended,
+which holds its id here and no session. 45 seconds is longer than the
+carries measured so far took on their way, and no bound on one: a
+large tree's carry may take longer, so nothing that acts on `twice`
+may lean on it as one. Each link says those it holds so to this
+machine's node, the 64 least and a count of the rest; one another
+machine dialled says them on the line that carries its node's asks,
+and a node that refuses that line hears none.
 A machine's links are read as one, and what a link said goes with it.
 The node's record of the session names those machines, least first,
 as `twice`, only where the session is held here, and nothing acts on
