@@ -2149,8 +2149,8 @@ QtObject {
         // on a fresh frame where none listened, and ended at its frame or the shut;
         // the rest is worked out for a slow one alone, its thread's clocks first.
         const source = Beside.viewed(Qt.resolvedUrl("launcher-view.txt"));
-        const wired = ["const framing = drawerFraming(); afterFrame((begun, frame, heard) => {"
-                + " const ran = root.drawerFramed(framing);",
+        const wired = ["const framing = drawerFraming(); afterFrame((begun, frame, heard,"
+                + " carried) => { const ran = root.drawerFramed(framing);",
             "const took = Math.round(now - began); const slow = DrawerSaid.past(took, () =>"
                 + " root.drawerSlow( { frame, begun, heard, made, now }, ran, framing.clocks));"
                 + " const waiting = Math.round(begun - made);",
