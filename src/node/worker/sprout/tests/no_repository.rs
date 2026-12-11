@@ -11,7 +11,7 @@
 
 use std::os::unix::fs::PermissionsExt as _;
 
-use super::beside::{a_room, sprouts};
+use super::beside::{a_room, skiff_beside_rooms, sprouts};
 use super::*;
 
 /// What a lane asked for by `folder`, and nothing else beside its
@@ -88,5 +88,66 @@ async fn where_sessions_run_as_another_account_it_begins_in_that_accounts_home()
         fs::read_dir(&home).expect("read").count(),
         0,
         "and nothing is made there"
+    );
+}
+
+// The word asks for no repository only where nothing in the tree is
+// so named: a folder `none` within its hold's tree is meant before
+// it, as it was before the word meant anything.
+#[tokio::test]
+async fn a_folder_named_none_in_its_holds_tree_is_meant_before_the_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, _, _) = a_room(dir.path(), "skiff");
+    let named = dir.path().join("none");
+    fs::create_dir(&named).expect("a folder of that name");
+    let named = fs::canonicalize(&named).expect("it is there");
+    match sprouts_in(&room, "none").await {
+        Ok(started) => assert_eq!(started.folder, named, "in the folder so named"),
+        Err(why) => panic!("a folder named none in its tree is begun in: {why}"),
+    }
+    assert!(
+        fs::symlink_metadata(dir.path().join("worker/.local")).is_err(),
+        "and no folder of its own is made"
+    );
+}
+
+// Only the bare word asks: a path that ends in it names a folder,
+// refused where the tree hasn't it, with nothing begun.
+#[tokio::test]
+async fn a_path_ending_in_the_word_names_a_folder_still() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given, _) = a_room(dir.path(), "skiff");
+    fs::create_dir(dir.path().join("below")).expect("a folder in its tree");
+    for folder in ["./none", "below/none"] {
+        match sprouts_in(&room, folder).await {
+            Err(why) => assert!(
+                why.contains("none isn't there") && why.ends_with("sprouts nothing there"),
+                "{folder} is a folder its tree hasn't: {why}"
+            ),
+            Ok(started) => panic!("{folder} names a folder it hasn't: {started:?}"),
+        }
+    }
+    assert!(!given.exists(), "and nothing was started");
+}
+
+// On a room beside, the asker's tree isn't there and a lane begins in
+// a tree cut for a zone, so the word is a folder still: refused as
+// any folder named with a room, before that room is asked anything.
+#[tokio::test]
+async fn on_a_room_beside_the_word_is_a_folder_and_refused_as_one() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, _, _) = skiff_beside_rooms(dir.path());
+    let tern = room.asks.starting_as("tern", "7e7e7e7e");
+    let asked = json!({"words": ["plan the trip"], "on": "tern", "folder": "none"});
+    match sprouts(&room, asked).await {
+        Err(why) => assert!(
+            why.contains("a sprout on tern names no folder"),
+            "a folder named with a room is refused: {why}"
+        ),
+        Ok(started) => panic!("the word names no zone a room cuts: {started:?}"),
+    }
+    assert!(
+        tern.lock().expect("what tern was asked").is_empty(),
+        "and tern is asked nothing"
     );
 }
