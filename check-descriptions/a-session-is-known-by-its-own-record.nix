@@ -36,8 +36,10 @@
   cell, where the line naming its cell is no running portal's, in a terminal that holds no
   portal and with no window holding the keys; and an answer he didn't wait for, a want its
   harness marks so, makes its own softer sound in the bell's place, held as the bell is while
-  he's marked away and said apart in the journal, a want marked anything else, or an ask
-  for his yes marked so, ringing as an ask does; and the window with the keys shows a session
+  he's marked away, silent while notices are held and said apart in the journal, a want
+  marked anything else, an ask for his yes marked so, or a mark its presence says of another
+  moment than the want that rang, ringing as an ask does; and the window with the keys shows
+  a session
   where it is that session's own,
   or a portal's whose file says it shows that session's cell now, the file found by the
   address the launcher opened the portal on or by the pid of a kitty of his own, its line

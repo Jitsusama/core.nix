@@ -10,7 +10,7 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const GIB: u64 = 1 << 30;
 const MIB: u64 = 1 << 20;
@@ -351,12 +351,10 @@ fn a_commit_that_hangs_is_given_up_on_for_the_fallback() {
         "{}",
         started.said(Duration::from_secs(2))
     );
-    finished.recv_timeout(Duration::from_secs(5)).unwrap();
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while stuck.load(Ordering::SeqCst) && Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    assert!(!stuck.load(Ordering::SeqCst), "the hung commit came back");
+    crate::waiting::heard("the hung commit's end", &finished);
+    crate::waiting::until("the hung commit to have come back", || {
+        !stuck.load(Ordering::SeqCst)
+    });
 }
 
 #[test]

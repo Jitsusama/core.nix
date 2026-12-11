@@ -373,7 +373,7 @@ def listed(fields: object, *, needing: bool) -> list[dict[str, object]]:
     """Give the node's sessions cut to `fields`: lines, holds, states, or their waits."""
     if fields == ["presence.strip", "events"]:
         return lines()
-    if fields == ["state", "machine", "at", "presence.unreachableSince"]:
+    if fields == ["state", "machine", "at", "presence.unreachableSince", "returning"]:
         return states()
     return holds() if fields == ["held", "machine"] else waits(needing=needing)
 

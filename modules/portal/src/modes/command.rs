@@ -430,8 +430,11 @@ impl Modes {
         // types one: held with more it's a key the line doesn't list.
         let typing = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         match key.code {
-            KeyCode::Esc => self.mode = self.ended(),
-            KeyCode::Char('c') if control => self.mode = self.ended(),
+            // A line left is kept as one run is, as his editor keeps it.
+            code if code == KeyCode::Esc || (control && code == KeyCode::Char('c')) => {
+                self.history.ran(typed);
+                self.mode = self.ended();
+            }
             // Ctrl+E puts the menu away: the line is as he typed it.
             KeyCode::Char('e') if control => {
                 if let Some(chosen) = chosen {
@@ -448,7 +451,7 @@ impl Modes {
             }
             KeyCode::Enter => {
                 let line = std::mem::take(typed);
-                self.history.keep(line.trim());
+                self.history.ran(&line);
                 return self.commanded(line.trim(), now);
             }
             KeyCode::Char(letter) if typing => typed.push(letter),

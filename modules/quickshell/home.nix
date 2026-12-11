@@ -1117,9 +1117,11 @@ in
   options.jitsusama.quickshell.sounds.answered = lib.mkOption {
     type = lib.types.nullOr lib.types.path;
     default =
-      config.jitsusama.pi.chime.answer
-        or "${pkgs.sound-theme-freedesktop}/share/sounds/freedesktop/stereo/message-new-instant.oga";
-    defaultText = lib.literalExpression ''config.jitsusama.pi.chime.answer, or "''${pkgs.sound-theme-freedesktop}/share/sounds/freedesktop/stereo/message-new-instant.oga" without pi'';
+      if config.jitsusama.quickshell.sounds.wants == null then
+        null
+      else
+        config.jitsusama.pi.chime.answer or config.jitsusama.quickshell.sounds.wants;
+    defaultText = lib.literalExpression "null where sounds.wants is null; else config.jitsusama.pi.chime.answer, or sounds.wants without pi";
     description = ''
       The sound the shell makes, in the want bell's place, for an answer
       Joel didn't wait for: a pi session's reply to a line he wrote that
@@ -1129,7 +1131,11 @@ in
       sense, and a slightly different one"): where the machine has pi,
       pi's low bell struck once and quieter (modules/pi/chime.nix). Held
       as the bell is, while notices are held or he's marked away, and
-      never made for one he's looking at. Null makes none.
+      never made for one he's looking at. A machine that sets the bell
+      to null gets none here either, unless it sets one, having asked
+      for no sound from a session; and one without pi, where nothing
+      marks an answer, gets the bell itself rather than a sound of the
+      theme's that nothing has measured. Null makes none.
     '';
   };
 
