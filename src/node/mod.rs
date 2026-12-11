@@ -4744,10 +4744,14 @@ struct Keeping {
 /// Tells `to_dial` of each machine `book` says this node made before it
 /// started and hasn't let go, so it links each, as it would one it made
 /// now. Nothing ever finds one of these unwanted, so it is let go at its
-/// time or once its work hands over. One whose time passed while the node
-/// was down was ended by its provider, so it is booked as let go and
-/// leaves the realm's machines, its name its way's no more
-/// ([`forget_kept`]). Its provider is the one of `providers`
+/// time or once its work hands over. One whose time is up as the book
+/// is read is taken as ended by its provider, which is asked nothing:
+/// it is let go for [`TIME_UP_AS_FOUND`], which the book keeps where
+/// it can be written, and leaves the realm's machines, its name its
+/// way's no more ([`forget_kept`]). One under the name of the machine
+/// that keeps copies is never linked, and where its time is up is
+/// let go in the book alone, for that why too
+/// ([`stands_as_copies`]). A make's provider is the one of `providers`
 /// named the same, or else the same program built again into the Nix
 /// store, as an upgrade moves its path; one whose provider the node no
 /// longer asks is left to end at its time, since the node runs only the
@@ -4784,7 +4788,7 @@ fn redial_standing(
             continue;
         }
         if made.until <= now {
-            let why = "its time was up while its node was down";
+            let why = TIME_UP_AS_FOUND;
             said!("{} was let go: {why}", made.machine);
             store::left(store, &made.machine, now);
             forget_kept(store, &made);
@@ -5512,6 +5516,20 @@ fn let_go_ended(
     gone
 }
 
+/// The why a start gives of a make the book held from before it
+/// whose time is up as the start reads the book: said by
+/// [`redial_standing`] as it lets the make go and by
+/// [`stands_as_copies`], and kept by the book where that start's
+/// write lands. It says what the start read, the book's `until`
+/// against this machine's clock, and no more. How the make came to
+/// stand in the book past its time it doesn't say. Among the ways:
+/// the node was down as the time ran out; or up, and started over
+/// before what kept the make had released and booked it
+/// ([`keep_made`]) or its look had let it go ([`let_go_ended`]),
+/// which passes over one a link still reaches; a release the book
+/// couldn't be written to keep; a clock set ahead.
+const TIME_UP_AS_FOUND: &str = "its time was up as this node found it in its book";
+
 /// Why the book says a make under the name of the machine that keeps
 /// copies was let go at its time ([`let_go_ended`]): this node never
 /// linked it, so it isn't one no link reached.
@@ -5534,10 +5552,8 @@ const COPIES_MAKE_ENDED: &str = "its time was up, and it was made under the name
 /// would else be sent to a machine this node links no more.
 fn stands_as_copies(book: &Book, made: &Made, now: jiff::Timestamp) {
     let ended = made.until <= now;
-    // What this read, and no more: the node may have been up as the
-    // time ran out, and started over before the minute's look.
     let ends = if ended {
-        "its time was up as this node found it in its book"
+        TIME_UP_AS_FOUND
     } else {
         "it ends at its time"
     };

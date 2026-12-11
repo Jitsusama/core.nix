@@ -15731,7 +15731,7 @@ book, so each line names the realm whose node kept it. A node started
 again links each machine its realm's lines say is made and not let go,
 where it still asks the provider that made it, at its path or built
 again into the Nix store (the same path past the store's hash), and
-books as let go each whose `until` passed while it was down. A line
+books as let go each whose `until` has passed as it starts. A line
 naming no realm, kept before lines named one, is never linked again.
 A start whose providers make nothing says why: each machine's and each
 offer's reasons, and each program that couldn't say what it offers.
