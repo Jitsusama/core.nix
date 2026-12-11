@@ -13,7 +13,9 @@
   once it runs here and told nothing otherwise, as one the node says stands or refused and
   another began does, none waiting twice nor once told, and through the node otherwise, its
   window joining the hold, or by a holder of its own where the node begins none, but by nobody
-  where it was offered by a hold that is listed no more; one running held in no
+  where it was offered by a hold that is listed no more, and one the node says is being begun
+  whose hold no look lists has the node asked again and joins the hold listed then; one
+  running held in no
   window has one opened that joins it, and the walk waits for no window that won't come; an
   ask the node never answers is ended, its process with it, and a start so ended has the holds
   listed at the walk's pace for 75 s that one ticker of the shell's counts for each such start,

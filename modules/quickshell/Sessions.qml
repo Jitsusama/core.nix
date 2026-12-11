@@ -713,6 +713,7 @@ Singleton {
     function begunSaid(one, opens, said) {
         const how = one.fresh === true ? "started unsaved" : "resumed";
         if (said.began !== undefined) {
+            opens.racing = false;
             Report.say(`${how} session ${one.id}${opens.window ? "" : " without a window"}`);
             if (said.began === "")
                 root.listedAgain(one, opens, relistTries);
@@ -721,12 +722,17 @@ Singleton {
             return;
         }
         if (said.stands !== undefined) {
+            // One asked again while its node was still beginning it (listedAgain) was
+            // said what it is told at its first answer, so it isn't said twice.
+            const told = opens.racing === true ? "" : root.untold(one, opens);
             console.info(`sessions: ${one.id} not begun, as its node says: `
-                + `${Viewers.wordsSaid(said.stands, folderShown)}${root.untold(one, opens)}`);
+                + `${Viewers.wordsSaid(said.stands, folderShown)}${told}`);
             opens.stood = !said.racing;
+            opens.racing = said.racing === true;
             root.listedAgain(one, opens, said.racing ? relistTries : 0);
             return;
         }
+        opens.racing = false;
         if (said.late === true)
             root.lateBegins(one, opens);
         root.ownedUnless(one, opens, said);
@@ -818,6 +824,12 @@ Singleton {
     // said an ask before this one is beginning it, whose hold needn't be
     // listed yet, up to `again` times more at the walk's pace, so a Reopen
     // pressed while the node begins what it kept still brings its window.
+    // A begin that outlasts those looks, as one whose tree the node cuts
+    // again first may, isn't given up on by their count: the node says a
+    // session is being begun for as long as it is, so it is asked again,
+    // and the looks go on until it says otherwise or its hold is listed
+    // (KP0L6A, 2026-12-11 [a8d41ce7]: a clock is the wrong cure). What it
+    // was told went with its first answer, so it is asked with none.
     readonly property int relistTries: 5
     property var relisting: []
     function listedAgain(one, opens, again) {
@@ -825,6 +837,14 @@ Singleton {
             const holding = SessionStarts.holdResuming(listed, one.id, root.seatedHere());
             if (!root.holdResumes(holding) && again > 0 && opens.window) {
                 root.listsAgain(one, () => root.listedAgain(one, opens, again - 1));
+                return;
+            }
+            if (!root.holdResumes(holding) && opens.racing === true && opens.window) {
+                console.info(`sessions: ${one.id} has no hold listed after ${relistTries} `
+                    + "looks more, its node having said it is being begun, so its node "
+                    + "is asked again");
+                opens.told = "";
+                root.listsAgain(one, () => root.begunAgain(one, opens));
                 return;
             }
             root.joinsHeld(one.id, holding, opens);

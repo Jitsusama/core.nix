@@ -1469,6 +1469,32 @@ ShellRoot {
             return true;
         }
     }, {
+        // A begin that outlasts every look: the node says it is being
+        // begun for as long as it is, so with no hold listed after the
+        // looks the node is asked again, rather than the window given up
+        // by their count, and it joins the hold listed then (KP0L6A,
+        // 2026-12-11: the shell waits on that word ending, not on five tries).
+        asks() {
+            root.startSaid = nodeRefuses("s-long is being reopened on skiff already");
+            root.listings = [];
+            root.classed = Sessions.reopened({ id: "s-long" }, "/tmp", "", null);
+        },
+        holds(spawned) {
+            if (spawned.length === 0 && Sessions.relistTimer.running) {
+                // Its own listing, its start and six looks: its hold is listed after.
+                if (root.nodeAsks.length === 8)
+                    root.listings = [holdOf("h-5", "s-long")];
+                root.relistFires();
+                return false;
+            }
+            Expect.expect("one still being begun after every look has its node asked again, "
+                + "and its window joins the hold listed then",
+                root.nodeAsks.length === 9 && spawned.length === 1
+                && spawned[0].endsWith(joins(root.classed, "h-5")),
+                `${root.nodeAsks.join("; ")}\n${spawned.join("\n")}`);
+            return true;
+        }
+    }, {
         // The node's words are of another session: they stand for nothing
         // of this one, which is begun as where the node began none.
         asks() {
