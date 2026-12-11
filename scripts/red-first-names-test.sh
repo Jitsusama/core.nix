@@ -2469,6 +2469,15 @@ over to-ignored-behind "an attribute a comment stands before on its line is the 
   '/* why */ #[ignore]'
 over to-ignored-shut "and one on the line where a comment over lines shuts" \
   '/* why' '   it is not run */ #[ignore]'
+# What shuts a comment after `//` on a line shuts none: the
+# attribute before it is read, not what follows the mark.
+over to-ignored-slashed "an attribute a line comment with a shutting mark follows is the test's" \
+  '#[ignore] // why */'
+# A line that opens with an attribute is read as one whatever
+# follows it. Under a comment opened in ordinary code, which is
+# not followed, that reads the case as a test added, never as moved.
+over to-ignored-ending "and so is one a lone shutting mark follows" \
+  '/* was' '#[ignore] */'
 # An attribute runs as far as its own brackets do: one a string or
 # a comment of its lines holds ends none, so what is laid under it
 # is the attribute's still.
@@ -2546,6 +2555,10 @@ after_open() {
 after_open to-after-open "what a file leaves over its last item is none of the next file's test"
 after_open to-under-open "and a bracket it leaves open takes in no line of the next" \
   'use std::fmt;'
+# What follows `//` on a line is its comment's, a shutting mark
+# and an attribute's letters among it: none of it is over a test.
+after_open to-under-slashed "an attribute's letters in a line comment are none over a test" \
+  'const ONE: u8 = 1; // was */ #[ignore]'
 # Where a line holds `//` its end is a word of the test: what
 # follows a comment on its line is the comment's, so a line of the
 # test joined onto one as the case moves is a line the test lost.
@@ -2623,6 +2636,11 @@ relaid src/tests.rs '// between' $'// between\n#[ignore]'
 commit 'test(src): run one that stood no more'
 expect 0 main stood-ignored "stood, changed, not run here: still" \
   "a test that stood and gains an ignore over its attribute is named"
+git checkout -q -b stood-ignored-slashed main
+relaid src/tests.rs '// between' $'// between\n#[ignore] // why */'
+commit 'test(src): run one that stood no more, and say why'
+expect 0 main stood-ignored-slashed "stood, changed, not run here: still" \
+  "and so is one whose ignore a line comment with a shutting mark follows"
 
 # Where nothing is built none is run, and each is said all the same:
 # a head of `test` commits alone that adds no test, whose tree the
