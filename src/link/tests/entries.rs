@@ -241,6 +241,35 @@ async fn entries_the_machine_that_made_this_one_asks_are_read_by_its_node_and_sa
     );
 }
 
+// A page of a log, asked from its end back: how many of the last
+// entries, before which and how light are words of the ask, and
+// an end hands its node each as the other end said it, so the
+// reader there is asked for no more than the page.
+#[tokio::test]
+async fn a_page_of_entries_the_other_end_asks_goes_to_its_node_as_that_end_said_it() {
+    let says = vec![ENTERING.to_owned(), "\"Ended\"".to_owned()];
+    let mut skiff = skiff_reading(Carrier::Maker, says, false).await;
+    let asked = json!({"session": "s1", "last": 50, "before": "e9", "lean": true});
+    skiff
+        .hears(&json!({"Entries": {"ask": 7, "asked": asked}}))
+        .await;
+    assert_eq!(
+        skiff.entered_to_the_end(7).await,
+        [json!("Ended")],
+        "its node's answer goes back"
+    );
+    assert_eq!(
+        skiff.node_asked(),
+        [json!({"EntriesFor": {
+            "from": "kestrel",
+            "asked": asked,
+            "proven": true,
+            "made": true,
+        }})],
+        "its node is asked for the page, each word of it as the other end said it"
+    );
+}
+
 #[tokio::test]
 async fn no_more_of_a_sessions_entries_are_said_than_a_window_past_what_their_asker_took() {
     let mut says = vec![ENTERING.to_owned()];

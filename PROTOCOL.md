@@ -4524,7 +4524,8 @@ The lines are:
     link: whatever asked sees how it ended, and asks again.
 33. `{"Entries": {"ask", "asked"}}`: say the entries of a session's
     log on the other end's machine, as an `"Entries"` request says
-    them: `asked` is its `session`, `after` and `follow`. The other end
+    them: `asked` is its `session`, `after` and `follow`, and a
+    page's `last`, `before` and `lean`. The other end
     answers `{"Entered": {"ask", "entered"}}` a line for each
     `Entered` its node's reader says, how they ended last. It hands
     the ask to its own node's socket as `EntriesFor` (The Socket,
@@ -12071,7 +12072,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Hypha": {"quest", "document", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](#hyphae)); `asked_by`, `{"machine", "by"}`, is who asked as the end of a link says, for the log alone, and absent where a client asks for itself |
 | `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened", "fences"?}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first, named in any list of the table where `fences` says its cell runs in `"fence"` or `"none"`, open to every cell where it says `"strict"` or nothing; answered only to the node's own process and for a machine a link it keeps in that process reaches; one that would tell nothing is held until something it asks of moves, an hour at most, or its asker hangs up |
 | `{"Recall": {"from", "asked", "proven", "made"}}` | `{"Recalled": {"recalled", "unread", "unread_why"}}`, what this machine's reader found of a recall the machine that made this one asked, as the end of its link says (A `recall` searches what sessions wrote); every other asker is refused |
-| `{"Entries": {"session", "after", "follow"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line: what a reader says of the log a session writes, this machine's for a session here and, over a link this node dialled, the reader of the machine that runs it, which `machine` names (A session's entries are said as data); only the person's own login is answered |
+| `{"Entries": {"session", "after", "follow", "last", "before", "lean"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line: what a reader says of the log a session writes, or of a page of it, this machine's for a session here and, over a link this node dialled, the reader of the machine that runs it, which `machine` names (A session's entries are said as data); only the person's own login is answered |
 | `{"EntriesFor": {"from", "asked", "proven", "made"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line, as `Entries` is answered: what this machine's reader says of the log a session here writes, asked by this machine's end of a link for the machine at its other end; only the machine this one reads as its maker is answered |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer", "proven"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with"}}`, where it was put, who ordered a carry, whether the node carries it on, and whether with those it named |
@@ -12398,7 +12399,8 @@ for an arrival that machine is asked whether it would let,
 `{"Stands": {"sessions"}}` for sessions that machine is asked how
 they stand there, `{"StartsOf": act}` for the starts agents ask of
 that machine, to stop, resume or list,
-`{"Entries": {"session", "after"?, "follow"?}}` for a session's
+`{"Entries": {"session", "after"?, "follow"?, "last"?, "before"?,
+"lean"?}}` for a session's
 entries that machine is asked to say, or `"Update"`, and the
 link writes back `{"ask", "reply"}` with the other end's reply. Beside a
 `Start` whose asker waits only so long the node writes `"within"` too,
@@ -25377,12 +25379,71 @@ where the node
 refuses, says the answer failed or hangs up it ends 1, as without
 the word. It asks again nowhere else (RETRIES.md §15).
 
+An ask for entries may be for a page: a long log read from its end
+back, so its asker shows the newest before it holds the rest. It
+says `"last": N`, a count from 1 to 2000, for only that many of the
+last entries the ask would be said, and may say `"before": ID`
+beside it, an `id` as `after` is, for only what was written before
+that entry: the page before one that began with it. Any ask may say
+`"lean": true`, for each entry in the reader's lighter form. Each
+is left out where it isn't said, as
+`{"Entries": {"session", "after", "follow", "last", "before",
+"lean"}}`.
+The node answers none of the three itself. It hands the reader each as the
+ask said it, on the one line, beside `session`, `after` and
+`follow`, and the reader is what counts, bounds and lightens: the
+entries it prints of a page, and what it says of the entries
+earlier than a page, are its own lines, sent on as any are. The
+node holds a page to its shape before any reader is run. It
+refuses a `last` out of that range as
+`an ask for the last of a session's entries says how many, from 1
+to 2000`;
+a `before` that is no such `id` as
+`the entry to read before is named by its id, of letters,
+digits, - and _, 96 at most`;
+a `before` with no `last`, which would ask for all a log held
+before it, as
+`an ask for the entries before one says how many of the last it
+wants`;
+a `before` in an ask that follows, as
+`an ask for the entries before one follows nothing: what is
+written next comes after it`;
+and a `before` beside an `after`, as
+`an ask for the entries before one reads on after none: its page
+is counted back from that one`.
+A `last` that is no whole number, or is one below 0 or past
+4294967295, makes the line one the node can't read, answered as
+any such line is and not in those words. A page is answered under
+the bounds any ask has, takes the turn its ask would take without
+the three, and its `Cut` names the last entry sent whole, as any
+does. A page before an entry that is cut can't be asked on as its
+`Cut` says, since `after` beside `before` is refused: its asker
+asks the page again for fewer, or asks on after that entry with no
+`before` and stops at the entry it named. A node, a link's end or
+a reader from before the three reads none of them and answers the
+ask without them, the whole log or all that follows `after`, from
+its start and under the bounds any ask has. So its asker is said
+what it didn't ask for, reaches the page it asked for only by
+asking on at each `Cut`, is told by nothing that its page went
+unread, and bounds what it keeps itself.
+`mycelium entries SESSION --last N` asks for a page, with
+`--before ID` and `--lean` for those words. With `--follow` it asks
+again at a `Cut` as written above, and after an entry the `Cut`
+names it asks without `last`, so all that follows that entry is
+said; it asks without `last` too after an answer said quiet that
+held no whole line, which it takes for a log that held no page to
+say: where the reader was only slower than the node's quiet, it is
+then said the whole. After an answer said quiet that held a whole
+line and named no entry past the one asked after, it asks the same
+again, its `last` with it.
+
 The end of a link asks its machine's node a session's entries for
 the machine at the link's other end as `{"EntriesFor": {"from",
 "asked", "proven", "made"}}` on the node's own socket. `asked` is an
-`Entries`' `session`, `after` and `follow`, the first two held to
-such ids by the node that
-answers it; `proven` and `made` are that end's words of `from`, as
+`Entries`' `session`, `after` and `follow`, and a page's `last`,
+`before` and `lean`, each held to an ask's shape by the node that
+answers it, whatever the node that asked read of it; `proven` and
+`made` are that end's words of `from`, as
 of a recall it asks for that machine. The asker is judged as that
 recall's is, held to the process that connected as that recall's
 is, and refused in that recall's lines before any reader is run:

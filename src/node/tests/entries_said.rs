@@ -245,6 +245,69 @@ async fn an_ask_that_names_what_is_no_id_is_refused_before_a_reader_hears_it() {
     assert_eq!(handed(dir.path()), None, "and no reader heard either");
 }
 
+// A log is read from its end back, a page at a time: an ask says
+// how many of the last entries it wants, before which entry and
+// in the reader's lighter form, and the reader is handed each of
+// those words as the ask said it. The node reads none of them: it
+// says on what the reader says, as it does of any ask.
+#[tokio::test]
+async fn an_ask_for_the_last_entries_before_one_is_handed_the_reader_as_it_was_said() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let lines = format!("{}{}", entry("e7", 5), entry("e8", 5));
+    reader_saying(dir.path(), &lines, "true");
+    let _node = skiff(dir.path());
+
+    let asked = json!({"session": "s-a", "last": 2000, "before": "e9", "lean": true});
+    let (said, ended) = entered(dir.path(), &json!({"Entries": asked})).await;
+    assert_eq!(said, lines, "each line the reader said, unchanged");
+    assert_eq!(ended, json!("Ended"), "and then that it ended well");
+    assert_eq!(
+        handed(dir.path()),
+        Some(asked),
+        "the reader is handed how many, before which and how light, as said"
+    );
+}
+
+// A page is held to its shape before a reader hears of it, each
+// refusal saying which word is amiss: a count that is none or past
+// the most, an entry to read before that is no id, one named with
+// no count, which would ask for all a log held before it, one
+// named by an ask that follows, since what is written next comes
+// after it, and one named beside an entry to read on after, since
+// a page is counted back from the one.
+#[tokio::test]
+async fn an_ask_for_a_page_out_of_shape_is_refused_before_a_reader_hears_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    reader_saying(dir.path(), &entry("e1", 5), "true");
+    let _node = skiff(dir.path());
+
+    let count = "an ask for the last of a session's entries says how many, from 1 to 2000";
+    let id = "the entry to read before is named by its id, of letters, digits, - and _, 96 at most";
+    let uncounted = "an ask for the entries before one says how many of the last it wants";
+    let followed = "an ask for the entries before one follows nothing: what is written next \
+                    comes after it";
+    let after = "an ask for the entries before one reads on after none: its page is counted \
+                 back from that one";
+    for (asked, why) in [
+        (json!({"session": "s-a", "last": 0}), count),
+        (json!({"session": "s-a", "last": 2001}), count),
+        (json!({"session": "s-a", "last": 5, "before": "e 1"}), id),
+        (json!({"session": "s-a", "before": "e9"}), uncounted),
+        (
+            json!({"session": "s-a", "last": 5, "before": "e9", "follow": true}),
+            followed,
+        ),
+        (
+            json!({"session": "s-a", "last": 5, "before": "e9", "after": "e1"}),
+            after,
+        ),
+    ] {
+        let mut said = asks(dir.path(), &json!({"Entries": asked})).await;
+        assert_eq!(next(&mut said).await, json!({"Err": why}), "{asked}");
+    }
+    assert_eq!(handed(dir.path()), None, "and no reader heard any of them");
+}
+
 // A session the record shows on another machine is asked of that
 // machine: where no link reaches it the ask is refused, naming
 // where it runs and why it went to no link, and this machine's
@@ -477,6 +540,9 @@ async fn an_asker_that_never_takes_its_first_line_is_hung_up_on_and_its_turn_is_
         session: "s-a".to_owned(),
         after: None,
         follow: false,
+        last: None,
+        before: None,
+        lean: false,
     };
     let turns = Arc::clone(&shared.entries_here);
     let answered = tokio::spawn(async move {
@@ -524,6 +590,9 @@ async fn an_asker_refused_that_takes_nothing_is_hung_up_on() {
         session: "s-a".to_owned(),
         after: None,
         follow: false,
+        last: None,
+        before: None,
+        lean: false,
     };
     let answered = tokio::spawn(async move {
         entries::hand_on(&shared, asked, lines, writing).await;

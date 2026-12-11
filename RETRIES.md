@@ -1094,7 +1094,14 @@ what one ask may hold, and for how long.
    held a whole line, which the command printed: a node names an
    entry having sent it whole, so each such ask has read
    something new, and a log of any size is read in asks that each
-   end. (b) The same again, where the node said `Quiet` in that
+   end; such an ask says no `last`, whatever the first said
+   (`--last`), so all that follows the entry is said and a count
+   of the last leaves out nothing written since. (b) The same
+   again (less its `last` where that answer held no whole line:
+   the command takes the log to have held no page to say, where a
+   count would leave out what is written next, so a reader only
+   slower than the node's quiet is then asked for the whole),
+   where the node said `Quiet` in that
    answer, no line was cut short, and the answer ended no sooner
    than 15 s after its ask: a node says `Quiet` only having sent
    a follow nothing for 15 s (`QUIET_EVERY`), and the command

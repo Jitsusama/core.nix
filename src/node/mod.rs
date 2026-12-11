@@ -103,8 +103,8 @@ mod entries;
 /// an answer said quiet to a node's own quiet time.
 pub mod entries_bounds {
     pub use super::entries::{
-        AFAR_AT_ONCE, FOLLOWS_AFAR_AT_ONCE, FOLLOWS_HERE_AT_ONCE, HERE_AT_ONCE, LAST_WITHIN,
-        LINE_LONGEST, LONGEST, QUIET_EVERY, SAID_MOST,
+        AFAR_AT_ONCE, FOLLOWS_AFAR_AT_ONCE, FOLLOWS_HERE_AT_ONCE, HERE_AT_ONCE, LAST_MOST,
+        LAST_WITHIN, LINE_LONGEST, LONGEST, QUIET_EVERY, SAID_MOST,
     };
 }
 mod feeding;
