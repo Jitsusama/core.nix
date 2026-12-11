@@ -26867,7 +26867,9 @@ it said as one space and none at its ends, its other control
 characters and its backticks left out, and `untitled` where it
 has none, and to say
 how its return stands: begun again and held as another hold, with
-the words that join it, `mycelium attach <hold>`, and no `why`;
+the words that join it, `mycelium attach <hold>`, and no `why`,
+where that row doesn't lead the join on to the hold itself, as
+below;
 or, each with the node's `why` after it where it says one, begun
 again with no hold yet said to resume it; to be begun again; not
 begun again; or begun again by nothing on this machine, with the
@@ -26882,11 +26884,21 @@ the old hold among those it stood in before (`held_before`, The
 Socket); between the hold's start and that look it says `asked`
 with its hold. One let go is said so for as long as its node runs.
 Where nothing is held as a word shaped as a hold's id and one row
-alone of that same answer names it, among the holds its session
-stood in before, the join goes on to the hold that row says as
-`held`, where that is shaped as a hold's id: it says first
+alone of that same answer names it, the join goes on from it in
+two cases, each to a hold shaped as a hold's id: where the row
+names it among the holds its session stood in before, to the hold
+the row says as `held`; and otherwise where the row says its
+session returns from it begun again (`asked`) with the hold that
+resumes it, to that hold. Only a row of the node's own machine
+leads on: the node is asked its machine then, once and as it was
+asked its sessions, its answer whole within the same four
+seconds; a row of another machine, or a node that doesn't say its
+own, leads nowhere, and the line is then as it is where no row
+leads, with no word of a lead. The join says first
 `mycelium: joining NEW in place of OLD: its session ADDRESS (TITLE)
-stood in OLD before and its node says it is held as NEW now`, the
+stood in OLD before and its node says it is held as NEW now`, or
+`... was begun again after the boot that ended it in OLD and its
+node says NEW resumes it`, the
 title said as above, and then joins NEW by what every join of a
 hold here comes to, the one judge of it, so an old id opens no
 road past it. What that judge refuses is said in its own words,
@@ -26895,8 +26907,12 @@ asked for in place of OLD: ...` follows them with the same words.
 A row names a hold by saying it stood in it before or by returning
 from it; where two rows or more name the one typed, and one of
 them as stood in before, none is chosen and the line says `N
-sessions' rows here say they stood in it, so none is joined in its
-place`. A row held as what is no hold's id leads nowhere, and
+sessions' rows here name it (ADDRESS held as HOLD, ...), so none is
+joined in its place`: each row by its address and the hold it says
+as `held`, `none` where that is no hold's id, the first four of
+them and then `and M more`. Two rows or more that only return
+from it lead nowhere, and the first's return is said. A row held
+as what is no hold's id leads nowhere, and
 what the node says of a return is said as before. Nothing is
 joined so over a link. KNOWN WRONG: a row says what the node read
 of the files it keeps beside its lines, so an old id leads where a

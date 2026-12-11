@@ -142,6 +142,11 @@ reader.
   waiting for a node that serves only after it was dialled, and ending
   where its node can't say them, answers nothing, or stands in a folder
   open to others
+- `led.rs`: `mycelium attach OLD` asked from a terminal, of a stand-in
+  node whose one row leads on from that hold and with a real holder
+  holding the hold it leads to: the line that says where it is led,
+  by both ids, what is typed reaching the program held there, and its
+  end; and a machine's key asking the same id, led nowhere
 - `made.rs`: a machine made for a start from a provider's offer, linked,
   started on and let go at its time or once it hands over, each node and
   link a process of its own; nothing of the asker's environment, or its
