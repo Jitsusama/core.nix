@@ -254,3 +254,29 @@ async fn a_lent_machine_names_no_starter_of_what_nothing_holds_or_by_no_address(
         "none for a session nothing holds, and none that is no address"
     );
 }
+
+// A cell that ran on this machine and runs on the lent one now left
+// a row here that lives no more. Such a row shows its address
+// nowhere, so the lent machine's word of that cell is kept.
+#[tokio::test]
+async fn a_lent_machine_names_one_whose_session_here_has_ended() {
+    let skiff = Memory::default();
+    skiff.start_here(
+        "ended",
+        json!({"session": "ended", "addresses": ["OAR001"], "groups": []}),
+        false,
+    );
+    let (_skiff_end, _far_reading, mut far_writing) = hears_tern_lent(&skiff);
+    tern_says(
+        &mut far_writing,
+        &["lane"],
+        &[started("lane", true, Some("OAR001"))],
+    )
+    .await;
+    until(&skiff, |store| store.presences().len() == 2).await;
+    assert_eq!(
+        starter_kept(&skiff, "lane"),
+        json!("OAR001"),
+        "the one row here that lists the address has ended"
+    );
+}
