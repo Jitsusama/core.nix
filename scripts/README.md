@@ -399,22 +399,37 @@ Programs run beside the repository rather than built into the command:
   and for them alone, where it holds a commit of another kind and
   no merge: whether one of them passes, fails or has no result
   there doesn't change how it ends, and its last line says they
-  ran on main's code where a result of one was read and that none
-  ran where none was. It ends 2 wherever a head that adds a test
-  would before any is judged, as for a commit that can't be laid
-  back, main's code that doesn't compile with the test as changed,
-  or a run in which no test program said a result. No
+  ran on main's code where a result of one was read, that none
+  said one result where a name of them ran and its results
+  disagreed, and that none ran where none did. It ends 2 wherever
+  a head that adds a test would before any is judged, as for a
+  commit that can't be laid back, main's code that doesn't compile
+  with the test as changed, or a run in which no test program said
+  a result; but for a run in which cargo ran its tests and named
+  none of those asked, which ends 0 with each said as having no
+  one result, where a head that adds a test ends 2. No
   result of one changes how a run ends, but they ride the one run:
   one that kills its test program takes the results of the tests
   added in it with it, and the run then ends 2, and one that never
   ends holds the run. Not said: a test changed only through a
   helper it calls; one cut whole; one an attribute laid above its
-  test attribute switches off; one whose closing line is not a bare
-  `}`, and each under it in its file; one whose name a test the
-  head adds has; and one a `test` commit changed that a later
-  commit laid back as BASE held it. One a `test` commit changed and
+  test attribute switches off; one whose name a test the head adds
+  has; and one a `test` commit changed that a later commit laid
+  back as BASE held it. One a `test` commit changed and
   a later commit of another kind changed again is said as the
-  `test` commit left it. A change of tests
+  `test` commit left it. A test whose closing line is not a bare
+  `}` as far in as its function ends where the next begins, at a
+  test attribute as far in or less or at its file's end, and the
+  lines under no test below it in its file are kept with it, so
+  what changed in them is said as its own; one under an
+  attribute whose brackets are open still at its function's line
+  is read from that line. The file is then said on a line of its
+  own, and a test a `test` commit changed there is run and said
+  though a later commit laid it back, which can't be told there
+  from one misread. Until the change after the one of 11 December
+  2026 that ended a run in which cargo ran no test, the first ran
+  on through each under it in its file, none of which was then
+  said or run, and the second was never named. A change of tests
   alone is built no second time: where no commit of the range is
   other than a `test` commit, every test added is a pin, and the
   range touches no file of any kind other than as a test's alone,
