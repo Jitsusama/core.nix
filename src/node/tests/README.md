@@ -608,7 +608,8 @@ areas sharing one would hide one from a reader:
 - `rests_nameless.rs`: a room's dial of a room beside it over a way
   that never keeps the name of the machine it reaches, as the node's
   own `--ssh`. Taken over by that room's own dial, it rests on it
-  and dials within a second of that dial dropping.
+  and dials within a second of that dial dropping; and a room whose
+  name sorts first dials on all the same.
 - `says_its_maker.rs`: which machine a node says made its own. The
   one it reads for itself from the record laid as the machine was
   made, whoever works there; none where the record was kept on an

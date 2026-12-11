@@ -33,3 +33,18 @@ async fn a_way_that_keeps_no_name_rests_on_the_room_beside_whose_link_took_its_o
         "and dials within a second of wren's link dropping again"
     );
 }
+
+// The rest is the greater name's alone, over such a way too: the
+// room whose name sorts first dials on, whoever took its link over.
+#[tokio::test(start_paused = true)]
+async fn a_way_that_keeps_no_name_is_dialled_on_by_the_room_whose_name_sorts_first() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut room = room_beside(dir.path(), "skiff", Wren::Nameless);
+    room.theirs = None;
+    assert_eq!(room.dialled_within(Duration::from_secs(60)).await, 1);
+    room.theirs_comes_again().await;
+    assert!(
+        room.dialled_within(Duration::from_secs(120)).await >= 1,
+        "skiff sorts before wren, so it dials again though wren's own dial took its link over"
+    );
+}
