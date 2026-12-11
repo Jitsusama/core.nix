@@ -299,7 +299,7 @@ it("no word of the wide drawing stands over the hull's rail, however full the di
         const [top, said] = highest(drawn);
         assert.ok(
           top >= rail,
-          `${full} full, the line at ${line}: "${said}" is ${top.toFixed(1)} px down, over the rail`,
+          `${full} full, line at ${line}: "${said}" is ${top.toFixed(1)} px down, over the rail`,
         );
         for (const words of ["in the hold", "your line"]) {
           assert.ok(drawn.includes(words), `${full} full, the line at ${line}: ${words} is said`);
