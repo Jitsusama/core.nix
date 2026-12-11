@@ -14533,28 +14533,27 @@ onLinux {
         # those over `frame Presence` and
         # `frame Secret` what was read of theirs;
         # no other record of this list was looked
-        # at. Run at 8d629f0f, the commit
-        # that moves the lock and its head: the gate
-        # passed; vm-desktop-moves-keep-their-window,
-        # 4 passed, whole, once, ahead of the merge;
-        # no other VM test ran ahead of it, and the
-        # rest were left to the net's round after
-        # the merge. Those two runs say the cases
-        # they hold pass at the lock; none was read
-        # for a case of what this record says the
-        # lock brings. Nothing of core reads a
+        # at. Run at 8d629f0f, the lock's own
+        # commit and its head, before the merge:
+        # the gate, and the one VM test a lock's
+        # rule names, its 4 cases whole and once.
+        # Both passed and no other VM test ran
+        # first. Neither run was read for a case
+        # of what this entry says the lock brings,
+        # as none was at the lock before. Nothing
+        # of core reads a
         # return's `ran`, by a search at core's
         # e53180f6, three merges past the lock's,
         # for that word in each of the 26 files
         # under modules, but this one, that say
         # `returning`, the portal's and the shell's
         # among them: each of the 52 lines found is
-        # prose or a name of the file's own.
-        # No check of core runs this command or a
-        # link's end against a node of an older
-        # main. The change moved no machine's node
-        # to that lock, and no Mac had built it as
-        # it merged.
+        # prose or a name of the file's own. As at
+        # the lock before, no check of core runs
+        # the command or a link's end against an
+        # older main's node, no machine's node was
+        # moved by the change, and no Mac had built
+        # the lock when it merged.
         "frame Start"
         "frame Steer"
         "frame Update"
