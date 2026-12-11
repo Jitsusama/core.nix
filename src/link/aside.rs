@@ -10,9 +10,16 @@
 //! its link only until a way in says the machine stopped again
 //! ([`StoodAside::awaited`]). However many takes name the machine, its
 //! ways are dialled so no more than once in
-//! [`DIALLED_FOR`](super::at_rest::DIALLED_FOR). Nothing else dials
-//! one: no clock, and no ask the node makes by itself, so a machine
-//! stopped on purpose is dialled only as someone asks a take of it.
+//! [`DIALLED_FOR`](super::at_rest::DIALLED_FOR). While its way in
+//! goes on saying stopped no clock dials one and no ask but a take
+//! does, a take the node passes on by itself no more than a lend.
+//!
+//! A way whose dial for a take ends any other way stands aside no
+//! longer: its way in says the machine stopped no more, so it is
+//! dialled as any way whose link dropped, on that loop's own pace,
+//! which is what links a machine just started. A take within the
+//! minute then waits for the link as long as any ask waits for one
+//! dialled out of its rest, whether or not a way still dials.
 //!
 //! One record for the node, kept in its
 //! [`AtRest`](super::at_rest::AtRest) while the node runs and no

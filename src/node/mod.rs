@@ -5208,7 +5208,7 @@ async fn stood_aside(
     let Some(machine) = dial.machine().or_else(kept) else {
         said!(
             "{} is said stopped, but no link over it has named its machine, so it reads as \
-             it did",
+             it did, and no take has it dialled",
             dial.describe()
         );
         named.afresh(write).await;
@@ -5219,7 +5219,7 @@ async fn stood_aside(
             "{} is said stopped, and its machine is named {machine}, the name this node is \
              told the machine that keeps copies of the quests this machine shares says, \
              which is reached by the dial held to a file of keys alone: nothing is kept or \
-             moved under that name",
+             moved under that name, and no take has it dialled",
             dial.describe()
         );
         named.afresh(write).await;

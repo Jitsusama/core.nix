@@ -605,8 +605,9 @@ impl Asks {
     /// but only until the way in says the machine stopped again: a
     /// machine started again with what names it left as it was is
     /// named afresh by nothing else. No other ask dials such a
-    /// machine, so nothing the node asks by itself dials one
-    /// stopped on purpose.
+    /// machine, a take passed on ([`Self::pass`]) no more than a
+    /// lend, so nothing the node asks by itself dials one stopped on
+    /// purpose.
     async fn dialled_first(&self, machine: &str, takes: bool) {
         let at_rest = self.at_rest();
         let linked = || self.lock().by_machine.contains_key(machine);
@@ -1359,7 +1360,8 @@ impl Asks {
         // by no way until this is answered: one taken already is
         // dialled, and none is taken between the two.
         let _asked = self.at_rest().asked_of(machine);
-        let takes = matches!(asked, Asked::Take(_) | Asked::Passed(_));
+        // A passing is the node's own ask, made with nobody asking.
+        let takes = matches!(asked, Asked::Take(_));
         self.dialled_first(machine, takes).await;
         // Kept apart, as its wait is below, so an ask made once holds
         // no more for the one made again.
