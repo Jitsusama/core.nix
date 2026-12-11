@@ -265,3 +265,52 @@ async fn an_ask_waits_for_no_link_let_rest_whose_only_way_stands_aside() {
         began.elapsed()
     );
 }
+
+// Council 000138 (F6): the pages say a way standing aside waits the
+// wait after a node's start again where a rest of its machine's link
+// ends with the way's word of it kept, and is dialled by that clock
+// though the node never stopped. Nothing held it.
+#[tokio::test(start_paused = true)]
+async fn a_way_aside_waits_the_starts_wait_again_as_a_rest_of_its_machines_link_ends() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (dialled, mut dials) = mpsc::unbounded_channel();
+    let way = Saying {
+        named: true,
+        ..stopped(dialled)
+    };
+    let membership = Realm {
+        name: "work".to_owned(),
+        machine: "skiff".to_owned(),
+    };
+    let refusals = Refusals::kept_in(dir.path().join("refused"));
+    let (_naming, named) = link::discovery::naming(1);
+    let keeping = tokio::spawn(keep_linked(
+        Arc::new(way),
+        Memory::default(),
+        membership,
+        (None, starting_in(dir.path()), refusals.clone()),
+        Whose::Given(named),
+        || false,
+    ));
+    dials.recv().await.expect("the link is dialled");
+    // Time stands still, so this only lets what the dial said be
+    // heeded and kept before the rest is asked.
+    tokio::time::sleep(Duration::from_secs(1)).await;
+
+    refusals.at_rest.ask("wren", "nothing is on it");
+    // And this lets the way hear the rest and drop what it kept up.
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let ended = tokio::time::Instant::now();
+    refusals.at_rest.dial("wren", "a start names it");
+
+    let at = tokio::time::timeout(Duration::from_secs(30 * 60), dials.recv())
+        .await
+        .expect("nothing names it afresh, and it is still dialled once")
+        .expect("the link is kept");
+    assert!(
+        at.duration_since(ended) >= REDIAL_MOST * 4,
+        "and not as the rest ends: {:?} on",
+        at.duration_since(ended)
+    );
+    keeping.abort();
+}
