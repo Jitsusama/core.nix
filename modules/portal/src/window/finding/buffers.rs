@@ -575,11 +575,11 @@ impl<Out: Write> Window<Out> {
                 self.opens_none(&[&none, ":e opens any cell"]);
             }
             // By its number, so one with no cell says why, or is
-            // waited for, as it is by any other key.
+            // waited for, as it is by any other key. Each of these
+            // is listed; were one not, no number is said to exist.
             [cell] => {
-                if let Some(number) = self.buffers.number(&cell.address) {
-                    self.numbered(number);
-                }
+                let number = self.buffers.number(&cell.address);
+                self.numbered(number.unwrap_or_default());
             }
             _ => {
                 let many = format!("more than one buffer matches {said_short}");
