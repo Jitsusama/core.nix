@@ -1196,16 +1196,11 @@ class Desktop:  # The helpers every area shares, as one machine's desktop.
         }
 
     def presence_says(self, said: Json, address: str = "TESTQA") -> None:
-        """Replace a session's presence with this, by rename, as pi does, with its process.
-
-        Written by printf and quoted for the shell, so what it says may hold an apostrophe
-        or a line's end: echo read the latter as the end itself in the account's shell, which
-        left a record that was no JSON.
-        """
+        """Replace a session's presence with this, by rename, as pi does, with its process."""
         name = address.lower()
         whole = {**self.pi_record(address), **said}
         self.as_account(
-            f"printf '%s\\n' {shlex.quote(json.dumps(whole))} > {PI_PRESENCE}/.{name}"
+            f"echo '{json.dumps(whole)}' > {PI_PRESENCE}/.{name}"
             f" && mv {PI_PRESENCE}/.{name} {PI_PRESENCE}/{name}.json"
         )
 
