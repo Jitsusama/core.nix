@@ -43,6 +43,7 @@ fn back(before: &[&str]) -> Answers {
     Answers::Saying(Some(Returned {
         held_before: before.iter().map(|id| (*id).to_owned()).collect(),
         returning: Some(serde_json::from_value(asked).expect("a return")),
+        ..Returned::default()
     }))
 }
 

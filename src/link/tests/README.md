@@ -63,6 +63,12 @@ grow no further:
   node moves or takes back crosses by the next minute's keep, and what
   it last said stands while it can't say. A node older than the ask
   holds back no presence.
+- `returns_unread.rs`: a word a node says of a held session's return
+  in a shape its end can't read, as a newer node may. The end says it
+  once while its link stands, by the word's key and the session and
+  never by its value, and tells the other end what it could read
+  beside it; all a node says of a session that is no words at all is
+  said the same way and holds back no presence.
 - `stops_kept.rs`: a stop's record asked kept or dropped. An end hands
   it to its node only for the machine that made this one, over a key a
   hand pinned, and each way it ends is told by a word of its own.

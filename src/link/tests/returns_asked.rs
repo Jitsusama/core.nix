@@ -51,10 +51,21 @@ fn asker(node: &Path) -> Asker {
 /// returns names, in the ask's order, and says of each that it stood
 /// in `hold00` before.
 fn naming_node(node: &Path, heard: mpsc::UnboundedSender<Vec<String>>) {
+    let stood = Returned {
+        held_before: vec!["hold00".to_owned()],
+        ..Returned::default()
+    };
+    saying_node(node, heard, stood);
+}
+
+/// A node on `node` that tells `heard` the sessions each ask of
+/// returns names, in the ask's order, and says `stood` of each.
+fn saying_node(node: &Path, heard: mpsc::UnboundedSender<Vec<String>>, stood: Returned) {
     let listener = tokio::net::UnixListener::bind(node).expect("the node listens");
     tokio::spawn(async move {
         while let Ok((stream, _)) = listener.accept().await {
             let heard = heard.clone();
+            let stood = stood.clone();
             tokio::spawn(async move {
                 let (reading, mut writing) = stream.into_split();
                 let Ok(Some(line)) = BufReader::new(reading).lines().next_line().await else {
@@ -63,10 +74,6 @@ fn naming_node(node: &Path, heard: mpsc::UnboundedSender<Vec<String>>) {
                 let reply: Reply = match serde_json::from_str::<crate::wire::Request>(&line) {
                     Ok(crate::wire::Request::Returns(sessions)) => {
                         let _ = heard.send(sessions.clone());
-                        let stood = Returned {
-                            held_before: vec!["hold00".to_owned()],
-                            returning: None,
-                        };
                         Ok(Response::Returns(
                             (sessions.into_iter())
                                 .map(|session| (session, stood.clone()))
@@ -306,5 +313,29 @@ async fn a_node_an_end_cant_ask_is_told_of_once_until_it_answers_again() {
         (named(&mut heard), fourth),
         (vec!["lane01".to_owned()], (None, false)),
         "and an answer that says the same is told of no more and moves nothing"
+    );
+}
+
+// Our council 000158 (F5), 11 December 2026: an answer that names a
+// session with neither word, as an end reads one whose every word it
+// couldn't read, was kept as something said, which no node says, and
+// counted as a word moved, so the session's presence went once more
+// for nothing. It is none said: nothing is kept and nothing moves.
+#[tokio::test]
+async fn a_session_its_node_names_with_neither_word_is_none_said_and_moves_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (hearing, _heard) = mpsc::unbounded_channel();
+    saying_node(&dir.path().join("node.sock"), hearing, Returned::default());
+    let mut end = asker(&dir.path().join("node.sock"));
+
+    let held = BTreeMap::from([("lane01", "hold01")]);
+    let (told, moved) = asks(&mut end, &held, LATELY).await;
+    assert!(
+        told.is_none() && !moved,
+        "an entry with neither word moves no word: {told:?}"
+    );
+    assert!(
+        end.returns.of("lane01").is_none(),
+        "and nothing is kept as said of its session"
     );
 }
