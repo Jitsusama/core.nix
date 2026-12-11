@@ -699,12 +699,13 @@ fn a_measure_owed_since_before_the_last_whole_one_is_let_go_at_a_guards_first_st
 
 // A clear's ask is kept in the memory as its file is let go, not at
 // the step's end: a step that ended there, as at a stop, left neither
-// to say a clear was asked for. Its file can't be taken back here, so
-// the step fails as it lets go of it, after the clear and before its
-// own end: that holds the clear as kept by then, and can't tell a save
-// made just before the file goes from one made just after. The file
-// staying, what is kept asks for no measure by day: the file is the
-// ask, taken again at each step and by each guard started.
+// to say a clear was asked for. Here the step fails as it lets go of
+// the file, after the clear and before its own end: that holds the
+// clear as kept by then, and can't tell a save made just before the
+// file goes from one made just after, which `holders_owed_kept.rs`
+// holds by a guard stopped once the file is gone. The file staying,
+// what is kept asks for no measure by day: the file is the ask, taken
+// again at each step and by each guard started.
 #[test]
 fn a_clears_ask_is_kept_though_its_step_fails_as_its_file_is_let_go() {
     let home = Home::new();

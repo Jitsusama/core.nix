@@ -17,6 +17,10 @@ pub(super) type Job = Box<dyn FnOnce() + Send>;
 /// What says whether a disk is pressed, in place of the disks.
 pub(super) type Pressed = Arc<dyn Fn() -> bool + Send + Sync>;
 
+/// What lets go of the file of a clear's ask, in place of the guard's
+/// own removal of it.
+pub(super) type LetsGo = Arc<dyn Fn(&std::path::Path) -> std::io::Result<()> + Send + Sync>;
+
 /// What starts a measure's thread on its job. The guard's own names
 /// the thread `holders`; a case hands a guard another, to prove what
 /// it does where a thread won't start, or ends without a word.
@@ -48,6 +52,9 @@ pub(in crate::daemon) struct Again {
     pub(super) starts: Option<Starts>,
     /// What says whether a disk is pressed in place of the disks.
     pub(super) pressed: Option<Pressed>,
+    /// What lets go of the file of a clear's ask in place of the
+    /// guard's own removal.
+    pub(in crate::daemon) lets_go: Option<LetsGo>,
     /// The file of each clear's ask that stayed as it was let go,
     /// until it goes: the ask is noted the once, and not at each step
     /// that takes its file again.

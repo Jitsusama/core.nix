@@ -137,16 +137,24 @@ impl Guard {
         }
         // Ended whatever the pass did, since one that failed would
         // fail again, each step surveying everything to.
-        let done = crate::clears::done(file);
+        let done = match &self.remeasure.lets_go {
+            Some(lets_go) => lets_go(file),
+            None => crate::clears::done(file),
+        };
         match (&done, stayed) {
             // Its file staying, as in a state folder gone read-only,
             // it is the ask by itself and is taken again at the next
-            // step. It is noted the once, as a clear the night is
-            // owed its measure for, and saved again as it stands:
-            // kept as asked, each step asked for a measure, made back
-            // to back by day on a disk that owes one, and the memory
-            // on disk asked for one of each guard started while the
-            // file stood.
+            // step. It is noted the once by each guard, which made
+            // the clear again at its first step with the file, as a
+            // clear the night is owed its measure for, and saved
+            // again as it stands: kept as asked, each step asked for
+            // a measure, made back to back by day on a disk that owes
+            // one, and the memory on disk asked for one of each guard
+            // started while the file stood. A guard stopped between
+            // this save and the one before leaves that memory, and
+            // the guard started next reads by day for it on a disk
+            // that owes one: as many as the guards so stopped, and
+            // not one a step.
             (Err(_), false) => {
                 self.memory.holders_owed.stays(asked, now);
                 self.remeasure.stayed.insert(file.to_owned());

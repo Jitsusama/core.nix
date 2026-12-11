@@ -17,10 +17,12 @@ use std::thread::JoinHandle;
 
 mod again;
 mod says;
+mod waits;
 mod why;
 pub(super) use again::Again;
-use again::{Hears, Job, Pressed, Starts};
-use why::{Asks, Hour, Waiting, Why};
+use again::{Hears, Job, LetsGo, Pressed, Starts};
+use waits::Waiting;
+use why::{Asks, Hour, Why};
 
 /// What a whole measure did: of how many places, how many it walked,
 /// how many it spared the walk, how many it rested, how many a fault
@@ -184,6 +186,14 @@ impl Guard {
         self.remeasure.starts = Some(starts);
     }
 
+    /// Has `lets_go` let go of the file of each clear's ask in place
+    /// of the guard's own removal of it: what a case hands a guard to
+    /// prove what is kept by the moment the file goes, which a guard
+    /// stopped just after shows and no case can stage.
+    pub fn clear_let_go_by(&mut self, lets_go: LetsGo) {
+        self.remeasure.lets_go = Some(lets_go);
+    }
+
     /// Tells `status` what holds the disks, as the last whole measure
     /// sized them and by `home`, when that measure began, and since
     /// when one is owed.
@@ -256,6 +266,9 @@ impl Guard {
             // kept as made (`settle_left`): a disk that filled and
             // eased as that one read is owed nothing, where one still
             // pressed at the next guard's first step is owed anew.
+            // A clear asked for as that one read goes the same way:
+            // on a disk pressed then and eased by that first step it
+            // waits for the hours, as one on healthy disks does.
             if pressed && measuring.eased {
                 measuring.read.filled.get_or_insert(now);
             }

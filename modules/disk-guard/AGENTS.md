@@ -1221,8 +1221,9 @@ or launchd, and [`home.nix`][2] the account's.
   `--json` says too when the account's guard began its last whole
   measure of what holds the disks (`holders_measured_at`), which dates
   the sizes its status says, or nothing where none has ended, and
-  since when that guard owes one (`holders_owed_since`, as its memory
-  keeps it), or nothing where it owes none.
+  since when that guard owes one for a disk short of room
+  (`holders_owed_since`, from its memory), or nothing where it owes
+  none, or owes one for a clear by hand alone.
   `--json` answers one function's value (`cli::account_answer`), which
   the [disk-account daemon][5] holds ready on a socket for a page that
   watches, so the command and the page never say a disk differently;
@@ -1876,8 +1877,12 @@ or launchd, and [`home.nix`][2] the account's.
   it: at once where a disk was pressed at a step of that measure,
   eased by the clear or not, and once however many were asked for
   meanwhile, and in the measure's hours where the disks were healthy
-  throughout. A disk that fills as one reads, having been healthy at a
-  step since it began, is owed one more too, from then. What is owed
+  throughout. What the disks did as a measure read goes with its
+  guard: one stopped between the measure's end and its next step
+  leaves the clear to the hours, unless a disk is pressed at the
+  first step of the guard started next. A disk that fills as one
+  reads, having been healthy at a step since it began, is owed one
+  more too, from then. What is owed
   is kept the step it changes, as are that a measure began, that its
   thread failed and that the guard said one waits: the memory alone,
   unflushed, so a guard stopped later in the step loses none of it,
@@ -1897,9 +1902,13 @@ or launchd, and [`home.nix`][2] the account's.
   before. A clear dated ahead of now, the clock set back since, is
   held to the clock at the next step, and to before the next measure
   as that begins, so the measure ends its mark. An ask whose file
-  can't be let go is taken again at each step and noted the once: it
-  owes the measure's hours their one where none is owed, and asks for
-  none by day until the file goes, whatever guard takes it. A guard's
+  can't be let go is taken again at each step, which ends there for
+  as long as the file stays: before its passes, its save and its
+  status. Each guard notes it the once, at its first step with the
+  file, dated as the clear it made then: it owes the measure's hours
+  their one where none is owed, asks for none by day until the file
+  goes, and taken as a measure reads it is asked for again as that
+  one ends whole, as any clear made then is. A guard's
   first step lets go of a measure owed since before the last whole
   one began, which a guard from before this was kept carries through
   its own nights untouched; a clear's ask as old stands. It is the
@@ -1968,6 +1977,7 @@ or launchd, and [`home.nix`][2] the account's.
   says, is taken as cut short. `src/holders.rs` holds it,
   `src/holders/owed.rs` what a guard owes of one,
   `src/daemon/measuring/why.rs` when one begins and why,
+  `src/daemon/measuring/waits.rs` what is said of one kept waiting,
   `src/daemon/measuring/again.rs` what the next goes by and what
   starts its thread, and `src/daemon/measuring/says.rs` each line the
   log says of one.
@@ -2406,6 +2416,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/measuring.rs` | the thread that measures who holds a disk, and its standing down |
 | `src/daemon/measuring/why.rs` | when a measure begins, in its hours or for a clear, and why |
 | `src/daemon/measuring/says.rs` | what the log says as a measure begins, stands down and ends |
+| `src/daemon/measuring/waits.rs` | what is said of a measure kept waiting, and when it warns |
 | `src/daemon/measuring/again.rs` | what the next measure goes by, and what starts its thread |
 | `src/daemon/nix_garbage.rs` | Nix's garbage, generations and linking as the guard runs them |
 | `src/daemon/passes.rs`    | which passes are due, how each runs, and a disk's rest after one |

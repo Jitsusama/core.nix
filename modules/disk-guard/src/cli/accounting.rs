@@ -74,8 +74,9 @@ fn share(part: u64, whole: u64) -> String {
 }
 
 /// Since when the account's guard owes a measure of what holds the
-/// disks, in wall seconds, as its memory keeps it, in one read of that
-/// file. It's `answer`'s own figure, and for seeing that it moved, as
+/// disks for a disk short of room, in wall seconds, in one read of
+/// its memory: none where it owes one for a clear by hand alone, as
+/// its own status has it. It's `answer`'s own figure, and for seeing that it moved, as
 /// `used_at_a_glance` is for a disk: the guard saves its memory every
 /// five minutes whatever changed in it, so the file moving says
 /// nothing, and it is none of `kept_files`.

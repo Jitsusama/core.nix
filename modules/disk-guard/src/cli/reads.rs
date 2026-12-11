@@ -232,7 +232,9 @@ fn measured(status: &Value, now: f64, pen: &Pen) -> Option<String> {
 /// its budget, since the last that ended whole. A guard of disks
 /// healthy since has measured nothing, and says nothing of it; one
 /// it owes for a clear alone it tells as none, the folder's mark
-/// saying that.
+/// saying that. Where no holder is told to bear the mark, as before
+/// a first whole measure, nothing here says one is to come: the
+/// guard's log does, at first.
 fn owed_since(status: &Value) -> Option<f64> {
     status["holders_owed_since"].as_f64()
 }

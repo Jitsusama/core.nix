@@ -5,10 +5,12 @@
 //! `holders_owed.rs` holds the rest of what a guard owes. Linux only,
 //! where a test's guard has a home to measure.
 
+use crate::cli::Machine;
 use crate::counting_by_night::{NIGHT, heard_only, until};
 use crate::daemon::{Home, walks};
 use crate::holders_by_night::{HALF, began, halves, hearing, keeping, stepped};
 use crate::holders_owed::{DAY, clear_asked, failing_at, healthy, owed_since, step_at};
+use disk_guard::cli::{Env, owed_at_a_glance};
 use disk_guard::clock::stamp;
 use disk_guard::daemon::Guard;
 
@@ -51,6 +53,16 @@ fn a_clear_on_disks_that_owe_no_measure_owes_its_hours_one_and_reads_none_by_day
         guard.status(NIGHT + 90.0).holders_owed_since,
         None,
         "a measure owed for a clear alone is told as one a disk short of room is owed"
+    );
+    // The account's glance, of the memory the guard itself saved.
+    let env = Env {
+        state: home.root.join("state"),
+        ..Machine::new().env
+    };
+    assert_eq!(
+        owed_at_a_glance(&env),
+        None,
+        "a glance at the memory a guard saved says a clear's measure as a disk's"
     );
     // Owed, and no holder sized yet, which the guard says once too.
     let waits = "is measured in the measure's hours";
@@ -225,9 +237,11 @@ fn a_clears_ask_whose_file_stays_on_healthy_disks_owes_its_hours_one_measure() {
     );
     drop(guard);
     // A guard started while the file stands takes it again, and owes
-    // no more for it.
+    // no more for it. Its first step made the clear again, and dates
+    // it: the once is each guard's.
     let mut guard = healthy(&home, day);
     failing_at(&home, &mut guard, NIGHT + 10.0, 0o555);
+    failing_at(&home, &mut guard, NIGHT + 15.0, 0o555);
     let owed = &home.memory()["holders_owed"];
     assert_eq!(
         (
@@ -235,11 +249,20 @@ fn a_clears_ask_whose_file_stays_on_healthy_disks_owes_its_hours_one_measure() {
             owed["since"].as_f64(),
             owed["for_clear"].as_bool(),
             owed["cleared"].as_array().map(Vec::len),
+            owed["cleared"][0]["at"].as_f64(),
             began(&home)
         ),
-        (None, Some(NIGHT), Some(true), Some(1), None),
+        (
+            None,
+            Some(NIGHT),
+            Some(true),
+            Some(1),
+            Some(NIGHT + 10.0),
+            None
+        ),
         "an ask whose file stayed on healthy disks asks for a measure by day, or owes \
-         its hours none from its first step, or keeps no folder as cleared"
+         its hours none from its first step, or keeps no folder as cleared by the guard \
+         that last took it first"
     );
     // Its file gone by another hand, the hours' measure reads what
     // the clear changed and ends the mark.
