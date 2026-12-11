@@ -32,17 +32,23 @@ let
   # one to sixty-four of them, opening with a letter or digit.
   named = name: builtins.match "[a-z0-9][a-z0-9-]{0,63}" name != null;
   unit = name: "mycelium-act-${name}.service";
+  # Where the system links its programs, which root alone writes and a
+  # switch moves at once. The words below name their program there and
+  # not in the store: a new systemd or shell would otherwise move the
+  # declared file and start the node again, though no act changed. The
+  # rule and the sudoers line bound what root does, not this path.
+  linked = "/run/current-system/sw/bin";
   # What the node's account runs, taking nothing from whoever asks: a
   # start of the act's unit that waits for its end and never asks for a
   # password, or on a Mac sudo, which never asks either, on the act's
   # one program.
   road =
-    name: act:
+    name:
     if onMac then
-      [ "${act.asRoot}" ]
+      [ "${linked}/mycelium-acts-${name}" ]
     else
       [
-        "${config.systemd.package}/bin/systemctl"
+        "${linked}/systemctl"
         "start"
         "--wait"
         "--no-ask-password"
@@ -81,12 +87,12 @@ in
                 type = lib.types.package;
                 internal = true;
                 readOnly = true;
-                description = "What a Mac's node runs for the act: sudo, never asking, on that one program.";
+                description = "What a Mac's node runs for the act, which its system links: sudo, never asking, on that one program.";
               };
             };
             config = {
               program = pkgs.writeShellScript "mycelium-act-${name}" "exec ${lib.escapeShellArgs config.command}";
-              asRoot = pkgs.writeShellScript "mycelium-acts-${name}" "exec /usr/bin/sudo -n ${config.program}";
+              asRoot = pkgs.writeShellScriptBin "mycelium-acts-${name}" "exec /usr/bin/sudo -n ${config.program}";
             };
           }
         )
@@ -127,9 +133,12 @@ in
     ];
 
     jitsusama.mycelium.actsDeclared = lib.mapAttrs (name: act: {
-      runs = road name act;
+      runs = road name;
       does = act.says;
     }) cfg.acts;
+
+    # A Mac links what its node runs for each act.
+    environment.systemPackages = lib.mkIf onMac (lib.mapAttrsToList (_: act: act.asRoot) cfg.acts);
 
     # One line for each act, naming its one program with no argument
     # (`""`), so the account runs that as root and nothing beside it.

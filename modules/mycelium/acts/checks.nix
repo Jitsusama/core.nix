@@ -39,6 +39,10 @@ let
   };
   names = lib.attrNames naming.jitsusama.mycelium.acts;
   unit = name: "mycelium-act-${name}.service";
+  # Where a system links its programs, which a declaration names
+  # rather than the store, so a new systemd or shell moves no
+  # declared file and starts no node again.
+  linked = "/run/current-system/sw/bin";
   linux = bareNixos [
     self.nixosModules.workstation
     naming
@@ -65,16 +69,16 @@ onLinux {
   # On NixOS each act a machine names is a unit that runs the act's one
   # program, its command and words quoted as they were named, once and as
   # root; the declaration hands the node a start of that unit that waits
-  # and never asks; and the one rule that speaks of an act's unit lets the
-  # machine's account start those units and names no other.
+  # and never asks, by the systemctl the system links; and the one rule
+  # that speaks of an act's unit lets the machine's account start those
+  # units and names no other.
   mycelium-starts-only-the-acts-a-machine-names =
     let
       inherit (linux.config.systemd) services;
       rules = linux.config.security.polkit.extraConfig;
-      systemctl = "${linux.config.systemd.package}/bin/systemctl";
     in
     holds "mycelium-starts-only-the-acts-a-machine-names"
-      "A NixOS machine naming two acts doesn't run each as its own unit, once, by one program holding the command's words as they were named, hands its node other words than a start of that unit that waits and never asks, or its polkit rule names another account or other units than those two."
+      "A NixOS machine naming two acts doesn't run each as its own unit, once, by one program holding the command's words as they were named, hands its node other words than a start of that unit, by the systemctl its system links, that waits and never asks, or its polkit rule names another account or other units than those two."
       (
         lib.all (
           name:
@@ -87,7 +91,7 @@ onLinux {
           &&
             (said linux).${name} == {
               runs = [
-                (builtins.unsafeDiscardStringContext systemctl)
+                "${linked}/systemctl"
                 "start"
                 "--wait"
                 "--no-ask-password"
@@ -109,15 +113,16 @@ onLinux {
       );
 
   # On a Mac the declaration hands the node one program for each act,
-  # which runs sudo, never asking, on the act's one program; and sudoers
-  # gives the machine's account that program with no argument, in one
-  # line for each act and no line more that names one.
+  # which the system links and which runs sudo, never asking, on the
+  # act's one program; and sudoers gives the machine's account that
+  # program with no argument, in one line for each act and no line more
+  # that names one.
   mycelium-sudoes-only-the-acts-a-mac-names =
     let
       sudoers = mac.config.security.sudo.extraConfig;
     in
     holds "mycelium-sudoes-only-the-acts-a-mac-names"
-      "A Mac naming two acts hands its node other words than one program running sudo, never asking, on the act's own program, or its sudoers lines give the account more than each act's program with no argument."
+      "A Mac naming two acts hands its node other words than one program its system links, running sudo, never asking, on the act's own program, or its sudoers lines give the account more than each act's program with no argument."
       (
         lib.all (
           name:
@@ -125,9 +130,11 @@ onLinux {
             act = (acts mac).${name};
           in
           (said mac).${name} == {
-            runs = [ (builtins.unsafeDiscardStringContext "${act.asRoot}") ];
+            runs = [ "${linked}/mycelium-acts-${name}" ];
             does = act.says;
           }
+          && lib.elem act.asRoot mac.config.environment.systemPackages
+          && act.asRoot.meta.mainProgram == "mycelium-acts-${name}"
           && words act.asRoot == "exec /usr/bin/sudo -n ${act.program}"
           # Matched as a pattern, which may hold no path of the store
           # that still knows what built it.

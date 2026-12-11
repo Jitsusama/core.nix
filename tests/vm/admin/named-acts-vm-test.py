@@ -2,8 +2,8 @@
 
 named-acts.nix, beside this, runs this through pytest inside the driver (tests/lib/vm_pytest.py).
 The account the machine names runs an act's declared words, as its node would, outside any
-session: the act's command runs as root, once for each ask, and a failing act fails the words.
-Another account is refused the same words, and the node's account can neither start a unit no
+session and with an empty environment: the act's command runs as root, once for each ask,
+and a failing act fails the words. Another account is refused the same words, and the node's account can neither start a unit no
 act names nor do anything to an act's unit but start it.
 """
 
@@ -21,8 +21,14 @@ MARKS = "marks-the-machine"
 
 
 def asked(machine: BaseMachine, account: str, words: list[str]) -> tuple[int, str]:
-    """Run words as an account, in no session, and give the status and all they said."""
-    return machine.execute(f"runuser -u {account} -- {shlex.join(words)} 2>&1")
+    """Run words as an account, as a node would, and give the status and all they said.
+
+    A node runs an act's words in the root folder with nothing to read and an empty
+    environment, so the words must find the system's bus and their programs by themselves.
+    """
+    return machine.execute(
+        f"cd / && runuser -u {account} -- env -i {shlex.join(words)} 2>&1 </dev/null"
+    )
 
 
 def marks(machine: BaseMachine) -> list[str]:
