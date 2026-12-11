@@ -23,7 +23,6 @@ use crate::answered;
 use crate::arrangement::{self, Arrangement, Still};
 use crate::carried::{Carried, Said};
 use crate::clock;
-use crate::drawer;
 use crate::file::{self, Files};
 use crate::floor::{Floor, Lift, Whose};
 use crate::inboxes::{self, Inboxes};
@@ -441,7 +440,7 @@ impl Inputs {
                     eprintln!("agents: can't keep {}: {why}", paths.landed.display());
                 }
             }
-            Heard::Opened(address, now) => self.stayed_on(&address, now, paths),
+            Heard::Opened(address, now) => self.read_by_him(&address, now, paths),
             Heard::KeepPlaces(kept) => self.write_kept_places(kept, &paths.kept_places),
             Heard::FedBack(line) => self.fed_back.push(line),
             // The inboxes are listed whole at each talk landing or taken
@@ -467,40 +466,39 @@ impl Inputs {
         true
     }
 
-    /// Keeps the landings said in the presences `answer` brought, and
-    /// writes them where any is new or taken back, saying whether what's
-    /// kept moved (seen.rs). Only a session the answer names with a
-    /// presence saying landings is weighed, since the node says each
-    /// session again whenever its presence is written.
-    /// A drawer stayed on `address`'s row, which is Joel reading what
-    /// it answered him: said in the talk's own file. The node tells the
-    /// read line back with the rest of the talk, which takes the answer
-    /// away, so nothing is held here.
+    /// The shell said Joel read what `address` answered him: said in
+    /// the talk's own file. The node tells the read line back with the
+    /// rest of the talk, which takes the answer away, so nothing is
+    /// held here.
     ///
-    /// A drawer that folds the talk is no reading of it: the shell says
-    /// a drawer stayed on its row, never what it drew, and one asking
-    /// at length has its answer under a fold he opens himself. Taken
-    /// as read, its row's word and its count went two seconds into his
-    /// reading the ask, the answer never drawn (a council, 2026-12-11).
-    /// It costs a mark that stays where he did open the fold, until
-    /// the ask is answered.
-    fn stayed_on(&self, address: &str, now: i64, paths: &Paths) {
-        let folded = self
-            .sessions
-            .records()
-            .map(|(_, one)| Session(one))
-            .any(|one| one.address() == address && drawer::folds_a_talk(one));
+    /// The shell says so from four places by one ask, which names none
+    /// of them: a drawer kept two seconds on the session's row, its
+    /// Talk showing the answer under the field, Go To by its name and
+    /// its row's Switch. A drawer of one asking him at length folds the
+    /// talk, so a stay there reads an answer never drawn, and for an
+    /// hour this refused every ask about such a session to hold that
+    /// one back. It refused the other three with it: the Talk, where
+    /// the answer is drawn whole, marked nothing read and asked again
+    /// each two seconds for as long as it stood open, each ask making
+    /// the rows again (a second council, 2026-12-11). So none is
+    /// refused here, and a stay under a fold reads its answer until the
+    /// shell's stay says what its drawer drew.
+    fn read_by_him(&self, address: &str, now: i64, paths: &Paths) {
         let answers = self.answers();
-        if !folded
-            && let Some(answer) = answers
-                .iter()
-                .find(|one| one.address == address && !one.read)
+        if let Some(answer) = answers
+            .iter()
+            .find(|one| one.address == address && !one.read)
             && let Err(why) = answered::read(&paths.steer, answer, now)
         {
             eprintln!("agents: can't say {} was read: {why}", answer.talk);
         }
     }
 
+    /// Keeps the landings said in the presences `answer` brought, and
+    /// writes them where any is new or taken back, saying whether what's
+    /// kept moved (seen.rs). Only a session the answer names with a
+    /// presence saying landings is weighed, since the node says each
+    /// session again whenever its presence is written.
     fn saw_landings(&mut self, answer: &Value, paths: &Paths) -> bool {
         let now = i64::try_from(clock::now_ms()).unwrap_or(0);
         let mut moved = false;
@@ -1187,11 +1185,13 @@ mod tests {
         );
     }
 
-    /// A drawer kept on a session's row says its answer read in the
-    /// talk's own file, but not where the session asks him at length:
-    /// its drawer folds the talk then, under a fold he opens himself.
+    /// The shell's word that he read a session's answer is said in the
+    /// talk's own file, where the session asks him at length as where
+    /// it asks in a line: its Talk, Go To and Switch say that word as
+    /// its drawer's stay does, and refused for one asking at length
+    /// they marked nothing read.
     #[test]
-    fn a_drawer_that_folds_its_talk_reads_no_answer() {
+    fn an_answer_he_read_is_said_so_whatever_its_session_asks() {
         let folder = std::env::temp_dir().join(format!("agents-folded-{}", std::process::id()));
         let _ = fs::remove_dir_all(&folder);
         let paths = paths_in(&folder);
@@ -1229,10 +1229,11 @@ mod tests {
         let lines = |address: &str| fs::read_to_string(file(address)).expect("its lines");
         let said = (lines("SKIFF"), lines("MAST"));
         fs::remove_dir_all(&folder).expect("cleaned");
+        let read = |lines: &str| lines.contains("\"stage\":\"read\"");
         assert_eq!(
-            (said.0.as_str(), said.1.contains("\"stage\":\"read\"")),
-            (replied, true),
-            "a stay reads an answer its drawer folds, or none where its drawer leads with it"
+            (read(&said.0), read(&said.1)),
+            (true, true),
+            "an answer he read isn't said so: of one asking at length, then of one in a line"
         );
     }
 
