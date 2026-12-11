@@ -219,6 +219,7 @@ fn run_node(store: Folders, socket: &Path) -> io::Result<Running> {
                 ),
                 secret_asks: Vec::new(),
                 recalls: Vec::new(),
+                entries: Vec::new(),
             },
             bound,
             until_stopped,

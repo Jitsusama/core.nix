@@ -1753,6 +1753,13 @@ struct Node {
     /// machine is answered as unread.
     #[arg(long, value_name = "JSON", value_parser = words_of)]
     recalls_with: Option<Words>,
+    /// The command run to say the entries of a session's log on this
+    /// machine, as a JSON list of its words, the program first: the
+    /// ask goes on its input as one JSON object on one line, and each
+    /// line it prints is sent on to the asker. Unnamed, each ask for
+    /// a session's entries is refused.
+    #[arg(long, value_name = "JSON", value_parser = words_of)]
+    entries_with: Option<Words>,
     /// The file this machine's desktop keeps one word in, `here` or
     /// `away`, as the person is at the machine or not. The node says
     /// the word, and when the file was last written, with its machine
@@ -5416,6 +5423,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         builds: builds.clone(),
         secret_asks: node.secret_asks_with.unwrap_or_default(),
         recalls: node.recalls_with.unwrap_or_default(),
+        entries: node.entries_with.unwrap_or_default(),
         here_mark: node.here_mark,
         holds_kept,
     };

@@ -798,6 +798,14 @@ pub enum Request {
     /// of the person's own machine wrote. A variant of its own: a
     /// node too old to know it refuses it whole.
     Recall(RecallFor),
+    /// Say the entries of the log a session on this machine writes,
+    /// as this machine's reader says them, answered
+    /// [`Response::Entering`] and then an [`Entered`] a line until
+    /// one ends it. Only the person's own login is answered. An
+    /// asker that hangs up, or says anything more, ends the reader.
+    /// A variant of its own: a node too old to know it refuses it
+    /// whole.
+    Entries(Entries),
     /// What the room `room`, a machine this node made or holds as a
     /// worker, wants told of `source`: the units its own cells sense
     /// there, said whole in place of all it said of that source
@@ -1343,6 +1351,51 @@ pub struct RecallFor {
     /// said by the link's end. Left out when not.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub made: bool,
+}
+
+/// The entries asked of a session's log, for [`Request::Entries`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Entries {
+    /// The session, by its id.
+    pub session: String,
+    /// The entry its asker holds the log up to, by its id, so only
+    /// what was written after it is said. Left out for the whole.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after: Option<String>,
+}
+
+/// What a node says of a session's entries as its reader says them,
+/// and then how that ended.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Entered {
+    /// Bytes the reader wrote, in base64: a line it wrote goes over
+    /// as many of these as hold it. Before a [`Self::Cut`] or a
+    /// [`Self::Failed`], what was sent after the last line break is
+    /// no line.
+    Out(String),
+    /// The reader ended well, having said all it had to.
+    Ended,
+    /// The node ended the reader at a bound of its own, and why:
+    /// `after` is the id of the last entry it sent whole, the one
+    /// to ask again after.
+    Cut {
+        /// The last entry said whole, by its id.
+        after: String,
+        /// Which bound, in a line that says to ask again.
+        why: String,
+    },
+    /// The reader couldn't be run, said a line past what the node
+    /// holds, ended badly or was ended at a bound before the node
+    /// had sent an entry whole, and why.
+    Failed(String),
+}
+
+impl Entered {
+    /// Whether nothing follows it.
+    #[must_use]
+    pub fn ends(&self) -> bool {
+        !matches!(self, Self::Out(_))
+    }
 }
 
 /// The starts a carry would ask, for [`Request::Takes`]: each session's
@@ -2557,6 +2610,12 @@ pub enum Response {
     /// machine ([`Request::Recall`]): `recalled`, `unread` and
     /// `unread_why`, as the daemon interface's answer carries them.
     Recalled(serde_json::Map<String, serde_json::Value>),
+    /// A session's entries are being read on `machine`, and an
+    /// [`Entered`] a line follows ([`Request::Entries`]).
+    Entering {
+        /// The machine whose reader reads them.
+        machine: String,
+    },
     /// The asker isn't the session that holds what it asked to read,
     /// and why it can't be told to be.
     Unheld(String),
