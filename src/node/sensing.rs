@@ -5918,4 +5918,66 @@ mod tests {
             "so each cell, the loosest too, is refused it"
         );
     }
+
+    #[test]
+    fn a_shut_unit_is_let_go_as_a_cell_senses_it_anew_or_its_maker_answers_again() {
+        let sensing = Sensing::at(None);
+        let twelve = format!("{TERN}/12");
+        let strict = |address: &str| taken(address, &[&twelve], Kind::Strict);
+        let one = || BTreeMap::from([("aaaaaa".to_owned(), strict("AAAAAA"))]);
+        let two = || {
+            BTreeMap::from([
+                ("aaaaaa".to_owned(), strict("AAAAAA")),
+                ("bbbbbb".to_owned(), strict("BBBBBB")),
+            ])
+        };
+        let fences = BTreeMap::from([(twelve.clone(), Kind::Strict)]);
+        let shut = [twelve.clone()];
+        let senses_it = |cells: &BTreeMap<String, Cell>| {
+            cells
+                .values()
+                .map(|cell| units(cell) == std::slice::from_ref(&twelve))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            senses_it(&refused_by(&sensing, one())),
+            [true],
+            "the gathering asked"
+        );
+        assert!(sensing.shut_by_maker("osprey", &shut, &fences));
+        assert_eq!(
+            senses_it(&refused_by(&sensing, one())),
+            [false],
+            "a cell that goes on sensing it stays refused"
+        );
+        assert_eq!(
+            senses_it(&refused_by(&sensing, two())),
+            [true, true],
+            "a cell that comes to sense it lets it go, so it is asked of again"
+        );
+        assert!(
+            sensing.shut_by_maker("osprey", &shut, &fences),
+            "and kept again"
+        );
+        assert_eq!(
+            senses_it(&refused_by(&sensing, two())),
+            [false, false],
+            "and both, sensing it still, are refused"
+        );
+        assert_eq!(
+            sensing.let_go_of_maker("kestrel"),
+            0,
+            "another maker answering again lets go of none"
+        );
+        assert_eq!(
+            sensing.let_go_of_maker("osprey"),
+            1,
+            "its own maker answering again lets go of it"
+        );
+        assert_eq!(
+            senses_it(&refused_by(&sensing, two())),
+            [true, true],
+            "so each cell senses it again"
+        );
+    }
 }
