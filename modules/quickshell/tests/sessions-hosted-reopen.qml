@@ -484,7 +484,8 @@ ShellRoot {
             Niri.revision += 1;
             Niri.windowOpenedOrChanged(window);
         }
-        const woken = steers.find(one => one.address === "NAPPED");
+        const napped = steers.filter(one => one.address === "NAPPED");
+        const woken = napped[0];
         const floated = viewerSpawns("s-floated").length > 0
             || Sessions.keptPlaces["s-floated"] !== undefined;
         if (piFor("s-stale").length === 0 || piFor("s-carried").length === 0 || !woken
@@ -505,9 +506,17 @@ ShellRoot {
             `${Niri.spawns.join("\n")}\n${JSON.stringify(Sessions.keptPlaces)}`);
         Expect.expect("one its host lists is begun no more", piFor("s-viewed").length === 0,
             Niri.spawns.join("\n"));
-        Expect.expect("one parked is woken, told to carry on, never begun",
-            woken.steer.text === Sessions.carryOn && piFor("s-napped").length === 0,
-            JSON.stringify(woken));
+        // Told as the machine's word, not his: laid as his, the line was kept
+        // among his own and listed as an ask of his (J7XHQN, 2026-12-11).
+        // And as no talk: an id would open one at the node, listed as what he said.
+        Expect.expect("one parked is woken, told once to carry on as the machine's word, with no "
+            + "header of its own and as no talk, never begun",
+            napped.length === 1 && woken.steer.text === Sessions.carryOnSteered
+            && JSON.stringify(Object.keys(woken.steer).sort()) === '["at","from","text"]'
+            && woken.steer.from === "machine" && !woken.steer.text.startsWith("[")
+            && woken.steer.text.endsWith(Sessions.carryOn.split("] ")[1])
+            && piFor("s-napped").length === 0,
+            JSON.stringify(napped));
         Expect.expect("and the shell's own carry-on is no going there of Joel's",
             !root.visits.includes("NAPPED"), root.visits.join(" "));
         const place = Sessions.keptPlaces["s-napped"];
@@ -2282,13 +2291,15 @@ ShellRoot {
             .filter(kind => spawn.includes(` ${kind}.`)).join();
         const joins = hold => Niri.spawns.slice(root.pressedFrom)
             .filter(spawn => spawn.endsWith(`harbour ${hold}`)).map(classed);
-        const carried = root.steers.filter(one => one.steer?.text === Sessions.carryOn)
-            .map(one => one.address);
+        // Every steer since the press, so one to the other in any shape is seen.
+        const carried = root.steers.map(one => [one.address, one.steer?.text, one.steer?.from,
+            one.steer?.id ?? null]);
         Expect.expect("his press joins one the node holds in no window and tells it to carry on, "
             + "and one a boot's own walk brings is joined unfocused and told nothing",
             JSON.stringify([joins("hold-p"), joins("hold-r"), carried,
                 piFor("s-press").length + piFor("s-rest").length])
-            === JSON.stringify([["pi-session"], ["pi-spawned"], ["PRESS"], 0]),
+            === JSON.stringify([["pi-session"], ["pi-spawned"],
+                [["PRESS", Sessions.carryOnSteered, "machine", null]], 0]),
             `${JSON.stringify([joins("hold-p"), joins("hold-r"), carried])}\n`
             + Niri.spawns.slice(root.pressedFrom).join("\n"));
         console.log("a hosted viewer reopens where it was, and a pi is begun through the node, in "
