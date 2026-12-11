@@ -1956,29 +1956,51 @@
       "A pi window nobody is at keeps its full weight beside the apps, or one outside a terminal isn't weighed."
       (given "--background" "%t/pi/background" && given "--weigh" "mycelium-pi-");
 
-  # When the kernel's reclaim thread gives up, the sorter asks for idle
-  # cache of the group that holds the cgroup --revive names, which it takes
-  # to be that cgroup's parent (jobs-sorter/src/revive.rs), and for what
-  # comes off programs of the cgroup itself. So it names jobs.slice, and
-  # that alone: a slice right under the account's manager, whose parent is
-  # the account's whole service, with the apps', the agents', the
-  # background's and the session's slices in it. Named a level down, the
-  # ask for idle cache would reach jobs alone again, and nothing would say
-  # so: on 11 December nine give-ups in twelve minutes took jobs' idle
-  # cache from 3,176 MiB to 81, then its programs, beside 13,443 MiB idle
-  # in the three slices next to it. Named another slice, that one's
-  # programs would be asked.
+  # When the kernel's reclaim thread gives up, the sorter asks each group
+  # under the group that holds the cgroup --revive names for the idle cache
+  # it holds above its floors, taking that group to be the cgroup's parent
+  # (jobs-sorter/src/revive.rs), and asks the cgroup itself for what comes
+  # off programs. So the unit names jobs.slice, and that alone: a slice
+  # right under the account's manager, whose parent is the account's whole
+  # service, with the apps', the agents', the background's and the
+  # session's slices in it. Named a level down, the ask for idle cache
+  # would reach the groups inside jobs alone, and nothing would say so: on
+  # 11 December nine give-ups in twelve minutes took jobs' idle cache from
+  # 3,176 MiB to 81, then its programs, beside 13,443 MiB idle in the three
+  # slices next to it. Named another slice, that one's programs would be
+  # asked.
+  #
+  # Each group is asked by itself, not the service in one ask, because an
+  # ask made of a group doesn't see that group's own floors, its count of
+  # idle cache takes in what the floors inside it keep, a soft floor right
+  # under it is taken with the ask answered as met, and no line could say
+  # which group gave. And the two slices that hold what Joel touches are
+  # never asked: the unit names app.slice and session.slice so, which must
+  # be slices this module declares with floors, or a slice renamed here
+  # would be asked for its cache with nothing to say so.
   idle-cache-is-given-back-by-the-whole-account =
     let
+      inherit (graphical.config.systemd.user) slices;
       sorter = graphical.config.systemd.user.services.jobs-sorter.serviceConfig;
-      # The word after each --revive, as the unit quotes it.
-      revived = map (part: lib.head (lib.splitString " " part)) (
-        lib.drop 1 (lib.splitString " --revive " "${sorter.ExecStart} ")
-      );
+      # The word after each `flag`, as the unit quotes it.
+      after =
+        flag:
+        map (part: lib.head (lib.splitString " " part)) (
+          lib.drop 1 (lib.splitString " ${flag} " "${sorter.ExecStart} ")
+        );
+      touched = [
+        "app"
+        "session"
+      ];
+      floored = slice: (slices.${slice}.sliceConfig or { }) ? MemoryMin;
     in
     holds "idle-cache-is-given-back-by-the-whole-account"
-      "The sorter isn't told to revive kswapd from jobs.slice alone, a slice right under the account's manager, so the idle cache it asks for first isn't the whole account's, or programs outside jobs are asked."
-      (revived == [ (lib.escapeShellArg "jobs.slice") ]);
+      "The sorter isn't told to revive kswapd from jobs.slice alone, a slice right under the account's manager, so the idle cache it asks each slice there for isn't the whole account's, or programs outside jobs are asked; or it isn't told never to ask app.slice and session.slice, the slices with floors that hold what Joel touches."
+      (
+        after "--revive" == [ (lib.escapeShellArg "jobs.slice") ]
+        && after "--revive-never" == map (slice: lib.escapeShellArg "${slice}.slice") touched
+        && lib.all floored touched
+      );
 
   # A real-time thread runs ahead of every cgroup's weight, and what agents
   # start inherits the account's real-time limit, so the sorter takes real

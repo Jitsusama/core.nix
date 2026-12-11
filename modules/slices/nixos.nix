@@ -1214,20 +1214,53 @@ in
             "pi-conversation-"
             "--slots"
             "%t/pi-host"
-            # When the kernel's reclaim thread gives up, the account's
-            # whole service, the group this slice and every slice beside
-            # it sit in, gives back what the node is short of off its idle
-            # cache, whichever slice holds it, and agents' work what that
-            # leaves, off its programs too; then the rest of a gibibyte
-            # of idle cache, and off agents' programs no more than the
-            # node is short of by then, if that doesn't bring it back, and
-            # a gibibyte as it comes if that doesn't either. Otherwise
+            # When the kernel's reclaim thread gives up, each slice right
+            # under the account's service, the group this slice and every
+            # slice beside it sit in, gives back what the node is short
+            # of off its idle cache, the slice with the most first and
+            # none for more than it holds above its own floors and those
+            # inside it; then agents' work gives what that leaves, off
+            # its programs too. If that doesn't bring it back, the rest
+            # of a gibibyte of idle cache the same way, and off agents'
+            # programs no more than the node is short of by then; and a
+            # gibibyte as it comes if that doesn't either. Otherwise
             # every program reclaims for itself until the OOM killer ends
-            # one. The sorter takes that group to be the parent of the one
-            # named here (jobs-sorter/src/revive.rs), so a slice named
-            # here sits right under the account's manager.
+            # one. The sorter takes that service to be the parent of the
+            # slice named here (jobs-sorter/src/revive.rs), so a slice
+            # named here sits right under the account's manager.
+            #
+            # Each slice is asked by itself, through its own
+            # memory.reclaim, rather than the service in one ask, for
+            # four reasons that are the kernel's shape. An ask made of a
+            # group doesn't see that group's own floors, so one made of
+            # the service could take what the service's and the
+            # account's floors keep. A group's count of idle cache takes
+            # in what the floors inside it keep, which can't be given,
+            # so an ask sized by it falls on mapped pages elsewhere. A
+            # soft floor right under the group asked is taken once
+            # nothing else is left, and that is answered as an ask met.
+            # And the kernel takes from whichever slice it likes, so no
+            # line could say which gave. The sorter reads each slice's
+            # count of floors taken from around its ask, and leaves a
+            # slice alone for a while where it rose.
+            #
+            # A known limit: cache charged to no group under the root is
+            # out of any slice's ask. On 11 December at 19:13 UTC, with
+            # 6,378 MiB idle in background, 2,541 in agents, 2,019 in
+            # app and 540 in session, a further 11.7 GiB of idle file
+            # cache on the machine was charged to none.
             "--revive"
             "jobs.slice"
+            # The slices that hold what Joel touches, his programs and
+            # the desktop, are asked for none of their idle cache. Above
+            # a floor is what reclaim may take, not what it would: the
+            # machine's own reclaim spreads over every group by size,
+            # the system's among them, where these asks reach the
+            # account alone, so the two slices' share is left to it.
+            "--revive-never"
+            "app.slice"
+            "--revive-never"
+            "session.slice"
             # A Nix evaluation or build agents start runs at once while a
             # quarter of memory stays available once it has grown by a
             # sixteenth, counting those let in the last two minutes as
