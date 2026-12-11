@@ -127,17 +127,18 @@ help=$(env PATH=/nowhere "$program" --help 2> "$work/said") || code=$?
 [ "${help%% *}" = look-whole ] || fail "its help: it opens with ${help%% *}, not its name"
 said=$(< "$work/said")
 [ -z "$said" ] || fail "its help: it said $said on its error stream"
-for words in "" "$quests $quest attachments/looks/a.md $whole" \
-    "$quests $quest attachments/looks/a.md $whole $to/out more"; do
-    code=0
-    # The words are split on purpose: each is one of the program's.
-    # shellcheck disable=SC2086
-    env PATH=/nowhere "$program" $words 2> "$work/said" || code=$?
-    [ "$code" = 64 ] || fail "a wrong count of words: it ended $code, where 64 is wanted"
-    [ -s "$work/said" ] || fail "a wrong count of words: it said nothing of why"
+# miscounted WORD...: given these words, some count other than five.
+miscounted() {
+    local code=0 laid
+    env PATH=/nowhere "$program" "$@" 2> "$work/said" || code=$?
+    [ "$code" = 64 ] || fail "$# words: it ended $code, where 64 is wanted"
+    [ -s "$work/said" ] || fail "$# words: it said nothing of why"
     laid=$(ls -A "$to")
-    [ -z "$laid" ] || fail "a wrong count of words: $laid was laid"
-done
+    [ -z "$laid" ] || fail "$# words: $laid was laid"
+}
+miscounted
+miscounted "$quests" "$quest" attachments/looks/a.md "$whole"
+miscounted "$quests" "$quest" attachments/looks/a.md "$whole" "$to/out" more
 
 # A folder to copy to that can't be written ends 1, said, with nothing
 # laid there.
