@@ -8,7 +8,8 @@
 //! portal's one window is where Joel joins it. Only a session that
 //! ran on this machine, in a folder the node said, is handed over,
 //! and the portal's line says its row returns. Besides the words that
-//! join a cell, and `getconf` where no variable names a runtime
+//! join a cell, the node's command where he says `:Sprout`
+//! (sprout.rs), and `getconf` where no variable names a runtime
 //! folder, it is the one program the portal runs: by its own words,
 //! through no `sh`, what a session's record says of itself going as
 //! one word of JSON, which the shell holds to an id that is a plain
@@ -118,7 +119,7 @@ pub fn back(cell: &Cell, session: Option<&Value>) -> Result<Back, String> {
 
 /// Whether a session's record says another machine runs it: one that
 /// doesn't say where is read as one here, as a join reads it.
-fn elsewhere(session: &Value) -> bool {
+pub(crate) fn elsewhere(session: &Value) -> bool {
     session.get("here").and_then(Value::as_bool) == Some(false)
 }
 
@@ -172,16 +173,17 @@ fn handed(mut shell: Command, backs: &[Back], within: Duration) -> Result<(), Fa
     took(said.status.success(), &answered, &erred)
 }
 
-/// Why the shell gave no answer: its command didn't run, or hadn't
-/// ended in the time it had.
-enum Unanswered {
+/// Why a command gave no answer: it didn't run, or hadn't ended in
+/// the time it had.
+pub(crate) enum Unanswered {
     Unrun(io::Error),
     Late,
 }
 
-/// Runs the shell's command with nothing to read, and gives what it
-/// wrote and how it ended, where it ended `within` its time.
-fn answered(mut shell: Command, within: Duration) -> Result<Output, Unanswered> {
+/// Runs a command with nothing to read, the shell's or the node's
+/// (sprout.rs), and gives what it wrote and how it ended, where it
+/// ended `within` its time.
+pub(crate) fn answered(mut shell: Command, within: Duration) -> Result<Output, Unanswered> {
     shell.stdin(Stdio::null());
     shell.stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut asked = shell.spawn().map_err(Unanswered::Unrun)?;
@@ -308,7 +310,7 @@ fn took(ended_well: bool, answered: &str, erred: &str) -> Result<(), Failure> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use test_pace::Timed;
 
     use super::*;
@@ -339,9 +341,9 @@ mod tests {
             "presence": {"cwd": "/home/joel/world/trees/gate-1", "fence": fence}})
     }
 
-    /// A shell standing in for the shell's command: it reads the
-    /// words handed to it as its own, the first as `$0`.
-    fn stand_in(script: &str) -> Command {
+    /// A shell standing in for a command the portal runs: it reads
+    /// the words handed to it as its own, the first as `$0`.
+    pub(crate) fn stand_in(script: &str) -> Command {
         let mut shell = Command::new("sh");
         shell.args(["-c", script]);
         shell

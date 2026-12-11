@@ -110,12 +110,26 @@ function answeredBy(source, words, told, said) {
 // still: the list is let go before it runs, so a throw ending the loop would drop every
 // callback after it for good, among them Quests' made-ahead one, which alone clears its
 // wait (launcher/ReadyRows.qml's aheadSoon), so its rows would never be made ahead again.
+// Gives how many threw, for a caller that must say so (overEnded).
 function runEach(due, said) {
+    let threw = 0;
     for (const then of due) {
         try {
             then();
         } catch (error) {
+            threw += 1;
             said(shown(error));
         }
     }
+    return threw;
+}
+
+// How Return over a selection ends once its rows that act at once have run (Launcher.qml's
+// ranOver), given whether one of them asked to keep the launcher, `stayed`, how many of them
+// `threw`, and how many rows Return takes somewhere, `opening`: the launcher is kept where
+// one asked or one threw, and `opened` is how many it truly opened. A row that threw opened
+// nothing, yet the launcher shut on it as the rows beside it went, with every row counted
+// as opened and the throw said in the journal alone (a council, 2026-12-10).
+function overEnded(stayed, threw, opening) {
+    return { kept: stayed || threw > 0, opened: opening - threw };
 }

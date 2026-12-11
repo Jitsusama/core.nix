@@ -77,10 +77,24 @@ fn clears_are_kept_a_day_by_their_newest_time_and_past_their_most_the_root_stand
     let most = u32::try_from(holders::CLEARS).unwrap();
     for index in 0..most {
         let path = format!("/proc/nowhere/{index}");
-        holders::took(&mut clears, Path::new(&path), 300.0 + f64::from(index));
+        let folded = holders::took(&mut clears, Path::new(&path), 300.0 + f64::from(index));
+        assert!(
+            !folded,
+            "the root is said to stand for clears within the most"
+        );
     }
     assert_eq!(clears.len(), holders::CLEARS, "each within the most");
-    holders::took(&mut clears, Path::new("/proc/nowhere/one-more"), 250.0);
+    // A path kept already is no more to keep.
+    let again = holders::took(&mut clears, Path::new("/proc/nowhere/7"), 200.0);
+    assert!(
+        !again && clears.len() == holders::CLEARS,
+        "a path cleared again at the most kept had the root stand for all"
+    );
+    let folded = holders::took(&mut clears, Path::new("/proc/nowhere/one-more"), 250.0);
+    assert!(
+        folded,
+        "the root standing for every clear before isn't said"
+    );
     let newest = 299.0 + f64::from(most);
     assert_eq!(
         clears,

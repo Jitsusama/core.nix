@@ -952,6 +952,11 @@ press -k Return
 logged "$asking" $((asks + 1))
 logged "$lapsed" 1
 logged '^saved: ' $((saves + 1))
+# Told as the page takes the screen, after that set's own line: told as
+# the set arrived, an ask made at once was for the words still shown.
+told=$(grep -a -n -E "$lapsed" said | head -n 1 | cut -d: -f1)
+shown=$(grep -a -n -E '^saved: ' said | sed -n "$((saves + 1))p" | cut -d: -f1)
+((told > shown)) || fail "a lapsed ask was told before its page took the screen"
 sent=$(how_many "$unseen")
 ((sent == 0)) || fail "a picture named in words he had not been shown was fetched at his ask"
 press ':pic'
@@ -963,6 +968,42 @@ exec 9>&-
 logged '^saved: ' $((saves + 3))
 said_lapsed=$(how_many "$lapsed")
 ((said_lapsed == 1)) || fail "an ask of the page as it shows was said lapsed"
+
+# An ask of a page whose file can't be read then says that, and when
+# to ask: one made while it can't be read ends the same way. The line
+# whole, so one advising to ask again at once would not pass for it.
+unread='^said: No picture asked for: the page could not be read; :pictures asks once it can be$'
+mv theirs/words.md theirs/words.away
+asks=$(how_many "$asking")
+press ':pic'
+press -k Return
+logged "$asking" $((asks + 1))
+logged "$unread" 1
+mv theirs/words.away theirs/words.md
+
+# An ask still standing as another file is opened ends there, and he is
+# told so then. The page's file is a pipe held open with nothing written,
+# so whatever set the reloader is on reads it and waits: the ask can't
+# be taken before the other file is asked for, however slow the keys.
+# The file put back and the pipe let go, the set ends and the other
+# file opens.
+left='^said: No picture asked for: another page was opened first$'
+mv theirs/words.md theirs/words.away
+mkfifo theirs/words.md
+exec 8<> theirs/words.md
+asks=$(how_many "$asking")
+seconds=$(how_many '^opened: (.*/)?second.md, ')
+press ':pic'
+press -k Return
+logged "$asking" $((asks + 1))
+press ':e second.md'
+press -k Return
+logged "$left" 1
+mv theirs/words.away theirs/words.md
+exec 8>&-
+logged '^opened: (.*/)?second.md, ' $((seconds + 1))
+said_left=$(how_many '^said: No picture asked for on the page left')
+((said_left == 0)) || fail "an ask that stood as he left was said ended by a set"
 
 # :q closes it.
 press ':q'

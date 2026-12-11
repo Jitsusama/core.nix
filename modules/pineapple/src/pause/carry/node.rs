@@ -96,8 +96,8 @@
 //! is noted before a give's first lot is put, and once the give has
 //! answered for each lot after it, so a clock stepped back misorders
 //! nothing by itself; `note.rs` says what more it takes. Joel's stop
-//! on everything, which isn't carried from here, notes its stamp so
-//! in its pause's record before any machine is asked
+//! on everything, whose press asks each machine before the carrier
+//! does, notes its stamp so in its pause's record before any is asked
 //! (src/pause/beyond.rs), and each try of its resume's once the try
 //! has answered (src/pause/undoing.rs).
 //! Where the note is lost, as with a state folder

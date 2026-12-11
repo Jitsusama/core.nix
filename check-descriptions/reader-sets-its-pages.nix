@@ -19,6 +19,11 @@
   leads, asking for none of the pictures on the web it names where a page anywhere else asks,
   one others write, or one such a page or a copy led to by a name however it leads since,
   asking only once he asks and only for those in the words it shows, each once, an ask a set
-  of other words ended, or one ended untaken, said lapsed once,
+  of other words ended, or one of a page whose file is gone, opened by a link, ended by a set
+  that read none, kept with why to be said once, one ended as told keeping nothing, what
+  the window is given to say as the page is left being that an ask standing ended there, or
+  why a set had ended it in a line naming the page left, kept no longer, none of those lines
+  advising an ask, and what it is given as a set fails being that the page could not be read
+  whatever ended the ask,
   and a link written as a file's address set as words with nothing to follow
 ''

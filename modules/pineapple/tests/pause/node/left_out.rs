@@ -15,8 +15,9 @@ use serde_json::{Value, json};
 
 use super::super::carry::keep;
 use super::super::realms::NO_LINKS;
-use super::super::{Machine, machine, resumed, scratch};
+use super::super::{json as read, machine, resumed, scratch};
 use super::every::{ALL, keeps_at};
+use super::pressing::journalled;
 use super::{look, naming, runs_on};
 
 /// What the node of the machine that keeps no stops says of the act.
@@ -34,21 +35,6 @@ fn left_out(machine: &str, gift: Gift, said: Option<&str>, held: bool) -> LeftOu
         said: said.map(str::to_owned),
         held,
     }
-}
-
-/// What a look of the daemon's from this machine at `at` journals.
-fn told(
-    looking: &mut Looking,
-    named: &Plan,
-    state: &Path,
-    at: u64,
-    here: &mut Machine,
-) -> Vec<String> {
-    let mut lines = Vec::new();
-    looking.look(named, state, "here", at, here, &mut |line| {
-        lines.push(line);
-    });
-    lines
 }
 
 /// A note under `state` of a stop on everything that `machine` holds
@@ -354,20 +340,102 @@ fn a_machine_left_out_in_a_realm_is_kept_with_the_realm_it_was_asked_in() {
 }
 
 #[test]
-fn a_machine_noted_only_as_asked_that_says_at_the_end_the_act_isnt_for_it_is_told_plainly() {
-    let state = scratch("node-left-out-asked");
-    let note = noted(&state, "odd", &Value::Null);
-    let (mut here, unnamed) = (machine(), naming(&[]));
+fn what_a_machine_is_noted_as_holding_at_the_end_says_whether_its_copy_may_stand() {
+    let notes = [
+        (
+            "node-left-out-failed",
+            Value::Null,
+            false,
+            "nothing known, its give having failed",
+        ),
+        (
+            "node-left-out-asked",
+            json!("asking"),
+            false,
+            "nothing known, its give having been cut off",
+        ),
+        (
+            "node-left-out-copy",
+            json!({}),
+            true,
+            "a copy no record equals, as after an end that failed where it may have landed",
+        ),
+    ];
+    for (name, holds, held, how) in notes {
+        let state = scratch(name);
+        let note = noted(&state, "odd", &holds);
+        let (mut here, unnamed) = (machine(), naming(&[]));
+        let mut carrier = Carrier::default();
+
+        look(&mut carrier, &unnamed, &state, 9_000, &mut here);
+
+        assert_eq!(
+            (carrier.take_left_out(), note.exists()),
+            (vec![left_out("odd", Gift::Removal, None, held)], false),
+            "a machine the note names as holding {how}, is forgotten at the end as \
+             any, and is kept as one whose copy may stand only where a copy is noted"
+        );
+        let _ = fs::remove_dir_all(&state);
+    }
+}
+
+#[test]
+fn an_end_that_may_have_landed_where_no_copy_was_noted_leaves_none_noted() {
+    let notes = [
+        ("node-left-out-end-failed", Value::Null),
+        ("node-left-out-end-asked", json!("asking")),
+    ];
+    for (name, holds) in notes {
+        let state = scratch(name);
+        let note = noted(&state, "slow", &holds);
+        let (mut here, unnamed) = (machine(), naming(&[]));
+        let mut carrier = Carrier::default();
+
+        let gives = look(&mut carrier, &unnamed, &state, 9_000, &mut here);
+
+        let failed: Vec<bool> = gives.iter().map(|gave| gave.failed.is_some()).collect();
+        assert_eq!(
+            (failed, read(&note)["machines"][0]["holds"].clone()),
+            (vec![true], Value::Null),
+            "an end that may have landed at a machine noted as holding {holds}, no \
+             copy, leaves it noted as holding none, so an answer after it that the \
+             act isn't for it warns of no copy that may stand"
+        );
+        let _ = fs::remove_dir_all(&state);
+    }
+}
+
+#[test]
+fn a_stop_that_failed_where_a_copy_was_held_still_warns_once_the_machine_says_it_isnt_for_it() {
+    let state = scratch("node-left-out-stop-copy");
+    keep(&state, ALL, &pause::record(ALL, "mac", 1));
+    let note = noted_as_holding(&state, "odd");
+    let named = naming(&["odd"]);
+    let mut here = machine();
     let mut carrier = Carrier::default();
+    here.unreached = Some(NO_LINKS);
+    look(&mut carrier, &named, &state, 1_000, &mut here);
+    let failed = (
+        carrier.take_left_out(),
+        unreached(&state, ALL).contains(&"odd".to_owned()),
+    );
+    here.unreached = None;
 
-    look(&mut carrier, &unnamed, &state, 9_000, &mut here);
+    look(&mut carrier, &named, &state, 1_000 + AGAIN_MS, &mut here);
 
+    let mut left = carrier.take_left_out();
+    left.retain(|left| left.machine == "odd");
     assert_eq!(
-        (carrier.take_left_out(), note.exists()),
-        (vec![left_out("odd", Gift::Removal, None, false)], false),
-        "a machine the note names as holding nothing known, as one whose give \
-         failed, is forgotten at the end as any, and is not kept as one whose \
-         copy stands"
+        (failed, left, note.exists()),
+        (
+            (vec![], true),
+            vec![left_out("odd", Gift::Stop, None, true)],
+            false
+        ),
+        "a machine noted as holding a copy that isn't the stop as it stands, whose \
+         give of the stop failed, is named as lacking it and is still noted as \
+         holding a copy, so its answer a minute on that the act isn't for it is \
+         kept as one whose copy may stand"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -445,7 +513,7 @@ fn each_machine_left_out_is_journalled_in_one_line_when_it_is_left_out() {
     pause::stop(&naming(&[]), &state, ALL, "here", 1, &mut here).expect("stops");
     let named = naming(&["bare", "odd"]);
     let mut looking = Looking::default();
-    let lines = told(&mut looking, &named, &state, 1_000, &mut here);
+    let lines = journalled(&mut looking, &named, &state, 1_000, &mut here);
 
     let then = "so no copy is given it from here, and it is asked again in an hour while \
                 the stop stands";
@@ -463,7 +531,7 @@ fn each_machine_left_out_is_journalled_in_one_line_when_it_is_left_out() {
          no word of this machine's"
     );
 
-    let lines = told(&mut looking, &named, &state, 1_000 + AGAIN_MS, &mut here);
+    let lines = journalled(&mut looking, &named, &state, 1_000 + AGAIN_MS, &mut here);
 
     assert_eq!(
         lines,

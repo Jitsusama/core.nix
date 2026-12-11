@@ -2232,6 +2232,7 @@ Provider {
                 const going = current();
                 if (going.unheard === true) {
                     const heard = provider.launcher?.toldGone?.() ?? "nobody, with no launcher";
+                    // Said whoever heard: a word that waits may lapse unread.
                     console.info("launcher: Go To found no session at "
                         + `${JSON.stringify(String(session.address).toUpperCase())},`
                         + ` the sessions here ${Sessions.heard ? "heard" : "not heard yet"},`

@@ -7,7 +7,9 @@
   session folded inside an orchestration is still said to pause it, its Map last a step
   inside; a drawer
   names the repo
-  its record says over the folder it works in; a paused one's glyph is never drawn in a
+  its record says over the folder it works in, and leads its glance with the three lines its
+  session pins, what it does, what it waits on and what it landed last, each in its own
+  words on its first screen; a paused one's glyph is never drawn in a
   listening one's colour; and an orchestration's waiting sessions fold into one row after its
   own, which Return steps into and typing still finds each in; a look's choice in For You
   steers its answer to the session that left it and, once taken, moves to History saying it;
@@ -18,7 +20,9 @@
   be written opens nothing, says so on the foot and is answered nothing until its copy
   opens, and a second look carrying the same words opens a copy of its own; Return over a
   selection holding such a look keeps the launcher and the keys while the rest open, and
-  over two looks that open once the launcher is gone opens each;
+  over two looks that open once the launcher is gone opens each; two reopens asked from
+  outside while a case holds the rows that wait for the launcher to be gone wait together,
+  neither run though their moment is over, and both run as walked once let go;
   and a look link followed before For You has heard its looks walks to the look once they're
   heard, keeping beside it what was told while shut, and walks nowhere once a key took the
   cursor; and sessions come while it was shut are wrapped a few rows a frame once home is
@@ -30,8 +34,12 @@
   stopped as the shell starts it says them made only once the node goes on, and the Go To
   of a row stepped into meanwhile says its session isn't heard yet while none is heard,
   never that it has ended, its journal saying who heard, the launcher opened for his press
-  and a walk answered already for a program's, as a link's Go To and its carry asked then
-  say too, and,
+  and a walk answered already for a program's, and, run late with the rows that wait for
+  the launcher to be gone held, his press is said on the foot of a launcher his chord has
+  opened since, a program's says nothing there and keeps nothing, and his press over a
+  launcher a link opened is kept through the next a link opens and said at the first his
+  chord opens, pressed down the socket niri's binds write, as a link's Go To and its carry
+  asked then say too, and,
   made before and pressed once they are, goes to its session;
   and with the quiet after a key held open, from the shell's own of any key that it began
   with and is set back to, an opening with no key heard since wraps a

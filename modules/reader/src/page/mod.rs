@@ -971,7 +971,7 @@ impl Setter {
             // No words were read, so none an ask for its pictures could
             // be for: left standing, it was taken whenever the file next
             // read as it had, no key pressed then.
-            crate::web::ask_over(std::path::Path::new(&self.file));
+            crate::web::ask_unread(std::path::Path::new(&self.file));
             format!("{}: {e}", self.file)
         })?;
         let mut words = std::hash::DefaultHasher::new();

@@ -25,7 +25,9 @@ use super::{Plan, Took, file_of};
 /// own node keeps its stops (src/pause/carry/every.rs). `asked` beside
 /// a machine says less, only that its resume is owed: it is true before
 /// the machine is asked, and after an ask that failed where it may
-/// have landed.
+/// have landed. A machine is named here without its realm, as the
+/// carrier reads it: a machine keeps one stops folder however many
+/// realms it joins, so one that holds the stop holds it in each.
 pub(super) const HELD: &str = "held";
 
 /// Asks what the stop `said` on `host` asks beyond it, keeping each in

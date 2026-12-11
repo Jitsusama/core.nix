@@ -44,6 +44,7 @@ impl<Out: Write> Window<Out> {
             }
             Answered::Waited(wants, since) => self.waited(wants, since),
             Answered::Lines(sessions) => self.gathered(sessions),
+            Answered::States(sessions) => self.buffers_states(sessions),
             Answered::Wrote(written) => self.recalled(written),
             Answered::Unlogged(sessions) => {
                 self.far.unlogged(sessions);
@@ -52,6 +53,8 @@ impl<Out: Write> Window<Out> {
             Answered::Far(ask, told) => self.recalled_afar(ask, told),
             Answered::Closed { asked, unasked } => self.closed(asked, unasked.len()),
             Answered::Reopened(shut, opened) => self.reopened(shut, &opened),
+            Answered::Sprouted(from, started) => self.sprouted(&from, started),
+            Answered::Held(started, holder) => self.held_by(&started, holder.as_deref()),
             Answered::Words(cell, words) => {
                 if self.opening.as_deref() != Some(&cell.address) {
                     return Ok(());

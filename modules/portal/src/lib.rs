@@ -28,11 +28,14 @@
 //! - `help`: every key the portal takes, as the finder lists them.
 //! - `quests`: the quests those cells work on, as the finder lists them.
 //! - `outline`: the parts a cell's screen falls into, as Vim's `gO` lists.
+//! - `places`: where new work can begin, completed as he types one.
 //! - `reach`: what the window asks the node of a cell while it's open.
+//! - `record`: a session's own record, read into the lines of a page.
 //! - `seek`: what Vim's search finds on a cell's screen, and lights.
 //! - `seen`: the turn he last saw of each cell, by which one has changed.
 //! - `select`: what Vim's `v` and `V` select on a cell's screen.
 //! - `shell`: the desktop shell's door that brings a closed cell back.
+//! - `sprout`: the node's command that starts new work in a cell.
 //! - `theme`: the account's roles and marks.
 //! - `verbs`: the float that names the leader's verbs.
 //! - `view`: which rows of a cell's screen show, as Vim's `zt` sets them.
@@ -62,6 +65,7 @@ pub mod mouse;
 pub mod node;
 mod objects;
 pub mod outline;
+pub mod places;
 #[cfg(test)]
 mod pressed;
 mod pty;
@@ -70,10 +74,12 @@ pub mod reach;
 #[cfg(test)]
 mod read_back;
 pub mod receptors;
+pub mod record;
 pub mod seek;
 pub mod seen;
 pub mod select;
 pub mod shell;
+pub mod sprout;
 pub mod talks;
 pub mod theme;
 pub mod verbs;

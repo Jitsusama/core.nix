@@ -207,11 +207,31 @@ fn is_press(key: &KeyEvent) -> bool {
     key.kind != KeyEventKind::Release
 }
 
-/// Whether a key stops the typing into the cell at once: Shift+Escape,
-/// as in Joel's Neovim (modules/neovim/keys.nix, "Stop typing into the
-/// terminal").
-pub fn stops_typing(key: &KeyEvent) -> bool {
-    is_press(key) && key.code == KeyCode::Esc && key.modifiers == KeyModifiers::SHIFT
+/// Whether a key stops the typing into the cell at once. Where the
+/// window's terminal `tells` Shift+Escape from Escape it is Escape
+/// alone, as Escape leaves Insert in his editor (Joel, 2026-12-10:
+/// "escape to be what puts you in normal mode, and shift+esc be what
+/// cancels a pi operation"). Where it can't, every Escape is still
+/// the cell's, and only a Shift+Escape that does arrive stops it.
+pub fn stops_typing(key: &KeyEvent, tells: bool) -> bool {
+    let held = if tells {
+        KeyModifiers::NONE
+    } else {
+        KeyModifiers::SHIFT
+    };
+    is_press(key) && key.code == KeyCode::Esc && key.modifiers == held
+}
+
+/// The Escape a cell is sent for Shift+Escape, pressed, held or let
+/// go as that was, where the window's terminal `tells` the two apart:
+/// the cell's program hears Escape alone, as it did before Escape
+/// became the window's. Nothing for any other key.
+pub fn cells_escape(key: &KeyEvent, tells: bool) -> Option<Event> {
+    let asks = tells && key.code == KeyCode::Esc && key.modifiers == KeyModifiers::SHIFT;
+    asks.then_some(Event::Key(KeyEvent {
+        modifiers: KeyModifiers::NONE,
+        ..*key
+    }))
 }
 
 /// Whether a terminal tells Shift+Escape from Escape once it's asked to
@@ -714,11 +734,38 @@ mod tests {
     }
 
     #[test]
-    fn shift_escape_stops_the_typing_and_escape_alone_doesn_t() {
-        assert_eq!(
-            [SHIFT, NONE].map(|held| stops_typing(&KeyEvent::new(KeyCode::Esc, held))),
-            [true, false]
-        );
+    fn escape_stops_the_typing_where_the_terminal_tells_it_from_shift_escape() {
+        let stops = |tells| {
+            [NONE, SHIFT, CONTROL]
+                .map(|held| stops_typing(&KeyEvent::new(KeyCode::Esc, held), tells))
+        };
+        assert_eq!(stops(true), [true, false, false], "Escape alone");
+        assert_eq!(stops(false), [false, true, false], "as it was");
+        let let_go = KeyEvent::new_with_kind(KeyCode::Esc, NONE, KeyEventKind::Release);
+        assert!(!stops_typing(&let_go, true), "a key let go stops nothing");
+    }
+
+    #[test]
+    fn shift_escape_is_the_cells_escape_where_the_terminal_tells_the_two_apart() {
+        for kind in [
+            KeyEventKind::Press,
+            KeyEventKind::Repeat,
+            KeyEventKind::Release,
+        ] {
+            let shifted = KeyEvent::new_with_kind(KeyCode::Esc, SHIFT, kind);
+            let alone = KeyEvent::new_with_kind(KeyCode::Esc, NONE, kind);
+            assert_eq!(
+                cells_escape(&shifted, true),
+                Some(Event::Key(alone)),
+                "{kind:?}: Escape alone, pressed or let go as it was"
+            );
+            assert_eq!(cells_escape(&shifted, false), None, "{kind:?}: untold");
+            assert_eq!(cells_escape(&alone, true), None, "{kind:?}: Escape");
+        }
+        let other = KeyEvent::new(KeyCode::Enter, SHIFT);
+        assert_eq!(cells_escape(&other, true), None, "another key");
+        let both = KeyEvent::new(KeyCode::Esc, SHIFT | CONTROL);
+        assert_eq!(cells_escape(&both, true), None, "with Ctrl held too");
     }
 
     #[test]

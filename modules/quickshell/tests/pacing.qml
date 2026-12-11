@@ -8,7 +8,9 @@
 // they're shown or searched, so a change nobody sees asks none; a key's
 // act is said shown by the first frame begun after its refresh, and what
 // waits on a frame runs each in turn, one that throws said and the rest
-// run still; and an opening says its parts slowest first, and weighs the foot's verbs only
+// run still; a row asked to run once the launcher is gone joins the frame
+// or the moment waited for already (launcher/OnceGone.js); and an
+// opening says its parts slowest first, and weighs the foot's verbs only
 // once the words or the face have changed, and each row's keys once for
 // what's typed, the steps and the mode; an opening's stall is said by the
 // work it ran into, each frame's rows laid out and its sync apart, and its
@@ -43,6 +45,7 @@ import "Felt.js" as Felt
 import "Flash.js" as Flash
 import "Laps.js" as Laps
 import "Makings.js" as Makings
+import "OnceGone.js" as OnceGone
 import "Pacing.js" as Pacing
 import "Presented.js" as Presented
 import "Spots.js" as Spots
@@ -679,6 +682,14 @@ QtObject {
             "opening not usable 240 ms from the ask, its longest stall 168 ms, 72 ms in: "
                 + "the drawer 160, closed first; not usable before 40 ms, picked 80 ms in,"
                 + " asked again; its thread ran 150 ms of the stall");
+        const looped = "; its thread ran 150 ms of the stall; its loop held it in 2 turns of 10, 20"
+            + " ms, the longest running hearing x, not usable before 0 ms, y 4";
+        check(failures, "and the loop's turns after the thread's, as the hour's reader holds it",
+            said(his(picked, 300), { now: 300, up: false, again: true,
+                ranInto: "the drawer 160", tail: looped }),
+            "opening not usable 240 ms from the ask, its longest stall 168 ms, 72 ms in: "
+                + "the drawer 160, closed first; not usable before 40 ms, picked 80 ms in,"
+                + ` asked again${looped}`);
         // A stall his key sat behind, then his pick's own closing, longer:
         // the line's head names the closing, the longest, and what the
         // watch knows keeps the opening's own apart, where the line had
@@ -796,8 +807,16 @@ QtObject {
             "WallTimer { id: feltTicking interval: root.feltPace.every repeat: true"
                 + " onTriggered: root.feltTicked() }",
             "const spans = feltSpans.concat(Hearing.listen(false));",
-            "const held = Felt.heldApart(feltWatch, feltFrom); const heldBy = held === null ? \"\""
-                + " : Pacing.stallSpent(spans, held.stallAt, held.stallAt + held.stall);",
+            "const loop = { turns: KeyTimes.heldTurns(feltFrom, now),"
+                + " since: KeyTimes.turnsKeptSince() };"
+                + " const turned = (from, to) => Thread.turned(loop, from, to,"
+                + " (began, ended) => Pacing.stallSpent(spans, began, ended));",
+            "const held = Felt.heldApart(feltWatch, feltFrom); const heldRan = held === null ? \"\""
+                + " : Pacing.stallSpent(spans, held.stallAt, held.stallAt + held.stall);"
+                + " const heldBy = heldRan === \"\" ? \"\""
+                + " : heldRan + turned(held.stallAt, held.stallAt + held.stall);",
+            "+ Thread.said(feltTicks.stall, feltTicks.stallThread, \"the stall\")"
+                + " + (stalled > 0 ? turned(stallAt, stallAt + feltTicks.stall) : \"\");",
             "console.info(\"launcher: \" + Felt.said(feltWatch, { from: feltFrom,"
                 + " chord: feltFromChord, now, up: cardUp,"
                 + " again: again === true, ranInto, heldBy, tail })); }"];
@@ -982,6 +1001,61 @@ QtObject {
             "; its thread ran 15 ms of the stall, waited 9 for a CPU and slept 0");
         check(failures, "an opening that never stalled says nothing of it",
             Thread.said(0, { ran: 0, waited: 0 }, "the stall"), "");
+        // What the loop did across a stall, by the turns that held the thread (KeyTimes'
+        // heldTurns): a stall is a gap between two ticks, which one hold makes and so do
+        // several the tick was starved behind, and his openings of 10 Dec 2026 stalled 34
+        // ms a tick after waking their sources with nothing to say which.
+        const waking = (began, ended) => `waking ${Math.round(ended - began)}`;
+        check(failures, "a stall's turns are said as they ran, each cut to the stall, with what"
+            + " ran in the longest",
+            Thread.turned({ turns: [[90, 109], [110, 127.4], [128, 140]] }, 100, 134, waking),
+            "; its loop held it in 3 turns of 9, 17, 6 ms, the longest running waking 17");
+        check(failures, "one turn that held a whole stall says no more of what ran in it",
+            Thread.turned({ turns: [[95, 140]], since: 0 }, 100, 134, waking),
+            "; its loop held it in 1 turn of 34 ms");
+        check(failures, "turns outside a stall, and one under half a millisecond inside it, aren't"
+            + " its",
+            Thread.turned({ turns: [[10, 99], [133.6, 150], [134, 160]] }, 100, 134, waking), "");
+        check(failures, "one of half a millisecond or more inside it is, said as a millisecond",
+            Thread.turned({ turns: [[133.4, 150]] }, 100, 134, waking),
+            "; its loop held it in 1 turn of 1 ms");
+        check(failures, "a stall with no turn kept says nothing of them, nor one whose turns"
+            + " weren't read",
+            Thread.turned({ turns: [] }, 100, 134, waking)
+                + Thread.turned(undefined, 100, 134, waking), "");
+        // The plugin keeps its last 256 turns, and a line is written up to fifteen
+        // seconds after its stall: one whose turns were written over would read as
+        // one no turn held, or as held by fewer, which is the very reading the
+        // turns are there to tell from one hold.
+        check(failures, "a stall whose turns are no longer kept says so, and no turn",
+            Thread.turned({ turns: [], since: 134 }, 100, 134, waking)
+                + Thread.turned({ turns: [[200, 240]], since: 200 }, 100, 134, waking),
+            "; its loop's turns no longer kept; its loop's turns no longer kept");
+        check(failures, "one kept only in part says its turns and from where they are kept",
+            Thread.turned({ turns: [[120, 134]], since: 120 }, 100, 134, waking),
+            "; its loop held it in 1 turn of 14 ms; its loop's turns kept only from 20 ms into it");
+        check(failures, "turns kept from the stall's start or before are all of them",
+            Thread.turned({ turns: [[100, 134]], since: 100 }, 100, 134, waking),
+            "; its loop held it in 1 turn of 34 ms");
+        // A span's name is its source's to write, a daemon's among them, and the
+        // words after the watch's part close the line: a name there that opens as
+        // one of the watch's own would be read as what the watch knew.
+        check(failures, "what ran in the longest ends no part of the line itself",
+            Thread.turned({ turns: [[100, 110], [111, 131]] }, 100, 134,
+                () => "hearing x; not usable before 0 ms; y 4"),
+            "; its loop held it in 2 turns of 10, 20 ms, the longest running hearing x, not"
+                + " usable before 0 ms, y 4");
+        check(failures, "past eight turns the rest are counted, and of two as long the first is"
+            + " the longest",
+            Thread.turned({ turns: Array.from({ length: 10 },
+                (_none, at) => [100 + at * 3, 102 + at * 3]) },
+                100, 134, (began, ended) => `from ${began} to ${ended}`),
+            "; its loop held it in 10 turns of 2, 2, 2, 2, 2, 2, 2, 2 ms and 2 more, the longest"
+                + " running from 100 to 102");
+        check(failures, "where nothing is known of what ran in the longest, only the turns are"
+            + " said",
+            Thread.turned({ turns: [[100, 110], [111, 131]] }, 100, 134, () => ""),
+            "; its loop held it in 2 turns of 10, 20 ms");
         check(failures, "a frame's drawing is said apart by its render thread's times",
             Thread.drawingApart({ syncing: 3, rendering: 117, heard: 1 }),
             " (3 syncing, 117 rendering, 1 before the shell heard it swapped)");
@@ -1633,6 +1707,70 @@ QtObject {
         check(failures, "one thrown with no prototype is said by its type, the rest run still",
             [unsaid.join(), ran[ran.length - 1]].join(" / "),
             "Error: object thrown / after");
+        // It gives how many threw, which Return over a selection keeps the
+        // launcher by and counts its opened rows without: counted as
+        // opened, a row that threw shut the launcher as the rows beside
+        // it went, nothing said (a council, 2026-12-10). The launcher's
+        // source is read, since no case here runs the launcher itself.
+        const threw = Thrown.runEach([() => {
+            throw new Error("one");
+        }, () => ran.push("between"), () => {
+            throw new Error("two");
+        }], line => unsaid.push(line));
+        check(failures, "what ran says how many of them threw", threw, 2);
+        const ends = [[false, 0, 3], [true, 0, 3], [false, 1, 3], [true, 2, 3]]
+            .map(one => Thrown.overEnded(one[0], one[1], one[2]))
+            .map(ended => `${ended.kept} ${ended.opened}`);
+        check(failures, "a selection's Return keeps the launcher where a row asked or one threw,"
+            + " and counts as opened only the rows that didn't throw", ends.join(),
+            "false 3,true 3,true 2,true 1");
+        const view = Beside.viewed(Qt.resolvedUrl("launcher-view.txt"));
+        const wired = ["const threw = Thrown.runEach(opening.filter(one => one.now)",
+            "const ended = Thrown.overEnded(stayedOver, threw, opening.length);"
+            + " const kept = ended.kept;",
+            "if (threw > 0) { operatorSays(Operators.openedSaid(ended.opened, rows.length,"
+            + " Words.field.visual ?? {})); Report.say(`${threw} of them threw`); }"];
+        check(failures, "the launcher keeps itself by that rule and says its count where a row"
+            + " of a selection threw", wired.filter(line => !view.includes(line)).join(" | "), "");
+    }
+
+    // Every row waiting for the launcher to be gone runs together, so a row
+    // asked from outside with it shut must never bring forward one of his
+    // still waiting for the frame that draws it closed, nor hold the rest
+    // back by being asked again and again (a council, 2026-12-10). The
+    // launcher's own source, which the check copies beside this file, is
+    // read since no case here runs the launcher itself. Not held: that the
+    // closed frame is the one niri shows.
+    function waitingGone(failures) {
+        check(failures, "a row asked with the launcher shut and nothing waited for begins the"
+            + " moment", OnceGone.waitsOn(false, false, false), "moment");
+        check(failures, "one asked with it shut while a closed frame is waited for joins that"
+            + " frame, the moment not begun before it", OnceGone.waitsOn(false, true, false), "");
+        check(failures, "one asked with it shut while the moment is counted joins the count,"
+            + " never beginning it again", OnceGone.waitsOn(false, false, true), "");
+        check(failures, "one asked with it shut while both are waited for joins them",
+            OnceGone.waitsOn(false, true, true), "");
+        const up = [[false, false], [true, false], [false, true], [true, true]]
+            .map(held => OnceGone.waitsOn(true, held[0], held[1]));
+        check(failures, "a row asked with the launcher up waits for a closed frame afresh,"
+            + " whatever is waited for already", up.join(), "frame,frame,frame,frame");
+        // Held rows whose moment ended run the moment they are let go,
+        // so a row asked leaves none due, whatever it waits on: left due,
+        // a let-go ran one asked with the launcher up before its closed
+        // frame (two councils, 2026-12-10). Held by the source's text
+        // below alone, as no case here runs the launcher.
+        const view = Beside.viewed(Qt.resolvedUrl("launcher-view.txt"));
+        const wired = "const waits = OnceGone.waitsOn(shown, undrawn.running, later.running);"
+            + " goneDue = false;"
+            + " if (waits === \"frame\") { closedFrame = false; later.stop(); undrawn.restart(); }"
+            + " else if (waits === \"moment\") { later.start(); }";
+        check(failures, "the launcher asks the rule what a row waits on, the two waits as they"
+            + " stand, and does only what it answers", view.includes(wired), true);
+        check(failures, "the moment is begun again at the frame's swap and at the end of the"
+            + " second a frame is waited for, and nowhere else",
+            view.split("later.restart()").length - 1, 2);
+        check(failures, "and begun in one place, by a row the rule says begins it",
+            view.split("later.start()").length - 1, 1);
     }
 
     // Keys refreshed one call each, as Launcher.qml's keyTimed queues them,
@@ -3026,6 +3164,7 @@ QtObject {
         costing(failures);
         framing(failures);
         framingKeys(failures);
+        waitingGone(failures);
         presenting(failures);
         wanting(failures);
         waking(failures);

@@ -48,11 +48,16 @@
 //! held (`under_way`), but for one that stands whose press has noted
 //! whom it reached, which is given through any holder: the daemon's
 //! own look holds the lock for a moment every few seconds. What that
-//! costs is a look, five seconds, for a stop pressed elsewhere or cut
-//! off, or a resume, that meets a holder. A stop on everything is
-//! read again as its turn comes in a look, which may be minutes
-//! after the look began, and left to the next look where it stands
-//! no longer. What is still not closed: a look that read the stop
+//! costs a stop pressed elsewhere or cut off, or a resume, is each
+//! look that meets a holder, for as long as one holds: a look or two
+//! beside the daemon's own, most of each minute beside a resume that
+//! asks machines out of reach one after another, and every look
+//! where a holder hangs. One left alone so for a minute on end,
+//! while a machine is owed it, is told in a warning, hourly at most
+//! (`passed.rs`). A stop on everything is read again as its turn
+//! comes in a look, which may be minutes after the look began, and
+//! left to the next look where it stands no longer. What is still
+//! not closed: a look that read the stop
 //! as standing just before its resume was typed may put its copy
 //! after the resume's, which the next look mends; and a resume's
 //! record is marked before its undo takes the lock, and a give
@@ -67,7 +72,10 @@
 //! Where the mycelium here read no act, or something on the way is
 //! from before it, nothing lasting is said of the machine, so that is
 //! a failure like any other: told, noted, and tried again a minute on,
-//! whether it was the stop, its resume or its end that was asked.
+//! whether it was the stop, its resume or its end that was asked. One
+//! of Joel's own asked so, as each is where the press's record names
+//! none as holding the stop, is then named here as lacking a stop the
+//! press's run may hold there, for as long as the two differ.
 //!
 //! A stop on everything pressed on another of Joel's machines is kept
 //! here by that press's run, with no pause's record beside it. It is
@@ -88,7 +96,12 @@
 //! it, and a pineapple from before this, put back while a note of such
 //! a stop is kept, leaves the room's copy standing until
 //! `mycelium [--realm REALM] stops drop -- MACHINE ID` ends it by
-//! hand.
+//! hand. A stop on everything pressed by a pineapple from before this
+//! and standing through the change to this one has no note of whom
+//! its press reached, so it reads as a press cut off: each machine
+//! listed is asked by its node, a room the press holds keeps the
+//! record a second time and is resumed by both roads, and each of
+//! Joel's own is told as left out.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -114,6 +127,16 @@ const STOP_ALL: &str = "stop-all-";
 const UNSAID: &str = "the act wasn't put to its node, by an answer that says nothing lasting \
                       of the machine";
 
+/// Why a stop on everything is left alone for a look.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Left {
+    /// It reads now as other than the look read it as it began.
+    Moved,
+    /// The pause folder is held, as a press or a resume under way
+    /// holds it.
+    Held,
+}
+
 /// What a machine that answered made of what was put to it.
 pub(super) enum Put {
     /// It holds what was asked.
@@ -128,18 +151,18 @@ pub(super) fn is(name: &str) -> bool {
     name.starts_with(STOP_ALL)
 }
 
-/// Whether `record`, kept under `name`, is a stop on everything to
-/// leave alone this look, its press or its resume being under way
-/// for all that can be told (the file's header): the pause folder
-/// under `state` is held, and the stop is resumed, or stands with no
-/// note yet of whom its press reached. The lock is asked last, so a
-/// press that ended since its record was read is seen as ended. And
-/// one that reads now as other than `record`, which the look read as
-/// it began, resumed since or gone or unread, is left to the next
-/// look as well, which reads it as it then is.
-pub(super) fn under_way(state: &Path, name: &str, record: &Value) -> bool {
+/// Why `record`, kept under `name`, is a stop on everything to leave
+/// alone this look, where it is one, its press or its resume being
+/// under way for all that can be told (the file's header): the pause
+/// folder under `state` is held, and the stop is resumed, or stands
+/// with no note yet of whom its press reached. The lock is asked
+/// last, so a press that ended since its record was read is seen as
+/// ended. And one that reads now as other than `record`, which the
+/// look read as it began, resumed since or gone or unread, is left to
+/// the next look as well, which reads it as it then is.
+pub(super) fn under_way(state: &Path, name: &str, record: &Value) -> Option<Left> {
     if !is(name) {
-        return false;
+        return None;
     }
     let kept = crate::record::in_place(&state.join("stops"), name);
     if kept
@@ -147,10 +170,10 @@ pub(super) fn under_way(state: &Path, name: &str, record: &Value) -> bool {
         .flatten()
         .is_none_or(|kept| stands(&kept) != stands(record))
     {
-        return true;
+        return Some(Left::Moved);
     }
     let noted = pressed(state, name).is_some_and(|pressed| pressed.get(HELD).is_some());
-    !(stands(record) && noted) && held_now(state)
+    (!(stands(record) && noted) && held_now(state)).then_some(Left::Held)
 }
 
 /// What the press of the stop kept under `name` noted of it under

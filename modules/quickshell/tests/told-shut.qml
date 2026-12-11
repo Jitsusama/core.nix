@@ -50,6 +50,27 @@ QtObject {
             { words: "", loose: false, lapsed: 1 });
         Expect.same("one told a quarter hour before is said still",
             opened([{ told: asleep, at: 0 }], 15 * minute).words, "Quest B is asleep");
+        // What waited for an opening of his own joins what waits for any as
+        // his chord opens the launcher: each where its time puts it, the
+        // later told of two about the same staying, to lapse as any does.
+        const own = kept([{ told: came, at: minute }]);
+        const joinedTo = (tells, at) => shown(ToldShut.due(ToldShut.joined(kept(tells), own),
+            at).said).join(" | ");
+        Expect.same("what waited for his own opening is said beside what waited for any",
+            joinedTo([{ told: asleep, at: 0 }], 2 * minute),
+            "Quest B is asleep | Quest A came after all");
+        Expect.same("and takes the place of an older word about the same",
+            joinedTo([{ told: coming, at: 0 }], 2 * minute), "Quest A came after all");
+        Expect.same("one that waited for his own past a quarter hour lapses as any",
+            joinedTo([{ told: asleep, at: 10 * minute }], 16 * minute + 1), "Quest B is asleep");
+        Expect.same("an older word of his gives way to a newer about the same",
+            joinedTo([{ told: coming, at: 2 * minute }], 3 * minute), "Quest A may yet come");
+        Expect.same("and stands before a newer word about another, Return's end the newer's",
+            joinedTo([{ told: asleep, at: 2 * minute }], 3 * minute),
+            "Quest A came after all | Quest B is asleep");
+        const alone = kept([{ told: asleep, at: 0 }]);
+        Expect.same("with none waiting for his own, what waits is as it was",
+            ToldShut.joined(alone, []), alone);
         Expect.same("only the lapsed word goes",
             opened([{ told: asleep, at: 0 }, { told: came, at: 10 * minute }], 20 * minute),
             { words: "Quest A came after all", loose: false, lapsed: 1 });

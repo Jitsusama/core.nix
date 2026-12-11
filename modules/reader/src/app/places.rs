@@ -35,15 +35,17 @@ impl App {
             None if file == self.file => false,
             _ => return,
         };
-        // His ask for the page's pictures that this set, or none, took:
-        // told here, as the page he asked of is still the one shown.
-        if crate::web::lapsed(&file) && !opens {
-            self.say(crate::web::LAPSED);
-        }
         let (page, ms, lines, from) = match set {
             Ok(set) => set,
             Err(error) => {
                 eprintln!("reader: can't set {}: {error}", file.display());
+                // His ask of it that ended with nothing asked for: told
+                // here, since no page of this set takes the screen to
+                // tell it (take_incoming). Whatever ended it, he is told
+                // the page could not be read (unset_said).
+                if let Some(said) = crate::web::unset_said(&file) {
+                    self.say(said);
+                }
                 if opens {
                     // Left where it was, and saves of it heard again.
                     self.following = None;
@@ -262,6 +264,14 @@ impl App {
         self.words = Some(incoming.lines);
         let shown = incoming.opens.as_deref().unwrap_or(&self.file);
         crate::web::shows(shown, &incoming.source);
+        // His ask of this page that ended with nothing asked for: told
+        // as the page takes the screen and no sooner. Told as its set
+        // arrived, an ask made at once was for the words still shown,
+        // lapsed in its turn and began the drawing over (a council,
+        // 2026-12-10).
+        if let Some(why) = crate::web::take_lapse(shown) {
+            self.say(why.said());
+        }
         // A jump back to another file puts the cursor back on its line.
         let landed = self
             .following

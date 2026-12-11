@@ -412,6 +412,7 @@ mod by_night {
                 read: walked.read,
                 spared,
                 rested: None,
+                short: None,
                 cut_short: spared.is_none(),
             });
             let (moved, stopped) = (matches!(one, One::Moved), (with.stop)());

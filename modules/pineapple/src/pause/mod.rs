@@ -637,7 +637,11 @@ fn try_lock(state: &Path) -> io::Result<Option<File>> {
 /// asked of the lock as it stands and making none: not where there
 /// is no lock, nor where it can't be opened or asked. It is asked as
 /// one that reads, which every such holder refuses and a handle
-/// opened only to read may ask wherever a lock is kept.
+/// opened only to read may ask wherever a lock is kept. Where the
+/// lock is free the ask holds it as a reader for the moment it takes,
+/// so a look of the daemon's tending that asks in that moment is
+/// passed over until its next (`tend_minding`); a stop or a resume
+/// only waits it out.
 fn held_now(state: &Path) -> bool {
     let Ok(lock) = File::open(state.join(PAUSED).join(".lock")) else {
         return false;
