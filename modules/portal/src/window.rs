@@ -5271,6 +5271,13 @@ mod tests {
         let found = Answered::Places("co".to_owned(), false, Ok(places));
         opened.window.hear(Told::Reach(found)).expect("it hears");
         notes(&opened, &["1 of 2", "for: mend the gate's hinge"]);
+        // They're listed over the line, their words over the place
+        // typed, and the line still says what the place is for,
+        // which nothing else on the window does.
+        let rows = opened.rows();
+        assert_eq!(rows[10..12], ["    ~/src/core", "    ~/src/core.nix"]);
+        let said = "1 of 2 \u{b7} for: mend the gate's hinge";
+        assert_eq!(at_right(&rows[13]), said, "the list took the note");
         opened.press(KeyCode::Tab, KeyModifiers::NONE);
         assert_eq!(opened.rows()[14], "in: ~/src/core.nix");
         assert_eq!(sprouts_asked(&opened), [""; 0], "it asked the node again");
