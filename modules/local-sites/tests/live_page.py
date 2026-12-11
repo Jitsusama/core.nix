@@ -145,7 +145,9 @@ const seeing = () => {
 };
 requestAnimationFrame(seeing);"""
 # The web-design skill's checks a published page passes, each answering [] when it does.
-PAGE_CHECKS = ["gate.js", "layout.js", "svgtext.js"]
+# help.js presses the head's "?" and closes the list it opens, and first.js reads the
+# first screen at the window the tab was opened at.
+PAGE_CHECKS = ["gate.js", "help.js", "first.js", "layout.js", "svgtext.js"]
 # What each first visit cost in this run, said in its summary whether it passed or
 # not (pytest_terminal_summary), since a passing assert says nothing. Each line
 # names the test it came from, since two tests of one page visit the same path.

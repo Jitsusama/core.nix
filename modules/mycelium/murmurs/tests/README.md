@@ -18,7 +18,7 @@ a node.
   murmurs said minutes before it runs: arriving, settling, going and
   unreadable murmurs, a quiet node said in a line with no empty list
   or bare sky, the node and the server going, words kept as
-  words, the keys and a tap on those the head shows, a tab whose
+  words, the keys and a tap on those the list of keys names, a tab whose
   renderer dies before its first reading opened once more (and only
   once, and only for a crash), and the web-design skill's page checks
   (`murmurs-site-reads-live`).

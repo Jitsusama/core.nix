@@ -51,6 +51,7 @@
     </g>
   </svg>
   <header class="page-head">
+  <button type="button" class="help" aria-label="? Keys and look" aria-haspopup="dialog" commandfor="keys" command="show-modal">?</button>
   <p class="eyebrow">your home network<span class="sep">·</span>floor by floor</p>
   <h1>Your Home Network, <em>Now</em></h1>
   <!-- Not a live region: the map moves with every record, and a screen reader would say the
@@ -58,20 +59,6 @@
   <p id="lede" class="lede">Reaching net for every device on it.</p>
   <p class="standing"><span class="glyph" aria-hidden="true"></span>
     <span id="asof" class="asof" role="status" data-state="connecting">Reaching net.</span></p>
-  <div class="quiet">
-  <p class="keys">Press <kbd data-key="?">?</kbd> for the keys.</p>
-  <div class="switch" role="radiogroup" aria-label="Theme">
-    <label title="Light"><input type="radio" name="theme" value="light"><span class="sr">Light</span>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-    </label>
-    <label title="Match System"><input type="radio" name="theme" value="system" checked><span class="sr">Match System</span>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg>
-    </label>
-    <label title="Dark"><input type="radio" name="theme" value="dark"><span class="sr">Dark</span>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
-    </label>
-  </div>
-  </div>
   </header>
 </div>
 
@@ -127,6 +114,20 @@
     <div><dt><kbd>?</kbd> <kbd>F1</kbd></dt><dd>This list, and again to close it; <kbd>Esc</kbd> closes it too</dd></div>
   </dl>
   <p class="hint">On the map, a coloured ring drawn a little outside a box marks the device the arrows are on. A heavy outline marks the one you opened, and a lighter one each device on its route.</p>
+  <div class="look">
+  <h3>Look</h3>
+  <div class="switch" role="radiogroup" aria-label="Theme">
+    <label title="Light"><input type="radio" name="theme" value="light"><span class="sr">Light</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+    </label>
+    <label title="Match System"><input type="radio" name="theme" value="system" checked><span class="sr">Match System</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg>
+    </label>
+    <label title="Dark"><input type="radio" name="theme" value="dark"><span class="sr">Dark</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+    </label>
+  </div>
+  </div>
   <form method="dialog"><button type="submit" class="close">Close</button></form>
 </dialog>
 

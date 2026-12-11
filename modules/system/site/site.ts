@@ -10,7 +10,7 @@
 // Return follows the link it is on.
 
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
-import { hasOwnKeys, listen, toggle } from "../../local-sites/kit/keys.ts";
+import { hasOwnKeys, listen } from "../../local-sites/kit/keys.ts";
 import { Held } from "../../local-sites/kit/records.ts";
 import { clockTime, said, tell } from "../../local-sites/kit/status.ts";
 import { themeSwitch } from "../../local-sites/kit/theme.ts";
@@ -518,7 +518,6 @@ globalThis.addEventListener("hashchange", () => {
   }
 });
 
-element("#help", HTMLButtonElement).addEventListener("click", () => toggle(keys));
 element("#legend", HTMLUListElement).innerHTML = legend();
 
 themeSwitch();

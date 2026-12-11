@@ -294,48 +294,60 @@ def test_code_draws_every_repository_live(code_page: Page) -> None:
     expect(code_page.locator("#n-growing"), "a resting grove was said growing").to_have_text("0")
 
 
-def test_a_key_tapped_at_the_head_does_what_pressing_it_does(code_page: Page) -> None:
+def test_a_key_tapped_in_the_list_of_keys_does_what_pressing_it_does(code_page: Page) -> None:
     says_it_stands(code_page, "live")
     chosen = code_page.locator('#list .row[aria-selected="true"]')
     expect(chosen, "Code chose no row to start on").to_have_count(1)
     first = chosen.get_attribute("data-key")
-    head = code_page.locator(".head .keys")
-    head.get_by_text("j", exact=True).click()
+    head = code_page.locator(".page-head")
+    shown = head.locator("kbd, .switch")
+    expect(shown, "the head still shows a key or the switch").to_have_count(0)
+    control, keys = head.locator("button.help"), code_page.locator("#keys")
+    named = keys.locator("dt")
+    control.click()
+    expect(keys, "the head's \"?\" didn't show the keys").to_be_visible()
+    expect(keys.locator(".switch"), "the list of keys doesn't hold the switch").to_be_visible()
+    named.get_by_text("j", exact=True).click()
+    expect(keys, "a tapped j left the list of keys open over the step").to_be_hidden()
     expect(chosen, "a tapped j didn't step to the next row").not_to_have_attribute(
         "data-key", first or ""
     )
     expect(code_page.locator("#list"), "the list didn't take the keys back").to_be_focused()
-    head.get_by_text("k", exact=True).click()
+    control.click()
+    named.get_by_text("k", exact=True).click()
     expect(chosen, "a tapped k didn't step back").to_have_attribute("data-key", first or "")
-    head.get_by_text("l", exact=True).click()
+    control.click()
+    named.get_by_text("l", exact=True).click()
     expect(chosen, "a tapped l didn't walk the grove").not_to_have_attribute(
         "data-key", first or ""
     )
     expect(code_page.locator("#grove"), "a tapped l left the grove without keys").to_be_focused()
 
 
-def test_return_on_a_key_at_the_head_presses_only_that_key(
+def test_return_on_a_key_in_the_list_of_keys_presses_only_that_key(
     code_page: Page, repos_daemon: StandIn
 ) -> None:
     says_it_stands(code_page, "live")
     core = "github:owl/core"
-    # Core sorts first, ahead of notes, so k at the head keeps the cursor on it.
+    # Core sorts first, ahead of notes, so a pressed k keeps the cursor on it.
     expect(code_page.locator("#list .row").first).to_have_attribute("data-key", core)
     # A tree written now is drawn open in core's drawer, for Return to step into.
     grove_written_now(repos_daemon)
     trees = code_page.locator("#open .tree")
     expect(trees.first, "core's drawer drew no tree to step into").to_be_visible(timeout=PACE_MS)
-    head = code_page.locator(".head .keys")
+    control, named = code_page.locator(".page-head button.help"), code_page.locator("#keys dt")
     stepped_in = code_page.locator('#open .tree[aria-current="true"]')
-    head.get_by_text("k", exact=True).focus()
+    control.click()
+    named.get_by_text("k", exact=True).focus()
     code_page.keyboard.press("Enter")
     expect(row(code_page, core), "Return on k moved off core").to_have_attribute(
         "aria-selected", "true"
     )
     expect(stepped_in, "Return on k stepped in too").to_have_count(0)
-    head.get_by_text("Return", exact=True).focus()
+    control.click()
+    named.get_by_text("Return", exact=True).focus()
     code_page.keyboard.press("Enter")
-    expect(stepped_in, "Return on the head's Return didn't step in").to_have_count(1)
+    expect(stepped_in, "Return on the list's Return didn't step in").to_have_count(1)
     expect(stepped_in, "the tree stepped into lost the keys to the list").to_be_focused()
 
 
@@ -540,7 +552,8 @@ def test_ages_move_on_while_nothing_is_written(
         # A tree stepped into holds focus. Marking the element itself shows the minute told its
         # age in place: a redraw would focus a new element, the same tree drawn again.
         stepped_in = page.locator('#open .tree[aria-current="true"]')
-        page.locator(".head .keys").get_by_text("Return", exact=True).focus()
+        page.locator(".page-head button.help").click()
+        page.locator("#keys dt").get_by_text("Return", exact=True).focus()
         page.keyboard.press("Enter")
         expect(stepped_in, "Return didn't step into the tree").to_be_focused()
         # A draw still owed when the tree is marked lands in the fast-forward and draws the tree
@@ -711,12 +724,13 @@ def test_focus_stays_in_the_drawer_when_the_tree_holding_it_goes(
     expect(code_page, "the address still named the tree gone").not_to_have_url(re.compile("#tree="))
 
 
-def test_tab_reaches_the_keys_at_the_head_once(code_page: Page) -> None:
+def test_tab_reaches_the_keys_in_the_list_of_keys_once(code_page: Page) -> None:
     says_it_stands(code_page, "live")
-    keys = code_page.locator(".head .keys [role=button]")
-    expect(keys, "the head's keys weren't made pressable").to_have_count(6)
-    # The list's cursor stands on its first row for End and on its last for Home, so a key that
-    # let either through to the list would move it.
+    code_page.locator(".page-head button.help").click()
+    keys = code_page.locator("#keys dt [role=button]")
+    expect(keys, "the list's keys weren't made pressable").to_have_count(12)
+    # The repositories' cursor stands on its first row, so a key that let End through to them
+    # would move it.
     rows = code_page.locator("#list .row")
     expect(rows, "the list didn't draw both repositories").to_have_count(2)
     chosen = code_page.locator('#list .row[aria-selected="true"]')
@@ -730,14 +744,9 @@ def test_tab_reaches_the_keys_at_the_head_once(code_page: Page) -> None:
     expect(keys.last, "End didn't move to the last key").to_be_focused()
     first = rows.first.get_attribute("data-key") or ""
     expect(chosen, "End on a key moved the list's cursor too").to_have_attribute("data-key", first)
-    code_page.locator("#list").focus()
-    code_page.keyboard.press("j")
-    last = rows.last.get_attribute("data-key") or ""
-    expect(chosen, "j didn't step the list's cursor on").to_have_attribute("data-key", last)
     keys.nth(2).focus()
     code_page.keyboard.press("Home")
     expect(keys.first, "Home didn't move to the first key").to_be_focused()
-    expect(chosen, "Home on a key moved the list's cursor too").to_have_attribute("data-key", last)
     # A chord is the browser's or the reader's, never a step between the keys, nor the page's.
     code_page.keyboard.press("Alt+ArrowRight")
     expect(keys.first, "a key took Alt with the arrow as its own step").to_be_focused()
@@ -745,8 +754,8 @@ def test_tab_reaches_the_keys_at_the_head_once(code_page: Page) -> None:
     expect(keys.first, "Shift with an arrow on a key went to the page").to_be_focused()
     code_page.keyboard.press("ArrowRight")
     code_page.keyboard.press("Tab")
-    left = code_page.evaluate("() => document.activeElement.closest('.head .keys') === null")
-    assert left, "Tab stopped on a second key at the head"
+    left = code_page.evaluate("() => document.activeElement.closest('#keys dt') === null")
+    assert left, "Tab stopped on a second key in the list of keys"
     code_page.keyboard.press("Shift+Tab")
     expect(keys.nth(1), "Tab back didn't come to the key last left").to_be_focused()
 

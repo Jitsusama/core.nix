@@ -6,9 +6,10 @@
   what's inert unheard: its one banner, holding none,
   by tag or role, inside no other and in no section by tag or role, its title the first
   heading of any level, each part drawn and heard, an eyebrow of two phrases drawn and heard
-  split by the kit's one dot, the title, a lede, the standing line and the quiet row in that
-  order and nothing else, only the standing line's polite status live as ARIA reads it and
-  nothing around the head live, the quiet row opening with its key line, and the kit's
+  split by the kit's one dot: the one "?" that opens its list of keys by the browser's own
+  command, the eyebrow, the title, a lede and the standing line in that
+  order and nothing else, so no line of keys and no switch, only the standing line's polite
+  status live as ARIA reads it and nothing around the head live, and the kit's
   head.css linked by its own path in the page's head as an untitled sheet every screen
   applies, with no base anywhere and each skip link, drawn or not, on a line of its own
   before the head; a page still waiting

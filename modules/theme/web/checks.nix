@@ -89,15 +89,14 @@ onLinux {
   gate-probe-finds-focus-come-back = probed "gate-probe-finds-focus-come-back" ./gate-escape-test.py {
     FONTCONFIG_FILE = noFonts;
   };
-  # The keys probe (ask-test.py), from the page turned down on 11 December
-  # 2026 for the room its key line and switch took: a page to read passes
+  # The keys probe (help-test.py), from the page turned down on 11 December
+  # 2026 for the room its key line and switch took: a page of either kind passes
   # with one quiet "?" that opens a Keys list holding the switch, and is
   # asked for each of a line of key help, a switch drawn on the page, a
-  # Keys list at rest and a "?" that is missing, doubled or dead; an
-  # interface on the live sites' head is asked for none of them, and the
+  # Keys list at rest and a "?" that is missing, doubled or dead, and the
   # first probe asks no page for a key line. Its radios need the fontconfig.
-  ask-probe-keeps-the-keys-off-the-page =
-    probed "ask-probe-keeps-the-keys-off-the-page" ./ask-test.py
+  help-probe-keeps-the-keys-off-the-page =
+    probed "help-probe-keeps-the-keys-off-the-page" ./help-test.py
       {
         FONTCONFIG_FILE = noFonts;
       };

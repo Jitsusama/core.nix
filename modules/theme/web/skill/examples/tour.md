@@ -60,7 +60,7 @@ list behind the one "?" the sample opens with. Trimmed, wrapped at 80:
 
 ```html
 <header class="head">
-  <button type="button" class="ask" aria-label="? Keys and look"
+  <button type="button" class="help" aria-label="? Keys and look"
     aria-haspopup="dialog" commandfor="keys" command="show-modal">?</button>
   <svg class="ornament" width="240" height="56" viewBox="0 0 240 56"
        aria-hidden="true">
@@ -102,7 +102,7 @@ h1 em { font-style: italic; font-weight: 500; color: var(--hue); }
   font-variation-settings: "opsz" 24, "SOFT" 100, "WONK" 1;
   max-width: 34rem; margin: var(--frames) auto 0; color: var(--strong); }
 .standing .half { color: var(--gold); padding-right: var(--mark); }
-.ask { position: absolute; inset-block-start: var(--inset);
+.help { position: absolute; inset-block-start: var(--inset);
   inset-inline-end: var(--inset); inline-size: 44px; block-size: 44px;
   border: 0; background: none; font-family: var(--mono);
   color: var(--muted); }

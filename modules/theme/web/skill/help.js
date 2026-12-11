@@ -1,6 +1,6 @@
 // The gate's probe for a page's keys (checks.md), beside gate.js and run the
 // same way: whole, as one expression in the page as published. It holds a
-// page to read to keys that take no room. The skill once asked every page
+// page of either kind to keys that take no room. The skill once asked every page
 // for a line of key help and the switch in its head, and a page that carried
 // both was turned down on 11 December 2026: "navigation, controls key help,
 // take way too much space and feel out of place" (rulings.md, The First
@@ -15,17 +15,13 @@
 //   reader with no keyboard reaches it too.
 // - The switch between the looks is in that list, and not on the page.
 //
-// An interface on the live sites' head still draws a key line and the
-// switch in its quiet row until the kit moves them (sites.md), so it is
-// asked for none of this. The probe opens the list and closes it, so run it
-// on a page nobody is reading. It ends without a semicolon, since an eval
+// An interface is asked for the same, the live sites' among them, whose
+// shared head shows the one "?" (sites.md). The probe opens the list and
+// closes it, so run it on a page nobody is reading. It ends without a semicolon, since an eval
 // asked for one expression answers nothing for a statement.
 (async () => {
   const missing = [];
   const page = document;
-  if (page.documentElement.dataset.kind === "interface") {
-    return missing;
-  }
   const shown = (element) =>
     element?.isConnected === true &&
     element.checkVisibility({ visibilityProperty: true, opacityProperty: true });
@@ -55,14 +51,14 @@
     missing.push("a Keys list that waits for ?: it's drawn on the page, where it only takes room");
     return missing;
   }
-  const asks = [...page.querySelectorAll("button, a[href], [role='button']")].filter(
+  const controls = [...page.querySelectorAll("button, a[href], [role='button']")].filter(
     (control) => shown(control) && control.textContent.trim() === "?",
   );
   const helps = [...page.querySelectorAll("kbd, .keys")].filter(
     (key) =>
       shown(key) &&
       (key.matches(".keys") || key.textContent.trim() === "?") &&
-      !asks.some((ask) => ask.contains(key)),
+      !controls.some((control) => control.contains(key)),
   );
   if (helps.length > 0) {
     missing.push(
@@ -77,13 +73,15 @@
   if (onThePage) {
     missing.push(held);
   }
-  if (asks.length !== 1) {
-    missing.push(`one quiet control showing "?", which opens the Keys list: it has ${asks.length}`);
+  if (controls.length !== 1) {
+    missing.push(
+      `one quiet control showing "?", which opens the Keys list: it has ${controls.length}`,
+    );
     return missing;
   }
 
   const start = page.activeElement;
-  asks[0].click();
+  controls[0].click();
   if (await within(() => shown(keysHeading()))) {
     const heading = keysHeading();
     const list = heading.closest("dialog, [role='dialog']") ?? heading.parentElement;
