@@ -1299,14 +1299,15 @@ fn lapses_at(since: i64, linked: Option<i64>) -> i64 {
 /// How many sessions standing go by each address, upper case, as
 /// addresses are matched: living, parked this boot or woken here, as a
 /// worker's word of a name is judged ([`super::stands`]), less the
-/// addresses of one on a machine long out of reach at `now`, which
-/// holds none against such a word ([`super::holds_name`]): a lane
-/// kept with a name so is told with it.
+/// addresses of one on a machine long out of reach at `now`, or of
+/// one whose own word says it ended, which holds none against such
+/// a word and its id still ([`super::holds_name`]): a lane kept
+/// with a name so is told with it.
 /// A session answers to its own id too ([`super::names`]), so an id
 /// counts as one of its names, once.
 fn held_by(presences: &[Presence], now: i64, before: &mut Before) -> HashMap<String, usize> {
     let mut held = HashMap::new();
-    for presence in presences.iter().filter(|presence| super::stands(presence)) {
+    for presence in (presences.iter()).filter(|presence| super::kept_standing(presence)) {
         let names = before.named(&presence.body);
         for name in names.iter() {
             if super::holds_name(presence, name, now) {

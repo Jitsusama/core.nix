@@ -8799,13 +8799,15 @@ impl<S: Store> End<S> {
     /// ([`Named`]). Gathered once a reading, so judging what waits
     /// costs a lookup or two each rather than every presence's names
     /// each. A stub of a session on the worker's machine gives none
-    /// ([`stub_naming`]), as in [`Self::speaks_as`].
+    /// ([`stub_naming`]), as in [`Self::speaks_as`], and a session
+    /// whose word says it ended gives its id alone, for as long as
+    /// it holds it ([`holds_name`]).
     fn named(&self, presences: &[store::Presence]) -> Named {
         let mut named = Named::default();
         let now = now();
         for presence in presences {
             let its = presence.elsewhere.as_deref() == Some(self.other.as_str());
-            if !its && (!stands(presence) || stub_naming(presence, &self.other)) {
+            if !its && (!kept_standing(presence) || stub_naming(presence, &self.other)) {
                 continue;
             }
             let answers = (names(&presence.session, &presence.body).into_iter())
