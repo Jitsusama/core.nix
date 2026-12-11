@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use serde_json::json;
 
+use super::{NO_MYCELIUM_THERE, UNWRITTEN, UNWRITTEN_BESIDE};
 use super::{
     Plan, RETRY_MOST_MS, RETRY_MS, Reached, Took, UNTIL_NOTED, UNTIL_REACHED, Unmarked, beyond,
     rested, undo, wait, waits,
@@ -217,7 +218,10 @@ fn a_typed_undo_that_cant_be_written_beside_a_try_far_off_says_no_look_tries_bef
         ..Plan::default()
     };
     let hour = 60 * RETRY_MS;
-    let lines: Vec<String> = [Some(5 + hour), Some(RETRY_MS + 5), None]
+    // At 6, a try at a minute and 7 is the first more than a minute
+    // off, and one at a minute and 6 the last that isn't.
+    let dues = [Some(5 + hour), Some(RETRY_MS + 7), Some(RETRY_MS + 6), None];
+    let lines: Vec<String> = dues
         .into_iter()
         .map(|due| {
             let mut paused = json!({"id": "stop-all-1", "undone": null, "sent": 1,
@@ -228,17 +232,21 @@ fn a_typed_undo_that_cant_be_written_beside_a_try_far_off_says_no_look_tries_bef
             crate::pause::said("resuming", &took, None)
         })
         .collect();
-    assert!(
-        lines[0].contains(
-            "; here couldn't write down what was undone, beside a try its record notes: "
-        ) && lines[0].contains(&format!("{UNTIL_NOTED}; room couldn't reach it to"))
-            && !lines[0].contains(", tried again each minute;"),
-        "the daemon minds nothing of a resume typed, so with its record left naming a \
-         try most of an hour off no look tries before that, and the line says so of \
-         the writing: {}",
-        lines[0]
-    );
-    for line in &lines[1..] {
+    let noted = ", and no look tries again until the try its record notes";
+    for line in &lines[..2] {
+        assert!(
+            line.contains(
+                "; here couldn't write down what was undone, beside a try its record notes: "
+            ) && line.contains(&format!(
+                "{noted}; room couldn't reach it to resume there: "
+            )) && line.ends_with(noted)
+                && !line.contains("tried again each minute"),
+            "the daemon minds nothing of a resume typed, so with its record left naming \
+             a try more than a minute off no look tries before that, and the line says \
+             so of the writing and of the room, neither tried each minute: {line}"
+        );
+    }
+    for line in &lines[2..] {
         assert!(
             line.contains("; here couldn't write down what was undone: ")
                 && line.contains(", tried again each minute; room couldn't reach it to")
@@ -257,6 +265,18 @@ fn a_stop_standing_again_has_a_far_try_struck_once_and_a_near_one_left() {
         let kept = std::fs::read_to_string(state.join("paused/stop-all-1.json")).ok()?;
         serde_json::from_str(&kept).ok()
     };
+    let unwaited = json!({"id": "stop-all-1", "undone": null, "retry_at": RETRY_MS + 7});
+    let mut alone = unwaited.clone();
+    rested(&state, &mut alone, 6);
+    let bare = json!({"id": "stop-all-1", "undone": null,
+        "retry_at": null, "retry_wait": null});
+    assert_eq!(
+        (&alone, read(&state).as_ref()),
+        (&bare, Some(&bare)),
+        "a try more than a minute off is struck where no wait is noted beside it, as \
+         another build or a clock stepped back leaves one"
+    );
+    std::fs::remove_dir_all(state.join("paused")).expect("the pause's folder goes");
     let none = json!({"id": "stop-all-1", "undone": null, "retry_at": null});
     let near = json!({"id": "stop-all-1", "undone": null, "retry_at": RETRY_MS + 6});
     for mut nothing in [none, near] {
@@ -273,20 +293,23 @@ fn a_stop_standing_again_has_a_far_try_struck_once_and_a_near_one_left() {
         "retry_at": RETRY_MS + 7, "retry_wait": 4 * RETRY_MS});
     // A file where the pause's folder would be takes no record.
     std::fs::write(state.join("paused"), "").expect("a file in the folder's place");
+    let struck = json!({"id": "stop-all-1", "undone": null,
+        "retry_at": null, "retry_wait": null});
     let mut unwritten = far.clone();
     rested(&state, &mut unwritten, 6);
     assert_eq!(
-        unwritten, far,
-        "a strike that can't be written leaves the record as read, for the next look"
+        unwritten, struck,
+        "a strike that can't be written is made of the record in hand all the same, \
+         so nothing the look writes after puts the try back"
     );
     std::fs::remove_file(state.join("paused")).expect("the folder's place is freed");
-    rested(&state, &mut unwritten, 6);
-    let struck = json!({"id": "stop-all-1", "undone": null,
-        "retry_at": null, "retry_wait": null});
+    let mut again = far;
+    rested(&state, &mut again, 6);
     assert_eq!(
-        (&unwritten, read(&state).as_ref()),
+        (&again, read(&state).as_ref()),
         (&struck, Some(&struck)),
-        "once it can be written a try more than a minute off is struck with its wait"
+        "the next look reads the record as it was and strikes again, and once that \
+         can be written a try more than a minute off is gone with its wait"
     );
     let mut within = json!({"id": "stop-all-1", "undone": null,
         "retry_at": RETRY_MS + 6, "retry_wait": 4 * RETRY_MS});
@@ -300,4 +323,52 @@ fn a_stop_standing_again_has_a_far_try_struck_once_and_a_near_one_left() {
          is undone a minute apart at most, and only its wait is struck"
     );
     let _ = std::fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_try_one_stops_record_notes_is_said_of_that_stops_steps_alone() {
+    let step = |what: &str| format!("couldn't {what}: read-only");
+    let took = |stop: &str, machine: &str, failed: Vec<String>| Took {
+        machine: machine.to_owned(),
+        failed,
+        recorded: false,
+        reached: true,
+        realm: None,
+        stop: stop.to_owned(),
+    };
+    // Two stops' undos told as one, as a resume typed tells them:
+    // the first's record notes a try far off, the second's none.
+    let line = crate::pause::said(
+        "resuming",
+        &[
+            took("stop-all-1", "here", vec![step(UNWRITTEN_BESIDE)]),
+            took("stop-all-1", "room", vec![step("reach it to resume there")]),
+            took("stop-all-1", "mac", vec![NO_MYCELIUM_THERE.to_owned()]),
+            took(
+                "stop-all-2",
+                "here",
+                vec![step("thaw work-1.scope"), step(UNWRITTEN)],
+            ),
+            took("stop-all-2", "room", vec![step("reach it to resume there")]),
+        ],
+        None,
+    );
+    assert_eq!(
+        line,
+        "resuming nothing fully; here couldn't write down what was undone, beside a try \
+         its record notes: read-only, and no look tries again until the try its record \
+         notes; room couldn't reach it to resume there: read-only, and no look tries \
+         again until the try its record notes; mac this machine names no mycelium to \
+         reach it, and no try finds one until the plan it reads names one that is \
+         there: a resume typed here reads the plan anew, the daemon only as it starts; \
+         here couldn't thaw work-1.scope: \
+         read-only, couldn't write down what was undone: read-only, tried again each \
+         minute; room couldn't reach it to resume there: read-only, tried again each \
+         minute, or, once only machines out of reach are left, after twice as long each \
+         time, an hour at most",
+        "each stop's record notes its own try, so the wait one notes is said of its \
+         own steps, a machine out of reach among them, though not in place of what a \
+         machine waits on beyond any try, and the other stop's are tried as the look \
+         after tries them"
+    );
 }

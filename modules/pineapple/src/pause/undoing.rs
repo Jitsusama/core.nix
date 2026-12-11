@@ -30,11 +30,10 @@ pub(super) fn undo(
     at: u64,
     runs: &mut dyn Runs,
 ) -> Vec<Took> {
-    let noted = paused["retry_at"].as_u64();
+    let beside = noted_far_off(paused, at);
     let mut took = steps(plan, state, paused, host, at, runs);
     if let Err(why) = write_paused(state, &id_of(paused), paused) {
-        let far = noted.is_some_and(|due| due > at.saturating_add(RETRY_MS));
-        let what = if far { UNWRITTEN_BESIDE } else { UNWRITTEN };
+        let what = if beside { UNWRITTEN_BESIDE } else { UNWRITTEN };
         took[0].failed.push(couldnt(what, &why.to_string()));
     }
     took
@@ -131,23 +130,31 @@ impl Unmarked {
 /// by turns is still undone a minute apart at most. A look calls
 /// this before it holds anything again, so what is written is the
 /// record as read but for the strike, and whatever the look writes
-/// after carries it. Where it can't be written `paused` is left as
-/// read and the next look that finds the stop standing strikes
-/// again; nothing is written where there is nothing to strike.
+/// after carries it. Where it can't be written `paused` is struck
+/// all the same, so a write the look makes after, as of work it
+/// freezes, doesn't put the try back beside it; where the look
+/// writes nothing, the next that finds the stop standing strikes
+/// again. Nothing is written where there is nothing to strike.
 pub(super) fn rested(state: &Path, paused: &mut Value, at: u64) {
-    let noted = paused["retry_at"].as_u64();
-    let far = noted.is_some_and(|due| due > at.saturating_add(RETRY_MS));
-    if !far && paused["retry_wait"].is_null() {
+    let off = noted_far_off(paused, at);
+    if !off && paused["retry_wait"].is_null() {
         return;
     }
-    let mut struck = paused.clone();
-    if far {
-        struck["retry_at"] = Value::Null;
+    if off {
+        paused["retry_at"] = Value::Null;
     }
-    struck["retry_wait"] = Value::Null;
-    if write_paused(state, &id_of(&struck), &struck).is_ok() {
-        *paused = struck;
-    }
+    paused["retry_wait"] = Value::Null;
+    // Untold where it fails: the strike is kept here for what the
+    // look writes after, and is made again at the next look.
+    let _ = write_paused(state, &id_of(paused), paused);
+}
+
+/// Whether the try `paused` notes is more than a minute past `at`:
+/// one a look waits out where a resume typed would have tried, and
+/// so the one a stop standing again has struck.
+fn noted_far_off(paused: &Value, at: u64) -> bool {
+    let noted = paused["retry_at"].as_u64();
+    noted.is_some_and(|due| due > at.saturating_add(RETRY_MS))
 }
 
 /// The longest what an undo left waits to be tried again, in
@@ -270,9 +277,10 @@ const UNWRITTEN_BESIDE: &str = "write down what was undone, beside a try its rec
 /// What all a resume typed left waits on where its record couldn't
 /// be written and notes such a try: the daemon minds nothing of an
 /// undo that wasn't its own, and its looks wait out the try the
-/// record names.
-pub(super) const UNTIL_NOTED: &str =
-    ", and no look tries again until the try its record notes, an hour off at most";
+/// record names, however far off: a wait is an hour at most, but
+/// nothing bounds a try another hand or a clock since stepped back
+/// left noted, so the words name no bound.
+pub(super) const UNTIL_NOTED: &str = ", and no look tries again until the try its record notes";
 
 /// That a record of what was undone couldn't be written, and `why`.
 fn mark_unwritten(why: &str) -> String {

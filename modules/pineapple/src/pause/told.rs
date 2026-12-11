@@ -119,11 +119,14 @@ pub(super) fn said_held(act: &str, took: &[Took], sessions: Option<usize>, held:
 
 /// What is said after a machine's steps that wait on nothing of
 /// their own, for `act`: of a resume, that they are tried again each
-/// minute, or, where a step of `took` says a typed resume's record
-/// couldn't be written beside a try it notes, that no look tries
-/// before that ([`undoing::UNTIL_NOTED`]), which holds for each.
-fn after(act: &str, took: &[Took]) -> &'static str {
-    let noted = |one: &Took| one.failed.iter().any(|step| undoing::waits_noted(step));
+/// minute, or, where a step of `stop`'s among `took` says a typed
+/// resume's record couldn't be written beside a try it notes, that
+/// no look tries before that ([`undoing::UNTIL_NOTED`]). That holds
+/// for each step of that stop and for no other stop's on the line,
+/// each stop's record noting its own try.
+fn after(act: &str, took: &[Took], stop: &str) -> &'static str {
+    let noted =
+        |one: &Took| one.stop == stop && one.failed.iter().any(|step| undoing::waits_noted(step));
     if act != "resuming" {
         ""
     } else if took.iter().any(noted) {
@@ -155,7 +158,6 @@ fn said_as(
     } else {
         format!("{act} {count} on {}", and(&reached))
     };
-    let after = after(act, took);
     // A look undoes nothing while one stop's record is unread or
     // reads as standing, so no step of another stop is tried either.
     let held = held
@@ -190,8 +192,15 @@ fn said_as(
             Some(realm) => format!("{machine} in {}", one_line(realm, " ")),
             None => machine,
         };
+        let after = after(act, took, &one.stop);
         let so = if act == "resuming" {
-            let wait = undoing::waits(&one.failed, held).unwrap_or(after);
+            // A try the stop's record notes holds a machine out of
+            // reach too: no look asks it before that try, so it isn't
+            // said tried each minute.
+            let noted = after == undoing::UNTIL_NOTED;
+            let wait = undoing::waits(&one.failed, held)
+                .filter(|wait| !(noted && *wait == undoing::UNTIL_REACHED))
+                .unwrap_or(after);
             let again = undoing::said_again(wait);
             let said = if wait == undoing::UNTIL_REACHED {
                 &mut far_said
