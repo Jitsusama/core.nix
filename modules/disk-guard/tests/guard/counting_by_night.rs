@@ -102,12 +102,17 @@ fn tick(wall: f64, step: u32) -> Tick {
 
 /// Steps `guard` at `wall` until `done`, however long the count's
 /// thread waits for its turn, failing only where the wait is hung.
+#[track_caller]
 pub(crate) fn until(guard: &mut Guard, wall: f64, done: &dyn Fn() -> bool) {
-    until_sensing(guard, wall, &CALM, done, &String::new);
+    // The line a hung wait fails at is the case's own, which says what
+    // it waited for.
+    let unmet = || "what the case waits for at this line".to_owned();
+    until_sensing(guard, wall, &CALM, done, &unmet);
 }
 
 /// As `until`, a wait taken as hung saying what `unmet` says was
 /// still missing.
+#[track_caller]
 pub(crate) fn until_or(
     guard: &mut Guard,
     wall: f64,
@@ -118,6 +123,7 @@ pub(crate) fn until_or(
 }
 
 /// As `until_or`, with the machine as `senses` say it is.
+#[track_caller]
 fn until_sensing(
     guard: &mut Guard,
     wall: f64,
@@ -390,7 +396,8 @@ fn a_count_under_way_stands_down_as_the_machine_comes_to_save_power() {
         ..CALM
     };
     let ended = || !walks(&home, "account").is_empty();
-    until_sensing(&mut guard, NIGHT, &saving, &ended, &String::new);
+    let unmet = || "the count's walk journaled as it stands down".to_owned();
+    until_sensing(&mut guard, NIGHT, &saving, &ended, &unmet);
     heard_only(&heard, &["stands down for low power, keeping what it read"]);
     let walk = &walks(&home, "account")[0];
     assert_eq!(

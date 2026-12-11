@@ -345,6 +345,7 @@ pub(crate) fn on_its_own(root: &std::path::Path) -> Placing {
 }
 
 /// As `taken_up`, of a count begun at `wall`.
+#[track_caller]
 pub(crate) fn taken_up_at(guard: &mut Guard, wall: f64) {
     let mut waited = crate::waiting::Waited::begun();
     while begins(guard, wall) {

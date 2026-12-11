@@ -278,13 +278,19 @@ fn a_read_stood_down_asks_nothing_more_and_says_it_was_stood_down() {
     let stop = AtomicBool::new(false);
     let began = dir.path().join("roots-began");
     let bound = Duration::from_secs(30);
+    let over = AtomicBool::new(false);
     let ended = std::thread::scope(|scope| {
         scope.spawn(|| {
-            crate::waiting::until("the roots to be being listed", || began.exists());
+            // Until the roots are being listed, or the read ended with
+            // none listed, which the asserts below then say.
+            crate::waiting::until("the roots to be being listed", || {
+                began.exists() || over.load(Ordering::Relaxed)
+            });
             stop.store(true, Ordering::Relaxed);
         });
         let read = test_pace::Timed::start();
         let ended = stopped_by(&nix, &stop);
+        over.store(true, Ordering::Relaxed);
         assert!(read.within(bound), "it read on: {}", read.said(bound));
         ended
     });

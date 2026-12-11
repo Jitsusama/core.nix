@@ -351,7 +351,7 @@ fn a_commit_that_hangs_is_given_up_on_for_the_fallback() {
         "{}",
         started.said(Duration::from_secs(2))
     );
-    finished.recv_timeout(Duration::from_secs(5)).unwrap();
+    crate::waiting::heard("the hung commit's end", &finished);
     crate::waiting::until("the hung commit to have come back", || {
         !stuck.load(Ordering::SeqCst)
     });

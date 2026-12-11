@@ -412,15 +412,14 @@ fn a_disk_below_healthy_has_what_holds_it_measured_on_a_thread_of_its_own() {
     };
     // The measure runs beside the steps, so it's looked for over
     // several, for as long as its thread takes.
-    let waited = crate::waiting::Waited::begun();
+    let mut waited = crate::waiting::Waited::pausing(Duration::from_millis(50));
     let status = loop {
         stepped(&mut guard, 2, &mut desk);
         let status = read();
         if status["holders_at"].is_number() {
             break status;
         }
-        waited.goes_on(|| format!("a measure in the status: {status}"));
-        std::thread::sleep(Duration::from_millis(50));
+        waited.pauses(|| format!("a measure in the status: {status}"));
     };
     let holder = &status["holders"][0];
     assert_eq!(holder["owner"]["kind"], "other", "{status}");
@@ -467,6 +466,7 @@ fn surveyed(guard: &mut Guard, dir: &Path) -> serde_json::Value {
 /// The first status, step after step, that `ready` takes, however long
 /// the thread it waits on takes. A wait taken as hung fails naming
 /// `what` and showing the last status.
+#[track_caller]
 fn status_once(
     guard: &mut Guard,
     dir: &Path,
@@ -474,7 +474,7 @@ fn status_once(
     ready: impl Fn(&serde_json::Value) -> bool,
 ) -> serde_json::Value {
     let mut desk = Fake::default();
-    let waited = crate::waiting::Waited::begun();
+    let mut waited = crate::waiting::Waited::pausing(Duration::from_millis(50));
     loop {
         stepped(guard, 2, &mut desk);
         let status: serde_json::Value =
@@ -482,8 +482,7 @@ fn status_once(
         if ready(&status) {
             return status;
         }
-        waited.goes_on(|| format!("{what}; the last status: {status}"));
-        std::thread::sleep(Duration::from_millis(50));
+        waited.pauses(|| format!("{what}; the last status: {status}"));
     }
 }
 
