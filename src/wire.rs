@@ -2772,19 +2772,48 @@ pub enum DialTurn {
 
 /// What a session's own machine's node says of it for a link to
 /// carry beside its presence ([`Request::Returns`]): the two words of
-/// its row that only that node can say.
+/// its row that only that node can say. Either in a shape this build
+/// can't read, as a later node may say it, is read as none said: it
+/// costs that word and no other, of its session or of another the
+/// answer names.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Returned {
     /// The holds it stood in before the one it stands in now, newest
     /// first, as its row says them ([`Session::held_before`]).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "holds_before_read"
+    )]
     pub held_before: Vec<String>,
     /// How its return after a boot stands, as its row says it
     /// ([`Session::returning`]), without the node's own sentence
     /// (`said`): that is for a hand on its machine, and crosses no
     /// link.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "return_read"
+    )]
     pub returning: Option<Returning>,
+}
+
+/// The holds a node's answer says a session stood in before, read so
+/// that a shape this build can't read costs the word and not the
+/// answer: anything but a list is none, and anything in it but a
+/// string is left out.
+fn holds_before_read<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Vec<String>, D::Error> {
+    let serde_json::Value::Array(ids) = serde_json::Value::deserialize(from)? else {
+        return Ok(Vec::new());
+    };
+    let said = |id: &serde_json::Value| id.as_str().map(str::to_owned);
+    Ok(ids.iter().filter_map(said).collect())
+}
+
+/// How a node's answer says a session's return stands, read so that
+/// a shape this build can't read is none said.
+fn return_read<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Option<Returning>, D::Error> {
+    Ok(serde_json::from_value(serde_json::Value::deserialize(from)?).ok())
 }
 
 impl Returned {
@@ -3923,6 +3952,49 @@ mod tests {
         assert_eq!(
             refused, "a hidden value that doesn't read",
             "in fixed words"
+        );
+    }
+
+    // Our council 000157 (F18), 11 December 2026: a node's answer of
+    // its sessions' returns was read whole or not at all, so one word
+    // of one session in a shape this build can't read, as a state a
+    // later build adds, cost every session the answer named its
+    // words, and the end that asked read the node as failing. Such a
+    // word is read as none said, as a frame's is and a record's: it
+    // costs that word alone.
+    #[test]
+    fn a_word_of_a_return_this_build_cant_read_costs_that_word_and_no_other() {
+        let said = serde_json::json!({"Returns": {
+            "lane01": {
+                "held_before": ["hold01"],
+                "returning": {"state": "later", "was": "hold01"},
+            },
+            "lane02": {
+                "held_before": "hold01",
+                "returning": {"state": "asked", "was": "hold02"},
+            },
+            "lane03": {"held_before": ["hold03", 4, "hold02"], "returning": 7},
+        }});
+        let read = match serde_json::from_value::<Response>(said) {
+            Ok(Response::Returns(read)) => read,
+            other => panic!("the answer is read as one of returns: {other:?}"),
+        };
+        let was = |lane: &str| read[lane].returning.as_ref().map(|back| back.was.as_str());
+        let holds = |lane: &str| read[lane].held_before.join(" ");
+        assert_eq!(
+            (holds("lane01").as_str(), was("lane01")),
+            ("hold01", None),
+            "a state this build doesn't know costs the return and not the holds beside it"
+        );
+        assert_eq!(
+            (holds("lane02").as_str(), was("lane02")),
+            ("", Some("hold02")),
+            "holds that are no list cost the holds and not the return beside them"
+        );
+        assert_eq!(
+            (holds("lane03").as_str(), was("lane03")),
+            ("hold03 hold02", None),
+            "and what is no string among the holds is left out alone"
         );
     }
 }
