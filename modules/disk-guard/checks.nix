@@ -65,7 +65,9 @@
   # nothing to confine a linking run to, since a Mac has no scopes. Both
   # run the machine's own Nix, which on a Mac whose Nix nix-darwin doesn't
   # manage isn't where the guard looks by default; Linux's account keeps
-  # that default, where NixOS always puts Nix.
+  # that default, where NixOS always puts Nix. A Mac's guards measure
+  # what holds the disk at any hour, a Mac sleeping through the night's,
+  # and Linux's keep the guard's own hours by naming none.
   the-mac-guards-its-disk =
     let
       daemon = macWorkstation.config.launchd.daemons.disk-guard.serviceConfig;
@@ -93,7 +95,7 @@
       ];
     in
     holds "the-mac-guards-its-disk"
-      "A Mac's guards don't run under launchd, their config names Linux's paths or systemd-run, a cache is looked for where a Mac's programs don't keep it, a Mac's own sources are missing, a keep holds off its snapshot thinning, or the account's guard runs a Nix the machine's doesn't."
+      "A Mac's guards don't run under launchd, their config names Linux's paths or systemd-run, a cache is looked for where a Mac's programs don't keep it, a Mac's own sources are missing, a keep holds off its snapshot thinning, the account's guard runs a Nix the machine's doesn't, or a Mac's guard measures what holds its disk only by night or Linux's at hours the modules name."
       (
         builtins.elemAt daemon.ProgramArguments 1 == "system"
         && (user.nix.bin or null) == system.nix.bin
@@ -122,6 +124,10 @@
         && !(user.sources ? homebrew)
         && builtins.elemAt brewing.homebrew.command 1 == "cleanup"
         && !((account macWorkstation).systemd.user.services ? disk-guard)
+        && system.holders.hours == null
+        && user.holders.hours == null
+        && !(((account workstation).jitsusama.disk-guard.settings.holders or { }) ? hours)
+        && !((workstation.config.jitsusama.disk-guard.settings.holders or { }) ? hours)
       );
 
   # A machine's own programs, which its own sources run, come first on the

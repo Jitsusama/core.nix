@@ -72,7 +72,7 @@ impl App {
                     .and_then(|layout| layout.of(self.painter.version))
                     .map(crate::select::Layout::source);
                 let read = || {
-                    std::fs::read_to_string(&self.file).inspect_err(|error| {
+                    crate::page::files::words(&self.file).inspect_err(|error| {
                         eprintln!("reader: can't read {}: {error}", self.file.display());
                     })
                 };

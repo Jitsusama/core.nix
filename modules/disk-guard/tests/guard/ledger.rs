@@ -48,7 +48,7 @@ fn entry(at: f64, sizes: &[(&str, u64)]) -> Entry {
 }
 
 #[test]
-fn growth_is_said_against_the_earliest_measurement_within_a_day_at_least_an_hour_old() {
+fn growth_is_said_against_the_measurement_nearest_a_day_old_of_those_an_hour_old() {
     let now = 10.0 * DAY;
     let entries = [
         entry(now - 30.0 * HOUR, &[("/a", GIB)]),
@@ -71,6 +71,50 @@ fn growth_is_said_against_the_earliest_measurement_within_a_day_at_least_an_hour
     );
 }
 
+// Measures that keep to the night begin at the first step of their
+// hours, seconds earlier or later than the night before's. Read from
+// one within the day alone, growth was said on the nights that began
+// earlier and on none that began later.
+#[test]
+fn a_nights_measure_says_growth_since_the_night_befores_begun_seconds_past_a_day_ago() {
+    let now = 10.0 * DAY;
+    let measured = sized(&[("/a", 3 * GIB)]);
+    for past in [-3.0, 0.0, 3.0, 1800.0] {
+        let entries = [entry(now - DAY - past, &[("/a", GIB)])];
+        assert_eq!(
+            grown(&entries, now, &measured)
+                .get(Path::new("/a"))
+                .map(|grew| (grew.bytes, grew.over)),
+            Some((2 * GIB, DAY + past)),
+            "no growth since the night before, begun {past} s past a day ago"
+        );
+    }
+    // One made by day between them, for a clear asked for, is not the
+    // one a night's growth is read from, nor one two nights old.
+    let entries = [
+        entry(now - 2.0 * DAY + 60.0, &[("/a", 0)]),
+        entry(now - DAY - 3.0, &[("/a", GIB)]),
+        entry(now - 11.0 * HOUR, &[("/a", 2 * GIB)]),
+    ];
+    assert_eq!(
+        grown(&entries, now, &measured)
+            .get(Path::new("/a"))
+            .map(|grew| grew.bytes),
+        Some(2 * GIB),
+        "growth isn't read from the measurement nearest a day old"
+    );
+    // After a night with no measure the growth is two days', and said
+    // as over that long.
+    let entries = [entry(now - 2.0 * DAY, &[("/a", GIB)])];
+    assert_eq!(
+        grown(&entries, now, &measured)
+            .get(Path::new("/a"))
+            .map(|grew| grew.over),
+        Some(2.0 * DAY),
+        "growth since a measurement two days old isn't said as over two days"
+    );
+}
+
 #[test]
 fn nothing_has_grown_until_a_measurement_is_an_hour_old() {
     let now = DAY;
@@ -89,9 +133,10 @@ fn the_ledger_keeps_two_days_of_measurements() {
     let at: Vec<f64> = load(dir.path()).iter().map(|entry| entry.at).collect();
     assert_eq!(at, [1.5 * DAY, 3.0 * DAY]);
     assert_eq!(
-        grew,
-        BTreeMap::new(),
-        "the measurement a day and a half old is past a day, so it says no growth"
+        grew.get(Path::new("/a"))
+            .map(|grew| (grew.bytes, grew.over)),
+        Some((2 * GIB, 1.5 * DAY)),
+        "growth since the measurement a day and a half old isn't said as over that long"
     );
 }
 

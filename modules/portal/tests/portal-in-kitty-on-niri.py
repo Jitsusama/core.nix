@@ -10,8 +10,9 @@ keyboard sends it and the rest as text, and fails unless each of these holds
 by its deadline:
 
 - the window is titled MARK, the theme's mark for the portal, and then the
-  title of the one cell that needs Joel, and kitty's screen holds what that
-  cell printed;
+  title of the one cell that needs Joel, kitty's screen holds what that
+  cell printed, and the portal's line says Normal, the keys the window's
+  over a cell it has just opened;
 - after wlrctl turns the pointer's wheel back over the cell the portal's
   line says Normal and the cell's newest line is scrolled away, and after
   it turns as far on that line is shown again, which takes the portal
@@ -100,11 +101,12 @@ by its deadline:
   where they are; a search for the word in the second box opens them, z and
   a closes them again and z and R opens them;
 - after Space and f again, the name of a cell that doesn't need him and
-  Return, the window is titled by that cell and the keys are its own, and
-  the cell's name said over its screen with its letters set apart is gone
-  with no key pressed; it stands a second and a half, which a busy builder
-  can miss, so it is pictured where a look comes in time and held to
-  nothing else here, the crate's own tests holding it to its moment;
+  Return, the window is titled by that cell and the portal's line says
+  Normal still, and the cell's name said over its screen with its letters
+  set apart is gone with no key pressed; it stands a second and a half,
+  which a busy builder can miss, so it is pictured where a look comes in
+  time and held to nothing else here, the crate's own tests holding it to
+  its moment; and after i the keys are that cell's;
 - after niri is told to go to the workspace below and back, the name is
   pictured again where a look comes in time, the window having heard the
   desktop's focus come back to it, and is gone with no key pressed, the
@@ -121,12 +123,17 @@ by its deadline:
   takes the cells he goes round being in the list's order: by their names
   the one before it is another;
 - Escape, `:q` and Return close the window, and the portal and kitty
-  end well.
+  end well;
+- the socket that stands in for the login's journal, which the portal is
+  told of by PORTAL_JOURNAL, then holds what the portal said of that window
+  under its own name: first that it opened, a note its line showed him, and
+  last that he closed it.
 
 Then the stand-in node is told Joel answered the cell that needed him, and a
 second kitty runs the portal as the first did, with no cell named. It fails
-unless the window is titled by the cell he chose in the first, the keys that
-cell's and no finder over it, which takes the portal keeping where he was;
+unless the window is titled by the cell he chose in the first, the portal's
+line saying Normal and no finder over it, which takes the portal keeping
+where he was;
 unless `:Sprout`, some work and Return have the line say the machine that
 work started on, and then, no key pressed, the window titled by the cell of
 that work, which takes the portal running the node's command with the work
@@ -146,8 +153,10 @@ opening to its close, each step standing on the screen the last one left.
 import json
 import os
 import re
+import socket as sockets
 import subprocess
 import sys
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -603,8 +612,8 @@ def widened(pictures: Path) -> None:
     """Picture the window as it opened, half the screen wide, then at the screen's whole width.
 
     niri is told to open a window at half the screen, so the portal's line is
-    pictured under the cell's own at that width while the keys are the cell's,
-    and at the whole width from here on.
+    pictured under the cell's own at that width as the window opens, in
+    Normal, and at the whole width from here on.
     """
     shot(pictures, "0-opened-at-half-the-screen")
     niri("action", "maximize-column")
@@ -623,6 +632,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     held(lambda: titles() == [title], f"no window was titled by the cell opened, {title!r}")
     held(lambda: SOUGHT in screen(desk.listening), "the cell hadn't drawn what it printed")
     held(lambda: not shows(OPENED), "the name of the cell opened was still over its screen")
+    held(lambda: opens(NORMAL), "the window hadn't opened with the keys its own, in Normal")
     widened(pictures)
     by_the_wheel(desk, pictures)
     press("-k", "Escape")
@@ -655,9 +665,11 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     press("-k", "Return")
     glimpsed(desk, pictures, "28c-a-cell-chosen-is-named", LARGE)
     held(lambda: titles() == [left], f"no window was titled by the cell chosen, {left!r}")
-    held(lambda: opens(CELL), "Return in the finder hadn't given the chosen cell the keys")
+    held(lambda: opens(NORMAL), "Return in the finder hadn't left the keys the window's")
     held(lambda: not shows(LARGE), "the chosen cell's name was still over its screen")
     shot(pictures, "29-a-cell-chosen")
+    press("i")
+    held(lambda: opens(CELL), "i hadn't given the chosen cell the keys")
     away_and_back(desk, pictures)
     heard_by_the_cell(desk, pictures)
     press("-k", "Escape")
@@ -738,11 +750,29 @@ def among_buffers(desk: Desk, pictures: Path, title: str, left: str) -> None:
     held(lambda: opens(NORMAL), "the list put away hadn't left Normal")
 
 
+def said_shown() -> list[str]:
+    """Give the cell each running portal says its window shows, under a terminal's name."""
+    folder = Path(os.environ["XDG_RUNTIME_DIR"]) / "portal" / "shows"
+    cells = []
+    for file in folder.glob("kitty-*"):
+        # As the shell reads one: two words and a newline, the second a
+        # process whose program is the portal.
+        said = file.read_text() if re.fullmatch(r"kitty-\d+", file.name) else ""
+        cell, _, pid = said.removesuffix("\n").partition(" ")
+        program = Path("/proc") / pid / "comm"
+        if pid.isdigit() and program.exists() and program.read_text() == "portal\n":
+            cells.append(cell)
+    return cells
+
+
 def away_and_back(desk: Desk, pictures: Path) -> None:
     """Take the desktop's focus from the window and give it back, which names its cell again."""
     held, opens, shows = desk.held, desk.opens, desk.shows
+    held(lambda: len(said_shown()) == 1, "the portal with the focus said no cell shown")
     niri("action", "focus-workspace-down")
+    held(lambda: not said_shown(), "the portal still said its cell with the focus gone")
     niri("action", "focus-workspace-up")
+    held(lambda: len(said_shown()) == 1, "the portal come back to said no cell shown")
     glimpsed(desk, pictures, "29-focus-come-back", LARGE)
     held(lambda: not shows(LARGE), "the cell's name was still over it once he had come back")
     held(lambda: opens(CELL), "the keys weren't the cell's once he had come back to its window")
@@ -761,7 +791,7 @@ def heard_by_the_cell(desk: Desk, pictures: Path) -> None:
 
 
 def by_the_wheel(desk: Desk, pictures: Path) -> None:
-    """Turn the wheel back over the cell's lines and on again, and give the cell its keys back."""
+    """Turn the wheel back over the cell's lines and on again, and give the cell the keys."""
     held, opens, shows = desk.held, desk.opens, desk.shows
     pointer("move", *OVER)
     pointer("scroll", f"-{TURN}", "0")
@@ -773,7 +803,7 @@ def by_the_wheel(desk: Desk, pictures: Path) -> None:
     shot(pictures, "1b-the-wheel-turned-on")
     by_a_click(desk, pictures)
     press("i")
-    held(lambda: opens(CELL), "i hadn't given the cell its keys back")
+    held(lambda: opens(CELL), "i hadn't given the cell the keys")
 
 
 def clicked_on() -> int:
@@ -1356,7 +1386,10 @@ def back_in(desk: Desk, pictures: Path, left: str, before: str) -> None:
     """
     desk.held(lambda: titles() == [left], f"no window was titled by the cell he left, {left!r}")
     desk.held(lambda: desk.shows(SOUGHT), "the cell he left hadn't drawn what it printed")
-    desk.held(lambda: desk.opens(CELL), "the keys weren't the cell's he left")
+    desk.held(
+        lambda: desk.opens(NORMAL),
+        "the window hadn't opened in Normal over the cell he left",
+    )
     if desk.shows(FINDER):
         sys.exit(f"a finder floated over the cell he left:\n{screen(desk.listening)}")
     niri("action", "maximize-column")
@@ -1440,6 +1473,37 @@ def windowed(serving: subprocess.Popen[bytes], socket: Path, typed: Callable[[De
         ended(kitty)
 
 
+def journal(path: Path) -> list[str]:
+    """Stand in for the login's journal at `path`, and give each entry sent there as it comes."""
+    heard = sockets.socket(sockets.AF_UNIX, sockets.SOCK_DGRAM)
+    heard.bind(str(path))
+    entries: list[str] = []
+
+    def hears() -> None:
+        # Read as they come, so the portal, which waits on no journal,
+        # never finds this one full and leaves an entry unsaid.
+        while True:
+            entries.append(heard.recv(65536).decode())
+
+    threading.Thread(target=hears, daemon=True).start()
+    return entries
+
+
+def journalled(entries: list[str]) -> None:
+    """Hold the portal to what it says of a window it closed: its opening, a note, its end."""
+    closed = "\nPORTAL_ENDED=he closed it\n"
+    until(
+        lambda: any(closed in entry for entry in entries), lambda: f"the journal held {entries!r}"
+    )
+    said = list(entries)
+    named = all("\nSYSLOG_IDENTIFIER=portal\n" in entry for entry in said)
+    opened = said[0].startswith("MESSAGE=opened on ")
+    noted = any("\nPORTAL_SAID=" in entry for entry in said)
+    if not (named and opened and noted and closed in said[-1]):
+        sys.exit(f"the journal wasn't told of an opening, a note and then its end: {said!r}")
+    entries.clear()
+
+
 def logged(home: Path) -> None:
     """Write the log pi would keep of one cell's session, where pi keeps them under `home`."""
     model = [
@@ -1476,13 +1540,17 @@ def main() -> None:
     logged(Path(os.environ["HOME"]))
     # Where the stand-in for the desktop's shell says what it brought back.
     os.environ["SHELL_STANDING_IN_TELLS"] = str(socket)
+    # Where the portal says what it showed him, in place of the journal.
+    os.environ["PORTAL_JOURNAL"] = str(socket.with_name("journal"))
     output = next(iter(json.loads(niri("--json", "outputs"))))
     niri("output", output, "scale", SCALE)
     serving = subprocess.Popen([sys.executable, node, str(socket), *command])
     try:
         until(socket.exists, lambda: "the stand-in node hadn't opened its socket", node=serving)
         named, left = f"{mark} {NAMED}", f"{mark} {LEFT}"
+        said = journal(socket.with_name("journal"))
         windowed(serving, socket, lambda desk: typed_into(desk, pictures, named, left))
+        journalled(said)
         # Joel answered the cell that needed him, as the stand-in reads it,
         # so the next portal has no cell to open but the one he was in.
         socket.with_suffix(".answered").touch()

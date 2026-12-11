@@ -874,7 +874,7 @@ impl Default for Counting {
 }
 
 /// Where the guard looks for what holds a disk, beside its sources.
-#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Holders {
     /// Folders whose every folder is a holder, so what no source names,
@@ -882,6 +882,34 @@ pub struct Holders {
     /// clears nothing for being here.
     #[serde(default)]
     pub roots: Vec<PathBuf>,
+    /// The local hours a measure of what holds the disks may begin in,
+    /// as `HH:MM-HH:MM`, once in each; null for any hour, when it goes
+    /// by how far the disks moved. It tells what holds a disk and takes
+    /// nothing, so no state of a disk asks it by day: it read 7 GB in
+    /// three minutes beside the person at the machine, twice on 10
+    /// December. One a clear asked for begins at once, at any hour.
+    #[serde(default = "Holders::hours")]
+    pub hours: Option<Hours>,
+}
+
+impl Holders {
+    /// The night, as for linking the store's files, from seven minutes
+    /// later: what a timer starts by the quarter hour reads the disk
+    /// from its first second, and so do the night's count and linking
+    /// from theirs. On 11 December a measure and a sweep of trees
+    /// began in one second and read 13 GB between them.
+    fn hours() -> Option<Hours> {
+        Hours::parse("01:37-07:00").ok()
+    }
+}
+
+impl Default for Holders {
+    fn default() -> Holders {
+        Holders {
+            roots: Vec::new(),
+            hours: Holders::hours(),
+        }
+    }
 }
 
 #[derive(Deserialize)]

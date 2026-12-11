@@ -78,6 +78,10 @@ pub enum Mode<'a> {
     Selecting(Selects),
     /// To the portal's command line, with what's typed on it.
     Command(&'a str),
+    /// To the command line while it asks where new work begins, with
+    /// the place typed on it: its prompt says what is asked, as his
+    /// editor's does where a command asks.
+    Place(&'a str),
     /// To the search line, with the pattern typed on it, sought on
     /// from the cursor or back from it.
     Search { typed: &'a str, back: bool },
@@ -172,6 +176,11 @@ struct Given {
 /// The steps taken before the stuck count gives way.
 const STEPS: u8 = 3;
 
+/// The prompt of the line that asks where new work begins, in the
+/// place a command's colon has: what's typed after it is what
+/// `++in=` would have named.
+const ASKS: &str = "in: ";
+
 /// The fewest squares a note is cut down to: in fewer it's left
 /// unsaid, a word or two of it saying nothing.
 const LEAST: usize = 12;
@@ -205,6 +214,15 @@ fn left(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
         Mode::Command(typed) => {
             spans.push(("CMD ".to_owned(), Style::inked(theme.ink("accent"))));
             spans.push((":".to_owned(), Style::inked(theme.ink("accent"))));
+            spans.push((
+                one_line(typed).into_owned(),
+                Style::inked(theme.ink("text")),
+            ));
+            return spans;
+        }
+        Mode::Place(typed) => {
+            spans.push(("CMD ".to_owned(), Style::inked(theme.ink("accent"))));
+            spans.push((ASKS.to_owned(), Style::inked(theme.ink("accent"))));
             spans.push((
                 one_line(typed).into_owned(),
                 Style::inked(theme.ink("text")),
@@ -334,7 +352,7 @@ fn told(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
         };
         return vec![(one_line(&parts.join(&separator)).into_owned(), muted)];
     }
-    if let Mode::Command(_) | Mode::Search { .. } = says.mode {
+    if let Mode::Command(_) | Mode::Place(_) | Mode::Search { .. } = says.mode {
         return Vec::new();
     }
     let Some((needs, stuck)) = says.wanting else {
@@ -396,7 +414,7 @@ fn fitted(says: &Says, theme: &Theme, room: usize) -> (Vec<Span>, Vec<Span>) {
     // A command line's menu gives up the commands it lists last, one
     // at a time, as his editor's menu lists as many as it has room
     // for: half a menu still says what the first of them do.
-    if let (Mode::Command(_), Some([fewer @ .., _])) = (says.mode, says.note)
+    if let (Mode::Command(_) | Mode::Place(_), Some([fewer @ .., _])) = (says.mode, says.note)
         && !fewer.is_empty()
         && !fits(&sides(Given::default()))
     {
@@ -475,6 +493,36 @@ fn held_to(right: Vec<Span>, room: usize) -> Vec<Span> {
     }
 }
 
+/// What stands for the start of a command followed past the row's
+/// first square, as a name cut at its end closes.
+const OFF: &str = "\u{2026}";
+
+/// What's typed, kept to its end where it's longer than `room`: the
+/// words at the caret are the ones he is typing, and a line cut at
+/// the row's width hid them (Joel, 2026-12-10: "the Ex line didn't
+/// scroll as I was typing so there was no way to see it all"). [`OFF`]
+/// takes the place of its start, and no character as wide as two squares is ever halved: the
+/// line is a square short there instead.
+fn followed(left: &mut [Span], room: usize) {
+    let over = spans_width(left).saturating_sub(room);
+    let Some((typed, _)) = left.last_mut() else {
+        return;
+    };
+    if over == 0 {
+        return;
+    }
+    let mut gone = 0;
+    let end: String = typed
+        .chars()
+        .skip_while(|character| {
+            let goes = gone < over + width(OFF);
+            gone += width(character.encode_utf8(&mut [0; 4]));
+            goes
+        })
+        .collect();
+    *typed = format!("{OFF}{end}");
+}
+
 /// Draws the line on a row of the frame, and says the square the caret
 /// stands on while a command is typed.
 pub fn draw(frame: &mut Frame, row: u16, says: &Says, theme: &Theme) -> Option<u16> {
@@ -484,14 +532,20 @@ pub fn draw(frame: &mut Frame, row: u16, says: &Says, theme: &Theme) -> Option<u
     // row's first square and end on its last, where the cell's do.
     frame.fill(0, row, frame.columns, Style::default());
     let room = frame.columns;
-    let (left, right) = fitted(says, theme, usize::from(room));
+    let (mut left, right) = fitted(says, theme, usize::from(room));
     // What's typed leaves the row's last square to the caret after it.
     // The sides are fitted to the whole row all the same, the right
     // one ending on its last square as at any other time: only a
     // command as long as the row itself is a square short, and that
-    // one is cut here as it's written, where nothing else is.
-    let typed = matches!(says.mode, Mode::Command(_) | Mode::Search { .. });
+    // one is followed to its end, where nothing else is.
+    let typed = matches!(
+        says.mode,
+        Mode::Command(_) | Mode::Place(_) | Mode::Search { .. }
+    );
     let held = room.saturating_sub(u16::from(typed));
+    if typed {
+        followed(&mut left, usize::from(held));
+    }
     let mut column = 0;
     for (words, style) in &left {
         let rest = held.saturating_sub(column);
@@ -982,6 +1036,96 @@ mod tests {
             ..says
         };
         assert_eq!(at(40, &lit), "CMD :qu");
+    }
+
+    #[test]
+    fn a_place_asked_for_takes_the_line_by_a_prompt_of_its_own() {
+        let drawn = |columns: u16, says: &Says| {
+            let mut frame = Frame::new(columns, 1);
+            let caret = draw(&mut frame, 0, says, &theme());
+            (frame.row_text(0), caret)
+        };
+        // The prompt stands where a command's colon does, the caret
+        // after what's typed, and no count is said beside it.
+        let asks = Says {
+            mode: Mode::Place("~/src/reef"),
+            ..shown(Standing::Quiet)
+        };
+        let whole = ("CMD in: ~/src/reef".to_owned(), Some(18));
+        assert_eq!(drawn(60, &asks), whole);
+        // A place longer than the row is followed to its end.
+        let long = Says {
+            mode: Mode::Place("~/src/github.com/reef/shoal"),
+            ..asks
+        };
+        let end = ("CMD in: \u{2026}reef/shoal".to_owned(), Some(19));
+        assert_eq!(drawn(20, &long), end);
+        // What it asks is said whole where there's room, and gives
+        // up its last part first where there isn't, as a menu does.
+        let note = ["a folder or a place", "for: mend it", "Esc leaves it"].map(str::to_owned);
+        let noted = Says {
+            note: Some(&note),
+            ..asks
+        };
+        let (line, _) = drawn(80, &noted);
+        let (left, right) = parted(&line);
+        assert_eq!(left, "CMD in: ~/src/reef");
+        for part in &note {
+            assert!(right.contains(part.as_str()), "{part} unsaid in: {right}");
+        }
+        let (line, _) = drawn(60, &noted);
+        let (left, right) = parted(&line);
+        assert_eq!(left, "CMD in: ~/src/reef");
+        assert!(right.starts_with("a folder or a place"), "said: {right}");
+        assert!(right.ends_with("for: mend it"), "cut mid-part: {right}");
+    }
+
+    #[test]
+    fn a_command_longer_than_the_row_is_followed_to_its_end_under_the_caret() {
+        let typed = "Sprout in //areas/scm/delta fix the thing";
+        let drawn = |columns: u16, mode: Mode| {
+            let says = Says {
+                mode,
+                ..shown(Standing::Quiet)
+            };
+            let mut frame = Frame::new(columns, 1);
+            let caret = draw(&mut frame, 0, &says, &theme());
+            (frame.row_text(0), caret)
+        };
+        // The row's last square is the caret's, and the mark says the
+        // command's start is off the row.
+        assert_eq!(
+            drawn(20, Mode::Command(typed)),
+            ("CMD :\u{2026}fix the thing".to_owned(), Some(19)),
+            "a long command"
+        );
+        let back = Mode::Search { typed, back: true };
+        assert_eq!(
+            drawn(20, back),
+            ("CMD ?\u{2026}fix the thing".to_owned(), Some(19)),
+            "a long search"
+        );
+        // One that just fits is whole, and a letter more is followed.
+        assert_eq!(
+            drawn(20, Mode::Command("Sprout a thing")),
+            ("CMD :Sprout a thing".to_owned(), Some(19)),
+            "a command as long as its room"
+        );
+        assert_eq!(
+            drawn(20, Mode::Command("Sprout a things")),
+            ("CMD :\u{2026}rout a things".to_owned(), Some(19)),
+            "a command a letter longer"
+        );
+        // A character two squares wide is never halved: the line is
+        // a square short instead.
+        assert_eq!(
+            drawn(9, Mode::Command("a\u{4e16}\u{754c}b")),
+            ("CMD :\u{2026}b".to_owned(), Some(7)),
+            "a wide character at the cut"
+        );
+        // A row with no room for a letter of it still says the mode.
+        let (row, caret) = drawn(5, Mode::Command(typed));
+        assert_eq!((row.trim_end(), caret), ("CMD", Some(4)), "a row of five");
     }
 
     #[test]

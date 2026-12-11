@@ -2,9 +2,11 @@
 //! holder, and stands down as a writers' hold begins.
 
 use super::{Guard, held_off};
+use crate::WARNING_LEVEL;
 use crate::band::Band;
 use crate::disk_reads::{Walk, Walked};
-use crate::holders::{Asking, Clears, LastWalk};
+use crate::holders::{Asking, Clears, LastMeasure, LastWalk};
+use crate::hours::Hours;
 use crate::journal::Line;
 use crate::ledger::Noted;
 use std::path::{Path, PathBuf};
@@ -12,12 +14,27 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, PoisonError};
 use std::thread::JoinHandle;
 
+mod says;
+mod why;
+use why::{Asks, Hour, Why};
+
+/// What hears each line the guard says of a measure.
+type Hears = Arc<dyn Fn(&str) + Send + Sync>;
+
 /// What the next measure of what holds the disks goes by.
 #[derive(Default)]
 pub(super) struct Again {
     /// Whether it is to begin on the next step, a clear asked for having
     /// just changed the holders.
     pub(super) asked: bool,
+    /// Whether the last, which no clear asked for, was cut short: it
+    /// goes on in its hours.
+    cut_short: bool,
+    /// When the guard last said its hours keep a measure waiting.
+    waited: Option<f64>,
+    /// What hears each line the guard says of a measure, beside the
+    /// line being said: what a case listens with.
+    hears: Option<Hears>,
     /// Each path a clear took from within the day, with when. A place
     /// one lies in, or under, is sized whatever rest its last walk
     /// earned where the clear is no older than the walk, so no holder
@@ -29,34 +46,78 @@ pub(super) struct Again {
 }
 
 impl Again {
+    /// What the next measure goes by as a guard starts, the last
+    /// guard having `left` one unfinished or not: one a clear asked
+    /// for is owed at once still, where cut short by the guard's end
+    /// it waited for its hours as if nobody had asked.
+    pub(super) fn after(left: Option<&LastMeasure>) -> Again {
+        Again {
+            asked: left.is_some_and(|left| left.asked),
+            ..Again::default()
+        }
+    }
+
+    /// Notes a measure cut short, or never begun, as owed: at once
+    /// where a clear `asked` for it, and in its hours otherwise.
+    fn owes(&mut self, asked: bool) {
+        if asked {
+            self.asked = true;
+        } else {
+            self.cut_short = true;
+        }
+    }
+
+    /// Says `line` of a measure in the guard's log, at `level`, and
+    /// hands it to what a case has listen.
+    fn says(&self, level: &str, line: &str) {
+        say!("{level}disk-guard: {line}");
+        if let Some(hears) = &self.hears {
+            hears(line);
+        }
+    }
+
     /// Notes that a clear took from `path` at `at`, in wall seconds,
     /// and says so in the guard's log once more are noted than are
-    /// kept apart: each place walked before the newest of them is then
-    /// walked again, which on a full home reads gigabytes.
+    /// kept apart: folders then stand for them, and each place in or
+    /// over one that was walked before the newest clear beneath it is
+    /// walked again, which where the root is one reads gigabytes.
     pub(super) fn took(&mut self, path: &Path, at: f64) {
         self.took_to(&mut std::io::stderr(), path, at);
     }
 
     /// As `took`, saying its line to `log`.
     fn took_to(&mut self, log: &mut dyn std::io::Write, path: &Path, at: f64) {
-        if crate::holders::took(&mut self.cleared, path, at) {
-            let most = crate::holders::CLEARS;
+        if let Some(folded) = crate::holders::took(&mut self.cleared, path, at) {
+            let (most, kept) = (crate::holders::CLEARS, folded.kept);
+            let shallowest = crate::quoted(&folded.shallowest);
             crate::tell(
                 log,
                 format_args!(
                     "disk-guard: clears took from more than {most} paths within a day, so \
-                     the root stands for them all: no place rests on a walk older than the \
-                     newest of them"
+                     each folder holding more than one of them stands for them, the \
+                     shallowest {shallowest}, {kept} kept in all: no place in or over such \
+                     a folder rests on a walk older than the newest clear beneath it"
                 ),
             );
         }
     }
 
-    /// Begins a measure at `now`: no longer asked for, it is handed
-    /// each clear within the day, those an `earlier` run of the guard
-    /// journalled among them, which a guard's first measure takes.
+    /// What the guard's log says where its `hours` keep a measure
+    /// waiting at `now`, the last `whole` one as old as it is
+    /// (`why::waits`), noted as said, so it is said once a day and not
+    /// at each step.
+    fn waits(&mut self, whole: Option<f64>, hours: Hours, now: f64) -> Option<String> {
+        let line = why::waits(whole, hours, now, self.waited)?;
+        self.waited = Some(now);
+        Some(line)
+    }
+
+    /// Begins a measure at `now`: no longer asked for, owed or waited
+    /// for, it is handed each clear within the day, those an `earlier`
+    /// run of the guard journalled among them, which a guard's first
+    /// measure takes.
     fn begins(&mut self, now: f64, earlier: Vec<(PathBuf, f64)>) -> Clears {
-        self.asked = false;
+        (self.asked, self.cut_short, self.waited) = (false, false, None);
         // A clear a day old ends no rest, so it is never noted: a
         // journal's end holds thousands, 6,339 on 10 December, which
         // noted before they were let go reached the most kept, and the
@@ -74,10 +135,12 @@ impl Again {
     }
 }
 
-/// What a whole measure did: how many places it spared the walk, how
-/// many it rested, how many a fault left short or with no size, and
-/// the costliest of the walks it made.
+/// What a whole measure did: of how many places, how many it walked,
+/// how many it spared the walk, how many it rested, how many a fault
+/// left short or with no size, and the costliest of the walks it made.
 struct Ended {
+    places: usize,
+    walks: usize,
     spared: usize,
     rested: usize,
     short: usize,
@@ -89,13 +152,13 @@ struct Ended {
 type Gave = (Walked, Option<Ended>);
 
 /// What a measure's thread is handed: the state folder, when it began in
-/// wall seconds, each clear within the day, whether a place may rest,
-/// what tells it to stop, and where its sizes go.
+/// wall seconds, each clear within the day, how old a walk a place may
+/// rest on, if any, what tells it to stop, and where its sizes go.
 struct Handed {
     state: PathBuf,
     now: f64,
     cleared: Clears,
-    rest: bool,
+    rest: Option<f64>,
     stop: Arc<AtomicBool>,
     measured: super::Measured,
 }
@@ -123,6 +186,7 @@ impl Handed {
         log: &mut dyn std::io::Write,
     ) -> Gave {
         let walk = Walk::start();
+        let named = places.len();
         let boot = crate::subvolume::boot();
         let asking = Asking {
             now: self.now,
@@ -150,6 +214,8 @@ impl Handed {
             crate::ledger::Grown::new()
         });
         let ended = Ended {
+            places: named,
+            walks: whole.walked,
             spared: whole.spared,
             rested: whole.rested.len(),
             short: whole.short.len(),
@@ -170,14 +236,46 @@ pub(super) struct Measuring {
     thread: JoinHandle<Gave>,
     /// Set as a writers' hold begins, for it to stop at the next folder.
     stop: Arc<AtomicBool>,
+    /// Whether a clear asked for it: cut short, it goes on at any hour.
+    asked: bool,
 }
 
 impl Guard {
-    /// Starts measuring what holds the disks, when one is below healthy or
-    /// holds more than its budget, and a measure is due, the disks having
-    /// moved since the last or it being hours old, unless one still runs.
+    /// Has `hears` hear each line the guard says of a measure of what
+    /// holds the disks, beside saying it: what a case hands a guard to
+    /// prove what it says of one, and when.
+    pub fn measure_heard_by(&mut self, hears: Hears) {
+        self.remeasure.hears = Some(hears);
+    }
+
+    /// When the last measure to end whole began, in wall seconds: this
+    /// guard's, or the one before's as its ledger kept it.
+    fn measured_whole(&self) -> Option<f64> {
+        let measured = self.measured.lock().unwrap_or_else(PoisonError::into_inner);
+        measured.as_ref().map(|(at, ..)| *at)
+    }
+
+    /// Whether a disk is below healthy or holds more than its budget:
+    /// only then is what holds the disks measured.
+    fn pressed(&self) -> bool {
+        let budget = self.config.budget;
+        self.watched.values().any(|watched| {
+            watched.band != Band::Healthy
+                || budget
+                    .zip(watched.space.as_ref())
+                    .is_some_and(|(budget, space)| {
+                        space.total.saturating_sub(space.free) > budget.of(space.total)
+                    })
+        })
+    }
+
+    /// Starts measuring what holds the disks, when one is below healthy
+    /// or holds more than its budget, and a measure begins (`why`): the
+    /// first in its hours, or one a clear asked for, unless one still
+    /// runs.
     pub(super) fn measure_holders(&mut self, now: f64) {
         let held = held_off(self.writers_held, self.worst_band());
+        let hours = self.config.holders.hours;
         if let Some(measuring) = &self.measuring
             && !measuring.thread.is_finished()
         {
@@ -185,27 +283,25 @@ impl Guard {
             // call it read on through it, a quarter of an hour at 70 MB
             // a second on 8 December.
             if held && !measuring.stop.swap(true, Ordering::Relaxed) {
-                say!(
-                    "disk-guard: the measure of what holds the disks stands down for the \
-                     writers' hold, keeping what it sized, and begins again as the hold ends"
-                );
+                let goes_on = says::goes_on(measuring.asked, hours);
+                self.remeasure.says("", &says::stood_down(&goes_on));
             }
             return;
         }
-        if let Some(measuring) = self.measuring.take()
-            && let Ok((walked, ended)) = measuring.thread.join()
-        {
-            self.measure_ended(now, walked, ended);
+        if let Some(Measuring { thread, asked, .. }) = self.measuring.take() {
+            if let Ok((walked, ended)) = thread.join() {
+                self.measure_ended(now, asked, walked, ended);
+            } else {
+                // Its thread panicked, and no line would say the
+                // measure the log saw begin ever ended.
+                let began = self.memory.holders_measured.as_ref();
+                let at = began.map_or(now, |began| began.at);
+                self.remeasure.says(WARNING_LEVEL, &says::unheard(at));
+            }
         }
-        let budget = self.config.budget;
-        let pressed = self.watched.values().any(|watched| {
-            watched.band != Band::Healthy
-                || budget
-                    .zip(watched.space.as_ref())
-                    .is_some_and(|(budget, space)| {
-                        space.total.saturating_sub(space.free) > budget.of(space.total)
-                    })
-        });
+        if !self.pressed() {
+            return;
+        }
         let used = self
             .watched
             .iter()
@@ -217,45 +313,71 @@ impl Guard {
         let sources: std::collections::BTreeSet<String> =
             self.config.sources.keys().cloned().collect();
         let last = self.memory.holders_measured.as_ref();
-        // A source the last measure didn't size shows unsized until one
-        // does. One gone leaves nothing unsized, so it waits; one renamed
-        // is new by its name, which its holders are owned by, so it is sized.
-        let unmeasured = last.is_some_and(|last| {
-            last.sources
-                .as_ref()
-                .is_none_or(|sized| !sources.is_subset(sized))
-        });
-        let asked = self.remeasure.asked || unmeasured;
-        if !pressed || !(asked || crate::holders::due(last, now, &used)) {
+        let asks = Asks {
+            asked: self.remeasure.asked,
+            // One the last guard left unfinished is cut short too.
+            cut_short: self.remeasure.cut_short || self.unfinished.is_some(),
+            // A source the last measure didn't size shows unsized until
+            // one does. One gone leaves nothing unsized, so it waits; one
+            // renamed is new by its name, which its holders are owned by,
+            // so it is sized.
+            unsized_source: last.is_some_and(|last| {
+                last.sources
+                    .as_ref()
+                    .is_none_or(|sized| !sources.is_subset(sized))
+            }),
+            last,
+            used: &used,
+        };
+        let hour = Hour::at(hours, now);
+        let Some(why) = asks.why(hour, now) else {
+            // By the last to end whole: the last begun says nothing
+            // of how old the sizes are where each since was cut short.
+            let whole = self.measured_whole();
+            let waits = hours.and_then(|hours| self.remeasure.waits(whole, hours, now));
+            if let Some(line) = waits {
+                self.remeasure.says(WARNING_LEVEL, &line);
+            }
             return;
-        }
-        // Asked for or due, it keeps for the hold's end: it sizes every
-        // holder whole, 23 GB read in seventeen minutes on 8 December,
-        // begun three minutes into a call.
+        };
+        // It keeps for the hold's end: it sizes every holder whole, 23 GB
+        // read in seventeen minutes on 8 December, begun three minutes
+        // into a call.
         if held {
             return;
         }
-        let cleared = self.remeasure.begins(now, self.journal.took());
-        // On a disk nearly full, which place grew is worth every walk.
-        let rest = self.worst_band() < Band::NearlyFull;
-        // Said, since restarts closer together than a measure lasts each
-        // throw one away.
-        if let Some(began) = self.unfinished.take() {
-            say!(
-                "disk-guard: the measure of what holds the disks begun at {began:.0} didn't \
-                 finish, so it begins again"
-            );
-        }
-        self.memory.holders_measured = Some(crate::holders::LastMeasure {
+        let asked = why == Why::Asked;
+        let began = LastMeasure {
             at: now,
             used,
             took: 0.0,
             sources: Some(sources),
-        });
+            asked,
+        };
+        self.begin_measure(began, asked, hour, &why.words(hours));
+    }
+
+    /// Begins the measure `began` on a thread of its own, saying so
+    /// with `why`, a place resting as `hour` has it.
+    fn begin_measure(&mut self, began: LastMeasure, asked: bool, hour: Hour, why: &str) {
+        let now = began.at;
+        let cleared = self.remeasure.begins(now, self.journal.took());
+        let rest = why::rest(self.worst_band(), hour);
+        // Said, since restarts closer together than a measure lasts each
+        // throw one away.
+        if let Some(unfinished) = self.unfinished.take() {
+            say!(
+                "disk-guard: the measure of what holds the disks begun at {unfinished:.0} \
+                 didn't finish, so it begins again"
+            );
+        }
+        self.memory.holders_measured = Some(began);
         // Saved at this step, so a guard restarted while it measures finds
         // it unfinished and says so as it measures again.
         self.saved_at = None;
         let places = crate::holders::places(&self.config);
+        let begins = says::begins(now, why, places.len(), rest);
+        self.remeasure.says("", &begins);
         let stop = Arc::new(AtomicBool::new(false));
         let handed = Handed {
             state: self.state().to_owned(),
@@ -269,16 +391,29 @@ impl Guard {
             .name("holders".to_owned())
             .spawn(move || handed.measure(places));
         match started {
-            Ok(thread) => self.measuring = Some(Measuring { thread, stop }),
-            Err(error) => say!("disk-guard: measuring what holds the disks: {error}"),
+            Ok(thread) => {
+                self.measuring = Some(Measuring {
+                    thread,
+                    stop,
+                    asked,
+                });
+            }
+            // Kept as begun, it stood for its hours' one measure, and
+            // the night went by with none.
+            Err(error) => {
+                self.remeasure.owes(asked);
+                self.remeasure.says(WARNING_LEVEL, &says::unbegun(&error));
+            }
         }
     }
 
     /// Journals a measure that ended, begun at the wall time kept or
     /// `now`, with what it `ended` having done, or cut short where it
-    /// gives none; and after a whole one's line, one for each of the
+    /// gives none, when it goes on: at once where a clear `asked` for
+    /// it, and in its hours otherwise. Says what it read in the guard's
+    /// log, and after a whole one's line journals one for each of the
     /// costliest walks it made.
-    fn measure_ended(&mut self, now: f64, walked: Walked, ended: Option<Ended>) {
+    fn measure_ended(&mut self, now: f64, asked: bool, walked: Walked, ended: Option<Ended>) {
         let began = self.memory.holders_measured.as_mut();
         // Stamped when it began, as every other walk is, so it sorts
         // beside the pass it ran with rather than at this later step.
@@ -291,9 +426,12 @@ impl Guard {
             self.saved_at = None;
         } else {
             // Cut short, it took no time yet, so a guard started again
-            // finds it unfinished, as this one does once the hold ends.
-            self.remeasure.asked = true;
+            // finds it unfinished, and owed as this one has it.
+            self.remeasure.owes(asked);
         }
+        let goes_on = says::goes_on(asked, self.config.holders.hours);
+        let line = says::ended(at, walked, ended.as_ref(), &goes_on);
+        self.remeasure.says("", &line);
         let mut lines = vec![Line::Walk {
             at,
             step: "holders",
@@ -327,6 +465,7 @@ mod tests {
     use super::{Again, Handed};
     use crate::anchor::{Counted, Dir};
     use crate::holders::{Clears, Kind, Owner, Place, RESTS};
+    use crate::hours::Hours;
     use std::ffi::OsStr;
     use std::path::{Path, PathBuf};
     use std::sync::atomic::AtomicBool;
@@ -356,7 +495,7 @@ mod tests {
             state: state.clone(),
             now: 100.0,
             cleared: Clears::new(),
-            rest: true,
+            rest: Some(RESTS),
             stop: Arc::new(AtomicBool::new(false)),
             measured: Arc::new(Mutex::new(None)),
         };
@@ -438,7 +577,7 @@ mod tests {
     }
 
     #[test]
-    fn the_root_coming_to_stand_for_every_clear_is_said_once_in_the_guards_log() {
+    fn folders_coming_to_stand_for_the_clears_beneath_them_is_said_once_in_the_guards_log() {
         let mut again = Again::default();
         let mut log = Vec::new();
         for index in 0..most() {
@@ -448,7 +587,7 @@ mod tests {
         again.took_to(&mut log, &gone(0), 101.0);
         assert!(
             log.is_empty() && again.cleared.len() == crate::holders::CLEARS,
-            "the root was said to stand for clears within the most kept: {}",
+            "folders were said to stand for clears within the most kept: {}",
             String::from_utf8_lossy(&log)
         );
         again.took_to(&mut log, &gone(most()), 102.0);
@@ -457,20 +596,27 @@ mod tests {
         assert!(
             said.lines().count() == 1
                 && said.contains("more than 4096 paths within a day")
-                && said.ends_with("no place rests on a walk older than the newest of them\n"),
-            "the log doesn't say once that the root stands for every clear: {said}"
+                && said.contains("each folder holding more than one of them stands for them")
+                && said.contains("the shallowest \"/proc/trees\", 2 kept in all")
+                && said.ends_with("older than the newest clear beneath it\n"),
+            "the log doesn't say once that folders stand for the clears: {said}"
         );
+        let trees = PathBuf::from("/proc/trees");
         assert_eq!(
-            again.begins(104.0, Vec::new()).get(Path::new("/")),
-            Some(&102.0),
-            "the root doesn't stand at the time of the clear that brought it"
+            again.begins(104.0, Vec::new()),
+            Clears::from([
+                (trees.clone(), 101.0),
+                (trees.join("gone-4096"), 102.0),
+                (trees.join("gone-4097"), 103.0),
+            ]),
+            "the folder doesn't stand at the newest of its clears, with the later ones apart"
         );
     }
 
     // A guard that runs on notes its own clears, and lets go of them
     // only as a measure begins. Between two measures the day-old ones
     // counted towards the most kept, so fewer than that within a day
-    // had the root stand for them all.
+    // had folders stand for them.
     #[test]
     fn clears_a_day_older_than_the_one_noted_count_for_nothing_towards_the_most_kept() {
         let mut again = Again::default();
@@ -482,7 +628,7 @@ mod tests {
         again.took_to(&mut log, &fresh.0, fresh.1);
         assert!(
             log.is_empty(),
-            "the root was said to stand for clears a day apart: {}",
+            "folders were said to stand for clears a day apart: {}",
             String::from_utf8_lossy(&log)
         );
         let handed = again.begins(fresh.1 + 1.0, Vec::new());
@@ -544,6 +690,32 @@ mod tests {
             later.into_iter().collect::<Vec<_>>(),
             [gone],
             "a clear a day old ends no rest: no walk that rests is older"
+        );
+    }
+
+    // Said at each step, a guard waiting for its hours would write a
+    // line every few seconds, all day.
+    #[test]
+    fn a_measure_kept_waiting_is_said_once_a_day_and_one_begun_owes_nothing_more() {
+        let night = Hours::parse("01:30-07:00").unwrap();
+        let mut again = Again {
+            cut_short: true,
+            ..Again::default()
+        };
+        let said = [0.0, 5.0, RESTS - 1.0, RESTS].map(|after| {
+            let line = again.waits(None, night, 1_796_900_000.0 + after);
+            line.is_some()
+        });
+        assert_eq!(
+            said,
+            [true, false, false, true],
+            "a measure never made, waiting for its hours, is said as it first waits and a \
+             day on, and at no step between"
+        );
+        again.begins(1_796_990_000.0, Vec::new());
+        assert!(
+            !again.cut_short && again.waited.is_none(),
+            "a measure begun is still owed for the one cut short, or still said to wait"
         );
     }
 }

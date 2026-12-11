@@ -21,7 +21,11 @@
 //! fewest are told, so two that each met a moment's hold a minute
 //! apart say nothing, and the time between two more than five
 //! minutes apart, the machine asleep or the clock stepped forward, is
-//! left out. When it was last told is kept through a look that finds
+//! left out. A look that met a holder, couldn't list every machine
+//! and finds none owed, so can't say none is, is no look of the three
+//! and ends none, but is one the time is measured between: looks that
+//! fail to list for longer than five minutes are no sleep. When it was
+//! last told is kept through a look that finds
 //! the lock free, so a holder that holds by turns, as a resume's try
 //! each minute does, is told of hourly and not at each turn.
 
@@ -73,13 +77,14 @@ impl PassedOver {
     }
 }
 
-/// The longest between two looks on end that left a stop alone that
-/// is counted, in milliseconds. A look gives each lot of machines
-/// half a minute, so looks come minutes apart where machines are out
-/// of reach; more than this between two is the machine asleep, the
-/// clock stepped forward or the daemon stalled, and is left out of
-/// the count. A carrier whose every look came later than this after
-/// the last would so never tell.
+/// The longest between two looks on end that met a holder that is
+/// counted, in milliseconds, whether or not each could say a machine
+/// was owed. A look gives each lot of machines half a minute, so
+/// looks come minutes apart where machines are out of reach; more
+/// than this between two is the machine asleep, the clock stepped
+/// forward or the daemon stalled, and is left out of the count. A
+/// carrier whose every look came later than this after the last
+/// would so never tell.
 const GAP_MS: u64 = 5 * AGAIN_MS;
 
 /// How many looks on end must have met a holder before it is told:
@@ -87,7 +92,8 @@ const GAP_MS: u64 = 5 * AGAIN_MS;
 const LOOKS: u32 = 3;
 
 /// Looks on end that left a stop alone: since when, less what was
-/// left out of the count, when the last was, and how many.
+/// left out of the count, when the last look that met the holder
+/// was, counted or only stamped, and how many were counted.
 #[derive(Clone, Copy, Debug)]
 struct Run {
     since: u64,
@@ -95,9 +101,30 @@ struct Run {
     looks: u32,
 }
 
+impl Run {
+    /// These looks with one more that met the holder at `at`, not
+    /// yet counted: the time since the last is left out where it is
+    /// more than [`GAP_MS`], and a stamp later than `at`, as before
+    /// the clock stepped back, is read as `at`.
+    fn met(self, at: u64) -> Self {
+        let Self { since, last, looks } = self;
+        let gap = at.saturating_sub(last);
+        let since = if gap > GAP_MS {
+            since.saturating_add(gap)
+        } else {
+            since
+        };
+        Self {
+            since: since.min(at),
+            last: at,
+            looks,
+        }
+    }
+}
+
 /// What is counted of one stop left alone: what was owed, the looks
-/// on end that left it, none once a look found the lock free or no
-/// machine owed, and when it was last told.
+/// on end that left it, none once a look found the lock free or,
+/// having listed every machine, none owed, and when it was last told.
 #[derive(Debug)]
 struct Count {
     owed: Gift,
@@ -119,12 +146,10 @@ impl Passed {
     /// Counts a look, the lock asked at `at`, that left `gift` of the
     /// stop `name` alone under a held lock while a machine was owed
     /// it, and has it told once [`LOOKS`] on end have lasted a
-    /// minute, and no sooner than an hour after it was last told. A
-    /// stamp later than `at`, as before the clock stepped back, is
-    /// read as `at`; the time since the last look is left out where
-    /// it is more than [`GAP_MS`]; and what is owed changing, as a
-    /// stop resumed under the holder, begins the count again and is
-    /// told as its own.
+    /// minute, and no sooner than an hour after it was last told.
+    /// The time is as [`Run::met`] measures it, and what is owed
+    /// changing, as a stop resumed under the holder, begins the
+    /// count again and is told as its own.
     fn over(&mut self, name: &str, gift: Gift, at: u64) {
         let fresh = Count {
             owed: gift,
@@ -141,17 +166,11 @@ impl Passed {
                 last: at,
                 looks: 1,
             },
-            Some(Run { since, last, looks }) => {
-                let gap = at.saturating_sub(last);
-                let since = if gap > GAP_MS {
-                    since.saturating_add(gap)
-                } else {
-                    since
-                };
+            Some(run) => {
+                let run = run.met(at);
                 Run {
-                    since: since.min(at),
-                    last: at,
-                    looks: looks.saturating_add(1),
+                    looks: run.looks.saturating_add(1),
+                    ..run
                 }
             }
         };
@@ -169,10 +188,21 @@ impl Passed {
         }
     }
 
+    /// Stamps the looks on end that left the stop `name` alone with
+    /// a look at `at` that met the holder and couldn't say whether a
+    /// machine is owed: no look of the count, and nothing told, but
+    /// the time up to it is the count's, so looks that can't say for
+    /// longer than [`GAP_MS`] don't read as the machine asleep.
+    fn met(&mut self, name: &str, at: u64) {
+        if let Some(count) = self.counts.get_mut(name) {
+            count.run = count.run.map(|run| run.met(at));
+        }
+    }
+
     /// Ends the looks on end that left the stop `name` alone, a look
-    /// having found the lock free or no machine owed. When it was
-    /// last told is kept, so a hold that comes by turns is told
-    /// hourly.
+    /// having found the lock free or, having listed every machine,
+    /// none owed. When it was last told is kept, so a hold that
+    /// comes by turns is told hourly.
     fn free(&mut self, name: &str) {
         if let Some(count) = self.counts.get_mut(name) {
             count.run = None;
@@ -186,8 +216,10 @@ impl Carrier {
     /// held lock keeps it from a machine of `machines`, or one noted,
     /// that is owed it. The count ends at the first look that finds
     /// the lock free or no machine owed. A look that couldn't list
-    /// every machine, `whole` being false, can't say none is owed:
-    /// where it finds none it neither counts nor ends the count.
+    /// every machine, `whole` being false, counts where it still
+    /// finds one owed and can't say none is: where it finds none it
+    /// neither counts nor ends the count, and is only stamped, so
+    /// the time it spans isn't left out as a sleep's is.
     pub(super) fn leaves(
         &mut self,
         here: Here<'_>,
@@ -212,6 +244,8 @@ impl Carrier {
                     self.passed.over(name, gift, answered_at(here, runs));
                 } else if whole {
                     self.passed.free(name);
+                } else {
+                    self.passed.met(name, answered_at(here, runs));
                 }
                 true
             }
@@ -366,6 +400,52 @@ mod tests {
             "a look before the machine slept and those after it waking count only \
              the time since it woke, so it is told a minute from then; looks no \
              more than five minutes apart count all of it"
+        );
+    }
+
+    #[test]
+    fn a_look_stamped_and_not_counted_adds_no_look_and_keeps_the_time_it_spans() {
+        let mut two = Passed::default();
+        let mut early = told_at(&mut two, Gift::Stop, [0]);
+        two.met(NAME, 30_000);
+        two.met(NAME, 59_000);
+        let stamps_told = two.told.len();
+        early.extend(told_at(&mut two, Gift::Stop, [60_000, 61_000]));
+        let mut spanned = Passed::default();
+        let mut slow = told_at(&mut spanned, Gift::Stop, [0]);
+        spanned.met(NAME, GAP_MS);
+        slow.extend(told_at(&mut spanned, Gift::Stop, [2 * GAP_MS]));
+        spanned.met(NAME, 3 * GAP_MS);
+        slow.extend(told_at(&mut spanned, Gift::Stop, [4 * GAP_MS]));
+        let mut slept = Passed::default();
+        let woke = 30_000 + GAP_MS + 1;
+        let mut late = told_at(&mut slept, Gift::Stop, [0, 30_000]);
+        slept.met(NAME, woke);
+        late.extend(told_at(
+            &mut slept,
+            Gift::Stop,
+            [woke + 29_999, woke + 30_000],
+        ));
+        let mut freed = Passed::default();
+        let mut after = told_at(&mut freed, Gift::Stop, [0]);
+        freed.free(NAME);
+        freed.met(NAME, 1_000);
+        after.extend(told_at(&mut freed, Gift::Stop, [61_000, 61_500, 62_000]));
+
+        assert_eq!(
+            (early, slow, late, after, stamps_told),
+            (
+                vec![61_000],
+                vec![4 * GAP_MS],
+                vec![woke + 30_000],
+                vec![],
+                0
+            ),
+            "a look stamped and not counted is none of the three and tells nothing \
+             itself; counted looks ten minutes apart with one stamped between each \
+             count all of the time; one stamped after the machine slept leaves the \
+             sleep out as a counted look would; and one stamped after the looks on \
+             end were ended begins none"
         );
     }
 

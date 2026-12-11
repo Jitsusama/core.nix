@@ -21,8 +21,8 @@ use std::time::Instant;
 
 mod walks;
 pub use walks::{
-    CLEARS, COSTLY, Clears, LastWalk, RESTS, SAID, SLOW, Sizing, Unkept, forget, left_short, size,
-    took,
+    CLEARS, COSTLY, Clears, Folded, LastWalk, RESTS, SAID, SLOW, Sizing, Unkept, forget,
+    left_short, size, took,
 };
 
 /// How many holders a status file lists, biggest first.
@@ -276,9 +276,12 @@ pub struct Asking<'a> {
     pub read: &'a dyn Fn() -> Option<u64>,
     /// Each path a clear took from, with when.
     pub cleared: &'a Clears,
-    /// Whether a place may rest at all: not while a disk is nearly
-    /// full, where which place grew is worth every walk.
-    pub rest: bool,
+    /// How old a costly walk may be, in seconds, for its place to rest
+    /// still: a day, or since the measure's hours began, each walk
+    /// before them made again in them. None where no place may rest:
+    /// not while a disk is nearly full, where which place grew is
+    /// worth every walk.
+    pub rest: Option<f64>,
 }
 
 /// What a measure found: each place's size, how many were spared the
@@ -294,6 +297,9 @@ pub struct Measured {
     pub sized: Vec<(Place, u64)>,
     pub spared: usize,
     pub rested: BTreeMap<PathBuf, f64>,
+    /// How many places it walked: a place gone, or one that wouldn't
+    /// open, is neither walked nor spared nor rested.
+    pub walked: usize,
     pub costliest: Vec<(PathBuf, LastWalk)>,
     pub short: Vec<(PathBuf, String)>,
 }
@@ -320,8 +326,8 @@ impl Measured {
 /// counted once, read beneath it and never through a link. A place whose
 /// subvolume `asking.stamp` says is as it was when `kept` sized it takes
 /// that size again, nothing beneath it read, and is spared. Of the others
-/// one whose last walk was costly and within the day rests, taking that
-/// walk's size, unless `asking.rest` says none may, the folder there is
+/// one whose last walk was costly and as new as `asking.rest` says rests,
+/// taking that walk's size, unless it says none may, the folder there is
 /// another than it walked, or a clear took from it since. Any other is walked,
 /// and kept by the stamp read before its walk, so a change during the
 /// walk moves the stamp past the one kept. A place no stamp is told for,
@@ -380,7 +386,8 @@ pub fn measure(places: Vec<Place>, kept: &mut Sized, asking: &Asking) -> Option<
             continue;
         }
         let rests = |last: &&LastWalk| {
-            let stands = asking.rest && last.rests(asking.now) && last.walked(folder);
+            let rests = |within| last.rests(asking.now, within);
+            let stands = asking.rest.is_some_and(rests) && last.walked(folder);
             stands && !walks::cleared(asking.cleared, &place.path, last.at)
         };
         if let Some(last) = last.filter(rests) {
@@ -426,6 +433,7 @@ pub fn measure(places: Vec<Place>, kept: &mut Sized, asking: &Asking) -> Option<
     }
     kept.places = sized;
     kept.walks = walks;
+    measured.walked = walked.len();
     measured.costliest = walks::costliest(walked);
     Some(measured)
 }
@@ -512,8 +520,9 @@ pub const MOVED: u64 = 1 << 30;
 pub const SPARED: f64 = 100.0;
 
 /// The longest a measure waits for its own length, in seconds, so the
-/// ledger, which reads a day's growth from a measure within the day, has
-/// one however long a walk of everything takes: the first after a boot.
+/// ledger, which reads a day's growth from the measure nearest a day
+/// old, has one however long a walk of everything takes: the first
+/// after a boot.
 pub const MEASURED_AT_MOST: f64 = 12.0 * 3600.0;
 
 /// When what holds the disks was last measured, the bytes used on each
@@ -530,6 +539,10 @@ pub struct LastMeasure {
     /// unsized until a measure reaches it, is measured at once.
     #[serde(default)]
     pub sources: Option<std::collections::BTreeSet<String>>,
+    /// Whether a clear someone asked for began it: unfinished as its
+    /// guard ends, it is owed at once and not in the measure's hours.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub asked: bool,
 }
 
 /// Whether what holds the disks is due a measure at `now`, with `used` the

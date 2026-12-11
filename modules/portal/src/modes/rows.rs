@@ -195,14 +195,13 @@ pub(super) mod tests {
         assert_eq!(modes.mode, Mode::Normal, "Z Z left the finder up");
         assert!(!modes.rows, "Z Z kept rows selected");
         // The window takes the keys from the list with no key of his
-        // where the finder no longer fits, where it joins a cell and
-        // where it hands the keys back, and none stands after those.
-        for how in ["stood on the cell", "kept", "given back"] {
+        // where the finder no longer fits and where it joins a cell,
+        // and none stands after those.
+        for how in ["stood on the cell", "kept"] {
             let mut modes = over_the_list();
             pressed(&mut modes, &[letter('V')]);
             match how {
                 "kept" => modes.keep(),
-                "given back" => modes.give_back(None),
                 _ => modes.stand(&["no room to find"]),
             }
             assert!(!modes.rows, "the keys {how} kept rows selected");

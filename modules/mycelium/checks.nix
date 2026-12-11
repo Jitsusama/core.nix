@@ -6656,14 +6656,19 @@ onLinux {
           # a305ba31. Of that reading these lines hold its last
           # step as it is written: the word a link tells the lender
           # is one value, `name_booked`, which src/link/mod.rs says
-          # in the eleven lines of `toldBooked` and no other, the
+          # in the twelve lines of `toldBooked` and no other, the
           # first of them the one that sets it, from a name a make
           # booked that the way's pin held ahead. Ten of them carry
           # it to the lender. The third as the file has them, which
-          # the lock at 18b1dd1a brought, hands it to no lender: it
-          # keeps the word in what a link's end holds of carries
-          # back, `carrying_back`, a `CarryingBack`, as its
-          # `booked`. That holder is read as the word is, in the
+          # the lock at 11769b2e brought, hands it to no lender:
+          # where the link's end also releases, what a room says of
+          # the fence each of its units' cells runs in is handed on
+          # to this machine's node, and otherwise dropped, so the
+          # node judges every unit at the strictest. The fourth,
+          # which the lock at 18b1dd1a brought, hands it to none
+          # either: it keeps the word in what a link's end holds
+          # of carries back, `carrying_back`, a `CarryingBack`, as
+          # its `booked`. That holder is read as the word is, in the
           # file's code above its tests: the four lines that make
           # it, as one run, so the word alone fills it there; the
           # eleven lines that say `carrying_back`, each whole, so
@@ -8031,6 +8036,7 @@ onLinux {
           toldBooked = [
             "    let name_booked = booked.is_some() && pinned_ahead == booked;"
             "        lender: lends_to(starting.as_ref(), lent || releases, name_booked),"
+            "            if releases && name_booked {"
             "            booked: name_booked,"
             "    let _handing = handing_through(&end.lender, &end.said).map(|(lender, name_booked)| {"
             "            (end.other.clone(), name_booked),"
@@ -11913,6 +11919,22 @@ onLinux {
         # read whole: each lists a folder, `siblings` or a
         # worker's under it, the second only for a name
         # that may be a machine's, and writes nothing.
+        # At 11769b2e, the lock core took after 80696ff3,
+        # the callers above its tests and the lines more
+        # above its tests that say `"siblings"` count as
+        # they did, and no line the file gains or loses
+        # between the two names `carry_from` or
+        # `siblings`: so no caller more came, and no more
+        # than that is shown. What the callers read at the
+        # locks before do was not read again. The file
+        # gains 160 lines above its tests and loses none,
+        # 129 of them in one place, a run that weighs a
+        # file held here under another hash than the other
+        # end's, and 31 in four more; none of the 160 was
+        # read past that run's comment, so whether one
+        # writes under that folder by a name a caller
+        # holds, without saying `carry_from`, was not
+        # read.
         # Read once in
         # `carry_back` of src/node/mod.rs and in
         # src/share/asked_back.rs above its tests, and held by
@@ -13412,6 +13434,56 @@ onLinux {
         # check builds for
         # Linux alone, and no Mac had built that lock
         # as it merged.
+        # At 11769b2e, the lock core took after
+        # 80696ff3, 48 mains on: `Frame` of
+        # src/link/mod.rs is the same line for line,
+        # though what its `Senses` carries gains a
+        # field, `fences`, said in the record over
+        # `frame Senses`. `Request` of src/wire.rs
+        # gains nine lines and loses none, all of
+        # them that field of `RoomSenses` and its
+        # comment, and this check passes with its
+        # list as it was, so it brings no frame, ask
+        # or share more. src/wire.rs gains 62 lines
+        # and loses none: that field, `address` of
+        # `Started`, which a start is answered, and
+        # tests. By their comments, and the
+        # `skip_serializing_if` on each, a field is
+        # left out where it is unsaid, and a test of
+        # that file holds that a `RoomSenses` with
+        # no fence said writes none. By its comment
+        # `address` is the address a session was
+        # present as, where the node that answers
+        # proved one present. Who fills it, who is
+        # answered it, and what an end a lock behind
+        # makes of either field where it is said,
+        # were not read. The records over `frame
+        # StartsOf`, `frame Secret` and `frame
+        # Senses` each say what was looked at of
+        # theirs at this lock, and the record of
+        # `carry_from` above its own; no other
+        # record of this list was looked at, and 78
+        # files of src change. Run whole at
+        # eba44033, the lock's head, ahead of its
+        # merge: mycelium-lends-from-the-store,
+        # mycelium-declares-what-work-needs,
+        # mycelium-takes-its-callers-words,
+        # every-check-says-what-it-proves,
+        # no-change-raises-a-held-count and this
+        # check pass, with
+        # vm-a-fenced-run-stays-fenced,
+        # vm-a-switch-paces-a-running-node,
+        # vm-the-locked-node-recalls-by-pi-s-reader
+        # and vm-desktop-moves-keep-their-window
+        # whole, once each; and, asked for by name
+        # at that head only after its merge,
+        # a-reopen-reads-its-lock-s-words and
+        # every-call-to-mycelium-is-where-its-row-says
+        # pass there. None of these was read
+        # to ask anything the records of this lock
+        # say it brings. This check builds for Linux
+        # alone, and no Mac had built that lock as
+        # it merged.
         "frame Start"
         "frame Steer"
         "frame Update"
@@ -14055,6 +14127,24 @@ onLinux {
         # comment of `rooms_watched` that it asks each room as
         # it links; and what stays of the rooms it stopped
         # once the lock is taken back.
+        # At 11769b2e, the lock core took after 80696ff3:
+        # src/link/starts_of.rs, src/node/starts_of.rs,
+        # src/node/braked.rs and src/starts_of.rs are
+        # unchanged, `vouches_for_its_maker` of
+        # src/link/mod.rs and `starts_asked` of
+        # src/node/mod.rs are the same line for line, and
+        # src/link/starts.rs gains five lines, each
+        # `address: None,` in its tests. So the runs named
+        # read as they did, and no more is shown of what
+        # takes the frame: what they call in files that
+        # change was not read again.
+        # src/node/rooms_stopped.rs changes in 79 lines
+        # and src/node/rooms_made.rs in 157, neither read
+        # again. `READ_WITHIN` of the second is two
+        # seconds still, by the line that sets it; how it
+        # is used now, who sends the frame and which
+        # machines a stop has to do with were not read at
+        # this lock.
         "frame StartsOf"
         # A room beside this one asking whether the arrival of a
         # carried session would be let here, before its carry tells
@@ -14163,6 +14253,21 @@ onLinux {
         # outside tests still and the node's refusal of every
         # secret is as it was. So the command still runs
         # nowhere.
+        # At 11769b2e, the lock core took after 80696ff3:
+        # src/link/secret.rs, src/node/secret.rs and
+        # src/hidden.rs are unchanged; `Frame` of
+        # src/link/mod.rs, `secret` of src/link/starts.rs
+        # and `Secret` of src/wire.rs are the same line
+        # for line; of the lines of src the two differ in
+        # none says `secret` or `Secret`; and the search
+        # of src for `Frame::Secret`, `Request::Secret`
+        # and `Response::Secret` finds fifteen lines at
+        # each, the same words in the same files. So each
+        # line of src that names the frame or the ask a
+        # node is handed for it says what it said, the
+        # frame is made nowhere outside tests still and
+        # the node's refusal of every secret is as it
+        # was, and the command still runs nowhere.
         "frame Secret"
         # Another machine asking this node to take a build. A node told no
         # key by its unit refuses every take of mycelium before nix runs.
@@ -14510,6 +14615,24 @@ onLinux {
         # each unit that moved after the count asked from, and the units
         # it opens to no room. Read at mycelium 32cdd447, where it came
         # in, and again at 7bfa2c20, main's lock as it moved up.
+        # At 11769b2e, the lock core took after 80696ff3, what the
+        # frame carries may say `fences`: the fence the cell that
+        # senses each unit runs in on the room, by the unit. Read in
+        # src/link/mod.rs where a link is made and where it asks the
+        # node: what a room says of them is handed on to the node only
+        # where the link's end releases and a make of this node booked
+        # its name (`releases && name_booked`), and every other end's
+        # is put down for an empty map. By the comment of the field in
+        # src/wire.rs a unit none is said of is judged at the
+        # strictest, which was not held against what 80696ff3 did with
+        # a unit. mycelium-lends-from-the-store holds that `if` line to
+        # be there, among those that tell of a booked name, and
+        # nothing of core's holds what it guards. What fills
+        # `releases` and `name_booked` was read no further at this lock
+        # than that check's record says. The field is one of `Request`
+        # too: who may say it at the node's own socket, what the node
+        # opens to a fence that is said, and whether a said fence is
+        # bounded by anything more, were not read.
         "frame Senses"
         "share Shares"
         "share Holds"
