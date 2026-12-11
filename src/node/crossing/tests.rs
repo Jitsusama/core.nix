@@ -96,6 +96,7 @@ fn node(dir: &Path, realm: &str, to: &[&str], from: &[&str], heard: &[&str]) -> 
         eases_onto: None,
         here_mark: None,
         holds_kept: None,
+        after_boot: crate::node::AfterBoot::Begins,
         settles: None,
         lends_from: None,
         feeds_to: None,

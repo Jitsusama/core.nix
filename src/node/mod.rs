@@ -75,6 +75,7 @@ mod begun_memory;
 mod cell;
 mod comes_back;
 mod kept_told;
+pub use kept_told::AfterBoot;
 mod made_again;
 mod returning;
 mod tree_again;
@@ -2815,6 +2816,9 @@ pub struct Given {
     /// of one; told of none, it keeps them beside its record of
     /// carries ([`holds_kept_in`]).
     pub holds_kept: Option<PathBuf>,
+    /// Whether it begins sessions again after a boot, or was told
+    /// to begin none (`--boot-begins-none`).
+    pub after_boot: AfterBoot,
     /// How it lets go of the trees a carry it ordered left here, once the
     /// carry has arrived, if it does (`carry::settle`).
     pub settles: Option<Settles>,
@@ -7176,6 +7180,9 @@ struct Shared<S> {
     /// The folder it keeps the lines of its holds in, if it was told
     /// of one ([`Given::holds_kept`]).
     holds_kept: Option<PathBuf>,
+    /// Whether it begins sessions again after a boot
+    /// ([`Given::after_boot`]).
+    after_boot: AfterBoot,
     /// Whether it counts how busy its machine's processors are.
     counts_busy: bool,
     /// The queue's record it was told of, which another account than
@@ -10516,6 +10523,7 @@ impl<S: Store> Shared<S> {
             eases_onto: _,
             here_mark,
             holds_kept,
+            after_boot,
             settles,
             lends_from,
             feeds_to,
@@ -10666,6 +10674,7 @@ impl<S: Store> Shared<S> {
             fences_held,
             here_mark: watched_here(here_mark, &asks),
             holds_kept,
+            after_boot,
             counts_busy,
             queue_record: queue_record.map(|file| {
                 Arc::new(ToldQueue {
@@ -32758,6 +32767,7 @@ mod tests {
             eases_onto: None,
             here_mark: None,
             holds_kept: None,
+            after_boot: AfterBoot::Begins,
             lends_from: None,
             feeds_to: None,
             lend: None,
@@ -33195,6 +33205,7 @@ mod tests {
             eases_onto: None,
             here_mark: None,
             holds_kept: None,
+            after_boot: AfterBoot::Begins,
             settles,
             lends_from: None,
             feeds_to: None,

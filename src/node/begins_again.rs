@@ -244,10 +244,11 @@ impl Drop for Looking {
 impl<S: Store> Shared<S> {
     /// Begins again the sessions the boot before this one ended, as
     /// this file opens by saying, on a task of its own beside the
-    /// node's loop; nothing where the look before is still beginning
-    /// its own.
+    /// node's loop; nothing where this node was started to begin
+    /// none ([`Self::begins_none`]), or the look before is still
+    /// beginning its own.
     pub(super) fn begin_kept_again(&self) {
-        if self.begun_again.looking.swap(true, Ordering::AcqRel) {
+        if self.begins_none() || self.begun_again.looking.swap(true, Ordering::AcqRel) {
             return;
         }
         let looking = Looking(self.begun_again.clone());
