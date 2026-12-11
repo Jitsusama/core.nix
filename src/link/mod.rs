@@ -14414,8 +14414,8 @@ impl<S: Store> End<S> {
                 continue;
             }
             // A line kept with no word of a link, said under a name
-            // only sessions of other machines answer to, is no line
-            // of this machine's own sessions: it is judged as one
+            // a session of another machine holds and none here
+            // answers to, is no line of this machine's own sessions: it is judged as one
             // heard over a link is ([`Self::said_by_anothers`]).
             let passing = self.passing();
             let heard = heard_over_a_link(&body);
@@ -14496,10 +14496,10 @@ impl<S: Store> End<S> {
     }
 
     /// Whether `body`, kept here with no word of a link it was heard
-    /// over, was said under a name only sessions of other machines
-    /// answer to, as the presences held here say
-    /// ([`said_elsewhere_alone`]), read once for the lines sent
-    /// together and kept in `left`. On 11 December 2026 a room
+    /// over, was said under a name a session of another machine
+    /// holds and none of this machine's answers to, as the presences
+    /// held here say ([`held_elsewhere_alone`]), read once for the
+    /// lines sent together and kept in `left`. On 11 December 2026 a room
     /// refused about 110 lines in one burst that a room beside it
     /// said as its own, each as one a session living elsewhere
     /// answers to, and wrote nothing back; the one read on the
@@ -14511,7 +14511,12 @@ impl<S: Store> End<S> {
     /// it heard is said none of them, and one yet to settle what it
     /// passes on holds each back until it has. A line that names no
     /// sender is this machine's own, and so is one whose sender a
-    /// session here answers to as well, or no presence held at all.
+    /// session here answers to as well, or no presence held at all,
+    /// or none on another machine that holds the name still: the end
+    /// it goes to refuses a line only for a session that holds its
+    /// name ([`Self::speaks_as`]), so one whose every other answerer
+    /// ended was left, as this rule was first written, to a machine
+    /// with no session to say it (KP0L6A's row, 6f6327c4).
     /// A reading that came up short tells no more of a sender than
     /// one that failed, so it judges none and each goes as before.
     fn said_by_anothers(&self, body: &Value, left: &mut LeftToTheirs) -> bool {
@@ -14521,7 +14526,7 @@ impl<S: Store> End<S> {
         let names = left.names.get_or_insert_with(|| {
             let reading = self.store.reading();
             if reading.whole && !reading.left_out {
-                said_elsewhere_alone(&reading, BTreeSet::new())
+                held_elsewhere_alone(&reading)
             } else {
                 BTreeSet::new()
             }
@@ -17092,8 +17097,9 @@ fn linked_sessions(mut presences: Vec<store::Presence>, there: &str) -> Vec<stor
 /// with no word of a link ([`End::said_by_anothers`]).
 #[derive(Debug, Default)]
 struct LeftToTheirs {
-    /// The names only sessions of other machines answer to, each in
-    /// lower case, once a line of the sending was judged by them:
+    /// The names a session of another machine holds and none here
+    /// answers to ([`held_elsewhere_alone`]), each in lower case,
+    /// once a line of the sending was judged by them:
     /// none where the reading of presence came up short.
     names: Option<BTreeSet<String>>,
     /// How many lines were left.
@@ -17138,6 +17144,45 @@ fn said_elsewhere_alone(reading: &Reading, let_go: BTreeSet<String>) -> BTreeSet
         }
     }
     elsewhere.difference(&here).cloned().collect()
+}
+
+/// The names a session of another machine holds, as `reading` has
+/// them, each in lower case, and that no presence of this machine's
+/// answers to ([`names`]): what [`said_elsewhere_alone`] gives
+/// where nothing was let go, less each name no presence held as
+/// another machine's holds still ([`holds_by_its_word`]). A line
+/// said under one of those is refused by no end as one a session
+/// living elsewhere answers to, so it is this machine's to say.
+fn held_elsewhere_alone(reading: &Reading) -> BTreeSet<String> {
+    let (mut here, mut elsewhere) = (BTreeSet::new(), BTreeSet::new());
+    for presence in &reading.presences {
+        let names = names(&presence.session, &presence.body);
+        if presence.elsewhere.is_some() {
+            let held = names
+                .iter()
+                .filter(|name| holds_by_its_word(presence, name));
+            elsewhere.extend(held.map(|name| name.to_ascii_lowercase()));
+        } else {
+            here.extend(names.iter().map(|name| name.to_ascii_lowercase()));
+        }
+    }
+    elsewhere.difference(&here).cloned().collect()
+}
+
+/// Whether `presence` holds `name`, one it answers to, by its own
+/// word and what the store keeps of it: its id for as long as the
+/// store keeps it standing ([`kept_standing`]), another name while
+/// it stands ([`stands`]). It is [`holds_name`] less how long its
+/// machine has been out of reach, which each end reads of its own
+/// links: an end that says a line can't read it for the end it says
+/// to, and one that weighed its own would say a line again, at each
+/// opening of a link, to an end that refuses it.
+fn holds_by_its_word(presence: &store::Presence, name: &str) -> bool {
+    if name.eq_ignore_ascii_case(&presence.session) {
+        kept_standing(presence)
+    } else {
+        stands(presence)
+    }
 }
 
 /// Whether a node said `body` under its name, whichever machine's:
