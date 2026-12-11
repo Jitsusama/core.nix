@@ -32358,10 +32358,10 @@ mod tests {
     mod asked_carry;
     // And one the room's own node makes of it, to ease its machine.
     mod room_eases;
-    // Where a look to ease its machine may carry, as its node hands it.
-    mod eased_where;
     // Held to what its own disk says the room beside would refuse.
     mod room_given;
+    // Where a look to ease its machine may carry, as its node hands it.
+    mod eased_where;
     // A program here asks a room it made to carry its seat beside.
     mod asks_carry;
     // And what a node does of a carry it carried on that failed.

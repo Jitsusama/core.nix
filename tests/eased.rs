@@ -4,7 +4,7 @@
 //! running on a day's count it wasn't told. And a node given
 //! `--eases-onto-file`: it says the machines the file names, the only
 //! ones it carries onto, or that it carries nowhere where the file
-//! can't be trusted.
+//! can't be trusted, names no machine or isn't there.
 
 use std::fs;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
@@ -239,6 +239,46 @@ fn a_node_whose_file_of_where_it_eases_onto_cant_be_trusted_carries_nowhere() {
     // It runs on, since what it can't read only keeps its carries here.
     let socket = home.join("r").join("mycelium").join("work.sock");
     made(&home.join("r"), &socket, PATIENCE);
+}
+
+// The mover's first carry from a person's machine is armed by a file
+// that names no machine until a hand writes one room into it (11
+// December 2026), and a node told to make its carries is started
+// held to it. No case laid such a file: this pins that a node told
+// so says it carries nowhere, of a file holding notes and blank
+// lines alone, an empty one, and one that isn't there.
+#[test]
+fn a_node_whose_file_of_where_it_eases_onto_names_no_machine_says_it_carries_nowhere() {
+    for (case, names) in [
+        ("notes alone", Some("# no room yet\n\n  \n")),
+        ("empty", Some("")),
+        ("missing", None),
+    ] {
+        let home = tempfile::tempdir().expect("a home");
+        let home = home.path();
+        let file = match names {
+            Some(names) => onto_file(home, names, 0o644),
+            None => home.join("eases-onto"),
+        };
+        let named = file.to_str().expect("a path in words");
+        let args = ["--eases", "--eases-carry", "--eases-onto-file", named];
+        let (mut node, said) = node_told(home, &args);
+        let nowhere = format!("to ease its machine this node carries nowhere: {named} ");
+        let saying = match names {
+            Some(_) => format!("{nowhere}names no machine"),
+            None => format!("{nowhere}can't be read ("),
+        };
+        says(&mut node, &said, &saying);
+        // It runs on: what it is held to only keeps its carries here.
+        let socket = home.join("r").join("mycelium").join("work.sock");
+        made(&home.join("r"), &socket, PATIENCE);
+        assert!(
+            !fs::read_to_string(&said)
+                .unwrap_or_default()
+                .contains("carries only onto"),
+            "{case}: it names a machine it carries onto"
+        );
+    }
 }
 
 #[test]

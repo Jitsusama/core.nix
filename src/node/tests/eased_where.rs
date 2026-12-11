@@ -23,7 +23,7 @@ fn idle() -> Value {
 // the node held to a file that names no machine until a hand writes
 // one room into it (11 December 2026). No case handed a look the set
 // such a file gives: this pins that it carries nowhere by it, beside
-// the same node carrying once the set names the room.
+// a node made alike carrying once its set names the room.
 #[tokio::test]
 async fn a_look_held_to_a_file_that_names_no_machine_chooses_no_carry() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -65,6 +65,51 @@ async fn a_look_held_to_a_file_that_names_no_machine_chooses_no_carry() {
     assert_eq!(
         to.as_deref(),
         Some("tern"),
-        "the same node, its file naming tern, carries there: {lines:?}"
+        "a node made alike, its set naming tern, carries there: {lines:?}"
+    );
+}
+
+// The pin above lays two nodes made alike, each handed one set as
+// the workers it was told by name and as its file's. This lays one
+// node held to a file that names none until its fourteenth look:
+// over for as long as it must be, it carries nowhere at each look
+// before, and to tern at the first look whose file names it. It is
+// handed tern among the workers told by name throughout, a set the
+// look reads for a lent worker alone, which tern is not: so this
+// pins the file's set narrowing one node's looks, and nothing of
+// one set winning over another.
+#[tokio::test]
+async fn a_look_carries_to_a_machine_only_once_its_file_names_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let shared = easing_skiff_with(&socket, &["remote"], &idle(), &harbour_quests()).await;
+    over_its_processor(&socket);
+    let (none, tern) = (BTreeSet::new(), BTreeSet::from(["tern".to_owned()]));
+    let named_from = ease::HOT_FOR.as_mins() + 3;
+    let began = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(named_from + 1);
+    let mut easing = Easing::default();
+    let mut carried = Vec::new();
+    for minute in 0..=named_from {
+        let at = began + jiff::SignedDuration::from_mins(minute);
+        shared
+            .store
+            .put_machine(&tern_with_room(at))
+            .expect("what it said is kept");
+        let only = if minute < named_from { &none } else { &tern };
+        let (line, _) = shared
+            .look_to_ease(
+                &mut easing,
+                (&tern, Some(only)),
+                easing::Sampler::default(),
+                at,
+            )
+            .await;
+        let line = line.filter(|line| line["choice"] == "carry");
+        carried.extend(line.map(|line| (minute, line["to"].clone())));
+    }
+    assert_eq!(
+        carried,
+        [(named_from, json!("tern"))],
+        "it carries to tern at no look before its file names tern, and at the first that does"
     );
 }

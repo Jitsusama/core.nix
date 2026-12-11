@@ -379,8 +379,9 @@ areas sharing one would hide one from a reader:
   carry, as the node hands the look its machines. Held to a file of
   the only machines it carries onto that names none, the look is
   handed no machine but its own and chooses no carry, though another
-  says it has room; the same node carries there once the file names
-  it.
+  says it has room; a node made alike carries there where its set
+  names that machine. One node carries to a machine at no look
+  before its file names it, and at the first that does.
 - `room_given.rs`: a room's own carry held to what its own disk says
   the room beside would refuse the seat's start for. Its carry
   refuses, and its look passes over every room for, a quest the room
