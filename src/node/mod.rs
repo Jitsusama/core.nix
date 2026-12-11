@@ -32608,6 +32608,8 @@ mod tests {
     mod entries_afar;
     // And those its node asks of the machine that runs the session.
     mod entries_asked;
+    // And those an ask follows, said as each is written.
+    mod entries_followed;
     // And what the node takes under its own name.
     mod vouched;
     // And a take whose word names its rooms, every room, or none.

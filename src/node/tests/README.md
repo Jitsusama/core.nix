@@ -749,6 +749,9 @@ areas sharing one would hide one from a reader:
   machine's end of the link refuses it in, as a worker where its
   maker reached it as a room, and as an end no key proved where a
   lasting machine reached it by a way that makes no worker of it.
+- `entries_followed.rs`: a session's entries followed. An ask
+  that doesn't say `follow` is said no quiet while its reader says
+  nothing.
 - `recall_start.rs`: a recall on a connection whose asker's start
   the node read none of as it took it up. It is refused in words of
   its own, told to connect again, and a connection made again is
