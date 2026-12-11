@@ -5179,6 +5179,49 @@ mod tests {
         );
     }
 
+    // Why a host's room says none of what it lacks is a word of the
+    // host's queue: a session within is fed by the machine within,
+    // whose own record says none while it is told of none.
+    #[test]
+    fn a_machine_within_another_says_nothing_of_why_its_hosts_lacks_go_unsaid() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let host_says = home.path().join("osprey.json");
+        let declared = home.path().join("declared.json");
+        std::fs::write(
+            &declared,
+            serde_json::json!({
+                "reach": [], "outlives": [], "costs_money": false, "taints": [],
+                "within": {"machine": "osprey", "file": host_says}
+            })
+            .to_string(),
+        )
+        .expect("declared");
+        let sources = Sources {
+            declared: Some(declared),
+            ..a_kernel_feeling_its_room(home.path())
+        };
+        let felt = room::felt(&sources.procs, "2026-11-26T07:30:00Z").expect("a room felt");
+        // As the host's node says it: by the room's own words.
+        let mut hosts = serde_json::to_value(&felt).expect("a room says itself");
+        hosts["lacks_unsaid"] = serde_json::json!("its queue's record isn't there");
+        let said = within::Said {
+            at: jiff::Timestamp::now(),
+            power: None,
+            room: Some(serde_json::from_value(hosts).expect("a room still")),
+        };
+        within::tell(&host_says, &said).expect("told");
+        let room = measure("osprey-linux", &sources)
+            .room
+            .expect("its host's room");
+        let says = serde_json::to_value(&room).expect("a room says itself");
+        assert_eq!(
+            (&says["lacks_unsaid"], room.memory_available),
+            (&serde_json::Value::Null, felt.memory_available),
+            "its room is its host's, and why the host's says none of what it lacks \
+             stays the host's to say"
+        );
+    }
+
     #[test]
     fn a_machine_says_how_its_last_update_ended() {
         let home = tempfile::tempdir().expect("a temporary folder");

@@ -2704,4 +2704,36 @@ mod tests {
             );
         }
     }
+
+    // A node older than the word hears it from one that says it, and
+    // a later build may say it otherwise: what this build doesn't
+    // read of it must cost the room nothing else.
+    #[test]
+    fn a_word_of_lacks_unsaid_this_build_may_not_read_costs_the_room_nothing_else() {
+        let room = said(&lacking("delta"), KEPT_AT + 30).expect("a room");
+        for word in [
+            serde_json::json!("its queue's record isn't there"),
+            serde_json::json!("x".repeat(100_000)),
+            serde_json::json!("two\nlines"),
+            serde_json::json!(7),
+            serde_json::json!(["its queue's record isn't there"]),
+            serde_json::json!({"why": "its queue's record isn't there"}),
+            serde_json::Value::Null,
+        ] {
+            let mut told = serde_json::to_value(&room).expect("a room says itself");
+            told["lacks_unsaid"] = word.clone();
+            let heard: Room = serde_json::from_value(told)
+                .unwrap_or_else(|why| panic!("{word} cost the room's whole record: {why}"));
+            assert_eq!(
+                (heard.in_hand, heard.lacks, heard.takes, heard.said_at),
+                (
+                    Some(COUNTED),
+                    Some(names(&["delta"])),
+                    room.takes,
+                    room.said_at.clone()
+                ),
+                "the rest of the room is read as said, whatever {word} is to this build"
+            );
+        }
+    }
 }
