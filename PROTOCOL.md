@@ -10689,7 +10689,8 @@ one-act `carry` ask, is kept in `carries.jsonl` too, as each `carry`
 steer reaches a session here, and only where the asker was the
 person's own, as this node judged it or, for a carry a link brought,
 as the linked node said it checked: `by` is `person`, as the node
-judged it, since a steer giving `by` is refused, and `fence` is the
+judged it and never as the steer said, since a steer that claims the
+person and gives `by` is refused, and `fence` is the
 fence its session runs in then, the stricter of what it claims and
 the strictest it was seen in, which the start bringing it back
 declares at least. It holds no `why`,
@@ -17053,7 +17054,24 @@ steer inbox of the session going by `address` on the machine it runs on:
 `--steer` names, under a temporary name renamed to end in `.json`. A
 `park` says when it was asked as `at` and carries only `at` and `from`
 beside its act, or is refused; the session parks itself as it reads
-it. The session going by `address` is one listed by it, or where none
+it. A steer whose `from` is `machine`, in those letters, may say `by`,
+the program of the machine's that wrote it: a lower-case letter, then
+at most 39 lower-case letters, digits or dashes, as the harness keeps
+it of such a steer and of no other. It is written with the rest
+wherever the steer is written, which a wake never is; a park that
+says it is refused whole, as before; and an ordered carry's `by` is
+who ordered it, of any shape, as before, where the node lays it and
+`from` itself. The node proves neither word: whoever may steer may
+say them. In any other steer from the machine a `by` of another shape
+is refused, saying `a steer from the machine names the program that
+wrote it, as`, unless a `why` stands beside it. A `by` beside any
+other `from`, and a `why`, outside an ordered carry are refused as
+before, saying `only an ordered carry says who ordered it and why`,
+which is what a node from before this word (11 December 2026) answers
+a machine's `by` too, a link's far end as the node first asked: the
+whole steer is refused and nothing of it written, so a program asks
+without `by` of a node not yet at this word. The
+session going by `address` is one listed by it, or where none
 is, the one that says it and whose own address it is, the last eight
 characters of its id with the dashes aside; what is said lies in the
 inbox of the address asked either way, which that session reads as it
