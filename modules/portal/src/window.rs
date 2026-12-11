@@ -975,7 +975,8 @@ impl<Out: Write> Window<Out> {
             whole: false,
         };
         line::draw(&mut frame, row, &says, &self.theme);
-        let typing = line::typed(&mut frame, row + 1, mode, &self.theme);
+        let at = self.modes.caret();
+        let typing = line::typed(&mut frame, row + 1, mode, at, &self.theme);
         if let Some(note) = under {
             line::noted(&mut frame, row + 1, note, verbs.is_some(), &self.theme);
         }
@@ -6175,6 +6176,36 @@ mod tests {
         assert_eq!(rows[10..12], cells);
         assert_eq!(rows[14], ":e LANES2");
         assert_eq!(sides(&rows[13]), ("CMD", "W 1 needs you"));
+    }
+
+    #[test]
+    fn the_caret_on_the_line_stands_where_a_key_moved_it_and_the_list_waits_for_its_end() {
+        let mut opened = among_lanes();
+        let cell = opened.rows()[9..13].to_vec();
+        let at = |opened: &Opened| {
+            let caret = opened.window.frame().caret.expect("a caret");
+            (caret.column, caret.row, caret.shape)
+        };
+        opened.type_in(":bu");
+        assert_eq!(at(&opened), (3, 14, Shape::Bar));
+        // Left takes it into the line, which reads whole under it,
+        // and nothing is listed for a line's middle.
+        opened.press(KeyCode::Left, KeyModifiers::NONE);
+        assert_eq!(at(&opened), (2, 14, Shape::Bar));
+        let rows = opened.rows();
+        assert_eq!(rows[14], ":bu");
+        assert_eq!(rows[9..13], cell[..], "listed for the line's middle");
+        // A letter goes in where it stands, and what follows stays.
+        opened.type_in("x");
+        assert_eq!(opened.rows()[14], ":bxu");
+        assert_eq!(at(&opened), (3, 14, Shape::Bar));
+        // At the line's end again, what could finish it is listed.
+        opened.press(KeyCode::Backspace, KeyModifiers::NONE);
+        opened.press(KeyCode::End, KeyModifiers::NONE);
+        let rows = opened.rows();
+        let listed = ["", "  buffer   opens", "  buffers  lists", ""];
+        assert_eq!(rows[9..13], listed);
+        assert_eq!(at(&opened), (3, 14, Shape::Bar));
     }
 
     #[test]

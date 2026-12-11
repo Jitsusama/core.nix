@@ -23,7 +23,7 @@ use std::time::Instant;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::{Does, Mode, Modes, Pressed, Seek, parts, word_back};
+use super::{Does, Mode, Modes, Pressed, Seek, caret, parts};
 
 /// What a command does once it's run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -211,6 +211,7 @@ impl Modes {
     pub(super) fn commands(&mut self, over: Option<String>) {
         self.over = over;
         self.completing = None;
+        self.caret.ends();
         self.mode = Mode::Command(String::new());
     }
 
@@ -267,6 +268,8 @@ impl Modes {
     /// is the line as typed by then, as at any key but the menu's.
     fn recalled(&mut self, back: bool, every: bool) -> Vec<Does> {
         self.completing = None;
+        // A line written whole has the caret at its end.
+        self.caret.ends();
         let Mode::Command(typed) = &mut self.mode else {
             return vec![];
         };
@@ -283,6 +286,9 @@ impl Modes {
     /// the window is asked for since it holds them. Any other line
     /// has nothing to finish it.
     pub(super) fn completes(&mut self, back: bool) -> Vec<Does> {
+        // What's finished is the line's end, wherever the caret
+        // stood in it: his editor finishes the word at the caret.
+        self.caret.ends();
         let Mode::Command(typed) = &self.mode else {
             return vec![];
         };
@@ -334,9 +340,13 @@ impl Modes {
     /// Asks the window to list what could finish the name the line
     /// now ends on, where it's a cell's: his editor's line lists
     /// what fits an argument as it's typed, as it lists commands.
+    /// Not while the caret stands before the line's end, where what
+    /// he types is no longer the end of a name.
     fn fits(&self) -> Vec<Does> {
         let asks = |(said, every)| Does::Lists { said, every };
-        self.names_a_cell().map(asks).into_iter().collect()
+        let ends = self.caret.behind() == 0;
+        let named = self.names_a_cell().filter(|_| ends);
+        named.map(asks).into_iter().collect()
     }
 
     /// Takes what could finish the line and writes the first of it,
@@ -426,36 +436,28 @@ impl Modes {
         let Mode::Command(typed) = &mut self.mode else {
             return vec![];
         };
-        // A letter is typed held with nothing but Shift, as the finder
-        // types one: held with more it's a key the line doesn't list.
-        let typing = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
-        match key.code {
+        match (key.code, chosen) {
             // A line left is kept as one run is, as his editor keeps it.
-            code if code == KeyCode::Esc || (control && code == KeyCode::Char('c')) => {
+            (code, _) if code == KeyCode::Esc || (control && code == KeyCode::Char('c')) => {
                 self.history.ran(typed);
                 self.mode = self.ended();
             }
             // Ctrl+E puts the menu away: the line is as he typed it.
-            KeyCode::Char('e') if control => {
-                if let Some(chosen) = chosen {
-                    *typed = chosen.typed;
-                }
-            }
-            KeyCode::Char('u') if control => typed.clear(),
-            KeyCode::Char('w') if control => word_back(typed),
-            code if code == KeyCode::Backspace || (control && code == KeyCode::Char('h')) => {
-                // Backspace on an empty line gives normal, as Vim's does.
-                if typed.pop().is_none() {
-                    self.mode = self.ended();
-                }
-            }
-            KeyCode::Enter => {
+            // With none written it goes to the line's end.
+            (KeyCode::Char('e'), Some(chosen)) if control => *typed = chosen.typed,
+            // A key that erases gives normal on an empty line, as
+            // Vim's does.
+            _ if caret::leaves(key) && typed.is_empty() => self.mode = self.ended(),
+            (KeyCode::Enter, _) => {
                 let line = std::mem::take(typed);
                 self.history.ran(&line);
                 return self.commanded(line.trim(), now);
             }
-            KeyCode::Char(letter) if typing => typed.push(letter),
-            _ => {}
+            // Any other key of the line's moves the caret in it or
+            // edits it there (caret.rs).
+            _ => {
+                self.caret.edits(typed, key);
+            }
         }
         // Nothing is said of the line while it's typed: what was
         // said before the key is of the line as it was.
@@ -1077,6 +1079,73 @@ mod tests {
         pressed(&mut modes, &[letter(':'), up.clone()]);
         pressed(&mut modes, &[Event::Paste("s".to_owned()), up]);
         assert_eq!(line(&modes), "nosuch things");
+    }
+
+    #[test]
+    fn the_line_s_keys_move_the_caret_through_it_and_what_s_typed_goes_in_there() {
+        // A letter wrong at the start of a long line is mended there,
+        // and nothing after it is typed again.
+        let mut modes = typed_on("Xprout fix the gate");
+        assert_eq!(modes.caret(), 19, "a line typed has the caret at its end");
+        let mends = [
+            key(KeyCode::Home, NONE),
+            key(KeyCode::Delete, NONE),
+            letter('S'),
+        ];
+        pressed(&mut modes, &mends);
+        assert_eq!((line(&modes), modes.caret()), ("Sprout fix the gate", 1));
+        // A paste goes in at the caret, as a letter does.
+        let pasted = Event::Paste("++in=~/src".to_owned());
+        pressed(
+            &mut modes,
+            &[key(KeyCode::Right, SHIFT), letter(' '), pasted],
+        );
+        assert_eq!(line(&modes), "Sprout ++in=~/src fix the gate");
+        assert_eq!(modes.caret(), 17);
+        // Return runs the whole line, wherever the caret stood in it.
+        let ran = pressed(&mut modes, &[key(KeyCode::Enter, NONE)]);
+        let words = "fix the gate".to_owned();
+        let place = Some("~/src".to_owned());
+        assert_eq!(ran, [Does::Sprout { words, place }]);
+        assert_eq!(modes.caret(), 0, "no line is typed in Normal");
+    }
+
+    #[test]
+    fn a_line_written_whole_has_the_caret_at_its_end_wherever_it_stood() {
+        let (left, away) = (key(KeyCode::Left, NONE), key(KeyCode::Char('e'), CONTROL));
+        // Tab finishes the line's end, and the caret is after it.
+        let mut modes = typed_on("bu");
+        pressed(&mut modes, &[left.clone(), key(KeyCode::Tab, NONE)]);
+        assert_eq!((line(&modes), modes.caret()), ("buffer", 6));
+        // Ctrl+E puts the menu away, and with none written goes to
+        // the line's end as his editor's does.
+        pressed(&mut modes, from_ref(&away));
+        assert_eq!((line(&modes), modes.caret()), ("bu", 2));
+        pressed(&mut modes, &[key(KeyCode::Char('b'), CONTROL)]);
+        assert_eq!(modes.caret(), 0);
+        // A key that erases does nothing at the start of a line with
+        // something typed: only an empty line is left by it.
+        let erases = [
+            key(KeyCode::Backspace, NONE),
+            key(KeyCode::Char('h'), CONTROL),
+        ];
+        pressed(&mut modes, &erases);
+        assert_eq!((line(&modes), modes.caret()), ("bu", 0));
+        pressed(&mut modes, from_ref(&away));
+        assert_eq!((line(&modes), modes.caret()), ("bu", 2));
+        // A line he ran before is written with the caret after it.
+        let mut modes = having_run();
+        pressed(&mut modes, &[letter(':'), letter('n'), letter('o'), left]);
+        pressed(&mut modes, &[key(KeyCode::Up, NONE)]);
+        assert_eq!((line(&modes), modes.caret()), ("nosuch thing", 12));
+        // A line opened anew has it at its end too, whatever the
+        // last one left.
+        let home = key(KeyCode::Home, NONE);
+        pressed(
+            &mut modes,
+            &[home, key(KeyCode::Esc, NONE), letter(':'), letter('q')],
+        );
+        assert_eq!((line(&modes), modes.caret()), ("q", 1));
     }
 
     #[test]
