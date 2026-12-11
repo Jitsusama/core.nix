@@ -1652,6 +1652,11 @@ Singleton {
     function wantKnown(address) {
         return String(wantRecords[String(address).toUpperCase()]?.known ?? "");
     }
+    // What the want of the session at `address` says as the daemon serves its line
+    // (wants.rs's line), "" where it serves no want of it or holds the line back.
+    function wantLine(address) {
+        return String(wantRecords[String(address).toUpperCase()]?.said ?? "");
+    }
     // The daemon's want records by address, in capitals.
     readonly property var wantRecords: {
         void reopenKind.revision;
