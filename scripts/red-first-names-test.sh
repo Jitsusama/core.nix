@@ -2597,6 +2597,13 @@ parted first-more "a case that gains an attribute the first reading alone keeps 
   '#[ignore]' -- '#[should_panic]' '/* why "/*" so */ */' '#[ignore]'
 parted newer-more "and so is one that gains an attribute this reading alone keeps" \
   '#[ignore]' -- '/* why */ #[should_panic]' '#[ignore]'
+# Each reading's words are a test's whole words by themselves: a
+# quote the first reading's run leaves open pairs with none of
+# the other's, so a string this reading alone keeps is read as
+# one, blanks and all.
+parted quoted "a case whose string changed under a quote the first reading left open is a test added" \
+  '/* why */ #[should_panic(expected = "no such cell")]' '#[allow(unused)] // " \' \
+  -- '/* why */ #[should_panic(expected = "nosuchcell")]' '#[allow(unused)] // " \'
 # The byte that stands between the two runs is one a file can
 # hold: a file that holds it is read less surely and moves none,
 # so a line that ends in it reads as no two runs.
