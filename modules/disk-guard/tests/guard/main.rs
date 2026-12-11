@@ -54,6 +54,7 @@ mod holders;
 #[cfg(target_os = "linux")]
 mod holders_by_night;
 mod holders_clears;
+mod holders_folds;
 mod holders_rest;
 mod holders_short;
 #[cfg(target_os = "linux")]
@@ -143,6 +144,7 @@ mod unread;
 mod unregistered;
 mod variants;
 mod vouch;
+mod waiting;
 #[cfg(target_os = "linux")]
 mod wont_run;
 mod words;

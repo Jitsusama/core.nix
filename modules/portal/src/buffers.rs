@@ -44,6 +44,16 @@
 //! wanted at a time, the last asked for, and no file keeps it: it
 //! is this window's.
 //!
+//! A session a boot ended reads as ended until its machine's node
+//! begins it again, which it does one at a time over minutes, or a
+//! hand does where the node is started to begin none. The node says
+//! of each whether it brings it back (`Returns`): that it waits,
+//! that it was begun, that it won't be until the next boot, or that
+//! it's let go, and why. So a buffer of such a session says which,
+//! and is waited for as long as the node says it waits or was
+//! begun, rather than read as one that ended by itself. No file
+//! keeps that either: it's true of one boot.
+//!
 //! The list outlives the window: it's kept in a file of the realm's
 //! under the state folder, written at each cell opened or taken off,
 //! and the realm's next window opens with every cell it names,
@@ -75,6 +85,7 @@
 //! Long because what the file keeps of a buffer is tested here
 //! beside it, a file written and read back for each test.
 
+use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -112,6 +123,29 @@ pub enum Became {
     Ended(i64),
     /// Its machine isn't reached, since then: it may run on there.
     Unreached(i64),
+}
+
+/// What the node says of bringing back a session a boot ended, and
+/// why, in its own words, where it gave any.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Returns {
+    /// It waits to be begun again: by its node, or by a hand where
+    /// its node begins none after a boot, as the why says.
+    Waits(String),
+    /// It was asked to be begun again and isn't here yet.
+    Begun(String),
+    /// It was refused, and is begun no more until its machine next
+    /// boots.
+    Refused(String),
+    /// The node keeps it no more and begins it nowhere.
+    LetGo(String),
+}
+
+impl Returns {
+    /// Whether its cell may yet come up: it waits or was begun.
+    pub fn coming(&self) -> bool {
+        matches!(self, Self::Waits(_) | Self::Begun(_))
+    }
 }
 
 /// What a buffer's cell last said of itself while the node held it,
@@ -176,6 +210,9 @@ pub struct Buffers {
     /// The buffer he asked for whose cell wasn't up yet, and the
     /// cell the window showed as he asked.
     wanted: Option<(String, String)>,
+    /// What the node last said of bringing sessions back, by a
+    /// session's id: as it stood when last asked, and in no file.
+    returns: HashMap<String, Returns>,
 }
 
 /// Something a cell says of itself as it's kept: on one line, with
@@ -485,14 +522,17 @@ impl Buffers {
     /// sessions of the buffers it holds no cell for, and if so,
     /// notes that it was: once as which buffers those are changes,
     /// again once that is ten minutes old, and where he has `looked`
-    /// at them, once it is a minute old. Never where every buffer
-    /// has its cell.
+    /// at them, once it is a minute old; so too while the node says
+    /// one of them is to come, since what it says of that changes
+    /// by the minute. Never where every buffer has its cell.
     pub fn asks(&mut self, now: i64, looked: bool) -> bool {
         let unheld = self.unheld();
         if unheld.is_empty() {
             self.asked = None;
             return false;
         }
+        let coming = |session| self.returns.get(session).is_some_and(Returns::coming);
+        let looked = looked || unheld.iter().any(coming);
         let fresh = self.asked.as_ref().is_some_and(|(at, of)| {
             let old = now - at;
             *of == unheld && old < STALE && !(looked && old >= LOOKED)
@@ -530,6 +570,19 @@ impl Buffers {
         if moved {
             self.keep_while_ours(now);
         }
+    }
+
+    /// Takes what the node says now of bringing sessions back, by a
+    /// session's id, in the place of what it last said: one it says
+    /// nothing of now is brought back no more, as far as it knows.
+    pub fn returning(&mut self, said: HashMap<String, Returns>) {
+        self.returns = said;
+    }
+
+    /// What the node last said of bringing back the session of the
+    /// buffer at `address`; none where it said nothing of it.
+    pub fn returns(&self, address: &str) -> Option<&Returns> {
+        self.returns.get(&self.was(address)?.session)
     }
 
     /// The number the cell at `address` is listed under.
@@ -926,6 +979,42 @@ mod tests {
         );
         assert_eq!(became(&next, "GATE01"), (None, "kestrel".to_owned()));
         assert!(!read().contains("ended="), "an end is kept of a cell held");
+    }
+
+    #[test]
+    fn what_the_node_says_of_a_return_is_asked_by_the_minute_while_one_is_to_come() {
+        let mut buffers = of(&["GATE01", "MIRROR"]);
+        let cell = |address: &str| match address {
+            "GATE01" => Some(says("Gate on a Room", "", "s1")),
+            _ => Some(says("The Mirror Builds", "", "s2")),
+        };
+        buffers.heard(cell, 1_000);
+        buffers.heard(|_| None, 1_090);
+        assert!(buffers.asks(1_090, false), "asked as the cells go");
+        assert_eq!(buffers.returns("GATE01"), None, "nothing said yet");
+        // The node says one is to come: that is its session's, and
+        // is asked again each minute with no look of his.
+        let coming = Returns::Waits("it waits".to_owned());
+        let said = |returns: &Returns| HashMap::from([("s1".to_owned(), returns.clone())]);
+        buffers.returning(said(&coming));
+        assert_eq!(buffers.returns("GATE01"), Some(&coming));
+        assert_eq!(buffers.returns("MIRROR"), None, "another's session");
+        assert_eq!(buffers.returns("NEARBY"), None, "no buffer");
+        assert!(!buffers.asks(1_090 + LOOKED - 1, false), "asked too soon");
+        assert!(buffers.asks(1_090 + LOOKED, false), "not by the minute");
+        // One that won't come is asked of as any is, and what the
+        // node says nothing of now it brings back no more.
+        let asked = 1_090 + LOOKED;
+        buffers.returning(said(&Returns::Refused(String::new())));
+        assert!(!buffers.asks(asked + LOOKED, false), "by the minute");
+        buffers.returning(HashMap::new());
+        assert_eq!(buffers.returns("GATE01"), None, "said still");
+        // One that waits and one begun may yet come up; no other.
+        let why = String::new;
+        assert!(Returns::Waits(why()).coming(), "one that waits");
+        assert!(Returns::Begun(why()).coming(), "one begun");
+        assert!(!Returns::Refused(why()).coming(), "one refused");
+        assert!(!Returns::LetGo(why()).coming(), "one let go");
     }
 
     #[test]

@@ -437,8 +437,11 @@ impl Modes {
             return vec![];
         };
         match (key.code, chosen) {
-            (KeyCode::Esc, _) => self.mode = self.ended(),
-            (KeyCode::Char('c'), _) if control => self.mode = self.ended(),
+            // A line left is kept as one run is, as his editor keeps it.
+            (code, _) if code == KeyCode::Esc || (control && code == KeyCode::Char('c')) => {
+                self.history.ran(typed);
+                self.mode = self.ended();
+            }
             // Ctrl+E puts the menu away: the line is as he typed it.
             // With none written it goes to the line's end.
             (KeyCode::Char('e'), Some(chosen)) if control => *typed = chosen.typed,
@@ -447,7 +450,7 @@ impl Modes {
             _ if caret::leaves(key) && typed.is_empty() => self.mode = self.ended(),
             (KeyCode::Enter, _) => {
                 let line = std::mem::take(typed);
-                self.history.keep(line.trim());
+                self.history.ran(&line);
                 return self.commanded(line.trim(), now);
             }
             // Any other key of the line's moves the caret in it or

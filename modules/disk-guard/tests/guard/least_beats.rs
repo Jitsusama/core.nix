@@ -9,18 +9,13 @@ use std::path::Path;
 
 const GIB: u64 = 1 << 30;
 
-/// How long a guard's own thread has to make its first beat.
-const PATIENCE: std::time::Duration = std::time::Duration::from_secs(10);
-
 /// Waits for the guard whose state folder is `state` to have kept a
 /// least, and gives what it kept.
 fn kept_by(state: &Path) -> Least {
-    let began = test_pace::Timed::start();
-    while !state.join(FILE).exists() {
-        assert!(began.within(PATIENCE), "{}", began.said(PATIENCE));
-        // Asked again shortly: the thread's first beat is its own.
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
+    // The thread's first beat is its own, made when it gets a turn.
+    crate::waiting::until("the guard's own thread to keep a least", || {
+        state.join(FILE).exists()
+    });
     load(state)
 }
 
