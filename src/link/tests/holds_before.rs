@@ -202,8 +202,14 @@ async fn a_return_is_kept_without_its_nodes_own_sentence() {
 // A return names the hold a boot ended its session in, and one
 // whose `was` is no id a hold could have is no return a join can
 // lean on, so none is kept. The hold that resumes it is left out
-// where it is no such id, and a reason past a line of 240 bytes,
-// or of more than one line, likewise: the rest stands.
+// where it is no such id: the rest stands. Its reason is kept as
+// the one line a row reads of it. The change that first heard a
+// return kept 240 bytes where its node says 160 and a row cuts at
+// 160, and left out a reason of two lines where a row takes the
+// control letters out (our councils 000148 F17, 000150 F36, F37,
+// F41; the keepers of the page and of the tests): one rule now,
+// the row's, and a letter that steers how a line shows, which a
+// row left in, is taken out with the controls.
 #[tokio::test]
 async fn a_return_is_kept_only_of_a_hold_that_could_be_and_with_a_reason_of_one_line() {
     let with = |word: &str, value: Value| {
@@ -214,13 +220,23 @@ async fn a_return_is_kept_only_of_a_hold_that_could_be_and_with_a_reason_of_one_
     let kept = kept_once_said(&[
         presence_of("lane01", json!({}), &with("was", json!("not an id"))),
         presence_of("lane02", json!({}), &with("hold", json!("../hold02"))),
-        presence_of("lane03", json!({}), &with("why", json!("x".repeat(241)))),
+        presence_of("lane03", json!({}), &with("why", json!("x".repeat(160)))),
+        presence_of("lane04", json!({}), &with("why", json!("x".repeat(161)))),
         presence_of(
-            "lane04",
+            "lane05",
             json!({}),
-            &with("why", json!("one line\nand another")),
+            &with("why", json!("one line\nand\tanother")),
         ),
-        presence_of("lane05", json!({}), &with("why", json!("x".repeat(240)))),
+        presence_of(
+            "lane06",
+            json!({}),
+            &with("why", json!("\u{e9}".repeat(81))),
+        ),
+        presence_of(
+            "lane07",
+            json!({}),
+            &with("why", json!("turned\u{202e}back\u{2028}on")),
+        ),
     ])
     .await;
     assert_eq!(
@@ -234,23 +250,64 @@ async fn a_return_is_kept_only_of_a_hold_that_could_be_and_with_a_reason_of_one_
         "no return of a hold that could be none: {}",
         kept["lane01"]
     );
-    for (lane, word) in [("lane02", "hold"), ("lane03", "why"), ("lane04", "why")] {
+    let returning = &kept["lane02"][RETURNING_AS];
+    assert_eq!(returning["was"], "hold01", "the return stands: {returning}");
+    assert_eq!(returning["state"], "waits", "as it was said: {returning}");
+    assert!(
+        returning.get("hold").is_none(),
+        "without a hold that could be none: {returning}"
+    );
+    let reasons = [
+        ("lane03", "x".repeat(160), "160 bytes are one line"),
+        ("lane04", "x".repeat(160), "a byte more is cut"),
+        (
+            "lane05",
+            "one lineandanother".to_owned(),
+            "a control is taken out",
+        ),
+        (
+            "lane06",
+            "\u{e9}".repeat(80),
+            "it is cut where a letter ends",
+        ),
+        (
+            "lane07",
+            "turnedbackon".to_owned(),
+            "what steers a line is taken out",
+        ),
+    ];
+    for (lane, why, what) in reasons {
         let returning = &kept[lane][RETURNING_AS];
-        assert_eq!(
-            returning["was"], "hold01",
-            "{lane}: the return stands: {}",
-            kept[lane]
-        );
+        assert_eq!(returning["was"], "hold01", "{lane}: the return stands");
+        assert_eq!(returning["why"], json!(why), "{lane}: {what}");
+    }
+}
+
+// Our council 000148 (F13, F18, F24): the holds before were kept
+// beside any `held` the frame said, an id a hold could have or not,
+// where the page says «only where the frame names a `held` id» and
+// a node says them only of a session that stands in a hold.
+#[tokio::test]
+async fn the_holds_before_are_kept_only_beside_a_held_id_a_hold_could_have() {
+    let said = |held: &str| json!({"held": held, "held_before": ["hold02", "hold01"]});
+    let kept = kept_once_said(&[
+        presence_of("lane01", json!({}), &said("not an id")),
+        presence_of("lane02", json!({}), &said("")),
+        presence_of("lane03", json!({}), &said("hold03")),
+    ])
+    .await;
+    for lane in ["lane01", "lane02"] {
         assert!(
-            returning.get(word).is_none(),
-            "{lane}: without a {word} that could be none: {returning}"
+            kept[lane].get(BEFORE_AS).is_none(),
+            "{lane}: none beside a held that is no hold's id: {}",
+            kept[lane]
         );
     }
     assert_eq!(
-        kept["lane05"][RETURNING_AS]["why"],
-        json!("x".repeat(240)),
-        "a reason of 240 bytes is one: {}",
-        kept["lane05"]
+        kept["lane03"][BEFORE_AS],
+        json!(["hold02", "hold01"]),
+        "and those beside one that is: {}",
+        kept["lane03"]
     );
 }
 
