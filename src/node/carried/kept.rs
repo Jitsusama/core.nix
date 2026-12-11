@@ -1,0 +1,198 @@
+//! What is kept beside the line of a carry that failed, and the
+//! telling of one an earlier run of the node kept untold.
+
+use super::super::{FailedHere, NO_TASK, Shared, TOLD_STOPPED_EACH};
+use crate::carry::{easing, kept, ordered, settle};
+use crate::record::Session;
+use crate::store::Store;
+
+impl<S: Store> Shared<S> {
+    /// Keeps beside the line of each carry of `sessions` to `to` ordered
+    /// from here since `began`, the oldest of each, which is the one
+    /// carried on from then, that it failed at
+    /// `step`, which said `why` ([`kept::failure`]), and where that
+    /// failure `arose`, where the node can tell ([`kept::arisen`]);
+    /// where one can't be
+    /// kept, the log says so, and that carry stands as it did before.
+    /// It answers the id of each carry it kept so, having marked each
+    /// as this run's own before its line is written, so no look takes
+    /// it for one an earlier run left untold.
+    pub(in crate::node) fn keep_failed(
+        &self,
+        sessions: &[Session],
+        to: &str,
+        began: jiff::Timestamp,
+        failed: (&str, &str),
+        arose: Option<crate::carry::Arose>,
+    ) -> Vec<String> {
+        let carries = kept::read(&self.carries, began).unwrap_or_default();
+        let now = jiff::Timestamp::now();
+        // Who asked, as this carrying was judged while its asker ran:
+        // all a node started again has to start its session as.
+        let asked = self.vouched.as_ref().and_then(|vouched| vouched.kept());
+        let mut ids = Vec::new();
+        for session in sessions {
+            let id = easing::id(session);
+            let kept = carries
+                .iter()
+                // Newest first, so its own is the last: one ordered
+                // since is another carry's, which may not have failed.
+                .rev()
+                .find(|carry| {
+                    carry.said("session") == id
+                        && carry.said("to") == to
+                        && carry.said("from") == self.machine
+                })
+                .ok_or_else(|| "no line of it is kept".to_owned())
+                .and_then(|carry| {
+                    self.own_failed(&carry.id);
+                    let failure = kept::failure(&carry.id, failed, asked.clone(), now);
+                    ordered::keep(&self.carries, &kept::arisen(failure, arose))
+                        .map(|()| ids.push(carry.id.clone()))
+                        .map_err(|error| error.to_string())
+                });
+            if let Err(error) = kept {
+                said!(
+                    "that {}'s carry to {to} failed couldn't be kept, so it reads as on its \
+                     way: {error}",
+                    session.address.escape_debug()
+                );
+            }
+        }
+        self.said.sessions_said();
+        ids
+    }
+
+    /// Marks the failed carry `id` as this run's own to tell of, and
+    /// answers whether it wasn't so marked before.
+    pub(in crate::node) fn own_failed(&self, id: &str) -> bool {
+        let mut own = self
+            .kept_failed
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        own.insert(id.to_owned())
+    }
+
+    /// Keeps, beside the line of each of `carries`, which this node
+    /// kept as failed, that it has told whoever answers for it, or
+    /// found nobody to tell ([`kept::told_failed`]). Where that can't
+    /// be kept the log says so, and a node started again tells of that
+    /// carry once more.
+    pub(in crate::node) fn keep_failed_told(&self, carries: &[String]) {
+        let now = jiff::Timestamp::now();
+        for id in carries {
+            if let Err(error) = ordered::keep(&self.carries, &kept::told_failed(id, now)) {
+                said!(
+                    "that the failed carry {} was told of couldn't be kept, so a node \
+                     started again tells of it once more: {error}",
+                    id.escape_debug()
+                );
+            }
+        }
+    }
+
+    /// Keeps, beside the line of each of `carries` whose session is
+    /// among those `here` holds, that it is owed a start here which
+    /// the person's stop of agents' starts refused
+    /// ([`kept::held_back`]), after the line that says it was told
+    /// of, and lets go of it as this run's own to tell of: so a look
+    /// once the stop is let go, by this run or a later one, takes it
+    /// as left untold and does here of it what a node does as a carry
+    /// fails ([`Self::tell_failed_untold`]). Until 10 December 2026
+    /// nothing did: a session whose carry failed while the person's
+    /// stop stood rested closed once the stop was let go too, which
+    /// a term of the mover's turn-on names. What it gives: a stop
+    /// holds such a session closed only while it stands. Where the
+    /// line can't be kept the log says so, and the session rests.
+    pub(in crate::node) fn keep_held(&self, carries: &[String], here: &FailedHere) {
+        let now = jiff::Timestamp::now();
+        let held = |carry: &&String| {
+            (here.held.iter()).any(|id| {
+                (carry.strip_prefix(id.as_str())).is_some_and(|rest| rest.starts_with(':'))
+            })
+        };
+        for id in carries.iter().filter(held) {
+            if let Err(error) = ordered::keep(&self.carries, &kept::held_back(id, now)) {
+                said!(
+                    "that the failed carry {} is owed a start here once the person's stop \
+                     is let go couldn't be kept, so its session rests closed: {error}",
+                    id.escape_debug()
+                );
+                continue;
+            }
+            self.kept_failed
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .remove(id);
+        }
+    }
+
+    /// Tells of each carry from here an earlier run of this node kept
+    /// as failed and never said it told of ([`kept::untold`]), once,
+    /// and keeps that it did. A node tells of a failed carry in the
+    /// one task that carried it on, which a stop of the node ends, a
+    /// take among them: until 9 December 2026 one stopped between
+    /// keeping a failure and telling of it told nobody, ever, so a
+    /// session closed here and started nowhere went unsaid. What it
+    /// gives: whoever answers for the work hears that it stopped,
+    /// across a take too. One this run kept as failed is its own task's
+    /// to tell of, and is passed over; so is one a node kept before it
+    /// kept why, which may have been told of long since. What the
+    /// stopped run did here of the carry isn't kept, and until 9
+    /// December 2026 nothing was done here of it again, so a session
+    /// a stop caught between its carry's failure and its start here
+    /// rested closed. Before it tells, the node now does of it what
+    /// it does as a carry fails ([`Self::back_failed`]), off its
+    /// loop, where it can say as whom the session starts again
+    /// ([`Self::stopped_here`]), and tells what that came to; where
+    /// it can't, it tells at once and says why none is brought back.
+    /// One told of and kept as owed a start here that the person's
+    /// stop of agents' starts refused ([`Self::keep_held`]) is among
+    /// the untold again, this run's own too: it is passed over while
+    /// the stop stands, or whether it does can't be told, and done
+    /// so at the first look after.
+    /// At most [`TOLD_STOPPED_EACH`] are told of at a look, the rest
+    /// at later ones, so a record nobody trimmed can't flood a cell.
+    pub(in crate::node) fn tell_failed_untold(&self) {
+        let now = jiff::Timestamp::now();
+        let since = now.checked_sub(settle::LOOKED_FOR).unwrap_or(now);
+        let Ok(untold) = kept::untold(&self.carries, since) else {
+            return;
+        };
+        // One the person's stop held closed waits for the stop to be
+        // let go, unmarked, so the look after takes it.
+        let stands = self.starts.stopped();
+        let stopped = (untold.into_iter())
+            .filter(|one| one.carry.said("from") == self.machine)
+            .filter(|one| !(one.held && stands))
+            .filter(|one| self.own_failed(&one.carry.id))
+            .take(TOLD_STOPPED_EACH);
+        let mut back = Vec::new();
+        for one in stopped {
+            match self.stopped_here(&one) {
+                Ok(vouched) => back.push((one, vouched)),
+                Err(here) => self.tell_stopped_kept(&one, &here),
+            }
+        }
+        if back.is_empty() {
+            return;
+        }
+        // It waits on each session and on its holder: off the loop.
+        match tokio::runtime::Handle::try_current() {
+            Ok(runtime) => {
+                let (node, within) = (self.clone(), runtime.clone());
+                drop(runtime.spawn_blocking(move || within.block_on(node.back_stopped(back))));
+            }
+            Err(_) => {
+                for (one, _) in &back {
+                    let address = one.carry.said("address").to_owned();
+                    let here = FailedHere {
+                        not: vec![(address, NO_TASK.to_owned())],
+                        ..FailedHere::default()
+                    };
+                    self.tell_stopped_kept(one, &here);
+                }
+            }
+        }
+    }
+}

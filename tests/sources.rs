@@ -1045,6 +1045,8 @@ const READS_ANOTHERS_AT: &[&str] = &[
     "node/arrival.rs",
     "node/asked_carry.rs",
     "node/begins_again.rs",
+    "node/carried/back.rs",
+    "node/carried/failed.rs",
     "node/comes_back.rs",
     "node/document/cells.rs",
     "node/document/open.rs",
