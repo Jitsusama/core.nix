@@ -483,7 +483,7 @@ for lost in stat-gone stat-garbled unnamed deviceless came-again; do
   stat-garbled) echo "9 0 72 3 5 0 many 7" >"$work/blocks/dm-3/stat" ;;
   unnamed) echo "33 29 8:2 / /home rw - ext4 /dev/sda2 rw" >"$work/mounts" ;;
   deviceless) echo "29 21 0:27 / / rw - tmpfs none rw" >"$work/mounts" ;;
-  came-again) : >"$work/came-again" ;;
+  *) : >"$work/came-again" ;;
   esac
   give
   expect "m10 m25 " 0 "a night whose device's sectors are lost ($lost) packs the same"
