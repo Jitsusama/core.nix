@@ -102,12 +102,10 @@ fn begins(text: &str, sought: &str) -> Option<usize> {
 /// Where in a row what was `sought` is lit: whether in what's said
 /// of its word rather than in the word, and the letters it runs
 /// over there. A word is found by how it begins, and what's said of
-/// it by wherever it reads first; none where nothing was sought or
-/// the row was found another way.
+/// it by wherever it reads first; none where the row was found
+/// another way. Nothing sought is found at a word's start and runs
+/// over none of its letters.
 fn lit(row: &Row, sought: &str) -> Option<(bool, Range<usize>)> {
-    if sought.is_empty() {
-        return None;
-    }
     if let Some(end) = begins(&row.word, sought) {
         return Some((false, 0..end));
     }
@@ -290,12 +288,15 @@ mod tests {
     fn what_he_typed_is_lit_in_each_row_where_it_reads_whatever_its_case() {
         let cells = [
             ("GATE01", "Gate on a Room"),
-            ("MIRROR", "The Mirror's gate Builds"),
+            ("MIRROR", "The Mirror's gate Builds a Gate"),
             ("NEARBY", "lanes Are Woven"),
         ];
         let frame = drawn(50, 9, 1, &found_by("gAt", &cells, Some(1)));
         assert_eq!(frame.row_text(4), "  GATE01  Gate on a Room");
-        assert_eq!(frame.row_text(5), "  MIRROR  The Mirror's gate Builds");
+        assert_eq!(
+            frame.row_text(5),
+            "  MIRROR  The Mirror's gate Builds a Gate"
+        );
         let lit = |column: u16, row: u16| {
             let style = frame.get(column, row).style;
             style.ink == STRONG && style.looks.has(Looks::BOLD)
@@ -307,7 +308,7 @@ mod tests {
         assert_eq!(gate, [first, [false; 6]].concat(), "GATE01  Gate");
         // One found by its name is lit where the name first reads
         // so, on the chosen row's ground as on any.
-        let mirror: Vec<u16> = (2..40).filter(|column| lit(*column, 5)).collect();
+        let mirror: Vec<u16> = (2..50).filter(|column| lit(*column, 5)).collect();
         assert_eq!(mirror, [23, 24, 25], "MIRROR  The Mirror's gate");
         assert_eq!(frame.get(23, 5).style.ground, SELECTION, "lit off the row");
         assert_eq!(frame.get(2, 4).style.ground, SUNKEN, "lit off the float");
