@@ -6126,6 +6126,50 @@ mod tests {
         );
     }
 
+    // A cell held as strictly fenced only because its fence couldn't
+    // be told is refused a shut unit saying why it couldn't, as the
+    // node's own refusal of it does, and never that it runs strict.
+    #[test]
+    fn a_unit_its_maker_shuts_is_refused_to_an_untold_cell_saying_why() {
+        let sensing = Sensing::at(None);
+        let twelve = format!("{TERN}/12");
+        let untold = || {
+            let session = cell("AAAAAA", "skiff", "idle", &[&twelve]);
+            let asked = sense::asked(&session.presence);
+            let fence = Fence::Unshown(Kind::None);
+            BTreeMap::from([(
+                "aaaaaa".to_owned(),
+                taken_by(asked, "AAAAAA", &open(), fence),
+            )])
+        };
+        assert_eq!(
+            units(&refused_by(&sensing, untold())["aaaaaa"]),
+            std::slice::from_ref(&twelve),
+            "the gathering asked"
+        );
+        let strict = BTreeMap::from([(twelve.clone(), Kind::Strict)]);
+        assert!(
+            sensing.shut_by_maker("osprey", std::slice::from_ref(&twelve), &strict),
+            "a unit asked of and shut is kept"
+        );
+
+        let cells = refused_by(&sensing, untold());
+
+        let whys: Vec<&str> = cells["aaaaaa"]
+            .refused
+            .iter()
+            .map(|refused| refused.why.as_str())
+            .collect();
+        assert_eq!(
+            whys,
+            [format!(
+                "{twelve} isn't open on osprey, the machine that made this room and reads it \
+                 for it, to a cell whose fence can't be told ({UNSHOWN})"
+            )],
+            "its refusal says why its fence can't be told"
+        );
+    }
+
     #[test]
     fn a_shut_unit_is_let_go_as_a_cell_senses_it_anew_or_its_maker_answers_again() {
         let sensing = Sensing::at(None);
