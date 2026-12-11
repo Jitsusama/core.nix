@@ -70,6 +70,7 @@ let
         scripts/merge-train-test.sh scripts/red-first.sh scripts/red-first-test.sh \
         scripts/merge-gate-ends-test.sh scripts/merge-gate-suites-test.sh \
         scripts/merge-gate-back-test.sh scripts/merge-gate-lists-test.sh \
+        scripts/merge-train-lints-test.sh \
         scripts/writers-gate.sh scripts/writers-gate-test.sh scripts/red-first-names-test.sh
       bash scripts/red-first-test.sh scripts/red-first.sh
       bash scripts/red-first-names-test.sh scripts/red-first.sh
@@ -79,6 +80,8 @@ let
       bash scripts/merge-gate-suites-test.sh scripts/merge-gate.sh nix/counts.sh
       bash scripts/merge-gate-back-test.sh scripts/merge-gate.sh nix/counts.sh
       bash scripts/merge-train-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
+        nix/counts.sh
+      bash scripts/merge-train-lints-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
         nix/counts.sh
       bash scripts/merge-gate-rise-test.sh scripts/merge-gate.sh
       bash scripts/writers-gate-test.sh scripts/writers-gate.sh

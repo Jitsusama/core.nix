@@ -120,13 +120,51 @@ Programs run beside the repository rather than built into the command:
   run of the checks, or says which tip to build them at where a head
   no longer merges cleanly or the pass grew old. That pass was kept
   before main gained what the tip made again holds, so before main
-  moves `land` type-checks that tip itself, laid as a folder in
-  `merge-train-check` in the checkout's git folder with the build
-  kept beside it: `nix develop path:TREE -c cargo check --color
-  never --locked --all-targets`, under a minute to about three with
-  a build kept, by what else the machine runs, and three and a half to five with
-  none. A tip that doesn't type-check doesn't land, and
-  `land` says cargo's first error and its place; where cargo can't
+  moves `land` type-checks that tip itself and lints it, laid as a
+  folder in `merge-train-check` in the checkout's git folder with
+  the build kept beside it: `nix develop path:TREE -c cargo-clippy
+  clippy --color never --locked --all-targets -- -D warnings`,
+  clippy asked by its program's own name, since an alias named
+  `clippy` in a cargo config of the tip's or the checkout's would
+  answer `cargo clippy` in its place, and one that ended well
+  would land a tip that doesn't compile. The lander's `RUSTFLAGS`,
+  `CARGO_ENCODED_RUSTFLAGS` and `CARGO_BUILD_RUSTFLAGS` are taken
+  out of what cargo is given, since flags there can quiet every
+  lint, and so is the lander's `CARGO`, which clippy asked by its
+  own name would run in cargo's place. `RUSTC_WRAPPER` is given
+  empty, which names no wrapper for the compiler whatever the
+  lander or a cargo config says, the tip's own among them: one
+  that ended well would land a tip that doesn't compile. A
+  compiler, an alias for another command or compiler flags that
+  a cargo config names are still trusted, as they were when
+  cargo was asked to type-check, and a tip whose own tree holds
+  such a config can quiet a lint so. With a build kept it
+  took 62 to 253 seconds in
+  the measures of 11 December 2026: 230 to 236 where the
+  type-check it replaced took 206 to 221 over the same copy, 62
+  to 67 in the askings after those of a tree that passed, and
+  231 to 253 in those of a tree a lint refused; what
+  parts the long ones from the short was not found. With no build kept it
+  wasn't measured: the type-check took three and a half to five
+  minutes so. A tip that doesn't
+  type-check doesn't land, and `land` says cargo's first error and
+  its place. A tip that a lint or a warning refuses doesn't land
+  either: `land` names the lint and its place, as `the lint
+  clippy::too-many-lines, at src/node/mod.rs:24035:5`, and says
+  that nothing was pushed to main. Until the change after 11
+  December 2026's that asked clippy there, cargo was asked to
+  type-check alone: one landing lengthened a function another had
+  brought to its line bar, each passed clippy at its own tip, and
+  main was red at clippy for five merges and 43 minutes. The counts
+  are not read a second time there: the gate asked `--remade`
+  reads main's counts over the tip made again before cargo is
+  asked, in `merge-gate.sh`. Known wrong: the dev shell's clippy
+  runs in a shell and the check's in a build of nix's, and where
+  the two part, a warning refused here that the check passes reds
+  a landing the gate passed. A writer
+  so refused lands nothing and says `land`'s line raw to the
+  keeper of the gate's files and to whoever runs the checks at
+  main, and doesn't quiet the lint to land. Where cargo can't
   be asked, as with no nix, nothing lands either and `land` names
   the tip made again to build the checks at. Until the change after
   10 December 2026's second such a tip landed with nothing built at
@@ -180,8 +218,12 @@ Programs run beside the repository rather than built into the command:
   another hand holds the folder, and only where it didn't, `rm -rf
   "$d/tree"`, `mkdir -p "$d/tree" "$d/target"`, `git archive
   origin/main | tar -xm -C "$d/tree"`, then in `$d/tree`,
-  `CARGO_TARGET_DIR="$d/target" nix develop "path:$d/tree" -c cargo
-  check --color never --locked --all-targets < /dev/null`, and last
+  `CARGO_TARGET_DIR="$d/target" env -u RUSTFLAGS -u
+  CARGO_ENCODED_RUSTFLAGS -u CARGO_BUILD_RUSTFLAGS -u CARGO
+  RUSTC_WRAPPER= nix
+  develop "path:$d/tree" -c cargo-clippy clippy --color never
+  --locked --all-targets -- -D warnings < /dev/null`, as the land
+  asks it, and last
   `rm "$d/held"`. A hand that leaves its `held` has every landing of
   the checkout wait for as long as its shell lives.
   Where
@@ -600,6 +642,9 @@ Programs run beside the repository rather than built into the command:
   it, which `nix/checks.nix` runs as `merge-gate-holds`
 - `merge-train-test.sh`: the train's cases, in a repository of its own,
   with a stand-in for the dev shell's cargo, run beside them
+- `merge-train-lints-test.sh`: the train's cases of a tip made again
+  that a lint or a warning refuses, in a repository and with a
+  stand-in cargo of their own, run beside them
 - `merge-gate-rise-test.sh`: the gate's cases for a rise in what waits,
   with a dull stand-in for main's reader and for nix, run beside them
 - `merge-gate-ends-test.sh`: the gate's cases for how it ends, since
@@ -612,7 +657,7 @@ Programs run beside the repository rather than built into the command:
   before it merges, run beside them
 - `merge-gate-back-test.sh`: the gate's cases for a head that takes
   back one merge of main's, run beside them
-- `gate-test-kit.sh`: what the eight share, sourced by each: their folder,
+- `gate-test-kit.sh`: what the nine share, sourced by each: their folder,
   git's settings, the checks kept as passed, and `expect`; it sets
   aside what a shell holds of a repository, as `red-first-test.sh`
   does, so neither commits in a repository a hook named
