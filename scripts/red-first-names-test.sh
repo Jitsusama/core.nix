@@ -2081,6 +2081,25 @@ expect 0 fenced fence-less "Tests that stood, changed: 1." \
   "and it is counted once"
 unsaid fenced fence-less "outworn" \
   "and a function's line inside that comment names no test"
+# A comment opened under a test attribute and never shut, as a
+# string's lines may read, ends at the next test attribute: the
+# tests below it are read as they were.
+# Main's copy: twin and upper, `Tests that stood, changed: 2.`
+git checkout -q -b unshut main
+printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' '        let _ = r"' \
+  '    #[test]' '    /* never shut' '    ";' '    }' \
+  '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' > tests/unshut.rs
+echo 'plain weak calm still spare upper twin' > src/lib.rs
+commit 'feat(tests): a string opening a comment under an attribute'
+git checkout -q -b unshut-less unshut
+relaid tests/unshut.rs '        let _ = 7;' '        let _ = 8;'
+commit 'test(tests): ask less of the one below the string'
+echo 'plain weak calm still spare upper twin more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 unshut unshut-less "stood, changed, passes on main's code: twin" \
+  "a test below a comment never shut under an attribute is asked"
+expect 0 unshut unshut-less "Tests that stood, changed: 2." \
+  "and it is counted with the test whose string opened the comment"
 # In a file read whole a name held twice is asked only where a
 # line of it changed.
 # Main's copy: upper, `Tests that stood, changed: 1.`
