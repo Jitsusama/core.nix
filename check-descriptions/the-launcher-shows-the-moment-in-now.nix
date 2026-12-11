@@ -119,7 +119,14 @@
   a second Open while a copy runs asking no second, one lowered while its copy ran
   answered nothing, and a walk's opening of one answering nothing, telling his foot
   nothing and told itself that the file is being copied out, its
-  drawer saying which opens and how its words begin; and a send refused over an answer
-  an hour out is warned of in the journal with how long it's been out, where one refused
-  inside the node's answering is said there with no warning
+  drawer saying which opens and how its words begin; a file a session's presence says,
+  naming its whole copy under that session's quest, has the copy copied out and opened the
+  same way, its session told he saw it only once it has opened and only by his own Open,
+  a walk's telling it nothing and its failed copy holding back no Open of his, his own
+  that finds no file opening nothing and his next asking no copy and leading to its
+  session, its drawer saying its file opens; a look that asks nothing blocks no session
+  and its side says none, read from a presence or the looks folder, where one that asks
+  blocks the session that left it while that session wants Joel; and a send refused over
+  an answer an hour out is warned of in the journal with how long it's been out, where one
+  refused inside the node's answering is said there with no warning
 ''

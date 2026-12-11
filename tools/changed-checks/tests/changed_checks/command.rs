@@ -193,6 +193,12 @@ fn only_a_gate_says_where_the_vm_tests_names_are_had_while_it_runs() {
             !said || first < heard.find(asking),
             "{arguments:?} said it ahead of the run's own first line: {heard}"
         );
+        // A machine's own merge-net may be too old to take the option.
+        assert_eq!(
+            heard.contains("`nix run .#merge-net -- needs --touched` asks the tree's own"),
+            said,
+            "{arguments:?} named, or left unnamed, the tree's own merge-net: {heard}"
+        );
     }
 }
 

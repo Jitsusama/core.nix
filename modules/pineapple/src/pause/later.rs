@@ -28,7 +28,7 @@
 //! the one it holds, so nothing more is noted of a stop that stands
 //! no longer by then. Where the lock can't be had again in
 //! time, or the record can't be written, the machine stays named as
-//! asked and not as holding, is asked again a minute on, and its
+//! asked and not as holding, is asked again when its line says, and its
 //! resume is owed all the while. Half a second outlasts a look of the
 //! daemon's own that asks no node; one that asks a node which hangs,
 //! a stop pressed and a resume typed hold the lock for longer, and
@@ -52,7 +52,7 @@ use serde_json::{Value, json};
 use super::beyond::{self, Fell, HELD, HOLDS};
 use super::carry::stands;
 use super::reach::{self, Reached};
-use super::{PAUSED, Plan, Runs, Took, file_of, try_lock, write_paused};
+use super::{PAUSED, Plan, Runs, Took, file_of, one_line, try_lock, write_paused};
 
 /// How many times the pause folder's lock is asked for once a machine
 /// has answered, and how long is waited between two: half a second
@@ -126,8 +126,8 @@ pub(super) fn asked(
         Ok(true) => {}
         Ok(false) => return Err(Unasked::Nothing),
         Err(why) => one.failed.push(format!(
-            "couldn't note how it took the stop, so it is resumed until it can be, and \
-             asked again a minute on: {why}"
+            "couldn't note how it took the stop, so it stays named as asked, which a \
+             resume undoes, and is asked again: {why}"
         )),
     }
     Ok((one, fell))
@@ -137,13 +137,18 @@ pub(super) fn asked(
 /// paused, where the stop stands, is this machine's own press and has
 /// no pause undone; none otherwise. A record that isn't there or
 /// can't be read is no stop to ask of anyone: the look that reads it
-/// asks then. One under this name that gives another stop's id is
-/// none of this stop, as a resume reads it (src/pause/undoing.rs):
-/// another than the pause's own, or where its record gives none,
-/// than the one its file is named by. One that gives no id is given
-/// the stop's, as a resume gives it, so a machine asked is sent the
-/// stop by its name.
-fn standing(state: &Path, name: &str) -> Option<(Value, Value)> {
+/// asks then. Neither is one whose pause gives no id, or another
+/// than its file is named by: no resume reads such a pause
+/// (`read_paused`), so a machine asked under it would be stopped
+/// with nothing to undo it, and what is noted of it is written by
+/// that id. A stop's record under this name that gives another id
+/// than the pause's is none of this stop, as a resume reads it
+/// (src/pause/undoing.rs). One that gives no id is given the
+/// pause's, as a resume gives it, so a machine asked is sent the
+/// stop by its name. The carrier reads whom the road is to ask by
+/// this too (src/pause/carry/every.rs), so it counts and tells of
+/// none the road would ask nothing.
+pub(super) fn standing(state: &Path, name: &str) -> Option<(Value, Value)> {
     let read = |folder: &str| -> Option<Value> {
         // One not there holds no stop to ask, and one that can't be
         // read is told by the look that reads it (`resume::read`).
@@ -151,15 +156,11 @@ fn standing(state: &Path, name: &str) -> Option<(Value, Value)> {
         serde_json::from_str(&kept).ok()
     };
     let (mut said, paused) = (read("stops")?, read(PAUSED)?);
-    let own = match (said["id"].as_str(), paused["id"].as_str()) {
-        (Some(said), Some(paused)) => said == paused,
-        (Some(said), None) => file_of(said) == name,
-        (None, _) => true,
-    };
+    let id = paused["id"].as_str().filter(|id| file_of(id) == name)?;
+    let own = said["id"].as_str().is_none_or(|said| said == id);
     if said["id"].as_str().is_none()
         && let Some(fields) = said.as_object_mut()
     {
-        let id = paused["id"].as_str().unwrap_or(name);
         fields.insert("id".to_owned(), json!(id));
     }
     (own && stands(&said) && paused["undone"].is_null()).then_some((said, paused))
@@ -168,9 +169,10 @@ fn standing(state: &Path, name: &str) -> Option<(Value, Value)> {
 /// Notes `machine` under the lock as asked the stop kept under `name`,
 /// with when its copy says it was sent, and lets the lock go.
 fn begin(state: &Path, name: &str, machine: &Reached, runs: &dyn Runs) -> Result<Begun, Unasked> {
-    // Asked of the record before the lock, so a stop pressed on another
-    // machine, which has no pause's folder here, raises nothing of a
-    // lock that was never made.
+    // Read before the lock: whom to ask was settled as the look began
+    // this stop, and a resume typed while a machine before this one
+    // was asked holds the lock through each machine it asks. A stop
+    // resumed so is none to ask, and its look left no stop alone.
     if standing(state, name).is_none() {
         return Err(Unasked::Nothing);
     }
@@ -306,7 +308,8 @@ pub(super) fn holds(paused: &Value, machine: &Reached) -> bool {
 /// stop in a realm it was asked in, with how it is told: by its name
 /// alone where the record names it as holding the stop in no realm,
 /// and with the realm it lacks it in where it holds it in another,
-/// agents' starts being refused realm by realm.
+/// agents' starts being refused realm by realm. Either is said on
+/// one short line, as [`Reached::named`] says a name.
 pub(super) fn lacking(paused: &Value) -> Vec<(String, String)> {
     let held: Vec<&str> = paused[HELD]
         .as_array()
@@ -322,7 +325,7 @@ pub(super) fn lacking(paused: &Value) -> Vec<(String, String)> {
             let told = if held.contains(&one.machine.as_str()) {
                 one.named()
             } else {
-                one.machine.clone()
+                one_line(&one.machine, " ")
             };
             (one.machine, told)
         })
@@ -339,13 +342,31 @@ fn note(paused: &mut Value, machine: &Reached, asked: bool, holds: bool) {
     paused["machines"] = json!(machines);
 }
 
-/// Names `machine` in `paused` as holding the stop, once.
+/// Names `machine` in `paused` as holding the stop, once. Where the
+/// record named it so in no realm before, each entry of it that
+/// doesn't say whether it holds the stop is said not to. [`holds`]
+/// reads an entry that doesn't say by this list, as an older press's
+/// record is read, and a press cut off before its last note leaves
+/// such entries and no list: naming the machine here would
+/// otherwise say that it holds the stop in every realm that press
+/// had asked it in, which would then be asked no more and named in
+/// no row. Such a realm may be one that press did reach: where the
+/// machine is listed there still it is asked again, answers that the
+/// stop stands and is named as holding it, and where it is listed
+/// there no longer Joel's row names it until the resume, which errs
+/// toward telling.
 fn hold(paused: &mut Value, machine: &str) {
     let mut held = paused[HELD].as_array().cloned().unwrap_or_default();
-    if !held.iter().any(|one| one.as_str() == Some(machine)) {
-        held.push(json!(machine));
+    if held.iter().any(|one| one.as_str() == Some(machine)) {
+        return;
     }
+    held.push(json!(machine));
     paused[HELD] = json!(held);
+    let unsaid = |kept: &&mut Value| kept["machine"] == json!(machine) && kept[HOLDS].is_null();
+    let machines = paused["machines"].as_array_mut().into_iter().flatten();
+    for kept in machines.filter(unsaid) {
+        kept[HOLDS] = json!(false);
+    }
 }
 
 #[cfg(test)]
@@ -463,24 +484,37 @@ mod tests {
             "and one whose id is the pause's only as a file's name flattens it \
              is none of this stop, as its resume would read it"
         );
-        keep(PAUSED, &json!({"at": 1, "machines": []}));
-        let named: Vec<bool> = ["n-1", "n:1", "n-2"]
-            .iter()
-            .map(|id| {
-                keep("stops", &json!({"id": id, "at": 1}));
-                standing(&state, "n-1").is_some()
-            })
-            .collect();
-        assert_eq!(
-            named,
-            vec![true, true, false],
-            "where the pause gives no id, the file's name stands for it"
-        );
         keep("stops", &json!({"id": "n-1", "at": 1}));
+        let unread: Vec<bool> = [
+            json!({"at": 1, "machines": []}),
+            json!({"id": "n-2", "at": 1, "machines": []}),
+            json!([]),
+            json!(1),
+        ]
+        .iter()
+        .map(|paused| {
+            keep(PAUSED, paused);
+            standing(&state, "n-1").is_some()
+        })
+        .collect();
+        assert_eq!(
+            unread,
+            vec![false; 4],
+            "a pause that gives no id, or another than its file is named by, or \
+             is no record at all, is one no resume reads, so nothing is asked \
+             under it"
+        );
         keep(PAUSED, &json!({"id": "n-1", "at": 1, "undone": 3}));
         assert!(
             standing(&state, "n-1").is_none(),
             "nor is a stop whose pause is undone"
+        );
+        keep(PAUSED, &json!({"id": "n-2", "at": 1, "machines": []}));
+        keep("stops", &json!({"id": "n-2", "at": 1}));
+        assert!(
+            standing(&state, "n-1").is_none(),
+            "nor one under a pause its file isn't named by, though the stop's \
+             record beside it gives that pause's id"
         );
         let _ = fs::remove_dir_all(&state);
     }
@@ -505,14 +539,50 @@ mod tests {
             "a machine named again is named once, after those the press named"
         );
 
-        let mut cut_off = json!({"machines": []});
+        let mut cut_off = json!({"machines": [
+            {"machine": "mini", "realm": "work", "asked": true, "holds": true},
+            {"machine": "mini", "realm": "personal", "asked": true},
+            {"machine": "mac", "realm": "work", "asked": true},
+        ]});
 
         hold(&mut cut_off, "mini");
 
         assert_eq!(
-            cut_off["held"],
-            json!(["mini"]),
-            "and a record whose press noted no such list gains one"
+            (
+                cut_off["held"].clone(),
+                holds(&cut_off, &listed_in("mini", "work")),
+                holds(&cut_off, &listed_in("mini", "personal")),
+                lacking(&cut_off),
+                cut_off["machines"][2].get("holds"),
+            ),
+            (
+                json!(["mini"]),
+                true,
+                false,
+                vec![("mini".to_owned(), "mini (in personal)".to_owned())],
+                None
+            ),
+            "a record whose press was cut off before it noted such a list gains \
+             one, and the machine's entry in another realm, which that press \
+             left saying nothing, says it doesn't hold the stop there, so it is \
+             asked there and named; another machine's entry is left as it was"
+        );
+
+        let mut older = json!({
+            "machines": [{"machine": "mac", "realm": "work", "asked": true}],
+            "held": ["mac"],
+        });
+
+        hold(&mut older, "mac");
+
+        assert_eq!(
+            (
+                holds(&older, &listed_in("mac", "work")),
+                older["machines"][0].get("holds")
+            ),
+            (true, None),
+            "and an older press's record, which names the machine already, is \
+             read as before"
         );
     }
 
@@ -598,6 +668,7 @@ mod tests {
                 {"machine": "mini", "realm": "work", "asked": true},
                 {"machine": "air", "realm": "work", "asked": false, "holds": false},
                 {"machine": "pro", "realm": "work", "asked": true, "holds": false},
+                {"machine": "new\nline", "realm": "work", "asked": true, "holds": false},
             ],
             "held": ["mac"],
         });
@@ -608,13 +679,14 @@ mod tests {
             vec![
                 told("mac", "mac (in personal)"),
                 told("air", "air"),
-                told("pro", "pro")
+                told("pro", "pro"),
+                told("new\nline", "new line")
             ],
             "a machine that holds the stop in one realm lacks it in another, \
              where agents' starts aren't refused, and is told with that realm; \
              one whose entry says nothing was never asked to the end; and one \
              that holds it in none is told by its name, whether or not its \
-             resume is owed"
+             resume is owed, on one line whatever the name holds"
         );
     }
 }

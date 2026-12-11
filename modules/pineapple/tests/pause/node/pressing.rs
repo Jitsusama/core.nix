@@ -77,6 +77,7 @@ pub(super) fn pressed_so_far(state: &Path, sent: u64) {
     keep(state, ALL, &pause::record(ALL, "here", 1));
     fs::create_dir_all(state.join("paused")).expect("the pause folder");
     let noted = json!({
+        "id": ALL,
         "machines": [{"machine": "room", "realm": null, "asked": true}],
         "sent": sent,
     });

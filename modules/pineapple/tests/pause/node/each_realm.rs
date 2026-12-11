@@ -11,7 +11,6 @@ use pineapple::pause::{self, Plan};
 use serde_json::Value;
 
 use super::super::carry::gave;
-use super::super::realms::NO_LINKS;
 use super::super::{Machine, asked_with, json, machine, plan, resumed, scratch};
 use super::every::ALL;
 use super::later::{holding, pressed, pressed_alone, record};
@@ -160,51 +159,72 @@ fn a_realm_a_machines_run_fails_in_keeps_its_other_realm_from_no_ask_in_that_loo
          doesn't keep the realm after it from its ask: {:?}",
         here.asked
     );
+
+    let soon = look(&mut carrier, &in_two_realms(), &state, 2_000, &mut here);
+    let due = look(
+        &mut carrier,
+        &in_two_realms(),
+        &state,
+        1_000 + AGAIN_MS,
+        &mut here,
+    );
+
+    assert_eq!(
+        (
+            soon,
+            due.len(),
+            (runs_in(&here, "work"), runs_in(&here, "personal"))
+        ),
+        (vec![], 1, (2, 1)),
+        "and the realm that took the stop after it leaves the minute that \
+         failure set, so the realm that failed is asked again a minute on, as \
+         its line said, and no sooner"
+    );
     let _ = fs::remove_dir_all(&state);
 }
 
 #[test]
-fn a_machine_no_link_reaches_in_one_realm_is_asked_in_no_other_that_look() {
+fn a_machine_no_link_reaches_in_one_realm_is_asked_in_its_other_that_look() {
     let state = scratch("node-each-realm-away");
     let (mut here, mut carrier) = pressed_alone(&state, 1);
     let realms = in_two_realms();
     here.refusing = Some("--need machine=builder");
     look(&mut carrier, &realms, &state, 1_000, &mut here);
-    let before = (acts_in(&here, "work"), acts_in(&here, "personal"));
-    here.refusing = None;
-    here.unreached = Some(NO_LINKS);
+    let before = (
+        (acts_in(&here, "work"), acts_in(&here, "personal")),
+        (runs_in(&here, "work"), runs_in(&here, "personal")),
+    );
+    here.refusing = Some("stops keep --realm work -- builder");
+    here.refusal = Some("mycelium: unreached: no link reaches builder now (exit status: 69)");
 
-    let away = look(&mut carrier, &realms, &state, 1_000 + AGAIN_MS, &mut here);
+    let gives = look(&mut carrier, &realms, &state, 1_000 + AGAIN_MS, &mut here);
 
     assert_eq!(
         (
-            away.len(),
+            gives
+                .iter()
+                .map(|one| one.failed.is_some())
+                .collect::<Vec<_>>(),
             (acts_in(&here, "work"), acts_in(&here, "personal")),
             (runs_in(&here, "work"), runs_in(&here, "personal")),
+            (
+                entry(&state, "builder", "work"),
+                entry(&state, "builder", "personal")
+            ),
+            unreached(&state, ALL),
         ),
-        (1, (before.0 + 1, before.1), (1, 1)),
-        "an act mycelium never put to the machine's node found it out of reach, \
-         so it is asked in no other realm that look, which would wait as long \
-         on the same links: {:?}",
+        (
+            vec![true, false],
+            (before.0.0 + 1, before.0.1 + 1),
+            (before.1.0, before.1.1 + 1),
+            (Some((true, false)), Some((true, true))),
+            vec!["builder (in work)".to_owned()]
+        ),
+        "an act mycelium never put to the machine's node in one realm says \
+         nothing of its node in another, so it is asked there in the same \
+         look and takes the stop; no run is tried where no link reached it, \
+         which stays named as asked since its run before: {:?}",
         here.asked
-    );
-    here.unreached = None;
-
-    let back = look(
-        &mut carrier,
-        &realms,
-        &state,
-        1_000 + 2 * AGAIN_MS,
-        &mut here,
-    );
-
-    assert_eq!(
-        back,
-        vec![
-            gave(ALL, "builder", Gift::Stop),
-            gave(ALL, "builder", Gift::Stop)
-        ],
-        "and in each once it is back"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -293,6 +313,69 @@ fn a_stops_record_that_gives_no_id_is_asked_later_under_the_stops_own() {
         "a record that gives no id is the stop its file is named for, as its \
          resume reads it, and is sent under that id, so the run keeps it where \
          its resume finds it: {runs:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_realm_a_cut_off_press_left_unsaid_is_asked_once_the_machine_holds_the_stop_in_another() {
+    let state = scratch("node-each-realm-cut-off");
+    let (mut here, mut carrier) = pressed_alone(&state, 1);
+    let mut cut_off = record(&state);
+    let fields = cut_off.as_object_mut().expect("the press's record");
+    fields
+        .remove("held")
+        .expect("the machines it named as held");
+    fields.insert(
+        "machines".to_owned(),
+        serde_json::json!([
+            {"machine": "builder", "realm": "work", "asked": true},
+            {"machine": "builder", "realm": "personal", "asked": true},
+        ]),
+    );
+    fs::write(
+        state.join(format!("paused/{ALL}.json")),
+        cut_off.to_string(),
+    )
+    .expect("the record as a press cut off leaves it");
+    let in_work = Plan {
+        realms: vec!["work".to_owned()],
+        ..in_two_realms()
+    };
+
+    look(&mut carrier, &in_work, &state, 1_000, &mut here);
+    let between = (
+        entry(&state, "builder", "personal"),
+        holding(&state),
+        unreached(&state, ALL),
+    );
+    look(&mut carrier, &in_two_realms(), &state, 2_000, &mut here);
+
+    assert_eq!(
+        (
+            between,
+            (runs_in(&here, "work"), runs_in(&here, "personal")),
+            (
+                entry(&state, "builder", "work"),
+                entry(&state, "builder", "personal")
+            ),
+            unreached(&state, ALL),
+        ),
+        (
+            (
+                Some((true, false)),
+                vec!["builder".to_owned(), "mac".to_owned()],
+                vec!["builder (in personal)".to_owned()]
+            ),
+            (1, 1),
+            (Some((true, true)), Some((true, true))),
+            Vec::<String>::new()
+        ),
+        "a press cut off leaves entries that don't say whether the machine holds \
+         the stop: once it holds it in the realm it is listed in, as the Mac the \
+         record no longer names does in its own, its other realm is said not to, \
+         named in Joel's row, and asked when it is listed there, where it takes \
+         the stop"
     );
     let _ = fs::remove_dir_all(&state);
 }

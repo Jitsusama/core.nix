@@ -846,7 +846,10 @@
       });
 
       # The tools other machines run for a checkout: changed-checks, which
-      # `nix-offload there --changed` runs from the commit it sends; and some
+      # `nix-offload there --changed` runs from the commit it sends;
+      # merge-net, for a machine whose own is older than the checkout's
+      # and so refuses `needs --touched` (`nix run .#merge-net -- needs
+      # --touched`, the ask a gate's first line names); and some
       # of a VM test's subtests as a build of their own, for
       # `run-subtests --there` to have built where its VM can run:
       # `subtests { check = "vm-..."; words = [ ... ]; }`, on Linux; and the
@@ -857,6 +860,7 @@
         pkgs:
         {
           changed-checks = pkgs.callPackage ./tools/changed-checks/package.nix { };
+          merge-net = pkgs.callPackage ./tools/merge-net/package.nix { };
           checkFiles = gathered.${pkgs.stdenv.hostPlatform.system}.files;
         }
         // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {

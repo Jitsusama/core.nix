@@ -2,11 +2,14 @@
 //! one journal line that tells of it. The carrier leaves a machine out
 //! where its node answers that the act isn't for it (carry/every.rs):
 //! the carrier runs nothing there in the act's place, since the
-//! press's run is the press's own. Where the stop was pressed here
-//! its press is had to ask the machine by its own road, which tells
-//! how that went in a line of its own (src/pause/later.rs); of a stop
-//! pressed elsewhere this line is the only word anywhere that the
-//! machine was passed over. It is a warning in the two cases where
+//! press's run is the press's own. Where the stop's press kept its
+//! record here and it stands, the press is had to ask the machine by
+//! its own road, which tells how that went in a line of its own
+//! (src/pause/later.rs), and the line says so. Of any other, as a
+//! stop pressed elsewhere or one whose press couldn't keep its
+//! record, nothing here asks the machine the stop: the line says
+//! that, and is the only word anywhere that the machine was passed
+//! over. It is a warning in the two cases where
 //! the answer or the note itself tells that agents' work may then run
 //! on or stay stopped with nothing the carrier does to change that.
 //! An answer with no words is told plainly, though it is what a room another
@@ -42,6 +45,10 @@ pub struct LeftOut {
     /// Whether it was noted as holding a copy it took from here,
     /// which may stand there still.
     pub held: bool,
+    /// Whether the press's road asks it the stop: the stop's press
+    /// kept its record here, and it stands with no pause undone
+    /// (src/pause/later.rs). Of a resume or an end, never.
+    pub road: bool,
 }
 
 impl LeftOut {
@@ -70,7 +77,11 @@ impl LeftOut {
     /// nothing the name holds stands before its mark; a realm that
     /// isn't whole is marked so where the drop names it. Any other
     /// is told plainly: one of Joel's own machines answers so each
-    /// time it is asked.
+    /// time it is asked. Of a stop the line says whether the press's
+    /// own road asks the machine, or nothing here does. Of the road
+    /// it says no more than holds: a machine the road has stopped is
+    /// asked nothing more by it, and nothing of its node by the
+    /// carrier, which gives to none the press's record names.
     pub(super) fn line(&self) -> String {
         let what = self.gift.said();
         let machine = near(&self.machine);
@@ -80,9 +91,14 @@ impl LeftOut {
             |said| one_line(said, BROKE),
         );
         let then = match self.gift {
+            Gift::Stop if self.road => {
+                "so no copy is given it from here: it is the press's own road that asks it \
+                 the stop, while it is listed and until it holds it"
+            }
             Gift::Stop => {
-                "so no copy is given it from here: a stop pressed here is asked of it by \
-                 the press's own road, and its node again in an hour while the stop stands"
+                "so no copy is given it from here, and nothing here asks it the stop, no \
+                 press's record that stands being kept here to ask it by: its node is \
+                 asked again in an hour while the stop stands"
             }
             Gift::Resume | Gift::Removal => "so it is asked nothing more of it",
         };
@@ -234,9 +250,9 @@ mod tests {
     use super::*;
     use crate::pause::SAID_MOST;
 
-    const ASKED_AGAIN: &str = "so no copy is given it from here: a stop pressed here is asked \
-                               of it by the press's own road, and its node again in an hour \
-                               while the stop stands";
+    const ASKED_AGAIN: &str = "so no copy is given it from here, and nothing here asks it the \
+                               stop, no press's record that stands being kept here to ask it \
+                               by: its node is asked again in an hour while the stop stands";
     const NO_FOLDER: &str = "its node, asked first, said mycelium: no-folder";
 
     fn left(machine: &str, gift: Gift, said: Option<&str>) -> LeftOut {
@@ -247,6 +263,7 @@ mod tests {
             gift,
             said: said.map(str::to_owned),
             held: false,
+            road: false,
         }
     }
 
@@ -259,7 +276,19 @@ mod tests {
                  machine's, {ASKED_AGAIN}"
             ),
             "a machine that takes no word of this one's, as each of Joel's own answers, \
-             is told plainly"
+             is told plainly, with that nothing here asks it the stop where no press's \
+             record stands here"
+        );
+        let asked = LeftOut {
+            road: true,
+            ..left("mac", Gift::Stop, None)
+        };
+        assert_eq!(
+            asked.line(),
+            "left mac out of the stop stop-all-1: its node takes no word of this \
+             machine's, so no copy is given it from here: it is the press's own road that \
+             asks it the stop, while it is listed and until it holds it",
+            "and with that the press's own road asks it where its record stands here"
         );
         assert_eq!(
             left("bare", Gift::Stop, Some(NO_FOLDER)).line(),
@@ -346,6 +375,24 @@ mod tests {
             ),
             "of a stop that stands the drop is named for after its resume, the machine \
              being asked the stop again meanwhile"
+        );
+        let both = LeftOut {
+            held: true,
+            road: true,
+            ..left("room", Gift::Stop, None)
+        };
+        assert_eq!(
+            both.line(),
+            "<4>left room out of the stop stop-all-1: its node takes no word of this \
+             machine's, so no copy is given it from here: it is the press's own road that \
+             asks it the stop, while it is listed and until it holds it, though it is \
+             noted as holding a copy it took from here, which may stand there with \
+             nothing here to end it unless its node keeps the stop when asked again; once \
+             the stop is resumed here a person ends such a copy by mycelium stops drop -- \
+             room stop-all-1, typed on the machine that made it, whose word alone its \
+             node takes",
+            "and where the press's road asks it, that is said ahead of the copy and its \
+             drop"
         );
         let odd = LeftOut {
             name: "it's all".to_owned(),

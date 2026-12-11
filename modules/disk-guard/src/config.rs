@@ -26,6 +26,20 @@ fn named_apart(
     source: &Source,
     sources: &BTreeMap<String, Source>,
 ) -> Result<(), String> {
+    // A command's candidate is named for its folder and its source,
+    // the one after the other with a `#` between (`survey::named`),
+    // and where its clear took from is read back out of that name. A
+    // `/` or a `#` in the source's had the clear noted at a path no
+    // place lies in, the place it ran in resting on its size from
+    // before, with nothing said.
+    let command = matches!(source, Source::Producer { .. } | Source::Podman { .. });
+    if command && name.contains(['/', '#']) {
+        return Err(
+            "its command's candidate is named for its folder and this name, a `#` between, \
+             so the name may hold no `/` or `#`: give this source another"
+                .to_owned(),
+        );
+    }
     // The collection's step is held off by when `garbage` last ran, and
     // a producer's news is told by its name, so each would rest on the
     // other's run.

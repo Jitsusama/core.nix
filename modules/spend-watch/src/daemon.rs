@@ -680,6 +680,7 @@ pub fn pass(
         {
             inputs.counter.clone_from(&feed.label);
         }
+        inputs.at_least(&picture.caps);
         inputs
     });
     let tokens = inputs

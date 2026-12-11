@@ -6385,6 +6385,73 @@ def left_the_node(session: str) -> None:
         time.sleep(0.1)
 
 
+def test_a_drawer_reads_an_answer_only_once_it_leads_with_it(shell: Shell) -> None:
+    """A drawer kept on a session asking at length reads no answer until it leads with one.
+
+    One asking at length folds its talk under what it asks, and a stay on its row told the
+    answer read all the same, two seconds into his reading the ask, the answer never drawn.
+    The drawer names the answer its glance leads with, and the shell counts a stay only on
+    what is named: none under the fold, and one from when the ask is answered and the drawer
+    comes to lead with the answer, the cursor never having left the row (a council,
+    2026-12-11). Here and not in a unit case, since the stay is the shell's own.
+    """
+    asked, answer = "is the ebb past the bar?", "Not yet, another hour."
+    replies = STEER / "FOLDS" / "replies"
+    replies.mkdir(parents=True, exist_ok=True)
+    talk = replies / "talk-1794414593810.jsonl"
+    lines = [
+        {"stage": "delivered", "at": "2026-11-11T21:00:00.000Z", "session": "s-folds",
+         "from": "joel", "text": asked},
+        {"stage": "replied", "at": "2026-11-11T21:01:00.000Z", "text": answer},
+    ]  # fmt: skip
+    talk.write_text("".join(json.dumps(line) + "\n" for line in lines))
+    line = {"kind": "question", "since": datetime.now(UTC).isoformat(), "said": "Which way?"}
+    at_length = {**line, "asked": LONG_ASK}
+    lay("FOLDS", "Folding Quest", {"state": "listening", "busy": False, "wants": at_length})
+
+    def drawn(shown: Json) -> tuple[bool, list[str], object]:
+        drawer = cast("Json", shown["drawer"] or {})
+        on_it = (shown["selected"] or {}).get("name") == "Folding Quest"
+        return on_it, cast("list[str]", drawer.get("facts", []))[:2], drawer.get("body")
+
+    try:
+        shell.close_launcher()
+        shell.as_account(shell.ipc("toggle"))
+        shell.launcher_ready()
+        # The daemon holds the answer, unread, before any stay is weighed.
+        shell.launcher_until(lambda _: "answer" in agents_at_home(shell))
+        shell.close_launcher()
+        shell.as_account(shell.ipc("collection", "agents"))
+        shell.launcher_ready()
+        shell.launcher_until(lambda shown: "Folding Quest" in shown["rows"])
+        shell.type_in("folds", selecting="Folding Quest")
+        shell.launcher_until(
+            lambda shown: drawn(shown) == (True, ["Needs You For"], LONG_ASK_DRAWN)
+        )
+        # Past a stay on a drawer that folds the answer: the shell would have said it read
+        # by now if it counted a stay there. A slow builder only stretches the stay, which
+        # proves less and never fails a shell that is right.
+        time.sleep(PAST_A_STAY)
+        assert '"stage":"read"' not in talk.read_text(), (
+            f"a stay on a drawer that folds its answer told it read: {talk.read_text()}"
+        )
+        # The ask answered, its drawer leads with the talk, under a cursor that stayed.
+        lay("FOLDS", "Folding Quest", {"state": "listening", "busy": False, "wants": line})
+        leads = (True, ["You Asked", "Its Answer"])
+        shell.launcher_until(lambda shown: drawn(shown)[:2] == leads)
+        deadline = time.monotonic() + 10
+        while '"stage":"read"' not in talk.read_text():
+            assert time.monotonic() < deadline, (
+                f"a drawer come to lead with its answer wasn't read: {talk.read_text()}"
+            )
+            time.sleep(0.1)
+    finally:
+        talk.unlink()
+        (PRESENCE / "folds.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        left_the_node("s-folds")
+
+
 def test_an_asking_sessions_return_goes_to_it_with_its_question_in_sight(
     shell: Shell, shoot: Callable[[str], None]
 ) -> None:

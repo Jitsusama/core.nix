@@ -640,7 +640,8 @@ impl Carrier {
                 Ok(Put::Kept) => None,
                 Ok(Put::NotForIt(said)) => {
                     let ended = (name, Gift::Removal);
-                    self.leave_out(here.at, &target, ended, said, holds.is_object());
+                    let held = holds.is_object();
+                    self.leave_out(here.at, &target, ended, said, (held, false));
                     unsaid = true;
                     continue;
                 }

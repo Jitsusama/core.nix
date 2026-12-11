@@ -701,12 +701,20 @@ def test_the_copies_kept_go_as_the_session_ends_and_not_before(desktop: Desktop)
     """The copies kept go as the session ends, and not as the clipboard's unit starts again.
 
     A lingering account's runtime directory outlives its session, as Joel's does, so the
-    copies would stand there for anything of his still running to read. The session's target
-    is stopped by jobs nothing replaces, as desktop-locks-and-asks-vm-test.py ends one and
-    says why. That takes the whole session down, so this comes last but for the read of the
-    shell's journal, and starts the compositor and the shell again for that read.
+    copies would stand there for anything of his still running to read. The session is
+    ended as desktop-locks-and-asks-vm-test.py ends one (`Desktop.session_ended`). That
+    takes the whole session down, so this comes last but for the read of the shell's
+    journal, and has the session back for that read. What is read is the end alone: the
+    directory gone once the session is, and standing through a restart. Which of the two
+    units stopped first isn't, since a session's end stops its target between them. The
+    removing unit stopped by itself is started again under a clipboard still running, so
+    what is copied after such a stop goes with the session too: wanted and not upheld, it
+    stayed down, and those copies stood past their session (a council, 2026-12-11).
     """
     machine = desktop.machine
+    # The session wanted the removing unit as it started: nothing here has started it.
+    removing = "systemctl --user is-active --quiet copies-go-with-the-session"
+    desktop.as_account(removing)
     with desktop.told("heard copy kept past its session"):
         desktop.copied_then_closed("kept past its session")
     kept = f"ls -A {KEPT} | grep -q ."
@@ -718,30 +726,20 @@ def test_the_copies_kept_go_as_the_session_ends_and_not_before(desktop: Desktop)
     took_up = f"journalctl --user -u clipboard-history --since @{since} | grep -q 'Took up'"
     machine.wait_until_succeeds(desktop.in_session(took_up), timeout=timedelta(seconds=10))
     desktop.as_account(kept)
-    # The session wanted the removing unit as it started: nothing here has started it.
-    desktop.as_account("systemctl --user is-active --quiet copies-go-with-the-session")
+    # Stopped alone it takes the copies kept, once, and the clipboard's unit has it up again.
+    desktop.as_account(f"systemctl --user stop copies-go-with-the-session && test ! -e {KEPT}")
+    machine.wait_until_succeeds(desktop.in_session(removing), timeout=timedelta(seconds=10))
+    with desktop.told("heard copy kept after a lone stop"):
+        desktop.copied_then_closed("kept after a lone stop")
+    machine.wait_until_succeeds(desktop.in_session(kept), timeout=timedelta(seconds=10))
     gone = (
         "! systemctl --user is-active --quiet graphical-session.target"
         " && ! systemctl --user is-active --quiet clipboard-history"
         f" && test ! -e {KEPT}"
     )
-    try:
-        desktop.as_account(
-            "systemctl --user stop --job-mode=replace-irreversibly graphical-session.target"
-        )
-        try:
-            machine.wait_until_succeeds(desktop.in_session(gone), timeout=timedelta(seconds=30))
-        except Exception:
-            # Which of the three stayed up is the whole of why, and the wait can't say.
-            units = "clipboard-history copies-go-with-the-session graphical-session.target"
-            print(desktop.diagnosis(f"systemctl --user show -p Id,ActiveState,Result {units}"))
-            raise
-    finally:
-        desktop.as_account("systemctl --user start compositor")
-        desktop.as_account("systemctl --user start quickshell")
-        machine.wait_until_succeeds(
-            desktop.in_session("qs ipc show | grep -q launcher"), timeout=STARTING
-        )
+    with desktop.session_ended("clipboard-history copies-go-with-the-session") as down:
+        desktop.as_account(f"systemctl --user stop {desktop.SESSION_ENDS}")
+        down(gone)
 
 
 def test_quickshell_warned_of_nothing_it_drew_all_along(desktop: Desktop) -> None:

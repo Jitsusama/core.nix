@@ -495,11 +495,12 @@ pub fn stamped(_place: &Path, dir: &Dir) -> Result<Stamp, Unkept> {
     })
 }
 
-/// One thing the last survey offered: where, how big, and whether a clear
-/// asked for now would take it.
+/// One thing the last survey offered: where, of which class's kind, how
+/// big, and whether a clear asked for now would take it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Offered {
     pub path: PathBuf,
+    pub kind: &'static str,
     pub size: u64,
     pub now: bool,
 }
@@ -553,10 +554,10 @@ pub struct LastMeasure {
     pub asked: bool,
 }
 
-/// Whether what holds the disks is due a measure at `now`, with `used` the
-/// bytes on each disk now. At rest the disks hold still, and a walk of
-/// every holder that finds what the last one did costs a minute of a core.
-pub fn due(last: Option<&LastMeasure>, now: f64, used: &BTreeMap<u64, u64>) -> bool {
+/// Whether what holds the disks is due a measure at `now`, with `used` the bytes on each disk
+/// now and a clear unread since the last, as `cleared` says, counted as the disks having moved.
+/// At rest they hold still, and a walk that finds what the last one did costs a minute of a core.
+pub fn due(last: Option<&LastMeasure>, now: f64, used: &BTreeMap<u64, u64>, cleared: bool) -> bool {
     let Some(last) = last else {
         return true;
     };
@@ -583,7 +584,7 @@ pub fn due(last: Option<&LastMeasure>, now: f64, used: &BTreeMap<u64, u64>) -> b
             then.abs_diff(used.get(disk).copied().unwrap_or(0))
         })
         .sum();
-    moved >= MOVED || since >= MEASURED_AT_LEAST.max(wait)
+    cleared || moved >= MOVED || since >= MEASURED_AT_LEAST.max(wait)
 }
 
 /// What the last survey offered, kept in order of path. Everything beneath
@@ -599,9 +600,10 @@ impl Offers {
         Self(offered)
     }
 
-    /// Forgets what was offered at `path`, once it's gone.
-    pub fn forget(&mut self, path: &Path) {
-        self.0.retain(|offer| offer.path != path);
+    /// Forgets what was offered at `path` as a `kind`, once it's gone.
+    pub fn forget(&mut self, path: &Path, kind: &str) {
+        self.0
+            .retain(|offer| offer.path != path || offer.kind != kind);
     }
 
     /// The offers at `place` or beneath it.

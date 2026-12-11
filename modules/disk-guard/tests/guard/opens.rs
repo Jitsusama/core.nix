@@ -3,7 +3,6 @@ use crate::discover::file;
 use crate::pool::{assert_on_btrfs, subvolume};
 use disk_guard::clock::Tick;
 use disk_guard::opens::{Seen, Watch};
-use disk_guard::replaced::Uses;
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -236,9 +235,7 @@ fn a_folder_the_watch_forgot_is_watched_only_from_its_next_mark() {
     guard.listen(std::sync::Arc::new(watch()));
     let watched = |guard: &mut disk_guard::daemon::Guard, wall: f64| {
         guard.step(&Tick { wall, ..tick() }, &CALM).unwrap();
-        let kept: Uses = disk_guard::state::load(&home.root.join("state/uses.json"))
-            .unwrap()
-            .unwrap_or_default();
+        let kept = home.uses();
         kept.watched.get(&deps).copied()
     };
     let began = tick().wall;

@@ -4,16 +4,39 @@
 use disk_guard::band::Band;
 use disk_guard::decide::Decision;
 use disk_guard::pass::{End, judged_all, left_to_judge, skipped_after};
+use disk_guard::plan::Key;
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-fn paths(names: &[&str]) -> BTreeSet<PathBuf> {
-    names.iter().map(PathBuf::from).collect()
+/// What tells the offer at `name` from every other: a garbage batch's,
+/// a podman prune's or a command's by the mark and source in its name,
+/// and any other a cache's.
+fn key(name: &str) -> Key {
+    let kind = match name.split_once('#') {
+        Some((_, source)) if source.starts_with("garbage") => "garbage",
+        Some((_, "podman-prune")) => "podman",
+        Some((_, "sweep")) => "producer",
+        _ => "cache",
+    };
+    (PathBuf::from(name), kind)
 }
 
-/// An offer's path, for `left_to_judge`, named since a closure can't say the borrow it returns.
-fn path(offer: &PathBuf) -> &Path {
-    offer
+fn paths(names: &[&str]) -> BTreeSet<Key> {
+    names.iter().map(|name| key(name)).collect()
+}
+
+fn offers(names: &[&str]) -> Vec<Key> {
+    names.iter().map(|name| key(name)).collect()
+}
+
+/// An offer's key, for `left_to_judge`.
+fn path(offer: &Key) -> Key {
+    offer.clone()
+}
+
+/// The entry lying at `name`, a command's very name.
+fn entry(name: &str) -> Key {
+    (PathBuf::from(name), "scratch")
 }
 
 const FILLING: Decision = Decision::Reach(Band::Filling);
@@ -30,6 +53,14 @@ fn a_cut_reach_keeps_the_files_it_tried_and_never_a_named_offer() {
         second,
         Some(paths(&["/d/cache", "/d/logs"])),
         "a second cut adds to the first"
+    );
+    // Told by its kind, never by the mark in its name: an entry may
+    // lie at a command's very name, and is a file all the same.
+    let both = BTreeSet::from([key("/d#sweep"), entry("/d#sweep")]);
+    assert_eq!(
+        skipped_after(None, FILLING, &End::Unfinished, &both),
+        Some(BTreeSet::from([entry("/d#sweep")])),
+        "an entry at a command's name was taken for the command, or the command kept"
     );
 }
 
@@ -79,10 +110,10 @@ fn a_reach_that_gets_through_runs_at_a_worse_band_or_upkeep_skips_nothing_more()
 
 #[test]
 fn a_reach_skips_what_was_judged_unless_that_leaves_it_nothing() {
-    let offers: Vec<PathBuf> = ["/d/cache", "/d/logs"].map(PathBuf::from).to_vec();
+    let offers = offers(&["/d/cache", "/d/logs"]);
     assert_eq!(
         left_to_judge(&offers, Some(&paths(&["/d/cache"])), path),
-        vec![PathBuf::from("/d/logs")],
+        vec![key("/d/logs")],
         "what was judged is skipped"
     );
     assert_eq!(
@@ -102,23 +133,27 @@ fn a_reach_left_only_named_offers_is_given_everything() {
     // A garbage batch or a command is never skipped, so on the store's
     // disk it was always left, and a reach shown only it ended exhausted,
     // telling Joel to delete by hand over files it never judged again.
-    let offers: Vec<PathBuf> = ["/d/cache", "/nix/store#garbage-0", "/d#podman-prune"]
-        .map(PathBuf::from)
-        .to_vec();
+    let offers = offers(&["/d/cache", "/nix/store#garbage-0", "/d#podman-prune"]);
     assert_eq!(
         left_to_judge(&offers, Some(&paths(&["/d/cache"])), path),
         offers,
         "a reach left only named offers was kept from the files"
     );
-    let more: Vec<PathBuf> = ["/d/cache", "/d/logs", "/nix/store#garbage-0"]
-        .map(PathBuf::from)
-        .to_vec();
+    let more = self::offers(&["/d/cache", "/d/logs", "/nix/store#garbage-0"]);
     assert_eq!(
         left_to_judge(&more, Some(&paths(&["/d/cache"])), path),
-        ["/d/logs", "/nix/store#garbage-0"]
-            .map(PathBuf::from)
-            .to_vec(),
+        self::offers(&["/d/logs", "/nix/store#garbage-0"]),
         "a file left to judge keeps the named offers beside it"
+    );
+    // An entry judged, at a command's very name, skips the entry and
+    // never the command: skipped by its path alone, the command went
+    // unrun for as long as the entry was skipped.
+    let both = vec![key("/d/logs"), key("/d#sweep"), entry("/d#sweep")];
+    let judged = BTreeSet::from([entry("/d#sweep")]);
+    assert_eq!(
+        left_to_judge(&both, Some(&judged), path),
+        self::offers(&["/d/logs", "/d#sweep"]),
+        "a command was skipped for the entry judged at its name"
     );
 }
 
@@ -126,7 +161,7 @@ fn a_reach_left_only_named_offers_is_given_everything() {
 fn a_reach_that_had_judged_everything_starts_afresh() {
     // Kept, its skip set would cover the same offers next time, and every
     // reach after would judge the same two hours.
-    let offers: Vec<PathBuf> = ["/d/cache", "/d/logs"].map(PathBuf::from).to_vec();
+    let offers = offers(&["/d/cache", "/d/logs"]);
     assert!(
         judged_all(
             &offers,
@@ -148,14 +183,12 @@ fn a_reach_that_had_judged_everything_starts_afresh() {
 
 #[test]
 fn a_reach_that_had_judged_every_file_starts_afresh_beside_named_offers() {
-    let offers: Vec<PathBuf> = ["/d/cache", "/nix/store#garbage-0"]
-        .map(PathBuf::from)
-        .to_vec();
+    let offers = offers(&["/d/cache", "/nix/store#garbage-0"]);
     assert!(
         judged_all(&offers, Some(&paths(&["/d/cache"])), path),
         "a named offer, never skipped, kept a reach from starting afresh"
     );
-    let named: Vec<PathBuf> = ["/nix/store#garbage-0"].map(PathBuf::from).to_vec();
+    let named = self::offers(&["/nix/store#garbage-0"]);
     assert!(
         !judged_all(&named, Some(&paths(&["/d/cache"])), path),
         "a reach offered no file has no file to start afresh on"

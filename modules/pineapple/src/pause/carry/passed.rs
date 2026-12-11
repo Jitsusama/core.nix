@@ -261,18 +261,19 @@ impl Carrier {
     /// Whether a look that gave `record`, kept under `name`, would
     /// find a machine lacking it: one noted as holding anything else,
     /// or, while it stands, one of `machines` it goes to
-    /// ([`Carrier::reached`]) that isn't noted as holding it. A
-    /// machine waiting to be tried again is owed it all the same.
+    /// ([`Carrier::reached`]) that isn't noted as holding it, or one
+    /// its press's road is still to ask ([`Carrier::the_presss`]),
+    /// which the lock alone keeps it from. A machine waiting to be
+    /// tried again is owed it all the same.
     fn owes(&self, here: Here<'_>, (name, record): (&str, &Value), machines: &[Reached]) -> bool {
         let note = self.given(here.state, name);
         let lacks = |machine: &str| note.holds(machine) != Some(record);
         let noted = note.machines.iter().any(|(one, _)| lacks(&one.machine));
+        let reached = || self.reached(here.state, name, machines);
         noted
             || (stands(record)
-                && self
-                    .reached(here.state, name, machines)
-                    .iter()
-                    .any(|one| lacks(&one.machine)))
+                && (reached().iter().any(|one| lacks(&one.machine))
+                    || !self.the_presss(here.state, name, machines).is_empty()))
     }
 
     /// Counts a look that left the stop on everything kept under

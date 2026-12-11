@@ -4,13 +4,13 @@
 //! guard kept still reads.
 
 use super::holders::{home, taken};
-use super::holders_folds::took;
+use super::holders_folds::took_entry;
 use super::holders_rest::{COSTS, Disk, HOUR, THEN, grow, plain_kept, stamp, told};
 use crate::odd;
 use disk_guard::band::Band;
-use disk_guard::holders::{self, Clears, RESTS, Sized, Taken, places};
+use disk_guard::holders::{self, Clears, Offered, Offers, RESTS, Sized, Taken, places};
 use disk_guard::journal::{Journal, Line};
-use disk_guard::pass::{Outcome, WRITTEN_AGAIN};
+use disk_guard::pass::{LINKED_IN_PART, Outcome, WRITTEN_AGAIN};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -49,22 +49,25 @@ fn a_place_a_clear_took_from_since_its_walk_is_sized_whatever_rest_it_had() {
         (command(root.join("link/fix-1#cargo")), after, false),
         // A command's folder is where its own name leads: it ran there.
         (command(root.join("linked-tree#cargo")), after, false),
-        // A command named for no folder is noted as an entry is. One
-        // whose source's name holds the mark reads back to another
-        // folder, so its place rests on: no source's name is refused
-        // the mark yet.
+        // A command named for no folder is noted as an entry is, its
+        // own name never followed: the made-again link lies in the
+        // place, and leads to another. One whose source's name holds
+        // the mark reads back to another folder, so its place rests
+        // on: a config refuses such a name, and a journal's line may
+        // hold any.
         (command(tree.join("target")), after, false),
+        (command(tree.join("made-again")), after, false),
         (command(root.join("trees/fix-1#a#b")), after, true),
         // An expire, by the profile's link where it lay: a profile
         // that is the place's own made-again link ends its rest, and
         // not the rest of where the link leads.
         (
-            Taken::of("generations", &tree.join("made-again#1")),
+            Taken::of("generations", &tree.join("made-again#generations")),
             after,
             false,
         ),
         (
-            Taken::of("generations", &root.join("linked-tree#1")),
+            Taken::of("generations", &root.join("linked-tree#generations:young")),
             after,
             true,
         ),
@@ -105,7 +108,7 @@ fn a_clear_is_noted_where_its_name_lay_whatever_link_stands_there_since() {
     for names in [elsewhere.as_path(), Path::new("/")] {
         std::os::unix::fs::symlink(names, &gone).unwrap();
         let mut clears = Clears::new();
-        took(&mut clears, &gone, THEN);
+        took_entry(&mut clears, &gone, THEN);
         assert_eq!(
             clears.keys().collect::<Vec<_>>(),
             [&gone],
@@ -117,7 +120,7 @@ fn a_clear_is_noted_where_its_name_lay_whatever_link_stands_there_since() {
         // leads too, the root where it leads there.
         let marked = cache.join("gone#x");
         let mut clears = Clears::new();
-        took(&mut clears, &marked, THEN);
+        took_entry(&mut clears, &marked, THEN);
         assert_eq!(
             clears.keys().collect::<Vec<_>>(),
             [&marked],
@@ -139,7 +142,7 @@ fn a_clear_is_noted_where_its_name_lay_whatever_link_stands_there_since() {
     // A link above the name is resolved, as a place's path is.
     std::os::unix::fs::symlink(&cache, root.join("link")).unwrap();
     let mut clears = Clears::new();
-    took(&mut clears, &root.join("link/gone"), THEN);
+    took_entry(&mut clears, &root.join("link/gone"), THEN);
     assert_eq!(
         clears.keys().collect::<Vec<_>>(),
         [&gone],
@@ -309,7 +312,19 @@ fn a_guard_starting_reads_from_its_journal_where_earlier_clears_took_from_and_wh
         of("freeze", "/home/u/src/app#rustc:71", 301.0),
         of("thaw", "/home/u/src/app#rustc:71", 302.0),
         refused,
-        of("generations", "/nix/var/nix/profiles/system#system", 304.0),
+        of(
+            "generations",
+            "/nix/var/nix/profiles/system#generations:young",
+            304.0,
+        ),
+        // The store's files linked, and what a guard that died mid
+        // clear left moved aside, emptied as the next started.
+        of("dedupe", "/nix/store", 305.0),
+        of("resumed", "/home/u/scratch/half", 306.0),
+        // A kind no class names and nothing here does took nothing
+        // that anything says: read as a clear, a line of a kind
+        // added later ended rests no running guard had ended.
+        of("swept", "/home/u/elsewhere", 307.0),
     ] {
         journal.write(&line).unwrap();
     }
@@ -331,11 +346,70 @@ fn a_guard_starting_reads_from_its_journal_where_earlier_clears_took_from_and_wh
                 Taken::Entry(PathBuf::from("/nix/var/nix/profiles/system")),
                 304.0
             ),
+            (Taken::Entry(PathBuf::from("/nix/store")), 305.0),
+            (Taken::Entry(PathBuf::from("/home/u/scratch/half")), 306.0),
         ],
         "each clear that may have taken from the disk, by its very path and as its \
          kind says what it took"
     );
     assert_eq!(started.took().len(), 0, "given once, to the first measure");
+}
+
+// A linking of the store's files stopped part way keeps what it
+// linked by then, so its line reads as a clear of the store's place to
+// a guard started after, as the guard that ran it notes it: unread,
+// the place rested on its size from before the linking.
+#[test]
+fn a_linking_stopped_part_way_reads_as_a_clear_of_the_store_to_a_guard_started_after() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("journal.jsonl");
+    let kept = |why: &str, at: f64| Line::Action {
+        at,
+        band: Band::Healthy,
+        path: PathBuf::from("/nix/store"),
+        kind: "dedupe".to_owned(),
+        size: 0,
+        outcome: Outcome::Kept(why.to_owned()),
+    };
+    assert!(
+        Outcome::Kept(LINKED_IN_PART.to_owned()).took(),
+        "a linking stopped part way took nothing, to the guard that ran it"
+    );
+    let mut journal = Journal::new(&path, 1 << 20);
+    journal.write(&kept(LINKED_IN_PART, 100.0)).unwrap();
+    journal
+        .write(&kept("a build holds the store", 101.0))
+        .unwrap();
+    let mut started = Journal::new(&path, 1 << 20);
+    assert_eq!(
+        started.took(),
+        [(Taken::Entry(PathBuf::from("/nix/store")), 100.0)],
+        "the stopped linking alone reads as a clear, of the store"
+    );
+}
+
+// What a clear took is forgotten among what the survey offered as the
+// offer it was, by its kind: forgotten by its path alone, a command
+// run took with it the entry still lying at its very name, which the
+// status then counted for nothing towards what a clear would take.
+#[test]
+fn a_clear_forgets_the_offer_it_took_and_never_another_at_its_name() {
+    let named = Path::new("/home/u/scratch/plain#sweep");
+    let at = |kind: &'static str| Offered {
+        path: named.to_owned(),
+        kind,
+        size: 1 << 30,
+        now: true,
+    };
+    let mut offers = Offers::new(vec![at("scratch"), at("producer")]);
+    offers.forget(named, "producer");
+    assert_eq!(
+        offers,
+        Offers::new(vec![at("scratch")]),
+        "a command run forgot the entry at its name, or wasn't forgotten"
+    );
+    offers.forget(named, "scratch");
+    assert_eq!(offers, Offers::default(), "the entry taken stays offered");
 }
 
 #[cfg(target_os = "linux")]
@@ -474,7 +548,7 @@ mod on_a_machine {
         // entry beside the pile that pass takes, or with neither.
         let rested = |clears: &str| {
             let home = Home::new();
-            let runs = clears == "command";
+            let runs = clears == "command" || clears == "both";
             // The folder of the source of entries, each a place too.
             let scratch = home.root.join("scratch");
             let pile = scratch.join("plain");
@@ -482,6 +556,10 @@ mod on_a_machine {
             fs::write(pile.join("out"), "x".repeat(8192)).unwrap();
             if clears == "entry" {
                 home.cold_scratch("plain#old");
+            }
+            if clears == "both" {
+                // An entry at the very name of the command's candidate.
+                home.cold_scratch("plain#sweep");
             }
             let began = wall();
             laid(&home, &pile, began - HOUR);
@@ -502,14 +580,23 @@ mod on_a_machine {
             }
             let mut guard = home.guard(config);
             let taken = || {
-                let old = scratch.join("plain#old");
-                clears != "entry" || (!old.exists() && pile.exists())
+                let old = scratch.join(["plain#old", "plain#sweep"][usize::from(runs)]);
+                clears == "none" || clears == "command" || (!old.exists() && pile.exists())
             };
             until_or(
                 &mut guard,
                 began,
                 &|| marker.exists() == runs && taken() && !walks(&home, "holders").is_empty(),
                 &|| format!("no first measure, run or clear: {:?}", home.journal()),
+            );
+            // A few steps on, within the hour a command run from a band
+            // waits: noted as the entry's at its name, it ran again.
+            let steps = std::cell::Cell::new(0);
+            until(&mut guard, began, &|| steps.replace(steps.get() + 1) == 3);
+            assert_eq!(
+                crate::producers::runs(&marker),
+                usize::from(runs),
+                "a command ran again within its hour, or one ran that none named ({clears})"
             );
             // Half a day on, when a measure is due whatever the disks did.
             until(&mut guard, began + 13.0 * HOUR, &|| {
@@ -533,6 +620,14 @@ mod on_a_machine {
             rested("command"),
             (serde_json::json!(1), serde_json::json!(0)),
             "a place a command ran in after its walk rested at the measure after"
+        );
+        // Found again by its name among the offers, each of the two
+        // was noted as the first offered there, the entry: the
+        // command's clear lay beside its folder and ended no rest.
+        assert_eq!(
+            rested("both"),
+            (serde_json::json!(1), serde_json::json!(0)),
+            "a command's clear was noted as the entry's that lay at its very name"
         );
     }
 

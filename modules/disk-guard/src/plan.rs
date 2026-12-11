@@ -88,46 +88,79 @@ pub enum Class {
     },
 }
 
+/// Gives every class its kind: the name what it frees is learned under
+/// and a journal's line keeps, and whether it's a command's. The one
+/// table gives the kinds by class, which the compiler holds to every
+/// class, and the classes' kinds by name: a class added says here
+/// which it is, and a journal's line is read as its offer was. Kept
+/// as two lists, a command's class left out of the names was noted as
+/// an entry is, beside the folder it ran in, with nothing said.
+macro_rules! kinds {
+    ($($class:pat => $name:literal, $command:literal;)*) => {
+        /// Each kind's name, and whether it's a command's.
+        const KINDS: &[(&str, bool)] = &[$(($name, $command)),*];
+
+        impl Class {
+            /// The kind's name, and whether it's a command's.
+            const fn named(self) -> (&'static str, bool) {
+                match self {
+                    $($class => ($name, $command),)*
+                }
+            }
+        }
+    };
+}
+
+kinds! {
+    Class::Target => "target", false;
+    Class::Install => "install", false;
+    Class::Variant => "variant", false;
+    Class::Scratch { .. } => "scratch", false;
+    Class::QuestTemp => "quest-temp", false;
+    Class::QuestScratch => "quest-scratch", false;
+    Class::QuestRoot => "quest-root", false;
+    Class::StoreRoot { .. } => "store-root", false;
+    Class::Snapshot => "snapshot", false;
+    Class::GitTemporary => "git-temporary", false;
+    Class::Workspace => "workspace", false;
+    Class::Temp => "temp", false;
+    Class::Trash => "trash", false;
+    Class::Cache { .. } => "cache", false;
+    Class::Coredump => "coredump", false;
+    Class::NixBuild => "nix-build", false;
+    Class::Replaced => "replaced", false;
+    Class::Garbage { .. } => "garbage", true;
+    Class::Generations { .. } => "generations", true;
+    Class::Producer { .. } => "producer", true;
+    Class::Log => "log", false;
+    Class::Podman { .. } => "podman", true;
+}
+
 impl Class {
     /// Whether it's a command, whose yield is known only by measuring.
     pub fn command(self) -> bool {
-        Class::runs(self.kind())
+        self.named().1
     }
 
     /// Whether `kind`, as `kind` names a class and a journal's line
-    /// keeps it, is a command's: what such a clear took lies in the
-    /// folder its candidate is named for, and is no entry of that name.
+    /// keeps it, is a command's: what such a clear took is no entry
+    /// of its candidate's name. It lies in the folder that candidate
+    /// is named for, or for a profile's generations beside the
+    /// profile's own link (`holders::Taken::of`).
     #[must_use]
     pub fn runs(kind: &str) -> bool {
-        matches!(kind, "producer" | "podman" | "garbage" | "generations")
+        KINDS.contains(&(kind, true))
+    }
+
+    /// Whether `kind` is a class's, as a journal's line keeps it.
+    #[must_use]
+    pub fn names(kind: &str) -> bool {
+        KINDS.iter().any(|(name, _)| *name == kind)
     }
 
     /// The kind's name, which what it frees is learned under.
     pub fn kind(self) -> &'static str {
-        match self {
-            Class::Target => "target",
-            Class::Install => "install",
-            Class::Variant => "variant",
-            Class::Scratch { .. } => "scratch",
-            Class::QuestTemp => "quest-temp",
-            Class::QuestScratch => "quest-scratch",
-            Class::QuestRoot => "quest-root",
-            Class::StoreRoot { .. } => "store-root",
-            Class::Snapshot => "snapshot",
-            Class::GitTemporary => "git-temporary",
-            Class::Workspace => "workspace",
-            Class::Temp => "temp",
-            Class::Trash => "trash",
-            Class::Cache { .. } => "cache",
-            Class::Coredump => "coredump",
-            Class::NixBuild => "nix-build",
-            Class::Replaced => "replaced",
-            Class::Garbage { .. } => "garbage",
-            Class::Generations { .. } => "generations",
-            Class::Producer { .. } => "producer",
-            Class::Log => "log",
-            Class::Podman { .. } => "podman",
-        }
+        self.named().0
     }
 }
 
@@ -151,6 +184,21 @@ pub struct Candidate {
     /// The checkout it was built for, when known.
     #[serde(default, with = "crate::state::paths::maybe")]
     pub checkout: Option<PathBuf>,
+}
+
+/// What tells one of a pass's candidates from every other: its path and
+/// its kind. Each thing a pass keeps of a candidate is kept under it.
+pub type Key = (PathBuf, &'static str);
+
+impl Candidate {
+    /// What tells it from every other a pass is offered. Its path alone
+    /// doesn't: an entry may lie at the very name a command's candidate
+    /// is given, its folder's and the command's mark, and looked up by
+    /// the path alone each of the two was taken as the other's offer
+    /// said, the command run twice and the entry never cleared.
+    pub fn key(&self) -> Key {
+        (self.path.clone(), self.class.kind())
+    }
 }
 
 /// An idle time read back: JSON writes one that's forever, as a producer

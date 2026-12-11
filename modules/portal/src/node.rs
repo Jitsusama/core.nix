@@ -11,7 +11,9 @@
 //! its `murmur` kind listed, what its cells murmured, with the
 //! sessions' lines where a search reads both, and a `recall`, what a
 //! machine's reader found of the words typed in what sessions with
-//! no log here wrote (far.rs). One thing alone is told
+//! no log here wrote (far.rs), and a watch of its `end` kind, the
+//! sessions of its machine it has seen end for good, while a line
+//! waits on a cell it doesn't hold (coming.rs). One thing alone is told
 //! it rather than asked of it: the steer that closes a session, his
 //! launcher's Close, for a cell Joel said to close (`close`).
 //! Nothing is polled: the node says each cell that moved as it moves,
@@ -24,7 +26,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use daemon_serve::watch::{Held, Watch, spoken};
 use serde_json::{Value, json};
@@ -39,6 +41,12 @@ const AGAIN: Duration = Duration::from_secs(2);
 /// How long a node may take to say one session, or its cells the first
 /// time.
 const ASKING: Duration = Duration::from_secs(5);
+/// The most bytes one line of an answer is read to: every session
+/// the node holds, listed, is a few hundred thousand, so nothing it
+/// says is near this, and a line with no end fills no memory.
+const ANSWER: usize = 64 * 1024 * 1024;
+
+pub(crate) mod waited;
 
 /// Where a realm's node listens, and how the realm was named.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -127,6 +135,9 @@ pub enum Heard {
     Answer(Value),
     /// An answer to the watch of what he said, to mend those held.
     Said(Value),
+    /// An answer to the watch of the sessions that ended for good,
+    /// which only a line waiting on a cell mends anything with.
+    Ends(Value),
     /// The node hung up; it's asked again until it answers.
     Silent,
 }
@@ -153,6 +164,34 @@ fn unavailable(node: &Node, why: &io::Error) -> Failure {
 /// takes the connection and then says nothing in the time a node may
 /// take to say anything.
 pub fn cells(node: &Node, hear: impl Fn(Heard) + Send + 'static) -> Result<Held, Failure> {
+    let hears = move |answer: Option<Value>| hear(answer.map_or(Heard::Silent, Heard::Answer));
+    watched(node, "cell", hears).map_err(|why| unavailable(node, &why))
+}
+
+/// Opens a watch of the sessions of the node's machine that it has
+/// seen end for good (its `end` kind, each keyed `end:` and its
+/// session's id) and waits for them whole, then follows it as the
+/// cells' is followed, handing `hear` each answer after and nothing
+/// where the node hangs up: what ended for good stays so. None where
+/// the node holds no such kind, as one from before 8 December 2026
+/// doesn't, or says nothing in time, which isn't that no session
+/// ended: nothing follows it then, and it isn't asked again.
+pub fn ends(node: &Node, hear: impl Fn(Heard) + Send + 'static) -> Option<Held> {
+    let hears = move |answer: Option<Value>| {
+        if let Some(answer) = answer {
+            hear(Heard::Ends(answer));
+        }
+    };
+    watched(node, "end", hears).ok()
+}
+
+/// Opens a watch of one `kind`, waits for its records whole and follows
+/// it on its own thread: `hear` takes each answer, or none at a hang-up.
+fn watched(
+    node: &Node,
+    kind: &'static str,
+    hear: impl Fn(Option<Value>) + Send + 'static,
+) -> io::Result<Held> {
     // The watch is opened on the thread that follows it, so the wait for
     // its first answer can be bounded here: the watch itself reads with
     // no bound, as it must once it's open, since a node with nothing
@@ -160,7 +199,7 @@ pub fn cells(node: &Node, hear: impl Fn(Heard) + Send + 'static) -> Result<Held,
     let (first, opened) = mpsc::channel();
     let socket = node.socket.clone();
     thread::spawn(move || {
-        let mut watch = match Watch::open(&socket, "cell") {
+        let mut watch = match Watch::open(&socket, kind) {
             Ok(watch) => watch,
             Err(why) => {
                 // Whoever asked has gone if this isn't heard.
@@ -173,9 +212,7 @@ pub fn cells(node: &Node, hear: impl Fn(Heard) + Send + 'static) -> Result<Held,
         if first.send(answer).is_err() || !answered {
             return;
         }
-        follows(&socket, "cell", Some(watch), |answer| {
-            hear(answer.map_or(Heard::Silent, Heard::Answer));
-        });
+        follows(&socket, kind, Some(watch), hear);
     });
     let first = opened.recv_timeout(ASKING).unwrap_or_else(|_| {
         Err(io::Error::new(
@@ -187,7 +224,7 @@ pub fn cells(node: &Node, hear: impl Fn(Heard) + Send + 'static) -> Result<Held,
         ))
     });
     let mut held = Held::default();
-    held.took(&first.map_err(|why| unavailable(node, &why))?);
+    held.took(&first?);
     Ok(held)
 }
 
@@ -455,12 +492,27 @@ fn asked(node: &Node, ask: &Value) -> io::Result<Result<Value, Value>> {
 }
 
 /// One thing asked as `asked` asks it, the node given `waited` to
-/// say each line of its answer.
+/// say its answer whole, counted by a clock from when it was asked
+/// (waited.rs): a node that says a byte now and then, or lines
+/// that answer nothing, is waited on no longer than one that says
+/// nothing.
 fn asked_within(node: &Node, ask: &Value, waited: Duration) -> io::Result<Result<Value, Value>> {
-    let stream = said(node, ask)?;
-    stream.set_read_timeout(Some(waited))?;
-    for line in BufReader::new(stream).lines() {
-        let Some(answer) = spoken(&line?)? else {
+    let mut stream = BufReader::new(said(node, ask)?);
+    let until = Instant::now() + waited;
+    let unanswered = |why: io::Error| match why.kind() {
+        io::ErrorKind::TimedOut => {
+            let seconds = waited.as_secs();
+            let silent = format!("it took the ask and gave no answer in {seconds} seconds");
+            io::Error::new(io::ErrorKind::TimedOut, silent)
+        }
+        _ => why,
+    };
+    loop {
+        let left = until.saturating_duration_since(Instant::now());
+        let Some(line) = waited::line(&mut stream, left, ANSWER).map_err(unanswered)? else {
+            break;
+        };
+        let Some(answer) = spoken(&line)? else {
             continue;
         };
         if answer.get("id") == Some(&json!(2)) {
@@ -576,14 +628,14 @@ pub fn holds(node: &Node) -> Option<Vec<Value>> {
 /// machine hasn't been reached (`presence.unreachableSince`),
 /// whether its machine's node brings it back after a boot
 /// (`returning`, which a node from before 11 December 2026 leaves
-/// out), what it says it is for (`presence.worksOn`) and nothing
-/// else of it but its key: what tells a buffer
-/// whose session ended from one whose machine isn't reached and
-/// from one that is to come, and what such a buffer was about,
-/// the node holding a session's record
-/// after it holds no cell for it. None
-/// where the node isn't answering or won't list them so, which
-/// isn't that no session ended.
+/// out), what it says it is for (`presence.worksOn`), the address
+/// its cell went by (`address`) and nothing else of it but its key:
+/// what tells a buffer whose session ended from one whose machine
+/// isn't reached and from one that is to come, what such a buffer
+/// was about, the node holding a session's record after it holds no
+/// cell for it, and which sessions answered to the name a line
+/// waits on. None where the node isn't answering or won't list them
+/// so, which isn't that no session ended.
 pub fn states(node: &Node) -> Option<Vec<Value>> {
     let fields = [
         "state",
@@ -592,6 +644,7 @@ pub fn states(node: &Node) -> Option<Vec<Value>> {
         "presence.unreachableSince",
         "returning",
         "presence.worksOn",
+        "address",
     ];
     let list = json!({"id": 2, "ask": "list", "kind": "session", "fields": fields});
     let answer = asked(node, &list).ok()?.ok()?;

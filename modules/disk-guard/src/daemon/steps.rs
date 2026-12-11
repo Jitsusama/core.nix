@@ -27,7 +27,7 @@ use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use std::{fs, io};
 
@@ -52,6 +52,7 @@ impl Guard {
         let answers_path = state.join("finished.json");
         let mut answers: Answers = loaded(&answers_path);
         answers.forget_gone();
+        let (uses, uses_kept) = uses_read(state);
         Ok(Guard {
             // Read before the config moves in.
             home: user_home(&config),
@@ -113,8 +114,8 @@ impl Guard {
             left_by_collect: BTreeSet::new(),
             dedupe_out: None,
             dedupe_failed: None,
-            uses: Arc::new(Mutex::new(uses_kept(&state.join(USES)))),
-            uses_path: state.join(USES),
+            uses: Arc::new(Mutex::new(uses)),
+            uses_kept,
             opens: None,
             marks: marks_kept(state),
             marks_saved: None,
@@ -406,12 +407,9 @@ impl Guard {
         let save = state::save::<Memory>;
         save_memory(&self.memory_path, &self.memory, &mut self.damaged, save)
             .map_err(saving("its memory"))?;
-        let uses = self
-            .uses
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
-        state::save(&self.uses_path, &uses).map_err(saving("what uses each source"))?;
+        self.uses_kept
+            .save(&self.uses, wall)
+            .map_err(saving("what uses each source"))?;
         state::save(&self.answers_path, &self.answers).map_err(saving("its answers"))?;
         self.save_marks();
         self.saved_at = Some(wall);
@@ -467,7 +465,7 @@ impl Guard {
                 at: tick.wall,
                 band: Band::Healthy,
                 path,
-                kind: "resumed".to_owned(),
+                kind: crate::journal::RESUMED.to_owned(),
                 size: 0,
                 outcome: match emptied {
                     Ok(()) => Outcome::Reclaimed,
@@ -587,16 +585,19 @@ fn kept(path: &Path, state: &Path, config: &Config) -> io::Result<Kept> {
     // it spaces the next by the least a measure does.
     let ended =
         |left: &mut LastMeasure| whole.is_some_and(|(began, ..)| left.at.total_cmp(began).is_eq());
-    if let Some(left) = unfinished.take_if(ended) {
+    let made = unfinished.take_if(ended).map(|left| {
+        let at = left.at;
         memory.holders_measured = Some(LastMeasure {
             took: f64::MIN_POSITIVE,
             ..left
         });
-    }
+        at
+    });
     memory.holders_owed.asked |= unfinished.as_ref().is_some_and(|left| left.asked);
     let left = super::measuring::Left {
         unfinished: unfinished.map(|left| left.at),
         settles: whole.map(|(began, ..)| *began),
+        made,
     };
     Ok(Kept {
         memory,
@@ -606,16 +607,13 @@ fn kept(path: &Path, state: &Path, config: &Config) -> io::Result<Kept> {
     })
 }
 
-/// The file in the guard's state that keeps which builds were used, read
-/// as a guard starts and saved at the same name.
-const USES: &str = "uses.json";
-
-/// Which builds were used and when, as the last guard kept them at
-/// `path`, less those whose folders are gone.
-fn uses_kept(path: &Path) -> Uses {
-    let mut uses: Uses = loaded(path);
+/// Which builds were used and when, as the last guard kept them in
+/// `state`, less those whose folders are gone, and what saves them. The
+/// next save keeps what went as a change, as it does any other.
+fn uses_read(state: &Path) -> (Uses, crate::uses_kept::Kept) {
+    let (mut uses, kept) = crate::uses_kept::read(state);
     uses.forget_gone();
-    uses
+    (uses, kept)
 }
 
 /// The listing of Nix's garbage the last guard kept at `path`, or none.

@@ -76,7 +76,9 @@ in
     ../local-sites/web/. Each look's background and the role `tint` the
     site marks its emphasis in fill the page's theme-color and its favicon
     (site.sh says how), from `looks`, each look's roles, which default to
-    those of the theme's web kit `webKit`.
+    those of the theme's web kit `webKit`. `env` is what the site's tests
+    read from their environment as it builds, as the disk's read the
+    fields its feed passes: a value only an evaluated machine can say.
   */
   localSite =
     {
@@ -85,6 +87,7 @@ in
       webKit,
       tint ? "action",
       looks ? webKit.looks,
+      env ? { },
     }:
     # The site carries the web kit it was built on, so a folder laid out
     # from it copies the same one in, and every page it serves, each at the
@@ -95,6 +98,7 @@ in
     # none, and the gate refuses it rather than naming a store path.
     pkgs.runCommandLocal "${name}-site"
       {
+        inherit env;
         passthru = {
           inherit webKit;
         }

@@ -130,6 +130,11 @@ ShellRoot {
         Niri.current = 90;
         Sessions.focusingAlone = [];
         Sessions.leftWhenFocused = null;
+        // A portal the boot before kept open waits for his press through this walk and
+        // its end (Sessions.portalPressed).
+        Sessions.portalWords = ["portal", "--hold", "--wait"];
+        Sessions.portalsDue = [{ cell: "OUTRCH", output: "Virtual-2", workspace: 1, column: 2,
+            tile: 1 }];
         Sessions.reopenHere([{ id: "s-50", cwd: "/", focused: true }], () => {}, () => null, "",
             () => [], false, null);
         root.stage = "handed";
@@ -143,6 +148,10 @@ ShellRoot {
         Expect.expect("one he asked for by itself is waited for as asked and focusing",
             waiting.asked === true && waiting.focuses === true
                 && Sessions.reopening.focused === false, JSON.stringify(Sessions.reopening));
+        const portals = () => Niri.spawns.filter(one => one.endsWith(" portal --hold --wait "
+            + "-- OUTRCH"));
+        Expect.same("a portal the boot before kept open is opened by no walk as it goes",
+            [portals().length, Sessions.portalsDue.length], [0, 1]);
         root.cases.laptopHolds([50]);
         waiting.opened = 50;
         Sessions.placeOpened();
@@ -157,6 +166,13 @@ ShellRoot {
             Sessions.reopening === null
                 && Niri.acts.slice(acts).every(act => act.FocusWindow === undefined),
             JSON.stringify(Niri.acts.slice(acts)));
+        Expect.same("nor as the walk ends: it waits for his press on the Portal",
+            [portals().length, Sessions.portalsDue.length], [0, 1]);
+        Expect.same("which opens it again, once, on its cell",
+            [Sessions.portalPressed("portal"), portals().length, Sessions.portalsDue.length],
+            [true, 1, 0]);
+        Sessions.goingTo = null;
+        Sessions.portalWords = null;
         root.givesBack();
         root.handOverClosed();
     }

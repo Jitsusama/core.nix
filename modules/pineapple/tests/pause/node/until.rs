@@ -272,6 +272,22 @@ fn a_machine_whose_run_keeps_failing_waits_an_hour_at_most_to_be_asked_later() {
          run is mended is stopped within the hour of it, however long it \
          failed, and past the hour its node's answer is gone by"
     );
+    fs::remove_file(state.join(format!("stops/{ALL}.json"))).expect("the stop's record");
+
+    look(
+        &mut carrier,
+        &naming(&["odd"]),
+        &state,
+        1_000 + 125 * AGAIN_MS,
+        &mut here,
+    );
+
+    assert_eq!(
+        carrier.again_in("odd", Gift::Stop, ALL),
+        Some(AGAIN_MS),
+        "a stop kept here no longer has its longer wait forgotten, so one \
+         kept again under its name starts from the minute"
+    );
     let _ = fs::remove_dir_all(&state);
 }
 
@@ -383,11 +399,81 @@ fn a_machine_whose_run_fails_in_two_realms_in_one_look_has_failed_once() {
     }
 
     assert_eq!(
-        waits,
-        vec![(2, Some(AGAIN_MS)), (2, Some(2 * AGAIN_MS))],
+        (waits, unreached(&state, ALL)),
+        (
+            vec![(2, Some(AGAIN_MS)), (2, Some(2 * AGAIN_MS))],
+            vec!["builder".to_owned()]
+        ),
         "a machine asked in two realms whose run fails in both has failed once \
          that look, so its wait grows once: a minute, then two, not two and \
-         then eight"
+         then eight; and Joel's row names it once, lacking the stop in both"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_out_of_reach_in_one_realm_whose_run_fails_in_its_other_waits_longer_still() {
+    let state = scratch("node-until-away-in-one");
+    let (mut here, mut carrier) = pressed_alone(&state, 1);
+    let realms = Plan {
+        machines: vec!["builder".to_owned()],
+        realms: vec!["work".to_owned(), "personal".to_owned()],
+        ..plan()
+    };
+    let run = "mycelium run --realm personal --need machine=builder --";
+    here.dropped = Some("--need machine=builder");
+    let mut asked_at = Vec::new();
+
+    for minute in 0..=8 {
+        let before = asked_with(&here, run).len();
+        look(
+            &mut carrier,
+            &realms,
+            &state,
+            1_000 + minute * AGAIN_MS,
+            &mut here,
+        );
+        if asked_with(&here, run).len() > before {
+            asked_at.push(minute);
+        }
+        here.refusing = Some("stops keep --realm work -- builder");
+        here.refusal = Some("mycelium: unreached: no link reaches builder now (exit status: 69)");
+    }
+
+    assert_eq!(
+        asked_at,
+        vec![0, 1, 3, 7],
+        "a machine whose node answers in one realm, where its run begins and its \
+         link drops each time, is in reach, so no link reaching it in its other \
+         realm from the second look on ends no longer wait: its run is asked a \
+         minute on, then two, then four"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_that_takes_the_stop_after_another_failed_in_the_look_waits_on_nothing() {
+    let state = scratch("node-until-another-failed");
+    let (mut here, mut carrier) = pressed_alone(&state, 1);
+    let named = naming(&["bare", "odd"]);
+    here.refusing = Some("--need machine=");
+    look(&mut carrier, &named, &state, 1_000, &mut here);
+    here.refusing = Some("--need machine=bare");
+
+    let gives = look(&mut carrier, &named, &state, 1_000 + AGAIN_MS, &mut here);
+
+    assert_eq!(
+        (
+            gives
+                .iter()
+                .map(|one| (one.machine.as_str(), one.failed.is_some()))
+                .collect::<Vec<_>>(),
+            carrier.again_at("odd", Gift::Stop, ALL),
+        ),
+        (vec![("bare", true), ("odd", false)], None),
+        "a machine that takes the stop waits on nothing, whatever another machine \
+         asked ahead of it in the look did: the waits a failure set are kept only \
+         for the machine that failed"
     );
     let _ = fs::remove_dir_all(&state);
 }

@@ -37,6 +37,7 @@ import "Lately.js" as Lately
 import "LookForm.js" as LookForm
 import "Looks.js" as Looks
 import "LookCopies.js" as LookCopies
+import "LookStands.js" as LookStands
 import "LookWants.js" as LookWants
 import "NowGroups.js" as Groups
 import "Showing.js" as Showing
@@ -1184,8 +1185,15 @@ Provider {
     property var lookTexts: ({})
     // Each look is kept by its text, in looksParsed.by, so only a look
     // that changed is parsed again.
-    readonly property var looksSplit: Looks.looks(Object.keys(lookTexts)
-        .map(file => ({ file: file, text: lookTexts[file] })), looksParsed, looksHour * 3600000)
+    // Beside the folder's, the looks each session's presence says stand, a room's and a
+    // session's on any machine (LookStands.js), each read as a file's is and left out where
+    // the folder holds it. Said as one string, the same while no presence says its looks
+    // otherwise, so a session working makes no look anew.
+    readonly property string looksStoodSaid: LookStands.said(
+        Sessions.running.concat(Sessions.parked))
+    readonly property var looksSplit: LookStands.once(Looks.looks(Object.keys(lookTexts)
+        .map(file => ({ file: file, text: lookTexts[file] })).concat(JSON.parse(looksStoodSaid)),
+        looksParsed, looksHour * 3600000))
     // An answer kept for another showing of a file's look than the one it now names is let
     // go (LookWants.js's shownAgain), so the look shown again is his to read and answer:
     // kept, it stood in History as answered, though its session had refused the answer.
@@ -1206,7 +1214,10 @@ Provider {
     // Those read, and those sessions raised as their wants (wantLooks), each
     // one Joel's answer has handled in History (Looks.js's taken), so it
     // leaves To Look At once the node takes the answer.
-    readonly property var looks: Looks.taken(LookWants.joined(looksSplit, wantLooks), lookAnswers,
+    // One a presence says is left out while its session's want is the same look, which a
+    // look said once anew is (LookStands.js's besideWants), so it's one row.
+    readonly property var looks: Looks.taken(LookWants.joined(
+        LookStands.besideWants(looksSplit, wantLooksHeard), wantLooks), lookAnswers,
         label => waitingSaid("answering", { choice: label }))
     readonly property var looksParsed: ({})
     // The hour the looks were last listed in, which a look that has waited
@@ -1322,6 +1333,18 @@ Provider {
     function settleLook(one, state, how) {
         if (one.file === "")
             return;
+        // One a session's presence says has no file here to settle: its session is told
+        // he saw it, which settles one that asks nothing more (the harness's seen word),
+        // and it leaves his list as its presence says it no longer. One offering choices
+        // or taking his words waits for them, opened or not. The word goes as his, so it
+        // goes as any answer of his does, from his own Return alone (answerLook): sent
+        // from here, a walk's Clear or Open told a session he saw what no key of his
+        // opened (#9723's round).
+        if (LookStands.stood(one)) {
+            if (LookStands.seenSettles(one))
+                answerLook(one, LookStands.seen(one), state !== "cleared");
+            return;
+        }
         const was = lookTexts[one.file] ?? "";
         const text = Looks.rewritten(one, state, how, Date.now());
         delete looksAsShown[one.file];
@@ -1361,7 +1384,9 @@ Provider {
         if (one.kind === "terminal") {
             if (!goToCell(one))
                 return false;
-        } else if (LookWants.opensCopy(one)) {
+        } else if (LookWants.opensCopy(one) || LookStands.opensWhole(one)) {
+            // One its session's presence says, naming its whole file here, carries no
+            // words: its copy opens, or it leads to its session, as a room's picture.
             // A room's file, its words carried by its want (LookWants.js's carried): the
             // room's path names nothing here, so they're written to a file of this
             // machine's own and that is opened, once it's whole (lookCopied). One that
@@ -1527,15 +1552,18 @@ Provider {
     // a picture has none, nothing opens, which he's told with why, only a file not
     // found said as not here yet, and its next Open leads to its session (wholeLeads),
     // so no ending leaves a look he can't clear. Opened either way, one asking nothing
-    // back is answered as seen, where the press was his.
+    // back is answered as seen, where the press was his. A walk's copy that fails holds
+    // nothing against his own next Open: he was told nothing of it, so that Open would
+    // have led to the session, and told it he saw a file that never opened (#9754's round).
     function wholeEnded(one, to, code) {
         const fell = LookCopies.fellTo(code, one.text !== "");
+        const leads = fell === "none" && to.his;
         if (fell !== "whole")
             console.warn(`Now: look ${Presented.quoted(one.id)}'s whole file wasn't opened, `
                 + `since ${LookCopies.whySaid(code)}, so `
                 + (fell === "start" ? "the words its want carried open in its place"
-                    : "nothing opened, and its next Open leads to its session"));
-        if (fell === "none")
+                    : `nothing opened${leads ? ", and its next Open leads to its session" : ""}`));
+        if (leads)
             wholeShort[one.id] = one.whole.sum;
         if (fell === "none" || (fell === "start" && !lookCopied(one, to.at))) {
             // Told only where the press was his: a walk from outside has ended by now,
@@ -1551,6 +1579,12 @@ Provider {
         if (fell === "start" && to.his)
             provider.launcher?.tellOnOpen([[waitingSaid(LookCopies.shortSaid(code, fell), {}),
                 ""]], true, one.id);
+        // One a presence says is settled as any look opened is, which tells its session
+        // he saw it where that is all it waits for (settleLook).
+        if (to.his && LookStands.stood(one)) {
+            settleLook(one, "opened", waitingSaid("openedHow", {}));
+            return;
+        }
         const seen = to.his ? LookWants.openAnswers(one) : null;
         if (seen !== null)
             answerLook(one, { value: seen, label: one.offers[0].label }, true);
@@ -1612,7 +1646,12 @@ Provider {
     // names it (Looks.js's cellFor): the session that left it, else its
     // quest's own, else one on its quest. It reads the daemon's revision,
     // since `held` changes in place, so a binding over it hears a cell move.
+    // One a session's presence says leads to that session alone, at the address that says
+    // it (LookStands.js's cellOf): led by the quest or the pi id its presence claims, its
+    // Talk, Go To and answer went to another quest's session.
     function lookCell(one) {
+        if (LookStands.stood(one))
+            return LookStands.cellOf(one, Sessions.running, Sessions.parked);
         void cellsDaemon.revision;
         return Looks.cellFor(one, cellsDaemon.held, Sessions.running, Sessions.parked);
     }
@@ -1995,7 +2034,8 @@ Provider {
         // is whole (looksWhole): through a gap, as while the to-do daemon starts again at
         // a switch, a look it lacks may only not be read yet, so his answer is sent, as it
         // was before a look told no longer was refused.
-        const unread = stale === "unlisted" && one.want === undefined && !looksWhole;
+        const unread = stale === "unlisted" && one.want === undefined && !looksWhole
+            && !LookStands.stood(one);
         if (stale !== "" && !unread) {
             console.info(`Now: look ${Presented.quoted(one.id)} `
                 + `${stale === "again" ? "was shown again as another" : "is no longer listed"}`
@@ -2046,7 +2086,9 @@ Provider {
         const keeping = fields => Object.assign({ label: choice.label, at: at, sent: sent,
             says: says }, shown === null ? {} : { raised: shown }, fields);
         // One a session raised as its want goes back through that want (wantAnswered).
+        // One a presence says goes to the session that says it, by the id it says.
         const told = one.want !== undefined ? Object.assign({ steer: null }, one.want)
+            : LookStands.stood(one) ? LookStands.answer(one, choice, at)
             : Looks.answer(one, choice, lookCell(one), at);
         if (told === null) {
             console.warn(`Now: nobody to tell the answer to look ${Presented.quoted(one.id)}:`
@@ -2167,9 +2209,14 @@ Provider {
     }
 
     // A look as ForYou.js weighs it, blocking the session that left it
-    // while that session waits on Joel (ForYou.js's lookThing).
+    // while that session waits on Joel (ForYou.js's lookThing). One that
+    // asks nothing, To Read's, blocks none, wherever it was read from, a
+    // file of the looks folder or a session's presence: its session waits
+    // on something else, and a look only to be read said "blocks 1
+    // session" at its side (K205V7's read at home, 2026-12-11). One that
+    // asks is weighed as it was, so what lifts it and lights the tray is.
     function lookThing(one) {
-        return ForYou.lookThing(one, wantingHeard);
+        return ForYou.lookThing(one, Looks.asksNothing(one) ? [] : wantingHeard);
     }
 
     // A look's drawer: its quest, by its title in the index, and that it's
@@ -2218,9 +2265,10 @@ Provider {
             // it says what its Open opens: a copy, or only its start.
             // One naming its whole file here says that opens, and one carrying words
             // shows how they begin, so what it is reads before it's opened.
-            fact("target", LookWants.opensSaid(one) === ""
+            fact("target", LookWants.opensSaid(one) === "" && !LookStands.opensWhole(one)
                 ? ForYou.pointsAt(one.kind, target, say)
-                : waitingSaid(LookCopies.opensSaid(one) || LookWants.opensSaid(one), {})),
+                : waitingSaid(LookStands.opensSaid(one) || LookCopies.opensSaid(one)
+                    || LookWants.opensSaid(one), {})),
             fact("begins", LookWants.opensCopy(one) ? LookCopies.firstLines(one.text) : "")
         ]).filter(each => each.value !== "");
         return Object.assign(lookFrom(one, say), {
@@ -2346,7 +2394,9 @@ Provider {
         // One raised as a want has no file to clear: it goes as its session lowers it.
         // One of those that asks ends with Put It Off, as what its session asks does: its
         // want rings still, and a row in what needs him is one he can take out (wantPutOff).
-        })], provider.cellActs(one), waits && one.want === undefined ? [thing(Object.assign({
+        // Nor has one a presence says that waits on a choice or his words (LookStands.js).
+        })], provider.cellActs(one), waits && one.want === undefined && LookStands.clears(one)
+            ? [thing(Object.assign({
             key: `verb:on:look:clear:${one.id}`,
             verb: Words.verb("verb:on:look:clear"),
             name: Words.name("verb:on:look:clear"),
@@ -3625,8 +3675,10 @@ Provider {
     // word of having read, so its to-dos are listed only while it serves
     // one: serving none, it may not have read yet. The daemon does say
     // so, and its looks listing none is every look he took out ended.
-    // They are its files alone, never a session's ask shown as a look,
-    // which the sessions' presence lists. A row another source gives and
+    // They are its files alone: a session's ask shown as a look, and a
+    // look its presence says stands (LookStands.js), are listed from the
+    // sessions' presence, which says nothing of a whole read, so neither
+    // is let go as unlisted (ForYouGone.js). A row another source gives and
     // a notice say no such thing, so their names are kept as they were,
     // the newest two hundred a row holds no more.
     function heldListed() {
