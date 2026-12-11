@@ -258,10 +258,11 @@ const WHOLE_AT_MOST: usize = 4000;
 /// What a want asks in full, as the harness keeps it beside its short
 /// line (`asked`: paragraphs, list lines and indentation kept), so Talk and
 /// For You show the whole question with its choices (Joel's bar of
-/// 2026-11-24, that any surface he is in answers a question in full); none
+/// 2026-11-24, that any surface he is in answers a question in full), and
+/// its session's drawer reads it under what it needs him for; none
 /// where it says no more than its short line, trimmed, or past
 /// `WHOLE_AT_MOST`.
-fn whole(wants: &Value) -> &str {
+pub fn whole(wants: &Value) -> &str {
     let said = wants["said"].as_str().unwrap_or("").trim();
     wants["asked"]
         .as_str()
