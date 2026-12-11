@@ -229,6 +229,15 @@ pub struct Window<Out: Write> {
     /// How that end is said to the shell, where it wasn't a good one
     /// (shell.rs, `cut`).
     cut: Option<i32>,
+    /// How the join shown ended by itself, kept while another buffer
+    /// is asked for in its place, with what the line says of it once
+    /// that one is shown: the window ends so only where none opens.
+    gone: Option<(Ended, Vec<String>)>,
+    /// The buffers whose joins ended so under this window. None is
+    /// turned to as another ends, or two that the node still lists
+    /// would be opened in turn for ever; one he opens himself is
+    /// as any other again.
+    lapsed: Vec<String>,
     /// Where what the window shows him is said to the login's journal,
     /// which is nowhere until the window is held on a terminal.
     journal: Journal,
@@ -446,6 +455,8 @@ impl<Out: Write> Window<Out> {
             pointer: mouse::Asked::Nothing,
             went: None,
             cut: None,
+            gone: None,
+            lapsed: Vec::new(),
             journal: Journal::default(),
             join: 0,
             tell,
@@ -552,6 +563,13 @@ impl<Out: Write> Window<Out> {
             _ => {}
         }
         let ended = self.heard(told);
+        // A join that ended with its session ends the window after
+        // all where the buffer asked for in its place didn't open:
+        // the node refused it, its join failed or Escape left it.
+        let ended = match ended {
+            Ok(None) if self.opening.is_none() => Ok(self.gone.take().map(|(went, _)| went)),
+            ended => ended,
+        };
         // The cell shown is said for as long as he looks at a window
         // still open on one, and whichever cell that has come to be.
         if self.looked_at && matches!(ended, Ok(None)) {
@@ -785,10 +803,11 @@ impl<Out: Write> Window<Out> {
                 self.cut = shell::cut(status);
             }
             Said::Exit => {
-                return Ok(Some(Ended::Went {
+                let went = Ended::Went {
                     code: self.went,
                     said: self.last_said(),
-                }));
+                };
+                return Ok(self.outlives(went));
             }
             // The clipboard is never read out to a cell: what Joel
             // copied is his until he pastes it.
@@ -5807,6 +5826,89 @@ mod tests {
         // And Vim's name for the buffer he was in before this one.
         runs(&mut opened, "b#");
         asked_for_and_shown(&mut opened, "ROOM07");
+    }
+
+    /// A window on the rooms, the second of its two buffers, whose
+    /// join ends with `code` once it's told to go on.
+    fn on_rooms_that_end_with(code: u8) -> Opened {
+        let mut opened = among_turns();
+        buffered(&mut opened, &["ROOMS1"]);
+        runs(&mut opened, "b 2");
+        assert_eq!(opened.asked(), ["join ROOMS1"]);
+        let script = format!("echo rooms again; read -r go; exit {code}");
+        opened.hears_joined("ROOMS1", &script);
+        opened.until("rooms again");
+        opened
+    }
+
+    #[test]
+    fn a_session_that_ends_leaves_the_window_on_another_buffer_and_stays_listed() {
+        // As a session that ended ends its join, and as one let go.
+        for code in [0, 3] {
+            let mut opened = on_rooms_that_end_with(code);
+            opened.window.joined.write(b"\n".to_vec());
+            let (_, ended) = opened.until("opening Gate on a Room");
+            assert_eq!(
+                ended, None,
+                "a session's end closed a window of two buffers"
+            );
+            assert!(
+                opened.asked().contains(&"join GATE01".to_owned()),
+                "the buffer shown before wasn't asked for"
+            );
+            opened.hears_joined("GATE01", "echo the gate again; sleep 30");
+            opened.until("the gate again");
+            assert_eq!(opened.window.cell.address, "GATE01");
+            assert!(names_normal(&opened.rows()[13]), "{:?}", opened.rows()[13]);
+            notes(&opened, &["Rooms Link to Rooms ended", ":bd 2 unlists it"]);
+            // The one that ended is a buffer still, so its row says
+            // what it was until he unlists it.
+            assert_eq!(opened.window.buffers.number("ROOMS1"), Some(2));
+        }
+    }
+
+    #[test]
+    fn a_window_ends_as_its_join_did_where_no_other_buffer_opens_or_the_join_failed() {
+        let went_with = |ended: Option<Ended>, code: i32| {
+            assert!(
+                matches!(ended, Some(Ended::Went { code: Some(ended), .. }) if ended == code),
+                "the window didn't end as its join did: {ended:?}"
+            );
+        };
+        // The node has nothing to join the other buffer by.
+        let mut opened = on_rooms_that_end_with(0);
+        opened.window.joined.write(b"\n".to_vec());
+        opened.until("opening Gate on a Room");
+        let refused = refuses(&opened, "GATE01");
+        went_with(opened.window.hear(refused).expect("it hears"), 0);
+        // The other buffer's session ends too: the one that ended
+        // first is listed still, and isn't gone back to.
+        let mut opened = on_rooms_that_end_with(0);
+        opened.window.joined.write(b"\n".to_vec());
+        opened.until("opening Gate on a Room");
+        opened.asked();
+        opened.hears_joined("GATE01", "echo the gate again; read -r go; exit 0");
+        opened.until("the gate again");
+        opened.window.joined.write(b"\n".to_vec());
+        let (_, ended) = opened.until("what no cell says");
+        went_with(ended, 0);
+        assert_eq!(opened.asked(), [""; 0], "a buffer that ended was asked for");
+        // Escape leaves the other buffer unopened.
+        let mut opened = on_rooms_that_end_with(3);
+        opened.window.joined.write(b"\n".to_vec());
+        opened.until("opening Gate on a Room");
+        went_with(opened.press(KeyCode::Esc, KeyModifiers::NONE), 3);
+        // A join that failed says why on its screen, which the end
+        // carries: no other buffer is shown over it.
+        let mut opened = on_rooms_that_end_with(1);
+        opened.window.joined.write(b"\n".to_vec());
+        let (_, ended) = opened.until("what no cell says");
+        went_with(ended, 1);
+        assert_eq!(
+            opened.asked(),
+            [""; 0],
+            "a failed join asked for another buffer"
+        );
     }
 
     #[test]
