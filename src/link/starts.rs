@@ -2963,8 +2963,9 @@ mod tests {
         let (mut asked, _reaching) = asks.reach("kestrel", there);
         let asked_at = tokio::time::Instant::now();
         let units = vec!["threads/harbour/rooms/1".to_owned()];
+        let fences = BTreeMap::from([(units[0].clone(), crate::declared::Kind::Strict)]);
         let mut asking =
-            std::pin::pin!(asks.senses("kestrel", "threads", units.clone(), 7, BTreeMap::new()));
+            std::pin::pin!(asks.senses("kestrel", "threads", units.clone(), 7, fences.clone()));
         // Kestrel takes the ask and says nothing, as one nothing moved
         // for.
         let kept = tokio::select! {
@@ -2978,7 +2979,7 @@ mod tests {
                     source,
                     units: named,
                     after,
-                    ..
+                    fences: said,
                 },
             ..
         }) = &kept
@@ -2986,9 +2987,10 @@ mod tests {
             panic!("kestrel is asked what a room senses");
         };
         assert_eq!(
-            (source.as_str(), named, *after),
-            ("threads", &units, 7),
-            "the source, the units and the count as its node asked them"
+            (source.as_str(), named, *after, said),
+            ("threads", &units, 7, &fences),
+            "the source, the units, the count and each unit's fence as its node asked \
+             them"
         );
         let answered = asking.await;
         let waited = asked_at.elapsed();

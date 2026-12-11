@@ -55472,11 +55472,15 @@ mod tests {
             skiff_asking_tern(dir.path(), realm("tern").hello()).await;
         let refused: Reply = Err("tern senses nothing for skiff: its node refused it".to_owned());
         let units = vec![SENSED.to_owned()];
+        let fenced = BTreeMap::from([(SENSED.to_owned(), Kind::Fence)]);
         // The refusal last and of a source of its own, so neither ask
-        // waits on the other's end.
-        for (source, said) in [("threads", Ok(sensed())), ("changes", refused)] {
+        // waits on the other's end; it says no fence, the other one.
+        for (source, said, fences) in [
+            ("threads", Ok(sensed()), fenced),
+            ("changes", refused, BTreeMap::new()),
+        ] {
             let mut asking =
-                std::pin::pin!(asks.senses("tern", source, units.clone(), 7, BTreeMap::new()));
+                std::pin::pin!(asks.senses("tern", source, units.clone(), 7, fences.clone()));
             let asked = tokio::select! {
                 biased;
                 asked = heard_until(&mut lines, |frame| matches!(frame, Frame::Senses(_))) => asked,
@@ -55487,15 +55491,16 @@ mod tests {
                 source: named,
                 units: of,
                 after,
-                ..
+                fences: said_fences,
             })) = asked.last()
             else {
                 panic!("the ask crosses as a room's senses: {asked:?}");
             };
             assert_eq!(
-                (named.as_str(), of, *after),
-                (source, &units, 7),
-                "the source, the units and the count cross as they were asked"
+                (named.as_str(), of, *after, said_fences),
+                (source, &units, 7, &fences),
+                "the source, the units, the count and each unit's fence cross as they \
+                 were asked, and none where none was"
             );
             let started = Frame::Started {
                 ask: *ask,
