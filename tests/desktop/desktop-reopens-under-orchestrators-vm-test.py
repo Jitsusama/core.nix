@@ -723,6 +723,13 @@ def given_back(desktop: Desktop, sessions: list[str]) -> None:
         desktop.in_session("! niri msg --json windows | grep -qF 'pi-hosted.11r'"),
         timeout=dt.timedelta(seconds=60),
     )
+    # Their node lists them no more before they are offered: a Reopen pressed while its list
+    # still holds one is spent on it, the shell saying "not reopened, since it runs here", as
+    # it said of all ten on 2026-12-11, pressed 0.8 s after their files went.
+    desktop.machine.wait_until_succeeds(
+        desktop.in_session("! mycelium --realm harbour sessions | grep -q '11r[0-9]-given'"),
+        timeout=dt.timedelta(seconds=60),
+    )
     released = dt.datetime.now(dt.UTC).isoformat()
     kept(
         desktop,
