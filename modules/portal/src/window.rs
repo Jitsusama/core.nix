@@ -963,6 +963,7 @@ impl<Out: Write> Window<Out> {
         };
         let says = Says {
             mode,
+            named: &self.cell.name,
             standing: self.cell.standing,
             // A note on the line names the chord to Normal in its own
             // words where it says one, and twice is once too many.
@@ -1681,12 +1682,12 @@ mod tests {
     /// of a selection's kinds opens with the other's.
     const NAMED: [&str; 2] = ["insert", "visual"];
 
-    /// Whether a line reads as Normal's: it names no mode, as his
-    /// editor's names none there. A line over a command or a search
-    /// being typed names none either, and is told from Normal's by
-    /// the row under it.
+    /// Whether a line reads as Normal's: it names no mode after the
+    /// cell, as his editor's names none there. A line over a command
+    /// or a search being typed names none either, and is told from
+    /// Normal's by the row under it.
     fn names_normal(line: &str) -> bool {
-        !NAMED.iter().any(|mode| line.starts_with(mode))
+        !NAMED.iter().any(|mode| at_left(line).starts_with(mode))
     }
 
     /// Whether the keys are the window's in Normal and its line says
@@ -1699,9 +1700,25 @@ mod tests {
         opened.window.modes.mode == Mode::Normal && line.is_some_and(|line| names_normal(line))
     }
 
+    /// A line's two sides after the cell's name, which opens it and
+    /// which two squares of nothing end, as the line's own cases part
+    /// them. A window with no room for the name is read by its whole
+    /// row instead, and a name holding two squares together would be
+    /// parted at them: no case names a cell so.
+    fn named(line: &str) -> (&str, &str) {
+        let (_, rest) = line.trim_end().split_once("  ").unwrap_or_default();
+        parted(rest.trim_start())
+    }
+
+    /// What a line says at its left after the cell's name: a mode
+    /// where it names one, and how far back the cell is scrolled.
+    fn at_left(line: &str) -> &str {
+        named(line).0
+    }
+
     /// What a line says at its right.
     fn at_right(line: &str) -> &str {
-        parted(line).1
+        named(line).1
     }
 
     /// What the row under the line says, the window's last: a note
@@ -1736,9 +1753,9 @@ mod tests {
     }
 
     /// Holds the window to the cell at `address`, with the keys the
-    /// window's and no note said over it. The line names no cell, which
-    /// the cell's own program does, so the window is asked which it
-    /// joined.
+    /// window's and no note said over it. The line names the cell by
+    /// what it works on, which two cells may share, so the window is
+    /// asked which it joined.
     fn shows_in_normal(opened: &Opened, address: &str) {
         let line = &opened.rows()[13];
         assert!(in_normal(opened), "{line:?} doesn't name Normal");
@@ -2065,7 +2082,7 @@ mod tests {
         assert_eq!(rows[12], "", "no row of the cell shows over the line");
         assert_eq!(
             rows[13],
-            format!("{}W 1 needs you", " ".repeat(47)),
+            format!("Gate on a Room{}W 1 needs you", " ".repeat(33)),
             "the line names a mode under the finder, or moved"
         );
         assert_eq!(
@@ -3864,7 +3881,7 @@ mod tests {
         assert_eq!(opened.window.joined.back(), 12, "how far back {was:?}");
         opened.told_until("again");
         // The line under them still says how far back they are.
-        assert!(was[13].starts_with("12 lines back"), "the line: {was:?}");
+        assert_eq!(at_left(&was[13]), "12 lines back", "the line: {was:?}");
         assert_eq!(opened.rows(), was);
     }
 
@@ -3987,8 +4004,8 @@ mod tests {
             "the cell now shown isn't as the node holds it"
         );
         assert_eq!(
-            rows[13], "",
-            "the line said something with no cell needing him"
+            rows[13], "The Mirror Builds",
+            "the line said more than the cell with no cell needing him"
         );
         // Return still held from choosing it is nobody's, by the
         // clock of the keys and not of how long the cell took: it's
@@ -6472,10 +6489,12 @@ mod tests {
         })
     }
 
-    /// The row of the window that holds `name`, or nothing.
+    /// The row over the window's line that holds `name`, or nothing:
+    /// the line names the cell shown, whatever is listed over it.
     fn row_of(opened: &Opened, name: &str) -> String {
         let rows = opened.rows();
-        let found = rows.iter().find(|row| row.contains(name));
+        let over = &rows[..rows.len().saturating_sub(2)];
+        let found = over.iter().find(|row| row.contains(name));
         found.cloned().unwrap_or_default()
     }
 
@@ -7571,13 +7590,16 @@ mod tests {
         let mut opened = opened("stty size; sleep 30");
         let (rows, _) = opened.until("7 60");
         assert_eq!(rows[0], "7 60", "the cell wasn't given all but two rows");
-        // It opens with the keys the window's, and the line names no
-        // mode, as his editor's names none in Normal.
-        assert_eq!(rows[7], format!("{}W 1 needs you", " ".repeat(47)));
+        // It opens with the keys the window's, and the line names the
+        // cell and no mode, as his editor's names none in Normal.
+        assert_eq!(
+            rows[7],
+            format!("Gate on a Room{}W 1 needs you", " ".repeat(33))
+        );
         opened.gives();
         assert_eq!(
             opened.rows()[7],
-            format!("insert{}W 1 needs you", " ".repeat(41))
+            format!("Gate on a Room  insert{}W 1 needs you", " ".repeat(25))
         );
     }
 
@@ -7615,12 +7637,12 @@ mod tests {
         let (rows, _) = opened.until("1 more needs you");
         assert_eq!(
             rows[7],
-            format!("insert{}W 1 more needs you", " ".repeat(36))
+            format!("Gate on a Room  insert{}W 1 more needs you", " ".repeat(20))
         );
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         assert_eq!(
             opened.rows()[7],
-            format!("{}W 1 more needs you", " ".repeat(42))
+            format!("Gate on a Room{}W 1 more needs you", " ".repeat(28))
         );
         opened
             .window
@@ -7638,7 +7660,11 @@ mod tests {
             .hear(Told::Node(Heard::Answer(whole)))
             .expect("it hears");
         assert_eq!(opened.window.cell.standing, Standing::Quiet);
-        assert_eq!(opened.rows()[7], "", "a count last heard is still said");
+        assert_eq!(
+            opened.rows()[7],
+            "Gate on a Room",
+            "a count last heard is still said"
+        );
     }
 
     #[test]
@@ -7657,7 +7683,7 @@ mod tests {
         assert_eq!(opened.window.cell.standing, Standing::Unsaid);
         assert_eq!(
             opened.window.frame().row_text(7),
-            format!("insert{}W 1 needs you", " ".repeat(41)),
+            format!("Gate on a Room  insert{}W 1 needs you", " ".repeat(25)),
             "the cell that went is still counted, or the one elsewhere isn't"
         );
     }
@@ -8198,7 +8224,7 @@ mod tests {
         let line = opened.rows()[7].clone();
         assert_eq!(
             line,
-            format!("{}W 1 needs you", " ".repeat(87)),
+            format!("Gate on a Room{}W 1 needs you", " ".repeat(73)),
             "the line says a wait in Normal"
         );
         opened.press(KeyCode::Char('i'), KeyModifiers::NONE);
@@ -8273,7 +8299,7 @@ mod tests {
         opened.window.leaves = chords::leaving(false);
         let line = opened.rows()[7].clone();
         assert!(
-            line.starts_with("insert Ctrl+\\ Ctrl+N normal"),
+            at_left(&line).starts_with("insert Ctrl+\\ Ctrl+N normal"),
             "the line in Insert says {line:?}"
         );
     }
@@ -8802,7 +8828,7 @@ mod tests {
         assert_eq!((frame.columns, frame.rows), (50, 7));
         assert_eq!(
             frame.row_text(5),
-            format!("insert{}W 1 needs you", " ".repeat(31))
+            format!("Gate on a Room  insert{}W 1 needs you", " ".repeat(15))
         );
         assert_eq!(frame.row_text(6), "", "the row under the line");
     }
@@ -9451,12 +9477,6 @@ mod tests {
             "line 30",
             "G is the newest"
         );
-    }
-
-    /// What a line says at its left: a mode by its word, how far back
-    /// the cell is scrolled, or nothing.
-    fn at_left(line: &str) -> &str {
-        parted(line).0
     }
 
     /// The line's left, where a mode is named, and what's first at its right, before
