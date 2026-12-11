@@ -27112,10 +27112,13 @@ its opening and `(and N more characters)` where it was longer, with
 each control and format character escaped as a line of the log is, a
 line break among them, so none ends its field or steers the terminal
 of whoever reads it. A way the host lets a window go, as above, is no
-fault and is not said so, one that can't be reached among them. Where
-the journal won't take the entry, or the machine has none, as a Mac,
-nothing more is said and the attach ends as it would have: the window
-has the line. No node's log says it, and nothing is tried again.
+fault and is not said so, one that can't be reached among them. The
+entry is sent without waiting, since the window is told only after
+it: where the journal won't take it at once, as one whose socket is
+full, or the machine has none, as a Mac, nothing more is said and the
+attach ends as it would have, the window having the line. The longest
+entry is under 40,000 bytes, which one datagram takes. No node's log
+says it, and nothing is tried again.
 
 A program may also write `<id>.parked`, empty, just before it quits to
 park, told its path in `MYCELIUM_PARKED`. Its run is then kept parked

@@ -10,6 +10,9 @@
 //! `EXIT_STATUS`) beside the hold's; elsewhere, or when the journal
 //! won't take it, it is a line on the holder's standard error, which a
 //! node's holder shares with the node, so it lands on the node's log.
+//!
+//! Long because its tests, over half of it, each fill or read a socket
+//! of their own to hold a bound or a wait by.
 
 use std::io;
 use std::os::unix::net::UnixDatagram;
@@ -224,7 +227,10 @@ impl TooOften {
 /// How many characters of a broken attach's session, and of its fault's
 /// words, an entry keeps: one is the command's own word and the other
 /// an error's, neither chosen here, and the journal takes an entry only
-/// as one datagram.
+/// as one datagram. Its realm and host are kept to as many. So the
+/// longest entry is under 40,000 bytes, which a datagram takes: each of
+/// the four is said twice, in its field and in the line, and a
+/// character escapes to nine bytes at the most.
 pub const WORDS_AT_MOST: usize = 512;
 
 /// An attach to a session in a pi host that broke: its join ended in a
@@ -364,12 +370,24 @@ impl SystemJournal {
 
     /// Says an attach to a session in a pi host broke. No holder says
     /// it, so it is no part of [`Journal`], which each holder's
-    /// stand-in would have to learn. Where the journal won't take it,
-    /// as on a machine with none, nothing more is said: the attach's
-    /// own window has the fault's line already, as no end of a held
-    /// program has, so standard error would be told it a second time.
+    /// stand-in would have to learn. Where the journal won't take it
+    /// at once, as on a machine with none or where its socket is
+    /// full, nothing more is said: the attach's own window is told the
+    /// fault as its command ends, as no end of a held program is, so
+    /// standard error would be told it a second time. It is sent
+    /// without waiting, as a holder's entries are not: the fault is
+    /// returned to the window only after this, and a journal that
+    /// reads nothing would else hold the window's line back with it.
     pub fn broke(&self, broke: &Broke) {
-        let _ = self.send(&broke.entry());
+        let _ = self.send_unwaited(&broke.entry());
+    }
+
+    /// Sends `entry` where the journal takes it now, and fails where
+    /// it would have to wait.
+    fn send_unwaited(&self, entry: &str) -> io::Result<()> {
+        let unwaited = UnixDatagram::unbound()?;
+        unwaited.set_nonblocking(true)?;
+        unwaited.send_to(entry.as_bytes(), &self.socket).map(drop)
     }
 
     fn send(&self, entry: &str) -> io::Result<()> {
