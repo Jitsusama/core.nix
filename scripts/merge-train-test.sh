@@ -3535,6 +3535,127 @@ rode goes "main is now ${kept:0:12}" \
   "and lands on the pass it had, its main recorded by the making" \
   land "${kept}"
 
+# The main a tip was made on is read from the tip itself, so a tip
+# this checkout has no record of making is asked of as one it made.
+# The train here is made on a main no train made, which the tip's
+# own merge lies on, and its line is then taken out of the record.
+# Main is set back under it: the landing says so and nothing lands.
+# Until the change after 11 December 2026's fifth a tip with no
+# record was held to main as the landing read it, the push was a
+# plain move forward, and what had been taken out was back in main.
+# Main put forward again, the tip lands with no record still.
+record=$(git rev-parse --path-format=absolute --git-common-dir)
+record+=/merge-trains-on
+lost_main=$(peer_moves)
+git fetch -q origin refs/heads/main
+lost_before=$(git rev-parse "${lost_main}^1")
+lost_head=$(adds_more "${lost_main}" record-lost)
+rode goes "riding ${lost_head:0:12}" \
+  "a train is made whose record will be lost" make "${lost_head}"
+kept=$(made)
+pass "${kept}"
+grep -v "^${kept} " "${record}" > "${record}.kept" || true
+mv "${record}.kept" "${record}"
+git -C "${work}/peer" push -q --force origin "${lost_before}:refs/heads/main"
+rode refuses "was set back" \
+  "a main set back under a tip with no record is not put forward again" \
+  land "${kept}"
+if [[ ${said} != *"nothing landed"* || ${said} == *"main is now"* ]]; then
+  echo "FAIL and the landing of a tip with no record, main set back under" \
+    "it, says nothing landed: ${said}" >&2
+  failed=1
+fi
+if [[ ${said} != *"holds ${lost_main:0:12}, the main"* ]]; then
+  echo "FAIL and it names the main the tip itself says it was made on:" \
+    "${said}" >&2
+  failed=1
+fi
+points refs/heads/main "${lost_before}" \
+  "and main stands where it was set back, the tip's record lost"
+git -C "${work}/peer" push -q --force origin "${lost_main}:refs/heads/main"
+if grep -q "^${kept} " "${record}"; then
+  echo "FAIL the case of a tip with no record kept none of it" >&2
+  failed=1
+fi
+rode goes "main is now ${kept:0:12}" \
+  "a tip with no record lands once main is again the one it was made on" \
+  land "${kept}"
+
+# Nor does a line another hand wrote into the record move the main a
+# tip was made on further than the tip's own merges reach. The line
+# here names the commit main is then set back to, which the tip holds
+# and main's line holds, but which lies under the main the tip was
+# made on. Until the change after 11 December 2026's fifth the record
+# alone was read: main, set back to the very commit it named, read as
+# the main the tip was made on, and the tip landed on it. Main put
+# forward again, the tip lands, held to the main it says itself.
+hand_main=$(peer_moves)
+git fetch -q origin refs/heads/main
+hand_before=$(git rev-parse "${hand_main}^1")
+hand_head=$(adds_more "${hand_main}" record-by-hand)
+rode goes "riding ${hand_head:0:12}" \
+  "a train is made whose record another hand will write" make "${hand_head}"
+kept=$(made)
+pass "${kept}"
+echo "${kept} ${hand_before}" >> "${record}"
+git -C "${work}/peer" push -q --force origin "${hand_before}:refs/heads/main"
+rode refuses "was set back" \
+  "a record naming a commit under the main a tip was made on moves nothing" \
+  land "${kept}"
+if [[ ${said} != *"nothing landed"* || ${said} == *"main is now"* ||
+  ${said} != *"holds ${hand_main:0:12}, the main"* ]]; then
+  echo "FAIL and the landing says nothing landed, naming the main the tip" \
+    "itself says: ${said}" >&2
+  failed=1
+fi
+points refs/heads/main "${hand_before}" \
+  "and main stands where it was set back, whatever the record names"
+git -C "${work}/peer" push -q --force origin "${hand_main}:refs/heads/main"
+rode goes "main is now ${kept:0:12}" \
+  "and the same tip lands once main is again the one it was made on" \
+  land "${kept}"
+
+# A hand merge of main into a branch is no train's merge, though git
+# dates it at one time for its author and its committer and gives it
+# two parents, as the making does each merge of a train: only the
+# making words a merge as naming its rider. So it says nothing of
+# the main it was made on, and its first parent, the branch's own
+# commit, which no main ever held, is not asked of. Main moved past
+# it, it is no train to make again, and nothing is said to have been
+# set back; made on main as it is, it lands, held to main as read.
+by_hand_on=$(git ls-remote origin refs/heads/main | cut -f 1)
+adds_more "${by_hand_on}^1" merged-by-hand > /dev/null
+by_hand_at=$(date +%s)
+GIT_AUTHOR_DATE="${by_hand_at} +0000" GIT_COMMITTER_DATE="${by_hand_at} +0000" \
+  git merge -q --no-ff -m "Merge main by hand" "${by_hand_on}"
+by_hand=$(git rev-parse HEAD)
+pass "${by_hand}"
+by_hand_on=$(peer_moves)
+rode refuses "isn't a train made on a main of main's own line" \
+  "a hand merge of main, which main moved past, is no train to make again" \
+  land "${by_hand}"
+if [[ ${said} == *"set back"* ]]; then
+  echo "FAIL and main isn't said to be set back under a hand merge it" \
+    "moved past: ${said}" >&2
+  failed=1
+fi
+points refs/heads/main "${by_hand_on}" \
+  "and main stands where the peer moved it"
+git fetch -q origin refs/heads/main
+by_hand_at=$(date +%s)
+GIT_AUTHOR_DATE="${by_hand_at} +0000" GIT_COMMITTER_DATE="${by_hand_at} +0000" \
+  git merge -q --no-ff -m "Merge main by hand again" "${by_hand_on}"
+by_hand=$(git rev-parse HEAD)
+pass "${by_hand}"
+rode goes "main is now ${by_hand:0:12}" \
+  "a hand merge of main as it is lands, main never set back under it" \
+  land "${by_hand}"
+if [[ ${said} == *"set back"* ]]; then
+  echo "FAIL and main isn't said to be set back under a hand merge of" \
+    "it: ${said}" >&2
+  failed=1
+fi
+
 # Last, since every train after it would be dated ahead too: a main
 # whose clock is ahead dates the merge made onto it as itself,
 # and git archives each file of a tip dated as the tip is. Laid so,

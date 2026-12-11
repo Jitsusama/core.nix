@@ -220,9 +220,22 @@ Programs run beside the repository rather than built into the command:
   main set back and moved on between the landing's read and the
   making's had the tip's own heads laid onto it and a train of them
   pushed to be built, with no word that main had been set back.
-  A tip the checkout has no record of making is held to main as the
-  landing last read it where the tip holds that, and to nothing where
-  it doesn't, and a main set back before that read is not seen. A
+  The main a tip was made on is read from the tip itself: every
+  merge of a train carries the tip's one time and the making's own
+  words, so the first commit down its first parents that is no such
+  merge lies under them all.
+  The record picks among the merges above it where it names one;
+  where it names none of them, or says nothing, that commit is
+  taken. Until the change after 11 December 2026's fifth the record
+  alone said it: a tip with no record was held to main as the
+  landing read it, so a main set back before that read was not
+  seen, and a line another hand wrote, naming a commit main held
+  longer ago, made a main set back read as sound. Where main's own
+  tip is a train's merge of the tip's very second, a main set back
+  no further than the commit under them all is still not seen
+  unless the record names the main the tip was made on. A hand
+  merge of main into a branch is no train's merge, and is read by
+  the record alone. A
   record whose word for the tip is a tag's id, a name, or anything
   else that is not a commit's own id ends the landing before
   anything is laid or pushed: make the train again, which records

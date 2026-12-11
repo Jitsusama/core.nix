@@ -133,7 +133,7 @@
 # of main was back in it under a line saying main is now the tip. A
 # main that moved on refuses the push as it always did, and the
 # heads are laid again, but not where it no longer holds the main
-# the tip was made on, by that record: it was set back and has moved
+# the tip was made on: it was set back and has moved
 # on since, the heads to lay are every rider from the tip back to
 # main's line, those of each main taken out among them, and land
 # says main was set back and lays nothing. Until the change after
@@ -144,17 +144,39 @@
 # after 11 December 2026's fourth the tip's own heads were laid
 # and a train of them pushed to be built and landed, one cut on
 # what was taken out among them, with no word that main had been
-# set back. A tip this checkout has no record of making is held to
-# main as the landing last read it where the tip holds that, and to
-# nothing where it doesn't; its heads are laid again onto any main
-# that moved, so a main set back before such a landing read it is
-# not seen.
+# set back.
+#
+# The main a tip was made on is read from the tip itself. Every
+# merge of a train is authored and committed at one time, the tip's,
+# has two parents and is worded by the making, naming its rider, so
+# down the tip's first parents the first commit that is no such
+# merge lies under them all, and the main the tip was made on is that
+# commit or one of the merges above it. The record picks among those
+# where it names one. Where it names none of them, or says nothing
+# of the tip, the commit under them all is taken: the oldest the
+# main could be, so a main that was never set back always holds it.
+# Until the change after 11 December 2026's fifth the record alone
+# said it: a tip this checkout had no record of making was held to
+# main as the landing last read it, so a main set back before that
+# read was not seen and the tip put back what was taken out; and a
+# line written into the record by another hand, naming a commit main
+# held longer ago, made a main set back read as sound. Only where
+# main's own tip is itself a train's merge of the tip's very second,
+# as where a clock is ahead, is the commit under them all older than
+# the main the tip was made on: with no record of that main, a main
+# set back no further than that commit is still not seen. A tip
+# that is no such merge says nothing of itself and is read by the
+# record alone. A hand merge of main into a branch is none, though
+# git dates it at one time and gives it two parents: it isn't worded
+# as the making words its own, and where it was read as one, main
+# was said to be set back under it when nothing was.
 #
 # The record's word for a tip is a commit's own id. One that names
-# a commit this checkout lacks, or one the tip doesn't hold, is no
-# record. Any other word, a tag's id or a name or the id of what is
-# no commit, ends the landing before anything is laid or pushed:
-# make the train again, which records its main. On a main that has
+# a commit this checkout lacks, or one that isn't among those the
+# tip itself says, is no record. Any other word, a tag's id or a
+# name or the id of what is no commit, ends the landing before
+# anything is laid or pushed: make the train again, which records
+# its main. On a main that has
 # not moved that is the same tip, and it lands on its pass; on one
 # that has, it is another tip, and its checks are built there. Until
 # the change after 11 December 2026's fourth a tag's id was read as
@@ -558,7 +580,7 @@ recorded() {
 # The record's word for `tip` is a commit's own id, as the making
 # writes it, or the landing ends here with nothing laid or pushed. A
 # word naming a commit this checkout lacks is let by, and is no
-# record, as one the tip doesn't hold is. Any other word, a tag's id
+# record, as one `made_on` doesn't take is. Any other word, a tag's id
 # or a name or the id of what is no commit, says nothing a push can
 # be held to: read as the commit it names, it is leased as one; read
 # as no record, the push is held to whatever main the landing read,
@@ -588,32 +610,77 @@ ends_odd_record() {
   exit 1
 }
 
-# The main this checkout made `tip` on, by its record, where that
-# names a commit the tip holds, and nothing otherwise. The word kept
-# is read as a commit once and said as git names that commit, so
-# each ask made of it after is of the one commit, whatever else a
-# word of that length might name.
-made_on() {
-  local tip=$1 on
-  on=$(recorded "${tip}")
-  on=${on#+}
-  [[ ${on} =~ ^[0-9a-f]{40,64}$ ]] || return 0
-  on=$(git rev-parse --verify -q "${on}^{commit}") || return 0
-  git merge-base --is-ancestor "${on}" "${tip}" 2> /dev/null || return 0
-  echo "${on}"
+# Each commit `tip` may have been made on, by the tip itself, a line
+# each, the nearest first: down its first parents, the commit under
+# each merge that is authored and committed at the tip's one time,
+# as the making dates every merge of a train, has two parents and
+# is worded as the making words it, naming its second parent.
+# The last is the first commit that is no such merge, which lies
+# under them all. Nothing where the tip is no such merge, or where
+# git can't read it.
+laid_on() {
+  local tip=$1 at=$1 dated said words listed under=""
+  local -a parents
+  dated=$(git log -1 --no-show-signature --format=%ct "${tip}" 2> /dev/null) ||
+    return 0
+  while :; do
+    listed=$(git rev-list --parents -n 1 "${at}" 2> /dev/null) || return 0
+    read -ra parents <<< "${listed}"
+    ((${#parents[@]} == 3)) || break
+    said=$(git log -1 --no-show-signature --format='%at %ct %s' "${at}" \
+      2> /dev/null) || return 0
+    words="Merge ${parents[2]:0:12} on the merge train"
+    [[ ${said} == "${dated} ${dated} ${words}" ]] || break
+    at=${parents[1]}
+    under+="${at}"$'\n'
+  done
+  printf '%s' "${under}"
 }
 
-# Main as `now` names it doesn't hold the main this checkout made
-# `tip` on, by its record: it was set back. No head is laid onto it
+# The main `tip` was made on, or nothing where none is known. Where
+# the tip is a train's merge, it is read from the tip itself: the
+# commit this checkout's record names, where that is one the tip
+# may have been made on, and otherwise the commit under all its own
+# merges, whatever the record says or doesn't. So a record another
+# hand wrote moves it no further than the tip's own merges reach,
+# and a tip with no record is still asked of. Where the tip is no
+# such merge, it is the commit the record names where the tip holds
+# that, as it was for every tip until the change after 11 December
+# 2026's fifth. The word kept is read as a commit once and said as
+# git names that commit, so each ask made of it after is of the one
+# commit, whatever else a word of that length might name.
+made_on() {
+  local tip=$1 on may under
+  may=$(laid_on "${tip}")
+  on=$(recorded "${tip}")
+  on=${on#+}
+  [[ ${on} =~ ^[0-9a-f]{40,64}$ ]] || on=""
+  [[ -z ${on} ]] || on=$(git rev-parse --verify -q "${on}^{commit}") || on=""
+  if [[ -z ${may} ]]; then
+    [[ -n ${on} ]] || return 0
+    git merge-base --is-ancestor "${on}" "${tip}" 2> /dev/null || return 0
+    echo "${on}"
+    return 0
+  fi
+  if [[ -n ${on} ]] && grep -qxF "${on}" <<< "${may}"; then
+    echo "${on}"
+    return 0
+  fi
+  under=$(sed -n '$p' <<< "${may}")
+  echo "${under}"
+}
+
+# Main as `now` names it doesn't hold the main `tip` was made on,
+# as `made_on` reads it: it was set back. No head is laid onto it
 # and the landing ends here, saying so, and saying `would`, what
 # laying them would have put back, which differs by where it is
 # asked: at the landing's read the heads to lay are every rider from
 # the tip back to main's line as it is, the rider of each main taken
 # out with the tip's own; at the making's read they are the tip's
 # own alone; and a tip with no rider to lay would have had none
-# laid, so nothing is said there. A tip this checkout has no record
-# of making says nothing of the main it was made on, and goes on as
-# it always did.
+# laid, so nothing is said there. A tip that is no train's merge and
+# has no record says nothing of the main it was made on, and goes on
+# as it always did.
 ends_set_back() {
   local tip=$1 now=$2 would=$3 on moved=" and has moved on since"
   on=$(made_on "${tip}")
@@ -640,10 +707,10 @@ ends_set_back() {
 }
 
 # The main the push of `tip` as main is held to, or nothing where
-# none is known that the tip holds. It is the main this checkout made
-# the tip on, by its record, or main as it was last read here where
-# that has gone on from the one recorded to a commit the tip holds, or
-# where there is no record. Only a commit the tip holds is said: held
+# none is known that the tip holds. It is the main the tip was made
+# on, as `made_on` reads it, or main as it was last read here where
+# that has gone on from that main to a commit the tip holds, or
+# where none is known. Only a commit the tip holds is said: held
 # to any other, the push would set main back to the tip.
 held_to() {
   local tip=$1 seen on
