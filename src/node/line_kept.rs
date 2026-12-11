@@ -67,7 +67,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use super::comes_back::{Kept, Line, flags, hosted};
-use super::{Shared, made_again, moved_on, ran_in, stands, views};
+use super::{Shared, claims, made_again, moved_on, ran_in, stands, views};
 use crate::carry::easing;
 use crate::declared::Kind;
 use crate::hold;
@@ -245,7 +245,9 @@ impl<S: Store> Shared<S> {
     /// old line's session, address, quest and the folder it said it
     /// ran in, the strictest fence either says, the model's words
     /// the hold's command names or else the old line's, and the
-    /// hold of `old` as the one whose line it took over.
+    /// hold of `old` as the one whose line it took over. It keeps
+    /// the starter the old line said, until the book names one of
+    /// this hold.
     fn line_taking(&self, boot: &str, hold: &hold::Held, old: &Line) -> Line {
         let known = [hold::fenced_in(&self.held, &hold.id), old.ran];
         let ran = match self.fences.strictest(&old.session) {
@@ -277,6 +279,7 @@ impl<S: Store> Shared<S> {
             uncut: None,
             treeless,
             took: Some(old.id.clone()),
+            starter: old.starter.clone(),
         }
     }
 
@@ -331,6 +334,8 @@ impl<S: Store> Shared<S> {
             in_it.next().filter(|_| in_it.next().is_none())
         };
         let lying = hold::held(&self.held);
+        // Read once for all the holds, under the book's own lock.
+        let starters = self.starts.starters().but_shared(claims(sessions));
         let mut seated = HashSet::new();
         for hold in &lying {
             let seat = here(hold).or_else(|| self.resumed_alone(hold, &lying, sessions));
@@ -341,7 +346,8 @@ impl<S: Store> Shared<S> {
             if !keeps(hold, seat) {
                 continue;
             }
-            let line = self.line_of(boot, hold, seat, kept.get(&hold.id));
+            let starter = starters.of(&self.machine, &hold.id);
+            let line = self.line_of(boot, hold, seat, kept.get(&hold.id), starter);
             if kept.get(&hold.id) == Some(&line) {
                 continue;
             }
@@ -392,13 +398,18 @@ impl<S: Store> Shared<S> {
     /// The line of `hold`, seen in `boot` with `seat` standing in it,
     /// given the line kept of it `before`, if any: the fence it ran
     /// in never loosens, and the model's words stay as they were,
-    /// while the same session stands there.
+    /// while the same session stands there. Its starter is
+    /// `starter`, the cell the node's book names as starting that
+    /// hold, held to the holds one session claims as a carry's line
+    /// reads it, and where the book names none the one the line
+    /// before said; never what the seat's presence says of itself.
     fn line_of(
         &self,
         boot: &str,
         hold: &hold::Held,
         seat: &Session,
         before: Option<&Line>,
+        starter: Option<&str>,
     ) -> Line {
         let session = easing::id(seat).to_owned();
         let before = before.filter(|line| line.session == session);
@@ -441,6 +452,8 @@ impl<S: Store> Shared<S> {
             uncut: None,
             treeless,
             took: before.and_then(|line| line.took.clone()),
+            starter: (starter.map(str::to_owned))
+                .or_else(|| before.and_then(|line| line.starter.clone())),
         }
     }
 }

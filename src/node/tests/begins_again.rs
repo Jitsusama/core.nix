@@ -619,3 +619,166 @@ async fn a_session_begun_again_has_its_holder_told_the_echo_is_off() {
         given[0]
     );
 }
+
+/// The newest line of the book of starts in `dir`.
+fn booked_last(dir: &Path) -> Value {
+    let book = fs::read_to_string(dir.join("starts.jsonl")).expect("a book");
+    serde_json::from_str(book.lines().last().expect("a line")).expect("the book's line")
+}
+
+// What keeping a starter on a line rests on. A line that names no
+// starter, and holds a word only a later build knows, is read and
+// its session begun, booked as one that left with no starter: so a
+// node of this build reads the line a later one wrote, and a line
+// written before any named a starter begins as it did.
+#[tokio::test]
+async fn a_line_naming_no_starter_with_a_word_of_a_later_build_begins_as_left_with_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let later = json!({"ran": "none", "word_of_a_later_build": {"said": ["anything"]}});
+    left_by_a_boot(&skiff, dir.path(), "o1", ("s-one", "LANE01"), &later);
+    skiff.settle_carries();
+    let (given, _let_go) = begun(dir.path(), 1).await;
+    asked(dir.path(), "o1").await;
+    let held = given_after(&given[0], "--id");
+    let booked = booked_last(dir.path());
+    assert_eq!(
+        (&booked["left_started_by"], &booked["left_with_no_starter"]),
+        (&Value::Null, &json!("s-one")),
+        "its start is booked as its session's that left with no starter: {booked}"
+    );
+    assert_eq!(
+        skiff.starts.starters().of(&skiff.machine, held),
+        None,
+        "so the book names no starter of the hold it runs in again"
+    );
+}
+
+// A starter is the book's word and never a presence's own: the cell
+// a hold's starter is may end it, so a session that could name one
+// by what it says of itself would hand its hold to an accomplice at
+// the next boot. A session here whose presence names a starter, in
+// a hold the book names none of, has a line that names none.
+#[tokio::test]
+async fn a_session_whose_presence_names_a_starter_the_book_does_not_has_a_line_naming_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    comes_back::holds(dir.path(), "p1", &json!({}));
+    let says = json!({"started_by": "WREN01", "startedBy": "WREN01", "startedByAs": "WREN01",
+                      "starter": "WREN01"});
+    comes_back::stands_in(&skiff.store, dir.path(), ("s-p1", "LANE01"), "p1", &says);
+    skiff.read_sessions();
+    skiff.tell_idle();
+    let kept = line(dir.path(), "p1").expect("its line is kept");
+    assert!(kept["starter"].is_null(), "it names no starter: {kept}");
+}
+
+// A line another account could have written is believed in no
+// starter it names: its session, begun strictly as such a line's
+// is, is booked as one that left with none.
+#[tokio::test]
+async fn a_line_another_account_could_write_names_no_starter_of_the_session_begun() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let named = json!({"starter": "OSPREY"});
+    left_by_a_boot(&skiff, dir.path(), "o1", ("s-one", "LANE01"), &named);
+    let open = fs::Permissions::from_mode(0o664);
+    fs::set_permissions(dir.path().join("comes-back").join("o1.json"), open)
+        .expect("opened to a group's writing");
+    skiff.settle_carries();
+    let (given, _let_go) = begun(dir.path(), 1).await;
+    asked(dir.path(), "o1").await;
+    let held = given_after(&given[0], "--id");
+    let booked = booked_last(dir.path());
+    assert_eq!(
+        (&booked["left_started_by"], &booked["left_with_no_starter"]),
+        (&Value::Null, &json!("s-one")),
+        "its start names no starter: {booked}"
+    );
+    assert_eq!(
+        skiff.starts.starters().of(&skiff.machine, held),
+        None,
+        "and the book names none of the hold it runs in again"
+    );
+}
+
+// On 11 December 2026 a session an agent had started was begun
+// again after a boot and its row named no starter: the node booked
+// each such start as a session that left with none, so the cell
+// that started it could no longer end it and was told nothing of
+// its loss. The line keeps the starter the book named, the start
+// is booked as the session coming back with it, as a failed
+// carry's return is, and the line of the hold it runs in again
+// keeps that starter in turn.
+#[tokio::test]
+async fn a_session_begun_again_comes_back_with_the_starter_its_line_keeps() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let started = json!({"ran": "none", "starter": "OSPREY"});
+    left_by_a_boot(&skiff, dir.path(), "o1", ("s-one", "LANE01"), &started);
+    skiff.settle_carries();
+    let (given, _let_go) = begun(dir.path(), 1).await;
+    asked(dir.path(), "o1").await;
+    let held = given_after(&given[0], "--id");
+    let booked = booked_last(dir.path());
+    assert_eq!(
+        (&booked["left_started_by"], &booked["left_with_no_starter"]),
+        (&json!("OSPREY"), &Value::Null),
+        "its start is booked naming the starter its line kept: {booked}"
+    );
+    assert_eq!(
+        skiff.starts.starters().of(&skiff.machine, held),
+        Some("OSPREY"),
+        "so the book names that cell the starter of the hold it runs in again"
+    );
+
+    let none = json!({});
+    comes_back::stands_in(&skiff.store, dir.path(), ("s-one", "LANE01"), held, &none);
+    skiff.read_sessions();
+    skiff.tell_idle();
+    let kept = line(dir.path(), held).expect("the hold it runs in again has a line");
+    assert_eq!(
+        kept["starter"], "OSPREY",
+        "which keeps that starter: {kept}"
+    );
+}
+
+// The line of a hold keeps the cell the node's book names as
+// starting it, read from the book by the hold.
+#[tokio::test]
+async fn a_hold_the_book_names_a_starter_of_keeps_that_cell_on_its_line() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    comes_back::holds(dir.path(), "p1", &json!({}));
+    let at = jiff::Timestamp::now().as_millisecond();
+    let asked = json!({"at": at, "by": {"Agent": "fence"}, "started_by": "OAR001"});
+    let asked: starts::Kept = serde_json::from_value(asked).expect("a start");
+    let admitted = skiff.starts.admit(asked).expect("it may start");
+    let landed = (skiff.machine.clone(), "p1".to_owned());
+    skiff.starts.keep(admitted, Ok(landed), 0);
+    let none = json!({});
+    comes_back::stands_in(&skiff.store, dir.path(), ("s-p1", "LANE01"), "p1", &none);
+    skiff.read_sessions();
+    skiff.tell_idle();
+    let kept = line(dir.path(), "p1").expect("its line is kept");
+    assert_eq!(kept["starter"], "OAR001", "it names the starter: {kept}");
+}
+
+// A line laid as a hold here resumes a session keeps the starter
+// the old line said, so a second boot before that session stands
+// there still brings it back as that cell's.
+#[tokio::test]
+async fn a_line_laid_as_a_hold_resumes_keeps_the_starter_the_old_line_said() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let started = json!({"ran": "none", "starter": "OSPREY"});
+    left_by_a_boot(&skiff, dir.path(), "o1", ("s-one", "LANE01"), &started);
+    let resumes = json!({"command": ["pi", "--session", "s-one"]});
+    comes_back::holds(dir.path(), "n1", &resumes);
+    assert!(
+        looks_and_begins_none(&skiff, dir.path()).await,
+        "no start is asked beside the hold that resumes it"
+    );
+    let kept = line(dir.path(), "n1").expect("the hold that resumes it has a line");
+    assert_eq!(kept["starter"], "OSPREY", "with the old line's: {kept}");
+}

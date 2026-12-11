@@ -190,6 +190,13 @@ pub(super) struct Line {
     /// tells which is the older.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub took: Option<String>,
+    /// The cell this node's book of starts named as starting the
+    /// hold as the line was kept, or the one the line before said
+    /// of the same session: the session is begun again as coming
+    /// back with that starter. It is the book's word and never a
+    /// presence's own, since the starter may end the hold.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub starter: Option<String>,
 }
 
 /// A start the node asked of a line's session after a boot, kept in

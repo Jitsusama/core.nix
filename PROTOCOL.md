@@ -28548,6 +28548,25 @@ saying looser than strict is believed only where no other account
 could have written it or its folder. The other flags a line keeps
 are not laid on the start yet.
 
+A line keeps `"starter"` where this node's book of starts names a
+cell as starting its hold: read from the book by that hold, held
+to the holds one session claims, as a carry's line reads it, and
+never from what a session's presence says of itself. Where the
+book names none of a hold, its line keeps the one it said before
+of the same session, and a line laid as a hold resumes a session
+keeps the old line's. The start that begins the session again is
+booked as its coming back with that starter, as a failed carry's
+return is, so the book names that cell the starter of the hold it
+runs in again: it may end that hold and is told of its loss, as
+before the boot. A `"starter"` is believed only where no other
+account could have written the line or its folder. Else, and
+where the line keeps none, the start is booked as a session that
+left with no starter, as every one was until 11 December 2026.
+The quest its starter worked on and who asked for its cell are
+not kept: a session begun again says neither, as one a failed
+carry brought back says neither. A node of an older build reads
+a line that keeps the word, and begins its session naming none.
+
 Where the folder a session is to be begun in is gone, as one a boot
 empties is, the node makes it again before it asks the start: empty,
 its own account's alone, and only where that is no guess. It is the

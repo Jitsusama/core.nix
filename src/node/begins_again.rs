@@ -621,12 +621,12 @@ impl<S: Store> Shared<S> {
     /// person's start runs in none. A line saying anything looser
     /// than strict is believed only where no other account could
     /// have written it ([`Kept::own`]). The start is booked as the
-    /// node's own bringing back of a session nobody is known to have
-    /// started ([`BroughtBack`]). A folder that is gone is made
+    /// node's own bringing back of the session ([`BroughtBack`]),
+    /// with the starter such a line keeps. A folder that is gone is made
     /// again first where it may be ([`super::made_again`]).
     async fn begin(&self, kept: &Kept, line: &Line, here: &facts::Machine) -> Came {
-        let ran = line.ran.unwrap_or(Kind::Strict);
-        if ran != Kind::Strict && !kept.own(&line.id) {
+        let (ran, own) = (line.ran.unwrap_or(Kind::Strict), kept.own(&line.id));
+        if ran != Kind::Strict && !own {
             return Came::Ended(OPEN.to_owned());
         }
         let (pairs, _) = line.flags.as_chunks::<2>();
@@ -663,7 +663,7 @@ impl<S: Store> Shared<S> {
         asking.brings_back = Some(Arc::new(BroughtBack {
             command: start.command.clone(),
             session: line.session.clone(),
-            starter: None,
+            starter: line.starter.clone().filter(|_| own),
         }));
         let command = start.command.clone();
         asking.tree_kept = tree.map(|tree| {
