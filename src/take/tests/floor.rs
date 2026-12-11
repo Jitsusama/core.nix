@@ -22,6 +22,29 @@ fn running_at(revision: &str) -> Stood {
     tern
 }
 
+/// Takes `take` on `given`'s machine, and says how what it answered
+/// differs from a take that restarts on it, timed as it said it
+/// ended where that is a second from before it was asked to after
+/// it answered. A take says the second it ended in, so one made
+/// here to weigh it by, a moment before it or after, may say
+/// another: weighed whole against one made after, a case failed
+/// where the second turned between the two.
+pub(super) async fn taken_restarting(given: &Given, take: &Take) -> Result<(), String> {
+    let began = Taken::now(take, RESTARTING, None).at;
+    let said = here(given, take).await?;
+    let now = Taken::now(take, RESTARTING, None);
+    let at = (said["at"].as_str()).filter(|at| (began.as_str()..=now.at.as_str()).contains(at));
+    let due = Taken {
+        at: at.map_or_else(|| now.at.clone(), str::to_owned),
+        ..now
+    }
+    .value();
+    if said == due {
+        return Ok(());
+    }
+    Err(format!("it answered {said}, where {due} was due"))
+}
+
 #[tokio::test]
 async fn a_build_older_than_the_one_running_isnt_taken() {
     let tern = running_at("2000\n");
@@ -105,8 +128,8 @@ async fn a_build_as_new_as_the_one_running_or_newer_is_taken() {
         let tern = running_at("2000\n");
         let path = tern.build_at("ccc-newer", true, Some(revision));
         assert_eq!(
-            here(&tern.given, &mycelium_at(&path)).await,
-            Ok(Taken::now(&mycelium_at(&path), RESTARTING, None).value()),
+            taken_restarting(&tern.given, &mycelium_at(&path)).await,
+            Ok(()),
             "{revision:?}"
         );
         assert_eq!(tern.linked(), Some(path), "{revision:?}");

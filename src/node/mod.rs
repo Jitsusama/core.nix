@@ -76007,10 +76007,33 @@ esac
         shared.would_take(&taking).await
     }
 
+    /// Waits until no judgement of `shared`'s sessions begun apart
+    /// still runs. A minute begins one on a thread of its own and
+    /// waits for none ([`Shared::judge_sessions_apart`]), and the node
+    /// makes one at a time, so none on an older reading lands after
+    /// one on a newer. A case that then judges by its own hand
+    /// ([`Shared::read_sessions`]) is beside that: where the one apart
+    /// read the store first and set the sessions last, they stood as
+    /// it read them, short of a session the case started since, and
+    /// the case failed on a busy machine.
+    fn judged_out(shared: &Shared<Memory>) {
+        let ends = std::time::Instant::now() + JUDGED_WITHIN;
+        while shared.judging.asked().running {
+            assert!(
+                std::time::Instant::now() < ends,
+                "never: the judgement begun apart ends"
+            );
+            std::thread::yield_now();
+        }
+    }
+
     /// The cell the carried session `s-harbour` stands as, once a minute
-    /// has passed: the one it left as, its new address, or neither.
+    /// has passed and the judgement it began apart has ended
+    /// ([`judged_out`]): the one it left as, its new address, or
+    /// neither.
     fn stands(shared: &Shared<Memory>) -> &'static str {
         shared.each_minute();
+        judged_out(shared);
         let cells = shared.cell_records();
         if cells.contains_key("cell:HARBOR") {
             "HARBOR"

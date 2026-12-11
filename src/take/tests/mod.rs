@@ -534,8 +534,8 @@ async fn a_build_is_asked_what_it_knows_in_the_nodes_own_realm() {
         "#!/bin/sh\n[ \"$MYCELIUM_REALM\" = work ] || exit 64\necho 'frame Take'\n",
     );
     assert_eq!(
-        here(&tern.given, &mycelium_at(&path)).await,
-        Ok(Taken::now(&mycelium_at(&path), RESTARTING, None).value()),
+        floor::taken_restarting(&tern.given, &mycelium_at(&path)).await,
+        Ok(()),
         "the node names its own realm as it asks, so the build answers and is taken"
     );
     assert_eq!(tern.linked(), Some(path));
