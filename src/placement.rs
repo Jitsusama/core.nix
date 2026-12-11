@@ -1215,7 +1215,9 @@ pub fn decide(work: &Work, machines: &[Machine], loads: &Loads) -> Decision {
 /// after every kit that says nothing of it: whoever builds kits comes
 /// to say it at some change of theirs, and each built after says it.
 /// Two kits that both say nothing are told apart by first heard alone,
-/// as they were.
+/// as they were, and so are two that say the same second: nothing
+/// bounds what a kit says behind, so a builder laying one count in
+/// every kit would otherwise tell none of them apart.
 #[derive(Debug, Default)]
 pub struct Kits {
     file: Option<std::path::PathBuf>,
@@ -1318,7 +1320,7 @@ impl Kits {
         match &machine.kit {
             Some(kit) if kit.refused.is_some() => Newness::Refused,
             Some(kit) => match kit.made.filter(|made| (1..=soonest).contains(made)) {
-                Some(made) => Newness::Made(made),
+                Some(made) => Newness::Made(made, self.heard.get(&kit.path).copied()),
                 None => self
                     .heard
                     .get(&kit.path)
@@ -1358,13 +1360,14 @@ impl Unkept {
 
 /// How new a machine's kit is, least first: refused, never heard, then
 /// heard, first heard latest last, then one that says when it was made,
-/// made latest last.
+/// made latest last, and of those made the same second one never
+/// heard, then first heard latest last.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Newness {
     Refused,
     Unheard,
     Heard(jiff::Timestamp),
-    Made(i64),
+    Made(i64, Option<jiff::Timestamp>),
 }
 
 /// How far past now, in seconds, a kit may say it was made and be

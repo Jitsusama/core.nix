@@ -12910,9 +12910,10 @@ why, with `path` the folder as it was given and `tools` empty, so a
 node too old to read why still finds no tool there. It carries `made`
 where the kit says when it was made: the first line of the file `made`
 at its root, digits alone counting the seconds since 1970 began and
-more than none, as whoever built the kit laid it there; no more than
-its first 64 bytes are read, and a kit with no such file or line
-carries none. A `made` heard that is no such count reads as none. It is absent where
+more than none, as whoever built the kit laid it there; a first line
+longer than 64 bytes says nothing, so no more than 65 bytes are read,
+and a kit with no such file or line carries none. A `made` heard that
+is no such count reads as none. It is absent where
 the node is given no kit or is too old to say, and absent reads as
 unknown. Both the node a machine dialled and the links it keeps say it.
 
@@ -14209,7 +14210,9 @@ regret. A node older than the key only weighs it, so it orders only
 work placed by a node that reads it. Within a
 tier, the most
 preferences met goes first; then, for work that weighs kits, the
-machine whose kit says it was made (`made`) latest, as the newest;
+machine whose kit says it was made (`made`) latest, as the newest,
+and of kits that say the same second the one this node first heard
+latest;
 after each of those, the one whose kit path this node first heard
 latest, among kits that say nothing of when they were made;
 one naming no kit after every one that does and a refused kit last;
@@ -14238,8 +14241,12 @@ when it was made. A kit that says it is weighed by that and by no
 hearing, and as newer than every kit that doesn't, since kits come to
 say it at some change of their builder's. A `made` more than a day
 past now is read as none: believed, a clock wrong where the kit was
-built would rank it the newest until that date came. A replay weighs
-whether a kit is refused and when it says it was made. Of
+built would rank it the newest until that date came. Nothing bounds
+it behind, so kits that say the same second, as a builder laying one
+count in each would have them, are told apart by first heard as kits
+that say nothing are. A replay weighs
+whether a kit is refused and when it says it was made, and no
+hearing, so kits made the same second tie in it. Of
 the first and each as good but
 for headroom within 0.05 of it (`NEAR_BEST`), one is chosen at random,
 so asks alike spread rather than herd. Where the first and each within
