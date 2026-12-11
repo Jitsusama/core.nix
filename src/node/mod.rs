@@ -7913,6 +7913,27 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Steers for Shared<S> {
     }
 }
 
+/// The sessions among `all` that `name` names, in any case: each listed
+/// by it as its address, and only where none is, each that says it as
+/// another address it goes by ([`Session::goes_by`]). A session says its
+/// own address, the end of its id, from its first word to its last,
+/// while the one it is listed by follows the quest it is on; so a name
+/// told of it before it took a quest, as a sprout's last line tells one,
+/// still finds it. The listed address comes first, so whatever a name
+/// found before this still finds, though another session comes to say
+/// that name too.
+fn sessions_going_by<'a>(all: &'a [Session], name: &str) -> Vec<&'a Session> {
+    let listed: Vec<&Session> = all
+        .iter()
+        .filter(|one| one.address.eq_ignore_ascii_case(name))
+        .collect();
+    if listed.is_empty() {
+        all.iter().filter(|one| one.goes_by(name)).collect()
+    } else {
+        listed
+    }
+}
+
 /// The one machine a steer for `address` goes to, of those it runs on
 /// (`running`, each once), `sessions` being every session going by it:
 /// the only one; or `only`, where what is said was meant for that machine
@@ -16445,7 +16466,13 @@ impl<S: Store> Shared<S> {
 
     /// Puts what the person says into the inbox of the session going by
     /// `address`, on the one machine it runs on: here, or through the link
-    /// reaching that machine. A parked session counts as running there,
+    /// reaching that machine. The session is one listed by `address`,
+    /// or where none is, one that says it as another address it goes
+    /// by ([`sessions_going_by`]); the inbox is that address's either way, which
+    /// its session reads as it reads each address it says. A carry is
+    /// told only by the address its session is listed by, as carries
+    /// are kept and told together by that one. A parked session counts
+    /// as running there,
     /// since it reads its inbox as it wakes, and the person's words are
     /// left for it before the node there wakes it. A talk's file is opened here first,
     /// so the replies carried back land where the person's launcher reads
@@ -16645,13 +16672,27 @@ impl<S: Store> Shared<S> {
         // then once, to say where it runs; the wake reads its own look,
         // after the inbox and the carry are written ([`Self::steer_here`]).
         let looked = std::cell::OnceCell::new();
-        let sessions: Vec<Session> = self
-            .lock()
-            .state
-            .sessions()
+        let all = self.lock().state.sessions();
+        let sessions: Vec<Session> = sessions_going_by(&all, &address)
             .into_iter()
-            .filter(|session| session.address.eq_ignore_ascii_case(&address))
+            .cloned()
             .collect();
+        // What refusing gives: a carry is kept, and told together with
+        // others, by the address its session is listed by, so one kept
+        // under another would be found by no carry told with it. It was
+        // refused before too, as a name none went by.
+        let carries = steer.body.get("act").and_then(serde_json::Value::as_str) == Some("carry");
+        if carries
+            && let Some(one) = sessions
+                .iter()
+                .find(|one| !one.address.eq_ignore_ascii_case(&address))
+        {
+            return Err(format!(
+                "{address} is another address of the session listed as {listed}, and a carry \
+                 is told by the address its session is listed by: tell {listed}",
+                listed = one.address
+            ));
+        }
         let mut running: Vec<String> = sessions
             .iter()
             .filter(|session| {
@@ -22818,14 +22859,24 @@ impl<S: Store> Shared<S> {
         })
     }
 
-    /// The one session `named` names, by its id or address, to fork
-    /// here: refused where it runs only on another machine, whose node
-    /// holds its log, where none goes by it, and where several here do.
+    /// The one session `named` names, by its id or the address it is
+    /// listed by, and where neither names one, by any other address it
+    /// says it goes by ([`sessions_going_by`]), to fork here: refused where it
+    /// runs only on another machine, whose node holds its log, where
+    /// none goes by it, and where several here do.
     fn forked_from(&self, named: &str) -> Result<Session, String> {
         let all = self.lock().state.sessions();
-        let (here, elsewhere): (Vec<&Session>, Vec<&Session>) = all
+        let listed: Vec<&Session> = all
             .iter()
             .filter(|one| one.id == named || one.address.eq_ignore_ascii_case(named))
+            .collect();
+        let found = if listed.is_empty() {
+            sessions_going_by(&all, named)
+        } else {
+            listed
+        };
+        let (here, elsewhere): (Vec<&Session>, Vec<&Session>) = found
+            .into_iter()
             .partition(|one| one.machine == self.machine);
         let shown = named.escape_debug();
         match (here.as_slice(), elsewhere.first()) {

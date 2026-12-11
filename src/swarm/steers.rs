@@ -82,7 +82,11 @@ fn paused(session: &Value) -> bool {
 /// goes by its lead's. A team is keyed by what its members say
 /// orchestrates them, so a peer could otherwise key one by a working
 /// session's address, lead it, and take the words meant for that
-/// session. One whose address is `asked` in its own case comes first.
+/// session. One whose address is `asked` in its own case comes first;
+/// and where no living session is listed by `asked`, the one that says
+/// it as another address it goes by ([`said_as`]), as each says its own
+/// address, the end of its id, for its whole life while the one it is
+/// listed by follows its quest. Two that say it are neither.
 fn session_by_address<'a>(swarm: &'a Swarm, asked: &str) -> Option<&'a Value> {
     let leads = |team: &Value, session: &Value| {
         team["lead"]
@@ -104,12 +108,27 @@ fn session_by_address<'a>(swarm: &'a Swarm, asked: &str) -> Option<&'a Value> {
                     .is_some_and(|address| address.eq_ignore_ascii_case(asked))
             })
         })
+        .or_else(|| {
+            let mut saying = living().filter(|session| said_as(session, asked).is_some());
+            saying.next().filter(|_| saying.next().is_none())
+        })
         .filter(|session| {
             !swarm
                 .teams
                 .iter()
                 .any(|team| address(team).eq_ignore_ascii_case(asked) && leads(team, session))
         })
+}
+
+/// The address `session` says it goes by that is `asked`, in any case,
+/// as its presence spells it.
+fn said_as<'a>(session: &'a Value, asked: &str) -> Option<&'a str> {
+    session["presence"]["addresses"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .find(|address| address.eq_ignore_ascii_case(asked))
 }
 
 /// The teams whose titles hold `asked`, else the living sessions whose
@@ -316,6 +335,20 @@ fn team_within<'a>(swarm: &'a Swarm, at: &str) -> Option<&'a str> {
         .and_then(|team| team["within"].as_str())
 }
 
+/// The session told as [`aimed`] tells it, but by the address `asked`
+/// where that is one it says it goes by and not the one it is listed
+/// by: what is said then lies in the inbox that session alone reads,
+/// not in the one every session of its quest does.
+fn aimed_as(session: &Value, asked: &str, steer: &Value) -> Aimed {
+    let mut aimed = aimed(session, steer);
+    if !aimed.address.eq_ignore_ascii_case(asked)
+        && let Some(said) = said_as(session, asked)
+    {
+        said.clone_into(&mut aimed.address);
+    }
+    aimed
+}
+
 /// The session told, with what it's told.
 fn aimed(session: &Value, steer: &Value) -> Aimed {
     Aimed {
@@ -347,7 +380,9 @@ pub fn aim(swarm: &Swarm, act: Act, asked: &str) -> Result<Aim, String> {
         Act::Resume => paused(session),
     };
     let (team, sessions) = match named(swarm, asked)? {
-        Named::Session(session) if changes(session) => (None, vec![aimed(session, &steer)]),
+        Named::Session(session) if changes(session) => {
+            (None, vec![aimed_as(session, asked, &steer)])
+        }
         Named::Session(session) => {
             let name = unmarked(title(session));
             return Err(match act {
