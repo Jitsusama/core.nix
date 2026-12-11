@@ -369,4 +369,31 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn a_link_is_new_where_its_number_is_not_the_last_read() {
+        let mut last = None;
+        assert!(!relinked(&mut last, None), "no link yet is no new link");
+        assert_eq!(last, None);
+        assert!(relinked(&mut last, Some(7)), "the first link is new");
+        assert!(!relinked(&mut last, Some(7)), "the same link is not new");
+        assert!(!relinked(&mut last, None), "a link gone is no new link");
+        assert_eq!(last, Some(7), "the link gone is kept as the last");
+        assert!(!relinked(&mut last, Some(7)), "that link back is not new");
+        assert!(relinked(&mut last, Some(9)), "another number is a new link");
+        assert_eq!(last, Some(9));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_take_is_heard_till_its_teller_is_gone_and_then_never() {
+        let (tell, hear) = tokio::sync::watch::channel(0_u64);
+        let mut links = Some(hear);
+        tell.send(1).expect("a teller with a hearer sends");
+        assert!(!taken(&mut links).await, "a take moved, the teller here");
+        drop(tell);
+        assert!(taken(&mut links).await, "the teller gone is said once");
+        let mut none: Option<tokio::sync::watch::Receiver<u64>> = None;
+        let never = tokio::time::timeout(Duration::from_secs(3600), taken(&mut none));
+        assert!(never.await.is_err(), "nothing heard is never said");
+    }
 }
