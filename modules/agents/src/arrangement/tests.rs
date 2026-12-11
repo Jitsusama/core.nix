@@ -160,23 +160,29 @@ fn this_boots_places_join_those_kept_and_the_boot_before_stays() {
     let kept = Arrangement::of(&json!({"v": 1,
             "boots": {"this": {"s-ended": {"column": 4}}, "last": {"s-old": {"column": 1}},
                       "older": {"s-older": {"column": 2}}},
-            "others": {"last": [{"app": "slack"}]}}));
+            "others": {"last": [{"app": "slack"}]},
+            "portals": {"this": [{"cell": "SHUT01"}], "last": [{"cell": "OUTRCH"}],
+                        "older": [{"cell": "OLDER1"}]}}));
     let now = Map::from_iter([("s-new".to_owned(), json!({"column": 3}))]);
-    let after = kept.kept(
-        "this",
-        "last",
-        now,
-        vec![json!({"app": "chrome"})],
-        &Windowless::default(),
-        0,
-    );
+    let after = kept
+        .kept(
+            "this",
+            "last",
+            now,
+            vec![json!({"app": "chrome"})],
+            &Windowless::default(),
+            0,
+        )
+        .with_portals(&kept, "this", "last", vec![json!({"cell": "XY9H5C"})]);
     assert_eq!(
         after.said(),
         json!({"v": 1,
                 "boots": {"this": {"s-ended": {"column": 4}, "s-new": {"column": 3}},
                           "last": {"s-old": {"column": 1}}},
-                "others": {"this": [{"app": "chrome"}], "last": [{"app": "slack"}]}}),
-        "one ended keeps its place, the boot being restored stays, an older one goes"
+                "others": {"this": [{"app": "chrome"}], "last": [{"app": "slack"}]},
+                "portals": {"this": [{"cell": "XY9H5C"}], "last": [{"cell": "OUTRCH"}]}}),
+        "one ended keeps its place, the boot being restored stays, an older one goes; this \
+         boot's portals are those open now, one shut kept no longer, and the boot before's stay"
     );
     assert_eq!(
         after.arranged("last"),

@@ -570,6 +570,9 @@ fn started(words: Words, paths: &Paths, starts: Keeping) -> Inputs {
         read: Reading::read(&paths.landed).unwrap_or_else(|| Reading::from_shell(&paths.shells)),
         arrangement: Arrangement::read(&paths.arrangement)
             .unwrap_or_else(|| Arrangement::from_shell(&paths.shells)),
+        portals_open: std::env::var_os("XDG_RUNTIME_DIR")
+            .map(|runtime| std::path::Path::new(&runtime).join(agents::portals::FOLDER))
+            .unwrap_or_default(),
         kept_places: KeptPlaces::read(&paths.kept_places)
             .unwrap_or_else(|| KeptPlaces::from_shell(&paths.shells)),
         fed_back: feedback::kept(&paths.landed.with_file_name(FEEDBACK)),

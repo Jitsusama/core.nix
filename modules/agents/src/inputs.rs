@@ -34,6 +34,7 @@ use crate::kept_places::KeptPlaces;
 use crate::landed::{self, Reading};
 use crate::network_drawer;
 use crate::networks;
+use crate::portals;
 use crate::receipts;
 use crate::recent;
 use crate::reopen::{self, Kept};
@@ -220,6 +221,9 @@ pub struct Inputs {
     pub screens: Held,
     /// Where each session's window sat, as kept.
     pub arrangement: Arrangement,
+    /// The folder each portal that runs says so in (portals.rs), read as the
+    /// places are kept; empty where the daemon was started with none.
+    pub portals_open: std::path::PathBuf,
     /// The last write of `arrangement` that failed, while it holds more
     /// than its file does, so the next keep writes it though nothing
     /// moved, the file isn't read back over it, and the journal hears
@@ -458,6 +462,8 @@ impl Inputs {
             &unwindowed,
             at,
         );
+        let portals = portals::placed(&desk, &portals::open(&self.portals_open));
+        let kept = kept.with_portals(&self.arrangement, &self.boot, self.restoring(), portals);
         if kept != self.arrangement || self.unwritten.is_some() {
             self.write_places(kept, path, at);
         }
@@ -1924,6 +1930,48 @@ mod tests {
         assert_eq!(
             inputs.arrangement.others["this-one"], slack,
             "the other windows' places aren't wiped by a desktop said empty"
+        );
+        // Only this case's own folder, which the next run makes afresh.
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_portal_open_is_kept_with_the_places_by_the_cell_its_file_says() {
+        let mut inputs = inputs();
+        inputs.boot = "this-one".into();
+        let folder =
+            std::env::temp_dir().join(format!("agents-inputs-portal-{}", std::process::id()));
+        // Only this case's own folder, left by a run that failed.
+        let _ = std::fs::remove_dir_all(&folder);
+        let open = folder.join("open");
+        std::fs::create_dir_all(&open).expect("a folder");
+        // Named by a process that lives, this one, as a portal names its file by its own.
+        std::fs::write(open.join(std::process::id().to_string()), "50 OUTRCH\n")
+            .expect("a portal's file");
+        inputs.portals_open = open;
+        inputs.workspaces.took(&json!({"records": [
+            {"key": "workspace:1", "id": 1, "idx": 2, "output": "eDP-1"}
+        ]}));
+        inputs.windows.took(&json!({"records": [
+            {"key": "window:5", "id": 5, "pid": 50, "app_id": "kitty", "opened": "kitty",
+             "workspace": 1, "column": 3, "down": 1, "floating": false}
+        ]}));
+        let path = folder.join("arrangement.json");
+        inputs.keep_places(&path);
+        let written: Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).expect("the file written"))
+                .expect("the file reads");
+        let kept = &written["portals"]["this-one"];
+        assert_eq!(
+            (
+                &kept[0]["cell"],
+                &kept[0]["workspace"],
+                &kept[0]["column"],
+                kept[1].is_null()
+            ),
+            (&json!("OUTRCH"), &json!(2), &json!(3), true),
+            "the terminal its file names is kept as the portal on its cell, where it sits: \
+             {written}"
         );
         // Only this case's own folder, which the next run makes afresh.
         let _ = std::fs::remove_dir_all(&folder);
