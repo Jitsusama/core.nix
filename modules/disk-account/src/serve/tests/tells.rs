@@ -72,6 +72,7 @@ fn account() -> Value {
             "past_each_day_since": null, "oldest_day_kept": "2026-12-01",
             "later": "/hidden/budget",
         }],
+        "holders_measured_at": 70.0,
         "later": {"path": "/hidden/later"},
     })
 }
@@ -131,6 +132,7 @@ fn tells() -> Value {
             "past_each_day_since": null, "oldest_day_kept": "2026-12-01",
         }],
         "budgets_unread": false,
+        "holders_measured_at": 70.0,
     })
 }
 

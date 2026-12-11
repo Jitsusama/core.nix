@@ -3,6 +3,8 @@
 {
   account,
   bareNixos,
+  evaluates,
+  failure,
   holds,
   lib,
   onLinux,
@@ -39,6 +41,26 @@
         && timer.timerConfig.OnActiveSec == "10s"
         && waits plain
       );
+
+  # The splash's fonts folder on the disk is the initrd's own, which a
+  # machine with the splash turned off doesn't have: it is given none, where
+  # asking for it stopped the evaluation on a name that says nothing of the
+  # splash. So such a machine is evaluated whole here.
+  a-machine-without-the-splash-keeps-no-fonts-for-it =
+    let
+      name = "a-machine-without-the-splash-keeps-no-fonts-for-it";
+      machine = bareNixos [
+        self.nixosModules.graphical
+        {
+          jitsusama.login.account = "someone";
+          boot.plymouth.enable = lib.mkForce false;
+        }
+      ];
+    in
+    if machine.config.environment.etc ? "plymouth/fonts" then
+      failure name "A machine with the splash turned off is still given the splash's folder of fonts."
+    else
+      evaluates name machine;
 
   # niri holds its first frame for the wallpaper, keeping on the screen what
   # the splash left, for no longer than its patch says
@@ -293,24 +315,6 @@
       [ "$found" = ${lib.escapeShellArg family} ]
       touch $out
     '';
-
-  # The splash's fonts folder on the disk is the initrd's own, which a
-  # machine with the splash turned off doesn't have: it is given none, where
-  # asking for it would stop the evaluation on a name that says nothing of
-  # the splash.
-  a-machine-without-the-splash-keeps-no-fonts-for-it =
-    let
-      machine = bareNixos [
-        self.nixosModules.graphical
-        {
-          jitsusama.login.account = "someone";
-          boot.plymouth.enable = lib.mkForce false;
-        }
-      ];
-    in
-    holds "a-machine-without-the-splash-keeps-no-fonts-for-it"
-      "A machine with the splash turned off is still given the splash's folder of fonts."
-      (!(machine.config.environment.etc ? "plymouth/fonts"));
 
   # clippy finds nothing in what tells Plymouth of a slow boot or
   # shutdown, its tests included.

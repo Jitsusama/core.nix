@@ -169,16 +169,17 @@ pub struct LastWalk {
 
 impl LastWalk {
     /// Whether its size still stands at `now`, in wall seconds: it read
-    /// `COSTLY` or more, gave a whole size, and is under `RESTS` old. A
+    /// `COSTLY` or more, gave a whole size, and is under `within`
+    /// seconds old, `RESTS` at the most. A
     /// walk whose reads can't be told never rests, as on a Mac, nor one
     /// kept from ahead of now, the clock set back since. A clock set
     /// back by less than the walk's age lengthens the rest by as much:
     /// nothing kept across boots tells time that only goes on.
     #[must_use]
-    pub fn rests(&self, now: f64) -> bool {
+    pub fn rests(&self, now: f64, within: f64) -> bool {
         let whole = !matches!(self.unkept, Some(Unkept::Missed | Unkept::Failed));
         let costly = self.read.is_some_and(|read| read >= COSTLY);
-        whole && costly && (0.0..RESTS).contains(&(now - self.at))
+        whole && costly && (0.0..within.min(RESTS)).contains(&(now - self.at))
     }
 
     /// Whether the folder now at its place, of the device and inode
@@ -357,7 +358,7 @@ mod tests {
         COSTLY, LastWalk, SAID, SLOW, Unkept, costliest, keeps, left_short, short, unopened,
     };
     use crate::anchor::{Counted, Dir};
-    use crate::holders::{Asking, Clears, Kind, Owner, Place, Sized, measure};
+    use crate::holders::{Asking, Clears, Kind, Owner, Place, RESTS, Sized, measure};
     use crate::subvolume::Stamp;
     use std::ffi::OsStr;
     use std::io::{Error, ErrorKind};
@@ -552,7 +553,7 @@ mod tests {
             size: &size,
             read: &|| None,
             cleared: &Clears::new(),
-            rest: true,
+            rest: Some(RESTS),
         };
         let mut kept = Sized::default();
         let measured = measure(vec![place.clone()], &mut kept, &asking)

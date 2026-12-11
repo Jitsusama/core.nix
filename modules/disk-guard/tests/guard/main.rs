@@ -51,6 +51,8 @@ mod garbage_delete;
 mod generations;
 mod git;
 mod holders;
+#[cfg(target_os = "linux")]
+mod holders_by_night;
 mod holders_clears;
 mod holders_rest;
 mod holders_short;
@@ -150,10 +152,14 @@ mod writers;
 mod written;
 
 /// A config whose passes never rest, so a scenario never waits out a
-/// commit. How a pass rests is `pace.rs`'s to show, on a clock of its own.
+/// commit, and whose measure of what holds the disks begins at any hour,
+/// so none waits for the night of whoever runs it. How a pass rests is
+/// `pace.rs`'s to show, on a clock of its own, and which hour a measure
+/// waits for is `holders_by_night.rs`'s, on hours it sets itself.
 #[cfg(target_os = "linux")]
 fn unpaced(mut config: disk_guard::config::Config) -> disk_guard::config::Config {
     config.pacing.rest = disk_guard::units::Span(std::time::Duration::ZERO);
+    config.holders.hours = None;
     config
 }
 

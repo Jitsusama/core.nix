@@ -173,6 +173,7 @@ pub(super) const ACCOUNT: Told = Fields(&[
     ("store", STORE),
     ("budgets", Each(&BUDGET)),
     ("budgets_unread", Whether),
+    ("holders_measured_at", Figure),
 ]);
 
 /// What a record tells of `answer`, told as `how` says. What the answer

@@ -318,7 +318,7 @@ fn no_place_rests_at_a_measure_that_may_rest_none() {
     let mut kept = Sized::default();
     let first = disk.measure(&config, &mut kept, THEN);
     grow(&root, "trees/fix-1/more", 256);
-    disk.rest = false;
+    disk.rest = None;
     let nearly_full = disk.measure(&config, &mut kept, THEN + HOUR);
     assert_eq!(
         nearly_full.rested.len(),
@@ -330,7 +330,7 @@ fn no_place_rests_at_a_measure_that_may_rest_none() {
         "the costly place wasn't walked: {nearly_full:?}"
     );
     // What that walk cost is kept, so the place rests again once it may.
-    disk.rest = true;
+    disk.rest = Some(RESTS);
     let roomy = disk.measure(&config, &mut kept, THEN + 2.0 * HOUR);
     assert_eq!(
         roomy.rested.get(&root.join("trees/fix-1")),
