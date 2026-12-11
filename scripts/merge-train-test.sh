@@ -3376,6 +3376,152 @@ fi
 points refs/heads/main "${gone_on}" \
   "and main stands where it moved on to, what was taken out still out"
 
+# A main set back past a commit that is no train's merge leaves the
+# tip no rider to lay: nothing could be laid onto it at all. The
+# landing says main was set back, and not that riders laid again
+# would put back what was taken out, which it said there until the
+# change after 11 December 2026's fourth.
+git fetch -q origin refs/heads/main
+bare_main=$(git ls-remote origin refs/heads/main | cut -f 1)
+bare_before=$(git rev-parse "${bare_main}^1")
+bare_head=$(adds_more "${bare_main}" set-back-bare)
+rode goes "riding ${bare_head:0:12}" \
+  "a train is made on a main no train made, which will be set back" \
+  make "${bare_head}"
+kept=$(made)
+pass "${kept}"
+git -C "${work}/peer" fetch -q origin refs/heads/main
+git -C "${work}/peer" push -q --force origin "${bare_before}:refs/heads/main"
+bare_on=$(peer_moves)
+trains_before=$(git ls-remote origin 'refs/heads/train/*' | sort)
+rode refuses "was set back" \
+  "a main set back past a commit no train made is said as set back" \
+  land "${kept}"
+if [[ ${said} != *"nothing landed"* || ${said} == *"Laid again"* ||
+  ${said} == *"isn't a train made"* ]]; then
+  echo "FAIL and where the tip has no rider to lay it says nothing landed," \
+    "and nothing of riders laid again: ${said}" >&2
+  failed=1
+fi
+trains_after=$(git ls-remote origin 'refs/heads/train/*' | sort)
+if [[ ${trains_after} != "${trains_before}" ]]; then
+  echo "FAIL and it pushes no train there: the remote's trains were" \
+    "${trains_before//$'\n'/ }, and are ${trains_after//$'\n'/ }" >&2
+  failed=1
+fi
+points refs/heads/main "${bare_on}" \
+  "and main stands where it moved on to past the commit no train made"
+
+# Nor is a head laid where main is set back and moves on between the
+# landing's read of it and the making's own. At the landing's read
+# main had only moved on, so the heads to lay are the tip's own; the
+# making fetches main again before it lays them, and by then main no
+# longer holds the main the tip was made on. The head here was cut on
+# that main and holds it, so laid it would carry it back in. The
+# making asks of the main it read, lays nothing and pushes no train.
+# Until the change after 11 December 2026's fourth only the landing's
+# read was asked: the head was laid and a train of it pushed, to be
+# built and landed, with no word that main had been set back.
+git fetch -q origin refs/heads/main
+window_main=$(git ls-remote origin refs/heads/main | cut -f 1)
+window_before=$(git rev-parse "${window_main}^1")
+window_head=$(adds_more "${window_main}" set-back-between)
+rode goes "riding ${window_head:0:12}" \
+  "a train is made on a main that will be set back as its landing runs" \
+  make "${window_head}"
+kept=$(made)
+pass "${kept}"
+peer_moves > /dev/null
+between=$(git -C "${work}/peer" commit-tree "${window_before}^{tree}" \
+  -p "${window_before}" -m "moved on past a main set back")
+mkdir "${work}/set-back-between"
+printf '#!%s\n' "${BASH}" > "${work}/set-back-between/git"
+cat >> "${work}/set-back-between/git" << BETWEEN
+if [[ \$1 == fetch && " \$* " == *" --no-tags "* ]]; then
+  echo fetched >> "${work}/set-back-between/fetches"
+  if [[ \$(wc -l < "${work}/set-back-between/fetches") -eq 2 ]]; then
+    "${real_git}" -C "${work}/peer" push -q --force origin \\
+      "${between}:refs/heads/main"
+  fi
+fi
+exec "${real_git}" "\$@"
+BETWEEN
+chmod +x "${work}/set-back-between/git"
+trains_before=$(git ls-remote origin 'refs/heads/train/*' | sort)
+PATH="${work}/set-back-between:${PATH}" rode refuses "was set back" \
+  "a main set back and moved on as a landing ran has no head laid onto it" \
+  land "${kept}"
+if [[ ${said} != *"nothing landed"* || ${said} == *"main is now"* ]]; then
+  echo "FAIL and the landing a main was set back under as it ran says" \
+    "nothing landed: ${said}" >&2
+  failed=1
+fi
+fetches=$(wc -l < "${work}/set-back-between/fetches")
+if ((fetches < 2)); then
+  echo "FAIL the case of a main set back as a landing ran set main back:" \
+    "the landing read main fewer than twice" >&2
+  failed=1
+fi
+trains_after=$(git ls-remote origin 'refs/heads/train/*' | sort)
+if [[ ${trains_after} != "${trains_before}" ]]; then
+  echo "FAIL and it pushes no train of a head laid onto such a main: the" \
+    "remote's trains were ${trains_before//$'\n'/ }, and are" \
+    "${trains_after//$'\n'/ }" >&2
+  failed=1
+fi
+points refs/heads/main "${between}" \
+  "and main stands where it was set back and moved on to as the landing ran"
+git fetch -q origin refs/heads/main
+
+# The record's word for a tip is a commit's own id, as the making
+# writes it. A word that is anything else, here a tag's id that names
+# the very main the tip was made on, says nothing the push can be
+# held to: read as the commit it names it would be leased as one, and
+# read as no record the push would be held to whatever main the
+# landing read, a main set back among them. The landing ends at its
+# start, nothing laid or pushed, and the train made again records its
+# main and lands. Until the change after 11 December 2026's fourth
+# such a word was read as the commit it names, and landed.
+odd_main=$(git ls-remote origin refs/heads/main | cut -f 1)
+odd_head=$(adds_more "${odd_main}" odd-record)
+rode goes "riding ${odd_head:0:12}" \
+  "a train is made whose record will read a tag's id" make "${odd_head}"
+kept=$(made)
+pass "${kept}"
+odd_word=$(printf 'object %s\ntype commit\ntag odd\ntagger A <a@b.invalid> 0 +0000\n\nodd\n' \
+  "${odd_main}" | git hash-object -t tag -w --stdin)
+odd_names=$(git rev-parse --verify -q "${odd_word}^{commit}") || odd_names=""
+if [[ ${odd_names} != "${odd_main}" ]]; then
+  echo "FAIL the case of a record reading a tag's id made a tag naming" \
+    "the main the tip was made on: ${odd_word}" >&2
+  failed=1
+fi
+echo "${kept} ${odd_word}" >> \
+  "$(git rev-parse --path-format=absolute --git-common-dir)/merge-trains-on"
+trains_before=$(git ls-remote origin 'refs/heads/train/*' | sort)
+rode refuses "reads ${odd_word}, which isn't a commit's own id" \
+  "a record whose word for a tip is a tag's id ends the tip's landing" \
+  land "${kept}"
+if [[ ${said} != *"nothing landed"* || ${said} == *"main is now"* ]]; then
+  echo "FAIL and the landing a record's word ends says nothing landed:" \
+    "${said}" >&2
+  failed=1
+fi
+trains_after=$(git ls-remote origin 'refs/heads/train/*' | sort)
+if [[ ${trains_after} != "${trains_before}" ]]; then
+  echo "FAIL and it pushes no train: the remote's trains were" \
+    "${trains_before//$'\n'/ }, and are ${trains_after//$'\n'/ }" >&2
+  failed=1
+fi
+points refs/heads/main "${odd_main}" \
+  "and main stands where it was, the record's word a tag's id"
+rode goes "riding ${odd_head:0:12}" \
+  "the train whose record read a tag's id is made again" make "${odd_head}"
+again=$(made)
+pass "${again}"
+rode goes "main is now ${again:0:12}" \
+  "and lands, its main recorded by the making" land "${again}"
+
 # Last, since every train after it would be dated ahead too: a main
 # whose clock is ahead dates the merge made onto it as itself,
 # and git archives each file of a tip dated as the tip is. Laid so,
