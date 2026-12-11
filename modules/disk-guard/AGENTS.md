@@ -1776,11 +1776,17 @@ or launchd, and [`home.nix`][2] the account's.
   the memory keeps that it was asked for, saved as the clear's pass
   ends and before the ask's file is let go, so a guard started again
   before the measure begins is asked still, a step that stopped
-  between the two leaving one of them. One asked for while a measure
-  reads is owed one more as that measure ends whole, since it may have
-  sized the folder before the clear took from it, and a disk first
-  pressed while one reads is owed one still, from then. What is owed
-  is saved the step it changes. On disks that owe no measure the ask
+  between the two leaving one of them; where that save is refused the
+  file goes all the same, and the step's end tries again. One asked
+  for while a measure reads is owed one more as that measure ends
+  whole, since it may have sized the folder before the clear took from
+  it, and a disk that fills as one reads, having been healthy at a
+  step since it began, is owed one more too, from then. What is owed
+  is kept the step it changes, as are that a measure began, that its
+  thread failed and that the guard said one waits: the memory alone,
+  unflushed, so a guard stopped later in the step loses none of it,
+  and flushed with the rest at the step's end. On disks that owe no
+  measure the ask
   ends: kept, it began one by day at the step a disk next filled, days
   on. A guard starting lets go of a measure owed since before the last
   whole one began, which a guard from before this was kept carries

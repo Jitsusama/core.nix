@@ -58,7 +58,7 @@ impl Owed {
     /// days on.
     pub fn notes(&mut self, pressed: bool, now: f64) -> bool {
         match (pressed, self.since) {
-            (true, None) => return self.presses(now),
+            (true, None) => self.since = Some(now),
             // Kept from ahead of now, the clock set back since, it
             // would wait for the clock to pass it before it aged, and
             // be said as owed from a time yet to come, whatever the
@@ -68,16 +68,6 @@ impl Owed {
             _ => return false,
         }
         true
-    }
-
-    /// Notes that a disk is pressed at `now`, in wall seconds, and
-    /// says whether that changed what is kept: a measure is owed from
-    /// now where none was. It is all a step notes while a measure
-    /// reads, where a clear's ask stands whatever the disks are.
-    pub fn presses(&mut self, now: f64) -> bool {
-        let first = self.since.is_none();
-        self.since.get_or_insert(now);
-        first
     }
 
     /// Notes that a measure begins at `now`, in wall seconds: the one
@@ -92,21 +82,19 @@ impl Owed {
         self.failed = Some(now);
     }
 
-    /// Notes that the measure begun at `began` ended whole at `now`,
-    /// both in wall seconds: none is owed until a disk is next
-    /// pressed, with two exceptions. A clear asked for one while it
-    /// read: that one is owed from now, and begins in the same step,
-    /// since the measure that ended was handed the clears as they
-    /// stood when it began, and may have sized the folder before the
-    /// clear took from it. And a disk first pressed while it read is
-    /// owed one still, from then: each place it walked before the
-    /// press was sized before what filled the disk.
-    pub fn ends(&mut self, began: f64, now: f64) {
-        self.since = match self.since {
-            _ if self.asked => Some(now),
-            Some(since) if since > began => Some(since),
-            _ => None,
-        };
+    /// Notes that a measure ended whole at `now`, in wall seconds:
+    /// none is owed until a disk is next pressed, with two exceptions.
+    /// A clear asked for one while it read: that one is owed from
+    /// now, and begins in the same step, since the measure that ended
+    /// was handed the clears as they stood when it began, and may
+    /// have sized the folder before the clear took from it. And a
+    /// disk that filled as it read, `pressed` when it first was after
+    /// a step that found none so: one is owed still, from then, each
+    /// place walked before it sized before what filled the disk. A
+    /// disk pressed from before it began and ever since is owed
+    /// nothing by this, and one more by the step after.
+    pub fn ends(&mut self, now: f64, pressed: Option<f64>) {
+        self.since = if self.asked { Some(now) } else { pressed };
         (self.began, self.failed) = (None, None);
     }
 
@@ -161,7 +149,7 @@ mod tests {
             "one begun, and not ended, is owed no more, or isn't kept as begun"
         );
         owed.fails(460.0);
-        owed.ends(450.0, 500.0);
+        owed.ends(500.0, None);
         assert!(owed.is_nothing(), "one ended whole is owed still");
     }
 
@@ -175,7 +163,7 @@ mod tests {
         owed.notes(true, 200.0);
         owed.begins(300.0);
         owed.asked = true;
-        owed.ends(300.0, 500.0);
+        owed.ends(500.0, None);
         assert_eq!(
             (owed.since, owed.asked),
             (Some(500.0), true),
@@ -186,50 +174,49 @@ mod tests {
             "the ask ended on disks healthy by the step after"
         );
         owed.begins(510.0);
-        owed.ends(510.0, 900.0);
+        owed.ends(900.0, None);
         assert!(
             owed.is_nothing(),
             "the measure the clear asked for owes another"
         );
     }
 
-    // A step taken while a measure read noted nothing, and the
-    // measure's end let go of what was owed: a disk that filled and
-    // was cleared back to healthy inside a measure's run, half an hour
-    // of one, owed nothing, each place walked before the press sized
-    // before it.
+    // A measure's end let go of what was owed whatever the disks did
+    // as it read: a disk that filled and was cleared back to healthy
+    // inside a measure's run, half an hour of one, owed nothing, each
+    // place walked before it filled sized before what filled it.
     #[test]
-    fn a_disk_first_pressed_while_a_measure_reads_is_owed_one_as_it_ends_whole() {
-        // One a clear asked for, on disks that owed nothing.
-        let mut owed = Owed::default();
+    fn a_disk_that_filled_as_a_measure_read_is_owed_one_from_then_as_it_ends_whole() {
+        let mut owed = Owed {
+            since: Some(200.0),
+            ..Owed::default()
+        };
         owed.begins(300.0);
-        assert!(
-            owed.presses(400.0) && !owed.presses(450.0),
-            "a first press changes nothing, or a second does"
-        );
-        owed.ends(300.0, 500.0);
+        owed.ends(500.0, Some(400.0));
         assert_eq!(
-            owed.since,
-            Some(400.0),
-            "the measure that ended whole took with it a press made while it read"
+            (owed.since, owed.began),
+            (Some(400.0), None),
+            "the measure that ended whole took with it the disk that filled as it read"
         );
-        // Pressed before it began, the measure pays what is owed.
+        // None filling as the next reads, it pays what is owed.
         owed.begins(600.0);
-        owed.presses(700.0);
-        owed.ends(600.0, 800.0);
+        owed.ends(800.0, None);
         assert!(
             owed.is_nothing(),
-            "a press from before a measure outlives it"
+            "what was owed from before a measure outlives it"
         );
-        // A clear's ask made while one reads stands on healthy disks,
-        // which `notes` would end.
+        // A clear asked for as it read is owed one from its end, the
+        // later of the two.
         let mut asked = Owed {
+            since: Some(200.0),
             asked: true,
             ..Owed::default()
         };
-        assert!(
-            !asked.presses(100.0) || asked.asked,
-            "a press ended a clear's ask"
+        asked.ends(500.0, Some(400.0));
+        assert_eq!(
+            (asked.since, asked.asked),
+            (Some(500.0), true),
+            "a disk that filled as a measure read ended a clear's ask, or dated what it owes"
         );
     }
 

@@ -382,6 +382,24 @@ impl Guard {
         }
     }
 
+    /// Keeps the memory alone, unflushed, telling of a refusal as
+    /// `saved_or_told` does, and leaves the flushed save of everything
+    /// to the step's end: for what a guard stopped later in the step
+    /// must not lose, kept without waiting behind the writes of
+    /// whatever is filling the disk.
+    pub(super) fn kept_or_told(&mut self) {
+        let save = state::save_unflushed::<Memory>;
+        let kept = save_memory(&self.memory_path, &self.memory, &mut self.damaged, save);
+        self.saved_at = None;
+        if let Err(error) = kept {
+            let said = format!("saving its memory: {error}");
+            if self.save_refused.as_ref() != Some(&said) {
+                say!("disk-guard: {said}");
+            }
+            self.save_refused = Some(said);
+        }
+    }
+
     /// Saves the memory, what uses each source and the answers, and the
     /// marks' targets when they moved, noting when; a refusal says which.
     fn save_all(&mut self, wall: f64) -> io::Result<()> {

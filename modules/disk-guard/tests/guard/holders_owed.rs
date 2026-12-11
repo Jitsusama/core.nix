@@ -24,14 +24,14 @@ use std::thread::JoinHandle;
 
 /// A guard of `home` whose disks are healthy and within any budget,
 /// which measures what holds them within `hours` alone.
-fn healthy(home: &Home, hours: Hours) -> Guard {
+pub(crate) fn healthy(home: &Home, hours: Hours) -> Guard {
     let mut config = crate::unpaced(home.config("0%", "0%"));
     config.holders.hours = Some(hours);
     Guard::new(config, &home.places()).unwrap()
 }
 
 /// Since when the guard of `home` keeps a measure as owed, if it does.
-fn owed_since(home: &Home) -> Option<f64> {
+pub(crate) fn owed_since(home: &Home) -> Option<f64> {
     home.memory()["holders_owed"]["since"].as_f64()
 }
 
@@ -67,7 +67,7 @@ fn a_disk_pressed_by_day_and_healthy_by_its_hours_is_measured_in_them_once() {
         "its status doesn't say since when the measure is owed"
     );
     // The account's glance takes the one figure from the memory the
-    // guard itself saved, whatever else a guard keeps there.
+    // guard itself saved.
     let env = Env {
         state: home.root.join("state"),
         ..Machine::new().env
@@ -184,11 +184,55 @@ fn a_clears_ask_outlasts_a_guard_ended_before_the_measure_begins() {
 }
 
 /// What a case hands a guard to start a measure's thread with.
-type Starter =
+pub(crate) type Starter =
     Arc<dyn Fn(Box<dyn FnOnce() + Send>) -> std::io::Result<JoinHandle<()>> + Send + Sync>;
 
 /// A day, in seconds.
-const DAY: f64 = 2.0 * HALF;
+pub(crate) const DAY: f64 = 2.0 * HALF;
+
+/// A starter whose threads wait for the case's word before they read,
+/// which dropping the sender it comes with gives: one begun after the
+/// word reads at once.
+pub(crate) fn held() -> (Starter, std::sync::mpsc::Sender<()>) {
+    let (release, held) = std::sync::mpsc::channel::<()>();
+    let held = Arc::new(std::sync::Mutex::new(held));
+    let starts: Starter = Arc::new(move |job| {
+        let held = Arc::clone(&held);
+        std::thread::Builder::new().spawn(move || {
+            // Ended, with the sender gone, is the word too.
+            held.lock().unwrap().recv().unwrap_or_default();
+            job();
+        })
+    });
+    (starts, release)
+}
+
+/// Steps `guard` once at `wall` with the asks' folder at `mode`, and
+/// holds that the step failed: unreadable, where it takes its asks,
+/// after its disks are read; unwritable, where it lets an ask's file
+/// go. Either is before the step's end, where it saves, as a guard
+/// stopped mid-step is, which no case can stage. Root reads and
+/// removes from a folder whatever its mode.
+#[track_caller]
+pub(crate) fn failing_at(home: &Home, guard: &mut Guard, wall: f64, mode: u32) {
+    use std::os::unix::fs::PermissionsExt;
+    // SAFETY: geteuid only reads the process's own credentials.
+    let as_root = unsafe { libc::geteuid() } == 0;
+    assert!(
+        !as_root,
+        "root reads and removes from a folder whatever its mode, so this runs only as \
+         another account"
+    );
+    let asks = home.root.join("state").join(disk_guard::clears::DIR);
+    fs::create_dir_all(&asks).unwrap();
+    fs::set_permissions(&asks, fs::Permissions::from_mode(mode)).unwrap();
+    let stepped = step_at(guard, wall);
+    fs::set_permissions(&asks, fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(
+        stepped.is_err(),
+        "a step whose asks can't be taken ended well"
+    );
+}
 
 /// A starter whose thread drops the job unrun, as one that failed
 /// before it kept anything: with no step after the one that began the
@@ -202,7 +246,7 @@ fn unrun() -> Starter {
 
 /// A starter that refuses a thread, as at a limit on tasks, until the
 /// flag it comes with is lowered, and how many times it was tried.
-fn refusing() -> (Starter, Arc<AtomicBool>, Arc<AtomicUsize>) {
+pub(crate) fn refusing() -> (Starter, Arc<AtomicBool>, Arc<AtomicUsize>) {
     let (refused, tries) = (
         Arc::new(AtomicBool::new(true)),
         Arc::new(AtomicUsize::new(0)),
@@ -219,7 +263,7 @@ fn refusing() -> (Starter, Arc<AtomicBool>, Arc<AtomicUsize>) {
 }
 
 /// The one step of `guard` at the wall time `wall`.
-fn step_at(guard: &mut Guard, wall: f64) -> std::io::Result<()> {
+pub(crate) fn step_at(guard: &mut Guard, wall: f64) -> std::io::Result<()> {
     let tick = Tick {
         wall,
         ..tick_at(60.0)
@@ -347,16 +391,7 @@ fn a_clear_asked_for_while_a_measure_reads_is_measured_once_that_one_ends_whole(
     let heard = hearing(&mut guard);
     // The first measure's thread waits for the case's word before it
     // reads; one begun after the word is given reads at once.
-    let (release, held) = std::sync::mpsc::channel::<()>();
-    let held = Arc::new(std::sync::Mutex::new(held));
-    let starts: Starter = Arc::new(move |job| {
-        let held = Arc::clone(&held);
-        std::thread::Builder::new().spawn(move || {
-            // Ended, with the sender gone, is the word too.
-            held.lock().unwrap().recv().unwrap_or_default();
-            job();
-        })
-    });
+    let (starts, release) = held();
     guard.measure_started_by(starts);
     let step = |guard: &mut Guard, after: f64| {
         let tick = Tick {
@@ -632,10 +667,13 @@ fn a_measure_owed_since_before_the_last_whole_one_is_let_go_as_a_guard_starts() 
     until(&mut guard, NIGHT, &|| !walks(&home, "holders").is_empty());
     drop(guard);
     // As the older guard left it: what the day owed, untouched.
-    let mut memory = home.memory();
-    memory["holders_owed"] = serde_json::json!({ "since": day, "asked": true });
-    let kept = home.root.join("state").join(disk_guard::state::MEMORY);
-    fs::write(kept, memory.to_string()).unwrap();
+    let carried = || {
+        let mut memory = home.memory();
+        memory["holders_owed"] = serde_json::json!({ "since": day, "asked": true });
+        let kept = home.root.join("state").join(disk_guard::state::MEMORY);
+        fs::write(kept, memory.to_string()).unwrap();
+    };
+    carried();
     let mut again = healthy(&home, night);
     let heard = hearing(&mut again);
     let late = day + 2.0 * DAY + 60.0;
@@ -651,26 +689,39 @@ fn a_measure_owed_since_before_the_last_whole_one_is_let_go_as_a_guard_starts() 
         "a guard started on a memory that owes a measure from before the last whole one \
          says it is owed, or measured by day for it"
     );
+    // The ask as old stands: on a disk pressed at the first step it
+    // measures once, by day, and warns of nothing.
+    drop(again);
+    carried();
+    let mut pressed = keeping(&home, night);
+    let heard = hearing(&mut pressed);
+    stepped(&mut pressed, late + 600.0);
+    let begins = format!(
+        "begins at {}, a clear having been asked for",
+        stamp(late + 600.0)
+    );
+    heard_first(&heard, &[&begins]);
+    let warned = |line: &String| line.contains("has been owed");
+    assert!(
+        !heard.lock().unwrap().iter().any(warned),
+        "a guard that let go of a stale measure warned of it: {:?}",
+        heard.lock().unwrap()
+    );
 }
 
-// A clear's ask is kept in the memory before its file is let go, not
-// at the step's end: a step that ended between the two, as at a stop,
-// left neither to say a clear was asked for.
+// A clear's ask is kept in the memory as its file is let go, not at
+// the step's end: a step that ended there, as at a stop, left neither
+// to say a clear was asked for. Its file can't be taken back here, so
+// the step fails as it lets go of it, after the clear and before its
+// own end: that holds the ask as kept by then, and can't tell a save
+// made just before the file goes from one made just after.
 #[test]
-fn a_clears_ask_is_kept_before_its_file_is_let_go() {
-    use std::os::unix::fs::PermissionsExt;
+fn a_clears_ask_is_kept_though_its_step_fails_as_its_file_is_let_go() {
     let home = Home::new();
     let [_, day] = halves();
     let mut guard = keeping(&home, day);
     clear_asked(&home, NIGHT);
-    // Its file can't be taken back, so the step fails there, after
-    // the clear and before its own end. Root removes from a folder
-    // whatever its mode: as root the step ends well, and this fails.
-    let asks = home.root.join("state").join(disk_guard::clears::DIR);
-    fs::set_permissions(&asks, fs::Permissions::from_mode(0o555)).unwrap();
-    let stepped = step_at(&mut guard, NIGHT);
-    fs::set_permissions(&asks, fs::Permissions::from_mode(0o755)).unwrap();
-    assert!(stepped.is_err(), "a clear whose ask stayed didn't fail");
+    failing_at(&home, &mut guard, NIGHT, 0o555);
     assert_eq!(
         home.memory()["holders_owed"]["asked"].as_bool(),
         Some(true),

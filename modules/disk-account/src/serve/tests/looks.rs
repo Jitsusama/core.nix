@@ -239,28 +239,6 @@ fn a_whole_read_stands_until_a_file_or_a_tenth_of_a_gib_moves() {
         "a read stood though a tenth of a GiB moved on a disk or in swap, or a disk \
          began or stopped answering"
     );
-    let owing = |then: Option<f64>, now: Option<f64>| {
-        let then = Glance {
-            owed: then.map(f64::to_bits),
-            ..read.clone()
-        };
-        then.moved_to(&Glance {
-            owed: now.map(f64::to_bits),
-            ..read.clone()
-        })
-    };
-    assert_eq!(
-        [
-            owing(None, None),
-            owing(Some(150.5), Some(150.5)),
-            owing(None, Some(150.5)),
-            owing(Some(150.5), None),
-            owing(Some(150.5), Some(300.25)),
-        ],
-        [false, false, true, true, true],
-        "a read stood though a measure came to be owed, ended, or is owed since another \
-         time, or was made again with the same one owed"
-    );
     let marked = |files: Vec<Option<Mark>>| {
         read.moved_to(&Glance {
             files,
@@ -295,6 +273,40 @@ fn a_whole_read_stands_until_a_file_or_a_tenth_of_a_gib_moves() {
         [false, true, false],
         "a disk that says what it holds, and gave the last whole read no account, \
          isn't the one read again"
+    );
+}
+
+// Since when a guard owes a measure is said beside the disks, so a
+// read stands only while that figure does: one that came to be owed,
+// ended, or is owed since another time reads again.
+#[test]
+fn a_whole_read_is_made_again_as_the_time_a_measure_is_owed_since_moves() {
+    let read = Glance {
+        used: vec![Some(50 * MOVED), None],
+        swapped: 5 * MOVED,
+        ..Glance::default()
+    };
+    let owing = |then: Option<f64>, now: Option<f64>| {
+        let then = Glance {
+            owed: then.map(f64::to_bits),
+            ..read.clone()
+        };
+        then.moved_to(&Glance {
+            owed: now.map(f64::to_bits),
+            ..read.clone()
+        })
+    };
+    assert_eq!(
+        [
+            owing(None, None),
+            owing(Some(150.5), Some(150.5)),
+            owing(None, Some(150.5)),
+            owing(Some(150.5), None),
+            owing(Some(150.5), Some(300.25)),
+        ],
+        [false, false, true, true, true],
+        "a read stood though a measure came to be owed, ended, or is owed since another \
+         time, or was made again with the same one owed"
     );
 }
 

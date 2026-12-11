@@ -105,7 +105,10 @@ impl Guard {
             // a writers' hold or one under way keeping it, is asked for
             // it still. Saved at the step's end, as a pass is, a stop
             // later in the step left neither the file nor the memory
-            // to say a clear was asked for.
+            // to say a clear was asked for. Where the save is refused,
+            // as on a disk too full to write on, the file goes all the
+            // same and the step's end tries the save again: kept, the
+            // clear would run again at every step until one landed.
             self.memory.holders_owed.asked = true;
             self.saved_or_told(tick.wall);
             // Ended whatever the pass did, since one that failed would
