@@ -32,5 +32,12 @@
   under its id that carries the same words, how the copier ended saying whether the
   whole, the carried words or nothing opens and why, he being told a file isn't here yet
   only where none was found, and a drawer showing how its words begin, six lines and 480
-  letters at most
+  letters at most; and a look a session's presence says stands, with no want raised, as a
+  seat started again says it, is read as a look's file is, with its choices, its showing's
+  count and what happened, his choice steered to that session by the look's own id, a page
+  or a pull request on the web opened here and anything else leading to its session, one
+  out of a look's shape or of a session with no address read as none, sixteen of a presence
+  at most and one for an id, one the looks folder holds being the folder's alone and one
+  its session raised as its want that want's row, and only one offering no choice and
+  taking no words settled or cleared by word that he saw it
 ''
