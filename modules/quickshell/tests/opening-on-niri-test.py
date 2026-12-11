@@ -884,6 +884,11 @@ def test_help_on_a_viewers_line_opens_shortcuts_with_its_sources_following(shell
     closes. The line closes it before a command of its runs, so Shortcuts opens afresh; were
     it stepped into under the line instead, it would stand with nothing following, its rows
     as old as the last time the card was up.
+
+    Every source follows it, not Shortcuts' alone: a place opened whole has its own source
+    follow as it's entered, whatever the closing did, while the rest follow only if the
+    closing let them. Windows and Applications stand for the rest, as the two that made the
+    most rows under his lines.
     """
     viewers_line_made(shell, lambda: None)
     shell.send_chars("help")
@@ -894,6 +899,8 @@ def test_help_on_a_viewers_line_opens_shortcuts_with_its_sources_following(shell
     following = json.loads(shell.as_account(shell.ipc("following")))
     assert following, "Shortcuts opened from a viewer's line with no source following it"
     assert "shortcuts" in following, f"Shortcuts' own source doesn't follow it: {following}"
+    rest = {"windows", "applications"} - set(following)
+    assert not rest, f"the line's closing left sources following no later opening: {sorted(rest)}"
 
 
 # What a Go To to a session not held says here: this check runs no node, so no session is
