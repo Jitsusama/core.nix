@@ -1,6 +1,6 @@
 /* The head every live page opens with, the same parts in the same order, so
    the seven pages read as one family (language.md, Space and Layout and
-   Words): one quiet "?" in its corner, which opens the page's list of keys
+   Words): one quiet "?" in the page's corner, which opens its list of keys
    and the switch that list holds, then an eyebrow saying what this is and
    whose, the title, a lede saying what stands now and the standing line.
    It drew a line of keycaps with the switch under it until Joel found they
@@ -16,7 +16,6 @@
    sheet changes nothing on a page until it moves its markup into one. */
 
 .page-head {
-  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -129,24 +128,29 @@
 }
 
 /* The one thing the head shows of the page's keys: a "?" a target's size,
-   muted and with no box round it, in the head's corner, where it takes no
-   room from the title and scrolls away with it. It opens the list of keys
-   by the browser's own command, so it works where no script runs, and it
-   is a finger's way to the switch. */
+   muted and with no box round it, where it takes no room from the title
+   and scrolls away with it. It stands in the page's top corner and not
+   the head's, so nothing between it and the page may be positioned: four
+   of the seven heads sit under a mark or a drawing, or in a column
+   narrower than the page, and a "?" in such a head's corner floated in
+   the middle of the page. Its mark is set on the strip's own line (the
+   strip's padding, then its line height), so it reads as that line's end.
+   It opens the list of keys by the browser's own command, so it works
+   where no script runs, and it is a finger's way to the switch. */
 .page-head > .help {
   position: absolute;
   inset-block-start: 0;
-  inset-inline-end: 0;
+  inset-inline-end: calc(var(--inset) / 3);
   display: grid;
-  place-items: center;
+  place-items: start center;
   inline-size: var(--target);
   block-size: var(--target);
-  padding: 0;
+  padding: var(--tie) 0 0;
   border: 0;
   border-radius: var(--radius);
   background: none;
   color: var(--muted);
-  font: var(--label-weight) var(--step-small) / 1 var(--label-face);
+  font: var(--label-weight) var(--step-small) / 1.5 var(--label-face);
   cursor: pointer;
 }
 

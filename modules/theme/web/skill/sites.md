@@ -218,8 +218,9 @@ come in this order, each said once:
 </header>
 ```
 
-- **The "?"** is the first thing in the head and drawn in its corner by
-  `head.css`, a target's size and muted. It opens the page's list of keys,
+- **The "?"** is the first thing in the head and drawn in the page's top
+  corner by `head.css`, on the strip's line, a target's size and muted,
+  in the same place on every page. It opens the page's list of keys,
   `<dialog class="keypanel" id="keys">`, by the browser's own command, and
   that list holds the switch under its keys, in a `<div class="look">`
   after an `<h3>Look</h3>`, and a Close. No keycap and no switch stands in

@@ -239,6 +239,11 @@ def row(page: Page, key: str) -> Locator:
     return page.locator(f'#list .row[data-key="{key}"]')
 
 
+def listed(page: Page, key: str) -> Locator:
+    """Find the one key named `key` the list of keys offers to a tap: the map's own are words."""
+    return page.locator("#keys").get_by_role("button", name=key, exact=True)
+
+
 def grove_written_now(repos_daemon: StandIn, at: str | None = None) -> None:
     """Write the grove tree now, or `at`, as a cell at work does, so the drawer shows it open."""
     written = now() if at is None else at
@@ -303,21 +308,20 @@ def test_a_key_tapped_in_the_list_of_keys_does_what_pressing_it_does(code_page: 
     shown = head.locator("kbd, .switch")
     expect(shown, "the head still shows a key or the switch").to_have_count(0)
     control, keys = head.locator("button.help"), code_page.locator("#keys")
-    named = keys.locator("dt")
     control.click()
     expect(keys, "the head's \"?\" didn't show the keys").to_be_visible()
     expect(keys.locator(".switch"), "the list of keys doesn't hold the switch").to_be_visible()
-    named.get_by_text("j", exact=True).click()
+    listed(code_page, "j").click()
     expect(keys, "a tapped j left the list of keys open over the step").to_be_hidden()
     expect(chosen, "a tapped j didn't step to the next row").not_to_have_attribute(
         "data-key", first or ""
     )
     expect(code_page.locator("#list"), "the list didn't take the keys back").to_be_focused()
     control.click()
-    named.get_by_text("k", exact=True).click()
+    listed(code_page, "k").click()
     expect(chosen, "a tapped k didn't step back").to_have_attribute("data-key", first or "")
     control.click()
-    named.get_by_text("l", exact=True).click()
+    listed(code_page, "l").click()
     expect(chosen, "a tapped l didn't walk the grove").not_to_have_attribute(
         "data-key", first or ""
     )
@@ -335,17 +339,17 @@ def test_return_on_a_key_in_the_list_of_keys_presses_only_that_key(
     grove_written_now(repos_daemon)
     trees = code_page.locator("#open .tree")
     expect(trees.first, "core's drawer drew no tree to step into").to_be_visible(timeout=PACE_MS)
-    control, named = code_page.locator(".page-head button.help"), code_page.locator("#keys dt")
+    control = code_page.locator(".page-head button.help")
     stepped_in = code_page.locator('#open .tree[aria-current="true"]')
     control.click()
-    named.get_by_text("k", exact=True).focus()
+    listed(code_page, "k").focus()
     code_page.keyboard.press("Enter")
     expect(row(code_page, core), "Return on k moved off core").to_have_attribute(
         "aria-selected", "true"
     )
     expect(stepped_in, "Return on k stepped in too").to_have_count(0)
     control.click()
-    named.get_by_text("Return", exact=True).focus()
+    listed(code_page, "Return").focus()
     code_page.keyboard.press("Enter")
     expect(stepped_in, "Return on the list's Return didn't step in").to_have_count(1)
     expect(stepped_in, "the tree stepped into lost the keys to the list").to_be_focused()
@@ -553,7 +557,7 @@ def test_ages_move_on_while_nothing_is_written(
         # age in place: a redraw would focus a new element, the same tree drawn again.
         stepped_in = page.locator('#open .tree[aria-current="true"]')
         page.locator(".page-head button.help").click()
-        page.locator("#keys dt").get_by_text("Return", exact=True).focus()
+        listed(page, "Return").focus()
         page.keyboard.press("Enter")
         expect(stepped_in, "Return didn't step into the tree").to_be_focused()
         # A draw still owed when the tree is marked lands in the fast-forward and draws the tree
@@ -729,6 +733,10 @@ def test_tab_reaches_the_keys_in_the_list_of_keys_once(code_page: Page) -> None:
     code_page.locator(".page-head button.help").click()
     keys = code_page.locator("#keys dt [role=button]")
     expect(keys, "the list's keys weren't made pressable").to_have_count(12)
+    on_map = code_page.locator("#keys dl.on-map kbd")
+    expect(on_map, "the list no longer names the map's own keys").to_have_count(3)
+    told = code_page.locator("#keys dl.on-map [role=button]")
+    expect(told, "a key that acts only on the map was offered to a tap").to_have_count(0)
     # The repositories' cursor stands on its first row, so a key that let End through to them
     # would move it.
     rows = code_page.locator("#list .row")

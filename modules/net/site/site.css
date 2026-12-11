@@ -46,13 +46,13 @@ body {
 
 /* The kit's head (head.css), laid as one bar over the map rather than its
    column, so the map keeps the screen: the eyebrow over the title on the
-   left, the lede over the standing line beside them, and the "?" at the
-   far edge. Where the bar is too narrow, its parts stack again, the "?"
-   staying in the corner the kit gives it. */
+   left and the lede over the standing line beside them. Where the bar is
+   too narrow, its parts stack again. The "?" stays in the page's corner,
+   where the kit puts it on every page. */
 :root .head .page-head {
   display: grid;
   flex: 1;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 0 var(--groups);
   margin: 0;
@@ -74,13 +74,6 @@ body {
 
 .page-head .standing {
   grid-area: 2 / 2;
-}
-
-@media (min-width: 48.01rem) {
-  .page-head > .help {
-    position: static;
-    grid-area: 1 / 3 / 3;
-  }
 }
 
 @media (max-width: 48rem) {

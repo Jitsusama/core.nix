@@ -12,6 +12,9 @@ as web/), the home's strip styles from STRIP and the skill from
 WEB_SKILL, as the check running the test sets them. Each page also keeps to
 a budget (Budget, Opened.keeps_to), so the cost Joel asked to be cut on 17
 November can't creep back unseen.
+
+Long because a tab's checks read what the same tab asked for, logged and
+unfolded, so the tab, what serves it and what it is held to stay together.
 """
 
 import json
@@ -148,6 +151,23 @@ requestAnimationFrame(seeing);"""
 # help.js presses the head's "?" and closes the list it opens, and first.js reads the
 # first screen at the window the tab was opened at.
 PAGE_CHECKS = ["gate.js", "help.js", "first.js", "layout.js", "svgtext.js"]
+# Where the head's "?" stands with the page at its top: said empty when it is in the page's
+# top corner, at the top edge and a target's width or less from the far one, and otherwise
+# said where it is. A head under a mark or in a narrow column once kept it in its own corner,
+# which on four of the seven pages was the middle of the page.
+HELP_CORNER = """() => {
+  window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  const help = document.querySelector(".page-head > .help");
+  if (help === null) {
+    return "the head holds no ?";
+  }
+  const box = help.getBoundingClientRect();
+  const wide = document.documentElement.clientWidth;
+  const [down, short] = [Math.round(box.top), Math.round(wide - box.right)];
+  return down === 0 && short >= 0 && short <= 44
+    ? ""
+    : `the ? is ${down} px down and ${short} px short of the far edge of a ${wide} px page`;
+}"""
 # What each first visit cost in this run, said in its summary whether it passed or
 # not (pytest_terminal_summary), since a passing assert says nothing. Each line
 # names the test it came from, since two tests of one page visit the same path.
@@ -656,9 +676,14 @@ class Opened:
         return any(words in line and at >= since for words, since in self.expected)
 
     def passes_the_skills_checks(self) -> None:
-        """Hold the page to the web-design skill's checks, each finding nothing."""
+        """Hold the page to the web-design skill's checks, each finding nothing.
+
+        The head's "?" is held to the page's top corner first, the same place on every page.
+        """
         skill = Path(os.environ["WEB_SKILL"])
         self.unfolded = True
+        astray = self.page.evaluate(HELP_CORNER)
+        assert astray == "", f"{astray} at {self.size} in the {self.look} look"
         for check in PAGE_CHECKS:
             found = self.page.evaluate((skill / check).read_text())
             assert found == [], f"{check} at {self.size} in the {self.look} look found {found}"

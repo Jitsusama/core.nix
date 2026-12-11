@@ -46,7 +46,7 @@ body {
 }
 
 /* ---- The head: the kit's (head.css), its lede the one sentence of how
-   things stand, its standing line under it and its "?" in its corner, so
+   things stand, its standing line under it and its "?" in the page's corner, so
    the map keeps the screen. The page's own ground, never a bar. */
 .head {
   display: flex;

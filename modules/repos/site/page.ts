@@ -109,14 +109,15 @@ function roving(keys: readonly HTMLElement[]): void {
 
 /**
  * Makes the keys `help`, the list of keys, names press as `taps` name them, the list closing
- * first, with one stop for Tab among them.
+ * first, with one stop for Tab among them. The map's own keys, listed last, act only while the
+ * keys rest on the map, where a tap in the list can't leave them, so they stay words.
  */
 function pressListed(
   help: HTMLDialogElement,
   taps: Readonly<Record<string, () => void>>,
   afterwards: () => void,
 ): void {
-  pressable("#keys dt kbd", closing(help, taps), afterwards);
+  pressable("#keys dl:not(.on-map) dt kbd", closing(help, taps), afterwards);
   roving([...help.querySelectorAll<HTMLElement>("dt [role=button]")]);
 }
 
