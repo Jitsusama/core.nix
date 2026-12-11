@@ -589,6 +589,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         shell-weighs = pkgs.callPackage ../../modules/quickshell/shell-weighs/package.nix { };
         shutdown-status = pkgs.callPackage ../../modules/systemd/shutdown-status/package.nix { };
         slack-people = slack;
+        slack-senses = slack;
         slack-unreads = slack;
         sound = pkgs.callPackage ../../modules/sound/package.nix { };
         spend-watch = pkgs.callPackage ../../modules/spend-watch/package.nix { };

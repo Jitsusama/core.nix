@@ -115,23 +115,39 @@ fn sense_through(mut sense: Sense, team: &str, gateway: &str, token: &Path, ever
     let listed = Listed::new(BTreeSet::new());
     let mut unlent = false;
     loop {
-        let lent = std::fs::read_to_string(token).is_ok_and(|lent| !lent.trim().is_empty());
-        if lent {
-            if unlent {
-                eprintln!(
-                    "<5>a token for the gateway is lent in {} again",
-                    token.display()
-                );
+        let missing = unlent_because(token);
+        match &missing {
+            None => {
+                if unlent {
+                    eprintln!(
+                        "<5>a token for the gateway is lent in {} again",
+                        token.display()
+                    );
+                }
+                sense.round(&slack, &account, &said, &listed, &mut std::io::stderr());
             }
-            sense.round(&slack, &account, &said, &listed, &mut std::io::stderr());
-        } else if !unlent {
-            eprintln!(
-                "<4>no token for the gateway is lent in {}, so nothing is read for cells \
-                 until one is",
+            Some(why) if !unlent => eprintln!(
+                "<4>no token for the gateway is lent in {} ({why}), so nothing is read for \
+                 cells until one is",
                 token.display()
-            );
+            ),
+            Some(_) => {}
         }
-        unlent = !lent;
+        unlent = missing.is_some();
         std::thread::sleep(every);
+    }
+}
+
+/// Why no token for the gateway is lent in `token`, or none where one
+/// is: a file not there yet is a lender that hasn't written one, and a
+/// file that can't be read says why.
+fn unlent_because(token: &Path) -> Option<String> {
+    match std::fs::read_to_string(token) {
+        Ok(lent) if lent.trim().is_empty() => Some("the file is empty".to_owned()),
+        Ok(_) => None,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            Some("no file is there".to_owned())
+        }
+        Err(error) => Some(format!("the file can't be read: {error}")),
     }
 }
