@@ -196,6 +196,21 @@ impl Watch {
         })
     }
 
+    /// A watch of `scratch` and `records` by the counting watcher
+    /// `counting`, for a test of what a link's looks ask of a
+    /// watcher.
+    #[cfg(test)]
+    pub(super) fn counted(
+        scratch: PathBuf,
+        records: PathBuf,
+        counting: crate::watching::counting::Counting,
+    ) -> Self {
+        Self::watched_by(scratch, records, |_| {
+            let watcher: Box<dyn Watcher + Send> = Box::new(counting);
+            Ok(watcher)
+        })
+    }
+
     /// A watch of `scratch` and `records` by the watcher `make` makes,
     /// telling what it hears to `hears`.
     fn watched_by(
@@ -726,10 +741,7 @@ mod tests {
     /// A watch of `scratch` and `records` by the counting watcher
     /// `counting`.
     fn counted(scratch: &Path, records: &Path, counting: Counting) -> Watch {
-        Watch::watched_by(scratch.to_owned(), records.to_owned(), |_| {
-            let watcher: Box<dyn Watcher + Send> = Box::new(counting);
-            Ok(watcher)
-        })
+        Watch::counted(scratch.to_owned(), records.to_owned(), counting)
     }
 
     /// The paths `watch`'s watcher holds.

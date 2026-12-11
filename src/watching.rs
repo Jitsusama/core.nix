@@ -242,6 +242,9 @@ pub mod counting {
     /// The watcher, sharing its count of starts with whoever made it.
     pub struct Counting {
         starts: Arc<AtomicUsize>,
+        /// How many times it was asked to watch a path, alone or in a
+        /// batch, whatever came of the ask.
+        asks: Arc<AtomicUsize>,
         /// Each path watched, by the file it was when watched and how.
         watched: BTreeMap<PathBuf, ((u64, u64), RecursiveMode)>,
         /// A path it refuses to watch, if any.
@@ -265,6 +268,7 @@ pub mod counting {
             let starts = Arc::new(AtomicUsize::new(0));
             let watcher = Self {
                 starts: Arc::clone(&starts),
+                asks: Arc::new(AtomicUsize::new(0)),
                 watched: BTreeMap::new(),
                 refused: None,
                 partway: false,
@@ -273,6 +277,14 @@ pub mod counting {
                 running: false,
             };
             (watcher, starts)
+        }
+
+        /// Its count of the times it was asked to watch a path, alone
+        /// or in a batch, whatever came of the ask: a batch of
+        /// unwatches alone is none.
+        #[must_use]
+        pub fn asks(&self) -> Arc<AtomicUsize> {
+            Arc::clone(&self.asks)
         }
 
         /// A counting watcher whose stream starts only while it holds no
@@ -378,6 +390,7 @@ pub mod counting {
                 RecursiveMode::Recursive => PathOp::watch_recursive(path),
                 RecursiveMode::NonRecursive => PathOp::watch_non_recursive(path),
             };
+            self.asks.fetch_add(1, Ordering::SeqCst);
             let mut altered = false;
             let applied = self.apply(&op, &mut altered);
             self.start(altered);
@@ -393,6 +406,9 @@ pub mod counting {
 
         fn update_paths(&mut self, ops: Vec<PathOp>) -> Result<(), UpdatePathsError> {
             let named = !ops.is_empty();
+            if ops.iter().any(|op| matches!(op, PathOp::Watch(..))) {
+                self.asks.fetch_add(1, Ordering::SeqCst);
+            }
             let mut altered = false;
             let mut ops = ops.into_iter();
             while let Some(op) = ops.next() {

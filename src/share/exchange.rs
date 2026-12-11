@@ -16462,6 +16462,7 @@ mod tests {
     use rustix::io::Errno;
 
     mod readme_refused;
+    mod watcher_asked;
 
     // #664's look (F1, F3, F4, F8): each line a worker's words reach is
     // said with them escaped, so a newline in a quest id, a gate's key or
