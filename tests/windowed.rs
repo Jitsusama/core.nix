@@ -668,9 +668,10 @@ struct Node {
     /// one write.
     says: mpsc::Sender<String>,
     /// Told each time a watch is asked and answered, with how many
-    /// times its carries had been asked for by then: a watch asked
-    /// before an ask for the carries is told apart from one asked
-    /// after it, whenever the word of it is read.
+    /// lists the daemon interface had been asked for by then, the
+    /// carries' and any it refuses: a watch asked before an ask for
+    /// the carries is told apart from one asked after it, whenever
+    /// the word of it is read.
     watching: mpsc::Receiver<usize>,
     /// What it answers a list of its `carry` records with: none of
     /// them at first ([`listing`]).
@@ -2900,17 +2901,24 @@ fn a_join_with_a_window_open_follows_no_session_listed_elsewhere_until_a_carry_s
 /// keep `carries` and list the session on kestrel with words that
 /// join it there, and answers whether the join followed it there,
 /// once it has asked for its carries and then either watched the
-/// node again or run words for kestrel. A join that follows names
-/// its hold the kestrel words before it ends, so the hold's record
-/// is read too: the join started in its place watches the node,
-/// and may do so before its words have said they ran. Only a watch
-/// asked after the carries were is the join watching again: the
-/// watch that hears the session listed on kestrel may be told
-/// late, where a window opened before its join had read the node's
-/// listing and that join watched once more to learn its session.
-/// Taken for the join watching again, it answered that a join
-/// still on its way to kestrel had stayed (a gate of 11 December
-/// 2026, at a load of 58).
+/// node again or followed. A join that follows says its session
+/// moved to kestrel before it ends, and only once it has ended is
+/// the join in its place started, whose words say they ran: so
+/// what the join said is read, and not the hold's record, which
+/// the holder writes after it has started the join in its place,
+/// whose own watch may be told before that (our council 000161).
+/// A watch is the join watching again, or that of the join in its
+/// place, only where it was asked after the carries were, counted
+/// from where the listing is laid: the watch that hears of
+/// kestrel may be told late, where a window opened before its
+/// join had read the node's listing and that join watched once
+/// more to learn its session. Taken for the join watching again,
+/// it answered that a join still on its way to kestrel had stayed
+/// (a gate of 11 December 2026, at a load of 58). A watch told
+/// late is said the session's place again: asked as the listing
+/// was laid, it may have been answered with the one that stood
+/// and kept only after the word of kestrel went to the watch
+/// before it, and would hear of kestrel never.
 fn follows_to_kestrel_on(name: &str, carries: &serde_json::Value) -> bool {
     let home = short_home();
     ssh_that_names(home.path());
@@ -2935,29 +2943,39 @@ fn follows_to_kestrel_on(name: &str, carries: &serde_json::Value) -> bool {
     waits("the join, its window open, watches the node");
 
     *node.carries.lock().expect("no thread panicked") = listing(carries);
-    // A watch told before the listing is taken for none after it.
-    while node.watching.try_recv().is_ok() {}
+    // How often the carries were asked for before the listing is
+    // laid: a watch told with no more was asked before any ask the
+    // listing leads to.
+    let before = node.asked.load(Ordering::SeqCst);
     let words = kestrel_words(home.path());
     let there = seat_on("kestrel", "0e50", "idle", &words);
     let all = serde_json::json!({"SessionsChanged": {"sessions": [there]}});
     *node.lists.lock().expect("no thread panicked") = all.to_string();
-    node.says
-        .send(on_kestrel("0e50", "idle", &words))
-        .expect("the node says the session is listed on kestrel");
-    let asked = home.path().join("asked");
+    let says_kestrel = || {
+        node.says
+            .send(on_kestrel("0e50", "idle", &words))
+            .expect("the node says the session is listed on kestrel");
+    };
+    says_kestrel();
+    let (said, asked) = (home.path().join("said"), home.path().join("asked"));
+    let followed = || {
+        lines_of(&said, "Harbour work moved to kestrel.") >= 1 || lines_of(&asked, " kestrel ") >= 1
+    };
+    let mut again = false;
     until("the join asks for the carries, or follows", || {
-        let carries = node.asked.load(Ordering::SeqCst);
-        (carries >= 1 || lines_of(&asked, " kestrel ") >= 1).then_some(())
+        match node.watching.try_recv() {
+            Ok(asks) if asks > before => again = true,
+            Ok(_) => says_kestrel(),
+            Err(_) => {}
+        }
+        let asks = node.asked.load(Ordering::SeqCst);
+        (again || asks > before || followed()).then_some(())
     });
     until("the join watches the node again, or follows", || {
-        let again = node.watching.try_recv().is_ok_and(|carries| carries >= 1);
-        (again || lines_of(&asked, " kestrel ") >= 1).then_some(())
+        again = again || node.watching.try_recv().is_ok_and(|asks| asks > before);
+        (again || followed()).then_some(())
     });
-    let pointed = fs::read_to_string(held.join(format!("{name}.json")))
-        .ok()
-        .and_then(|said| serde_json::from_str::<serde_json::Value>(&said).ok())
-        .is_some_and(|said| said["command"] == serde_json::json!(words));
-    pointed || lines_of(&asked, " kestrel ") >= 1
+    followed()
 }
 
 // A session carried on reads to its node as taken by its newest
