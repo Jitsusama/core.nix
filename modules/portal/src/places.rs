@@ -18,8 +18,9 @@
 //!
 //! Only what the node lists completes. A zone of a checkout that
 //! isn't under `~/src` is no place of its list, so `//areas/…` of
-//! such a one finds nothing here, and neither does a folder outside
-//! every place: each goes to the node as he typed it.
+//! such a one finds nothing here but the zones the node does list
+//! that end as it ends (alike.rs), and a folder outside every place
+//! finds nothing: each goes to the node as he typed it.
 //!
 //! No command is run here but through what the caller hands in, so
 //! the list is read on a thread of the caller's and a case runs
@@ -35,6 +36,7 @@ use terminal_kit::layout::one_line;
 use crate::cells::Asks;
 use crate::shell::{self, Unanswered};
 
+mod alike;
 mod kept;
 
 pub use kept::Kept;
@@ -235,7 +237,8 @@ impl Places {
     }
 
     /// The places `typed` matches, in the node's order within each
-    /// rank.
+    /// rank, and where it's a zone that matches none, the zones that
+    /// end as it ends (alike.rs).
     fn named(&self, typed: &str) -> Vec<String> {
         let mut found: Vec<(u8, &str)> = Vec::new();
         for place in &self.known {
@@ -246,7 +249,13 @@ impl Places {
             }
         }
         found.sort_by_key(|(rank, _)| *rank);
-        found.into_iter().map(|(_, name)| name.to_owned()).collect()
+        let mut found: Vec<&str> = found.into_iter().map(|(_, name)| name).collect();
+        if found.is_empty() {
+            // A zone that names none is most likely one misnamed.
+            let names = self.known.iter().map(|place| place.name.as_str());
+            found = alike::alike(names, typed);
+        }
+        found.into_iter().map(str::to_owned).collect()
     }
 
     /// The folders of `place` on its trunk one level down from the
@@ -537,6 +546,11 @@ mod tests {
         // A zone of a checkout the node doesn't list, and a folder
         // outside every place, find nothing.
         assert_eq!(found("//areas/tide/pool"), [""; 0]);
+        // A zone misnamed finds the zone that ends as it ends, and
+        // one named right finds no other for it.
+        assert_eq!(found("//areas/reef"), ["//system/reef"]);
+        assert_eq!(found("//tide/core/ke"), ["//areas/core/kelp"]);
+        assert_eq!(found("//system/reef"), ["//system/reef"]);
         assert_eq!(found("/home/joel/Documents"), [""; 0]);
         // No repository is an answer too, before every place and only
         // where it begins with what he typed, whatever its case; it

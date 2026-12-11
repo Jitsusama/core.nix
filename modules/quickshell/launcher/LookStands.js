@@ -267,10 +267,21 @@ function seen(one) {
     return { value: "seen", label: told(one?.act, NAME_MOST) || "Seen" };
 }
 
-// Whether telling its session he saw it is all look `one` waits for: it offers no choice
-// and takes no words of his (the harness's seen word, taken only for such a look).
+// Whether look `one` takes nothing of his: it takes no words and `offered`, the choices he
+// can press now, are none, so that he saw it is all there is to give it, and no session
+// waits on that. One that wants a choice it offers none for still takes one, as its row
+// says it asks (LookForm.js's asksBack), where one whose every choice was held back doesn't.
+function takesNothing(one, offered) {
+    const wanted = Array.isArray(one?.wants?.choices) && one.wants.choices.length > 0;
+    return one?.wants?.words !== true && offered.length === 0
+        && !(wanted && (one?.offers ?? []).length === 0);
+}
+
+// Whether telling its session he saw it is all look `one` waits for: one a presence says
+// that takes nothing of his by the choices it was written with (the harness's seen word,
+// taken only for such a look).
 function seenSettles(one) {
-    return stood(one) && (one.offers ?? []).length === 0 && one.wants?.words !== true;
+    return stood(one) && takesNothing(one, one?.offers ?? []);
 }
 
 // Whether look `one` can be cleared from his list: any look with a file to settle, and

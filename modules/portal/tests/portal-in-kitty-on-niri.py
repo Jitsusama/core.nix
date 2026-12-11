@@ -438,6 +438,10 @@ SAW_AFAR = "Gate on a Room, Run in the Sandbox It Builds is told you saw it"
 # that session is told he picked the second.
 ASKED = "Which room is keyed first"
 OPENS_IT = "Open it"
+# What its side says Return does on the row that opens it and on its second
+# answer's row.
+RETURN_OPENS = "Return: open it"
+RETURN_PICKS = 'Return: pick "The second room"'
 PICKED_IT = 'Keys for Rooms, Cut by the Node is told you picked "The second room"'
 # The address of the cell the fourth window is asked for, whose session's
 # log is written here, and the title the stand-in node gives that cell; its
@@ -1133,7 +1137,15 @@ def an_answer_picked(desk: Desk, pictures: Path, handed: Callable[[], list[str]]
     )
     press("-k", "Return")
     held(lambda: shows(OPENS_IT), "Return hadn't listed the look's answers a second time")
+    held(
+        lambda: shows(RETURN_OPENS),
+        "on the row that opens a look its side didn't say Return opens it",
+    )
     press("jj")
+    held(
+        lambda: shows(RETURN_PICKS) and not shows(RETURN_OPENS),
+        "on an answer's row the look's side didn't say Return picks that answer",
+    )
     press("-k", "Return")
     held(
         lambda: PICKED_IT in under(desk.listening),
