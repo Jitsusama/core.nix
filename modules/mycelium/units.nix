@@ -3,12 +3,22 @@
 # further realms'). It changes only when how the service manager starts,
 # stops and limits a node does, apart from what the node is told to do.
 {
-  afterBoot,
   config,
   lib,
   pkgs,
   servesIn,
 }:
+let
+  # What a node's service adds to its environment where the machine
+  # has its nodes begin no session again after a boot (home.nix's
+  # `bootBeginsNone`): the variable set to one word, since mycelium
+  # reads an empty one as unsaid. It is said here and not among the
+  # node's words, so a build from before the word, as a node's link may
+  # name, reads past it where a flag would end it as it starts.
+  beginsNone = lib.optionalAttrs config.jitsusama.mycelium.bootBeginsNone {
+    MYCELIUM_BOOT_BEGINS_NONE = "1";
+  };
+in
 {
   # The node NAME, as a unit. HELD is what else its service is given, such
   # as its memory floor.
@@ -81,14 +91,13 @@
         # The store a take's build must be an entry of is set here, so one
         # the service manager's environment names can't loosen the rule;
         # only starts-its-link's tests name another. Whether the node
-        # begins no session again after a boot is said here too, and not
-        # among its words, so a build its link names from before that
-        # word reads past it (after-boot.nix).
+        # begins no session again after a boot is said here too
+        # (`beginsNone` above).
         Environment = [
           "STARTS_ITS_LINK_STORE=${builtins.storeDir}"
         ]
         ++ lib.optional (key != null) "SSH_AUTH_SOCK=%t/${key}.sock"
-        ++ lib.mapAttrsToList (name: said: "${name}=${said}") afterBoot.environment;
+        ++ lib.mapAttrsToList (name: said: "${name}=${said}") beginsNone;
         # The node lets go of the sessions it carried when told to stop,
         # and redials a dropped link itself. It is started again however
         # it ends, unless systemd stopped it: a terminate signal from
@@ -170,8 +179,8 @@
         MYCELIUM_SERVES = builtins.hashString "sha256" (builtins.toJSON (servesIn realm));
       }
       # Whether the node begins no session again after a boot, where the
-      # machine says so (after-boot.nix).
-      // afterBoot.environment;
+      # machine says so (`beginsNone` above).
+      // beginsNone;
       RunAtLoad = true;
       # Started again whenever it stops, but not more than every 30 s.
       KeepAlive = true;
