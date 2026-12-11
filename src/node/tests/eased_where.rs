@@ -473,11 +473,31 @@ async fn a_word_of_where_changes_no_other_failure() {
     }
 }
 
+// A start refused where it went holds that machine and no other:
+// one refused at osprey leaves tern to take the next, where a start
+// this node refused itself holds every carry.
+#[tokio::test]
+async fn a_start_refused_where_it_went_holds_that_machine_alone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let (lines, _) = looks_after_one_to(&socket, ("osprey", 8), ("start-unsent", "there")).await;
+    let last = lines.last().expect("a line");
+    assert_eq!(
+        (&last["choice"], &last["to"]),
+        (&json!("carry"), &json!("tern")),
+        "osprey refused the start, so tern takes the next: {lines:?}"
+    );
+}
+
 // The half hour itself, which the cases above saw held at eight
 // minutes and lifted at forty-three (our council, 000295): a
 // failure said twenty-nine minutes before the last look holds at
-// every look, and one said thirty-one is held at the look a minute
-// short of the half hour and carried to at the look that reaches it.
+// every look, and one said thirty minutes before it is held at the
+// look a minute short of the half hour and carried to at the last,
+// which reaches it to the second. Laid at thirty-one minutes, as
+// this stood, it passed with the hold a minute longer (our
+// council, 000296): the look before the last reached the half hour
+// and the last was a minute past, whichever of the two carried.
 #[tokio::test]
 async fn a_failure_holds_its_machine_for_thirty_minutes_and_no_longer() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -492,7 +512,7 @@ async fn a_failure_holds_its_machine_for_thirty_minutes_and_no_longer() {
         "twenty-nine minutes on, tern is held still: {lines:?}"
     );
     let lifted = dir.path().join("lifted").join("work.sock");
-    let (lines, said) = looks_after_a_failure(&lifted, (&own, "tern"), 40, &[("start", 31)]).await;
+    let (lines, said) = looks_after_a_failure(&lifted, (&own, "tern"), 40, &[("start", 30)]).await;
     let [.., before, last] = &lines[..] else {
         panic!("two looks or more: {lines:?}");
     };
@@ -503,6 +523,6 @@ async fn a_failure_holds_its_machine_for_thirty_minutes_and_no_longer() {
     assert_eq!(
         (&last["choice"], &last["to"]),
         (&json!("carry"), &json!("tern")),
-        "and at the half hour it takes the next: {lines:?}"
+        "and at the last look, the half hour to the second, it takes the next: {lines:?}"
     );
 }
