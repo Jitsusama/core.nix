@@ -205,9 +205,10 @@ Each of those needs no browser and no daemon.
   with nine, once the disk shown is 95% and then 99.5% full with its
   line at 97%, a second disk
   kept through an address that names none, an address whose words open
-  on no slash naming no disk and drawn nowhere, a long mount said back
-  cut, a disk asked for whose record can't be read said as unread and
-  never as untold, a disk asked for and no longer told, said as how it
+  on no slash naming no disk and drawn nowhere, as the page opens and
+  once it is open on a second disk, a long mount said back cut, a disk
+  asked for whose record can't be read said as unread and never as
+  untold, a disk asked for and no longer told, said as how it
   stood while the daemon and then the sites' server are away, its
   budget, and the web-design skill's page checks
   (`disk-site-reads-live`). The sites' server hands the page

@@ -39,7 +39,8 @@
   first ink at a desk's width once the disk shown is 95% and then 99.5% full with its line at
   97%, with four disks and with nine, a second disk kept through the skip
   link's address, words in the address that open on no slash naming no disk and drawn
-  nowhere with the account left drawn, a mount of any length said back cut to 64 characters
+  nowhere with the account left drawn, on the page as it opens and, read while they are
+  still its address, on the page open on a second disk, a mount of any length said back cut to 64 characters
   and three stops, a disk asked for whose record came and couldn't be read said as unread,
   pointing at no other line, and never as one the daemon tells nothing of, a disk
   asked for and no longer told said so with no other in its place, and said as how it stood

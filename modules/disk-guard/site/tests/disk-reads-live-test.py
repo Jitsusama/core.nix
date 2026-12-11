@@ -111,6 +111,15 @@ ONE_WILL = (
 HOSTILE = "Mend the <b>Hull</b> & \"oars\" ' onmouseover='x' <img src=x>"
 # The page's address made to name the disk at a mount, as a link to it does.
 NAMED_IN_THE_ADDRESS = "mount => { location.hash = `#disk=${encodeURIComponent(mount)}`; }"
+# The same, answering only once the page has heard the address change and a frame has
+# been drawn after it, with the address as it then stands: what the page made of the
+# name is on it by then, and no later address has drawn over it.
+HEARD_IN_THE_ADDRESS = """(mount) => new Promise((heard) => {
+  addEventListener("hashchange", () => requestAnimationFrame(() => heard(location.hash)), {
+    once: true,
+  });
+  location.hash = `#disk=${encodeURIComponent(mount)}`;
+})"""
 # What the page counts of its own layout shift from when this runs, in a tab whose
 # clock a test moves, where the skill's own probe would wait on that clock.
 SHIFT_WATCHED = """() => {
@@ -1405,7 +1414,7 @@ def test_the_disks_row_lies_clear_of_the_drawings_words_however_full_the_disk_sh
 
 
 def test_an_address_names_a_disk_only_by_a_mount_and_a_long_one_is_said_back_cut(
-    browser: Browser, disk_served: Served
+    browser: Browser, disk_served: Served, accounting_daemon: StandIn, day: Record
 ) -> None:
     root, _ = disk_served
     # Words in the address that open on no slash, as a link from anywhere may hold.
@@ -1417,18 +1426,39 @@ def test_an_address_names_a_disk_only_by_a_mount_and_a_long_one_is_said_back_cut
         expect(page.locator("#parts"), "words in the address took the account away").to_be_visible()
         expect(page.locator("#disks"), "words in the address made the disk a place").to_be_hidden()
         assert words not in page.content(), "the address's words were drawn on the page"
-        # The same once the page is open: they name no disk, so the one shown stays.
-        page.evaluate(NAMED_IN_THE_ADDRESS, words)
-        page.evaluate(NAMED_IN_THE_ADDRESS, "/")
-        expect(page, "the address wasn't moved on").to_have_url(re.compile(r"#disk=%2F$"))
-        the_page_says(page, SAID, "words in the address changed the disk shown")
-        assert words not in page.content(), "the address's words were drawn on the page"
+        # The same once the page is open, as a link followed in this tab leaves it, with a
+        # second disk shown: the words name no disk, so the one shown stays. Were they
+        # taken for one, none would be shown, whichever disk the page opens on. The page
+        # is read while the words are still its address: one that named a disk after
+        # them would draw over whatever they did.
+        accounting_daemon.tell("disk-account", changed=[mounted(day, "/home")])
+        expect(page.locator("#disks a"), "the second disk wasn't a place").to_have_count(
+            2, timeout=PACE_MS
+        )
+        page.evaluate(NAMED_IN_THE_ADDRESS, "/home")
+        second = "48.2% full, four over."
+        the_page_says(page, second, "the second disk wasn't shown")
+        heard = page.evaluate(HEARD_IN_THE_ADDRESS, words)
+        assert heard == f"#disk={words.replace(' ', '%20').replace(';', '%3B')}", (
+            f"the page's address was {heard} once it had heard the words"
+        )
+        the_page_says(page, second, "words put in the open page's address took its disk away")
+        expect(
+            page.locator("#parts"), "words put in the open page's address took the account away"
+        ).to_be_visible()
+        expect(
+            page.locator("#disks a").nth(1), "the disk shown was no longer marked as shown"
+        ).to_have_attribute("aria-current", "page")
+        assert words not in page.content(), "the address's words were drawn on the open page"
+        assert page.evaluate("() => location.hash") == heard, (
+            "the page was read after its address had moved on from the words"
+        )
         # A mount that isn't told is said back, and one of any length only as far as 64
         # characters, then three stops.
         page.evaluate(NAMED_IN_THE_ADDRESS, "/" + "m" * 400)
         the_page_says(page, f"No account of /{'m' * 63}....", "a long name wasn't said back cut")
-        expect(page.locator("#lede"), "the disk told wasn't offered").to_contain_text(
-            "It tells of /."
+        expect(page.locator("#lede"), "the disks told weren't offered").to_contain_text(
+            "It tells of / and /home."
         )
         assert "m" * 64 not in page.content(), "the long name was drawn whole somewhere"
     finally:
