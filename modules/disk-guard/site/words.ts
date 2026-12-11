@@ -372,6 +372,11 @@ const NAME_MOST = 4096;
  * either way.
  */
 const UNSEEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
+/**
+ * The slashes a name ends on, tried only where a run of them opens, so a name of nothing
+ * but slashes is read once and no more.
+ */
+const ENDING = /(?<!\/)\/+$/u;
 
 /**
  * The mount `hash` names, or nothing where it names no disk or one that can't be read. A
@@ -385,7 +390,10 @@ const UNSEEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
  * where the daemon tells no disk of it the page says it back under its title, cut
  * (`mountSaid`), with the account off the page until the reader follows a link to a
  * disk that is told or the address comes to hold no fragment (`wantedAt`). Any other
- * name leaves the page as it is, with none named.
+ * name leaves the page as it is, with none named. The daemon keys a disk by the kernel's
+ * spelling of its mount, which ends on no slash, so the slashes a name ends on are
+ * dropped, `/` itself kept: `#disk=/home/` names `/home`, and never a disk not told
+ * beside a link to the one it is.
  */
 function namedBy(hash: string): string | undefined {
   if (!hash.startsWith(DISK)) {
@@ -394,7 +402,7 @@ function namedBy(hash: string): string | undefined {
   try {
     const mount = decodeURIComponent(hash.slice(DISK.length));
     const names = mount.startsWith("/") && mount.length <= NAME_MOST && !UNSEEN.test(mount);
-    return names ? mount : undefined;
+    return names ? mount.replace(ENDING, "") || "/" : undefined;
   } catch {
     return undefined;
   }

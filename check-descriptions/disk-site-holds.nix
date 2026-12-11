@@ -20,7 +20,8 @@
   into no account; its sizes as the guard's command writes
   them to the digit, the moments it was read and counted, its address naming a disk only by
   a name that opens on a slash, runs no longer than a path can and holds no control, mark of
-  format or line break, words from the root a link chose naming one all the same, a name no
+  format or line break, words from the root a link chose naming one all the same, the
+  slashes a name ends on dropped and the root's own kept, a name no
   told disk has asked for no longer once the address holds no fragment, and still through
   the skip link's, as a told disk is through both, a mount
   its address names said back whole to 64 characters and cut past them, a daemon never heard

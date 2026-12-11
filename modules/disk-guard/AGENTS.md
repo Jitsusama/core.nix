@@ -1296,7 +1296,9 @@ or launchd, and [`home.nix`][2] the account's.
   `#disk=` and its mount, and only by a name that opens on `/`, is no
   longer than a path can be, 4,096 as a script counts a string's
   length, and holds no control, mark of format or line break; any other
-  leaves the page as it is and is drawn nowhere. Those are four
+  leaves the page as it is and is drawn nowhere. The slashes a name
+  ends on are dropped, `/` itself kept, so `#disk=/home/` names `/home`.
+  Those are four
   categories of character (Cc, Cf, Zl and Zp), and not every character
   a reader cannot see: a variation selector passes, and so does a space
   at a name's end, so a name may read letter for letter as a told

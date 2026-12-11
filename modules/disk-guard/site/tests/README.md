@@ -124,7 +124,8 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
   mount from the root, and no disk by other words, by a name longer
   than a path can be or by one holding a control, a mark of format or a
   line break; words from the root that a link chose naming one all the
-  same, since the rule bounds an address and refuses it nothing; the
+  same, since the rule bounds an address and refuses it nothing; a
+  name's trailing slashes dropped and the root's own kept; the
   disk asked for once the address changes, a name no told disk has
   going where the address holds no fragment and staying through the
   skip link's, a told disk staying through both; and a

@@ -34,6 +34,28 @@ it("an address names a disk by its mount from the root, and no disk by other wor
   }
 });
 
+it("a name's trailing slashes are dropped, and the root's own slash kept", () => {
+  // The daemon keys a disk by the kernel's spelling, which ends on no slash, so a mount
+  // written or completed with one names the same disk.
+  for (const [written, mount] of [
+    ["/home/", "/home"],
+    ["/home//", "/home"],
+    ["/run/media/someone/a b/", "/run/media/someone/a b"],
+    ["/", "/"],
+    ["//", "/"],
+    ["///", "/"],
+    ["/a//b", "/a//b"],
+    ["//home", "//home"],
+  ] as const) {
+    assert.equal(namedBy(`#disk=${written}`), mount, `${written} written plain named another`);
+    assert.equal(namedBy(addressOf(written)), mount, `${written}'s address named another`);
+  }
+  // The bound is on the name as written, so what is read through stays bounded.
+  assert.equal(namedBy(addressOf(`/${"m".repeat(4094)}/`)), `/${"m".repeat(4094)}`);
+  assert.equal(namedBy(addressOf(`/${"m".repeat(4095)}/`)), undefined, "a longer name was taken");
+  assert.equal(namedBy(addressOf("/".repeat(4096))), "/", "a name of slashes wasn't the root");
+});
+
 it("a name from the root is a link's to choose, so it is bound and not refused", () => {
   // The decision on record: such words name a disk, and where none is told of them the
   // page says them back, cut by mountSaid, with the account off it.
