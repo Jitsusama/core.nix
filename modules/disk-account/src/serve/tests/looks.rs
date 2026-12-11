@@ -126,13 +126,20 @@ fn the_guards_memory_brings_a_whole_read_only_when_what_it_owes_moves() {
         !served.looked(280.0),
         "the memory saved again, owing as it did, brought a whole read"
     );
-    kept(r#"{"emptied": 4}"#);
+    // Owed since another time is another measure owed: the one before
+    // ended and a disk was pressed again between two looks.
+    kept(r#"{"emptied": 4, "holders_owed": {"since": 300.25}}"#);
     assert!(
         served.looked(340.0),
+        "a measure came to be owed since another time and the next look read nothing"
+    );
+    kept(r#"{"emptied": 5}"#);
+    assert!(
+        served.looked(400.0),
         "the measure owed ended and the next look read nothing"
     );
     assert!(
-        !served.looked(400.0),
+        !served.looked(460.0),
         "a look after each was taken in read the disk again"
     );
 }
@@ -266,6 +273,40 @@ fn a_whole_read_stands_until_a_file_or_a_tenth_of_a_gib_moves() {
         [false, true, false],
         "a disk that says what it holds, and gave the last whole read no account, \
          isn't the one read again"
+    );
+}
+
+// Since when a guard owes a measure is said beside the disks, so a
+// read stands only while that figure does: one that came to be owed,
+// ended, or is owed since another time reads again.
+#[test]
+fn a_whole_read_is_made_again_as_the_time_a_measure_is_owed_since_moves() {
+    let read = Glance {
+        used: vec![Some(50 * MOVED), None],
+        swapped: 5 * MOVED,
+        ..Glance::default()
+    };
+    let owing = |then: Option<f64>, now: Option<f64>| {
+        let then = Glance {
+            owed: then.map(f64::to_bits),
+            ..read.clone()
+        };
+        then.moved_to(&Glance {
+            owed: now.map(f64::to_bits),
+            ..read.clone()
+        })
+    };
+    assert_eq!(
+        [
+            owing(None, None),
+            owing(Some(150.5), Some(150.5)),
+            owing(None, Some(150.5)),
+            owing(Some(150.5), None),
+            owing(Some(150.5), Some(300.25)),
+        ],
+        [false, false, true, true, true],
+        "a read stood though a measure came to be owed, ended, or is owed since another \
+         time, or was made again with the same one owed"
     );
 }
 

@@ -21,6 +21,7 @@ use super::{FORKS, Machine, asked_with, json, machine, plan, scratch};
 mod all;
 mod ended;
 mod every;
+mod far;
 mod left_out;
 mod pressing;
 mod refused;

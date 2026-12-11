@@ -1,5 +1,5 @@
 //! The disk guard's ledger: each measurement of what holds the disks, kept
-//! for two days, so a holder can say how much it grew in about a day. A leak
+//! for two days and an hour, so a holder can say how much it grew in about a day. A leak
 //! nobody configured then shows by name before it's big, rather than as a
 //! disk filling for no reason anyone can give.
 
@@ -104,7 +104,7 @@ pub fn load(state: &Path) -> Vec<Entry> {
 }
 
 /// Keeps the measurement `measured`, taken at `at`, with when the size
-/// of each place it `rested` is of, letting go of those past two days,
+/// of each place it `rested` is of, letting go of those past `KEPT`,
 /// and says how much each place sized whole grew. A place at one of the
 /// paths `short` was left short by a folder: its size is kept apart
 /// here, so no caller files one among the whole, or in both.

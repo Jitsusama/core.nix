@@ -45,16 +45,13 @@ impl Guard {
     pub fn new(config: Config, places: &Places) -> io::Result<Guard> {
         let state = &places.state;
         let memory_path = state.join(crate::state::MEMORY);
-        let (memory, damaged, unfinished) = memory_kept(&memory_path)?;
+        let kept = kept(&memory_path, state, &config)?;
         let listing_path = state.join("garbage.json");
         let listing = listing_kept(&listing_path);
         // What can't be read starts afresh: an unwatched deps dates nothing.
         let answers_path = state.join("finished.json");
         let mut answers: Answers = loaded(&answers_path);
         answers.forget_gone();
-        // Started again, it says what held the disks when it last measured
-        // until its own first measure ends, rather than nothing for minutes.
-        let measured = crate::ledger::last(state, crate::holders::places(&config));
         Ok(Guard {
             // Read before the config moves in.
             home: user_home(&config),
@@ -64,7 +61,7 @@ impl Guard {
             processes: places.processes.clone(),
             system: places.system.clone(),
             memory_path,
-            memory,
+            memory: kept.memory,
             journal: Journal::new(&state.join("journal.jsonl"), journal::LIMIT),
             answers,
             answers_path,
@@ -131,7 +128,7 @@ impl Guard {
             scopes_due: Some((f64::NEG_INFINITY, 0.0)),
             scopes_refused: None,
             unread: (0, None),
-            damaged,
+            damaged: kept.damaged,
             kept: Vec::new(),
             ledgers_noted: crate::survey::LedgerNotes::default(),
             ledgers_said: BTreeMap::new(),
@@ -141,11 +138,11 @@ impl Guard {
             offered: None,
             sizes: crate::sizes::Sizes::load(state),
             remeasure: super::measuring::Again::default(),
-            measured: Arc::new(Mutex::new(measured)),
+            left: kept.left,
+            measured: Arc::new(Mutex::new(kept.measured)),
             measuring: None,
             #[cfg(target_os = "linux")]
             counts: super::counting::Counts::default(),
-            unfinished: unfinished.map(|left| left.at),
         })
     }
 
@@ -364,7 +361,7 @@ impl Guard {
     /// once until its reason changes, and its end once: a disk that keeps
     /// refusing would otherwise put the same line in the log every step,
     /// and nothing would say when the record reached it.
-    fn saved_or_told(&mut self, wall: f64) {
+    pub(super) fn saved_or_told(&mut self, wall: f64) {
         match self.save_all(wall) {
             Ok(()) => {
                 if self.save_refused.take().is_some() {
@@ -379,6 +376,24 @@ impl Guard {
                 }
                 self.save_refused = Some(said);
             }
+        }
+    }
+
+    /// Keeps the memory alone, unflushed, telling of a refusal as
+    /// `saved_or_told` does, and leaves the flushed save of everything
+    /// to the step's end: for what a guard stopped later in the step
+    /// must not lose, kept without waiting behind the writes of
+    /// whatever is filling the disk.
+    pub(super) fn kept_or_told(&mut self) {
+        let save = state::save_unflushed::<Memory>;
+        let kept = save_memory(&self.memory_path, &self.memory, &mut self.damaged, save);
+        self.saved_at = None;
+        if let Err(error) = kept {
+            let said = format!("saving its memory: {error}");
+            if self.save_refused.as_ref() != Some(&said) {
+                say!("disk-guard: {said}");
+            }
+            self.save_refused = Some(said);
         }
     }
 
@@ -531,11 +546,29 @@ pub(super) fn save_memory(
     save(path, memory)
 }
 
-/// What the last guard remembered at `path`, whether it was damaged, and
-/// the measure it left unfinished. Damaged, it's begun afresh, and set
-/// aside at the first save for whoever wants to know why, so a plan that
-/// never saves changes nothing.
-fn memory_kept(path: &Path) -> io::Result<(Memory, bool, Option<LastMeasure>)> {
+/// What a guard starting finds kept.
+struct Kept {
+    /// What the last guard remembered.
+    memory: Memory,
+    /// Whether its memory was damaged.
+    damaged: bool,
+    /// When the measures it left began.
+    left: super::measuring::Left,
+    /// The last whole measure the ledger holds.
+    measured: Option<crate::ledger::Measure>,
+}
+
+/// What the last guard remembered at `path`, whether it was damaged,
+/// when the measures it left began, and the last whole measure the
+/// ledger in `state` holds of the places `config` names: started
+/// again, a guard says what held the disks when it last measured
+/// until its own first measure ends, rather than nothing for minutes.
+/// A damaged memory is begun afresh, and set aside at the first save
+/// for whoever wants to know why, so a plan that never saves changes
+/// nothing.
+fn kept(path: &Path, state: &Path, config: &Config) -> io::Result<Kept> {
+    let measured = crate::ledger::last(state, crate::holders::places(config));
+    let whole = measured.as_ref();
     let (mut memory, damaged) = match state::load(path) {
         Ok(memory) => (memory.unwrap_or_default(), false),
         Err(error) if error.kind() == io::ErrorKind::InvalidData => (Memory::default(), true),
@@ -544,11 +577,33 @@ fn memory_kept(path: &Path) -> io::Result<(Memory, bool, Option<LastMeasure>)> {
     // A measure the last guard didn't finish took no time yet, and is
     // made again as one cut short is: at once where a clear asked for
     // it, which is owed again, and in its hours otherwise.
-    let unfinished = memory
+    let mut unfinished = memory
         .holders_measured
         .take_if(|measure| measure.took <= 0.0);
+    // One the ledger holds whole, `whole`, ended as its guard did: its
+    // thread writes the ledger, and the guard notes the end a step
+    // later. It is made no second time, and what it owed is settled
+    // at the first step as any is. How long it took nothing kept, so
+    // it spaces the next by the least a measure does.
+    let ended =
+        |left: &mut LastMeasure| whole.is_some_and(|(began, ..)| left.at.total_cmp(began).is_eq());
+    if let Some(left) = unfinished.take_if(ended) {
+        memory.holders_measured = Some(LastMeasure {
+            took: f64::MIN_POSITIVE,
+            ..left
+        });
+    }
     memory.holders_owed.asked |= unfinished.as_ref().is_some_and(|left| left.asked);
-    Ok((memory, damaged, unfinished))
+    let left = super::measuring::Left {
+        unfinished: unfinished.map(|left| left.at),
+        settles: whole.map(|(began, ..)| *began),
+    };
+    Ok(Kept {
+        memory,
+        damaged,
+        left,
+        measured,
+    })
 }
 
 /// The file in the guard's state that keeps which builds were used, read

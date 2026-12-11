@@ -24,6 +24,7 @@ use serde_json::Value;
 
 use crate::buffers::{Became, Returns};
 use crate::cells;
+use crate::record::Log;
 use crate::window::Window;
 
 /// What the node says became of a session, from its record cut to
@@ -135,6 +136,22 @@ impl<Out: Write> Window<Out> {
             Returns::Refused(why) => [none, with("not brought back", &why)],
             Returns::LetGo(why) => [none, with("let go", &why)],
         })
+    }
+
+    /// How he reads what was said in the session of the buffer at
+    /// `address`, which outlives its cell: the command that shows
+    /// its record, by the buffer's number. None where the buffer
+    /// kept no session, and where that session's log isn't on this
+    /// machine: no node says a record kept on another yet
+    /// (`record::far`), so the command would only say it can't,
+    /// and most of his sessions run on machines that aren't this
+    /// one. The logs' names are read as he asks, none of them
+    /// opened.
+    pub(super) fn read_by(&self, address: &str) -> Option<String> {
+        let was = self.buffers.was(address)?;
+        let number = self.buffers.number(address)?;
+        let here = !was.session.is_empty() && Log::here(self.logs.as_deref()?, &was.session);
+        here.then(|| format!(":Record {number} reads it"))
     }
 }
 

@@ -151,6 +151,13 @@ work started on, and then, no key pressed, the window titled by the cell of
 that work, which takes the portal running the node's command with the work
 as its last word, here the stand-in for it (mycelium-standing-in.py),
 finding the cell by the hold that command answered, and opening it;
+unless `:Looks` and Return list the page the cell that needs him points at,
+Return on its row hands that page's address, once, to the desktop's opener,
+here a stand-in that keeps what it is handed and opens nothing, the row
+under the line then says that cell is told he saw it, and the list, no key
+pressed, says no look has come, which takes the portal asking the node for
+each session's want, running the opener, answering the want as Joel once it
+ends well, and asking the node for the list again;
 and unless Escape, `:q` and Return close that window as well.
 
 What is on the screen is read as kitty tells it over its own socket, which
@@ -196,6 +203,8 @@ NAMED = "\u03c0 - The Mirror Builds Every Hour - core.nix"
 # That cell's name as the portal says it over the cell a window opens on,
 # which is gone a second and a half on and so is waited out, not waited for.
 OPENED = "T h e   M i r r o r   B u i l d s   E v e r y   H o u r"
+# That cell's name as the portal's line opens with it, whoever has the keys.
+OPENED_NAMED = "The Mirror Builds Every Hour"
 # A line the stand-in cell prints, with the end of line a yank of whole
 # lines takes with it as Vim's does, and words only that line holds.
 YANKED = "waits on  rooms link to rooms\n"
@@ -298,6 +307,16 @@ COULD_BE = "buffers  lists"
 FITS = "STEWRD  The Steward Keeps"
 # The chosen cell's name as a row of a list says it.
 CHOSEN_NAMED = "The Steward Keeps What Waits on Joel"
+# What `:Looks` lists of the cell that needs him, which is the title of the
+# page its session wants seen; the address Return on that row hands the
+# desktop's opener, and the file the stand-in for the opener keeps each
+# address in; what the row under the line says once the session is told he
+# saw it; and what the list says once no session points him at anything.
+POINTED_AT = "The mirror's plan for the hour"
+ITS_PAGE = "https://tern.example/mirror/plan"
+PAGES = "pages-opened"
+SAW_IT = "The Mirror Builds Every Hour is told you saw it"
+NO_LOOK = "no look has come from the node"
 # What the portal's line opens with while the keys are the cell's, and the
 # word that heads the finder's list.
 CELL = "insert"
@@ -545,6 +564,10 @@ class Desk:
         """Say whether kitty's screen holds some words."""
         return words in screen(self.listening)
 
+    def names(self, cell: str) -> bool:
+        """Say whether the portal's line opens with a cell's name, two squares or its end after."""
+        return f"{line(self.listening)}  ".startswith(f"{cell}  ")
+
     def closed(self) -> None:
         """Take the keys from the cell, type `:q` and Return, and hold the window to going."""
         press("-k", "Escape")
@@ -630,10 +653,20 @@ def line(listening: str) -> str:
 
 
 def mode(line: str) -> str:
-    """Give the mode a line names, the longest of the names its words open with, or none."""
-    words = line.split()
-    opening = (name for name in NAMES if words[: len(name.split())] == name.split())
-    return max(opening, key=len, default="")
+    """Give the mode a line names after the cell, the longest of the names it could be, or none.
+
+    The line opens with the cell's name, which two squares of nothing end, and names a mode
+    after them. In a window too narrow for the name it opens with the mode, so its opening
+    words are read too: no cell of the stand-in node's is named by a mode's word, nor
+    holds two squares together in its name.
+    """
+
+    def opening(said: str) -> str:
+        words = said.split()
+        named = (name for name in NAMES if words[: len(name.split())] == name.split())
+        return max(named, key=len, default="")
+
+    return opening(line) or opening(line.partition("  ")[2])
 
 
 def counted(desk: Desk) -> None:
@@ -737,15 +770,17 @@ def glimpsed(desk: Desk, pictures: Path, name: str, words: str) -> None:
         print(f"{name}: not pictured, since {words!r} was gone by the time the picture was")
 
 
-def widened(pictures: Path) -> None:
+def widened(desk: Desk, pictures: Path) -> None:
     """Picture the window as it opened, half the screen wide, then at the screen's whole width.
 
     niri is told to open a window at half the screen, so the portal's line is
     pictured under the cell's own at that width as the window opens, in
-    Normal, and at the whole width from here on.
+    Normal, and at the whole width from here on, where it has the room to
+    open with the cell's whole name and is held to it.
     """
     shot(pictures, "0-opened-at-half-the-screen")
     niri("action", "maximize-column")
+    desk.held(lambda: desk.names(OPENED_NAMED), "the line hadn't opened with the cell's name")
     shot(pictures, "1-opened")
 
 
@@ -762,7 +797,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     held(lambda: SOUGHT in screen(desk.listening), "the cell hadn't drawn what it printed")
     held(lambda: not shows(OPENED), "the name of the cell opened was still over its screen")
     held(lambda: opens(NORMAL), "the window hadn't opened with the keys its own, in Normal")
-    widened(pictures)
+    widened(desk, pictures)
     by_the_wheel(desk, pictures)
     press("-k", "Escape")
     held(lambda: opens(NORMAL), "Escape hadn't given Normal")
@@ -786,6 +821,23 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     to_rows_of_the_view(desk, pictures)
     past_the_end(desk, pictures)
     through_folds(desk, pictures)
+    through_his_looks(desk, pictures)
+    to_a_cell_chosen(desk, pictures, left)
+    press("i")
+    held(lambda: opens(CELL), "i hadn't given the chosen cell the keys")
+    held(lambda: desk.names(CHOSEN_NAMED), "the line hadn't opened with the chosen cell's name")
+    away_and_back(desk, pictures)
+    heard_by_the_cell(desk, pictures)
+    press("-k", "Escape")
+    held(lambda: opens(NORMAL), "Escape hadn't taken the keys from the chosen cell")
+    among_buffers(desk, pictures, title, left)
+    narrowed(pictures)
+    desk.closed()
+
+
+def to_a_cell_chosen(desk: Desk, pictures: Path, left: str) -> None:
+    """Float the finder again and open the cell chosen in it, which the window names."""
+    held, opens, shows = desk.held, desk.opens, desk.shows
     press(" ")
     press("f")
     held(lambda: shows(FINDER), "Space and f hadn't floated the finder again")
@@ -796,15 +848,41 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     held(lambda: opens(NORMAL), "Return in the finder hadn't left the keys the window's")
     held(lambda: not shows(LARGE), "the chosen cell's name was still over its screen")
     shot(pictures, "29-a-cell-chosen")
-    press("i")
-    held(lambda: opens(CELL), "i hadn't given the chosen cell the keys")
-    away_and_back(desk, pictures)
-    heard_by_the_cell(desk, pictures)
-    press("-k", "Escape")
-    held(lambda: opens(NORMAL), "Escape hadn't taken the keys from the chosen cell")
-    among_buffers(desk, pictures, title, left)
-    narrowed(pictures)
-    desk.closed()
+
+
+def through_his_looks(desk: Desk, pictures: Path) -> None:
+    """List what cells point him at, open the one page, and hold its cell to being told."""
+    held, opens, shows = desk.held, desk.opens, desk.shows
+    pages = Path(os.environ["HOME"]) / PAGES
+
+    def handed() -> list[str]:
+        return pages.read_text().splitlines() if pages.exists() else []
+
+    press(":Looks")
+    press("-k", "Return")
+    held(lambda: shows(POINTED_AT), ":Looks hadn't listed the page the cell that needs him says")
+    shot(pictures, "28c1-looks")
+    press("-k", "Return")
+    held(
+        lambda: handed() == [ITS_PAGE],
+        "Return on a look hadn't handed its page, once, to the desktop's opener",
+    )
+    held(
+        lambda: SAW_IT in under(desk.listening),
+        "the cell wasn't told he saw the page that opened, or the row under the line didn't say so",
+    )
+    held(
+        lambda: shows(NO_LOOK) and not shows(POINTED_AT),
+        "a look its cell was told he saw was listed still, no key pressed",
+    )
+    shot(pictures, "28c2-return-on-a-look")
+    held(lambda: handed() == [ITS_PAGE], "a page was handed to the opener that he never asked for")
+    press(":q")
+    press("-k", "Return")
+    held(
+        lambda: not shows(NO_LOOK) and opens(NORMAL),
+        ":q and Return hadn't put the list of no looks away",
+    )
 
 
 def to_a_line_s_end(desk: Desk, pictures: Path) -> None:

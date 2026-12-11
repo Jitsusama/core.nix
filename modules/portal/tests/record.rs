@@ -12,13 +12,13 @@
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixListener;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::Duration;
 
-use serde_json::json;
+use serde_json::{Value, json};
 use test_pace::Timed;
 
 /// How long an idle host may take to start the program and have it
@@ -131,28 +131,65 @@ impl Drop for Running {
     }
 }
 
-#[test]
-fn a_session_s_log_is_written_as_a_page_and_written_on_as_it_grows() {
-    let folder = Folder::of("grows");
+/// Session s1's log under `folder`, holding `entries` a line each.
+fn logged(folder: &Folder, entries: &[Value]) -> PathBuf {
     let log = folder.0.join("--src--/2026-12-10T21-36-00-000Z_s1.jsonl");
     fs::create_dir_all(log.parent().expect("a log is in a folder")).expect("its folder");
+    let lines: Vec<String> = entries.iter().map(|entry| format!("{entry}\n")).collect();
+    fs::write(&log, lines.concat()).expect("a log is written");
+    log
+}
+
+/// The program running on a log of s1 that holds his first words,
+/// «Run the gate», once it has written them; and the log.
+fn begun(folder: &Folder) -> (Running, PathBuf) {
     let entries = [
         json!({"type": "session", "version": 3, "cwd": "/src"}),
         json!({"type": "message", "id": "e1",
             "message": {"role": "user", "content": "Run the gate"}}),
     ];
-    let lines: Vec<String> = entries.iter().map(|entry| format!("{entry}\n")).collect();
-    fs::write(&log, lines.concat()).expect("a log is written");
-    let mut running = Running::start(asked(&folder, "s1"));
+    let log = logged(folder, &entries);
+    let mut running = Running::start(asked(folder, "s1"));
     running.until("Run the gate");
+    (running, log)
+}
+
+/// Adds the model's answer to his first words, «It passed.», to the
+/// log.
+fn answers(log: &Path) {
     let replied = json!({"type": "message", "id": "e2", "parentId": "e1",
         "message": {"role": "assistant", "content": [{"type": "text", "text": "It passed."}]}});
     let mut held = fs::OpenOptions::new()
         .append(true)
-        .open(&log)
+        .open(log)
         .expect("a log");
     writeln!(held, "{replied}").expect("a line is added");
+}
+
+#[test]
+fn a_session_s_log_is_written_as_a_page_and_written_on_as_it_grows() {
+    let folder = Folder::of("grows");
+    let (mut running, log) = begun(&folder);
+    answers(&log);
     running.until("It passed.");
+}
+
+#[test]
+fn a_terminal_resized_at_the_width_it_had_isn_t_written_the_page_again() {
+    let folder = Folder::of("resized");
+    let (mut running, log) = begun(&folder);
+    // A pipe says no width before the signal or after it, as a
+    // terminal made another height alone says the one it had.
+    let program = libc::pid_t::try_from(running.program.id()).expect("its number");
+    // SAFETY: it signals the one program this test started and
+    // still holds, and takes no pointer.
+    let told = unsafe { libc::kill(program, libc::SIGWINCH) };
+    assert_eq!(told, 0, "the program is told its terminal was resized");
+    answers(&log);
+    running.until("It passed.");
+    let first = |row: &&String| row.contains("Run the gate");
+    let times = running.written.iter().filter(first).count();
+    assert_eq!(times, 1, "written again: {:?}", running.written);
 }
 
 #[test]
@@ -180,15 +217,12 @@ fn a_session_with_no_log_on_this_machine_ends_it_as_not_found() {
 #[test]
 fn a_record_longer_than_its_terminal_keeps_says_how_many_rows_came_before() {
     let folder = Folder::of("long");
-    let log = folder.0.join("--src--/2026-12-10T21-36-00-000Z_s1.jsonl");
-    fs::create_dir_all(log.parent().expect("a log is in a folder")).expect("its folder");
     let said = |nth: usize| {
         let text = format!("reply {nth}");
         json!({"type": "message", "id": format!("e{nth}"), "message":
             {"role": "assistant", "content": [{"type": "text", "text": text}]}})
     };
-    let lines: Vec<String> = (1..=12).map(|nth| format!("{}\n", said(nth))).collect();
-    fs::write(&log, lines.concat()).expect("a log is written");
+    logged(&folder, &(1..=12).map(said).collect::<Vec<Value>>());
     let mut asked = asked(&folder, "s1");
     asked.args(["--keeps", "10"]);
     let mut running = Running::start(asked);
