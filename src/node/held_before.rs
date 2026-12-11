@@ -12,10 +12,13 @@
 //! row says the hold it stands in now. So the node keeps only that
 //! the hold held the session: one file, `<id>.back`, in the folder
 //! the lines are kept in, opened and judged as a line's folder is
-//! ([`Kept::say_back`]). It is written before a line an earlier
-//! boot left is taken away where its session may be here again
+//! ([`Kept::say_back`]). It is written before a line is taken away
+//! where its session may be here again
 //! ([`Shared::held_here_before`]): where the session stands in a
-//! newer hold, and where the look lets its line go. The session's
+//! newer hold, whichever boot kept the line, and where the look
+//! lets go a line an earlier boot left. So a row may say a hold no
+//! boot ended: one that ended while its session went on in
+//! another. The session's
 //! row then says the ids, newest first and at most [`BEFORE_MOST`],
 //! for as long as it says a hold ([`on_row`]), from what the node
 //! read of the files as it started and at each look, and wrote
@@ -33,10 +36,21 @@
 //!
 //! Knowing an old id grants nothing: the row names a hold, and a
 //! join of that hold meets the judge every join meets.
+//!
+//! What is kept is the node's own word, and is held to that where
+//! another account could write here. Nothing is kept from a line
+//! that another account could have written; a file is believed
+//! only where it and the folder it is opened in are the node's
+//! account's own, with no bit that lets a group or another write
+//! them ([`own_alone`]); and where the node comes to keep a hold that
+//! a file already names another session for, or that doesn't read
+//! or isn't its own, its word is laid over that file and the log
+//! says so. None of this tells one writer under the node's own
+//! account from another.
 
 use std::collections::{HashMap, HashSet};
 use std::io::{self, Read as _, Write as _};
-use std::os::fd::OwnedFd;
+use std::os::fd::{AsFd, OwnedFd};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
@@ -75,6 +89,21 @@ struct Back {
     when: String,
 }
 
+/// Whether what `open` is opened on is this node's account's own,
+/// with no bit that lets its group or any other write it: what a
+/// line's file and folder are asked by their names, asked here of
+/// what was opened, whatever its name is given to meanwhile.
+///
+/// What it gives: on a machine whose sessions run as another
+/// account than its node's, as a room's do, no session says which
+/// session an old hold's id leads to by a file it wrote. Where
+/// both run as one account, as on the person's own machine, it
+/// tells nothing apart.
+fn own_alone(open: &impl AsFd) -> bool {
+    let own = rustix::process::geteuid().as_raw();
+    rustix::fs::fstat(open).is_ok_and(|found| found.st_uid == own && found.st_mode & 0o022 == 0)
+}
+
 /// The name what is kept of the hold `id` lies under.
 fn file(id: &str) -> String {
     format!("{id}.back")
@@ -85,17 +114,21 @@ impl Kept {
     /// a look or a node started later to read back: over nothing,
     /// through no link, in the folder as a line's write opens and
     /// judges it, its owner's alone to read and write. One kept
-    /// already stands as it is: a hold's id names one session. One
-    /// that can't be written whole is taken away.
+    /// already that is the node's own and names `session` stands as
+    /// it is. Any other found there is taken away and this laid in
+    /// its place, and what it named is answered: a hold's id names
+    /// one session, and which is the node's to say. One that can't
+    /// be written whole is taken away.
     ///
     /// What it gives: a window that kept a hold's id from before a
-    /// boot can be led to the hold its session stands in now.
+    /// boot can be led to the hold its session stands in now, and
+    /// to no other by a file laid there ahead of the node.
     ///
     /// # Errors
     ///
     /// When `id` is none a hold could have, or the folder or the
     /// file can't be written, so nothing says what the hold held.
-    pub(super) fn say_back(&self, id: &str, session: &str) -> io::Result<()> {
+    pub(super) fn say_back(&self, id: &str, session: &str) -> io::Result<Option<Laid>> {
         if !hold::is_an_id(id) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -110,26 +143,40 @@ impl Kept {
         let folder = self.made_open()?;
         let flags =
             OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC;
-        let made = match rustix::fs::openat(&folder, file(id), flags, Mode::from_raw_mode(0o600)) {
-            Ok(made) => made,
-            Err(rustix::io::Errno::EXIST) => return Ok(()),
+        let lay = || rustix::fs::openat(&folder, file(id), flags, Mode::from_raw_mode(0o600));
+        let (made, over) = match lay() {
+            Ok(made) => (made, None),
+            Err(rustix::io::Errno::EXIST) => {
+                let there = Self::back(&folder, id);
+                if there.as_ref().is_some_and(|there| there.session == session) {
+                    return Ok(None);
+                }
+                rustix::fs::unlinkat(&folder, file(id), AtFlags::empty())?;
+                (lay()?, Some(Laid(there.map(|there| there.session))))
+            }
             Err(error) => return Err(error.into()),
         };
         let written = std::fs::File::from(made).write_all(&said);
         if written.is_err() {
             let _ = rustix::fs::unlinkat(&folder, file(id), AtFlags::empty());
         }
-        written
+        written.map(|()| over)
     }
 
     /// What is kept in `folder` of the hold `id`, where a plain
-    /// file of at most [`BACK_MOST`] bytes there reads as it.
+    /// file of at most [`BACK_MOST`] bytes there reads as it, and
+    /// it and `folder` are the node's alone to write
+    /// ([`own_alone`]): judged as they stand opened, so what is
+    /// judged is what is read.
     fn back(folder: &OwnedFd, id: &str) -> Option<Back> {
         let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
         let kept = rustix::fs::openat(folder, file(id), flags, Mode::empty()).ok()?;
         let kept = std::fs::File::from(kept);
         let about = kept.metadata().ok()?;
         if !about.is_file() || about.len() > BACK_MOST {
+            return None;
+        }
+        if !own_alone(&kept) || !own_alone(folder) {
             return None;
         }
         let mut said = Vec::new();
@@ -139,7 +186,8 @@ impl Kept {
 
     /// Each hold the folder keeps as one a session stood in, at
     /// most [`BACKS_MOST`]: its id, what is kept of it where that
-    /// reads, and whether it was written [`SPARED`] ago or longer.
+    /// reads and is the node's alone to write ([`Self::back`]),
+    /// and whether it was written [`SPARED`] ago or longer.
     /// None where the folder isn't there or can't be listed.
     fn backs(&self) -> Vec<(String, Option<Back>, bool)> {
         let Ok(Some(folder)) = self.there() else {
@@ -181,6 +229,13 @@ impl Kept {
         }
     }
 }
+
+/// What the node's word of a hold was laid over
+/// ([`Kept::say_back`]): the session a file found there named, or
+/// none where that file didn't read or wasn't the node's alone to
+/// write.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct Laid(Option<String>);
 
 /// What `backs` say, sorted: by session, the holds it stood in
 /// before, newest first and at most [`BEFORE_MOST`], of the
@@ -274,35 +329,59 @@ pub(super) fn on_row(
 }
 
 impl<S: Store> Shared<S> {
-    /// Keeps that the hold of `line`, one an earlier boot left, held
-    /// its session, before that line is taken away: so a node ended
-    /// between the two leaves the line, and the look after does
-    /// both again. Where it can't be kept the log says so once, and
-    /// the line is taken away all the same: a session is never held
-    /// back for a window.
+    /// Keeps that the hold of `line` held its session, before that
+    /// line is taken away: so a node ended between the two leaves
+    /// the line, and the look after does both again. Nothing is
+    /// kept from a line another account could have written
+    /// ([`Kept::own`]). Where it isn't kept, or the node's word was
+    /// laid over another's, the log says so once, and the line is
+    /// taken away all the same: a session is never held back for a
+    /// window.
     ///
-    /// What it gives: the session's row says the hold a boot ended
-    /// it in for as long as it stands in a hold here.
+    /// What it gives: the session's row says the hold it stood in
+    /// before for as long as it stands in a hold here.
     pub(super) fn held_here_before(&self, kept: &Kept, line: &Line) {
-        match kept.say_back(&line.id, &line.session) {
-            Ok(()) => self.held_before.add(&line.session, &line.id),
-            Err(error) => {
-                let unkept = format!(
-                    "the hold {} can't be kept as one {} stood in before: {error}; a window \
-                     that kept its id is led nowhere by it",
-                    line.id,
-                    line.session.escape_debug()
-                );
-                if self.unreadable.first(&unkept) {
-                    said!("{unkept}");
+        let (id, session) = (&line.id, line.session.escape_debug());
+        let nowhere = "a window that kept its id is led nowhere by it";
+        let said = if kept.own(id) {
+            match kept.say_back(id, &line.session) {
+                Ok(over) => {
+                    self.held_before.add(&line.session, id);
+                    let Some(Laid(named)) = over else {
+                        return;
+                    };
+                    let named = named.map_or_else(
+                        || "read as nothing or wasn't this node's alone to write".to_owned(),
+                        |other| {
+                            let other = other.escape_debug();
+                            format!("named {other} as the session that stood in it")
+                        },
+                    );
+                    format!(
+                        "what was kept of the hold {id} {named}, and this node keeps that \
+                         {session} stood in it: its own word is laid over it"
+                    )
                 }
+                Err(error) => format!(
+                    "the hold {id} can't be kept as one {session} stood in before: {error}; \
+                     {nowhere}"
+                ),
             }
+        } else {
+            format!(
+                "the line kept of the hold {id} isn't this node's account's alone to write, \
+                 so it isn't kept as one {session} stood in before; {nowhere}"
+            )
+        };
+        if self.unreadable.first(&said) {
+            said!("{said}");
         }
     }
 
-    /// Takes away `line`, one an earlier boot left whose session
-    /// stands in the hold `newer` here since, keeping first that
-    /// its hold held it ([`Self::held_here_before`]).
+    /// Takes away `line`, whichever boot kept it, whose own hold
+    /// lies no more and whose session stands in the hold `newer`
+    /// here since, keeping first that its hold held it
+    /// ([`Self::held_here_before`]).
     pub(super) fn stands_in_newer(&self, kept: &Kept, line: &Line, newer: &str) {
         self.held_here_before(kept, line);
         let why = format!("its session stands in the hold {newer} since");
