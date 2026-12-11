@@ -10,8 +10,9 @@
 //! buffer, a cell or a place, is listed with the one written chosen.
 //! A buffer's or a cell's name being typed after its command lists
 //! those it could be as it's typed too, none chosen, as there.
-//! Nothing is listed over an empty line, as there, where Tab lists
-//! them all.
+//! A place typed for new work lists the places it could be as it's
+//! typed, as the window comes to say them. Nothing is listed over
+//! an empty line, as there, where Tab lists them all.
 
 use super::command::{Completing, Offer, could, split};
 use super::{Mode, Modes};
@@ -62,6 +63,42 @@ impl Modes {
         });
     }
 
+    /// Takes the places that could finish what he had `typed` of
+    /// one for new work, each a whole answer, to list over the line
+    /// that asks. None is written: Tab asks for them again and
+    /// writes its first. Those that come once the line reads
+    /// otherwise, or asks no more, are of something he no longer
+    /// asks, and one that can't be read lists none, which Tab says.
+    pub fn places_fit(&mut self, typed: &str, found: Result<Vec<String>, String>) {
+        let stands = matches!(&self.mode, Mode::Command(line) if line == typed);
+        if !stands || !self.places() {
+            return;
+        }
+        let row = |word| Row {
+            word,
+            about: String::new(),
+        };
+        self.listed = Some(Listed {
+            typed: typed.to_owned(),
+            rows: found.unwrap_or_default().into_iter().map(row).collect(),
+        });
+    }
+
+    /// The places listed for the line that asks for one, over where
+    /// what's typed of it begins. Those listed for the line as it
+    /// read a key ago stay until the window says what fits it now,
+    /// so the menu doesn't leave and come back under each letter.
+    fn places_listed(&self, typed: &str) -> Option<Suggested> {
+        let listed = self.listed.as_ref()?;
+        let sought = typed.trim_start();
+        (!listed.rows.is_empty()).then(|| Suggested {
+            rows: listed.rows.clone(),
+            chosen: None,
+            from: typed.len() - sought.len(),
+            sought: sought.to_owned(),
+        })
+    }
+
     /// The cells listed for the line as it reads, under where the
     /// name they would finish begins.
     fn fitting(&self, typed: &str) -> Option<Suggested> {
@@ -102,12 +139,13 @@ impl Modes {
                 sought: before.get(*from..).unwrap_or_default().to_owned(),
             });
         }
-        if self.places() || self.caret.behind() > 0 {
-            // A place has nothing listed until Tab asks the window
-            // for those that could finish it, and a line the caret
-            // stands inside has none either: what's listed finishes
-            // the line's end.
+        if self.caret.behind() > 0 {
+            // A line the caret stands inside has nothing listed:
+            // what's listed finishes the line's end.
             return None;
+        }
+        if self.places() {
+            return self.places_listed(typed);
         }
         let line = typed.trim_start();
         let (name, rest) = split(line);
@@ -276,11 +314,82 @@ mod tests {
     }
 
     #[test]
+    fn a_place_being_typed_lists_the_places_it_could_be_and_chooses_none() {
+        let mut modes = normal();
+        assert!(modes.asks_where("mend the gate"), "the ask wasn't opened");
+        let fit = |typed: &str| {
+            let typed = typed.to_owned();
+            vec![Does::Fit { typed }]
+        };
+        // Nothing typed of a place asks for none.
+        assert_eq!(pressed(&mut modes, &[letter(' '), letter('c')]), fit(" c"));
+        assert_eq!(modes.suggested(), None, "listed before any were said");
+        let places = ["core.nix", "~/src/coral"].map(str::to_owned);
+        modes.places_fit(" c", Ok(places.to_vec()));
+        assert_eq!(listed(&modes), (places.to_vec(), None));
+        assert_eq!(modes.suggested().map(|menu| menu.from), Some(1));
+        assert_eq!(sought(&modes), "c");
+        // Those listed stay under the next letter until the window
+        // says what fits it, and what comes for a line he has typed
+        // past changes nothing.
+        assert_eq!(pressed(&mut modes, &[letter('o')]), fit(" co"));
+        modes.places_fit(" c", Ok(vec!["late".to_owned()]));
+        assert_eq!(listed(&modes), (places.to_vec(), None));
+        assert_eq!(sought(&modes), "co");
+        modes.places_fit(" co", Ok(places[..1].to_vec()));
+        assert_eq!(listed(&modes), (places[..1].to_vec(), None));
+        // None that fit, or none that can be read, lists nothing.
+        modes.places_fit(" co", Ok(Vec::new()));
+        assert_eq!(modes.suggested(), None, "nothing fit, and a menu stood");
+        modes.places_fit(" co", Ok(places.to_vec()));
+        modes.places_fit(" co", Err("the node didn't answer".to_owned()));
+        assert_eq!(modes.suggested(), None, "none was read, and a menu stood");
+    }
+
+    #[test]
+    fn places_are_listed_for_the_end_of_a_line_that_asks_for_one() {
+        let mut modes = normal();
+        assert!(modes.asks_where("mend the gate"), "the ask wasn't opened");
+        let places = vec!["core.nix".to_owned()];
+        pressed(&mut modes, &[letter('c'), letter('o')]);
+        modes.places_fit("co", Ok(places.clone()));
+        // The caret inside the line lists nothing, and what's typed
+        // there asks for nothing: back at the end it asks again.
+        let inside = [key(KeyCode::Left, NONE), letter('x')];
+        assert_eq!(pressed(&mut modes, &inside), []);
+        assert_eq!(modes.suggested(), None, "listed with the caret inside");
+        let typed = "cxo".to_owned();
+        assert_eq!(
+            pressed(&mut modes, &[key(KeyCode::Right, NONE)]),
+            [Does::Fit { typed }]
+        );
+        assert_eq!(modes.suggested(), None, "listed what fit another line");
+        // A line emptied lists nothing and asks for nothing.
+        modes.places_fit("cxo", Ok(places.clone()));
+        assert_eq!(listed(&modes), (places.clone(), None));
+        assert_eq!(pressed(&mut modes, &[key(KeyCode::Char('u'), CONTROL)]), []);
+        assert_eq!(modes.suggested(), None, "an empty line listed places");
+        // An ask opened after one that listed some lists none of
+        // them over its empty line.
+        pressed(&mut modes, &[letter('c')]);
+        modes.places_fit("c", Ok(places.clone()));
+        pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
+        assert!(modes.asks_where("mend the hinge"), "the ask wasn't opened");
+        assert_eq!(modes.suggested(), None, "the last ask's places stood");
+        // Places that come for a line that asks for none are
+        // nobody's, and the commands it lists stay.
+        let mut command = after(":bu");
+        command.places_fit("bu", Ok(places));
+        let both = ["buffer opens", "buffers lists"].map(str::to_owned);
+        assert_eq!(listed(&command), (both.to_vec(), None));
+    }
+
+    #[test]
     fn places_found_are_listed_whole_once_tab_has_asked_for_them() {
         let mut modes = normal();
         assert!(modes.asks_where("mend the gate"), "the ask wasn't opened");
         pressed(&mut modes, &[letter('c')]);
-        assert_eq!(modes.suggested(), None, "a place typed listed something");
+        assert_eq!(modes.suggested(), None, "listed before any were said");
         let places = ["core.nix", "core.nix/modules"].map(str::to_owned);
         modes.places_found("c", false, Ok(places.to_vec()));
         assert_eq!(listed(&modes), (places.to_vec(), Some(0)));

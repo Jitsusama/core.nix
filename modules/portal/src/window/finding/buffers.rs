@@ -87,6 +87,7 @@ impl<Out: Write> Window<Out> {
             Does::Lists { said, every } => self.lists(&said, every),
             Does::Sprout { words, place } => self.sprouts(words, place),
             Does::Places { typed, back } => self.places(typed, back),
+            Does::Fit { typed } => self.fits_a_place(typed),
             // Every other is done where the keys are heard, and
             // never comes here.
             _ => {}
