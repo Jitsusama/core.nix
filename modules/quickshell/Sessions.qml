@@ -1129,9 +1129,12 @@ Singleton {
     // kept nowhere comes back without a window (Reopening.broughtBack): on
     // 2026-11-21 the session alone went on, and two kept nowhere got one.
     // No word to open none comes in on one: only a hand-over says it
-    // (SessionStarts.wordLeft).
+    // (SessionStarts.wordLeft). Nor does a word to tell it nothing: only
+    // a boot's own walk marks one so (SessionStarts.bootsOwn), and with
+    // the word on its entry his own press would have left it at rest.
     function wayCame(one) {
-        return Object.assign(SessionStarts.wordLeft(one.session), { way: one.way });
+        return Object.assign(SessionStarts.wordLeft(one.session),
+            { way: one.way, untold: false });
     }
 
     // Every session there is to reopen: the last boot's, then those apart.
@@ -3023,13 +3026,13 @@ Singleton {
         return { id: one.id, carried: one.carried, leads: kept?.leads === true,
             opened: Date.now() };
     }
-    // Whether `one` may be told as it opens: none waits ahead of it, and
-    // the uplink has room for one more now.
     // What a walk's entry is told as it is begun or woken: its walk's
     // word, but nothing for one a boot's own walk brings (bootsOwn).
     function toTell(next) {
         return next.one.untold === true ? "" : next.told;
     }
+    // Whether `one` may be told as it opens: none waits ahead of it, and
+    // the uplink has room for one more now.
     function carryOnNow(one, kept) {
         if (carryingOn.pending.length > 0)
             return false;
@@ -3194,6 +3197,14 @@ Singleton {
         if (reopening !== null) {
             if (tally !== null)
                 reopening.tally = tally;
+            // His press as a boot's own walk still goes takes over each
+            // that walk holds queued and untold, as his press would open
+            // and tell it: a press tells every one it reaches, whoever
+            // queued it (KP0L6A, 2026-12-11). One begun already stays as
+            // it was begun.
+            reopening.queue = reopening.queue.map(held => held.one.untold !== true ? held
+                : queue.find(entry => entry.one.untold !== true
+                    && entry.one.id === held.one.id) ?? held);
             const joined = Reopening.queuedOnce(reopening.queue, queue, reopening.begun,
                 { begun: root.begunAt, handedBack: root.handedBack });
             // One the walk queued or began already stays as the walk has it,
@@ -3767,7 +3778,8 @@ Singleton {
     // and wakes one parked in its host, since it runs only when asked: his
     // Reopen Them All, or `sessions reopen`, or once as the shell first
     // starts in a boot, which he asked for too (bootBrings), and reopening
-    // a session carries it on. Kept back, a parked one would stay offered, and each
+    // a session carries it on, but for the boot's own walk, which tells
+    // none (toTell). Kept back, a parked one would stay offered, and each
     // further Reopen Them All would do nothing he could see (KP0L6A on
     // #3363); only viewKept, which opens by itself, leaves it asleep.
     function reopenViewer(next) {

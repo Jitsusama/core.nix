@@ -78,12 +78,19 @@ let
   # A Rust constant's declaration, read the same way, at any depth,
   # behind no visibility, `pub`, or one in brackets whose path is small
   # letters, colons and blanks: its name, where `name` is a group, then
-  # what it holds, the last group. What follows its semicolon isn't read: the
-  # file is pineapple's own, laid out a declaration a line by the
-  # rustfmt its checks hold it to.
+  # what it holds, the last group but one (`stated`). After its
+  # semicolon nothing but a line comment, the last group, so a line
+  # holding a second declaration isn't read as one and passed over:
+  # where it spells an `i32` it is said (`unseen`).
   constant =
     type: holds: name:
-    "[[:space:]]*(pub(\\([a-z: ]+\\))? )?const ${name}: ${type} = ${holds};.*";
+    "${behind}const ${name}: ${type} = ${holds};${tail}";
+  # The blanks and the visibility a declaration may stand behind.
+  behind = "[[:space:]]*(pub(\\([a-z: ]+\\))? )?";
+  # What may follow a declaration's semicolon.
+  tail = "[[:space:]]*(//.*)?";
+  # Where a declaration's groups hold what it holds.
+  stated = groups: lib.elemAt groups (lib.length groups - 2);
   # A status, as a number written the one way its text is its value:
   # Rust takes one led by a nought as the same number, which weighed
   # here as text would equal no constant, so it is no status here.
@@ -267,36 +274,41 @@ let
   };
 
   # Why the two files, read by `names` (as `real` is), don't end an ask
-  # as one, a line for each thing that falls short. Either file
-  # missing (given as null), the node's opening no one `impl Ended`,
-  # or that block's `fn status`, which must give a
-  # `u8`, or its `fn word` not being read as one match on itself, each
-  # with why (`matched`), is said alone.
+  # as one, a line for each thing that falls short. Names that give
+  # an ending more than one place (`twice`) are said alone, ahead of
+  # all else; then a file missing (given as null); then the node's
+  # opening no one `impl Ended`; then that block's `fn status`, which
+  # must give a `u8`, or its `fn word` not being read as one match on
+  # itself, each with why (`matched`).
   # Otherwise: a way pineapple decides by with no status or two, or a
-  # status other than the constant paired with it holds; a constant not
-  # declared or declared as two things; an `i32` constant the reader
-  # declares that is paired with no way and reads nothing of the
-  # client's; a constant that reads how the client ends on words it
-  # can't read holding another status than that, or naming a status
-  # the program ends with outside the match; a line of the reader that
-  # spells a static of `i32`s, or a constant of them that is neither
-  # one plain number nor, under a name the file declares as no number,
-  # names alone that it declares as numbers, a line that ends at its
-  # equals sign or its bracket among them; each line of the reader
-  # holding `/*`; a keep that doesn't end 0, or is said in another
-  # word than the reader takes it by; another way that ends 0 in the
-  # word the reader takes a keep by; an unknown ending with no status
-  # read; every way except a drop, be it a keep,
-  # the unknown, one pineapple names or one it has no name for, that
-  # ends with a status a constant paired with another way holds, since
-  # it would be read as that other, which also says two constants
-  # holding one status, or with one a constant only `client` names
-  # holds, since it would be read as nothing asked; a way pineapple
-  # names that ends with a status the program ends with outside the
-  # match; and each line of either match that no arm can be read
-  # from. None where they agree. A way pineapple has no name for that
-  # ends with a status of its own is none of these: it is read as a
-  # give that may have landed.
+  # status other than the constant paired with it holds; a constant
+  # not declared or declared as two things; an `i32` constant the
+  # reader declares that is paired with no way and reads nothing of
+  # the client's; a constant `client` names that holds another status
+  # than the client ends on words it can't read with, or for which
+  # `client` names a status the program ends with outside the match; a
+  # line of the reader that spells a constant or a static of `i32`s
+  # and is read neither as one status nor, under a name the file
+  # declares as no number, as names alone that it declares as numbers
+  # (`unseen` tells each shape); each line of the reader where a
+  # `const` or a `static` stands as a declaration's opening would
+  # and no `=` stands between it and the next `//` or its line's
+  # end (`broken`); each line of the reader holding `/*`;
+  # a keep with no status or two, or that doesn't end 0; a keep with
+  # no word or two, the reader's word for one having no value or two,
+  # or the two words parting; another way that ends 0 in the word the
+  # reader takes a keep by; an unknown ending with no status or two; a
+  # drop with no status, the ending left unweighed by that name; every
+  # way except a drop, be it a keep, the unknown, one pineapple names
+  # or one it has no name for, that ends with a status a constant
+  # paired with another way holds, since it would be read as that
+  # other, which also says two constants holding one status, or with
+  # one a constant only `client` names holds, since it would be read
+  # as nothing asked; a way pineapple names that ends with a status
+  # the program ends with outside the match; and each line of either
+  # match that no arm can be read from. None where they agree. A way
+  # pineapple has no name for that ends with a status of its own is
+  # none of these: it is read as a give that may have landed.
   reading =
     names: files:
     let
@@ -348,7 +360,7 @@ let
           }
       );
       ends = way: one way "status" (statuses.${way} or [ ]);
-      holds = name: one name "value" (map lib.last (matching (constant "i32" number name) lines));
+      holds = name: one name "value" (map stated (matching (constant "i32" number name) lines));
       short =
         name: way:
         let
@@ -412,9 +424,12 @@ let
       # by an underscore, in small letters, raw or in letters outside
       # ASCII, so any run of what is neither a blank nor a colon, or
       # spaced otherwise than rustfmt lays a declaration out, as one
-      # it is told to skip may be, would be decided by and never
+      # it is told to skip may be, by blanks or by a mark outside
+      # ASCII that Rust parts words at, or on a line with another
+      # declaration, before it or after, would be decided by and never
       # weighed. A line that opens as a line comment is none, which
-      # holds only where the reader holds no block comment (`spans`);
+      # holds only where the reader holds no block comment (`spans`)
+      # and no string that runs over lines, which nothing here weighs;
       # one that only ends in a comment spelling such a declaration,
       # or holds one whole in a comment closed on its line, is said,
       # where it isn't read as one: the line says what it spells, not
@@ -422,30 +437,114 @@ let
       opens = "[[:space:]]*(([^/[:space:]]|/[^/]).*)?";
       upper = "[A-Z][A-Z0-9_]*";
       called = "[^:[:space:]]+";
-      int = "[^=]*i32[^=]*";
-      typed = "${opens}(const|static([[:space:]]+mut)?)[[:space:]]+${called}[[:space:]]*:${int}=";
+      # What stands between a declaration's colon and its `=`, a
+      # type spelling `i32`. No two slashes together: an `=` a line
+      # comment holds is none of the declaration's, so
+      # `const E2BIG: i32 // = OLD;` over `= 66;` is no line a value
+      # is read from (`broken`). A lone slash with more of the type
+      # after it is the type's own, as where a list's length is a
+      # division. An `=` the type itself holds, as a comparison in
+      # a generic's braces or a trait's named type does, ends it
+      # early: ahead of the `i32` nothing says the declaration, as
+      # nothing says one typed by another name for `i32`. After the
+      # `i32` the line is said (`unseen`) unless a slash stands
+      # flush before that `=`, or declared names alone follow it to
+      # the line's end and so read as a constant of them (`alone`):
+      # nothing says either.
+      int = "([^=/]|/[^=/])*i32([^=/]|/[^=/])*";
+      # The five marks outside ASCII that Rust's lexer takes as
+      # blanks, by their numbers, so each is seen here.
+      marks = [
+        "0085"
+        "200e"
+        "200f"
+        "2028"
+        "2029"
+      ];
+      mark = number: builtins.fromJSON "\"\\u${number}\"";
+      # What parts a keyword from what follows it, or a name from its
+      # colon: blanks, such marks or both.
+      gap = "([[:space:]]|" + lib.concatMapStringsSep "|" mark marks + ")+";
+      keyword = "(const|static(${gap}mut)?)";
+      typed = "${opens}${keyword}${gap}${called}(${gap})?:${int}=";
       alone =
         line:
         let
           list = "[[]?([A-Z][A-Z0-9_, ]*)[]]?";
-          found = builtins.match "[^/]*const (${upper}): ${int} = ${list};.*" line;
+          found = builtins.match "${behind}const (${upper}): ${int} = ${list};${tail}" line;
         in
         found != null
-        && !(lib.elem (lib.head found) declared)
-        && lib.all (name: lib.elem name declared) (lib.splitString ", " (lib.last found));
+        && !(lib.elem (lib.elemAt found 2) declared)
+        && lib.all (name: lib.elem name declared) (lib.splitString ", " (stated found));
+      # A line as it is written, with each such mark it holds named:
+      # a screen may show nothing where one stands. Said of the text,
+      # as the line is: in a comment or a string Rust reads the mark
+      # as what it is.
+      shown =
+        line:
+        let
+          held = lib.filter (number: lib.hasInfix (mark number) line) marks;
+        in
+        builtins.toJSON (bare line)
+        + lib.optionalString (held != [ ]) (
+          ", which holds "
+          + lib.concatMapStringsSep ", " (number: "U+${lib.toUpper number}") held
+          + ", that a screen may not show and Rust reads as a blank outside a comment"
+          + " or a string"
+        );
       unseen =
-        map
-          (
-            line:
-            "${reader} spells an `i32` declaration in a line no status is read from: "
-            + builtins.toJSON (bare line)
-          )
+        map (line: "${reader} spells an `i32` declaration in a line no status is read from: ${shown line}")
           (
             lib.filter (
               line:
               builtins.match "${typed}.*" line != null
               && builtins.match (constant "i32" number upper) line == null
               && !alone line
+            ) lines
+          );
+      # Each line of the reader where a `const` or a `static` stands
+      # as a declaration's opening would and no `=` stands between
+      # it and the next `//` or its line's end, a `//` in a string
+      # as much as one that opens a comment: the line ends at the
+      # keyword, a name or the colon, or in or after the type, or
+      # goes on only behind such a `//`. A declaration is
+      # read from one line, so one broken there, as rustfmt leaves
+      # one where a line comment stands between its words or inside
+      # its type, would be decided by and never weighed: no line of
+      # it is `typed`. Whatever the type so far, since a line that
+      # ends inside one may not have come to its `i32`. Said of the
+      # text, as every line is: a comment or a string that ends at
+      # `static` a line that isn't `typed` is said too, as is a
+      # trait's constant or a generic's on a line of its own. A
+      # keyword behind a `'`, a `*`, a `<` or a letter is none: a
+      # lifetime, a pointer, the first of a generic's or a longer
+      # name. Nor is one before a word holding what no name does,
+      # an equals sign, a brace that opens, a semicolon, a comma, a
+      # double quote or a bracket that closes, round or square, as
+      # a constant block opens and a raw borrow that something
+      # closes, a string's last words or a setting spelt in a
+      # comment end, or before more words than a name. A raw borrow
+      # that ends its line at its name is said: a declaration broken
+      # off after its name reads the same. A colon after the word
+      # takes the rest of the line where that holds no `=` ahead of
+      # any `//`, so a generic's constant behind another parameter,
+      # a raw borrow of a path and a comment's word before a colon
+      # are said.
+      before = "[[:space:]]*((([^/[:space:]]|/[^/]).*)?[^'*<[:alnum:]_])?";
+      label = "[^]:=[:space:]{;,\")]+";
+      trail = "(${gap})?(//.*)?";
+      begun = "${before}${keyword}(${gap}${label}((${gap})?:[^=]*)?)?${trail}";
+      broken =
+        map
+          (
+            line:
+            "${reader} holds a `const` or `static`, in code, a comment or a string, standing"
+            + " as a declaration's opening would with no `=` between it and the next `//` or"
+            + " its line's end, where a declaration is read from one line: ${shown line}"
+          )
+          (
+            lib.filter (
+              line: builtins.match begun line != null && builtins.match "${typed}.*" line == null
             ) lines
           );
       # Each line of the reader holding `/*`. The reader is read a
@@ -471,9 +570,7 @@ let
         else
           null;
       said = one names.keep "word" (words.${names.keep} or [ ]);
-      reads = one "KEPT" "value" (
-        map lib.last (matching (constant "&('static )?str" quoted "KEPT") lines)
-      );
+      reads = one "KEPT" "value" (map stated (matching (constant "&('static )?str" quoted "KEPT") lines));
       word =
         if reads ? why then
           "${reader} ${reads.why}"
@@ -577,6 +674,7 @@ let
           ++ client
           ++ unpaired
           ++ unseen
+          ++ broken
           ++ spans
           ++ [
             keep

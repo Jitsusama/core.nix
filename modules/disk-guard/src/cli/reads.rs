@@ -41,6 +41,13 @@ const TAKEN_GIVES_WAY: [usize; 2] = [1, 3];
 /// How old a heartbeat may be before its guard is taken to have stopped.
 const STOPPED_AFTER: f64 = 120.0;
 
+/// How old the measure of what holds the disks may be before its age
+/// is said as a warning, and that none has ended whole since, in
+/// seconds: two days, as the guard's log warns from. It keeps to the
+/// night, so a machine asleep through each makes none, and every
+/// holder says a size as old as the last.
+const AGED: f64 = 2.0 * 86_400.0;
+
 /// The links to the systems running and booted, NixOS's own, whose
 /// generations never expire.
 pub(super) fn running() -> Vec<PathBuf> {
@@ -90,7 +97,8 @@ const INSET: usize = 2;
 /// One guard's status in words, as blocks: its name and when it was
 /// heard from; what it says; each disk and its last pass, as facts; what
 /// it cleared lately, by when; each cleanup command it won't run, and
-/// why; and what holds the most. Every block sits
+/// why; and what holds the most, with how long ago it was measured.
+/// Every block sits
 /// two cells in, is set at the reading measure into a terminal, and
 /// wraps under itself, so nothing folds at the terminal's edge; into a
 /// pipe each line stays whole.
@@ -172,9 +180,10 @@ pub(super) fn said_status(
         .filter_map(|holder| holder["says"].as_str())
         .take(HOLDERS_SHOWN)
         .collect();
-    if !holders.is_empty() {
+    let measured = measured(status, now, pen);
+    if let Some(measured) = measured.filter(|_| !holders.is_empty() || below_healthy(status)) {
         let mut block = vec![format!(
-            "{}{}",
+            "{}{}  {measured}",
             " ".repeat(INSET),
             pen.label("holds the most")
         )];
@@ -191,6 +200,34 @@ pub(super) fn said_status(
         blocks.push(block);
     }
     blocks
+}
+
+/// When what holds the most was measured, as the label's line says it
+/// at `now`: how long ago, as a warning once that is `AGED`, in words
+/// as well as colour, or that it hasn't been yet. None for a guard
+/// that tells no holders at all, as one from before they were told.
+fn measured(status: &Value, now: f64, pen: &Pen) -> Option<String> {
+    let at = status.get("holders_at")?;
+    Some(match at.as_f64().map(|at| now - at) {
+        Some(age) if age >= AGED => pen.role(
+            "warning",
+            &format!("measured {} ago: none has ended whole since", span(age)),
+        ),
+        Some(age) => pen.role("muted", &format!("measured {} ago", span(age))),
+        None => pen.role("muted", "not measured yet"),
+    })
+}
+
+/// Whether a disk the guard watches is below healthy, when it measures
+/// what holds them: a guard of healthy disks has measured nothing, and
+/// says nothing of it.
+fn below_healthy(status: &Value) -> bool {
+    let filesystems = status["filesystems"].as_array();
+    let mut bands = filesystems
+        .into_iter()
+        .flatten()
+        .map(|disk| disk["band"].as_str());
+    bands.any(|band| band.is_some_and(|band| band != BANDS[0]))
 }
 
 /// Each disk a guard watches and its passes, as facts: a disk's band,

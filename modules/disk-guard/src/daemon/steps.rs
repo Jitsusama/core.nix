@@ -13,6 +13,7 @@ use crate::config::Config;
 use crate::decide::{Decision, Situation, calm, decide, overloaded, powered, roomy, spare};
 use crate::finished::Answers;
 use crate::garbage::Listing;
+use crate::holders::LastMeasure;
 use crate::journal::{Journal, Line};
 use crate::pass::Outcome;
 use crate::plan::Candidate;
@@ -139,12 +140,12 @@ impl Guard {
             lingering: crate::parks::Lingering::default(),
             offered: None,
             sizes: crate::sizes::Sizes::load(state),
-            remeasure: super::measuring::Again::default(),
+            remeasure: super::measuring::Again::after(unfinished.as_ref()),
             measured: Arc::new(Mutex::new(measured)),
             measuring: None,
             #[cfg(target_os = "linux")]
             counts: super::counting::Counts::default(),
-            unfinished,
+            unfinished: unfinished.map(|left| left.at),
         })
     }
 
@@ -531,21 +532,21 @@ pub(super) fn save_memory(
 }
 
 /// What the last guard remembered at `path`, whether it was damaged, and
-/// when the measure it left unfinished began. Damaged, it's begun afresh,
-/// and set aside at the first save for whoever wants to know why, so a
-/// plan that never saves changes nothing.
-fn memory_kept(path: &Path) -> io::Result<(Memory, bool, Option<f64>)> {
+/// the measure it left unfinished. Damaged, it's begun afresh, and set
+/// aside at the first save for whoever wants to know why, so a plan that
+/// never saves changes nothing.
+fn memory_kept(path: &Path) -> io::Result<(Memory, bool, Option<LastMeasure>)> {
     let (mut memory, damaged) = match state::load(path) {
         Ok(memory) => (memory.unwrap_or_default(), false),
         Err(error) if error.kind() == io::ErrorKind::InvalidData => (Memory::default(), true),
         Err(error) => return Err(error),
     };
     // A measure the last guard didn't finish took no time yet, and is
-    // measured again at once, as before any was kept.
+    // made again as one cut short is: at once where a clear asked for
+    // it, and in its hours otherwise.
     let unfinished = memory
         .holders_measured
-        .take_if(|measure| measure.took <= 0.0)
-        .map(|measure| measure.at);
+        .take_if(|measure| measure.took <= 0.0);
     Ok((memory, damaged, unfinished))
 }
 

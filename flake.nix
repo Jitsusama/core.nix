@@ -201,6 +201,7 @@
         dictation = moduleFrom ./modules/dictation/home.nix { inherit (self.homeModules) quickshell; };
         dig = ./modules/dig/home.nix;
         direnv = ./modules/direnv/home.nix;
+        disk-account = ./modules/disk-account/home.nix;
         disk-guard = ./modules/disk-guard/home.nix;
         du = ./modules/du/home.nix;
         eero = ./modules/eero/home.nix;

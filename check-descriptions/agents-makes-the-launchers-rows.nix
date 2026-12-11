@@ -6,7 +6,9 @@
   as the node's own ask for the shell to send, lays
   sessions under their orchestrators with the waiting folded, and words each row's side, each
   drawer, what matters first, where it stands leading in the three lines it pins, each with
-  when it said it, and a landing newer than its own line said in its place, and the sessions
+  when it said it, on one line and cut where its writer cut none, a landing newer than its
+  own line said in its place, the step and the landing its own words took the place of
+  folded, a landing with no words taking no place, and the sessions
   together as the launcher's vocabulary says them; one the node holds here in no window that
   the boot being restored kept a place of is offered to reopen as that boot's, by its hold,
   though another runs on its quest, until a window has joined it once and never after;

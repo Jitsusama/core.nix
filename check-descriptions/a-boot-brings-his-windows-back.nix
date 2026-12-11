@@ -7,5 +7,8 @@
   without the keys; one whose folder is gone, one another machine holds and one carried here
   are left, and the shell notes this boot only once it has decided; with none of the boot's
   left, or nothing decided within its patience, the once is spent all the same, so one listed
-  as the boot's afterwards is brought by nothing
+  as the boot's afterwards is brought by nothing; an entry's own word to tell it nothing is
+  left where the list is read, and his press as the boot's walk still goes takes over the
+  one that walk holds queued, which is then told to carry on and opened as his press opens
+  one
 ''

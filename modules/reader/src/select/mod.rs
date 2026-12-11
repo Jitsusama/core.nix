@@ -370,7 +370,7 @@ impl Layout {
     /// the page's `version`; none for a file it can't read, rather than
     /// words matched to nothing, which would copy and count as empty.
     pub fn read_file(frame: &Frame, file: &std::path::Path, version: u32) -> Option<Self> {
-        match std::fs::read_to_string(file) {
+        match crate::page::files::words(file) {
             Ok(source) => Some(Self::read(frame, source, version)),
             Err(error) => {
                 eprintln!("reader: can't read {}: {error}", file.display());

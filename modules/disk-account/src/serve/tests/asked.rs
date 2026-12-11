@@ -1,0 +1,110 @@
+//! Which words it serves a disk by: a mount as the kernel lists it, and
+//! the socket it must be given.
+
+use super::*;
+
+/// The kernel's list of mounts on a machine with a disk at `/srv`, a
+/// subvolume of it at `/home`, a folder of it bound at `/srv/bound`,
+/// and another disk at a mount with a space in its name.
+const MOUNTS: &str = "\
+36 25 0:32 / /srv rw,relatime shared:1 - btrfs /dev/sda1 rw
+37 25 0:32 /@home /home rw,relatime shared:2 - btrfs /dev/sda1 rw
+38 25 0:34 / /mnt/with\\040space rw,relatime - ext4 /dev/sdb1 rw
+39 36 0:32 /kept /srv/bound rw,relatime shared:3 - btrfs /dev/sda1 rw
+";
+
+fn words(line: &[&str]) -> Vec<String> {
+    line.iter().map(|&word| word.to_owned()).collect()
+}
+
+#[test]
+fn a_mount_is_what_the_kernel_lists_and_is_keyed_as_the_kernel_spells_it() {
+    let found = |word: &str| mounted(MOUNTS, word);
+    let named = [
+        ("/", "/"),
+        ("/srv", "/srv"),
+        ("/srv/", "/srv"),
+        ("/home", "/home"),
+        ("/srv/bound", "/srv/bound"),
+        ("/mnt/with space", "/mnt/with space"),
+    ];
+    for (word, mount) in named {
+        assert_eq!(
+            found(word).map(|mount| mount.display().to_string()),
+            Some(mount.to_owned()),
+            "{word} names a mount the kernel lists"
+        );
+    }
+    for word in [
+        "/srv/folder",
+        "/srv/../srv",
+        "srv",
+        "/mnt",
+        "/mnt/with\\040space",
+        "",
+    ] {
+        assert_eq!(found(word), None, "{word:?} names no mount");
+    }
+    assert_eq!(
+        (mounted("", "/"), mounted("", "/srv")),
+        (Some(PathBuf::from("/")), None),
+        "with no mounts listed only the root is one"
+    );
+}
+
+#[test]
+fn it_serves_a_disk_by_where_it_is_mounted_and_no_folder_within_one() {
+    let socket = PathBuf::from("/run/x.sock");
+    let serves = |line: &[&str]| asked(&words(line), MOUNTS).ok();
+    assert_eq!(
+        serves(&["--socket", "/run/x.sock"]),
+        Some((socket.clone(), vec![PathBuf::from("/")])),
+        "with no disk named it should serve the root's"
+    );
+    assert_eq!(
+        serves(&["--socket", "/run/x.sock", "/srv/", "/home", "/srv"]),
+        Some((socket, vec![PathBuf::from("/srv"), PathBuf::from("/home")])),
+        "a mount named twice, however it's spelled, should be served once"
+    );
+    let refused = [
+        vec!["--socket", "/run/x.sock", "/srv/folder"],
+        vec!["--socket", "/run/x.sock", "/", "/no/such/mount"],
+        vec!["--socket", "/run/x.sock", "relative"],
+        vec!["--socket"],
+    ];
+    for line in refused {
+        let exit = asked(&words(&line), MOUNTS)
+            .err()
+            .map(|failure| failure.exit);
+        assert_eq!(
+            exit,
+            Some(Exit::Usage),
+            "{line:?} should be refused as usage"
+        );
+    }
+    let unknown = asked(&words(&["--socket", "/run/x.sock", "--every"]), MOUNTS).err();
+    assert_eq!(
+        unknown.map(|failure| (failure.exit, failure.what)),
+        Some((Exit::Usage, "no option called --every".to_owned())),
+        "an option it doesn't take should be refused as one, not as a mount"
+    );
+}
+
+// Started by hand beside its unit with no socket named, it would put
+// one of its own in the place of the socket systemd holds, and every
+// page would ask a daemon that goes with the terminal.
+#[test]
+fn it_takes_no_socket_as_meant() {
+    for line in [
+        vec![],
+        vec!["/srv"],
+        vec!["/srv", "--socket", "/run/x.sock"],
+    ] {
+        let failure = asked(&words(&line), MOUNTS).err();
+        let said = failure.map(|failure| (failure.exit, failure.what));
+        assert!(
+            matches!(&said, Some((Exit::Usage, what)) if what.contains("needs --socket SOCKET")),
+            "{line:?} should be refused for the socket it doesn't name first: {said:?}"
+        );
+    }
+}
