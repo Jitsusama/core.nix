@@ -377,8 +377,9 @@ case, and none of it by knowing who asks:
    live at home, down toward a dozen on a count read at home. Its
    limits: a way is counted until its hello or its end whether or not a
    link has said its machine's name yet, five minutes at the most; for
-   one change it was counted so only once named, which no way is on a
-   node just started, so there the 32 held nothing (council 000001). A
+   one change it was counted so only once named, which on a node just
+   started no way is but one to a machine this node made, so there the
+   32 held no other (council 000001). A
    way that keeps no name, as a destination a node is started with, is
    counted 30 s, since the node can't see its link stand, and one of its
    links that stands is still counted those 30 s. A line of a file is

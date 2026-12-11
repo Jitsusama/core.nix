@@ -79,9 +79,9 @@ fn a_kept_name_counts_a_way_for_its_machine_alone() {
 
 // Council 000141 (F4, F24) and 000143 (F53): a rest forgotten
 // counts each way by the name the way itself gives, never the kept
-// one, which the page says and no test held. With the way that
-// linked wren kept no longer and the other counted to wren by its
-// kept name alone, wren's dial is awaited no more.
+// one, which the page says and no test held. The way that linked
+// wren asks of every way kept but itself, and the other is counted
+// to wren by its kept name alone, so wren's dial is awaited no more.
 #[tokio::test(start_paused = true)]
 async fn a_rest_forgotten_counts_no_way_by_its_kept_name() {
     let at_rest = AtRest::default();
@@ -100,8 +100,23 @@ async fn a_rest_forgotten_counts_no_way_by_its_kept_name() {
         "the way counted by its kept name alone holds no dial of wren's standing"
     );
     // Council 000145 (F22): the same way is counted to wren, by its
-    // kept name, among those that may bring its link.
+    // kept name, among those that may bring its link. The way that
+    // forgot is counted until it goes (council 000146: F35, F41,
+    // F45, F49): beside one way aside the two may bring it while
+    // that way stands (council 000151: F6), once it goes the way
+    // counted by its kept name alone brings nothing, and with a
+    // fresh way kept to wren the two may.
     let _aside = at_rest.aside().stands("wren");
+    assert!(
+        at_rest.may_bring("wren"),
+        "the way that forgot is counted until it goes: two are kept to wren, one stands aside"
+    );
+    drop(linked);
+    assert!(
+        !at_rest.may_bring("wren"),
+        "one way is kept to wren, by its kept name alone, and one stands aside"
+    );
+    let _fresh = at_rest.kept(|| Some("wren".to_owned()));
     assert!(
         at_rest.may_bring("wren"),
         "two ways are kept to wren, one by its kept name alone, and one stands aside"

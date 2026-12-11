@@ -445,18 +445,30 @@ async fn a_way_not_linked_in_this_run_stands_aside_by_the_name_kept_over_it() {
         .await
         .expect("the way not linked in this run is kept and dials")
         .expect("the link is kept");
-    // Nothing tells the case that the way stands aside: the clock
-    // stands still, so waiting out a dial that never comes lets the
-    // way reach its rest before the count is read.
+    // The way stands aside once its way in has said wren stopped,
+    // counted there by the name kept over it: waited on by that
+    // count, so a way that never stands aside is a red that says so
+    // (council 000145: F32).
+    let aside = async {
+        while at_rest.aside().standing("wren") == 0 {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+        }
+    };
+    tokio::time::timeout(REDIAL_MOST * 4, aside)
+        .await
+        .expect("the way said stopped stands aside, by the name kept over it");
     assert!(
         tokio::time::timeout(REDIAL_MOST * 4, dials.recv())
             .await
             .is_err(),
         "a machine said stopped isn't dialled again by itself"
     );
+    // This holds the count aside alone: kept to no machine, the way
+    // would leave it false as well. The assert after leans on the
+    // count kept (council 000145: F25).
     assert!(
         !at_rest.may_bring("wren"),
-        "wren's one way is kept to it and stands aside for it, each by its kept name"
+        "wren's one way stands aside for it, by its kept name"
     );
 
     // A second way, which linked wren in this run and stands aside not.
