@@ -206,3 +206,161 @@ impl<S: Store> Shared<S> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    /// A time all of these are laid at or about.
+    const AT: &str = "2026-12-11T03:00:00Z";
+
+    /// The end a holder kept of the hold `id`, which ran `command`
+    /// and ended at `at`, with `more` of how it went.
+    fn end(id: &str, command: &[&str], at: &str, more: &serde_json::Value) -> Outcome {
+        let mut kept = json!({"id": id, "command": command,
+                              "since": "2026-12-11T02:00:00Z", "at": at});
+        for (word, said) in more.as_object().into_iter().flatten() {
+            kept[word] = said.clone();
+        }
+        serde_json::from_value(kept).expect("an end as a holder keeps it")
+    }
+
+    // The end read for a begin is the newest one a hold that resumed
+    // the session kept, from a minute before the begin on. An end at
+    // that minute or before is of the hold before it, another
+    // session's is nobody's, and one whose time can't be read is
+    // none.
+    #[test]
+    fn the_end_of_a_begin_is_the_newest_its_session_kept_since_a_minute_before_it() {
+        let begun: jiff::Timestamp = AT.parse().expect("a time");
+        let resume = ["pi", "--session", "s-one"];
+        let other = ["pi", "--session", "s-two"];
+        let fell = json!({"code": 1});
+        let kept = vec![
+            end("a1", &resume, "2026-12-11T02:59:00Z", &fell),
+            end("a2", &resume, "2026-12-11T02:59:01Z", &fell),
+            end("a3", &resume, "2026-12-11T03:00:04Z", &fell),
+            end("a4", &other, "2026-12-11T03:00:09Z", &fell),
+            end("a5", &resume, "no time at all", &fell),
+        ];
+        let read = |kept: &[Outcome]| ended_since(kept.to_vec(), "s-one", begun).map(|one| one.id);
+        assert_eq!(read(&kept), Some("a3".to_owned()), "the newest of its own");
+        assert_eq!(
+            read(&kept[..2]),
+            Some("a2".to_owned()),
+            "one inside the minute before the begin"
+        );
+        assert_eq!(
+            read(&kept[..1]),
+            None,
+            "one a minute before is the hold before it"
+        );
+        assert_eq!(
+            read(&kept[3..]),
+            None,
+            "another's, or one with no time, is none"
+        );
+    }
+
+    // A hold failed unless a hand ended it or its program ended
+    // well: only a failure has its session begun once more.
+    #[test]
+    fn a_hold_failed_unless_it_was_ended_as_asked_or_its_program_ended_well() {
+        let says = |more: serde_json::Value| failed(&end("f1", &["pi"], AT, &more));
+        assert!(says(json!({"code": 126})), "a program that exited badly");
+        assert!(says(json!({"signal": 9})), "one that was killed");
+        assert!(says(json!({})), "one that never started");
+        assert!(!says(json!({"code": 0})), "one that ended well");
+        assert!(
+            !says(json!({"code": 1, "asked": true})),
+            "one ended as asked, however its program went"
+        );
+        assert!(
+            !says(json!({"signal": 15, "asked": true})),
+            "or was killed for it"
+        );
+    }
+
+    // Why a line waits names the hold, the program it was begun as
+    // and how it ended, on one line and within a bound, since the
+    // program's word is whatever a machine declares.
+    #[test]
+    fn why_a_hold_died_names_it_its_program_within_a_bound_and_how_it_ended() {
+        let after = "before its session said it was here";
+        let door = ["/store/door/bin/pi", "--session", "s-one"];
+        assert_eq!(
+            why_died(&end("d1", &door, AT, &json!({"code": 126}))),
+            format!("its hold d1, begun as /store/door/bin/pi, exited 126 {after}")
+        );
+        assert_eq!(
+            why_died(&end("d2", &["pi"], AT, &json!({"signal": 9}))),
+            format!("its hold d2, begun as pi, was killed by signal 9 {after}")
+        );
+        let long = "p".repeat(WORD_MOST + 80);
+        let cut = "p".repeat(WORD_MOST);
+        assert_eq!(
+            why_died(&end("d3", &[long.as_str()], AT, &json!({}))),
+            format!("its hold d3, begun as {cut}, ended before its program started {after}")
+        );
+        let two = why_died(&end("d4", &["pi\nnext"], AT, &json!({"code": 1})));
+        assert!(
+            two.contains("begun as pi\\nnext,") && !two.contains('\n'),
+            "a word of two lines is said on one: {two}"
+        );
+        assert_eq!(
+            why_died(&end("d5", &[], AT, &json!({"code": 1}))),
+            format!("its hold d5, begun as , exited 1 {after}"),
+            "a hold that kept no command names none"
+        );
+    }
+
+    // A session ran since its begin only on word of it: a presence
+    // written at the begin or after. Each written before says it
+    // didn't; a time that can't be read, or a begin with none,
+    // tells nothing; and none here is a no only where it is asked
+    // to read so.
+    #[test]
+    fn a_session_ran_since_its_begin_only_where_a_presence_was_written_since() {
+        let at = |said: &str| said.parse::<jiff::Timestamp>().ok();
+        let begun = at(AT);
+        let before = at("2026-12-11T02:59:59Z");
+        let after = at("2026-12-11T03:00:01Z");
+        assert_eq!(
+            ran_since(&[before], begun, false),
+            Some(false),
+            "written before"
+        );
+        assert_eq!(
+            ran_since(&[before, after], begun, false),
+            Some(true),
+            "one since"
+        );
+        assert_eq!(
+            ran_since(&[begun], begun, false),
+            Some(true),
+            "or at the begin"
+        );
+        assert_eq!(
+            ran_since(&[after, None], begun, true),
+            None,
+            "a time unread"
+        );
+        assert_eq!(
+            ran_since(&[], begun, true),
+            Some(false),
+            "none here, read as no"
+        );
+        assert_eq!(
+            ran_since(&[], begun, false),
+            None,
+            "none here, read as nothing"
+        );
+        assert_eq!(
+            ran_since(&[after], None, true),
+            None,
+            "a begin with no time"
+        );
+    }
+}

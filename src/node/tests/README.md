@@ -890,8 +890,12 @@ areas sharing one would hide one from a reader:
   said it was here. One whose hold kept a failing end is marked as
   waiting at the next look, with the hold, the program it was begun
   as and how it ended, and is asked again once its wait is over; one
-  with no tree whose hold kept no end is marked ten minutes on; one
-  whose hold was ended as asked, or that ran since, is left as begun.
+  with no tree whose hold kept no end is marked ten minutes on and
+  left as begun at nine; one whose hold was ended as asked, or that
+  ran since, is left as begun; and one marked is said once whatever
+  looks follow, its hold's last line once and cut at its bound, its
+  row saying it waits and why. The judgement's own parts are held
+  beside the code, below `mod tests` in `src/node/begun_died.rs`.
 - `begun_whole.rs`: every session a boot ended, begun at the node's
   first look. Five are begun at one look; a line refused for good
   costs no other its turn; a machine that declares its agent by a
@@ -905,6 +909,9 @@ areas sharing one would hide one from a reader:
   before the next is asked are all begun at one look; and a hand's
   start of a session whose kept line still waits is taken, no hold
   listed for it before, its old line taken away by the look after.
+  A node started to begin none begins none at two looks, each row
+  waiting and saying so, the log saying it once, and a hand's start
+  there is taken the same way while the other lines wait.
 - `returning.rs`: what a session's row says of its return after a
   boot. One a line is kept of says it waits, the hold the boot ended
   and why, from the node's first judgement and before any look; one

@@ -222,3 +222,98 @@ async fn a_session_begun_again_in_no_tree_and_not_here_ten_minutes_on_is_asked_a
         "as waiting, its first time: {marked}"
     );
 }
+
+/// What the row skiff's node holds of `session` says of its return
+/// after a boot.
+fn returning(skiff: &Shared<Memory>, session: &str) -> Value {
+    let sessions = skiff.lock().state.sessions();
+    let one = sessions.iter().find(|one| easing::id(one) == session);
+    let row = serde_json::to_value(one.expect("its row")).expect("a row in JSON");
+    row["returning"].clone()
+}
+
+// Inside the ten minutes a line with no tree and no end kept is
+// left as begun, however near their end: its program may still be
+// coming up, and nothing says it never will.
+#[tokio::test]
+async fn a_session_begun_again_in_no_tree_is_left_as_begun_nine_minutes_on() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "n1", ("s-nine", "NINE01"), &none);
+    written_ago(&skiff, "s-nine", "NINE01", 30);
+    begun_and_over(&skiff, dir.path(), "n1", None).await;
+    asked_ago(dir.path(), "n1", 9);
+    looks_twice(&skiff);
+    let kept = line(dir.path(), "n1").expect("its line");
+    assert!(
+        kept["again"]["why"].is_null() && kept["again"]["waits"] == 0 && kept["uncut"].is_null(),
+        "left as begun nine minutes on: {kept}"
+    );
+}
+
+// A line marked for a hold that died is marked and said once, and
+// its hold's last line once and within a bound, however many looks
+// follow while its wait lasts. And the session's row says it waits,
+// why in words read cold and the same for a session with a tree
+// and one with none, with the node's own sentence beside it.
+#[tokio::test]
+async fn a_hold_that_died_is_said_once_its_last_line_cut_and_its_row_says_why() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "m1", ("s-long", "LONG01"), &none);
+    written_ago(&skiff, "s-long", "LONG01", 30);
+    let before = crate::lines::said().len();
+    let died = json!({"command": ["pi", "--session", "s-long"], "signal": 9,
+                      "tail": ["its first line", "x".repeat(260)]});
+    let hold = begun_and_over(&skiff, dir.path(), "m1", Some(died)).await;
+    looks_twice(&skiff);
+    // Two minutes more, as the node's own look brings them.
+    for _ in 0..2 {
+        skiff.read_sessions();
+        skiff.tell_idle();
+    }
+    let marked = line(dir.path(), "m1").expect("its line");
+    assert_eq!(
+        (marked["again"]["waits"].as_u64(), marked["uncut"].as_u64()),
+        (Some(1), Some(1)),
+        "marked once, whatever looks follow: {marked}"
+    );
+    let said = crate::lines::said()[before..].join("\n");
+    let asked = "isn't begun again yet, and is asked again while this boot lasts";
+    assert_eq!(said.matches(asked).count(), 1, "said once: {said}");
+    let shown = format!(
+        "the hold {hold} that s-long was begun again in showed last: {}",
+        "x".repeat(200)
+    );
+    assert_eq!(
+        said.matches(&shown).count(),
+        1,
+        "its last line, once: {said}"
+    );
+    assert!(
+        !said.contains(&"x".repeat(201)) && !said.contains("its first line"),
+        "the last alone, cut at its bound: {said}"
+    );
+
+    let why = marked["again"]["why"].clone();
+    let short = "it was begun and never said it was here, so it is begun once more";
+    let says = tokio::time::timeout(PATIENCE, async {
+        loop {
+            skiff.read_sessions();
+            let says = returning(&skiff, "s-long");
+            if says["why"] == json!(short) {
+                break says;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap_or_else(|_| panic!("its row says why: {}", returning(&skiff, "s-long")));
+    assert_eq!(
+        (&says["state"], &says["was"], &says["said"]),
+        (&json!("waits"), &json!("m1"), &why),
+        "as waiting, with the hold the boot ended and the node's sentence: {says}"
+    );
+}
