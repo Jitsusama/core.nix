@@ -4730,7 +4730,10 @@ Singleton {
     // opens one. One that showed no cell yet opens on none; one whose kept
     // place isn't a place, or whose cell has a portal open already, is
     // left; and with no Portal installed none is opened, each said to the
-    // journal. A shell started again before his press forgets them.
+    // journal. One the daemon marked closed in the boot's last minutes is
+    // opened too, since a boot's end closes a portal before the last keep
+    // (arrangement.rs's with_portals). A shell started again before his
+    // press forgets them.
     property var portalsDue: []
     // His press on the program `id`'s row among Programs: true where it is
     // the Portal's and the boot before kept portals that are opened now,

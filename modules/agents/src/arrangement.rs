@@ -366,8 +366,12 @@ impl Arrangement {
 
     /// It with the portals open `now` kept as `boot`'s, and beside them
     /// those `was` kept of the boot before it, as [`Self::kept`] carries
-    /// that boot's other windows: a portal closed is kept no longer, and
-    /// the boot before's stay as that boot left them.
+    /// that boot's other windows: the boot before's stay as that boot
+    /// left them. One `was` kept of this boot that is open no longer, on
+    /// its cell or at its place, stays marked closed for [`CLOSED_FOR`]
+    /// from `at`, as a session's place does: a boot's end closes a portal
+    /// moments before the last keep, which would leave the boot after it
+    /// none to open.
     #[must_use]
     pub fn with_portals(
         mut self,
@@ -375,8 +379,25 @@ impl Arrangement {
         boot: &str,
         restoring: &str,
         now: Vec<Value>,
+        at: u64,
     ) -> Self {
-        self.portals.insert(boot.to_owned(), Value::Array(now));
+        let mut kept = now;
+        let before = was.portals.get(boot).and_then(Value::as_array);
+        for gone in before.into_iter().flatten() {
+            let mut gone = gone.clone();
+            let Some(place) = gone.as_object_mut() else {
+                continue;
+            };
+            if kept.iter().any(|open| same_portal(open, place)) {
+                continue;
+            }
+            let closed = closed_from(place, at).unwrap_or(at);
+            place.insert("closed".to_owned(), json!(closed));
+            if held(closed, at) {
+                kept.push(gone);
+            }
+        }
+        self.portals.insert(boot.to_owned(), Value::Array(kept));
         if let Some(before) = was.before(boot, restoring)
             && let Some(those) = was.portals.get(before)
         {
@@ -547,17 +568,26 @@ impl Arrangement {
                     .is_none_or(|closed| held(closed, at))
             });
         }
+        if let Some(Value::Array(portals)) = kept.portals.get_mut(boot) {
+            portals.retain_mut(|one| {
+                one.as_object_mut()
+                    .and_then(|place| closed_from(place, at))
+                    .is_none_or(|closed| held(closed, at))
+            });
+        }
         kept
     }
 
-    /// When, in ms since the epoch, the first of `boot`'s places marked
-    /// closed is to be let go, or none while none is.
+    /// When, in ms since the epoch, the first of `boot`'s places or
+    /// portals marked closed is to be let go, or none while none is.
     #[must_use]
     pub fn let_go_at(&self, boot: &str) -> Option<u64> {
-        self.boots
-            .get(boot)?
-            .as_object()?
-            .values()
+        let places = self.boots.get(boot).and_then(Value::as_object);
+        let portals = self.portals.get(boot).and_then(Value::as_array);
+        places
+            .into_iter()
+            .flat_map(Map::values)
+            .chain(portals.into_iter().flatten())
             .filter_map(|place| place["closed"].as_u64())
             .min()
             .map(|closed| closed.saturating_add(closed_for()))
@@ -631,6 +661,17 @@ fn closed_from(place: &mut Map<String, Value>, at: u64) -> Option<u64> {
         return Some(at);
     }
     Some(closed)
+}
+
+/// Whether the portal `open` is the one `kept`: on its cell, or at its
+/// place, since a portal moved to another cell inside stays where it
+/// sits and one moved keeps its cell.
+fn same_portal(open: &Value, kept: &Map<String, Value>) -> bool {
+    let sits = |key: &str| kept.get(key).is_some_and(|there| *there == open[key]);
+    sits("cell")
+        || ["output", "workspace", "column", "tile"]
+            .into_iter()
+            .all(sits)
 }
 
 /// Whether a place closed by hand at `closed` is still held at `at`.

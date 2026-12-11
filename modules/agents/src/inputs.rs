@@ -466,7 +466,7 @@ impl Inputs {
             at,
         );
         let portals = portals::placed(&desk, &portals::open(&self.portals_open, &self.processes));
-        let kept = kept.with_portals(&self.arrangement, &self.boot, self.restoring(), portals);
+        let kept = kept.with_portals(&self.arrangement, &self.boot, self.restoring(), portals, at);
         if kept != self.arrangement || self.unwritten.is_some() {
             self.write_places(kept, path, at);
         }
@@ -1981,6 +1981,49 @@ mod tests {
             (&json!("OUTRCH"), &json!(2), &json!(3), true),
             "the terminal its file names is kept as the portal on its cell, where it sits: \
              {written}"
+        );
+        // Its file and window go while another window still shows, as a boot's end takes
+        // them moments before the last keep: it stays, marked closed, and that mark's end
+        // is when the places are kept again.
+        std::fs::remove_file(inputs.portals_open.join("700")).expect("its file goes");
+        inputs.windows.took(&json!({"records": [
+            {"key": "window:6", "id": 6, "pid": 60, "app_id": "slack", "opened": "slack",
+             "workspace": 1, "column": 1, "down": 1, "floating": false}
+        ]}));
+        let again = inputs.keep_places(&path);
+        let grace = u64::try_from(arrangement::CLOSED_FOR.as_millis()).unwrap_or(u64::MAX);
+        let gone = inputs.arrangement.portals["this-one"].clone();
+        let closed = gone[0]["closed"].as_u64();
+        assert_eq!(
+            (&gone[0]["cell"], gone[1].is_null(), again),
+            (&json!("OUTRCH"), true, closed.map(|at| at + grace)),
+            "one closed is kept, marked, until its grace ends: {gone}"
+        );
+        // Open again where it sat, it is kept unmarked, once.
+        std::fs::write(inputs.portals_open.join("700"), "50 OTHER1\n").expect("its file");
+        inputs.windows.took(&json!({"records": [
+            {"key": "window:5", "id": 5, "pid": 50, "app_id": "kitty", "opened": "kitty",
+             "workspace": 1, "column": 3, "down": 1, "floating": false}
+        ]}));
+        inputs.keep_places(&path);
+        let back = inputs.arrangement.portals["this-one"].clone();
+        assert_eq!(
+            (&back[0]["cell"], back[0].get("closed"), back[1].is_null()),
+            (&json!("OTHER1"), None, true),
+            "one open at a kept one's place takes it over, unmarked: {back}"
+        );
+        // Closed for longer than the grace, it is let go, with no window listed too.
+        let long_ago = u64::try_from(clock::now_ms()).unwrap_or(u64::MAX) - grace - 1_000;
+        inputs.arrangement.portals.insert(
+            "this-one".into(),
+            json!([{"cell": "OUTRCH", "workspace": 2, "column": 3, "closed": long_ago}]),
+        );
+        inputs.windows.took(&json!({"records": []}));
+        assert_eq!(inputs.keep_places(&path), None, "nothing more is due");
+        assert_eq!(
+            inputs.arrangement.portals["this-one"],
+            json!([]),
+            "one closed past its grace is kept no longer"
         );
         // Only this case's own folder, which the next run makes afresh.
         let _ = std::fs::remove_dir_all(&folder);

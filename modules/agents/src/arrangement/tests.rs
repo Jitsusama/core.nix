@@ -173,16 +173,49 @@ fn this_boots_places_join_those_kept_and_the_boot_before_stays() {
             &Windowless::default(),
             0,
         )
-        .with_portals(&kept, "this", "last", vec![json!({"cell": "XY9H5C"})]);
+        .with_portals(
+            &kept,
+            "this",
+            "last",
+            vec![json!({"cell": "XY9H5C"})],
+            5_000,
+        );
     assert_eq!(
         after.said(),
         json!({"v": 1,
                 "boots": {"this": {"s-ended": {"column": 4}, "s-new": {"column": 3}},
                           "last": {"s-old": {"column": 1}}},
                 "others": {"this": [{"app": "chrome"}], "last": [{"app": "slack"}]},
-                "portals": {"this": [{"cell": "XY9H5C"}], "last": [{"cell": "OUTRCH"}]}}),
+                "portals": {"this": [{"cell": "XY9H5C"}, {"cell": "SHUT01", "closed": 5_000}],
+                            "last": [{"cell": "OUTRCH"}]}}),
         "one ended keeps its place, the boot being restored stays, an older one goes; this \
-         boot's portals are those open now, one shut kept no longer, and the boot before's stay"
+         boot's portals are those open now and one just shut, marked, and the boot before's stay"
+    );
+    let grace = u64::try_from(CLOSED_FOR.as_millis()).unwrap_or(u64::MAX);
+    assert_eq!(
+        (
+            after.let_go_at("this"),
+            after
+                .clone()
+                .with_portals(&after, "this", "last", vec![], 4_999 + grace)
+                .portals["this"]
+                .clone(),
+            after
+                .clone()
+                .with_portals(&after, "this", "last", vec![], 5_000 + grace)
+                .portals["this"]
+                .clone(),
+            after.let_go("this", 5_000 + grace).portals["this"].clone(),
+        ),
+        (
+            Some(5_000 + grace),
+            json!([{"cell": "XY9H5C", "closed": 4_999 + grace},
+                   {"cell": "SHUT01", "closed": 5_000}]),
+            json!([{"cell": "XY9H5C", "closed": 5_000 + grace}]),
+            json!([{"cell": "XY9H5C"}]),
+        ),
+        "a portal shut is kept until its grace ends, which is when the places are kept again, \
+         and goes then whether or not a window is listed"
     );
     assert_eq!(
         after.arranged("last"),
