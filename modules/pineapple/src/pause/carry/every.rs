@@ -398,8 +398,11 @@ impl Carrier {
     /// holding the stop, in another realm. Each is asked as it is listed,
     /// in that realm, one after another, and which are asked is
     /// settled before any is, so what one realm's ask comes to keeps
-    /// the same machine's other realm from nothing; only a machine no
-    /// link reached is asked no more that look. One that fails is
+    /// the same machine's other realm from nothing: one realm's node
+    /// out of reach says nothing of another's. A realm that takes the
+    /// stop after another failed in the look leaves the waits that
+    /// failure set, so the realm that failed is asked again when the
+    /// journal's line says it is. One that fails is
     /// asked again, where the stop may have landed as where it can't
     /// have, until it answers that it holds the stop: a minute on, or
     /// longer where its run keeps failing ([`Carrier::slowed`]), a
@@ -421,12 +424,9 @@ impl Carrier {
         }
         let owed = self.owed_later(here, name, machines);
         let mut carried = Vec::new();
-        let mut away = BTreeSet::new();
+        let mut missed = BTreeSet::new();
         let mut held = None;
         for one in &owed {
-            if away.contains(&one.machine) {
-                continue;
-            }
             let asked = later::asked(here.plan, here.state, name, one, runs);
             let answered = answered_at(here, runs);
             let failed = match asked {
@@ -453,11 +453,11 @@ impl Carrier {
                         .as_ref()
                         .is_some_and(|fell| fell.how.never_ran && !fell.by_run)
                     {
-                        away.insert(one.machine.clone());
                         self.slow.retain(|(slowed, _), _| *slowed != one.machine);
                     }
                     let at = (here.at, answered);
-                    self.asked_later(&one.machine, name, at, &took, fell.as_ref())
+                    let fared = (&took, fell.as_ref());
+                    self.asked_later(&one.machine, name, at, fared, &mut missed)
                 }
             };
             carried.push(tried(name, one, failed));
@@ -480,25 +480,49 @@ impl Carrier {
     /// has seen doesn't, so a machine that holds the stop in one
     /// realm is asked in its others for as long as the stop stands.
     fn owed_later(&self, here: Here<'_>, name: &str, machines: &[Reached]) -> Vec<Reached> {
-        let pressed = pressed(here.state, name).unwrap_or_default();
+        let mut owed = self.the_presss(here.state, name, machines);
+        owed.retain(|one| !self.waits(&one.machine, here.at, Gift::Stop, name));
+        owed
+    }
+
+    /// Those of `machines` the press of the stop on everything kept
+    /// under `name` is still to ask, whether or not one waits to be
+    /// tried again: each that is the press's to ask and that its
+    /// record doesn't name as holding the stop in that realm; none
+    /// where no press's record is kept here, as of a stop pressed on
+    /// another machine, since the road asks only by that record. A
+    /// look that leaves the stop alone counts these among the
+    /// machines it left without it (`passed.rs`).
+    pub(super) fn the_presss(
+        &self,
+        state: &Path,
+        name: &str,
+        machines: &[Reached],
+    ) -> Vec<Reached> {
+        let Some(pressed) = pressed(state, name) else {
+            return Vec::new();
+        };
         let held = held_in(&pressed);
         let owed = |one: &&Reached| {
             let key = (one.machine.clone(), name.to_owned());
-            let the_presss = held.contains(&one.machine)
+            let its = held.contains(&one.machine)
                 || self.unasked.contains_key(&key)
                 || self.takers.iter().any(|(_, known)| *known == one.machine);
-            the_presss
-                && !later::holds(&pressed, one)
-                && !self.waits(&one.machine, here.at, Gift::Stop, name)
+            its && !later::holds(&pressed, one)
         };
         machines.iter().filter(owed).cloned().collect()
     }
 
-    /// Notes how `machine` `took` the stop kept under `name` when the
-    /// press's road asked it, in a look begun at `looked` and
-    /// answering at `at`, and answers why it failed where it did. One
-    /// that took it waits on nothing. One
-    /// that failed waits as after any failure of a give: the minute,
+    /// Notes how `machine` fared, by what it `took` and how it `fell`,
+    /// with the stop kept under `name` when the press's road asked
+    /// it, in a look begun at `looked` and answering at `at`, and
+    /// answers why it failed where it did. One that took it waits on
+    /// nothing, but for one among `missed`, those that failed
+    /// earlier in this look, in another realm: the waits that
+    /// failure set stand, or the realm that failed would be asked
+    /// again at the next look while its line says a minute. One
+    /// that failed is named among `missed`, and waits as after any
+    /// failure of a give: the minute,
     /// as a machine, or as that stop alone where nothing was sent or
     /// its node refused it. Where only what it took couldn't be
     /// noted, `fell` saying nothing, the machine answered, so the
@@ -510,13 +534,16 @@ impl Carrier {
         machine: &str,
         name: &str,
         (looked, at): (u64, u64),
-        took: &Took,
-        fell: Option<&Fell>,
+        (took, fell): (&Took, Option<&Fell>),
+        missed: &mut BTreeSet<String>,
     ) -> Option<String> {
         if took.failed.is_empty() {
-            self.took(machine, at, Gift::Stop, name, None);
+            if !missed.contains(machine) {
+                self.took(machine, at, Gift::Stop, name, None);
+            }
             return None;
         }
+        missed.insert(machine.to_owned());
         match fell {
             Some(fell) => {
                 self.took(machine, at, Gift::Stop, name, Some(&fell.how));

@@ -272,6 +272,22 @@ fn a_machine_whose_run_keeps_failing_waits_an_hour_at_most_to_be_asked_later() {
          run is mended is stopped within the hour of it, however long it \
          failed, and past the hour its node's answer is gone by"
     );
+    fs::remove_file(state.join(format!("stops/{ALL}.json"))).expect("the stop's record");
+
+    look(
+        &mut carrier,
+        &naming(&["odd"]),
+        &state,
+        1_000 + 125 * AGAIN_MS,
+        &mut here,
+    );
+
+    assert_eq!(
+        carrier.again_in("odd", Gift::Stop, ALL),
+        Some(AGAIN_MS),
+        "a stop kept here no longer has its longer wait forgotten, so one \
+         kept again under its name starts from the minute"
+    );
     let _ = fs::remove_dir_all(&state);
 }
 
