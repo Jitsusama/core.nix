@@ -1221,11 +1221,19 @@ or launchd, and [`home.nix`][2] the account's.
   account. A feed can be read by any page and any process on the machine,
   and it passes each field it declares whole, so keeping places off it is
   the daemon's to do: it tells the account as `disk-guard account --json`
-  does, less every path, every class's roots and each folder's and root's
-  own name, with the count's notes as how many they are and unread budgets
-  as a yes or no, and the command says the rest in a terminal. The page
-  reads no field that would hold a place, and shows sizes, the names a
-  machine declares for its classes and kinds of root, the kernel's names
+  does, less every path but the mount its key names, every class's roots
+  and each folder's and root's own name, with the count's notes as how
+  many they are and unread budgets as a yes or no, and the command says
+  the rest in a terminal. A record's key is `disk-account:` then its
+  disk's mount, which the feed always passes and the page draws wherever
+  it must say which disk it shows: where more than one is told, where the
+  one shown isn't `/`, and where any record went unread. A word holding a
+  slash the daemon tells as nothing, so a class a machine names with one
+  comes with its sizes and no name: the page draws it as a class not
+  named, its bytes in the sums, judges it against no line, since the
+  budget on it comes with no class, and says so once over the rows. The
+  page reads no field that would hold a place, and shows sizes, the names
+  a machine declares for its classes and kinds of root, the kernel's names
   for its drives, and when: when the disk was read and when its classes
   were counted, both on its face and said again each minute, so a count is
   never taken for now. It reads and never acts, and says nothing is cleared
