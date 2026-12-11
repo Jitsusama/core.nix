@@ -25,8 +25,18 @@
 //! place, as it did, and the command's history has his words. Tab
 //! on that line finishes the place from those the node lists
 //! (places.rs), asked for on the same thread.
+//!
+//! Work asked that the node has yet to answer for stays said. The
+//! note that it was asked went at his next key, as any note does,
+//! and a start that took minutes then said nothing until it ended
+//! (Joel, 2026-12-11: "it also took forever to get feedback"). So
+//! the row under the line says it while no note stands there, with
+//! how long it has been on its way, counted on each second: the
+//! note that it was asked gives way to the count a second on, which
+//! says the same and that it is still going.
 
 use std::io::Write;
+use std::time::{Duration, Instant};
 
 use terminal_kit::layout::cut;
 
@@ -36,6 +46,66 @@ use crate::modes::Mode;
 use crate::reach::Sprouting;
 use crate::sprout::{self, Sprout, Started};
 use crate::window::{By, Window};
+
+/// What the line's note says as new work is asked.
+const ASKED: [&str; 2] = ["sprouting", "its cell opens once it's here"];
+
+/// The most squares of the work's words the row under the line
+/// says while it is on its way.
+const WORK: usize = 40;
+
+/// Work asked of the node that it has yet to answer for.
+#[derive(Debug)]
+struct Asked {
+    words: String,
+    since: Instant,
+}
+
+/// New work on its way to a cell the window shows.
+#[derive(Debug, Default)]
+pub(in crate::window) struct Awaiting {
+    /// What's asked and unanswered, the oldest first.
+    asked: Vec<Asked>,
+    /// What the row under the line says of the oldest, as last
+    /// counted; nothing while none is asked.
+    says: Vec<String>,
+    /// When it is next to be counted on.
+    ticks: Option<Instant>,
+    /// The cells started that the window has yet to show.
+    cells: Vec<Awaited>,
+}
+
+impl Awaiting {
+    /// Says how long the oldest work asked has been on its way by
+    /// `now`, and how many more wait behind it, and is counted on
+    /// at its next whole second; says nothing once none is asked.
+    fn counted(&mut self, now: Instant) {
+        let Some(oldest) = self.asked.first() else {
+            self.says.clear();
+            self.ticks = None;
+            return;
+        };
+        let seconds = now.saturating_duration_since(oldest.since).as_secs();
+        let sprouting = match self.asked.len() - 1 {
+            0 => "sprouting".to_owned(),
+            more => format!("sprouting, {more} more after it"),
+        };
+        self.says = vec![sprouting, format!("{seconds} s"), cut(&oldest.words, WORK)];
+        self.ticks = Some(oldest.since + Duration::from_secs(seconds + 1));
+    }
+
+    /// Takes work of those `words` as answered for, by `now`.
+    fn answered(&mut self, words: &str, now: Instant) {
+        let at = self.asked.iter().position(|asked| asked.words == words);
+        at.map(|at| self.asked.remove(at));
+        self.counted(now);
+    }
+
+    /// When the window is to be woken to count on.
+    pub(in crate::window) fn ticks(&self) -> Option<Instant> {
+        self.ticks
+    }
+}
 
 /// A cell started that the window has yet to show.
 #[derive(Debug)]
@@ -70,9 +140,16 @@ impl<Out: Write> Window<Out> {
     /// Has new work started, asked from the cell shown, and says so
     /// on the line: the keys stay whose they are.
     pub(super) fn sprouts(&mut self, words: String, place: Option<String>) {
+        let since = Instant::now();
+        let asked = Asked {
+            words: words.clone(),
+            since,
+        };
         let start = Sprouting::Start(Sprout { words, place }, self.cell.clone());
         if self.sprouting.send(start).is_ok() {
-            self.notes(&["sprouting", "its cell opens once it's here"]);
+            self.notes(&ASKED);
+            self.awaited.asked.push(asked);
+            self.awaited.counted(since);
         } else {
             self.notes(&["nothing is left to ask the node"]);
         }
@@ -106,6 +183,7 @@ impl<Out: Write> Window<Out> {
         asked: &Sprout,
         started: Result<Started, Vec<String>>,
     ) {
+        self.awaited.answered(&asked.words, Instant::now());
         let started = match started {
             Ok(started) => started,
             Err(why) => {
@@ -121,7 +199,7 @@ impl<Out: Write> Window<Out> {
         let on = format!("sprouted on {}", cut(&started.machine, NAMED));
         let unnamed = started.address.is_none();
         self.notes(&[&on, "its cell opens once it's here"]);
-        self.awaited.push(Awaited {
+        self.awaited.cells.push(Awaited {
             started,
             from: from.address.clone(),
             session: None,
@@ -134,9 +212,30 @@ impl<Out: Write> Window<Out> {
         self.awaits();
     }
 
+    /// Counts on, at a wake-up come at `now`, how long work asked
+    /// has been on its way. The note that it was asked gives way to
+    /// the count, which says the same and how long.
+    pub(in crate::window) fn sprouts_counted(&mut self, now: Instant) {
+        if self.awaited.ticks.is_none_or(|at| now < at) {
+            return;
+        }
+        self.awaited.counted(now);
+        if self.modes.note.as_deref().is_some_and(|note| note == ASKED) {
+            self.modes.note = None;
+        }
+    }
+
+    /// What the row under the line says while no note stands there
+    /// and no screen is waited for: how long work asked has been on
+    /// its way, or what the record shown is.
+    pub(in crate::window) fn rests(&self) -> Option<&[String]> {
+        let asked = Some(self.awaited.says.as_slice()).filter(|says| !says.is_empty());
+        asked.or(self.record_says())
+    }
+
     /// Takes which session holds a start, where the node said one.
     pub(super) fn held_by(&mut self, started: &Started, holder: Option<&str>) {
-        for awaited in &mut self.awaited {
+        for awaited in &mut self.awaited.cells {
             if awaited.started == *started {
                 awaited.asked = false;
                 awaited.session = holder.map(str::to_owned);
@@ -153,7 +252,7 @@ impl<Out: Write> Window<Out> {
         self.read_waits();
         self.found_again();
         self.read_lines();
-        for awaited in &mut self.awaited {
+        for awaited in &mut self.awaited.cells {
             awaited.moved = true;
         }
         self.awaits();
@@ -166,7 +265,7 @@ impl<Out: Write> Window<Out> {
     fn awaits(&mut self) {
         let all = cells::sessions(&self.held);
         let mut waiting = Vec::new();
-        for mut awaited in std::mem::take(&mut self.awaited) {
+        for mut awaited in std::mem::take(&mut self.awaited.cells) {
             if let Some(cell) = awaited.cell(&all) {
                 self.shows_sprouted(cell.clone(), &awaited.from);
                 continue;
@@ -180,7 +279,7 @@ impl<Out: Write> Window<Out> {
             }
             waiting.push(awaited);
         }
-        self.awaited = waiting;
+        self.awaited.cells = waiting;
     }
 
     /// Opens a cell he had started, where he is still on the cell he

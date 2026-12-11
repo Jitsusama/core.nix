@@ -78,7 +78,7 @@ mod seeking;
 mod selecting;
 mod waiting;
 
-use finding::{Awaited, Finding};
+use finding::{Awaiting, Finding};
 use recording::Recorded;
 use terminal_kit::layout::{one_line, width};
 use terminal_kit::{Exit, Failure};
@@ -299,7 +299,7 @@ pub struct Window<Out: Write> {
     /// nothing gives way either, and the cells started that the
     /// window has yet to show (finding/sprouting.rs).
     sprouting: Sender<Sprouting>,
-    awaited: Vec<Awaited>,
+    awaited: Awaiting,
     /// What places the cells in the finder's list, as the node last said:
     /// the turns its cells took and the waits its sessions say.
     order: Order,
@@ -512,7 +512,7 @@ impl<Out: Write> Window<Out> {
             closing,
             reopening,
             sprouting,
-            awaited: Vec::new(),
+            awaited: Awaiting::default(),
             order,
             waiting,
             clock: cells::now,
@@ -996,7 +996,7 @@ impl<Out: Write> Window<Out> {
             .map(<[String; 1]>::as_slice)
             .or(self.modes.note.as_deref())
             .or(waits.as_deref())
-            .or(self.record_says());
+            .or(self.rests());
         // A note is said on the row under the line, as his editor's
         // messages are, so what the line says of the cells never
         // gives way to one. While that row is typed on it's the
@@ -6151,6 +6151,60 @@ mod tests {
         asked_for_and_shown(&mut opened, "GATE01");
         node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "moving")]);
         assert_eq!(opened.asked(), [""; 0], "it was opened again");
+    }
+
+    #[test]
+    fn work_asked_stays_said_with_how_long_it_has_been_on_its_way_until_it_is_answered_for() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 15));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        runs(&mut opened, "sprout mend it");
+        notes(&opened, &["sprouting", "its cell opens once it's here"]);
+        // A second on, the note that it was asked gives way to the
+        // count, which is counted on each second from then.
+        let second = Duration::from_secs(1);
+        let first = opened.window.awaited.ticks().expect("it's counted on");
+        let woken = opened.window.wakes().is_some_and(|at| at <= first);
+        assert!(woken, "the window isn't woken to count on");
+        opened.window.hear(Told::Woke(first)).expect("it hears");
+        assert_eq!(under(&opened), "sprouting \u{b7} 1 s \u{b7} mend it");
+        assert_eq!(opened.window.awaited.ticks(), Some(first + second));
+        // A wake-up before its second has passed counts nothing on.
+        let early = first + second / 2;
+        opened.window.hear(Told::Woke(early)).expect("it hears");
+        assert_eq!(under(&opened), "sprouting \u{b7} 1 s \u{b7} mend it");
+        // No key of his takes it down, as one takes a note down.
+        opened
+            .window
+            .hear(Told::Woke(first + second * 13))
+            .expect("it hears");
+        opened.type_in("jk");
+        assert_eq!(under(&opened), "sprouting \u{b7} 14 s \u{b7} mend it");
+        // Work asked behind it is counted with it, and a note of
+        // another kind stands over the count while it stands.
+        runs(&mut opened, "sprout mend it");
+        opened
+            .window
+            .hear(Told::Woke(first + second * 14))
+            .expect("it hears");
+        let behind = "sprouting, 1 more after it \u{b7} 15 s \u{b7} mend it";
+        assert_eq!(under(&opened), behind);
+        hears_sprouted(&mut opened, Ok(started(Some("nearby"))));
+        notes(
+            &opened,
+            &["sprouted on kestrel", "its cell opens once it's here"],
+        );
+        // The one answered for is counted no more, and the other is
+        // from when it was asked.
+        opened.type_in("jk");
+        assert_eq!(under(&opened), "sprouting \u{b7} 0 s \u{b7} mend it");
+        // Once the last is answered for nothing is said or counted.
+        let refused = ["not sprouted", "kestrel is over its room"];
+        hears_sprouted(&mut opened, Err(refused.map(str::to_owned).to_vec()));
+        notes(&opened, &refused);
+        opened.type_in("jk");
+        assert_eq!(under(&opened), "", "the row under the line after");
+        assert_eq!(opened.window.awaited.ticks(), None, "still counted on");
     }
 
     #[test]
