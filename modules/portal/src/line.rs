@@ -623,14 +623,20 @@ pub fn typed(frame: &mut Frame, row: u16, mode: Mode, at: usize, theme: &Theme) 
 /// bar changes"). It starts on the row's first square in the text's
 /// own ink, as his editor's messages do. With no room for all of it
 /// the parts after its first go, which say what could be done
-/// instead, and then its first is cut at a whole word; one that's
-/// said `whole` or not at all is left unsaid.
+/// instead, the last of them first and one at a time as the line's
+/// menu gives up its commands: a part that says why stays while it
+/// has room, whatever follows it. Then its first is cut at a whole
+/// word; one that's said `whole` or not at all is left unsaid.
 pub fn noted(frame: &mut Frame, row: u16, note: &[String], whole: bool, theme: &Theme) {
     let room = usize::from(frame.columns);
-    let all = one_line(&note.join(&separator(theme))).into_owned();
-    let said = match note {
-        _ if width(&all) <= room => all,
-        [first, ..] if !whole => cut(first, room),
+    let separator = separator(theme);
+    let fewer = (1..=note.len()).rev();
+    let fits = fewer
+        .map(|parts| one_line(&note[..parts].join(&separator)).into_owned())
+        .find(|said| width(said) <= room);
+    let said = match (fits, note) {
+        (Some(said), _) => said,
+        (None, [first, ..]) if !whole => cut(first, room),
         _ => return,
     };
     let text = Style::inked(theme.ink("text"));
@@ -1158,6 +1164,15 @@ mod tests {
         assert_eq!(under(30, &unknown, false), "no command nonesuch");
         assert_eq!(under(19, &unknown, false), "no command nonesuch");
         assert_eq!(under(18, &unknown, false), "no command\u{2026}");
+        // A note of more parts gives up its last first, one at a
+        // time: why a cell is gone stays while it has room, though
+        // how its record is read has none.
+        let gone = ["no cell: Lanes", "ended 12 min", ":Record 2 reads it"];
+        let why = "no cell: Lanes \u{b7} ended 12 min";
+        assert_eq!(under(50, &gone, false), format!("{why} \u{b7} {}", gone[2]));
+        assert_eq!(under(49, &gone, false), why);
+        assert_eq!(under(29, &gone, false), why);
+        assert_eq!(under(28, &gone, false), gone[0]);
         // The leader's verbs are said whole or not at all.
         let verbs = ["b back \u{b7} f find \u{b7} n next"];
         assert_eq!(under(24, &verbs, true), verbs[0]);
