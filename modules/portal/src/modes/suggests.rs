@@ -168,5 +168,11 @@ mod tests {
         modes.places_found("c", false, Ok(places.to_vec()));
         assert_eq!(listed(&modes), (places.to_vec(), Some(0)));
         assert_eq!(modes.suggested().map(|menu| menu.from), Some(0));
+        // A place that starts as a command's name does is no
+        // command, and lists none.
+        let mut named = normal();
+        assert!(named.asks_where("mend the gate"), "the ask wasn't opened");
+        pressed(&mut named, &[letter('b'), letter('u')]);
+        assert_eq!(named.suggested(), None, "a place listed commands");
     }
 }
