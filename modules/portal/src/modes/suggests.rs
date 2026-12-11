@@ -122,12 +122,19 @@ impl Modes {
         if let Some(Completing {
             typed: before,
             from,
+            tail,
             offered,
             at,
         }) = &self.completing
         {
+            // The word each wrote ends where the caret stands: what
+            // followed the caret follows it still, and is no part.
+            let word = |line: &str| {
+                let ends = line.len().saturating_sub(*tail);
+                line.get(*from..ends).unwrap_or_default().to_owned()
+            };
             let row = |Offer { writes, about, .. }: &Offer| Row {
-                word: writes.get(*from..).unwrap_or_default().to_owned(),
+                word: word(writes),
                 about: about.clone(),
             };
             return Some(Suggested {
@@ -136,7 +143,7 @@ impl Modes {
                 from: *from,
                 // What he typed before a key of the menu's wrote
                 // one: the line reads as the row written by now.
-                sought: before.get(*from..).unwrap_or_default().to_owned(),
+                sought: word(before),
             });
         }
         if self.caret.behind() > 0 {

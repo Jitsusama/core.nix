@@ -302,10 +302,10 @@ impl Modes {
 
     /// What a key on the search line does with what he sought
     /// before, or none where the key is the line's own. Up writes
-    /// the pattern before that begins as the line does and Down the
-    /// one after, Ctrl+P and Ctrl+N the same through every one, as
-    /// on his editor's search line, and what's written is sought as
-    /// what's typed is. Return keeps the pattern as the newest and
+    /// the pattern before that begins as the line does up to its
+    /// caret and Down the one after, Ctrl+P and Ctrl+N the same
+    /// through every one, as on his editor's search line, and
+    /// what's written is sought as what's typed is. Return keeps the pattern as the newest and
     /// is the line's still, and so do Escape and Ctrl+C, which give
     /// the search up: his editor keeps a pattern he left too.
     pub(super) fn sought_before(&mut self, key: &KeyEvent) -> Option<Vec<Does>> {
@@ -330,7 +330,8 @@ impl Modes {
             }
         };
         // Where there's none that way the line is left be.
-        let said = self.sought.recall(typed, before, every)?;
+        let begins = typed[..self.caret.at(typed)].to_owned();
+        let said = self.sought.recall(&begins, before, every)?;
         typed.clone_from(&said);
         let back = *back;
         Some(vec![Does::Seek(super::Seek::Tries { said, back })])
@@ -773,6 +774,14 @@ mod tests {
         assert_eq!(modes.mode, Mode::Normal);
         pressed(&mut modes, &[letter('/')]);
         assert_eq!(tried(&mut modes, &[UP, UP]), lines(&["x", "gates"]));
+        // Those gone back through begin as the line does up to its
+        // caret, as in his editor, and one written has the caret at
+        // its end.
+        pressed(&mut modes, &[key(KeyCode::Esc, NONE), letter('/')]);
+        let keys = [letter('g'), letter('z'), key(KeyCode::Left, NONE)];
+        pressed(&mut modes, &keys);
+        assert_eq!(tried(&mut modes, &[UP]), lines(&["gates"]));
+        assert_eq!(modes.caret(), 5, "the caret isn't at the pattern's end");
     }
 
     /// Runs `line` on the command line, typed after its colon as
