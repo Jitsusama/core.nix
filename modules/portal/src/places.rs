@@ -49,24 +49,17 @@ const GIT: &str = "git";
 /// The answer that asks for work with no repository (Joel,
 /// 2026-12-10: "it is possible that I will something need to sprout
 /// something with no repo associated with it"): no place of the
-/// node's list, and offered after every one of them.
+/// node's list, and offered after every one of them. It is the
+/// node's own word for it (mycelium's `NONE` in src/sprout.rs) and
+/// goes to it as it is: the node begins such work in a folder of its
+/// own, made on whichever machine takes it. Until 11 December 2026
+/// the portal named a folder of this machine's instead, which the
+/// node keeps on the machine it was asked on, against the cloud
+/// machine the same start asks for (sprout.rs).
 pub const NOWHERE: &str = "none";
 
-/// Where such work begins: the folder pi's quests keep their scratch
-/// folders under, which is no repository and is below home on each
-/// of his machines once a session has run there. The node begins
-/// work in any folder named but home itself (mycelium's `begins` in
-/// src/sprout.rs), and has no word of its own for no repository yet.
-const UNHOUSED: &str = "~/.cache/pi/agentic-harness.pi/quest-workspace";
-
-/// The place an answer names: the folder work with no repository
-/// begins in for `NOWHERE`, whatever its case, and the answer itself
-/// for any other.
-pub fn housed(answer: &str) -> &str {
-    if unhoused(answer) { UNHOUSED } else { answer }
-}
-
-/// Whether an answer asks for work with no repository.
+/// Whether an answer asks for work with no repository, whatever its
+/// case.
 pub fn unhoused(answer: &str) -> bool {
     answer.trim().eq_ignore_ascii_case(NOWHERE)
 }
@@ -553,16 +546,15 @@ mod tests {
         assert_eq!(found("//system/reef"), ["//system/reef"]);
         assert_eq!(found("/home/joel/Documents"), [""; 0]);
         // No repository is an answer too, before every place and only
-        // where it begins with what he typed, whatever its case; it
-        // names the folder such work begins in, and no other does.
+        // where it begins with what he typed, whatever its case, and
+        // no other answer is it.
         assert_eq!(found("n"), ["none", "~/src/core.nix"]);
         assert_eq!(found("NO"), ["none"]);
         assert_eq!(found("one"), [""; 0]);
         assert_eq!(found("none/"), [""; 0]);
-        let scratch = "~/.cache/pi/agentic-harness.pi/quest-workspace";
-        assert_eq!(housed(" None "), scratch);
-        assert_eq!(housed("nones"), "nones");
-        assert_eq!(housed("~/src/core"), "~/src/core");
+        assert!(unhoused(" None "), "its case or the room about it told");
+        assert!(!unhoused("nones"), "a longer word was read as it");
+        assert!(!unhoused("~/none"), "a folder so named was read as it");
         let asked = asked.lock().expect("what was asked");
         assert_eq!(*asked, ["mycelium None --realm work places -o json"]);
     }
