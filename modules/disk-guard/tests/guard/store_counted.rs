@@ -32,15 +32,13 @@ mod by_night {
     }
 
     /// A machine's config that counts `home` at any hour over a
-    /// stand-in `nix`, and declares the system a kind of holder. Nix's
-    /// links to roots lie in the home, where none is yet.
+    /// stand-in `nix`, and declares the system a kind of holder.
     fn declaring_the_system(home: &Home) -> Config {
         let (stand_in, _) = places(home);
         fs::create_dir(&stand_in).unwrap();
         let mut config = declaring(home);
         config.nix.bin = nix(&stand_in, DUMPED, ROOTS);
         config.nix.store = "/nix/store".into();
-        config.nix.roots = home.root.join("gcroots");
         config.account.store = declares();
         config
     }
@@ -66,13 +64,7 @@ mod by_night {
             .as_secs_f64();
         let home = Home::new();
         let (_, state) = places(&home);
-        let config = declaring_the_system(&home);
-        // Two of Nix's links to roots made anywhere, one to a link gone.
-        let auto = config.nix.roots.join("auto");
-        fs::create_dir_all(&auto).unwrap();
-        std::os::unix::fs::symlink(&home.root, auto.join("0a")).unwrap();
-        std::os::unix::fs::symlink(home.root.join("gone/result"), auto.join("0b")).unwrap();
-        let mut guard = home.guard(config);
+        let mut guard = home.guard(declaring_the_system(&home));
         counting(&mut guard, &Arc::new(AtomicUsize::new(0)), false);
         let heard = hearing(&mut guard);
         until(&mut guard, NIGHT, &|| !walks(&home, "store").is_empty());
@@ -89,7 +81,6 @@ mod by_night {
         let kept = load(&state).expect("what keeps the store is kept");
         assert_eq!(kept.kinds[0].name, "the system", "{kept:?}");
         assert_eq!((kept.paths, kept.unrooted_paths), (4, 2), "{kept:?}");
-        assert_eq!(kept.gone_links, 1, "the link whose end is gone: {kept:?}");
         assert!(kept.at >= before, "read at the time it was read: {kept:?}");
         heard_only(&heard, &[]);
         assert!(!begins(&mut guard, NIGHT), "and no more this night");
@@ -449,7 +440,6 @@ mod said {
             Some(42),
             "{store}"
         );
-        assert!(!said.contains("name a link that is gone"), "{said}");
         assert_eq!(store.get("keeps_outputs"), None, "said only where so");
     }
 

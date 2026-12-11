@@ -10,7 +10,7 @@
 
 mod owners;
 
-pub use owners::{Owner, Shape, gone, owner};
+pub use owners::{Owner, Shape, owner};
 use regex_lite::Regex;
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};

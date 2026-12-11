@@ -638,19 +638,50 @@ pub fn finished(quests: &Path) -> Vec<(String, String)> {
         .collect()
 }
 
+/// What a quest's README says of it: whether the quest is over, and
+/// the trees it lists.
+pub type Standing = (bool, Vec<PathBuf>);
+
 /// Each quest, by its id, with whether it's over and the trees its
-/// README lists: what says whether the owner of a store's roots has
-/// ended (`crate::cli::store`).
-pub fn standing(quests: &Path) -> Vec<(String, bool, Vec<PathBuf>)> {
-    quest_frontmatters(quests)
+/// README lists, or neither where its README won't read as one: what
+/// says whether the owner of a store's roots has ended
+/// (`crate::cli::store`). They come in the order of their ids, so what
+/// they say together never turns on how their folder lists them.
+pub fn standing(quests: &Path) -> Vec<(String, Option<Standing>)> {
+    let said = |frontmatter: String| (ended(&frontmatter), listed(&frontmatter));
+    let mut standing: Vec<_> = quest_readmes(quests)
         .into_iter()
-        .map(|(id, frontmatter, over)| (id, over, listed(&frontmatter)))
-        .collect()
+        .map(|(id, frontmatter)| (id, frontmatter.map(said)))
+        .collect();
+    standing.sort_by(|one, other| one.0.cmp(&other.0));
+    standing
 }
 
 /// Each quest, by its id, with its README's frontmatter and whether it's
-/// over: concluded or retired.
+/// over: concluded or retired. One whose README won't read as one is
+/// left out, so nothing of it is taken and no tree waits on it.
 fn quest_frontmatters(quests: &Path) -> Vec<(String, String, bool)> {
+    quest_readmes(quests)
+        .into_iter()
+        .filter_map(|(id, frontmatter)| {
+            let frontmatter = frontmatter?;
+            let over = ended(&frontmatter);
+            Some((id, frontmatter, over))
+        })
+        .collect()
+}
+
+/// Whether a README's frontmatter says its quest is concluded or
+/// retired.
+fn ended(frontmatter: &str) -> bool {
+    FIELD
+        .captures_iter(frontmatter)
+        .any(|field| &field[1] == "status" && matches!(&field[2], "concluded" | "retired"))
+}
+
+/// Each quest, by its id, with its README's frontmatter, or none where
+/// the README can't be read or opens with none.
+fn quest_readmes(quests: &Path) -> Vec<(String, Option<String>)> {
     let Ok(entries) = fs::read_dir(quests) else {
         return Vec::new();
     };
@@ -660,19 +691,15 @@ fn quest_frontmatters(quests: &Path) -> Vec<(String, String, bool)> {
         let Some(id) = name.to_str().filter(|name| QUEST_ID.is_match(name)) else {
             continue;
         };
-        let Ok(text) = fs::read_to_string(entry.path().join("README.md")) else {
-            continue;
-        };
-        let Some(frontmatter) = text
-            .strip_prefix("---\n")
-            .and_then(|rest| rest.split("\n---").next())
-        else {
-            continue;
-        };
-        let over = FIELD
-            .captures_iter(frontmatter)
-            .any(|field| &field[1] == "status" && matches!(&field[2], "concluded" | "retired"));
-        found.push((id.to_owned(), frontmatter.to_owned(), over));
+        // A README that can't be read says nothing of its quest, which
+        // is kept by its id with no frontmatter: whoever asks decides
+        // what a quest that said nothing means.
+        let text = fs::read_to_string(entry.path().join("README.md")).ok();
+        let frontmatter = text
+            .as_deref()
+            .and_then(|text| text.strip_prefix("---\n"))
+            .and_then(|rest| rest.split("\n---").next());
+        found.push((id.to_owned(), frontmatter.map(str::to_owned)));
     }
     found
 }

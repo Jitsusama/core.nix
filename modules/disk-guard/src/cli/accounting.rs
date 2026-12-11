@@ -321,16 +321,13 @@ impl Read {
     /// The disk `path` is on as it is now, and what the guards kept.
     fn of(env: &Env, path: &Path) -> std::io::Result<Read> {
         let swaps = env.processes.join("swaps");
+        let store = crate::store_kept::load(&env.system_state);
         Ok(Read {
             account: Account::read(path, &swaps, &env.system_state)?,
             peaks: crate::swap::load(&env.state),
             written: crate::written::load(&env.system_state),
-            store: crate::store_kept::load(&env.system_state),
-            // An account with no config its guard reads names no
-            // quest, so no owner is said to have ended or not.
-            quests: super::read_config(&env.config)
-                .map(|config| super::store::quests(&config))
-                .unwrap_or_default(),
+            quests: super::store::Quests::of(env, store.as_ref()),
+            store,
             // A ledger that isn't there or won't read is a guard that
             // measured nothing, as the guard itself takes it.
             measured: crate::ledger::load(&env.state).last().map(|last| last.at),
@@ -395,9 +392,12 @@ pub fn swapped_at_a_glance(env: &Env) -> u64 {
     files.iter().map(|swap| swap.used).sum()
 }
 
-/// The files `answer` reads that a guard keeps or the machine declares,
-/// so whoever holds an answer ready can see when one moved without
-/// reading the disk again.
+/// The files `answer` reads that a guard keeps or the machine or the
+/// account declares, so whoever holds an answer ready can see when one
+/// moved without reading the disk again. The quests' READMEs, which
+/// say whether an owner of the store's roots has ended, are none of
+/// them, being a file a quest: that word is as fresh as the last
+/// answer read whole.
 #[must_use]
 pub fn kept_files(env: &Env) -> Vec<std::path::PathBuf> {
     vec![
@@ -409,6 +409,7 @@ pub fn kept_files(env: &Env) -> Vec<std::path::PathBuf> {
         env.state.join(crate::least::FILE),
         env.state.join(crate::ledger::FILE),
         env.system_config.clone(),
+        env.config.clone(),
     ]
 }
 

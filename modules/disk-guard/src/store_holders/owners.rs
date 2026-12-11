@@ -11,14 +11,12 @@
 use super::{Holder, Store, larger, reach};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::io::ErrorKind;
-use std::path::Path;
 
 /// What a link's path says its owner is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Shape {
-    /// A quest, by its id: its scratch and what it built.
+    /// A quest, by the end of its id: its scratch and what it built.
     Quest,
     /// A tree, by its folder: a checkout cut to work in.
     Tree,
@@ -46,6 +44,10 @@ const PARTS: usize = 5;
 /// letters and digits are any folder's name.
 const WORKSPACES: &str = "quest-workspace";
 
+/// How many digits and capitals end a quest's id, and are the whole
+/// of a short one: what a quest's owner is named by.
+const ID: usize = 6;
+
 /// Whether `part` is `count` of the digits and capitals an id is of.
 fn of_an_id(part: &str, count: usize) -> bool {
     let letter = |letter: u8| letter.is_ascii_digit() || letter.is_ascii_uppercase();
@@ -60,17 +62,21 @@ fn quest(part: &str) -> bool {
     else {
         return false;
     };
-    day.len() == 8 && day.bytes().all(|digit| digit.is_ascii_digit()) && of_an_id(short, 6)
+    day.len() == 8 && day.bytes().all(|digit| digit.is_ascii_digit()) && of_an_id(short, ID)
 }
 
 /// The owner of the root at `link`, as its path alone says it: its
-/// shape, and the quest's id, the tree's folder or the link's folder.
+/// shape, and the end of the quest's id, the tree's folder or the
+/// link's folder.
 #[must_use]
 pub fn owner(link: &str) -> (Shape, String) {
     let parts: Vec<&str> = link.split('/').filter(|part| !part.is_empty()).collect();
-    let short = |at: usize| at > 0 && parts[at - 1] == WORKSPACES && of_an_id(parts[at], 6);
+    let short = |at: usize| at > 0 && parts[at - 1] == WORKSPACES && of_an_id(parts[at], ID);
     if let Some(at) = (0..parts.len()).find(|&at| quest(parts[at]) || short(at)) {
-        return (Shape::Quest, parts[at].to_owned());
+        // By the end of its id, which names a quest whichever way a
+        // path spells it: one quest is one owner under both.
+        let id = parts[at];
+        return (Shape::Quest, id[id.len() - ID..].to_owned());
     }
     // The link's own name is no folder's.
     let folders = &parts[..parts.len().saturating_sub(1)];
@@ -207,27 +213,4 @@ pub(super) fn owners(
         .collect();
     owners.sort_by(|one, other| larger(&one.held, &other.held));
     Some(owners)
-}
-
-/// How many of the links in `auto`, Nix's own to the roots made
-/// anywhere, name a link that is gone: such a link keeps nothing, Nix
-/// lists it among no roots, and a collection takes it.
-#[must_use]
-pub fn gone(auto: &Path) -> usize {
-    // A folder that can't be listed has no link to tell of, as on a
-    // machine whose Nix keeps none there.
-    let Ok(links) = std::fs::read_dir(auto) else {
-        return 0;
-    };
-    links
-        .filter_map(Result::ok)
-        .filter_map(|link| std::fs::read_link(link.path()).ok())
-        .filter(|named| {
-            // Gone as Nix finds one: not there, or under what is no
-            // folder. One that can't be looked at for another reason,
-            // as in a folder shut to this account, may be there.
-            let gone = [ErrorKind::NotFound, ErrorKind::NotADirectory];
-            std::fs::symlink_metadata(named).is_err_and(|error| gone.contains(&error.kind()))
-        })
-        .count()
 }

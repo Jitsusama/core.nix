@@ -76,7 +76,6 @@ store.owners[].roots
 store.owners[].alone_bytes
 store.owners[].shared_bytes
 store.owners[].ended
-store.gone_links
 store.unrooted_paths
 store.unrooted_bytes
 store.shared_bytes

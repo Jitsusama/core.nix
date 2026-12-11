@@ -118,7 +118,6 @@ const STORE: Told = Fields(&[
             ("ended", Word),
         ])),
     ),
-    ("gone_links", Figure),
     ("unrooted_paths", Figure),
     ("unrooted_bytes", Figure),
     ("shared_bytes", Figure),

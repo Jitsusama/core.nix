@@ -494,7 +494,7 @@ impl Machine {
     }
 
     /// Runs a command line as `run` does, laid out for `room`.
-    fn run_in(&self, line: &str, room: Room) -> (i32, String, String) {
+    pub(crate) fn run_in(&self, line: &str, room: Room) -> (i32, String, String) {
         self.run_words(words(line), room)
     }
 

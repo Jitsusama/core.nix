@@ -103,10 +103,6 @@ pub struct Kept {
     /// where an earlier guard kept this.
     #[serde(default)]
     pub owners: Vec<Owned>,
-    /// How many of Nix's links to roots made anywhere name a link
-    /// that is gone, so keep nothing.
-    #[serde(default)]
-    pub gone_links: usize,
     /// What no root keeps, which a collection would take.
     pub unrooted_paths: usize,
     pub unrooted_bytes: u64,
@@ -136,7 +132,6 @@ impl Kept {
             more_roots: more.clone().count(),
             more_alone_bytes: more.map(|holder| holder.alone).sum(),
             owners: held.owners.iter().map(Owned::of).collect(),
-            gone_links: 0,
             unrooted_paths: held.unrooted_paths,
             unrooted_bytes: held.unrooted,
             shared_bytes: held.by_many,

@@ -1812,17 +1812,23 @@ or launchd, and [`home.nix`][2] the account's.
   table of their own, each with what no other root at all keeps; roots
   of one path are walked once. Those roots are said by their owners
   too, every one, each told by its link's path alone: the quest whose
-  id the path names (the end of an id counts straight under a
-  `quest-workspace` folder), else the tree it lies under, a folder
+  id the path names, said by the end of its id so a quest is one owner
+  however a path spells it (the end of an id alone counts straight
+  under a `quest-workspace` folder), else the tree it lies under, a folder
   straight under one named `trees`, else the link's own folder, at five
   parts of its path at the most. An owner's roots are one holder, so
   links that share their paths among themselves are said by what they
   keep together: alone is what no kind and no other owner keeps. The
   account says whether each has ended as its own guard's quests say,
   the machine's guard knowing none: a quest once concluded or retired,
-  a tree once every quest listing it is, and `not said` of any other.
-  Nix's links to roots made anywhere that name a link gone are counted
-  beside them, as `gone_links`. Each kind's closure is said as what it
+  a tree once every quest listing it is and `no` while one still going
+  lists it, and `not said` of any other, of a quest whose README won't
+  read and of a tree while one won't. An account's config that is
+  there and isn't one the guard reads is said under the owners with
+  why. An owner is told by a path any account may write, so `ended` is
+  a word to read and never leave to clear. Nix's own links to links
+  gone aren't counted: Nix removes them each time it lists its roots,
+  as the read itself has it do. Each kind's closure is said as what it
   alone keeps and what it keeps with another. Sizes are Nix's own, of
   each path unpacked, so they say which kind to look at, not what
   letting one go would free. The
