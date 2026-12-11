@@ -511,7 +511,18 @@ new ResizeObserver(() => {
 
 themeSwitch();
 
-// A tap on a key the list of keys names does what typing it does, for a reader with no
-// keyboard: that list closes first, and the row stepped to holds the keys after, as after
-// a key typed.
-pressable("#keys dt kbd", closing(keys, { j: () => move(1), k: () => move(-1), a: toOver }));
+// A tap on j, k, a, g or G in the list of keys does what typing it does, for a reader with
+// no keyboard: that list closes first, and the row stepped to holds the keys after, as
+// after a key typed. The digits take no tap: a digit answers only where the disks are
+// places to go, and a key that may do nothing is no target to offer a finger (steps.ts).
+// Return and the keys that open the list only name a key.
+pressable(
+  "#keys dt kbd",
+  closing(keys, {
+    j: () => move(1),
+    k: () => move(-1),
+    a: toOver,
+    g: () => move(Number.NEGATIVE_INFINITY),
+    G: () => move(Number.POSITIVE_INFINITY),
+  }),
+);

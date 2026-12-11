@@ -22,13 +22,13 @@ read and name the disk it shows beside one, name a disk that stands where the
 root's would, say a line of the feed it couldn't take until the records come
 whole again, draw a record's words as words and never as markup, draw no path
 and no folder's name an older daemon tells, step its rows by the keys, from
-either end with no row stepped to, and by a tap on those the list its head's "?"
-opens names, with no key and no switch in that head, show a second disk as a
-place to go, move nothing when one is told later and lay the disks' row wholly
-under the head and over the hold's first ink, where a press on the head's link
-still arrives, keep nine disks on that one line, which scrolls within itself,
-keep a disk through an address that names none, say a disk asked for and no
-longer told, keep to its budget, and pass
+either end with no row stepped to, and by a tap on j, k, a, g or G in the list
+its head's "?" opens, with no key and no switch in that head, show a second disk
+as a place to go, move nothing when one is told later and lay the disks' row
+wholly under the head and over the hold's first ink, where a press on the head's
+link still arrives, keep nine disks on that one line, which scrolls within
+itself, keep a disk through an address that names none, say a disk asked for and
+no longer told, keep to its budget, and pass
 the web-design skill's page checks at a phone's width and a desk's in both
 looks. Anything the page logs fails it. The server, the browser and the tab
 are modules/local-sites/tests/live_page.py's.
@@ -1090,7 +1090,7 @@ def test_with_no_row_stepped_to_each_key_starts_from_its_own_end(
             opened.close()
 
 
-def test_a_tap_on_a_key_the_list_of_keys_names_does_what_typing_it_does(
+def test_a_tap_on_j_k_a_g_or_capital_g_in_the_list_of_keys_does_what_typing_it_does(
     disk_opened: Opened,
 ) -> None:
     page = disk_opened.page
@@ -1117,6 +1117,17 @@ def test_a_tap_on_a_key_the_list_of_keys_names_does_what_typing_it_does(
     control.click()
     named("k").click()
     the_keys_are_on(page, "class:swap files", "a tap on k didn't step back")
+    control.click()
+    named("G").click()
+    expect(keys, "a tap on G left the list of keys open over the row").to_be_hidden()
+    the_keys_are_on(page, "uncounted", "a tap on G didn't go to the last row")
+    control.click()
+    # A digit answers only where the disks are places to go, so none is offered to a tap.
+    expect(
+        keys.get_by_role("button", name=re.compile(r"^\d$")), "a digit was offered to a tap"
+    ).to_have_count(0)
+    named("g").click()
+    the_keys_are_on(page, "class:the yard's git store", "a tap on g didn't go to the first row")
     # What the sentence counts as over leads to the first of them, as a count leads to its rows.
     page.locator("#said a").click()
     the_keys_are_on(page, "class:rest of home", "the count of what's over didn't lead to it")
