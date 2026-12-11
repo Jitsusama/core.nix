@@ -7051,7 +7051,9 @@ onLinux {
           # it, as one run, so the word alone fills it there; the
           # eleven lines that say `carrying_back`, each whole, so
           # one that takes the holder under another name is a line
-          # more; the four that say `CarryingBack`, so a second
+          # more; the five that say `CarryingBack`, the line that
+          # brings it to the main file among them since the lock at
+          # 868c1bfc, so a second
           # make of one by that name is; the three that say
           # `.booked`, so a read of it more is; and the eleven that
           # say `booked` as a word of its own: the field's line,
@@ -7064,7 +7066,8 @@ onLinux {
           # file of src/link says either name in a line no `//`
           # opens, each read by the line and its tests with it,
           # a block comment read as code: the holder and its type
-          # are private to that file's module, which the `.rs`
+          # are seen in the link's module alone (`pub(in crate::link)`
+          # since the lock at 868c1bfc), which the `.rs`
           # files of src/link make up, none of them with a `path`
           # an attribute sets or an `include!`, so no other file
           # of mycelium can name them. The main file has no `/*`,
@@ -7119,7 +7122,8 @@ onLinux {
           # once at 1a6767d9 in exchange.rs alone, and is held
           # by no line; for the link's files each line that
           # brings a name from exchange.rs is read, `Places`
-          # in five of the six, and each line above its tests that says
+          # in five of the six, each file that says `Places` is
+          # held to bring it so, and each line above its tests that says
           # `places: ` is read, the end's field among them.
           # The line that holds the link's hour to
           # the kept ask's is read in one run from the line
@@ -7192,11 +7196,14 @@ onLinux {
           # lends among them; `handing_through`; and `lend_here`
           # down to the arm that refuses), the run that starts a
           # handing, the four lines that say `By(`, which make and
-          # take apart what holds the word, and the three that
-          # reach the lender by its path: an import that names no
-          # taker, and the two calls. Each line that names
+          # take apart what holds the word, and the four that
+          # reach the lender by its path: two imports of its type,
+          # which name no taker, and the two calls, with the six
+          # lines that bring a name from src/lend, the module the
+          # calls go by among them. Each line that names
           # `lends_to`, `handing_through` or `lend_beside` is read
-          # as well, its first line and its one call, with the
+          # as well, its first line and its one call, and for the
+          # first two the line that brings them to the main file, with the
           # three that say `Lending::By` and the two that say
           # `hands::`, so a call more of one, with a word of its
           # own, is a line more. src/link/hands.rs is read the
@@ -7209,8 +7216,10 @@ onLinux {
           # that changes any of these lines fails here and says
           # the line. One that tells the lender another way and
           # changes none of them is not caught: a path to the
-          # lender that never says `lender::`, a call from another
-          # file of src/link, or `By` made with no bracket under a
+          # lender that says neither `lender::` nor `crate::lend::`,
+          # a call from another file of src/link by a name the
+          # stray scan of those files does not hold, or `By` made
+          # with no bracket under a
           # name of its own. What `booked` and `pinned_ahead` hold
           # in that first line, what `worker` and `releases` hold
           # where `lends_to` is called (`lent` and `releases`
@@ -8393,12 +8402,16 @@ onLinux {
           linked = lockedLines "link/mod.rs";
           # The files the lock at 868c1bfc moved the link's code to out
           # of src/link/mod.rs, in the order they are read in, none of
-          # which holds a test: what one node asks another, what a
+          # which holds a test or a line of conditional compiling,
+          # which is counted below: what one node asks another, what a
           # link sends and how a way crosses. Where this check says
           # of a line that it reads src/link/mod.rs, it now reads that
-          # file and these, so a line that moved between them is read
-          # as it was and a file more under src/link is one no line
-          # held here may stand in.
+          # file and these as one, in this order: a run that moves
+          # between them is read as it was, the lines of a list are
+          # held in the order of these files, and which file a line
+          # stands in is held for `Places` alone. A file more under
+          # src/link is read for the words the stray scans name and
+          # for no other.
           movedOut = [
             "asks.rs"
             "asks/asked_back.rs"
@@ -8835,8 +8848,9 @@ onLinux {
                 "        hands::Handing::start("
               ]
             )
-            # Each name the word passes through, wherever the file
-            # says it: its first line and its one call.
+            # Each name the word passes through, wherever those files
+            # say it: its first line, its one call and, for the two
+            # the main file calls, the line that brings them to it.
             && reading (
               codeSays "src/link/mod.rs above its tests with what moved out of it" linkCode "lends_to" [
                 "use asks::lends::{Lending, hand_of, handing_through, lends_to};"
@@ -8949,6 +8963,19 @@ onLinux {
             # more than it was. Whether another of the 45 files
             # of src the lock changes fills `booked` or pins a
             # way was not read.
+            # At 868c1bfc, the lock core took after c730195c,
+            # no line of src/link/dial.rs, src/link/hands.rs or
+            # src/lend differs. `pinned` still stands in
+            # src/link/mod.rs and `dials`, `held` and `given`
+            # in src/main.rs, each compared whole and found as
+            # it was. `lend_beside` left src/link/mod.rs for
+            # src/link/asks/lends.rs with the link's other
+            # asks; its fourteen lines there are the fourteen
+            # it had. On that comparison the reading made at
+            # a305ba31 is taken to stand at this lock, and on
+            # no held line more. Of the 69 files of src this
+            # lock changes, none was read for a line that
+            # fills `booked` or pins a way but as said here.
             && reading (
               codeSays "src/link/mod.rs above its tests with what moved out of it" linkCode "unproved_beside" [
                 "    fn unproved_beside(&self, why: String) -> String {"
@@ -9031,6 +9058,20 @@ onLinux {
                 "use crate::lend::lender::Lender;"
                 "        let answers = lender::answer_named(&lender, (&self.other, name_booked), lend);"
                 "            (Some(hand), _) => lender::answer_beside(hand, &self.here, &self.other, lend),"
+              ]
+            )
+            # Each line that brings a name from src/lend. Since the
+            # lock at 868c1bfc the two calls above stand in
+            # asks/lends.rs, which takes the module `lender` by the
+            # fifth of these and not by a line that says `lender::`.
+            && reading (
+              codeSays "src/link/mod.rs above its tests with what moved out of it" linkCode "crate::lend::" [
+                "use crate::lend::lender::Lender;"
+                "use crate::lend::{Hands, Lend, Lent};"
+                "use crate::lend::{Hands, Lent};"
+                "use crate::lend::lender::Lender;"
+                "use crate::lend::{BACKLOG, Hands, Lend, Lent, lender};"
+                "use crate::lend::{BACKLOG, Lent};"
               ]
             )
             && reading (
@@ -9956,6 +9997,72 @@ onLinux {
                 (lineHolding "CarryingBack")
               ]
             )
+            # What tells the lender the word, and what it passes
+            # through, in no other file of src/link: a file more that
+            # called the lender's answer with a word of its own is
+            # where the link's code now goes, a file to each ask.
+            # The lender's answer for a room beside is held by its
+            # path, since src/link/hyphae.rs has a run of its own by
+            # that name.
+            && reading (
+              strayScan "which this check reads in src/link/mod.rs and what moved out of it alone" linkOthers [
+                (lineHolding "name_booked")
+                (lineHolding "answer_named(")
+                (lineHolding "lender::answer")
+                (lineHolding "Lending::By")
+                (lineHolding "lends_to")
+                (lineHolding "handing_through")
+                (lineHolding "lend_beside")
+              ]
+            )
+            # The lines that make each of those files part of the
+            # link's module, so one left behind unmounted, its lines
+            # still read here, is a line gone.
+            && linkRuns [ "mod asks;" ]
+            && linkRuns [ "mod sending;" ]
+            && linkRuns [
+              "pub(super) mod asked_back;"
+              "pub(super) mod asking;"
+              "pub(super) mod builds;"
+              "pub(super) mod carries;"
+              "pub(super) mod ends;"
+              "pub(super) mod lends;"
+              "pub(super) mod quests;"
+              "pub(super) mod running;"
+              "pub(super) mod senses;"
+              "pub(super) mod starting;"
+              "pub(super) mod talks;"
+            ]
+            && linkRuns [
+              "pub(super) mod handover;"
+              "pub(super) mod share;"
+            ]
+            && reading (
+              ofLink (runScan "src/link/ways.rs" (lockedLines "link/ways.rs") [ "pub(super) mod crossing;" ])
+            )
+            # Each of those files that says `Places` brings it from
+            # exchange.rs by a line of its own, so the name means that
+            # file's in every line of theirs that says it.
+            && reading (
+              let
+                unbrought = lib.filter (
+                  file:
+                  let
+                    lines = lockedLines "link/${file}";
+                  in
+                  lib.any (lib.hasInfix "Places") lines
+                  && !lib.any (
+                    line: lib.hasPrefix "use crate::share::exchange::" line && lib.hasInfix "Places" line
+                  ) lines
+                ) ([ "mod.rs" ] ++ movedOut);
+              in
+              if unbrought == [ ] then
+                { read = true; }
+              else
+                {
+                  failed = "mycelium's src/link/${lib.head unbrought} says 'Places' and brings it from exchange.rs by no line of its own, where this check read each file of the link's code that says it bringing it so";
+                }
+            )
             && reading (
               strayScan "and this check reads src/link as the `.rs` files of its folder and no other" linkFiles
                 mountsElsewhere
@@ -10053,6 +10160,12 @@ onLinux {
                   }
                 ]
             && reading (ofLink (countScan "src/link/mod.rs with what moved out of it" linkAll "/*" 0))
+            # The files that took the link's code are read whole as
+            # code that ships: none says `cfg(`, so no line of theirs
+            # is built for a test or a target alone, and none opens a
+            # tests' module.
+            && reading (ofLink (countScan "what moved out of src/link/mod.rs" movedLines "cfg(" 0))
+            && reading (ofLink (countScan "what moved out of src/link/mod.rs" movedLines "mod tests" 0))
             && reading (
               saysScan "src/link/mod.rs with what moved out of it" linkAll "answer_named(" [
                 "        let answers = lender::answer_named(&lender, (&self.other, name_booked), lend);"
@@ -12546,6 +12659,13 @@ onLinux {
         # older main beside an end of this lock. src/mesh.rs
         # gains a case of its row saying none of the three,
         # read; a case of `kept` was not looked for.
+        # At 868c1bfc, the lock core took after c730195c, no
+        # line of src/link/usable.rs, src/link/started.rs or
+        # src/link/returns.rs differs, and `starter_kept` and
+        # `stamped` stayed in src/link/mod.rs, where 4,776
+        # lines left it, each compared whole and found as it
+        # was. Nothing else of this lock's 69 changed files of
+        # src was read for a return's three words.
         "frame Presence"
         "frame Patch"
         "frame Ended"
@@ -14639,6 +14759,63 @@ onLinux {
         # older main's node, no machine's node was
         # moved by the change, and no Mac had built
         # the lock when it merged.
+        # At 868c1bfc, the lock core took after
+        # c730195c, 19 mains on: `Frame` of
+        # src/link/mod.rs keeps its 41 names and has
+        # 478 lines, four more, each a doc line of
+        # its last arm, `Carries`, linking
+        # `kept::told` and `kept::MOST_TOLD`. That
+        # file gains 66 lines and loses 4,776: what
+        # one node asks another, what a link sends
+        # and how a way crosses stand in sixteen new
+        # files under src/link, which the lends
+        # check reads with it. src/wire.rs gains 302
+        # lines and loses 38, read: `Asked` gains
+        # `asker`, written among its other words
+        # where the counting node read it: how many
+        # terminals were joined to the asking hold,
+        # since when none was, and what the asking
+        # session says was typed (`Typed`: the hash
+        # of a line, when, and one to eight changes
+        # of at most 512 bytes each), that last the
+        # asker's word alone. What a build from
+        # before this lock makes of an `Asked` that
+        # holds them was not read. src/main.rs gains
+        # 245 lines and loses 14, read: `sprout`
+        # takes `--typed`, that JSON as a worker's
+        # session says it; at the node's own socket
+        # the command leaves it out and says so, and
+        # where a node refuses the ask for the field
+        # it asks once more without (`before_typed`).
+        # A sprout naming no place, asked from no
+        # repository, is asked of the node by the
+        # word for none, and the command says that
+        # too (`with_none`). It declares no other
+        # flag or command anew. No line of core says
+        # `--typed`, by a search at core's 40c34083,
+        # the merge after the lock's. Known here by
+        # their commits' subjects alone: "keep how a
+        # sprout's asking hold stood" (48d64a27),
+        # "no place said begins with none"
+        # (6a23ccfd), "own word wakes for a lane's
+        # move" (75c785e7) and "refuse a README no
+        # look would read" (10e8cb25). Not read:
+        # src/sprout.rs, 112 lines in and 64 out;
+        # src/node/asker.rs; the tests; and the rest
+        # of the 69 files of src that change, 8,165
+        # lines in and 5,317 out, beyond what this
+        # entry and the three it stands beside say.
+        # Run at 2126ffce, the head the lock merged
+        # from: the gate, and four VM tests whole,
+        # the one a lock's rule names and three the
+        # gate's needs named as owning a file that
+        # head touched. All passed.
+        # None was read for a case of what this
+        # entry says the lock brings. No check of
+        # core runs the command or a link's end
+        # beside a node of an older main, the merge
+        # moved no machine's node, and no Mac had
+        # built the lock by then.
         "frame Start"
         "frame Steer"
         "frame Update"
@@ -15543,6 +15720,23 @@ onLinux {
         # nowhere outside tests still, the node's refusal
         # of every secret is as it was, and the command
         # still runs nowhere.
+        # At 868c1bfc, the lock core took after c730195c:
+        # no line of src/link/secret.rs, src/node/secret.rs,
+        # src/hidden.rs, src/link/starts.rs or src/ssh.rs
+        # differs; `Frame` of src/link/mod.rs gains four
+        # doc lines of `Carries` and no arm; the same
+        # search of src for the three `Secret` spellings
+        # finds fifteen lines at each lock, in the nine
+        # files it found them in before, five of them still
+        # in src/link/mod.rs; and one line the two locks
+        # differ in says `secret` in either case: a row of
+        # src/link/README.md, new, listing what the folder
+        # `asks` holds. src/wire.rs says `Secret` in six
+        # lines at each. By those counts no line of src
+        # that says one of the three came or went, so the
+        # frame is made where it was and nowhere more, and
+        # the file that holds the node's refusal is as it
+        # was.
         "frame Secret"
         # Another machine asking this node to take a build. A node told no
         # key by its unit refuses every take of mycelium before nix runs.
