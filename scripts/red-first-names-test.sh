@@ -2238,6 +2238,167 @@ expect 0 main stood-pin-said "says it pins and adds no test this can name" \
 expect 0 main stood-pin-said "stood, changed, passes on main's code: still" \
   "beside the test that stood, run"
 
+# A case that only changed file: a test cut from one file that
+# arrives in another in the same words, every blank out, is no
+# test added. It is said as moved and counted on the line a run
+# ends on, and nothing is built for it. Main's copy read it as a
+# test added in the file it arrives in, one that passes on main's
+# code: a `refactor` commit that moved a case was refused, and a
+# commit that says it pins passed one asked less of as it moved,
+# which nothing saw.
+git checkout -q -b from-here main
+printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' '        let _ =' \
+  '            vec![1, 2,];' '    }' \
+  '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' > tests/from.rs
+echo 'plain weak calm still spare upper twin' > src/lib.rs
+commit 'feat(tests): two stand in one file'
+# Moved by a `refactor` commit, its lines laid again as the margin
+# lets them: joined, and a comma before what closes dropped.
+git checkout -q -b to-there from-here
+printf '%s\n' 'mod a {' '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' \
+  > tests/from.rs
+printf '%s\n' '#[test]' 'fn upper() {' '    let _ = vec![1, 2];' '}' > tests/to.rs
+commit 'refactor(tests): move a case to a file of its own'
+expect 0 from-here to-there "moved, the same words in another file: upper" \
+  "a case a refactor commit moves to another file is said as moved"
+expect 0 from-here to-there "HEAD adds no test over BASE" \
+  "and it is no test added"
+expect 0 from-here to-there "Cases that only changed file: 1." \
+  "and it is counted"
+# Asked less of as it moves, it is a test added, which passes on
+# main's code and proves nothing.
+git checkout -q -b to-less from-here
+printf '%s\n' 'mod a {' '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' \
+  > tests/from.rs
+printf '%s\n' '#[test]' 'fn upper() {' '    let _ = vec![1];' '}' > tests/to.rs
+commit 'refactor(tests): move a case and ask less of it'
+judged from-here to-less "prove nothing of HEAD's change: upper" \
+  "a case asked less of as it moves is a test added"
+# The same in a commit that says it pins is refused by name: a pin
+# is taken on its word that it passed before, and this one's words
+# left another file as other words.
+git checkout -q -b to-pinned from-here
+printf '%s\n' 'mod a {' '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' \
+  > tests/from.rs
+printf '%s\n' '#[test]' 'fn upper() {' '    let _ = vec![1];' '}' > tests/to.rs
+commit 'test(tests): pin a case moved and asked less of'
+judged from-here to-pinned "arrive in another file in other words: upper" \
+  "a pin that left another file in other words is refused"
+# A commit that says it pins and moves a case in its own words
+# moves it: no pin is counted.
+git checkout -q -b to-kept from-here
+printf '%s\n' 'mod a {' '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' \
+  > tests/from.rs
+printf '%s\n' '#[test]' 'fn upper() {' '    let _ = vec![1, 2];' '}' > tests/to.rs
+commit 'test(tests): pin a case moved as it stood'
+expect 0 from-here to-kept "Cases that only changed file: 1." \
+  "a pin commit that moves a case in its own words moves it"
+# A name that arrives twice, once as it left and once anew, is a
+# test added: the reader can't say which of the two a run answers
+# for.
+git checkout -q -b to-twice from-here
+printf '%s\n' 'mod a {' '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' \
+  > tests/from.rs
+printf '%s\n' '#[test]' 'fn upper() {' '    let _ = vec![1, 2];' '}' > tests/to.rs
+printf '%s\n' '#[test]' 'fn upper() {' '    let _ = 3;' '}' > tests/too.rs
+commit 'refactor(tests): move a case and lay one of its name'
+judged from-here to-twice "prove nothing of HEAD's change: upper" \
+  "a name that arrives once as it left and once anew is a test added"
+# A case that arrives twice in its own words left once: one of the
+# two is a copy, a test added.
+git checkout -q -b to-copied from-here
+printf '%s\n' 'mod a {' '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' \
+  > tests/from.rs
+printf '%s\n' '#[test]' 'fn upper() {' '    let _ = vec![1, 2];' '}' > tests/to.rs
+printf '%s\n' 'mod c {' '    #[test]' '    fn upper() {' '        let _ = vec![1, 2];' '    }' '}' \
+  > tests/too.rs
+commit 'refactor(tests): move a case and lay a copy of it'
+judged from-here to-copied "prove nothing of HEAD's change: upper" \
+  "a name that arrives twice in its words and left once is a test added"
+# A name the file it arrives in holds twice is read there as one,
+# its tests' lines one after another: a pin so laid, one of the two
+# asked less of, arrives in other words and is refused.
+git checkout -q -b to-doubled from-here
+printf '%s\n' 'mod a {' '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' \
+  > tests/from.rs
+printf '%s\n' 'mod b {' '    #[test]' '    fn upper() {' '        let _ = vec![1, 2];' '    }' '}' \
+  'mod c {' '    #[test]' '    fn upper() {' '        let _ = vec![1];' '    }' '}' > tests/to.rs
+commit 'test(tests): pin a case moved and laid twice'
+judged from-here to-doubled "arrive in another file in other words: upper" \
+  "a pin whose name the file it arrives in holds twice is refused"
+# A file whose tests are read less surely, as one that ends inside
+# a test, moves none: the case that arrives there is a test added.
+git checkout -q -b to-astray from-here
+printf '%s\n' 'mod a {' '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' \
+  > tests/from.rs
+printf '%s\n' '#[test]' 'fn upper() {' '    let _ = vec![1, 2];' '}' \
+  '#[test]' 'fn calm() {' '    let _ = 3;' > tests/to.rs
+commit 'refactor(tests): move a case to a file that ends in a test'
+judged from-here to-astray "upper" \
+  "a case that arrives in a file read less surely is a test added"
+unsaid from-here to-astray "moved, the same words in another file" \
+  "and is not said as moved"
+# Both of two cases moved to one file, in another order, are moved.
+git checkout -q -b to-both from-here
+printf '%s\n' 'mod a {' '}' > tests/from.rs
+printf '%s\n' '#[test]' 'fn twin() {' '    let _ = 7;' '}' \
+  '#[test]' 'fn upper() {' '    let _ = vec![1, 2];' '}' > tests/to.rs
+commit 'refactor(tests): move both cases to one file'
+expect 0 from-here to-both "Cases that only changed file: 2." \
+  "two cases moved to one file in another order are both moved"
+unsaid from-here to-both "Tests that left" \
+  "and neither is said to have left"
+# A case that loses its attribute as it moves is no test where it
+# arrives: it left, which is said and counted, and nothing is
+# refused for it, as nothing is for a test cut whole. So is a test
+# cut whole. One that only changed file is not said to have left.
+git checkout -q -b to-bare from-here
+printf '%s\n' 'mod a {' '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' \
+  > tests/from.rs
+printf '%s\n' 'fn upper() {' '    let _ = vec![1, 2];' '}' > tests/to.rs
+commit 'refactor(tests): move a case and lose its attribute'
+expect 0 from-here to-bare "left its file, and no file of the change takes it: upper" \
+  "a case that loses its attribute as it moves is said to have left"
+expect 0 from-here to-bare "Tests that left: 1." \
+  "and it is counted"
+unsaid from-here to-bare "Cases that only changed file" \
+  "and it is no case moved"
+unsaid from-here to-there "left its file" \
+  "a case that only changed file is not said to have left"
+# A blank a string holds is the test's own: a case that arrives
+# with one fewer between two quotes arrives in other words. One
+# whose string is as it was, the line around it laid again, moved.
+git checkout -q -b from-said main
+printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' '        assert_eq!(' \
+  '            said(), "no such cell",' '        );' '    }' '}' > tests/from.rs
+echo 'plain weak calm still spare upper twin' > src/lib.rs
+commit 'feat(tests): one stands that reads a string'
+git checkout -q -b to-unspaced from-said
+printf '%s\n' 'mod a {' '}' > tests/from.rs
+printf '%s\n' '#[test]' 'fn upper() {' '    assert_eq!(said(), "no suchcell");' '}' > tests/to.rs
+commit 'refactor(tests): move a case and close up its string'
+judged from-said to-unspaced "prove nothing of HEAD's change: upper" \
+  "a case whose string lost a blank as it moved is a test added"
+git checkout -q -b to-spaced from-said
+printf '%s\n' 'mod a {' '}' > tests/from.rs
+printf '%s\n' '#[test]' 'fn upper() {' '    assert_eq!(said(), "no such cell");' '}' > tests/to.rs
+commit 'refactor(tests): move a case that reads a string'
+expect 0 from-said to-spaced "Cases that only changed file: 1." \
+  "a case whose string kept its blanks, the line laid again, is moved"
+# Two of one name that leave two files, one of them taken by a
+# third in its words: one moved and one left.
+git checkout -q -b from-two from-here
+printf '%s\n' '#[test]' 'fn upper() {' '    let _ = vec![1, 2];' '}' > tests/also.rs
+commit 'feat(tests): one more of a name stands'
+git checkout -q -b to-one from-two
+printf '%s\n' 'mod a {' '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' \
+  > tests/from.rs
+printf '%s\n' 'mod c {' '}' > tests/also.rs
+printf '%s\n' '#[test]' 'fn upper() {' '    let _ = vec![1, 2];' '}' > tests/to.rs
+commit 'refactor(tests): fold two of a name into one'
+expect 0 from-two to-one "Cases that only changed file: 1. Tests that left: 1." \
+  "of two of a name that leave, one taken in its words, one moved and one left"
+
 # Where nothing is built none is run, and each is said all the same:
 # a head of `test` commits alone that adds no test, whose tree the
 # suite at HEAD runs; one that holds a merge, which is judged by no
