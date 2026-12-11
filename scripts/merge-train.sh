@@ -29,7 +29,8 @@
 # no, or a signer that fails, ends the train with nothing pushed.
 # Of a train this checkout didn't make, land says that count is only
 # what its headers say, which anyone who can push a branch can write.
-# Each merge is dated when the train is made, never before main's tip,
+# Each merge is dated as the train is made and always after main's
+# tip, a second past it where main is dated five or more ahead,
 # so main's date moves on with each train past every landing before it,
 # for whatever tells a landing by it, as core's agents daemon does; a
 # rider's own date, which its author sets, plays no part. Making the same
@@ -136,8 +137,9 @@
 # back, none with a head main holds, none made on a main that
 # main's line no longer holds, none the gate's --owes doesn't
 # answer for here, none that clashes with a head before it; each
-# left out is said, but one whose every head main holds and one
-# taken down as spent, and stops nothing. The gate is asked of the tip
+# left out is said, but one whose every head main holds, and of one
+# taken down as spent only that it was, and stops nothing. The gate
+# is asked of the tip
 # with each such tip named (--remade PASSED SHA RIDING...), and one
 # type-check answers for the join. What rides so rides on its own
 # landing's word, not on a pass kept here: the last line says so by
@@ -429,11 +431,16 @@ make_train() {
   # past, so the train is dated by this clock and none of its readers
   # meets one dated ahead; one further ahead isn't waited for, and
   # the train is dated a second past it, ahead as that main is.
-  local stamp main_date
+  # A `sleep` that takes no fraction waits a whole second, and a
+  # clock that doesn't move ends the wait after a hundred turns:
+  # until the change after 11 December 2026's ninth the first ended
+  # the making and the second never ended.
+  local stamp main_date turns=0
   main_date=$(git log -1 --no-show-signature --format=%ct "${main}")
   stamp=$(date +%s)
-  while ((stamp <= main_date && main_date - stamp < 5)); do
-    sleep 0.1
+  while ((stamp <= main_date && main_date - stamp < 5 && turns < 100)); do
+    sleep 0.1 2> /dev/null || sleep 1
+    turns=$((turns + 1))
     stamp=$(date +%s)
   done
   ((stamp > main_date)) || stamp=$((main_date + 1))
@@ -570,12 +577,23 @@ made_again=0
 # said, then its words of the read, then `$3`, then that whether the
 # branch stands isn't known. The making or landing goes on in each.
 # Only the branch itself, read back, stands: git lists every ref
-# whose name ends as the one asked does.
+# whose name ends as the one asked does. A name that isn't plain,
+# as `plain_name` reads it, is its pusher's to choose and is said
+# on no road here, nor are git's words of it, which hold it: until
+# the change after 11 December 2026's ninth both were said wherever
+# the delete failed, which its pusher can make it do by moving the
+# branch.
 drop() {
-  local heard listed sha ref stands=""
+  local heard listed sha ref stands="" named=$1 above=", as git says above"
+  local plain
+  plain_name "$1"
+  if ((plain == 0)); then
+    named="that branch"
+    above=""
+  fi
   if heard=$(git push -q origin --force-with-lease="refs/heads/$1:$2" \
     --delete "refs/heads/$1" 2>&1); then
-    [[ -z ${heard} ]] || echo "${heard}" >&2
+    gits_words "$1" "${heard}"
     return 0
   fi
   if listed=$(git ls-remote origin "refs/heads/$1" 2>&1); then
@@ -583,15 +601,41 @@ drop() {
       [[ ${ref} != "refs/heads/$1" ]] || stands=${sha}
     done <<< "${listed}"
     [[ -n ${stands} ]] || return 0
-    [[ -z ${heard} ]] || echo "${heard}" >&2
+    gits_words "$1" "${heard}"
     echo "$3" >&2
     return 0
   fi
-  [[ -z ${heard} ]] || echo "${heard}" >&2
-  [[ -z ${listed} ]] || echo "${listed}" >&2
+  gits_words "$1" "${heard}"
+  gits_words "$1" "${listed}"
   echo "$3" >&2
-  echo "merge-train: whether $1 still stands isn't known: origin couldn't" \
-    "be read after, as git says above." >&2
+  echo "merge-train: whether ${named} still stands isn't known: origin" \
+    "couldn't be read after${above}." >&2
+}
+
+# Sets its caller's `plain` to 1 where the name `$1` holds no more
+# than letters, digits and . _ / -, read as bytes, so a range takes
+# in no letter a locale would fold into it, and to 0 otherwise: a
+# plain name can be said to a seat that may run what it reads, and
+# made a command of.
+plain_name() {
+  local LC_ALL=C
+  plain=1
+  [[ $1 != *[!A-Za-z0-9._/-]* ]] || plain=0
+}
+
+# Git's words `$2` of the branch named `$1` are said where there are
+# any and the name is plain; of one that isn't, only that git said
+# something, since its words hold the name.
+gits_words() {
+  local plain
+  [[ -n $2 ]] || return 0
+  plain_name "$1"
+  if ((plain == 1)); then
+    echo "$2" >&2
+  else
+    echo "merge-train: what git said of that branch holds its name, so" \
+      "it isn't said here." >&2
+  fi
 }
 
 # Every train's branch whose tip no longer holds `main` goes: it can't
@@ -986,7 +1030,7 @@ word_gone() {
 # leaves this landing riding alone for this making.
 rides_with() {
   local own_tip=$1 at try tree head heads sha ref now made age gate owed
-  local held why words spent under own on name shown how when
+  local held why words spent under own on name shown how when plain
   local -a theirs
   shift
   carried_tips=()
@@ -1027,7 +1071,8 @@ rides_with() {
       # 11 December 2026's eighth both were, whatever it held.
       shown="origin's branch ${name}"
       how="Whoever pushed it takes it down: git push origin --delete ${name}"
-      if [[ ${name} == *[!A-Za-z0-9._/-]* ]]; then
+      plain_name "${name}"
+      if ((plain == 0)); then
         shown="a branch of origin's under landing/, whose name holds"
         shown+=" more than letters, digits and . _ / - and so isn't"
         shown+=" said here,"
