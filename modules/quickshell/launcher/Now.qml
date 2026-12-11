@@ -1384,7 +1384,9 @@ Provider {
         if (one.kind === "terminal") {
             if (!goToCell(one))
                 return false;
-        } else if (LookWants.opensCopy(one)) {
+        } else if (LookWants.opensCopy(one) || LookStands.opensWhole(one)) {
+            // One its session's presence says, naming its whole file here, carries no
+            // words: its copy opens, or it leads to its session, as a room's picture.
             // A room's file, its words carried by its want (LookWants.js's carried): the
             // room's path names nothing here, so they're written to a file of this
             // machine's own and that is opened, once it's whole (lookCopied). One that
@@ -1550,15 +1552,18 @@ Provider {
     // a picture has none, nothing opens, which he's told with why, only a file not
     // found said as not here yet, and its next Open leads to its session (wholeLeads),
     // so no ending leaves a look he can't clear. Opened either way, one asking nothing
-    // back is answered as seen, where the press was his.
+    // back is answered as seen, where the press was his. A walk's copy that fails holds
+    // nothing against his own next Open: he was told nothing of it, so that Open would
+    // have led to the session, and told it he saw a file that never opened (#9754's round).
     function wholeEnded(one, to, code) {
         const fell = LookCopies.fellTo(code, one.text !== "");
+        const leads = fell === "none" && to.his;
         if (fell !== "whole")
             console.warn(`Now: look ${Presented.quoted(one.id)}'s whole file wasn't opened, `
                 + `since ${LookCopies.whySaid(code)}, so `
                 + (fell === "start" ? "the words its want carried open in its place"
-                    : "nothing opened, and its next Open leads to its session"));
-        if (fell === "none")
+                    : `nothing opened${leads ? ", and its next Open leads to its session" : ""}`));
+        if (leads)
             wholeShort[one.id] = one.whole.sum;
         if (fell === "none" || (fell === "start" && !lookCopied(one, to.at))) {
             // Told only where the press was his: a walk from outside has ended by now,
@@ -1574,6 +1579,12 @@ Provider {
         if (fell === "start" && to.his)
             provider.launcher?.tellOnOpen([[waitingSaid(LookCopies.shortSaid(code, fell), {}),
                 ""]], true, one.id);
+        // One a presence says is settled as any look opened is, which tells its session
+        // he saw it where that is all it waits for (settleLook).
+        if (to.his && LookStands.stood(one)) {
+            settleLook(one, "opened", waitingSaid("openedHow", {}));
+            return;
+        }
         const seen = to.his ? LookWants.openAnswers(one) : null;
         if (seen !== null)
             answerLook(one, { value: seen, label: one.offers[0].label }, true);
@@ -2249,9 +2260,10 @@ Provider {
             // it says what its Open opens: a copy, or only its start.
             // One naming its whole file here says that opens, and one carrying words
             // shows how they begin, so what it is reads before it's opened.
-            fact("target", LookWants.opensSaid(one) === ""
+            fact("target", LookWants.opensSaid(one) === "" && !LookStands.opensWhole(one)
                 ? ForYou.pointsAt(one.kind, target, say)
-                : waitingSaid(LookCopies.opensSaid(one) || LookWants.opensSaid(one), {})),
+                : waitingSaid(LookStands.opensSaid(one) || LookCopies.opensSaid(one)
+                    || LookWants.opensSaid(one), {})),
             fact("begins", LookWants.opensCopy(one) ? LookCopies.firstLines(one.text) : "")
         ]).filter(each => each.value !== "");
         return Object.assign(lookFrom(one, say), {

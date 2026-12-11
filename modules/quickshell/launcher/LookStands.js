@@ -18,8 +18,11 @@
 //   to another session's look (#9723's round).
 // - Only a page or a pull request on the web is opened here; a file, a diff or a terminal
 //   names something on the session's machine, so its look leads to its session, as a
-//   want's does (LookWants.js's leadsThere), until a look says where a copy of its file
-//   lies. Anything else an entry says, as where such a copy lies, is passed over.
+//   want's does (LookWants.js's leadsThere). A file that says where a copy of it lies
+//   under its session's own quest's folder here, with the sum of its bytes, has that
+//   copied out and opened (LookCopies.js's whole; Joel, 2026-12-11: "any machine that i
+//   can control from should get a copy of these files"); anything else an entry says is
+//   passed over.
 //
 // Kept apart from the view, so the `a-look-leads-to-its-cell` check runs it in Qt's own
 // engine (tests/look-cells.qml).
@@ -43,6 +46,10 @@ const STATES = ["waiting", "opened"];
 const KINDS = ["pr", "page", "file", "diff", "terminal"];
 const ON_THE_WEB = ["pr", "page"];
 const WEB = /^https:\/\/[^\s/@\\]+(?:\/[^\s\\]*)?$/u;
+// The files whose copy is opened here: a picture by its name (LookCopies.js), and words
+// by these endings. A file of any other kind leads to its session, since nothing here is
+// asked to open a file of no known kind (LookCopies.js's wordless holds a want's to that).
+const WORDS = /\.(?:md|markdown|txt)$/iu;
 // A look's id as its session says it: a plain word, as the to-do daemon holds a file's
 // (its stream.rs's own_file), at most as long as the portal sends one back.
 const PLAIN = /^[A-Za-z0-9_-]{1,128}$/u;
@@ -90,8 +97,10 @@ function choicesOf(given) {
 // The look's record, as its file would hold it, that `given`, one of `session`'s
 // presence's looks, says; null where it names no plain id, no title, time, state or kind a
 // look has, nothing its kind opens, or its session goes by no address. One about anything
-// but the web leads to its session: a terminal's look whose cell is that session. It waits
-// whether or not he opened it, and is known by its session and its id (`said`) together.
+// but the web leads to its session: a terminal's look whose cell is that session; but a
+// file naming a copy in shape under its session's quest stays a file, with no words of
+// its own and that copy to open (`whole`). It waits whether or not he opened it, and is
+// known by its session and its id (`said`) together.
 function record(session, given) {
     const address = String(session?.address ?? "");
     const own = typeof given?.id === "string" && PLAIN.test(given.id) ? given.id : "";
@@ -103,13 +112,16 @@ function record(session, given) {
         return null;
     }
     const web = ON_THE_WEB.includes(given.kind) && WEB.test(target);
+    const named = given.kind === "file"
+        ? LookCopies.whole(given.copy, Looks.questOf(session)) : null;
+    const whole = named !== null && (named.picture || WORDS.test(named.path)) ? named : null;
     const raised = Number.isInteger(given.raised) && given.raised > 0 ? given.raised : null;
     const one = {
         v: 1,
         id: `${KNOWN}${address}:${own}`,
         said: own,
         title,
-        kind: web ? given.kind : "terminal",
+        kind: web || whole !== null ? given.kind : "terminal",
         target: web ? target : address,
         state: "waiting",
         at: new Date(at).toISOString(),
@@ -127,15 +139,24 @@ function record(session, given) {
     if (given.words === true) {
         one.wants = { words: true };
     }
+    if (whole !== null) {
+        Object.assign(one, { whole, text: "", cut: false, form: "" });
+    }
     return raised === null ? one : Object.assign(one, { raised });
 }
 
 // Whether two records are one look said twice, as two sessions of a quest both say the
 // look of their quest: the same id about the same thing under the same title, on one quest.
+// The same thing is a page's address on the web, and else the copy named, if any, by its
+// path and its sum both: by the sum alone, a session saying another's look under a path
+// of its choosing was one row with it, and where its name came first that path was the
+// one copied (#9754's round).
 function alike(one, other) {
+    const copied = look => `${look.whole?.path ?? ""}\n${look.whole?.sum ?? ""}`;
     return one.said === other.said && one.kind === other.kind && one.title === other.title
         && one.quest !== "" && one.quest === other.quest
-        && (one.kind === "terminal" || one.target === other.target);
+        && (ON_THE_WEB.includes(one.kind) ? one.target === other.target
+            : copied(one) === copied(other));
 }
 
 // The looks `sessions`' presences say stand, each as the looks folder tells a file,
@@ -177,6 +198,24 @@ function said(sessions) {
 // Whether look `one` was read from a presence, by the name its file was given here.
 function stood(one) {
     return String(one?.file ?? "").startsWith(NAMED);
+}
+
+// Whether look `one` is a presence's file whose whole copy lies in its quest's folder
+// here, so its Open copies that out and opens it, as a want's look naming one does
+// (Now.qml's openLook). Only one read from a presence: a file of the looks folder that
+// says a copy is any session's word, and opens what it points at as before.
+function opensWhole(one) {
+    return stood(one) && one.kind === "file" && typeof one.whole?.sum === "string"
+        && one.text === "";
+}
+
+// Which of the drawer's words say what such a look's Open opens: its picture, or its file,
+// which has no carried start to open in its place; "" for any other look.
+function opensSaid(one) {
+    if (!opensWhole(one)) {
+        return "";
+    }
+    return one.whole.picture ? "opensPicture" : "opensFile";
 }
 
 // A split of looks (Looks.js's looks) with each one a presence says left out where the
