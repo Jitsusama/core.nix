@@ -427,6 +427,11 @@ mod tests {
     fn led_by(leader: &str) -> Seat {
         let mut said = presence("05f6", "3WRKR5");
         said["orchestratedBy"] = json!(leader);
+        seated(said)
+    }
+
+    /// Session 05f6 of skiff as a seat, its presence saying `said`.
+    fn seated(said: Value) -> Seat {
         let presence = Presence {
             session: "05f6".to_owned(),
             body: Arc::new(said),
@@ -435,6 +440,26 @@ mod tests {
             unreachable_since: None,
         };
         Seat::of(&crate::mesh::session(&presence, "skiff").expect("a session"))
+    }
+
+    // A seat goes by what its presence is judged by, as its node's
+    // gate holds it (`forage::judged_by`): the first it lists and of
+    // the rest those it lists last, 64 in all. Until 11 December
+    // 2026 it went by the first 64, so a line for the newest of one
+    // that listed more was judged against no seat.
+    #[test]
+    fn a_seat_that_lists_more_than_are_kept_goes_by_its_first_and_its_newest() {
+        let mut said = presence("05f6", "3WRKR5");
+        let older = (1..=70).map(|nth| format!("PAST{nth:02}"));
+        let listed: Vec<String> = std::iter::once("3WRKR5".to_owned()).chain(older).collect();
+        said["addresses"] = json!(listed);
+
+        let seat = seated(said);
+
+        for name in ["3wrkr5", "PAST08", "PAST70"] {
+            assert!(seat.goes_by(name), "it goes by {name}");
+        }
+        assert!(!seat.goes_by("PAST07"), "and not by its oldest past the 64");
     }
 
     // Our council on the change that put a seat's leader in its key

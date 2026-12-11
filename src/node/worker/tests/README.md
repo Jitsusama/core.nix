@@ -77,6 +77,11 @@ area, each a module of `tests.rs` that shares its helpers:
   over the link it dialled, answers as it started it, and refuses a lend
   for another quest, one asked wrongly, or one where it borrows from no
   machine.
+- `judged.rs`: which of the addresses a session lists a worker may
+  not take, 64 at most: the first, the end of its id wherever it
+  lists that, and of the rest those it lists last, so a lane that
+  names itself as a session's 65th is refused and only its oldest
+  past those kept are free.
 - `named_here.rs`: what a worker's presence is judged against where
   a presence kept names this machine itself as where its session
   runs. The session such a file is kept of is refused a worker in

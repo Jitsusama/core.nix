@@ -23,7 +23,7 @@ use crate::store::memory::Memory;
 const HERE: &str = "skiff";
 
 /// What the node says as it refuses a worker `name`.
-fn refusal(name: &str) -> Value {
+pub(super) fn refusal(name: &str) -> Value {
     json!({"Err": format!(
         "{name} is a session living or parked here or elsewhere, so a worker can't be it"
     )})

@@ -3928,7 +3928,8 @@ fn a_word_that_could_be_no_address_finds_no_cell_that_says_it_as_one() {
 }
 
 /// A session of `address` that says seventy more, `PAST0000` first and
-/// `PAST0069` last, as a session says its older addresses first.
+/// `PAST0069` last, as a session says its name first and after it its
+/// older addresses, the oldest first.
 fn saying_seventy(address: &str) -> Value {
     let past: Vec<String> = (0..70).map(|n| format!("PAST{n:04}")).collect();
     let past: Vec<&str> = past.iter().map(String::as_str).collect();
@@ -3936,17 +3937,18 @@ fn saying_seventy(address: &str) -> Value {
 }
 
 // Seen in the owner's realm on 11 December 2026: of 129 sessions one
-// said 106 addresses, each an older one of its own. A cell keeps the
-// sixty-four said last, so the oldest past them find none.
+// said 106 addresses, each an older one of its own. A cell keeps what
+// its session is judged by, which a worker may not take: sixty-four,
+// its name among them, so the oldest past them find none.
 #[test]
 fn the_oldest_addresses_a_session_says_past_sixty_four_find_no_cell() {
     let mycelium = harbour_with(vec![saying_seventy("MANY01")]);
 
-    for asked in ["PAST0000", "PAST0005"] {
+    for asked in ["PAST0000", "PAST0005", "PAST0006"] {
         assert_eq!(
             named(&mycelium, asked),
             Err(format!("no cell is named {asked}")),
-            "{asked} is older than the sixty-four a cell keeps"
+            "{asked} is older than the sixty-four a session is judged by"
         );
     }
 }
@@ -4048,11 +4050,11 @@ fn a_cell_that_goes_by_the_last_eight_of_its_id_as_an_address_too_is_one() {
 fn a_cell_is_found_by_each_of_the_sixty_four_addresses_its_session_said_last() {
     let mycelium = harbour_with(vec![saying_seventy("MANY01")]);
 
-    for asked in ["PAST0006", "past0069"] {
+    for asked in ["PAST0007", "past0069"] {
         assert_eq!(
             named(&mycelium, asked),
             Ok("MANY01"),
-            "{asked} is among the sixty-four it said last"
+            "{asked} is among the sixty-three it said last beside its name"
         );
     }
 }
