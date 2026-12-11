@@ -142,6 +142,10 @@ every cell, `:ls` lists that buffer still, by what its cell was called and
 that its session ended, and `:b` with its number says it has no cell by that
 name, which takes the portal keeping what a buffer's cell last said of
 itself and asking the node what became of its session;
+unless, once a cell opened there is closed and the node says it brings that
+cell's session back, `:ls` says of its buffer that it waits to start and
+`:b` with its number says it isn't up yet and why, in the node's words,
+which takes the portal reading what the node says of a session's return;
 unless `:Sprout`, some work and Return have the line say the machine that
 work started on, and then, no key pressed, the window titled by the cell of
 that work, which takes the portal running the node's command with the work
@@ -273,6 +277,18 @@ LEFT_BEHIND = "The Steward Keeps"
 ENDED_SO = "ended"
 ASKS_FOR_IT = ":b 2"
 NO_CELL = "no cell: The Steward Keeps"
+# What is typed in the finder to open the one cell whose session the
+# stand-in node says it brings back once its cell is closed, the title that
+# node gives it, what the list of buffers calls it and says of its return,
+# the command that asks for its buffer, and what the portal says then, with
+# words of the node's why.
+COMES_BACK = "launcher"
+ITS_TITLE = "\u03c0 - The Launcher Finds a Cell by Its Name - core.nix"
+COMING = "The Launcher Finds"
+WAITS = "waits to start"
+ASKS_FOR_THAT = ":b 3"
+NOT_UP = "isn't up yet"
+WHY = "short of memory"
 # A row of the list over the command line once `:bu` is typed, which is a
 # command that name could be and what it does, and a row of it once `:b `
 # is, which is the second buffer by its address and its name.
@@ -1490,6 +1506,61 @@ def a_buffer_left_behind(desk: Desk, pictures: Path) -> None:
     held(lambda: desk.opens(NORMAL), "a buffer with no cell asked for hadn't left Normal")
 
 
+def a_buffer_that_returns(desk: Desk, pictures: Path, before: str) -> None:
+    """Open a cell, close it from the cell before, and hold its buffer to saying it returns."""
+    held, shows = desk.held, desk.shows
+    press(" ")
+    press("f")
+    held(lambda: shows(FINDER), "Space and f hadn't floated the finder")
+    press(COMES_BACK)
+    press("-k", "Return")
+    title = before.replace(NAMED, ITS_TITLE)
+    held(lambda: titles() == [title], f"no window was titled by the cell opened, {title!r}")
+    press(*CTRL_6)
+    held(lambda: titles() == [before], "Ctrl and 6 hadn't gone back from the cell opened")
+    press("-k", "Escape")
+    held(lambda: desk.opens(NORMAL), "Escape hadn't left the keys the window's")
+    press(":Ex")
+    press("-k", "Return")
+    held(lambda: shows(FINDER), ":Ex hadn't listed every cell")
+    press(f"/{CLOSED}")
+    held(lambda: shows(ITS_ROW), "the cell opened wasn't listed under a word of its name")
+    press("-k", "Escape")
+    press("dd")
+    held(lambda: shows(CLOSE), "d twice hadn't asked whether to close the cell opened")
+    press("-k", "Return")
+    held(lambda: shows(HAS_CLOSED) and not shows(ITS_ROW), "the cell opened hadn't closed")
+    press(":q")
+    press("-k", "Return")
+    held(
+        lambda: not shows(FINDER) and desk.opens(NORMAL),
+        ":q and Return hadn't put the list of every cell away",
+    )
+    press(":ls")
+    press("-k", "Return")
+
+    def said_it_returns() -> bool:
+        rows = screen(desk.listening).splitlines()
+        return any(COMING in row and WAITS in row for row in rows)
+
+    held(
+        lambda: shows(BUFFERS) and said_it_returns(),
+        ":ls hadn't said of the buffer whose cell closed that its session waits to start",
+    )
+    shot(pictures, "30b3-a-buffer-that-returns")
+    press(":q")
+    press("-k", "Return")
+    held(lambda: not shows(BUFFERS), ":q and Return hadn't put the buffers away")
+    press(ASKS_FOR_THAT)
+    press("-k", "Return")
+    held(
+        lambda: shows(NOT_UP) and shows(WHY),
+        ":b and its number hadn't said the buffer isn't up yet, with the node's why",
+    )
+    shot(pictures, "30b4-not-up-yet")
+    held(lambda: desk.opens(NORMAL), "a buffer not up yet asked for hadn't left Normal")
+
+
 def back_in(desk: Desk, pictures: Path, left: str, before: str) -> None:
     """Hold a portal given no name, with no cell needing Joel, to the cell he was in last.
 
@@ -1539,6 +1610,7 @@ def back_in(desk: Desk, pictures: Path, left: str, before: str) -> None:
     press("-k", "Escape")
     desk.held(lambda: desk.opens(NORMAL), "Escape hadn't left the keys the window's")
     a_buffer_left_behind(desk, pictures)
+    a_buffer_that_returns(desk, pictures, before)
     press(SPROUTS)
     press("-k", "Return")
     desk.held(
