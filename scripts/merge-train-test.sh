@@ -3535,6 +3535,86 @@ rode goes "main is now ${kept:0:12}" \
   "and lands on the pass it had, its main recorded by the making" \
   land "${kept}"
 
+# The main a tip was made on is read from the tip itself, so a tip
+# this checkout has no record of making is asked of as one it made.
+# The train here is made on a main no train made, which the tip's
+# own merge lies on, and its line is then taken out of the record.
+# Main is set back under it: the landing says so and nothing lands.
+# Until the change after 11 December 2026's fifth a tip with no
+# record was held to main as the landing read it, the push was a
+# plain move forward, and what had been taken out was back in main.
+# Main put forward again, the tip lands with no record still.
+record=$(git rev-parse --path-format=absolute --git-common-dir)
+record+=/merge-trains-on
+lost_main=$(peer_moves)
+git fetch -q origin refs/heads/main
+lost_before=$(git rev-parse "${lost_main}^1")
+lost_head=$(adds_more "${lost_main}" record-lost)
+rode goes "riding ${lost_head:0:12}" \
+  "a train is made whose record will be lost" make "${lost_head}"
+kept=$(made)
+pass "${kept}"
+grep -v "^${kept} " "${record}" > "${record}.kept" || true
+mv "${record}.kept" "${record}"
+git -C "${work}/peer" push -q --force origin "${lost_before}:refs/heads/main"
+rode refuses "was set back" \
+  "a main set back under a tip with no record is not put forward again" \
+  land "${kept}"
+if [[ ${said} != *"nothing landed"* || ${said} == *"main is now"* ]]; then
+  echo "FAIL and the landing of a tip with no record, main set back under" \
+    "it, says nothing landed: ${said}" >&2
+  failed=1
+fi
+if [[ ${said} != *"holds ${lost_main:0:12}, the main"* ]]; then
+  echo "FAIL and it names the main the tip itself says it was made on:" \
+    "${said}" >&2
+  failed=1
+fi
+points refs/heads/main "${lost_before}" \
+  "and main stands where it was set back, the tip's record lost"
+git -C "${work}/peer" push -q --force origin "${lost_main}:refs/heads/main"
+if grep -q "^${kept} " "${record}"; then
+  echo "FAIL the case of a tip with no record kept none of it" >&2
+  failed=1
+fi
+rode goes "main is now ${kept:0:12}" \
+  "a tip with no record lands once main is again the one it was made on" \
+  land "${kept}"
+
+# Nor does a line another hand wrote into the record move the main a
+# tip was made on further than the tip's own merges reach. The line
+# here names the commit main is then set back to, which the tip holds
+# and main's line holds, but which lies under the main the tip was
+# made on. Until the change after 11 December 2026's fifth the record
+# alone was read: main, set back to the very commit it named, read as
+# the main the tip was made on, and the tip landed on it. Main put
+# forward again, the tip lands, held to the main it says itself.
+hand_main=$(peer_moves)
+git fetch -q origin refs/heads/main
+hand_before=$(git rev-parse "${hand_main}^1")
+hand_head=$(adds_more "${hand_main}" record-by-hand)
+rode goes "riding ${hand_head:0:12}" \
+  "a train is made whose record another hand will write" make "${hand_head}"
+kept=$(made)
+pass "${kept}"
+echo "${kept} ${hand_before}" >> "${record}"
+git -C "${work}/peer" push -q --force origin "${hand_before}:refs/heads/main"
+rode refuses "was set back" \
+  "a record naming a commit under the main a tip was made on moves nothing" \
+  land "${kept}"
+if [[ ${said} != *"nothing landed"* || ${said} == *"main is now"* ||
+  ${said} != *"holds ${hand_main:0:12}, the main"* ]]; then
+  echo "FAIL and the landing says nothing landed, naming the main the tip" \
+    "itself says: ${said}" >&2
+  failed=1
+fi
+points refs/heads/main "${hand_before}" \
+  "and main stands where it was set back, whatever the record names"
+git -C "${work}/peer" push -q --force origin "${hand_main}:refs/heads/main"
+rode goes "main is now ${kept:0:12}" \
+  "and the same tip lands once main is again the one it was made on" \
+  land "${kept}"
+
 # Last, since every train after it would be dated ahead too: a main
 # whose clock is ahead dates the merge made onto it as itself,
 # and git archives each file of a tip dated as the tip is. Laid so,
