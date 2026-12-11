@@ -38,7 +38,15 @@ const ITS_THREAD: &str = "a case on a runtime of its own";
 /// ended [`ENDS_WITHIN`] of its case being over, answered or failed,
 /// fails the test saying which, and its thread is left behind. The
 /// bound starts as the case is over: a case that never ends is waited
-/// on with no word.
+/// on with no word. The cases below hold the bound the helper under
+/// this one is handed; that this one hands it a bound is held by
+/// none of them, a minute's wait being what it would cost.
+///
+/// The wait is a blocking task of the test's runtime, which a future
+/// let go doesn't end: a caller that bounds this by a timeout of its
+/// own fails at that bound, and its runtime's end then waits until
+/// the case is over and the runtime of its own has ended or its
+/// bound has passed.
 pub(super) async fn on_a_runtime_that_ends<T, F>(case: impl FnOnce() -> F + Send + 'static) -> T
 where
     T: Send + 'static,
@@ -115,7 +123,9 @@ where
 // ended: the helper then answers inside them, and this reads the word
 // before the stand-in said it. A helper so slow to answer that they
 // pass, or a runtime given that long to end and no longer, passes
-// this wrongly.
+// this wrongly. The two cases of an end that outlasts its bound,
+// below, tell a runtime let go with no such window: let go, it is
+// said ended at once, and each fails for the helper having answered.
 #[tokio::test]
 async fn a_runtime_that_ends_answers_once_what_ran_off_its_thread_is_over() {
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -167,16 +177,28 @@ async fn a_case_is_called_on_its_own_thread_with_its_runtime_entered() {
 /// after the helper has said the bound passed.
 const SOON: Duration = Duration::from_millis(10);
 
+/// How long a stand-in left running by [`left_running`] runs where
+/// nothing lets it go: far past [`SOON`], so it outlasts that bound
+/// on any machine, and half of [`ENDS_WITHIN`], so a helper that
+/// waited that long in place of the bound it was handed sees it end
+/// first and answers, as one that lost its bound does.
+const LEFT_FOR: Duration = Duration::from_secs(30);
+
+/// What a case says where the helper answered though its runtime's
+/// end outlasted the bound it was handed.
+const ANSWERED: &str = "the helper answered, though its runtime's end outlasted the bound it was \
+                        handed: that bound is lost";
+
 /// Leaves a stand-in for a sweep that doesn't end running off the
 /// runtime's thread, and answers once it runs. It ends as the other
-/// end of `lets_go` goes, or [`ENDS_WITHIN`] on: a helper that lost
-/// its bound then answers, and its case fails in a minute for saying
-/// nothing, where it would else wait with no word.
+/// end of `lets_go` goes, or [`LEFT_FOR`] on: a helper that lost its
+/// bound then answers, and its case fails half a minute on, where it
+/// would else wait with no word.
 async fn left_running(lets_go: mpsc::Receiver<()>) {
     let (started, starts) = tokio::sync::oneshot::channel::<()>();
     drop(tokio::task::spawn_blocking(move || {
         let _ = started.send(());
-        let _ = lets_go.recv_timeout(ENDS_WITHIN);
+        let _ = lets_go.recv_timeout(LEFT_FOR);
     }));
     starts.await.expect("the stand-in runs");
 }
@@ -189,6 +211,7 @@ async fn left_running(lets_go: mpsc::Receiver<()>) {
 async fn a_runtime_whose_end_outlasts_its_bound_fails_the_test_saying_so() {
     let (_kept, lets_go) = mpsc::channel::<()>();
     on_a_runtime_that_ends_within(SOON, move || left_running(lets_go)).await;
+    panic!("{ANSWERED}");
 }
 
 // The same of a case that failed: the helper says that it failed and
@@ -210,4 +233,47 @@ async fn a_case_that_failed_and_whose_runtime_outlasts_its_bound_is_said_to_have
 #[should_panic(expected = "the case's own words")]
 async fn a_case_that_fails_fails_the_test_in_its_own_words() {
     on_a_runtime_that_ends::<(), _>(|| async { panic!("the case's own words") }).await;
+}
+
+// The helper waits off the test's thread and by the machine's clock,
+// so a test whose time is paused is answered as any is. Waited for
+// on the test runtime's own timer, as it was until 11 December 2026,
+// a paused clock runs on to the bound as soon as the test waits, and
+// the helper says the end outlasted it however soon it came. The
+// stand-in takes 50 ms to end once its case is over, which is what
+// lets a clock that ran on get there first: this passes wrongly on
+// a helper whose timer took that long to be reached.
+#[tokio::test(start_paused = true)]
+async fn a_test_whose_time_is_paused_is_answered_as_any_is() {
+    on_a_runtime_that_ends(|| async {
+        let (started, starts) = tokio::sync::oneshot::channel::<()>();
+        let (_case, case_ends) = mpsc::channel::<()>();
+        drop(tokio::task::spawn_blocking(move || {
+            let _ = started.send(());
+            // Nothing is sent: it wakes as the case's own end goes.
+            let _ = case_ends.recv();
+            std::thread::sleep(Duration::from_millis(50));
+        }));
+        starts.await.expect("the stand-in runs");
+    })
+    .await;
+}
+
+/// A bound a case can outlast in under a second, and wide enough
+/// that a runtime with nothing left running ends inside it on a busy
+/// machine.
+const A_WHILE: Duration = Duration::from_millis(300);
+
+// The bound starts as the case is over, and not as it begins: a case
+// that takes three times its bound, on a runtime that then ends at
+// once, is answered. Bounded from its start, the helper would say
+// the end outlasted the bound while the case still ran.
+#[tokio::test]
+async fn a_case_that_outlasts_the_bound_on_a_runtime_that_ends_is_answered() {
+    let answered = on_a_runtime_that_ends_within(A_WHILE, || async {
+        std::thread::sleep(A_WHILE * 3);
+        "over"
+    })
+    .await;
+    assert_eq!(answered, "over", "the case's own answer");
 }

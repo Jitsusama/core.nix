@@ -48,11 +48,14 @@ to an area, each a module of `tests.rs` that shares its helpers:
   can be, what is kept of no sprout is taken away, and only a folder of
   the node's own is believed.
 - `own_runtime.rs`: the runtime of its own a case of `kept.rs` stops
-  a node on before it lays more, so no sweep of that node is left
-  running. It answers once what ran off its thread is over, its case
-  is called on its own thread with the runtime entered, an end that
-  outlasts its bound fails the test saying whether the case answered
-  or failed, and a case that fails is said in its own words.
+  a node on before it lays more, so no sweep of a node made inside
+  its case is left running. It answers once what ran off its thread
+  is over, its case is called on its own thread with the runtime
+  entered, an end that outlasts the bound it is handed fails the
+  test saying whether the case answered or failed, and a case that
+  fails is said in its own words. The bound starts as the case is
+  over, and a test whose time is paused is answered as any is. A
+  case that never ends is waited on with no word.
 - `ended.rs`: a lane sprouted beside, once its room began it. Its
   asker is answered when a session of it is present there, with the
   address that session is present as, or with none where two
