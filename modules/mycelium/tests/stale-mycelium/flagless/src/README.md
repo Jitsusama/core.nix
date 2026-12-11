@@ -5,4 +5,5 @@ source names it, laid out as mycelium's own is, since `taints.nix` reads
 the file at its path there:
 
 - `main.rs`: a node's words with no line of code naming `vias_taints`,
-  only a comment that names it and a longer name that opens the same.
+  `eases_onto_file` or `eases_carries_a_day`, only a comment that names
+  each and a longer name that opens the same.

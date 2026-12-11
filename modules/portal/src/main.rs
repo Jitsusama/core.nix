@@ -1,4 +1,4 @@
-//! portal [--hold] [--realm REALM] [--socket PATH] [CELL...]
+//! portal [--hold] [--wait] [--realm REALM] [--socket PATH] [CELL...]
 //!
 //! Opens one cell of the mycelium in this terminal: the cell's own
 //! terminal the full width, and one line under it (lib.rs says what the
@@ -23,14 +23,16 @@
 //! end Joel didn't ask for, a failure or a join that ended by itself,
 //! stays on the screen until Return, or Ctrl+C or Ctrl+D as end any
 //! program there. An end he asked for isn't held: closing the window,
-//! or a signal sent to the portal, which asks it to go.
+//! or a signal sent to the portal, which asks it to go. The row asks it
+//! to `--wait` too, as whatever opens it after a boot does: where the
+//! node isn't answering yet, or holds no cell to open, it says so and
+//! opens once there is one (`coming`).
 //!
 //! Tab completes it in zsh, asked of the portal by the terminal kit's
 //! script: its options, and where a cell is named each cell the node
 //! holds, by its address beside its name (`cells_offered`).
 
 use std::cell::RefCell;
-use std::ffi::OsString;
 use std::io::{self, IsTerminal, Write};
 use std::path::PathBuf;
 use std::process::{Command, ExitCode};
@@ -40,7 +42,9 @@ use std::time::{Duration, Instant};
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use crossterm::terminal;
 use portal::cells::{self, Order, Standing};
+use portal::coming;
 use portal::finder;
+use portal::folders;
 use portal::keys;
 use portal::last::Last;
 use portal::node::{self, Named};
@@ -52,7 +56,7 @@ use terminal_kit::failure::shell_word;
 use terminal_kit::{Context, Exit, Failure, Help, flags, ink};
 
 /// The options it takes, beside the ones every command does.
-const OPTIONS: [&str; 3] = ["--hold", "--realm", "--socket"];
+const OPTIONS: [&str; 4] = ["--hold", "--realm", "--socket", "--wait"];
 
 /// How long a pause in what's typed ends what was typed before Joel
 /// could have read an end said: the half second the window gives a
@@ -87,6 +91,7 @@ fn help() -> Help {
             "--socket PATH",
             "the node's socket, if not where the realm's goes",
         )
+        .option("--wait", "wait for the node, or the cell, to be there")
         .exit(
             Exit::Failed,
             "the join ended badly, or the terminal couldn't be drawn on",
@@ -155,6 +160,8 @@ struct Asked {
     named: Named,
     /// Whether an end he didn't ask for is held on the screen.
     holds: bool,
+    /// Whether what isn't there to open yet is waited for.
+    waits: bool,
     /// The folder pi keeps its sessions' logs in on this machine.
     logs: Option<PathBuf>,
 }
@@ -167,7 +174,7 @@ struct Asked {
 /// value.
 fn asked(args: &[String]) -> Result<Asked, Failure> {
     let mut words = Vec::new();
-    let (mut realm, mut socket, mut holds) = (None, None, false);
+    let (mut realm, mut socket, mut holds, mut waits) = (None, None, false, false);
     let mut args = args.iter();
     let valued = |option: &str, value: Option<&String>| {
         value.cloned().ok_or_else(|| {
@@ -177,6 +184,7 @@ fn asked(args: &[String]) -> Result<Asked, Failure> {
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--hold" => holds = true,
+            "--wait" => waits = true,
             "--realm" => realm = Some(valued(arg, args.next())?),
             "--socket" => socket = Some(valued(arg, args.next())?),
             "--" => words.extend(args.by_ref().cloned()),
@@ -186,57 +194,20 @@ fn asked(args: &[String]) -> Result<Asked, Failure> {
             _ => words.push(arg.clone()),
         }
     }
-    let folder = |name: &str| named(std::env::var_os(name));
+    let folder = |name: &str| folders::named(std::env::var_os(name));
     Ok(Asked {
         holds,
+        waits,
         logs: portal::wrote::folder(folder),
         cell: (!words.is_empty()).then(|| words.join(" ")),
         named: Named {
             socket,
             realm: realm.or_else(|| std::env::var("MYCELIUM_REALM").ok()),
-            runtime: runtime(folder, || cache_folder(Command::new("getconf"))),
+            runtime: folders::runtime(folder, || folders::cache_folder(Command::new("getconf"))),
             state: folder("XDG_STATE_HOME")
                 .or_else(|| folder("HOME").map(|home| home.join(".local/state"))),
         },
     })
-}
-
-/// The folder a variable names: none where it is set to nothing, which
-/// would otherwise put the node's socket under the folder portal was
-/// typed in.
-fn named(variable: Option<OsString>) -> Option<PathBuf> {
-    variable
-        .filter(|folder| !folder.is_empty())
-        .map(PathBuf::from)
-}
-
-/// The runtime folder, as mycelium finds it (its PROTOCOL.md, The
-/// Socket): the one the agents are told, else the login's, else the
-/// account's cache folder where `cache` finds one.
-fn runtime(
-    folder: impl Fn(&str) -> Option<PathBuf>,
-    cache: impl FnOnce() -> Option<PathBuf>,
-) -> Option<PathBuf> {
-    folder("AGENTS_RUNTIME_DIR")
-        .or_else(|| folder("XDG_RUNTIME_DIR"))
-        .or_else(cache)
-}
-
-/// The account's cache folder as a Mac names it, which is the runtime
-/// folder there where no variable names one; none anywhere else, where
-/// `getconf` knows no such name.
-fn cache_folder(mut getconf: Command) -> Option<PathBuf> {
-    // No answer is no folder: the failure then says nothing names one.
-    let said = getconf
-        .arg("DARWIN_USER_CACHE_DIR")
-        .output()
-        .ok()
-        .filter(|said| said.status.success())?;
-    // A folder that isn't text names nothing a socket could be under.
-    let folder = String::from_utf8(said.stdout).ok()?;
-    Some(folder.trim())
-        .filter(|folder| !folder.is_empty())
-        .map(PathBuf::from)
 }
 
 /// What a window hears, and the way to say more to it.
@@ -292,11 +263,19 @@ fn open(
     let realm = node.realm.as_deref().filter(|_| socket.is_none());
     let last = Last::of(state.as_deref(), realm);
     let seen = Seen::of(state.as_deref(), realm);
-    let watch = tell.clone();
-    let held = node::cells(&node, move |heard| {
+    // From here to its end the portal says it runs, a wait included.
+    let shows = portal::shows::Shows::of(|name| std::env::var(name).ok());
+    let watched = || {
+        let watch = tell.clone();
         // A window that has closed hears nothing more.
-        let _ = watch.send(Told::Node(heard));
-    })?;
+        node::cells(&node, move |heard| drop(watch.send(Told::Node(heard))))
+    };
+    // A line that waits says what on, where it was typed; one that
+    // can't be written there is waited on all the same.
+    let waiting = |words: &str| drop(context.tell("pending", "muted", words));
+    let waits = (asked.waits, asked.cell.as_deref());
+    let pause = || std::thread::sleep(coming::AGAIN);
+    let held = coming::held(waits, watched, told, waiting, pause)?;
     let says = tell.clone();
     node::talks(&node, move |heard| {
         let _ = says.send(Told::Node(heard));
@@ -336,7 +315,7 @@ fn open(
         tells: keys::tells_shift_escape(context.environment.var("TERM")),
         waits,
         last,
-        shows: portal::shows::Shows::of(|name| std::env::var(name).ok()),
+        shows,
         seen,
         logs: asked.logs,
     };
@@ -701,67 +680,18 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         let held = asked(&words(&["--hold"])).expect("an option it takes");
-        assert_eq!((held.holds, held.cell), (true, None));
+        assert_eq!((held.holds, held.waits, held.cell), (true, false, None));
         let named = asked(&words(&["gate", "room"])).expect("a cell named");
         assert_eq!(
-            (named.holds, named.cell.as_deref()),
-            (false, Some("gate room"))
+            (named.holds, named.waits, named.cell.as_deref()),
+            (false, false, Some("gate room"))
         );
-    }
-
-    #[test]
-    fn a_variable_set_to_nothing_names_no_folder() {
-        assert_eq!(named(Some(OsString::new())), None);
-        assert_eq!(named(None), None);
+        // And to wait for what isn't there yet only by its own.
+        let waits = asked(&words(&["--wait", "gate"])).expect("an option it takes");
         assert_eq!(
-            named(Some(OsString::from("/run/user/1000"))),
-            Some(PathBuf::from("/run/user/1000"))
+            (waits.holds, waits.waits, waits.cell.as_deref()),
+            (false, true, Some("gate"))
         );
-    }
-
-    #[test]
-    fn the_runtime_folder_is_the_agents_then_the_login_s_then_the_cache_folder() {
-        let named = |set: &'static [(&'static str, &'static str)]| {
-            move |name: &str| {
-                let found = set.iter().find(|(named, _)| *named == name);
-                found.map(|(_, folder)| PathBuf::from(folder))
-            }
-        };
-        let cache = || Some(PathBuf::from("/cache"));
-        let both = [
-            ("XDG_RUNTIME_DIR", "/login"),
-            ("AGENTS_RUNTIME_DIR", "/agents"),
-        ];
-        let both: &'static [(&str, &str)] = Box::leak(Box::new(both));
-        assert_eq!(runtime(named(both), cache), Some(PathBuf::from("/agents")));
-        assert_eq!(
-            runtime(named(&both[..1]), cache),
-            Some(PathBuf::from("/login"))
-        );
-        assert_eq!(runtime(named(&[]), cache), Some(PathBuf::from("/cache")));
-        assert_eq!(runtime(named(&[]), || None), None);
-    }
-
-    #[test]
-    fn the_cache_folder_is_what_getconf_says_of_a_mac_s_and_none_where_it_says_none() {
-        // A shell stands in for getconf, and answers only to the name
-        // it is asked, which it reads as its own.
-        let stand_in = |script: &str| {
-            let mut shell = Command::new("sh");
-            shell.args(["-c", script]);
-            shell
-        };
-        let says = "[ \"$0\" = DARWIN_USER_CACHE_DIR ] && echo /var/folders/xy/C/";
-        assert_eq!(
-            cache_folder(stand_in(says)),
-            Some(PathBuf::from("/var/folders/xy/C/"))
-        );
-        assert_eq!(
-            cache_folder(stand_in("echo unknown name >&2; exit 1")),
-            None
-        );
-        assert_eq!(cache_folder(stand_in("true")), None);
-        assert_eq!(cache_folder(Command::new("no-such-program-as-this")), None);
     }
 
     #[test]

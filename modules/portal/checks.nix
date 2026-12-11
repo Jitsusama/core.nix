@@ -42,8 +42,9 @@ onLinux {
   portal-opens-a-held-cell = pkgs.callPackage ./package.nix { };
   # The account's entry for the portal is all this reads: that it's a
   # program shown, asking for a terminal, and runs the portal with no
-  # cell named and its end held, which is what opens the cell that needs
-  # Joel and keeps a failure in the window. That the launcher lists
+  # cell named, its end held and what isn't there yet waited for, which
+  # is what opens the cell that needs Joel, keeps a failure in the window
+  # and has a row pressed just after a boot open. That the launcher lists
   # such an entry and gives it a terminal is the launcher's to prove.
   portal-is-listed-as-a-terminal-program =
     let
@@ -53,14 +54,14 @@ onLinux {
     holds "portal-is-listed-as-a-terminal-program"
       (
         "An account with the portal should list it as a program, Portal, that runs in a "
-        + "terminal as `portal --hold` with no cell named, and its entry runs: ${runs}"
+        + "terminal as `portal --hold --wait` with no cell named, and its entry runs: ${runs}"
       )
       (
         entry.name or "" == "Portal"
         && entry.terminal or false
         && entry.noDisplay or null != true
         && lib.hasPrefix "${builtins.storeDir}/" runs
-        && lib.hasSuffix "/bin/portal --hold" runs
+        && lib.hasSuffix "/bin/portal --hold --wait" runs
       );
   # The completion an account installs for the portal is the terminal
   # kit's script under the portal's name, and the portal built beside it

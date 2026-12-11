@@ -3649,6 +3649,19 @@ Provider {
     function wantOf(address) {
         return (rowsKind?.held ?? {})[`want:agents:${String(address).toUpperCase()}`] ?? null;
     }
+    // What the daemon serves of a session's ask, its row and its want, as words, bound to
+    // each change the daemon tells: Now hears them with what For You lists from (its
+    // wantsServed), since the row it makes of an ask is made of these, and they reach the
+    // shell apart from the session's own presence. Words, so it moves only as a record
+    // would read otherwise: the row as its wrap is kept by (wrapSign), all but its order,
+    // which every session turning before it moves and no row of For You reads.
+    function servedSaid(address) {
+        void rowsKind?.revision;
+        const held = rowsKind?.held ?? {};
+        const at = String(address);
+        return JSON.stringify([wrapSign(held[`row:agents:${at}`]?.row),
+            held[`want:agents:${at.toUpperCase()}`] ?? null]);
+    }
     // Answers what a session asks, `fields` its `value` or Joel's own words
     // as `other`: the daemon finds the want by the session's address and
     // steers it there, and `then(put)` hears whether the node put it in

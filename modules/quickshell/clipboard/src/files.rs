@@ -9,10 +9,15 @@
 //! the compositor's socket, as its file's number and making say it. A
 //! run that finds its own session's list takes it up (main.rs); any
 //! other list, and every file no list names, is removed as a run
-//! starts, so no session is shown another's copies. Between a session's
-//! end and the next start its copies stand on file, which nothing reads:
-//! the directory should be the runtime directory, which is memory and
-//! this account's alone, and goes when the account's last session does.
+//! starts, so no session is shown another's copies. The directory should
+//! be the runtime directory, which is memory and this account's alone.
+//! It goes when the account's last session does only where the account
+//! doesn't linger; one that lingers keeps it until the machine goes
+//! down, and this program can't tell a session's end from a restart of
+//! its own, so removing the copies as their session ends is its unit's
+//! to arrange (modules/quickshell/home.nix does, by a unit that stops
+//! after this one). Where nothing does, they stand on file from a
+//! session's end to the next start (a council, 2026-12-11).
 //!
 //! A copy and the list are each made under another name and renamed, so
 //! a write that fails part way leaves nothing a list could name: a

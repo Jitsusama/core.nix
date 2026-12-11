@@ -39,6 +39,17 @@ const HIDDEN: &str = "updatable-hidden";
 /// The problems fwupd names of a device for its own update: one staged,
 /// and one going in.
 const OWN: [&str; 2] = ["update-pending", "update-in-progress"];
+/// The problems fwupd names that stand for as long as the device is as
+/// it is, where the rest come and go with the charger, the lid or an
+/// update: a device hidden for one of these with nothing offered is one
+/// fwupd keeps from people, as a flash region locked against writing is.
+const STANDING: [&str; 5] = [
+    "is-emulated",
+    "missing-license",
+    "lower-priority",
+    "insecure-platform",
+    "firmware-locked",
+];
 /// An update that finishes only at a restart, as the BIOS's does.
 const AT_RESTART: &str = "needs-reboot";
 /// What fwupd names a vendor it doesn't know.
@@ -207,15 +218,22 @@ fn unnamed(record: &Value) -> String {
 /// - fwupd names a problem. On battery every device that wants the
 ///   charger is hidden, so one with nothing offered left the list each
 ///   time the charger came out, and one with an update read as up to
-///   date (a council, 2026-12-11).
+///   date (a council, 2026-12-11). With nothing offered, though, a
+///   problem that stands (`STANDING`) lists nothing, whatever else is
+///   named beside it: the BIOS's flash region, hidden for being locked,
+///   was a row of its own beside the BIOS for good (a council and a
+///   read of the laptop, 2026-12-11).
 /// - It has an update offered and fwupd says in its own words why it
 ///   won't go in. One offered with no word of why stays out: listed, it
 ///   read "ready" with an Install that asked, for a device fwupd would
 ///   refuse (the same council).
 fn shown_though_hidden(device: &Device) -> bool {
+    let offered = device.offered.is_some();
+    let named = problems_of(device.record).next().is_some();
+    let stands = problems_of(device.record).any(|problem| STANDING.contains(&problem));
     device.waits.is_some()
-        || problems_of(device.record).next().is_some()
-        || (device.offered.is_some() && !unnamed(device.record).is_empty())
+        || (named && (offered || !stands))
+        || (offered && !unnamed(device.record).is_empty())
 }
 
 /// Each device worth listing: a named device with a version that fwupd
@@ -453,13 +471,25 @@ impl Say<'_> {
     }
 
     /// Whether a device's own update is in hand as these rows know it:
-    /// it waits for the restart, its install is going, or its install
-    /// ended well and fwupd's history hasn't said it waits yet.
+    /// it waits for the restart, its install is going, it goes on past
+    /// the daemon's wait (`goes_on`), or its install ended well and
+    /// fwupd's history hasn't said it waits yet.
     fn in_hand(&self, device: &Device) -> bool {
         let key = format!("install:{}", device.id);
         device.waits.is_some()
             || self.acting.going.as_ref() == Some(&key)
+            || self.goes_on(device, &key)
             || self.acting.ended.get(&key) == Some(&Ended::Done)
+    }
+
+    /// Whether an install the daemon stopped waiting for is going in
+    /// still: stopping fwupdmgr stops only the waiting (`acts::install`),
+    /// so while fwupd names an update in progress on the device, that is
+    /// the one it was asked for, which read as another's beside an
+    /// Install that asked again (a council, 2026-12-11).
+    fn goes_on(&self, device: &Device, key: &str) -> bool {
+        matches!(self.acting.ended.get(key), Some(Ended::Stopped(_)))
+            && holds(device.record, "problems", "update-in-progress")
     }
 
     /// Each thing that blocks a device, in fwupd's own words, but its own
@@ -645,10 +675,12 @@ impl Say<'_> {
     }
 
     /// Install, as it stands: ready, holding the step that asks once,
-    /// saying it can't be undone; installing, asking nothing more; or done
-    /// with, once it waits for the restart or has gone in. One fwupd won't
-    /// put in now says why in fwupd's words, and one that didn't install
-    /// says so and can be tried again (VKCF3Z, 2026-10-30 and 2026-11-08).
+    /// saying it can't be undone; installing, asking nothing more, as it
+    /// is still where the daemon stopped waiting and fwupd goes on; or
+    /// done with, once it waits for the restart or has gone in. One fwupd
+    /// won't put in now says why in fwupd's words, and one that didn't
+    /// install says so and can be tried again (VKCF3Z, 2026-10-30 and
+    /// 2026-11-08).
     fn install(&self, device: &Device, key: &str) -> Made {
         const VERB: &str = "verb:firmware:install";
         let version = device.offered.unwrap_or(device.version);
@@ -662,7 +694,7 @@ impl Say<'_> {
             gone: true,
             ..self.act(id.clone(), VERB, name.clone(), note)
         };
-        let note = if self.acting.going.as_deref() == Some(key) {
+        let note = if self.acting.going.as_deref() == Some(key) || self.goes_on(device, key) {
             let asked = self.words.sure(VERB, &fill);
             return self.going(&id, VERB, name, asked, "installing");
         } else if device.waits.is_some() {
@@ -1154,7 +1186,8 @@ mod tests {
     }
 
     /// The BIOS as fwupd says one it hides: no longer updatable, with
-    /// what it names as holding it back and its own words for why.
+    /// what it names as holding it back, in the order of fwupd's bits as
+    /// the daemon lists them, and its own words for why.
     fn hidden(problems: &[&str], error: &str) -> Value {
         let mut record = bios();
         record["flags"] = json!(["internal", "needs-reboot", "updatable-hidden"]);
@@ -1589,7 +1622,7 @@ mod tests {
             let mut record = bios();
             record["update"] = Value::Null;
             record["flags"] = json!(["internal", "needs-reboot", "updatable-hidden"]);
-            record["problems"] = json!(["update-in-progress", "require-ac-power"]);
+            record["problems"] = json!(["require-ac-power", "update-in-progress"]);
             record["last_update"] = json!({ "state": state, "version": "1.13.0" });
             read_of(&[record, dock(1)])
         };
@@ -1613,20 +1646,25 @@ mod tests {
             "what its install says while it waits"
         );
         // Its own update, pending or in progress, blocks nothing while it
-        // waits; anything else fwupd lists of it is still said.
+        // waits; anything else fwupd lists of it is still said, as is one
+        // pending that fwupd names with none waiting, should it name one
+        // of an update that failed or was flashed.
+        let named = Some(json!("an update waiting to go in"));
         for (ready, how, by) in [
-            (&waits, "staged", Some(json!("no charger"))),
-            (&pending, "pending", None),
+            (&waits, "staged, waiting", Some(json!("no charger"))),
+            (&pending, "pending, waiting", None),
+            (&waiting("failed", "1.12.0"), "that failed", named.clone()),
+            (&waiting("pending", "1.13.0"), "flashed", named),
         ] {
             let said = blocked(ready, "row:firmware:b10");
-            assert_eq!(said, by, "what blocks one {how}, waiting for the restart");
+            assert_eq!(said, by, "what blocks one {how}");
         }
         let failed = staged("failed");
         assert_eq!(
             (side(&failed), blocked(&failed, "row:firmware:b10")),
             (
                 json!([{ "said": "1.12.0" }]),
-                Some(json!("another update going \u{b7} no charger"))
+                Some(json!("no charger \u{b7} another update going"))
             ),
             "one hidden with nothing waiting is listed by what fwupd names, each of them said"
         );
@@ -1643,32 +1681,81 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_device_fwupd_hides_is_listed_where_something_says_why() {
-        let said = |record: Value| {
-            let ready = read_of(&[record, dock(1)]);
-            let listed = ready
+    /// What a listed BIOS says: its side, its drawer's Blocked By, and
+    /// its Install's note and acts where it has one.
+    type Listed = (Value, Option<Value>, Option<(Value, Value)>);
+
+    /// What the list says of a BIOS read beside a dock: its row where
+    /// it is listed, and the headline.
+    fn bios_said(record: Value) -> (Option<Listed>, Option<Value>) {
+        let ready = read_of(&[record, dock(1)]);
+        let listed = ready
+            .rows
+            .iter()
+            .any(|row| row["key"] == "row:firmware:b10");
+        let head = ready.head.as_ref().map(|head| head["said"].clone());
+        let one = listed.then(|| {
+            let install = ready
                 .rows
                 .iter()
-                .any(|row| row["key"] == "row:firmware:b10");
-            let head = ready.head.as_ref().map(|head| head["said"].clone());
-            let one = listed.then(|| {
-                let install = ready
-                    .rows
-                    .iter()
-                    .find(|row| row["key"] == "row:firmware:b10:install");
+                .find(|row| row["key"] == "row:firmware:b10:install");
+            (
+                row(&ready, "row:firmware:b10")["side"].clone(),
+                blocked(&ready, "row:firmware:b10"),
+                install.map(|install| (install["note"].clone(), install["acts"].clone())),
+            )
+        });
+        (one, head)
+    }
+
+    /// A record with no update offered.
+    fn nothing_offered(mut record: Value) -> Value {
+        record["update"] = Value::Null;
+        record
+    }
+
+    #[test]
+    fn a_problem_that_stands_lists_no_hidden_device_but_one_offered_an_update() {
+        // As fwupd says the BIOS's flash region, which it hides for good.
+        for problems in [
+            &["firmware-locked"][..],
+            &["system-power-too-low", "firmware-locked"],
+            &["lower-priority"],
+        ] {
+            assert_eq!(
+                bios_said(nothing_offered(hidden(problems, ""))),
+                (None, Some(json!("up to date"))),
+                "one with nothing offered that fwupd hides for a problem that stands \
+                 stays out, as {problems:?} names one"
+            );
+        }
+        // A problem that stands still says why an update won't go in, as
+        // one newer than the daemon's table does by its bit.
+        for (problem, why) in [
+            ("firmware-locked", "firmware locked"),
+            ("problem-15", "problem-15"),
+        ] {
+            let why = json!(why);
+            assert_eq!(
+                bios_said(hidden(&[problem], "")),
                 (
-                    row(&ready, "row:firmware:b10")["side"].clone(),
-                    blocked(&ready, "row:firmware:b10"),
-                    install.map(|install| (install["note"].clone(), install["acts"].clone())),
-                )
-            });
-            (one, head)
-        };
-        let nothing_offered = |mut record: Value| {
-            record["update"] = Value::Null;
-            record
-        };
+                    Some((
+                        json!([{ "said": "1.13.0 ready \u{b7} from 1.12.0", "keep": 2 },
+                            { "said": why.clone(), "keep": 1 }]),
+                        Some(why.clone()),
+                        Some((why, json!([])))
+                    )),
+                    Some(json!("1 update ready"))
+                ),
+                "one offered an update and hidden for {problem} is listed and says so, \
+                 its Install asking nothing"
+            );
+        }
+    }
+
+    #[test]
+    fn a_device_fwupd_hides_is_listed_where_something_says_why() {
+        let said = bios_said;
         // As fwupd says a BIOS that is up to date once the charger is out.
         assert_eq!(
             said(nothing_offered(hidden(&["require-ac-power"], ""))),
@@ -1693,6 +1780,22 @@ mod tests {
                 None
             )),
             "one whose update waits for the restart stays listed with nothing named"
+        );
+        // As fwupd says that BIOS where its history can't be read: nothing
+        // offered and nothing known to wait, so its drawer alone says it.
+        let mut unread = nothing_offered(hidden(&["require-ac-power", "update-in-progress"], ""));
+        unread["last_update"] = Value::Null;
+        assert_eq!(
+            said(unread),
+            (
+                Some((
+                    json!([{ "said": "1.12.0" }]),
+                    Some(json!("no charger \u{b7} another update going")),
+                    None
+                )),
+                Some(json!("up to date"))
+            ),
+            "one staged with its history unread says so in its drawer alone"
         );
         let why = json!("device is busy");
         assert_eq!(
@@ -1735,9 +1838,52 @@ mod tests {
     }
 
     #[test]
+    fn an_update_in_hand_asks_nothing_of_a_device_fwupd_hides() {
+        // Only its own update named, so nothing else holds the Install.
+        let own = hidden(&["update-pending", "update-in-progress"], "");
+        let mut waits = nothing_offered(own.clone());
+        waits["last_update"] = json!({ "state": "needs-reboot", "version": "1.13.0" });
+        let acting = |going: Option<&str>, ended: Option<Ended>| Acting {
+            going: going.map(str::to_owned),
+            ended: ended
+                .into_iter()
+                .map(|how| ("install:b10".to_owned(), how))
+                .collect(),
+        };
+        let going = acting(Some("install:b10"), None);
+        let done = acting(None, Some(Ended::Done));
+        let stopped = acting(None, Some(Ended::Stopped(50)));
+        for (record, acting, note, how) in [
+            (&own, going, "installing", "going"),
+            (&own, done, "installed", "ended well"),
+            (&own, stopped, "installing", "going on"),
+            (&waits, Acting::default(), "restart to finish", "waiting"),
+        ] {
+            let ready = read(std::slice::from_ref(record), &acting, &words());
+            // Its Install and the step inside it, where it holds one.
+            let asks: Vec<&Value> = ready
+                .rows
+                .iter()
+                .filter(|row| {
+                    let key = row["key"].as_str().unwrap_or("");
+                    key.starts_with("row:firmware:b10:install")
+                })
+                .flat_map(|row| row["acts"].as_array().into_iter().flatten())
+                .filter(|act| !act["ask"].is_null())
+                .collect();
+            let said = row(&ready, "row:firmware:b10:install")["note"].clone();
+            assert_eq!(
+                (said, asks),
+                (json!(note), Vec::new()),
+                "the Install of one whose own update is {how} says so and asks nothing"
+            );
+        }
+    }
+
+    #[test]
     fn its_own_update_blocks_a_device_until_that_is_in_hand() {
         let staged = hidden(
-            &["update-pending", "update-in-progress", "require-ac-power"],
+            &["update-pending", "require-ac-power", "update-in-progress"],
             "",
         );
         let said = |going: Option<&str>, ended: Option<(&str, Ended)>| {
@@ -1757,15 +1903,15 @@ mod tests {
         let each = (
             json!("an update waiting to go in"),
             Some(json!(
-                "an update waiting to go in \u{b7} another update going \u{b7} no charger"
+                "an update waiting to go in \u{b7} no charger \u{b7} another update going"
             )),
         );
         let others = (json!("no charger"), Some(json!("no charger")));
         assert_eq!(
             said(None, None),
             each,
-            "with nothing known to wait, as when fwupd's history can't be read, a staged \
-             update is still said: the first on the side, each in the drawer"
+            "with nothing known to wait and an update still offered, a staged update is \
+             still said: the first on the side, each in the drawer"
         );
         assert_eq!(
             said(Some("install:b10"), None),
@@ -1776,6 +1922,11 @@ mod tests {
             said(None, Some(("install:b10", Ended::Done))),
             others,
             "nor once its install ended well, before fwupd's history says it waits"
+        );
+        assert_eq!(
+            said(None, Some(("install:b10", Ended::Stopped(50)))),
+            others,
+            "nor where the daemon stopped waiting for it and fwupd goes on with it"
         );
         assert_eq!(
             said(Some("install:d1"), None),
