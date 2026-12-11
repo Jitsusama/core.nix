@@ -2327,6 +2327,35 @@ mod tests {
         }
     }
 
+    // 11 December 2026: a session whose carry failed twice inside an
+    // hour was brought back as new work the second time, which the
+    // limits paced where agents had filled that hour, and it stayed
+    // closed. No asker chooses that the node bring a session back.
+    #[test]
+    fn the_nodes_own_return_of_a_session_is_free_each_time_in_its_hour() {
+        let (_dir, starts) = book();
+        started(&starts, returning("OSPREY", "s-0", NOW), "h-1");
+        let again = starts
+            .admit(returning("OSPREY", "s-0", NOW + 1))
+            .expect("it may start");
+        assert_eq!(
+            again.asked.resumes.as_deref(),
+            Some("s-0"),
+            "the second in its hour brings it back uncounted too"
+        );
+        let named = Kept {
+            left_with_no_starter: None,
+            left_started_by: Some("HERON".to_owned()),
+            ..returning("OSPREY", "s-0", NOW + 2)
+        };
+        let third = starts.admit(named).expect("it may start");
+        assert_eq!(
+            third.asked.resumes.as_deref(),
+            Some("s-0"),
+            "and so does one whose line kept a starter"
+        );
+    }
+
     // The book tells the node's own return from every other start by
     // what its line says, so one that says more or less than that
     // counts from its second in the hour, as any resume does.
