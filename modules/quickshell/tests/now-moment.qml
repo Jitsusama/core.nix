@@ -186,6 +186,15 @@ ShellRoot {
             return wants[address] ?? null;
         }
 
+        // What it serves a session asks, as Agents' askedOf has it: what a case set
+        // (`asked`), and "" for every other, as the daemon serves a line it holds back
+        // or a session that asks nothing. Never the presence's own line, which a
+        // daemon may hold back: a case that reads the ask's words sets them here.
+        property var asked: ({})
+        function askedOf(address) {
+            return String(asked[address] ?? "");
+        }
+
         // What it serves of a session's ask, as words, as Agents' servedSaid has it: its
         // row all but its order, and its want.
         function servedSaid(address) {
@@ -2947,6 +2956,8 @@ ShellRoot {
         const standsFor = row => String(row.key).startsWith("on:waitingOnYou:kind:")
             ? Array.from(row.targets()).filter(one => one.heading !== true).map(one => one.key)
             : [row.key];
+        const standsForRows = row => String(row.key).startsWith("on:waitingOnYou:kind:")
+            ? Array.from(row.targets()).filter(one => one.heading !== true) : [row];
         const askingOf = (address, said) => ({ address, title: `Session ${address}`, presence: {
             session: `s-${address}`, addresses: [], wants: { kind: "question", said } } });
         const signHeld = { title: "Sign in to the bank", minutes: 2 };
@@ -2994,6 +3005,31 @@ ShellRoot {
             askFirst[0] === "desktop" && homeAsked.startsWith("Battery at 5%")
                 && homeAsked.includes("1 more"),
             JSON.stringify([askFirst, homeAsked]));
+        // What a session asks is said on its row as the agents daemon serves it, never as
+        // its presence writes it: Deal With It names the ask by the line the daemon
+        // serves, and one it serves no line of, a secret's payload it holds back under
+        // another kind here, by its session's name.
+        const heldLine = "{\"kind\":\"secret-ask\",\"item\":\"op://v/i/f\"}";
+        const dealtAs = served => {
+            agents.asked = served;
+            Sessions.wanting = [{ address: "WANTH", title: "Session H", presence: {
+                session: "s-h", addresses: [], wants: { kind: "approval", said: heldLine } } }];
+            const row = now.waitingRows().reduce((all, one) => all.concat(
+                standsForRows(one)), []).find(one => one.key === "on:waiting:want:WANTH");
+            const before = Sessions.steered;
+            row?.verbs()[0].run();
+            const filled = Sessions.steered.slice(before.length)
+                .map(one => String(one.fields.text));
+            Sessions.steered = before;
+            Sessions.wanting = [];
+            agents.asked = {};
+            return filled.map(text => ["May I push main?", "Session H", "op://"]
+                .map(part => text.includes(part)));
+        };
+        root.same("a session's ask is named by the line the daemon serves, or by its session "
+            + "where it serves none, and not by its presence's own line",
+            [dealtAs({ WANTH: "May I push main?" }), dealtAs({})],
+            [[[true, false, false]], [[false, true, false]]]);
         // Home's row names For You's first, so it names the notice before a
         // thing to do too, its minutes not said beside the notice's name.
         const toSign = { title: "Sign in to the bank", minutes: 2 };
@@ -5869,6 +5905,8 @@ ShellRoot {
                 description: "Its checks passed at its head.", recommended: true },
             { value: "wait", label: "Not yet", description: "", recommended: false }] } } };
         Sessions.knowns = { WANTE: "WANTE question@1" };
+        // Its line as the daemon's row serves it, which its drawer says he was asked.
+        agents.asked = { WANTE: "Push the branch?" };
         const row = forYou().find(one => one.key === "on:waiting:want:WANTE");
         expect("a want with answers says how many",
             row?.side === "needs your answer \u00b7 2 choices", JSON.stringify(row?.side));
@@ -6038,6 +6076,7 @@ ShellRoot {
             JSON.stringify(agents.answered[4]));
         agents.answered = [];
         agents.wants = {};
+        agents.asked = {};
         theLauncher.said = [];
         Sessions.wanting = [];
     }
@@ -7475,8 +7514,11 @@ ShellRoot {
         Sessions.wanting = [session(true, "Which?")];
         expect("and without a digest, by what For You reads of it",
             now.forYouBands === undigested, "its bands were made again");
+        // With it the daemon's row serves the new ask, which the row is kept by.
         Sessions.wanting = [session(false, "Which one?", "d2")];
+        agents.asked = { WANTD: "Which one?" };
         const asked = byKey(forYou())["on:waiting:want:WANTD"];
+        agents.asked = {};
         expect("its want changed, its row says so",
             now.forYouBands !== undigested && asked?.name === "Session D"
                 && asked !== first["on:waiting:want:WANTD"], JSON.stringify(asked?.name));

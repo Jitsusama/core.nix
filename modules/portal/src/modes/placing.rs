@@ -180,7 +180,6 @@ impl Modes {
             self.note = Some(parts(&["not sprouted: no place named", kept]));
             return vec![];
         }
-        self.note = self.asking();
         // A key that left the line and its caret as they were asks
         // for nothing again, unless it took a place Tab wrote as
         // typed, which what's listed doesn't fit yet.
@@ -188,7 +187,16 @@ impl Modes {
         if now == was && !written {
             return vec![];
         }
-        self.fits_a_place()
+        let asks = self.fits_a_place();
+        // What the last answer said of no places stays until this
+        // key's comes, as the menu does, so the words don't go and
+        // come back under each letter. A place Tab wrote says which
+        // of how many it was, and a key that asks for nothing has no
+        // answer coming: after either the line says what it asks.
+        if written || asks.is_empty() {
+            self.note = self.asking();
+        }
+        asks
     }
 
     /// What's typed on the command line, or nothing where none is.
