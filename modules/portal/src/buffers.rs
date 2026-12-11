@@ -24,6 +24,17 @@
 //! A buffer leaves the list by `:bd` alone, as one of his editor's
 //! does.
 //!
+//! A buffer is its session's, whatever address the node holds that
+//! under: a cell goes by its session's letters until its quest
+//! names it, and the node then holds the one session under a new
+//! address and lets the old go. So a buffer whose own address the
+//! node holds no more takes the address its remembered session is
+//! held under now, with its number and its place, rather than read
+//! as gone beside a session that lives (Joel, 2026-12-11: "the
+//! portal needs to be able to cope with name changes"). Where that
+//! address is a buffer already the two are one cell, and the one
+//! left behind is taken off.
+//!
 //! One he asks for while its cell may only be yet to come up, the
 //! node silent or just back, is remembered as wanted, with the cell
 //! he asked from, so the window opens it once the node holds it
@@ -290,12 +301,56 @@ impl Buffers {
     /// window of the realm's changed since.
     fn keep_while_ours(&mut self, now: i64) {
         self.written = now;
-        let Some(file) = &self.kept else { return };
-        let theirs = read(file);
-        let theirs = theirs.iter().map(|(address, _)| address.as_str());
-        if theirs.eq(self.addresses()) {
+        if self.ours() {
             self.keep();
         }
+    }
+
+    /// Whether the file still holds this window's list, cell for
+    /// cell; not where nothing names a file.
+    fn ours(&self) -> bool {
+        let theirs = self.kept.as_deref().map(read).unwrap_or_default();
+        let theirs = theirs.iter().map(|(address, _)| address.as_str());
+        self.kept.is_some() && theirs.eq(self.addresses())
+    }
+
+    /// Has each buffer follow its session: `under` gives the address
+    /// the node holds a buffer's session under now, where it holds
+    /// the buffer's own no more, and the buffer is at that address
+    /// from then, under its number. Where that is a buffer already,
+    /// the one left behind is taken off, the two being one cell.
+    /// Says each address left and the one taken for it. One nothing
+    /// is remembered of has no session to follow. The file is
+    /// written where it held this window's list until now, the
+    /// move being the node's and no change he made to his list.
+    pub fn follows(
+        &mut self,
+        under: impl Fn(&str, &str) -> Option<String>,
+    ) -> Vec<(String, String)> {
+        let takes = |buffer: &Buffer| {
+            let session = &buffer.was.as_ref()?.session;
+            let now = under(&buffer.address, session).filter(|_| !session.is_empty())?;
+            (now != buffer.address).then(|| (buffer.address.clone(), now))
+        };
+        let moved: Vec<_> = self.listed.iter().filter_map(takes).collect();
+        let ours = !moved.is_empty() && self.ours();
+        for (from, to) in &moved {
+            if self.number(to).is_some() {
+                self.listed.retain(|buffer| buffer.address != *from);
+            }
+            let wanted = self
+                .wanted
+                .iter_mut()
+                .flat_map(|(wanted, asked)| [wanted, asked]);
+            let left = self.listed.iter_mut().map(|buffer| &mut buffer.address);
+            for address in left.chain(wanted).filter(|address| *address == from) {
+                address.clone_from(to);
+            }
+        }
+        if ours {
+            self.keep();
+        }
+        moved
     }
 
     /// Lists the cell at `address` as one he opened, under the next
@@ -880,6 +935,63 @@ mod tests {
         buffers.wants("GATE01", "GATE01");
         buffers.unwants();
         assert_eq!(buffers.wanted(), None, "called off");
+    }
+
+    #[test]
+    fn a_buffer_follows_its_session_to_another_address_under_its_own_number() {
+        let state = State::of("buffers-follows");
+        let file = || state.last("home").beside("buffers");
+        let kept = file().expect("a file");
+        let read = || fs::read_to_string(&kept).unwrap_or_default();
+        let mut buffers = Buffers::kept(file());
+        for address in ["GATE01", "MIRROR", "ROOMS1", "DRAWER"] {
+            buffers.opened(address);
+        }
+        let each = |address: &str| {
+            let session = format!("s-{address}");
+            (address != "DRAWER").then(|| says(address, "", &session))
+        };
+        buffers.heard(each, 1_000);
+        buffers.wants("MIRROR", "GATE01");
+        // The address the node holds a session under, where it is
+        // another than the buffer's own.
+        let moved = |from: &'static str, to: &'static str| {
+            move |address: &str, session: &str| {
+                let it = address == from && session == format!("s-{from}");
+                it.then(|| to.to_owned())
+            }
+        };
+        let pair = |from: &str, to: &str| (from.to_owned(), to.to_owned());
+        assert_eq!(buffers.follows(|_, _| None), [], "each is where it was");
+        // The node holds the mirror's session under another address:
+        // the buffer is there from now, under its number, and so is
+        // the want of it, here and in the realm's next window.
+        let glass = buffers.follows(moved("MIRROR", "GLASS2"));
+        assert_eq!(glass, [pair("MIRROR", "GLASS2")]);
+        assert_eq!(buffers.number("GLASS2"), Some(2), "its own number");
+        assert_eq!(buffers.number("MIRROR"), None, "the old names none");
+        assert_eq!(buffers.wanted(), Some(("GLASS2", "GATE01")));
+        assert!(read().contains("\nGLASS2\tname=MIRROR\t"), "{:?}", read());
+        assert_eq!(Buffers::kept(file()).number("GLASS2"), Some(2));
+        // One nothing is remembered of has no session to follow.
+        let any = |_: &str, _: &str| Some("OTHER1".to_owned());
+        let mut bare = of(&["DRAWER"]);
+        assert_eq!(bare.follows(any), [], "it follows nothing");
+        // Where the new address is a buffer already, the two are one
+        // cell: the one left behind is taken off.
+        buffers.opened("ROOMS2");
+        let rooms = buffers.follows(moved("ROOMS1", "ROOMS2"));
+        assert_eq!(rooms, [pair("ROOMS1", "ROOMS2")]);
+        assert_eq!(buffers.number("ROOMS1"), None, "taken off");
+        assert_eq!(buffers.number("ROOMS2"), Some(5), "the one he opened");
+        // A list another window of the realm's changed since is not
+        // written over for a move he didn't make.
+        let theirs = "GATE01\n";
+        fs::write(&kept, theirs).expect("it's written");
+        let gate = buffers.follows(moved("GATE01", "GATE02"));
+        assert_eq!(gate, [pair("GATE01", "GATE02")]);
+        assert_eq!(buffers.number("GATE02"), Some(1), "followed here");
+        assert_eq!(read(), theirs, "their list was written over");
     }
 
     #[test]

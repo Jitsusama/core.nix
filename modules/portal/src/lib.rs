@@ -12,6 +12,7 @@
 //! - `cell`: a cell joined, its screen held here.
 //! - `watched`: that screen, and how it's left between looks at it.
 //! - `pty`: the pseudo-terminal its join runs on, read to its last word.
+//! - `journal`: what a window showed him, said to the login's journal.
 //! - `keys`: a key as the cell's own terminal would send it.
 //! - `language`: the key language's waits, read as it builds.
 //! - `modes`: where a key goes, and what it does there.
@@ -54,6 +55,7 @@ pub mod folds;
 pub mod frame;
 mod handed;
 pub mod help;
+pub mod journal;
 mod jumps;
 pub mod keys;
 pub mod language;
