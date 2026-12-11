@@ -68449,7 +68449,7 @@ exec sleep 30 >/dev/null 2>&1
         let (link, theirs) = skiff_apart(dir.path(), false);
         declares_agent_fence(&link.declared, |_| {});
         let cut = dir.path().join("cut");
-        let lacking = "world/trees/w-main/src";
+        let lacking = "basin/trees/w-main/src";
         let zoned = |zone: Option<&str>| Start {
             zone: zone.map(PathBuf::from),
             strict: true,
@@ -68529,7 +68529,7 @@ exec sleep 30 >/dev/null 2>&1
         };
         let given = || fs::read_to_string(dir.path().join("given")).expect("its words");
         match link
-            .relayed("tern", zoned(Some("world/trees/w-main/src")))
+            .relayed("tern", zoned(Some("basin/trees/w-main/src")))
             .await
         {
             Ok(Response::Started(started)) => assert_eq!(

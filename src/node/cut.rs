@@ -797,7 +797,7 @@ mod tests {
 
     #[test]
     fn a_zone_is_a_path_within_the_checkout_of_plain_parts() {
-        for zone in ["areas/rows", "home/someone/dotfiles", "a"] {
+        for zone in ["areas/rows", "home/someone/harbour", "a"] {
             assert!(is_a_zone(Path::new(zone)), "{zone}");
         }
         for zone in [

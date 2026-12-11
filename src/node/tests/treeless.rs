@@ -28,7 +28,7 @@ async fn a_room_runs_nothing_of_an_agents_start_at_home_where_no_tree_is_cut() {
     fs::write(&link.declared, serde_json::to_vec(&said).expect("JSON")).expect("written");
     let lacking = Start {
         zone: Some(PathBuf::from("areas/rows")),
-        folder: Some(PathBuf::from("world/trees/w-main/src")),
+        folder: Some(PathBuf::from("basin/trees/w-main/src")),
         ..fenced.clone()
     };
     let given = || fs::read_to_string(dir.path().join("given")).expect("its words");
