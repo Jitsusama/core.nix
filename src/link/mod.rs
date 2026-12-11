@@ -9460,13 +9460,12 @@ impl<S: Store> End<S> {
             None
         };
         // Where a way kept may yet bear its name out the refusal
-        // ends as one to ask again: a room that asks every machine
-        // beside it counts each that refuses a quest as one that
-        // holds none, but for one whose refusal ends so (`hyphae`).
-        // This one ends within its maker's first saying of the ways
-        // where nothing kept speaks otherwise; where a way kept under
-        // the name is another's word or at another address it may
-        // stand for the link's life, and is said to ask again still.
+        // ends as one to ask again, which a room's node that counts
+        // the machines beside it that refused a quest reads by those
+        // last words (`unnamed`, in the node's `worker::hyphae`). It
+        // is said wherever this refusal is while a name is awaited,
+        // and so for as long as no way kept bears that name out: the
+        // link's life, where none ever does.
         let again = if self.awaited.is_some() {
             "; ask again"
         } else {

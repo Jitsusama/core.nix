@@ -2322,16 +2322,15 @@ fn a_room_takes_a_ways_lines_far_end_for_no_sibling_until_a_way_kept_bears_its_n
     );
 }
 
-// What a quest so refused ends in. A room that finds a quest
-// nowhere nearer asks the rooms beside it, all at once, and counts
-// each that refuses as one that holds none, but for one whose
-// refusal ends `ask again`: where any did, it tells its asker to
-// ask again. This refusal ends as soon as a way kept bears the
-// name out, within its maker's first saying of the ways, and said
-// as a standing one it had the asker told that no room beside
-// held the quest (our council on the cut, 000112: F26). A start
-// is asked again by whoever asked it, by no words of its refusal,
-// so its refusal ends as it did.
+// What a quest so refused ends in. A room's node that finds a
+// quest nowhere nearer may ask the rooms beside it and count each
+// that refuses as one that holds none, but for one whose refusal
+// ends `ask again`: where any did, it tells its asker to ask
+// again. This refusal may end, once a way kept bears the name
+// out, and said as a standing one it had the asker told that no
+// room beside held the quest (our council on the cut, 000112:
+// F26). A start is asked again by whoever asked it, by no words
+// of its refusal, so its refusal ends as it did.
 #[test]
 fn a_quest_refused_until_a_way_bears_a_name_out_says_to_ask_again() {
     let home = tempfile::tempdir().expect("the node's home");
