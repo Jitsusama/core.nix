@@ -320,21 +320,23 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Shows the cell again, as it is now, in the place of the
-    /// record over it, and names it, since a record of another
-    /// session may be what he read last.
+    /// record over it, and names it where the record was another
+    /// session's: that session is what he read last and what the
+    /// line named. Back from the cell's own record nothing is said
+    /// over it, since the line named that cell all the while and he
+    /// went to no other.
     fn unrecords(&mut self) {
-        if self.uncovers() {
+        if self.uncovers() == Some(false) {
             self.names_the_cell(Instant::now());
         }
     }
 
     /// Puts the cell's own screen back in the place of the record
-    /// over it, where one is. The record's program is hung up on,
-    /// as a cell left is, and ends.
-    fn uncovers(&mut self) -> bool {
-        let Some(shown) = self.recorded.shown.take() else {
-            return false;
-        };
+    /// over it, where one is, and says whether that record was the
+    /// cell's own. The record's program is hung up on, as a cell
+    /// left is, and ends.
+    fn uncovers(&mut self) -> Option<bool> {
+        let shown = self.recorded.shown.take()?;
         self.recorded.let_go();
         let mut cell = shown.under;
         // The window may have changed its size over the record.
@@ -342,7 +344,7 @@ impl<Out: Write> Window<Out> {
         cell.seeks_as(&self.joined);
         self.joined = cell;
         self.last = None;
-        true
+        Some(shown.own)
     }
 
     /// Whether a join's screen is one a record shown has the window

@@ -12049,11 +12049,15 @@ mod tests {
             &rows[13..]
         );
         // What closes the window closes the record, as it closes a
-        // finder, and the cell is there as it was left.
+        // finder, and the cell is there as it was left. Its name
+        // isn't said over it: the line named it all the while, and
+        // the moment it stood as the window opened is over.
+        opened.window.named = None;
         opened.type_in(":q");
         let closed = opened.press(KeyCode::Enter, KeyModifiers::NONE);
         assert_eq!(closed, None, ":q over a record closed the window");
         back_at_the_gate(&mut opened, ":q");
+        assert_eq!(opened.window.named, None, "its own record named it");
         shows_in_normal(&opened, "GATE01");
         // So does what goes to the cell before this one, which asks
         // the node for no other cell.
@@ -12324,10 +12328,14 @@ mod tests {
         opened.until("all said in s2");
         assert_eq!(record_said(&opened), "record \u{b7} :q goes back");
         assert_eq!(bar_names(&opened), "The Mirror Builds");
+        // Another session is what he read and what the line named,
+        // so the cell he is back in is named over its screen.
+        opened.window.named = None;
         runs(&mut opened, "q");
         opened.until("at GATE01");
         assert_eq!(opened.window.record_says(), None, ":q kept the record");
         assert_eq!(bar_names(&opened), "Gate on a Room", "the cell again");
+        assert!(opened.window.named.is_some(), "the cell wasn't named");
         // A record nobody gave is said by the name of the session
         // asked for, never the cell's under it.
         let refused = "that session runs on kestrel, and no link carries a session's entries yet";
