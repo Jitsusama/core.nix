@@ -22,8 +22,9 @@ read and name the disk it shows beside one, name a disk that stands where the
 root's would, say a line of the feed it couldn't take until the records come
 whole again, draw a record's words as words and never as markup, draw no path
 and no folder's name an older daemon tells, step its rows by the keys, from
-either end with no row stepped to, and by a tap on the keys its head shows,
-show a second disk as a place to go and keep it through an address that names
+either end with no row stepped to, and by a tap on those the list its head's
+"?" opens names, with no key and no switch in that head, show a second disk
+as a place to go and keep it through an address that names
 no disk, say a disk asked for and no longer told, keep to its budget, and pass
 the web-design skill's page checks at a phone's width and a desk's in both
 looks. Anything the page logs fails it. The server, the browser and the tab
@@ -45,7 +46,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from live_page import LOOKS, SIZES, Budget, Opened, Served, serving, serving_again
-from playwright.sync_api import Browser, Page, WebSocket, WebSocketRoute, expect
+from playwright.sync_api import Browser, Locator, Page, WebSocket, WebSocketRoute, expect
 from stand_in_daemon import StandIn
 
 if TYPE_CHECKING:
@@ -1029,21 +1030,36 @@ def test_with_no_row_stepped_to_each_key_starts_from_its_own_end(
             opened.close()
 
 
-def test_a_tap_on_a_key_the_head_shows_does_what_typing_it_does(disk_opened: Opened) -> None:
+def test_a_tap_on_a_key_the_list_of_keys_names_does_what_typing_it_does(
+    disk_opened: Opened,
+) -> None:
     page = disk_opened.page
     the_page_says(page, SAID, "the page missaid the day's disk")
-    shown = page.locator(".page-head .keys kbd")
-    shown.filter(has_text="j").click()
+    head = page.locator(".page-head")
+    shown = head.locator("kbd, .switch")
+    expect(shown, "the head still shows a key or the switch").to_have_count(0)
+    control, keys = head.locator("button.help"), page.locator("#keys")
+
+    def named(key: str) -> Locator:
+        """Find the one key named `key` the list of keys offers to a tap."""
+        return keys.get_by_role("button", name=key, exact=True)
+
+    control.click()
+    expect(keys, "the head's \"?\" didn't show the keys").to_be_visible()
+    expect(keys.locator(".switch"), "the list of keys doesn't hold the switch").to_be_visible()
+    named("j").click()
+    expect(keys, "a tap on j left the list of keys open over the step").to_be_hidden()
     the_keys_are_on(page, "class:the yard's git store", "a tap on j didn't step")
-    shown.filter(has_text="a").click()
+    control.click()
+    named("a").click()
+    expect(keys, "a tap on a left the list of keys open over the row").to_be_hidden()
     the_keys_are_on(page, "class:rest of home", "a tap on a didn't go to what is over")
-    shown.filter(has_text="k").click()
+    control.click()
+    named("k").click()
     the_keys_are_on(page, "class:swap files", "a tap on k didn't step back")
     # What the sentence counts as over leads to the first of them, as a count leads to its rows.
     page.locator("#said a").click()
     the_keys_are_on(page, "class:rest of home", "the count of what's over didn't lead to it")
-    shown.filter(has_text="?").click()
-    expect(page.locator("#keys"), "a tap on ? didn't show the keys").to_be_visible()
 
 
 def test_a_second_disk_is_a_place_to_go(

@@ -63,11 +63,14 @@ html:not([data-theme="light"]) body {
    it is of, where the guard accounts for more than one, where the one shown
    isn't the root's, or where a record went unread; a quiet row of mounts laid
    over the room the hold keeps above its deck, so a second disk told later
-   moves nothing. ---- */
+   moves nothing. It is written just before the hero and laid out of the
+   flow from where it stands there, across the page, so it starts at the
+   hero's top edge. The hero once held it and was positioned for it, but the
+   head's "?" stands in the page's corner only while nothing between it and
+   the page is positioned (head.css). ---- */
 
 .disks {
   position: absolute;
-  inset-block-start: 0;
   inset-inline: 0;
   display: flex;
   flex-wrap: wrap;
@@ -109,7 +112,6 @@ html:not([data-theme="light"]) body {
    centre axis, the page's own only in its title's size and its glyph. ---- */
 
 .hero {
-  position: relative;
   display: grid;
   justify-items: center;
   gap: var(--groups);
@@ -238,12 +240,10 @@ html:not([data-theme="light"]) body {
   }
 }
 
-html:not(.js) .page-head .keys {
-  visibility: hidden;
-}
-
-.page-head .keys kbd[data-tap] {
-  cursor: pointer;
+/* The switch acts only through the page's script, so the list of keys of
+   a page without one doesn't offer it. */
+html:not(.js) .keypanel .look {
+  display: none;
 }
 
 /* ---- The work: the manifest, the log and the stores, on one column. ---- */

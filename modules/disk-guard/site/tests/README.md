@@ -181,8 +181,8 @@ Each of those needs no browser and no daemon.
   tells drawn nowhere, with each field the feed declares sent and none
   it holds back or leaves undeclared, a record's words kept as words
   wherever the page writes them, the keys, from
-  either end where no row is stepped to, and a tap on those the head
-  shows, a second disk kept through an address that names none, a disk
+  either end where no row is stepped to, and a tap on those the list of
+  keys names, a second disk kept through an address that names none, a disk
   asked for and no longer told, its budget, and the web-design skill's
   page checks (`disk-site-reads-live`). The sites' server hands the page
   no line it can't read, so for that one case the test stands between

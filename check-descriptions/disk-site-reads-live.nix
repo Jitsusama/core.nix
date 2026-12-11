@@ -25,7 +25,8 @@
   name an older daemon tells drawn nowhere with each field the feed declares sent and none it
   holds back or leaves undeclared, a record's words drawn as words wherever the page writes
   them, j, k, a, g, G, Return and ? answering, G, End and k going to the last row and g and
-  Home to the first where no row is stepped to, a tap on a key its head shows doing what
+  Home to the first where no row is stepped to, its head showing one "?" and no key or switch,
+  a tap on a key in the list that "?" opens closing the list and doing what
   typing it does, a second disk a place to go and kept through the skip link's address, a disk
   asked for and no longer told said so with no other in its place, the web-design skill's page
   checks passing at a phone's width and a desk's in both looks, a first visit within its

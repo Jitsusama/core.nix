@@ -45,8 +45,8 @@
 
 <a class="skip" href="#main">Skip to the manifest</a>
 
+<nav class="disks" id="disks" aria-label="Each disk" hidden></nav>
 <div class="hero">
-  <nav class="disks" id="disks" aria-label="Each disk" hidden></nav>
   <figure class="hold" aria-hidden="true">
     <div id="hull" class="drawn">
       <svg class="crest" viewBox="0 0 240 120" aria-hidden="true">
@@ -61,26 +61,13 @@
     </div>
   </figure>
   <header class="page-head" data-axis="centre">
+  <button type="button" class="help" aria-label="? Keys and look" aria-haspopup="dialog" commandfor="keys" command="show-modal">?</button>
   <p class="eyebrow">the disk, class by class<span class="sep">·</span>below <a href="../system/">your machines</a>' deck</p>
   <h1>Every Gigabyte, <em>Stowed</em></h1>
   <!-- Not a live region: it is written again as the disk's figures move, and a screen reader
        would say it whole every time; the standing line's status speaks for the feed. -->
   <p class="lede" id="lede"><span id="said">Sounding the hold.</span></p>
   <p class="standing"><svg class="glyph" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4.5"/><path d="M1 8H15"/></svg><span id="standing" role="status" data-state="connecting">Reaching its daemon.</span><span id="stamps">Disk not yet read · classes not yet counted</span></p>
-  <div class="quiet">
-    <p class="keys"><kbd data-tap>j</kbd> and <kbd data-tap>k</kbd> step through the manifest, <kbd data-tap>a</kbd> goes to what is over, and <kbd>?</kbd> lists every key</p>
-    <div class="switch" role="radiogroup" aria-label="Theme">
-      <label title="Light"><input type="radio" name="theme" value="light"><span class="sr">Light</span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-      </label>
-      <label title="Match System"><input type="radio" name="theme" value="system" checked><span class="sr">Match System</span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg>
-      </label>
-      <label title="Dark"><input type="radio" name="theme" value="dark"><span class="sr">Dark</span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
-      </label>
-    </div>
-  </div>
   </header>
 </div>
 
@@ -129,6 +116,20 @@
     <div><dt><kbd>Return</kbd></dt><dd>Open the row you're on: what its class is for, who makes it and what it shares</dd></div>
     <div><dt><kbd>?</kbd> <kbd>F1</kbd></dt><dd>This list, and again to close it; <kbd>Esc</kbd> closes it too</dd></div>
   </dl>
+  <div class="look">
+  <h3>Look</h3>
+    <div class="switch" role="radiogroup" aria-label="Theme">
+      <label title="Light"><input type="radio" name="theme" value="light"><span class="sr">Light</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      </label>
+      <label title="Match System"><input type="radio" name="theme" value="system" checked><span class="sr">Match System</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg>
+      </label>
+      <label title="Dark"><input type="radio" name="theme" value="dark"><span class="sr">Dark</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+      </label>
+    </div>
+  </div>
   <form method="dialog"><button type="submit" class="close">Close</button></form>
 </dialog>
 

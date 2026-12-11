@@ -12,10 +12,10 @@
 
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
 import { keyed } from "../../local-sites/kit/keyed.ts";
-import { type Actions, listen, toggle } from "../../local-sites/kit/keys.ts";
+import { type Actions, listen } from "../../local-sites/kit/keys.ts";
 import type { Held, Moved } from "../../local-sites/kit/records.ts";
 import { show, tell } from "../../local-sites/kit/status.ts";
-import { pressable, stepped } from "../../local-sites/kit/steps.ts";
+import { closing, pressable, stepped } from "../../local-sites/kit/steps.ts";
 import { themeSwitch } from "../../local-sites/kit/theme.ts";
 import { caveatOf, linesOf, logOf, notesOf, rowOf, storesOf, sumOf } from "./draw.ts";
 import { escaped, holdOf } from "./hold.ts";
@@ -499,10 +499,7 @@ new ResizeObserver(() => {
 
 themeSwitch();
 
-// A tap on a key the head shows does what typing it does, for a reader with no keyboard.
-pressable(".page-head .keys kbd", {
-  j: () => move(1),
-  k: () => move(-1),
-  a: toOver,
-  "?": () => toggle(keys),
-});
+// A tap on a key the list of keys names does what typing it does, for a reader with no
+// keyboard: that list closes first, and the row stepped to holds the keys after, as after
+// a key typed.
+pressable("#keys dt kbd", closing(keys, { j: () => move(1), k: () => move(-1), a: toOver }));
