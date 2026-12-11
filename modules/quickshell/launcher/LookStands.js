@@ -267,10 +267,16 @@ function seen(one) {
     return { value: "seen", label: told(one?.act, NAME_MOST) || "Seen" };
 }
 
-// Whether telling its session he saw it is all look `one` waits for: it offers no choice
-// and takes no words of his (the harness's seen word, taken only for such a look).
+// Whether look `one` takes nothing of his: it offers no choice and takes no words, so that
+// he saw it is all there is to give it, and no session waits on that.
+function takesNothing(one) {
+    return (one?.offers ?? []).length === 0 && one?.wants?.words !== true;
+}
+
+// Whether telling its session he saw it is all look `one` waits for: one a presence says
+// that takes nothing of his (the harness's seen word, taken only for such a look).
 function seenSettles(one) {
-    return stood(one) && (one.offers ?? []).length === 0 && one.wants?.words !== true;
+    return stood(one) && takesNothing(one);
 }
 
 // Whether look `one` can be cleared from his list: any look with a file to settle, and
