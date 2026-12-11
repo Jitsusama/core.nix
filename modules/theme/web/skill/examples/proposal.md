@@ -31,9 +31,12 @@ step from part to part.
   and the same mark comes back in the stages list beside a filled mint dot
   (done) and a sage ring (next), each with hidden words for screen readers.
   One mark, learned once, says where the work is.
-- Contents as a run of italic words with gold roman numerals, centred and
-  wrapping, not a nav bar. It shows how long the walk is and lets the reader
-  jump, with no chrome.
+- Chapters numbered in gold roman numerals, each in its own eyebrow, so the
+  walk shows its length as it goes. (As shipped, the ten also ran as a
+  wrapping contents line between the status and the plate; that line is
+  the one part no longer copied, since a row of stops between a title and
+  its drawing was turned down on 11 December 2026: `rulings.md`, The First
+  Screen.)
 - Then and now side by side. Each fire is a two-column grid: "then" under a
   vermilion label with a mono date line, "with the ledger" under a mint
   label. A container query folds it to one column. The problem and its
@@ -52,11 +55,15 @@ step from part to part.
 
 ## The First Screen
 
-Everything is centred: crest, eyebrow, title, lede, status, contents, then
-the whole idea as one plate, still inside the header.
+Everything is centred: crest, eyebrow, title, lede, status, then
+the whole idea as one plate, still inside the header and inside the first
+screen. It shipped with no line of key help and no switch; a page built
+now adds the one "?" that opens its Keys list.
 
 ```html
 <header class="hero">
+  <button type="button" class="ask" aria-label="? Keys and look"
+    aria-haspopup="dialog" commandfor="keys" command="show-modal">?</button>
   <svg class="orn crest" viewBox="0 0 260 60" aria-hidden="true">
     <g fill="none" stroke="currentColor" stroke-width="1.2"
        stroke-linecap="round">
@@ -72,10 +79,6 @@ the whole idea as one plate, still inside the header.
   <p class="lede">With the ledger, the bucket is the record ...</p>
   <p class="status"><span><span class="dot" aria-hidden="true"></span>
     Aiming for review on Monday</span> ...</p>
-  <ol class="contents" aria-label="Chapters">
-    <li><a href="#fires"><span>I</span>the fires</a></li>
-    ...
-  </ol>
   <figure class="plate">...</figure>
 </header>
 ```
@@ -95,9 +98,6 @@ the whole idea as one plate, still inside the header.
 .dot { width: 8px; height: 8px; border-radius: 50%;
   border: 1.5px solid var(--gold);
   background: linear-gradient(90deg, var(--gold) 50%, transparent 50%); }
-.contents { font: italic 400 0.98rem/1.6 var(--serif); }
-.contents span { font: 500 0.66rem/1 var(--mono); font-style: normal;
-  letter-spacing: 0.14em; color: var(--gold); margin-right: 0.45em; }
 ```
 
 ## Type and Colour
@@ -212,8 +212,8 @@ own", and ends on a signature and a motto in italic.
 - No mono everywhere. Mono never sets a heading or running prose; it stays
   small, gold or quiet, on labels, dates and numbers.
 - No app shell or chrome: no top bar, logo strip, sticky header, sidebar,
-  hamburger, buttons, call to action or theme switch. The contents line is
-  the only navigation, and it scrolls away with the page.
+  hamburger, buttons, call to action or theme switch. Nothing on it is
+  there to help a reader move but the page itself, read top to bottom.
 - No tables, icon set or photographs; every picture is drawn on one metaphor.
 - No framework. One script of about 25 lines, which only adds motion, and one
   stylesheet.

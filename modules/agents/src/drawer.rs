@@ -452,7 +452,12 @@ pub fn drawer(session: Session, orchestrates: bool, words: &Words, known: &Known
         drawn["drawer"]["prose"] = json!(true);
         drawn["drawer"]["whole"] = json!(true);
     } else if !asks.is_empty() {
+        // Its ask is cut to its lines at rest, so it isn't `whole`; its
+        // title is whole all the same, as it is over what its quest is
+        // about, or a session's name would lose its end to a mark for as
+        // long as it asks.
         drawn["drawer"]["prose"] = json!(true);
+        drawn["drawer"]["wholeTitle"] = json!(true);
     }
     if !nerd.is_empty() {
         drawn["drawer"]["nerd"] = Value::Array(nerd);
@@ -1055,9 +1060,9 @@ mod tests {
             "the whole ask, each line as the kit draws it and indented as written"
         );
         assert_eq!(
-            (&drawer["prose"], &drawer["whole"]),
-            (&json!(true), &Value::Null),
-            "prose the shell cuts to its lines, the rest under the fold"
+            (&drawer["prose"], &drawer["whole"], &drawer["wholeTitle"]),
+            (&json!(true), &Value::Null, &json!(true)),
+            "prose the shell cuts to its lines, the rest under the fold, its title whole"
         );
         let fold = folded(&drawn);
         assert!(
@@ -1079,8 +1084,8 @@ mod tests {
             let drawn = asks(asked);
             let drawer = &drawn["drawer"];
             assert_eq!(
-                (&drawer["body"], &drawer["whole"]),
-                (&json!(about), &json!(true)),
+                (&drawer["body"], &drawer["whole"], &drawer["wholeTitle"]),
+                (&json!(about), &json!(true), &Value::Null),
                 "{why} leaves what its quest is about as its prose, whole"
             );
         }

@@ -65,6 +65,10 @@ function shown(drawer, words) {
         // (modules/agents/src/landed.rs).
         prose: drawer.prose === true,
         whole: drawer.whole === true,
+        // Whether its title alone is shown whole, over prose that's cut
+        // to its lines at rest: a session asking Joel something at length
+        // (modules/agents/src/drawer.rs).
+        wholeTitle: drawer.wholeTitle === true,
         // Its identifiers and the facts past its glance, which Drawer.qml
         // folds under z a, a session's last landing saying when.
         nerd: (drawer.nerd ?? []).map(bit => timed(bit, words))

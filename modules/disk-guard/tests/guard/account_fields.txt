@@ -87,3 +87,4 @@ budgets[].past_each_day_since
 budgets[].oldest_day_kept
 budgets_unread
 holders_measured_at
+holders_owed_since

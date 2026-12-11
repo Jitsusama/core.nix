@@ -6,7 +6,9 @@
 //! a hold or its own end cut short goes on in its hours and no sooner,
 //! one a clear asked for goes on at once, a night's measure rests no
 //! place on a walk from before its hours, and the guard says each in its
-//! log as it happens. Linux only, where a test's guard has a home to
+//! log as it happens. What a guard owes of a measure across the day and
+//! its own end, and what it does where a measure's thread fails, are
+//! `holders_owed.rs`'s. Linux only, where a test's guard has a home to
 //! measure.
 
 use crate::counting_by_night::{NIGHT, heard_only, until};
@@ -15,7 +17,6 @@ use disk_guard::clock::{Tick, stamp};
 use disk_guard::daemon::Guard;
 use disk_guard::holders::{COSTLY, LastWalk, Sized, Unkept, places};
 use disk_guard::hours::Hours;
-use disk_guard::units::Size;
 use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
@@ -23,12 +24,12 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 /// Half a day, in seconds.
-const HALF: f64 = 12.0 * 3600.0;
+pub(crate) const HALF: f64 = 12.0 * 3600.0;
 
 /// The two halves of the day as a measure's hours, the one `NIGHT`
 /// falls in first, whatever the test's own time: twelve hours on falls
 /// in the other.
-fn halves() -> [Hours; 2] {
+pub(crate) fn halves() -> [Hours; 2] {
     let [morning, evening] = ["00:00-12:00", "12:00-00:00"].map(|half| Hours::parse(half).unwrap());
     if morning.hold_at(NIGHT) {
         [morning, evening]
@@ -39,7 +40,7 @@ fn halves() -> [Hours; 2] {
 
 /// A guard of `home`, a scratch in it to size, that measures what holds
 /// its disks within `hours` alone.
-fn keeping(home: &Home, hours: Hours) -> Guard {
+pub(crate) fn keeping(home: &Home, hours: Hours) -> Guard {
     home.cold_scratch("build");
     let mut config = crate::unpaced(home.config("100%", "100%"));
     config.holders.hours = Some(hours);
@@ -47,7 +48,7 @@ fn keeping(home: &Home, hours: Hours) -> Guard {
 }
 
 /// Each line `guard` says of a measure from now on, as it says them.
-fn hearing(guard: &mut Guard) -> Arc<Mutex<Vec<String>>> {
+pub(crate) fn hearing(guard: &mut Guard) -> Arc<Mutex<Vec<String>>> {
     let lines = Arc::new(Mutex::new(Vec::new()));
     let into = Arc::clone(&lines);
     guard.measure_heard_by(Arc::new(move |line: &str| {
@@ -58,7 +59,7 @@ fn hearing(guard: &mut Guard) -> Arc<Mutex<Vec<String>>> {
 
 /// A guard as `keeping`'s, which heeds the writers' hold `mark`, with
 /// what it says of a measure.
-fn heeding(home: &Home, hours: Hours, mark: &Path) -> (Guard, Arc<Mutex<Vec<String>>>) {
+pub(crate) fn heeding(home: &Home, hours: Hours, mark: &Path) -> (Guard, Arc<Mutex<Vec<String>>>) {
     let mut config = crate::unpaced(home.config("100%", "100%"));
     config.holders.hours = Some(hours);
     config.writer_holds = vec![mark.to_owned()];
@@ -70,7 +71,7 @@ fn heeding(home: &Home, hours: Hours, mark: &Path) -> (Guard, Arc<Mutex<Vec<Stri
 /// Holds that the first lines `heard` are those `said`, each holding
 /// the words given for it: a measure begun may end, and say so, at
 /// any step after.
-fn heard_first(heard: &Mutex<Vec<String>>, said: &[&str]) {
+pub(crate) fn heard_first(heard: &Mutex<Vec<String>>, said: &[&str]) {
     let heard = heard.lock().unwrap();
     assert!(heard.len() >= said.len(), "fewer lines: {heard:?}");
     for (line, words) in heard.iter().zip(said) {
@@ -83,6 +84,7 @@ fn heard_first(heard: &Mutex<Vec<String>>, said: &[&str]) {
 /// which ends once the journal holds the measure's walk.
 /// A measure reads the sizes the last kept before it sizes a place, so
 /// a pipe in their place holds its thread until the hold has begun.
+#[track_caller]
 fn cut_short(home: &Home, guard: &mut Guard, mark: &Path, wall: f64) {
     let kept = home.root.join("state/sized.json");
     crate::collecting::silent_pipe(&kept);
@@ -120,7 +122,7 @@ fn cut_short(home: &Home, guard: &mut Guard, mark: &Path, wall: f64) {
 /// Steps `guard` five times from the wall time `wall`, five seconds
 /// apart: more than a measure due needs to begin, which begins at the
 /// first.
-fn stepped(guard: &mut Guard, wall: f64) {
+pub(crate) fn stepped(guard: &mut Guard, wall: f64) {
     for nth in 0..5 {
         let after = f64::from(nth) * 5.0;
         let tick = Tick {
@@ -133,7 +135,7 @@ fn stepped(guard: &mut Guard, wall: f64) {
 
 /// When the measure the guard of `home` keeps began, if it keeps one: a
 /// measure is kept as it begins, so this needs no turn of its thread.
-fn began(home: &Home) -> Option<f64> {
+pub(crate) fn began(home: &Home) -> Option<f64> {
     home.memory()["holders_measured"]["at"].as_f64()
 }
 
@@ -241,21 +243,55 @@ fn a_nights_measure_a_hold_cut_short_goes_on_in_its_hours_and_no_sooner() {
         "a measure cut short doesn't say when it goes on: {heard:?}"
     );
     // A guard started again by day finds it unfinished, and waits too.
+    // That one waits was said within the day, as its memory keeps:
+    // each guard started by day said it anew.
     drop(guard);
     let (mut again, heard) = heeding(&home, night, &mark);
     stepped(&mut again, NIGHT + HALF + 60.0);
-    heard_only(&heard, &["hasn't been measured whole yet"]);
+    heard_only(&heard, &[]);
+    // It keeps none as begun, the last guard's being unfinished.
+    assert_eq!(began(&home), None, "it began again by day");
     stepped(&mut again, NIGHT + 2.0 * HALF);
     assert_eq!(
         began(&home),
         Some(NIGHT + 2.0 * HALF),
         "no measure began in the next night's hours"
     );
+    let begins = format!(
+        "begins at {}, the last having been cut short",
+        stamp(NIGHT + 2.0 * HALF)
+    );
+    heard_first(&heard, &[&begins]);
+}
+
+// A call from 02:00 to 02:30 stands the night's measure down, and it is
+// taken up at 02:30, by the guard that began it: the last begun lies
+// within its hours, so only its having been cut short begins it.
+#[test]
+fn a_nights_measure_a_hold_cut_short_goes_on_in_the_same_hours_once_the_hold_is_over() {
+    let home = Home::new();
+    home.cold_scratch("build");
+    let [night, _] = halves();
+    let mark = home.root.join("hold");
+    let (mut guard, heard) = heeding(&home, night, &mark);
+    cut_short(&home, &mut guard, &mark, NIGHT);
+    stepped(&mut guard, NIGHT + 120.0);
+    assert_eq!(
+        began(&home),
+        Some(NIGHT + 120.0),
+        "the measure a hold cut short didn't go on in its hours as the hold ended"
+    );
+    let begins = format!(
+        "begins at {}, the last having been cut short",
+        stamp(NIGHT + 120.0)
+    );
     heard_first(
         &heard,
         &[
-            "hasn't been measured whole yet",
-            "the last having been cut short",
+            "the first in its hours",
+            "stands down for the writers' hold",
+            "was cut short",
+            &begins,
         ],
     );
 }
@@ -294,24 +330,33 @@ fn a_measure_a_clear_asked_for_goes_on_at_once_cut_short_by_a_hold_or_the_guards
     }
 }
 
-/// How many places the first measure of a guard rested, each having
-/// been walked at cost a minute before `hours` began: a guard of
-/// those hours, or of any where none, its disk nearly full or only
-/// filling.
-fn rested(hours: Option<Hours>, since: f64, nearly_full: bool) -> Option<u64> {
+/// The hours that began two hours before the wall time `wall` and end
+/// two after it, whatever the test's own time.
+fn around(wall: f64) -> Hours {
+    let minute = disk_guard::clock::minute_of_day(wall).expect("a wall time the clock places");
+    let said = |minute: u32| format!("{:02}:{:02}", minute / 60 % 24, minute % 60);
+    Hours::parse(&format!(
+        "{}-{}",
+        said(minute + 22 * 60),
+        said(minute + 2 * 60)
+    ))
+    .unwrap()
+}
+
+/// How many places the first measure of a guard rested, begun at
+/// `NIGHT`, each having been walked at cost at the wall time `walked`:
+/// a guard of `hours`, or of any where none.
+fn rested(hours: Option<Hours>, walked: f64) -> Option<u64> {
     let home = Home::new();
     // Nothing a pass takes: a clear ends the rest of the place it
     // took from.
     fs::create_dir_all(home.root.join("scratch/in-use")).unwrap();
     let mut config = crate::unpaced(home.config("100%", "100%"));
     config.holders.hours = hours;
-    if nearly_full {
-        config.bands.nearly_full = Size::Percent(100.0);
-    }
     let walked = |path: &Path| {
         let folder = fs::metadata(path).ok()?;
         Some(LastWalk {
-            at: NIGHT - since - 60.0,
+            at: walked,
             bytes: 4096,
             seconds: 1.0,
             read: Some(COSTLY),
@@ -337,26 +382,27 @@ fn rested(hours: Option<Hours>, since: f64, nearly_full: bool) -> Option<u64> {
     walks(&home, "holders")[0]["rested"].as_u64()
 }
 
-// A day's rest handed every other night the sizes of the night before,
-// and on a nearly full disk hid which place grew.
+// A day's rest handed every other night the sizes of the night before.
 #[test]
-fn a_nights_measure_rests_no_place_on_a_walk_from_before_its_hours() {
-    let [night, _] = halves();
+fn a_nights_measure_rests_a_place_on_a_walk_made_in_its_hours_and_on_none_from_before() {
+    let night = around(NIGHT);
     let since = night
         .held_for_at(NIGHT)
-        .expect("the half of the day named for `NIGHT` holds it");
+        .expect("the hours built round `NIGHT` hold it");
+    let before = NIGHT - since - 60.0;
     assert!(
-        rested(None, since, false) > Some(0),
+        rested(None, before) > Some(0),
         "at any hour a place walked at cost within the day rests"
     );
     assert_eq!(
-        rested(Some(night), since, false),
+        rested(Some(night), before),
         Some(0),
         "a night's measure rested places on walks made before its hours"
     );
-    assert_eq!(
-        rested(None, since, true),
-        Some(0),
-        "a measure on a nearly full disk rested places"
+    // So no night that rests nothing at all passes for one that rests
+    // nothing old.
+    assert!(
+        rested(Some(night), before + 120.0) > Some(0),
+        "a night's measure rested no place on a walk made since its hours began"
     );
 }

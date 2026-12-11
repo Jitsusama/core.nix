@@ -1514,7 +1514,7 @@ fn a_guard_started_again_measures_what_holds_the_disks_only_when_one_is_due() {
 }
 
 #[test]
-fn a_guard_started_again_with_a_source_added_measures_at_once() {
+fn a_guard_started_again_with_a_source_added_measures_at_once_with_no_hours() {
     // A source a switch adds shows unsized until a measure reaches it,
     // which the measure kept would otherwise hold off for half an hour to
     // six hours.
@@ -1573,7 +1573,7 @@ fn measured_by_a_first_guard(home: &Home, config: &Config) -> (f64, serde_json::
 }
 
 #[test]
-fn a_measure_the_last_guard_did_not_finish_is_taken_again_at_once() {
+fn a_measure_the_last_guard_did_not_finish_is_taken_again_at_once_with_no_hours() {
     // Stopped while measuring, it kept a measure that took no time yet,
     // which would otherwise read as finished and hold the next for hours.
     let home = Home::new();
@@ -3850,9 +3850,6 @@ fn a_disk_mounted_by_a_name_that_isnt_utf8_is_told_by_its_text() {
         failing: None,
     };
     let status = Status {
-        version: 2,
-        heartbeat: 2.0,
-        says: String::new(),
         filesystems: vec![FilesystemStatus {
             waiting: false,
             held: false,
@@ -3870,7 +3867,6 @@ fn a_disk_mounted_by_a_name_that_isnt_utf8_is_told_by_its_text() {
             says: String::new(),
             exhausted: false,
         }],
-        cleared: Vec::new(),
         last: Some(pass.clone()),
         passing: Some(Passing {
             since: 1.0,
@@ -3890,12 +3886,7 @@ fn a_disk_mounted_by_a_name_that_isnt_utf8_is_told_by_its_text() {
             path: crate::odd(b"/mnt/d\xe9"),
             at: 3.0,
         }],
-        writer: None,
-        notice: None,
-        holders: Vec::new(),
-        holders_at: None,
-        disks: Vec::new(),
-        wont_run: std::collections::BTreeMap::new(),
+        ..blank(2.0)
     };
     let told = serde_json::to_value(&status)
         .unwrap_or_else(|error| panic!("the status was refused: {error}"));
@@ -3936,6 +3927,29 @@ fn a_beat_rewrites_the_status_last_written_with_a_fresh_heartbeat() {
     );
 }
 
+/// A status of no disk that says nothing, written at `heartbeat`: what
+/// a case builds its own on.
+pub(crate) fn blank(heartbeat: f64) -> disk_guard::daemon::Status {
+    disk_guard::daemon::Status {
+        version: 2,
+        heartbeat,
+        says: String::new(),
+        filesystems: Vec::new(),
+        cleared: Vec::new(),
+        last: None,
+        passing: None,
+        failed: None,
+        frozen: Vec::new(),
+        writer: None,
+        notice: None,
+        holders: Vec::new(),
+        holders_at: None,
+        holders_owed_since: None,
+        disks: Vec::new(),
+        wont_run: std::collections::BTreeMap::new(),
+    }
+}
+
 /// A disk's estimates are remade from its fill's trend at every step, and
 /// written each time they woke the desktop 26 times a minute for figures
 /// it showed no differently (2026-10-31). They're news only once they
@@ -3962,21 +3976,9 @@ fn a_status_whose_estimates_only_drift_is_no_news() {
         exhausted: false,
     };
     let status = |one: FilesystemStatus, heartbeat: f64| Status {
-        version: 2,
-        heartbeat,
         says: one.says.clone(),
         filesystems: vec![one],
-        cleared: Vec::new(),
-        last: None,
-        passing: None,
-        failed: None,
-        frozen: Vec::new(),
-        writer: None,
-        notice: None,
-        holders: Vec::new(),
-        holders_at: None,
-        disks: Vec::new(),
-        wont_run: std::collections::BTreeMap::new(),
+        ..blank(heartbeat)
     };
     let said = "The disk has room.";
     let written = status(
@@ -4035,21 +4037,8 @@ fn a_disks_counts_alone_are_no_news_and_its_health_or_a_disk_coming_is() {
         rated_wear_in: used.map(|_| float(written)),
     };
     let status = |disks: Vec<DiskStatus>, heartbeat: f64| Status {
-        version: 2,
-        heartbeat,
-        says: String::new(),
-        filesystems: Vec::new(),
-        cleared: Vec::new(),
-        last: None,
-        passing: None,
-        failed: None,
-        frozen: Vec::new(),
-        writer: None,
-        notice: None,
-        holders: Vec::new(),
-        holders_at: None,
         disks,
-        wont_run: std::collections::BTreeMap::new(),
+        ..blank(heartbeat)
     };
     let written = status(vec![disk("nvme0n1", 1000, Some(2))], now - 5.0);
     let counted = status(vec![disk("nvme0n1", 9000, Some(2))], now);
@@ -6572,8 +6561,11 @@ fn measured_and_resting(home: &Home, manager: &Manager) -> Guard {
     guard.freeze_with(Box::new(manager.clone()));
     home.writer(700, &app(uid()), 0);
     // The measure runs at idle, which on a loaded builder has taken past
-    // 30 s to start; the wait ends as soon as it's seen to finish.
-    let mut waited = Waited::pausing(std::time::Duration::from_millis(50));
+    // 30 s to start; the wait ends as soon as it's seen to finish. It
+    // had five minutes before waits were judged by what an idle thread
+    // is given, and a disk that holds it up is measured by none of that.
+    let mut waited = Waited::pausing(std::time::Duration::from_millis(50))
+        .outlasting(std::time::Duration::from_mins(5));
     let measured = |home: &Home| home.memory()["holders_measured"]["took"].as_f64() > Some(0.0);
     let mut stepped = false;
     // The step's monotonic clock, which times the rests, stays put however

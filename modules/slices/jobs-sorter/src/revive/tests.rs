@@ -4,6 +4,7 @@
 use super::*;
 use std::io;
 
+mod alone;
 mod cache;
 mod reads;
 

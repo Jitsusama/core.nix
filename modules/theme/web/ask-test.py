@@ -1,0 +1,257 @@
+"""The web-design skill's keys probe (skill/ask.js), held to a page's keys taking no room.
+
+A page to read shows one quiet "?" and nothing more of its keys: the ? key
+and that control each open a Keys list, the list holds the switch between
+the looks, and no line of key help or switch is drawn on the page. The skill
+once asked every page for a key line and the switch in its head, and a page
+that carried both was turned down on 11 December 2026. Each case opens a
+small page that keeps one of those or breaks it and runs the probe on it as
+a page's gate does. The first probe (skill/gate.js) once asked for that key
+line, so the last cases run it on the same pages and read only its lines
+about the Keys list and the switch: it asks for neither a key line nor a
+switch in the head, and still asks every page, an interface too, for the
+list and a switch in it or on the page. The probes' path comes from
+WEB_SKILL, as the check running this sets it, and their browser and tab from
+probe_browser.py, loaded as a plugin.
+"""
+
+import os
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from playwright.sync_api import Page
+
+PROBE = (Path(os.environ["WEB_SKILL"]) / "ask.js").read_text()
+GATE = (Path(os.environ["WEB_SKILL"]) / "gate.js").read_text()
+ORIGIN = "http://ask.test/"
+# What the keys probe says, each line's opening.
+SWITCH_OUT = "the switch inside the Keys list, not drawn on the page: "
+KEY_HELP = "no line of key help on the page: "
+ASKS = 'one quiet control showing "?", which opens the Keys list: it has '
+ASK_DEAD = 'the "?" control opening the Keys list when pressed'
+AT_REST = "a Keys list that waits for ?: "
+# What the first probe says of a page's Keys list and its switch.
+NO_SWITCH = "the switch, in the Keys list"
+NO_LIST = "a Keys list, headed Keys, that ? opens"
+KEY_LINE = "the key line"
+
+SKIP = '<a class="skip" href="#main">Skip to the page</a>'
+SWITCH = (
+    '<div class="switch" role="radiogroup" aria-label="Theme">'
+    '<label><input type="radio" name="theme" value="light">Light</label>'
+    '<label><input type="radio" name="theme" value="dark">Dark</label></div>'
+)
+# The control as craft.md writes it: the browser opens the list it names.
+ASK = (
+    '<button type="button" class="ask" aria-label="? Keys and look" commandfor="keys" '
+    'command="show-modal">?</button>'
+)
+# The same control left to the page's script.
+PLAIN_ASK = '<button type="button" class="ask" aria-label="? Keys and look">?</button>'
+HELP = (
+    '<p class="keys"><kbd>j</kbd> and <kbd>k</kbd> step from part to part, and '
+    "<kbd>?</kbd> lists every key</p>"
+)
+# The ? key opens and shuts the list, as a page's script does.
+BY_KEY = """
+  document.addEventListener("keydown", (event) => {
+    const keys = document.getElementById("keys");
+    if (event.key === "?") {
+      if (keys.open) { keys.close(); } else { keys.showModal(); }
+    }
+  });
+"""
+# A page that builds its list only when asked, by the key or the control.
+BUILT_WHEN_ASKED = f"""
+  const open = () => {{
+    const list = document.createElement("section");
+    list.id = "keys";
+    list.innerHTML = `<h2>Keys</h2>{SWITCH}`;
+    document.body.append(list);
+  }};
+  document.addEventListener("keydown", (event) => {{
+    const list = document.getElementById("keys");
+    if (event.key === "?" && list === null) {{
+      open();
+    }} else if (event.key === "Escape" || event.key === "?") {{
+      list?.remove();
+    }}
+  }});
+  document.querySelector(".ask").addEventListener("click", open);
+"""
+INTERFACE = ' data-kind="interface"'
+
+
+def listed(inside: str = SWITCH) -> str:
+    """Give the Keys list as a dialog holding its keys and `inside`."""
+    return (
+        '<dialog id="keys"><h2>Keys</h2><dl><div><dt><kbd>j</kbd></dt><dd>Next part</dd></div>'
+        f"<div><dt><kbd>?</kbd></dt><dd>Show or hide this list</dd></div></dl>{inside}"
+        '<form method="dialog"><button>Close</button></form></dialog>'
+    )
+
+
+def opened(tab: Page, body: str, script: str, kind: str) -> None:
+    """Open a page of `kind` whose body is `body`, run by `script`."""
+    page = (
+        f'<!doctype html><html lang="en-CA"{kind}><head><title>A page</title></head>'
+        f"<body>{body}<script>{script}</script></body></html>"
+    )
+    sent = "text/html; charset=utf-8"
+    tab.route("**/*", lambda route: route.fulfill(status=404, body=""))
+    tab.route(ORIGIN, lambda route: route.fulfill(content_type=sent, body=page))
+    tab.goto(ORIGIN)
+
+
+def probed(tab: Page, body: str, script: str = BY_KEY, kind: str = "") -> list[str]:
+    """Give what the keys probe answers on a page of `kind` whose body is `body`."""
+    opened(tab, body, script, kind)
+    return list(tab.evaluate(PROBE))
+
+
+def gated(tab: Page, body: str, script: str = BY_KEY, kind: str = "") -> list[str]:
+    """Give what the first probe says of the same page's Keys list, switch and key line.
+
+    A page this small lacks much else the first probe asks for.
+    """
+    opened(tab, body, script, kind)
+    return [line for line in tab.evaluate(GATE) if line.startswith((NO_SWITCH, NO_LIST, KEY_LINE))]
+
+
+def read(head: str = ASK, words: str = "", keys: str | None = None, foot: str = "") -> str:
+    """Give a page to read: `head` in its header, `words` in its main part, then its Keys list."""
+    return (
+        f'{SKIP}<header>{head}<h1>A page</h1></header><main id="main">{words}</main>{foot}'
+        f"{listed() if keys is None else keys}"
+    )
+
+
+def test_one_quiet_mark_over_a_list_holding_the_switch_passes(tab: Page) -> None:
+    """The page craft.md writes: the keys unannounced, and "?" opening the list by itself."""
+    assert probed(tab, read()) == []
+
+
+def test_the_list_is_left_closed_and_focus_where_it_was(tab: Page) -> None:
+    """The probe opens the list to look in it, and leaves the page as a reader found it."""
+    assert probed(tab, read()) == []
+    assert tab.evaluate("document.getElementById('keys').open") is False
+    assert tab.evaluate("document.activeElement === document.body") is True
+
+
+def test_a_mark_the_pages_script_answers_passes(tab: Page) -> None:
+    """A browser from before the invoker commands has the page's script open the list."""
+    script = BY_KEY + (
+        'document.querySelector(".ask").addEventListener("click", () => '
+        'document.getElementById("keys").showModal());'
+    )
+    assert probed(tab, read(head=PLAIN_ASK), script) == []
+
+
+def test_a_mark_that_opens_nothing_is_named(tab: Page) -> None:
+    """A "?" a finger presses to no effect leaves a phone with no way to the switch."""
+    found = probed(tab, read(head=PLAIN_ASK))
+    assert len(found) == 1, found
+    assert found[0].startswith(ASK_DEAD), found
+
+
+def test_a_page_with_no_mark_or_two_is_named(tab: Page) -> None:
+    assert probed(tab, read(head="")) == [f"{ASKS}0"]
+    assert probed(tab, read(head=ASK, foot=ASK)) == [f"{ASKS}2"]
+
+
+def test_a_button_inside_the_keys_list_is_not_the_mark(tab: Page) -> None:
+    """Only a control on the page opens the list; one in it can't."""
+    inside = f'{SWITCH}<button type="button">?</button>'
+    assert probed(tab, read(head="", keys=listed(inside))) == [f"{ASKS}0"]
+
+
+def test_the_switch_drawn_in_the_head_is_named(tab: Page) -> None:
+    """The head the skill once asked for, whether or not the list holds a switch too."""
+    for keys in (listed(""), listed()):
+        found = probed(tab, read(head=ASK + SWITCH, keys=keys))
+        assert len(found) == 1, found
+        assert found[0].startswith(SWITCH_OUT), found
+
+
+def test_the_switch_drawn_on_a_page_with_no_mark_is_named_beside_it(tab: Page) -> None:
+    held, asks = probed(tab, read(head=SWITCH))
+    assert held.startswith(SWITCH_OUT), held
+    assert asks == f"{ASKS}0"
+
+
+def test_a_list_holding_no_switch_is_named(tab: Page) -> None:
+    found = probed(tab, read(keys=listed("")))
+    assert len(found) == 1, found
+    assert found[0].startswith(SWITCH_OUT), found
+
+
+def test_a_switch_the_list_holds_only_once_asked_for_passes(tab: Page) -> None:
+    """A page that builds its list when asked has no switch at rest, and still holds one."""
+    assert probed(tab, read(head=PLAIN_ASK, keys=""), BUILT_WHEN_ASKED) == []
+    assert tab.evaluate("document.getElementById('keys')") is None
+
+
+def test_a_line_of_key_help_is_named_wherever_it_sits(tab: Page) -> None:
+    """In the head, or under the page's words where Joel scanned it, it only takes room."""
+    for body in (read(head=ASK + HELP), read(foot=f"<footer>{HELP}</footer>")):
+        found = probed(tab, body)
+        assert len(found) == 1, found
+        assert found[0].startswith(KEY_HELP), found
+
+
+def test_a_keycap_naming_the_keys_list_is_key_help_without_the_kits_class(tab: Page) -> None:
+    found = probed(tab, read(head=f"{ASK}<p>Press <kbd>?</kbd> for the keys.</p>"))
+    assert len(found) == 1, found
+    assert found[0].startswith(KEY_HELP), found
+
+
+def test_the_kits_line_of_keys_is_key_help_without_naming_the_keys_list(tab: Page) -> None:
+    line = '<p class="keys"><kbd>j</kbd> and <kbd>k</kbd> step from part to part</p>'
+    found = probed(tab, read(head=ASK + line))
+    assert len(found) == 1, found
+    assert found[0].startswith(KEY_HELP), found
+
+
+def test_a_keycap_in_the_pages_words_or_on_the_mark_is_no_key_help(tab: Page) -> None:
+    """A page says a tool's keys where it explains them, and the mark may be drawn as a keycap."""
+    ask = (
+        '<button type="button" class="ask" aria-label="? Keys and look" commandfor="keys" '
+        'command="show-modal"><kbd>?</kbd></button>'
+    )
+    words = "<p>Press <kbd>q</kbd> to leave the pager.</p>"
+    assert probed(tab, read(head=ask, words=words)) == []
+
+
+def test_a_keys_list_drawn_on_the_page_is_named_once(tab: Page) -> None:
+    """A list at rest in a page's foot is key help by another name, and what it holds isn't."""
+    foot = (
+        "<footer><h2>Keys</h2><p><kbd>j</kbd> Next part</p><p><kbd>?</kbd> Show this list</p>"
+        f'<button type="button">?</button>{SWITCH}</footer>'
+    )
+    found = probed(tab, read(foot=foot, keys=""))
+    assert len(found) == 1, found
+    assert found[0].startswith(AT_REST), found
+
+
+def test_an_interface_on_the_kits_head_is_asked_for_none_of_it(tab: Page) -> None:
+    """The live sites' quiet row, a key line over the switch, until the kit moves it."""
+    quiet = f'<div class="quiet">{HELP}{SWITCH}</div>'
+    body = f'{SKIP}<header><h1>A page</h1>{quiet}</header><main id="main"></main>{listed("")}'
+    assert probed(tab, body, kind=INTERFACE) == []
+    assert gated(tab, body, kind=INTERFACE) == []
+
+
+def test_the_first_probe_asks_no_page_for_a_key_line_or_a_switch_in_its_head(tab: Page) -> None:
+    """What it once failed a page without, it no longer names."""
+    assert gated(tab, read()) == []
+    assert gated(tab, read(head=PLAIN_ASK, keys=""), BUILT_WHEN_ASKED) == []
+
+
+def test_the_first_probe_still_asks_every_page_for_a_keys_list_and_a_switch(tab: Page) -> None:
+    found = gated(tab, read(keys=listed("")))
+    assert len(found) == 1, found
+    assert found[0].startswith(NO_SWITCH), found
+    bare = f'{SKIP}<header><h1>A page</h1></header><main id="main"></main>'
+    found = gated(tab, bare, script="", kind=INTERFACE)
+    assert [line.split(":")[0] for line in found] == [NO_LIST, NO_SWITCH]

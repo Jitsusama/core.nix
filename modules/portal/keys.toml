@@ -1905,61 +1905,61 @@ group = "commands"
 chord = "Left"
 does = "Move the caret left a letter"
 when = "on the command or search line"
-group = "commands"
+group = "commands/caret"
 
 [[key]]
 chord = "Right"
 does = "Move the caret right a letter"
 when = "on the command or search line"
-group = "commands"
+group = "commands/caret"
 
 [[key]]
 chord = "Shift+Left"
 does = "Move the caret left a word"
 when = "on the command or search line"
-group = "commands"
+group = "commands/caret"
 
 [[key]]
 chord = "Ctrl+Left"
 does = "Move the caret left a word"
 when = "on the command or search line"
-group = "commands"
+group = "commands/caret"
 
 [[key]]
 chord = "Shift+Right"
 does = "Move the caret right a word"
 when = "on the command or search line"
-group = "commands"
+group = "commands/caret"
 
 [[key]]
 chord = "Ctrl+Right"
 does = "Move the caret right a word"
 when = "on the command or search line"
-group = "commands"
+group = "commands/caret"
 
 [[key]]
 chord = "Home"
 does = "Move the caret to the start of what's typed"
 when = "on the command or search line"
-group = "commands"
+group = "commands/caret"
 
 [[key]]
 chord = "Ctrl+B"
 does = "Move the caret to the start of what's typed"
 when = "on the command or search line"
-group = "commands"
+group = "commands/caret"
 
 [[key]]
 chord = "End"
 does = "Move the caret to the end of what's typed"
 when = "on the command or search line"
-group = "commands"
+group = "commands/caret"
 
 [[key]]
 chord = "Delete"
 does = "Delete the letter under the caret, or the one before it at the end"
 when = "on the command or search line"
-group = "commands"
+group = "commands/caret"
 
 # The menu his editor's command line has: what could finish the line,
 # a command's name or after `:b` a cell, each written on the line in

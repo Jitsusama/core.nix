@@ -55,6 +55,8 @@ mod holders;
 mod holders_by_night;
 mod holders_clears;
 mod holders_folds;
+#[cfg(target_os = "linux")]
+mod holders_owed;
 mod holders_rest;
 mod holders_short;
 #[cfg(target_os = "linux")]
@@ -155,9 +157,12 @@ mod written;
 
 /// A config whose passes never rest, so a scenario never waits out a
 /// commit, and whose measure of what holds the disks begins at any hour,
-/// so none waits for the night of whoever runs it. How a pass rests is
-/// `pace.rs`'s to show, on a clock of its own, and which hour a measure
-/// waits for is `holders_by_night.rs`'s, on hours it sets itself.
+/// so none waits for the night of whoever runs it. That is a Mac's
+/// measure, where the modules set no hours, and not Linux's, which
+/// waits for the night: a case of a measure begun "at once" here says
+/// so of a guard with no hours. How a pass rests is `pace.rs`'s to
+/// show, on a clock of its own, and which hour a measure waits for is
+/// `holders_by_night.rs`'s, on hours it sets itself.
 #[cfg(target_os = "linux")]
 fn unpaced(mut config: disk_guard::config::Config) -> disk_guard::config::Config {
     config.pacing.rest = disk_guard::units::Span(std::time::Duration::ZERO);

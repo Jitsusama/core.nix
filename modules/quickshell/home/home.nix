@@ -13,8 +13,12 @@
   "launcher/ForYouFilter.js"
   "launcher/ForYouGone.js"
   "launcher/ForYouKeys.js"
+  "launcher/LookCopies.js"
   "launcher/LookForm.js"
   "launcher/LookWants.js"
+  # Run by launcher/Now.qml to copy a look's whole file out of its quest's
+  # folder, through no link and held to its sum.
+  "look-whole.sh"
   "launcher/Looks.js"
   "launcher/MeshAddress.js"
 ]
