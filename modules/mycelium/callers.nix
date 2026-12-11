@@ -173,6 +173,29 @@ in
       "drop"
     ]
   ))
+  # A machine left out of a stop is told the same drop, for the copy it
+  # may still hold: bare where its line can't tell the names whole, else
+  # the realm first, then the machine and the stop after a `--`, which
+  # help doesn't read. Each mark is the command alone, up to the comma
+  # that ends it, so the prose after it may be reworded or wrapped anew.
+  (holds ../pineapple/src/pause/carry/left.rs [ "{stands} mycelium stops drop," ] "stops drop" [
+    "stops"
+    "drop"
+  ])
+  (holds ../pineapple/src/pause/carry/left.rs
+    [
+      "{stands} mycelium{realm} stops drop -- {} {},"
+      "format!(\" --realm {}\", typed(realm))"
+    ]
+    "stops drop"
+    (
+      realm
+      ++ [
+        "stops"
+        "drop"
+      ]
+    )
+  )
   # elsewhere's run of a job, and its placing of one.
   (holds ../elsewhere/src/main.rs [ "[\"run\", \"--need\", &need]" ".arg(\"--folder\")" ] "run" (
     [
