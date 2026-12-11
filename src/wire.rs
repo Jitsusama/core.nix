@@ -291,6 +291,12 @@ pub enum Request {
     /// runs, ending with its exit or why it couldn't run. A client that
     /// hangs up stops it.
     Run(Run),
+    /// Run the act the machine it names declares by that name: a fixed
+    /// command that machine's own configuration lists, holding no word
+    /// of the asker's. Answered as a run is, with [`Response::Running`],
+    /// then a [`Ran`] a line until it ends or why it couldn't run. A
+    /// client that hangs up stops the words it runs.
+    Act(Act),
     /// Borrow a model call from the machine this one lends from, through
     /// the link reaching it: answered with a [`crate::lend::Lent`] a line,
     /// with no reply first, until it ends. A client that hangs up lets it
@@ -2102,6 +2108,79 @@ pub struct Run {
     /// room alone, for no quest, counted apart and bounded.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub made_alike: bool,
+    /// The act this run is, where it is one ([`Act`]): it names no
+    /// command then, and the machine it names runs the words it
+    /// declares for the act, as its node's own account, through no
+    /// launcher and no shell. Left out where none, so a run is read as
+    /// it was. A node or a link's end from before the word reads past
+    /// it and is left a run that names no command, which every node
+    /// refuses before anything runs: an act asked of an older machine
+    /// runs nothing. A node that knows the word refuses a run saying
+    /// it beside any command, whole.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub act: Option<Acting>,
+}
+
+/// A named act asked of a machine: one of the fixed commands its own
+/// configuration declares, which only root writes, run there by the
+/// name alone. Nothing else is said: any other field is refused, so no
+/// word of the asker's reaches what runs. An act is never placed: it
+/// runs on the machine named or nowhere.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Act {
+    /// The act's name, as the machine declares it
+    /// ([`crate::acts::named`]).
+    pub name: String,
+    /// The machine that runs it, by its name.
+    pub on: String,
+}
+
+impl Act {
+    /// The run this act is between nodes ([`Run::act`]): one needing
+    /// the machine it names and nothing else, naming no command, no
+    /// folder and nobody, since the node asked judges who asks.
+    #[must_use]
+    pub fn run(self) -> Run {
+        Run {
+            work: Work {
+                needs: vec![Need::Machine(self.on)],
+                prefers: Vec::new(),
+                tolerates: Vec::new(),
+                may_wait: false,
+                lasts: None,
+                fence: None,
+            },
+            folder: None,
+            command: Vec::new(),
+            by: None,
+            from: None,
+            asked_by: None,
+            quest: None,
+            proven: false,
+            made: false,
+            made_alike: false,
+            act: Some(Acting {
+                name: self.name,
+                asker: None,
+            }),
+        }
+    }
+}
+
+/// The act a run is ([`Run::act`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Acting {
+    /// The act's name, as the machine that runs it declares it.
+    pub name: String,
+    /// The address of the cell that asks it, as the node it was asked
+    /// of proved the session asking; none where the person asks. For
+    /// the record of runs on each machine it crosses, and for whoever
+    /// asks the same act while this one runs. Only a node says it:
+    /// one asking at a socket has it cleared, and set from the session
+    /// that node proves. It changes nothing that runs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asker: Option<String>,
 }
 
 /// What is asked of a node's book of starts.

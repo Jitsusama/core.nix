@@ -362,6 +362,45 @@ pub async fn here_without(
     }
 }
 
+/// Runs `words` exactly, the first the program, as an act a machine
+/// declares is run ([`crate::acts`]): in the root folder, with nothing
+/// on its standard input and no variable of the node's environment or
+/// of anyone's, through no shell and no launcher, handing what it says
+/// to `ran` as it says it and then how it ended. Once `ran`'s reader
+/// lets go it stops those words, in the process group they lead; what
+/// they started as another account, as root where they reach it, is
+/// not the node's to signal, and runs on.
+pub async fn declared(words: Vec<String>, ran: mpsc::Sender<Ran>) {
+    let ended = match alone(&words).and_then(|mut run| run.spawn()) {
+        Ok(child) => follow(child, &ran, false).await,
+        Err(error) => Some(Ran::Failed(format!("it didn't start: {error}"))),
+    };
+    if let Some(ended) = ended {
+        // A reader that let go meanwhile hears nothing.
+        let _ = ran.send(ended).await;
+    }
+}
+
+/// `words` to start as [`declared`] runs them: in a process group of
+/// its own, in the root folder, its environment empty.
+fn alone(words: &[String]) -> io::Result<tokio::process::Command> {
+    let (program, arguments) = words
+        .split_first()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "nothing to run"))?;
+    let mut command = tokio::process::Command::new(program);
+    // An act is given the limit on open files the node was started with.
+    crate::open_files::as_started(command.as_std_mut());
+    command
+        .args(arguments)
+        .current_dir("/")
+        .env_clear()
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .process_group(0);
+    Ok(command)
+}
+
 /// `words` to start in a process group of its own, so a stop reaches all
 /// it starts, with nothing on its standard input. Its `PI_SESSION_ID`,
 /// which a fence's launcher reads to know whose work trees the run may
