@@ -37,7 +37,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
@@ -230,20 +230,11 @@ struct Speakers {
 
 impl Speakers {
     /// The model, loaded with `load` first when it isn't and hasn't
-    /// refused, a refusal logged once, and a load with how long it took:
-    /// compiled it takes seconds, and read from where it's kept a moment,
-    /// so the journal shows a call whose first take waited for it.
+    /// refused, a refusal logged once.
     fn get(&mut self, load: impl FnOnce() -> Result<Voices, String>) -> Option<&mut Voices> {
         if self.model.is_none() && !self.refused {
-            let began = Instant::now();
             match load() {
-                Ok(loaded) => {
-                    eprintln!(
-                        "call-transcripts: the speaker model loaded in {:.1} s",
-                        began.elapsed().as_secs_f64()
-                    );
-                    self.model = Some(loaded);
-                }
+                Ok(loaded) => self.model = Some(loaded),
                 Err(why) => {
                     eprintln!("call-transcripts: the speaker model didn't load: {why}");
                     self.refused = true;
@@ -675,7 +666,9 @@ fn embed(
 
 /// `embed`, the speaker model loaded by `load` from its file and the
 /// folder it's kept compiled in, which is made first: only a load reads
-/// where that is, not each piece.
+/// where that is, not each piece. The journal says how long each load
+/// took and whether a compiled model was kept for it, so a call whose
+/// first take waited for a compile shows.
 fn embed_with(
     settings: &Settings,
     speakers: &mut Speakers,
@@ -686,17 +679,58 @@ fn embed_with(
         return Ok(None);
     };
     let loaded = speakers.get(|| {
-        let cache = settings.voices_cache();
-        if let Some(cache) = &cache {
-            std::fs::create_dir_all(cache)
-                .map_err(|why| format!("making {}: {why}", cache.display()))?;
-        }
-        load(model, cache.as_deref())
+        let cache = speakers_folder(settings);
+        let kept = cache.as_deref().map(holds_a_file);
+        let began = Instant::now();
+        let voices = load(model, cache.as_deref())?;
+        eprintln!(
+            "call-transcripts: {}",
+            speakers_loaded(began.elapsed(), kept)
+        );
+        Ok(voices)
     });
     let Some(voices) = loaded else {
         return Ok(None);
     };
     voices.embed(samples)
+}
+
+/// The folder the speaker model keeps what it compiles in, made where
+/// it isn't there; none with no cache, or where it can't be made, which
+/// is said. Kept nowhere the model compiles as it loads, in seconds,
+/// and a call's voices are worth more than those.
+fn speakers_folder(settings: &Settings) -> Option<PathBuf> {
+    let cache = settings.voices_cache()?;
+    match std::fs::create_dir_all(&cache) {
+        Ok(()) => Some(cache),
+        Err(why) => {
+            eprintln!(
+                "call-transcripts: the speaker model is kept compiled nowhere: making {}: {why}",
+                cache.display()
+            );
+            None
+        }
+    }
+}
+
+/// Whether `folder` holds a file, as one OpenVINO has compiled into does.
+fn holds_a_file(folder: &Path) -> bool {
+    std::fs::read_dir(folder).is_ok_and(|held| held.flatten().any(|entry| entry.path().is_file()))
+}
+
+/// What the journal says of a load of the speaker model: how long it
+/// took, and whether its folder held a compiled model before, `kept`,
+/// none where it has no folder.
+fn speakers_loaded(took: Duration, kept: Option<bool>) -> String {
+    let kept = match kept {
+        Some(true) => "a compiled model kept for it already",
+        Some(false) => "none kept compiled for it before",
+        None => "compiled as it loaded and kept nowhere",
+    };
+    format!(
+        "the speaker model loaded in {:.1} s, {kept}",
+        took.as_secs_f64()
+    )
 }
 
 /// Gives each of their lines the voice its take was grouped into, unless
