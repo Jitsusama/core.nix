@@ -19,6 +19,15 @@
 //! and with what no answer says: whether a cell that senses here goes
 //! by the address asked ([`refused`]). A wait it is refused is said
 //! there too, and why, by its hold or with why no hold is named.
+//!
+//! What a lane's own cell may sense is judged by a fence too, and no
+//! look at this machine's processes tells a lane's: it runs as another
+//! account, in a process namespace of its own, and its presence is
+//! said here with no owner. So the node tells it by the hold it took
+//! the lane's presence in ([`Shared::seats_fenced`]).
+
+use std::collections::BTreeMap;
+use std::path::Path;
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -27,6 +36,7 @@ use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 
 use super::super::{Shared, started_at, write};
 use super::{Asked, own, reads};
+use crate::declared::Kind;
 use crate::sense::{MOST_SAYINGS, WORKER_SOCKET_SHUT};
 use crate::store::Store;
 use crate::wire::{Reply, Response};
@@ -190,6 +200,85 @@ async fn found_on<S: Store>(
     if next.is_some() {
         let full = format!("a connection says what was found in at most {MOST_SAYINGS} sayings");
         let _ = write(&mut writing, &Reply::Err(full)).await;
+    }
+}
+
+impl<S: Store> Shared<S> {
+    /// The fence each of `sessions` runs in as the hold it is seated
+    /// in tells it, for what its cell may sense: the fence this node
+    /// itself said it started that hold in, or strict where the node
+    /// has said so of the hold since ([`reads::latch`]). Asked for the
+    /// sessions no look at this machine's processes told, while no
+    /// two presences that say a want name one session, and only
+    /// where this node's sessions run as an account of their own: a
+    /// session that runs as the node's account could write what says
+    /// its hold's fence, so there a hold tells nothing.
+    ///
+    /// A session is a hold's seat by the node's own record, as a
+    /// seat that asks its own carry is proved ([`super::carry`]): the
+    /// node took its presence through the worker socket from a
+    /// process the kernel named in that hold, whatever hold the
+    /// presence names, or took up again by its own mark a presence
+    /// it kept for that hold while it was parked. The word is read
+    /// at each asking and never kept as a fence the session was seen
+    /// in, so it loosens nothing a look or a carry is held to.
+    ///
+    /// One it can't tell is left out, so its cell is judged as one
+    /// the look left out is, and the log says why, though not a line
+    /// it said within the minute and still remembers
+    /// ([`reads::told`]): no connection holds its presence from a
+    /// process in
+    /// a hold, as after this node starts again until a process in
+    /// the hold presents it once more; the node says no fence of the
+    /// hold; or what says it isn't the node's word alone.
+    pub(in crate::node) fn seats_fenced<'a>(
+        &self,
+        sessions: impl IntoIterator<Item = &'a str>,
+    ) -> BTreeMap<String, Kind> {
+        if !self.starts_apart {
+            return BTreeMap::new();
+        }
+        let presented = self.lanes.presented();
+        (sessions.into_iter())
+            .filter_map(|session| {
+                let wake = presented.get(session).map(String::as_str);
+                match seat_fenced(self, session, wake) {
+                    Ok(kind) => Some((session.to_owned(), kind)),
+                    Err(why) => {
+                        reads::told(why);
+                        None
+                    }
+                }
+            })
+            .collect()
+    }
+}
+
+/// The fence this node says it started the hold in whose `wake` it
+/// took `session`'s presence in, or why none is told
+/// ([`Shared::seats_fenced`]). The hold is the one whose wake, as
+/// this node names it, is `wake` letter for letter.
+fn seat_fenced<S>(shared: &Shared<S>, session: &str, wake: Option<&str>) -> Result<Kind, String> {
+    let seat = session.escape_debug();
+    let hold = wake.and_then(|wake| {
+        let hold = Path::new(wake).file_stem()?.to_str()?;
+        (crate::hold::wake(&shared.held, hold).to_str() == Some(wake)).then_some(hold)
+    });
+    let Some(hold) = hold else {
+        return Err(format!(
+            "{seat}'s presence is held through the worker socket by no process this node found \
+             in a hold of its own, so no hold tells the fence it runs in"
+        ));
+    };
+    match reads::nodes_word(shared, hold) {
+        Ok(Some(kind)) => Ok(kind),
+        Ok(None) => Err(format!(
+            "this node says no fence of {hold}, so the fence its seat {seat} runs in can't be \
+             told"
+        )),
+        Err(why) => Err(format!(
+            "what says {hold}'s fence isn't this node's word alone: {why}"
+        )),
     }
 }
 

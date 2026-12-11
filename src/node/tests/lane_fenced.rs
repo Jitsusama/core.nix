@@ -57,8 +57,8 @@ fn skiff(dir: &Path, started_in: Kind, apart: bool) -> (Shared<Memory>, Open) {
 
 /// The connections `skiff`'s worker socket keeps its sessions'
 /// presences by, as its gathering reads them.
-fn lanes_of(_skiff: &Shared<Memory>) -> Holdings {
-    Holdings::default()
+fn lanes_of(skiff: &Shared<Memory>) -> Holdings {
+    skiff.lanes.clone()
 }
 
 /// What the lane `01b2`, the cell `7WRKR1`, says of itself as it
