@@ -13,18 +13,45 @@
 //! all the same, so only a file of words or a picture is handed to
 //! the opener, told by how its name ends, and only one that is a
 //! plain file at that path, no link: a script, a program or a
-//! desktop's own entry is said and never opened.
+//! desktop's own entry is said and never opened. A desktop may
+//! choose what opens a file by what it holds and not by its name,
+//! so what the file opens with is held to its name's end too: a
+//! picture's own mark, or words that open as no script, entry or
+//! page would.
 
 use std::fs;
+use std::io::Read;
 use std::path::Path;
 
 use serde_json::Value;
 
+/// What a file of some kind opens with: any one of these.
+type Marks = &'static [&'static [u8]];
+
 /// How the name of a file the opener is handed ends, whatever its
-/// case: words to read and pictures, which no desktop runs.
-const READ: [&str; 12] = [
-    "md", "markdown", "txt", "log", "diff", "patch", "png", "jpg", "jpeg", "gif", "webp", "pdf",
+/// case, and what such a file opens with: words to read, which
+/// have no mark of their own, and pictures, which no desktop runs.
+const READ: [(&str, Marks); 11] = [
+    ("md", &[]),
+    ("markdown", &[]),
+    ("txt", &[]),
+    ("log", &[]),
+    ("diff", &[]),
+    ("patch", &[]),
+    ("png", &[b"\x89PNG\r\n\x1a\n"]),
+    ("jpg", &[b"\xff\xd8\xff"]),
+    ("jpeg", &[b"\xff\xd8\xff"]),
+    ("gif", &[b"GIF87a", b"GIF89a"]),
+    ("pdf", &[b"%PDF-"]),
 ];
+
+/// The most of a file read to tell what it opens with.
+const OPENING: u64 = 512;
+
+/// What words to read never open with, though a file a desktop
+/// runs or lays out as a page does: a script's first line, a
+/// desktop's entry, a page's first tag.
+const RUNS: [&[u8]; 3] = [b"#!", b"[Desktop Entry]", b"<"];
 
 /// Whether a look that says it is a `said` and points at `target`
 /// is a file on this machine: a file, by a whole path, of a session
@@ -34,11 +61,42 @@ pub(super) fn lies(session: &Value, said: &str, target: &str) -> bool {
     here && said == "file" && Path::new(target).is_absolute()
 }
 
+/// What a file named so opens with, where its name ends as words
+/// or a picture does: no mark at all for words.
+fn marks(target: &str) -> Option<Marks> {
+    let ends = Path::new(target).extension()?.to_str()?;
+    let read = READ
+        .iter()
+        .find(|(read, _)| read.eq_ignore_ascii_case(ends));
+    read.map(|(_, marks)| *marks)
+}
+
 /// Whether a path names a file of words or a picture, by how its
 /// name ends.
 pub(super) fn reads(target: &str) -> bool {
-    let ends = Path::new(target).extension().and_then(|ends| ends.to_str());
-    ends.is_some_and(|ends| READ.iter().any(|read| read.eq_ignore_ascii_case(ends)))
+    marks(target).is_some()
+}
+
+/// Whether the file at a path opens as its name's end says: a
+/// picture with its kind's mark, and words with letters said, no
+/// byte of nothing among them and nothing a desktop would run or
+/// lay out as a page. One that can't be read holds nothing.
+pub(super) fn holds(target: &str) -> bool {
+    let mut opening = Vec::new();
+    let file = fs::File::open(target);
+    let read = file.and_then(|file| file.take(OPENING).read_to_end(&mut opening));
+    let (Some(marks), Ok(_)) = (marks(target), read) else {
+        return false;
+    };
+    if !marks.is_empty() {
+        return marks.iter().any(|mark| opening.starts_with(mark));
+    }
+    let said = opening.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&opening);
+    let said = said.trim_ascii_start();
+    let runs = RUNS.iter().any(|mark| said.starts_with(mark));
+    // Letters cut off at the most read are letters still.
+    let letters = std::str::from_utf8(said).map_or_else(|cut| cut.error_len().is_none(), |_| true);
+    !said.is_empty() && letters && !opening.contains(&0) && !runs
 }
 
 /// Whether a plain file stands at a path now: not a link, a folder
@@ -160,6 +218,49 @@ mod tests {
         assert_eq!(wanted(worded), Kind::File);
         let page = json!({"title": "The plan", "kind": "page", "target": plan});
         assert_eq!(wanted(page), Kind::There);
+    }
+
+    #[test]
+    fn a_file_holds_what_its_name_s_end_says_or_it_isn_t_opened() {
+        let state = State::of("looks-here-holds");
+        fs::create_dir_all(&state.0).expect("a folder is made");
+        let holds_as = |name: &str, held: &[u8]| {
+            let file = state.0.join(name);
+            fs::write(&file, held).expect("a file is written");
+            holds(file.to_str().expect("a path in letters"))
+        };
+        let png = b"\x89PNG\r\n\x1a\n and the rest";
+        for (name, held) in [
+            ("plan.md", &b"# The plan\n"[..]),
+            ("plan.markdown", b"\xef\xbb\xbf\n  ---\ntitle: it\n"),
+            ("run.log", b"09:00 it began\n"),
+            ("shot.PNG", png),
+            ("shot.jpg", b"\xff\xd8\xff\xe0 and the rest"),
+            ("moves.gif", b"GIF89a and the rest"),
+            ("paper.pdf", b"%PDF-1.7\n"),
+        ] {
+            assert!(holds_as(name, held), "{name} doesn't hold what it says");
+        }
+        for (name, held) in [
+            ("plan.md", &b""[..]),
+            ("plan.md", b" \n"),
+            ("plan.md", b"#!/bin/sh\nrm -r it\n"),
+            ("plan.md", b"\n[Desktop Entry]\nExec=it\n"),
+            ("plan.md", b"\xef\xbb\xbf<html><script>"),
+            ("plan.md", b"\x7fELF\x02\x01\x01\0"),
+            ("plan.md", b"plan\xff\xfe and no letters"),
+            ("plan.txt", png),
+            ("shot.png", b"# The plan\n"),
+            ("shot.jpeg", png),
+            ("moves.gif", b"GIF90a"),
+            ("paper.pdf", b" %PDF-1.7\n"),
+            ("plan.html", b"# The plan\n"),
+        ] {
+            assert!(!holds_as(name, held), "{name} holds {held:?}");
+        }
+        let none = state.0.join("none.md");
+        let none = none.to_str().expect("a path in letters");
+        assert!(!holds(none), "a file that isn't there holds something");
     }
 
     #[test]

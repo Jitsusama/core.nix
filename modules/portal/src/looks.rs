@@ -357,14 +357,15 @@ pub fn said(look: &Look) -> String {
 /// What of a look the desktop's opener is handed, where it is no
 /// longer than an opener takes: the address of a page on the web,
 /// or the path of a file on this machine that is words or a
-/// picture and stands there now, a plain file (here.rs). Nothing
+/// picture, by its name and by what it opens with, and stands
+/// there now, a plain file (here.rs). Nothing
 /// else of a look's names the same thing on the machine he is at.
 /// A page whose host isn't plainly named is said and not opened.
 pub fn opens(look: &Look) -> Option<&str> {
     let target = look.target.as_str();
     let opens = match look.kind {
         Kind::Pull | Kind::Page => plain(target),
-        Kind::Here => here::reads(target) && here::stands(target),
+        Kind::Here => here::reads(target) && here::stands(target) && here::holds(target),
         Kind::File | Kind::There => false,
     };
     let fits = target.chars().count() <= crate::opener::MOST;
