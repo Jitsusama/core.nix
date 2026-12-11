@@ -392,7 +392,10 @@ Programs run beside the repository rather than built into the command:
   changed file is no test added: a name one file of the change
   loses and another gains in the same words, read from the first
   attribute that stands straight over its test attribute to its
-  end with every blank out, and a comma before
+  end, an attribute a `/* */` comment stands before on its line
+  among them and each as far as its own brackets run, a string's
+  or a comment's bracket ending none, with every blank out, and a
+  comma before
   what closes a bracket out too, since rustfmt lays lines again
   where the margin moves; what stands between two double quotes
   on a line is kept as written, and a line that holds `//` keeps
@@ -411,8 +414,9 @@ Programs run beside the repository rather than built into the command:
   arrives, as a module the build leaves out or a file no `mod`
   names, which `writers-gate.sh` looks for where the tests ran;
   a line that is no test's, as a helper beside the cases; and a
-  file whose tests are read less surely, which moves none. A run
-  that ends 1 or 2
+  file whose tests are read less surely, which moves none, as one
+  that holds a byte a test's words are told with here, octal 034,
+  035 or 036. A run that ends 1 or 2
   says no count of them in its last line, nor does a head that only
   takes main back or an ask of what is read. Each is said on a line
   of its own above: one a `test` commit changed as failing, passing
