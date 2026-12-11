@@ -583,7 +583,7 @@ pub(super) struct Sensing {
     sensed_last: Mutex<BTreeSet<(String, String)>>,
     /// The cells parked here whose senses are kept, which a record of
     /// their own moving wakes.
-    pub(super) rousings: Rousings,
+    rousings: Rousings,
 }
 
 #[derive(Default)]
