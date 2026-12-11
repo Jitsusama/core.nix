@@ -213,6 +213,10 @@ pub struct Buffers {
     /// What the node last said of bringing sessions back, by a
     /// session's id: as it stood when last asked, and in no file.
     returns: HashMap<String, Returns>,
+    /// What the node last said each session is for, by its id, in
+    /// the session's own words: as it stood when last asked, and in
+    /// no file, since they are a stranger's and not his.
+    about: HashMap<String, String>,
 }
 
 /// Something a cell says of itself as it's kept: on one line, with
@@ -583,6 +587,19 @@ impl Buffers {
     /// buffer at `address`; none where it said nothing of it.
     pub fn returns(&self, address: &str) -> Option<&Returns> {
         self.returns.get(&self.was(address)?.session)
+    }
+
+    /// Takes what the node says now each session is for, by a
+    /// session's id, in the place of what it last said.
+    pub fn working(&mut self, said: HashMap<String, String>) {
+        self.about = said;
+    }
+
+    /// What the node last said the session of the buffer at
+    /// `address` is for; none where it said nothing of it.
+    pub fn worked_on(&self, address: &str) -> Option<&str> {
+        let said = self.about.get(&self.was(address)?.session)?;
+        Some(said.as_str())
     }
 
     /// The number the cell at `address` is listed under.

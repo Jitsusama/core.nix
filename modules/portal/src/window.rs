@@ -5091,6 +5091,50 @@ mod tests {
     }
 
     #[test]
+    fn a_buffer_with_no_cell_says_what_its_session_was_for_in_the_room_its_row_leaves() {
+        // What the node still says the lanes' session is for: its
+        // quest's title, which is the buffer's name but for one
+        // letter's case, then what the quest is about.
+        let works = "Lanes Are Woven: the lanes of a room are woven two at a time, \
+            the widest first, each named for its room";
+        let asked_at = |columns: u16| {
+            let mut opened = opened_in("echo ready; sleep 30", (columns, 15));
+            opened.until("ready");
+            let lanes = says("NEARBY", "lanes Are Woven", "quiet");
+            node_says(&mut opened, std::slice::from_ref(&lanes));
+            opened.press(KeyCode::Esc, KeyModifiers::NONE);
+            buffered(&mut opened, &["NEARBY"]);
+            let gone = Told::Node(Heard::Answer(json!({"gone": ["cell:NEARBY"]})));
+            opened.window.hear(gone).expect("it hears");
+            let ended = json!([{"key": "session:NEARBY", "kind": "session",
+                "state": "ended", "machine": "kestrel", "at": "2026-12-08T11:48:00.000Z",
+                "presence": {"worksOn": works}}]);
+            let heard = Told::Reach(Answered::States(ended.as_array().cloned()));
+            opened.window.hear(heard).expect("it hears");
+            runs(&mut opened, "b 2");
+            let note = opened.window.modes.note.clone().unwrap_or_default();
+            (opened.starting("no cell:"), note)
+        };
+        // At his screen's width the row says all of it after why
+        // there is no cell, the name said once.
+        let (row, note) = asked_at(139);
+        let about = "about: the lanes of a room are woven two at a time, the widest first, \
+            each named for its room";
+        assert_eq!(note, ["no cell: lanes Are Woven", "ended 12 min", about]);
+        assert!(row.ends_with(about), "{row:?} at 139 squares");
+        // At eighty it is cut at a whole word to the room the
+        // name and the why leave, and neither gives way to it.
+        let (row, note) = asked_at(80);
+        let cut = "about: the lanes of a room are woven\u{2026}";
+        assert_eq!(note, ["no cell: lanes Are Woven", "ended 12 min", cut]);
+        assert!(row.ends_with(cut), "{row:?} at 80 squares");
+        assert!(width(&row) <= 80, "{row:?} is wider than its row");
+        // With no room to say enough of it, it isn't said.
+        let (_, note) = asked_at(60);
+        assert_eq!(note, ["no cell: lanes Are Woven", "ended 12 min"]);
+    }
+
+    #[test]
     fn a_buffer_the_node_holds_no_cell_for_is_listed_by_what_it_was_and_says_why() {
         let script = "echo ready; sleep 30";
         let (opens, state) = keeping("buffers-was", script, Came::Named);
