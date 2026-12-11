@@ -7,6 +7,12 @@
   couldn't be made, what it
   says left where the journal reads a line's priority, and nothing set that would hide an
   account's mark from it, run
-  it as an account that may not look for one or have it look for marks elsewhere, each such
-  setting shown to be refused when set and passed when set off or, for elsewhere, not set
+  it as an account that may not look for one, have it look for marks elsewhere or have it
+  read the mount's device and its sectors written elsewhere, each such setting shown to be
+  refused when set and passed when set off or, for elsewhere, not set; and the empty room
+  that begins a night's packing of metadata chunks and the room it packs down to reach the
+  unit as the script's own where a machine names neither and as the machine's where it
+  names them, a machine that would pack down to no less than it begins over, in either
+  number, refused as it is evaluated with the numbers it weighed said, one that names
+  neither not, and one that would pack over nothing turned away by the setting itself
 ''

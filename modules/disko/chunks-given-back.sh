@@ -44,10 +44,11 @@
 # CHUNKS_GIVEN_BACK_PACKED_TO each name a percentage and GiB of their
 # own, as "50 8" and "25 4", for a machine whose drive would sooner be
 # written less, or hold less empty. A night that packs says what the
-# device it is mounted from was written meanwhile, as the kernel
-# counts its sectors, beside what the chunks take less: packing moves
-# metadata, so what it hands back is paid for in writes, and what
+# device it is mounted from was written during its steps, as the
+# kernel counts its sectors, beside what the chunks take less: packing
+# moves metadata, so what it hands back is paid for in writes, and what
 # systemd counts for the unit leaves out those the kernel makes for it.
+# A wait for someone between steps is none of that cost.
 #
 #   chunks-given-back MOUNT   MOUNT a Btrfs file system's mount point
 #
@@ -186,20 +187,41 @@ runtime=${CHUNKS_GIVEN_BACK_RUNTIME:-/run/user}
 # bytes of metadata stays a number bash holds. Refused where packing
 # would stop at no less than it begins over, on a disk of any size:
 # such a night packs a step each time and hands back nothing for it.
-read -r over_percent over_gib over_more <<<"${CHUNKS_GIVEN_BACK_PACKED_OVER:-50 8}" || true
-read -r to_percent to_gib to_more <<<"${CHUNKS_GIVEN_BACK_PACKED_TO:-25 4}" || true
-# What a refusal says to try: both, as they are with neither named.
-named='CHUNKS_GIVEN_BACK_PACKED_OVER="50 8" CHUNKS_GIVEN_BACK_PACKED_TO="25 4"'
+# One named as nothing is refused as any other that isn't two numbers.
+read -r over_percent over_gib over_more <<<"${CHUNKS_GIVEN_BACK_PACKED_OVER-50 8}" || true
+read -r to_percent to_gib to_more <<<"${CHUNKS_GIVEN_BACK_PACKED_TO-25 4}" || true
+# What a refusal says to try: both, as they are with neither named,
+# and the mount as it was given where that is plain. Any other is put
+# in single quotes, a quote of its own escaped outside them, so the
+# line pasted into a shell reads back whole and runs nothing; and one
+# a line can't hold as it was given, with a byte past the letters and
+# marks every terminal draws one cell wide or a run of blanks, leaves
+# no line to try.
+drawn() {
+  local LC_ALL=C
+  [[ -n $1 && $1 != *[![:print:]]* && $1 != *"  "* ]]
+}
+quote="'"
+escaped="'\\''"
+try=("  try  CHUNKS_GIVEN_BACK_PACKED_OVER=\"50 8\" CHUNKS_GIVEN_BACK_PACKED_TO=\"25 4\"")
+if [[ $mount =~ ^[A-Za-z0-9_./-]+$ ]]; then
+  try[0]+=" chunks-given-back $mount"
+elif drawn "$mount"; then
+  try[0]+=" chunks-given-back '${mount//$quote/$escaped}'"
+else
+  try=()
+fi
 if ! [[ $over_percent =~ ^(0|[1-9][0-9]{0,3})$ && $to_percent =~ ^(0|[1-9][0-9]{0,3})$ &&
   $over_gib =~ ^(0|[1-9][0-9]{0,5})$ && $to_gib =~ ^(0|[1-9][0-9]{0,5})$ ]] ||
   [ -n "$over_more$to_more" ]; then
   printf '%s\n' "chunks-given-back packs by a percentage and GiB, two whole numbers each" \
-    "  try  $named chunks-given-back $mount" >&2
+    "${try[@]}" >&2
   exit 64
 fi
 if [ "$to_percent" -ge "$over_percent" ] || [ "$to_gib" -ge "$over_gib" ]; then
   printf '%s\n' "chunks-given-back packs down to less than it packs over, in both numbers" \
-    "  try  $named chunks-given-back $mount" >&2
+    "  it was named over $over_percent% and $over_gib GiB, down to $to_percent% and $to_gib GiB" \
+    "${try[@]}" >&2
   exit 64
 fi
 
@@ -234,7 +256,10 @@ mounts=${CHUNKS_GIVEN_BACK_MOUNTS:-/proc/self/mountinfo}
 blocks=${CHUNKS_GIVEN_BACK_BLOCKS:-/sys/class/block}
 written=""
 packing=0
-wrote=""
+stepping=0
+unread=0
+wrote=0
+from=""
 took=""
 sectors=""
 priority=""
@@ -245,9 +270,7 @@ fi
 trap 'kill -TERM %% 2>/dev/null || true
   rm -f "$heard"
   say_under || true
-  if [ "$packing" -eq 1 ]; then
-    say_written || true
-  fi
+  say_written || true
   if [ -n "$floor" ] && [ -n "$free" ] && [ "$free" -lt "$floor" ]; then
     if [ -n "$state" ]; then
       ended=$(date +%s) || ended=0
@@ -317,31 +340,73 @@ read_written() {
   fi
 }
 
-# Says, as packing ends however it does, for data chunks to be
-# balanced or with the night, what the device was written since it
-# began and what the metadata chunks take
-# less, a copy, to a tenth of a GiB: what the packing cost beside
-# what it handed back, which the settings above are judged by. The
-# writes are everything's, since the kernel counts a device's and not
-# a process's. Where either reading can't be had it says so and gives
-# no figure, so a night is never judged by one nobody read.
-say_written() {
-  local bytes less
-  packing=0
+# A metadata step begins: the device's count is read into from, to
+# be taken off the count as the step ends. So what packing is said to
+# have cost is what was written as its steps ran, and a wait for
+# someone between two of them, hours of their writes, is none of it.
+step_begins() {
+  packing=1
+  stepping=1
   read_written
-  if [ -z "$wrote" ] || [ -z "$sectors" ] || [ "$sectors" -lt "$wrote" ] ||
-    ! [[ $held =~ ^[0-9]+$ ]] || [ "$held" -gt "$took" ]; then
-    echo "what the device under $mount was written while metadata chunks were packed" \
+  from=$sectors
+}
+
+# The step under way, where there is one, ends: what the device was
+# written since it began is added to wrote. A count that can't be
+# read at either end, or one under what the step began at, as a
+# device come again gives, leaves the night's figure unread.
+step_ends() {
+  if [ "$stepping" -eq 0 ]; then
+    return
+  fi
+  stepping=0
+  read_written
+  if [ -z "$from" ] || [ -z "$sectors" ] || [ "$sectors" -lt "$from" ]; then
+    unread=1
+  else
+    wrote=$((wrote + sectors - from))
+  fi
+}
+
+# Says, as the night ends however it does, what the device was
+# written during packing's steps and what the metadata chunks take
+# less, a copy, to a tenth of a GiB: what the packing cost beside
+# what it handed back, which the settings above are judged by. Data
+# steps run after packing gave way are none of it, being no step of
+# packing's. The writes are everything's, since
+# the kernel counts a device's and not a process's. Each reading is
+# said for itself: chunks that take more, as metadata written in a
+# wait leaves them, are said as more, and a reading that can't be had
+# is said so with no figure, so a night is never judged by one nobody
+# read. Packing that ran no step cost nothing, and says nothing.
+# shellcheck disable=SC2329 # Run by the trap above, which shellcheck can't follow.
+say_written() {
+  local bytes less chunks
+  step_ends
+  if [ "$packing" -eq 0 ]; then
+    return
+  fi
+  if ! [[ $held =~ ^[0-9]+$ ]]; then
+    chunks="what packing left metadata chunks taking couldn't be read"
+  elif [ "$held" -gt "$took" ]; then
+    less=$((held - took))
+    chunks="packing left metadata chunks taking $((less / gib)).$((less * 10 / gib % 10)) GiB"
+    chunks+=" more a copy"
+  else
+    less=$((took - held))
+    chunks="packing left metadata chunks taking $((less / gib)).$((less * 10 / gib % 10)) GiB"
+    chunks+=" less a copy"
+  fi
+  if [ "$unread" -eq 1 ]; then
+    echo "$chunks, and what the device under $mount was written during its steps" \
       "couldn't be read from ${written:-$mounts}, so the night says no cost for what" \
       "it handed back"
     return
   fi
-  bytes=$(((sectors - wrote) * 512))
-  less=$((took - held))
-  echo "packing left metadata chunks taking $((less / gib)).$((less * 10 / gib % 10)) GiB" \
-    "less a copy, and the device under $mount was written" \
-    "$((bytes / gib)).$((bytes * 10 / gib % 10)) GiB meanwhile, by the packing and by" \
-    "whatever else wrote"
+  bytes=$((wrote * 512))
+  echo "$chunks, and the device under $mount was written" \
+    "$((bytes / gib)).$((bytes * 10 / gib % 10)) GiB during its steps, by the packing" \
+    "and by whatever else wrote"
 }
 
 # Reads into bytes what Btrfs says of the line named, from its usage in
@@ -688,10 +753,7 @@ pack_metadata() {
   fi
   echo "metadata chunks hold $((empty / gib)) GiB empty beside $((filled / gib)) GiB" \
     "of metadata, so they are packed"
-  packing=1
   took=$held
-  read_written
-  wrote=$sectors
   for full in 10 25 40 55 70; do
     onward=", so the next step is tried"
     if [ "$full" -eq 70 ]; then
@@ -710,7 +772,6 @@ pack_metadata() {
         exit 0
       fi
       if [ "$paced" -eq 1 ]; then
-        say_written
         return
       fi
       # A wait may be hours of someone's writes: packing goes on only
@@ -720,12 +781,13 @@ pack_metadata() {
         reread=$(usage "Device unallocated")
         free=$reread
         if [ "$free" -lt "$want" ]; then
-          say_written
           return
         fi
       fi
       before=$empty
+      step_begins
       balance_step metadata "$full" "$onward" 4 1
+      step_ends
       read_metadata
       empty=$((held - filled))
       if [ "$went" = finished ]; then

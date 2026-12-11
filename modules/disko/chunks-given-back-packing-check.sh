@@ -1,0 +1,219 @@
+# shellcheck shell=bash # The check runs it with bash.
+# Runs chunks-given-back.sh, the script named first, among the stand-ins
+# of the file named second (chunks-given-back-stand-ins.sh), as
+# chunks-given-back-check.sh does, for what its unit may name of
+# packing and what a night of packing says it cost: the empty room
+# that begins packing and the room it packs down to, each a
+# percentage and GiB, with the script's own where neither is named;
+# the pairs and the words it refuses, saying the numbers it read and
+# a command to try that names the mount so a shell reads it back
+# whole; and, as packing ends, what the chunks take less or more and
+# what the device under the mount was written as its steps ran, a
+# wait between them left out, each reading said for itself where the
+# other can't be had.
+set -euo pipefail
+
+# The stand-ins are handed in by their store path; shellcheck reads
+# them from here.
+# shellcheck source=SCRIPTDIR/chunks-given-back-stand-ins.sh
+source "$2" "$1"
+
+# Runs the script on MOUNT with packing misnamed, for what it says to
+# try: a refusal reads nothing of the mount.
+tries() {
+  local status=0 but_mount=$((${#as_given[@]} - 1))
+  disk 950 50
+  CHUNKS_GIVEN_BACK_PACKED_OVER=half "${as_given[@]:0:but_mount}" "$1" \
+    >"$work/out" 2>"$work/err" || status=$?
+  echo "$status" >"$work/status"
+}
+
+# A unit may name the empty room packing begins over and the room it
+# packs down to, each a percentage of the metadata and GiB at the
+# least, and a unit that names neither packs as the cases above do.
+disk 950 50 "m10 20"
+metadata 48 22
+CHUNKS_GIVEN_BACK_PACKED_OVER="150 8" give
+expect "" 0 "metadata chunks holding empty under the percentage their unit names are left alone"
+
+disk 950 50 "m10 20"
+metadata 48 22
+CHUNKS_GIVEN_BACK_PACKED_OVER="50 26" give
+expect "" 0 "metadata chunks holding empty the GiB their unit names are left alone"
+
+disk 950 50 "m10 6" "m25 20"
+metadata 33 22
+CHUNKS_GIVEN_BACK_PACKED_OVER="40 6" give
+expect "m10 " 0 "metadata chunks holding empty over what their unit names are packed"
+
+disk 950 50 "m10 6" "m25 14" "m40 4" "m55 20"
+metadata 48 22
+CHUNKS_GIVEN_BACK_PACKED_TO="40 3" give
+expect "m10 m25 " 0 "packing stops at the percentage its unit names, over its GiB"
+
+disk 950 50 "m10 6" "m25 14" "m40 4"
+metadata 48 22
+CHUNKS_GIVEN_BACK_PACKED_TO="0 6" give
+expect "m10 m25 " 0 "packing stops at the GiB its unit names, with no percentage"
+
+# Packing that would stop at no less than it begins over, on a disk
+# of any size, and numbers that aren't two whole ones, are refused
+# before anything is read or balanced.
+for named in "50 8|50 4" "50 8|25 8" "25 4|50 8" "50 8|60 4" "50 8|25 9"; do
+  disk 950 50 "m10 20"
+  metadata 48 22
+  CHUNKS_GIVEN_BACK_PACKED_OVER=${named%|*} CHUNKS_GIVEN_BACK_PACKED_TO=${named#*|} give
+  expect "" 64 "packing over '${named%|*}' down to '${named#*|}' is refused"
+  expect_said "packs down to less than it packs over, in both numbers" \
+    "packing over '${named%|*}' down to '${named#*|}' says why it is refused"
+done
+for named in "half 8" "50" "50 8 2" "-50 8" "50 8.5" "50000 8" "50 1000000" "050 8" "50 08" \
+  " " ""; do
+  disk 950 50 "m10 20"
+  metadata 48 22
+  CHUNKS_GIVEN_BACK_PACKED_OVER=$named give
+  expect "" 64 "packing over '$named' is refused"
+  expect_said "packs by a percentage and GiB, two whole numbers each" \
+    "packing over '$named' says what it is named by"
+  CHUNKS_GIVEN_BACK_PACKED_TO=$named give
+  expect "" 64 "packing down to '$named' is refused"
+  expect_said "packs by a percentage and GiB, two whole numbers each" \
+    "packing down to '$named' says what it is named by"
+done
+CHUNKS_GIVEN_BACK_PACKED_OVER="half 8" CLOCK=09:00:00 give
+expect "" 64 "packing misnamed is refused by day too, where a unit's fault is seen at once"
+expect_said 'OVER="50 8" CHUNKS_GIVEN_BACK_PACKED_TO="25 4" chunks-given-back /' \
+  "packing misnamed says a command to try, with both as they are unnamed"
+
+# One number named alone is refused beside the other's as it stands
+# unnamed, so the refusal says all four as it read them.
+CHUNKS_GIVEN_BACK_PACKED_OVER="20 8" give
+expect "" 64 "packing over a percentage under what it packs down to unnamed is refused"
+expect_said "it was named over 20% and 8 GiB, down to 25% and 4 GiB" \
+  "packing refused says the numbers it read, the unnamed ones too"
+
+# The command to try names the mount as it was given where that is
+# plain, in single quotes where it isn't, so that pasted it reads back
+# whole and runs nothing, and not at all where a line can't hold it.
+tries "/mnt/a b"
+expect "" 64 "packing misnamed on a mount with a blank in its name is refused"
+expect_said "chunks-given-back '/mnt/a b'" "a mount with a blank is tried in single quotes"
+tries "/mnt/\$(id)'s"
+expect_said "chunks-given-back '/mnt/\$(id)'\\''s'" \
+  "a mount with a quote and a substitution is tried with neither read by a shell"
+tries $'/mnt/a\n  try  b'
+expect "" 64 "packing misnamed on a mount with a line break in its name is refused"
+expect_unsaid "try" "a mount with a line break is given no line to try"
+tries "/mnt/a  b"
+expect_unsaid "try" "a mount with a run of blanks is given no line to try"
+tries $'/mnt/caf\303\251'
+expect_unsaid "try" "a mount with a byte past the plain ones is given no line to try"
+
+# A night that packs says what the device the disk is mounted from
+# was written during its steps, a GiB and 100 MiB a step here, beside
+# what the chunks take less, and a night that packs nothing says
+# neither. The device was written 3 GiB and 300 MiB before the night,
+# which is none of it.
+disk 950 50 "m10 6" "m25 15" "m40 5"
+metadata 48 22
+give
+expect "m10 m25 " 0 "a night that packs and says its cost packs as any other"
+expect_said "packing left metadata chunks taking 21.0 GiB less a copy, and the device" \
+  "a night that packs says what the chunks take less"
+expect_said "under / was written 2.1 GiB during its steps, by the packing and by whatever" \
+  "a night that packs says what the chunks take less and what its device was written"
+
+disk 950 50 "m10 1"
+metadata 48 22
+give
+expect_said "taking 1.0 GiB less a copy, and the device under / was written 5.4 GiB" \
+  "a night that packs as far as it goes says what all five steps cost"
+
+disk 950 50 "m10 fails" "m25 fails" "m40 fails" "m55 fails" "m70 fails"
+metadata 48 22
+give
+expect_said "taking 0.0 GiB less a copy, and the device under / was written 5.4 GiB" \
+  "a night whose every step fails says what they cost all the same"
+
+disk 950 50
+metadata 33 22
+give
+expect_unsaid "was written" "a night that packs nothing says nothing of what was written"
+
+disk 950 0 "0 50" "m10 20"
+metadata 48 22
+give
+expect_unsaid "was written" "a night that balances data alone says nothing of what was written"
+
+# Packing that ran no step cost nothing and says nothing: one that
+# gives way to data chunks before its first, and one someone stays
+# through until 06:00, whatever they wrote as it waited.
+disk 950 50 "m10 21" "0 50"
+metadata 48 22
+someone 1
+: >"$work/takes"
+give
+expect "0 " 0 "packing that gives way to data chunks balances them"
+expect_unsaid "was written" "packing that gave way before its first step says no cost"
+
+disk 950 50 "m10 21"
+metadata 48 22
+someone 100000
+CLOCK=05:59:00 give
+expect "" 0 "packing someone stays through until 06:00 runs no step"
+expect_unsaid "was written" "packing that waited the night out says no cost"
+expect_unsaid "a copy" "packing that waited the night out says nothing of what chunks take"
+
+# A wait for someone between two steps is none of the cost: the step
+# ended as they came and the one run once they went are, and the
+# 3 GiB a half minute they wrote meanwhile isn't.
+disk 950 50 "m10 21"
+metadata 48 22
+hold 2
+give
+expect "m10 m10 " 0 "a metadata step ended for someone is run again once they have gone"
+expect_said_once "taking 21.0 GiB less a copy, and the device under / was written 2.1 GiB" \
+  "packing that waited between two steps says what the steps cost, and not the wait"
+
+# Each reading is said for itself. Chunks that take more after
+# packing are said as more, beside the writes that were read, and
+# chunks whose size can't be read after a step are said so.
+disk 950 50 "m10 -1"
+metadata 48 22
+give
+expect_said "taking 1.0 GiB more a copy, and the device under / was written 5.4 GiB" \
+  "packing that left the chunks taking more says so, and what it was written"
+expect_unsaid "couldn't be read" "packing that left the chunks taking more read both"
+
+disk 950 50 "m10 6"
+metadata 48 22
+: >"$work/step-garbles"
+give
+expect "m10 " 65 "a night that can't read the chunks after a step fails"
+expect_said "what packing left metadata chunks taking couldn't be read, and the device" \
+  "a night that can't read the chunks after a step says so of the chunks"
+expect_said "under / was written 1.0 GiB during its steps" \
+  "a night that can't read the chunks after a step says the writes it read"
+
+# A device whose sectors can't be read, named by no line, no device
+# at all, gone as a step ran or come again as one did, is said so with
+# what the chunks take less, and the night packs the same.
+for lost in stat-gone stat-garbled unnamed deviceless went came-again; do
+  disk 950 50 "m10 6" "m25 15"
+  metadata 48 22
+  case "$lost" in
+  stat-gone) rm "$work/blocks/dm-3/stat" ;;
+  stat-garbled) echo "9 0 72 3 5 0 many 7" >"$work/blocks/dm-3/stat" ;;
+  unnamed) echo "33 29 8:2 / /home rw - ext4 /dev/sda2 rw" >"$work/mounts" ;;
+  deviceless) echo "29 21 0:27 / / rw - tmpfs none rw" >"$work/mounts" ;;
+  went) : >"$work/goes-unread" ;;
+  *) : >"$work/came-again" ;;
+  esac
+  give
+  expect "m10 m25 " 0 "a night whose device's sectors are lost ($lost) packs the same"
+  expect_said "taking 21.0 GiB less a copy, and what the device under / was written during" \
+    "a night whose device's sectors are lost ($lost) says what the chunks take less"
+  expect_said "its steps couldn't be read from" \
+    "a night whose device's sectors are lost ($lost) says so"
+  expect_unsaid "GiB during" "a night whose device's sectors are lost ($lost) gives no figure"
+done

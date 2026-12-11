@@ -1,10 +1,14 @@
 # shellcheck shell=bash # The check that reads it runs under bash.
-# What chunks-given-back-check.sh and chunks-given-back-floor-check.sh
+# What chunks-given-back-check.sh, chunks-given-back-floor-check.sh
+# and chunks-given-back-packing-check.sh
 # run chunks-given-back.sh, the script named first, among: stand-ins
 # for btrfs, date, timeout and sleep, each
-# answering only the calls the script may make, and the accounts'
+# answering only the calls the script may make, the accounts'
 # runtime folders in a folder of its own, where a mark says someone is
-# at the machine. btrfs's usage says the disk's size, the bytes in no
+# at the machine, and a mount table and a folder of block devices,
+# where the device the disk is mounted from counts the sectors written
+# to it: a step adds to them, and so does a wait for someone. btrfs's
+# usage says the disk's size, the bytes in no
 # chunk and what the metadata chunks take and hold, kept in files, and
 # each balance step adds what a file of steps gives that step, to the
 # bytes in no chunk for a data step and off the metadata chunks for a
@@ -106,15 +110,19 @@ if [[ \$filter == -musage=* ]]; then
 fi
 echo "\$step" >>"$work/steps"
 # A step is written to the device the disk is mounted from, a data
-# step as a metadata one: a GiB each, in the sectors the kernel's file
-# counts seventh, where the case's device has one. A device that came
-# again as the step ran counts from nothing.
+# step as a metadata one: a GiB and 100 MiB each, in the sectors the
+# kernel's file counts seventh, where the case's device has one. A
+# device that came again as the step ran counts from nothing, and one
+# that went as it ran has no count.
 written="$work/blocks/dm-3/stat"
 if [ -s "\$written" ]; then
-  awk '{ \$7 += 2097152; print }' "\$written" >"\$written.new"
+  awk '{ \$7 += 2301952; print }' "\$written" >"\$written.new"
   mv "\$written.new" "\$written"
   if [ -e "$work/came-again" ]; then
     echo "1 0 8 0 1 0 8 0 0 0 0" >"\$written"
+  fi
+  if [ -e "$work/goes-unread" ]; then
+    rm "\$written"
   fi
 fi
 if [ -e "$work/step-garbles" ]; then
@@ -308,6 +316,12 @@ case "\$*" in
   ;;
 30)
   on 30
+  # Whoever the script waits for writes as it waits: 3 GiB a half
+  # minute to the device the disk is mounted from.
+  if [ -s "$work/blocks/dm-3/stat" ]; then
+    awk '{ \$7 += 6291456; print }' "$work/blocks/dm-3/stat" >"$work/blocks/dm-3/stat.new"
+    mv "$work/blocks/dm-3/stat.new" "$work/blocks/dm-3/stat"
+  fi
   if [ -s "$work/takes" ]; then
     cp "$work/takes" "$work/free"
   elif [ -e "$work/takes" ]; then
@@ -424,7 +438,7 @@ disk() {
   rm -f "$work/garbled" "$work/no-metadata" "$work/hold" "$work/outlived"
   rm -f "$work/real-timeout" "$work/begun" "$work/takes" "$work/goes"
   rm -f "$work/overrun" "$work/misplaced" "$work/garbles" "$work/took"
-  rm -f "$work/step-garbles" "$work/frees" "$work/came-again"
+  rm -f "$work/step-garbles" "$work/frees" "$work/came-again" "$work/goes-unread"
   rm -rf "$work/run" "$work/kept" "$work/tmp"
   mkdir -p "$work/run/1000" "$work/kept" "$work/tmp"
   echo 0 >"$work/stays"
@@ -484,13 +498,13 @@ hold() {
 # one, by a link to it, on the last of the lines for its mount point:
 # an earlier one names what it was mounted over, and another mount
 # point's another device, whose sectors written never move. The
-# volume's have been written 2 MiB as the night starts.
+# volume's have been written 3 GiB and 300 MiB as the night starts.
 device() {
   rm -rf "$work/devices" "$work/blocks"
   mkdir -p "$work/devices/mapper" "$work/blocks/dm-3" "$work/blocks/sda1" "$work/blocks/sda2"
   : >"$work/devices/dm-3"
   ln -s ../dm-3 "$work/devices/mapper/root"
-  echo "9 0 72 3 5 0 4096 7 0 3 10" >"$work/blocks/dm-3/stat"
+  echo "9 0 72 3 5 0 6905856 7 0 3 10" >"$work/blocks/dm-3/stat"
   echo "9 0 72 3 5 0 8192 7 0 3 10" >"$work/blocks/sda1/stat"
   echo "9 0 72 3 5 0 8192 7 0 3 10" >"$work/blocks/sda2/stat"
   printf '%s\n' \

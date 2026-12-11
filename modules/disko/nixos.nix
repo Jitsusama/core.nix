@@ -172,9 +172,12 @@ in
     };
     metadataPacked =
       let
-        room = percent: gib: when: {
+        # What a night packs down to may be nothing in one number,
+        # which leaves the other alone to say it; what it packs over
+        # is at least 1 in both, being more than that in both.
+        room = least: percent: gib: when: {
           percent = lib.mkOption {
-            type = lib.types.ints.between 0 9999;
+            type = lib.types.ints.between least 9999;
             default = percent;
             description = ''
               The percentage of the metadata in the root's metadata chunks
@@ -182,7 +185,7 @@ in
             '';
           };
           gib = lib.mkOption {
-            type = lib.types.ints.between 0 999999;
+            type = lib.types.ints.between least 999999;
             default = gib;
             description = ''
               The GiB that ${when}, where it is more than the percentage
@@ -192,8 +195,8 @@ in
         };
       in
       {
-        over = room 50 8 "the chunks must hold empty, a copy, before a night packs them";
-        to = room 25 4 "a night that packs the chunks packs them down to, a copy";
+        over = room 1 50 8 "the chunks must hold empty, a copy, before a night packs them";
+        to = room 0 25 4 "a night that packs the chunks packs them down to, a copy";
       };
     shared = lib.mkOption {
       type = lib.types.bool;
@@ -337,7 +340,9 @@ in
       message =
         "jitsusama.disk.metadataPacked.to must be less than metadataPacked.over in both its"
         + " percentage and its GiB, or a night would pack metadata chunks down to no less"
-        + " than it begins over.";
+        + " than it begins over. It is ${toString packed.to.percent}% and"
+        + " ${toString packed.to.gib} GiB, beside ${toString packed.over.percent}% and"
+        + " ${toString packed.over.gib} GiB.";
     }
   ];
   config.systemd.timers.chunks-given-back = {

@@ -9,7 +9,9 @@
 # but room, or it can't read the usage. With enough in no chunk it packs
 # metadata chunks holding empty more than half of what's in them and more
 # than 8 GiB, until a quarter of it, 4 GiB at least, is empty or the
-# chunks left are 70% full, ending and failing as the data steps do.
+# chunks left are 70% full, ending and failing as the data steps do;
+# what a unit may name in their place, and what a night of packing
+# says it cost, are chunks-given-back-packing-check.sh's.
 # It starts no step while someone is at the machine, asking each half
 # minute until they go or 06:00 comes; and a step under way as someone
 # comes is ended and run again once they have gone. One case runs its
@@ -364,133 +366,6 @@ touch "$work/no-metadata"
 give
 expect "" 65 "usage that says nothing of metadata chunks packs nothing and fails"
 expect_said "gave no metadata chunks' size" "usage with no metadata line says so"
-
-# A unit may name the empty room packing begins over and the room it
-# packs down to, each a percentage of the metadata and GiB at the
-# least, and a unit that names neither packs as the cases above do.
-disk 950 50 "m10 20"
-metadata 48 22
-CHUNKS_GIVEN_BACK_PACKED_OVER="150 8" give
-expect "" 0 "metadata chunks holding empty under the percentage their unit names are left alone"
-
-disk 950 50 "m10 20"
-metadata 48 22
-CHUNKS_GIVEN_BACK_PACKED_OVER="50 26" give
-expect "" 0 "metadata chunks holding empty the GiB their unit names are left alone"
-
-disk 950 50 "m10 6" "m25 20"
-metadata 33 22
-CHUNKS_GIVEN_BACK_PACKED_OVER="40 6" give
-expect "m10 " 0 "metadata chunks holding empty over what their unit names are packed"
-
-disk 950 50 "m10 6" "m25 14" "m40 4" "m55 20"
-metadata 48 22
-CHUNKS_GIVEN_BACK_PACKED_TO="40 3" give
-expect "m10 m25 " 0 "packing stops at the percentage its unit names, over its GiB"
-
-disk 950 50 "m10 6" "m25 14" "m40 4"
-metadata 48 22
-CHUNKS_GIVEN_BACK_PACKED_TO="0 6" give
-expect "m10 m25 " 0 "packing stops at the GiB its unit names, with no percentage"
-
-# Packing that would stop at no less than it begins over, on a disk
-# of any size, and numbers that aren't two whole ones, are refused
-# before anything is read or balanced.
-for named in "50 8|50 4" "50 8|25 8" "25 4|50 8" "50 8|60 4"; do
-  disk 950 50 "m10 20"
-  metadata 48 22
-  CHUNKS_GIVEN_BACK_PACKED_OVER=${named%|*} CHUNKS_GIVEN_BACK_PACKED_TO=${named#*|} give
-  expect "" 64 "packing over '${named%|*}' down to '${named#*|}' is refused"
-  expect_said "packs down to less than it packs over, in both numbers" \
-    "packing over '${named%|*}' down to '${named#*|}' says why it is refused"
-done
-for named in "half 8" "50" "50 8 2" "-50 8" "50 8.5" "50000 8" "50 1000000" "050 8" " "; do
-  disk 950 50 "m10 20"
-  metadata 48 22
-  CHUNKS_GIVEN_BACK_PACKED_OVER=$named give
-  expect "" 64 "packing over '$named' is refused"
-  expect_said "packs by a percentage and GiB, two whole numbers each" \
-    "packing over '$named' says what it is named by"
-  CHUNKS_GIVEN_BACK_PACKED_TO=$named give
-  expect "" 64 "packing down to '$named' is refused"
-  expect_said "packs by a percentage and GiB, two whole numbers each" \
-    "packing down to '$named' says what it is named by"
-done
-CHUNKS_GIVEN_BACK_PACKED_OVER="half 8" CLOCK=09:00:00 give
-expect "" 64 "packing misnamed is refused by day too, where a unit's fault is seen at once"
-expect_said 'OVER="50 8" CHUNKS_GIVEN_BACK_PACKED_TO="25 4" chunks-given-back /' \
-  "packing misnamed says a command to try, with both as they are unnamed"
-
-# A night that packs says what the device the disk is mounted from
-# was written meanwhile, a GiB a step here, beside what the chunks
-# take less, and a night that packs nothing says neither.
-disk 950 50 "m10 6" "m25 15" "m40 5"
-metadata 48 22
-give
-expect "m10 m25 " 0 "a night that packs and says its cost packs as any other"
-expect_said "packing left metadata chunks taking 21.0 GiB less a copy, and the device" \
-  "a night that packs says what the chunks take less"
-expect_said "under / was written 2.0 GiB meanwhile, by the packing and by whatever else wrote" \
-  "a night that packs says what the chunks take less and what its device was written"
-
-disk 950 50 "m10 1"
-metadata 48 22
-give
-expect_said "taking 1.0 GiB less a copy, and the device under / was written 5.0 GiB" \
-  "a night that packs as far as it goes says what all five steps cost"
-
-disk 950 50 "m10 fails" "m25 fails" "m40 fails" "m55 fails" "m70 fails"
-metadata 48 22
-give
-expect_said "taking 0.0 GiB less a copy, and the device under / was written 5.0 GiB" \
-  "a night whose every step fails says what they cost all the same"
-
-disk 950 50
-metadata 33 22
-give
-expect_unsaid "was written" "a night that packs nothing says nothing of what was written"
-
-disk 950 0 "0 50" "m10 20"
-metadata 48 22
-give
-expect_unsaid "was written" "a night that balances data alone says nothing of what was written"
-
-# Packing that gives way to data chunks says its cost as it does,
-# once, and not what the data steps wrote after.
-disk 950 50 "m10 21" "0 50"
-metadata 48 22
-someone 1
-: >"$work/takes"
-give
-expect "0 " 0 "packing that gives way to data chunks balances them"
-expect_said "taking 0.0 GiB less a copy, and the device under / was written 0.0 GiB" \
-  "packing that gives way to data chunks says what it cost by then"
-said=$(grep -cF "was written" "$work/out") || true
-if [ "$said" != 1 ]; then
-  echo "packing that gave way to data chunks said its cost $said times, not once"
-  cat "$work/out" "$work/err"
-  exit 1
-fi
-
-# A device whose sectors can't be read, named by no line, no device
-# at all or come again as the night packed, is said so, and the night
-# packs the same.
-for lost in stat-gone stat-garbled unnamed deviceless came-again; do
-  disk 950 50 "m10 6" "m25 15"
-  metadata 48 22
-  case "$lost" in
-  stat-gone) rm "$work/blocks/dm-3/stat" ;;
-  stat-garbled) echo "9 0 72 3 5 0 many 7" >"$work/blocks/dm-3/stat" ;;
-  unnamed) echo "33 29 8:2 / /home rw - ext4 /dev/sda2 rw" >"$work/mounts" ;;
-  deviceless) echo "29 21 0:27 / / rw - tmpfs none rw" >"$work/mounts" ;;
-  *) : >"$work/came-again" ;;
-  esac
-  give
-  expect "m10 m25 " 0 "a night whose device's sectors are lost ($lost) packs the same"
-  expect_said "was written while metadata chunks were packed couldn't be read from" \
-    "a night whose device's sectors are lost ($lost) says so"
-  expect_unsaid "GiB meanwhile" "a night whose device's sectors are lost ($lost) gives no figure"
-done
 
 # Nothing is balanced while someone is at the machine, with a fifth of
 # the room wanted in no chunk at the least, and a step under way as they

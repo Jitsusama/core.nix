@@ -54,13 +54,18 @@
   # it otherwise would, says the room and the fifth, and keeps them in
   # the folder its unit names with when it ended, which a night that ends with
   # the fifth or more removes and a start that read no room leaves.
+  # Packing begins over and stops at what its unit names, where it
+  # names them, pairs that would pack for nothing refused; and a night
+  # that ran a step of it says what the chunks take less and what the
+  # device under the mount was written as its steps ran.
   # The chunks a step moved are read from btrfs's own sentence,
   # which the stand-in only repeats: the btrfs a machine is given must
   # hold it still, where there is one.
   chunks-are-given-back-only-while-short =
     pkgs.runCommandLocal "chunks-are-given-back-only-while-short" { }
       ''
-        for check in ${./chunks-given-back-check.sh} ${./chunks-given-back-floor-check.sh}; do
+        for check in ${./chunks-given-back-check.sh} ${./chunks-given-back-floor-check.sh} \
+          ${./chunks-given-back-packing-check.sh}; do
           PATH=${pkgs.gawk}/bin:$PATH ${pkgs.bash}/bin/bash \
             "$check" ${./chunks-given-back.sh} ${./chunks-given-back-stand-ins.sh}
         done
@@ -126,7 +131,8 @@
   # much empty room in metadata chunks begins a night's packing and how
   # much the packing leaves, the script's own where the machine says
   # neither, and a machine that would pack down to no less than it
-  # begins over, in either number, is refused as it is evaluated.
+  # begins over, in either number, is refused as it is evaluated, with
+  # its numbers said; one that would pack over nothing is no setting.
   chunks-are-given-back-each-night =
     let
       packing =
@@ -157,6 +163,19 @@
         lib.any (
           check: !check.assertion && lib.hasPrefix "jitsusama.disk.metadataPacked.to" check.message
         ) (packing { inherit over to; }).config.assertions;
+      # The refusal ends with the numbers it weighed, so whoever reads
+      # it sees which of the two the machine's own number fell beside.
+      weighed = " It is 25% and 4 GiB, beside 20% and 8 GiB.";
+      refusedByNumbers =
+        lib.any (check: !check.assertion && lib.hasSuffix weighed check.message)
+          (packing { over.percent = 20; }).config.assertions;
+      # A night can't pack over nothing: the setting's own type turns
+      # it away as the unit's environment is read, before any comparing.
+      packsOverNothing =
+        (builtins.tryEval
+          (packing { over.percent = 0; })
+          .config.systemd.services.chunks-given-back.environment.CHUNKS_GIVEN_BACK_PACKED_OVER
+        ).success;
       unit = machine.config.systemd.services.chunks-given-back;
       service = unit.serviceConfig;
       timer = machine.config.systemd.timers.chunks-given-back;
@@ -226,7 +245,8 @@
         + " or the word of a night that ended short has no folder named, a state folder systemd"
         + " must make before the night runs, or no priority; or the room that begins and"
         + " ends its packing isn't the script's own, a machine's own doesn't reach it, or one"
-        + " that packs down to no less than it begins over isn't refused."
+        + " that packs down to no less than it begins over isn't refused with its numbers said,"
+        + " or one that packs over nothing is taken."
       )
       (
         lib.hasSuffix "/bin/chunks-given-back /" service.ExecStart
@@ -242,7 +262,6 @@
         && (unit.environment.CHUNKS_GIVEN_BACK_STATE or "") == "/var/lib/chunks-given-back"
         && (unit.environment.CHUNKS_GIVEN_BACK_PACKED_OVER or "") == "50 8"
         && (unit.environment.CHUNKS_GIVEN_BACK_PACKED_TO or "") == "25 4"
-        && lib.all (check: check.assertion) machine.config.assertions
         && (namedAs.CHUNKS_GIVEN_BACK_PACKED_OVER or "") == "100 16"
         && (namedAs.CHUNKS_GIVEN_BACK_PACKED_TO or "") == "25 6"
         && !refusedAs { } { }
@@ -250,6 +269,8 @@
         && refusedAs { } { gib = 8; }
         && refusedAs { percent = 20; } { }
         && refusedAs { gib = 3; } { }
+        && refusedByNumbers
+        && !packsOverNothing
         && !(service ? StateDirectory)
         && !(service ? SyslogLevelPrefix)
         && !(service ? StandardError)
