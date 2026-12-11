@@ -153,24 +153,14 @@ let
   # mycelium as every hand on that area's machine calls it by name, ahead
   # of the realm's own on the account's path: the realm's own, but an ask
   # to start the session ~/slow-start names first stops this machine's
-  # node, as a node slow to answer one start is, so that ask and every
-  # listing after it go unanswered until the test lets the node go on.
+  # node, as a node slow to answer one start is
+  # (tests/desktop/stand-ins/mycelium-slow-to-start.sh).
   realmsOwn = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
   slowToStart = pkgs.lib.hiPrio (
-    pkgs.writeShellApplication {
-      name = "mycelium";
-      text = ''
-        slow="$HOME/slow-start"
-        if [ -s "$slow" ]; then
-          named=$(cat "$slow")
-          case " $* " in
-          *" start "*" --session $named "*) systemctl --user kill --signal=STOP mycelium ;;
-          *) ;;
-          esac
-        fi
-        exec ${pkgs.lib.getExe realmsOwn} "$@"
-      '';
-    }
+    pkgs.writeShellScriptBin "mycelium" ''
+      exec ${pkgs.lib.getExe pkgs.bash} ${./stand-ins/mycelium-slow-to-start.sh} \
+        ${pkgs.lib.getExe realmsOwn} "$@"
+    ''
   );
   # The areas whose launcher has WARP, as a machine whose system installs
   # warp-cli does: where its looks are shot, and where a terminal is shown
