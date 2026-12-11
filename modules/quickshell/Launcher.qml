@@ -8846,9 +8846,11 @@ Scope {
         card.Window.window?.update();
     }
     function afterFramesDue() {
-        const due = afterFramesDrawing.concat(afterFrames);
+        const due = afterFramesCarried.concat(afterFramesDrawing, afterFrames);
+        afterFramesCarried = [];
         afterFramesDrawing = [];
         afterFrames = [];
+        carriedSoon.stop();
         afterFramesRun(due);
     }
     // Each in turn, one that throws said and the rest run still
@@ -8856,6 +8858,44 @@ Scope {
     function afterFramesRun(due) {
         Thrown.runEach(due, said => console.warn(
             `launcher: what waited on a frame threw: ${said}`));
+    }
+    // What a swap's turn had no room for, each already told its own
+    // frame, and how many turns have run what waited on a frame. Those
+    // due at a swap run in the turn that hears it only while it has room
+    // (wakeBudget, half a frame; launcher/Thrown.js's runWithin): the
+    // rest run a turn each time, the loop let round in between, so a key
+    // or a tick is heard between them and not after them all. They keep
+    // their order, ahead of whatever the next swap brings. A test has
+    // each run in a turn of its own (wakeAlone), so it reads turns, never
+    // a time. The list is let go before any runs, so one that shuts the
+    // launcher, which runs all that wait (afterFramesDue), runs none of
+    // them twice; and those it left run at once then, as no frame is
+    // coming and one asked to wait after it would else run before them.
+    property var afterFramesCarried: []
+    property int afterFramesTurns: 0
+    function afterFramesWithin(due) {
+        afterFramesTurns += 1;
+        const waited = afterFramesCarried.concat(due);
+        afterFramesCarried = [];
+        const left = Thrown.runWithin(waited, wakeAlone ? 0 : wakeBudget, () => KeyTimes.now(),
+            said => console.warn(`launcher: what waited on a frame threw: ${said}`));
+        if (!open && !opening) {
+            afterFramesRun(left);
+            return;
+        }
+        afterFramesCarried = left;
+        if (left.length > 0)
+            carriedSoon.restart();
+    }
+    // On the loop's own clock, not QML's Timer, which ends only as a frame
+    // swaps (key-times/walltimer.h): niri sends no frame to a surface it
+    // needn't draw, so what was carried would wait for a key. With no
+    // interval it ends once the loop has turned, after the keys and the
+    // daemons' lines it had in hand.
+    WallTimer {
+        id: carriedSoon
+        interval: 0
+        onTriggered: root.afterFramesWithin([])
     }
 
     // When each of the last keys reached its frame, oldest first, for the
@@ -10638,6 +10678,26 @@ Scope {
                 root.wakeAlone = alone;
             else
                 console.info("launcher: wakeEachAlone refused, as this shell doesn't report");
+        }
+
+        // Have three wait on the launcher's next frame and report the turn
+        // each ran in, counted from this ask, for a check that what waits
+        // on a frame is held to its turn's room (afterFramesWithin); only
+        // a shell that reports takes it.
+        function frameWorkTried(): void {
+            if (!Options.reports) {
+                console.info("launcher: frameWorkTried refused, as this shell doesn't report");
+                return;
+            }
+            const from = root.afterFramesTurns;
+            const ran = [];
+            const noted = () => {
+                ran.push(root.afterFramesTurns - from);
+                if (ran.length === 3)
+                    Report.say(`three that waited on one frame ran in turns ${ran.join(" ")}`);
+            };
+            for (let nth = 0; nth < 3; nth += 1)
+                root.afterFrame(noted);
         }
 
         // When each of the last keys, typed or arrowed, was pressed, when
@@ -16744,7 +16804,7 @@ Scope {
                     said => console.warn(`launcher: timing a frame threw: ${said}`));
                 const due = root.afterFramesDrawing;
                 root.afterFramesDrawing = [];
-                root.afterFramesRun(due.map(then => () => then(heard)));
+                root.afterFramesWithin(due.map(then => () => then(heard)));
                 if (root.afterFrames.length > 0)
                     card.Window.window?.update();
             }

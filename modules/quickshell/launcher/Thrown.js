@@ -124,6 +124,26 @@ function runEach(due, said) {
     return threw;
 }
 
+// As runEach, but only for as long as the turn has room: the first of `due` always, and
+// each after it while what ran before took under `budget` ms by `clock`. Gives those not
+// run, in order, for a later turn. Everything that waited on one frame ran in the turn
+// that heard its swap, each a few milliseconds, and together they held the thread past a
+// tick: his opening of 22:53:51 on 2026-12-10 was usable 61 ms from its chord, after one
+// turn of 22 ms that woke sources, placed Now's time, showed home again and joined it.
+function runWithin(due, budget, clock, said) {
+    const began = clock();
+    let ran = 0;
+    while (ran < due.length && (ran === 0 || clock() - began < budget)) {
+        try {
+            due[ran]();
+        } catch (error) {
+            said(shown(error));
+        }
+        ran += 1;
+    }
+    return due.slice(ran);
+}
+
 // How Return over a selection ends once its rows that act at once have run (Launcher.qml's
 // ranOver), given whether one of them asked to keep the launcher, `stayed`, how many of them
 // `threw`, and how many rows Return takes somewhere, `opening`: the launcher is kept where

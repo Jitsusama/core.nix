@@ -1707,6 +1707,41 @@ QtObject {
         check(failures, "one thrown with no prototype is said by its type, the rest run still",
             [unsaid.join(), ran[ran.length - 1]].join(" / "),
             "Error: object thrown / after");
+        // What waited on a frame runs only while its turn has room: the
+        // first always, each after it while those before took under the
+        // budget, and those not run are given back in order for a later
+        // turn, one that throws said and holding none back. The clock is
+        // this case's own, moved by what each is said to take, so no time
+        // is judged. Everything due at one swap ran in the turn that heard
+        // it, and on 2026-12-10 one such turn of 22 ms held Joel's opening
+        // from his keys.
+        const within = (took, budget) => {
+            const order = [];
+            let now = 0;
+            const left = Thrown.runWithin(took.map((ms, nth) => () => {
+                order.push(nth);
+                now += ms;
+            }), budget, () => now, line => unsaid.push(line));
+            return `${order.join("")} ${left.length}`;
+        };
+        check(failures, "what waited on a frame runs while its turn has room, the first "
+            + "always, and those left are given back",
+            [within([3, 3, 3, 3], 8), within([9, 1], 8), within([1, 7, 1], 8),
+                within([1, 1], 0), within([], 8), within([4, 4, 4], 8)].join(),
+            "012 1,0 1,01 1,0 1, 0,01 1");
+        const later = [];
+        const carriedSaid = [];
+        let left = [() => later.push("a"), () => later.push("b"), () => {
+            throw new Error("c");
+        }, () => later.push("d")];
+        let turns = 0;
+        while (left.length > 0 && turns < 9) {
+            left = Thrown.runWithin(left, 0, () => 0, line => carriedSaid.push(line));
+            turns += 1;
+        }
+        check(failures, "those given back run a turn each in the order they waited, one that "
+            + "throws said once and holding none back",
+            [later.join(" "), turns, carriedSaid.length].join(), "a b d,4,1");
         // It gives how many threw, which Return over a selection keeps the
         // launcher by and counts its opened rows without: counted as
         // opened, a row that threw shut the launcher as the rows beside
@@ -1732,6 +1767,16 @@ QtObject {
             + " Words.field.visual ?? {})); Report.say(`${threw} of them threw`); }"];
         check(failures, "the launcher keeps itself by that rule and says its count where a row"
             + " of a selection threw", wired.filter(line => !view.includes(line)).join(" | "), "");
+        const carried = ["root.afterFramesWithin(due.map(then => () => then(heard)));",
+            "const waited = afterFramesCarried.concat(due); afterFramesCarried = [];"
+            + " const left = Thrown.runWithin(waited, wakeAlone ? 0 : wakeBudget,"
+            + " () => KeyTimes.now(),",
+            "if (!open && !opening) { afterFramesRun(left); return; } afterFramesCarried = left;"
+            + " if (left.length > 0) carriedSoon.restart();",
+            "const due = afterFramesCarried.concat(afterFramesDrawing, afterFrames);"];
+        check(failures, "the launcher runs what a swap brings within its turn's room, those "
+            + "carried first and none twice, and runs them all as it shuts",
+            carried.filter(line => !view.includes(line)).join(" | "), "");
     }
 
     // Every row waiting for the launcher to be gone runs together, so a row

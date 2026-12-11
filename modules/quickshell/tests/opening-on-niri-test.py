@@ -3018,8 +3018,14 @@ def test_a_kept_opening_wakes_its_sources_a_frame_apart(shell: Shell) -> None:
     wakes them all in one slice, which would leave no slice but the last to say so, so each
     source here charges its slice the whole budget (wakeEachAlone): a slice held to its budget
     wakes one, and one that isn't wakes more.
+
+    What waits on one frame is held to its turn's room the same way: everything due at a swap
+    ran in the turn that heard it, and one such turn of 22 ms held his opening of 22:53:51 on
+    2026-12-10 from his keys. Charged the whole budget each, three asked to wait on one frame
+    run in three turns, one after another, which the shell reports by their count, not a time.
     """
     woke: list[Json] = []
+    turns: list[int] = []
     shell.as_account(shell.ipc("wakeEachAlone", "true"))
     try:
         nth = opened_from_kept(shell)["nth"]
@@ -3029,6 +3035,18 @@ def test_a_kept_opening_wakes_its_sources_a_frame_apart(shell: Shell) -> None:
             return bool(woke) and "slices" in woke[0]
 
         shell.launcher_until(slept)
+
+        def apart(said: str) -> bool:
+            turns[:] = [int(turn) for turn in said.split()]
+            return True
+
+        since = shell.mark()
+        shell.as_account(shell.ipc("frameWorkTried"))
+        # A key, so a frame is drawn though nothing else moves: niri sends none to a surface
+        # it needn't draw.
+        shell.type_in("b")
+        shell.reported("three that waited on one frame ran in turns ", apart, since)
+        shell.close_launcher()
     finally:
         shell.as_account(shell.ipc("wakeEachAlone", "false"))
     # A refresh held for home's finding is a slice of its own, which wakes no source and has
@@ -3041,6 +3059,8 @@ def test_a_kept_opening_wakes_its_sources_a_frame_apart(shell: Shell) -> None:
     assert len(slices) > 1, f"the sources woke in one slice: {slices}"
     assert all(each["spent"] for each in slices[:-1]), f"a slice ended before its budget: {slices}"
     assert not slices[-1]["spent"], f"the last slice said it ended on its budget: {slices}"
+    # The shell reports once all three have run, so the report holds three.
+    assert turns == sorted(set(turns)), f"two that waited on a frame shared a turn: {turns}"
 
 
 def test_a_kept_opening_finds_home_again_in_a_slice_of_its_own(shell: Shell) -> None:
