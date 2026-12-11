@@ -1053,6 +1053,9 @@ areas sharing one would hide one from a reader:
   can't be listed is laid none; a hold with a line already keeps
   it, and the line laid keeps the stricter fence and the hold's
   own model.
+- `first_look.rs`: whether a boot's first look at the sessions the
+  boot before it ended is over, as the machine's own record says. A
+  mark of it kept beside the lines is read as no line.
 - `returning.rs`: what a session's row says of its return after a
   boot. One a line is kept of says it waits, the hold the boot ended
   and why, from the node's first judgement and before any look; one

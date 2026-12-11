@@ -32671,6 +32671,8 @@ mod tests {
     mod tree_again;
     // And what a session's row says of its return.
     mod returning;
+    // And when a boot's first look at them is over.
+    mod first_look;
     // And the holds it stood in before, said there once it is back.
     mod held_before;
     // And its row where no presence of it outlasted the boot.
