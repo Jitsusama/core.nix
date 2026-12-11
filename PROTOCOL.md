@@ -26622,8 +26622,10 @@ hold's id names a hold alone, so no cell was looked for`. Where
 nothing is held as a hold's id and this machine's node says of a
 session that it returns from that hold (`returning`, The Socket),
 the line goes on to name that session, by its address and as far
-as eighty letters of its title, with its control characters and
-backticks left out and `untitled` where it has none, and to say
+as eighty letters of its title, each run of white space within
+it said as one space and none at its ends, its other control
+characters and its backticks left out, and `untitled` where it
+has none, and to say
 how its return stands: begun again and held as another hold, with
 the words that join it, `mycelium attach <hold>`, and no `why`;
 or, each with the node's `why` after it where it says one, begun
@@ -26634,10 +26636,32 @@ hold the node says that isn't shaped as a hold's id is said as
 none. The node is asked its sessions once, its answer whole within
 four seconds, and only where it runs as this account; the join
 waits on no return, and a node that doesn't answer, or says no
-such return, leaves the line as it was. Once a session begun again
-stands in its new hold its row says no `returning`, so a join by
-the old hold's id says again only that nothing is held; one let go
-is said so for as long as its node runs. An
+such return, leaves the line as it was. Once the node's look has
+kept a session's new hold its row says no `returning` and names
+the old hold among those it stood in before (`held_before`, The
+Socket); between the hold's start and that look it says `asked`
+with its hold. One let go is said so for as long as its node runs.
+Where nothing is held as a word shaped as a hold's id and one row
+alone of that same answer names it, among the holds its session
+stood in before, the join goes on to the hold that row says as
+`held`, where that is shaped as a hold's id: it says first
+`mycelium: joining NEW in place of OLD: its session ADDRESS (TITLE)
+stood in OLD before and its node says it is held as NEW now`, the
+title said as above, and then joins NEW by what every join of a
+hold here comes to, the one judge of it, so an old id opens no
+road past it. What that judge refuses is said in its own words,
+and where they are that nothing is held as NEW either, `; it was
+asked for in place of OLD: ...` follows them with the same words.
+A row names a hold by saying it stood in it before or by returning
+from it; where two rows or more name the one typed, and one of
+them as stood in before, none is chosen and the line says `N
+sessions' rows here say they stood in it, so none is joined in its
+place`. A row held as what is no hold's id leads nowhere, and
+what the node says of a return is said as before. Nothing is
+joined so over a link. KNOWN WRONG: a row says what the node read
+of the files it keeps beside its lines, so an old id leads where a
+file laid ahead by a writer of that folder says, until the node
+holds those files to be its own. An
 address that is another cell's but for its case joins neither,
 whichever was typed: `<name> could be A or B`. A name
 that picks no session to join runs nothing and exits 1, saying why: that

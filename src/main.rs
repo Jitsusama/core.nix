@@ -10014,8 +10014,9 @@ fn ended_for(dir: &Path, id: &str, joining: Joining) -> io::Error {
 /// Joins what `asked` names from this terminal, as `account`: the
 /// session held in
 /// `held` by that id, as ever, one that ended there saying how, and
-/// what this machine's node says of the session a boot ended in it
-/// ([`with_its_return`]); or,
+/// then the hold this machine's node says its session stands in
+/// since, or what it says of that session's return
+/// ([`in_its_place`]); or,
 /// where no hold there has or had that id, the one session `asked`
 /// names as `cells` finds a cell ([`cell_found`]), on whichever
 /// machine holds it, once it has said which session that is and what
@@ -10051,17 +10052,17 @@ fn attach_named(
     if its_own {
         return attach(held, asked, Joining::Here)
             .map(|()| ExitCode::SUCCESS)
-            .map_err(|error| with_its_return(error, socket, asked, account));
+            .or_else(|error| in_its_place(error, (socket, account), (realm, held), asked));
     }
     if shaped_as_a_holds_id(asked) {
         return attach(held, asked, Joining::Here)
             .map(|()| ExitCode::SUCCESS)
-            .map_err(|error| {
+            .or_else(|error| {
                 let unheld = not_found(format!(
                     "{error}; a word shaped as a hold's id names a hold alone, so no cell was \
                      looked for"
                 ));
-                with_its_return(unheld, socket, asked, account)
+                in_its_place(unheld, (socket, account), (realm, held), asked)
             });
     }
     let unheld = format!("nothing is held as {asked}; `mycelium holds` lists what is");
@@ -10078,24 +10079,43 @@ fn attach_named(
     )
 }
 
-/// `unheld`, that nothing is held as `was`, with what this machine's
-/// node says of bringing back the session a boot ended in that hold
-/// ([`mycelium::record::Returning`]), where it says anything: that
-/// the session comes back, and the hold that joins it once one
-/// resumes it. Nothing waits on that return here: the node at
-/// `socket` is asked its sessions once, whole within
-/// [`SWARM_WITHIN`], and only one that runs as `account`
-/// ([`runs_as`]). One that doesn't answer, answers something else or
-/// says no such return leaves `unheld` as it was, as does any
+/// What a join of `was` comes to once it failed as `unheld`, that
+/// nothing is held as it, by what this machine's node says of the
+/// session that stood in that hold. The node at `socket` is asked
+/// its sessions once, whole within [`SWARM_WITHIN`], and only one
+/// that runs as `account` ([`runs_as`]); nothing waits on anything
+/// here. One that doesn't answer, answers something else or says
+/// nothing of the hold leaves `unheld` as it was, as does any
 /// failing that isn't that nothing is held.
+///
+/// Where one row alone names the hold ([`stands_since`]) the hold
+/// that row says its session is held as now is joined in its place,
+/// in `held` of `realm`, by [`join`]: said first, and then joined by
+/// the one function every join of a hold here comes to ([`attach`]),
+/// so the old id opens no road past the judge a join by the new one
+/// meets. That judge's refusal is said in its own words, and where
+/// they are that nothing is held as the new hold either, what led
+/// there is said after them. Where two rows or more name it none is
+/// chosen, and that is said. Where none does, what the node says of
+/// bringing back the session a boot ended in that hold
+/// ([`mycelium::record::Returning`]) is said after `unheld`: that
+/// the session comes back, and the hold that joins it once one
+/// resumes it.
 ///
 /// Joel, 10 December 2026, of the windows his machine's restart had
 /// ended: «i could not load the buffers with them at all, i got an
 /// error». The error said how the hold ended and nothing of the
-/// session the node was by then bringing back in another.
-fn with_its_return(unheld: io::Error, socket: &Path, was: &str, account: u32) -> io::Error {
+/// session the node was by then bringing back in another; and once
+/// it was back, a window that kept the old hold's id was led
+/// nowhere by it.
+fn in_its_place(
+    unheld: io::Error,
+    (socket, account): (&Path, u32),
+    (realm, held): (&str, &Path),
+    was: &str,
+) -> io::Result<ExitCode> {
     if unheld.kind() != io::ErrorKind::NotFound || !hold::is_an_id(was) {
-        return unheld;
+        return Err(unheld);
     }
     let asked = Client::connect_whole_within(socket, SWARM_WITHIN, SESSIONS_AT_MOST).and_then(
         |mut node| {
@@ -10104,19 +10124,107 @@ fn with_its_return(unheld: io::Error, socket: &Path, was: &str, account: u32) ->
         },
     );
     let Ok(Ok(Response::Sessions(sessions))) = asked else {
-        return unheld;
+        return Err(unheld);
     };
-    match returns_said(&sessions, was) {
-        Some(returns) => not_found(format!("{unheld}; {returns}")),
-        None => unheld,
+    match stands_since(&sessions, was) {
+        Since::In(session, now) => {
+            let led = format!(
+                "in place of {was}: {} stood in {was} before and its node says it is held as \
+                 {now} now",
+                who_said(session)
+            );
+            let joined = Joined {
+                name: session.address.clone(),
+                said: format!("{now} {led}"),
+                by: By::Hold(now.to_owned()),
+            };
+            join(realm, held, joined).map_err(|error| match error.kind() {
+                io::ErrorKind::NotFound => not_found(format!("{error}; it was asked for {led}")),
+                _ => error,
+            })
+        }
+        Since::InSeveral(rows) => Err(not_found(format!(
+            "{unheld}; {rows} sessions' rows here say they stood in it, so none is joined in \
+             its place"
+        ))),
+        Since::Nowhere => Err(match returns_said(&sessions, was) {
+            Some(returns) => not_found(format!("{unheld}; {returns}")),
+            None => unheld,
+        }),
+    }
+}
+
+/// Where a node's rows lead a join of a hold nothing is held as.
+enum Since<'said> {
+    /// To the hold the one session that stood in it is held as now.
+    In(&'said mycelium::record::Session, &'said str),
+    /// Nowhere, as this many rows name it and none is chosen.
+    InSeveral(usize),
+    /// Nowhere, as no row leads on from it.
+    Nowhere,
+}
+
+/// Where the node's `sessions` lead a join of the hold `was`, which
+/// nothing is held as: to the hold a row says its session is held as
+/// now, where that row alone names `was` and says it among the holds
+/// its session stood in before (`held_before`). A row names `was`
+/// by that or by returning from it (`returning`); where two or more
+/// do, and one of them by the holds it stood in before, none is
+/// chosen. Only a word shaped as a hold's id is led on, and only to
+/// a hold shaped as one: the row is its node's word, and a hold's id
+/// names nothing outside the folder of this login's holds.
+fn stands_since<'said>(sessions: &'said [mycelium::record::Session], was: &str) -> Since<'said> {
+    if !shaped_as_a_holds_id(was) {
+        return Since::Nowhere;
+    }
+    let stood = |session: &&mycelium::record::Session| {
+        session.held_before.iter().any(|before| before == was)
+    };
+    let returns = |session: &&mycelium::record::Session| {
+        (session.returning.as_deref()).is_some_and(|returning| returning.was == was)
+    };
+    let Some(session) = sessions.iter().find(stood) else {
+        return Since::Nowhere;
+    };
+    let rows = (sessions.iter())
+        .filter(|session| stood(session) || returns(session))
+        .count();
+    match session.held.as_deref() {
+        _ if rows > 1 => Since::InSeveral(rows),
+        Some(now) if shaped_as_a_holds_id(now) => Since::In(session, now),
+        _ => Since::Nowhere,
     }
 }
 
 /// The most letters of a session's title that are said of its
-/// return: a title is its session's own text, so its control
-/// characters and backticks are left out first, since the line it is
-/// said in goes to a terminal and names a command in backticks.
+/// return ([`who_said`]).
 const RETURNS_TITLE_AT_MOST: usize = 80;
+
+/// `session` as a line names it: its address and, in a bracket, as
+/// far as [`RETURNS_TITLE_AT_MOST`] letters of its title, or
+/// `untitled`. A title is its session's own text, and the line it
+/// is said in goes to a terminal and names a command in backticks:
+/// so each run of its white space, a line's end and a tab among
+/// them, is said as one space and none at either end, and its
+/// other control characters and its backticks are left out, before
+/// its letters are counted. Left out whole, a line's end ran two
+/// of its words together (our council 000164).
+fn who_said(session: &mycelium::record::Session) -> String {
+    let said = |word: &str| -> String {
+        let letters = word.chars();
+        letters
+            .filter(|letter| !letter.is_control() && *letter != '`')
+            .collect()
+    };
+    let title = session.title.as_deref().unwrap_or("untitled");
+    let words = title
+        .split_whitespace()
+        .map(said)
+        .filter(|word| !word.is_empty());
+    let title = words.collect::<Vec<_>>().join(" ");
+    let title: String = title.chars().take(RETURNS_TITLE_AT_MOST).collect();
+    format!("its session {} ({title})", session.address)
+}
 
 /// What the node's `sessions` say of the one a boot ended in the
 /// hold `was`, as one clause that names the session and says how its
@@ -10130,11 +10238,7 @@ fn returns_said(sessions: &[mycelium::record::Session], was: &str) -> Option<Str
         let returning = session.returning.as_deref()?;
         (returning.was == was).then_some((session, returning))
     })?;
-    let title: String = (session.title.as_deref().unwrap_or("untitled").chars())
-        .filter(|letter| !letter.is_control() && *letter != '`')
-        .take(RETURNS_TITLE_AT_MOST)
-        .collect();
-    let who = format!("its session {} ({title})", session.address);
+    let who = who_said(session);
     let why = (returning.why.as_deref()).map_or_else(String::new, |why| format!(": {why}"));
     Some(match (returning.state, returning.hold.as_deref()) {
         (Returns::Asked, Some(hold)) if shaped_as_a_holds_id(hold) => format!(
@@ -17625,6 +17729,50 @@ mod tests {
             refused_at(dir.path(), &socket, this())
         }
 
+        /// The row of a session of skiff at `address`, titled Harbour
+        /// work, that says it is held as `held` and stood in the
+        /// holds `before` before.
+        fn stood(address: &str, held: &str, before: &[&str]) -> Value {
+            json!({
+                "id": format!("0193-{}", address.to_lowercase()),
+                "address": address,
+                "machine": "skiff",
+                "title": "Harbour work",
+                "groups": [],
+                "state": "idle",
+                "at": "2026-12-10T23:20:00Z",
+                "held": held,
+                "held_before": before,
+            })
+        }
+
+        /// What a join by the hold's id is refused with, where the
+        /// node's sessions are `sessions`.
+        fn refused_among(sessions: &Value) -> String {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let socket = node_listing(dir.path(), sessions);
+            refused_at(dir.path(), &socket, this())
+        }
+
+        /// Keeps in `held` that the hold `id` was killed as a boot
+        /// kills one, showing nothing.
+        fn killed(held: &Path, id: &str) {
+            let ended = mycelium::hold::outcome::Outcome {
+                id: id.to_owned(),
+                command: vec!["pi".to_owned()],
+                since: "2026-12-10T19:00:00Z".to_owned(),
+                at: "2026-12-10T23:16:00Z".to_owned(),
+                code: None,
+                signal: Some(15),
+                tail: Vec::new(),
+                asked: false,
+                typed: false,
+                pid: None,
+                counted: None,
+            };
+            mycelium::hold::outcome::write(held, &ended).expect("it is kept");
+        }
+
         #[test]
         fn a_join_of_a_hold_a_boot_ended_says_the_hold_its_session_is_held_as_now() {
             let held = json!({"state": "asked", "was": WAS, "hold": "7bf12940"});
@@ -17841,6 +17989,150 @@ mod tests {
                     "a".repeat(80)
                 ),
                 "and its eighty letters are counted of what is said"
+            );
+        }
+
+        // A row says the holds its session stood in before
+        // (`held_before`), and only a row that names the hold typed,
+        // says a hold shaped as one and is this account's node's word
+        // is anything to a join by that hold's id.
+        #[test]
+        fn a_join_of_a_hold_no_row_leads_on_from_says_only_that_nothing_is_held() {
+            assert_eq!(
+                refused_among(&json!([stood("5E55AB", "7bf12940", &["c0ffee00"])])),
+                UNHELD,
+                "a session that stood in another hold before"
+            );
+            assert_eq!(
+                refused_among(&json!([stood("5E55AB", "a hold", &[WAS])])),
+                UNHELD,
+                "a session held as what is no hold's id"
+            );
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let sessions = json!([stood("5E55AB", "7bf12940", &[WAS])]);
+            let socket = node_listing(dir.path(), &sessions);
+            assert_eq!(
+                refused_at(dir.path(), &socket, this().wrapping_add(1)),
+                UNHELD,
+                "what answers as another account is asked nothing"
+            );
+        }
+
+        // A hold's own word that is not shaped as a hold's id, as a
+        // hold named by hand is, is found on the road of a hold that
+        // says how it ended: no row's word of it is anything to it.
+        #[test]
+        fn a_join_of_a_hold_not_shaped_as_one_is_led_on_by_no_row_that_names_it() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let held = dir.path().join("held");
+            std::fs::create_dir(&held).expect("a folder of holds");
+            killed(&held, "sprout7");
+            let sessions = json!([stood("5E55AB", "7bf12940", &["sprout7"])]);
+            let socket = node_listing(dir.path(), &sessions);
+            let refused = attach_named(&socket, "harbour", &held, "sprout7", this())
+                .expect_err("nothing is held as it")
+                .to_string();
+            assert_eq!(
+                refused,
+                "nothing is held as sprout7: it was killed by signal 15 at \
+                 2026-12-10T23:16:00Z, showing nothing",
+                "how it ended, and no hold in its place"
+            );
+        }
+
+        /// The hold the session stands in since.
+        const NOW: &str = "7bf12940";
+
+        /// What a join of [`NOW`] in the place of [`WAS`] is refused
+        /// with where nothing is held as [`NOW`] either: the words
+        /// of the judge every join of a hold meets, and what led
+        /// there after them.
+        const LED: &str = "nothing is held as 7bf12940; `mycelium holds` lists what is; it \
+                           was asked for in place of 0e500e50: its session 5E55AB (Harbour \
+                           work) stood in 0e500e50 before and its node says it is held as \
+                           7bf12940 now";
+
+        // A window keeps the id of the hold it joined; a boot ends
+        // that hold and the session comes back in another, whose
+        // row then names the old one (`held_before`). Joel, 10
+        // December 2026, of those windows: «i could not load the
+        // buffers with them at all, i got an error». No test stands
+        // at a terminal, so the join shows by the hold its refusal
+        // names: the new one, which nothing here holds.
+        #[test]
+        fn a_join_of_a_hold_its_session_stood_in_before_joins_the_hold_it_stands_in_now() {
+            assert_eq!(
+                refused_among(&json!([stood("5E55AB", NOW, &[WAS])])),
+                LED,
+                "the one row that names the hold typed"
+            );
+            let sessions = json!([
+                stood("0B0EAB", "c0ffee00", &["5ca1ab1e"]),
+                stood("5E55AB", NOW, &["5ca1ab1e", WAS, "0ddba11s"]),
+            ]);
+            assert_eq!(
+                refused_among(&sessions),
+                LED,
+                "found among other rows, and among the holds its own row names"
+            );
+        }
+
+        // The road of a hold that says how it ended is another of
+        // the join's than one nothing is kept of: it leads on too,
+        // and how the old hold ended is no part of what the judge of
+        // the new one says.
+        #[test]
+        fn a_join_of_a_hold_that_says_how_it_ended_joins_the_hold_its_session_stands_in_now() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let held = dir.path().join("held");
+            std::fs::create_dir(&held).expect("a folder of holds");
+            killed(&held, WAS);
+            let socket = node_listing(dir.path(), &json!([stood("5E55AB", NOW, &[WAS])]));
+            assert_eq!(
+                refused_at(dir.path(), &socket, this()),
+                LED,
+                "joined in the place of a hold that says how it ended"
+            );
+        }
+
+        // The lead's word, 11 December 2026: where two rows name one
+        // old id the join refuses and says so rather than choosing.
+        #[test]
+        fn a_join_of_a_hold_two_sessions_stood_in_joins_neither_and_says_so() {
+            let neither = format!(
+                "{UNHELD}; 2 sessions' rows here say they stood in it, so none is joined in its \
+                 place"
+            );
+            let sessions = json!([
+                stood("5E55AB", NOW, &[WAS]),
+                stood("A11EAB", "c0ffee00", &[WAS]),
+            ]);
+            assert_eq!(
+                refused_among(&sessions),
+                neither,
+                "two that say they stood in it before"
+            );
+            let mut returns = stood("A11EAB", "c0ffee00", &[]);
+            returns["returning"] = json!({"state": "waits", "was": WAS});
+            assert_eq!(
+                refused_among(&json!([returns, stood("5E55AB", NOW, &[WAS])])),
+                neither,
+                "one that stood in it before and one that returns from it"
+            );
+        }
+
+        // A title's line end, said as nothing, ran two of its words
+        // together (our council 000164).
+        #[test]
+        fn a_join_of_a_hold_a_boot_ended_says_each_run_of_a_titles_white_space_as_one_space() {
+            let waits = json!({"state": "waits", "was": WAS});
+            assert_eq!(
+                refused(" Harbour\nwork\t ` twice\r\n", Some(waits)),
+                format!(
+                    "{UNHELD}; its session 5E55AB (Harbour work twice) is to be begun again \
+                     after the boot that ended it and isn't yet"
+                ),
+                "a line's end and a tab are one space between two words, and none at an end"
             );
         }
 
