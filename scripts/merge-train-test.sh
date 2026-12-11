@@ -3995,22 +3995,20 @@ owing=$(trained "${many_on}" "${owing_head}")
 # What follows is dated by this clock read and judged by the
 # landing's own, some pushes and a train's making later: the word
 # ahead stays over thirty minutes ahead for an hour of that, and
-# the one too old to ride stays under thirty minutes back for 290
-# seconds, the script's two bounds being 300 apart. Until the
-# change after 11 December 2026's twelfth they were dated 1900
-# ahead and 1600 back, so the case went red, by a room's load
-# alone, where 100 seconds passed between the two reads.
+# the spent one only ages. The one too old to ride is dated by a
+# read of its own, below. Until the change after 11 December
+# 2026's twelfth they were dated 1900 ahead and 1600 back, so the
+# case went red, by a room's load alone, where 100 seconds passed
+# between the two reads.
 many_at=$(date +%s)
 aged_head=$(adds_more "${many_on}" aged)
-aged=$(trained "${many_on}" "${aged_head}" "$((many_at - 1510))")
 spent_head=$(adds_more "${many_on}" spent)
 spent=$(trained "${many_on}" "${spent_head}" "$((many_at - 1900))")
 ahead_head=$(adds_more "${many_on}" dated-ahead)
 ahead_word=$(trained "${many_on}" "${ahead_head}" "$((many_at + 5400))")
 misnamed_head=$(adds_more "${many_on}" misnamed)
 misnamed=$(trained "${many_on}" "${misnamed_head}")
-for each in "${clashes}" "${owing}" "${aged}" "${spent}" "${theirs}" \
-  "${ahead_word}"; do
+for each in "${clashes}" "${owing}" "${spent}" "${theirs}" "${ahead_word}"; do
   says "${each}"
 done
 # A name is its pusher's to choose: one a shell would run is neither
@@ -4045,6 +4043,19 @@ rode goes "riding ${many_head:0:12}" "a train is made that will carry some" \
 kept=$(made)
 pass "${kept}"
 peer_moves > /dev/null
+# The word too old to ride is dated last, by a clock read of its
+# own, with its one push between that read and the landing's: it
+# rides at 1500 seconds or under and is spent past 1800, so dated
+# 1510 back it is said for 290 seconds from the read, where this
+# clock isn't set back 10 or more in them. Until the change after
+# 11 December 2026's fourteenth it was dated with the rest, so
+# the pushes, the making, its pass and a peer's move ran inside
+# those 290 seconds, and the case went red by a room's load alone
+# where they took them. They also absorbed a clock set back by as
+# many seconds as they took, which one push no longer does.
+aged_at=$(date +%s)
+aged=$(trained "${many_on}" "${aged_head}" "$((aged_at - 1510))")
+says "${aged}"
 PATH="${work}/odd-held:${PATH}" \
   rode goes "1 riders on passes said on origin, not kept here: ${left_head}, of" \
   "a landing carries the one head that may ride" land "${kept}"
