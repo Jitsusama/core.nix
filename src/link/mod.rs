@@ -61877,6 +61877,33 @@ mod tests {
         );
     }
 
+    // 20JEF4's finding (db25afb9), 11 December 2026: a gate went red
+    // by the case of what a catch-up leaves to another machine's
+    // session, on a room under load, where both lines were left
+    // and counted and the log named the other of them. The line named was the first a sending came
+    // to; and lines held back until an end says what it declares
+    // are sent in the order a map of them gives, which is its
+    // hasher's. So the one named is the least by id, the oldest by
+    // its stamp, whatever order they were left in.
+    #[test]
+    fn the_line_named_of_those_left_is_the_least_by_id_whatever_order_they_were_left_in() {
+        let lines = [
+            ("1796964521857-her0n7-1-3", "her0n7"),
+            ("1796964519857-HER0N7-1-1", "HER0N7"),
+            ("1796964520857-QUEST1-1-2", "QUEST1"),
+        ];
+        let mut left = LeftToTheirs::default();
+        for (id, from) in lines {
+            left.leave(id, &json!({"from": from}));
+        }
+        assert_eq!(left.many, 3, "each left is counted");
+        assert_eq!(
+            left.first,
+            Some(("1796964519857-HER0N7-1-1".to_owned(), "HER0N7".to_owned())),
+            "the least by id, left second, and the name it was said under"
+        );
+    }
+
     /// How many times `heard` carries the message `id`.
     fn times(heard: &[Frame], id: &str) -> usize {
         heard.iter().filter(|frame| message_of(frame, id)).count()
