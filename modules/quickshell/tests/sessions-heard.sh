@@ -53,7 +53,9 @@ heard "the want bell held each time his desktop marks him away" 2 \
 # window with the keys shows another cell, no running portal's, or none.
 heard "the want bell rung, as first heard, marked here again and not looked at" 7 \
   "sessions: rang the want bell for LIVE01 (a want)"
-heard "the want bell rung for a call held until he's back, him marked here, its kind said" 2 \
+# Two for a call held until he's back, and one for an ask for his yes
+# that says an answer's mark, which only a question is believed on.
+heard "the want bell rung for an ask for his yes, him marked here, its kind said" 3 \
   "sessions: rang the want bell for LIVE01 (approval)"
 # An answer he didn't wait for is said by its own words, sounded and held,
 # so the two sounds are counted apart; a want marked no answer rings.
