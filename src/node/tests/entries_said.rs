@@ -14,7 +14,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
 use tokio::net::UnixStream;
 
 /// What a node says on one connection, a line at a time.
-type Said = tokio::io::Lines<BufReader<UnixStream>>;
+pub(super) type Said = tokio::io::Lines<BufReader<UnixStream>>;
 
 /// The most bytes one piece of what a reader said carries.
 const PIECE_MOST: usize = 64 * 1024;
@@ -74,7 +74,7 @@ fn skiff_keeping(dir: &Path, store: &Memory) -> Node {
 
 /// Asks skiff's node in `dir` for `ask` on a connection of its own,
 /// a line as a client writes it, and answers what it says there.
-async fn asks(dir: &Path, ask: &Value) -> Said {
+pub(super) async fn asks(dir: &Path, ask: &Value) -> Said {
     let mut asking = UnixStream::connect(socket_in(dir))
         .await
         .expect("the node's socket is open");
@@ -86,12 +86,12 @@ async fn asks(dir: &Path, ask: &Value) -> Said {
 }
 
 /// An ask for the entries of the session `session`, whole.
-fn entries_of(session: &str) -> Value {
+pub(super) fn entries_of(session: &str) -> Value {
     json!({"Entries": {"session": session}})
 }
 
 /// The next line `said` holds, as JSON.
-async fn next(said: &mut Said) -> Value {
+pub(super) async fn next(said: &mut Said) -> Value {
     let line = tokio::time::timeout(PATIENCE, said.next_line())
         .await
         .expect("the node says a line in time")
@@ -103,7 +103,7 @@ async fn next(said: &mut Said) -> Value {
 /// What `said` holds from here on: the bytes of each piece, in
 /// order, and the line that ends them. Each piece is held to the
 /// most one carries.
-async fn rest(said: &mut Said) -> (String, Value) {
+pub(super) async fn rest(said: &mut Said) -> (String, Value) {
     let mut bytes = Vec::new();
     loop {
         let line = next(said).await;
@@ -160,7 +160,7 @@ async fn passes(time: Duration) {
 
 /// The line a reader says of the entry `id`, `more` bytes of text
 /// in it.
-fn entry(id: &str, more: usize) -> String {
+pub(super) fn entry(id: &str, more: usize) -> String {
     let text = "t".repeat(more);
     let line = json!({"type": "entry", "entry": {"type": "message", "id": id, "text": text}});
     format!("{line}\n")
@@ -245,11 +245,12 @@ async fn an_ask_that_names_what_is_no_id_is_refused_before_a_reader_hears_it() {
     assert_eq!(handed(dir.path()), None, "and no reader heard either");
 }
 
-// No link carries entries yet, so a session the record shows on
-// another machine is refused, naming where it runs, and this
-// machine's reader is not asked of it.
+// A session the record shows on another machine is asked of that
+// machine: where no link reaches it the ask is refused, naming
+// where it runs and why it went to no link, and this machine's
+// reader is not asked of it.
 #[tokio::test]
-async fn a_session_another_machine_runs_is_refused_naming_where() {
+async fn a_session_on_a_machine_no_link_reaches_is_refused_naming_where() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     reader_saying(dir.path(), &entry("e1", 5), "true");
     let store = Memory::default();
@@ -267,7 +268,7 @@ async fn a_session_another_machine_runs_is_refused_naming_where() {
     let mut said = asks(dir.path(), &entries_of("s-far")).await;
     assert_eq!(
         next(&mut said).await,
-        json!({"Err": "that session runs on tern, and no link carries a session's entries yet"}),
+        json!({"Err": "that session runs on tern: no link reaches tern now"}),
     );
     assert_eq!(handed(dir.path()), None, "and no reader heard its ask");
 }

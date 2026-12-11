@@ -798,11 +798,13 @@ pub enum Request {
     /// of the person's own machine wrote. A variant of its own: a
     /// node too old to know it refuses it whole.
     Recall(RecallFor),
-    /// Say the entries of the log a session on this machine writes,
-    /// as this machine's reader says them, answered
-    /// [`Response::Entering`] and then an [`Entered`] a line until
-    /// one ends it. Only the person's own login is answered. An
-    /// asker that hangs up, or says anything more, ends the reader.
+    /// Say the entries of the log a session writes, as the reader
+    /// of the machine that runs it says them: this machine's, or
+    /// that of another machine this node dialled a link to, asked
+    /// over that link. Answered [`Response::Entering`], which names
+    /// that machine, and then an [`Entered`] a line until one ends
+    /// it. Only the person's own login is answered. An asker that
+    /// hangs up, or says anything more, ends the reader.
     /// A variant of its own: a node too old to know it refuses it
     /// whole.
     Entries(Entries),

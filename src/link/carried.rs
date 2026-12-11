@@ -277,6 +277,7 @@ impl Carried {
                 return (Self::Lend(lend), Some(Askers::Lent(answers)));
             }
             Asked::Run(run, said) => return (Self::Run(run), Some(Askers::Ran(said))),
+            Asked::Entries(..) => unreachable!("entries are refused before they cross"),
             Asked::Senses {
                 source,
                 units,
@@ -728,6 +729,16 @@ impl Handing<'_> {
             ..
         } = ask;
         let machine = self.machine;
+        // No line of this socket hands a link a session's entries
+        // yet, so one that would is answered here.
+        if matches!(asked, Asked::Entries(..)) {
+            // The asker may have given up waiting.
+            let _ = answer.send(Err(format!(
+                "{machine} dialled the link that reaches it, and a link the other machine \
+                 dialled carries no session's entries yet"
+            )));
+            return Ok(());
+        }
         let (asked, askers) = match self.said.reads(Carried::of(asked), machine) {
             Ok(read) => read,
             Err(why) => {

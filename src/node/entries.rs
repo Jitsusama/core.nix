@@ -13,13 +13,18 @@
 //! the time an ask is answered for, so the turn it held is
 //! another's whether or not it ever reads on.
 //!
-//! The person's own login is answered, as for a recall, and only
-//! of a session the record shows on no other machine. The end of
+//! The person's own login is answered, as for a recall: of a
+//! session the record shows on no other machine by this machine's
+//! reader, and of one it shows on another by that machine's, asked
+//! over the link that reaches it where this node dialled that link
+//! ([`crate::link::starts::Asks::entries`]); what that machine
+//! says is sent on as it comes, under the turn and the time an
+//! answer read here has. The end of
 //! a link is answered for the machine at the link's other end
 //! where the node reads that machine as its maker, and only of
 //! this machine's own sessions ([`Shared::entries_for`]): a link's
-//! end asks so for each ask its frame brings it, and no end
-//! sends that frame yet. A few are read at once
+//! end asks so for each ask its frame brings it. A few are
+//! answered at once
 //! for each of the two and the next is refused, never held to
 //! wait ([`HERE_AT_ONCE`], [`AFAR_AT_ONCE`]).
 //!
@@ -123,6 +128,18 @@ struct Entry {
 fn entry_of(line: &[u8]) -> Option<String> {
     let line = serde_json::from_slice::<Line>(line).ok()?;
     line.entry?.id.filter(|id| recall::plain(id))
+}
+
+/// An answer to an ask for entries, begun.
+struct Begun {
+    /// The machine whose reader reads them.
+    machine: String,
+    /// Where what that reader says comes, a piece each, and then
+    /// how it ended.
+    said: mpsc::Receiver<Entered>,
+    /// The turn an ask made of another machine holds here until its
+    /// answer is let go; a reader here holds its own.
+    turn: Option<tokio::sync::OwnedSemaphorePermit>,
 }
 
 /// Why `asked` is none a reader is handed.
@@ -268,29 +285,48 @@ async fn follow(
 }
 
 impl<S: Store> Shared<S> {
-    /// Begins saying the entries `asked` names, of a session this
-    /// machine may hold the log of, to the person's own login
-    /// alone, judged as a recall's asker is
-    /// ([`Shared::persons_own_alone`]): what its reader says, a
-    /// piece each, and then how it ended. Letting what is answered
-    /// go ends the reader.
+    /// Begins saying the entries `asked` names to the person's own
+    /// login alone, judged as a recall's asker is
+    /// ([`Shared::persons_own_alone`]): what a reader says, a piece
+    /// each, and then how it ended. A session the record shows on
+    /// no other machine is read by this machine's reader; one it
+    /// shows on another is asked of that machine over the link
+    /// that reaches it, whose node judges this one's ask and runs
+    /// its own reader. That ask holds one of this node's own turns
+    /// ([`HERE_AT_ONCE`]) until its answer is let go, so the
+    /// person's login has no more answered across links than here.
+    /// Letting what is answered go ends the reader, wherever it
+    /// runs.
     ///
     /// # Errors
     ///
     /// From any other asker; where the ask names what is no id
-    /// ([`unasked`]) or a session the record shows on another
-    /// machine; where this node was given no reader; or
-    /// in [`here_busy`]'s words while [`HERE_AT_ONCE`] are being
-    /// answered.
-    async fn entries(&self, asked: Entries) -> Result<mpsc::Receiver<Entered>, String> {
+    /// ([`unasked`]); in [`here_busy`]'s words while
+    /// [`HERE_AT_ONCE`] are being answered; of a session here,
+    /// where this node was given no reader; and of one on another
+    /// machine, naming that machine and why its link wasn't asked
+    /// or didn't answer that it was.
+    async fn entries(&self, asked: Entries) -> Result<Begun, String> {
         self.persons_own_alone("read a session's entries").await?;
         unasked(&asked)?;
-        if let Some(machine) = self.runs_elsewhere(&asked.session) {
-            return Err(format!(
-                "that session runs on {machine}, and no link carries a session's entries yet"
-            ));
-        }
-        self.read_by(asked, &self.entries_here, here_busy)
+        let Some(machine) = self.runs_elsewhere(&asked.session) else {
+            let said = self.read_by(asked, &self.entries_here, here_busy)?;
+            return Ok(Begun {
+                machine: self.machine.clone(),
+                said,
+                turn: None,
+            });
+        };
+        let Ok(turn) = Arc::clone(&self.entries_here).try_acquire_owned() else {
+            return Err(here_busy());
+        };
+        let said = (self.asks.entries(&machine, asked).await)
+            .map_err(|why| format!("that session runs on {machine}: {why}"))?;
+        Ok(Begun {
+            machine,
+            said,
+            turn: Some(turn),
+        })
     }
 
     /// Begins saying the entries `asked` holds, which the end of a
@@ -388,10 +424,12 @@ impl<S: Store> Shared<S> {
     }
 }
 
-/// Says the entries a client asks for, writing that they are read
-/// here and then what the reader says as it goes, each line written
-/// before the next is taken, so a client that reads slowly slows the
-/// reader. A client that hangs up, or says anything more, ends it;
+/// Says the entries a client asks for, writing which machine's
+/// reader reads them and then what that reader says as it comes,
+/// each line written before the next is taken, so a client that
+/// reads slowly slows the reader, a link's end taking no more
+/// from another machine's than its window ahead of what this node
+/// took. A client that hangs up, or says anything more, ends it;
 /// one that has not taken the answer's end [`LAST_WITHIN`] past
 /// [`LONGEST`] is hung up on, within a line where one was being
 /// written, which frees its turn. The one deadline holds every
@@ -408,7 +446,7 @@ pub(super) async fn hand_on<S: Store>(
     lines: Asking,
     writing: tokio::net::unix::OwnedWriteHalf,
 ) {
-    say_on(shared.entries(asked).await, &shared.machine, lines, writing).await;
+    say_on(shared.entries(asked).await, lines, writing).await;
 }
 
 /// An ask for a session's entries, as a connection puts it.
@@ -454,32 +492,30 @@ async fn hand_on_for<S: Store>(
     lines: Asking,
     writing: tokio::net::unix::OwnedWriteHalf,
 ) {
-    say_on(
-        shared.entries_for(asked).await,
-        &shared.machine,
-        lines,
-        writing,
-    )
-    .await;
+    let begun = shared.entries_for(asked).await.map(|said| Begun {
+        machine: shared.machine.clone(),
+        said,
+        turn: None,
+    });
+    say_on(begun, lines, writing).await;
 }
 
 /// What an asker says on its connection, a line at a time.
 type Asking = tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>;
 
 /// Writes the answer to an ask for entries that `begun` holds, as
-/// [`hand_on`] says it is written: its refusal, or that `machine`'s
-/// reader reads them and then what that reader says.
+/// [`hand_on`] says it is written: its refusal, or which machine's
+/// reader reads them and then what that reader says. A turn the
+/// answer holds is let go as this ends.
 async fn say_on(
-    begun: Result<mpsc::Receiver<Entered>, String>,
-    machine: &str,
+    begun: Result<Begun, String>,
     mut lines: Asking,
     mut writing: tokio::net::unix::OwnedWriteHalf,
 ) {
     let by = Instant::now() + LONGEST + LAST_WITHIN;
-    let machine = machine.to_owned();
     let answering = async {
-        let mut said = match begun {
-            Ok(said) => said,
+        let (machine, mut said, _turn) = match begun {
+            Ok(begun) => (begun.machine, begun.said, begun.turn),
             Err(why) => {
                 // A client that hung up hears nothing.
                 let _ = write(&mut writing, &Reply::Err(why)).await;
