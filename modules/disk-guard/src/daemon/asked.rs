@@ -67,6 +67,10 @@ impl Guard {
     /// folder is clearing.
     pub(super) fn clear_asked(&mut self, tick: &Tick) -> io::Result<bool> {
         let asks = crate::clears::asked(self.state())?;
+        // One whose file stayed and has since gone by another hand
+        // is an ask no more.
+        let stayed = &mut self.remeasure.stayed;
+        stayed.retain(|stayed| asks.iter().any(|(file, _)| file == stayed));
         if asks.is_empty() {
             return Ok(false);
         }
@@ -100,31 +104,7 @@ impl Guard {
                 .cloned()
                 .collect();
             let cleared = self.clear_on(tick, &inside, &mut scan, surveyed);
-            // Kept in the memory, and saved before the ask's file is
-            // let go: a guard started again before the measure begins,
-            // a writers' hold or one under way keeping it, is asked for
-            // it still. Saved at the step's end, as a pass is, a stop
-            // later in the step left neither the file nor the memory
-            // to say a clear was asked for. Where the save is refused,
-            // as on a disk too full to write on, the file goes all the
-            // same and the step's end tries the save again: kept, the
-            // clear would run again at every step until one landed.
-            // Its folder is kept with the ask, as sized before the
-            // clear.
-            let asked = self.memory.holders_owed.asked;
-            self.memory.holders_owed.clears(&ask.path, tick.wall);
-            self.saved_or_told(tick.wall);
-            // Ended whatever the pass did, since one that failed would
-            // fail again, each step surveying everything to.
-            let done = crate::clears::done(&file);
-            // Its file staying, as in a state folder gone read-only,
-            // it is the ask by itself and is taken again at the next
-            // step: kept as asked too, each step asked for a measure,
-            // made back to back by day on a disk that owes one.
-            if done.is_err() {
-                self.memory.holders_owed.asked = asked;
-            }
-            ended = done.and(cleared);
+            ended = self.ask_ended(&file, &ask.path, tick.wall).and(cleared);
             if ended.is_err() {
                 break;
             }
@@ -134,6 +114,53 @@ impl Guard {
         self.end_survey(tick, "clear", surveyed);
         ended?;
         Ok(true)
+    }
+
+    /// Notes in the memory the clear the ask in `file` had made of
+    /// `folder`, at `now` in wall seconds, and lets go of the file.
+    fn ask_ended(&mut self, file: &Path, folder: &Path, now: f64) -> io::Result<()> {
+        // Kept in the memory, and saved before the ask's file is let
+        // go: a guard started again before the measure begins, a
+        // writers' hold or one under way keeping it, is asked for it
+        // still. Saved at the step's end, as a pass is, a stop later
+        // in the step left neither the file nor the memory to say a
+        // clear was asked for. Where the save is refused, as on a
+        // disk too full to write on, the file goes all the same and
+        // the step's end tries the save again: kept, the clear would
+        // run again at every step until one landed. Its folder is
+        // kept with the ask, as sized before the clear.
+        let asked = self.memory.holders_owed.asked;
+        let stayed = self.remeasure.stayed.contains(file);
+        if !stayed {
+            self.memory.holders_owed.clears(folder, now);
+            self.saved_or_told(now);
+        }
+        // Ended whatever the pass did, since one that failed would
+        // fail again, each step surveying everything to.
+        let done = crate::clears::done(file);
+        match (&done, stayed) {
+            // Its file staying, as in a state folder gone read-only,
+            // it is the ask by itself and is taken again at the next
+            // step. It is noted the once, as a clear the night is
+            // owed its measure for, and saved again as it stands:
+            // kept as asked, each step asked for a measure, made back
+            // to back by day on a disk that owes one, and the memory
+            // on disk asked for one of each guard started while the
+            // file stood.
+            (Err(_), false) => {
+                self.memory.holders_owed.stays(asked, now);
+                self.remeasure.stayed.insert(file.to_owned());
+                self.saved_or_told(now);
+            }
+            // Gone at last, it asks the once, as any does.
+            (Ok(()), true) => {
+                self.remeasure.stayed.remove(file);
+                self.memory.holders_owed.clears(folder, now);
+                self.saved_or_told(now);
+            }
+            (Err(_), true) | (Ok(()), false) => {}
+        }
+        done
     }
 
     /// Runs each producer whose watched files said something new, an hour

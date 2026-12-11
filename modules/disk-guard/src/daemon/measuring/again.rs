@@ -48,6 +48,10 @@ pub(in crate::daemon) struct Again {
     pub(super) starts: Option<Starts>,
     /// What says whether a disk is pressed in place of the disks.
     pub(super) pressed: Option<Pressed>,
+    /// The file of each clear's ask that stayed as it was let go,
+    /// until it goes: the ask is noted the once, and not at each step
+    /// that takes its file again.
+    pub(in crate::daemon) stayed: std::collections::BTreeSet<std::path::PathBuf>,
     /// Each path a clear took from within the day, with when. A place
     /// one lies in, or under, is sized whatever rest its last walk
     /// earned where the clear is no older than the walk, so no holder

@@ -5,6 +5,7 @@ use super::{Guard, held_off};
 use crate::WARNING_LEVEL;
 use crate::band::Band;
 use crate::disk_reads::{Walk, Walked};
+use crate::holders::owed::AsRead;
 use crate::holders::{Asking, Clears, LastMeasure, LastWalk};
 use crate::hours::Hours;
 use crate::journal::Line;
@@ -55,6 +56,10 @@ pub(super) struct Left {
     /// step settles what it owes by it: a guard starting knows no
     /// clock to hold that time to.
     pub(super) settles: Option<f64>,
+    /// The one it left with no end noted that the ledger holds whole,
+    /// kept as made, until the guard's first step says so: the log
+    /// said that it began and nothing after.
+    pub(super) made: Option<f64>,
 }
 
 /// What a measure's thread is handed: the state folder, when it began in
@@ -150,10 +155,10 @@ pub(super) struct Measuring {
     /// Whether no disk was pressed at a step of its own, the one it
     /// began at or one since.
     eased: bool,
-    /// When a disk was first pressed after such a step, in wall
-    /// seconds: one that fills as it reads is owed one more, from
-    /// then.
-    pressed: Option<f64>,
+    /// Whether a disk was pressed at a step of its own, and when one
+    /// first was after a step that found none so: one that fills as
+    /// it reads is owed one more, from then.
+    read: AsRead,
 }
 
 impl Guard {
@@ -183,7 +188,12 @@ impl Guard {
     /// sized them and by `home`, when that measure began, and since
     /// when one is owed.
     pub(super) fn tell_holders(&self, status: &mut super::status::Status, home: Option<&Path>) {
-        status.holders_owed_since = self.memory.holders_owed.since;
+        // One owed for a clear alone is said by its folder's mark and
+        // is no debt to warn of: told, healthy disks warned daily of
+        // a clear made by hand once the machine slept through two of
+        // its nights.
+        let owed = &self.memory.holders_owed;
+        status.holders_owed_since = owed.since.filter(|_| !owed.for_clear);
         let measured = self.measured.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some((at, measured, noted)) = &*measured {
             let (offered, kept) = (self.offered.as_ref(), &self.kept);
@@ -227,18 +237,7 @@ impl Guard {
         let held = held_off(self.writers_held, self.worst_band());
         let hours = self.config.holders.hours;
         let pressed = self.pressed();
-        // One owed since before the last whole measure began is owed
-        // no more: a guard from before what is owed was kept carries
-        // it through its own nights untouched. Settled at the first
-        // step and not as the guard starts, where no clock is known: a
-        // whole measure the ledger dates ahead of now, made while the
-        // clock ran ahead, let go of all that was owed at every start
-        // until the clock passed it.
-        let settled = self
-            .left
-            .settles
-            .take()
-            .is_some_and(|whole| whole <= now && self.memory.holders_owed.settles(whole));
+        let settled = self.settle_left(now);
         if let Some(measuring) = &mut self.measuring
             && !measuring.thread.is_finished()
         {
@@ -252,9 +251,15 @@ impl Guard {
             // A disk that fills as it reads is owed one more, from
             // then. Kept with the measure and not the memory: a guard
             // stopped as it reads cuts it short, and it is owed still.
+            // The one exception is a guard stopped in the step
+            // between its thread's end and the next, whose measure is
+            // kept as made (`settle_left`): a disk that filled and
+            // eased as that one read is owed nothing, where one still
+            // pressed at the next guard's first step is owed anew.
             if pressed && measuring.eased {
-                measuring.pressed.get_or_insert(now);
+                measuring.read.filled.get_or_insert(now);
             }
+            measuring.read.pressed |= pressed;
             measuring.eased |= !pressed;
             return;
         }
@@ -333,6 +338,25 @@ impl Guard {
         self.begin_measure(began, hour, &why.words(hours));
     }
 
+    /// Settles at a guard's first step, at `now`, what the last guard
+    /// left, and says whether that changed what is owed. One owed
+    /// since before the last whole measure began is owed no more: a
+    /// guard from before what is owed was kept carries it through its
+    /// own nights untouched. Settled at the first step and not as the
+    /// guard starts, where no clock is known: a whole measure the
+    /// ledger dates ahead of now, made while the clock ran ahead, let
+    /// go of all that was owed at every start until the clock passed
+    /// it. A measure kept as made is said here, once: what its end
+    /// would have journalled, how long it took and what it read, went
+    /// with the guard that stopped.
+    fn settle_left(&mut self, now: f64) -> bool {
+        if let Some(made) = self.left.made.take() {
+            self.remeasure.says("", &says::made(made));
+        }
+        let settles = self.left.settles.take();
+        settles.is_some_and(|whole| whole <= now && self.memory.holders_owed.settles(whole))
+    }
+
     /// Takes what the thread of `measuring`, which has ended, gave,
     /// and has the measure end with it at `now`. A thread that gave
     /// nothing failed, and no line would say that the measure the log
@@ -342,8 +366,8 @@ impl Guard {
         let gave = measuring.gave.lock();
         let gave = gave.unwrap_or_else(PoisonError::into_inner).take();
         if let (Ok(()), Some((walked, ended))) = (joined, gave) {
-            let (asked, pressed) = (measuring.asked, measuring.pressed);
-            self.measure_ended(now, asked, pressed, walked, ended);
+            let (asked, read) = (measuring.asked, measuring.read);
+            self.measure_ended(now, asked, read, walked, ended);
             return;
         }
         let began = self.memory.holders_measured.as_ref();
@@ -434,13 +458,17 @@ impl Guard {
         self.kept_or_told();
         self.remeasure.says("", &begins);
         drop(said);
+        let pressed = self.pressed();
         self.measuring = Some(Measuring {
             thread,
             gave,
             stop,
             asked,
-            eased: !self.pressed(),
-            pressed: None,
+            eased: !pressed,
+            read: AsRead {
+                pressed,
+                filled: None,
+            },
         });
     }
 
@@ -449,13 +477,14 @@ impl Guard {
     /// gives none, when it goes on: at once where a clear `asked` for
     /// it, and in its hours otherwise. Says what it read in the guard's
     /// log, and after a whole one's line journals one for each of the
-    /// costliest walks it made. A whole one leaves one owed from when
-    /// a disk was first `pressed` as it read, where one was.
+    /// costliest walks it made. A whole one leaves one owed by what
+    /// the disks did as it `read`, where one filled or a clear was
+    /// asked for.
     fn measure_ended(
         &mut self,
         now: f64,
         asked: bool,
-        pressed: Option<f64>,
+        read: AsRead,
         walked: Walked,
         ended: Option<Ended>,
     ) {
@@ -471,7 +500,7 @@ impl Guard {
             // clear asked for while this read, or a disk that filled
             // then. Saved at this step, since how long it took spaces
             // the next.
-            self.memory.holders_owed.ends(now, pressed);
+            self.memory.holders_owed.ends(now, read);
             self.saved_at = None;
         } else if asked {
             // Cut short, it took no time yet, so a guard started again

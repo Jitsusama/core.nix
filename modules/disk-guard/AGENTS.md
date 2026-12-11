@@ -1873,7 +1873,10 @@ or launchd, and [`home.nix`][2] the account's.
   file goes all the same, and the step's end tries again. One asked
   for while a measure reads is owed one more as that measure ends
   whole, since it may have sized the folder before the clear took from
-  it, and a disk that fills as one reads, having been healthy at a
+  it: at once where a disk was pressed at a step of that measure,
+  eased by the clear or not, and once however many were asked for
+  meanwhile, and in the measure's hours where the disks were healthy
+  throughout. A disk that fills as one reads, having been healthy at a
   step since it began, is owed one more too, from then. What is owed
   is kept the step it changes, as are that a measure began, that its
   thread failed and that the guard said one waits: the memory alone,
@@ -1886,12 +1889,17 @@ or launchd, and [`home.nix`][2] the account's.
   ended with nothing owed, nothing read what the clear changed until
   a disk was next pressed. Nothing reads by day for the clear alone; a
   clear made within the hours is read in them though the night's
-  measure has begun, and with no hours it is read at once. Until a
+  measure has begun, and with no hours it counts as the disks having
+  moved, read once the least spacing between measures allows. Until a
   measure begun after the clear ends whole the memory keeps the folder
   (`cleared`, the newest 64), and each holder it lies in, or that lies
   in it, says when the clear was (`cleared`) and that its size is from
-  before. An ask whose file can't be let go is taken again at the
-  next step and asks for no measure until the file goes. A guard's
+  before. A clear dated ahead of now, the clock set back since, is
+  held to the clock at the next step, and to before the next measure
+  as that begins, so the measure ends its mark. An ask whose file
+  can't be let go is taken again at each step and noted the once: it
+  owes the measure's hours their one where none is owed, and asks for
+  none by day until the file goes, whatever guard takes it. A guard's
   first step lets go of a measure owed since before the last whole
   one began, which a guard from before this was kept carries through
   its own nights untouched; a clear's ask as old stands. It is the
@@ -1899,23 +1907,31 @@ or launchd, and [`home.nix`][2] the account's.
   measure the ledger dates ahead of now lets go of nothing. A measure
   the ledger holds whole that the last guard hadn't noted as ended,
   stopped between its thread's end and the next step, is made no
-  second time. A night's measure rests a
+  second time, which the guard's first step says in its log: a disk
+  that filled and eased as that one read is owed nothing for it. A
+  night's measure rests a
   costly place only on a walk made since its hours began, and no
   place on a disk nearly full; one at any other hour rests on a walk
   within the day. The night the clocks are set back the hours began
   when they first did, so the second 01:37 begins no second measure.
   `holders_at` says when the last to end whole began and
-  `holders_owed_since` since when one is owed, and `status` says in
-  words how long ago the last was beside what holds the most, or that
-  nothing was measured yet where one is owed, as a warning once one
-  has been owed two days. An old measure alone is no warning: disks
-  healthy for a week owe none.
+  `holders_owed_since` since when one is owed for a disk short of
+  room, and `status` says in words how long ago the last was beside
+  what holds the most, or that nothing was measured yet where one is
+  owed, as a warning once one has been owed two days. An old measure
+  alone is no warning: disks healthy for a week owe none. One owed
+  for a clear alone is told as none and warns of nothing, in the log
+  or the status, however long it waits: its folder's mark says it,
+  with its date.
   With `holders.hours` null, as a Mac has it, which sleeps through its
   night, a measure goes by the disks' movement instead: at most every
   half hour, never sooner than a hundred times as long as the last
   took, a hundredth of the day, or twelve hours if that is sooner, and
   while the disks' use has moved less than a gibibyte since the last,
-  only every six hours. At twenty times, a laptop's guard read 98 GB
+  only every six hours. A clear by hand on healthy disks waits on that
+  spacing as any does, counted as the disks having moved; a disk short
+  of room since the last whole measure still has it read at once. At
+  twenty times, a laptop's guard read 98 GB
   for it in 19.5 hours on 8 December, and a cheaper measure only came
   round sooner.
   The guard's log says a line as a measure begins, with when, why,

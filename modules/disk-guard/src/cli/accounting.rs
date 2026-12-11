@@ -90,7 +90,11 @@ pub fn owed_at_a_glance(env: &Env) -> Option<f64> {
     // nothing it can say, as one that never ran is.
     let memory = std::fs::read(env.state.join(crate::state::MEMORY)).ok()?;
     let memory: Value = serde_json::from_slice(&memory).ok()?;
-    memory["holders_owed"]["since"].as_f64()
+    // One owed for a clear alone is no debt to say, as the guard's
+    // own status has it: its folder's mark says it.
+    let owed = &memory["holders_owed"];
+    let for_clear = owed["for_clear"].as_bool().unwrap_or(false);
+    owed["since"].as_f64().filter(|_| !for_clear)
 }
 
 /// Each day's most swap, as the answer's `swap_peaks` holds them.

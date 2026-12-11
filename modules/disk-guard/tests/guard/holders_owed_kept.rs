@@ -5,10 +5,12 @@
 //! from then. `holders_owed.rs` holds the rest of what a guard owes.
 //! Linux only, where a test's guard has a home to measure.
 
-use crate::counting_by_night::{NIGHT, until};
+use crate::counting_by_night::{NIGHT, heard_only, until};
 use crate::daemon::{Home, walks};
 use crate::holders_by_night::{HALF, began, halves, heard_first, hearing, keeping, stepped};
-use crate::holders_owed::{DAY, Starter, failing_at, healthy, held, owed_since, refusing, step_at};
+use crate::holders_owed::{
+    DAY, Starter, clear_asked, failing_at, healthy, held, owed_since, refusing, step_at,
+};
 use disk_guard::clock::stamp;
 use disk_guard::daemon::Guard;
 use std::sync::Arc;
@@ -184,10 +186,115 @@ fn a_measure_that_ended_whole_as_its_guard_stopped_is_made_no_second_time() {
     waits.recv().unwrap();
     drop(guard);
     let mut again = keeping(&home, night);
+    let heard = hearing(&mut again);
     stepped(&mut again, NIGHT + 60.0);
     assert_eq!(
         began(&home),
         Some(NIGHT),
         "a measure the ledger holds whole was made again by the guard started next"
+    );
+    // Its end went unsaid with the guard that stopped: the log held
+    // that it began and nothing after.
+    let made = format!(
+        "begun at {} ended whole as the guard before stopped",
+        stamp(NIGHT)
+    );
+    heard_only(&heard, &[&made]);
+}
+
+// A disk pressed by day begins a measure with a first clear; a second,
+// made as it reads, eases the disk. Owed for the clear alone, no disk
+// having filled after a step that found none pressed, it waited for
+// the measure's hours, minutes after a disk was short of room.
+#[test]
+fn a_clear_asked_for_as_a_measure_reads_on_a_pressed_disk_is_read_at_once_and_once() {
+    let home = Home::new();
+    home.cold_scratch("build");
+    let [_, day] = halves();
+    let mut guard = healthy(&home, day);
+    let pressed = pressed_by_word(&mut guard);
+    let (starts, release) = held();
+    guard.measure_started_by(starts);
+    pressed.store(true, Ordering::Relaxed);
+    clear_asked(&home, NIGHT);
+    stepped(&mut guard, NIGHT);
+    assert_eq!(
+        began(&home),
+        Some(NIGHT + 5.0),
+        "a clear on a pressed disk began no measure at the step after"
+    );
+    clear_asked(&home, NIGHT + 60.0);
+    pressed.store(false, Ordering::Relaxed);
+    stepped(&mut guard, NIGHT + 60.0);
+    drop(release);
+    until(&mut guard, NIGHT + 120.0, &|| {
+        !walks(&home, "holders").is_empty()
+    });
+    assert_eq!(
+        began(&home),
+        Some(NIGHT + 120.0),
+        "a clear that eased a pressed disk as a measure read waits for the measure's hours"
+    );
+    until(&mut guard, NIGHT + 180.0, &|| {
+        walks(&home, "holders").len() >= 2
+    });
+    stepped(&mut guard, NIGHT + 240.0);
+    assert_eq!(
+        (
+            began(&home),
+            walks(&home, "holders").len(),
+            home.memory().get("holders_owed")
+        ),
+        (Some(NIGHT + 120.0), 2, None),
+        "the measure a clear asked for as one read began another, or left something owed"
+    );
+}
+
+// A disk healthy as its hours' measure begins fills as that reads,
+// the hours over by then, and a clear asked for eases it. Taken as
+// pressed only where it was so as the measure began, the clear was
+// one made on healthy disks: what it changed waited for the next
+// hours, half a day after a disk was short of room.
+#[test]
+fn a_clear_on_a_disk_that_filled_as_a_measure_read_is_read_at_once_and_once() {
+    let home = Home::new();
+    home.cold_scratch("build");
+    let [night, _] = halves();
+    let mut guard = healthy(&home, night);
+    let pressed = pressed_by_word(&mut guard);
+    let (starts, release) = held();
+    guard.measure_started_by(starts);
+    // Pressed by day, so a measure is owed, and healthy as it begins.
+    pressed.store(true, Ordering::Relaxed);
+    stepped(&mut guard, NIGHT - HALF);
+    pressed.store(false, Ordering::Relaxed);
+    stepped(&mut guard, NIGHT);
+    assert_eq!(began(&home), Some(NIGHT), "the measure owed didn't begin");
+    let day = NIGHT + HALF;
+    pressed.store(true, Ordering::Relaxed);
+    clear_asked(&home, day);
+    step_at(&mut guard, day).unwrap();
+    pressed.store(false, Ordering::Relaxed);
+    drop(release);
+    until(&mut guard, day + 60.0, &|| {
+        !walks(&home, "holders").is_empty()
+    });
+    assert_eq!(
+        began(&home),
+        Some(day + 60.0),
+        "a clear that eased a disk filled as a measure read waits for the measure's hours"
+    );
+    until(&mut guard, day + 120.0, &|| {
+        walks(&home, "holders").len() >= 2
+    });
+    stepped(&mut guard, day + 180.0);
+    assert_eq!(
+        (
+            began(&home),
+            walks(&home, "holders").len(),
+            home.memory().get("holders_owed")
+        ),
+        (Some(day + 60.0), 2, None),
+        "the measure a clear asked for as one read began another, or left something owed"
     );
 }

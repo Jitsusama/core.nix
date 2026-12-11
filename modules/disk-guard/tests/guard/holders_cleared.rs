@@ -10,6 +10,21 @@ use crate::daemon::{Home, walks};
 use crate::holders_by_night::{HALF, began, halves, hearing, keeping, stepped};
 use crate::holders_owed::{DAY, clear_asked, failing_at, healthy, owed_since, step_at};
 use disk_guard::clock::stamp;
+use disk_guard::daemon::Guard;
+
+/// Steps `guard` in its hours, half a day past `NIGHT`, until a
+/// measure is journalled, and gives when the one kept began, how
+/// many are journalled and what is owed still.
+fn measured_in_its_hours(
+    home: &Home,
+    guard: &mut Guard,
+) -> (Option<f64>, usize, Option<serde_json::Value>) {
+    let hours = NIGHT + HALF;
+    until(guard, hours, &|| !walks(home, "holders").is_empty());
+    stepped(guard, hours + 60.0);
+    let owed = home.memory().get("holders_owed").cloned();
+    (began(home), walks(home, "holders").len(), owed)
+}
 
 // A clear by hand on disks that owed no measure ended its ask with
 // nothing owed, so nothing read what it changed until a disk was next
@@ -32,19 +47,18 @@ fn a_clear_on_disks_that_owe_no_measure_owes_its_hours_one_and_reads_none_by_day
         "two clears on disks that owe no measure began one outside its hours, or owe \
          its hours none from the step after the first"
     );
+    assert_eq!(
+        guard.status(NIGHT + 90.0).holders_owed_since,
+        None,
+        "a measure owed for a clear alone is told as one a disk short of room is owed"
+    );
     // Owed, and no holder sized yet, which the guard says once too.
     let waits = "is measured in the measure's hours";
     heard_only(&heard, &[waits, "hasn't been measured whole yet", waits]);
     // In its hours, the one measure, which says what it is for.
     let hours = NIGHT + HALF;
-    until(&mut guard, hours, &|| !walks(&home, "holders").is_empty());
-    stepped(&mut guard, hours + 60.0);
     assert_eq!(
-        (
-            began(&home),
-            walks(&home, "holders").len(),
-            home.memory().get("holders_owed")
-        ),
+        measured_in_its_hours(&home, &mut guard),
         (Some(hours), 1, None),
         "what two clears changed wasn't measured once as its hours came, or something \
          is owed still"
@@ -98,12 +112,22 @@ fn a_clear_on_disks_that_owe_no_measure_begins_none_once_a_disk_fills_by_day() {
 fn a_holder_cleared_by_day_says_its_size_is_from_before_until_a_measure_reads_it() {
     let home = Home::new();
     let [night, _] = halves();
-    // Sized whole by a night's measure, of a guard whose disk is
-    // pressed; healthy after, as the same memory read by another.
+    // Sized whole by the night's measure a disk pressed by day was
+    // owed, on disks healthy by then, as the same memory read by
+    // another guard: ended on healthy disks, it leaves nothing owed.
+    // The day's passes took what the pressed guard was given to
+    // hold, so the night is given its own.
     let mut pressed = keeping(&home, night);
-    until(&mut pressed, NIGHT, &|| !walks(&home, "holders").is_empty());
+    stepped(&mut pressed, NIGHT - HALF);
     drop(pressed);
+    home.cold_scratch("build");
     let mut guard = healthy(&home, night);
+    until(&mut guard, NIGHT, &|| !walks(&home, "holders").is_empty());
+    assert_eq!(
+        owed_since(&home),
+        None,
+        "a measure ended whole on healthy disks, and one is owed still"
+    );
     let day = NIGHT + HALF;
     let sized = guard.status(day).holders;
     let holder = sized.first().expect("the night's measure sized no holder");
@@ -147,7 +171,8 @@ fn a_holder_cleared_by_day_says_its_size_is_from_before_until_a_measure_reads_it
 
 // An ask whose file can't be let go is taken again at each step. Kept
 // as asked each time, a disk that owed a measure was measured by day,
-// back to back, for as long as the file stood.
+// back to back, for as long as the file stood; kept as asked in the
+// memory on disk alone, each guard started while it stood began one.
 #[test]
 fn a_clears_ask_whose_file_stays_asks_for_no_measure_until_it_goes() {
     let home = Home::new();
@@ -161,6 +186,15 @@ fn a_clears_ask_whose_file_stays_asks_for_no_measure_until_it_goes() {
         None,
         "an ask whose file stayed began a measure outside its hours"
     );
+    drop(guard);
+    let mut guard = keeping(&home, day);
+    failing_at(&home, &mut guard, NIGHT + 6.0, 0o555);
+    failing_at(&home, &mut guard, NIGHT + 7.0, 0o555);
+    assert_eq!(
+        began(&home),
+        None,
+        "a guard started while an ask's file stayed began a measure outside its hours"
+    );
     // Let go, it asks once, and the step after begins its measure.
     step_at(&mut guard, NIGHT + 10.0).unwrap();
     step_at(&mut guard, NIGHT + 15.0).unwrap();
@@ -168,5 +202,53 @@ fn a_clears_ask_whose_file_stays_asks_for_no_measure_until_it_goes() {
         began(&home),
         Some(NIGHT + 15.0),
         "an ask let go at last began no measure at the step after"
+    );
+}
+
+// On disks that owed nothing the ask whose file stayed left its
+// folder marked with nothing owed: once the file went by another
+// hand no measure was to come, and the mark stood until a disk was
+// next pressed.
+#[test]
+fn a_clears_ask_whose_file_stays_on_healthy_disks_owes_its_hours_one_measure() {
+    let home = Home::new();
+    home.cold_scratch("build");
+    let [_, day] = halves();
+    let mut guard = healthy(&home, day);
+    clear_asked(&home, NIGHT);
+    failing_at(&home, &mut guard, NIGHT, 0o555);
+    failing_at(&home, &mut guard, NIGHT + 5.0, 0o555);
+    assert_eq!(
+        home.memory()["holders_owed"]["cleared"][0]["at"].as_f64(),
+        Some(NIGHT),
+        "an ask whose file stayed dated its clear again at the step after"
+    );
+    drop(guard);
+    // A guard started while the file stands takes it again, and owes
+    // no more for it.
+    let mut guard = healthy(&home, day);
+    failing_at(&home, &mut guard, NIGHT + 10.0, 0o555);
+    let owed = &home.memory()["holders_owed"];
+    assert_eq!(
+        (
+            owed["asked"].as_bool(),
+            owed["since"].as_f64(),
+            owed["for_clear"].as_bool(),
+            owed["cleared"].as_array().map(Vec::len),
+            began(&home)
+        ),
+        (None, Some(NIGHT), Some(true), Some(1), None),
+        "an ask whose file stayed on healthy disks asks for a measure by day, or owes \
+         its hours none from its first step, or keeps no folder as cleared"
+    );
+    // Its file gone by another hand, the hours' measure reads what
+    // the clear changed and ends the mark.
+    let asks = home.root.join("state").join(disk_guard::clears::DIR);
+    std::fs::remove_dir_all(asks).unwrap();
+    assert_eq!(
+        measured_in_its_hours(&home, &mut guard),
+        (Some(NIGHT + HALF), 1, None),
+        "what a clear whose file stayed changed wasn't measured once as its hours came, \
+         or something is owed still"
     );
 }

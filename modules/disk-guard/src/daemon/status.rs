@@ -69,7 +69,8 @@ pub struct Status {
     /// whoever reads this file: the desktop is told only once a disk is nearly full.
     pub notice: Option<crate::notices::Notice>,
     /// What holds the disks, biggest first, when they were measured and
-    /// since when a measure of them is owed, if one is, in wall seconds.
+    /// since when a measure of them is owed for a disk short of room,
+    /// if one is, in wall seconds.
     pub holders: Vec<crate::holders::Holder>,
     pub holders_at: Option<f64>,
     pub holders_owed_since: Option<f64>,

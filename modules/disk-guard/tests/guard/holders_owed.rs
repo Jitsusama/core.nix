@@ -642,7 +642,7 @@ fn that_a_measure_waits_is_kept_the_step_it_is_said() {
 // night. A clear's ask as old stands, none being lost for it, and on
 // healthy disks owes the measure's hours one as any does.
 #[test]
-fn a_measure_owed_since_before_the_last_whole_one_is_let_go_as_a_guard_starts() {
+fn a_measure_owed_since_before_the_last_whole_one_is_let_go_at_a_guards_first_step() {
     let home = Home::new();
     let [night, _] = halves();
     let day = NIGHT - HALF;
@@ -672,9 +672,10 @@ fn a_measure_owed_since_before_the_last_whole_one_is_let_go_as_a_guard_starts() 
             began(&home),
             home.memory().get("holders_owed")
         ),
-        (Some(late), Some(NIGHT), Some(&ask)),
+        (None, Some(NIGHT), Some(&ask)),
         "a guard started on a memory that owes a measure from before the last whole one \
-         says it is owed since then, or measured by day for it, or lost the clear's ask"
+         says one is owed, the clear's own told as a disk's, or measured by day for it, \
+         or lost the clear's ask"
     );
     // The ask as old stands: on a disk pressed at the first step it
     // measures once, by day, and warns of nothing.
@@ -700,8 +701,10 @@ fn a_measure_owed_since_before_the_last_whole_one_is_let_go_as_a_guard_starts() 
 // the step's end: a step that ended there, as at a stop, left neither
 // to say a clear was asked for. Its file can't be taken back here, so
 // the step fails as it lets go of it, after the clear and before its
-// own end: that holds the ask as kept by then, and can't tell a save
-// made just before the file goes from one made just after.
+// own end: that holds the clear as kept by then, and can't tell a save
+// made just before the file goes from one made just after. The file
+// staying, what is kept asks for no measure by day: the file is the
+// ask, taken again at each step and by each guard started.
 #[test]
 fn a_clears_ask_is_kept_though_its_step_fails_as_its_file_is_let_go() {
     let home = Home::new();
@@ -709,10 +712,15 @@ fn a_clears_ask_is_kept_though_its_step_fails_as_its_file_is_let_go() {
     let mut guard = keeping(&home, day);
     clear_asked(&home, NIGHT);
     failing_at(&home, &mut guard, NIGHT, 0o555);
+    let owed = &home.memory()["holders_owed"];
     assert_eq!(
-        home.memory()["holders_owed"]["asked"].as_bool(),
-        Some(true),
-        "a step that failed as its clear's ask was let go kept no word of the ask"
+        (
+            owed["cleared"].as_array().map(Vec::len),
+            owed["asked"].as_bool()
+        ),
+        (Some(1), None),
+        "a step that failed as its clear's ask was let go kept no word of the clear, or \
+         kept an ask whose file stayed as asking for a measure"
     );
 }
 

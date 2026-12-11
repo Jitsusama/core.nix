@@ -122,6 +122,18 @@ pub(super) fn unheard(at: f64, hours: Option<Hours>) -> String {
     )
 }
 
+/// As a guard's first step takes the measure begun at `at`, in wall
+/// seconds, as made: the ledger holds it whole, and the guard before
+/// stopped before it noted the end. Unsaid, the log held that it
+/// began and nothing after, where it used to say that it began again.
+pub(super) fn made(at: f64) -> String {
+    format!(
+        "the measure of what holds the disks begun at {} ended whole as the guard before \
+         stopped, which said no end of it: what it sized stands, and none begins in its place",
+        crate::clock::stamp(at)
+    )
+}
+
 /// As a measure's thread won't start, for `error`: it is owed still,
 /// and tried again `wait` seconds on at the soonest.
 pub(super) fn unbegun(error: &std::io::Error, wait: f64) -> String {

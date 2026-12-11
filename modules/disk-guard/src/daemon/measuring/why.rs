@@ -116,24 +116,29 @@ impl Asks<'_> {
     /// where that began before it was owed: a clear made by night is
     /// read that night, and the one that reads it owes no other.
     /// With no hours kept to, it goes by how far the disks moved, and
-    /// one owed for a clear alone begins at once.
+    /// one owed for a clear alone counts as their having moved: it
+    /// begins once the least spacing between measures allows, where
+    /// begun at once, a run of clears minutes apart on healthy disks
+    /// was a run of measures of every place back to back, by day.
     pub(super) fn why(&self, hour: Hour, now: f64) -> Option<Why> {
         if self.asked {
             return Some(Why::Asked);
         }
         let unread = |owed: f64| self.last.is_none_or(|last| last.at < owed);
-        if hour != Hour::Outside && self.cleared.is_some_and(unread) {
-            return Some(Why::Cleared);
-        }
+        let unread = self.cleared.is_some_and(unread);
         let due = match hour {
             Hour::Outside => return None,
+            Hour::Within(_) if unread => return Some(Why::Cleared),
             // One kept from ahead of now, its clock set back since,
             // says nothing of these hours.
             Hour::Within(since) => self
                 .last
                 .is_none_or(|last| !(0.0..=since).contains(&(now - last.at)))
                 .then_some(Why::Hours),
-            Hour::Any => crate::holders::due(self.last, now, self.used).then_some(Why::Moved),
+            Hour::Any => {
+                let why = if unread { Why::Cleared } else { Why::Moved };
+                crate::holders::due(self.last, now, self.used, unread).then_some(why)
+            }
         };
         if self.cut_short {
             Some(Why::CutShort)
@@ -185,6 +190,12 @@ impl Waiting<'_> {
     /// hours too: what keeps the measure from being made by then is
     /// that none is tried, on a machine that slept through each night
     /// after the one its thread failed in.
+    ///
+    /// One owed for a clear alone is no warning however long it is
+    /// owed: its folder's mark says it, with its date. Warned of,
+    /// one clear by hand on healthy disks stood as a daily warning
+    /// on a machine asleep through two of its nights, where the
+    /// disks owed nothing and the hours wanted no mending.
     pub(super) fn says(&self, now: f64) -> Option<(&'static str, String)> {
         let since = self.owed.since?;
         let said = self.owed.waited;
@@ -203,6 +214,9 @@ impl Waiting<'_> {
                 );
                 ("", line)
             });
+        }
+        if self.owed.for_clear {
+            return None;
         }
         let began = self.owed.began.filter(|began| *began >= since);
         let failed = self.owed.failed.filter(|failed| *failed >= since);
@@ -388,6 +402,68 @@ mod tests {
         assert_eq!(why(None, Hour::Any, &none), Some(Why::Moved), "the first");
     }
 
+    // Each of the gate's sides was reached only through a guard's
+    // cases, in hours and on Linux: that one begun since it was owed
+    // has read it, which stops a measure whose thread failed from
+    // beginning again at every step of the night, went unheld.
+    #[test]
+    fn a_measure_owed_for_a_clear_alone_begins_in_its_hours_where_none_began_since() {
+        let cleared = |asks: &mut Asks<'_>| asks.cleared = Some(NOW - 60.0);
+        let night = Hour::Within(3600.0);
+        assert_eq!(
+            [Some(&last(600.0)), None].map(|last| why(last, night, &cleared)),
+            [Some(Why::Cleared); 2],
+            "a clear made in a measure's hours isn't read in them where none began since"
+        );
+        assert_eq!(
+            [30.0, 60.0].map(|ago| why(Some(&last(ago)), night, &cleared)),
+            [None; 2],
+            "a measure begun since a clear's was owed, or as it was, began another for it"
+        );
+        assert_eq!(
+            why(Some(&last(600.0)), Hour::Outside, &cleared),
+            None,
+            "a measure owed for a clear alone began outside its hours"
+        );
+    }
+
+    // With no hours every clear by hand on healthy disks began a
+    // whole measure at once, past the spacing every other is held to:
+    // a run of clears minutes apart was a run of measures by day.
+    #[test]
+    fn with_no_hours_a_measure_owed_for_a_clear_alone_waits_for_the_spacing_and_no_longer() {
+        let cleared = |asks: &mut Asks<'_>| asks.cleared = Some(NOW - 60.0);
+        let none = |_: &mut Asks<'_>| {};
+        // Three minutes' measure spaces the next five hours on.
+        let spaced = 5.0 * 3600.0;
+        assert_eq!(
+            why(Some(&last(spaced - 1.0)), Hour::Any, &cleared),
+            None,
+            "a clear on healthy disks began a measure sooner than any other may"
+        );
+        assert_eq!(
+            (
+                why(Some(&last(spaced)), Hour::Any, &cleared),
+                why(Some(&last(spaced)), Hour::Any, &none)
+            ),
+            (Some(Why::Cleared), None),
+            "a clear waits longer than the spacing, as disks that hold still do, or still \
+             disks are measured as soon as it allows"
+        );
+        assert_eq!(
+            why(None, Hour::Any, &cleared),
+            Some(Why::Cleared),
+            "the first measure waits though a clear is owed one"
+        );
+        // One begun since it was owed has read it.
+        let read = |asks: &mut Asks<'_>| asks.cleared = Some(NOW - spaced - 60.0);
+        assert_eq!(
+            why(Some(&last(spaced)), Hour::Any, &read),
+            None,
+            "a measure begun since a clear's was owed began another for it"
+        );
+    }
+
     // A night's measure beginning seconds earlier than the one before
     // found every costly place under a day old: resting a day, each
     // would say the night before's size every other night.
@@ -498,6 +574,40 @@ mod tests {
     fn waits(owed: &Owed, whole: Option<f64>) -> Option<(&'static str, String)> {
         let hours = Hours::parse("01:30-07:00").unwrap();
         Waiting { owed, whole, hours }.says(NOW)
+    }
+
+    // One clear by hand on healthy disks, on a machine asleep through
+    // two of its nights, stood as a daily warning that offered other
+    // hours: the disks owed nothing, and the folder's mark said it.
+    #[test]
+    fn a_measure_owed_for_a_clear_alone_warns_of_nothing_however_long_it_waits() {
+        let week = Some(NOW - 7.0 * RESTS);
+        let pressed = Owed {
+            since: Some(NOW - 3.0 * RESTS),
+            ..Owed::default()
+        };
+        let cleared = Owed {
+            for_clear: true,
+            ..pressed.clone()
+        };
+        assert_eq!(
+            (
+                waits(&cleared, week),
+                waits(&pressed, week).map(|(level, _)| level)
+            ),
+            (None, Some(crate::WARNING_LEVEL)),
+            "a measure owed three days for a clear alone warns, or one a disk is owed doesn't"
+        );
+        // Unsized yet, it says so plainly as any does.
+        let young = Owed {
+            since: Some(NOW - 3600.0),
+            for_clear: true,
+            ..Owed::default()
+        };
+        assert!(
+            waits(&young, None).is_some_and(|(level, _)| level.is_empty()),
+            "a guard that never measured says nothing of the first a clear is owed"
+        );
     }
 
     // Disks healthy for a week that filled at ten in the morning were
