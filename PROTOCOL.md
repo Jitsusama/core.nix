@@ -22928,7 +22928,7 @@ says anything more.
 
 A connection may open with
 `{"Sprout": {"words", "folder"?, "on"?, "zone"?, "once"?, "model"?,
-"needs"?, "from"?, "typed"?}}`, a
+"needs"?, "from"?, "quest"?, "typed"?}}`, a
 lane sprouted below the hold the kernel shows the connection's
 process below here, as `mycelium sprout` asks where no socket is
 named with `--socket`, the node's own isn't there and
@@ -22947,7 +22947,23 @@ isn't each of them, and none is made. A cell named is told to the
 lane alone, which ties its quest to that cell and answers it and its
 asker: who asked is the kernel's word, never the request's, so the
 lane counts toward the asking session and its quest whatever cell is
-named. It may say `typed`, what the person typed to its session that
+named. It may name the `quest` its lane works, by that quest's id:
+the lane is then told `Work them in quest ID: load it now, with quest
+load ID, and make none. If that load is refused, say so to ASKER in
+the refusal's own words and do nothing more.` in place of the words
+that have it make a quest and tie it, and answers as it would have.
+That is all the key does. The node shares no quest and checks no
+share, so whether the lane may load the quest is the quest's own
+tool's to say, there, when the lane asks it; the node judges nothing
+of whose quest it is, the asker's own named as any other; and the
+start counts toward the asking session and that session's quest, as
+one naming none does. An id that isn't one to 40 letters, digits and
+dashes with no dash first is refused before anything starts, `"ID"
+isn't a quest's id, so nothing was started: the key quest takes one
+to 40 letters, digits and dashes with no dash first, as a quest's id
+is written`. A node from before it took the key refuses a sprout
+that says it, as it does any key it doesn't know, and begins
+nothing. It may say `typed`, what the person typed to its session that
 the lane comes of, as a start's `asked` carries it (`"Start"`): that
 session's word alone, which the node keeps beside its own reading of
 the asking hold and judges nothing by. One that isn't its shape is
