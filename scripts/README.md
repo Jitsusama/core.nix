@@ -120,13 +120,32 @@ Programs run beside the repository rather than built into the command:
   run of the checks, or says which tip to build them at where a head
   no longer merges cleanly or the pass grew old. That pass was kept
   before main gained what the tip made again holds, so before main
-  moves `land` type-checks that tip itself, laid as a folder in
-  `merge-train-check` in the checkout's git folder with the build
-  kept beside it: `nix develop path:TREE -c cargo check --color
-  never --locked --all-targets`, under a minute to about three with
-  a build kept, by what else the machine runs, and three and a half to five with
-  none. A tip that doesn't type-check doesn't land, and
-  `land` says cargo's first error and its place; where cargo can't
+  moves `land` type-checks that tip itself and lints it, laid as a
+  folder in `merge-train-check` in the checkout's git folder with
+  the build kept beside it: `nix develop path:TREE -c cargo clippy
+  --color never --locked --all-targets -- -D warnings`, under a
+  minute to about three with a build kept, by what else the machine
+  runs, and three and a half to five with none; over one copy of
+  a kept build clippy took 230 to 236 seconds where the type-check
+  it replaced took 206 to 221. A tip that doesn't
+  type-check doesn't land, and `land` says cargo's first error and
+  its place. A tip that a lint or a warning refuses doesn't land
+  either: `land` names the lint and its place, as `the lint
+  clippy::too-many-lines, at src/node/mod.rs:24035:5`, and says
+  that nothing was pushed to main. Until the change after 11
+  December 2026's that asked clippy there, cargo was asked to
+  type-check alone: one landing lengthened a function another had
+  brought to its line bar, each passed clippy at its own tip, and
+  main was red at clippy for five merges and 43 minutes. The counts
+  are not read a second time there: the gate asked `--remade`
+  reads main's counts over the tip made again before cargo is
+  asked, in `merge-gate.sh`. Known wrong: the dev shell's clippy
+  runs in a shell and the check's in a build of nix's, and where
+  the two part, a warning refused here that the check passes reds
+  a landing the gate passed. A writer
+  so refused lands nothing and says `land`'s line raw to the
+  keeper of the gate's files and to whoever runs the checks at
+  main, and doesn't quiet the lint to land. Where cargo can't
   be asked, as with no nix, nothing lands either and `land` names
   the tip made again to build the checks at. Until the change after
   10 December 2026's second such a tip landed with nothing built at
@@ -181,7 +200,8 @@ Programs run beside the repository rather than built into the command:
   "$d/tree"`, `mkdir -p "$d/tree" "$d/target"`, `git archive
   origin/main | tar -xm -C "$d/tree"`, then in `$d/tree`,
   `CARGO_TARGET_DIR="$d/target" nix develop "path:$d/tree" -c cargo
-  check --color never --locked --all-targets < /dev/null`, and last
+  clippy --color never --locked --all-targets -- -D warnings <
+  /dev/null`, and last
   `rm "$d/held"`. A hand that leaves its `held` has every landing of
   the checkout wait for as long as its shell lives.
   Where
@@ -600,6 +620,9 @@ Programs run beside the repository rather than built into the command:
   it, which `nix/checks.nix` runs as `merge-gate-holds`
 - `merge-train-test.sh`: the train's cases, in a repository of its own,
   with a stand-in for the dev shell's cargo, run beside them
+- `merge-train-lints-test.sh`: the train's cases of a tip made again
+  that a lint or a warning refuses, in a repository and with a
+  stand-in cargo of their own, run beside them
 - `merge-gate-rise-test.sh`: the gate's cases for a rise in what waits,
   with a dull stand-in for main's reader and for nix, run beside them
 - `merge-gate-ends-test.sh`: the gate's cases for how it ends, since
@@ -612,7 +635,7 @@ Programs run beside the repository rather than built into the command:
   before it merges, run beside them
 - `merge-gate-back-test.sh`: the gate's cases for a head that takes
   back one merge of main's, run beside them
-- `gate-test-kit.sh`: what the eight share, sourced by each: their folder,
+- `gate-test-kit.sh`: what the nine share, sourced by each: their folder,
   git's settings, the checks kept as passed, and `expect`; it sets
   aside what a shell holds of a repository, as `red-first-test.sh`
   does, so neither commits in a repository a hook named
