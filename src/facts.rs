@@ -4978,6 +4978,7 @@ mod tests {
             && !word.contains("xxxx")
             && word.chars().count() <= 160
             && !word.chars().any(char::is_control)
+            && !word.contains(['\u{2028}', '\u{2029}'])
     }
 
     // The last hole in placement's order of work (2026-12-11): told of

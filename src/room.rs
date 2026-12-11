@@ -177,7 +177,8 @@ pub struct Room {
     /// that doesn't say: it isn't there, as after a boot until its
     /// keeper first writes it, it can't be read as one, or nobody kept
     /// it within two minutes ([`lacks_unsaid`]). One line of
-    /// [`LACKS_UNSAID_AT_MOST`] characters at most, which holds no age
+    /// [`LACKS_UNSAID_AT_MOST`] characters at most that opens `its
+    /// queue's record`, which holds no age
     /// and no time, so the same fault says the same word at every
     /// look. Left out where the room says what it lacks, where its
     /// record is kept and leaves that out, as an older harness's does,
@@ -292,15 +293,30 @@ fn lacks_unread(said: &str, how: &str) {
 /// words is cut here.
 pub const LACKS_UNSAID_AT_MOST: usize = 160;
 
+/// What every word of why a room says none of what it lacks opens
+/// with ([`lacks_unsaid`]). A node hears no word that opens otherwise
+/// ([`lacks_unsaid_heard`]), so a word that opens as no node's does
+/// is never passed on; a word said by a later build must open so
+/// too, or a node of this build reads the room without it. Known
+/// wrong: past its opening a word is held to its length and its
+/// letters alone, so one that opens so and says what no node would
+/// is heard still.
+const LACKS_UNSAID_OPENS: &str = "its queue's record ";
+
 /// What a room says of a queue's record nobody kept within
 /// [`UNKEPT_SECONDS`] ([`lacks_unsaid`]): never how long ago, which
 /// would be another word at each look.
 const LACKS_UNSAID_UNKEPT: &str = "its queue's record wasn't kept within two minutes";
 
-/// Whether `letter` would part a line or steer a terminal: a control,
-/// or one of Unicode's own line and paragraph separators.
+/// Whether `letter` would part a line, steer a terminal or turn the
+/// way a line reads: a control, one of Unicode's own line and
+/// paragraph separators, or one of its embeddings, overrides and
+/// isolates (U+202A to U+202E, U+2066 to U+2069), by which what a
+/// terminal shows could read in another order than it was said in.
 fn parts_a_line(letter: char) -> bool {
-    letter.is_control() || matches!(letter, '\u{2028}' | '\u{2029}')
+    letter.is_control()
+        || matches!(letter, '\u{2028}' | '\u{2029}')
+        || matches!(letter, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
 }
 
 /// Why the room read from the queue's record at `queue`, as `told`
@@ -309,8 +325,10 @@ fn parts_a_line(letter: char) -> bool {
 /// whether or not it says what is lacked; that nobody kept it within
 /// two minutes; or its fault, the path left out, since every node that
 /// hears the room is told the word and the path is its own machine's
-/// to know. One line of [`LACKS_UNSAID_AT_MOST`] characters at most:
-/// what would part a line is left out and the rest is cut there.
+/// to know. One line of [`LACKS_UNSAID_AT_MOST`] characters at most
+/// that opens as every such word does ([`LACKS_UNSAID_OPENS`]): what
+/// would part a line or turn the way it reads is left out and the
+/// rest is cut there.
 #[must_use]
 pub fn lacks_unsaid(queue: &Path, told: &Result<Option<Told>, String>) -> Option<String> {
     let why = match told {
@@ -319,7 +337,7 @@ pub fn lacks_unsaid(queue: &Path, told: &Result<Option<Told>, String>) -> Option
         Err(fault) => {
             let at = format!("{} ", queue.display());
             let fault = fault.strip_prefix(&at).unwrap_or(fault);
-            format!("its queue's record {fault}")
+            format!("{LACKS_UNSAID_OPENS}{fault}")
         }
     };
     let line = why.chars().filter(|&letter| !parts_a_line(letter));
@@ -327,12 +345,14 @@ pub fn lacks_unsaid(queue: &Path, told: &Result<Option<Told>, String>) -> Option
 }
 
 /// Why a room says none of what it lacks, as heard from another node:
-/// held to the one line a node says it by ([`lacks_unsaid`]), so no
-/// node passes on words no node could have said. What is no text, is
-/// empty, is longer or would part a line is none said, so it costs
-/// only itself and never the room it is said of: the room then reads
-/// as one that says none of it, as it did to a node older than the
-/// word.
+/// held to the one line a node says it by ([`lacks_unsaid`]) in its
+/// opening, its length and its letters, and no further. What is no
+/// text, is
+/// longer, opens otherwise than a node's word does
+/// ([`LACKS_UNSAID_OPENS`]) or would part a line or turn the way it
+/// reads is none said, so it costs only itself and never the room it
+/// is said of: the room then reads as one that says none of it, as it
+/// did to a node older than the word.
 fn lacks_unsaid_heard<'de, D>(heard: D) -> Result<Option<String>, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -341,7 +361,7 @@ where
     let serde_json::Value::String(why) = heard else {
         return Ok(None);
     };
-    let formed = !why.is_empty()
+    let formed = why.starts_with(LACKS_UNSAID_OPENS)
         && why.chars().count() <= LACKS_UNSAID_AT_MOST
         && !why.chars().any(parts_a_line);
     Ok(formed.then_some(why))
@@ -2758,7 +2778,8 @@ mod tests {
             serde_json::json!(word),
             "one plain line is heard as said, and passed on so"
         );
-        let longest = "\u{e9}".repeat(160);
+        let longest = format!("its queue's record {}", "\u{e9}".repeat(141));
+        assert_eq!(longest.chars().count(), 160, "the bound itself");
         assert_eq!(
             heard(serde_json::json!(longest)),
             serde_json::json!(longest),
@@ -2786,6 +2807,145 @@ mod tests {
                  said, whichever node said it"
             );
         }
+    }
+
+    /// The marks that turn the way a line reads: Unicode's embeddings,
+    /// overrides and isolates, with what ends each.
+    const TURNS: [char; 9] = [
+        '\u{202a}', '\u{202b}', '\u{202c}', '\u{202d}', '\u{202e}', '\u{2066}', '\u{2067}',
+        '\u{2068}', '\u{2069}',
+    ];
+
+    /// What a node that heard `unsaid` as a room's `lacks_unsaid`
+    /// passes on as that room's, the rest of the room standing.
+    fn passed_on(unsaid: &str) -> serde_json::Value {
+        let room = said(&lacking("delta"), KEPT_AT + 30).expect("a room");
+        let mut told = serde_json::to_value(&room).expect("a room says itself");
+        told["lacks_unsaid"] = serde_json::json!(unsaid);
+        let heard: Room = serde_json::from_value(told)
+            .unwrap_or_else(|why| panic!("{unsaid:?} cost the room's whole record: {why}"));
+        assert_eq!(heard.in_hand, Some(COUNTED), "its runs in hand stand");
+        serde_json::to_value(&heard).expect("a room says itself")["lacks_unsaid"].clone()
+    }
+
+    // A node heard any one line of a hundred and sixty characters as
+    // a room's own word and passed it on (2026-12-11), so a room could
+    // be said to say what no node says of one; and a mark that turns
+    // the way a line reads went through, so what a terminal showed of
+    // it could read in another order than it was said in.
+    #[test]
+    fn a_why_no_node_says_of_a_room_is_none_said_where_it_is_heard() {
+        for odd in [
+            "the harness here says none of it".to_owned(),
+            "Its queue's record isn't there".to_owned(),
+            " its queue's record isn't there".to_owned(),
+            "its queue's record".to_owned(),
+            "its queues record isn't there".to_owned(),
+            "\u{e9}".repeat(160),
+        ] {
+            assert_eq!(
+                passed_on(&odd),
+                serde_json::Value::Null,
+                "{odd:?} opens as no word a node says of a room, so none is said"
+            );
+        }
+        for turn in TURNS {
+            let turned = format!("its queue's record isn't {turn}there");
+            assert_eq!(
+                passed_on(&turned),
+                serde_json::Value::Null,
+                "{turned:?} holds a mark that turns the way its line reads, so none is said"
+            );
+        }
+    }
+
+    // A fault's words are its reader's and the system's, and may name
+    // a folder: a mark in one that turns the way a line reads was said
+    // on as part of the room's word (2026-12-11). A node that hears no
+    // such word must say none, or what it said would go unheard.
+    #[test]
+    fn a_fault_is_said_without_a_mark_that_turns_the_way_its_line_reads() {
+        let queue = Path::new("/run/queue/told.json");
+        for turn in TURNS {
+            let fault = format!("/run/queue/told.json can't be read: {turn}dab{turn} at line 1");
+            assert_eq!(
+                lacks_unsaid(queue, &Err(fault)).as_deref(),
+                Some("its queue's record can't be read: dab at line 1"),
+                "{turn:?} is left out and the rest of the fault is said"
+            );
+        }
+    }
+
+    // What a node says of its room every node must hear: each word of
+    // why its lacks go unsaid, as the record's reader words it, and a
+    // fault past the bound cut there.
+    #[test]
+    fn every_why_a_node_says_of_its_room_is_one_a_node_hears() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let queue = home.path().join("told.json");
+        let at = queue.display();
+        let missing = told(&queue, KEPT_AT).expect_err("no record is there");
+        assert!(
+            missing.contains("isn't there"),
+            "as its reader says it: {missing}"
+        );
+        for read in [
+            Ok(None),
+            Err(missing),
+            Err(format!("{at} can't be read: it is no plain file")),
+            Err(format!(
+                "{at} is no queue's record: it stops reading as one at line 1, column 1"
+            )),
+            Err(format!("{at} is of shape 9, and this node reads shape 1")),
+            Err(format!("{at} can't be read: {}", "x".repeat(400))),
+            Err("y".repeat(400)),
+        ] {
+            let word = lacks_unsaid(&queue, &read).expect("a record that says nothing has a why");
+            assert!(
+                word.chars().count() <= 160 && !word.contains("told.json"),
+                "{word:?} is cut at the bound and leaves the record's path out"
+            );
+            assert_eq!(
+                passed_on(&word),
+                serde_json::json!(word),
+                "what a node says of its room is heard as said"
+            );
+        }
+        assert_eq!(
+            lacks_unsaid(&queue, &Err("y".repeat(400))),
+            Some(format!("its queue's record {}", "y".repeat(141))),
+            "a fault past the bound is cut at a hundred and sixty characters"
+        );
+    }
+
+    // What a node holds a heard word to is its opening, its length
+    // and its letters, and no more. So a word that opens as a node's
+    // does and says what no node would is heard still, the opening
+    // alone is a why, and the lone marks that lean a line's order
+    // without turning a run of it (U+200E, U+200F, U+061C) pass, said
+    // and heard. Each is known and pinned, so a change to any is seen.
+    #[test]
+    fn a_heard_why_is_held_to_its_opening_its_length_and_its_letters_alone() {
+        for word in [
+            "its queue's record is whole and its room lacks nothing",
+            "its queue's record ",
+            "its queue's record isn't \u{200e}there",
+            "its queue's record isn't \u{200f}there",
+            "its queue's record isn't \u{61c}there",
+        ] {
+            assert_eq!(
+                passed_on(word),
+                serde_json::json!(word),
+                "{word:?} opens as a node's word does, so it is heard as said"
+            );
+        }
+        let queue = Path::new("/run/queue/told.json");
+        let fault = "/run/queue/told.json can't be read: \u{200e}dab\u{200f}\u{61c} at line 1";
+        assert_eq!(
+            lacks_unsaid(queue, &Err(fault.to_owned())).as_deref(),
+            Some("its queue's record can't be read: \u{200e}dab\u{200f}\u{61c} at line 1"),
+            "a fault's lone marks are said on with it"
+        );
     }
 
     // A node older than the word hears it from one that says it, and

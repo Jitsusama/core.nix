@@ -13794,12 +13794,20 @@ one word at every look; where a record stops reading as one is the
 only part that may differ from one bad write to the next. It is left
 out where the room says what it lacks, where a record kept leaves
 that out, as an older harness's does, and where no record is told or
-found; a machine within another says none of its host's. A node
-holds one it hears to the same line: what is no text, is empty, is
-longer or holds a control or a line separator is none said, and the
-rest of that room stands, as it does for a node older than the word,
-which reads the room without it. A machine whose room says it
-carries `room-unsaid`, below.
+found; a machine within another says none of its host's. Every such
+word opens `its queue's record` and a space, and none holds a mark
+that turns the way a line reads (U+202A to U+202E, U+2066 to
+U+2069): a fault's are left out as what would part a line is. A node
+holds one it hears to the same line: what is no text, opens
+otherwise, is longer or holds a control, a line separator or such a
+mark is none said, and the rest of that room stands, as it does for
+a node older than the word, which reads the room without it. So a
+word that opens as no node's does is never passed on, and a later
+build's word that opens otherwise goes unheard by a node of this
+one. Known wrong: past its opening a word is held to its length and
+its letters alone, so one that opens so and says what no node would
+is heard still. A machine whose room says it carries `room-unsaid`,
+below.
 Where no queue's record is written at all, as on a room made in the
 cloud, which runs no
 harness, the room is the one its own kernel feels: `memory_available`
