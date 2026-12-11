@@ -17444,6 +17444,126 @@ mod tests {
         }
 
         #[test]
+        fn a_join_of_a_hold_a_boot_ended_says_the_hold_its_session_is_held_as_now() {
+            let held = json!({"state": "asked", "was": WAS, "hold": "7bf12940"});
+            assert_eq!(
+                refused("Harbour work", Some(held)),
+                format!(
+                    "{UNHELD}; its session 5E55AB (Harbour work) was begun again after the boot \
+                     that ended it and is held as 7bf12940, which `mycelium attach 7bf12940` joins"
+                ),
+                "begun again, and a hold resumes it"
+            );
+            let why = "a hold on its machine runs it already";
+            let runs = json!({"state": "let-go", "was": WAS, "hold": "7bf12940", "why": why});
+            assert_eq!(
+                refused("Harbour work", Some(runs)),
+                format!(
+                    "{UNHELD}; its session 5E55AB (Harbour work) is begun again by nothing on \
+                     this machine: {why}; it is held as 7bf12940, which `mycelium attach \
+                     7bf12940` joins"
+                ),
+                "let go, as a hold runs it already"
+            );
+        }
+
+        #[test]
+        fn a_join_of_a_hold_a_boot_ended_says_how_its_sessions_return_stands() {
+            let who = "its session 5E55AB (Harbour work)";
+            let begun = json!({"state": "asked", "was": WAS});
+            assert_eq!(
+                refused("Harbour work", Some(begun)),
+                format!(
+                    "{UNHELD}; {who} was begun again after the boot that ended it, and no hold \
+                     here says yet that it resumes it"
+                ),
+                "begun again, and no hold resumes it yet"
+            );
+            let why = "its machine's node hasn't begun it yet";
+            let waits = json!({"state": "waits", "was": WAS, "why": why});
+            assert_eq!(
+                refused("Harbour work", Some(waits)),
+                format!(
+                    "{UNHELD}; {who} is to be begun again after the boot that ended it and \
+                     isn't yet: {why}"
+                ),
+                "not begun yet"
+            );
+            let why = "its start was refused, and it isn't asked again until this machine restarts";
+            let failed = json!({"state": "failed", "was": WAS, "why": why});
+            assert_eq!(
+                refused("Harbour work", Some(failed)),
+                format!("{UNHELD}; {who} isn't begun again after the boot that ended it: {why}"),
+                "refused for good"
+            );
+            let why = "it was moved to another machine";
+            let gone = json!({"state": "let-go", "was": WAS, "why": why});
+            assert_eq!(
+                refused("Harbour work", Some(gone)),
+                format!("{UNHELD}; {who} is begun again by nothing on this machine: {why}"),
+                "let go"
+            );
+        }
+
+        #[test]
+        fn a_join_of_a_hold_a_boot_ended_says_no_words_for_a_hold_that_is_no_holds_id() {
+            let odd = json!({"state": "asked", "was": WAS, "hold": "../7bf12940"});
+            assert_eq!(
+                refused("Harbour work", Some(odd)),
+                format!(
+                    "{UNHELD}; its session 5E55AB (Harbour work) was begun again after the boot \
+                     that ended it, and no hold here says yet that it resumes it"
+                ),
+                "a hold that is no hold's id is said as none"
+            );
+            let long = "a".repeat(200);
+            let waits = json!({"state": "waits", "was": WAS});
+            assert_eq!(
+                refused(&long, Some(waits)),
+                format!(
+                    "{UNHELD}; its session 5E55AB ({}) is to be begun again after the boot that \
+                     ended it and isn't yet",
+                    "a".repeat(80)
+                ),
+                "a title is said as far as eighty letters"
+            );
+        }
+
+        // A hold that ended saying how is found by its own word, on
+        // another road of the join than one nothing is kept of: what
+        // is said of how it ended stays whole, and the return after.
+        #[test]
+        fn a_join_of_a_hold_that_says_how_it_ended_says_its_sessions_return_after_that() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let held = dir.path().join("held");
+            std::fs::create_dir(&held).expect("a folder of holds");
+            let ended = mycelium::hold::outcome::Outcome {
+                id: WAS.to_owned(),
+                command: vec!["pi".to_owned()],
+                since: "2026-12-10T19:00:00Z".to_owned(),
+                at: "2026-12-10T23:16:00Z".to_owned(),
+                code: None,
+                signal: Some(15),
+                tail: Vec::new(),
+                asked: false,
+                typed: false,
+                pid: None,
+                counted: None,
+            };
+            mycelium::hold::outcome::write(&held, &ended).expect("it is kept");
+            let returns = json!({"state": "asked", "was": WAS, "hold": "7bf12940"});
+            let socket = node_saying(dir.path(), "Harbour work", Some(returns));
+            assert_eq!(
+                refused_at(dir.path(), &socket, this()),
+                "nothing is held as 0e500e50: it was killed by signal 15 at \
+                 2026-12-10T23:16:00Z, showing nothing; its session 5E55AB (Harbour work) was \
+                 begun again after the boot that ended it and is held as 7bf12940, which \
+                 `mycelium attach 7bf12940` joins",
+                "how the hold ended, then its session's return"
+            );
+        }
+
+        #[test]
         fn a_join_of_a_hold_no_session_returns_from_says_only_that_nothing_is_held() {
             assert_eq!(
                 refused("Harbour work", None),
