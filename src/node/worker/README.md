@@ -2,7 +2,7 @@
 
 What `mod.rs` keeps apart from itself, a file to what a worker's
 session asks of its node or to what the node keeps of that session.
-`mod.rs` holds what an ask and its answer are, the sessions held, and
+`mod.rs` holds the sessions held and
 the serving of one connection. A file's folder of the same name holds
 what that file keeps apart for its length, under a note of its own.
 
@@ -10,6 +10,8 @@ The socket and who speaks on it:
 
 - `socket.rs`: where the socket is bound, whose sessions it answers
   and how its clients are taken.
+- `asks.rs`: what a session asks, a line each, what the node answers
+  each ask with, and what a watch hears.
 - `holding.rs`: the session a connection is present as: its names, its
   quest and the groups it hears.
 - `message.rs`: a session's message, written again by the node before

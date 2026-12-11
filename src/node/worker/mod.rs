@@ -18,17 +18,15 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 
 use super::{Processes, Shared, write};
-use crate::group::Pattern;
 use crate::mesh;
 use crate::store::Store;
-use crate::wire::{NO_SUCH_ASK, Started};
+use crate::wire::NO_SUCH_ASK;
 
 /// How far from the node's clock a message's time may be, in
 /// milliseconds: its sender stamps it as it writes it, a moment before.
@@ -37,211 +35,6 @@ const SENT_WITHIN: i64 = 60_000;
 /// The most of the latest messages within its reach a watch from a
 /// marker is first sent, when it names no count of its own.
 const SINCE_AT_MOST: usize = 1000;
-
-/// What a worker's session asks, a line each.
-#[derive(Debug, Deserialize)]
-enum Asked {
-    /// Its presence, as the harness writes its file: first on the
-    /// connection that holds it, and again whenever it changes.
-    Presence {
-        /// The presence.
-        presence: Value,
-    },
-    /// A message, as the harness writes its file, on the connection that
-    /// holds its sender's presence.
-    Send {
-        /// The message.
-        message: Value,
-    },
-    /// The leases its session holds, the whole of them, as the harness
-    /// writes them in its holding: on the connection that holds its
-    /// presence, and again whenever they change.
-    Leases {
-        /// Each lease, as the mesh writes one: a list, which the node
-        /// asks for itself, so that one that is none is refused in
-        /// words a node from before the ask never says.
-        #[serde(default)]
-        leases: Value,
-    },
-    /// What of the mesh's folder this node tidies, as its store says
-    /// ([`Store::tidies`]), on the connection that holds its presence.
-    /// It names nothing, and one that names anything is refused: the
-    /// answer is of the node's own folder, whatever an ask names.
-    Tidies(serde_json::Map<String, Value>),
-    /// An end of the hold `held`, on the connection that holds its
-    /// presence, when the session asking runs in it.
-    End {
-        /// The hold to end, which the session runs in.
-        held: String,
-    },
-    /// An end of whichever hold the asking process runs in, as the
-    /// kernel names it, naming none: a fenced session isn't told its
-    /// hold's id, and nothing an asker says could prove it anyway. It may
-    /// be a connection's first and only ask, so a command a session runs
-    /// ends the hold it runs in though it holds no presence.
-    EndOwn {},
-    /// The program the asker's own hold starts next ([`own::Naming`]).
-    AgainOwn(own::Naming),
-    /// What `AgainOwn` named for the asker's own hold, taken back
-    /// ([`own::named`]), naming none, as `EndOwn` names none.
-    UnnameOwn {},
-    /// The asker's own hold marked parked by the node ([`own::park`]).
-    ParkOwn {},
-    /// That hold marked as begun with no tree ([`own::stood`]).
-    StoodOwn {},
-    /// Who its book says started the asker's hold ([`own::started`]).
-    StartedOwn {},
-    /// The record its holder keeps of the asker's hold ([`own::held`]).
-    HeldOwn {},
-    /// A lane sprouted below the hold the asking process runs in, as the
-    /// kernel names it, on a connection of its own: its words, and at most
-    /// a folder within that hold's tree.
-    Sprout(sprout::Sprouting),
-    /// An end of a lane its cell sprouted beside ([`sprout::EndStarted`]).
-    EndStarted(sprout::EndStarted),
-    /// A run on a room beside this one ([`run::Running`]).
-    Run(run::Running),
-    /// The asker's own seat carried to a room beside this one, as the
-    /// first and only ask of a connection of its own ([`carry::Carrying`]).
-    CarryOwn(carry::Carrying),
-    /// A quest made on this room shared by its node, as the first and
-    /// only ask of a connection of its own ([`share::Sharing`]).
-    ShareOwn(share::Sharing),
-    /// A builder borrowed of the machine this one borrows from, for the
-    /// quest the asking process's session says it works on, on a
-    /// connection of its own: the kernel names its hold, its presence.
-    Lend(lend::Lending),
-    /// The cover: the units this machine's cells are taken to sense of
-    /// outside sources, as the first and only ask of a connection of
-    /// its own, answered only by a node started to say it. It names
-    /// nothing, so nothing said narrows or widens what is answered.
-    Wanted(serde_json::Map<String, Value>),
-    /// What a room's reader found of a source, on a connection of its
-    /// own that more of the same may follow, taken only by a node
-    /// started to ([`sensed`]).
-    Found(sensed::Found),
-    /// What the cell at an address was told of what it senses, as the first
-    /// and only ask of a connection of its own, for the hold that runs it.
-    Sensed(sensed::Read),
-    /// As `Sensed`, held open until a record of the cell's own moves.
-    SensedWithin(sensed::Read),
-    /// The cells of this machine alone, as `mycelium cells` draws them,
-    /// for a process the node holds in a hold here, as the first and only
-    /// ask of a connection of its own. It names nothing, so a read can't
-    /// reach past this machine (ISXEG8, 2 December).
-    Cells(serde_json::Map<String, Value>),
-    /// The quests this node's store holds, for a process in a hold that
-    /// reads the realm, as the first and only ask of a connection of its
-    /// own: a page of their index, one's record, or one document of one
-    /// ([`hyphae`]).
-    Hyphae(hyphae::Asking),
-    /// How each session named stands here, as the node's own socket
-    /// answers it ([`crate::wire::Request::Stands`]), to any asker.
-    Stands(Vec<String>),
-    /// The messages its session hears ([`Holding::hears`]), on a
-    /// connection of its own.
-    Watch {
-        /// The session, present through this process, that hears them.
-        session: String,
-        /// Narrows what is sent to these groups, among those it hears.
-        #[serde(default)]
-        groups: Option<Pattern>,
-        /// The message after which the first state begins.
-        #[serde(default)]
-        since: Option<String>,
-        /// How many of the latest messages the first state holds.
-        #[serde(default)]
-        recent: Option<usize>,
-    },
-}
-
-/// What the node answers a worker's ask with, when it is done.
-#[derive(Debug, Serialize)]
-enum Said {
-    /// Its presence is held.
-    Present,
-    /// Its presence is held, and lists groups that don't count: the
-    /// first [`holding::MOST_TOLD`] of them, each with where it was
-    /// listed and why, and how many `more` there are. One that lists
-    /// none such is answered as before, so a client that reads
-    /// `Present` alone reads what it did.
-    #[serde(rename = "Present")]
-    PresentBut {
-        uncounted: Vec<Told>,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        more: Option<usize>,
-    },
-    /// Its message is kept, as the node wrote it.
-    Sent(Value),
-    /// Its leases are kept, as the node wrote its holding.
-    Leased,
-    /// The kinds of file this node's store tidies, so its harness
-    /// needn't; none where it tidies nothing.
-    Tidies { kinds: &'static [&'static str] },
-    /// Its watch has begun.
-    Watching,
-    /// The hold it runs in is ending, as it asked: its program ends next.
-    Ending,
-    /// The hold it runs in, `held`, starts next with what it named.
-    Named { held: String },
-    /// The hold it runs in, `held`, starts next as if it named nothing.
-    Unnamed { held: String },
-    /// The hold it runs in is marked parked, as its program would.
-    Parked,
-    /// The hold it runs in is marked as begun with no tree.
-    Stood,
-    /// Who started the hold it runs in, as this node's book says.
-    StartedOwn(own::Started),
-    /// The record of the hold it runs in, as its holder keeps it.
-    HeldOwn(crate::hold::Held),
-    /// The lane it sprouted started: where it is held, and the address
-    /// a session of it is present as where the node waited for one.
-    Sprouted(sprout::Lane),
-    /// Its seat is told to carry its work for `quest` and end, and
-    /// its node carries it on to `to`.
-    Carrying { quest: String, to: String },
-    /// The lane its cell sprouted beside ended: the room and hold asked.
-    Ended(sprout::Ended),
-    /// The builder it borrows is being lent, as the machine it borrows
-    /// from started the lend.
-    Started(Started),
-    /// The cells of this machine: the node's realm, and its records of
-    /// the sessions here and of this machine, as the daemon interface
-    /// lists them; and whether the hold that asked reads the realm
-    /// whole ([`reads`]), or why it reads this machine `alone`.
-    Cells {
-        realm: String,
-        sessions: Vec<Value>,
-        machines: Vec<Value>,
-        #[serde(skip_serializing_if = "std::ops::Not::not")]
-        whole: bool,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        alone: Option<String>,
-    },
-    /// A page of the index of quests: each record as the daemon
-    /// interface lists it, the first by id, and how many `more` follow
-    /// the last of them.
-    Hyphae(hyphae::Page),
-    /// One quest's record, and the document asked for of it, if one
-    /// was: sent whole, or kept and why.
-    Hypha(hyphae::One),
-    /// The cover, each unit as written, and nothing of which cell wants one.
-    Wanted { units: Vec<String> },
-    /// How each session asked of stands here, by its id.
-    Stands(BTreeMap<String, crate::wire::Stands>),
-}
-
-/// The node's answer to one ask.
-type Reply = Result<Said, String>;
-
-/// What a watch hears, each message as the mesh's file holds it.
-#[derive(Debug, Serialize)]
-enum Heard {
-    /// The latest within its reach, oldest first.
-    MessagesChanged { messages: Vec<Value> },
-    /// One more within its reach.
-    Message { message: Value },
-}
 
 /// The presences held through the worker socket, by connection.
 #[derive(Clone, Default)]
@@ -758,10 +551,15 @@ impl<S: Store> Present<'_, S> {
 
 // Declared where their code stood, apart from the modules below, which
 // main changes as this does.
+mod asks;
+#[cfg(test)]
+use crate::group::Pattern;
+use asks::{Asked, Heard, Reply, Said};
+
 mod holding;
 #[cfg(test)]
 use holding::holding_of;
-use holding::{Holding, Told, names};
+use holding::{Holding, names};
 
 mod message;
 #[cfg(test)]
