@@ -3647,8 +3647,10 @@ Provider {
     // word of having read, so its to-dos are listed only while it serves
     // one: serving none, it may not have read yet. The daemon does say
     // so, and its looks listing none is every look he took out ended.
-    // They are its files alone, never a session's ask shown as a look,
-    // which the sessions' presence lists. A row another source gives and
+    // They are its files, and with them the looks a session's presence
+    // says stand (LookStands.js), which end as its presence says them no
+    // longer, never a session's ask shown as a look, which the sessions'
+    // presence lists. A row another source gives and
     // a notice say no such thing, so their names are kept as they were,
     // the newest two hundred a row holds no more.
     function heldListed() {
