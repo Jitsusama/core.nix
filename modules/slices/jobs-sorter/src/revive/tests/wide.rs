@@ -153,6 +153,14 @@ fn what_comes_off_programs_is_asked_of_the_jobs_slice_alone_held_or_whole() {
     }
     assert!(!reviver.step(&laptop(461_199, 0), at(7)), "cleared: no ask");
     let heard = heard.lock().unwrap();
+    for (group, words) in heard.iter() {
+        assert_eq!(
+            *group == "service",
+            words.ends_with("swappiness=0"),
+            "the user's service is asked for cache alone, never the plain way, which takes \
+             programs too: {group} was told {words:?}"
+        );
+    }
     assert_eq!(
         *heard,
         [
@@ -166,14 +174,6 @@ fn what_comes_off_programs_is_asked_of_the_jobs_slice_alone_held_or_whole() {
         "the first two asks take off the jobs slice what idle cache left of the 180 MiB \
          the shortfall is sized to, and the third what it left of a gibibyte"
     );
-    for (group, words) in heard.iter() {
-        assert_eq!(
-            *group == "service",
-            words.ends_with("swappiness=0"),
-            "the user's service is asked for cache alone, never the plain way, which takes \
-             programs too: {group} was told {words:?}"
-        );
-    }
     assert_eq!(
         reviver.said[1..],
         [
@@ -337,14 +337,14 @@ fn a_users_service_with_no_memory_stat_is_said_once_and_the_jobs_slice_asked_as_
     let began = Instant::now();
     let at = |seconds| began + Duration::from_secs(seconds);
     assert!(reviver.step(&laptop(23_044, 1), at(0)), "asked at once");
-    // A memory.stat that comes later changes nothing: the service is
-    // asked no more while this sorter runs.
-    holds(&own.0, 8 * WHOLE);
     assert!(
         reviver.step(&laptop(23_044, 1), at(1)),
         "still standing at the next look: asked for the rest"
     );
     assert!(!reviver.step(&laptop(461_199, 0), at(2)), "cleared: no ask");
+    // A memory.stat that comes later changes nothing: the service is
+    // asked no more while this sorter runs.
+    holds(&own.0, 8 * WHOLE);
     assert!(
         reviver.step(&laptop(23_044, 1), at(200)),
         "a second give-up, long after, is asked of at once"
@@ -379,8 +379,9 @@ fn a_users_service_with_no_memory_stat_is_said_once_and_the_jobs_slice_asked_as_
              gave back 400 MiB of idle cache and 170 MiB more off cache and programs alike \
              to bring it back.",
         ],
-        "the refusal is said once, in a line of its own before the ask it met, and each \
-         line after reads as it did before"
+        "the refusal is said once, in a line of its own before the ask it met, not again \
+         at the next ask, which finds no memory.stat either; each line after reads as it \
+         did before"
     );
 }
 
