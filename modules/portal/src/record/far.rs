@@ -22,14 +22,22 @@
 //! it waits half a minute on the link first, so its first word is
 //! waited on here for longer than that.
 //!
+//! Each wait is for a whole line of the node's, counted from a
+//! clock read when the wait begins. The socket's own wait starts
+//! again at each read, and a read ends early at any signal the
+//! program handles, as it does at each byte that ends no line: left
+//! to the socket, a node that hangs would be waited on for as long
+//! as the terminal went on being resized, or a byte came now and
+//! then.
+//!
 //! The reader says one log: the logs a session rolled over from are
 //! not said, so a log that names one starts the page later than the
 //! talk did, and the page says so first.
 
-use std::io::{self, BufRead, BufReader, Read, Write};
+use std::io::{self, BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use terminal_kit::layout::cut;
@@ -37,14 +45,14 @@ use terminal_kit::layout::cut;
 use super::Page;
 use crate::wrote;
 
-/// How long the node may say nothing in the middle of an answer
-/// before it's taken to have stopped: it says a reader's bytes as
-/// they come and ends an answer itself at five minutes, so half a
-/// minute of nothing is a node or a link that hangs, on a loaded
-/// machine too.
+/// How long the node may say no whole line in the middle of an
+/// answer before it's taken to have stopped: it says a reader's
+/// bytes as they come and ends an answer itself at five minutes,
+/// so half a minute with no line is a node or a link that hangs,
+/// on a loaded machine too.
 const QUIET: Duration = Duration::from_secs(30);
 
-/// How long the node may take to say the first word of an answer.
+/// How long the node may take to say the first line of an answer.
 /// An ask for a session on another machine it holds for thirty
 /// seconds while the link takes it, and refuses in words of its own
 /// where the link doesn't (mycelium's PROTOCOL.md, Entries). A wait
@@ -58,7 +66,7 @@ const SAID: usize = 120;
 /// The longest line of the node's own that is read: a piece is at
 /// most 65536 of the reader's bytes, some 88,000 letters as it's
 /// said, so a line past a mebibyte is none a node says.
-const LINE: u64 = 1024 * 1024;
+const LINE: usize = 1024 * 1024;
 
 /// The most of the reader's bytes held with no line break in them:
 /// the node itself holds a reader's line to 65 MiB and fails the
@@ -165,19 +173,16 @@ impl Far {
             }
         };
         let mut node = UnixStream::connect(&self.socket).map_err(unasked)?;
-        node.set_read_timeout(Some(first)).map_err(unasked)?;
         let mut ask = json!({"session": self.session});
         if let Some(after) = &self.last {
             ask["after"] = json!(after);
         }
         writeln!(node, "{}", json!({ "Entries": ask })).map_err(unasked)?;
         let mut node = BufReader::new(node);
-        let Some(opened) = line(&mut node).map_err(stopped(first))? else {
+        let Some(opened) = line(&mut node, first).map_err(stopped(first))? else {
             let hung = format!("the node at {at} hung up on an ask for a session's entries");
             return Err(io::Error::other(hung));
         };
-        let quieter = node.get_ref().set_read_timeout(Some(quiet));
-        quieter.map_err(stopped(quiet))?;
         let answer: Value = serde_json::from_str(&opened).unwrap_or_default();
         if let Some(refused) = answer["Err"].as_str() {
             return Err(io::Error::other(refused.to_owned()));
@@ -190,7 +195,7 @@ impl Far {
             return Err(io::Error::other(unanswered));
         }
         let (mut held, mut asked) = (Vec::new(), Asked::default());
-        while let Some(said) = line(&mut node).map_err(stopped(quiet))? {
+        while let Some(said) = line(&mut node, quiet).map_err(stopped(quiet))? {
             let entered: Value = serde_json::from_str(&said).unwrap_or_default();
             if let Some(piece) = entered["Out"].as_str() {
                 let Some(piece) = bytes(piece) else {
@@ -251,29 +256,58 @@ impl Far {
     }
 }
 
-/// The node's next line, without its break. None once it has hung
+/// The node's next line, without its break, where it says one whole
+/// `within` that long of being waited on. None once it has hung
 /// up, and for what it said last with no break after it, which is
 /// no line.
 ///
 /// # Errors
 ///
-/// The node couldn't be read, or said a line longer than any it
-/// says or one that is no text.
-fn line(node: &mut impl BufRead) -> io::Result<Option<String>> {
+/// The node said no whole line in that time, as timed out; it
+/// couldn't be read; or it said a line longer than any it says or
+/// one that is no text.
+fn line(node: &mut BufReader<UnixStream>, within: Duration) -> io::Result<Option<String>> {
+    let until = Instant::now() + within;
     let mut line = Vec::new();
-    node.by_ref().take(LINE + 1).read_until(b'\n', &mut line)?;
-    if line.pop() != Some(b'\n') {
-        let whole = u64::try_from(line.len()).is_ok_and(|read| read < LINE);
-        let endless = "the node said a line longer than any of its own";
-        return if whole {
-            Ok(None)
-        } else {
-            Err(io::Error::other(endless))
+    loop {
+        let left = until.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(io::ErrorKind::TimedOut.into());
+        }
+        node.get_ref().set_read_timeout(Some(left))?;
+        let said = match node.fill_buf() {
+            Ok(said) => said,
+            // A read a signal ended early, or one the socket ended a
+            // moment before the clock would, reads on for what is
+            // left of the wait: the clock alone says it has run out.
+            Err(why) if waits_on(why.kind()) => continue,
+            Err(why) => return Err(why),
         };
+        if said.is_empty() {
+            return Ok(None);
+        }
+        let end = said.iter().position(|byte| *byte == b'\n');
+        let taken = end.map_or(said.len(), |end| end + 1);
+        line.extend_from_slice(&said[..taken]);
+        node.consume(taken);
+        if end.is_some() {
+            line.pop();
+            let text = String::from_utf8(line);
+            let unread = |_| io::Error::other("the node said a line that is no text");
+            return text.map(Some).map_err(unread);
+        }
+        if line.len() > LINE {
+            let endless = "the node said a line longer than any of its own";
+            return Err(io::Error::other(endless));
+        }
     }
-    let text = String::from_utf8(line);
-    text.map(Some)
-        .map_err(|_| io::Error::other("the node said a line that is no text"))
+}
+
+/// Whether a read that ended as `kind` says only that nothing came
+/// yet: it timed out, or a signal ended it.
+fn waits_on(kind: io::ErrorKind) -> bool {
+    use io::ErrorKind::{Interrupted, TimedOut, WouldBlock};
+    matches!(kind, Interrupted | TimedOut | WouldBlock)
 }
 
 /// The bytes `said` is the base64 of, in the alphabet the node says
@@ -340,10 +374,10 @@ mod tests {
                     // A test that has ended hears nothing more.
                     let _ = tell.send(serde_json::from_str(&ask).unwrap_or_default());
                     for line in answer {
-                        if line == PAUSE {
-                            thread::sleep(PAUSED);
-                        } else {
-                            let _ = writeln!(client, "{line}");
+                        match &*line {
+                            PAUSE => thread::sleep(PAUSED),
+                            DRIP => drips(&mut client),
+                            line => drop(writeln!(client, "{line}")),
                         }
                     }
                 }
@@ -425,6 +459,26 @@ mod tests {
     /// [`PAUSED`] where it stands.
     const PAUSE: &str = "pause";
     const PAUSED: Duration = Duration::from_millis(300);
+
+    /// What it is given as a line to say a byte that ends no line
+    /// every [`DRIPPED`], until its asker hangs up or half a minute
+    /// has gone: a case that holds a wait to have run out is then
+    /// held by no clock but the wait's own, however late a loaded
+    /// machine lets its reader begin, and a reader that took each
+    /// byte for the node still answering would wait the drip out.
+    const DRIP: &str = "drip";
+    const DRIPPED: Duration = Duration::from_millis(30);
+
+    /// Says a space every [`DRIPPED`] to `asker`, a thousand times
+    /// over or until it hears no more.
+    fn drips(asker: &mut UnixStream) {
+        for _ in 0..1000 {
+            if asker.write_all(b" ").is_err() {
+                return;
+            }
+            thread::sleep(DRIPPED);
+        }
+    }
 
     #[test]
     fn a_record_the_node_says_is_read_whole_and_then_what_it_gained() {
@@ -529,29 +583,38 @@ mod tests {
 
     #[test]
     fn a_node_is_waited_on_longer_for_its_first_word_than_for_each_after_it() {
-        let said_all = [out(&entry(&typed("e1", "One"))), ENDED.to_owned()].join("\n");
-        let slow = |to_start: bool| {
-            let entering = entering();
-            if to_start {
-                vec![PAUSE.to_owned(), format!("{entering}\n{said_all}")]
-            } else {
-                vec![entering, PAUSE.to_owned(), said_all.clone()]
-            }
-        };
-        let node = Node::of("record-far-waits", vec![slow(true), slow(false)]);
-        let read = |first: Duration| {
-            let quiet = PAUSED / 3;
-            let far = Far::within(&node.socket(), "s1", (first, quiet));
+        // The whole of an answer in one write, so no wait but the
+        // one for its first word runs while it comes.
+        let whole = [
+            entering(),
+            out(&entry(&typed("e1", "One"))),
+            ENDED.to_owned(),
+        ]
+        .join("\n");
+        let slow_to_start = vec![PAUSE.to_owned(), whole];
+        let quiet_after = vec![entering(), DRIP.to_owned()];
+        let node = Node::of("record-far-waits", vec![slow_to_start, quiet_after]);
+        // The first line is given a minute, which no loaded machine
+        // takes to wake a thread, and each after it a third of the
+        // pause, three drips long: the seconds the error names tell
+        // the two apart.
+        let read = || {
+            let waits = (Duration::from_secs(60), PAUSED / 3);
+            let far = Far::within(&node.socket(), "s1", waits);
             far.map(|far| said(far.page()))
         };
         // The node holds an ask for another machine's session before
         // it says a word, and what it says then is read.
-        let waited = read(PAUSED * 20).expect("its first word is waited on");
+        let waited = read().expect("its first word is waited on");
         assert_eq!(waited, ["Person e1: One"]);
-        // Quiet for as long once it has begun, it is taken as stopped.
-        let stopped = read(PAUSED * 20).expect_err("it went quiet");
-        let nothing = format!("the node at {} said nothing for", node.socket().display());
-        assert!(stopped.to_string().starts_with(&nothing), "{stopped}");
+        // Once it has begun the shorter wait is the one that runs,
+        // and runs out on a node that says bytes and no line.
+        let stopped = read().expect_err("it went quiet").to_string();
+        let nothing = format!(
+            "the node at {} said nothing for 0 s",
+            node.socket().display()
+        );
+        assert_eq!(stopped, nothing);
     }
 
     #[test]
