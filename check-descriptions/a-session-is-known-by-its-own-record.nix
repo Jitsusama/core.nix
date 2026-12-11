@@ -30,7 +30,8 @@
   Sessions worked out and then set each a part of their own under it; and a want's bell is
   held, the journal saying so, while the node says his desktop marks him away, and rung as
   ever before that and once it marks him here, told as a change, that watch asking only
-  for a mark's moves; and marked here, a call a session holds until he's back rings as
+  for a mark's moves; and it is held too, the journal saying which, while the shell itself
+  says him away, his mark saying here or nothing; and marked here, a call a session holds until he's back rings as
   any want does; and a want first heard while he looks at its session, in its own window or
   in a portal showing its cell, rings nothing, and rings where that portal shows another
   cell, where the line naming its cell is no running portal's, in a terminal that holds no
