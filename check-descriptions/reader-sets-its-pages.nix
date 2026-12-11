@@ -25,6 +25,8 @@
   why a set had ended it in a line naming the page left, kept no longer, none of those lines
   advising an ask, and what it is given as a set fails being that the page could not be read
   whatever ended the ask, in a line advising none at once, an ask made by a name found by it
-  as he leaves, at a set and as its ending is told, wherever the name leads since,
+  as he leaves, at a set and as its ending is told, wherever the name leads since, a page's
+  words read from a regular file, by its name or a link's, and from no pipe, device or
+  folder, the read of a pipe nobody writes coming back,
   and a link written as a file's address set as words with nothing to follow
 ''
