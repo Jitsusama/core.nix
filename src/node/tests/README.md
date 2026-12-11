@@ -26,6 +26,10 @@ areas sharing one would hide one from a reader:
   who asked is the node's word, never one an ask names for itself.
   Asked of another machine it runs what that machine declares, and
   each machine it crosses keeps it with who asked and from where.
+  What crosses is its name and machine alone, it counts as a run
+  handed on until it ends, and an older node's refusal is heard as
+  what it means. Each refusal ends with the ask that works or who
+  is told, and leaves a line in the node's log.
 - `apart.rs`: a lend handed here while no link reaches the machine
   that handed it. It stands past when it would with a link, in the same
   day's count, said in the log once and not each lend. A link back
