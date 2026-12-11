@@ -1,5 +1,7 @@
 //! What an earlier pass of a head's change named, which `ready` builds
 //! again at the merge where main has since moved what that pass read.
+//! Since 11 December only the heads `once.rs` names come here, as one
+//! git can't merge does, or one sharing `flake.nix` with main's moves.
 //!
 //! A pass goes stale where main moves a file the change moved too, one
 //! in a crate its crates are in, read or are read by, or one naming a
@@ -279,7 +281,7 @@ fn cheaply(asked: &Asked) -> Result<Vec<String>, Uncarried> {
 /// names come as git holds them, a NUL after each: printed a line each,
 /// one with a byte past ASCII is quoted and reads as no manifest. A
 /// rename is a path taken away and one made.
-fn parted(repo: &Path, ours: &str, theirs: &str, gone: bool) -> Option<Vec<String>> {
+pub(super) fn parted(repo: &Path, ours: &str, theirs: &str, gone: bool) -> Option<Vec<String>> {
     let since = format!("{ours}...{theirs}");
     let mut asked = vec!["diff", "--name-only", "--no-renames", "-z"];
     if gone {

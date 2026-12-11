@@ -25,6 +25,8 @@ rustPlatform.buildRustPackage rec {
     fileset = lib.fileset.unions [
       ./Cargo.toml
       ./Cargo.lock
+      ./kept-copies.jsonl
+      ./kept-copies-words.txt
       ./sayings.json
       ./replies.json
       ./src

@@ -233,6 +233,7 @@ units, or named here as left out with the reason.
 |                 | lowest and bootloader versions, branch       | each device's drawer                      |
 |                 | the hidden, needs-reboot and require-ac flags | which are listed, Install's note         |
 |                 | problems, as fwupd keys them                 | the row's note, Install, Blocked By       |
+|                 | fwupd's own words for why an update won't go | the same three, for one it hides with no problem it names said |
 |                 | the update: version, urgency, size, date, time to install, summary, notes | Offered and its drawer |
 |                 | fwupd's words for offering none              | the drawer's Nothing Offered              |
 |                 | the last update's state, version, error      | at the restart, Last Install              |
@@ -372,8 +373,7 @@ nothing is spawned.
 - **A firmware device's other flags, parent, version format, summary
   and times.** They say how fwupd handles the device and when it first
   saw it, nothing Joel acts on; the flags that change what Install does
-  show as what it does. fwupd's own update error is its words for a
-  device it hides.
+  show as what it does.
 - **A security attribute's GUIDs, link, time and other flags.** The
   GUIDs name the device it was read from, the link is fwupd's page for
   the attribute, which its description already says, and the time is

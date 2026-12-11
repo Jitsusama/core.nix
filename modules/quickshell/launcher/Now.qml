@@ -1436,11 +1436,11 @@ Provider {
     // under, made here and never said by a look (LookCopies.js).
     readonly property string questsFolder: `${Quickshell.env("XDG_DATA_HOME")
         || `${Quickshell.env("HOME")}/.local/share`}/pi/agentic-harness.pi/quest-workflow/quests`
-    // What copies a look's whole file out, as the script beside the shell's files
-    // says, where it's linted and run through each door by a case of its own
+    // What copies a look's whole file out: look-whole (modules/looks), the
+    // program the account's path holds too, so a look opens by one rule here
+    // and in a terminal; a case of its own runs it through each door
     // (a-looks-whole-file-is-copied-through-no-link).
-    readonly property string wholeCopier: String(Qt.resolvedUrl("../look-whole.sh"))
-        .replace(/^file:\/\//, "")
+    readonly property string wholeCopier: Options.lookWhole
     // How long a copy may take, in seconds, before `timeout` ends it (124): a folder
     // whose store has stopped answering, or a pipe traded in for the file, would hold
     // a copier for good, the press unanswered and unsaid.
@@ -1512,7 +1512,7 @@ Provider {
         const whole = LookCopies.wholeCopied(one, copy.name, readerProgram);
         const to = { copy, at, whole, his,
             dest: `${Quickshell.env("XDG_RUNTIME_DIR")}/${whole.name}` };
-        copiesWhole(["timeout", String(wholePatience), "sh", wholeCopier, questsFolder,
+        copiesWhole(["timeout", String(wholePatience), wholeCopier, questsFolder,
             one.whole.quest, one.whole.path, one.whole.sum, to.dest], code => {
             delete wholeGoing[one.id];
             wholeEnded(one, to, code);
@@ -4656,7 +4656,14 @@ Provider {
     // since its own row, kept while its count reads the same, no longer
     // moves all of Now for it. Asked after the change, never inside it.
     readonly property var forYouHeard: [forYouItems, WaitingOnYou.later, given, latelyPieces,
-        Sessions.wanting, cellsTold]
+        Sessions.wanting, cellsTold, wantsServed]
+    // What the agents daemon serves of each session wanting him, heard with the rest: a
+    // session's row here is made of the daemon's row and want for it (wantRow), which reach
+    // the shell apart from its presence, and where they came after it a level held went on
+    // saying the ask before, its drawer already the new one (a builder's run, 2026-12-11).
+    // Words, so it moves only as one of those records would read otherwise.
+    readonly property string wantsServed: (source("agents") ? sessions : [])
+        .map(session => source("agents").servedSaid?.(session.address) ?? "").join("\n")
     onForYouHeardChanged: Qt.callLater(Hearing.putOff(forYouTold))
     // Timed from the earliest line whose change it tells (Hearing.js).
     readonly property var forYouTold: Hearing.carried(() => provider.forYouMoved())

@@ -186,6 +186,14 @@ ShellRoot {
             return wants[address] ?? null;
         }
 
+        // What it serves of a session's ask, as words, as Agents' servedSaid has it: its
+        // row all but its order, and its want.
+        function servedSaid(address) {
+            void remade;
+            const row = rows[address] ? Object.assign({}, rows[address], { order: 0 }) : null;
+            return JSON.stringify([row, wants[address] ?? null]);
+        }
+
         // Why answerKept refuses an answer (a walk's, or a second to an ask), or "" where it
         // takes it. Agents' own keeps one refused for its ask having moved, to show in its
         // Talk (TalkAnswers.refusedKept); this keeps none, since no case here reads a Talk.
@@ -3424,7 +3432,7 @@ ShellRoot {
         // copied out and opened, a long file whole and a picture at all, where its want
         // carried only the file's start or nothing (LookCopies.js; four pictures a room
         // made were carried home by hand, WCJQSG, 2026-12-11). The copier is stood in:
-        // its own doors are look-whole-doors.sh's.
+        // its own doors are modules/looks/look-whole-doors.sh's.
         const wholeAsks = [];
         const copierStood = now.copiesWhole;
         now.copiesWhole = (command, then) => wholeAsks.push({ command, then });
@@ -3470,22 +3478,23 @@ ShellRoot {
         const wholeAt = `${runtime}/quickshell-look-want-ROOMW1-approval-2026-11-08T15-00-00.000Z`;
         const longWhole = wholeOpened(longLook, 0);
         expect("a cut look naming its whole file has that copied out of its quest's folder, "
-            + "by the script beside the shell's files, ended if it takes past its patience, "
+            + "by the program its Options name, ended if it takes past its patience, "
             + "nothing opened or answered before it ends and no walk told anything",
             longWhole.began === true && JSON.stringify(longWhole.before) === "[0,0]"
                 && longWhole.walk === null && longWhole.asks.length === 1
-                && longWhole.asks[0].slice(0, 3).join(" ") === "timeout 20 sh"
-                && longWhole.asks[0][3].endsWith("/look-whole.sh")
-                && longWhole.asks[0][4].endsWith("/pi/agentic-harness.pi/quest-workflow/quests")
-                && JSON.stringify(longWhole.asks[0].slice(5)) === JSON.stringify([wholeQuest,
+                && longWhole.asks[0].slice(0, 2).join(" ") === "timeout 20"
+                && longWhole.asks[0][2] === Options.lookWhole
+                && Options.lookWhole.endsWith("/bin/look-whole")
+                && longWhole.asks[0][3].endsWith("/pi/agentic-harness.pi/quest-workflow/quests")
+                && JSON.stringify(longWhole.asks[0].slice(4)) === JSON.stringify([wholeQuest,
                     "attachments/looks/0123456789ab-long.md", wholeSum, `${wholeAt}-whole.txt`]),
             JSON.stringify(longWhole));
         expect("copied, the whole file opens and its look is answered as seen",
             JSON.stringify([longWhole.opens, longWhole.answers, longWhole.told])
                 === JSON.stringify([[["xdg-open", `${wholeAt}-whole.txt`]], ["seen"], []]),
             JSON.stringify(longWhole));
-        const longStart = wholeOpened(longLook, 3);
-        const longBroken = wholeOpened(longLook, 6);
+        const longStart = wholeOpened(longLook, 66);
+        const longBroken = wholeOpened(longLook, 65);
         expect("not here yet, the words its want carried open in its place, as before a look "
             + "named its whole file, and it is answered as seen; and he's told at his next "
             + "opening that only its start opened, not yet here said only of one not found",
@@ -3504,8 +3513,8 @@ ShellRoot {
             JSON.stringify([shotWhole.opens, shotWhole.answers, shotWhole.told])
                 === JSON.stringify([[["xdg-open", `${wholeAt}-whole.png`]], ["seen"], []]),
             JSON.stringify(shotWhole));
-        const shotMissing = wholeOpened(shotLook, 3);
-        const shotAway = wholeOpened(shotLook, 6);
+        const shotMissing = wholeOpened(shotLook, 66);
+        const shotAway = wholeOpened(shotLook, 65);
         expect("a picture whose file isn't here, or isn't the one its look named, opens "
             + "nothing and is answered nothing, which he is told with which of the two it was",
             JSON.stringify([shotAway.began, shotAway.opens, shotAway.answers, shotAway.told,
@@ -3550,7 +3559,7 @@ ShellRoot {
         // the copy is under way, since it ends before the copy does: told nothing, it
         // answered done for a look that then opened nothing (a council, 2026-12-11).
         const walkedWhole = wholeOpened(shotLook, 0, true);
-        const walkedUnopened = wholeOpened(shotLook, 3, true);
+        const walkedUnopened = wholeOpened(shotLook, 66, true);
         expect("a walk's opening of one answers nothing as seen and tells his foot nothing, "
             + "and the walk is told its file is being copied out",
             JSON.stringify([walkedWhole.opens.length, walkedWhole.answers, walkedWhole.walk,
@@ -5427,6 +5436,38 @@ ShellRoot {
                     ["on:heading:cell:LEFTC", "Session C \u00b7 working"],
                     ["on:waiting:want:LEFTC", ""], ["on:look:c", ""]]),
             JSON.stringify([root.forYouHeardTimes - heardBefore, listening, working]));
+        // What the daemon serves of an ask reaching the shell after the session's own word
+        // of it, as its answers did on a builder (2026-12-11: a level held went on showing
+        // the ask before, its drawer already saying the new one): For You hears that alone,
+        // the session's presence as it was, so a row held says what is asked now.
+        const asksOf = () => forYou().find(row => row.key === "on:waiting:want:LEFTC")?.side;
+        const heardUnserved = root.forYouHeardTimes;
+        agents.wants = { LEFTC: { answers: { want: "question@2026-12-11T07:00:00.000Z",
+            own: false, choices: [{ value: "a", label: "This", description: "",
+                recommended: true },
+            { value: "b", label: "That", description: "", recommended: false }] } } };
+        const servedSide = asksOf();
+        expect("an ask's answers served after its session said it are heard alone, and its "
+            + "row says them",
+            root.forYouHeardTimes > heardUnserved
+                && servedSide === "needs your answer \u00b7 2 choices",
+            JSON.stringify([root.forYouHeardTimes - heardUnserved, servedSide]));
+        const heardServed = root.forYouHeardTimes;
+        agents.wants = { LEFTC: agents.wants.LEFTC };
+        agents.remade += 1;
+        asksOf();
+        expect("what's served of it said again as it was leaves For You alone",
+            root.forYouHeardTimes === heardServed,
+            String(root.forYouHeardTimes - heardServed));
+        // Its row's place among the sessions moving alone, as every session turning
+        // before it moves it, is no change to what it asks.
+        agents.rows.LEFTC = Object.assign({}, agents.rows.LEFTC, { order: 7 });
+        agents.remade += 1;
+        asksOf();
+        expect("its row's order moving alone leaves For You alone",
+            root.forYouHeardTimes === heardServed,
+            String(root.forYouHeardTimes - heardServed));
+        agents.wants = {};
         Sessions.running = [];
         Sessions.wanting = [];
         delete agents.rows.LEFTC;

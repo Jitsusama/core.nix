@@ -8,7 +8,8 @@
 use crate::counting_by_night::{NIGHT, until};
 use crate::daemon::{Home, walks};
 use crate::holders_by_night::{HALF, began, halves, heard_first, hearing, keeping, stepped};
-use crate::holders_owed::{DAY, failing_at, healthy, held, owed_since, refusing, step_at};
+use crate::holders_owed::{DAY, Starter, failing_at, healthy, held, owed_since, refusing, step_at};
+use disk_guard::clock::stamp;
 use disk_guard::daemon::Guard;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -72,8 +73,8 @@ fn a_measure_begun_in_a_step_that_fails_is_kept_as_begun() {
 }
 
 // A thread refused at a limit on tasks kept nothing as begun, so two
-// days on the guard said none had begun in its hours and offered other
-// hours, which would have the thread refused by day.
+// days on the guard said none had begun in its hours, the guard not up
+// in them: it was up, and its thread refused.
 #[test]
 fn a_thread_refused_in_a_step_that_fails_is_kept_and_warned_of_as_failed() {
     let home = Home::new();
@@ -92,7 +93,8 @@ fn a_thread_refused_in_a_step_that_fails_is_kept_and_warned_of_as_failed() {
     let mut again = keeping(&home, night);
     let heard = hearing(&mut again);
     stepped(&mut again, NIGHT - HALF + 3.0 * DAY);
-    heard_first(&heard, &["the last tried failed"]);
+    let failed = format!("the last tried failed on {}", stamp(NIGHT));
+    heard_first(&heard, &[&failed]);
 }
 
 // That the guard said a measure waits is kept so one started again
@@ -153,5 +155,39 @@ fn a_disk_that_fills_as_a_measure_reads_is_owed_one_more_from_then() {
         owed_after(false),
         (None, 1),
         "a disk pressed from before a measure began until it eased is owed another"
+    );
+}
+
+// A measure's thread writes the ledger as it ends whole, and the guard
+// notes the end a step later. Stopped between the two, the guard
+// started next took the measure as unfinished and made it again the
+// same night, saying it hadn't finished.
+#[test]
+fn a_measure_that_ended_whole_as_its_guard_stopped_is_made_no_second_time() {
+    let home = Home::new();
+    let [night, _] = halves();
+    let mut guard = keeping(&home, night);
+    let (ended, waits) = std::sync::mpsc::channel::<()>();
+    let starts: Starter = Arc::new(move |job| {
+        let ended = ended.clone();
+        std::thread::Builder::new().spawn(move || {
+            job();
+            // Unheard, the case having ended, is no fault.
+            ended.send(()).unwrap_or_default();
+        })
+    });
+    guard.measure_started_by(starts);
+    step_at(&mut guard, NIGHT).unwrap();
+    assert_eq!(began(&home), Some(NIGHT), "the measure owed didn't begin");
+    // Its thread has written the ledger and ended, and no step of the
+    // guard's notes it.
+    waits.recv().unwrap();
+    drop(guard);
+    let mut again = keeping(&home, night);
+    stepped(&mut again, NIGHT + 60.0);
+    assert_eq!(
+        began(&home),
+        Some(NIGHT),
+        "a measure the ledger holds whole was made again by the guard started next"
     );
 }

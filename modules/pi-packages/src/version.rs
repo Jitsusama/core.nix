@@ -285,6 +285,39 @@ pub fn fetch(
     Ok((commit, unfetched))
 }
 
+/// Whether the mirror holds `older` as `newer` itself or one of its
+/// ancestors: a named commit on its branch's line, or what is installed at
+/// or behind it. A commit the mirror lacks reaches nothing.
+///
+/// # Errors
+///
+/// Says why git could not weigh the two.
+pub fn reaches(
+    config: &Config,
+    place: &Place,
+    older: &str,
+    newer: &str,
+    env: &[(String, String)],
+) -> Result<bool, String> {
+    let mirror = place.mirror();
+    let known = format!("{older}^{{commit}}");
+    if run(&config.git, &["cat-file", "-e", &known], &mirror, env).is_err() {
+        return Ok(false);
+    }
+    let status = Command::new(&config.git)
+        .args(["merge-base", "--is-ancestor", older, newer])
+        .current_dir(&mirror)
+        .env_clear()
+        .envs(env.iter().map(|(key, value)| (key, value)))
+        .status()
+        .map_err(|error| format!("{}: {error}", config.git.display()))?;
+    match status.code() {
+        Some(0) => Ok(true),
+        Some(1) => Ok(false),
+        _ => Err(format!("git could not weigh {older} against {newer}")),
+    }
+}
+
 /// Build `commit` into its version folder and check it whole, leaving
 /// nothing behind when it fails.
 ///

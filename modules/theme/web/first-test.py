@@ -9,8 +9,9 @@ page's gate does, and reads what it answers. The cases pin each rule from
 both sides: the first thing that explains inside the first screen or under
 it, something that only helps a reader move between the title and that thing
 or elsewhere, key help and the switch on the first screen or under it or in
-a list not yet opened, one run of links or two, a run on two lines or three,
-and a wide window's widest part over half of it or under. The probe's path
+a list not yet opened, a row of stops wherever it stands, one run of links or
+two, a run on two lines or three, and a wide window's widest row over half of
+it or under, measured as drawn. The probe's path
 comes from WEB_SKILL, as the check running this sets it, and its browser
 from probe_browser.py, loaded as a plugin.
 """
@@ -53,7 +54,11 @@ HEAD = (
     '<p class="lede">What it is.</p><p class="standing">Where it stands.</p>'
 )
 DRAWING = '<figure><svg viewBox="0 0 640 400" role="img"><title>How it works</title></svg></figure>'
-WORDS = '<h2 id="why">Why</h2><p>The first of the page\'s own words.</p>'
+# A paragraph long enough to set a whole line at a desk, as a page's words do.
+WORDS = f'<h2 id="why">Why</h2><p>{"The first words this page says, set at its measure. " * 5}</p>'
+# The column a case narrows those words to, and the least its lines may draw of it.
+COLUMN = 600
+MOST_OF_IT = 500
 STOPS = (
     '<ol class="row contents"><li><a href="#why">01 why</a> <a href="#how">02 how</a> '
     '<a href="#cost">03 what it costs</a></li></ol>'
@@ -68,7 +73,17 @@ SWITCH = (
     '<label><input type="radio" name="theme" value="dark"><span class="sr">Dark</span></label>'
     "</div>"
 )
-# The head's parts above the drawing take 330 px with the eyebrow's line.
+# The head's parts above the drawing take 290 px: the mark's 60, the eyebrow's
+# one line of 20, the title's 100, the lede's 80 and the standing line's 30.
+STOPPED = (
+    'the row of stops "01 why 02 how 03 what it costs" stands on the first screen: a page '
+    "read in one scroll has none, so cut it, since its headings are its contents and lower "
+    "on the screen is no fix"
+)
+PAGES = (
+    '<nav aria-label="Pages"><ol class="row pages"><li><a href="a.html">where it stands</a> '
+    '<a href="b.html">what it does</a> <a href="c.html">the order</a></li></ol></nav>'
+)
 BETWEEN = "sits between the title and <figure>"
 ON_FIRST = "stands on the first screen"
 
@@ -187,11 +202,51 @@ def test_nothing_past_the_title_is_named(desk: Page) -> None:
 
 def test_a_row_of_stops_between_the_title_and_the_drawing_is_named(desk: Page) -> None:
     """The row Joel turned down, where the skill once put it, though the drawing still shows."""
-    found = probed(desk, composed(head=STOPS))
+    assert probed(desk, composed(head=STOPS)) == [STOPPED]
+
+
+def test_a_row_of_stops_under_the_drawing_is_named_alone(desk: Page) -> None:
+    """Where the turned-down page had moved it: lower on the first screen was still too much."""
+    assert probed(desk, composed(under=STOPS)) == [STOPPED]
+
+
+def test_a_row_of_stops_opening_the_pages_words_is_named_and_explains_nothing(
+    desk: Page,
+) -> None:
+    """A contents list first in main is the same row, and the drawing under it is still held."""
+    body = f'<header>{HEAD}</header><main id="main">{STOPS}{DRAWING}{WORDS}</main>'
+    assert probed(desk, body) == [STOPPED]
+    found = probed(desk, body, style=".contents { height: 600px; }")
+    assert found[1:] == [STOPPED], found
+    assert found[0].startswith(
+        'the first thing that explains, <figure> "How it works", starts 890 px'
+    ), found
+
+
+def test_a_row_of_stops_in_a_bare_block_is_named(desk: Page) -> None:
+    """The same links with no list or line round them are the same row."""
+    bare = (
+        '<div class="row"><a href="#why">01 why</a> <a href="#how">02 how</a> '
+        '<a href="#cost">03 what it costs</a></div>'
+    )
+    assert probed(desk, composed(head=bare)) == [STOPPED]
+
+
+def test_a_row_of_stops_under_the_first_screen_is_left(desk: Page) -> None:
+    """The first screen is what the verdict was on; a long page's closing links aren't it."""
+    assert probed(desk, composed(foot=f'<p style="height: 900px">A long part.</p>{STOPS}')) == []
+
+
+def test_a_line_of_pages_between_the_title_and_the_drawing_is_told_where_it_goes(
+    desk: Page,
+) -> None:
+    """A site's pages aren't cut: they go above the title or under the page's words."""
+    found = probed(desk, composed(head=PAGES))
     assert found == [
         (
-            'the run of links "01 why 02 how 03 what it costs" sits between the title and '
-            '<figure> "How it works": move it under the page\'s words, or into the Keys list'
+            'the run of links "where it stands what it does the order" sits between the title '
+            'and <figure> "How it works": a site\'s one line of pages goes above the title, or '
+            "under the page's words"
         )
     ]
 
@@ -202,6 +257,7 @@ def test_key_help_between_the_title_and_the_drawing_is_named_twice(desk: Page) -
     said = 'the key help "j and k step from stop to stop, and ? li" '
     assert between.startswith(f"{said}sits"), between
     assert BETWEEN in between
+    assert between.endswith(": move it into the Keys list"), between
     assert standing.startswith(said), standing
     assert ON_FIRST in standing
 
@@ -247,27 +303,71 @@ def test_a_keycap_in_the_pages_own_words_is_no_key_help(desk: Page) -> None:
     assert probed(desk, composed(foot=words)) == []
 
 
+def test_a_keycap_on_a_control_is_that_controls_own(desk: Page) -> None:
+    """A button that shows its key is no line of help, on a page of either kind."""
+    finds = '<button type="button" class="row">Find <kbd>/</kbd></button>'
+    assert probed(desk, composed(head=finds)) == []
+    rows = '<ul role="listbox"><li role="option">The first row, as wide as its list.</li></ul>'
+    body = (
+        f'<header><h1>38 open, <em>6 moving.</em></h1>{finds}</header><main id="main">{rows}</main>'
+    )
+    assert probed(desk, body, kind=' data-kind="interface"') == []
+
+
 def test_one_line_of_pages_above_the_title_passes(desk: Page) -> None:
     """A site of several pages names them in one line, ahead of its head."""
-    pages = (
-        '<nav aria-label="Pages"><ol class="row pages"><li><a href="a.html">where it stands</a> '
-        '<a href="b.html">what it does</a> <a href="c.html">the order</a></li></ol></nav>'
-    )
-    assert probed(desk, pages + composed()) == []
+    assert probed(desk, PAGES + composed()) == []
 
 
 def test_two_runs_of_links_on_the_first_screen_are_named(desk: Page) -> None:
-    """A line of pages and a row of stops both in sight is navigation twice."""
-    pages = (
-        '<nav aria-label="Pages"><ol class="row pages"><li><a href="a.html">where it stands</a> '
-        '<a href="b.html">what it does</a></li></ol></nav>'
+    """A line of pages above the title and another under the drawing is navigation twice."""
+    more = (
+        '<p class="row"><a href="d.html">the record</a> <a href="e.html">the sources</a> '
+        '<a href="f.html">the people</a></p>'
     )
-    found = probed(desk, pages + composed(under=STOPS), style="figure { height: 300px; }")
+    found = probed(desk, PAGES + composed(under=more), style="figure { height: 300px; }")
     assert len(found) == 1, found
     assert found[0].startswith("2 runs of links stand on the first screen ("), found
-    assert found[0].endswith("one run of pages at most, and none on a page read in one scroll"), (
-        found
+    assert found[0].endswith("one run of pages at most"), found
+
+
+def test_a_line_among_what_frames_the_page_is_a_run_from_three_links(desk: Page) -> None:
+    """Two links in a head's line are words that link; three that share a row are a run."""
+    two = '<p class="row"><a href="d.html">the record</a> <a href="e.html">the sources</a></p>'
+    three = two.replace("</p>", ' <a href="f.html">the people</a></p>')
+    assert probed(desk, composed(head=two)) == []
+    found = probed(desk, composed(head=three))
+    assert len(found) == 1, found
+    assert found[0].startswith('the run of links "the record the sources the people" sits'), found
+
+
+def test_a_column_of_links_closing_the_page_is_no_run(phone: Page) -> None:
+    """A foot's sources, one to a line, are a list to read down and not a row that wrapped."""
+    sources = "".join(
+        f'<li><a href="https://{name}.test/">source {name}</a></li>' for name in "abcd"
     )
+    assert probed(phone, composed() + f"<footer><ul>{sources}</ul></footer>") == []
+
+
+def test_a_nav_set_as_a_column_is_still_a_run(phone: Page) -> None:
+    """A site's pages are one line that wraps to two at most, so a column of them is named."""
+    pages = "".join(f'<li><a href="{name}.html">page {name}</a></li>' for name in "abc")
+    found = probed(
+        phone, composed() + f'<footer><nav aria-label="Pages"><ul>{pages}</ul></nav></footer>'
+    )
+    assert len(found) == 1, found
+    assert "wraps to 3 lines" in found[0], found
+
+
+def test_a_standing_line_of_linked_counts_is_no_run(desk: Page) -> None:
+    """Each count may link down to what it counts: the line says where the page stands."""
+    counts = (
+        '<p class="standing"><a href="#open">38 open</a> · <a href="#moving">6 moving</a> · '
+        '<a href="#waiting">2 waiting</a></p>'
+    )
+    body = composed().replace('<p class="standing">Where it stands.</p>', counts)
+    assert counts in body, "the page's standing line wasn't replaced"
+    assert probed(desk, body) == []
 
 
 def test_a_run_of_links_wrapping_past_two_lines_is_named_wherever_it_sits(phone: Page) -> None:
@@ -325,7 +425,7 @@ def test_links_that_are_the_pages_own_rows_are_no_run(phone: Page) -> None:
     assert probed(phone, composed(foot=f"<ul>{rows}</ul>")) == []
 
 
-def test_a_strip_of_one_link_among_words_is_no_run(desk: Page) -> None:
+def test_a_strip_of_links_among_more_words_is_no_run(desk: Page) -> None:
     """The way home says where the page stands, in more words than it links."""
     strip = (
         '<nav class="row sites-strip"><a href="/">All your sites</a> · record · as of 11 '
@@ -398,16 +498,70 @@ def test_a_wide_window_holding_one_narrow_column_is_named(desk: Page) -> None:
     assert probed(desk, composed(), style=slim) == []
 
 
+def test_a_wide_head_over_one_narrow_column_is_named(desk: Page) -> None:
+    """A centred line's box is as wide as the window whatever it draws, so a head isn't counted."""
+    body = f'<header>{HEAD}</header><main id="main">{DRAWING}{WORDS}</main>'
+    found = probed(desk, body, style="main { width: 600px; margin: 0 auto; }")
+    assert found == [
+        (
+            "the page's widest part is 600 px in a 1440 px window, under half of it: give its "
+            "drawings, tables and things side by side the wide line"
+        )
+    ]
+
+
+def test_a_drawing_is_measured_and_not_the_figure_round_it(desk: Page) -> None:
+    """A figure as wide as the window round a drawing of 400 px draws 400 px."""
+    small = "figure svg { width: 400px; margin: 0 auto; } main { width: 300px; margin: 0 auto; }"
+    found = probed(desk, composed(), style=small)
+    assert len(found) == 1, found
+    assert found[0].startswith("the page's widest part is 400 px in a 1440 px window"), found
+
+
+def test_words_are_measured_by_the_lines_they_set(desk: Page) -> None:
+    """A heading left as wide as the window over a narrow column draws only its own words."""
+    body = f'<header>{HEAD}</header><main id="main">{WORDS}</main>'
+    assert probed(desk, body) == []
+    found = probed(desk, body, style=f"main p {{ width: {COLUMN}px; margin: 0 auto; }}")
+    assert len(found) == 1, found
+    assert found[0].startswith("the page's widest part is "), found
+    drawn = int(found[0].split()[5])
+    assert MOST_OF_IT < drawn <= COLUMN, f"the words' lines measured {drawn} px of {COLUMN}"
+
+
+def test_things_side_by_side_are_measured_together(desk: Page) -> None:
+    """A pair of drawings of 400 px each spans 800 px of the row they share."""
+    pair = f'<div style="display: flex; justify-content: center">{DRAWING}{DRAWING}</div>'
+    body = f'<header>{HEAD}</header><main id="main">{pair}<h2>Why</h2></main>'
+    assert probed(desk, body, style="figure { width: 400px; }") == []
+    found = probed(desk, body, style="figure { width: 300px; }")
+    assert len(found) == 1, found
+    assert found[0].startswith("the page's widest part is 600 px in a 1440 px window"), found
+
+
+def test_an_interface_keeps_the_measure_its_rows_read_at(desk: Page) -> None:
+    """The verdict was on a page to read; a list worked by its rows isn't held to the wide line."""
+    rows = '<ul role="listbox"><li role="option">The first row, as wide as its list.</li></ul>'
+    body = f'<header><h1>Every Site, <em>Here</em></h1></header><main id="main">{rows}</main>'
+    narrow = "main { width: 600px; margin: 0 auto; }"
+    assert probed(desk, body, kind=' data-kind="interface"', style=narrow) == []
+    assert len(probed(desk, body, style=narrow)) == 1
+
+
 def test_a_page_left_scrolled_is_measured_from_its_top(desk: Page) -> None:
     """A reader's place on the page changes nothing about where its drawing starts."""
     body = composed(foot="<p style='height: 3000px'>A long part.</p>")
     page = (
         '<!doctype html><html lang="en-CA"><head><title>A page</title>'
-        f"<style>{STYLE}</style></head><body>{body}</body></html>"
+        f"<style>{STYLE}h1 {{ height: 700px; }}</style></head><body>{body}</body></html>"
     )
     sent = "text/html; charset=utf-8"
     desk.route(ORIGIN, lambda route: route.fulfill(content_type=sent, body=page))
     desk.goto(ORIGIN)
     desk.evaluate("window.scrollTo(0, 2000)")
-    assert desk.evaluate(PROBE) == []
-    assert desk.evaluate("window.scrollY") == 0
+    found = desk.evaluate(PROBE)
+    assert len(found) == 1, found
+    assert found[0].startswith(
+        'the first thing that explains, <figure> "How it works", starts 890 px down'
+    ), found
+    assert desk.evaluate("window.scrollY") == 0, "the probe left the page where it was scrolled"

@@ -105,10 +105,10 @@ mod tests {
     use super::*;
 
     /// What the node holds once it has said `records`.
-    fn holding(records: &Value) -> Held {
-        let mut held = Held::default();
-        held.took(&json!({"records": records}));
-        held
+    fn holding(cells: &Value) -> Held {
+        let mut node = Held::default();
+        node.took(&json!({"records": cells}));
+        node
     }
 
     /// A session's cell as the node says one.
@@ -207,7 +207,9 @@ mod tests {
         let mirror = cell("MIRROR", "π - The Mirror of a Room - world");
         let one = holding(&json!([mirror.clone()]));
         assert!(!there(&one, Some("gate01")), "a cell not held is there");
-        assert!(there(&one, Some("mirror")) && there(&one, Some("of a room")));
+        for named in ["mirror", "of a room"] {
+            assert!(there(&one, Some(named)), "{named} isn't there");
+        }
         // A name two cells answer to is there: it's the line's to
         // refuse, not to wait on.
         let both = holding(&json!([gate.clone(), mirror]));

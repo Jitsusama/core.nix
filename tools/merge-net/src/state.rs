@@ -49,6 +49,9 @@
 //!   begins no VM test's count (`ready/weighed/pass.rs`).
 //! - `through.jsonl`: a line for each weighing or pass heard through
 //!   what main moved that reaches the change (`ready/weighed.rs`).
+//! - `left.jsonl`: a line for each yes `ready` said on a pass that
+//!   main's moves left stale, where git merges the two with no
+//!   conflict, with the main and what it moved (`ready/once.rs`).
 //! - `weighed/`: the main at which `ready` last built the checks a
 //!   head's stale pass named, with their names and the program that
 //!   built them, a file for each head, so they aren't built again

@@ -211,7 +211,8 @@ page's own, wherever they sit, and moving them down is no fix.
   between the title and what it explains.
 - **A wide screen is used.** Prose keeps its measure, and a drawing, a
   table, a pair or a row of counts takes the wide line, so at 1280 px and
-  wider the page's widest part spans half the window or more.
+  wider a page to read's widest row, as drawn, spans half the window or
+  more.
 
 His three other points on that page, each a rule above or in `writing.md`:
 a pair of drawings shows what differs, a drawing's numbers say what they

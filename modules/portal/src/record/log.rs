@@ -72,6 +72,15 @@ impl Log {
     pub fn page(&self) -> &Page {
         &self.page
     }
+
+    /// Whether `session` has a log under `folder`, found as `of`
+    /// finds one and with nothing of it read: what says, before a
+    /// record is asked for, that this machine holds it.
+    pub fn here(folder: &Path, session: &str) -> bool {
+        let mut by = HashMap::new();
+        wrote::logs(folder, true, &mut by);
+        by.contains_key(session)
+    }
 }
 
 /// The logs the log at `path` rolled over from, the nearest first,
@@ -125,6 +134,9 @@ mod tests {
         let mut log = Log::of(&folder.0, "s1").expect("the session's log is read");
         assert_eq!(said(log.page()), ["Person e1: One", "Model e2: Two"]);
         assert_eq!(log.more().ok(), Some(false), "a log nothing was added to");
+        // It is here to read, and a session with no log isn't.
+        let here = |session: &str| Log::here(&folder.0, session);
+        assert_eq!((here("s1"), here("s2"), here("")), (true, false, false));
         // An entry half written is read once its end is.
         let whole = typed("e3", "Three").to_string();
         let (start, end) = whole.split_at(40);
