@@ -746,3 +746,40 @@ async fn a_readme_of_exactly_the_bound_is_read_and_one_not_there_refuses_nothing
     room.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
 }
+
+// A README that is no text refuses the ask in the words every other
+// reader of a README says of one: the read's own, with no place in
+// the file named.
+#[tokio::test]
+async fn a_readme_that_is_no_text_refuses_the_ask_in_the_reads_own_words() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated_alone(dir.path(), &store).await;
+    let bytes = "QEST-20261210-BYTE01";
+    made_here(dir.path(), bytes);
+    let readme = places(dir.path())
+        .join("quests")
+        .join(bytes)
+        .join("README.md");
+    fs::write(&readme, [b'#', b' ', 0xff, b'\n']).expect("a README that is no text");
+    let refused = asks(&room, share_of(bytes)).await;
+    assert_eq!(
+        said_of(&refused),
+        Err(
+            "QEST-20261210-BYTE01 isn't shared, since the README of QEST-20261210-BYTE01 \
+             can't be read: stream did not contain valid UTF-8"
+        ),
+        "a README that is no text refuses the ask"
+    );
+    assert!(
+        !ledger_of(dir.path(), bytes).exists(),
+        "and no ledger is kept"
+    );
+
+    // The control: the same README as text, and the quest is shared.
+    fs::write(&readme, "# Text\n").expect("a README that is text");
+    let shared = asks(&room, share_of(bytes)).await;
+    assert!(said_of(&shared).is_ok(), "text is read: {shared}");
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+}
