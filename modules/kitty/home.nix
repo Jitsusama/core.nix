@@ -56,6 +56,18 @@ let
     3.3e-2
   ];
 
+  # What the bottom padding leaves once a row is taken from it, which the
+  # portal asks of its own window so the row under its line sits in the
+  # band every window keeps under its last row, where a row more under a
+  # line already over that band read as two blank lines
+  # (modules/portal/src/band.rs). A row of MonaspiceXe is 1.25 of its em,
+  # measured as its ink is: 35 pixels at 10.5 points on a screen scaled by
+  # two. It is said in a file of its own beside kitty.conf, in points,
+  # which the portal reads as each window opens: a variable in kitty.conf
+  # would reach no program of a kitty already running. None where the
+  # padding holds no row, and the portal then asks nothing.
+  band = space.rung.inset - (0.25 + 1.25) * em;
+
   mix = import ../theme/mix.nix { inherit lib; };
 
   # zsh's start-up files on the other machine, each sourcing that machine's
@@ -236,6 +248,10 @@ in
   config.xdg.configFile."kitty/keys.conf".text = lib.concatMapStrings (
     key: "map ${key.chord} ${key.action}\n"
   ) keys;
+
+  # What the portal asks its own window's bottom be padded by, read by it
+  # as each window opens.
+  config.xdg.configFile."kitty/portal-band" = lib.mkIf (band >= 0) { text = points band; };
 
   # kitty draws the face without its contextual alternates, which are the
   # mono face's texture healing: a healed letter is wider than its cell,

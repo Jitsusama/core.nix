@@ -132,6 +132,25 @@ onLinux {
         touch $out
       '';
 
+  # The padding kitty's files tell the portal to ask for its own window
+  # is the padding under every window less one row, to the pixel, on the
+  # laptop's own screen, which is scaled by two (192 dots to the inch):
+  # the portal's window gains exactly a row there, whatever its height.
+  # The row is measured by kitty's own font code, so another face or size
+  # that the row's 1.25 of an em no longer fits fails here.
+  kitty-leaves-the-portal-a-row =
+    pkgs.runCommandLocal "kitty-leaves-the-portal-a-row" { nativeBuildInputs = [ pkgs.kitty ]; }
+      ''
+        export HOME=$PWD
+        read -r row padding asked < <(FONTCONFIG_FILE=${featured} kitty +launch ${./row.py} \
+          ${configuration}/kitty.conf "$(cat ${configFile."kitty/portal-band".source})" 192)
+        if [ $((padding - asked)) -ne "$row" ]; then
+          echo "a row is $row pixels, the padding $padding and the portal's '$asked'"
+          exit 1
+        fi
+        touch $out
+      '';
+
   # kitty draws every letter of a word as the letter alone, in each of its
   # four styles: texture healing, which gives the m of "limit" the room of
   # the narrow i on either side, would draw it in a glyph wider than its
