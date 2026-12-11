@@ -1443,6 +1443,37 @@ RED_FIRST_CARGO="${work}/mute" expect 0 main words "${stood_none} 0 fail, 0 pass
   "and counted as not run, in a line that says none ran"
 RED_FIRST_CARGO="${work}/mute" unsaid main words "changed ran on main's code" \
   "a run in which no test that stood ran doesn't say they ran"
+# Two tests of one name whose results disagree ran, and have no one
+# result: the last line says neither that they ran as judged nor
+# that none ran.
+printf '#!%s\n' "${BASH}" > "${work}/split"
+cat >> "${work}/split" << 'EOF'
+echo "   Compiling stand-in v0.1.0 ($(pwd -P))"
+echo "test tests::still ... ok"
+echo "test other::still ... FAILED"
+echo "test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out"
+EOF
+chmod +x "${work}/split"
+RED_FIRST_CARGO="${work}/split" expect 0 main words \
+  "stood, changed, no one result on main's code: still" \
+  "one whose name ran twice and disagreed is said as having no one result"
+stood_split="so none is judged red first: those that stood and a \`test\` commit"
+stood_split+=" changed were asked of main's code, and none said one result. Named by"
+stood_split+=" the plain reading alone: 0. Tests that stood, changed: 1. On main's code"
+RED_FIRST_CARGO="${work}/split" expect 0 main words "${stood_split} 0 fail, 0 pass, 1 not run." \
+  "and the last line says none said one result"
+RED_FIRST_CARGO="${work}/split" unsaid main words "and none ran" \
+  "where it doesn't say none ran"
+# One the run names and left out didn't run: the line says none ran.
+printf '#!%s\n' "${BASH}" > "${work}/idle"
+cat >> "${work}/idle" << 'EOF'
+echo "   Compiling stand-in v0.1.0 ($(pwd -P))"
+echo "test tests::still ... ignored"
+echo "test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 8 filtered out"
+EOF
+chmod +x "${work}/idle"
+RED_FIRST_CARGO="${work}/idle" expect 0 main words "${stood_none} 0 fail, 0 pass, 1 not run." \
+  "one the run left out is counted as not run, in a line that says none ran"
 
 # A run in which cargo ran no test at all says nothing of a test
 # that stood, and ends 2 with cargo's own words, as it does where a
@@ -1460,9 +1491,391 @@ RED_FIRST_CARGO="${work}/unbegun" expect 2 main words \
   "error: failed to get the stand-in as a dependency" \
   "with cargo's own words"
 RED_FIRST_CARGO="${work}/unbegun" expect 2 main words \
-  "Next: cargo ran no test at all." "and with what to do next"
+  "Next: no test program said a result:" "and with what to do next"
 RED_FIRST_CARGO="${work}/unbegun" unsaid main words "no one result on main's code" \
   "and is said as no test the build left out"
+# A test program that ended before it said a result, the only one
+# the run held, ends the run 2 the same way, and what to do next
+# doesn't say cargo ran no test: it ran one.
+printf '#!%s\n' "${BASH}" > "${work}/dies"
+cat >> "${work}/dies" << 'EOF'
+echo "   Compiling stand-in v0.1.0 ($(pwd -P))"
+echo "running 1 test"
+echo "error: test failed, to rerun pass \`--lib\`"
+echo "Caused by: process didn't exit successfully (signal: 6, SIGABRT: process abort signal)"
+EOF
+chmod +x "${work}/dies"
+RED_FIRST_CARGO="${work}/dies" expect 2 main words \
+  "Can't judge: the run said no test's result" \
+  "a run whose one test program ended before a result ends the run 2"
+RED_FIRST_CARGO="${work}/dies" expect 2 main words "SIGABRT: process abort signal" \
+  "with cargo's own words of how it ended"
+RED_FIRST_CARGO="${work}/dies" unsaid main words "cargo ran no test at all" \
+  "and isn't told that cargo ran no test"
+
+# A test that stood whose end the layout loses doesn't take the
+# tests after it with it. A pair in a module, one under an
+# attribute with a bracket open in its string, and one a file ends
+# on with words after its closing brace, each of which passes on
+# main's code. Each stands in a file of its own: a file is said
+# for any one of them, and a test changed in a file so said is
+# run whatever else is read of it, so two in one file would have
+# each case here hold by the other's fault.
+git checkout -q -b paired main
+printf '%s\n' '#[cfg(test)]' 'mod tests {' '    #[test]' '    fn above() {' \
+  '        let _ = 1;' '    }' '    // between' '    #[test]' '    fn below() {' \
+  '        let _ = 2;' '    }' '}' > src/pair.rs
+printf '%s\n' '#[test]' '#[should_panic(expected = "an open [")]' 'fn odd() {' \
+  '    let _ = 3;' '}' > src/odd.rs
+printf '%s\n' '#[test]' 'fn trails() {' '    let _ = 4;' '} // done' > tests/trail.rs
+echo 'plain weak calm still spare above below odd trails' > src/lib.rs
+commit 'feat(src): a pair, an odd one and one that trails'
+# A `test` commit changes the lower of the pair, and a fix then
+# leaves the upper closing on a line that is no bare brace. Read
+# over the whole range the upper ran on through the lower, so the
+# lower was no test the head holds, was asked of no run, and was
+# said nowhere: a test changed to pass whatever the fix does landed
+# unrun. The upper now ends at the lower's attribute, the file is
+# said, and the lower is run.
+git checkout -q -b astray-end paired
+relaid src/pair.rs '        let _ = 2;' '        let _ = 5;'
+commit 'test(src): ask less of the lower of the pair'
+relaid src/pair.rs '        let _ = 1;' '        let _ = 1; if true {'
+relaid src/pair.rs '    }' '    } }'
+commit 'fix(src): close the upper on no bare brace'
+expect 0 paired astray-end "stood, changed, passes on main's code: below" \
+  "a test under one whose closing line the layout loses is run all the same"
+expect 0 paired astray-end \
+  "stood, changed by no \`test\` commit, so not run in its new words: above" \
+  "beside the one whose end was lost, said as the fix's own"
+expect 0 paired astray-end "Tests that stood, changed: 2. On main's code 0 fail, 1 pass, 1 not run." \
+  "both counted"
+astray="src/pair.rs holds a test whose end wasn't found as rustfmt lays one"
+expect 0 paired astray-end "${astray}" "and the file is said"
+unsaid main words "whose end wasn't found" "which no file read whole is"
+# One a `test` commit changed there and a later commit laid back
+# can't be told from one misread, so it is run and said as changed.
+git checkout -q -b astray-back paired
+relaid src/pair.rs '        let _ = 2;' '        let _ = 5;'
+commit 'test(src): ask less of the lower of the pair'
+relaid src/pair.rs '        let _ = 5;' '        let _ = 2;'
+relaid src/pair.rs '        let _ = 1;' '        let _ = 1; if true {'
+relaid src/pair.rs '    }' '    } }'
+commit 'fix(src): lay the lower back and close the upper oddly'
+expect 0 paired astray-back "stood, changed, passes on main's code: below" \
+  "one laid back in a file whose layout lost an end is run all the same"
+# One under an attribute whose brackets don't close by its
+# function's line was read as attribute to the next test, and never
+# named.
+git checkout -q -b astray-open paired
+relaid src/odd.rs '    let _ = 3;' '    let _ = 6;'
+commit 'test(src): ask less of the odd one'
+echo 'plain weak calm still spare above below odd trails more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 paired astray-open "stood, changed, passes on main's code: odd" \
+  "a test under an attribute whose brackets stay open is named and run"
+expect 0 paired astray-open \
+  "src/odd.rs holds a test whose end wasn't found as rustfmt lays one" \
+  "and its file is said"
+# And one a file ends inside was never named either.
+git checkout -q -b astray-last paired
+relaid tests/trail.rs '    let _ = 4;' '    let _ = 7;'
+commit 'test(tests): ask less of the one that trails'
+echo 'plain weak calm still spare above below odd trails more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 paired astray-last "stood, changed, passes on main's code: trails" \
+  "a test its file ends inside is named and run"
+expect 0 paired astray-last \
+  "tests/trail.rs holds a test whose end wasn't found as rustfmt lays one" \
+  "and its file is said"
+# A line of a string that reads as a test attribute, as far out as
+# the function it is in, ends that test there too. What stands
+# under it is kept with the test, so a change there is said still,
+# as it was when a test ran to its closing line alone.
+git checkout -q -b lettered main
+printf '%s\n' '#[test]' 'fn shows() {' '    let _ = r"' '#[test]' '";' '    let _ = 8;' '}' \
+  > tests/shows.rs
+echo 'plain weak calm still spare shows' > src/lib.rs
+commit 'feat(tests): one that shows an attribute'
+git checkout -q -b astray-string lettered
+relaid tests/shows.rs '    let _ = 8;' '    let _ = 9;'
+commit 'test(tests): ask less under a shown attribute'
+echo 'plain weak calm still spare shows more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 lettered astray-string "stood, changed, passes on main's code: shows" \
+  "a test changed under a string's line that reads as a test attribute is run still"
+expect 0 lettered astray-string \
+  "tests/shows.rs holds a test whose end wasn't found as rustfmt lays one" \
+  "and its file is said"
+# A function's line among an attribute's own words, in a string a
+# comment holds, is no function of that attribute where its
+# brackets close: the test under it is the one named. As this
+# change first stood it took the first such line met while brackets
+# were open, so a `test` commit could lay one over a test it
+# weakened, and the test was named by neither side and asked of no
+# run, where it had been run before.
+git checkout -q -b real main
+printf '%s\n' '#[test]' 'fn real() {' '    let _ = 1;' '}' > tests/real.rs
+echo 'plain weak calm still spare real' > src/lib.rs
+commit 'feat(tests): a real one'
+git checkout -q -b decoy real
+printf '%s\n' '#[test]' '#[allow(unused)] /*' '#[doc = "' 'fn decoy() {' '"] */' 'fn real() {' \
+  '    let _ = 2;' '}' > tests/real.rs
+commit 'test(tests): ask less of a real one'
+echo 'plain weak calm still spare real more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 real decoy "stood, changed, passes on main's code: real" \
+  "a test under an attribute whose string holds a function's line is named and run"
+expect 0 real decoy "Tests that stood, changed: 1. On main's code 0 fail, 1 pass, 0 not run." \
+  "and it alone is counted"
+# And where an attribute under that one leaves its brackets open,
+# the function named is the first met since the brackets last
+# closed, at the next test attribute. Both sides hold it so here,
+# since a name only one side held would be asked whatever it was.
+git checkout -q -b real-two real
+printf '%s\n' '#[test]' '#[doc = "' 'fn decoy() {' '"]' \
+  '#[should_panic(expected = "an open [")]' 'fn real() {' '    let _ = 1;' '}' \
+  '#[test]' 'fn after() {}' > tests/real.rs
+commit 'feat(tests): a real one under more, and one after'
+git checkout -q -b decoy-open real-two
+relaid tests/real.rs '    let _ = 1;' '    let _ = 2;'
+commit 'test(tests): ask less of a real one under more'
+echo 'plain weak calm still spare real more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 real-two decoy-open "stood, changed, passes on main's code: real" \
+  "a test under a closed string and then an attribute left open is named and run"
+# A string in a test's body that holds a test attribute and a
+# function's line under it reads as a test of its own, which takes
+# the rest of the test it is in. That test keeps every line under
+# the attribute that cut it short, those of the string's test too,
+# so a change there is said of it and it is run, whether or not
+# the same commit gives the string's function another name. In a
+# file so read a name only one side holds is asked as well: the
+# stand-in fails it, where cargo would say nothing of it.
+git checkout -q -b sourced main
+printf '%s\n' '#[test]' 'fn reads() {' '    let _ = r"' '#[test]' 'fn sample() {' '";' \
+  '    let _ = 8;' '}' > tests/reads.rs
+echo 'plain weak calm still spare reads' > src/lib.rs
+commit 'feat(tests): one that reads a source'
+git checkout -q -b staged sourced
+relaid tests/reads.rs '    let _ = 8;' '    let _ = 9;'
+relaid tests/reads.rs 'fn sample() {' 'fn sampled() {'
+commit 'test(tests): ask less of a reader'
+echo 'plain weak calm still spare reads more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 sourced staged "stood, changed, passes on main's code: reads" \
+  "a test changed under a string's test, renamed in the same commit, is run still"
+expect 0 sourced staged "stood, changed, fails on main's code: sample" \
+  "and a name only main's side holds in a file read less surely is asked too"
+expect 0 sourced staged \
+  "tests/reads.rs holds a test whose end wasn't found as rustfmt lays one" \
+  "and its file is said"
+git checkout -q -b staged-same sourced
+relaid tests/reads.rs '    let _ = 8;' '    let _ = 9;'
+commit 'test(tests): ask less of a reader'
+echo 'plain weak calm still spare reads more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 sourced staged-same "stood, changed, passes on main's code: reads" \
+  "a test changed under a string's test is run, the string's function left as it was"
+# A test whose end the layout loses ends at the next test
+# attribute however far in, so one in a module under it is a test
+# of its own still, named and run.
+git checkout -q -b nested main
+printf '%s\n' '#[test]' 'fn top() {' '    let _ = 1;' '}' 'mod deeper {' '    #[test]' \
+  '    fn low() {' '        let _ = 2;' '    }' '}' > tests/deep.rs
+echo 'plain weak calm still spare top low' > src/lib.rs
+commit 'feat(tests): two at two depths'
+git checkout -q -b astray-deep nested
+relaid tests/deep.rs '        let _ = 2;' '        let _ = 3;'
+commit 'test(tests): ask less of the low one'
+relaid tests/deep.rs '    let _ = 1;' '    let _ = 1; if true {'
+relaid tests/deep.rs '}' '} }'
+echo 'plain weak calm still spare top low more' > src/lib.rs
+commit 'fix(tests): close the top one on no bare brace'
+expect 0 nested astray-deep "stood, changed, passes on main's code: low" \
+  "a test further in under one whose closing line the layout loses is run"
+# A test given another name in a file read less surely is asked
+# under the name it stood by as well: it can't be told there from
+# one a misreading lost. The stand-in passes it, main's code naming
+# it; cargo would say nothing of a name the head no longer holds.
+git checkout -q -b astray-named paired
+relaid tests/trail.rs 'fn trails() {' 'fn trailed() {'
+commit 'test(tests): name the one that trails anew'
+echo 'plain weak calm still spare above below odd trails trailed' > src/lib.rs
+commit 'fix(src): hold it by its new name'
+expect 0 paired astray-named "stood, changed, passes on main's code: trails" \
+  "a test given another name in a file read less surely is asked by its old name"
+# And one only the head's side reads as a test there, main's side
+# holding it under a line that is no attribute, is asked too.
+git checkout -q -b veiled main
+printf '%s\n' '#[test]' '/* kept */' 'fn veiled() {' '    let _ = 1;' '} // done' > tests/veil.rs
+echo 'plain weak calm still spare veiled' > src/lib.rs
+commit 'feat(tests): one under a comment in stars'
+git checkout -q -b astray-bared veiled
+gone tests/veil.rs '/* kept */'
+relaid tests/veil.rs '    let _ = 1;' '    let _ = 2;'
+commit 'test(tests): ask less of the veiled one'
+echo 'plain weak calm still spare veiled more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 veiled astray-bared "stood, changed, passes on main's code: veiled" \
+  "a test only the head's side reads in a file read less surely is asked"
+# THE FLOOR. Each head from here to the case of a file read whole
+# was run under main's copy as it stood at 54d852463f83, and what
+# that copy said of it is written beside its case. This copy may
+# say more of one; a head it says fewer names for is red here.
+#
+# A name a side holds more than once in a file read less surely
+# is asked as well. Its pieces are held as one text, and a
+# string's copy of a test reads there as a test: wrapped into a
+# string by the test above it, the first of two tests of one name
+# is compiled nowhere, yet its lines stand where they stood.
+# Main's copy: upper and twin, `Tests that stood, changed: 2.`
+git checkout -q -b twinned main
+printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' '        let _ = 1;' '    }' \
+  '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' \
+  'mod b {' '    #[test]' '    fn lower() {' '        let _ = 2;' '    }' \
+  '    #[test]' '    fn twin() {' '        let _ = 3;' '    }' '}' > tests/dup.rs
+echo 'plain weak calm still spare upper lower twin' > src/lib.rs
+commit 'feat(tests): a name held twice'
+git checkout -q -b twice-wrapped twinned
+printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' '        let _ = 1;' \
+  '        let _ = r"' \
+  '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '    ";' '    }' '}' \
+  'mod b {' '    #[test]' '    fn lower() {' '        let _ = 2;' '    }' \
+  '    #[test]' '    fn twin() {' '        let _ = 3;' '    }' '}' > tests/dup.rs
+commit 'test(tests): wrap one of two into a string'
+echo 'plain weak calm still spare upper lower twin more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 twinned twice-wrapped "stood, changed, passes on main's code: twin" \
+  "a name held twice, one wrapped into a string by the test above it, is asked"
+expect 0 twinned twice-wrapped "Tests that stood, changed: 2." \
+  "and it is counted with the test that wrapped it"
+# So is one under a test of another name whose closing line the
+# head alone loses: the test cut short keeps the second's lines,
+# and the name's two pieces read the same on both sides.
+# Main's copy: lower and twin, `Tests that stood, changed: 2.`
+git checkout -q -b twice-lost twinned
+printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' '        let _ = 1;' '    }' \
+  '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' \
+  'mod b {' '    #[test]' '    fn lower() {' '        let _ = 2; if true {' '    } }' \
+  '    #[test]' '    fn twin() {' '        let _ = 3;' '    }' '}' > tests/dup.rs
+commit 'test(tests): close the lower one on no bare brace'
+echo 'plain weak calm still spare upper lower twin more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 twinned twice-lost "stood, changed, passes on main's code: twin" \
+  "a name held twice under a test whose end the head alone loses is asked"
+expect 0 twinned twice-lost "Tests that stood, changed: 2." \
+  "and it is counted with the test whose end was lost"
+# A name held once, wrapped so: both copies read its lines where
+# they stood and say the test that wrapped it alone.
+# Main's copy: upper, `Tests that stood, changed: 1.`
+git checkout -q -b once main
+printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' '        let _ = 1;' '    }' \
+  '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' > tests/once.rs
+echo 'plain weak calm still spare upper twin' > src/lib.rs
+commit 'feat(tests): two, each held once'
+git checkout -q -b once-wrapped once
+printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' '        let _ = 1;' \
+  '        let _ = r"' \
+  '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '    ";' '    }' '}' > tests/once.rs
+commit 'test(tests): wrap the one into a string'
+echo 'plain weak calm still spare upper twin more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 once once-wrapped "stood, changed, passes on main's code: upper" \
+  "a test that wraps the one under it into a string is asked"
+expect 0 once once-wrapped "Tests that stood, changed: 1." \
+  "and a name held once, wrapped so, is counted as main's copy counts it"
+# A name held once that loses its end on the head's side alone,
+# a test under it unchanged.
+# Main's copy: upper, `Tests that stood, changed: 1.`
+git checkout -q -b plainly main
+printf '%s\n' '#[test]' 'fn upper() {' '    let _ = 1;' '}' '#[test]' 'fn under() {' \
+  '    let _ = 2;' '}' > tests/lost.rs
+echo 'plain weak calm still spare upper under' > src/lib.rs
+commit 'feat(tests): two plain ones'
+git checkout -q -b once-lost plainly
+printf '%s\n' '#[test]' 'fn upper() {' '    let _ = 1; if true {' '} }' '#[test]' \
+  'fn under() {' '    let _ = 2;' '}' > tests/lost.rs
+commit 'test(tests): close the upper one on no bare brace'
+echo 'plain weak calm still spare upper under more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 plainly once-lost "stood, changed, passes on main's code: upper" \
+  "a name held once that loses its end on the head's side alone is asked"
+# One that lost its end on BASE's side alone, the head closing it
+# plainly and asking less of the test under it.
+# Main's copy: upper, `Tests that stood, changed: 1.`: the test
+# under it, which BASE's side held as the upper one's lines, was
+# said nowhere.
+git checkout -q -b loosely main
+printf '%s\n' '#[test]' 'fn upper() {' '    let _ = 1; if true {' '} }' '#[test]' \
+  'fn under() {' '    let _ = 2;' '}' > tests/lostb.rs
+echo 'plain weak calm still spare upper under' > src/lib.rs
+commit 'feat(tests): one closed on no bare brace'
+git checkout -q -b base-lost loosely
+printf '%s\n' '#[test]' 'fn upper() {' '    let _ = 1;' '}' '#[test]' 'fn under() {' \
+  '    let _ = 3;' '}' > tests/lostb.rs
+commit 'test(tests): close it plainly and ask less under it'
+echo 'plain weak calm still spare upper under more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 loosely base-lost "stood, changed, passes on main's code: upper" \
+  "a name held once whose end BASE's side alone lost is asked"
+expect 0 loosely base-lost "stood, changed, passes on main's code: under" \
+  "and so is the test under it, which main's copy said nowhere"
+# One whose end both sides lose, at different lengths: BASE's side
+# runs on to the test under it, the head's ends on a bare brace
+# laid inside it.
+# Main's copy: upper, `Tests that stood, changed: 1.`
+git checkout -q -b longer main
+printf '%s\n' '#[test]' 'fn upper() {' '    let _ = 1; if true {' '    let _ = 5;' '} }' \
+  '#[test]' 'fn under() {' '    let _ = 2;' '}' > tests/lostc.rs
+echo 'plain weak calm still spare upper under' > src/lib.rs
+commit 'feat(tests): one closed on no bare brace, longer'
+git checkout -q -b both-lost longer
+printf '%s\n' '#[test]' 'fn upper() {' '    let _ = 1; if true {' '}' '    let _ = 5;' '} }' \
+  '#[test]' 'fn under() {' '    let _ = 2;' '}' > tests/lostc.rs
+commit 'test(tests): lay a bare brace inside it'
+echo 'plain weak calm still spare upper under more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 longer both-lost "stood, changed, passes on main's code: upper" \
+  "a name held once whose two sides end at different lengths is asked"
+# Two `test` commits that swap a test with a string's copy of it:
+# the first holds a weaker copy in a string of the last test, the
+# second moves the stronger into a string of the first test and
+# weakens the test itself. Git lays the weakened test as added.
+# Main's copy: exit 1, `These pass on main's code alone, so they
+# prove nothing of HEAD's change: moved`.
+git checkout -q -b three main
+printf '%s\n' '#[test]' 'fn first() {' '    let _ = 0;' '}' '#[test]' 'fn moved() {' \
+  '    let _ = 1;' '}' '#[test]' 'fn last() {' '    let _ = 5;' '}' > tests/swap.rs
+echo 'plain weak calm still spare first moved last' > src/lib.rs
+commit 'feat(tests): three plain ones'
+git checkout -q -b swapped three
+printf '%s\n' '#[test]' 'fn first() {' '    let _ = 0;' '}' '#[test]' 'fn moved() {' \
+  '    let _ = 1;' '}' '#[test]' 'fn last() {' '    let _ = r"' '#[test]' 'fn moved() {' \
+  '    let _ = 2;' '}' '";' '}' > tests/swap.rs
+commit 'test(tests): hold a sample in a string'
+printf '%s\n' '#[test]' 'fn first() {' '    let _ = r"' '#[test]' 'fn moved() {' \
+  '    let _ = 1;' '}' '";' '}' '#[test]' 'fn moved() {' '    let _ = 2;' '}' \
+  '#[test]' 'fn last() {' '    let _ = 5;' '}' > tests/swap.rs
+commit 'test(tests): move the sample'
+echo 'plain weak calm still spare first moved last more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 1 three swapped "prove nothing of HEAD's change: moved" \
+  "a test swapped with a string's copy of it by two test commits is refused"
+# In a file read whole a name held twice is asked only where a
+# line of it changed.
+# Main's copy: upper, `Tests that stood, changed: 1.`
+git checkout -q -b twice-plain twinned
+relaid tests/dup.rs '        let _ = 1;' '        let _ = 4;'
+commit 'test(tests): ask less of the upper one'
+echo 'plain weak calm still spare upper lower twin more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 twinned twice-plain "Tests that stood, changed: 1." \
+  "a name held twice in a file read whole is not asked for a change above it"
+# In a file read whole a name only one side holds is no test that
+# stood: one given another name there is a new test and no more.
+expect 0 main over "Named by the plain reading alone: 0. Tests that stood, changed: 0." \
+  "where one given another name in a file read whole is no test that stood"
 
 # Main's code that doesn't build with the test as changed ends the
 # run 2, as it does where a test is added: a test changed to name

@@ -799,6 +799,30 @@ named() {
 # a test, added tests alone being named: a head changed an assert
 # each in two tests that stood, both red on main's code, and the
 # count said one red.
+#
+# A test whose end isn't found so ends where the next begins: at
+# the next test attribute, however far in, or at its file's end;
+# and one under an attribute whose brackets are open still at the
+# next test attribute, or at its file's end, is named by the first
+# function's line met under it and read to there. A function's
+# line met while brackets are open is otherwise the attribute's
+# own words, as it always was. A test so cut short keeps every
+# line read after it on its side, those of the tests below it too,
+# as its rest where the line that ended it was a string's: it
+# reads as changed for a change anywhere below it in its file.
+# The file is then told once more with `?` for a name: its tests
+# are read, and not as surely, so a name only one side holds
+# there is told as well, since a test cut whole or given another
+# name can't be told there from one a misreading lost. A name a
+# side holds more than once there is told too: its pieces are
+# held as one text, and a string's copy of a test, read there as
+# a test, would stand in that text for one of them cut or wrapped
+# into the string. Until the
+# change after the one of 11 December 2026 that ended a run in
+# which cargo ran no test, a test with no such closing line ran on
+# to the next closing line as far in, through each test between,
+# which were then no tests of that side, and one under such an
+# attribute or with its file's end inside it was never named.
 stood_by() {
   awk '
   function of(line) {
@@ -812,32 +836,60 @@ stood_by() {
   }
   function ends(s) {
     held[s, named[s]] = held[s, named[s]] text[s]
-    if (s == "h" && !(named[s] in seen)) {
-      seen[named[s]] = 1
-      order[++count] = named[s]
+    pieces[s, named[s]]++
+    if (!((s, named[s]) in seen)) {
+      seen[s, named[s]] = 1
+      order[s, ++count[s]] = named[s]
     }
     text[s] = ""
   }
+  # The test being read on a side ends here, cut short by `line`:
+  # where it truly ends is not known, so that line and every one
+  # read after it on that side are kept with it.
+  function cuts(s, line) {
+    astray = 1
+    ends(s)
+    cut[s, ++short[s]] = named[s]
+    held[s, named[s]] = held[s, named[s]] line "\n"
+  }
   # One line of a side, `b` as BASE held it and `h` as the head does.
-  function reads(s, line,    probe) {
+  function reads(s, line,    probe, at) {
     if (line ~ /^[[:space:]]*(\/\/.*)?$/) return
+    for (at = 1; at <= short[s]; at++) held[s, cut[s, at]] = held[s, cut[s, at]] line "\n"
     if (body[s]) {
-      text[s] = text[s] line "\n"
-      if (line == shut[s]) {
-        body[s] = 0
-        ends(s)
+      if (line !~ /^[[:space:]]*#\[(tokio::)?test([](]|$)/) {
+        text[s] = text[s] line "\n"
+        if (line == shut[s]) {
+          body[s] = 0
+          ends(s)
+        }
+        return
       }
-      return
+      body[s] = 0
+      cuts(s, line)
     }
     if (line ~ /^[[:space:]]*#\[(tokio::)?test([](]|$)/) {
+      if (armed[s] && deep[s] > 0) {
+        astray = 1
+        if (first[s] != "") {
+          named[s] = first[s]
+          cuts(s, line)
+        }
+      }
       armed[s] = 1
       deep[s] = spans(line)
+      first[s] = ""
       text[s] = line "\n"
       return
     }
     if (!armed[s]) return
     if (deep[s] > 0 || line ~ /^[[:space:]]*#/) {
+      if (deep[s] > 0 && first[s] == "" &&
+        line ~ /^[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/) {
+        first[s] = of(line)
+      }
       deep[s] += spans(line)
+      if (deep[s] <= 0) first[s] = ""
       text[s] = text[s] line "\n"
       return
     }
@@ -856,17 +908,53 @@ stood_by() {
     shut[s] = shut[s] "}"
     body[s] = 1
   }
-  function told(  at, name) {
-    for (at = 1; at <= count; at++) {
-      name = order[at]
-      if (("b", name) in held && held["b", name] != held["h", name]) print file "\t" name
+  # What a side holds open where its file ends.
+  function left(s) {
+    if (body[s]) {
+      astray = 1
+      ends(s)
     }
-    count = 0
+    if (armed[s] && deep[s] > 0) {
+      astray = 1
+      if (first[s] != "") {
+        named[s] = first[s]
+        ends(s)
+      }
+    }
+  }
+  function told(  at, name) {
+    left("b")
+    left("h")
+    for (at = 1; at <= count["h"]; at++) {
+      name = order["h", at]
+      if (("b", name) in seen) {
+        if (held["b", name] != held["h", name] ||
+          (astray && (pieces["b", name] > 1 || pieces["h", name] > 1))) {
+          print file "\t" name
+        }
+      } else if (astray) {
+        print file "\t" name
+      }
+    }
+    if (astray) {
+      for (at = 1; at <= count["b"]; at++) {
+        name = order["b", at]
+        if (!(("h", name) in seen)) print file "\t" name
+      }
+      print file "\t?"
+    }
+    astray = 0
+    split("", count)
     split("", held)
     split("", seen)
+    split("", pieces)
+    split("", order)
     split("", armed)
     split("", body)
     split("", text)
+    split("", cut)
+    split("", short)
+    split("", first)
     lines = 0
   }
   /^diff / {
@@ -989,8 +1077,23 @@ shared() {
   awk 'NR == FNR { held[$0] = 1; next } $0 != "" && ($0 in held)' \
     <(printf '%s\n' "$2") <(printf '%s\n' "$1")
 }
+# A file told with `?` for a name is one a test's end wasn't found
+# in, or an attribute's over one, over the whole range or in a
+# `test` commit of it: a test a
+# `test` commit changed there is asked of the run though the whole
+# range doesn't name it, since one a later commit laid back can't
+# be told there from one misread. So more is said and run for such
+# a file, and nothing is refused that wasn't but where main's code
+# can't then be built or run, as for any test that stood.
+stood_files() {
+  awk -F '\t' '$2 == "?" { print $1 }' | sort -u
+}
+stood_names() {
+  awk -F '\t' '$2 != "?" { print $2 }' | sort -u | sed '/^$/d'
+}
 stood_shown=$(stood_by <<< "${shown}")
-stood_whole=$(cut -f 2 <<< "${stood_shown}" | sort -u | sed '/^$/d')
+stood_whole=$(stood_names <<< "${stood_shown}")
+stood_marked=${stood_shown}$'\n'
 stood_tested=""
 stood_commits=$(git rev-list --format='%H %s' --no-commit-header --no-merges \
   "${base}..${head}") || unlisted "${base}" "${head}"
@@ -1001,8 +1104,12 @@ while read -r sha subject; do
   stood_shown=$(stood_by <<< "${stood_shown}")
   stood_tested+=${stood_shown}$'\n'
 done <<< "${stood_commits}"
-stood_tested=$(cut -f 2 <<< "${stood_tested}" | sort -u | sed '/^$/d')
+stood_marked=$(stood_files <<< "${stood_marked}${stood_tested}")
+stood_kept=$(awk -F '\t' 'NR == FNR { marked[$0] = 1; next } $1 in marked' \
+  <(printf '%s\n' "${stood_marked}") <(printf '%s\n' "${stood_tested}") | stood_names)
+stood_tested=$(stood_names <<< "${stood_tested}")
 stood_tested=$(shared "${stood_tested}" "${stood_whole}")
+stood_tested=$(printf '%s\n' "${stood_tested}" "${stood_kept}" | sort -u | sed '/^$/d')
 stood_tested=$(lacked "${stood_tested}" "${names}")
 stood_loose=$(lacked "${stood_whole}" "${names}")
 stood_loose=$(lacked "${stood_loose}" "${stood_tested}")
@@ -1012,6 +1119,15 @@ stood_said="Tests that stood, changed: 0."
 stood_unrun=0
 stood_apart() {
   local name
+  while IFS= read -r name; do
+    [[ -n ${name} ]] || continue
+    echo "stood: ${name} holds a test whose end wasn't found as rustfmt lays one, or" \
+      "an attribute left open over one: such a test is read to where the next" \
+      "begins and keeps every line under it in its file, so it reads as changed" \
+      "for a change anywhere below it; and a test there that only one side holds," \
+      "or whose name a side holds more than once, or that a \`test\` commit changed" \
+      "though a later commit may have laid it back, counts as changed."
+  done <<< "${stood_marked}"
   while read -r name; do
     [[ -n ${name} ]] || continue
     echo "stood, changed by no \`test\` commit, so not run in its new words: ${name}"
@@ -2131,9 +2247,10 @@ if [[ -n ${no_result} ]]; then
       "function under \`#[test]\` the build doesn't leave out (a \`#[cfg]\` over it or its" \
       "module, a file no \`mod\` names), then run this again."
   else
-    echo "Next: cargo ran no test at all. Run \`${cargo} test --no-run\` from the" \
-      "repository's top in the dev shell (\`nix develop\`) for cargo's own words, mend" \
-      "what it names, then run this again."
+    echo "Next: no test program said a result: cargo ran none, or one it ran ended" \
+      "before any. Run \`${cargo} test --no-run\` from the repository's top in the dev" \
+      "shell (\`nix develop\`) for cargo's own words, mend what it names, then run" \
+      "this again."
   fi
   exit 2
 fi
@@ -2141,7 +2258,7 @@ printf '%s' "${said}"
 # How each test that stood and a `test` commit changed ended on
 # main's code, said and counted and nothing more: no end of one
 # changes how this run ends.
-stood_fail=0 stood_pass=0
+stood_fail=0 stood_pass=0 stood_split=0
 for name in ${stood_asked[@]+"${stood_asked[@]}"}; do
   verdicts=$(verdicts_of "${name}")
   case ${verdicts} in
@@ -2156,6 +2273,12 @@ for name in ${stood_asked[@]+"${stood_asked[@]}"}; do
     *)
       echo "stood, changed, no one result on main's code: ${name}"
       stood_unrun=$((stood_unrun + 1))
+      # One whose name ran more than once and disagreed ran; one
+      # the run left out, or names nowhere, didn't.
+      case ${verdicts} in
+        *ok* | *FAILED*) stood_split=$((stood_split + 1)) ;;
+        *) ;;
+      esac
       ;;
   esac
 done
@@ -2238,10 +2361,15 @@ if ((${#unnamed[@]} + ${#skipped[@]} + ${#unclear[@]})); then
 fi
 # Tests were asked for here, so the line doesn't say nothing is
 # judged, as it did until the change after the one that built for
-# them. It says they ran only where a result of one was read.
+# them. It says they ran only where a result of one was read, and
+# that none ran only where no name of them ran at all.
 if [[ -n ${stood_alone} ]]; then
   stood_ran="ran on main's code."
-  ((stood_fail + stood_pass)) || stood_ran="were asked of main's code, and none ran."
+  if ! ((stood_fail + stood_pass)); then
+    stood_ran="were asked of main's code, and none ran."
+    ((stood_split == 0)) ||
+      stood_ran="were asked of main's code, and none said one result."
+  fi
   echo "HEAD adds no test over BASE, so none is judged red first: those that stood" \
     "and a \`test\` commit changed ${stood_ran} ${lone_said} ${stood_said}"
   exit 0
