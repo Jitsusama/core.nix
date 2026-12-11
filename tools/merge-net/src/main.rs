@@ -552,6 +552,11 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
             if let Some(said) = lists::say(commit, &shared, &quarantine, &passes) {
                 return Ok(said);
             }
+            // A pass stands at a merge git makes with no conflict, and
+            // the net judges the two together (`ready/once.rs`).
+            if let Some(said) = ready::once::says(commit, main, &checked, &shared, &stands) {
+                return Ok(passes(&said));
+            }
             // What main moved is weighed here, at the merge, where that
             // weighs what a run at a head that took main in would
             // (`ready/overlap.rs`); else the head takes main in, as it

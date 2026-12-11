@@ -141,8 +141,12 @@ it started itself, from the tree that run goes in, it builds nothing and waits f
 run to end before it answers, 45 minutes at the longest, saying so as it begins and
 each five minutes (`tools/merge-net/src/ready/turn.rs`): a caller that stops the ask
 while it waits stops only the wait, and a run stopped under it ends the ask with no
-yes and starts none. On a machine that builds its own checks it
-builds more for a head whose pass main's moves left stale: each check that
+yes and starts none. A head whose pass main's moves left stale merges on
+that pass where git merges it onto main with no conflict, with only the
+checks that judge the whole tree built at the merge, and the net judges
+the two changes together after it (`tools/merge-net/src/ready/once.rs`).
+Where the two share `flake.nix` or `flake.lock`, on a machine that builds its own checks it
+builds more for such a head: each check that
 pass named, VM tests apart, which takes minutes where main's moves reach them
 (`tools/merge-net/src/ready/overlap.rs`), but none of them where all that
 reaches the change is files both moved that no build compiles, each QML, a

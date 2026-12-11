@@ -29,8 +29,9 @@
 # that builds a package of the tree's or evaluates a machine waits for
 # the net, which runs after the merge. (What an earlier pass named is
 # built beside these for a head main's moves left stale, whatever it
-# builds, on a machine that builds its own checks alone:
-# src/ready/overlap.rs.) Those that run
+# builds, on a machine that builds its own checks alone, and since 11
+# December only where the two share the flake's own file or its lock:
+# src/ready/overlap.rs, src/ready/once.rs.) Those that run
 # code-health build it first where the store lacks it. A check a merge
 # no longer has is passed over there, so one is renamed or dropped in
 # the change that takes its line from here, and a check of this folder
