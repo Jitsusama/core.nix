@@ -10111,7 +10111,9 @@ fn with_its_return(unheld: io::Error, socket: &Path, was: &str, account: u32) ->
 }
 
 /// The most letters of a session's title that are said of its
-/// return: a title is its session's own text.
+/// return: a title is its session's own text, so its control
+/// characters and backticks are left out first, since the line it is
+/// said in goes to a terminal and names a command in backticks.
 const RETURNS_TITLE_AT_MOST: usize = 80;
 
 /// What the node's `sessions` say of the one a boot ended in the
@@ -10127,6 +10129,7 @@ fn returns_said(sessions: &[mycelium::record::Session], was: &str) -> Option<Str
         (returning.was == was).then_some((session, returning))
     })?;
     let title: String = (session.title.as_deref().unwrap_or("untitled").chars())
+        .filter(|letter| !letter.is_control() && *letter != '`')
         .take(RETURNS_TITLE_AT_MOST)
         .collect();
     let who = format!("its session {} ({title})", session.address);
@@ -17564,8 +17567,6 @@ mod tests {
         /// whose row says `returning` of its return where that is
         /// anything.
         fn node_saying(dir: &Path, title: &str, returning: Option<Value>) -> PathBuf {
-            let socket = dir.join("node.sock");
-            let listening = UnixListener::bind(&socket).expect("a socket to answer at");
             let mut session = json!({
                 "id": "0193-5e55",
                 "address": "5E55AB",
@@ -17578,7 +17579,15 @@ mod tests {
             if let Some(returning) = returning {
                 session["returning"] = returning;
             }
-            let answer = format!("{}\n", json!({"Ok": {"Sessions": [session]}}));
+            node_listing(dir, &json!([session]))
+        }
+
+        /// A node at a socket in `dir` that answers its first asker's
+        /// line with `sessions`.
+        fn node_listing(dir: &Path, sessions: &Value) -> PathBuf {
+            let socket = dir.join("node.sock");
+            let listening = UnixListener::bind(&socket).expect("a socket to answer at");
+            let answer = format!("{}\n", json!({"Ok": {"Sessions": sessions}}));
             std::thread::spawn(move || {
                 let Ok((mut asker, _)) = listening.accept() else {
                     return;
@@ -17731,6 +17740,105 @@ mod tests {
                  begun again after the boot that ended it and is held as 7bf12940, which \
                  `mycelium attach 7bf12940` joins",
                 "how the hold ended, then its session's return"
+            );
+        }
+
+        // Our council 000163: every stand-in said one titled session,
+        // so nothing held that the row is found among others, nor
+        // what a session of no title goes by.
+        #[test]
+        fn a_join_of_a_hold_a_boot_ended_finds_its_session_among_the_nodes_others() {
+            let row = |id: &str, address: &str| {
+                json!({
+                    "id": id,
+                    "address": address,
+                    "machine": "skiff",
+                    "groups": [],
+                    "state": "idle",
+                    "at": "2026-12-10T23:20:00Z",
+                })
+            };
+            let mut another = row("0193-a11e", "A11EAB");
+            another["title"] = json!("Tern work");
+            another["returning"] = json!({"state": "asked", "was": "7bf12940", "hold": "c0ffee00"});
+            let mut this_one = row("0193-5e55", "5E55AB");
+            this_one["returning"] = json!({"state": "waits", "was": WAS});
+            let sessions = json!([row("0193-0b0e", "0B0EAB"), another, this_one]);
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let socket = node_listing(dir.path(), &sessions);
+            assert_eq!(
+                refused_at(dir.path(), &socket, this()),
+                format!(
+                    "{UNHELD}; its session 5E55AB (untitled) is to be begun again after the boot \
+                     that ended it and isn't yet"
+                ),
+                "the one row that returns from the hold, by its address, with no title"
+            );
+        }
+
+        // Our council 000163: the hold of a session let go was held
+        // to a hold's shape by no case, and the one case of a hold
+        // begun again gave a word a weaker judge would refuse too.
+        #[test]
+        fn a_join_of_a_hold_a_boot_ended_says_no_words_for_any_hold_not_shaped_as_one() {
+            let why = "a hold on its machine runs it already";
+            for odd in [
+                "../7bf12940",
+                "7bf1294g",
+                "7BF12940",
+                "7bf129400",
+                "7bf1294",
+            ] {
+                let runs = json!({"state": "let-go", "was": WAS, "hold": odd, "why": why});
+                assert_eq!(
+                    refused("Harbour work", Some(runs)),
+                    format!(
+                        "{UNHELD}; its session 5E55AB (Harbour work) is begun again by nothing \
+                         on this machine: {why}"
+                    ),
+                    "let go, its hold said as {odd}"
+                );
+                let begun = json!({"state": "asked", "was": WAS, "hold": odd});
+                assert_eq!(
+                    refused("Harbour work", Some(begun)),
+                    format!(
+                        "{UNHELD}; its session 5E55AB (Harbour work) was begun again after the \
+                         boot that ended it, and no hold here says yet that it resumes it"
+                    ),
+                    "begun again, its hold said as {odd}"
+                );
+            }
+        }
+
+        // A title is its session's own text, and this line goes on
+        // to name a command for the person to run: what moves a
+        // terminal's words about, or closes the line's own quoting,
+        // is left out of it (the machine's security seat, 11
+        // December 2026).
+        #[test]
+        fn a_join_of_a_hold_a_boot_ended_says_its_sessions_title_without_controls_or_backticks() {
+            let waits = json!({"state": "waits", "was": WAS});
+            assert_eq!(
+                refused(
+                    "Har\u{1b}[2Jbour\r\n `rm -r .` work\u{7}\u{9b}",
+                    Some(waits)
+                ),
+                format!(
+                    "{UNHELD}; its session 5E55AB (Har[2Jbour rm -r . work) is to be begun again \
+                     after the boot that ended it and isn't yet"
+                ),
+                "a title is said without its control characters and backticks"
+            );
+            let long = format!("{}{}", "\u{1b}`".repeat(60), "a".repeat(200));
+            let waits = json!({"state": "waits", "was": WAS});
+            assert_eq!(
+                refused(&long, Some(waits)),
+                format!(
+                    "{UNHELD}; its session 5E55AB ({}) is to be begun again after the boot that \
+                     ended it and isn't yet",
+                    "a".repeat(80)
+                ),
+                "and its eighty letters are counted of what is said"
             );
         }
 
