@@ -3600,8 +3600,9 @@ async fn keep_linked(
         // A way that gives no machine's name yet, as one through a
         // provider's program does until a link over it says one in
         // this run, is counted by the name one said over it before.
-        // A way to a machine the node made gives its name from the
-        // book, and is counted by that.
+        // The way the node dials a machine it made by gives its
+        // name from the book, and is counted by that; a `--via` or
+        // a vias line to that machine gives none until a link does.
         let before = dial.lasting().and_then(|way| store.named_over(&way));
         let counted = at_rest.kept(move || named.machine()).named_before(before);
         Forgets(counted, Arc::clone(&dial))
@@ -3981,8 +3982,8 @@ async fn taking_a_turn(
         // given and no longer. One that keeps a name is counted on
         // though it has none yet: its link fills the name as it
         // says hello, read anew at each look. On a node just started
-        // every such way has none yet but one to a machine the node
-        // made, which is named from its book.
+        // every such way has none yet but the one the node dials a
+        // machine it made by, which is named from its book.
         let named = dial.names().then_some(link::dial::NAMED_HELLO_WITHIN);
         let until = began + named.unwrap_or(refused::BROUGHT_UP_WITHIN);
         while !said_hello() && tokio::time::Instant::now() < until {

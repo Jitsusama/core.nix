@@ -362,10 +362,12 @@ case, and none of it by knowing who asks:
    through to the place within 6 s; one that does not is ended and
    dialled afresh, so a wedged master is not ridden again (9R6RA6
    911d974f: the provider's program's own bound, live at home since 9
-   December 2026). A machine this node made is named ahead, so its first
-   dial has the five minutes; its program waits for the machine's key
-   first, about eight minutes at the most on a slow boot, so that dial
-   may be ended once and dialled again, which loses nothing. The
+   December 2026). The way this node dials a machine it made by is named
+   ahead, so its first dial has the five minutes; its program waits for
+   the machine's key first, about eight minutes at the most on a slow
+   boot, so that dial may be ended once and dialled again, which loses
+   nothing. A `--via` or a vias line to the same machine is a way of
+   its own and starts unnamed, with the fifteen. The
    2 GiB is the worst
    where a hung dial ends inside five minutes. WHAT ENDS IT is a
    bound on the dial itself: a provider's program that gives up a tunnel
@@ -378,7 +380,8 @@ case, and none of it by knowing who asks:
    limits: a way is counted until its hello or its end whether or not a
    link has said its machine's name yet, five minutes at the most; for
    one change it was counted so only once named, which on a node just
-   started no way is but one to a machine this node made, so there the
+   started no way is but the one this node dials a machine it made by,
+   so there the
    32 held no other (council 000001). A
    way that keeps no name, as a destination a node is started with, is
    counted 30 s, since the node can't see its link stand, and one of its

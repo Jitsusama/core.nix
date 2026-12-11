@@ -5170,12 +5170,14 @@ Three seams shape a link:
   hello, but a program's has 15 minutes while its machine is not yet
   named in this run of the node, since it may first read the key a
   machine just made is proved by, and is dialled afresh if it says
-  none: on a node just started every way is unnamed that is to no
-  machine the node made, and an unnamed way waited on without end was
-  never dialled again where its program wedged. A way to a machine
-  the node made is named from its book before any link. Once the
+  none: on a node just started every way is unnamed but the one its
+  node dials a machine it made by, and an unnamed way waited on
+  without end was never dialled again where its program wedged. The
+  way a node dials a machine it made by is named from its book
+  before any link; a `--via` or a vias line to that same machine is
+  a way of its own, and starts unnamed as any other. Once the
   machine is named, as one linked before is and one
-  the node made is from its first dial, its end has 5
+  the node dials for its own make is from its first dial, its end has 5
   minutes to say hello, and is dialled afresh if it doesn't. A node
   keeps one budget of dials (RETRIES.md): no more than four are in
   flight at a time, no two start within half a second of each other,
