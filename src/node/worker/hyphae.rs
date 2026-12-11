@@ -225,6 +225,18 @@ const WHY_SAID: usize = 200;
 /// again: the words an asker knows such a refusal by.
 const AGAIN: &str = "; ask again";
 
+/// What stands for the letters cut from a why that said to ask
+/// again, and keeps its word.
+const CUT_AGAIN: &str = "...; ask again";
+
+/// Whether `why`, a machine's refusal or this node's words for a
+/// machine that said nothing, says to ask again: by its last words
+/// alone, whatever stands before them, as each refusal that says so
+/// ends.
+fn says_again(why: &str) -> bool {
+    why.ends_with("ask again")
+}
+
 /// What a view's refusal says after why the machine a node hangs
 /// from said nothing, ahead of the one machine a line here says
 /// keeps copies of the quests shared with it and why it answered no
@@ -809,7 +821,7 @@ pub(super) async fn far(
             None => machine.clone(),
         })
         .collect();
-    let again = (unanswered.iter().chain(refused.values())).any(|why| why.ends_with("ask again"));
+    let again = (unanswered.iter().chain(refused.values())).any(|why| says_again(why));
     Err(format!(
         "{}{NOR_BESIDE}{}{}",
         unanswered.unwrap_or_default(),
@@ -818,16 +830,19 @@ pub(super) async fn far(
     ))
 }
 
-/// Why a machine beside answered nothing, as a refusal says it: its
-/// first [`WHY_SAID`] letters, and where that cuts off its word to
-/// ask again, three dots and that word after them.
+/// Why a machine beside answered nothing, as a refusal says it:
+/// whole where it has no more than [`WHY_SAID`] letters. Of a
+/// longer one, its first [`WHY_SAID`] letters; or, where it says
+/// to ask again, as many of its first letters as leave room for
+/// three dots and that word within [`WHY_SAID`], so the word is
+/// kept and no why is said in more.
 fn cut(why: &str) -> String {
-    let mut said: String = why.chars().take(WHY_SAID).collect();
-    if said.len() < why.len() && why.ends_with("ask again") {
-        said.push_str("...");
-        said.push_str(AGAIN);
+    let first = |letters: usize| why.chars().take(letters).collect::<String>();
+    let said = first(WHY_SAID);
+    if said.len() == why.len() || !says_again(why) {
+        return said;
     }
-    said
+    format!("{}{CUT_AGAIN}", first(WHY_SAID - CUT_AGAIN.len()))
 }
 
 /// What is answered through `asks` for a quest's open view, named
@@ -1092,7 +1107,7 @@ pub(super) async fn unnamed(
             continue;
         };
         none.asked += 1;
-        if matches!(&said, Err(why) if why.ends_with("ask again")) {
+        if matches!(&said, Err(why) if says_again(why)) {
             none.again += 1;
         }
         if let Ok(read) = answered(&machine, quest, said) {
@@ -1152,7 +1167,7 @@ fn lenders(
 ) -> Result<Result<(String, Hypha), String>, String> {
     match said {
         Err(unsent) => Err(unsent.why),
-        Ok(Err(why)) if why.ends_with("ask again") || asked_nothing(&why) => Err(why),
+        Ok(Err(why)) if says_again(&why) || asked_nothing(&why) => Err(why),
         Ok(Err(why)) if ANSWERS_NONE.iter().any(|none| why.ends_with(none)) => Err(why),
         Ok(said) => Ok(answered(lender, quest, said)),
     }
