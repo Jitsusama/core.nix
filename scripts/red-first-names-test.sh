@@ -1434,8 +1434,15 @@ chmod +x "${work}/mute"
 RED_FIRST_CARGO="${work}/mute" expect 0 main words \
   "stood, changed, no one result on main's code: still" \
   "one the run names no result for is said so, and the run ends 0"
-RED_FIRST_CARGO="${work}/mute" expect 0 main words "${stood_end} 0 fail, 0 pass, 1 not run." \
-  "and counted as not run"
+# The last line says they ran only where a result of one was read:
+# here none was, and it says that in place of it.
+stood_none="so none is judged red first: those that stood and a \`test\` commit"
+stood_none+=" changed were asked of main's code, and none ran. Named by the plain"
+stood_none+=" reading alone: 0. Tests that stood, changed: 1. On main's code"
+RED_FIRST_CARGO="${work}/mute" expect 0 main words "${stood_none} 0 fail, 0 pass, 1 not run." \
+  "and counted as not run, in a line that says none ran"
+RED_FIRST_CARGO="${work}/mute" unsaid main words "changed ran on main's code" \
+  "a run in which no test that stood ran doesn't say they ran"
 
 # A run in which cargo ran no test at all says nothing of a test
 # that stood, and ends 2 with cargo's own words, as it does where a
