@@ -9,9 +9,11 @@
 //! values; here a guard is held to it. Linux only, where a test's
 //! guard has a home to measure.
 
+use crate::cli::Machine;
 use crate::counting_by_night::{NIGHT, heard_only, until, until_or};
 use crate::daemon::{CALM, Home, tick_at, walks};
 use crate::holders_by_night::{HALF, began, halves, heard_first, hearing, keeping, stepped};
+use disk_guard::cli::{Env, owed_at_a_glance};
 use disk_guard::clock::{Tick, stamp};
 use disk_guard::daemon::Guard;
 use disk_guard::hours::Hours;
@@ -63,6 +65,17 @@ fn a_disk_pressed_by_day_and_healthy_by_its_hours_is_measured_in_them_once() {
         pressed.status(day + 20.0).holders_owed_since,
         Some(day),
         "its status doesn't say since when the measure is owed"
+    );
+    // The account's glance takes the one figure from the memory the
+    // guard itself saved, whatever else a guard keeps there.
+    let env = Env {
+        state: home.root.join("state"),
+        ..Machine::new().env
+    };
+    assert_eq!(
+        owed_at_a_glance(&env),
+        Some(day),
+        "a glance at the memory a guard saved doesn't say since when it owes a measure"
     );
     // Healthy again by night, as after the passes it filled for: a
     // guard's bands are its config's, so another guard reads the same
@@ -143,11 +156,7 @@ fn a_clears_ask_outlasts_a_guard_ended_before_the_measure_begins() {
     clear_asked(&home, NIGHT);
     // One step: the clear's pass ends at it, and the measure it asks
     // for begins at the next, which this guard never takes.
-    let tick = Tick {
-        wall: NIGHT,
-        ..tick_at(60.0)
-    };
-    guard.step(&tick, &CALM).unwrap();
+    step_at(&mut guard, NIGHT).unwrap();
     assert_eq!(
         began(&home),
         None,
@@ -178,6 +187,105 @@ fn a_clears_ask_outlasts_a_guard_ended_before_the_measure_begins() {
 type Starter =
     Arc<dyn Fn(Box<dyn FnOnce() + Send>) -> std::io::Result<JoinHandle<()>> + Send + Sync>;
 
+/// A day, in seconds.
+const DAY: f64 = 2.0 * HALF;
+
+/// A starter whose thread drops the job unrun, as one that failed
+/// before it kept anything: with no step after the one that began the
+/// measure, a guard ended while it read.
+fn unrun() -> Starter {
+    Arc::new(|job| {
+        drop(job);
+        std::thread::Builder::new().spawn(|| {})
+    })
+}
+
+/// A starter that refuses a thread, as at a limit on tasks, until the
+/// flag it comes with is lowered, and how many times it was tried.
+fn refusing() -> (Starter, Arc<AtomicBool>, Arc<AtomicUsize>) {
+    let (refused, tries) = (
+        Arc::new(AtomicBool::new(true)),
+        Arc::new(AtomicUsize::new(0)),
+    );
+    let (wont, count) = (Arc::clone(&refused), Arc::clone(&tries));
+    let starts: Starter = Arc::new(move |job| {
+        count.fetch_add(1, Ordering::Relaxed);
+        if wont.load(Ordering::Relaxed) {
+            return Err(std::io::Error::from_raw_os_error(libc::EAGAIN));
+        }
+        std::thread::Builder::new().spawn(job)
+    });
+    (starts, refused, tries)
+}
+
+/// The one step of `guard` at the wall time `wall`.
+fn step_at(guard: &mut Guard, wall: f64) -> std::io::Result<()> {
+    let tick = Tick {
+        wall,
+        ..tick_at(60.0)
+    };
+    guard.step(&tick, &CALM)
+}
+
+// A measure owed two days is a warning in the guard's log, which says
+// what became of the last begun. When that was lay with the guard that
+// began it: one started again twice since, as at two switches, warned
+// that none had begun in its hours, of a measure a guard's own end cut
+// short. The plain line said the day before held the warning back a
+// day, too.
+#[test]
+fn a_measure_owed_two_days_is_warned_of_by_the_last_begun_whatever_guard_began_it() {
+    let home = Home::new();
+    let [night, _] = halves();
+    let day = NIGHT - HALF;
+    let mut pressed = keeping(&home, night);
+    let heard = hearing(&mut pressed);
+    stepped(&mut pressed, day);
+    let waits = "hasn't been measured whole yet and is next in its hours";
+    heard_only(&heard, &[waits]);
+    drop(pressed);
+    // In its hours one begins, and its guard ends while it reads: the
+    // thread drops the job unrun, and the guard takes no step after
+    // the one that began it.
+    let mut began_by = keeping(&home, night);
+    began_by.measure_started_by(unrun());
+    step_at(&mut began_by, NIGHT).unwrap();
+    assert_eq!(began(&home), Some(NIGHT), "the measure owed didn't begin");
+    drop(began_by);
+    // Started again by day, a day and five minutes into the wait: the
+    // plain line, a second time.
+    let mut again = keeping(&home, night);
+    let heard = hearing(&mut again);
+    stepped(&mut again, day + DAY + 300.0);
+    heard_only(&heard, &[waits]);
+    drop(again);
+    // And again two days in, under a day from that line.
+    let mut last = keeping(&home, night);
+    let heard = hearing(&mut last);
+    let late = day + 2.0 * DAY + 60.0;
+    stepped(&mut last, late);
+    let warns = format!(
+        "a measure of what holds the disks has been owed 2 days and each begun in its \
+         hours, {night}, was cut short, by a writers' hold or the guard's own end, so no \
+         holder is sized: a machine never awake in its hours needs `holders.hours` set to \
+         hours it is awake in, or to null for any hour"
+    );
+    heard_only(&heard, &[&warns]);
+    assert_eq!(
+        (
+            last.status(late + 20.0).holders_owed_since,
+            began(&home),
+            owed_since(&home)
+        ),
+        (Some(day), None, Some(day)),
+        "a guard that warned of a measure long owed began one outside its hours, or \
+         no longer says since when it is owed"
+    );
+    // Said once: the day's later steps say nothing more.
+    stepped(&mut last, late + 600.0);
+    heard_only(&heard, &[&warns]);
+}
+
 // A measure begun takes its clear's ask with it, into what the memory
 // keeps of the measure: a guard ended while it read, as at a switch,
 // left one unfinished, which the guard started again made in its
@@ -191,11 +299,7 @@ fn a_clears_ask_outlasts_a_guard_ended_while_the_measure_it_began_reads() {
     // Its thread drops the job unrun, and the guard takes no step
     // after the one that began it, so it never finds the thread
     // ended: as a guard ended while its measure read.
-    let starts: Starter = Arc::new(|job| {
-        drop(job);
-        std::thread::Builder::new().spawn(|| {})
-    });
-    guard.measure_started_by(starts);
+    guard.measure_started_by(unrun());
     clear_asked(&home, NIGHT);
     // The clear's pass ends at the first step, and the measure it
     // asks for begins at the second.
@@ -269,7 +373,20 @@ fn a_clear_asked_for_while_a_measure_reads_is_measured_once_that_one_ends_whole(
     until(&mut guard, NIGHT + 10.0, &|| {
         !walks(&home, "holders").is_empty()
     });
-    stepped(&mut guard, NIGHT + 15.0);
+    until(&mut guard, NIGHT + 15.0, &|| {
+        walks(&home, "holders").len() >= 2
+    });
+    // One more, and no third: the ask ended as its measure began.
+    stepped(&mut guard, NIGHT + 20.0);
+    assert_eq!(
+        (
+            walks(&home, "holders").len(),
+            home.memory().get("holders_owed")
+        ),
+        (2, None),
+        "the measure a clear asked for while one read was made more than once, or \
+         something is owed still on healthy disks"
+    );
     let again = began(&home);
     assert!(
         again.is_some_and(|again| again > NIGHT),
@@ -300,18 +417,7 @@ fn a_measure_whose_thread_wont_start_is_said_once_kept_as_owed_and_tried_a_minut
     let [night, _] = halves();
     let mut guard = keeping(&home, night);
     let heard = hearing(&mut guard);
-    let (refused, tries) = (
-        Arc::new(AtomicBool::new(true)),
-        Arc::new(AtomicUsize::new(0)),
-    );
-    let (wont, count) = (Arc::clone(&refused), Arc::clone(&tries));
-    let starts: Starter = Arc::new(move |job| {
-        count.fetch_add(1, Ordering::Relaxed);
-        if wont.load(Ordering::Relaxed) {
-            return Err(std::io::Error::from_raw_os_error(libc::EAGAIN));
-        }
-        std::thread::Builder::new().spawn(job)
-    });
+    let (starts, refused, tries) = refusing();
     guard.measure_started_by(starts);
     // Five steps, twenty seconds: one try.
     stepped(&mut guard, NIGHT);
@@ -349,13 +455,7 @@ fn a_measure_whose_thread_ends_without_a_word_is_said_and_waits_for_its_hours() 
     let [night, _] = halves();
     let mut guard = keeping(&home, night);
     let heard = hearing(&mut guard);
-    // It drops the job unrun, as a thread that failed before it kept
-    // anything.
-    let starts: Starter = Arc::new(|job| {
-        drop(job);
-        std::thread::Builder::new().spawn(|| {})
-    });
-    guard.measure_started_by(starts);
+    guard.measure_started_by(unrun());
     let said = || heard.lock().unwrap().len() >= 2;
     until_or(&mut guard, NIGHT, &said, &|| {
         format!("the guard said only {:?}", heard.lock().unwrap())
@@ -383,5 +483,197 @@ fn a_measure_whose_thread_ends_without_a_word_is_said_and_waits_for_its_hours() 
         owed_since(&home),
         Some(NIGHT),
         "a measure that never ended whole is owed no more"
+    );
+    // As its line promised: the next hours begin one, whose thread
+    // fails as the first did, each of the three lines said again.
+    let again = || heard.lock().unwrap().len() >= 6;
+    until_or(&mut guard, NIGHT + DAY, &again, &|| {
+        format!("the guard said only {:?}", heard.lock().unwrap())
+    });
+    assert_eq!(
+        began(&home),
+        Some(NIGHT + DAY),
+        "a measure whose thread failed wasn't made again once its hours next began"
+    );
+    // Owed two days, by day: the warning says the thread failed, and
+    // offers no other hours, which would have it fail by day.
+    stepped(&mut guard, NIGHT + 2.0 * DAY + HALF);
+    let heard = heard.lock().unwrap();
+    let warned = heard.last().map(String::as_str).unwrap_or_default();
+    let failed = "and the last tried failed, its thread refused or ended without a word, \
+                  as this log said when it did, so no holder is sized";
+    assert!(
+        heard.len() == 7 && warned.ends_with(failed),
+        "a measure owed two days whose thread failed each night isn't warned of as that: \
+         {heard:?}"
+    );
+}
+
+// What asked for a measure asks still where its thread won't start.
+// The one case of a refusal refused a measure begun for its hours, on
+// a guard with no ask to lose: a clear's ask let go at the try, by
+// day, would never have been measured.
+#[test]
+fn a_clears_ask_stands_through_a_thread_that_wont_start() {
+    let home = Home::new();
+    let [_, day] = halves();
+    let mut guard = keeping(&home, day);
+    let heard = hearing(&mut guard);
+    let (starts, refused, tries) = refusing();
+    guard.measure_started_by(starts);
+    clear_asked(&home, NIGHT);
+    // The clear's pass ends at the first step, which says that the
+    // measure its pressed disk owes waits, and the try is the second's:
+    // one try in the five.
+    stepped(&mut guard, NIGHT);
+    let waits = "hasn't been measured whole yet and is next in its hours";
+    let wont = "couldn't begin, and is tried again 60 s on at the soonest: ";
+    heard_only(&heard, &[waits, wont]);
+    assert_eq!(
+        (
+            tries.load(Ordering::Relaxed),
+            began(&home),
+            home.memory()["holders_owed"]["asked"].as_bool()
+        ),
+        (1, None, Some(true)),
+        "a thread refused to the measure a clear asked for was tried at each step, or \
+         kept as begun, or took the ask with it"
+    );
+    refused.store(false, Ordering::Relaxed);
+    stepped(&mut guard, NIGHT + 120.0);
+    assert_eq!(
+        began(&home),
+        Some(NIGHT + 120.0),
+        "the measure a clear asked for wasn't tried again, outside its hours"
+    );
+    let begins = format!(
+        "begins at {}, a clear having been asked for",
+        stamp(NIGHT + 120.0)
+    );
+    heard_first(&heard, &[waits, wont, &begins]);
+}
+
+// And one cut short goes on: let go at a refused try, the measure the
+// last guard left unfinished was made as the first in its hours, a
+// day's rest and all, or not at all where one whole stood in them.
+#[test]
+fn a_measure_cut_short_goes_on_once_a_thread_that_wouldnt_start_does() {
+    let home = Home::new();
+    let [night, _] = halves();
+    let mut ended = keeping(&home, night);
+    ended.measure_started_by(unrun());
+    step_at(&mut ended, NIGHT).unwrap();
+    assert_eq!(
+        began(&home),
+        Some(NIGHT),
+        "the night's measure didn't begin"
+    );
+    drop(ended);
+    let mut guard = keeping(&home, night);
+    let heard = hearing(&mut guard);
+    let (starts, refused, tries) = refusing();
+    guard.measure_started_by(starts);
+    stepped(&mut guard, NIGHT + 60.0);
+    assert_eq!(
+        (tries.load(Ordering::Relaxed), began(&home)),
+        (1, None),
+        "a thread refused to a measure cut short was tried at each step, or kept as begun"
+    );
+    refused.store(false, Ordering::Relaxed);
+    stepped(&mut guard, NIGHT + 180.0);
+    let begins = format!(
+        "begins at {}, the last having been cut short",
+        stamp(NIGHT + 180.0)
+    );
+    heard_first(&heard, &["couldn't begin", &begins]);
+}
+
+// Said, that a measure waits is kept at once. Left to the guard's next
+// save, five minutes on at the latest, a guard started again inside
+// them said it again.
+#[test]
+fn that_a_measure_waits_is_kept_the_step_it_is_said() {
+    let home = Home::new();
+    let [night, _] = halves();
+    let day = NIGHT - HALF;
+    let mut guard = keeping(&home, night);
+    let heard = hearing(&mut guard);
+    let waits = "hasn't been measured whole yet and is next in its hours";
+    stepped(&mut guard, day + 200.0);
+    stepped(&mut guard, day + DAY + 400.0);
+    // Two days in, a step saves, as one does every five minutes, and
+    // says nothing: the warning comes due a hundred seconds on.
+    stepped(&mut guard, day + 2.0 * DAY + 100.0);
+    heard_only(&heard, &[waits, waits]);
+    stepped(&mut guard, day + 2.0 * DAY + 250.0);
+    let warns = "has been owed 2 days and none began in its hours";
+    heard_only(&heard, &[waits, waits, warns]);
+    drop(guard);
+    let mut again = keeping(&home, night);
+    let heard = hearing(&mut again);
+    stepped(&mut again, day + 2.0 * DAY + 300.0);
+    heard_only(&heard, &[]);
+}
+
+// A guard from before what is owed was kept writes it back as it found
+// it through its own nights, each ending whole: brought forward again,
+// the guard warned of a measure owed for days that was made every
+// night. A clear's ask as old stands, and ends as any does on healthy
+// disks.
+#[test]
+fn a_measure_owed_since_before_the_last_whole_one_is_let_go_as_a_guard_starts() {
+    let home = Home::new();
+    let [night, _] = halves();
+    let day = NIGHT - HALF;
+    let mut pressed = keeping(&home, night);
+    stepped(&mut pressed, day);
+    drop(pressed);
+    let mut guard = healthy(&home, night);
+    until(&mut guard, NIGHT, &|| !walks(&home, "holders").is_empty());
+    drop(guard);
+    // As the older guard left it: what the day owed, untouched.
+    let mut memory = home.memory();
+    memory["holders_owed"] = serde_json::json!({ "since": day, "asked": true });
+    let kept = home.root.join("state").join(disk_guard::state::MEMORY);
+    fs::write(kept, memory.to_string()).unwrap();
+    let mut again = healthy(&home, night);
+    let heard = hearing(&mut again);
+    let late = day + 2.0 * DAY + 60.0;
+    stepped(&mut again, late);
+    heard_only(&heard, &[]);
+    assert_eq!(
+        (
+            again.status(late + 20.0).holders_owed_since,
+            began(&home),
+            home.memory().get("holders_owed")
+        ),
+        (None, Some(NIGHT), None),
+        "a guard started on a memory that owes a measure from before the last whole one \
+         says it is owed, or measured by day for it"
+    );
+}
+
+// A clear's ask is kept in the memory before its file is let go, not
+// at the step's end: a step that ended between the two, as at a stop,
+// left neither to say a clear was asked for.
+#[test]
+fn a_clears_ask_is_kept_before_its_file_is_let_go() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = Home::new();
+    let [_, day] = halves();
+    let mut guard = keeping(&home, day);
+    clear_asked(&home, NIGHT);
+    // Its file can't be taken back, so the step fails there, after
+    // the clear and before its own end. Root removes from a folder
+    // whatever its mode: as root the step ends well, and this fails.
+    let asks = home.root.join("state").join(disk_guard::clears::DIR);
+    fs::set_permissions(&asks, fs::Permissions::from_mode(0o555)).unwrap();
+    let stepped = step_at(&mut guard, NIGHT);
+    fs::set_permissions(&asks, fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(stepped.is_err(), "a clear whose ask stayed didn't fail");
+    assert_eq!(
+        home.memory()["holders_owed"]["asked"].as_bool(),
+        Some(true),
+        "a step that failed as its clear's ask was let go kept no word of the ask"
     );
 }

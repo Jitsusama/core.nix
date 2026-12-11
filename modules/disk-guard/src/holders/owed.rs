@@ -29,6 +29,17 @@ pub struct Owed {
     /// so it says so once a day whatever restarts fall between.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub waited: Option<f64>,
+    /// When the last measure begun began, whole or not, in wall
+    /// seconds, until one ends whole: kept here and not read from the
+    /// last begun, which a guard started again takes out of its memory
+    /// where it was cut short, so the guard after that one said that
+    /// none began.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub began: Option<f64>,
+    /// When a measure's thread last wouldn't start, or ended without
+    /// a word, in wall seconds, until one ends whole.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failed: Option<f64>,
 }
 
 impl Owed {
@@ -47,7 +58,7 @@ impl Owed {
     /// days on.
     pub fn notes(&mut self, pressed: bool, now: f64) -> bool {
         match (pressed, self.since) {
-            (true, None) => self.since = Some(now),
+            (true, None) => return self.presses(now),
             // Kept from ahead of now, the clock set back since, it
             // would wait for the clock to pass it before it aged, and
             // be said as owed from a time yet to come, whatever the
@@ -59,20 +70,60 @@ impl Owed {
         true
     }
 
-    /// Notes that a measure begins: the one a clear asked for, where
-    /// one did, and nothing waits any more.
-    pub fn begins(&mut self) {
-        (self.asked, self.waited) = (false, None);
+    /// Notes that a disk is pressed at `now`, in wall seconds, and
+    /// says whether that changed what is kept: a measure is owed from
+    /// now where none was. It is all a step notes while a measure
+    /// reads, where a clear's ask stands whatever the disks are.
+    pub fn presses(&mut self, now: f64) -> bool {
+        let first = self.since.is_none();
+        self.since.get_or_insert(now);
+        first
     }
 
-    /// Notes that a measure ended whole at `now`, in wall seconds:
-    /// none is owed until a disk is next pressed, unless a clear asked
-    /// for one while it read. That one is owed from now, and begins at
-    /// the next step: the measure that ended was handed the clears as
-    /// they stood when it began, and may have sized the folder before
-    /// the clear took from it.
-    pub fn ends(&mut self, now: f64) {
-        self.since = self.asked.then_some(now);
+    /// Notes that a measure begins at `now`, in wall seconds: the one
+    /// a clear asked for, where one did, and nothing waits any more.
+    pub fn begins(&mut self, now: f64) {
+        (self.asked, self.waited, self.began) = (false, None, Some(now));
+    }
+
+    /// Notes that a measure's thread wouldn't start at `now`, in wall
+    /// seconds, or was found then to have ended without a word.
+    pub fn fails(&mut self, now: f64) {
+        self.failed = Some(now);
+    }
+
+    /// Notes that the measure begun at `began` ended whole at `now`,
+    /// both in wall seconds: none is owed until a disk is next
+    /// pressed, with two exceptions. A clear asked for one while it
+    /// read: that one is owed from now, and begins in the same step,
+    /// since the measure that ended was handed the clears as they
+    /// stood when it began, and may have sized the folder before the
+    /// clear took from it. And a disk first pressed while it read is
+    /// owed one still, from then: each place it walked before the
+    /// press was sized before what filled the disk.
+    pub fn ends(&mut self, began: f64, now: f64) {
+        self.since = match self.since {
+            _ if self.asked => Some(now),
+            Some(since) if since > began => Some(since),
+            _ => None,
+        };
+        (self.began, self.failed) = (None, None);
+    }
+
+    /// Lets go of a measure owed since before the last whole one
+    /// began, at `whole` in wall seconds, as a guard starts: a guard
+    /// from before this was kept carries it through its own nights
+    /// untouched, each ending whole, and the guard brought forward
+    /// again warned of a measure owed for days that was made every
+    /// night. A clear's ask stands, none being lost for it: where it
+    /// is as old, a disk pressed at the first step measures once by
+    /// day, and on healthy disks it ends as any does.
+    pub fn settles(&mut self, whole: f64) -> bool {
+        let stale = self.since.is_some_and(|since| since <= whole);
+        if stale {
+            (self.since, self.waited, self.began, self.failed) = (None, None, None, None);
+        }
+        stale
     }
 }
 
@@ -103,13 +154,14 @@ mod tests {
             Some(200.0),
             "one is owed from when a disk was first pressed, healthy since or not"
         );
-        owed.begins();
+        owed.begins(450.0);
         assert_eq!(
-            owed.since,
-            Some(200.0),
-            "one begun, and not ended, is owed no more"
+            (owed.since, owed.began),
+            (Some(200.0), Some(450.0)),
+            "one begun, and not ended, is owed no more, or isn't kept as begun"
         );
-        owed.ends(500.0);
+        owed.fails(460.0);
+        owed.ends(450.0, 500.0);
         assert!(owed.is_nothing(), "one ended whole is owed still");
     }
 
@@ -121,9 +173,9 @@ mod tests {
     fn a_clear_asked_for_while_a_measure_reads_is_owed_one_as_it_ends_whole() {
         let mut owed = Owed::default();
         owed.notes(true, 200.0);
-        owed.begins();
+        owed.begins(300.0);
         owed.asked = true;
-        owed.ends(500.0);
+        owed.ends(300.0, 500.0);
         assert_eq!(
             (owed.since, owed.asked),
             (Some(500.0), true),
@@ -133,11 +185,79 @@ mod tests {
             !owed.notes(false, 505.0) && owed.asked,
             "the ask ended on disks healthy by the step after"
         );
-        owed.begins();
-        owed.ends(900.0);
+        owed.begins(510.0);
+        owed.ends(510.0, 900.0);
         assert!(
             owed.is_nothing(),
             "the measure the clear asked for owes another"
+        );
+    }
+
+    // A step taken while a measure read noted nothing, and the
+    // measure's end let go of what was owed: a disk that filled and
+    // was cleared back to healthy inside a measure's run, half an hour
+    // of one, owed nothing, each place walked before the press sized
+    // before it.
+    #[test]
+    fn a_disk_first_pressed_while_a_measure_reads_is_owed_one_as_it_ends_whole() {
+        // One a clear asked for, on disks that owed nothing.
+        let mut owed = Owed::default();
+        owed.begins(300.0);
+        assert!(
+            owed.presses(400.0) && !owed.presses(450.0),
+            "a first press changes nothing, or a second does"
+        );
+        owed.ends(300.0, 500.0);
+        assert_eq!(
+            owed.since,
+            Some(400.0),
+            "the measure that ended whole took with it a press made while it read"
+        );
+        // Pressed before it began, the measure pays what is owed.
+        owed.begins(600.0);
+        owed.presses(700.0);
+        owed.ends(600.0, 800.0);
+        assert!(
+            owed.is_nothing(),
+            "a press from before a measure outlives it"
+        );
+        // A clear's ask made while one reads stands on healthy disks,
+        // which `notes` would end.
+        let mut asked = Owed {
+            asked: true,
+            ..Owed::default()
+        };
+        assert!(
+            !asked.presses(100.0) || asked.asked,
+            "a press ended a clear's ask"
+        );
+    }
+
+    // A guard from before this was kept carried it through untouched,
+    // measuring whole each night by its own rule, so the guard brought
+    // forward again warned of a measure owed for a week.
+    #[test]
+    fn a_measure_owed_since_before_the_last_whole_one_began_is_let_go_as_a_guard_starts() {
+        let stale = Owed {
+            since: Some(200.0),
+            asked: true,
+            waited: Some(250.0),
+            began: Some(260.0),
+            failed: Some(270.0),
+        };
+        let mut owed = stale.clone();
+        assert!(
+            !owed.settles(199.0) && owed == stale,
+            "one owed since after the last whole measure began is let go"
+        );
+        assert!(owed.settles(200.0), "one as old as the last whole stands");
+        let ask = Owed {
+            asked: true,
+            ..Owed::default()
+        };
+        assert_eq!(
+            owed, ask,
+            "more than the clear's ask outlives a whole measure"
         );
     }
 
@@ -162,7 +282,7 @@ mod tests {
             "an ask ended on a disk pressed since the last whole measure"
         );
         owed.waited = Some(250.0);
-        owed.begins();
+        owed.begins(260.0);
         assert_eq!(
             (owed.asked, owed.waited),
             (false, None),
@@ -201,7 +321,7 @@ mod tests {
         let owed = Owed {
             since: Some(200.0),
             asked: true,
-            waited: None,
+            ..Owed::default()
         };
         let kept = serde_json::to_value(&owed).unwrap();
         assert_eq!(kept, serde_json::json!({"since": 200.0, "asked": true}));

@@ -100,6 +100,14 @@ impl Guard {
                 .cloned()
                 .collect();
             let cleared = self.clear_on(tick, &inside, &mut scan, surveyed);
+            // Kept in the memory, and saved before the ask's file is
+            // let go: a guard started again before the measure begins,
+            // a writers' hold or one under way keeping it, is asked for
+            // it still. Saved at the step's end, as a pass is, a stop
+            // later in the step left neither the file nor the memory
+            // to say a clear was asked for.
+            self.memory.holders_owed.asked = true;
+            self.saved_or_told(tick.wall);
             // Ended whatever the pass did, since one that failed would
             // fail again, each step surveying everything to.
             ended = crate::clears::done(&file).and(cleared);
@@ -111,11 +119,6 @@ impl Guard {
         // the telling, and its disk would say it clears until the next.
         self.end_survey(tick, "clear", surveyed);
         ended?;
-        // Kept in the memory, which the step of a clear saves as one
-        // that passed: a guard started again before the measure
-        // begins, a writers' hold or one under way keeping it, is
-        // asked for it still.
-        self.memory.holders_owed.asked = true;
         Ok(true)
     }
 

@@ -1773,12 +1773,18 @@ or launchd, and [`home.nix`][2] the account's.
   goes on within its hours only, and one under way as they end reads
   on. A clear someone asked for is measured at once, at any hour, and
   goes on at once where a hold or the guard's own end cut it short:
-  the memory keeps that it was asked for, from the step the clear's
-  pass ends, so a guard started again before the measure begins is
-  asked still. One asked for while a measure reads is owed one more as
-  that measure ends whole, since it may have sized the folder before
-  the clear took from it. On disks that owe no measure the ask ends:
-  kept, it began one by day at the step a disk next filled, days on. A
+  the memory keeps that it was asked for, saved as the clear's pass
+  ends and before the ask's file is let go, so a guard started again
+  before the measure begins is asked still, a step that stopped
+  between the two leaving one of them. One asked for while a measure
+  reads is owed one more as that measure ends whole, since it may have
+  sized the folder before the clear took from it, and a disk first
+  pressed while one reads is owed one still, from then. What is owed
+  is saved the step it changes. On disks that owe no measure the ask
+  ends: kept, it began one by day at the step a disk next filled, days
+  on. A guard starting lets go of a measure owed since before the last
+  whole one began, which a guard from before this was kept carries
+  through its own nights untouched; a clear's ask as old stands. A
   night's measure rests a
   costly place only on a walk made since its hours began, and no
   place on a disk nearly full; one at any other hour rests on a walk
@@ -1812,13 +1818,19 @@ or launchd, and [`home.nix`][2] the account's.
   is tried again a minute on, then twice as long after each refusal,
   up to an hour: a thread is refused at a limit on tasks, which
   lasts. A guard that has owed a measure two days says so as a
-  warning once a day, with which it is, each begun cut short or none
-  begun, and what mends it: a machine never awake in the hours needs
-  `holders.hours` set to hours it is awake in, or to null. Before
-  then, one that has sized nothing whole says once a day, plainly,
-  that no holder is sized until its hours. The memory keeps when it
-  last said either, so a guard started again within the day says
-  nothing more.
+  warning once a day, with which it is: the last tried failed, its
+  thread refused or ended without a word; each begun was cut short;
+  or none began. For the last two it says what mends it: a machine
+  never awake in the hours needs `holders.hours` set to hours it is
+  awake in, or to null. A thread that fails each night is mended by
+  no other hours, which would have it fail by day. The memory keeps
+  when the last began and when a thread last failed until one ends
+  whole, so a guard started again any number of times says the same.
+  Before then, one that has sized nothing whole says once a day,
+  plainly, that no holder is sized until its hours. The memory keeps
+  when it last said either, saved the step it is said, so a guard
+  started again within the day says nothing more; the warning is said
+  as it comes due all the same, where the plain line was the last.
   The memory keeps when the last began, so a restarted guard waits for
   the next as the last would have; one the last didn't finish, which it
   says, is taken as cut short. `src/holders.rs` holds it,

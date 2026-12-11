@@ -45,16 +45,16 @@ impl Guard {
     pub fn new(config: Config, places: &Places) -> io::Result<Guard> {
         let state = &places.state;
         let memory_path = state.join(crate::state::MEMORY);
-        let (memory, damaged, unfinished) = memory_kept(&memory_path)?;
+        // Started again, it says what held the disks when it last measured
+        // until its own first measure ends, rather than nothing for minutes.
+        let measured = crate::ledger::last(state, crate::holders::places(&config));
+        let (memory, damaged, unfinished) = memory_kept(&memory_path, measured.as_ref())?;
         let listing_path = state.join("garbage.json");
         let listing = listing_kept(&listing_path);
         // What can't be read starts afresh: an unwatched deps dates nothing.
         let answers_path = state.join("finished.json");
         let mut answers: Answers = loaded(&answers_path);
         answers.forget_gone();
-        // Started again, it says what held the disks when it last measured
-        // until its own first measure ends, rather than nothing for minutes.
-        let measured = crate::ledger::last(state, crate::holders::places(&config));
         Ok(Guard {
             // Read before the config moves in.
             home: user_home(&config),
@@ -364,7 +364,7 @@ impl Guard {
     /// once until its reason changes, and its end once: a disk that keeps
     /// refusing would otherwise put the same line in the log every step,
     /// and nothing would say when the record reached it.
-    fn saved_or_told(&mut self, wall: f64) {
+    pub(super) fn saved_or_told(&mut self, wall: f64) {
         match self.save_all(wall) {
             Ok(()) => {
                 if self.save_refused.take().is_some() {
@@ -535,7 +535,10 @@ pub(super) fn save_memory(
 /// the measure it left unfinished. Damaged, it's begun afresh, and set
 /// aside at the first save for whoever wants to know why, so a plan that
 /// never saves changes nothing.
-fn memory_kept(path: &Path) -> io::Result<(Memory, bool, Option<LastMeasure>)> {
+fn memory_kept(
+    path: &Path,
+    whole: Option<&crate::ledger::Measure>,
+) -> io::Result<(Memory, bool, Option<LastMeasure>)> {
     let (mut memory, damaged) = match state::load(path) {
         Ok(memory) => (memory.unwrap_or_default(), false),
         Err(error) if error.kind() == io::ErrorKind::InvalidData => (Memory::default(), true),
@@ -548,6 +551,12 @@ fn memory_kept(path: &Path) -> io::Result<(Memory, bool, Option<LastMeasure>)> {
         .holders_measured
         .take_if(|measure| measure.took <= 0.0);
     memory.holders_owed.asked |= unfinished.as_ref().is_some_and(|left| left.asked);
+    // One owed since before the last whole measure, `whole`, began is
+    // owed no more: a guard from before what is owed was kept carries
+    // it through its own nights untouched.
+    if let Some((began, ..)) = whole {
+        memory.holders_owed.settles(*began);
+    }
     Ok((memory, damaged, unfinished))
 }
 

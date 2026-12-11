@@ -205,16 +205,24 @@ impl Guard {
                 let goes_on = says::goes_on(measuring.asked, hours);
                 self.remeasure.says("", &says::stood_down(&goes_on));
             }
+            // A disk first pressed as it reads is owed one still.
+            if self.pressed() && self.memory.holders_owed.presses(now) {
+                self.saved_or_told(now);
+            }
             return;
         }
-        if let Some(measuring) = self.measuring.take() {
+        let joined = self.measuring.take().map(|measuring| {
             self.measure_joined(measuring, now);
-        }
-        // Saved at this step where it changed, so a guard started again
-        // before the measure owes it still.
+        });
         let pressed = self.pressed();
-        if self.memory.holders_owed.notes(pressed, now) {
-            self.saved_at = None;
+        let noted = self.memory.holders_owed.notes(pressed, now);
+        // Saved here where a measure ended or what is owed changed,
+        // and not at the step's end: a pass later in the step that the
+        // guard's own end stops leaves the step before its save, and
+        // the guard started next owed nothing, or measured again what
+        // had ended whole.
+        if joined.is_some() || noted {
+            self.saved_or_told(now);
         }
         if self.memory.holders_owed.since.is_none() {
             return;
@@ -285,6 +293,10 @@ impl Guard {
         let at = began.map_or(now, |began| began.at);
         let unheard = says::unheard(at, self.config.holders.hours);
         self.remeasure.says(WARNING_LEVEL, &unheard);
+        // Kept, so the warning of a measure long owed says this and
+        // not that a hold cut it short.
+        self.memory.holders_owed.fails(now);
+        self.saved_at = None;
     }
 
     /// Says in the guard's log, once a day, that its `hours` keep a
@@ -292,13 +304,11 @@ impl Guard {
     /// it said so, so a guard started again within the day says
     /// nothing more.
     fn says_waiting(&mut self, hours: Hours, now: f64) {
-        let began = self.memory.holders_measured.as_ref();
         let waiting = Waiting {
             owed: &self.memory.holders_owed,
             // By the last to end whole: the last begun says nothing
             // of how old the sizes are where each since was cut short.
             whole: self.measured_whole(),
-            began: began.map(|began| began.at).or(self.unfinished),
             hours,
         };
         if let Some((level, line)) = waiting.says(now) {
@@ -345,6 +355,8 @@ impl Guard {
             Err(error) => {
                 let line = self.remeasure.unbegun(now, &error);
                 self.remeasure.says(WARNING_LEVEL, &line);
+                self.memory.holders_owed.fails(now);
+                self.saved_at = None;
                 return;
             }
         };
@@ -357,7 +369,7 @@ impl Guard {
             );
         }
         self.remeasure.begun();
-        self.memory.holders_owed.begins();
+        self.memory.holders_owed.begins(now);
         self.memory.holders_measured = Some(began);
         // Saved at this step, so a guard restarted while it measures finds
         // it unfinished and says so as it measures again.
@@ -388,9 +400,10 @@ impl Guard {
                 began.took = walked.seconds;
             }
             // None is owed until a disk is next pressed, but the one a
-            // clear asked for while this read. Saved at this step,
-            // since how long it took spaces the next.
-            self.memory.holders_owed.ends(now);
+            // clear asked for while this read, or a disk first pressed
+            // then. Saved at this step, since how long it took spaces
+            // the next.
+            self.memory.holders_owed.ends(at, now);
             self.saved_at = None;
         } else if asked {
             // Cut short, it took no time yet, so a guard started again
@@ -475,18 +488,26 @@ mod tests {
             counted.miss(OsStr::new("Caches"), &answered);
             Ok(7)
         };
+        // A place that is a file won't open, for a fault: it is
+        // counted apart, as one that is there.
+        let shut = Place {
+            path: root.join("shut"),
+            owner: place.owner.clone(),
+        };
+        std::fs::write(&shut.path, b"").unwrap();
         let mut log = Vec::new();
-        let (_, ended) = handed.measure_by(vec![place.clone()], &size, &mut log);
+        let (_, ended) = handed.measure_by(vec![place.clone(), shut], &size, &mut log);
         assert_eq!(
-            ended.map(|ended| ended.short),
-            Some(1),
-            "the measure's line doesn't count the place a fault left short"
+            ended.map(|ended| (ended.short, ended.unopened)),
+            Some((2, 1)),
+            "the measure's line doesn't count the place a fault left short, or the one \
+             a fault kept shut"
         );
         // The log alone names the place and what its walk left out.
         let said = String::from_utf8(log).unwrap();
         let named = format!("{}: it left out \"Caches\": ", crate::quoted(&folder));
         assert!(
-            said.starts_with("disk-guard: the measure of what holds the disks couldn't size 1 ")
+            said.starts_with("disk-guard: the measure of what holds the disks couldn't size 2 ")
                 && said.contains(&named)
                 && said.lines().count() == 1,
             "the guard's log doesn't say which place was left short, and by what: {said}"
