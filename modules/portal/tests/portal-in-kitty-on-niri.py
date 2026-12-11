@@ -834,6 +834,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     """Type into the portal's window, holding it to each step and picturing each."""
     held, opens, shows = desk.held, desk.opens, desk.shows
     held(lambda: titles() == [title], f"no window was titled by the cell opened, {title!r}")
+    held(lambda: not shows(NONE_YET), "a portal that opened still said it waits for a session")
     held(lambda: SOUGHT in screen(desk.listening), "the cell hadn't drawn what it printed")
     held(lambda: not shows(OPENED), "the name of the cell opened was still over its screen")
     held(lambda: opens(NORMAL), "the window hadn't opened with the keys its own, in Normal")
