@@ -53,6 +53,9 @@ of it that shares its helpers:
 - `handed.rs`: the cases `ahead.rs` has no room for: what a marking
   makes of a mark ahead of the clock by what its marker hands, or
   hands none of. Its opening note lists each case.
+- `below.rs`: a time seen by earlier runs that reads below nothing,
+  in a presence laid by hand: what each store puts away over it as
+  a node stops.
 - `stray.rs`: what one sweep and the looks after it do with one
   presence file laid by hand. Its own note says which file, which
   sweep, in which folders the store reads the file and in which it
