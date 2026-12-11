@@ -17384,9 +17384,9 @@ and until 11 December 2026 every sprout said them above the one
 line the person acts on. `-o json` prints them and `--join` runs
 them. With `-o json` it prints the answer as the node said
 it, `address` among its keys where one was said. The worker socket's
-`Sprouted` says one for a lane on a room beside its asker's, where
-one session alone says its hold, and none for a lane begun on its
-asker's own machine ([The Worker Socket](#the-worker-socket)).
+`Sprouted` says one too, for a lane begun on its asker's own machine
+as for one on a room beside it, where one session alone says its
+hold ([The Worker Socket](#the-worker-socket)).
 
 `"Places"` lists where work can begin on this machine, judged on the
 disk as the asker sees it, as a sprout is, and refused for an agent
@@ -22471,9 +22471,30 @@ with no link in it, and refuses one a link took the place of since,
 so the asker can't lead it into a tree it doesn't write. It answers
 `{"Ok": {"Sprouted": {"machine", "held"}}}`
 or `{"Err": "why"}`, one line. A lane begun on this machine is
-answered as it begins, before any session of it is present, so its
-answer says no address: its asker finds whom it began by that hold
-among the sessions listed. Its line in `starts.jsonl` names the
+answered once a session of it is present, busy or idle and in the
+hold the node began, and no later than 100 seconds after the node
+took up its ask: what asks gives the whole ask 130 seconds and reads
+silence past that as no answer, after which a cell may ask again and
+begin a second lane for the one ask, so the bound counts from the
+ask, a slow start leaving that much less to wait and none where it
+took it all. That answer says, beside `machine` and `held`, the `address`
+that session is present as, where the sessions this node lists show
+one alone in that hold; where they show more it says none, the word
+left out, and the log says how many, as for a lane on a room beside
+this one. Until 11 December 2026 it was answered as it began, before
+any session of it was present, so its answer said no address and its
+asker had to find whom it began by that hold among the sessions
+listed. Where no session of it is present by then the lane is
+answered as it was until then, no address said: it is never refused
+for it and nothing is ended, since one slow to say itself may live,
+and the node's log says `<address> sprouted <hold> here, and no
+session of it was present within 100 seconds of its ask, so it is
+answered no address: it may yet be`. A lane nothing of whose hold lies in the
+node's folder of holds, or whose program has ended, is answered so
+at once and the log says nothing, since no session of it will be
+present. So an asker waits up to 100 seconds for this answer where
+it waited none, and reads the same keys: one that reads no `address`
+finds the lane by its hold as before. Its line in `starts.jsonl` names the
 hold it sprouted from as `sprouted_from`, and the node's log says
 who asked, in which hold and folder, never the words. The node keeps
 that hold's id for as long as the sprout is held too, on a line in a

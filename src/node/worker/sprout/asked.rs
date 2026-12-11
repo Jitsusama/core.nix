@@ -57,10 +57,11 @@ pub(in crate::node::worker) struct Sprouting {
 /// The lane a sprout started, as its asker is answered it: the
 /// machine that holds it, its hold there, and the address a session
 /// of it is present as, where this node waited for one and one alone
-/// says that hold ([`super::beside::present`]). A lane begun below
-/// its asker's hold is answered as it begins, before any session of
-/// it is present, so it says no address; the word is left out then,
-/// as a node from before it leaves it.
+/// says that hold ([`super::beside::present`]), a lane begun below
+/// its asker's hold as one begun beside. Where none was present
+/// within its patience, or more than one says that hold, it says no
+/// address; the word is left out then, as a node from before it
+/// leaves it.
 #[derive(Debug, Serialize)]
 pub(in crate::node::worker) struct Lane {
     machine: String,
