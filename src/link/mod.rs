@@ -37387,7 +37387,13 @@ mod tests {
 
     /// Moves the clock on by `long`, a look at a time as a running
     /// clock brings them, since one jump of the whole time fires one
-    /// look; then waits until the link `writing` says to has taken
+    /// look. Each step is slept, on the clock that stands still: a
+    /// case that sleeps has the clock moved on for it only once the
+    /// link is idle and no thread it awaits still runs, where a
+    /// clock moved on by hand waits for nothing, and stepped past a
+    /// look that stood in such a thread on a busy machine, so that
+    /// what the looks stepped past were to bring wasn't there to be
+    /// counted. Then waits until the link `writing` says to has taken
     /// `sentinel`, a session said after, so what the time brought is
     /// behind it. A look due as the sentinel comes may still run
     /// after it: what must be over is waited on by its own effect.
@@ -37400,8 +37406,7 @@ mod tests {
         let mut left = long;
         while !left.is_zero() {
             let step = left.min(LOOK_EVERY);
-            tokio::time::advance(step).await;
-            tokio::task::yield_now().await;
+            tokio::time::sleep(step).await;
             left -= step;
         }
         says(writing, &[present(sentinel)]).await;
