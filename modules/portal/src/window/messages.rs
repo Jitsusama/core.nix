@@ -27,6 +27,7 @@
 //! forgets them, as it does there.
 
 use std::collections::VecDeque;
+use std::ffi::OsString;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -138,12 +139,15 @@ impl Messages {
 }
 
 /// The folder the notes are handed over in: his login's runtime
-/// folder, which is his alone and gone at his logout, and where
-/// none is named the one for temporary files, which is his alone
-/// on a Mac. Anywhere else the file is still read by his account
-/// alone, though every account sees its name.
-fn folder() -> PathBuf {
-    let runtime = folders::named(std::env::var_os("XDG_RUNTIME_DIR"));
+/// folder as `runtime` names it, which is his alone and gone at
+/// his logout, and where none is named the one for temporary
+/// files, which is his alone on a Mac. Anywhere else the file is
+/// still read by his account alone, though every account sees its
+/// name. A runtime folder named by no whole path is none: it
+/// would lay the notes under the folder portal was typed in,
+/// which nothing clears.
+fn folder(runtime: Option<OsString>) -> PathBuf {
+    let runtime = folders::named(runtime).filter(|folder| folder.is_absolute());
     runtime.unwrap_or_else(std::env::temp_dir)
 }
 
@@ -177,7 +181,8 @@ impl<Out: Write> Window<Out> {
             self.recorded.told.told.clear();
             return;
         }
-        let handed = self.recorded.told.hands(&folder()).and_then(|file| {
+        let runtime = std::env::var_os("XDG_RUNTIME_DIR");
+        let handed = self.recorded.told.hands(&folder(runtime)).and_then(|file| {
             let unnamed =
                 || io::Error::other("the folder for its notes has a name that is no text");
             file.to_str().map(str::to_owned).ok_or_else(unnamed)
@@ -256,6 +261,18 @@ mod tests {
         // Nor is the last left past the window.
         drop(told);
         assert!(!second.exists(), "a file was left past the window");
+    }
+
+    #[test]
+    fn the_notes_go_in_his_runtime_folder_only_where_it_is_named_whole() {
+        let named = |runtime: &str| folder(Some(OsString::from(runtime)));
+        assert_eq!(named("/run/user/1000"), Path::new("/run/user/1000"));
+        // One named by no whole path is under wherever portal was
+        // typed, and one named by nothing is that very folder.
+        for unnamed in [Some("run/user/1000"), Some("."), Some(""), None] {
+            let runtime = unnamed.map(OsString::from);
+            assert_eq!(folder(runtime), std::env::temp_dir(), "{unnamed:?}");
+        }
     }
 
     #[test]
