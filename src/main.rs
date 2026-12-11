@@ -2913,8 +2913,9 @@ struct Sprouting {
     /// `//system/reef` or `reef`; or `none`, for work with no
     /// repository, which begins in a folder of its own on whichever
     /// machine placement chooses, where no folder or place is so named.
-    /// From a worker's session `none` begins it on its own machine,
-    /// below no tree.
+    /// A folder said from `~` is the one in this account's home. From
+    /// a worker's session `none` begins it on its own machine, below
+    /// no tree.
     #[arg(long = "in")]
     folder: Option<PathBuf>,
     /// The cell it comes from, by its address or its quest's id, which
@@ -9064,7 +9065,7 @@ fn sprout(
     let cwd = std::env::current_dir()?;
     let folder = match asked
         .folder
-        .map(|named| folder_named(named, &cwd))
+        .map(|named| folder_named(tilde_as_home(named), &cwd))
         .transpose()?
     {
         Some(Err(twice)) => return refusing(&asked.output, twice),
@@ -9306,6 +9307,20 @@ fn refusing(output: &Output, refused: mycelium::flow::Refusal) -> io::Result<()>
         return print_line(&Answer::Refused(refused));
     }
     Err(io::Error::new(io::ErrorKind::InvalidInput, refused.why))
+}
+
+/// `named`, a folder a sprout's `--in` says from `~`, as the folder
+/// within this account's home, as the node reads a place a launcher
+/// says so. A line that passed through no shell brings its `~` as it
+/// was typed, and made whole from where the command stands it would
+/// name a folder called `~` there, which no machine has and no
+/// declared rule names. One naming another account's home, or said
+/// where this one's can't be told, is left as it is.
+fn tilde_as_home(named: PathBuf) -> PathBuf {
+    match (named.strip_prefix("~"), std::env::home_dir()) {
+        (Ok(within), Some(home)) => home.join(within),
+        _ => named,
+    }
 }
 
 /// The folder or place a sprout's `--in` names as `named`, said from
@@ -11721,7 +11736,10 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
         // judge, where no folder here is so named.
         let folder = match asked.folder {
             Some(word) if says_none(&word) => Some(word),
-            folder => folder.map(std::path::absolute).transpose()?,
+            folder => folder
+                .map(tilde_as_home)
+                .map(std::path::absolute)
+                .transpose()?,
         };
         serde_json::json!({"Sprout": {"words": asked.words, "folder": folder}})
     };

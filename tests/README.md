@@ -338,7 +338,8 @@ reader.
   before `"Sprout"`, asking the socket it names rather than the
   worker socket it was told, and from a worker's session naming a
   room beside and its zone, under a name it says where the ask fails
-  or is cut short
+  or is cut short, and asking for a folder said from `~` as the one
+  in home
 - `sprouted_as.rs`: what `mycelium sprout` says last of the session
   it started. The address it is present as and the words that open
   it in the portal, where the node said one, naming the realm the

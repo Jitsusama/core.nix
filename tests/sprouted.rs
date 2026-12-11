@@ -11,7 +11,7 @@ use std::os::unix::ffi::OsStrExt as _;
 use std::os::unix::net::UnixListener;
 use std::path::Path;
 use std::process::Command;
-use std::sync::mpsc;
+use std::sync::{Mutex, mpsc};
 
 mod sprout;
 
@@ -697,5 +697,53 @@ fn a_seats_end_of_a_hold_asks_the_worker_socket_to_end_what_its_cell_sprouted_be
             serde_json::json!({"EndStarted": {"held": "0a0a0a0a"}}),
         ],
         "each names its hold and nothing else, and the third asks nothing"
+    );
+}
+
+// The person's sprout of 11 December 2026, typed at a prompt that
+// runs no shell, said `--in=~/...` as one word, so its `~` reached
+// the command as typed. The command made the folder whole from where
+// it stood and so named a folder called `~` there: no rule of that
+// machine's named it, it went as it was, and each room asked said it
+// had no folder `~/...`. A folder said from `~` is the one in home,
+// from wherever it is said, as the node reads a place a launcher says
+// so; a worker's session asking below its hold says it the same.
+#[test]
+fn a_folder_said_from_a_tilde_is_asked_as_the_one_in_home() {
+    let (home, rows) = checkout_on_tern();
+    let socket = home.path().join("now.sock");
+    let asked = node_answering(&socket, vec![started_in(&rows), started_in(&rows)]);
+    let worker = home.path().join("worker.sock");
+    let refusing = always(serde_json::json!({"Err": "asked of the worker socket"}));
+    let below = node_answering(&worker, vec![refusing]);
+    let named = ["--need=cloud", "--in=~/src/rows", "make", "tea"];
+
+    for cwd in [home.path().join("notes"), rows.clone()] {
+        let (ran, said) = sprout_asking(home.path(), &socket, &cwd, &named);
+        assert!(ran, "said from {}, it started: {said}", cwd.display());
+    }
+    let notes = home.path().join("notes");
+    let _ = worker_sprouts(home.path(), &notes, Some(&worker), &["--in=~/src/rows"]);
+
+    let folders = |asks: &Mutex<Vec<String>>| -> Vec<serde_json::Value> {
+        asks.lock()
+            .expect("the asks kept")
+            .iter()
+            .map(|line| {
+                let ask: serde_json::Value = serde_json::from_str(line).expect("an ask is JSON");
+                ask["Sprout"]["folder"].clone()
+            })
+            .collect()
+    };
+    let whole = serde_json::json!(rows);
+    assert_eq!(
+        folders(&asked),
+        [whole.clone(), whole.clone()],
+        "the node is asked for the folder in home, wherever it was said from"
+    );
+    assert_eq!(
+        folders(&below),
+        [whole],
+        "and so is the worker socket a session asks below its hold"
     );
 }
