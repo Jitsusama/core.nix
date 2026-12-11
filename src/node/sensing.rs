@@ -7129,22 +7129,23 @@ mod tests {
     }
 
     // Where two cells are refused a unit, the maker is asked of it
-    // again at the stricter one's fence, so its answer tells both;
-    // and what was refused is forgotten once nothing is kept shut, so
-    // a later word is asked of again only as a gathering refuses it.
+    // again at the stricter one's fence, whichever is gathered first,
+    // so its answer tells both; and what was refused is forgotten once
+    // nothing is kept shut, so a later word is asked of again only as
+    // a gathering refuses it.
     #[tokio::test(start_paused = true)]
-    async fn a_shut_unit_is_asked_again_at_the_strictest_fence_of_the_cells_refused_it() {
+    async fn a_shut_unit_is_asked_again_at_the_strictest_refused_fence_till_none_is_kept() {
         let sensing = Sensing::at(None);
         let twelve = format!("{TERN}/12");
         let two = || {
             BTreeMap::from([
                 (
                     "aaaaaa".to_owned(),
-                    taken("AAAAAA", &[&twelve], Kind::Strict),
+                    taken("AAAAAA", &[&twelve], Kind::Fence),
                 ),
                 (
                     "bbbbbb".to_owned(),
-                    taken("BBBBBB", &[&twelve], Kind::Fence),
+                    taken("BBBBBB", &[&twelve], Kind::Strict),
                 ),
             ])
         };
@@ -7163,19 +7164,23 @@ mod tests {
             "and both cells are refused it"
         );
         sensing.keep(judged, 2_000);
-        tokio::time::advance(SHUT_ASKED_AGAIN).await;
+        tokio::time::advance(Duration::from_secs(15 * 60)).await;
         assert_eq!(
             sensing.asked_of_maker()["changes"].fences,
             strict,
             "its maker is asked of it again at the stricter cell's fence"
         );
-        assert_eq!(sensing.opened_by_maker("osprey", shut, &strict), 1);
+        assert_eq!(
+            sensing.opened_by_maker("osprey", shut, &strict),
+            1,
+            "its answer at that fence lets it go, so nothing is kept shut"
+        );
         sensing.keep(refused_by(&sensing, BTreeMap::new()), 3_000);
         assert!(
             sensing.shut_by_maker("osprey", shut, &strict),
             "said shut again with no cell left, it is kept"
         );
-        tokio::time::advance(SHUT_ASKED_AGAIN).await;
+        tokio::time::advance(Duration::from_secs(15 * 60)).await;
         assert_eq!(
             sensing.asked_of_maker(),
             BTreeMap::new(),
