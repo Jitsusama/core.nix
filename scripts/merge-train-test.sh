@@ -673,7 +673,8 @@ points refs/heads/main "${remade}" "main moves to the tip made again"
 # tree laid as a folder in the checkout's git folder with the build
 # kept beside it from one landing to the next.
 laid="$(git rev-parse --path-format=absolute --git-common-dir)/merge-train-check"
-asks="develop path:${laid}/tree -c cargo check --color never --locked --all-targets"
+asks="develop path:${laid}/tree -c cargo clippy --color never --locked --all-targets"
+asks+=" -- -D warnings"
 asks+=" in ${laid}/tree kept ${laid}/target given nothing dated as laid colour never over "
 # The check's folder is held by none once a landing has ended,
 # whichever way.
@@ -723,7 +724,7 @@ fi
 for words in "main moved under ${late:0:12}, so its heads are laid again" \
   "is ${late:0:12} made again there: the same 2 heads" \
   "once it's main, build checks.x86_64-linux.agents-cargo-goes-through-nix-offload" \
-  "It is ${late:0:12} made again, on the pass kept there: no check was built at ${remade:0:12} itself but cargo's, which type-checked its every target for this machine, so build every check there"; do
+  "It is ${late:0:12} made again, on the pass kept there: no check was built at ${remade:0:12} itself but cargo's, which type-checked its every target for this machine and passed clippy there with every warning refused, so build every check there"; do
   if [[ ${said} != *"${words}"* ]]; then
     echo "FAIL a train landed as made again says \"${words}\": ${said}" >&2
     failed=1
@@ -770,7 +771,7 @@ fi
 # said the tip made again builds: it is named to build the checks at.
 printf '%s\n' 1 "error: unable to download the dev shell" \
   "error: no route to cache.example.org" > "${work}/checks"
-rode refuses "couldn't be type-checked here, so nothing landed: \`nix develop path:${laid}/tree -c cargo check --color never --locked --all-targets\` ended 1 with no word from cargo that it doesn't compile, saying last: error: no route to cache.example.org" \
+rode refuses "couldn't be type-checked here, so nothing landed: \`nix develop path:${laid}/tree -c cargo clippy --color never --locked --all-targets -- -D warnings\` ended 1 with no word from cargo that it doesn't compile, saying last: error: no route to cache.example.org" \
   "a tip made again that cargo can't be asked of doesn't land" land "${unsound}"
 points refs/heads/main "${west}" "and main stays where it was"
 named=$(sed -n 's/.*build the checks at \([0-9a-f]\{12\}\), pushed as train\/\1, then land that.*/\1/p' \
