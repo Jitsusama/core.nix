@@ -147,10 +147,13 @@ rode refuses "doesn't pass clippy, so nothing landed and nothing was pushed to m
   "a tip made again that a compiler's warning refuses doesn't land either" land "${tip}"
 points refs/heads/main "${west}" "and main stays where it was"
 
-# One that doesn't compile is still said as that, with no lint named.
+# One that doesn't compile is still said as that, with no lint
+# named, whatever lint cargo notes after the error it says first.
 printf '%s\n' 101 "    Checking mycelium v0.1.0 (${laid}/tree)" \
   "error[E0425]: cannot find function gone in this scope" "  --> src/link/mod.rs:3:5" \
-  "error: could not compile \`mycelium\` (lib) due to 1 previous error" > "${work}/checks"
+  "error: unused variable: \`left\`" "  --> src/link/mod.rs:9:9" "   |" \
+  "   = note: \`-D unused-variables\` implied by \`-D warnings\`" \
+  "error: could not compile \`mycelium\` (lib) due to 2 previous errors" > "${work}/checks"
 rode refuses "doesn't type-check, so nothing landed. Cargo's first word of it: error[E0425]: cannot find function gone in this scope, at src/link/mod.rs:3:5. What main gained" \
   "a tip made again that doesn't compile is said as one that doesn't type-check" land "${tip}"
 if [[ ${said} == *"the lint"* ]]; then
