@@ -585,6 +585,29 @@ pub fn noted(frame: &mut Frame, row: u16, note: &[String], whole: bool, theme: &
     frame.write(0, row, &said, text, frame.columns);
 }
 
+/// A line's two sides, for the cases here and the window's, which read
+/// a whole row back. Its left says only a mode by its word and how far
+/// back the cell is scrolled, and nothing so far apart as two squares,
+/// so the left is what stands before the line's first two squares of
+/// nothing where that opens with a mode or ends on how far back, and
+/// all the line says is its right where it doesn't: in Normal the left
+/// is most often empty, and the right parts what it says by two squares
+/// too.
+#[cfg(test)]
+pub(crate) fn parted(line: &str) -> (&str, &str) {
+    let line = line.trim_end();
+    let (left, right) = line.split_once("  ").unwrap_or((line, ""));
+    let lefts = ["insert", "visual"]
+        .iter()
+        .any(|mode| left.starts_with(mode))
+        || left.ends_with(" back");
+    if lefts {
+        (left, right.trim_start())
+    } else {
+        ("", line.trim_start())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crossterm::style::Color;
@@ -610,27 +633,6 @@ mod tests {
         let mut frame = Frame::new(columns, 1);
         draw(&mut frame, 0, says, &theme());
         frame.row_text(0)
-    }
-
-    /// A line's two sides. Its left says only a mode by its word and
-    /// how far back the cell is scrolled, and nothing so far apart as
-    /// two squares, so the left is what stands before the line's
-    /// first two squares of nothing where that opens with a mode or
-    /// ends on how far back, and all the line says is its right
-    /// where it doesn't: in Normal the left is most often empty, and
-    /// the right parts what it says by two squares too.
-    fn parted(line: &str) -> (&str, &str) {
-        let line = line.trim_end();
-        let (left, right) = line.split_once("  ").unwrap_or((line, ""));
-        let lefts = ["insert", "visual"]
-            .iter()
-            .any(|mode| left.starts_with(mode))
-            || left.ends_with(" back");
-        if lefts {
-            (left, right.trim_start())
-        } else {
-            ("", line.trim_start())
-        }
     }
 
     /// The line over a cell he is choosing among cells from, under the

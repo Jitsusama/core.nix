@@ -1507,6 +1507,7 @@ mod tests {
     use crate::handed::{self, Closes, PART};
     use crate::language;
     use crate::last::State;
+    use crate::line::parted;
     use crate::node::Node;
     use crate::sprout::{Sprout, Started};
 
@@ -1686,24 +1687,6 @@ mod tests {
     /// the row under it.
     fn names_normal(line: &str) -> bool {
         !NAMED.iter().any(|mode| line.starts_with(mode))
-    }
-
-    /// A line's two sides. Its left says only a mode by its word and
-    /// how far back the cell is scrolled, and nothing so far apart as
-    /// two squares, so the left is what stands before the line's
-    /// first two squares of nothing where that opens with a mode or
-    /// ends on how far back, and all the line says is its right
-    /// where it doesn't: in Normal the left is most often empty, and
-    /// the right parts what it says by two squares too.
-    fn parted(line: &str) -> (&str, &str) {
-        let line = line.trim_end();
-        let (left, right) = line.split_once("  ").unwrap_or((line, ""));
-        let lefts = NAMED.iter().any(|mode| left.starts_with(mode)) || left.ends_with(" back");
-        if lefts {
-            (left, right.trim_start())
-        } else {
-            ("", line.trim_start())
-        }
     }
 
     /// What a line says at its right.
