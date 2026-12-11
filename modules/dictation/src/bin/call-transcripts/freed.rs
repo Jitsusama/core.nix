@@ -46,6 +46,10 @@
 //! takes root to ask for and on that day was about half of what went.
 //! What's left short the load takes as it always did, and the journal
 //! says how short it was and what the load then cost (ask.rs).
+//!
+//! Long because over half of it is its cases and the kernel they stand
+//! on, each pinning one way a room's making ends or one file the kernel
+//! is read by; the making itself is under a hundred lines.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -314,13 +318,14 @@ impl Memory for Kernel {
     }
 
     fn floors(&mut self) -> Floors {
+        // A group that doesn't say its count is left out of the test,
+        // and is asked for none of its cache, which is said where that
+        // is weighed (`above_its_floors`). With no group to read there
+        // is none to ask either.
         self.under()
             .unwrap_or_default()
             .into_iter()
-            .filter_map(|(group, folder)| {
-                let events = fs::read_to_string(folder.join("memory.events")).ok()?;
-                Some((group, counted(&events, "low ")?))
-            })
+            .filter_map(|(group, folder)| Some((group, floor_taken_from(&folder).ok()?)))
             .collect()
     }
 
@@ -361,8 +366,11 @@ fn counted(file: &str, name: &str) -> Option<u64> {
 /// over it takes without touching a floor, in bytes: the lesser of its
 /// idle cache and what it holds above the greater of its floors, the
 /// hard (`memory.min`) and the soft (`memory.low`). A floor of `max`
-/// keeps all the group holds.
+/// keeps all the group holds. A group that doesn't count how often its
+/// soft floor was taken from has none of its cache asked for, since
+/// the asking couldn't tell when it took from under that floor.
 fn above_its_floors(folder: &Path) -> Result<u64, String> {
+    floor_taken_from(folder)?;
     let stat = folder.join("memory.stat");
     let idle = idle_in(&said_by(&stat)?)
         .ok_or_else(|| format!("{} doesn't say its idle cache", stat.display()))?;
@@ -385,6 +393,14 @@ fn above_its_floors(folder: &Path) -> Result<u64, String> {
         return Ok(0);
     };
     Ok(idle.min(held.saturating_sub(hard.max(soft))))
+}
+
+/// How often the soft floor of the group in `folder` has been taken
+/// from, by its `memory.events`.
+fn floor_taken_from(folder: &Path) -> Result<u64, String> {
+    let events = folder.join("memory.events");
+    counted(&said_by(&events)?, "low ")
+        .ok_or_else(|| format!("{} doesn't count its floor taken from", events.display()))
 }
 
 /// The file cache a group's `memory.stat` counts that nothing maps and
@@ -898,6 +914,7 @@ mod tests {
             ("memory.current", held),
             ("memory.min", hard),
             ("memory.low", soft),
+            ("memory.events", "low 0\nhigh 0\nmax 0\noom 0\n"),
         ] {
             fs::write(folder.join(file), says).unwrap();
         }
@@ -984,6 +1001,9 @@ mod tests {
         group_in(dir.path(), "odd.slice", "many\n", "0\n", "0\n");
         let statless = group_in(dir.path(), "app.slice", "50000\n", "0\n", "0\n");
         fs::write(statless.join("memory.stat"), "file 12\ninactive_file 4\n").unwrap();
+        // One whose floor's taking can't be told is asked for none.
+        let untold = group_in(dir.path(), "session.slice", "50000\n", "0\n", "0\n");
+        fs::write(untold.join("memory.events"), "high 0\nmax 0\n").unwrap();
         for _ in 0..2 {
             assert_eq!(
                 kernel.idle(),
@@ -993,7 +1013,12 @@ mod tests {
         }
         assert_eq!(
             kernel.uncounted.iter().collect::<Vec<_>>(),
-            ["app.slice", "jobs.slice", "odd.slice"]
+            ["app.slice", "jobs.slice", "odd.slice", "session.slice"]
+        );
+        assert_eq!(
+            kernel.floors().keys().collect::<Vec<_>>(),
+            ["app.slice", "background.slice", "jobs.slice", "odd.slice"],
+            "a group that doesn't count its floor taken from was read as never taken from"
         );
         assert_eq!(
             above_its_floors(&dir.path().join("group").join("odd.slice")),
@@ -1018,7 +1043,8 @@ mod tests {
         fs::write(agents.join("memory.events"), "high 400\nlow 3\n").unwrap();
         // One that doesn't say is left out, not counted as never taken
         // from.
-        group_in(dir.path(), "jobs.slice", "50000\n", "0\n", "0\n");
+        let silent = group_in(dir.path(), "jobs.slice", "50000\n", "0\n", "0\n");
+        fs::remove_file(silent.join("memory.events")).unwrap();
         assert_eq!(
             kernel.floors(),
             Floors::from([("agents.slice".to_owned(), 3), ("app.slice".to_owned(), 12)])
