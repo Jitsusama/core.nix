@@ -107,6 +107,7 @@ impl<Out: Write> Window<Out> {
             Does::Browse => self.browses(),
             Does::Complete { said, back, every } => self.completes(&said, back, every),
             Does::Sprout { words, place } => self.sprouts(words, place),
+            Does::Places { typed, back } => self.places(typed, back),
             // Every other is done where the keys are heard, and
             // never comes here.
             _ => {}

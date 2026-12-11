@@ -32,6 +32,7 @@ use terminal_kit::{Exit, Failure};
 use crate::cells::{self, Asks, Cell, Waits, Wants};
 use crate::far::{self, Ask, Told};
 use crate::node::{self, Node, Watched};
+use crate::places::{Kept, Places};
 use crate::shell::{self, Back};
 use crate::sprout::{self, Sprout, Started};
 use crate::wrote::{Logs, Written};
@@ -235,6 +236,10 @@ pub enum Answered {
     /// The session that holds a start, by its id, or nothing where
     /// the node lists none that does yet, or didn't say.
     Held(Started, Option<String>),
+    /// What could finish the place he had typed so far for new
+    /// work, each a whole answer, with what he had typed and whether
+    /// he went back from it: or why none can be offered.
+    Places(String, bool, Result<Vec<String>, String>),
 }
 
 /// One thing asked of new work.
@@ -245,6 +250,9 @@ pub enum Sprouting {
     /// Which session holds what was started, where the node that
     /// started it said no address.
     Find(Started),
+    /// What could finish the place typed so far, and whether he
+    /// went back from the line as typed.
+    Places(String, bool),
 }
 
 /// Starts the thread that has the node's command start new work,
@@ -252,14 +260,23 @@ pub enum Sprouting {
 /// sent, however slow the node: he said each, so none gives way.
 /// The work is asked from the folder the node says the cell shown
 /// works in, where it runs here (sprout.rs); a node that doesn't
-/// say leaves it asked from where the portal stands.
+/// say leaves it asked from where the portal stands. The places new
+/// work can begin in are the node's to list, read the first time one
+/// is completed or named and kept while the window lives.
 pub fn sprouting(reach: Reach, answer: impl Fn(Answered) + Send + 'static) -> Sender<Sprouting> {
+    let kept = Kept::default();
     each(
         move |asked| match asked {
             Sprouting::Start(new, from) => {
                 let folder = reach.works_in(&from);
-                let started = sprout::start(reach.asks(), &new, folder.as_deref());
+                let within = asked_in(&kept, || Places::here(reach.asks()), &new);
+                let started = sprout::start(reach.asks(), &within, folder.as_deref());
                 Answered::Sprouted(Box::new(from), new, started)
+            }
+            Sprouting::Places(typed, back) => {
+                let read = || Places::here(reach.asks());
+                let found = kept.with(read, |places| places.complete(&typed));
+                Answered::Places(typed, back, found.and_then(|found| found))
             }
             Sprouting::Find(started) => {
                 let sessions = node::holds(&reach.node).unwrap_or_default();
@@ -269,6 +286,22 @@ pub fn sprouting(reach: Reach, answer: impl Fn(Answered) + Send + 'static) -> Se
         },
         answer,
     )
+}
+
+/// The work as the node is asked for it: a place he named is said
+/// as the node takes one (`Places::said`: a checkout by its folder,
+/// a `~` as his home), which no shell does on the way. Where the
+/// node's places can't be read the place goes as he typed it, and
+/// the node says what it makes of that.
+fn asked_in(kept: &Kept, read: impl FnOnce() -> Result<Places, String>, new: &Sprout) -> Sprout {
+    let said = |place: &str| {
+        let known = kept.with(read, |places| places.said(place));
+        known.unwrap_or_else(|_unread| place.to_owned())
+    };
+    Sprout {
+        words: new.words.clone(),
+        place: new.place.as_deref().map(said),
+    }
 }
 
 /// Starts the thread that watches the session of the cell the
@@ -505,6 +538,30 @@ mod tests {
     }
 
     #[test]
+    fn a_place_he_named_is_asked_for_as_the_node_takes_one_or_as_typed_where_none_is_read() {
+        let read = || {
+            let listed = r#"{"Ok":{"Places":[{"name":"~/src/core.nix",
+                "folder":"/home/joel/src/core.nix","kind":"checkout","out":false}]}}"#;
+            let listed = listed.replace('\n', "");
+            let home = Some(PathBuf::from("/home/joel"));
+            Places::read(Asks::default(), home, Box::new(move |_| Ok(listed.clone())))
+        };
+        let new = |place: Option<&str>| Sprout {
+            words: "mend it".to_owned(),
+            place: place.map(str::to_owned),
+        };
+        let within = asked_in(&Kept::default(), read, &new(Some("~/src/core.nix/modules")));
+        assert_eq!(within, new(Some("/home/joel/src/core.nix/modules")));
+        // Work that names no place has the node's places left unread.
+        let unread = || panic!("the places were read for work that named none");
+        assert_eq!(asked_in(&Kept::default(), unread, &new(None)), new(None));
+        // A node that lists none leaves the place as he typed it.
+        let silent = || Err("the node didn't answer".to_owned());
+        let typed = new(Some("~/src/core.nix"));
+        assert_eq!(asked_in(&Kept::default(), silent, &typed), typed);
+    }
+
+    #[test]
     fn every_cell_he_said_to_close_is_closed_in_turn_however_slow_the_node() {
         let (started, starts) = mpsc::channel();
         let (release, released) = mpsc::channel::<()>();
@@ -641,6 +698,7 @@ mod tests {
                 Answered::Far(..) => "far".to_owned(),
                 Answered::Sprouted(..) => "sprouted".to_owned(),
                 Answered::Held(..) => "held".to_owned(),
+                Answered::Places(..) => "places".to_owned(),
             };
             answer.send(said).expect("the test hears");
         });

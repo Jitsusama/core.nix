@@ -8,6 +8,16 @@
 //! Ctrl+C or Backspace on nothing start none. The work as he typed
 //! it is in the line's history either way, and once started so is
 //! the line that says both, so Up has it whole the next time.
+//!
+//! Tab finishes what's typed of a place, as it finishes a command's
+//! name: the window is asked for the places that could (places.rs:
+//! the node's own, and below one the folders of its trunk), the
+//! first is written on the line, or the last by Shift+Tab, and Tab,
+//! Shift+Tab, Ctrl+N and Ctrl+P go on through them (Joel,
+//! 2026-12-10: "it should support completion against repos i have
+//! and against their main branch paths"). Any other key takes what's
+//! written as typed, so a `/` after a place and Tab again goes into
+//! its folders.
 
 use std::time::Instant;
 
@@ -51,12 +61,76 @@ impl Modes {
         ]))
     }
 
+    /// Takes the places that could finish what he had `typed` as he
+    /// asked, each a whole answer, and writes the first on the line,
+    /// or the last where he went `back`. One that comes once the
+    /// line reads otherwise, or asks no more, is of something he no
+    /// longer asks and changes nothing under his hands.
+    pub fn places_found(&mut self, typed: &str, back: bool, found: Result<Vec<String>, String>) {
+        let stands = matches!(&self.mode, Mode::Command(line) if line == typed);
+        let Some(words) = self.placing.as_ref().filter(|_| stands) else {
+            return;
+        };
+        if self.completing.is_some() {
+            return;
+        }
+        let work = format!("for: {words}");
+        let places = match found {
+            Ok(places) => places,
+            Err(why) => {
+                self.note = Some(parts(&["no places to offer", &why, "Esc leaves it"]));
+                return;
+            }
+        };
+        if places.is_empty() {
+            let none = match typed.trim() {
+                "" => "the node lists no places".to_owned(),
+                typed => format!("no place matches {typed}"),
+            };
+            self.note = Some(parts(&[&none, &work, "Esc leaves it"]));
+            return;
+        }
+        let many = places.len();
+        let said = |nth: usize| parts(&[&format!("{} of {many}", nth + 1), &work]);
+        let offered = places.into_iter().enumerate();
+        let offered = offered.map(|(nth, place)| (place, said(nth))).collect();
+        self.offer(offered, back);
+    }
+
+    /// Whether a key goes through the places that could finish the
+    /// line, and whether back: Tab and Shift+Tab, which ask for them
+    /// too, and Ctrl+N and Ctrl+P once one is written.
+    fn through_places(&self, key: &KeyEvent) -> Option<bool> {
+        let control = key.modifiers == KeyModifiers::CONTROL;
+        let written = self.completing.is_some();
+        match key.code {
+            KeyCode::BackTab => Some(true),
+            KeyCode::Tab => Some(key.modifiers.contains(KeyModifiers::SHIFT)),
+            KeyCode::Char('p') if control && written => Some(true),
+            KeyCode::Char('n') if control && written => Some(false),
+            _ => None,
+        }
+    }
+
     /// Takes a key of the line while it asks for a place: the keys
-    /// that edit the line edit it, and none goes through the menu or
-    /// the lines he ran, which are no places.
+    /// that edit the line edit it, Tab finishes the place, and none
+    /// goes through the commands or the lines he ran, which are no
+    /// places.
     pub(super) fn names_a_place(&mut self, key: &KeyEvent, now: Instant) -> Vec<Does> {
         let control = key.modifiers == KeyModifiers::CONTROL;
         let typing = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
+        if let Some(back) = self.through_places(key) {
+            if self.completing.is_some() {
+                return self.completes(back);
+            }
+            let Mode::Command(typed) = &self.mode else {
+                return vec![];
+            };
+            let typed = typed.clone();
+            return vec![Does::Places { typed, back }];
+        }
+        // Any other key takes the place written as typed.
+        self.completing = None;
         let Mode::Command(typed) = &mut self.mode else {
             return vec![];
         };
@@ -127,7 +201,7 @@ mod tests {
 
     use super::super::tests::{letter, normal, noted};
     use super::*;
-    use crate::pressed::{CONTROL, NONE, key, pressed};
+    use crate::pressed::{CONTROL, NONE, SHIFT, key, pressed};
 
     const WORK: &str = "mend the gate's hinge";
     const ASKS: [&str; 3] = [
@@ -211,8 +285,6 @@ mod tests {
         assert_eq!(noted(&modes), ASKS);
         // No key goes through commands or the lines he ran.
         let through = [
-            key(KeyCode::Tab, NONE),
-            key(KeyCode::BackTab, NONE),
             key(KeyCode::Up, NONE),
             key(KeyCode::Down, NONE),
             key(KeyCode::Char('p'), CONTROL),
@@ -229,6 +301,149 @@ mod tests {
         pressed(&mut modes, &[key(KeyCode::Char('u'), CONTROL)]);
         assert_eq!(modes.mode, Mode::Command(String::new()));
         assert!(modes.places(), "an emptied line asks still");
+    }
+
+    const FOR: &str = "for: mend the gate's hinge";
+
+    fn found(places: &[&str]) -> Result<Vec<String>, String> {
+        places.iter().map(|place| Ok((*place).to_owned())).collect()
+    }
+
+    fn line(modes: &Modes) -> &str {
+        match &modes.mode {
+            Mode::Command(typed) => typed,
+            other => panic!("the line is gone: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn tab_asks_for_the_places_that_could_finish_what_s_typed() {
+        let ways = [
+            (key(KeyCode::Tab, NONE), false),
+            (key(KeyCode::BackTab, NONE), true),
+            (key(KeyCode::Tab, SHIFT), true),
+        ];
+        for (way, back) in ways {
+            let mut modes = asked();
+            pressed(&mut modes, &typed("co"));
+            let typed = "co".to_owned();
+            let asks = Does::Places { typed, back };
+            assert_eq!(pressed(&mut modes, from_ref(&way)), [asks], "{way:?}");
+            // The line waits as it was until the places come.
+            assert_eq!(line(&modes), "co", "after {way:?}");
+            assert_eq!(noted(&modes), ASKS, "after {way:?}");
+        }
+    }
+
+    #[test]
+    fn the_places_found_are_gone_through_on_the_line_and_one_is_taken_as_typed() {
+        let mut modes = asked();
+        pressed(&mut modes, &typed("co"));
+        let places = ["~/src/core", "~/src/core.nix", "//areas/core/kelp"];
+        modes.places_found("co", false, found(&places));
+        assert_eq!(line(&modes), "~/src/core");
+        assert_eq!(noted(&modes), ["1 of 3", FOR]);
+        assert!(modes.places(), "the line asks for a place still");
+        // Tab and Ctrl+N go on, Shift+Tab and Ctrl+P back, round
+        // either end, and none asks the window again.
+        let steps = [
+            (key(KeyCode::Tab, NONE), "~/src/core.nix", "2 of 3"),
+            (
+                key(KeyCode::Char('n'), CONTROL),
+                "//areas/core/kelp",
+                "3 of 3",
+            ),
+            (key(KeyCode::Tab, NONE), "~/src/core", "1 of 3"),
+            (key(KeyCode::BackTab, NONE), "//areas/core/kelp", "3 of 3"),
+            (key(KeyCode::Char('p'), CONTROL), "~/src/core.nix", "2 of 3"),
+        ];
+        for (step, writes, which) in steps {
+            assert_eq!(pressed(&mut modes, from_ref(&step)), [], "{step:?}");
+            assert_eq!(line(&modes), writes, "after {step:?}");
+            assert_eq!(noted(&modes), [which, FOR], "after {step:?}");
+        }
+        // A key typed takes the one written as typed, and Tab after
+        // it asks for what's below.
+        pressed(&mut modes, &typed("/"));
+        assert_eq!(line(&modes), "~/src/core.nix/");
+        assert_eq!(noted(&modes), ASKS);
+        let typed = "~/src/core.nix/".to_owned();
+        let below = Does::Places { typed, back: false };
+        assert_eq!(pressed(&mut modes, &[key(KeyCode::Tab, NONE)]), [below]);
+        modes.places_found("~/src/core.nix/", true, found(&["~/src/core.nix/docs"]));
+        assert_eq!(line(&modes), "~/src/core.nix/docs");
+        assert_eq!(noted(&modes), ["1 of 1", FOR]);
+        // Return starts the work in the one written.
+        let started = Does::Sprout {
+            words: WORK.to_owned(),
+            place: Some("~/src/core.nix/docs".to_owned()),
+        };
+        assert_eq!(pressed(&mut modes, &[enter()]), [started]);
+        // The next line he opens goes through no place.
+        pressed(&mut modes, &[letter(':'), key(KeyCode::Tab, NONE)]);
+        assert_eq!(line(&modes), "quit");
+    }
+
+    #[test]
+    fn the_last_place_is_written_first_where_he_went_back() {
+        let mut modes = asked();
+        modes.places_found("", true, found(&["~/src/core", "//system"]));
+        assert_eq!(line(&modes), "//system");
+        assert_eq!(noted(&modes), ["2 of 2", FOR]);
+    }
+
+    #[test]
+    fn places_that_come_for_a_line_he_has_left_or_changed_change_nothing() {
+        // The line reads otherwise by the time they come.
+        let mut modes = asked();
+        pressed(&mut modes, &typed("cor"));
+        modes.places_found("co", false, found(&["~/src/core"]));
+        assert_eq!(line(&modes), "cor");
+        assert_eq!(noted(&modes), ASKS);
+        // One is written already, which a second answer leaves.
+        modes.places_found("cor", false, found(&["~/src/core", "~/src/coral"]));
+        modes.places_found("~/src/core", false, found(&["//system"]));
+        assert_eq!(line(&modes), "~/src/core");
+        assert_eq!(noted(&modes), ["1 of 2", FOR]);
+        // He left the ask: the line is gone, and stays gone.
+        pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
+        modes.places_found("", false, found(&["~/src/core"]));
+        assert_eq!(modes.mode, Mode::Normal);
+        assert_eq!(noted(&modes), LEFT);
+        // A command's line of the same letters is no place's.
+        pressed(&mut modes, &typed(":co"));
+        let menu = noted(&modes).join(" ");
+        modes.places_found("co", false, found(&["~/src/core"]));
+        assert_eq!(line(&modes), "co");
+        assert_eq!(noted(&modes).join(" "), menu);
+    }
+
+    #[test]
+    fn no_place_found_and_places_unread_are_said_and_the_line_stays() {
+        let mut modes = asked();
+        pressed(&mut modes, &typed(" zz"));
+        modes.places_found(" zz", false, found(&[]));
+        assert_eq!(line(&modes), " zz");
+        assert_eq!(noted(&modes), ["no place matches zz", FOR, "Esc leaves it"]);
+        // The next key typed says what's asked again.
+        pressed(&mut modes, &[key(KeyCode::Char('u'), CONTROL)]);
+        assert_eq!(noted(&modes), ASKS);
+        modes.places_found("", false, found(&[]));
+        let none = ["the node lists no places", FOR, "Esc leaves it"];
+        assert_eq!(noted(&modes), none);
+        modes.places_found(
+            "",
+            false,
+            Err("mycelium didn't run: no such file".to_owned()),
+        );
+        let unread = [
+            "no places to offer",
+            "mycelium didn't run: no such file",
+            "Esc leaves it",
+        ];
+        assert_eq!(noted(&modes), unread);
+        assert_eq!(line(&modes), "");
+        assert!(modes.places(), "the ask stands");
     }
 
     #[test]

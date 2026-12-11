@@ -465,6 +465,14 @@ pub enum Does {
         back: bool,
         every: bool,
     },
+    /// What could finish the place being typed for new work is
+    /// offered to the line that asks for it, which writes the first
+    /// of them, or the last: what's typed so far, and whether he
+    /// went back from it.
+    Places {
+        typed: String,
+        back: bool,
+    },
     /// New work is started in a cell of its own, which the window
     /// opens once the node holds it: the work as he typed it, and
     /// the folder or place he named for it, where he named one.

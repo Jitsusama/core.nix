@@ -55,6 +55,7 @@ impl<Out: Write> Window<Out> {
             Answered::Reopened(shut, opened) => self.reopened(shut, &opened),
             Answered::Sprouted(from, asked, started) => self.sprouted(&from, &asked, started),
             Answered::Held(started, holder) => self.held_by(&started, holder.as_deref()),
+            Answered::Places(typed, back, found) => self.modes.places_found(&typed, back, found),
             Answered::Words(cell, words) => {
                 if self.opening.as_deref() != Some(&cell.address) {
                     return Ok(());
