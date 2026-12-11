@@ -29,7 +29,8 @@
 //! The record is asked for from its newest, and the talk before
 //! that behind it (`newest`). A node from before the words that
 //! ask so says the whole log from its first entry, which is read
-//! as it comes.
+//! as it comes, under a first line that says why its newest is
+//! last.
 //!
 //! Each wait is for a whole line of the node's, counted from a
 //! clock read when the wait begins (node/waited.rs, by which every
@@ -52,7 +53,7 @@ use std::time::Duration;
 use serde_json::Value;
 use terminal_kit::layout::cut;
 
-use self::newest::{Earlier, NEWEST, Wants};
+use self::newest::{Earlier, Wants};
 use super::Page;
 use crate::node::waited::line;
 use crate::wrote;
@@ -173,7 +174,6 @@ impl Far {
         if far.lean {
             return Ok(far);
         }
-        far.given = None;
         // A reader from before the words that ask for less ends on
         // them having said nothing: it is asked as it always was.
         if asked.failed.is_some() && far.last.is_none() {
@@ -184,6 +184,7 @@ impl Far {
                 return Err(io::Error::other(failed));
             }
             if asked.whole {
+                far.read();
                 return Ok(far);
             }
             // An answer cut short that read on is asked on from
@@ -334,14 +335,7 @@ impl Far {
                 continue;
             }
             changed |= self.gains(&entry);
-            // More than the newest asked for is a whole log, from a
-            // node that dropped the words: none of it is kept twice.
-            let held = self.given.as_ref().map_or(0, Vec::len);
-            if matches!(wants, Wants::Newest) && held >= NEWEST {
-                self.given = None;
-            } else if let Some(given) = &mut self.given {
-                given.push(entry);
-            }
+            changed |= self.keeps(entry);
         }
         changed
     }
@@ -402,6 +396,7 @@ pub(super) mod tests {
 
     use serde_json::json;
 
+    use super::newest::NEWEST;
     use super::*;
     use crate::record::MISSING;
     use crate::record::tests::said;

@@ -69,6 +69,13 @@ const COMING: &str = "The talk before this is still being read.";
 /// What it says first where the node went on giving none of it.
 const UNREAD: &str = "The talk before this couldn't be read, and is asked for again.";
 
+/// What it says first while a record is said from its start: a
+/// node or a reader from before the words that ask for the newest
+/// says the whole log, and he waits on all of it for where the
+/// session is, so the page says why rather than only being slow.
+const WHOLE: &str = "This talk is still being read, oldest first: a machine it comes through \
+    can't give its newest first yet.";
+
 /// What a line of the page is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -196,6 +203,14 @@ impl Page {
     /// this one's place.
     pub fn starts_unread(&mut self, stalled: bool) {
         self.coming = Some(if stalled { UNREAD } else { COMING });
+        self.lines = self.branch();
+    }
+
+    /// Says that the record is being said from its start, its newest
+    /// last, or that it no longer is: the page's first line says so
+    /// while it is `still` read.
+    pub fn comes_whole(&mut self, still: bool) {
+        self.coming = still.then_some(WHOLE);
         self.lines = self.branch();
     }
 
