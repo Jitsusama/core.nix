@@ -5198,6 +5198,119 @@ mod tests {
         gathering.abort();
     }
 
+    /// The node under `dir` gathering the senses of the cell `CCCCCC`,
+    /// parked under its running host while it senses tern's 12: the
+    /// gathering, which runs until it is let go, and the cell's wake
+    /// file. `addresses` are what its park's marker says it answers
+    /// to.
+    async fn gathering_for_a_parked_cell(
+        dir: &Path,
+        shared: &Shared<Memory>,
+        addresses: &[&str],
+    ) -> (tokio::task::JoinHandle<()>, PathBuf) {
+        let (open, why) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        assert_eq!(why, None, "the node's table is taken");
+        let mine = format!("{TERN}/12");
+        let host = (70, 700);
+        hosts_above_a_bubblewrap(dir, host, "work-background", "cccccc", 71);
+        let mut running = presence("CCCCCC", Some(host), &[&mine]);
+        running["owner"]["host"] = json!("work-background");
+        running["fence"] = json!("none");
+        shared.store.start_here("cccccc", running, true);
+        shared.gather_senses_once(&open).await;
+        let (parked, wake) = parked_by_host(dir, "CCCCCC", "work-background", &[&mine]);
+        let marker = json!({"session": "cccccc", "addresses": addresses, "wake": wake});
+        fs::write(dir.join("parked").join("cccccc.json"), marker.to_string())
+            .expect("its marker is written");
+        shared.store.start_here("cccccc", parked, false);
+        shared.gather_senses_once(&open).await;
+        let gathering = tokio::spawn(shared.clone().gather_senses());
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        (gathering, wake)
+    }
+
+    /// Each question `shared`'s store holds to `to`, by its id.
+    fn questions_to(shared: &Shared<Memory>, to: &str) -> Vec<(String, Value)> {
+        let store = &shared.store;
+        let ids = store.message_ids(0).into_iter();
+        ids.map(|id| (id.clone(), store.message(&id).expect("it is in the store")))
+            .filter(|(_, said)| said["intent"] == "question" && said["to"][0] == to)
+            .collect()
+    }
+
+    // A record a room's lane moved woke a parked cell sensing it, and a
+    // wake is a turn, though any lane may say what a change holds.
+    #[tokio::test(start_paused = true)]
+    async fn a_parked_cell_is_woken_by_no_move_a_lane_said() {
+        use crate::wire::Response;
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let dir = fs::canonicalize(dir.path()).expect("its real path");
+        let dir = dir.as_path();
+        let shared = sensing_node(dir);
+        let (gathering, wake) = gathering_for_a_parked_cell(dir, &shared, &["CCCCCC"]).await;
+        let moved = |draft: &str| json!({"unit": format!("{TERN}/12"), "fields": {"draft": draft}});
+
+        let said = shared
+            .lanes_found("changes".to_owned(), vec![moved("no")])
+            .await;
+        assert!(
+            matches!(said, Ok(Response::Found { moved: 1, .. })),
+            "the lane's word moves the record: {said:?}"
+        );
+        tokio::time::sleep(Duration::from_secs(31)).await;
+        assert_eq!(
+            questions_to(&shared, "@CCCCCC").len(),
+            0,
+            "a move a lane said asks nothing"
+        );
+        assert!(!wake.exists(), "and wakes nothing");
+
+        let found = shared.sensing.tray.found("changes", &[moved("yes")], 2_000);
+        assert_eq!(
+            found.map(|found| found.moved),
+            Ok(1),
+            "the node's own word moves it again"
+        );
+        tokio::time::sleep(Duration::from_secs(31)).await;
+        assert_eq!(
+            questions_to(&shared, "@CCCCCC").len(),
+            1,
+            "a move the node's own reader said asks it once"
+        );
+        assert!(wake.exists(), "and wakes it");
+        gathering.abort();
+    }
+
+    // The node asked the address the cell's presence said, while it woke
+    // the park, so a presence naming another cell's address had that
+    // other cell asked of what this one senses.
+    #[tokio::test(start_paused = true)]
+    async fn a_parked_cell_is_asked_only_at_an_address_its_park_answers_to() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let dir = fs::canonicalize(dir.path()).expect("its real path");
+        let dir = dir.as_path();
+        let shared = sensing_node(dir);
+        let (gathering, wake) = gathering_for_a_parked_cell(dir, &shared, &["EEEEEE"]).await;
+        let moved = json!({"unit": format!("{TERN}/12"), "fields": {"draft": "no"}});
+
+        let found = shared.sensing.tray.found("changes", &[moved], 2_000);
+        assert_eq!(found.map(|found| found.moved), Ok(1), "its record moves");
+        tokio::time::sleep(Duration::from_secs(31)).await;
+        assert_eq!(
+            questions_to(&shared, "@CCCCCC").len(),
+            0,
+            "the address its presence says, which its park doesn't answer to, \
+             is asked nothing"
+        );
+        let asked = questions_to(&shared, "@EEEEEE");
+        assert_eq!(asked.len(), 1, "the address its park answers to is asked");
+        let said: Value =
+            serde_json::from_slice(&fs::read(&wake).expect("it is woken")).expect("a wake");
+        assert_eq!(said["messageId"], json!(asked[0].0), "for that question");
+        gathering.abort();
+    }
+
     /// The node under `dir` once it has gathered the senses of the one
     /// cell `address`, whose pi `owner` began in `environ` naming no
     /// fence and says a sense of tern, open to every cell, and one of
