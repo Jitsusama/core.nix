@@ -266,23 +266,29 @@ fn unnamed(record: &Value) -> String {
 ///   kept from people for good lists nothing, whatever else is named
 ///   beside it: the BIOS's flash region, hidden for being locked, was
 ///   a row of its own beside the BIOS for good (a council and a read
-///   of the laptop, 2026-12-11). Nothing offered is fwupd's own
-///   answer alone: an ask that went unanswered says nothing of the
-///   device, and taken as nothing offered, a held device with an
-///   update left the list as up to date for as long as fwupd was slow
-///   (a council, 2026-12-11).
+///   of the laptop, 2026-12-11). An ask that went unanswered changes
+///   none of that: one kept from people has no update an answer
+///   would have shown, fwupd knowing no firmware for it or showing
+///   its twin, and kept on the list whenever its ask failed, the
+///   flash region came and went with how fwupd fared, and stayed for
+///   good under an fwupd that answers every ask with an error (a
+///   second council, 2026-12-11).
 /// - It has an update offered and fwupd says in its own words why it
 ///   won't go in. One offered with no word of why stays out: listed, it
 ///   read "ready" with an Install that asked, for a device fwupd would
-///   refuse (the same council).
+///   refuse (the same council). Nothing offered is fwupd's own answer
+///   alone: where the ask went unanswered, one fwupd knows firmware
+///   for (`KNOWN`) keeps its row by its words, or a device held with
+///   an update left the list as up to date for as long as fwupd was
+///   slow.
 fn shown_though_hidden(device: &Device) -> bool {
     let record = device.record;
     let offered = device.offered.is_some();
-    let unanswered = record[UNANSWERED] == true;
+    let unasked = record[UNANSWERED] == true && holds(record, "flags", KNOWN);
     let named = problems_of(record).next().is_some();
     device.waits.is_some()
-        || (named && (offered || unanswered || !kept_from_people(record)))
-        || (offered && !unnamed(record).is_empty())
+        || (named && (offered || !kept_from_people(record)))
+        || ((offered || unasked) && !unnamed(record).is_empty())
 }
 
 /// Whether a hidden device with nothing offered is one fwupd keeps
@@ -1827,10 +1833,11 @@ mod tests {
         }
         // From fwupd's own answer through the daemon's record to the
         // list: a flash region hidden for each problem, and for one
-        // past the table, then for the charger.
-        let listed = |bit: u32| {
+        // past the table, fwupd knowing no firmware for it, then one
+        // it does know firmware for, by its own bit for that.
+        let listed = |bit: u32, knows: u64| {
             let region = json!({ "DeviceId": "spi", "Name": "Flash Region", "Version": "1.12.0",
-                "Flags": 1u64 | 1 << 37, "Problems": 1u64 << bit });
+                "Flags": 1u64 | knows | 1 << 37, "Problems": 1u64 << bit });
             let mut records =
                 crate::firmware::records(&[region], &BTreeMap::new(), &BTreeMap::new());
             records.push(dock(1));
@@ -1840,15 +1847,39 @@ mod tests {
                 .iter()
                 .any(|row| row["key"] == "row:firmware:spi")
         };
-        for (bit, name) in table {
-            let stands = STANDING.contains(&name) || name == TWIN;
-            assert_eq!(
-                listed(bit),
-                !stands,
-                "whether a region fwupd hides for {name}, its bit {bit}, is a row"
-            );
-        }
-        assert!(!listed(15), "one hidden for a bit past the table is no row");
+        // Named here and not read from the lists under test, which a
+        // name taken out of would follow.
+        let out = [
+            "is-emulated",
+            "missing-license",
+            "lower-priority",
+            "insecure-platform",
+            "firmware-locked",
+        ];
+        let rows: Vec<&str> = table
+            .iter()
+            .filter(|(bit, _)| !listed(*bit, 0))
+            .map(|(_, name)| *name)
+            .collect();
+        assert_eq!(
+            rows, out,
+            "the problems a region fwupd knows no firmware for is no row under"
+        );
+        assert!(
+            !listed(15, 0),
+            "one hidden for a bit past the table is no row"
+        );
+        let supported = 1 << 5;
+        assert_eq!(
+            [
+                listed(14, supported),
+                listed(15, supported),
+                listed(12, supported)
+            ],
+            [true, true, false],
+            "whether one fwupd says it knows firmware for is a row: locked, then held by a \
+             bit past the table, then the lesser of two"
+        );
     }
 
     #[test]
@@ -1856,8 +1887,16 @@ mod tests {
         let out = (None, Some(json!("up to date")));
         let side = |record: Value| bios_said(record).0.map(|(side, blocks, _)| (side, blocks));
         // As fwupd says the BIOS's flash region, which it hides for good
-        // and knows no firmware for.
-        for problem in STANDING.into_iter().chain([TWIN, "problem-15"]) {
+        // and knows no firmware for; each named here, not read from the
+        // list under test.
+        for problem in [
+            "is-emulated",
+            "missing-license",
+            "insecure-platform",
+            "firmware-locked",
+            "lower-priority",
+            "problem-15",
+        ] {
             for problems in [&[problem][..], &["system-power-too-low", problem]] {
                 assert_eq!(
                     bios_said(nothing_offered(hidden(problems, ""))),
@@ -1886,17 +1925,40 @@ mod tests {
             out,
             "the lesser of two fwupd takes for one stays out, known firmware or not"
         );
-        // An ask that went unanswered is not nothing offered.
-        let mut unanswered = nothing_offered(hidden(&["firmware-locked"], ""));
-        unanswered["no_update"] = json!("no reply in time");
-        unanswered[UNANSWERED] = json!(true);
+        // An ask that went unanswered moves none of them: a region fwupd
+        // knows no firmware for and the lesser of two stay out, and one
+        // it knows firmware for keeps its row, as answered.
+        let unanswered = |record: Value| {
+            let mut record = nothing_offered(record);
+            record["no_update"] = json!("no reply in time");
+            record[UNANSWERED] = json!(true);
+            bios_said(record).0.is_some()
+        };
         assert_eq!(
-            side(unanswered),
-            Some((
-                json!([{ "said": "1.12.0" }]),
-                Some(json!("firmware locked"))
-            )),
-            "one whose ask went unanswered keeps its row, whatever stands"
+            [
+                unanswered(hidden(&["firmware-locked"], "")),
+                unanswered(hidden(&["lower-priority"], "")),
+                unanswered(known(hidden(&["lower-priority"], ""))),
+                unanswered(known(hidden(&["firmware-locked"], ""))),
+                unanswered(hidden(&["require-ac-power"], "")),
+            ],
+            [false, false, false, true, true],
+            "whether one whose ask went unanswered is a row: a locked region fwupd knows no \
+             firmware for, the lesser of two, the same known, a locked one known, and one \
+             held for the charger"
+        );
+        // Held by fwupd's words alone, one it knows firmware for keeps
+        // its row through an unanswered ask, where its update showed a
+        // minute before; one it knows none for has none to show.
+        assert_eq!(
+            [
+                unanswered(known(hidden(&[], "Device is busy."))),
+                unanswered(hidden(&[], "Device is busy.")),
+                unanswered(known(hidden(&[], ""))),
+            ],
+            [true, false, false],
+            "whether one held by words alone whose ask went unanswered is a row: known, \
+             not known, and known with no word of why"
         );
         // Its own update in hand outranks what stands.
         let mut staged = nothing_offered(hidden(&["firmware-locked"], ""));
