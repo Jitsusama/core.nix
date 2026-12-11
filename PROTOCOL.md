@@ -8156,11 +8156,13 @@ Only a remote over the network crosses (`https://`, `ssh://` or
 `user@machine:path`): a local path names a disk the other end lacks, and
 a transport such as `ext::` runs a command. A clone with no such
 `origin` is refused when named and stays home within a named folder,
-as is one whose `.git` is a link, whose `config` or `HEAD` is a link
-or anything else that is no plain file, or whose `config` holds more
-than 1,048,576 bytes or `HEAD` more than 4,096: each is opened once,
-following no link and waiting on no pipe, and read no further than
-that.
+as is one whose `.git` is a link to anything this machine can look
+at, whose `config` or `HEAD` is a link or anything else that is no
+plain file, or whose `config` holds more than 1,048,576 bytes or
+`HEAD` more than 4,096: each is opened once, following no link and
+waiting on no pipe, and read no further than that. A `.git` that is
+a link to nothing this machine can look at marks no clone: its
+folder is named and walked as any other.
 
 Each end looks at its shared quests as its link opens, and again a
 second after each look ended, and says what changed, as `Share` frames.
