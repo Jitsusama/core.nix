@@ -471,6 +471,10 @@ pub enum Does {
         words: String,
         place: Option<String>,
     },
+    /// The record of the session shown takes the cell's place: all
+    /// that was said in it from its first word, as a page the keys
+    /// that move over a cell's screen move over.
+    Record,
 }
 
 /// How the key that asked was last heard: pressed once, pressed again
