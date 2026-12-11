@@ -68756,6 +68756,19 @@ exec sleep 30 >/dev/null 2>&1
         );
     }
 
+    // Our council 000155 (F3, F7), 11 December 2026: the case that
+    // holds a way named ahead to the longer first hello builds its
+    // way by hand, so the node's own way to a machine it made could
+    // have begun as heard over and nothing here said so.
+    #[test]
+    fn a_made_machine_is_dialled_by_a_way_nothing_is_heard_over_yet() {
+        let way = dialled(&made_by("/nowhere/lend", "tern", a_day_out()));
+        assert!(
+            way.heard.get().is_none(),
+            "nothing has come over the way yet, so its first hello has the longer bound"
+        );
+    }
+
     #[test]
     fn a_node_started_again_links_what_it_still_asks_for_and_books_what_ended() {
         let dir = tempfile::tempdir().expect("a temporary folder");

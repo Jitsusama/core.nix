@@ -2442,6 +2442,51 @@ mod tests {
         );
     }
 
+    // Our council 000155 (F3, F8) and the tests' keeper's row of 11
+    // December 2026: each case that had a way heard had its stand-in
+    // say back what it was told, so a mark set as this end wrote to
+    // the program, or by words on its error output, passed them
+    // all. A way is heard over by what its program's output brings
+    // and by nothing else.
+    #[tokio::test]
+    async fn a_way_is_heard_over_by_what_its_program_says_on_its_output_alone() {
+        let cases = [
+            (
+                "read told\nexit 0\n",
+                true,
+                "took this end's words and said none",
+            ),
+            (
+                "echo starting >&2\nexit 0\n",
+                false,
+                "spoke on its error output alone",
+            ),
+        ];
+        for (body, told, what) in cases {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let mut way = Program::parse("link:sandbox-1").expect("a program and a place");
+            way.program = provider(dir.path(), body);
+            let mut silent = way.dial("work").await.expect("the program starts");
+            if told {
+                let written = silent.writing.write_all(b"hello\n").await;
+                written.expect("the link takes words");
+            }
+            let mut said = Vec::new();
+            let closed = silent.reading.read_to_end(&mut said).await;
+            closed.expect("its output closes");
+            assert_eq!(
+                said, b"",
+                "a program that {what} said nothing on its output"
+            );
+            let after = way.dial("work").await.expect("the program starts");
+            assert_eq!(
+                after.hello_within,
+                Some(Duration::from_secs(900)),
+                "a way whose program {what} was not heard over"
+            );
+        }
+    }
+
     #[tokio::test]
     async fn a_release_that_fails_says_so() {
         let dir = tempfile::tempdir().expect("a temporary folder");
