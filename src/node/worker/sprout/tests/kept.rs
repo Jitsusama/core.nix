@@ -184,9 +184,11 @@ async fn gone_from(held: &Path, id: &str) {
 /// before left one: holding the 2,048 starts it holds, each two hours
 /// on, and no line from before them, since that build let the line of
 /// a living hold go as any other; the last of them a
-/// sprout of a hold long gone, kept and held as `zzzzzzzz` in `held`,
-/// which sorts after every holder's id, those being hex, so a sweep ends
-/// it last. The book then names no sprout, `child` neither, as on a
+/// sprout of a hold long gone, whose end was asked for what it
+/// sprouted too ([`end_asked_of`]), kept and held as `zzzzzzzz` in
+/// `held`, which sorts after every holder's id, those being hex, so a
+/// sweep ends it last. The book then names no sprout, `child` neither,
+/// as on a
 /// node whose newer starts were mostly none.
 fn leaves_a_book_from_before(socket: &Path, held: &Path, child: &str) {
     let book = socket.with_file_name("starts.jsonl");
@@ -200,6 +202,7 @@ fn leaves_a_book_from_before(socket: &Path, held: &Path, child: &str) {
     fs::write(&book, lines).expect("the book is written");
     stands(held, "zzzzzzzz");
     kept_as(socket, "zzzzzzzz", "0dd0dd00\n");
+    end_asked_of(held, "0dd0dd00");
     let booked = crate::node::starts::Starts::at(book).sprouted("skiff");
     assert!(
         booked.is_empty(),
@@ -224,6 +227,7 @@ async fn a_sprout_ends_with_its_parent_though_the_book_let_its_line_go() {
     // The sprout's parent goes, and a file is left naming the parent of
     // a hold that is no longer there.
     fs::remove_file(held.join("5e551011.json")).expect("its parent goes");
+    end_asked_of(&held, "5e551011");
     kept_as(&socket, "0ld0ld00", "5e551011\n");
 
     let (_again, stop, node) = again_with(&store, &socket, &held);
@@ -270,6 +274,7 @@ async fn a_sprout_whose_line_is_past_the_books_bound_ends_with_its_parent() {
         "the book names the sprout's parent past its bound"
     );
     fs::remove_file(held.join("5e551011.json")).expect("its parent goes");
+    end_asked_of(&held, "5e551011");
 
     let (_again, stop, node) = again_with(&store, &socket, &held);
     gone_from(&held, &child).await;
@@ -314,6 +319,7 @@ async fn a_sprout_from_before_its_parent_was_kept_ends_with_it_too() {
 
     leaves_a_book_from_before(&socket, &held, &child);
     fs::remove_file(held.join("5e551011.json")).expect("its parent goes");
+    end_asked_of(&held, "5e551011");
     let (_again, stop, node) = again_with(&store, &socket, &held);
     gone_from(&held, "zzzzzzzz").await;
     assert!(
@@ -338,6 +344,7 @@ async fn what_is_kept_and_cant_be_read_is_left_until_it_can_be() {
     let (held, child) = sprouted_and_stopped(dir.path(), &socket, &store).await;
     leaves_a_book_from_before(&socket, &held, &child);
     fs::remove_file(held.join("5e551011.json")).expect("its parent goes");
+    end_asked_of(&held, "5e551011");
     let kept = keeps_of(&socket).join(&child);
     only(&kept, 0o000);
 
@@ -419,6 +426,14 @@ async fn a_sprout_stands_while_its_parents_record_cant_be_read() {
     let mut long = fs::read(named("b0b0b0b0")).expect("its record");
     long.resize((8 << 20) + 1, b' ');
     fs::write(named("b0b0b0b0"), long).expect("its record, a byte past what is read");
+    // The end of each parent was asked for what it sprouted too, so
+    // a sprout that stands does by what is at its parent's name alone.
+    for parent in ["0dd0dd00", "5e551011", "b0b0b0b0"]
+        .into_iter()
+        .chain(unread)
+    {
+        end_asked_of(&held, parent);
+    }
 
     let given = (store.clone(), socket.clone(), held.clone());
     on_a_runtime_that_ends(move || async move {
@@ -570,6 +585,7 @@ async fn what_is_kept_of_no_sprout_ends_nothing_and_is_taken_away() {
     )
     .expect("a link where a file is kept");
     kept_as(&socket, "c0ffee00", "0dd0dd00\n");
+    end_asked_of(&held, "0dd0dd00");
 
     let (stop, node) = alone_with(&store, &socket, node_given);
     gone_from(&held, "zzzzzzzz").await;
@@ -637,6 +653,7 @@ async fn only_a_folder_of_the_nodes_own_keeps_its_word_of_sprouts() {
     let book = socket.with_file_name("starts.jsonl");
     let lines = fs::read_to_string(&book).expect("a book");
     fs::write(&book, format!("{lines}{last}\n")).expect("the book is written");
+    end_asked_of(&held, "0dd0dd00");
     let seen = (held.clone(), aside.clone());
     again_until(&store, &socket, &held, move || async move {
         let (held, aside) = seen;
@@ -671,6 +688,7 @@ async fn only_a_folder_of_the_nodes_own_keeps_its_word_of_sprouts() {
     only(&keeps_of(&socket), 0o770);
     kept_as(&socket, "a0a0a0a0", "0dd0dd00\n");
     stands(&held, "zzzzzzzz");
+    end_asked_of(&held, "0dd0dd00");
     let seen = (held.clone(), keeps_of(&socket));
     again_until(&store, &socket, &held, move || async move {
         let (held, keeps) = seen;
@@ -684,6 +702,7 @@ async fn only_a_folder_of_the_nodes_own_keeps_its_word_of_sprouts() {
 
     // The node's alone again, it is believed.
     only(&keeps_of(&socket), 0o700);
+    end_asked_of(&held, "0dd0dd00");
     let (_again, stop, node) = again_with(&store, &socket, &held);
     gone_from(&held, "a0a0a0a0").await;
     let _ = stop.send(());

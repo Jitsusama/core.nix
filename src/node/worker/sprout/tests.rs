@@ -358,6 +358,24 @@ async fn a_sprout_on_a_full_machine_is_refused_at_once() {
     node.await.expect("the node's task").expect("the node ends");
 }
 
+/// Keeps beside the folder `held`, as a node does where a hold is
+/// ended for another than its own session, that the end of the hold
+/// `id` was asked for what it sprouted too: a file named by its id
+/// in a folder of the node's own.
+fn end_asked_of(held: &Path, id: &str) {
+    use std::os::unix::fs::DirBuilderExt as _;
+    let asked = held.with_extension("families");
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&asked)
+        .expect("the folder of ends asked");
+    fs::write(asked.join(id), format!("{id}\n")).expect("its end is kept as asked");
+}
+
+// A sprout ends with the hold it came from only where that hold's
+// end was asked for what it sprouted too (KP0L6A e78a070a, 11
+// December 2026), so each parent here is gone by such an end.
 #[tokio::test]
 async fn a_hold_sprouted_below_one_gone_ends_with_its_own_sprouts() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -409,6 +427,7 @@ async fn a_hold_sprouted_below_one_gone_ends_with_its_own_sprouts() {
     for one in &scratch {
         fs::write(one, "").expect("a scratch record");
     }
+    end_asked_of(&held, "0dd0dd00");
     let (stop, node) = alone_with(&store, &socket, node_given);
     let began = Instant::now();
     while ["c1c1c1c1", "c2c2c2c2"]
@@ -437,6 +456,7 @@ async fn a_hold_sprouted_below_one_gone_ends_with_its_own_sprouts() {
     // here, and as a hold's going changes it: by a record taken away,
     // never one written, each tenth look, so the records last nearly
     // the whole bound.
+    end_asked_of(&held, "5e551011");
     fs::remove_file(held.join("5e551011.json")).expect("its parent goes");
     let before_the_minute = LEAVING_EVERY.saturating_sub(Duration::from_secs(5));
     let unended = "the sprout of a hold that went while the node ran never ended \
@@ -487,6 +507,7 @@ mod below;
 pub(in crate::node::worker) mod beside;
 mod counted;
 mod ended;
+mod ends_with;
 mod kept;
 mod made_there;
 pub(in crate::node::worker) mod named;
