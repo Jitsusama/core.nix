@@ -249,6 +249,9 @@ pub(crate) fn lexical(path: &Path) -> PathBuf {
 /// says no place has none to be asked for. A sprout that so begins
 /// with none, its link on a repository no checkout here is of, tells
 /// its session which, to clone where the work needs it ([`unhoused`]).
+/// Named a repository as a tree spells it that no checkout here is of
+/// ([`spelled_unhoused`]), it begins with none too, its session told
+/// to clone that one first.
 ///
 /// # Errors
 ///
@@ -289,12 +292,14 @@ impl Begins {
         }
     }
 
-    /// Where one asked for no repository begins, under `home`, its
-    /// session told what its link leads to that no checkout here is
-    /// of (`unhoused`, [`Linked::Unhoused`]), where it leads to such.
-    fn of_its_own(home: &Path, unhoused: Option<&str>) -> Self {
-        let note = match unhoused {
-            Some(said) => format!("{NO_REPOSITORY} {}", to_clone(said)),
+    /// Where one that begins with no repository begins, under `home`,
+    /// its session told `too` after [`NO_REPOSITORY`] where there is
+    /// more to tell it: what its link leads to that no checkout here
+    /// is of ([`to_clone`]), or the repository it was asked to work in
+    /// that none is of ([`asked_to_clone`]).
+    fn of_its_own(home: &Path, too: Option<String>) -> Self {
+        let note = match too {
+            Some(too) => format!("{NO_REPOSITORY} {too}"),
             None => NO_REPOSITORY.to_owned(),
         };
         Self {
@@ -359,6 +364,19 @@ fn to_clone(said: &str) -> String {
     )
 }
 
+/// What the session of a sprout that begins with no repository is told
+/// after [`NO_REPOSITORY`], where it was asked to work in `said`, a
+/// repository named as a tree spells it that no checkout on the
+/// machine it was asked on is of ([`in_spelled`]). Said plainly, where
+/// a link's is a condition ([`to_clone`]): its asker named the
+/// repository.
+fn asked_to_clone(said: &str) -> String {
+    format!(
+        "It was asked to work in {said}, and no checkout of that is on the machine it was \
+         asked on: clone it into its quest's own folders first, and work in that clone."
+    )
+}
+
 /// The folder, within its session account's home, that the sprout `id`
 /// asked for no repository begins in.
 #[must_use]
@@ -393,7 +411,10 @@ fn begins(asked: Asked<'_>, seed: &Seed, disk: &impl Disk) -> Result<Begins, Ref
                     if refused.code == Code::NoSuchPlace && name.eq_ignore_ascii_case(NONE) =>
                 {
                     let led_to = unhoused(seed, asked.home, disk);
-                    Ok(Begins::of_its_own(asked.home, led_to.as_deref()))
+                    Ok(Begins::of_its_own(
+                        asked.home,
+                        led_to.as_deref().map(to_clone),
+                    ))
                 }
                 found => found,
             };
@@ -442,7 +463,10 @@ fn begins(asked: Asked<'_>, seed: &Seed, disk: &impl Disk) -> Result<Begins, Ref
     // were asked from his home folder: each was refused for want of
     // a folder, and his launcher asked a second time with the word
     // for none. Nothing said where it begins, so it begins with none.
-    Ok(Begins::of_its_own(asked.home, led_to.as_deref()))
+    Ok(Begins::of_its_own(
+        asked.home,
+        led_to.as_deref().map(to_clone),
+    ))
 }
 
 /// What the link of `seed`, alone or the one among its words, leads to
@@ -688,30 +712,67 @@ fn spelled_repository<'a>(
 }
 
 /// Where a sprout naming `repository` in a tree's spelling begins: in
-/// its checkout here ([`checkout`]), else in the one place's checkout
-/// fetching from it ([`fetched`]).
+/// its checkout here ([`housed`]), else with none, in a folder of its
+/// own, its session told which it was asked to work in and to clone it
+/// first ([`asked_to_clone`]). Until 11 December 2026 one no checkout
+/// here is of was refused as no place; the node clones nothing, as
+/// for a link ([`to_clone`]).
 ///
 /// # Errors
 ///
-/// When no checkout here is its, or several are.
+/// When several places' checkouts fetch from it.
 fn in_spelled(
     repository: &Repository<'_>,
     home: &Path,
     disk: &impl Disk,
 ) -> Result<Begins, Refusal> {
-    if let Some(found) = checkout(repository, home, disk) {
-        return Ok(Begins::at(found));
-    }
-    let all = places::on(home, disk);
-    fetched(repository, &all)?.map(Begins::at).ok_or_else(|| {
-        Refusal::new(
-            Code::NoSuchPlace,
-            format!(
-                "no checkout here fetches from {}: `mycelium places` lists them",
-                repository.said()
-            ),
-        )
+    Ok(match housed(repository, home, disk)? {
+        Some(found) => Begins::at(found),
+        None => Begins::of_its_own(home, Some(asked_to_clone(&repository.said()))),
     })
+}
+
+/// The checkout here that is `repository`'s: the one under home's
+/// `src` ([`checkout`]), else the one place's checkout fetching from
+/// it ([`fetched`]); none where no checkout here is its.
+///
+/// # Errors
+///
+/// When several places' checkouts fetch from it.
+fn housed(
+    repository: &Repository<'_>,
+    home: &Path,
+    disk: &impl Disk,
+) -> Result<Option<PathBuf>, Refusal> {
+    if let Some(found) = checkout(repository, home, disk) {
+        return Ok(Some(found));
+    }
+    fetched(repository, &places::on(home, disk))
+}
+
+/// Whether `named` spells a repository as a tree's record does,
+/// `<host>:<owner>/<repo>`, and is no folder in `cwd`
+/// ([`spelled_repository`]), one by a forge's word this node doesn't
+/// know among them: what `mycelium sprout` asks its node for as it
+/// was said, as it does a place's name, since made whole from `cwd`
+/// it would name a folder no machine has.
+#[must_use]
+pub fn spells_repository(named: &Path, cwd: &Path, disk: &impl Disk) -> bool {
+    spelled_repository(named, cwd, disk).is_some()
+}
+
+/// The repository `named` spells as a tree's record does that no
+/// checkout on `disk` is of, as a place says what its checkout fetches
+/// from: what a sprout naming it begins with none for ([`in_spelled`]),
+/// and what `mycelium sprout` tells its asker it is asked to. None
+/// where it spells none, a checkout here is its, or several are.
+#[must_use]
+pub fn spelled_unhoused(named: &Path, cwd: &Path, home: &Path, disk: &impl Disk) -> Option<String> {
+    let repository = spelled_repository(named, cwd, disk)?.ok()?;
+    match housed(&repository, home, disk) {
+        Ok(None) => Some(repository.said()),
+        _ => None,
+    }
 }
 
 /// The plain steps of `link`'s path after its repository, as `tree`,
