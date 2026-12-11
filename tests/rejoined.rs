@@ -1382,15 +1382,34 @@ fn a_window_behind_its_terminal_ends_on_a_join_that_ended_as_a_release_does() {
     let mut window = Window::on(behind(dir.path(), &join));
 
     let first = window
-        .said_before("behind: ended with ")
+        .said_before("behind: ended with 3\r\n")
         .unwrap_or_default();
     assert!(
         first.contains("its join ended with 3, which is how the host says so.\r\n"),
-        "it says why it ends before it does: {first:?}"
+        "it says why it ends, then ends as its join did, stopped by nothing: {first:?}, then {:?}",
+        window.said
     );
+    assert_eq!(window.ends(), Some(0), "and its shell after it");
+}
+
+// Our council 000017 of 11 December 2026 (F11, F20): the case above
+// held nothing under a shell that runs none of its words behind its
+// terminal, where a join that dropped what was typed would have
+// ended as one that dropped nothing. This holds `behind` to what it
+// says of itself: a command that sets the terminal from behind it
+// is stopped there, by the signal a terminal sends for that, the
+// 22nd.
+#[test]
+fn a_command_behind_its_terminal_is_stopped_where_it_sets_that_terminal() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut sets = Command::new("stty");
+    sets.arg("-echo");
+
+    let mut window = Window::on(behind(dir.path(), &sets));
+
     assert!(
-        window.says("3\r\n"),
-        "it ended as its join did, stopped by nothing: {:?}",
+        window.says("behind: ended with 150\r\n"),
+        "stopped for setting it, which a shell says as 128 and 22: {:?}",
         window.said
     );
     assert_eq!(window.ends(), Some(0), "and its shell after it");
