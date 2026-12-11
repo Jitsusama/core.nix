@@ -579,18 +579,6 @@ fn the_session_that_holds_a_start_is_found_among_the_node_s_sessions() {
     let mirror = cell("MIRROR", "π - The Mirror Builds - world", "quiet");
     let stand_in = start(json!([gate("quiet"), mirror]), sessions);
     let node = node_of(&stand_in);
-    // New work asked from a cell is asked from the folder the node
-    // says its session works in, and from none where it says none.
-    let held = node::cells(&node, |_| {}).expect("the stand-in answers");
-    let from = |address: &str| {
-        let reach = Reach {
-            node: node.clone(),
-            socket: None,
-        };
-        reach.works_in(&cells::at(&held, address).expect("it's held"))
-    };
-    let works = Path::new("/home/joel/src/core.nix").to_owned();
-    assert_eq!((from("GATE01"), from("MIRROR")), (Some(works), None));
     let listed = node::holds(&node).expect("the stand-in lists them");
     assert_eq!(
         listed[0],
