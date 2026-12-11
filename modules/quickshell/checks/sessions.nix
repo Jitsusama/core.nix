@@ -227,8 +227,9 @@ in
   # only while the machine queue says there's room, as
   # modules/quickshell/tests/places.qml holds Places.js, Reopening.js and
   # Viewers.js to it in Qt's own engine, GivingBack.js to which window is
-  # Joel's as sessions join a walk, and SessionLines.js to journal lines
-  # that keep outside words in them.
+  # Joel's as sessions join a walk, SessionLines.js to journal lines
+  # that keep outside words in them, and SessionReturns.js to who brings
+  # back each session a boot ended.
   reopening-finds-each-screen =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -240,6 +241,7 @@ in
         "Places.js"
         "Reopening.js"
         "SessionLines.js"
+        "SessionReturns.js"
         "SessionStarts.js"
         "Viewers.js"
       ]}

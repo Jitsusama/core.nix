@@ -342,7 +342,7 @@ const WHY_TONES = {
     cameAfter: "plain", startedCameAfter: "plain", ownAfterAll: "plain",
     startedOwnAfterAll: "plain", stillComing: "plain", startedStillComing: "plain",
     cameAfterAll: "plain", startedCameAfterAll: "plain",
-    disowned: "alert", startedDisowned: "alert", untaken: "alert",
+    disowned: "alert", startedDisowned: "alert", untaken: "alert", unbegun: "alert",
     startedUntaken: "alert", unowned: "alert", hosted: "alert", hostless: "alert",
     unnamed: "alert", unworded: "alert", unviewable: "alert", unviewableHost: "alert"
 };

@@ -5,7 +5,10 @@ node on the first boot, four in windows and two with none, are read after the ma
 powered off and started again, with the node, the agents daemon and the shell the machine's own.
 Each is begun once, through the node, with a window where it had one and none where it had
 none, the one first begun under the fence under it again and the others under none, and none
-is told to carry on, which only Joel's press tells. Joel, 2026-12-10 23:22Z,
+is told to carry on, which only Joel's press tells. Who begins each is its node's to say, on
+its row: where the node begins none, the shell by itself begins only what ran in no fence,
+his press also what ran in one the harness's list names as the node does, and nothing one
+whose list and node name two fences (KP0L6A, 2026-12-11). Joel, 2026-12-10 23:22Z,
 after a restart: "I thought the reboot was supposed to auto-restart sessions? i had to do the
 reopen all shit." The shell's own cases prove the walk on stand-ins for the node and the daemon
 (modules/quickshell/tests/sessions-boot-reopens.qml); only a machine booted twice shows the
@@ -34,7 +37,7 @@ import datetime as dt
 import json
 import shlex
 import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 import vm_helpers
 from desktop_session import ARRANGED, PI_PRESENCE, handing, kept, presents, retry, sitting
@@ -52,6 +55,15 @@ BRINGS = "the shell's first start this boot reopens"
 SETTLED = "sessions: reopening settled"
 # The one begun under the fence, which whoever begins it after the boot begins under it again.
 FENCED = "0b01-fenced"
+# One begun under the fence that the harness's list says ran under the strict one: its node
+# may begin it under its own word, and nothing else may, his press included.
+DIFFERS = "0b01-differs"
+# What the shell's journal says of one a walk leaves, after its id: for his press alone,
+# since it ran in a fence, and for nothing here.
+LEFT_TO_PRESS = "not reopened, since it ran in a fence, which only his press begins"
+LEFT_TO_NONE = "not reopened, since nothing here may begin it"
+# What his press tells each session it reaches, as its pi is begun.
+PRESSED = "Reopen Them All in the launcher reached this session"
 # One the node holds with no window that the harness's list leaves out, so the shell's walk
 # never asks for it: only the node's own look after the boot can begin it, which shows that
 # look has come.
@@ -67,15 +79,28 @@ REOPEN_ALL = "collection:agents\u203aagents:to-reopen\u203averb:agents:to-reopen
 BROUGHT_BACK = ("stands", "asked")
 
 
+class Back(NamedTuple):
+    """Where each window sat before a boot, and those nothing is to bring back unasked."""
+
+    sat: dict[str, Sits]
+    left: tuple[str, ...] = ()
+
+
 def fence(session: str) -> str:
     """Give the fence a session was first begun under, as its record says it: fence or none."""
-    return "fence" if session == FENCED else "none"
+    return "fence" if session in (FENCED, DIFFERS) else "none"
 
 
 def entry(session: str) -> dict[str, object]:
-    """Give a session as the harness hands it over and lists it, its fence in its `env`."""
-    asked = {"env": {"PI_SANDBOX": "fence"}} if session == FENCED else {}
+    """Give a session as the harness hands it over, its fence in its `env`."""
+    asked = {"env": {"PI_SANDBOX": "fence"}} if fence(session) == "fence" else {}
     return {"id": session, "cwd": REEF, **asked}
+
+
+def listed(session: str) -> dict[str, object]:
+    """Give a session as the harness lists it for a boot: one says another fence than it ran in."""
+    other = {"env": {"PI_SANDBOX": "strict"}} if session == DIFFERS else {}
+    return {**entry(session), **other, "title": session}
 
 
 def record(session: str) -> dict[str, str]:
@@ -172,7 +197,7 @@ def laid_down(
         {
             "v": 1,
             "boot": boot,
-            "sessions": [{**entry(one), "title": one} for one in every if one != UNLISTED],
+            "sessions": [listed(one) for one in every if one != UNLISTED],
         },
     )
     return sat
@@ -260,15 +285,29 @@ def packed(sits: dict[str, Sits]) -> dict[str, Sits]:
     return {one: (spaces.index(sat[0]), sat[1], sat[2]) for one, sat in sits.items()}
 
 
+def as_it_sat(now: dict[str, Sits], sat: dict[str, Sits], left: tuple[str, ...]) -> bool:
+    """Say whether each window is back where it sat, but for those `left` with none yet.
+
+    With one of a workspace's windows still to come, those back sit a column nearer than
+    they did, so only the workspace each is on is held until every one is back.
+    """
+    if not left:
+        return packed(now) == packed(sat)
+    back = packed({one: where for one, where in sat.items() if one not in left})
+    on = {one: where[0] for one, where in back.items()}
+    return {one: where[0] for one, where in packed(now).items()} == on
+
+
 def came_back(
-    desktop: Desktop, windowed: tuple[str, ...], quiet: tuple[str, ...], sat: dict[str, Sits]
+    desktop: Desktop, windowed: tuple[str, ...], quiet: tuple[str, ...], back: Back
 ) -> str:
     """Wait until each the harness listed is back as it was, and give the shell's journal.
 
-    Each pi says its record once it runs, as pi does, whoever began it.
+    Each pi says its record once it runs, as pi does, whoever began it. Those `back.left`
+    names are waited for by nothing: no pi of theirs is to run, and no window come.
     """
     every = windowed + quiet
-    listed = set(every) - {UNLISTED}
+    wanted = set(every) - {UNLISTED} - set(back.left)
     prefix = windowed[0][:5]
     said: set[str] = set()
     deadline = time.monotonic() + (BACK * vm_helpers.pace(vm_helpers.busyness())).total_seconds()
@@ -276,28 +315,118 @@ def came_back(
         says_its_record(desktop, every, said)
         now = sitting(desktop, prefix)
         if (
-            said >= listed
-            and packed(now) == packed(sat)
+            said >= wanted
+            and as_it_sat(now, back.sat, back.left)
             and SETTLED in (read := journalled(desktop))
         ):
             return read
         assert time.monotonic() < deadline, (
-            f"not each back as it was: begun {sorted(said)} of {sorted(listed)}, sitting {now},"
-            f" wanted {sat}; the shell said:\n{journalled(desktop)}"
+            f"not each back as it was: begun {sorted(said)} of {sorted(wanted)}, sitting {now},"
+            f" wanted {back.sat} less {back.left}; the shell said:\n{journalled(desktop)}"
         )
         time.sleep(1)
+
+
+def begun_once(desktop: Desktop, sessions: tuple[str, ...], pressed: tuple[str, ...] = ()) -> None:
+    """Hold that each was begun once since the boot, through its node, under its own fence.
+
+    Each was told nothing as it began, but those `pressed`: his press tells what it reaches
+    to carry on, and a boot nobody pressed tells none.
+    """
+    holds = desktop.as_account("mycelium --realm harbour holds").splitlines()
+    # Read now the node has looked: the shell's fall-back, a holder of its own, is one pi
+    # and one hold too, so only its own word tells it from a begin through the node.
+    after = journalled(desktop)
+    for one in sessions:
+        assert f"sessions: {one} begun by a holder of its own" not in after, (
+            f"{one} was begun by a holder of the shell's own, not through its node: {after}"
+        )
+        starts = begun(desktop, one)
+        assert len(starts) == 1, f"{one} was begun {len(starts)} times after the boot: {starts}"
+        under, *told = starts[0].split()[1:]
+        assert one in pressed or told == ["--session", one], (
+            f"{one} was told something as a boot nobody pressed began it: {told}"
+        )
+        assert under == fence(one), (
+            f"{one}, first begun under {fence(one)}, came back under {under}: {starts}"
+        )
+        held = [hold for hold in holds if f'"{one}"' in hold]
+        assert len(held) == 1, f"the node holds {one} {len(held)} times: {holds}"
+
+
+def his_press_brings(desktop: Desktop, every: tuple[str, ...], sat: dict[str, Sits]) -> None:
+    """Press Reopen Them All and hold what it brings: the fenced one, once, under its fence.
+
+    It comes back in a window, wherever a walk opens one that comes alone, the rest sitting
+    as they did, and is told to carry on. The one whose list and node name two fences is
+    begun by his press no more than by the boot, said again. Both are read only once that
+    walk has settled, so one begun late is counted.
+    """
+    settled = journalled(desktop).count(SETTLED)
+    answered = reopened_all(desktop)
+    said: set[str] = set()
+
+    def whole(last: bool) -> bool:
+        says_its_record(desktop, every, said)
+        now = sitting(desktop, every[0][:5])
+        rest = {one: where for one, where in now.items() if one != FENCED}
+        back = (
+            bool(begun(desktop, FENCED))
+            and FENCED in now
+            and as_it_sat(rest, sat, (FENCED,))
+            and journalled(desktop).count(SETTLED) > settled
+        )
+        assert back or not last, (
+            f"his Reopen Them All, answered {answered}, didn't bring {FENCED} back in a window"
+            f" beside the rest as they sat: begun {begun(desktop, FENCED)}, sitting {now},"
+            f" wanted {sat}; the shell said:\n{journalled(desktop)}"
+        )
+        return back
+
+    retry(whole, timeout=BACK)
+    starts = begun(desktop, FENCED)
+    assert len(starts) == 1, f"his press began {FENCED} {len(starts)} times: {starts}"
+    assert starts[0].split()[1] == "fence", (
+        f"{FENCED}, first begun under the fence, came back at his press under another: {starts}"
+    )
+    assert PRESSED in starts[0], f"his press told {FENCED} nothing as it began it: {starts}"
+    read = journalled(desktop)
+    assert not begun(desktop, DIFFERS), (
+        f"{DIFFERS}, whose list and node name two fences, was begun at his press:"
+        f" {begun(desktop, DIFFERS)}"
+    )
+    said_left = read.count(f"sessions: {DIFFERS} {LEFT_TO_NONE}")
+    assert said_left > 1, (
+        f"the shell said {said_left} times that it left {DIFFERS}, not once for the boot and"
+        f" once for his press; it said:\n{read}"
+    )
+
+
+def left_for_him(desktop: Desktop, press: tuple[str, ...], none: tuple[str, ...]) -> None:
+    """Hold that a boot nobody pressed began none of these, and that the shell said why."""
+    read = journalled(desktop)
+    for one, why in [(one, LEFT_TO_PRESS) for one in press] + [(one, LEFT_TO_NONE) for one in none]:
+        assert not begun(desktop, one), (
+            f"{one}, which no boot may begin by itself, was begun: {begun(desktop, one)}"
+        )
+        assert f"sessions: {one} {why}" in read, (
+            f"the shell didn't say it left {one} ({why}); it said:\n{read}"
+        )
 
 
 def test_a_boot_brings_each_session_back_once_as_it_was_and_tells_none(desktop: Desktop) -> None:
     """After a real boot each session is begun once, through the node, as it was, told nothing.
 
     Four sat in windows, one of them begun under the fence and one on a workspace of its own,
-    and one was held with no window. With
-    the node told to begin none, as a machine of Joel's is, the shell's first start in the boot
-    begins each through the node; with that word off, the node's first look begins them and the
-    shell's walk, asking the node, finds each hold and joins it. Either way one pi a session,
-    the fenced one under the fence again whichever of the two reached it first, and the others
-    under none.
+    and two were held with no window, one of them under the fence where the harness's list
+    says the strict one. With the node told to begin none, as a machine of Joel's is, the
+    shell's first start in the boot begins through the node each that ran in no fence. With
+    that word off, the node's first look begins each of those, and the shell's walk asks no
+    start of any and joins each hold. Either way the two that ran in a fence are begun by
+    neither, the node leaving each to a hand and the shell saying why: his Reopen Them All
+    then brings the fenced one back in a window, once, under its fence, told to carry on,
+    and still not the one whose list and node name two fences, which nothing here may
+    begin. Either way one pi a session.
 
     Each is counted only once the node's first look after the boot has come, a minute or so
     into it, so a look that came after the shell's walk began none a second time. One more was
@@ -305,13 +434,15 @@ def test_a_boot_brings_each_session_back_once_as_it_was_and_tells_none(desktop: 
     the node told to begin none leaves it, and the node left to begin each begins it, once.
     """
     windowed = ("0b01-lead", FENCED, "0b01-beside", "0b01-aside")
-    quiet = ("0b01-quiet", UNLISTED)
+    quiet = ("0b01-quiet", DIFFERS, UNLISTED)
     every = tuple(one for one in windowed + quiet if one != UNLISTED)
     cleared(desktop)
     sat = laid_down(desktop, windowed, quiet)
     booted_again(desktop)
-    read = came_back(desktop, windowed, quiet, sat)
     word = begins_none(desktop)
+    left = (FENCED, DIFFERS)
+    unasked = tuple(one for one in every if one not in left)
+    read = came_back(desktop, windowed, quiet, Back(sat, left))
 
     def looked(last: bool) -> bool:
         node = journalled(desktop, "mycelium")
@@ -329,34 +460,20 @@ def test_a_boot_brings_each_session_back_once_as_it_was_and_tells_none(desktop: 
     # With the word off the node may have begun each before the shell first looked, and one
     # that runs here is the shell's to join only where a place was kept, so how many its walk
     # counted is read only where the shell alone brings them.
-    assert not word or f"{BRINGS} {len(every)} of the {len(every)} sessions" in read, (
-        f"the shell's first start this boot didn't bring back all {len(every)}: {read}"
+    assert not word or f"{BRINGS} {len(unasked)} of the {len(every)} sessions" in read, (
+        f"the shell's first start this boot didn't bring back {len(unasked)} of"
+        f" {len(every)}: {read}"
     )
-    holds = desktop.as_account("mycelium --realm harbour holds").splitlines()
-    # Read again now the node has looked: the shell's fall-back, a holder of its own, is
-    # one pi and one hold too, so only its own word tells it from a begin through the node.
-    after = journalled(desktop)
-    for one in every:
-        assert f"sessions: {one} begun by a holder of its own" not in after, (
-            f"{one} was begun by a holder of the shell's own, not through its node: {after}"
-        )
-        starts = begun(desktop, one)
-        assert len(starts) == 1, f"{one} was begun {len(starts)} times after the boot: {starts}"
-        under, *told = starts[0].split()[1:]
-        assert told == ["--session", one], f"{one} was told something as it began: {told}"
-        assert under == fence(one), (
-            f"{one}, first begun under {fence(one)}, came back under {under}: {starts}"
-        )
-        held = [hold for hold in holds if f'"{one}"' in hold]
-        assert len(held) == 1, f"the node holds {one} {len(held)} times: {holds}"
+    begun_once(desktop, unasked)
     unlisted = begun(desktop, UNLISTED)
     assert len(unlisted) == (0 if word else 1), (
         f"{UNLISTED}, which only the node could begin, was begun {len(unlisted)} times by a"
         f" node {'told to begin none' if word else 'left to begin each'}: {unlisted}"
     )
     if word:
-        assert by_the_shell == list(every), (
-            f"with its node told to begin none, the shell began only {by_the_shell}: {read}"
+        assert by_the_shell == list(unasked), (
+            f"with its node told to begin none, the shell began {by_the_shell}, not"
+            f" {unasked}: {read}"
         )
     titles = [window["title"] or "" for window in desktop.windows()]
     assert not [title for title in titles if quiet[0] in title], (
@@ -366,6 +483,8 @@ def test_a_boot_brings_each_session_back_once_as_it_was_and_tells_none(desktop: 
         line for line in read.splitlines() if "told to carry on" in line and BRINGS not in line
     ]
     assert not carried, f"a boot nobody pressed told a session to carry on: {carried}"
+    left_for_him(desktop, (FENCED,), (DIFFERS,))
+    his_press_brings(desktop, windowed + quiet, sat)
 
 
 def test_a_boot_that_kept_no_places_begins_none_unasked_and_his_press_brings_each_once(
@@ -468,9 +587,9 @@ def test_a_node_silent_through_one_start_leaves_that_session_one_pi(desktop: Des
     the ask the node never read lies before it as it wakes. That session has one pi all the
     same, counted after the node's next look, and the one before it came back as any does.
 
-    A node left to begin each may begin that session at its own look before the shell asks
-    for it: the shell then joins its hold and asks no start, so the node is never stopped,
-    and what is held there is that it has one pi, said in what the case prints.
+    A node left to begin each begins that session itself: the shell asks no start of it and
+    begins no holder, saying so, so the node is never stopped, and what is held there is
+    that it has one pi, said in what the case prints.
     """
     cleared(desktop)
     windowed = ("0b03-prompt", "0b03-slow")
@@ -487,12 +606,8 @@ def test_a_node_silent_through_one_start_leaves_that_session_one_pi(desktop: Des
     )
 
     def ahead(read: str) -> bool:
-        """Say whether the shell found the node's own begin of it before asking any start."""
-        return not word and any(
-            f"sessions: {windowed[1]} not begun, since" in line
-            and "here resumes it already" in line
-            for line in read.splitlines()
-        )
+        """Say whether the shell left it to its node, which begins it, and asked no start."""
+        return not word and f"sessions: {windowed[1]} not begun and no start asked of" in read
 
     def begun_alone(last: bool) -> bool:
         read = journalled(desktop)
@@ -507,7 +622,7 @@ def test_a_node_silent_through_one_start_leaves_that_session_one_pi(desktop: Des
         retry(begun_alone, timeout=BACK)
     finally:
         desktop.as_account("rm -f ~/slow-start; systemctl --user kill --signal=CONT mycelium")
-    read = came_back(desktop, windowed, quiet, sat)
+    read = came_back(desktop, windowed, quiet, Back(sat))
 
     def looked(last: bool) -> bool:
         node = journalled(desktop, "mycelium")
@@ -520,7 +635,7 @@ def test_a_node_silent_through_one_start_leaves_that_session_one_pi(desktop: Des
     print(
         f"the node, {'told to begin none' if word else 'left to begin each'}, "
         + (
-            f"began {windowed[1]} before the shell asked for it, so it was never stopped"
+            f"began {windowed[1]} itself, the shell asking no start, so it was never stopped"
             if ahead(journalled(desktop))
             else f"was stopped as {windowed[1]}'s start was asked"
         )
@@ -547,10 +662,15 @@ def test_a_second_boot_before_any_session_says_itself_loses_none(desktop: Deskto
     seconds leave it, however long that boot ran: no time is judged.
 
     Where the node begins each, it says before that second power-off that it keeps a line
-    of every one that a boot would bring back, the one only it knows of among them, and after
-    it the node begins each it can. Where it is told to begin none, as a machine of Joel's
-    is, it still keeps each to be told. Either way what is not back once the node has looked
-    comes back at his Reopen Them All, and each has one pi: the shell's own once waits for
+    that a boot would bring back of every one but the fenced one, the one only it knows of
+    among them, and after it the node begins each it can. Where it is told to begin none, as
+    a machine of Joel's is, it still keeps each to be told, and the first boot's shell
+    begins each it may. Either way the fenced one waits for his press. Each the first boot
+    began has one pi as it is powered off. Either way what is not back once the node has
+    looked
+    comes back at his Reopen Them All, the fenced one under its fence, each begun through
+    its node and none by a holder of the shell's own, and each has one pi: the shell's own
+    once waits for
     the harness to name the boot just ended, which a boot no session said itself in may
     never be, so the case holds no more of the shell than that his press loses none. The one
     only the node knows of stays ended where the node begins none.
@@ -573,10 +693,13 @@ def test_a_second_boot_before_any_session_says_itself_loses_none(desktop: Deskto
             for one in every
             if any(row.get("session") == one and row.get("state") in BROUGHT_BACK for row in lines)
         ]
+        # The shell begins by itself only what ran in no fence and the node leaves such a
+        # line to a hand, so the fenced one is begun by neither until his press.
+        unfenced = [one for one in every if one != FENCED]
         whole = (
-            started == list(listed) and BEGINS_NONE in node
+            started == [one for one in listed if one != FENCED] and BEGINS_NONE in node
             if word
-            else started == list(every) and keeps == list(every)
+            else started == unfenced and keeps == unfenced
         )
         assert whole or not last, (
             f"a boot in whose first seconds no session said itself began {started} of {every},"
@@ -590,6 +713,8 @@ def test_a_second_boot_before_any_session_says_itself_loses_none(desktop: Deskto
         f"before the second boot the node, {'told to begin none' if word else 'left to begin each'}"
         f", kept {kept_lines(desktop)}; the shell said:\n{journalled(desktop)}"
     )
+    twice = {one: begun(desktop, one) for one in every if len(begun(desktop, one)) > 1}
+    assert not twice, f"the first boot began a session more than once: {twice}"
     booted_again(desktop)
     said: set[str] = set()
     due = listed if word else every
@@ -622,27 +747,15 @@ def test_a_second_boot_before_any_session_says_itself_loses_none(desktop: Deskto
             return back == list(due)
 
         retry(each_back, timeout=BACK)
+        # Counted once his press's walk has settled, so one it began late is counted too.
+        retry(lambda _: SETTLED in journalled(desktop), timeout=BACK)
     holds = desktop.as_account("mycelium --realm harbour holds").splitlines()
     print(
         f"after the second boot, begun unasked: {unasked}; his press answered {pressed!r};"
         f" the node holds {holds}; the shell said:\n{journalled(desktop)}\n"
         f"and its node said:\n{journalled(desktop, 'mycelium')}"
     )
-    for one in due:
-        starts = begun(desktop, one)
-        assert len(starts) == 1, (
-            f"{one} was begun {len(starts)} times after the second boot: {starts}"
-        )
-        under, *told = starts[0].split()[1:]
-        assert under == fence(one), (
-            f"{one}, first begun under {fence(one)}, came back under {under}: {starts}"
-        )
-        # His press tells what it reaches to carry on; a boot nobody pressed tells none.
-        assert not unasked[one] or told == ["--session", one], (
-            f"{one} was told something as a boot nobody pressed began it: {told}"
-        )
-        held = [hold for hold in holds if f'"{one}"' in hold]
-        assert len(held) == 1, f"the node holds {one} {len(held)} times: {holds}"
+    begun_once(desktop, due, tuple(one for one in due if not unasked[one]))
     assert not word or not begun(desktop, UNLISTED), (
         f"{UNLISTED}, which only the node could begin, was begun by a node told to begin"
         f" none: {begun(desktop, UNLISTED)}"
