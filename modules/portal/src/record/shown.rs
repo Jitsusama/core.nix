@@ -19,6 +19,12 @@
 //! terminal's width is known: left to the terminal, a paragraph was
 //! cut mid-word at its last square and went on from its first.
 //!
+//! What he typed and what the model wrote are markdown, and are
+//! drawn as pi draws it (`marked`): a run between two stars bold
+//! with the stars gone, code in a string's ink, a heading strong.
+//! A row is the runs of its line between the row's two ends, each
+//! in its own face over the row's own ink and ground.
+//!
 //! A line's words are the log's, which another may have written:
 //! each is held to what prints, so nothing in it is acted on by the
 //! screen it's written to.
@@ -33,7 +39,8 @@ use crossterm::style::{
 use crossterm::terminal::{Clear, ClearType};
 use terminal_kit::layout::one_line;
 
-use super::broken::broken;
+use super::broken::{Piece, broken};
+use super::marked::{Face, Ink, Marked};
 use super::{Kind, Line, Page};
 use crate::theme::Theme;
 
@@ -44,6 +51,14 @@ pub struct Inks {
     pub sunken: Color,
     pub muted: Color,
     pub alert: Color,
+    /// A heading's ink.
+    pub strong: Color,
+    /// The ink of a rule across, a fence's line and a quote's bar.
+    pub rule: Color,
+    /// The ink of code inside a line: the role a string's colour is
+    /// where the theme names no pigment for one
+    /// (modules/theme/colour.nix), which is what pi draws it in.
+    pub code: Color,
 }
 
 impl Inks {
@@ -52,6 +67,9 @@ impl Inks {
             sunken: theme.ink("sunken"),
             muted: theme.ink("muted"),
             alert: theme.ink("alert"),
+            strong: theme.ink("strong"),
+            rule: theme.ink("rule"),
+            code: theme.ink("success"),
         }
     }
 }
@@ -87,6 +105,11 @@ pub struct Shown {
     /// How many squares wide the terminal is: none where nothing
     /// says, as into a pipe, and no line is broken then.
     wide: Option<usize>,
+    /// The entry the last line written was of, and whether that
+    /// line stood inside a fence of it: a fence is ended by its
+    /// entry's end, so one left open never swallows the next turn.
+    within: String,
+    fenced: bool,
 }
 
 /// The squares a row is set in by at each of its ends.
@@ -123,7 +146,9 @@ impl Shown {
             let (all, scrolled) = (Clear(ClearType::All), Clear(ClearType::Purge));
             queue!(out, MoveTo(0, 0), all, scrolled)?;
             self.lines.clear();
+            self.fenced = false;
         }
+        let room = self.wide.map(|wide| wide.saturating_sub(2 * EDGE).max(1));
         let mut above = self.lines.last().map(|line| Set::of(line.kind));
         for line in &lines[self.lines.len()..] {
             let set = Set::of(line.kind);
@@ -131,12 +156,20 @@ impl Shown {
                 queue!(out, Print("\r\n"))?;
             }
             let text = one_line(&line.text);
-            let rows = match self.wide {
-                Some(wide) => broken(&text, wide.saturating_sub(2 * EDGE).max(1)),
-                None => vec![text.into_owned()],
+            // What he typed and what the model wrote are markdown,
+            // shown as pi shows it; every other line is as written.
+            let marked = if matches!(line.kind, Kind::Person | Kind::Model) {
+                if self.within != line.at {
+                    self.within.clone_from(&line.at);
+                    self.fenced = false;
+                }
+                Marked::of(&text, &mut self.fenced, room.unwrap_or(usize::MAX))
+            } else {
+                Marked::plain(&text)
             };
-            for text in rows {
-                row(line.kind, &text, inks, out)?;
+            // With no width said, a line is one row however long.
+            for piece in broken(&marked.text, room.unwrap_or(0)) {
+                row(line.kind, &marked, piece, inks, out)?;
             }
             above = Some(set);
         }
@@ -145,46 +178,48 @@ impl Shown {
     }
 }
 
-/// Writes one row of a line of `kind`, ended as a terminal that
-/// changes nothing written to it needs a row ended.
-fn row(kind: Kind, text: &str, inks: &Inks, out: &mut impl Write) -> io::Result<()> {
-    let edge = " ".repeat(EDGE);
-    match kind {
-        Kind::Person | Kind::Heard => {
-            queue!(out, SetBackgroundColor(inks.sunken))?;
-            if kind == Kind::Heard {
-                queue!(out, SetForegroundColor(inks.muted))?;
-            } else if inks.sunken == Color::Reset {
-                // With no ground to tell his words by, they are bold.
-                queue!(out, SetAttribute(Attribute::Bold))?;
-            }
-            // The ground runs to the row's end. The space before the
-            // clearing takes a row filled to its last square on to
-            // the next, where the clearing would else take the last
-            // letter written.
-            let rest = Clear(ClearType::UntilNewLine);
-            queue!(out, Print(&edge), Print(text), Print(&edge), rest)?;
+/// Writes one row of a line of `kind`, the `piece` of it the row
+/// holds, ended as a terminal that changes nothing written to it
+/// needs a row ended.
+fn row(
+    kind: Kind,
+    line: &Marked,
+    piece: Piece,
+    inks: &Inks,
+    out: &mut impl Write,
+) -> io::Result<()> {
+    let grounded = matches!(kind, Kind::Person | Kind::Heard);
+    let ink = match kind {
+        Kind::Person | Kind::Model => Color::Reset,
+        Kind::Heard | Kind::Tool | Kind::Compacted | Kind::Missing => inks.muted,
+        Kind::Failed => inks.alert,
+    };
+    // With no ground to tell his words by, they are bold.
+    let bold = kind == Kind::Person && inks.sunken == Color::Reset;
+    if grounded {
+        queue!(out, SetBackgroundColor(inks.sunken))?;
+    }
+    if ink != Color::Reset {
+        queue!(out, SetForegroundColor(ink))?;
+    }
+    if bold {
+        queue!(out, SetAttribute(Attribute::Bold))?;
+    }
+    // A blank row between two paragraphs holds nothing, so a copy
+    // of it carries no space; one of his has its ground all the same.
+    if grounded || piece.from < piece.to {
+        queue!(out, Print(" ".repeat(EDGE + piece.inset)))?;
+        for (face, letters) in line.runs(piece.from, piece.to) {
+            run(face, letters, (ink, bold), inks, out)?;
         }
-        // A blank row between two paragraphs holds nothing, so a
-        // copy of it carries no space.
-        Kind::Model if text.is_empty() => {}
-        Kind::Model => queue!(out, Print(&edge), Print(text))?,
-        Kind::Tool | Kind::Compacted | Kind::Missing => {
-            queue!(
-                out,
-                SetForegroundColor(inks.muted),
-                Print(&edge),
-                Print(text)
-            )?;
-        }
-        Kind::Failed => {
-            queue!(
-                out,
-                SetForegroundColor(inks.alert),
-                Print(&edge),
-                Print(text)
-            )?;
-        }
+    }
+    if grounded {
+        // The ground runs to the row's end. The space before the
+        // clearing takes a row filled to its last square on to the
+        // next, where the clearing would else take the last letter
+        // written.
+        let rest = Clear(ClearType::UntilNewLine);
+        queue!(out, Print(" ".repeat(EDGE)), rest)?;
     }
     queue!(
         out,
@@ -192,6 +227,49 @@ fn row(kind: Kind, text: &str, inks: &Inks, out: &mut impl Write) -> io::Result<
         ResetColor,
         Print("\r\n")
     )
+}
+
+/// Writes one run of a row in its face, and puts back the row's own
+/// ink and weight after it, `own`, and nothing else: his words'
+/// ground stays under every run of them.
+fn run(
+    face: Face,
+    letters: &str,
+    own: (Color, bool),
+    inks: &Inks,
+    out: &mut impl Write,
+) -> io::Result<()> {
+    let (own, heavy) = own;
+    let ink = match face.ink {
+        Ink::Plain => own,
+        Ink::Strong => inks.strong,
+        Ink::Muted => inks.muted,
+        Ink::Rule => inks.rule,
+        Ink::Code => inks.code,
+    };
+    let worn = [
+        (
+            face.bold && !heavy,
+            Attribute::Bold,
+            Attribute::NormalIntensity,
+        ),
+        (face.slanted, Attribute::Italic, Attribute::NoItalic),
+        (face.under, Attribute::Underlined, Attribute::NoUnderline),
+    ];
+    for (_, on, _) in worn.iter().filter(|(wears, ..)| *wears) {
+        queue!(out, SetAttribute(*on))?;
+    }
+    if ink != own {
+        queue!(out, SetForegroundColor(ink))?;
+    }
+    queue!(out, Print(letters))?;
+    if ink != own {
+        queue!(out, SetForegroundColor(own))?;
+    }
+    for (_, _, off) in worn.iter().filter(|(wears, ..)| *wears) {
+        queue!(out, SetAttribute(*off))?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -205,6 +283,9 @@ mod tests {
         sunken: Color::AnsiValue(8),
         muted: Color::AnsiValue(7),
         alert: Color::AnsiValue(1),
+        strong: Color::AnsiValue(15),
+        rule: Color::AnsiValue(2),
+        code: Color::AnsiValue(10),
     };
 
     /// What a terminal is written of `page` after what `shown` has
@@ -293,7 +374,7 @@ mod tests {
             format!("\u{1b}[48;5;8m Run the whole \u{1b}[K{END}"),
             format!("\u{1b}[48;5;8m gate now \u{1b}[K{END}"),
             "\r\n".to_owned(),
-            format!(" - It passed at{END}"),
+            format!(" \u{1b}[38;5;7m- \u{1b}[39mIt passed at{END}"),
             format!("   the first{END}"),
             format!("   try.{END}"),
             format!("{END} Done.{END}"),
@@ -308,17 +389,44 @@ mod tests {
         let wider = written(&mut shown, &talk, &INKS);
         let whole = format!("{CLEARED}\u{1b}[48;5;8m Run the whole gate now \u{1b}[K{END}");
         assert!(wider.starts_with(&whole), "written anew: {wider:?}");
-        assert!(
-            wider.contains(" - It passed at the first try."),
-            "{wider:?}"
-        );
+        assert!(wider.contains("It passed at the first try."), "{wider:?}");
         // With no width said, as into a pipe, a line stays whole.
         shown.to(None);
         let piped = written(&mut shown, &talk, &INKS);
-        assert!(
-            piped.contains(" - It passed at the first try."),
-            "{piped:?}"
-        );
+        assert!(piped.contains("It passed at the first try."), "{piped:?}");
+    }
+
+    #[test]
+    fn markdown_is_drawn_as_pi_draws_it_and_a_fence_ends_with_its_entry() {
+        let entries = [
+            typed("e1", "Run `make gate` **now**"),
+            replied("e2", "## Gate\n- *It* passed.\n```sh\nmake **gate**"),
+            replied("e3", "**Done.**"),
+        ];
+        let read = written(&mut Shown::default(), &page(&entries), &INKS);
+        let (code, text) = ("\u{1b}[38;5;10m", "\u{1b}[39m");
+        let (bold, light) = ("\u{1b}[1m", "\u{1b}[22m");
+        let rows = [
+            // His ground stays under a run of another ink or weight.
+            format!("\u{1b}[48;5;8m Run {code}make gate{text} {bold}now{light} \u{1b}[K{END}"),
+            "\r\n".to_owned(),
+            format!(" {bold}\u{1b}[38;5;15mGate{text}{light}{END}"),
+            format!(" \u{1b}[38;5;7m- {text}\u{1b}[3mIt\u{1b}[23m passed.{END}"),
+            format!(" \u{1b}[38;5;2m```sh{text}{END}"),
+            // Inside a fence a line is as written, set in two.
+            format!("   make **gate**{END}"),
+            // The fence the turn left open is no fence of the next.
+            format!(" {bold}Done.{light}{END}"),
+        ];
+        assert_eq!(read, rows.concat());
+        // With no ground his words are bold, and stay so after a run.
+        let plain = Inks {
+            sunken: Color::Reset,
+            ..INKS
+        };
+        let read = written(&mut Shown::default(), &page(&entries[..1]), &plain);
+        let row = format!("\u{1b}[49m{bold} Run {code}make gate{text} now \u{1b}[K{END}");
+        assert_eq!(read, row, "no weight taken off his words");
     }
 
     #[test]
