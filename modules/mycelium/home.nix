@@ -86,6 +86,11 @@ let
   cfg = config.jitsusama.mycelium;
   inherit (config.jitsusama.signing) signer;
   package = mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  # What this machine's nodes start as and are judged by: the mycelium
+  # the machine names for them (`nodeFrom`), or the one everything that
+  # asks a node here is built from.
+  nodeFrom = if cfg.nodeFrom == null then mycelium else cfg.nodeFrom;
+  nodePackage = nodeFrom.packages.${pkgs.stdenv.hostPlatform.system}.default;
   # The swarm's teams completed by the names a person types, which only the
   # node knows (completion.zsh).
   completion = pkgs.runCommandLocal "mycelium-zsh-completion" { } ''
@@ -154,9 +159,10 @@ let
   # seconds since 1970 began, which the node reads from the file `made`
   # at the kit's root and says in its machine's record, so work that
   # weighs kits is placed where the newest stands: the later of the
-  # mycelium the node is built from and what the machine says of its
-  # own (`kitSourcesMade`). Never a build's clock, and not core's own
-  # commit: that moves at every pin of core, whatever the commit
+  # mycelium the kit's command is built from, core's and never the one
+  # a machine names for its nodes (`nodeFrom`), and what the machine
+  # says of its own (`kitSourcesMade`). Never a build's clock, and not
+  # core's own commit: that moves at every pin of core, whatever the commit
   # touched, and written into the kit it would move the kit's path, a
   # word of each node, so a Mac's node would start again at every switch
   # that moved core. A count from before 2020 began is no date, as a
@@ -350,7 +356,7 @@ let
   nodeIn =
     realm: links: vias: providers: apart:
     [
-      (lib.getExe package)
+      (lib.getExe nodePackage)
       "--realm"
       realm
       "node"
@@ -419,20 +425,35 @@ let
   realms = lib.optional serving cfg.realm ++ lib.attrNames cfg.alsoJoins;
   builders = import ./builders.nix;
   # What the home realm's node may do to ease the machine (eases.nix).
-  eases = import ./eases.nix { inherit config lib mycelium; };
+  eases = import ./eases.nix {
+    inherit config lib;
+    mycelium = nodeFrom;
+  };
   # What the home realm's node runs to answer a search of what this
   # machine's sessions wrote (node-readers/recalls.nix).
-  recalls = import ./node-readers/recalls.nix { inherit config lib mycelium; };
+  recalls = import ./node-readers/recalls.nix {
+    inherit config lib;
+    mycelium = nodeFrom;
+  };
   # What the home realm's node runs to say the entries of a session's
   # log on this machine (node-readers/entries.nix).
-  entries = import ./node-readers/entries.nix { inherit config lib mycelium; };
+  entries = import ./node-readers/entries.nix {
+    inherit config lib;
+    mycelium = nodeFrom;
+  };
   # What the home realm's node runs for a secret a session on another
   # machine asks of this one (secret-asks.nix).
   secretAsks = import ./secret-asks.nix { inherit config lib; };
   # Where the machine's nodes read whether the person is at it (here.nix).
-  here = import ./here.nix { inherit config lib mycelium; };
+  here = import ./here.nix {
+    inherit config lib;
+    mycelium = nodeFrom;
+  };
   # The file the home realm's node reads taints from (taints.nix).
-  taints = import ./taints.nix { inherit config lib mycelium; };
+  taints = import ./taints.nix {
+    inherit config lib;
+    mycelium = nodeFrom;
+  };
   # Whom the machine tells each hour what paid machines carried (tells.nix).
   tells = import ./tells.nix {
     inherit
@@ -745,6 +766,31 @@ in
         later date moves each kit's path, one of its node's words: on
         Linux it takes hold at the node's next start, and on a Mac the
         switch starts the node again.
+      '';
+    };
+    nodeFrom = lib.mkOption {
+      type = lib.types.nullOr lib.types.raw;
+      default = null;
+      example = lib.literalExpression "inputs.mycelium-for-nodes";
+      description = ''
+        The mycelium this machine's nodes start as, a source with its
+        builds as a flake's input is, or null for the one core builds
+        everything else here from. Where it is set, a node's own build
+        and what the switch reads of a node's source come from it: the
+        guards a node carries by, the mark of the person's being here,
+        its taints' file and its two readers, each told only where that
+        source names its flag. Every other word a node is told is the
+        one core's module writes, held to core's own lock alone, so a
+        build from before such a word ends as it starts: name a build
+        that knows them. The command, each program that asks a node,
+        the kit with its date and the end of a link stay core's. So a
+        machine can hold its nodes at a build it has named while what
+        asks them moves with core. A node named at any commit but
+        core's lock is told no reader by default, as pi's module would
+        tell it one: the machine says `recallsWith` and `entriesWith`
+        itself. A Linux node takes it at its next start, since no
+        switch restarts it, and one a take pointed at a build starts as
+        that build whichever this is.
       '';
     };
     takeKey = lib.mkOption {
