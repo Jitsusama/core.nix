@@ -6232,7 +6232,10 @@ struct HeldBack {
     /// peer they are for lives there, until one does or a Have asks for
     /// them, each with what this link judges it again by ([`HeldBy`]).
     /// A message from there answering one has it judged again at once.
-    held: HashMap<String, HeldBy>,
+    /// Kept in the order of their ids, so those let go together go
+    /// least id first, the same each run, and not as a hash map
+    /// happens to hold them.
+    held: BTreeMap<String, HeldBy>,
     /// What the aims kept in `held` count for ([`usable::Aim::weight`]),
     /// never over [`MOST_KEPT_OF_HELD`].
     kept: usize,
@@ -6414,10 +6417,6 @@ impl HeldBack {
         }
         self.released
             .retain(|id| store::folders::sent_since(id, since));
-        // A burst let go leaves no table sized for it behind.
-        if self.held.capacity() > 4 * self.held.len().max(64) {
-            self.held.shrink_to_fit();
-        }
     }
 
     /// Holds back again, to be judged, what was set aside past the
@@ -17100,8 +17099,9 @@ struct LeftToTheirs {
     many: usize,
     /// The first left, by its id, and the name it was said under:
     /// the least id among them, the oldest by its stamp, whatever
-    /// order they were left in, since lines held back until an end
-    /// says what it declares are sent in no order a link keeps.
+    /// order they were left in, since a sending takes its lines from
+    /// the store's own listing and from what the link held back, each
+    /// in an order of its own.
     first: Option<(String, String)>,
 }
 
@@ -61952,7 +61952,7 @@ mod tests {
     // session, on a room under load, where both lines were left
     // and counted and the log named the other of them. The line named was the first a sending came
     // to; and lines held back until an end says what it declares
-    // are sent in the order a map of them gives, which is its
+    // were then sent in the order a map of them gave, which was its
     // hasher's. So the one named is the least by id, the oldest by
     // its stamp, whatever order they were left in.
     #[test]
