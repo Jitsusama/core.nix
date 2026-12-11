@@ -610,6 +610,8 @@ impl<Out: Write> Window<Out> {
             Ok(None) if self.opening.is_none() => Ok(self.gone.take().map(|(went, _)| went)),
             ended => ended,
         };
+        // Which cell the window is on is said looked at or not.
+        self.shows.runs_on(&self.cell.address);
         // The cell shown is said for as long as he looks at a window
         // still open on one, and whichever cell that has come to be.
         // A record over it is what he looks at, and its cell isn't.
@@ -7076,6 +7078,67 @@ mod tests {
     }
 
     #[test]
+    fn the_buffers_a_window_takes_up_say_at_his_first_look_which_come_back_and_which_ended() {
+        let script = "echo ready; sleep 30";
+        let (opens, state) = keeping("buffers-after-a-boot", script, Came::Named);
+        let kept = state.last("home").beside("buffers").expect("a file");
+        let mut opened = window_on(opens, (80, 15));
+        opened.until("ready");
+        opened.window.clock = || NOW;
+        assert_eq!(opened.states(), 0, "asked with every buffer's cell held");
+        // What the window before kept, read just after a boot: the
+        // node holds the gate's cell alone. A test's window is handed
+        // what it asks the node by only once it is open, so the
+        // buffers are taken up again here, as its opening takes them.
+        let was = |address: &str, name: &str, session: &str| {
+            format!(
+                "{address}\tname={name}\tquest=\tsession={session}\tseen={}\n",
+                NOW - 3600
+            )
+        };
+        let before = [
+            was("NEARBY", "lanes Are Woven", "s1"),
+            was("ROOMS1", "Rooms Link", "s2"),
+            was("SPENT1", "spent Rooms Close", "s3"),
+        ];
+        std::fs::write(&kept, before.concat()).expect("it's written");
+        opened.window.takes_up_buffers();
+        assert_eq!(
+            opened.states(),
+            1,
+            "the node wasn't asked how their sessions stand as they were taken up"
+        );
+        // Its answer comes before any key of his can: two it brings
+        // back, one not begun yet and one asked for, and one that
+        // ended by itself.
+        let stand = json!([
+            {"key": "session:s1", "kind": "session", "state": "ended", "machine": "kestrel",
+                "at": "2026-12-08T11:40:00.000Z",
+                "returning": {"state": "waits", "was": "h1", "why": "it waits its turn"}},
+            {"key": "session:s2", "kind": "session", "state": "ended", "machine": "kestrel",
+                "at": "2026-12-08T11:40:00.000Z", "returning": {"state": "asked", "was": "h2"}},
+            {"key": "session:s3", "kind": "session", "state": "ended", "machine": "kestrel",
+                "at": "2026-12-08T11:48:00.000Z"},
+        ]);
+        let heard = Told::Reach(Answered::States(stand.as_array().cloned()));
+        opened.window.hear(heard).expect("it hears");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        runs(&mut opened, "ls");
+        assert!(lists(&opened, "Buffers", "4 of 4"), "{:?}", opened.rows());
+        for (address, says) in [
+            ("NEARBY", "waits to start"),
+            ("ROOMS1", "starting again"),
+            ("SPENT1", "ended 12 min"),
+        ] {
+            let row = row_of(&opened, address);
+            assert!(row.contains(&format!("{says}  {address}")), "{row:?}");
+        }
+        // And his look asks nothing more, the answer under a minute
+        // old: no row waits on one to say what it is.
+        assert_eq!(opened.states(), 0, "asked again at his first look");
+    }
+
+    #[test]
     fn a_buffer_the_node_holds_no_cell_for_is_listed_gone_opens_nothing_and_goes_by_dd() {
         let script = "echo ready; sleep 30";
         let (opens, state) = keeping("buffers-gone", script, Came::Named);
@@ -8215,6 +8278,14 @@ mod tests {
         Some(cell.to_owned())
     }
 
+    /// The line the file of this portal's own holds, which says it
+    /// runs, in which terminal and on which cell; none where there's
+    /// no such file.
+    fn runs_on(state: &State) -> Option<String> {
+        let named = std::process::id().to_string();
+        std::fs::read_to_string(state.0.join("portal/open").join(named)).ok()
+    }
+
     #[test]
     fn the_cell_shown_is_said_from_the_window_s_opening_and_only_while_he_looks_at_it() {
         let (opens, state) = showing("shows-looked", "echo ready; sleep 30", Came::Named);
@@ -8222,6 +8293,7 @@ mod tests {
         // Before anything is heard: the shell may ask as it opens.
         assert_eq!(shown_under(&state, "kitty-4242").as_deref(), Some("GATE01"));
         assert_eq!(shown_under(&state, "GATE01").as_deref(), Some("GATE01"));
+        assert_eq!(runs_on(&state).as_deref(), Some("4242 GATE01\n"));
         opened.until("ready");
         let lost = Told::Terminal(Event::FocusLost, Instant::now());
         opened.window.hear(lost).expect("it hears");
@@ -8235,6 +8307,8 @@ mod tests {
             None,
             "said while unlooked at"
         );
+        // That the portal runs, and on the gate, is said all the same.
+        assert_eq!(runs_on(&state).as_deref(), Some("4242 GATE01\n"));
         // What the cell says meanwhile doesn't say he is back.
         opened.window.joined.write(b"echo more\n".to_vec());
         opened
@@ -8259,6 +8333,10 @@ mod tests {
         opened.until("ready");
         assert_eq!(shown_under(&state, "kitty-4242").as_deref(), Some("GATE01"));
         assert_eq!(shown_under(&state, "GATE01"), None, "a cell he didn't name");
+        // The cell the window comes to be on while the focus is away
+        // is the one it runs on, and none he is said to look at.
+        let lost = Told::Terminal(Event::FocusLost, Instant::now());
+        opened.window.hear(lost).expect("it hears");
         // Typed once he could have read the list.
         typed_at(
             &mut opened,
@@ -8270,8 +8348,15 @@ mod tests {
             opened.window.cell.address, "MIRROR",
             "the finder opened none"
         );
+        assert_eq!(runs_on(&state).as_deref(), Some("4242 MIRROR\n"));
+        assert_eq!(shown_under(&state, "kitty-4242"), None, "said unlooked at");
+        let gained = Told::Terminal(Event::FocusGained, Instant::now());
+        opened.window.hear(gained).expect("it hears");
         assert_eq!(shown_under(&state, "kitty-4242").as_deref(), Some("MIRROR"));
         assert_eq!(shown_under(&state, "MIRROR"), None, "nor is this one named");
+        // Nothing is said once it ends.
+        drop(opened);
+        assert_eq!(runs_on(&state), None, "a window gone is said to run");
     }
 
     #[test]

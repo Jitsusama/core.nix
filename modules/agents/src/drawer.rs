@@ -623,7 +623,7 @@ fn asked(presence: Option<&Value>) -> String {
     lines.dedup_by(|next, last| next.is_empty() && last.is_empty());
     let whole = lines.join("\n");
     let whole = whole.trim_matches('\n');
-    let line = wants["said"].as_str().unwrap_or("");
+    let line = wants::line(wants);
     if terminal_kit::layout::spaced(whole) == terminal_kit::layout::spaced(line) {
         return String::new();
     }
@@ -720,7 +720,12 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
     // turned text round bent the rest of the line (a council,
     // 2026-12-11).
     let needs: Vec<String> = needs.iter().map(|need| one_line(need)).collect();
-    let wants = needed(&one_line(said("/wants/said")), &needs, words);
+    // Its want's line as every reader here is served it, a payload
+    // written as one left out (`wants::line`).
+    let want = presence
+        .and_then(|presence| presence.get("wants"))
+        .map_or("", wants::line);
+    let wants = needed(&one_line(want), &needs, words);
     let now = line(presence, "now");
     // Its step is folded where what it says it does, or what it needs
     // Joel for, took its place: it is what was measured, and was said
@@ -1237,6 +1242,22 @@ mod tests {
         assert!(
             facts.starts_with("Needs You For=a secret for gh; "),
             "the drawer no longer says the secret it waits for: {facts}"
+        );
+    }
+
+    /// A want's line that is a payload is said nowhere in its drawer:
+    /// the harness takes any words as any kind's line, so a secret's
+    /// ask another writer raises under a kind spelt another way comes
+    /// as its line (`wants::line`).
+    #[test]
+    fn a_line_that_is_a_payload_is_said_nowhere_in_its_drawer() {
+        let payload = r#"{"kind":"secret-ask","item":"op://v/i/f","argv":["gh"]}"#;
+        let mut presence = busy();
+        presence["wants"] = json!({"kind": "secret_ask", "said": payload});
+        let drawn = alone(&presence).to_string();
+        assert!(
+            !drawn.contains("op://") && !drawn.contains("argv"),
+            "a payload written as a want's line is in its drawer: {drawn}"
         );
     }
 

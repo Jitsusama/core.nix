@@ -263,6 +263,8 @@ fn open(
     let realm = node.realm.as_deref().filter(|_| socket.is_none());
     let last = Last::of(state.as_deref(), realm);
     let seen = Seen::of(state.as_deref(), realm);
+    // From here to its end the portal says it runs, a wait included.
+    let shows = portal::shows::Shows::of(|name| std::env::var(name).ok());
     let watched = || {
         let watch = tell.clone();
         // A window that has closed hears nothing more.
@@ -313,7 +315,7 @@ fn open(
         tells: keys::tells_shift_escape(context.environment.var("TERM")),
         waits,
         last,
-        shows: portal::shows::Shows::of(|name| std::env::var(name).ok()),
+        shows,
         seen,
         logs: asked.logs,
     };

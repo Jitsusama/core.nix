@@ -2,7 +2,10 @@
 # folder's checks.nix gathers with every other place's; its opening comment says
 # why each place keeps its own.
 {
+  account,
   copied,
+  graphical,
+  holds,
   launcherOnNiri,
   lib,
   noFonts,
@@ -71,6 +74,34 @@
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml copies-hidden.qml
       touch $out
     '';
+
+  # The copies kept go as the session ends, where his account's runtime
+  # directory stays, since it lingers: a unit of its own removes them once
+  # the clipboard's has stopped, and no restart of that one or switch stops
+  # it. The desktop's VM test ends a session and reads the directory gone;
+  # this holds the shape that makes the order, on both units: each stops
+  # with the session, the removal after the clipboard's.
+  the-copies-go-with-the-session =
+    let
+      units = (account graphical).systemd.user.services;
+      unit = units.copies-go-with-the-session;
+      stops = toString (unit.Service.ExecStop or "");
+      keeps = toString units.clipboard-history.Service.ExecStart;
+    in
+    holds "the-copies-go-with-the-session"
+      "the copies kept outlive their session, or a restart or a switch takes them."
+      (
+        lib.elem "graphical-session.target" (unit.Unit.PartOf or [ ])
+        && lib.elem "graphical-session.target" (units.clipboard-history.Unit.PartOf or [ ])
+        && lib.elem "graphical-session.target" (unit.Install.WantedBy or [ ])
+        && lib.elem "clipboard-history.service" (unit.Unit.Before or [ ])
+        && (unit.Unit.X-SwitchMethod or null) == "keep-old"
+        && (unit.Service.Type or null) == "oneshot"
+        && (unit.Service.RemainAfterExit or false)
+        && lib.hasSuffix "/bin/rm -rf %t/clipboard-history" stops
+        && lib.hasInfix " --files %t/clipboard-history" keeps
+        && !(units.clipboard-history.Service ? ExecStopPost)
+      );
 
   # clippy finds nothing in the clipboard's history, its tests included.
   clipboard-history-passes-clippy = passesClippy "clipboard-history-passes-clippy" (

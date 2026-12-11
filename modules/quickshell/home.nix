@@ -2599,8 +2599,9 @@ in
     # collection is on it keeps the copies for the launcher too, each a
     # file in the runtime directory, which is memory and his account's
     # alone, so a restart of it, as any change of the launcher's words
-    # brings, takes up the copies it kept, and a session after this one
-    # clears them as it starts (clipboard/src/files.rs). Off, it keeps
+    # brings, takes up the copies it kept. They go as the session ends
+    # (copies-go-with-the-session, below), and a session after this one
+    # clears any still there as it starts (clipboard/src/files.rs). Off, it keeps
     # none, and is named the directory all the same, so the copies it
     # kept while the collection was on are removed rather than left
     # where nothing can forget them. While Emoji is on it serves Emoji's
@@ -2626,6 +2627,32 @@ in
         );
         Restart = "on-failure";
         RestartSec = 1;
+      };
+      Install.WantedBy = [ "graphical-session.target" ];
+    };
+
+    # A session ended is shown no copies, so they go with it. The runtime
+    # directory doesn't: his account lingers, so its manager and that
+    # directory outlive a logout, and the copies stood there, for anything
+    # of his still running to read, until the next session began or the
+    # machine went down (a council, 2026-12-11). The clipboard's own unit
+    # can't remove them as it stops, since it stops at every restart too,
+    # where they are to be taken up. So this starts before it and stops
+    # after it, once it has written its last, and stops only with the
+    # session. A switch that changes it leaves it be, since stopping it
+    # would take his copies from under him; one that removes it stops it,
+    # and the copies kept go once.
+    systemd.user.services.copies-go-with-the-session = {
+      Unit = {
+        Description = "Removes the copies kept once the session has ended";
+        PartOf = [ "graphical-session.target" ];
+        Before = [ "clipboard-history.service" ];
+        X-SwitchMethod = "keep-old";
+      };
+      Service = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStop = "${lib.getExe' pkgs.coreutils "rm"} -rf %t/clipboard-history";
       };
       Install.WantedBy = [ "graphical-session.target" ];
     };

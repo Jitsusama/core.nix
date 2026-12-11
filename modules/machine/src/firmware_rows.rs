@@ -471,13 +471,25 @@ impl Say<'_> {
     }
 
     /// Whether a device's own update is in hand as these rows know it:
-    /// it waits for the restart, its install is going, or its install
-    /// ended well and fwupd's history hasn't said it waits yet.
+    /// it waits for the restart, its install is going, it goes on past
+    /// the daemon's wait (`goes_on`), or its install ended well and
+    /// fwupd's history hasn't said it waits yet.
     fn in_hand(&self, device: &Device) -> bool {
         let key = format!("install:{}", device.id);
         device.waits.is_some()
             || self.acting.going.as_ref() == Some(&key)
+            || self.goes_on(device, &key)
             || self.acting.ended.get(&key) == Some(&Ended::Done)
+    }
+
+    /// Whether an install the daemon stopped waiting for is going in
+    /// still: stopping fwupdmgr stops only the waiting (`acts::install`),
+    /// so while fwupd names an update in progress on the device, that is
+    /// the one it was asked for, which read as another's beside an
+    /// Install that asked again (a council, 2026-12-11).
+    fn goes_on(&self, device: &Device, key: &str) -> bool {
+        matches!(self.acting.ended.get(key), Some(Ended::Stopped(_)))
+            && holds(device.record, "problems", "update-in-progress")
     }
 
     /// Each thing that blocks a device, in fwupd's own words, but its own
@@ -663,10 +675,12 @@ impl Say<'_> {
     }
 
     /// Install, as it stands: ready, holding the step that asks once,
-    /// saying it can't be undone; installing, asking nothing more; or done
-    /// with, once it waits for the restart or has gone in. One fwupd won't
-    /// put in now says why in fwupd's words, and one that didn't install
-    /// says so and can be tried again (VKCF3Z, 2026-10-30 and 2026-11-08).
+    /// saying it can't be undone; installing, asking nothing more, as it
+    /// is still where the daemon stopped waiting and fwupd goes on; or
+    /// done with, once it waits for the restart or has gone in. One fwupd
+    /// won't put in now says why in fwupd's words, and one that didn't
+    /// install says so and can be tried again (VKCF3Z, 2026-10-30 and
+    /// 2026-11-08).
     fn install(&self, device: &Device, key: &str) -> Made {
         const VERB: &str = "verb:firmware:install";
         let version = device.offered.unwrap_or(device.version);
@@ -680,7 +694,7 @@ impl Say<'_> {
             gone: true,
             ..self.act(id.clone(), VERB, name.clone(), note)
         };
-        let note = if self.acting.going.as_deref() == Some(key) {
+        let note = if self.acting.going.as_deref() == Some(key) || self.goes_on(device, key) {
             let asked = self.words.sure(VERB, &fill);
             return self.going(&id, VERB, name, asked, "installing");
         } else if device.waits.is_some() {
@@ -1172,7 +1186,8 @@ mod tests {
     }
 
     /// The BIOS as fwupd says one it hides: no longer updatable, with
-    /// what it names as holding it back and its own words for why.
+    /// what it names as holding it back, in the order of fwupd's bits as
+    /// the daemon lists them, and its own words for why.
     fn hidden(problems: &[&str], error: &str) -> Value {
         let mut record = bios();
         record["flags"] = json!(["internal", "needs-reboot", "updatable-hidden"]);
@@ -1607,7 +1622,7 @@ mod tests {
             let mut record = bios();
             record["update"] = Value::Null;
             record["flags"] = json!(["internal", "needs-reboot", "updatable-hidden"]);
-            record["problems"] = json!(["update-in-progress", "require-ac-power"]);
+            record["problems"] = json!(["require-ac-power", "update-in-progress"]);
             record["last_update"] = json!({ "state": state, "version": "1.13.0" });
             read_of(&[record, dock(1)])
         };
@@ -1631,20 +1646,25 @@ mod tests {
             "what its install says while it waits"
         );
         // Its own update, pending or in progress, blocks nothing while it
-        // waits; anything else fwupd lists of it is still said.
+        // waits; anything else fwupd lists of it is still said, as is one
+        // pending that fwupd names with none waiting, should it name one
+        // of an update that failed or was flashed.
+        let named = Some(json!("an update waiting to go in"));
         for (ready, how, by) in [
-            (&waits, "staged", Some(json!("no charger"))),
-            (&pending, "pending", None),
+            (&waits, "staged, waiting", Some(json!("no charger"))),
+            (&pending, "pending, waiting", None),
+            (&waiting("failed", "1.12.0"), "that failed", named.clone()),
+            (&waiting("pending", "1.13.0"), "flashed", named),
         ] {
             let said = blocked(ready, "row:firmware:b10");
-            assert_eq!(said, by, "what blocks one {how}, waiting for the restart");
+            assert_eq!(said, by, "what blocks one {how}");
         }
         let failed = staged("failed");
         assert_eq!(
             (side(&failed), blocked(&failed, "row:firmware:b10")),
             (
                 json!([{ "said": "1.12.0" }]),
-                Some(json!("another update going \u{b7} no charger"))
+                Some(json!("no charger \u{b7} another update going"))
             ),
             "one hidden with nothing waiting is listed by what fwupd names, each of them said"
         );
@@ -1761,6 +1781,22 @@ mod tests {
             )),
             "one whose update waits for the restart stays listed with nothing named"
         );
+        // As fwupd says that BIOS where its history can't be read: nothing
+        // offered and nothing known to wait, so its drawer alone says it.
+        let mut unread = nothing_offered(hidden(&["require-ac-power", "update-in-progress"], ""));
+        unread["last_update"] = Value::Null;
+        assert_eq!(
+            said(unread),
+            (
+                Some((
+                    json!([{ "said": "1.12.0" }]),
+                    Some(json!("no charger \u{b7} another update going")),
+                    None
+                )),
+                Some(json!("up to date"))
+            ),
+            "one staged with its history unread says so in its drawer alone"
+        );
         let why = json!("device is busy");
         assert_eq!(
             said(hidden(&[], "Device is busy.\n")),
@@ -1802,9 +1838,52 @@ mod tests {
     }
 
     #[test]
+    fn an_update_in_hand_asks_nothing_of_a_device_fwupd_hides() {
+        // Only its own update named, so nothing else holds the Install.
+        let own = hidden(&["update-pending", "update-in-progress"], "");
+        let mut waits = nothing_offered(own.clone());
+        waits["last_update"] = json!({ "state": "needs-reboot", "version": "1.13.0" });
+        let acting = |going: Option<&str>, ended: Option<Ended>| Acting {
+            going: going.map(str::to_owned),
+            ended: ended
+                .into_iter()
+                .map(|how| ("install:b10".to_owned(), how))
+                .collect(),
+        };
+        let going = acting(Some("install:b10"), None);
+        let done = acting(None, Some(Ended::Done));
+        let stopped = acting(None, Some(Ended::Stopped(50)));
+        for (record, acting, note, how) in [
+            (&own, going, "installing", "going"),
+            (&own, done, "installed", "ended well"),
+            (&own, stopped, "installing", "going on"),
+            (&waits, Acting::default(), "restart to finish", "waiting"),
+        ] {
+            let ready = read(std::slice::from_ref(record), &acting, &words());
+            // Its Install and the step inside it, where it holds one.
+            let asks: Vec<&Value> = ready
+                .rows
+                .iter()
+                .filter(|row| {
+                    let key = row["key"].as_str().unwrap_or("");
+                    key.starts_with("row:firmware:b10:install")
+                })
+                .flat_map(|row| row["acts"].as_array().into_iter().flatten())
+                .filter(|act| !act["ask"].is_null())
+                .collect();
+            let said = row(&ready, "row:firmware:b10:install")["note"].clone();
+            assert_eq!(
+                (said, asks),
+                (json!(note), Vec::new()),
+                "the Install of one whose own update is {how} says so and asks nothing"
+            );
+        }
+    }
+
+    #[test]
     fn its_own_update_blocks_a_device_until_that_is_in_hand() {
         let staged = hidden(
-            &["update-pending", "update-in-progress", "require-ac-power"],
+            &["update-pending", "require-ac-power", "update-in-progress"],
             "",
         );
         let said = |going: Option<&str>, ended: Option<(&str, Ended)>| {
@@ -1824,15 +1903,15 @@ mod tests {
         let each = (
             json!("an update waiting to go in"),
             Some(json!(
-                "an update waiting to go in \u{b7} another update going \u{b7} no charger"
+                "an update waiting to go in \u{b7} no charger \u{b7} another update going"
             )),
         );
         let others = (json!("no charger"), Some(json!("no charger")));
         assert_eq!(
             said(None, None),
             each,
-            "with nothing known to wait, as when fwupd's history can't be read, a staged \
-             update is still said: the first on the side, each in the drawer"
+            "with nothing known to wait and an update still offered, a staged update is \
+             still said: the first on the side, each in the drawer"
         );
         assert_eq!(
             said(Some("install:b10"), None),
@@ -1843,6 +1922,11 @@ mod tests {
             said(None, Some(("install:b10", Ended::Done))),
             others,
             "nor once its install ended well, before fwupd's history says it waits"
+        );
+        assert_eq!(
+            said(None, Some(("install:b10", Ended::Stopped(50)))),
+            others,
+            "nor where the daemon stopped waiting for it and fwupd goes on with it"
         );
         assert_eq!(
             said(Some("install:d1"), None),
