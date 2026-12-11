@@ -16,11 +16,13 @@ use crate::state::{self, short};
 use crate::{SYSTEM, gated, git, macs, owners, ready, rules};
 
 mod files;
+mod wider;
 
 /// Say whether the branch's change runs VM tests before merging, and which,
 /// then each of a Mac's comparisons its gate passed without (`macs.rs`).
-pub fn needs(base: &str) -> Result<ExitCode, String> {
-    let answered = answer(base);
+/// Asked what it `touched`, a head no gate passed at says `wider.rs`'s list alone.
+pub fn needs(base: &str, touched: bool) -> Result<ExitCode, String> {
+    let answered = answer(base, touched);
     // A tree with edits holds what no gate at its head saw, so its record
     // speaks only of the commit.
     let clean = git(&["status", "--porcelain"]).is_ok_and(|status| status.is_empty());
@@ -31,7 +33,7 @@ pub fn needs(base: &str) -> Result<ExitCode, String> {
 }
 
 /// Say whether the branch's change runs VM tests before merging, and which.
-fn answer(base: &str) -> Result<ExitCode, String> {
+fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
     let began = state::now();
     let head = git(&["rev-parse", "HEAD"])?;
     let merge_base = git(&["merge-base", "HEAD", base])?;
@@ -58,12 +60,8 @@ fn answer(base: &str) -> Result<ExitCode, String> {
         crate::earlier::pass(&head, &git(&["rev-parse", base]).ok()?)
     });
     let named = kept.as_ref().map(|(said, _)| said.as_str());
-    if nothing_asked(
-        &owning,
-        &rules::first(&areas, &files, named, known.as_deref()),
-        named,
-        lock_moved,
-    ) {
+    let wide = rules::first(&areas, &files, named, known.as_deref());
+    if nothing_asked(&owning, &wide, named, lock_moved) {
         println!("no: nothing here needs its VM tests before merging; the net runs them after");
         let none = the_heads(&git, clean, base, gated::Named::default());
         say_unkept(none.is_some(), base);
@@ -74,6 +72,13 @@ fn answer(base: &str) -> Result<ExitCode, String> {
     // hasn't, so changed-checks is asked which moved; it costs an
     // evaluation, which only a change touching an area or a VM test's
     // files pays, and none whose gate already passed at its head.
+    if wider::owed(kept.is_some(), gated::asked_by_ready()) {
+        let early = (&wide, owning.as_slice(), known.is_some());
+        print!("{}", wider::said(early, base, lock_moved, touched));
+        if touched {
+            return Ok(ExitCode::SUCCESS);
+        }
+    }
     let (said, asked) = gated::moved(kept, gated::asked_by_ready(), || moved_from(base))?;
     say_asked(asked, &head);
     if said.is_none() {
