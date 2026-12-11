@@ -1,5 +1,6 @@
 //! What of the stops kept here the carrier gives: each that is live,
-//! and each noted as given whose record is kept here no longer.
+//! Joel's own on everything among them (`every.rs`), and each noted as
+//! given whose record is kept here no longer.
 
 use std::fs;
 use std::path::Path;
@@ -8,14 +9,8 @@ use serde_json::Value;
 
 use super::CARRIED;
 
-/// The ids Joel's stop on everything goes by (src/pause/mod.rs), which
-/// reaches the other machines itself, or says that it asked none where
-/// it couldn't note them (src/pause/beyond.rs) or what it pauses here
-/// (`stood`, src/pause/mod.rs): nothing here asks them.
-const STOP_ALL: &str = "stop-all-";
-
 /// Each live stop kept in `stops`, by its file name, beside its record:
-/// none in shadow, none of Joel's stops on everything, none carried in
+/// none in shadow, none carried in
 /// from another machine, none under a name no reader keeps one under, and
 /// none that can't be read, as wherever stops are acted on. Each is without
 /// the mark of Joel's press where it stood, which is weighed here alone.
@@ -29,11 +24,7 @@ pub(super) fn live(stops: &Path) -> Vec<(String, Value)> {
             record.as_object_mut()?.remove("pressed");
             Some((name, record))
         })
-        .filter(|(name, record)| {
-            record["shadow"] == false
-                && record.get("carried_from").is_none()
-                && !name.starts_with(STOP_ALL)
-        })
+        .filter(|(_, record)| record["shadow"] == false && record.get("carried_from").is_none())
         .collect();
     found.sort_by(|a, b| a.0.cmp(&b.0));
     found
