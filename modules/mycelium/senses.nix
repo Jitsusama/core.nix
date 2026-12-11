@@ -39,8 +39,9 @@ let
         machine this one made is judged by that machine's own lists
         before it asks here, and from the lock at mycelium's 71f90dc9
         this node then tells it a unit that any of the three lists
-        names, unless its machine says it strictly fenced or says no
-        fence, which is judged as a strictly fenced cell is.
+        names, unless its machine says the cell runs strictly fenced,
+        or says nothing of its fence: then it is told only what the
+        table opens to a strictly fenced cell.
         A unit that neither this list nor the others under `senses` name
         is shut, and so is every unit while none is named. The node reads
         them as it starts, and no switch restarts a Linux node, so a

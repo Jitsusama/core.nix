@@ -15229,8 +15229,11 @@ onLinux {
         # cell the ask says runs in an agent's fence or in none is
         # told wherever this node's table names it in any list
         # (`Open::names`), where it was judged at that fence; one
-        # asked for a cell said strictly fenced, or with no fence
-        # said, is judged at the strictest still. The file's header
+        # asked for a cell the ask says runs strictly fenced, or
+        # of whose fence the ask says nothing, is told only what
+        # the table opens to a strictly fenced cell, as before. A
+        # cell the ask says runs in no fence is of the first kind,
+        # told what any list names. The file's header
         # says why: a fence on a room reaches what the room lends
         # it, so the room's own table judges before it asks, and its
         # word of the fence is taken as it comes. Which end hands a
