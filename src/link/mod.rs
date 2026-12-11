@@ -62191,6 +62191,98 @@ mod tests {
         }
     }
 
+    /// A skiff among rooms that holds three sessions of other
+    /// machines and three lines said within the minute, each kept
+    /// with no word of a link it was heard over. Two sessions of
+    /// gull's answer to EBB3D1: `lane-e1`, whose own word says it
+    /// ended, and `lane-e2`, which stands. One of heron's, `lane-7`,
+    /// answers to HER0N7 and stands, and skiff is marked as having
+    /// had heron out of reach for twenty minutes. The lines are
+    /// said as skiff's own session, under EBB3D1 and under HER0N7.
+    fn skiff_holding_one_ended_beside_one_standing() -> (Memory, [String; 3]) {
+        let skiff = skiff_among_rooms();
+        let ended = json!({"session": "lane-e1", "addresses": ["EBB3D1"],
+                           "ended": "2026-12-11T04:00:00Z"});
+        let stands = json!({"session": "lane-e2", "addresses": ["EBB3D1"]});
+        let far = json!({"session": "lane-7", "addresses": ["HER0N7"]});
+        let held = [
+            ("lane-e1", "gull", ended),
+            ("lane-e2", "gull", stands),
+            ("lane-7", "heron", far),
+        ];
+        for (session, machine, body) in held {
+            skiff
+                .put_presence(session, machine, &body)
+                .expect("a memory store puts");
+        }
+        store::out_of_reach(&skiff, "heron", now() - 20 * 60_000, None, i64::MAX);
+        let from = ["TIDE01", "EBB3D1", "HER0N7"];
+        let said = std::array::from_fn(|n| {
+            let (id, body) = SkiffsLines::line(n, from[n]);
+            skiff.send_here(&id, body);
+            id
+        });
+        (skiff, said)
+    }
+
+    // Two rows on the narrowed rule (U30BT9's ad931808; council
+    // 000010: F2, F7), each a way it could come to differ from the
+    // end that refuses with every case before this one passing.
+    // An address is held while one session of another machine that
+    // answers to it stands, though another that answered to it has
+    // said its end: the end the line goes to refuses it for the
+    // one that stands. And a name is held however long this
+    // machine has seen its holder's machine out of reach, which is
+    // this end's reading of its own links and no word of the far
+    // end's ([`holds_by_its_word`]): the line is left though no
+    // worker's word here would be refused for the name.
+    #[tokio::test(start_paused = true)]
+    async fn a_catch_up_leaves_a_line_one_standing_session_elsewhere_still_holds() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        for far in [SIBLING, HOME] {
+            let before = crate::lines::said().len();
+            let (skiff, said) = skiff_holding_one_ended_beside_one_standing();
+            let kept = dir.path().join(far.machine);
+            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&kept, true), far).await;
+            let until = (1, far.machine, &[1, 2][..]);
+            let went = went_until_left(&skiff, &mut lines, &said, until).await;
+            assert_eq!(
+                went,
+                [0],
+                "{}: its own goes, once, and neither the line under an address a \
+                 session of gull's still holds nor the one under heron's",
+                far.machine
+            );
+            let herons = skiff
+                .presences()
+                .into_iter()
+                .find(|one| one.session == "lane-7");
+            let herons = herons.expect("heron's session is held through the link");
+            assert!(
+                long_gone(&herons, now()) && !holds_name(&herons, "HER0N7", now()),
+                "{}: heron isn't read as long out of reach, so nothing here says the \
+                 rule leaves that unweighed",
+                far.machine
+            );
+            let told = format!(
+                "skiff said {} none of 2 lines kept here with no word of a link they were \
+                 heard over: only sessions of other machines answer to the names they were \
+                 said under, as the presences held here say, so each is its sender's \
+                 machine's to say; the first is {} as EBB3D1",
+                far.machine, said[1]
+            );
+            assert_eq!(
+                said_past(
+                    before,
+                    "kept here with no word of a link they were heard over"
+                ),
+                [told],
+                "{}: the log counts the two left, and names the older",
+                far.machine
+            );
+        }
+    }
+
     /// How many times `heard` carries the message `id`.
     fn times(heard: &[Frame], id: &str) -> usize {
         heard.iter().filter(|frame| message_of(frame, id)).count()
