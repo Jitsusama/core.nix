@@ -61,10 +61,10 @@ folder for each thing asked.
 - `starting.rs`: the starting of a session another machine asks.
   Which starts an end answers and how each is let, the arrival of a
   carried session and the mark it is let on, a gate's start, and the
-  handing of a start to this machine's node. Whether the other end
-  made this machine, which the asks beside this one read too, and
-  the writing of the answer to whatever was asked of this machine,
-  are here as well.
+  handing of a start to this machine's node. Whether this end
+  vouches that the other end made this machine, which other asks
+  read too, here and in the folder above, and the writing of each
+  answer that crosses as a start's does, are here as well.
 - `talks.rs`: the talks one end follows and the other carries on
   with, as the end sees to them. Which talks a link opens telling of,
   the replies kept of one, the talks asked for again once they can

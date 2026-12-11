@@ -1,7 +1,8 @@
 //! A carry of a quest's sessions from one machine to another: what
 //! the two ends tell each other of the carries their nodes ordered,
-//! the asking of one, the arrival of one asked back, and the carrying
-//! of this machine's own sessions as the other end asks.
+//! the asking of one, the arrival of one asked back, the carrying of
+//! this machine's own sessions as the other end asks, and whether a
+//! take-back spent a carry.
 
 use crate::carry::kept;
 use crate::link::asks::asked_back::{AskedBack, names_its_own};
