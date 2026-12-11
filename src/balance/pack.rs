@@ -3800,6 +3800,7 @@ mod tests {
             path: path.to_owned(),
             tools: Vec::new(),
             refused: None,
+            made: None,
         });
         machine
     }

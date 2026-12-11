@@ -744,9 +744,56 @@ pub struct Kit {
     /// to read why still finds none in it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refused: Option<String>,
+    /// When it was made, in seconds since 1970 began, as whoever built
+    /// it laid in the file `made` at its root, and none where it says
+    /// nothing of it. It is what tells a kit of older sources from a
+    /// newer one whenever each was heard, and it is its builder's word:
+    /// what weighs it bounds it. Heard from another node, a word that
+    /// counts no such seconds is none, so a node that says it another
+    /// way costs its machine's record only this.
+    #[serde(
+        default,
+        deserialize_with = "Kit::made_heard",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub made: Option<i64>,
 }
 
 impl Kit {
+    /// The most of the file `made` at a kit's root that is read, a
+    /// count of seconds being far shorter.
+    const MADE_READ: u64 = 64;
+
+    /// When the kit at `root` says it was made: the first line of its
+    /// file `made`, where that is digits alone counting more than no
+    /// seconds, and none otherwise. Only a plain file is opened, since
+    /// a pipe laid there would hold its reader until something wrote.
+    fn made_at(root: &Path) -> Option<i64> {
+        use std::io::Read as _;
+        let file = root.join("made");
+        if !std::fs::metadata(&file).ok()?.is_file() {
+            return None;
+        }
+        let mut said = String::new();
+        std::fs::File::open(file)
+            .ok()?
+            .take(Self::MADE_READ)
+            .read_to_string(&mut said)
+            .ok()?;
+        let line = said.split('\n').next()?;
+        if line.is_empty() || !line.bytes().all(|byte| byte.is_ascii_digit()) {
+            return None;
+        }
+        line.parse().ok().filter(|made| *made > 0)
+    }
+
+    /// When a kit heard says it was made, none where what was said
+    /// counts no seconds more than none.
+    fn made_heard<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<i64>, D::Error> {
+        let said = serde_json::Value::deserialize(said)?;
+        Ok(said.as_i64().filter(|made| *made > 0))
+    }
+
     /// Whether it holds the tool `name`.
     #[must_use]
     pub fn holds(&self, name: &str) -> bool {
@@ -771,6 +818,7 @@ pub fn kit(folder: &Path) -> Option<Kit> {
         .collect();
     tools.sort_unstable();
     Some(Kit {
+        made: Kit::made_at(&path),
         path: path.display().to_string(),
         tools,
         refused: None,
@@ -3172,6 +3220,7 @@ mod tests {
                 path: resolved.display().to_string(),
                 tools: ["gh", "git", "websocat"].map(str::to_owned).to_vec(),
                 refused: None,
+                made: None,
             },
             "its tools, sorted, and no start-up file among them"
         );
@@ -3188,6 +3237,62 @@ mod tests {
             kit(&profile).map(|linked| linked.path),
             Some(resolved.display().to_string()),
             "a kit given through a link names what it is now"
+        );
+    }
+
+    /// What the kit in a folder holding `made`, where it holds one,
+    /// says of when it was made, as its machine's record says it.
+    fn said_made(made: Option<&str>) -> Option<serde_json::Value> {
+        let folder = tempfile::tempdir().expect("a temporary kit");
+        std::fs::create_dir(folder.path().join("bin")).expect("its bin");
+        if let Some(made) = made {
+            std::fs::write(folder.path().join("made"), made).expect("when it was made");
+        }
+        let said = serde_json::to_value(kit(folder.path()).expect("a kit")).expect("said");
+        said.get("made").cloned()
+    }
+
+    // A file there that counts no seconds a kit could have been made
+    // at says nothing, and its kit is one that never said: only a
+    // first line of digits alone, more than none, is a time.
+    #[test]
+    fn a_kit_says_no_time_it_was_made_where_its_root_counts_none() {
+        for laid in [
+            None,
+            Some(""),
+            Some("\n1796774400\n"),
+            Some("soon\n"),
+            Some("-5\n"),
+            Some("0\n"),
+            Some("+1796774400\n"),
+            Some(" 1796774400\n"),
+            Some("1796774400 or so\n"),
+            Some("1796774400\r\n"),
+            Some("17967744001796774400\n"),
+        ] {
+            assert_eq!(said_made(laid), None, "no time is said of {laid:?}");
+        }
+    }
+
+    // Placement took the kit a node first heard latest for the newest,
+    // and one of older sources heard later for newer than it was:
+    // nothing a machine said told the two apart. A kit says when it
+    // was made where whoever built it laid that at its root.
+    #[test]
+    fn a_kit_says_when_it_was_made_as_the_first_line_at_its_root_says() {
+        for laid in ["1796774400", "1796774400\n", "1796774400\nof its sources\n"] {
+            assert_eq!(
+                said_made(Some(laid)),
+                Some(serde_json::json!(1_796_774_400_i64)),
+                "the seconds the first line of {laid:?} counts"
+            );
+        }
+        let said = serde_json::json!({"path": "/nix/store/kit", "tools": [], "made": 7});
+        let heard: Kit = serde_json::from_value(said.clone()).expect("a kit is heard");
+        assert_eq!(
+            serde_json::to_value(heard).expect("said again"),
+            said,
+            "and it is heard as it was said"
         );
     }
 
@@ -3223,6 +3328,7 @@ mod tests {
             path: "/nix/store/kit".to_owned(),
             tools: vec!["gh".to_owned()],
             refused: None,
+            made: None,
         });
         let said = serde_json::to_value(&machine).expect("it says itself");
         assert_eq!(
@@ -3237,6 +3343,7 @@ mod tests {
             path: "/home/kit".to_owned(),
             tools: Vec::new(),
             refused: Some("its bin may be written by others".to_owned()),
+            made: None,
         });
         let said = serde_json::to_value(&machine).expect("it says itself");
         assert_eq!(
