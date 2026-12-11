@@ -273,7 +273,8 @@ fn a_clear_asked_for_while_a_measure_reads_is_measured_once_that_one_ends_whole(
     let again = began(&home);
     assert!(
         again.is_some_and(|again| again > NIGHT),
-        "a clear asked for while a measure read wasn't measured once that one ended          whole on healthy disks: the last began at {again:?}"
+        "a clear asked for while a measure read wasn't measured once that one ended \
+         whole on healthy disks: the last began at {again:?}"
     );
     let first = format!("begins at {}, the first in its hours", stamp(NIGHT));
     heard_first(&heard, &[&first]);
