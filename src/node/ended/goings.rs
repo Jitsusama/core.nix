@@ -261,8 +261,7 @@ mod tests {
         noticed.since[&("tern".to_owned(), id.to_owned())].0
     }
 
-    /// Whether `noticed` keeps tern's going of `id` as passed on
-    /// while hid.
+    /// Whether `noticed` keeps tern's going of `id` as told.
     fn told(noticed: &Noticed, id: &str) -> bool {
         noticed.told.contains(&("tern".to_owned(), id.to_owned()))
     }
@@ -345,22 +344,27 @@ mod tests {
         );
     }
 
-    // Only a going hid is kept as told so: one passed on with no
-    // file going by its id has a telling kept for it as any lane
-    // has, and a file that comes to go by its id later hides it as
-    // any.
+    // Our councils on these cases (000276 and 000279, 10 December
+    // 2026): a case here held that a going marked with no file
+    // going by its id is kept as told by nothing, and that its
+    // clock begins again once a file that came to go by its id
+    // later went. A going told so, and passed on no more under the
+    // file, was then known anew and told a second time, a telling
+    // being kept a day. A going told is kept so whether or not a
+    // file hid it then.
     #[test]
-    fn a_going_passed_on_while_not_hid_is_kept_as_told_by_nothing() {
+    fn a_going_told_before_a_file_hid_it_keeps_its_clock_when_shown_again() {
         let mut noticed = Noticed::default();
         look(&mut noticed, vec![went("0p01")], false, after(0));
+        let first = clock(&noticed, "0p01");
         noticed.told_hid("tern", "0p01");
-        assert!(noticed.told.is_empty(), "{:?}", noticed.told);
+        assert!(told(&noticed, "0p01"), "told, it is kept so");
         look(&mut noticed, vec![went("0p01")], true, after(60));
         look(&mut noticed, vec![went("0p01")], false, after(120));
         assert_eq!(
             clock(&noticed, "0p01"),
-            after(120),
-            "a going hid after it was passed on kept its clock when shown"
+            first,
+            "a going told before a file hid it began a clock again"
         );
     }
 }

@@ -169,6 +169,11 @@ areas sharing one would hide one from a reader:
   out; and that it is said of a silence and of an end from before
   the ask as of a refusal. A lane shut out under a name too long
   to ask of is asked of nobody and told to nobody.
+- `lost_hid_after.rs`: a lane told on no word that it ended,
+  before a presence naming this machine came to go by its id, is
+  asked of and told no more once that presence goes; and a second
+  cell yet to be told of it is told nothing under the presence,
+  and on a fresh answer once it goes.
 - `starts_of.rs`: a room's starts stopped, resumed or listed from
   where the person works. The node there hands the ask to the link
   that reaches the room now, for the person alone; the room's node
