@@ -820,7 +820,10 @@
       "in": "on",
       "name": "Read It",
       "verb": "read",
-      "glyph": "done"
+      "glyph": "done",
+      "said": {
+        "outside": "a look is read only at your own Return in the launcher"
+      }
     },
     {
       "id": "verb:on:look:answer",

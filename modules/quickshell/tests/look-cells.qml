@@ -1087,14 +1087,16 @@ QtObject {
         const site = "http://sites.localhost:8484";
         expect("a page of this machine's own sites opens here as one on the web does, and "
             + "nothing near it: another port or host, an account ahead of it or in it, a "
-            + "backslash, or a pull request said there",
+            + "backslash, a path begun by a second slash, anything ahead of the address, or "
+            + "a pull request said there",
             [led(`${site}/disk/`), led(`${site}/`), led("http://sites.localhost:8485/disk/"),
+                led(`${site}//evil.example/`), led(`steam://run/1?u=${site}/`),
                 led("http://sites.localhost/disk/"), led(`${site}@evil.example/`),
                 led(`${site}/a@b`), led(`${site}/a\\b`), led("http://localhost:8484/disk/"),
                 listed([seat("ROOM01", [said({ kind: "pr", target: `${site}/disk/` })])])
                     .waiting.map(each => each.kind)],
             [[["page", `${site}/disk/`]], [["page", `${site}/`]]].concat(
-                Array.from({ length: 6 }, () => [["terminal", "ROOM01"]]), [["terminal"]]));
+                Array.from({ length: 8 }, () => [["terminal", "ROOM01"]]), [["terminal"]]));
         // What Return does on one that asks nothing and would open only its session's
         // window: it reads it, where one that asks, or names a thing that opens here, or
         // waits no longer, is opened or gone to as before.
@@ -1105,7 +1107,8 @@ QtObject {
         };
         expect("Return is the reading of a look that asks nothing and would open only its "
             + "session's window, a room's file or diff that leads there among them, and of "
-            + "no look that asks, names a page or a copy that opens here, or no longer waits",
+            + "no look that asks, names a page or a copy that opens here, no longer waits, "
+            + "or says it asks nothing while it offers a choice or takes his words",
             [LookStands.readsWhole(firstOf({})), LookStands.readsWhole(firstOf({ kind: "diff" })),
                 LookStands.readsWhole(firstOf({ kind: "file", target: "/room/a.md" })),
                 LookStands.readsWhole(firstOf({ asks: true })),
@@ -1114,19 +1117,24 @@ QtObject {
                 LookStands.readsWhole(firstOf({ kind: "pr", target: "https://e.com/pull/1" })),
                 LookStands.readsWhole(firstOf({ kind: "file", copy: copyOf({}) })),
                 LookStands.readsWhole(Object.assign({}, firstOf({}), { state: "opened" })),
-                LookStands.readsWhole(null)],
-            [true, true, true, false, false, false, false, false, false, false]);
+                LookStands.readsWhole(null),
+                LookStands.readsWhole(firstOf({ choices: [{ value: "yes", label: "Yes" }] })),
+                LookStands.readsWhole(firstOf({ words: true }))],
+            [true, true, true, false, false, false, false, false, false, false, false, false]);
         // A want's look that its session's presence says too: read, both leave.
         const aWant = (title, address) => ({ title: title, want: { address: address } });
+        const newsTwin = listed([seat("2AF2DH", [said({ id: "news", kind: "terminal",
+            target: "s-2AF2DH", choices: [], asks: false, copy: null })])]).reading[0];
         const twinned = (title, address) => LookStands.twins(aWant(title, address),
-            [one, lied, filedSo]).map(each => each.id);
+            [newsTwin, one, lied, filedSo]).map(each => each.id);
         expect("the looks a presence says of the thing its session's want is are found by "
-            + "its session and its title, read on one line, and none for a look that is no "
+            + "its session and its title, read on one line, where his seeing settles them, "
+            + "and none for one of that title that waits on his choice, a look that is no "
             + "want, another session's, another title, or a file of the looks folder",
             [twinned(" World's  branches ", "2AF2DH"), LookStands.twins(one, [one]),
                 twinned("World's branches", "ROOM01"), twinned("Another", "2AF2DH"),
                 LookStands.twins(aWant("World's branches", "2AF2DH"), [filedSo])],
-            [["stood:2AF2DH:5ae5c14b2d1778af"], [], [], [], []]);
+            [["stood:2AF2DH:news"], [], [], [], []]);
         const unread = [said({ id: "" }), said({ id: "a\u202eb" }), said({ title: " " }),
             said({ id: "want:ROOM01:approval@2026-11-08T12:00:00.000Z" }),
             said({ id: "x".repeat(129) }), said({ title: "\u202e\u200b" }),

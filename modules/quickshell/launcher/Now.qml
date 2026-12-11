@@ -1413,10 +1413,20 @@ Provider {
     // (Sessions.goTo), which stays as it was too. One that asks nothing and
     // would open only its session's window opens none: its side was the
     // read (LookStands.js's readsWhole), and it's settled as one opened is,
-    // so it leaves his list at this press.
+    // so it leaves his list at this press. Only his own Return reads: a
+    // walk's Open of one shows nobody anything, so it opens and settles
+    // nothing and is told so, Go To a step in still leading to its session.
     function openLook(one) {
         if (one.kind === "terminal") {
-            if (!LookStands.readsWhole(one) && !goToCell(one))
+            const reads = LookStands.readsWhole(one);
+            if (reads && !Sprouting.fromJoel(provider.launcher ?? null)) {
+                const outside = (Words.of("verb:on:look:read").said ?? {}).outside
+                    || "not read from outside the launcher";
+                provider.launcher?.walkRefused?.(outside);
+                console.info(`Now: look ${Presented.quoted(one.id)} wasn't read: ${outside}`);
+                return false;
+            }
+            if (!reads && !goToCell(one))
                 return false;
         } else if (LookWants.opensCopy(one) || LookStands.opensWhole(one)) {
             // One its session's presence says, naming its whole file here, carries no
@@ -1487,8 +1497,15 @@ Provider {
     // stood in its place the moment its want was lowered. Each is kept out under the row
     // that holds it now, else the one it would stand in. Only at his own Return, as its
     // answer goes: a walk takes nothing off his list.
+    // A want's look heard now under its id that reads otherwise than the row
+    // he pressed is another its session raised over it, which he never saw
+    // and his answer was refused for (answerLook): it stays. Each row keeps
+    // out what it kept before that it holds still, beside the one added.
     function lookLeaves(one) {
         if (!Sprouting.fromJoel(provider.launcher ?? null))
+            return;
+        if (one.want !== undefined && LookWants.saysOf(LookWants.heardAs(wantLooksHeard, one))
+            !== LookWants.saysOf(one))
             return;
         const held = heldIn(bandsWhole(Date.now()), null);
         const listed = looksSplit.waiting.concat(looksSplit.reading);
@@ -1498,8 +1515,11 @@ Provider {
             const holding = Object.keys(held).filter(key => held[key].includes(name));
             const own = `on:waitingOnYou:kind:${Looks.asksNothing(look) ? "read" : "look"}`;
             const before = gone;
-            for (const key of holding.length > 0 ? holding : [own])
-                gone = ForYouGone.heldTaken(gone, key, [name], keysClock());
+            for (const key of holding.length > 0 ? holding : [own]) {
+                const still = ForYouAsks.among(held[key] ?? []);
+                gone = ForYouGone.heldTaken(gone, key, (ForYouGone.heldThen(gone, key) ?? [])
+                    .filter(still).concat([name]), keysClock());
+            }
             // Said once, where it wasn't out already: read and settled both ask this.
             if (JSON.stringify(gone) !== JSON.stringify(before))
                 console.info(`Now: look ${Presented.quoted(look.id)} leaves his list as he `
@@ -2026,6 +2046,11 @@ Provider {
             console.info(`Now: look ${Presented.quoted(id)} reads otherwise than when he `
                 + "answered it, its session having raised another under its id: it's on his "
                 + "list as the look it now is");
+            // One he read left his list by its id (lookLeaves), so the look it now is
+            // is put back, as a link puts back one taken out with its row.
+            for (const kind of ["read", "look"])
+                givenLeaves(ForYouGone.heldBack(givenGone, `on:waitingOnYou:kind:${kind}`,
+                    `look:${id}`));
         }
         lookAnswers = left;
     }
@@ -2408,9 +2433,9 @@ Provider {
 
     // The names of the launcher's own acts on a look, which neither its act
     // nor a choice may pass for (LookForm.js's actOf and poses).
-    readonly property var lookActNames: ["verb:on:look:open", "verb:on:look:answer",
-        "verb:on:look:clear", "verb:on:waiting:go", "verb:on:waiting:explain",
-        "verb:agent:talk"].map(id => Words.name(id))
+    readonly property var lookActNames: ["verb:on:look:open", "verb:on:look:read",
+        "verb:on:look:answer", "verb:on:look:clear", "verb:on:waiting:go",
+        "verb:on:waiting:explain", "verb:agent:talk"].map(id => Words.name(id))
 
     // The choices a look offers while it waits, but for one named as the
     // launcher's own acts are, which a look's writer could word to pass for

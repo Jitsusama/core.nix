@@ -32,8 +32,9 @@ const LETTERS_SHOWN = 480;
 const NOT_HERE = 66;
 // A page of this machine's own sites (modules/local-sites/home.nix's host and port, which
 // serve only on loopback): its address, naming no account and holding no backslash, as a
-// page on the web is held to.
-const SITE = /^http:\/\/sites\.localhost:8484\/[^\s\\@]*$/u;
+// page on the web is held to, and no path that begins with a second slash, which the sites
+// may answer by sending the browser on to a host named as what follows it.
+const SITE = /^http:\/\/sites\.localhost:8484\/(?!\/)[^\s\\@]*$/u;
 
 // Whether `code` is a character no path part or shown word may hold: a control, or one
 // that sets how text runs or hides in it, as the marks that turn its direction do.

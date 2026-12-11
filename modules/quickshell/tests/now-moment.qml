@@ -3976,12 +3976,14 @@ ShellRoot {
         theLauncher.walkTold = [];
         theLauncher.walking = true;
         const readWalked = newsOf("read-3") !== null && now.openLook(newsOf("read-3"));
+        const readRefused = theLauncher.walkTold;
         theLauncher.walking = false;
         theLauncher.walkTold = null;
-        root.same("a walk's Open of one takes nothing off his list, tells its session "
-            + "nothing and goes to no window",
-            [readWalked, readListed(), readSent().length, Sessions.wentTo],
-            [true, ["stood:STOODR:read-2", "stood:STOODR:read-3"], 1, null]);
+        root.same("a walk's Open of one reads nothing: it takes nothing off his list, tells "
+            + "its session nothing, goes to no window, and is told why",
+            [readWalked, readListed(), readSent().length, Sessions.wentTo, readRefused],
+            [false, ["stood:STOODR:read-2", "stood:STOODR:read-3"], 1, null,
+                ["a look is read only at your own Return in the launcher"]]);
         const pageOpened = newsOf("read-2") !== null && now.openLook(newsOf("read-2"));
         root.same("a page of this machine's own sites a room's look points at opens here, "
             + "its session told he saw it, and leaves his list as he opened it",

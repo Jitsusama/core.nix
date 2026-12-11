@@ -303,17 +303,22 @@ function clears(one) {
 // is there. Its side said what happened and why it matters, which is all such a look
 // carries (Joel, 2026-12-11: "it just goes to the pi session, and does nothing, and never
 // goes away"). One that names a page, a pull request or a copy of a file opens that still.
+// One a presence says is taken at more than its word: saying it asks nothing while it
+// offers a choice or takes his words, it is no read, and leads to its session as before.
 function readsWhole(one) {
-    return one?.state === "waiting" && one.asks === false && one.kind === "terminal";
+    return one?.state === "waiting" && one.asks === false && one.kind === "terminal"
+        && (!stood(one) || takesNothing(one, one.offers ?? []));
 }
 
 // The looks of `listed` that are look `one`, a session's want, said by that session's
 // presence too (besideWants): read, they leave his list with it, since its session lowers
-// the want once he saw it and may say the look in its presence long after.
+// the want once he saw it and may say the look in its presence long after. Only those
+// his seeing settles: one of that title that waits on a choice or his words stays.
 function twins(one, listed) {
     if (one?.want === undefined) {
         return [];
     }
     const named = `${one.want.address}\n${told(one.title, NAME_MOST)}`;
-    return listed.filter(other => stood(other) && `${other.address}\n${other.title}` === named);
+    return listed.filter(other => seenSettles(other)
+        && `${other.address}\n${other.title}` === named);
 }
