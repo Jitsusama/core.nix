@@ -24355,6 +24355,38 @@ first seen. A session a person brings back on its own conversation
 later was ended in between, so whatever acts on an end gives it a
 grace of its own. The kind is told as `ended` is.
 
+A record may say besides how the hold its session ended in ended,
+`how`, in one word: `asked`, where that hold was ended as asked;
+`exited`, with `code`, the code its program left; `killed`, with
+`signal`, the signal that ended it; or `unstarted`, where it ended
+before its program started. It is what the holder kept of that hold's
+end, which it keeps a week, and `how_from` says the way the node knew
+the hold. `seat`: it is the session's seat, on a machine whose
+sessions run as another account than its node. `seen`: on any other
+machine, it is the hold the node last saw the session running in as
+its own, the one that ended last where it saw more than one; a node
+started since knows none. `command`: the node knew neither, and it
+is, of the holds begun no later than `since` whose command takes the
+session up, as a turn reads one, the one that ended last; the weakest
+of the three, since a command is what its starter typed and may name
+a session that never ran in it. Where the node knows the hold, no
+other hold's outcome is taken. A record says none of the four where
+no outcome the node keeps is that hold's: the hold lives yet, it
+ended more than a week ago, the node last saw the session only joined
+in a hold not its own, or the session's presence here, or its seat,
+says it is a conversation a host runs, which ends in no hold of its
+own. `how` may arrive once after the end was first told: an end noted
+with none, as by a node from before the word or one that knew no hold
+of its session then, is given it at a later look, within a week of
+`since`, and the kind is told then; what an end once says of how is
+never changed after, and its `since` and `at` stand as they were. A
+session seen ended anew, with a new `since`, is another end, asked of
+anew. A reader that knows none of the four reads the record as before
+them. A node taken back to a build from before them keeps each end
+and writes its line without them, and one taken forward again gives
+them anew to each end noted within the week. An end kept as having
+left says none.
+
 How one session stands is asked by its id: `{"Stands": [session]}`,
 256 ids at most, answered `{"Stands": {session: stands}}`, each id
 once, where `stands` says how it `is`, exactly one of five. `{"is":
