@@ -962,7 +962,9 @@ impl Sensing {
     /// there, and nothing of any other unit. A unit a cell senses that
     /// it didn't at the last gathering is let go of first, so it is
     /// asked of that machine again, as often as cells here come to
-    /// sense it.
+    /// sense it. Anew is the gathering's word, not the cell's ask: a
+    /// sense said all along is new where the last gathering took it
+    /// from no cell, as where it found none sensing or no unit open.
     fn refused_by_maker(&self, cells: &mut BTreeMap<String, Cell>) {
         let sensed: BTreeSet<(String, String)> = cells
             .iter()
@@ -1554,8 +1556,11 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// stops, saying so. The look is made once for them all, and only
     /// where a cell says a sense and a unit is open; what it shows is
     /// raised into the fences seen before they are read, so a fence
-    /// shown now still counts at the next gathering. It reads files
-    /// and processes, so it runs off the node's thread.
+    /// shown now still counts at the next gathering. Whatever it
+    /// judges, what its cells sense is kept as the last gathering's
+    /// ([`Sensing::refused_by_maker`]), so a cell that comes back
+    /// after one where it sensed nothing is a cell sensing anew. It
+    /// reads files and processes, so it runs off the node's thread.
     fn senses_judged(&self, open: &Open) -> Judged {
         let reading = self.store.reading_away();
         if !reading.whole {
@@ -1567,12 +1572,22 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             .filter(|presence| stands_here(presence))
             .cloned()
             .collect();
-        let sessions = standing_here(&standing, &self.machine);
+        let mut cells = self.cells_judged(open, &standing);
+        self.sensing.refused_by_maker(&mut cells);
+        Ok(cells)
+    }
+
+    /// What each cell of `standing` that is this machine's is taken
+    /// to sense under `open`, before its maker's word is heard: none
+    /// where no cell senses, each refused where no unit is open, and
+    /// otherwise as the look made here shows its fence.
+    fn cells_judged(&self, open: &Open, standing: &[store::Presence]) -> BTreeMap<String, Cell> {
+        let sessions = standing_here(standing, &self.machine);
         if sensing(&sessions, &self.machine).is_empty() {
-            return Ok(BTreeMap::new());
+            return BTreeMap::new();
         }
         if open.opens_nothing() {
-            return Ok(shut(&sessions, &self.machine));
+            return shut(&sessions, &self.machine);
         }
         let claims: Vec<asker::Claim> = standing
             .iter()
@@ -1590,9 +1605,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 Some((session.id.clone(), seen))
             })
             .collect();
-        let mut cells = gathered(&sessions, &self.machine, open, &shown, &seen);
-        self.sensing.refused_by_maker(&mut cells);
-        Ok(cells)
+        gathered(&sessions, &self.machine, open, &shown, &seen)
     }
 }
 
@@ -4990,6 +5003,47 @@ mod tests {
             shared.fences.strictest("aaaaaa"),
             Ok(Kind::None),
             "and no look was made, a source said opening nothing"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_shut_unit_is_let_go_as_its_cell_comes_back_across_a_gathering_that_ends_early() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = sensing_node(dir.path());
+        let owner = (58, 500);
+        runs_pi(dir.path(), owner, "aaaaaa", "PI_SANDBOX=fence\0");
+        let senses = |said: &[&str]| {
+            let body = presence("AAAAAA", Some(owner), said);
+            shared.store.start_here("aaaaaa", body, true);
+        };
+        let open = open();
+        let shut = [TERN.to_owned()];
+        let loose = BTreeMap::from([(TERN.to_owned(), Kind::None)]);
+        let wanted = [format!("wanted:{TERN}")];
+        senses(&[TERN]);
+        shared.gather_senses_once(&open).await;
+        assert_eq!(covered(&shared.sensing), wanted, "the gathering asked");
+        assert!(shared.sensing.shut_by_maker("osprey", &shut, &loose));
+        shared.gather_senses_once(&open).await;
+        assert_eq!(covered(&shared.sensing), [""; 0], "kept, it is refused");
+        senses(&[]);
+        shared.gather_senses_once(&open).await;
+        senses(&[TERN]);
+        shared.gather_senses_once(&open).await;
+        assert_eq!(
+            covered(&shared.sensing),
+            wanted,
+            "a cell sensing it again after a gathering where none sensed lets it go"
+        );
+        assert!(shared.sensing.shut_by_maker("osprey", &shut, &loose));
+        shared.gather_senses_once(&open).await;
+        assert_eq!(covered(&shared.sensing), [""; 0], "kept again");
+        shared.gather_senses_once(&Open::shut()).await;
+        shared.gather_senses_once(&open).await;
+        assert_eq!(
+            covered(&shared.sensing),
+            wanted,
+            "as does one after a gathering where no unit was open"
         );
     }
 
