@@ -1,50 +1,64 @@
-//! What a sweep makes of a mark out of reach that no store wrote, in
-//! a presence laid by hand in a folder of the account's alone, named
-//! for its session, under a machine no record is kept of and no link
-//! claims.
+//! What a marking makes of a mark out of reach that no store wrote,
+//! or that reads ahead of the clock, in a presence laid by hand in
+//! a folder of the account's alone, named for its session, under a
+//! machine no record is kept of and no link claims.
 //!
-//! A seen with no since, a since two days ahead of the clock, and a
-//! seen two days ahead beside a since an hour old: a start's sweep
-//! marks the first two anew, from itself, and gives the third the
-//! seen it was handed, its since and what earlier runs saw kept. The
-//! fake is given a seen two days ahead by a sweep handed one, and
-//! the sweep after it gives that way too.
+//! At a start's sweep:
 //!
-//! What stands as it is laid, byte for byte, after a start's sweep: a
-//! since two hours old with a seen an hour old, as a killed run
-//! leaves one; and a since and seen half a minute ahead of the
-//! clock, as a burst of drops leaves them a few milliseconds ahead.
+//! - a seen with no since is marked anew, from the sweep;
+//! - a since and a seen twelve hours ahead, as a true mark reads
+//!   under a clock set twelve hours back, stand byte for byte;
+//! - a since and a seen three days ahead, of a machine no last
+//!   link is kept of, are dated a day ahead of the sweep, once: the
+//!   sweep after leaves the file byte for byte;
+//! - a seen two days ahead beside a since an hour old is held to a
+//!   day ahead, its since and what earlier runs saw kept; and the
+//!   fake, marked so by hand, holds it the same;
+//! - a true mark a minute under a day ahead is kept to the end of
+//!   its true day, to the millisecond, and let go past it;
+//! - with the machine's last link kept a minute under a day ahead,
+//!   as a true one reads under a clock set back, an unmarked
+//!   presence is marked from that link, as it was;
+//! - a since and a seen three days ahead, with the machine's last
+//!   link kept as far ahead, keep their date, as they did;
+//! - a since two hours old with a seen an hour old, as a killed run
+//!   leaves one, and a since and seen half a minute ahead, each
+//!   stand byte for byte.
+//!
 //! And a since and seen ten minutes old stand at the sweep of a stop
 //! whose run began an hour ago, which puts the ten minutes away.
 //!
 //! The judge itself, `marks_out_of_reach`, asked with no store, at
-//! a clock of 1,000,000,000:
+//! a clock of 1,000,000,000 and a seen handed a second before it:
 //!
-//! - the edge: a since, and a seen beside a since, exactly a minute
-//!   ahead of the clock stand; a millisecond more and each is no
-//!   mark; and the minute is 60,000 milliseconds;
-//! - with a seen handed: nothing laid is marked from what is handed;
-//!   a since that stands with no seen gains the seen, floored at
-//!   the since; a seen with no since, a since ahead beside a seen
-//!   that stands, and a since and a seen both ahead are made anew;
-//!   a seen ahead beside a since that stands gives way to the one
-//!   handed;
-//! - with no seen handed: nothing laid gains the since alone; a
-//!   since that stands with no seen, and one beside a seen ahead,
-//!   are left as laid; a seen with no since, and a since ahead
-//!   beside a seen, are made anew with the seen taken away;
-//! - a mark made anew keeps `unreachableSeenFor` as laid;
+//! - the edge: a since and a seen exactly a day ahead stand; each a
+//!   millisecond past it, or at the greatest number, is held to the
+//!   day; the day is 86,400,000 milliseconds; and at a clock of the
+//!   greatest number nothing is ahead;
+//! - a table with a seen handed and one with none: what stands,
+//!   what is held to or dated from the day, what gains the seen
+//!   handed and what is made anew, the seen taken away where none
+//!   is handed;
+//! - a since past the day is dated from the since handed where
+//!   that is later than a day ahead, as it was;
+//! - a seen handed earlier than the since it is written beside is
+//!   written as that since;
+//! - a seen with no since, and what earlier runs saw with no mark,
+//!   are made anew with that word taken away; a mark held to the
+//!   day, and one that stands, keep it;
 //! - a stamp that is no whole number reads as none laid.
 //!
 //! And each store, holding a seen with no since and then a since
-//! two days ahead, asked by `out_of_reach` with the clock as it
-//! reads and no seen, as a link running apart from its node asks:
-//! each is made anew from the since handed, with no seen.
+//! two days ahead beside a seen, asked by `out_of_reach` with a
+//! since an hour before the clock and no seen, as a link running
+//! apart from its node asks: the first is made anew from the since
+//! handed with no seen, the second dated a day ahead of the clock,
+//! its seen with it.
 //!
-//! KNOWN WRONG, pinned as it stands: a true mark swept at a start
-//! while the clock was a day back, under a machine no linked mark
-//! is kept of, is let go a minute after it was truly made, as the
-//! clock is put right.
+//! KNOWN WRONG, pinned as it stands: a true mark of a machine no
+//! last link is kept of, swept at a start while the clock was three
+//! days back, is dated a day ahead of that clock, and is let go as
+//! the clock is put right.
 //!
 //! No case here runs a link, a rest or an ending that hands its own
 //! clock.
@@ -106,29 +120,53 @@ fn a_seen_with_no_since_is_no_mark_and_a_starts_sweep_marks_it_anew() {
     );
 }
 
+// A clock set back by half a day makes a true mark read half a day
+// ahead: it is the store's own, and stands.
 #[test]
-fn a_since_two_days_ahead_of_the_clock_is_not_kept_by_a_starts_sweep() {
-    let (_dir, store, _file) = laid_with(&json!({"unreachableSince": now() + 2 * DAY}));
+fn a_true_mark_twelve_hours_ahead_stands_as_laid_at_a_starts_sweep() {
+    let ahead = now() + 12 * HOUR;
+    let (_dir, store, file) =
+        laid_with(&json!({"unreachableSince": ahead, "unreachableSeen": ahead}));
+    let laid = fs::read(&file).expect("as laid");
+
+    out_of_reach_of_unclaimed(&store, now()).expect("swept as a node's start sweeps");
+
+    assert_eq!(fs::read(&file).expect("still there"), laid);
+}
+
+#[test]
+fn a_since_three_days_ahead_is_held_to_a_day_ahead_once_and_stands_at_the_sweep_after() {
+    let far = now() + 3 * DAY;
+    let (_dir, store, file) = laid_with(&json!({"unreachableSince": far, "unreachableSeen": far}));
 
     let began = now();
     out_of_reach_of_unclaimed(&store, began).expect("swept as a node's start sweeps");
 
-    let since = (store.presences().first())
-        .and_then(|presence| presence.unreachable_since)
-        .expect("marked out of reach");
+    let said = body(&store);
+    let since = said["unreachableSince"].as_i64().expect("its since");
     assert!(
-        (began..=now()).contains(&since),
-        "from the sweep, not from two days on: {since}"
+        (began + DAY..=now() + DAY).contains(&since),
+        "a day ahead of the sweep, not three: {since}"
+    );
+    assert_eq!(said["unreachableSeen"], json!(since), "its seen with it");
+    let held = fs::read(&file).expect("as the sweep left it");
+
+    out_of_reach_of_unclaimed(&store, now()).expect("swept again");
+
+    assert_eq!(
+        fs::read(&file).expect("still there"),
+        held,
+        "inside the day now, it stands"
     );
     assert_eq!(
         let_go_unrecorded(&store, since + UNRECORDED_KEPT + 1),
         ["skiff"],
-        "so a look a millisecond past a day from then lets go of it"
+        "so a look a millisecond past two days from the sweep lets go of it"
     );
 }
 
 #[test]
-fn a_seen_two_days_ahead_gives_way_at_a_starts_sweep_beside_a_since_that_stands() {
+fn a_seen_two_days_ahead_is_held_to_a_day_ahead_at_a_starts_sweep_beside_a_since_that_stands() {
     let since = now() - HOUR;
     let (_dir, store, _file) = laid_with(&json!({
         "unreachableSince": since,
@@ -141,10 +179,10 @@ fn a_seen_two_days_ahead_gives_way_at_a_starts_sweep_beside_a_since_that_stands(
 
     let said = body(&store);
     assert_eq!(said["unreachableSince"], json!(since), "its since stands");
-    assert_eq!(
-        said["unreachableSeen"],
-        json!(began),
-        "its seen is the one the sweep was handed"
+    let seen = said["unreachableSeen"].as_i64().expect("its seen");
+    assert!(
+        (began + DAY..=now() + DAY).contains(&seen),
+        "a day ahead of the sweep, not two: {seen}"
     );
     assert_eq!(
         said["unreachableSeenFor"],
@@ -154,7 +192,7 @@ fn a_seen_two_days_ahead_gives_way_at_a_starts_sweep_beside_a_since_that_stands(
 }
 
 #[test]
-fn the_fake_gives_a_seen_two_days_ahead_way_at_the_sweep_after_it() {
+fn the_fake_holds_a_seen_two_days_ahead_to_a_day_ahead_at_the_sweep_after_it() {
     let store = memory::Memory::default();
     let said = json!({"session": "stray", "addresses": ["LONE01"], "groups": [],
                       "state": "listening"});
@@ -165,7 +203,7 @@ fn the_fake_gives_a_seen_two_days_ahead_way_at_the_sweep_after_it() {
     assert_eq!(
         body(&store)["unreachableSeen"],
         json!(ahead),
-        "which it holds as handed"
+        "which it holds as handed, at a clock nothing is ahead of"
     );
 
     let began = now();
@@ -177,10 +215,37 @@ fn the_fake_gives_a_seen_two_days_ahead_way_at_the_sweep_after_it() {
         json!(laid),
         "its since stands, an hour before any sweep"
     );
+    let seen = said["unreachableSeen"].as_i64().expect("its seen");
+    assert!(
+        (began + DAY..=now() + DAY).contains(&seen),
+        "a day ahead of the sweep, not two: {seen}"
+    );
+}
+
+// A true mark is laid while the clock reads right; the clock is then
+// set a minute under a day back, so the mark reads that far ahead; a
+// start's sweep falls under that clock and leaves the mark as it is.
+// Put right again, the clock finds it as old as it truly is.
+#[test]
+fn a_true_mark_swept_under_a_clock_most_of_a_day_back_is_kept_its_day_as_the_clock_is_put_right() {
+    let truly = now() + DAY - MINUTE;
+    let (_dir, store, _file) =
+        laid_with(&json!({"unreachableSince": truly, "unreachableSeen": truly}));
+
+    out_of_reach_of_unclaimed(&store, now()).expect("swept as a node's start sweeps");
+
+    assert!(
+        let_go_unrecorded(&store, truly + HOUR).is_empty(),
+        "kept an hour after it was truly marked"
+    );
+    assert!(
+        let_go_unrecorded(&store, truly + UNRECORDED_KEPT).is_empty(),
+        "and to the end of its day"
+    );
     assert_eq!(
-        said["unreachableSeen"],
-        json!(began),
-        "its seen is the one this sweep was handed"
+        let_go_unrecorded(&store, truly + UNRECORDED_KEPT + 1),
+        ["skiff"],
+        "and let go a day after"
     );
 }
 
@@ -240,164 +305,195 @@ fn a_mark_made_in_the_run_keeps_its_since_at_the_stops_sweep() {
     );
 }
 
-/// The clock each case of the judge alone hands.
+/// The clock each case of the judge alone hands, but where it says.
 const AT: i64 = 1_000_000_000;
 /// A since handed, an hour before the clock.
-const SINCE: i64 = AT - 3_600_000;
-/// A seen handed, the clock itself.
-const SEEN: i64 = AT;
-/// Further ahead of the clock than a mark may read and be kept.
-const AHEAD: i64 = AT + MARK_AHEAD + 1;
+const SINCE: i64 = AT - HOUR;
+/// A seen handed, a second before the clock.
+const SEEN: i64 = AT - 1_000;
+/// As far ahead of the clock as a mark may read and stand.
+const MOST: i64 = AT + MARK_AHEAD;
 
-/// Whether the judge changed `laid` when handed `seen`, and what
-/// stands after.
-fn judged(laid: &Value, seen: Option<i64>) -> (bool, Value) {
+/// Whether the judge changed `laid` when handed `since` and `seen`
+/// at the clock `at`, and what stands after.
+fn judged_at(laid: &Value, since: i64, seen: Option<i64>, at: i64) -> (bool, Value) {
     let mut fields = laid.as_object().cloned().expect("an object");
-    let changed = marks_out_of_reach(&mut fields, SINCE, seen, AT);
+    let changed = marks_out_of_reach(&mut fields, since, seen, at);
     (changed, Value::Object(fields))
 }
 
-#[test]
-fn a_mark_stands_a_minute_ahead_of_the_clock_and_no_further() {
-    assert_eq!(MARK_AHEAD, 60_000, "a minute, in milliseconds");
-    let edge = AT + 60_000;
+/// [`judged_at`] the clock [`AT`], handed [`SINCE`].
+fn judged(laid: &Value, seen: Option<i64>) -> (bool, Value) {
+    judged_at(laid, SINCE, seen, AT)
+}
 
+#[test]
+fn a_mark_stands_a_day_ahead_of_the_clock_and_is_held_to_the_day_past_that() {
+    assert_eq!(MARK_AHEAD, 86_400_000, "a day, in milliseconds");
+    let edge = AT + 86_400_000;
     let at_it = json!({"unreachableSince": edge, "unreachableSeen": edge});
     assert_eq!(judged(&at_it, Some(SEEN)), (false, at_it.clone()));
-    assert_eq!(judged(&at_it, None), (false, at_it));
+    assert_eq!(judged(&at_it, None), (false, at_it.clone()));
 
-    let since_past = json!({"unreachableSince": edge + 1, "unreachableSeen": edge});
-    assert_eq!(
-        judged(&since_past, Some(SEEN)),
-        (
-            true,
-            json!({"unreachableSince": SINCE, "unreachableSeen": SEEN})
-        ),
-        "a since a millisecond past the minute is no mark"
-    );
-    let seen_past = json!({"unreachableSince": edge, "unreachableSeen": edge + 1});
-    assert_eq!(
-        judged(&seen_past, Some(SEEN)),
-        (
-            true,
-            json!({"unreachableSince": edge, "unreachableSeen": edge})
-        ),
-        "a seen a millisecond past it gives way, floored at the since that stands"
-    );
-}
-
-#[test]
-fn with_a_seen_handed_each_arm_of_the_judge_answers_as_said() {
-    let cases = [
-        (
-            "nothing laid",
-            json!({}),
-            Some(json!({"unreachableSince": SINCE, "unreachableSeen": SEEN})),
-        ),
-        (
-            "a since that stands with no seen",
-            json!({"unreachableSince": 5}),
-            Some(json!({"unreachableSince": 5, "unreachableSeen": SEEN})),
-        ),
-        (
-            "a since and a seen that stand",
-            json!({"unreachableSince": 5, "unreachableSeen": 9}),
-            None,
-        ),
-        (
-            "a seen with no since",
-            json!({"unreachableSeen": 9}),
-            Some(json!({"unreachableSince": SINCE, "unreachableSeen": SEEN})),
-        ),
-        (
-            "a since ahead beside a seen that stands",
-            json!({"unreachableSince": AHEAD, "unreachableSeen": 9}),
-            Some(json!({"unreachableSince": SINCE, "unreachableSeen": SEEN})),
-        ),
-        (
-            "a since and a seen both ahead",
-            json!({"unreachableSince": AHEAD, "unreachableSeen": AHEAD}),
-            Some(json!({"unreachableSince": SINCE, "unreachableSeen": SEEN})),
-        ),
-        (
-            "a seen ahead beside a since that stands",
-            json!({"unreachableSince": 5, "unreachableSeen": AHEAD}),
-            Some(json!({"unreachableSince": 5, "unreachableSeen": SEEN})),
-        ),
-    ];
-    for (what, laid, after) in cases {
-        let changed = after.is_some();
-        let after = after.unwrap_or_else(|| laid.clone());
-        assert_eq!(judged(&laid, Some(SEEN)), (changed, after), "{what}");
+    for (since, seen) in [(edge + 1, edge), (edge, edge + 1), (i64::MAX, i64::MAX)] {
+        let past = json!({"unreachableSince": since, "unreachableSeen": seen});
+        for handed in [Some(SEEN), None] {
+            assert_eq!(
+                judged(&past, handed),
+                (true, at_it.clone()),
+                "a since of {since} and a seen of {seen}, handed {handed:?}"
+            );
+        }
     }
-    let later = json!({"unreachableSince": AT + 7});
+
+    let greatest = json!({"unreachableSince": i64::MAX, "unreachableSeen": i64::MAX});
     assert_eq!(
-        judged(&later, Some(SEEN)),
-        (
-            true,
-            json!({"unreachableSince": AT + 7, "unreachableSeen": AT + 7})
-        ),
-        "a seen handed is floored at the since that stands"
+        judged_at(&greatest, SINCE, Some(SEEN), i64::MAX),
+        (false, greatest.clone()),
+        "at a clock of the greatest number nothing is ahead"
     );
 }
 
-#[test]
-fn with_no_seen_handed_each_arm_of_the_judge_answers_as_said() {
-    let cases = [
-        (
-            "nothing laid",
-            json!({}),
-            Some(json!({"unreachableSince": SINCE})),
-        ),
-        (
-            "a since that stands with no seen",
-            json!({"unreachableSince": 5}),
-            None,
-        ),
-        (
-            "a since and a seen that stand",
-            json!({"unreachableSince": 5, "unreachableSeen": 9}),
-            None,
-        ),
-        (
-            "a seen ahead beside a since that stands",
-            json!({"unreachableSince": 5, "unreachableSeen": AHEAD}),
-            None,
-        ),
-        (
-            "a seen with no since",
-            json!({"unreachableSeen": 9}),
-            Some(json!({"unreachableSince": SINCE})),
-        ),
-        (
-            "a since ahead beside a seen that stands",
-            json!({"unreachableSince": AHEAD, "unreachableSeen": 9}),
-            Some(json!({"unreachableSince": SINCE})),
-        ),
-        (
-            "a since and a seen both ahead",
-            json!({"unreachableSince": AHEAD, "unreachableSeen": AHEAD}),
-            Some(json!({"unreachableSince": SINCE})),
-        ),
-    ];
+/// Runs each row of `cases` (what it is, what is laid, and what
+/// stands after where the judge changes it) with `seen` handed.
+fn each_row(seen: Option<i64>, cases: &[(&str, Value, Option<Value>)]) {
     for (what, laid, after) in cases {
         let changed = after.is_some();
-        let after = after.unwrap_or_else(|| laid.clone());
-        assert_eq!(judged(&laid, None), (changed, after), "{what}");
+        let after = after.clone().unwrap_or_else(|| laid.clone());
+        assert_eq!(judged(laid, seen), (changed, after), "{what}");
     }
 }
 
 #[test]
-fn a_mark_made_anew_keeps_what_earlier_runs_saw_as_laid() {
-    let laid = json!({"unreachableSince": AHEAD, "unreachableSeen": 9, "unreachableSeenFor": 77});
-    assert_eq!(
-        judged(&laid, Some(SEEN)),
-        (
-            true,
-            json!({"unreachableSince": SINCE, "unreachableSeen": SEEN, "unreachableSeenFor": 77})
-        ),
-        "the judge reads and writes the since and the seen alone"
+fn with_a_seen_handed_the_judge_keeps_holds_or_makes_anew_as_said() {
+    let past = MOST + 1;
+    each_row(
+        Some(SEEN),
+        &[
+            (
+                "nothing laid",
+                json!({}),
+                Some(json!({"unreachableSince": SINCE, "unreachableSeen": SEEN})),
+            ),
+            (
+                "a since that stands with no seen",
+                json!({"unreachableSince": 5}),
+                Some(json!({"unreachableSince": 5, "unreachableSeen": SEEN})),
+            ),
+            (
+                "a since and a seen that stand",
+                json!({"unreachableSince": 5, "unreachableSeen": 9}),
+                None,
+            ),
+            (
+                "a seen with no since",
+                json!({"unreachableSeen": 9}),
+                Some(json!({"unreachableSince": SINCE, "unreachableSeen": SEEN})),
+            ),
+            (
+                "a since past the day beside a seen that stands",
+                json!({"unreachableSince": past, "unreachableSeen": 9}),
+                Some(json!({"unreachableSince": MOST, "unreachableSeen": MOST})),
+            ),
+            (
+                "a since and a seen both past the day",
+                json!({"unreachableSince": past, "unreachableSeen": past}),
+                Some(json!({"unreachableSince": MOST, "unreachableSeen": MOST})),
+            ),
+            (
+                "a seen past the day beside a since that stands",
+                json!({"unreachableSince": 5, "unreachableSeen": past}),
+                Some(json!({"unreachableSince": 5, "unreachableSeen": MOST})),
+            ),
+            (
+                "a since past the day with no seen",
+                json!({"unreachableSince": past}),
+                Some(json!({"unreachableSince": MOST, "unreachableSeen": MOST})),
+            ),
+        ],
     );
+}
+
+#[test]
+fn with_no_seen_handed_the_judge_keeps_holds_or_makes_anew_as_said() {
+    let past = MOST + 1;
+    each_row(
+        None,
+        &[
+            (
+                "nothing laid",
+                json!({}),
+                Some(json!({"unreachableSince": SINCE})),
+            ),
+            (
+                "a since that stands with no seen",
+                json!({"unreachableSince": 5}),
+                None,
+            ),
+            (
+                "a since and a seen that stand",
+                json!({"unreachableSince": 5, "unreachableSeen": 9}),
+                None,
+            ),
+            (
+                "a seen with no since",
+                json!({"unreachableSeen": 9}),
+                Some(json!({"unreachableSince": SINCE})),
+            ),
+            (
+                "a since past the day beside a seen that stands",
+                json!({"unreachableSince": past, "unreachableSeen": 9}),
+                Some(json!({"unreachableSince": MOST, "unreachableSeen": MOST})),
+            ),
+            (
+                "a since and a seen both past the day",
+                json!({"unreachableSince": past, "unreachableSeen": past}),
+                Some(json!({"unreachableSince": MOST, "unreachableSeen": MOST})),
+            ),
+            (
+                "a seen past the day beside a since that stands",
+                json!({"unreachableSince": 5, "unreachableSeen": past}),
+                Some(json!({"unreachableSince": 5, "unreachableSeen": MOST})),
+            ),
+            (
+                "a since past the day with no seen",
+                json!({"unreachableSince": past}),
+                Some(json!({"unreachableSince": MOST})),
+            ),
+        ],
+    );
+}
+
+#[test]
+fn a_mark_made_anew_loses_what_earlier_runs_saw_and_one_held_to_the_day_keeps_it() {
+    for (laid, handed, after) in [
+        (
+            json!({"unreachableSeen": 9, "unreachableSeenFor": 77}),
+            Some(SEEN),
+            json!({"unreachableSince": SINCE, "unreachableSeen": SEEN}),
+        ),
+        (
+            json!({"unreachableSeen": 9, "unreachableSeenFor": 77}),
+            None,
+            json!({"unreachableSince": SINCE}),
+        ),
+        (
+            json!({"unreachableSeenFor": 77}),
+            Some(SEEN),
+            json!({"unreachableSince": SINCE, "unreachableSeen": SEEN}),
+        ),
+        (
+            json!({"unreachableSince": MOST + 1, "unreachableSeen": 9, "unreachableSeenFor": 77}),
+            Some(SEEN),
+            json!({"unreachableSince": MOST, "unreachableSeen": MOST, "unreachableSeenFor": 77}),
+        ),
+    ] {
+        assert_eq!(
+            judged(&laid, handed),
+            (true, after),
+            "{laid}, handed {handed:?}"
+        );
+    }
 }
 
 #[test]
@@ -412,6 +508,29 @@ fn a_stamp_that_is_no_whole_number_reads_as_none_laid() {
             ),
             "a since of {odd}"
         );
+        let laid = json!({"unreachableSince": odd, "unreachableSeenFor": 77});
+        assert_eq!(
+            judged(&laid, Some(SEEN)),
+            (
+                true,
+                json!({"unreachableSince": SINCE, "unreachableSeen": SEEN})
+            ),
+            "a since of {odd} beside what earlier runs saw"
+        );
+        let laid = json!({"unreachableSince": 5, "unreachableSeen": odd});
+        assert_eq!(
+            judged(&laid, Some(SEEN)),
+            (
+                true,
+                json!({"unreachableSince": 5, "unreachableSeen": SEEN})
+            ),
+            "a seen of {odd}, a seen handed"
+        );
+        assert_eq!(
+            judged(&laid, None),
+            (false, laid.clone()),
+            "a seen of {odd}, none handed"
+        );
     }
 }
 
@@ -424,20 +543,25 @@ fn marks_of(store: &impl Store) -> (Option<i64>, Option<i64>) {
 }
 
 #[test]
-fn each_store_makes_a_mark_no_store_wrote_anew_with_no_seen_handed() {
-    for marks in [
-        json!({"unreachableSeen": 1}),
-        json!({"unreachableSince": now() + 2 * DAY, "unreachableSeen": 1}),
-    ] {
-        let (_dir, folders, _file) = laid_with(&marks);
-        let left = now();
-        out_of_reach(&folders, "skiff", left, None, left);
-        assert_eq!(
-            marks_of(&folders),
-            (Some(left), None),
-            "the folders: {marks}"
-        );
+fn each_store_holds_a_since_ahead_to_the_day_and_makes_a_seen_alone_anew_with_no_seen_handed() {
+    let ahead = json!({"unreachableSince": now() + 2 * DAY, "unreachableSeen": 1});
+    let (_dir, folders, _file) = laid_with(&json!({"unreachableSeen": 1}));
+    let left = now();
+    out_of_reach(&folders, "skiff", left - HOUR, None, left);
+    assert_eq!(marks_of(&folders), (Some(left - HOUR), None), "the folders");
+    let (_dir, folders, _file) = laid_with(&ahead);
+    let left = now();
+    out_of_reach(&folders, "skiff", left - HOUR, None, left);
+    assert_eq!(
+        marks_of(&folders),
+        (Some(left + DAY), Some(left + DAY)),
+        "the folders"
+    );
 
+    for (marks, after) in [
+        (json!({"unreachableSeen": 1}), (-HOUR, None)),
+        (ahead, (DAY, Some(DAY))),
+    ] {
         let mut said = json!({"session": "stray", "addresses": ["LONE01"], "groups": [],
                               "state": "listening"});
         let fields = said.as_object_mut().expect("an object");
@@ -445,30 +569,12 @@ fn each_store_makes_a_mark_no_store_wrote_anew_with_no_seen_handed() {
         let fake = memory::Memory::default();
         fake.start_elsewhere("stray", "skiff", said);
         let left = now();
-        out_of_reach(&fake, "skiff", left, None, left);
-        assert_eq!(marks_of(&fake), (Some(left), None), "the fake: {marks}");
+        out_of_reach(&fake, "skiff", left - HOUR, None, left);
+        let seen = after.1.map(|after| left + after);
+        assert_eq!(
+            marks_of(&fake),
+            (Some(left + after.0), seen),
+            "the fake: {marks}"
+        );
     }
-}
-
-// KNOWN WRONG, pinned as it stands until the head that cures it. A
-// true mark is laid while the clock reads right; the clock is then
-// set a day back, so the mark reads a day ahead; a start's sweep
-// falls under that clock and, with no linked mark kept of the
-// machine, makes the mark anew from the set-back clock itself. Put
-// right again, the clock is a minute past the true mark and a day
-// past the one made anew: the machine's sessions are let go at
-// once, where the mark as laid kept them a day.
-#[test]
-fn known_wrong_a_true_mark_swept_under_a_clock_a_day_back_is_let_go_as_the_clock_is_put_right() {
-    let truly = now() + DAY;
-    let (_dir, store, _file) =
-        laid_with(&json!({"unreachableSince": truly, "unreachableSeen": truly}));
-
-    out_of_reach_of_unclaimed(&store, now()).expect("swept as a node's start sweeps");
-
-    assert_eq!(
-        let_go_unrecorded(&store, truly + MINUTE),
-        ["skiff"],
-        "let go a minute after it was truly marked, not a day"
-    );
 }
