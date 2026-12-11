@@ -3718,10 +3718,11 @@ The lines are:
     or of a field; `after` is the count it has read up to, none where
     left out. `fences` is the fence the cell that senses each unit
     runs in on the room, by the unit, `"none"`, `"fence"` or
-    `"strict"`, none where left out; no end says it yet, and an end
-    built before the word reads past it. A fence of any other word
-    fails the frame whole, so a fence named later is to come with a
-    word of its own that an older end reads past. An end sends it
+    `"strict"`, none where left out; an end says it as its node
+    hands it, and an end built before the word reads past it. A
+    fence of any other word fails the frame whole, so a fence named
+    later is to come with a word of its own that an older end reads
+    past. An end sends it
     only to one saying `senses`, and one heard from an end that
     didn't say it is dropped unanswered, which the log says once a
     link. An end sends it as its own node asks,
@@ -11692,8 +11693,10 @@ writes each ask as
 `{"ask", "asked"}`, where `asked` is `{"Start": start}`, `{"Reopen":
 start}`, `{"Steer": {"address", "steer", "checked"}}`, `{"Hypha":
 {"quest", "document", "by"}}` for a quest asked of that machine,
-`{"Senses": {"source", "units", "after"}}` for what a room asks that
-machine to tell it of a source, `{"Run": run}` for a command to run
+`{"Senses": {"source", "units", "after", "fences"?}}` for what a room
+asks that machine to tell it of a source, `fences` left out where its
+node hands none and dropped unread by a link built before 11
+December 2026, `{"Run": run}` for a command to run
 there, `{"Take": {"kind", "path", "passed"?}}` for a build that machine
 is asked to take, `passed` being `true` where the node proved the build
 and passes it on, `{"Stays": {"lift"?}}` for a mark that machine is
