@@ -1102,7 +1102,14 @@ carry the name until one so let in asks after that. A newer link from
 a machine means
 the older one's other end is gone, though it may not have heard so, as
 when that machine's node restarted while its end of the link waited on
-a write. Two of one node's own ways in to one machine, as its
+a write. The far end of a link taken over is taken over too, at its
+own machine, and closes, and each end looks for its ask on a beat of
+its own, so a link may hear its far end leave before its own look. A
+link that ends as its far end left, or that this end ends to begin
+again, looks once more as it ends, and ends as one a newer link took
+over where one asks for its claim then. An ask it can't read then it
+misses, and ends as it would have. Two of one node's own ways in to
+one machine, as its
 provider and a line of its links file, are no newer and older link
 but one machine named twice, and each would take the other's link
 over for as long as both were named. So a node dials a way only while
@@ -1117,9 +1124,10 @@ way that gave way is dialled at once, so a way that no longer works
 keeps no machine from one that does for longer than one dial of its
 own. A way whose machine no link has yet said is dialled to learn
 it, and may take a link over once before it gives way. A way that
-never keeps its machine's name, as the node's own `--ssh`, is
-dialled as ever, so such a way and any other to one machine still
-take each other's link over. A link the machine itself dialled in by
+never keeps its machine's name, as the node's own `--ssh`, gives way
+to no other way of its node's, so such a way and any other to one
+machine still take each other's link over; it rests only as a room's
+dial to a room beside it does, below. A link the machine itself dialled in by
 a key a hand pinned reads no ask such a way's dial writes here. Where
 the way reaches that machine, though, the machine's own end of that
 link lets go for the way's as it arrives there, which frees the claim
