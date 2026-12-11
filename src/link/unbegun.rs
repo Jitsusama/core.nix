@@ -59,10 +59,10 @@ impl<S: Store> End<S> {
         let node = if !self.proved() {
             Err((
                 UNPROVED,
-                format!(
+                self.unproved(format!(
                     "{here} says whether an arrival began no session only over a link \
                      something proved the other end of, which this one isn't"
-                ),
+                )),
             ))
         } else if !Unbegun::named_within(&session, held.as_deref()) {
             Err((

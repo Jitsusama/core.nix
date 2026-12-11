@@ -2083,7 +2083,7 @@ async fn run_paced(
     // here, of a link let in, since a dial turned away proves
     // nothing to anything (our council on this line, 000079: F1,
     // F11, F14).
-    if let Some(placed) = by_a_ways_line.says(dialled, &other.machine) {
+    if let Some(placed) = by_a_ways_line.says(dialled, awaited.is_some(), &other.machine) {
         said!("{placed}");
     }
     let mut end = End {
@@ -3784,8 +3784,9 @@ enum Beside {
     /// what it declares.
     NotYet,
     /// It would be one beside, had its link come in by its own key
-    /// or been this node's dial of a line of its SSH file: its name
-    /// is its hello's word alone.
+    /// or been this node's dial of a line of its SSH file that
+    /// proves its far end ([`End::proved`]): its name is its hello's
+    /// word alone, or a ways line's place alone reached it.
     Unproven,
     /// It is neither, and is answered no quest.
     Neither,
@@ -4351,7 +4352,9 @@ enum Dialled {
     /// maker's image sets them and tells it the key. Where this node
     /// keeps a way under that name or at that address, the two are the
     /// one way's; where it keeps neither, the line is its writer's
-    /// word alone.
+    /// word alone. A line of the file written from the ways this node
+    /// holds has no writer but those ways, and proves no sibling so
+    /// ([`End::proved`]).
     Line,
     /// That it is the machine a line of this node's SSH file reaches,
     /// and the file that line was read from names the machine there
@@ -4365,20 +4368,22 @@ enum Dialled {
 }
 
 /// Whether nothing but the place a line of the file written from
-/// the ways this node holds dials proves the far end of its own
+/// the ways this node holds dials speaks for the far end of its own
 /// dial ([`dial::Lined::of_ways`]), read as the link opens: that
 /// place is one a way kept gave, the word of whichever machine said
-/// that way and no hand's, and what such an end asks as a room
-/// beside this one is let in by it as by any line
-/// ([`End::proved`]). So the log says each as its dial comes to
-/// prove it, as its link is let in or once no way kept speaks
-/// against it, and how many a way's word alone proves is counted
-/// before any is held otherwise (the owner's seat, 0b4164cc; the
-/// security desk, d8e4024a; our council on the dial of a ways
-/// line, 000072: F20). It says the address the line reached, the
-/// one thing of it the far end didn't say, so the count is of
-/// places. A name borne out while the link stands is said again
-/// then ([`End::bear_out`]), so the last said of a link is how it
+/// that way and no hand's, so it proves nothing by itself, and
+/// what such an end asks as a room beside this one is refused
+/// until a way kept bears the line's name out ([`End::proved`]).
+/// The place let it in as any line's does until how many links
+/// stood so was counted, on home and on four rooms: none (the
+/// owner's seat, 0b4164cc and 274a6706; the security desk,
+/// d8e4024a; our council on the dial of a ways line, 000072: F20).
+/// The log says each still, as its link is let in or once no way
+/// kept speaks against it, so which links wait so is read from
+/// it. It says the address the line reached, the one thing of it
+/// the far end didn't say, so the count is of places. A name
+/// borne out while the link stands is said again then
+/// ([`End::bear_out`]), so the last said of a link is how it
 /// stands (our council on this line, 000079: F15, F21).
 #[derive(Clone, PartialEq, Eq)]
 enum ByAWaysLine {
@@ -4403,22 +4408,35 @@ impl ByAWaysLine {
     }
 
     /// What the log says of `other` once its dial is `dialled`,
-    /// where that proves it and nothing else does: by the place
-    /// alone, or with the line's name borne out by a way kept
+    /// where no pinned key proves it: that the line's place alone
+    /// proves nothing, and what ends that where its link `waits`
+    /// on a way kept ([`End::bear_out`]) or that nothing does while
+    /// the link stands ([`Dialled::Line`]), or that the place
+    /// proves it, the line's name borne out by a way kept
     /// ([`Dialled::Named`]).
-    fn says(&self, dialled: Dialled, other: &str) -> Option<String> {
+    fn says(&self, dialled: Dialled, waits: bool, other: &str) -> Option<String> {
         let Self::Alone(at) = self else {
             return None;
         };
-        let by = match dialled {
-            Dialled::Line => " alone",
-            Dialled::Named => ", its name borne out by a way kept",
+        let how = match dialled {
+            Dialled::Line if waits => format!(
+                "that line's place alone proves nothing, so what {other} asks as a room \
+                 beside this one is refused until a way kept bears its name out"
+            ),
+            Dialled::Line => format!(
+                "that line's place alone proves nothing, and over this link no way kept can \
+                 bear a name out for it, so what {other} asks as a room beside this one is \
+                 refused while it stands"
+            ),
+            Dialled::Named => {
+                "what proves it is that line's place, its name borne out by a way kept".to_owned()
+            }
             _ => return None,
         };
         let at = at.as_deref().unwrap_or("no address");
         Some(format!(
             "{other}, which a line of the file written from the ways this node holds reached \
-             at {at}, is proved by no pinned key: what proves it is that line's place{by}"
+             at {at}, is proved by no pinned key: {how}"
         ))
     }
 }
@@ -7901,11 +7919,11 @@ impl<S: Store> End<S> {
         } else {
             (
                 "nothing proved which machine asked",
-                format!(
+                self.unproved(format!(
                     "{here} takes no build for {room}: nothing proved it is {room}, neither \
                      the key this link came in by nor this node's dial of a line of its SSH \
                      file"
-                ),
+                )),
             )
         };
         // Said here as a take handed on is, in words of this build's
@@ -8062,19 +8080,20 @@ impl<S: Store> End<S> {
 
     /// How a start numbered `ask` is refused an end weighed as a worker
     /// is: a sibling room nothing proved is told that, since its link
-    /// may be let in by a key, or dialled from here, another time, and
-    /// any other is refused as all else it asks is
-    /// ([`Self::refused`]).
+    /// may be let in by a key, or dialled from here, another time, with
+    /// what would prove it where a ways line's place alone reached it
+    /// ([`Self::unproved`]), and any other is refused as all else it
+    /// asks is ([`Self::refused`]).
     fn start_refused(&self, ask: u64) -> Refused {
         if self.worker || !self.homed.keeps_few() {
             return self.refused(ask, "starts nothing for");
         }
         Refused::Answered(Box::new(Frame::Started {
             ask,
-            reply: Err(format!(
+            reply: Err(self.unproved(format!(
                 "{} starts nothing for {}, a worker no pinned key proved to it",
                 self.here, self.other
-            )),
+            ))),
         }))
     }
 
@@ -9433,7 +9452,16 @@ impl<S: Store> End<S> {
             Beside::Given
         };
         let beside = matches!(stands, Beside::Is);
-        let hands = if let Some(why) = stands.refusal(here, other) {
+        // One a ways line's place alone reached is told what would
+        // prove it, and not that no line of this node's dialled it.
+        let waits = if matches!(stands, Beside::Unproven) {
+            self.waits_on_a_way()
+        } else {
+            None
+        };
+        let waits = waits
+            .map(|waits| format!("{here} answers {other}, a machine beside it, no quest: {waits}"));
+        let hands = if let Some(why) = waits.or_else(|| stands.refusal(here, other)) {
             Err(why)
         } else {
             (self.node.clone().zip(places))
@@ -9581,10 +9609,10 @@ impl<S: Store> End<S> {
             Lending::By(lender, name_booked) => Ok((lender.clone(), *name_booked)),
             _ if self.hears_a_proven_sibling() => return self.lend_beside(ask, lend),
             Lending::Nothing => Err(format!("{} lends nothing", self.here)),
-            Lending::NotToIt => Err(format!(
+            Lending::NotToIt => Err(self.unproved_beside(format!(
                 "{} lends only to its workers and the machines it made, and {} is neither",
                 self.here, self.other
-            )),
+            ))),
         };
         let (lender, name_booked) = match lender {
             Ok(lender) => lender,
@@ -9798,10 +9826,10 @@ impl<S: Store> End<S> {
         use crate::placement::Need;
         let (room, here) = (&self.other, &self.here);
         if !self.hears_a_proven_sibling() {
-            return Err(format!(
+            return Err(self.unproved_beside(format!(
                 "nothing proved it is {room}, neither the key this link came in by nor this \
                  node's dial of a line of its SSH file"
-            ));
+            )));
         }
         if run.by == Some(crate::wire::By::Person) || run.asked_by.is_some() {
             let persons = "it is the person's, or one they asked, and only an agent's runs \
@@ -10107,12 +10135,78 @@ impl<S: Store> End<S> {
     /// Whether the other end's name is more than its hello's word:
     /// the key its link came in by proved it ([`Self::proven`]), or it
     /// is the machine this node's own dial of a line of its SSH file
-    /// reached ([`Dialled::Line`], [`Dialled::Named`]). What a
+    /// reached ([`Dialled::Line`], [`Dialled::Named`]). A line of the
+    /// file written from the ways this node holds is no such line
+    /// until a way kept bears its name out: its place is the word of
+    /// whichever machine said the way it was written from, and
+    /// proves nothing by itself ([`ByAWaysLine::Alone`]). What a
     /// sibling's start is let in by ([`Self::hears_a_proven_sibling`])
     /// and what a machine beside is answered a quest by
     /// ([`stands_beside`]), each judging for itself who is a sibling.
     const fn proved(&self) -> bool {
-        self.proven || matches!(self.dialled, Dialled::Line | Dialled::Named)
+        self.proven
+            || match self.dialled {
+                Dialled::Named => true,
+                Dialled::Line => matches!(self.by_a_ways_line, ByAWaysLine::No),
+                Dialled::Unpinned | Dialled::Program | Dialled::Placed => false,
+            }
+    }
+
+    /// What would prove the other end, where this node's dial of a
+    /// line of the file written from the ways it holds reached it
+    /// and nothing proves it ([`Self::proved`]): over one link that
+    /// is only ever a way kept that bears out the name the file
+    /// gives the line, where the far end said that name and the
+    /// link opened waiting on it ([`Self::bear_out`]); a link that
+    /// opened with no such name to weigh is told that nothing
+    /// proves it while it stands. None of any other end.
+    fn waits_on_a_way(&self) -> Option<String> {
+        let unproved = !self.proven
+            && self.dialled == Dialled::Line
+            && matches!(self.by_a_ways_line, ByAWaysLine::Alone(_));
+        let (here, other) = (&self.here, &self.other);
+        let waits = if self.awaited.is_some() {
+            format!("until that file names it {other} and a way {here} keeps bears that name out")
+        } else {
+            format!(
+                "while it stands, since it opened with no name for that line that a way \
+                 {here} keeps could bear out"
+            )
+        };
+        unproved.then(|| {
+            format!(
+                "{here} dialled {other} by a line of the file written from the ways it \
+                 holds, whose place alone proves nothing: over this link nothing proves it \
+                 {waits}"
+            )
+        })
+    }
+
+    /// `why`, the refusal of what an end nothing proved asks of
+    /// this one, with what would prove it where a ways line's place
+    /// alone reached it ([`Self::waits_on_a_way`]): nothing asks
+    /// again by itself once that comes, and the far end may. Only
+    /// what is answered the far end is said so: what this end
+    /// refuses its own node keeps its words, some of which that
+    /// node reads by how they end.
+    fn unproved(&self, why: String) -> String {
+        let Some(waits) = self.waits_on_a_way() else {
+            return why;
+        };
+        format!("{why}: {waits}")
+    }
+
+    /// `why` as [`Self::unproved`] says it, of what only a room
+    /// beside this one is let: with what would prove the other end
+    /// only where that proof alone is wanting, so a worker of this
+    /// machine, and an end heard before either says it is a room,
+    /// are told nothing that proof would not lift
+    /// ([`Self::hears_a_proven_sibling`]).
+    fn unproved_beside(&self, why: String) -> String {
+        if self.worker || !self.homed.keeps_few() {
+            return why;
+        }
+        self.unproved(why)
     }
 
     /// Whether something held the other end to its name before it
@@ -10204,7 +10298,10 @@ impl<S: Store> End<S> {
     /// key is told by the same hand. A line written from a way another
     /// machine passed on reads the same here, so the name said is held
     /// to the ways this node keeps as the link opens, and again as
-    /// they change where they spoke against it ([`reached::Unheld`]).
+    /// they change where they spoke against it ([`reached::Unheld`]);
+    /// and a line of the file written from those ways proves no
+    /// sibling until one of them bears its name out
+    /// ([`Self::proved`]).
     const fn hears_a_proven_sibling(&self) -> bool {
         !self.worker && self.homed.keeps_few() && self.proved()
     }
@@ -11859,7 +11956,8 @@ impl<S: Store> End<S> {
              held to that name from now",
             self.other
         );
-        if let Some(placed) = self.by_a_ways_line.says(self.dialled, &self.other) {
+        let waits = self.awaited.is_some();
+        if let Some(placed) = (self.by_a_ways_line).says(self.dialled, waits, &self.other) {
             said!("{placed}");
         }
     }
@@ -11893,7 +11991,8 @@ impl<S: Store> End<S> {
                     self.other
                 );
             }
-            if let Some(placed) = self.by_a_ways_line.says(self.dialled, &self.other) {
+            let waits = self.awaited.is_some();
+            if let Some(placed) = (self.by_a_ways_line).says(self.dialled, waits, &self.other) {
                 said!("{placed}");
             }
         }
@@ -12466,10 +12565,10 @@ impl<S: Store> End<S> {
                 Ok((arrival, marking))
             })
         } else {
-            Err(Unlet::from(format!(
+            Err(Unlet::from(self.unproved_beside(format!(
                 "nothing proved it is {room}, neither the key this link came in by nor this \
                  node's dial of a line of its SSH file"
-            )))
+            ))))
         }
     }
 
@@ -13188,11 +13287,11 @@ impl<S: Store> End<S> {
                 "{} ends no held sessions over this link",
                 self.here
             )),
-            (false, _) => Err(format!(
+            (false, _) => Err(self.unproved_beside(format!(
                 "{} ends a start for its starter only when asked over a link its key \
                  proved, which this one isn't",
                 self.here
-            )),
+            ))),
         };
         let answering = self.answering.clone();
         let node = match node {
@@ -69194,13 +69293,17 @@ mod tests {
     // each by what is said of it, and where nothing is.
     #[test]
     fn a_ways_lines_place_is_said_only_of_a_far_end_it_alone_proves() {
-        let said = |by: &str| {
+        let said = |how: &str| {
             Some(format!(
                 "wren, which a line of the file written from the ways this node holds reached \
-                 at 192.0.2.10, is proved by no pinned key: what proves it is that line's \
-                 place{by}"
+                 at 192.0.2.10, is proved by no pinned key: {how}"
             ))
         };
+        let alone = "that line's place alone proves nothing, so what wren asks as a room beside \
+                     this one is refused until a way kept bears its name out";
+        let for_good = "that line's place alone proves nothing, and over this link no way kept \
+                        can bear a name out for it, so what wren asks as a room beside this one \
+                        is refused while it stands";
         let at = Some("192.0.2.10");
         let written = [
             dial::Lined::borne("wren".to_owned()),
@@ -69209,45 +69312,50 @@ mod tests {
         ];
         for lined in &written {
             let placed = ByAWaysLine::of(false, Some(lined), at);
-            assert_eq!(placed.says(Dialled::Line, "wren"), said(" alone"));
+            assert_eq!(placed.says(Dialled::Line, true, "wren"), said(alone));
             assert_eq!(
-                placed.says(Dialled::Named, "wren"),
-                said(", its name borne out by a way kept")
+                placed.says(Dialled::Line, false, "wren"),
+                said(for_good),
+                "a link that waits on no way is promised none"
             );
+            for waits in [true, false] {
+                assert_eq!(
+                    placed.says(Dialled::Named, waits, "wren"),
+                    said("what proves it is that line's place, its name borne out by a way kept")
+                );
+            }
             for proves_nothing in [Dialled::Unpinned, Dialled::Program, Dialled::Placed] {
                 assert_eq!(
-                    placed.says(proves_nothing, "wren"),
+                    placed.says(proves_nothing, true, "wren"),
                     None,
                     "a dial that proves no sibling is said to prove none by its place"
                 );
             }
             assert_eq!(
-                ByAWaysLine::of(true, Some(lined), at).says(Dialled::Line, "wren"),
+                ByAWaysLine::of(true, Some(lined), at).says(Dialled::Line, true, "wren"),
                 None,
                 "a pinned key proved it, so its line's place alone does not"
             );
         }
         for hands in [dial::Lined::held("wren".to_owned()), dial::Lined::unnamed()] {
             assert_eq!(
-                ByAWaysLine::of(false, Some(&hands), at).says(Dialled::Line, "wren"),
+                ByAWaysLine::of(false, Some(&hands), at).says(Dialled::Line, true, "wren"),
                 None,
                 "a hand's line is its writer's word, no way's"
             );
         }
         assert_eq!(
-            ByAWaysLine::of(false, None, at).says(Dialled::Line, "wren"),
+            ByAWaysLine::of(false, None, at).says(Dialled::Line, true, "wren"),
             None,
             "no line of this node's reached it"
         );
         let nowhere = ByAWaysLine::of(false, Some(&written[0]), None);
         assert_eq!(
-            nowhere.says(Dialled::Line, "wren"),
-            Some(
+            nowhere.says(Dialled::Line, true, "wren"),
+            Some(format!(
                 "wren, which a line of the file written from the ways this node holds reached \
-                 at no address, is proved by no pinned key: what proves it is that line's place \
-                 alone"
-                    .to_owned()
-            ),
+                 at no address, is proved by no pinned key: {alone}"
+            )),
             "a line that gives no address says so"
         );
     }
