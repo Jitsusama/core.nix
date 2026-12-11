@@ -27292,7 +27292,22 @@ session came back from, and takes no line. A session two lines of
 an earlier boot keep is begun by neither until one stands alone,
 which the log says once. Before each start the node reads the
 machine's memory, and where under a fifth of it is free it begins
-none at that look and says so once (RETRIES.md §14).
+none at that look and says so once (RETRIES.md §14). A session
+begun takes its memory only as its pi reads its log, after its
+holder answers, so that read sees none of it. So each session the
+look itself began that isn't here yet, no presence of it on this
+machine saying it runs, is allowed 512 MiB off what the kernel
+says is free, and the look stops where what it began would leave
+under a fifth: `this machine would have under a fifth of its
+memory free once what this look began took its own (sessions begun
+and not here yet: N, each allowed 512 MiB), so this look begins no
+more: each of the rest waits for a look that finds more free`. A
+machine with memory for every session it held begins every one at
+one look; one that had parked sessions to make room begins what it
+has room for, and the rest at a later look. Until 11 December 2026
+nothing was allowed for, and such a machine was asked to bring up
+every one at once. Where the kernel says no memory, as on a Mac,
+nothing is read and nothing allowed.
 
 A session begun again is no new seat: it stood on this machine when
 the boot took it. So its start tolerates every mark the machine
@@ -27409,7 +27424,8 @@ in this boot is told with `again` as `{"why"}` alone, what it waits
 on: the node's next look (`this node hasn't asked it yet: a look
 comes each minute and begins every session the boot before this one
 ended, one after another`), under a fifth of the machine's memory
-free, what the machine would run no session for, the person's stop
+free or what would be once the sessions the last look began took
+theirs, what the machine would run no session for, the person's stop
 for one that ran in a fence, or another line that keeps its session.
 It is read from what the node remembers of its last look, so it is
 that look's word. Until 10 December 2026 such a row said `waits`
