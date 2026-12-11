@@ -53,6 +53,19 @@
           + "the line off, or ready passes it over at every merge.";
     in
     holds "every-check-weighed-at-the-merge-exists" said (named != [ ] && gone == [ ]);
+
+  # A gate's first line names `nix run .#merge-net -- needs --touched` for
+  # a machine whose own merge-net is older than the tree's and refuses the
+  # option (NEEDS_BESIDE in tools/changed-checks/src/command.rs). That
+  # runs only while the flake offers merge-net under that name: without
+  # this the offer could go, and the line would send a writer to an
+  # attribute nix can't find.
+  the-flake-offers-the-merge-net-a-gate-names = holds "the-flake-offers-the-merge-net-a-gate-names" (
+    "The flake's legacyPackages offers no merge-net, which a gate's first line tells a "
+    + "writer to run (nix run .#merge-net -- needs --touched): offer it again in "
+    + "flake.nix, or take those words off NEEDS_BESIDE in "
+    + "tools/changed-checks/src/command.rs."
+  ) (self.legacyPackages.x86_64-linux ? merge-net);
 }
 # merge-net reads a process's start from /proc, which only Linux has.
 // onLinux {

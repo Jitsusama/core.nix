@@ -111,6 +111,8 @@ merge-net needs                        # whether the change runs VM tests before
 merge-net needs --touched              # while the gate runs: every VM test the change
 # touches, moved or not, at once and with no evaluation, so one can be started then
 # rather than after the gate is green; the plain ask says the same list first
+nix run .#merge-net -- needs --touched # the same, where this machine's merge-net is
+# older than the tree's and refuses --touched; nix builds the tree's own first
 nix flake check --keep-going           # every check at once; no merge needs it
 ```
 

@@ -42,12 +42,15 @@ const OPTIONS: [(&str, &str); 8] = [
 /// tree's and refuse the option, as a worker room's did on 11
 /// December, the day one change waited 40 minutes after its gate on a
 /// test the ask names; so the line names the tree's own too, which
-/// the flake offers.
+/// the flake offers. That one is no ask made at once: nix evaluates the
+/// flake's one attribute and, where its store lacks the program, builds
+/// merge-net and this crate first, which the line says.
 const NEEDS_BESIDE: &str = "changed-checks: this run builds no VM test. Asked now in this \
      tree, `merge-net needs --touched` names at once, with no evaluation, the VM tests the \
      change may owe a pass of before it merges, so any can run while this run goes rather \
      than after it. Where this machine's merge-net is older and refuses --touched, `nix \
-     run .#merge-net -- needs --touched` asks the tree's own.";
+     run .#merge-net -- needs --touched` asks the tree's own, which nix builds first where \
+     its store lacks it.";
 
 /// Say that a comparison of `system`'s checks with the base `short`
 /// begins and, of a `gate`, a run that builds with the VM tests left
