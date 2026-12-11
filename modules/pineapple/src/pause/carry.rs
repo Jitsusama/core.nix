@@ -277,6 +277,17 @@ impl Failed {
     pub(super) fn may_have_landed(&self) -> bool {
         !(self.never_ran || self.alone)
     }
+
+    /// Whether mycelium never ran what was asked there, or never put
+    /// the act to its node. Of an act's answer that is a machine out
+    /// of reach alone, which asking again mends nothing of until it
+    /// is back, so an undo waits longer on it (src/pause/beyond.rs).
+    /// Of a run it is also a mycelium too old to run one and a link
+    /// not yet proven, which a minute may mend: whoever lengthens a
+    /// wait by this asks it of an act's answer only.
+    pub(super) fn never_ran(&self) -> bool {
+        self.never_ran
+    }
 }
 
 /// Where a look of the carrier stands: the plan, the state folder, this

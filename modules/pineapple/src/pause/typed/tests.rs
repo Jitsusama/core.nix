@@ -10,6 +10,7 @@ use super::{Beside, Took, Typed, after, first_unread, line};
 use crate::resume;
 
 mod closed;
+mod far;
 mod marks;
 mod unpaused;
 
@@ -438,7 +439,11 @@ fn a_typed_resumes_line_makes_plain_what_a_stop_names() {
     assert!(
         !moves(&said)
             && !moves(&stood)
-            && said.contains("; still mac agents carry on not yet resumed, tried")
+            && said.contains(
+                "; still mac agents carry on not yet resumed, tried again each minute, or, \
+                 once only machines out of reach are left, after twice as long each time, \
+                 an hour at most; "
+            )
             && stood.contains("by stop-all-1 (in wo [2Krk ) aren't let go")
             && stood.contains("; slack [2K -C1-2.0 still stands, so"),
         "an id and what is left, the stop that stands and a realm a mark names, \
@@ -567,6 +572,11 @@ fn a_stop_not_yet_undone_that_went_unread_holds_back_what_is_left_which_is_said(
     let ids = ["stop-all-9".to_owned()];
     let stuck = [took("here", &["couldn't thaw work-1.scope: refused"])];
     let left = ["work-1.scope frozen".to_owned()];
+    let far = ["room not yet resumed".to_owned()];
+    let held = line(&Typed {
+        beside: &waits,
+        ..typed(&ids, &[], &far)
+    });
     let said = [
         line(&Typed {
             beside: &waits,
@@ -586,6 +596,11 @@ fn a_stop_not_yet_undone_that_went_unread_holds_back_what_is_left_which_is_said(
     let may = format!(
         "; a stop that couldn't be read here may stand still ({unread}), so agents may \
          stay stopped\n"
+    );
+    assert_eq!(
+        held,
+        format!("resumed stop-all-9; still room not yet resumed, {back}{may}"),
+        "nor is a machine left said tried as one out of reach is, while none is tried"
     );
     assert_eq!(
         said,

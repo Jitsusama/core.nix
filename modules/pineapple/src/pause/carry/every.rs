@@ -50,8 +50,8 @@
 //! own look holds the lock for a moment every few seconds. What that
 //! costs a stop pressed elsewhere or cut off, or a resume, is each
 //! look that meets a holder, for as long as one holds: a look or two
-//! beside the daemon's own, most of each minute beside a resume that
-//! asks machines out of reach one after another, and every look
+//! beside the daemon's own, most of a try's minute beside a resume
+//! that asks machines out of reach one after another, and every look
 //! where a holder hangs. One left alone so for a minute on end,
 //! while a machine is owed it, is told in a warning, hourly at most
 //! (`passed.rs`). A stop on everything is read again as its turn

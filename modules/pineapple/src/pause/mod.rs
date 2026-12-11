@@ -16,7 +16,9 @@
 //! that wasn't running stays stopped, and starts Joel had refused already
 //! stay refused. Undoing a step that never happened does no harm, so a
 //! stop cut short is still resumed whole, and a step a resume couldn't
-//! take is tried again each minute until it can. A unit the machine names
+//! take is tried again each minute until it can, or less often, hourly
+//! at the least, once only machines no link reaches are left
+//! (src/pause/undoing.rs). A unit the machine names
 //! to keep is never frozen, such as the compile cache Joel's own builds
 //! read, or anything started for the demo itself; and while the stop
 //! stands, [`tend`] freezes agents' work started since, as `pineapple
@@ -327,15 +329,19 @@ fn tend_minding(
             continue;
         }
         if standing.contains(&id) {
-            // Frozen first, so nothing asked of mycelium holds that up
-            // in this look. A node that never answers still holds up the
-            // look after it, and a resume waiting on the pause folder,
-            // by up to three asks' wait once a minute, as it does a stop,
-            // and twice in a minute where a record's note fails at one
-            // look and takes at the next; and a systemd that gives one show of the running units no
-            // answer, by each part's wait at every look and its own hourly,
-            // or at every look where so few run that a part would be that
-            // show, systemd refuses each part, or the record can't be written.
+            // The try an undo noted is struck before anything is held,
+            // so that write is of the record as read. Then frozen, so
+            // nothing asked of mycelium holds that up in this look. A
+            // node that never answers still holds up the look after it,
+            // and a resume waiting on the pause folder, by up to three
+            // asks' wait once a minute, as it does a stop, and twice in
+            // a minute where a record's note fails at one look and takes
+            // at the next; and a systemd that gives one show of the
+            // running units no answer, by each part's wait at every look
+            // and its own hourly, or at every look where so few run that
+            // a part would be that show, systemd refuses each part, or
+            // the record can't be written.
+            undoing::rested(state, paused, at);
             let again = standing::hold(plan, state, paused, beside, (at, kept.as_deref()), runs);
             for unit in again.paused {
                 if !tended.froze.contains(&unit) {
@@ -418,6 +424,9 @@ pub fn settle(
     Ok(took)
 }
 
+/// What is said after the machines a resume is still owed to.
+const UNRESUMED: &str = " not yet resumed";
+
 /// What each stop-all resumed, but not yet undone, still holds, as Joel
 /// is told it: what a tend that took the undo from his resume, or one
 /// that couldn't finish it, left to be tried again.
@@ -445,7 +454,7 @@ pub fn left(state: &Path) -> Vec<String> {
             .map(Reached::named)
             .collect();
         if !machines.is_empty() {
-            left.push(format!("{} not yet resumed", machines.join(", ")));
+            left.push(format!("{}{UNRESUMED}", machines.join(", ")));
         }
     }
     left
