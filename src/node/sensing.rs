@@ -6976,14 +6976,14 @@ mod tests {
             BTreeMap::new(),
             "and its maker is asked of it no more for now"
         );
-        tokio::time::advance(Duration::from_secs(10 * 60)).await;
+        tokio::time::advance(Duration::from_secs(15 * 60)).await;
         let judged = refused_by(&sensing, one());
         assert_eq!(
             units(&judged["aaaaaa"]),
             [""; 0],
-            "ten minutes on, its cell is refused still"
+            "fifteen minutes on, its cell is refused still"
         );
-        sensing.keep(judged, 602_000);
+        sensing.keep(judged, 902_000);
         let asked = sensing.asked_of_maker();
         let to = asked.get("changes").map(|to| (&to.units[..], &to.fences));
         assert_eq!(
