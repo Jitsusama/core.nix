@@ -12245,9 +12245,11 @@ id to the new hold. THE ORDER A READER SEES for one hold OLD:
 holding OLD, for as long as the row says a hold. What is kept is
 one file a hold, `OLD.back`, `{"session", "when"}`, in the folder
 the lines are kept in (A Held Session), written before the line of
-OLD is taken away, at the two places a line an earlier boot left
-goes while its session may be here again: where its session stands
-in a newer hold, and where the look lets it go. A node ended
+OLD is taken away, at the two places a line goes while its session
+may be here again: where its session stands in a newer hold,
+whichever boot kept the line, and where the look lets go a line an
+earlier boot left. So the list may hold a hold no boot ended: one
+that ended while its session went on in another. A node ended
 between the two leaves the line, and the next look does both again.
 Where the file can't be written the log says once `the hold OLD
 can't be kept as one SESSION stood in before: ERROR; a window that
@@ -12260,8 +12262,30 @@ past eight of one session, so that the ninth hold drops the first:
 each only ten minutes or more after it was written. That look reads
 the folder and the holds as they lie and never what the node
 remembers of its sessions, so a node that has judged none yet takes
-none away for it. The node reads the files at its first judgement
-of its sessions, so a row says them from its first answer. Nothing
+none away for it. A look reads at most 1024 such files and leaves
+the rest as they lie, so past that many a row may say fewer holds
+than are kept. The node reads the files at its first judgement
+of its sessions, so a row says them from its first answer. WHAT IS
+KEPT IS THE NODE'S OWN WORD, held to that where another account
+could write there, as a room's seats run as another account than
+its node. Nothing is kept from a line another account could have
+written, and the log says once `the line kept of the hold OLD isn't
+this node's account's alone to write, so it isn't kept as one
+SESSION stood in before; a window that kept its id is led nowhere
+by it`. A file is believed only where it and the folder it is
+opened in are the node's account's own and neither a group nor any
+other may write them; any other reads as one that doesn't read.
+Where the node comes to keep OLD and a file there already names
+another session, doesn't read or isn't its own, its word is laid
+over that file and the log says once `what was kept of the hold OLD
+named OTHER as the session that stood in it, and this node keeps
+that SESSION stood in it: its own word is laid over it`, or, for `named
+OTHER as the session that stood in it`, `read as nothing or wasn't
+this node's alone to write`. Until 11 December 2026 a file laid
+there ahead of the node stood over its word and decided which
+session an old id led to. Where the node and its sessions run as
+one account, as on the person's own machine, none of this tells one
+writer from another. Nothing
 else that reads that folder takes a name ending `.back`: the lines'
 read takes `ID.json` alone, the trees' sweep `ID.tree` alone, a
 line's write goes by `.ID.new`, and all else there goes by a hold's
@@ -12275,8 +12299,13 @@ link carries none of it. KNOWN WRONG: a session that came back on
 another machine says none there; a session a host runs seats no
 hold, so what is kept of its old hold goes after the ten minutes; a
 hold two sessions stand in is no one's seat, and no line of it is
-kept to say; and a file written while a look reads the folder may
-be missing from the row until the look after. Until this, an old id
+kept to say; a file written while a look reads the folder may
+be missing from the row until the look after; and a session's id is
+its seat's own word, so a session that says another's id from a
+hold of its own, once that one's hold lies no more, is read as that
+session come back: its line is taken away, and the node itself
+keeps that the old hold held it, so the old id leads to the hold
+that session stands in. Until this, an old id
 led nowhere once its session was back.
 
 A
