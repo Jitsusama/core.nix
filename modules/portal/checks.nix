@@ -165,6 +165,9 @@ onLinux {
         nativeBuildInputs = [
           graphical.config.programs.niri.package
           (pkgs.callPackage ./package.nix { })
+          # What copies a look's whole file out of its quest's folder,
+          # the one his launcher runs: the walk has the portal run it.
+          (pkgs.callPackage ../looks/package.nix { })
           pkgs.dbus
           pkgs.grim
           pkgs.kitty
