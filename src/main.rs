@@ -343,10 +343,10 @@ enum Action {
     #[command(after_help = "Example:\n  mycelium swarm say grow ship it")]
     Swarm {
         /// The team, by its short name or any words of its title, such as
-        /// `part deux`, a leading `team` left out; or an act and its team,
+        /// `tide pool`, a leading `team` left out; or an act and its team,
         /// as `say harbour ship it`, `say harbour now stop that`,
         /// `pause harbour`, or the team's words first, as
-        /// `part deux say ship it`.
+        /// `tide pool say ship it`.
         words: Vec<String>,
         #[command(flatten)]
         output: Output,
@@ -1478,7 +1478,7 @@ struct Node {
     #[arg(long, value_name = "SECS")]
     refused_again_after: Option<u64>,
     /// A machine to keep linked with through a provider's program, as
-    /// `PROGRAM:PLACE`, such as `aquifer-link:sandbox-1`; given again
+    /// `PROGRAM:PLACE`, such as `moorage-link:sandbox-1`; given again
     /// for each. PROTOCOL.md says what the program is asked.
     #[arg(long = "via", value_parser = Program::parse)]
     programs: Vec<Program>,
@@ -15854,8 +15854,8 @@ mod tests {
         }
         assert!(
             matches!(
-                parsed(&["cell", "part", "deux"]),
-                Action::Cells(asked) if asked.words == ["part", "deux"] && !asked.output.json()
+                parsed(&["cell", "tide", "pool"]),
+                Action::Cells(asked) if asked.words == ["tide", "pool"] && !asked.output.json()
             ),
             "a cell by words of its title, drawn for a person"
         );
@@ -16187,8 +16187,8 @@ mod tests {
             "the overview"
         );
         assert_eq!(
-            swarm(&["part", "deux"]),
-            (Ok(show("part deux")), false),
+            swarm(&["tide", "pool"]),
+            (Ok(show("tide pool")), false),
             "two words, one team"
         );
         assert_eq!(
@@ -16229,8 +16229,8 @@ mod tests {
             "now first goes into the turn under way (Joel, 2026-11-12)"
         );
         assert_eq!(
-            swarm(&["part", "deux", "say", "Now", "stop"]).0,
-            now("part deux", "stop"),
+            swarm(&["tide", "pool", "say", "Now", "stop"]).0,
+            now("tide pool", "stop"),
             "after the team's words too, in any case"
         );
         assert_eq!(
@@ -16249,13 +16249,13 @@ mod tests {
             "the act first takes one word for its team"
         );
         assert_eq!(
-            swarm(&["part", "deux", "say", "ship", "it"]).0,
-            say("part deux", "ship it"),
+            swarm(&["tide", "pool", "say", "ship", "it"]).0,
+            say("tide pool", "ship it"),
             "the team's words first are all its name"
         );
         assert_eq!(
-            swarm(&["team", "part", "deux", "pause"]).0,
-            Ok(SwarmAsked::Pause("part deux".to_owned())),
+            swarm(&["team", "tide", "pool", "pause"]).0,
+            Ok(SwarmAsked::Pause("tide pool".to_owned())),
             "pause after its team"
         );
         assert_eq!(
@@ -16377,14 +16377,14 @@ mod tests {
         // says: it is asked in a word of its own.
         #[test]
         fn a_room_a_program_reaches_is_asked_in_the_word_a_plain_command_serves() {
-            let program = Program::parse("aquifer-link:sandbox-1").expect("a program and a place");
+            let program = Program::parse("moorage-link:sandbox-1").expect("a program and a place");
 
             let opened = through(&stands(Some(joins_over(&program))), "s-tern");
 
             assert_eq!(
                 opened.map(|opened| opened.words),
                 Ok(words(
-                    "aquifer-link run sandbox-1 -- mycelium --realm work attach --on tern \
+                    "moorage-link run sandbox-1 -- mycelium --realm work attach --on tern \
                      7bf12940 --through-here"
                 )),
                 "by the program its node reaches skiff by, run from this terminal"
@@ -16723,10 +16723,10 @@ mod tests {
 
         #[test]
         fn a_room_opens_a_hold_on_another_for_the_machine_that_made_it_in_its_nodes_own_words() {
-            let unwrapped = "aquifer-link run sandbox-2 -- mycelium --realm work attach 7bf12940";
+            let unwrapped = "moorage-link run sandbox-2 -- mycelium --realm work attach 7bf12940";
             // What a node says of a hold it reaches by a provider's
             // program, once that join is served as one that joins again.
-            let wrapped = "mycelium --realm work attach --on tern 7bf12940 -- aquifer-link run \
+            let wrapped = "mycelium --realm work attach --on tern 7bf12940 -- moorage-link run \
                            sandbox-2 -- mycelium --realm work attach 7bf12940";
             let bare = "mycelium --realm work attach --on tern 7bf12940 --";
             let anothers = "mycelium --realm work attach --on tern 22222222 -- ssh -t -- \
@@ -17009,12 +17009,12 @@ mod tests {
                     .map_err(|error| error.kind())
                     .map(|parsed| parsed.action.expect("a command"))
             };
-            let Ok(Action::Attach(asked)) = parsed("attach --through skiff part deux") else {
+            let Ok(Action::Attach(asked)) = parsed("attach --through skiff tide pool") else {
                 panic!("attach --through ROOM CELL is an attach");
             };
             assert_eq!(
                 (asked.through.as_deref(), asked.id.join(" ")),
-                (Some("skiff"), "part deux".to_owned()),
+                (Some("skiff"), "tide pool".to_owned()),
                 "the room, and every other word the cell's name"
             );
             assert!(

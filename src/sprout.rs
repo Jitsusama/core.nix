@@ -4205,7 +4205,7 @@ pub(crate) mod tests {
     }
 
     /// A home holding checkouts and trees of each kind a sprout may begin
-    /// in, home itself a checkout, as a person's dotfiles may make it.
+    /// in, home itself a checkout, as a person's settings may make it.
     fn a_home_of_every_kind() -> Held {
         let origin = "https://example.com/rows";
         Held::of(

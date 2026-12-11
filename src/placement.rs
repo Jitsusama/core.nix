@@ -2358,7 +2358,7 @@ fn lasting_reach(machines: &[Machine]) -> BTreeSet<&str> {
 }
 
 /// Whether `work` needs a network none of the person's `lasting` machines
-/// reach, as `aquifer` is, which names the workers that do, or needs a
+/// reach, which names the workers that do, or needs a
 /// cloud machine ([`Need::Cloud`]). Work names a worker otherwise only by
 /// its name, needed or preferred ([`names_by_name`]): tolerating its refusal
 /// isn't naming it, nor is needing a system, an architecture or an
@@ -6293,7 +6293,7 @@ pub(crate) mod tests {
 
     #[test]
     fn work_goes_to_a_worker_only_where_it_names_the_worker() {
-        let mut cloud = machine("cloud", "linux", 60, &["aquifer", "internet"]);
+        let mut cloud = machine("cloud", "linux", 60, &["estuary", "internet"]);
         cloud.declared.as_mut().expect("declared").costs_money = true;
         let mut lent = machine("lent", "linux", 60, &["lent-net", "internet"]);
         let later = now() + jiff::SignedDuration::from_hours(8);
@@ -6336,7 +6336,7 @@ pub(crate) mod tests {
         );
         for (need, worker) in [
             (Need::Machine("cloud".to_owned()), "cloud"),
-            (Need::Reach("aquifer".to_owned()), "cloud"),
+            (Need::Reach("estuary".to_owned()), "cloud"),
             (Need::Reach("lent-net".to_owned()), "lent"),
         ] {
             assert_eq!(
@@ -6421,7 +6421,7 @@ pub(crate) mod tests {
 
     #[test]
     fn work_asked_on_a_worker_stays_there_unless_it_names_another() {
-        let mut cloud = machine("cloud", "linux", 2, &["aquifer", "internet"]);
+        let mut cloud = machine("cloud", "linux", 2, &["estuary", "internet"]);
         cloud.declared.as_mut().expect("declared").costs_money = true;
         let mut lent = machine("lent", "linux", 60, &["lent-net"]);
         lent.declared.as_mut().expect("declared").costs_money = true;
@@ -6519,7 +6519,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_machine_is_made_only_for_work_that_names_a_worker() {
-        let offers = [offer("open", "0.0", None, &["aquifer"])];
+        let offers = [offer("open", "0.0", None, &["estuary"])];
         let realm = [machine("skiff", "linux", 0, &["home", "internet"])];
         let Err(misses) = to_make(&needing(Vec::new()), false, &offers, &realm) else {
             panic!("work naming nothing has no worker made for it")
@@ -6537,7 +6537,7 @@ pub(crate) mod tests {
         );
         assert_eq!(
             to_make(
-                &needing(vec![Need::Reach("aquifer".to_owned())]),
+                &needing(vec![Need::Reach("estuary".to_owned())]),
                 false,
                 &offers,
                 &realm
