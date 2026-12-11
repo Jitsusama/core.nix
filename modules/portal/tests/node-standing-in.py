@@ -263,8 +263,15 @@ WHOLE = {
 # The page a fourth session points him at the same way, the oldest, which
 # asks him to pick: the session, the answers it offers, each by its label
 # and what follows it, with no value apart from the label, and the look as
-# its entry says it.
+# its entry says it. Why it matters is fifty lines, more than a side has
+# rows for and fewer than two pages of it, each one word so that a side of
+# any width the check's window gives it holds one to a row.
 WHICH_BY = "KEYS02"
+WHICH_MATTERS = " ".join(
+    f"room-{room:02}-is-keyed-after-room-{room - 1:02}-and-waits-a-day-for-it"
+    "-while-the-node-cuts-its-key-and-says-so-to-the-rooms-beside-it"
+    for room in range(1, 51)
+)
 WHICH_OFFERS = [
     ("The first room", "It is keyed now and the second waits a day."),
     ("The second room", "It is keyed now and the first keeps its old key."),
@@ -277,6 +284,7 @@ WHICH = {
     "state": "waiting",
     "at": (LOOKED - dt.timedelta(minutes=90)).strftime("%Y-%m-%dT%H:%M:%SZ"),
     "raised": 4,
+    "matters": WHICH_MATTERS,
     "choices": [{"label": label, "description": follows} for label, follows in WHICH_OFFERS],
 }
 # Each look a presence alone says, by its id: the session that says it and

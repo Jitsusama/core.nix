@@ -1979,7 +1979,21 @@ or launchd, and [`home.nix`][2] the account's.
   alone is no warning: disks healthy for a week owe none. One owed
   for a clear alone is told as none and warns of nothing, in the log
   or the status, however long it waits: its folder's mark says it,
-  with its date.
+  with its date, and where no holder is sized, so none is there to
+  mark, the plain line below goes on each day. Owed two days, the
+  mark says what the measure waits for, its hours, or that none
+  tried since has ended whole, and no longer that it comes: on a
+  machine asleep through its hours each night that stood untrue on
+  the one line the account and the page show. A disk short of room
+  is not among them: by day it begins none, and owes its own. The
+  holder keeps the words (`late`), so the heartbeat and the command
+  line, which mark each holder anew, say them as the step did. Owed
+  a week, the log says so the once, plainly, with the oldest folder
+  cleared, quoted, and how the tries since went, as the warning says
+  them; other hours are offered only where they mend it. That it was
+  said is kept (`aged`) until what is owed changes, or reads under a
+  week old on a clock set right. Neither warns, raises a band or
+  begins a measure.
   With `holders.hours` null, as a Mac has it, which sleeps through its
   night, a measure goes by the disks' movement instead: at most every
   half hour, never sooner than a hundred times as long as the last
@@ -1987,10 +2001,11 @@ or launchd, and [`home.nix`][2] the account's.
   while the disks' use has moved less than a gibibyte since the last,
   only every six hours. A clear by hand on healthy disks waits on that
   spacing as any does, counted as the disks having moved, and the log
-  says once, as the clear's ask ends, from when it is measured; a disk
-  short of room since the last whole measure still has it read at
-  once. The clear stays unread, and so counted, until a measure
-  begins after it, whatever is owed since (`Owed::clear_kept`):
+  says at each step a clear's ask ends at from when it is measured;
+  a disk already short of room since the last whole measure, as the
+  clear is made, still has it read at once. The clear stays unread,
+  and so counted, until a measure begins after it, whatever is owed
+  since (`Owed::clear_kept`):
   counted only while a measure was owed for it alone, a disk pressed
   inside the spacing kept the folder's old size for up to six hours.
   One made in the step a measure began is made after it, and dated
@@ -2025,10 +2040,12 @@ or launchd, and [`home.nix`][2] the account's.
   when the last began and when a thread last failed until one ends
   whole, so a guard started again any number of times says the same.
   Before then, one that has sized nothing whole says once a day,
-  plainly, that no holder is sized until its hours. The memory keeps
+  plainly, that no holder is sized until its hours, and past two days
+  too where a clear alone is owed the measure. The memory keeps
   when it last said either, saved the step it is said, so a guard
   started again within the day says nothing more; the warning is said
-  as it comes due all the same, where the plain line was the last.
+  as it comes due all the same, where the plain line was the last, and
+  so is the week's line of a clear.
   The memory keeps when the last began, so a restarted guard waits for
   the next as the last would have; one the last didn't finish, which it
   says, is taken as cut short. `src/holders.rs` holds it,

@@ -134,12 +134,14 @@ impl Asks<'_> {
         if self.asked {
             return Some(Why::Asked);
         }
-        let owed = |owed: f64| self.last.is_none_or(|last| last.at < owed);
-        let made = |made: f64| self.last.is_none_or(|last| last.at <= made);
+        // No measure began since one was owed, or after a clear was
+        // made: one begun in the second a clear was made hasn't read it.
+        let none_since = |owed: f64| self.last.is_none_or(|last| last.at < owed);
+        let none_after = |made: f64| self.last.is_none_or(|last| last.at <= made);
         // In hours a clear is read by what is owed for it alone: a
         // disk pressed since owes its own, in the same hours.
-        let kept = hour == Hour::Any && self.kept.is_some_and(made);
-        let unread = self.cleared.is_some_and(owed) || kept;
+        let kept = hour == Hour::Any && self.kept.is_some_and(none_after);
+        let unread = self.cleared.is_some_and(none_since) || kept;
         let due = match hour {
             Hour::Outside => return None,
             Hour::Within(_) if unread => return Some(Why::Cleared),

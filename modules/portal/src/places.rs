@@ -187,9 +187,10 @@ impl Places {
     /// What the node's `--in` is given for an answer he chose or
     /// typed. A zone goes by its name, as the node finds one. A
     /// checkout goes by its folder, and a folder below a place by
-    /// the place's folder with the rest on. Anything else is his own
-    /// to say, a `~` at its start read as his home, since no shell
-    /// reads it on the way.
+    /// the place's folder with the rest on. A zone that names none
+    /// goes as the one zone it is taken for (`meant`). Anything else
+    /// is his own to say, a `~` at its start read as his home, since
+    /// no shell reads it on the way.
     pub fn said(&self, answer: &str) -> String {
         let answer = answer.trim();
         let whole = |folder: PathBuf| folder.to_string_lossy().into_owned();
@@ -208,9 +209,20 @@ impl Places {
                 Some((home, below)) if below.starts_with('/') => {
                     whole(home.join(below.trim_matches('/')))
                 }
-                _ => answer.to_owned(),
+                _ => self.meant(answer).unwrap_or_else(|| answer.to_owned()),
             },
         }
+    }
+
+    /// The zone that `answer`, a zone's name that names no place and
+    /// lies below none, is taken for, where one alone ends as it
+    /// does in two steps or more (alike.rs).
+    pub fn meant(&self, answer: &str) -> Option<String> {
+        let answer = answer.trim();
+        let names = self.known.iter().map(|place| place.name.as_str());
+        let unnamed = self.at(answer).is_none();
+        let meant = unnamed.then(|| alike::meant(names, answer));
+        meant.flatten().map(str::to_owned)
     }
 
     /// The place `said` names or lies below, with what follows its
@@ -697,6 +709,11 @@ mod tests {
             ("~", "/home/joel"),
             ("~kelp/src", "~kelp/src"),
             ("//areas/tide/pool", "//areas/tide/pool"),
+            // A zone misnamed goes as the one zone that shares its
+            // last two steps, and as typed where only its last does.
+            ("//shore/core/kelp", "//areas/core/kelp"),
+            (" //Tide/System/Reef ", "//system/reef"),
+            ("//shore/reef", "//shore/reef"),
             ("reef", "reef"),
             ("/srv/work", "/srv/work"),
         ];
@@ -707,6 +724,14 @@ mod tests {
                 "what --in is given for {answer}"
             );
         }
+        // Which zone was taken is said for the line, and nothing is
+        // for a zone that names one or lies below one.
+        let meant = |answer| places.meant(answer);
+        let taken = meant("//shore/core/kelp");
+        assert_eq!(taken.as_deref(), Some("//areas/core/kelp"));
+        assert_eq!(meant("//system/reef"), None);
+        assert_eq!(meant("//system/reef/docs"), None);
+        assert_eq!(meant("//shore/reef"), None);
     }
 
     #[test]

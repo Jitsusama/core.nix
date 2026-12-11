@@ -1656,8 +1656,8 @@ mod tests {
     /// Each reader that served one unweighed
     /// was found alone, a file at a time (the drawer's whole ask, then
     /// the row's note; councils, 2026-12-11), each with a case of its
-    /// own, so this one holds at once every record made of five
-    /// sessions, four here and running and one parked, with the words,
+    /// own, so this one holds at once every record made of seven
+    /// sessions, six here and running and one parked, with the words,
     /// a spend and one orchestrator given. It reaches no talk, no
     /// session elsewhere, no network and none at the top, so a reader
     /// that draws a want only under one of those wants a case of its
@@ -1665,12 +1665,16 @@ mod tests {
     /// was held, so the case can't pass on sessions that were never
     /// read.
     ///
-    /// The last two are on the road a row and a drawer took later,
+    /// R and S are on the road a row and a drawer took later,
     /// the whole ask said where the line is held: every session before
     /// them gave the same text as line and ask, or a line that isn't
     /// held, so nothing here stood between a payload as the whole ask
     /// and that road, and none showed that the row and the want's
     /// record say the same ask (two readers of a council, 2026-12-11).
+    /// The last two are on the road taken after that, the whole ask
+    /// said where a want says no line or one that draws nothing: none
+    /// before them reached it, so a reader taking the ask as written
+    /// there was held by no record (a reader of the council after).
     ///
     /// The line past the most is prose ahead of the payload, which
     /// only the most holds: led by the payload's own brace it was held
@@ -1700,7 +1704,15 @@ mod tests {
             {"key": "session:s", "standing": "running", "here": true,
              "presence": {"addresses": ["S"], "session": "s-s", "worksOn": "mends the reef",
                 "wants": {"kind": "question", "said": format!("{}\u{2026}", &payload[..40]),
-                    "asked": payload, "since": "2026-11-13T08:00:00Z"}}}
+                    "asked": payload, "since": "2026-11-13T08:00:00Z"}}},
+            {"key": "session:t", "standing": "running", "here": true,
+             "presence": {"addresses": ["T"], "session": "s-t", "worksOn": "mends the reef",
+                "wants": {"kind": "question", "asked": payload,
+                    "since": "2026-11-13T09:00:00Z"}}},
+            {"key": "session:u", "standing": "running", "here": true,
+             "presence": {"addresses": ["U"], "session": "s-u", "worksOn": "mends the reef",
+                "wants": {"kind": "approval", "said": "\u{200b}", "asked": payload,
+                    "since": "2026-11-13T10:00:00Z"}}}
         ]}));
         let served = served(&inputs);
         let serving: Vec<&str> = served
@@ -1731,6 +1743,13 @@ mod tests {
                 said("row:agents:S", "/row/held/note"),
                 said("row:agents:S", "/row/held/asked"),
                 said("want:agents:S", "/whole"),
+                said("row:agents:T", "/row/held/note"),
+                said("row:agents:T", "/row/held/asked"),
+                said("drawer:agents:T", "/drawer/facts/0/value"),
+                said("want:agents:T", "/withheld"),
+                said("row:agents:U", "/row/held/note"),
+                said("row:agents:U", "/row/held/asked"),
+                said("want:agents:U", "/withheld"),
             ],
             [
                 Some(json!("what it asks can't be shown here")),
@@ -1745,8 +1764,16 @@ mod tests {
                 Some(json!("what it asks can't be shown here")),
                 Some(json!("")),
                 Some(json!("")),
+                Some(json!("what it asks can't be shown here")),
+                Some(json!("")),
+                Some(json!("what it asks can't be shown here")),
+                Some(json!(true)),
+                Some(json!("what it asks can't be shown here")),
+                Some(json!("")),
+                Some(json!(true)),
             ],
-            "what the rows and the want records of the five sessions say and say was held"
+            "what the rows, a drawer and the want records of the seven sessions say and say \
+             was held"
         );
     }
 

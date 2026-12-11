@@ -20,9 +20,9 @@ use crate::holders_owed::{
 use disk_guard::clock::stamp;
 use disk_guard::daemon::Guard;
 use disk_guard::holders::{LastMeasure, spacing};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, channel};
+use std::sync::{Arc, Mutex};
 
 /// Has `guard` take its disks as pressed while the flag this gives is
 /// raised, whatever the disk the case runs on is doing.
@@ -587,23 +587,41 @@ fn a_clear_made_as_a_measure_read_that_no_step_noted_ended_is_read_at_once_on_a_
 // date as what is owed is, it counted as read once a disk was pressed.
 #[test]
 fn with_no_hours_a_clear_inside_the_spacing_says_when_it_is_read_and_is_though_a_disk_fills() {
-    for as_it_began in [false, true] {
-        spaced_though_a_disk_fills(as_it_began);
+    for (as_it_began, restarted) in [(false, false), (true, false), (false, true), (true, true)] {
+        spaced_though_a_disk_fills(as_it_began, restarted);
     }
 }
 
-/// A guard with no hours whose second clear is made inside the least
-/// spacing after its first's measure, in the step that measure began
-/// where `as_it_began` says so and ten minutes on where not: it says
-/// once when it is read, and is then, a disk pressed meanwhile.
-fn spaced_though_a_disk_fills(as_it_began: bool) {
-    let home = Home::new();
-    home.cold_scratch("build");
+/// A guard in `home` that keeps its measures to no hours, as a Mac's
+/// does, with the flag its disks are pressed by and what it says of
+/// a measure.
+fn hourless(home: &Home) -> (Guard, Arc<AtomicBool>, Arc<Mutex<Vec<String>>>) {
     let mut config = crate::unpaced(home.config("0%", "0%"));
     config.holders.hours = None;
     let mut guard = Guard::new(config, &home.places()).unwrap();
     let pressed = pressed_by_word(&mut guard);
     let heard = hearing(&mut guard);
+    (guard, pressed, heard)
+}
+
+/// The lines `heard` that hold `words`.
+fn said(heard: &Mutex<Vec<String>>, words: &str) -> Vec<String> {
+    let heard = heard.lock().unwrap();
+    let said = heard.iter().filter(|line| line.contains(words));
+    said.cloned().collect()
+}
+
+/// A guard with no hours whose second clear is made inside the least
+/// spacing after its first's measure, in the step that measure began
+/// where `as_it_began` says so and ten minutes on where not, with one
+/// more made five seconds after that: each says once when it is
+/// read, and is then, a disk pressed meanwhile. Where `restarted`
+/// says so the guard is started again inside the spacing, the disk
+/// pressed still, as the switch that carries a change has it.
+fn spaced_though_a_disk_fills(as_it_began: bool, restarted: bool) {
+    let home = Home::new();
+    home.cold_scratch("build");
+    let (mut guard, pressed, heard) = hourless(&home);
     // The first clear is read at the step after it, none made yet.
     clear_asked(&home, NIGHT);
     step_at(&mut guard, NIGHT).unwrap();
@@ -626,37 +644,57 @@ fn spaced_though_a_disk_fills(as_it_began: bool) {
     // second: a spacing longer than its least is a fraction, which
     // added to the measure's date rounds to either side of it.
     let spaced = last.at + spacing(&last);
-    let said = |words: &str| {
-        let heard = heard.lock().unwrap();
-        let said = heard.iter().filter(|line| line.contains(words));
-        said.cloned().collect::<Vec<_>>()
-    };
     if !as_it_began {
         clear_asked(&home, NIGHT + 600.0);
     }
     step_at(&mut guard, NIGHT + 600.0).unwrap();
+    // One more inside the same spacing says its own line, with the
+    // same date: the line is said at each step an ask ends at. Made where the
+    // newest kept is the one of the measure's own step, that one
+    // would no longer be the one read.
+    if !as_it_began {
+        clear_asked(&home, NIGHT + 605.0);
+    }
     step_at(&mut guard, NIGHT + 605.0).unwrap();
+    step_at(&mut guard, NIGHT + 607.0).unwrap();
     pressed.store(true, Ordering::Relaxed);
     step_at(&mut guard, NIGHT + 610.0).unwrap();
-    step_at(&mut guard, spaced - 5.0).unwrap();
-    let waits = said("least spacing");
+    let waits = said(&heard, "least spacing");
+    let measured = format!("is measured from {}", stamp(spaced));
+    let clears = 2 - usize::from(as_it_began);
     assert!(
-        waits.len() == 1 && waits[0].contains(&format!("is measured from {}", stamp(spaced))),
-        "a clear inside the spacing wasn't said once to wait, with when it ends, made as \
-         a measure began: {as_it_began}: {waits:?}"
+        waits.len() == clears && waits.iter().all(|line| line.contains(&measured)),
+        "each clear inside the spacing wasn't said once to wait, with when it ends, made \
+         as a measure began: {as_it_began}: {waits:?}"
+    );
+    let (mut guard, heard) = if restarted {
+        drop(guard);
+        let (again, pressed, heard) = hourless(&home);
+        pressed.store(true, Ordering::Relaxed);
+        (again, heard)
+    } else {
+        (guard, heard)
+    };
+    step_at(&mut guard, spaced - 5.0).unwrap();
+    // The guard started again says none of its own: no ask ends
+    // at a step of its.
+    assert_eq!(
+        said(&heard, "least spacing").len(),
+        if restarted { 0 } else { clears },
+        "a clear's wait was said again inside the spacing, its guard started again: {restarted}"
     );
     assert_eq!(
         began(&home),
         Some(NIGHT + 5.0),
         "a clear began a measure inside the least spacing between them, made as a \
-         measure began: {as_it_began}"
+         measure began: {as_it_began}, its guard started again: {restarted}"
     );
     step_at(&mut guard, spaced + 1.0).unwrap();
     assert_eq!(
         began(&home),
         Some(spaced + 1.0),
         "a clear waiting on the spacing wasn't read as it ended, a disk pressed since, \
-         made as a measure began: {as_it_began}"
+         made as a measure began: {as_it_began}, its guard started again: {restarted}"
     );
     // The disk pressed since owes a measure of its own, so the line
     // says the clear and nothing of the disks.
@@ -665,9 +703,10 @@ fn spaced_though_a_disk_fills(as_it_began: bool) {
         stamp(spaced + 1.0)
     );
     assert_eq!(
-        said(&begins).len(),
+        said(&heard, &begins).len(),
         1,
-        "the measure didn't say a clear nothing had read asked for it: {:?}",
+        "the measure didn't say a clear nothing had read asked for it, its guard started \
+         again: {restarted}: {:?}",
         heard.lock().unwrap()
     );
 }
