@@ -34,7 +34,8 @@
 //! standing at the next look is asked for the rest of [`WHOLE`], a look
 //! late. One that begins within [`AGAIN`] of the last coming back is
 //! asked for [`WHOLE`] from the first, and its line says how soon it
-//! came. Where the zones' room can't be read, the first ask is
+//! came. How much of either may come off programs is said further
+//! down. Where the zones' room can't be read, the first ask is
 //! [`WHOLE`]. A sized ask the slice fell short of is followed by no
 //! rest: a slice that couldn't give the less has no more to give, and
 //! the give-up waits [`SPACED`] as it did before sizing.
@@ -78,10 +79,11 @@
 //! asks the same cgroups for the same pages on a thread of its own,
 //! and a cgroup under the slice with a floor of its own keeps what
 //! the slice's figure counts. Where the kernel gives less, or takes
-//! no such ask, the whole ask is made the plain way, so no give-up is
-//! left with less than the plain ask gave it, only later: the plain
-//! ask waits for the kernel to answer the one for cache, and the line
-//! says how long that took. For [`AGAIN`] after the kernel says idle
+//! no such ask, the whole ask is made the plain way, held as said
+//! further down, so no give-up is left with less than the plain ask
+//! gave it, only later: the plain ask waits for the kernel to answer
+//! the one for cache, and the line says how long that took. For
+//! [`AGAIN`] after the kernel says idle
 //! cache gave less, every ask of the same trouble goes the plain way:
 //! the give-up's own asks, and those of one come back within
 //! [`AGAIN`] of its end. So a give-up asked every few seconds, or
@@ -99,15 +101,40 @@
 //! more after the last ended: that one is asked for its cache first,
 //! as every give-up was before, and a short answer to it is the first
 //! of a row. Left alone, an ask
-//! gets what the plain ask gave before 11 December and no more: the
+//! gets what the plain way gives and no more: the
 //! part a short cache ask would have given besides is gone. Its line
 //! says how long ago the kernel's short answer came, counted from
 //! that answer, and how long from then the cache is left alone.
 //!
+//! What comes off cache and programs alike is held to the need at a
+//! give-up's first two asks: no more than the shortfall read at that
+//! look is sized to, less what idle cache gave at that ask, and
+//! nothing where the cache gave that much. Until it was, the rest of
+//! a gibibyte, and the gibibyte of a give-up come straight back, went
+//! the plain way wherever idle cache ran out, on the thought that
+//! more reclaimed keeps kswapd back longer. On 11 December kswapd
+//! gave up nine times in twelve minutes on one machine. Each ask
+//! idle cache alone met, of 64, 524, 602, 619 and 1,024 MiB, brought
+//! it back within a second or two, and a gibibyte held it back no
+//! longer than less did: it gave up again 1 s, 4 s, 7 s and 32 s
+//! after asks of 1,024 MiB. One that began 4 s after the last came
+//! back, 90 MiB short, took 602 MiB of idle cache and 421 MiB more
+//! off cache and programs alike, and the slice's swap rose 253 MiB
+//! in those ten seconds; its programs in memory fell from 2,198 MiB
+//! to 76 in 24 minutes. So the gibibyte, and the rest of one, are
+//! what idle cache may be asked for, and programs are asked only for
+//! the shortfall. A give-up that outlasts two asks is asked from its
+//! third as it was before, so none is left with less than it had,
+//! only later, and where the shortfall can't be read no ask is held.
+//! The line of an ask so held says what the shortfall was and what
+//! it is sized to.
+//!
 //! An ask counts once in what a give-up was asked in all, however it
-//! was split. The line that ends a give-up says how much of that the
+//! was split, at what was asked: what idle cache gave and what was
+//! asked the plain way, which a held ask makes less than it was
+//! sized to. The line that ends a give-up says how much of that the
 //! idle cache alone gave, and «besides» how much was asked of idle
-//! cache that gave less before the whole ask was made the plain way:
+//! cache that gave less before the ask was made the plain way:
 //! such a give-up was asked for more than it was sized to, so it is
 //! left out of the count of sized asks that were enough. Each ask's
 //! own line says which way it went and, where it wasn't for cache
@@ -123,7 +150,7 @@
 mod asks;
 
 pub use asks::Tell;
-use asks::{Gave, Slice};
+use asks::{Gave, Held, Slice};
 use std::ffi::{c_int, c_long};
 use std::fs;
 use std::io::Write;
@@ -143,17 +170,17 @@ pub const LEAST: u64 = 64 << 20;
 /// since programs go on taking pages while the slice gives them back.
 pub const MARGIN: u64 = 2;
 
-/// The time between a give-up's first two asks once it has been asked
-/// for [`WHOLE`] in all, or has fallen short of a sized ask.
+/// The time between a give-up's first two asks once its asks have
+/// been sized to [`WHOLE`] in all, or it has fallen short of one.
 pub const SPACED: Duration = Duration::from_secs(5);
 
 /// How soon after the last give-up ended a new one is taken for the
 /// same trouble come back, which what was asked then didn't keep away.
 /// It is counted on a clock that stops while the machine sleeps, so a
 /// give-up soon after a wake can be taken for one come back: it is
-/// asked the gibibyte, as every give-up was before sizing, and goes
-/// on with the last one's row, its cache left alone for what was left
-/// of that time as the machine slept.
+/// asked the gibibyte of its idle cache, as every give-up was before
+/// sizing, and goes on with the last one's row, its cache left alone
+/// for what was left of that time as the machine slept.
 pub const AGAIN: Duration = Duration::from_mins(1);
 
 /// The most time between two asks while a give-up lasts.
@@ -270,6 +297,27 @@ pub fn sized(short: u64) -> u64 {
     if WHOLE - ask < LEAST { WHOLE } else { ask }
 }
 
+/// What a shortfall of `short` bytes holds the plain part of an ask
+/// to: no more than a first ask for it would be.
+fn held(short: u64) -> Held {
+    Held {
+        to: sized(short),
+        short,
+    }
+}
+
+/// The bytes the nodes that gave up in `zoneinfo` are short of their
+/// high watermarks, on pages of `page` bytes, or why that can't be
+/// said, in a line's words.
+fn shortfall(zoneinfo: &str, page: Option<u64>) -> Result<u64, &'static str> {
+    match page {
+        Some(page) => short(zoneinfo)
+            .map(|pages| pages.saturating_mul(page))
+            .ok_or("how far short of its high marks can't be read"),
+        None => Err("how far short of its high marks can't be said of pages of no known size"),
+    }
+}
+
 /// `bytes` in whole mebibytes, rounded down, for a line.
 fn mib(bytes: u64) -> u64 {
     bytes >> 20
@@ -286,11 +334,17 @@ struct GaveUp {
     asked: Instant,
     /// What it was last asked for, in bytes.
     asked_for: u64,
+    /// What its first ask was sized to, in bytes, whatever the
+    /// shortfall then held that ask to: the look after is asked for
+    /// what this leaves of [`WHOLE`].
+    sized: u64,
     /// How many times it has been asked.
     asks: u32,
     /// How many of those asks the slice fell short of, or refused.
     fell_short: u32,
-    /// What it has been asked for in all, in bytes.
+    /// What it has been asked for in all, in bytes: what its idle
+    /// cache gave and what was asked the plain way, which is less
+    /// than its asks were sized to where a shortfall held one.
     in_all: u64,
     /// How much of that its idle cache alone gave, in bytes.
     of_cache: u64,
@@ -298,8 +352,8 @@ struct GaveUp {
     /// whole ask was made the plain way, in bytes: asked besides what
     /// it was asked in all.
     besides: u64,
-    /// The wait before the next ask, once it has been asked for
-    /// [`WHOLE`] in all or has fallen short of a sized ask.
+    /// The wait before the next ask, once its asks have been sized
+    /// to [`WHOLE`] in all or it has fallen short of a sized ask.
     spacing: Duration,
 }
 
@@ -341,9 +395,10 @@ impl GaveUp {
         )
     }
 
-    /// Counts `gave`, what the slice made of an ask for `bytes`.
-    fn count(&mut self, bytes: u64, gave: &Gave) {
-        self.in_all = self.in_all.saturating_add(bytes);
+    /// Counts `gave`, what the slice made of an ask.
+    fn count(&mut self, gave: &Gave) {
+        self.asked_for = gave.of_cache.saturating_add(gave.plainly);
+        self.in_all = self.in_all.saturating_add(self.asked_for);
         self.of_cache = self.of_cache.saturating_add(gave.of_cache);
         self.besides = self.besides.saturating_add(gave.short_cache);
         if !gave.met {
@@ -417,7 +472,8 @@ impl Reviver {
     /// within [`AGAIN`]; one still standing at the next look, its sized
     /// ask met, is asked for what is left of [`WHOLE`]; then [`WHOLE`]
     /// again [`SPACED`] later, then after twice the wait before, up to
-    /// [`LONGEST`]. Says whether it asked.
+    /// [`LONGEST`]. The plain part of each of its first two asks is
+    /// [`held`] by the shortfall at that look. Says whether it asked.
     pub fn step(&mut self, zoneinfo: &str, now: Instant) -> bool {
         if !hopeless(zoneinfo) {
             if let Some(gave_up) = self.gave_up.take() {
@@ -427,16 +483,10 @@ impl Reviver {
             return false;
         }
         let Some(gave_up) = &mut self.gave_up else {
-            let short = match self.page {
-                Some(page) => short(zoneinfo)
-                    .map(|pages| pages.saturating_mul(page))
-                    .ok_or("how far short of its high marks can't be read"),
-                None => {
-                    Err("how far short of its high marks can't be said of pages of no known size")
-                }
-            };
+            let short = shortfall(zoneinfo, self.page);
             // A give-up this soon after the last is the same trouble, which
-            // what was asked then didn't keep away: it gets the gibibyte.
+            // what was asked then didn't keep away: it gets the gibibyte,
+            // of idle cache.
             let again = self
                 .came_back
                 .map(|(came_back, in_all)| (now.duration_since(came_back), in_all))
@@ -449,7 +499,8 @@ impl Reviver {
                 began: now,
                 short,
                 asked: now,
-                asked_for: ask,
+                asked_for: 0,
+                sized: ask,
                 asks: 1,
                 fell_short: 0,
                 in_all: 0,
@@ -468,16 +519,17 @@ impl Reviver {
                 None => format!("kswapd gave up reclaiming, {}", gave_up.was_short()),
             };
             let same = again.is_some();
-            gave_up.count(ask, &self.slice.ask(ask, now, same, &why, &mut self.said));
+            let held = short.ok().map(held);
+            gave_up.count(&self.slice.ask(ask, held, now, same, &why, &mut self.said));
             self.gave_up = Some(gave_up);
             return true;
         };
         let waited = now.duration_since(gave_up.asked);
-        let ask = if gave_up.in_all < WHOLE && gave_up.fell_short == 0 {
+        let ask = if gave_up.asks == 1 && gave_up.sized < WHOLE && gave_up.fell_short == 0 {
             // The sized ask was met and didn't bring kswapd back by this
             // look, so the give-up gets the rest of the gibibyte it had
             // before.
-            WHOLE - gave_up.in_all
+            WHOLE - gave_up.sized
         } else {
             if waited < gave_up.spacing {
                 return false;
@@ -493,10 +545,16 @@ impl Reviver {
             waited.as_secs(),
             mib(gave_up.asked_for)
         );
+        // Its second ask is held as its first was, by what the node is
+        // short of now; one that outlasts both is asked as it was before
+        // any ask was held, so it is left with no less, only later.
+        let held = match gave_up.asks {
+            1 => shortfall(zoneinfo, self.page).ok().map(held),
+            _ => None,
+        };
         gave_up.asked = now;
-        gave_up.asked_for = ask;
         gave_up.asks = gave_up.asks.saturating_add(1);
-        gave_up.count(ask, &self.slice.ask(ask, now, true, &why, &mut self.said));
+        gave_up.count(&self.slice.ask(ask, held, now, true, &why, &mut self.said));
         true
     }
 }

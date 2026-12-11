@@ -33,15 +33,38 @@ pub fn idle(stat: &str) -> Result<u64, String> {
         .saturating_sub(figure("file_writeback")?))
 }
 
+/// What a shortfall holds the plain part of an ask to.
+#[derive(Clone, Copy)]
+pub(super) struct Held {
+    /// What the shortfall is sized to, in bytes: the most idle cache
+    /// and the plain part may come to between them.
+    pub(super) to: u64,
+    /// The shortfall, in bytes.
+    pub(super) short: u64,
+}
+
+impl Held {
+    /// What comes after an ask this held, in its line.
+    fn said(self) -> String {
+        format!(
+            ", {} MiB being what a shortfall of {} MiB is sized to",
+            mib(self.to),
+            mib(self.short)
+        )
+    }
+}
+
 /// What the slice made of one ask.
 pub(super) struct Gave {
     /// Whether it gave all that was asked.
     pub(super) met: bool,
-    /// The bytes of that its idle cache alone gave.
+    /// The bytes its idle cache alone gave.
     pub(super) of_cache: u64,
     /// The bytes asked of its idle cache that gave less, before the
-    /// whole ask was made the plain way.
+    /// ask was made the plain way.
     pub(super) short_cache: u64,
+    /// The bytes asked the plain way.
+    pub(super) plainly: u64,
 }
 
 /// What a plain ask follows, which its line says first.
@@ -104,11 +127,15 @@ impl Slice {
     /// the cache gave less than was read, can't be read, or no such
     /// ask is taken, or its cache is left alone at `now` for having
     /// given less to the `same` trouble the ask before was of: the
-    /// same give-up, or the one this is come back from. Adds the line
-    /// that says so, after `why`, to `said`.
+    /// same give-up, or the one this is come back from. Where the
+    /// ask is `held`, the plain part is no more than is left of what
+    /// the shortfall is sized to after what idle cache gave, and none
+    /// where the cache gave that much. Adds the line that says so,
+    /// after `why`, to `said`.
     pub(super) fn ask(
         &mut self,
         bytes: u64,
+        held: Option<Held>,
         now: Instant,
         same: bool,
         why: &str,
@@ -119,56 +146,79 @@ impl Slice {
         if !same {
             self.left_alone = None;
         }
+        let before = self.cache(bytes, now);
+        let given = match before {
+            After::Cache(cache) => cache,
+            _ => 0,
+        };
+        let rest = bytes - given;
+        // A short answer doesn't say what the cache gave, so it takes
+        // nothing off what the shortfall is sized to.
+        let (rest, held) = match held {
+            Some(held) if held.to.saturating_sub(given) < rest => {
+                (held.to.saturating_sub(given), Some(held))
+            }
+            _ => (rest, None),
+        };
+        if given == 0 || mib(rest) > 0 {
+            return self.plainly(rest, held, &before, why, said);
+        }
+        said.push(match held {
+            // Under a mebibyte is left of the ask, which no line
+            // could count, so the cache gave it all.
+            None => format!(
+                "{why}, so the jobs slice gave back {} MiB of idle cache to bring it back.",
+                mib(bytes)
+            ),
+            Some(held) => format!(
+                "{why}, so the jobs slice gave back {} MiB of idle cache to bring it back, and \
+                 was asked for nothing off cache and programs alike{}.",
+                mib(given),
+                held.said()
+            ),
+        });
+        Gave {
+            met: true,
+            of_cache: if held.is_some() { given } else { bytes },
+            short_cache: 0,
+            plainly: 0,
+        }
+    }
+
+    /// Asks for as much of `bytes` as reads as idle cache, alone, and
+    /// says what came of it, or why no such ask was made at `now`.
+    fn cache(&mut self, bytes: u64, now: Instant) -> After {
         if !self.cache_alone {
-            return self.plainly(bytes, &After::Refused, why, said);
+            return After::Refused;
         }
         // An ask this soon after the cache gave less would wait on the
         // kernel for the same answer.
         if let Some((then, alone)) = self.left_alone {
             let since = now.saturating_duration_since(then);
             if since < alone {
-                let before = After::GaveLess(since.as_secs(), alone.as_secs());
-                return self.plainly(bytes, &before, why, said);
+                return After::GaveLess(since.as_secs(), alone.as_secs());
             }
         }
         let stat = match fs::read_to_string(self.cgroup.join("memory.stat")) {
             Ok(stat) => stat,
             // A cgroup with no memory.stat has no memory.reclaim either,
             // which the plain ask's own line says.
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                return self.plainly(bytes, &After::Nothing, why, said);
-            }
-            Err(error) => {
-                return self.plainly(bytes, &After::Unread(error.to_string()), why, said);
-            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return After::Nothing,
+            Err(error) => return After::Unread(error.to_string()),
         };
         let cache = match idle(&stat) {
             Ok(idle) => idle.min(bytes),
-            Err(unread) => return self.plainly(bytes, &After::Unread(unread), why, said),
+            Err(unread) => return After::Unread(unread),
         };
         if mib(cache) == 0 {
-            return self.plainly(bytes, &After::Little, why, said);
+            return After::Little;
         }
         let reclaim = self.cgroup.join("memory.reclaim");
         let asked = (self.clock)();
         match (self.tell)(&reclaim, &format!("{cache} swappiness=0")) {
             Ok(()) => {
                 self.left_alone = None;
-                let rest = bytes - cache;
-                if mib(rest) > 0 {
-                    return self.plainly(rest, &After::Cache(cache), why, said);
-                }
-                // Under a mebibyte is left of the ask, which no line
-                // could count, so the cache gave it all.
-                said.push(format!(
-                    "{why}, so the jobs slice gave back {} MiB of idle cache to bring it back.",
-                    mib(bytes)
-                ));
-                Gave {
-                    met: true,
-                    of_cache: bytes,
-                    short_cache: 0,
-                }
+                After::Cache(cache)
             }
             // The kernel's answer to an ask it met in part: what could
             // be taken is given, and how much it doesn't say.
@@ -184,27 +234,36 @@ impl Slice {
                     .left_alone
                     .map_or(AGAIN, |(_, alone)| (alone * 2).min(ALONE));
                 self.left_alone = Some((now + took, alone));
-                self.plainly(bytes, &After::Short(cache, took), why, said)
+                After::Short(cache, took)
             }
             // Its answer to words it doesn't know.
             Err(error) if error.kind() == io::ErrorKind::InvalidInput => {
                 self.cache_alone = false;
-                self.plainly(bytes, &After::Refused, why, said)
+                After::Refused
             }
             // Anything else the plain ask is likely to meet too, and
             // says for itself if it does.
-            Err(error) => self.plainly(bytes, &After::Failed(cache, error.to_string()), why, said),
+            Err(error) => After::Failed(cache, error.to_string()),
         }
     }
 
     /// Asks for `bytes` back the plain way, which the kernel shares
     /// between cache and programs, and adds the line that says so,
-    /// after `why` and what went `before`, to `said`.
-    fn plainly(&mut self, bytes: u64, before: &After, why: &str, said: &mut Vec<String>) -> Gave {
+    /// after `why` and what went `before`, and before what the ask
+    /// was `held` to where it was, to `said`.
+    fn plainly(
+        &mut self,
+        bytes: u64,
+        held: Option<Held>,
+        before: &After,
+        why: &str,
+        said: &mut Vec<String>,
+    ) -> Gave {
         // A reclaim that falls short of the ask says so, having still
         // given back what it could, which is what clears the give-up.
         let told = (self.tell)(&self.cgroup.join("memory.reclaim"), &bytes.to_string());
         let size = mib(bytes);
+        let held = held.map(Held::said).unwrap_or_default();
         // Why the ask wasn't for cache first, or what the cache gave.
         let lead = match before {
             After::Nothing | After::Cache(_) => None,
@@ -232,27 +291,27 @@ impl Slice {
         said.push(match (before, lead, &told) {
             (After::Cache(cache), _, Ok(())) => format!(
                 "{why}, so the jobs slice gave back {} MiB of idle cache and {size} MiB more \
-                 off cache and programs alike to bring it back.",
+                 off cache and programs alike to bring it back{held}.",
                 mib(*cache)
             ),
             (After::Cache(cache), _, Err(error)) => format!(
                 "{why}, so the jobs slice gave back {} MiB of idle cache, and less than \
-                 {size} MiB more off cache and programs alike: {error}",
+                 {size} MiB more off cache and programs alike{held}: {error}",
                 mib(*cache)
             ),
             (_, None, Ok(())) => {
-                format!("{why}, so the jobs slice gave back {size} MiB to bring it back.")
+                format!("{why}, so the jobs slice gave back {size} MiB to bring it back{held}.")
             }
             (_, None, Err(error)) => {
-                format!("{why}, and the jobs slice gave back less than {size} MiB: {error}")
+                format!("{why}, and the jobs slice gave back less than {size} MiB{held}: {error}")
             }
             (_, Some(lead), Ok(())) => format!(
                 "{why}, {lead}, so the jobs slice gave back {size} MiB off cache and programs \
-                 alike to bring it back."
+                 alike to bring it back{held}."
             ),
             (_, Some(lead), Err(error)) => format!(
                 "{why}, {lead}, and the jobs slice gave back less than {size} MiB off cache and \
-                 programs alike: {error}"
+                 programs alike{held}: {error}"
             ),
         });
         Gave {
@@ -265,6 +324,7 @@ impl Slice {
                 After::Short(cache, _) => *cache,
                 _ => 0,
             },
+            plainly: bytes,
         }
     }
 }

@@ -1216,9 +1216,11 @@ in
             "%t/pi-host"
             # When the kernel's reclaim thread gives up, agents' work gives
             # back what the node is short of, off its idle cache before
-            # its programs, then the rest of a gibibyte if that doesn't
-            # bring it back; otherwise every program reclaims for itself
-            # until the OOM killer ends one.
+            # its programs, then the rest of a gibibyte of idle cache, and
+            # off its programs no more than the node is short of by then,
+            # if that doesn't bring it back, and a gibibyte as it comes if
+            # that doesn't either; otherwise every program reclaims for
+            # itself until the OOM killer ends one.
             "--revive"
             "jobs.slice"
             # A Nix evaluation or build agents start runs at once while a
