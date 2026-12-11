@@ -3897,6 +3897,98 @@ mod tests {
         );
     }
 
+    /// A cell that draws as a far record's page does while it's still
+    /// being read: thirty lines, a row of nothing and a foot of one
+    /// row under them, its cursor left under the foot. Told to, it
+    /// writes the foot again under three more lines, then under one
+    /// more, and then takes the foot away for good, each time by
+    /// going up to the row of nothing and erasing from there down,
+    /// byte for byte as `portal-record` does at a width its foot's
+    /// words fit in one row.
+    const FOOTED: &str = "stty -echo; \
+        rows() { i=$1; while [ $i -le $2 ]; do printf 'line %d\\033[0m\\033[0m\\n' $i; \
+        i=$((i+1)); done; }; \
+        foot() { printf '\\n\\033[38;2;183;182;157m still being read\\033[0m\\033[0m\\n'; }; \
+        again() { printf '\\033[2F\\033[J'; }; \
+        footed() { rows 1 30; foot; read -r go; again; rows 31 33; foot; read -r go; \
+        again; rows 34 34; foot; read -r go; again; sleep 30; }; footed";
+
+    /// Tells that cell to go on, waits until its foot is under the
+    /// line `last`, or gone where `last` is none, and looks as the
+    /// window does at whatever a cell has drawn.
+    fn footed_until(joined: &Joined, last: Option<&str>) {
+        joined.write(b"\n".to_vec());
+        awaits(joined, "the cell never drew its foot again", |joined| {
+            let lines = joined.lines(6);
+            let said = |word: &str| lines.iter().any(|line| line.trim_end() == word);
+            last.map_or(!said(" still being read"), |last| {
+                said(last) && said(" still being read")
+            })
+        });
+        // The window asks for its cursor again after each thing it
+        // hears, which moves one that no key has moved yet.
+        joined.stand(true);
+        joined.keep(Instant::now());
+    }
+
+    #[test]
+    fn a_foot_a_page_writes_again_under_its_lines_leaves_a_cursor_held_over_it_on_its_line() {
+        // Each step of the cell's: three lines more, one more, and
+        // the foot gone for good.
+        let steps = [Some("line 33"), Some("line 34"), None];
+        // Held on a line of the page's, he's on it through each: the
+        // foot erased and written again reads as no screen cleared,
+        // and the view goes back by as many lines as the page gained.
+        let (joined, _, _) = shown(FOOTED, "still being read");
+        joined.stand(true);
+        joined.go(Motion::Up, 3);
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((0, 2), "line 30".into()), 0)
+        );
+        for (step, back) in steps.into_iter().zip([3, 4, 4]) {
+            footed_until(&joined, step);
+            assert_eq!(
+                (stood(&joined), joined.back()),
+                (((0, 2), "line 30".into()), back),
+                "held on a line of the page's, after {step:?}"
+            );
+        }
+        // Held on the foot's own row, he keeps that row of the page,
+        // the thirty-second, and reads there what the page writes on
+        // it next: the foot is no line of the page's to stay on.
+        let (joined, _, _) = shown(FOOTED, "still being read");
+        joined.stand(true);
+        joined.go(Motion::Up, 1);
+        assert_eq!(stood(&joined), ((0, 4), " still being read".into()));
+        for (step, back) in steps.into_iter().zip([1, 2, 2]) {
+            footed_until(&joined, step);
+            assert_eq!(
+                (stood(&joined), joined.back()),
+                (((0, 2), "line 32".into()), back),
+                "held on the foot's row, after {step:?}"
+            );
+        }
+        // With no key pressed he rides the cell's own cursor, under
+        // the foot; once the foot is gone that's the row of nothing
+        // it stood under, with two rows of nothing below it.
+        let (joined, _, _) = shown(FOOTED, "still being read");
+        joined.stand(true);
+        for (step, row) in steps.into_iter().zip([5, 5, 3]) {
+            footed_until(&joined, step);
+            assert_eq!(
+                (stood(&joined), joined.back()),
+                (((0, row), String::new()), 0),
+                "with no key pressed, after {step:?}"
+            );
+        }
+        assert_eq!(
+            joined.lines(6)[..3],
+            ["line 32", "line 33", "line 34"].map(|line| format!("{line:<40}")),
+            "the page's newest lines once its foot has gone"
+        );
+    }
+
     /// A cell that draws as a session's screen does: thirty lines of
     /// talk over a block of two rows, its cursor left at the block's
     /// end, and for each count it's told that many more lines of
