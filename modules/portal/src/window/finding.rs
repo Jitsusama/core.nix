@@ -9,7 +9,7 @@ use crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers};
 use serde_json::Value;
 use terminal_kit::layout::{cut, width};
 
-use super::{By, Told, UNDER, Window};
+use super::{By, UNDER, Window, hears};
 use crate::cell::Joined;
 use crate::cells::{self, Cell, Order, Standing};
 use crate::finder::{self, Choice, Found, Lists, Shows};
@@ -591,11 +591,7 @@ impl<Out: Write> Window<Out> {
             ..cell
         });
         let join = self.join + 1;
-        let tell = self.tell.clone();
-        let joined = Joined::start(words, self.joined.size(), move |said| {
-            // A window that has closed hears nothing more.
-            let _ = tell.send(Told::Cell(join, said));
-        });
+        let joined = Joined::start(words, self.joined.size(), hears(&self.tell, join));
         match joined {
             Ok(joined) => {
                 self.join = join;
