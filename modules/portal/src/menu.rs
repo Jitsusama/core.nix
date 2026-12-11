@@ -12,14 +12,22 @@
 //! word a key of the menu's writes and, after it and muted, what the
 //! line says of it: what a command does, what a cell is called. It
 //! lists as many rows as the window has over the line, ten at most,
-//! and follows the chosen one past those. What it lists and which is
-//! chosen are the modes' to say (`modes::Suggested`).
+//! and follows the chosen one past those. What he typed is lit in
+//! each row where it reads, strong and bold, as his editor lights
+//! the letters a suggestion was found by (`CmpItemAbbrMatch`, Joel,
+//! 2026-12-11: "i want things to look even more how my neovim setup
+//! is done"): at the start of a row's word, or else in what's said
+//! of it, since a cell is found by its name too. What it lists,
+//! which is chosen and what was typed are the modes' to say
+//! (`modes::Suggested`).
+
+use std::ops::Range;
 
 use terminal_kit::layout::width;
 
 use crate::finder::{Inks, STEP};
-use crate::frame::{Float, Frame};
-use crate::modes::Suggested;
+use crate::frame::{Float, Frame, Looks, Style};
+use crate::modes::{Row, Suggested};
 use crate::theme::Theme;
 
 /// The most rows listed at once: what his eye takes in over a line
@@ -78,6 +86,46 @@ fn laid(columns: u16, under: u16, word: u16, menu: &Suggested) -> Option<Laid> {
     })
 }
 
+/// How far into `text` what was `sought` ends, where `text` begins
+/// with it whatever the case of either.
+fn begins(text: &str, sought: &str) -> Option<usize> {
+    let mut letters = text.char_indices();
+    for wanted in sought.chars() {
+        let (_, letter) = letters.next()?;
+        if !letter.to_lowercase().eq(wanted.to_lowercase()) {
+            return None;
+        }
+    }
+    Some(letters.next().map_or(text.len(), |(at, _)| at))
+}
+
+/// Where in a row what was `sought` is lit: whether in what's said
+/// of its word rather than in the word, and the letters it runs
+/// over there. A word is found by how it begins, and what's said of
+/// it by wherever it reads first; none where the row was found
+/// another way. Nothing sought is found at a word's start and runs
+/// over none of its letters.
+fn lit(row: &Row, sought: &str) -> Option<(bool, Range<usize>)> {
+    if let Some(end) = begins(&row.word, sought) {
+        return Some((false, 0..end));
+    }
+    let starts = row.about.char_indices().map(|(at, _)| at);
+    let mut found = starts.filter_map(|at| Some(at..at + begins(&row.about[at..], sought)?));
+    found.next().map(|found| (true, found))
+}
+
+/// Writes over the letters `lit` of `text` in a style, where `text`
+/// begins at a square of a row and may run to another, the three
+/// given as `(from, row, end)`.
+fn light(frame: &mut Frame, at: (u16, u16, u16), text: &str, lit: Range<usize>, style: Style) {
+    let (from, row, end) = at;
+    let before = u16::try_from(width(&text[..lit.start])).unwrap_or(u16::MAX);
+    let first = from.saturating_add(before);
+    if first < end {
+        frame.write(first, row, &text[lit], style, end - first);
+    }
+}
+
 /// Draws the menu over the row `under` of the frame, its words over
 /// the square `word`; nothing where the window has no room for it.
 pub fn draw(frame: &mut Frame, under: u16, word: u16, menu: &Suggested, theme: &Theme) {
@@ -96,19 +144,25 @@ pub fn draw(frame: &mut Frame, under: u16, word: u16, menu: &Suggested, theme: &
     let listed = usize::from(float.down - 2 * STEP.1);
     let rows = menu.rows.iter().enumerate().skip(first).take(listed);
     for (row, (nth, listed)) in (float.top + STEP.1..).zip(rows) {
-        let (word, about) = if menu.chosen == Some(nth) {
+        let (word, about, found) = if menu.chosen == Some(nth) {
             // The selection's colour runs a square past the words at
             // each side, and what's said of the word is in text on
             // it, since muted words can't be read there.
             frame.fill(float.left + 1, row, float.across - 2, inks.chosen);
-            (inks.chosen_name, inks.chosen)
+            let found = inks.chosen_name.looking(Looks::BOLD);
+            (inks.chosen_name, inks.chosen, found)
         } else {
-            (inks.text, inks.muted)
+            (inks.text, inks.muted, inks.strong)
         };
         frame.write(named, row, &listed.word, word, end - named);
         let said = named + widest + GAP;
         if said < end {
             frame.write(said, row, &listed.about, about, end - said);
+        }
+        match lit(listed, &menu.sought) {
+            Some((false, letters)) => light(frame, (named, row, end), &listed.word, letters, found),
+            Some((true, letters)) => light(frame, (said, row, end), &listed.about, letters, found),
+            None => {}
         }
     }
 }
@@ -123,9 +177,10 @@ mod tests {
     const SUNKEN: Color = Color::AnsiValue(1);
     const SELECTION: Color = Color::AnsiValue(2);
     const MUTED: Color = Color::AnsiValue(3);
+    const STRONG: Color = Color::AnsiValue(4);
 
     /// A menu of rows, each a word and what's said of it, with one
-    /// chosen or none.
+    /// chosen or none, found by nothing typed.
     fn of(rows: &[(&str, &str)], chosen: Option<usize>) -> Suggested {
         let row = |(word, about): &(&str, &str)| Row {
             word: (*word).to_owned(),
@@ -135,6 +190,15 @@ mod tests {
             rows: rows.iter().map(row).collect(),
             chosen,
             from: 0,
+            sought: String::new(),
+        }
+    }
+
+    /// That menu, found by what was typed.
+    fn found_by(sought: &str, rows: &[(&str, &str)], chosen: Option<usize>) -> Suggested {
+        Suggested {
+            sought: sought.to_owned(),
+            ..of(rows, chosen)
         }
     }
 
@@ -145,6 +209,7 @@ mod tests {
             ("sunken", SUNKEN),
             ("selection", SELECTION),
             ("muted", MUTED),
+            ("strong", STRONG),
         ];
         let mut frame = Frame::new(columns, rows);
         draw(&mut frame, rows - 1, word, menu, &Theme::of(&roles, &[]));
@@ -217,6 +282,48 @@ mod tests {
         // What's said of it is read on the selection: not muted.
         assert_ne!(frame.get(11, 5).style.ink, MUTED, "muted on the selection");
         assert_eq!(frame.get(11, 4).style.ink, MUTED, "the row not chosen");
+    }
+
+    #[test]
+    fn what_he_typed_is_lit_in_each_row_where_it_reads_whatever_its_case() {
+        let cells = [
+            ("GATE01", "Gate on a Room"),
+            ("MIRROR", "The Mirror's gate Builds a Gate"),
+            ("NEARBY", "lanes Are Woven"),
+        ];
+        let frame = drawn(50, 9, 1, &found_by("gAt", &cells, Some(1)));
+        assert_eq!(frame.row_text(4), "  GATE01  Gate on a Room");
+        assert_eq!(
+            frame.row_text(5),
+            "  MIRROR  The Mirror's gate Builds a Gate"
+        );
+        let lit = |column: u16, row: u16| {
+            let style = frame.get(column, row).style;
+            style.ink == STRONG && style.looks.has(Looks::BOLD)
+        };
+        // A word that begins as typed is lit there, and nothing of
+        // what's said of it, though it reads there too.
+        let gate: Vec<bool> = (2..14).map(|column| lit(column, 4)).collect();
+        let first = [true, true, true, false, false, false];
+        assert_eq!(gate, [first, [false; 6]].concat(), "GATE01  Gate");
+        // One found by its name is lit where the name first reads
+        // so, on the chosen row's ground as on any.
+        let mirror: Vec<u16> = (2..50).filter(|column| lit(*column, 5)).collect();
+        assert_eq!(mirror, [23, 24, 25], "MIRROR  The Mirror's gate");
+        assert_eq!(frame.get(23, 5).style.ground, SELECTION, "lit off the row");
+        assert_eq!(frame.get(2, 4).style.ground, SUNKEN, "lit off the float");
+        // A row found another way has nothing lit, and neither has
+        // any where nothing was typed.
+        assert!(!(0..50).any(|column| lit(column, 6)), "NEARBY was lit");
+        let frame = drawn(50, 9, 1, &of(&cells, None));
+        let lit = |column: u16, row: u16| frame.get(column, row).style.looks.has(Looks::BOLD);
+        let any = (4..7).any(|row| (0..50).any(|column| lit(column, row)));
+        assert!(!any, "lit with nothing typed");
+        // What's lit is cut where the row is: nothing past the step.
+        let frame = drawn(13, 9, 1, &found_by("room", &cells[..1], None));
+        assert_eq!(frame.row_text(6), "  GATE01  G");
+        assert_eq!(frame.get(11, 6).style.ground, SUNKEN, "the step");
+        assert_eq!(frame.row_text(6).len(), 11, "written past the step");
     }
 
     #[test]

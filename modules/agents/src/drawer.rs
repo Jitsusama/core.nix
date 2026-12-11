@@ -178,10 +178,49 @@ fn text<'a>(record: Option<&'a Value>, path: &str) -> &'a str {
         .unwrap_or("")
 }
 
-/// Each that says anything, a dot between them.
-fn joined_all(parts: &[String]) -> String {
-    let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
-    joined(&parts, DOT)
+/// What it needs Joel for, as one line: its want's line, then as many
+/// of its quest's to-dos that say anything, in their order and a dot
+/// between them, as leave the whole line within `LINE` letters, the
+/// count of the rest included: "2 more", or "3 to-dos" where none of
+/// them was said. What leads, its want or else its first to-do, is
+/// said whatever its length, cut to `LINE` as it is already, so a line
+/// that names no to-do after it runs past `LINE` by its count's words
+/// and no further. Each to-do was held to a line and their number to
+/// nothing, so the glance's first fact ran as long as its quest had
+/// to-dos; then the to-dos said were held to `LINE` and the count was
+/// put after them, past it (councils, 2026-12-11).
+fn needed(want: &str, to_dos: &[String], words: &Words) -> String {
+    let to_dos: Vec<&str> = to_dos
+        .iter()
+        .map(String::as_str)
+        .filter(|to_do| !to_do.is_empty())
+        .collect();
+    let asked: Vec<&str> = [want].into_iter().filter(|want| !want.is_empty()).collect();
+    // The fewest to-dos it names: the first, where no want leads.
+    let least = usize::from(asked.is_empty()).min(to_dos.len());
+    let naming = |named: usize| {
+        let said: Vec<&str> = asked
+            .iter()
+            .chain(to_dos.iter().take(named))
+            .copied()
+            .collect();
+        let more = match (to_dos.len() - named, named) {
+            (0, _) => String::new(),
+            (count, 0) => {
+                let word = if count == 1 { "toDo" } else { "toDos" };
+                words.agents.fill(word, &[("count", &count.to_string())])
+            }
+            (count, _) => words
+                .agents
+                .fill("moreToDos", &[("count", &count.to_string())]),
+        };
+        joined(&[&joined(&said, DOT), &more], DOT)
+    };
+    (least..=to_dos.len())
+        .rev()
+        .map(|named| (named, naming(named)))
+        .find(|(named, said)| *named == least || said.chars().count() <= LINE)
+        .map_or_else(String::new, |(_, said)| said)
 }
 
 /// The budget a session drew on last and how it stands, as its Budget
@@ -220,14 +259,17 @@ fn budget(budgets: Option<&Value>, session: &str) -> String {
 /// nothing to say, so it is never the one read: read as the newest, it
 /// hid a landing with words under it, and an older line of the
 /// session's own led over that one (a council, 2026-12-11).
+///
+/// Newest is by the time each reads as (`clock::ms_of`), the one the
+/// drawer then says and weighs its own line by, and never by its `at`
+/// as text: one with an offset, or with words no time reads from,
+/// sorted over a later landing and hid it (a council, 2026-12-11).
+/// One that reads as no time gives way to any that reads as one, and
+/// of those at one time, or all at none, the one listed first is it,
+/// since the harness keeps a session's landings newest first: the
+/// last listed was taken, the oldest of them (a council, 2026-12-11).
 fn landed(presence: Option<&Value>) -> Option<(Vec<String>, Option<i64>)> {
     let landings = presence?.get("landings")?.as_array()?;
-    let at = |one: &Value| {
-        one.get("at")
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_owned()
-    };
     let items = |one: &Value| -> Vec<String> {
         [text(Some(one), "/what"), text(Some(one), "/ref")]
             .into_iter()
@@ -235,15 +277,14 @@ fn landed(presence: Option<&Value>) -> Option<(Vec<String>, Option<i64>)> {
             .filter(|item| !item.is_empty())
             .collect()
     };
-    let (last, items) = landings
+    landings
         .iter()
-        .map(|one| (one, items(one)))
+        .map(|one| (one.get("at").and_then(clock::ms_of), items(one)))
         .filter(|(_, items)| !items.is_empty())
-        .fold(None::<(&Value, Vec<String>)>, |newest, one| match newest {
-            Some(newest) if at(newest.0) >= at(one.0) => Some(newest),
-            _ => Some(one),
-        })?;
-    Some((items, last.get("at").and_then(clock::ms_of)))
+        // From the last listed, since of equals the last met is kept.
+        .rev()
+        .max_by_key(|(at, _)| *at)
+        .map(|(at, items)| (items, at))
 }
 
 /// One of the three lines it keeps pinned above its input, as the
@@ -331,7 +372,7 @@ fn landed_last(presence: Option<&Value>) -> [Fact; 2] {
         ..Fact::plain(id, items.join(DOT))
     };
     match line(presence, "landed") {
-        Some(said) if said.1 >= at || items.is_empty() => [
+        Some(said) if said.1 >= at => [
             Fact::said("last-landing", "last-landing", Some(said)),
             recorded("landing-recorded"),
         ],
@@ -381,8 +422,10 @@ pub fn drawer(session: Session, orchestrates: bool, words: &Words, known: &Known
         .iter()
         .filter_map(|place| place.iter().find_map(|id| taken(&mut told, id)))
         .collect();
-    // Its prose: what it stands for at the top, else what its quest is
-    // about, drawn whole, since z a opens the fold rather than reading on
+    // Its prose: the whole of what it asks him where it asks more than
+    // its line, cut by the shell to its lines at rest; else what it
+    // stands for at the top, else what its quest is about, that one
+    // drawn whole, since z a opens the fold rather than reading on
     // (VKCF3Z, e3bb38e5); what runs past the card is its more line's.
     let asks = asked(presence);
     let stands_for = session.stands_for();
@@ -416,7 +459,12 @@ pub fn drawer(session: Session, orchestrates: bool, words: &Words, known: &Known
         drawn["drawer"]["prose"] = json!(true);
         drawn["drawer"]["whole"] = json!(true);
     } else if !asks.is_empty() {
+        // Its ask is cut to its lines at rest, so it isn't `whole`; its
+        // title is whole all the same, as it is over what its quest is
+        // about, or a session's name would lose its end to a mark for as
+        // long as it asks.
         drawn["drawer"]["prose"] = json!(true);
+        drawn["drawer"]["wholeTitle"] = json!(true);
     }
     if !nerd.is_empty() {
         drawn["drawer"]["nerd"] = Value::Array(nerd);
@@ -427,20 +475,53 @@ pub fn drawer(session: Session, orchestrates: bool, words: &Words, known: &Known
 /// The whole of what it asks Joel, where its want says more than its one
 /// line (`wants::whole`), its paragraphs kept: each line as the kit
 /// draws words from outside, nothing in it that redraws a screen or
-/// turns text round, and no blank at a line's end or at either end of
-/// it all. "" where it asks nothing more than its line, as given or
-/// once drawn, since the line is said above it already.
+/// turns text round, no blank at a line's end, no blank line at either
+/// end of it all and never two together, so its first line keeps its
+/// indent as For You's reading does and a run of blank lines can't
+/// stand for its five lines at rest. "" where it asks nothing more
+/// than its line, the two read as the drawer puts words on one line,
+/// since the line is said above it already: one that differed from it
+/// by a break or a space alone was said twice (a council, 2026-12-11).
+///
+/// "" too for a secret it asks for: that want's whole ask is no words
+/// of its session's but what the node reads to release it, the item it
+/// names and the command it's for, which was this drawer's prose, a
+/// shared screen included, where one led a presence (a council,
+/// 2026-12-11). And for any whole ask that reads as a JSON object,
+/// whatever kind its want says: a harness that spelt the kind another
+/// way had the same payload drawn, and a session's words to Joel are
+/// never one (a council, 2026-12-11).
+///
+/// A line that draws nothing, braille's blank or a filler alone on it
+/// or among its spaces, is a blank line as one of spaces is, or five
+/// of them stood for its five lines at rest.
 fn asked(presence: Option<&Value>) -> String {
-    let Some(wants) = presence.and_then(|presence| presence.get("wants")) else {
+    let Some(wants) = presence
+        .and_then(|presence| presence.get("wants"))
+        .filter(|wants| !crate::joels::asks_a_secret(wants))
+    else {
         return String::new();
     };
-    let whole = terminal_kit::layout::drawn(wants::whole(wants))
+    let whole = wants::whole(wants);
+    if serde_json::from_str::<Value>(whole).is_ok_and(|read| read.is_object()) {
+        return String::new();
+    }
+    let drawn = terminal_kit::layout::drawn(whole);
+    let mut lines: Vec<&str> = drawn
         .lines()
-        .map(str::trim_end)
-        .collect::<Vec<_>>()
-        .join("\n");
-    let whole = whole.trim();
-    if whole == wants["said"].as_str().unwrap_or("").trim() {
+        .map(|line| {
+            if terminal_kit::layout::spaced(line).is_empty() {
+                ""
+            } else {
+                line.trim_end()
+            }
+        })
+        .collect();
+    lines.dedup_by(|next, last| next.is_empty() && last.is_empty());
+    let whole = lines.join("\n");
+    let whole = whole.trim_matches('\n');
+    let line = wants["said"].as_str().unwrap_or("");
+    if terminal_kit::layout::spaced(whole) == terminal_kit::layout::spaced(line) {
         return String::new();
     }
     whole.to_owned()
@@ -536,7 +617,7 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
     // turned text round bent the rest of the line (a council,
     // 2026-12-11).
     let needs: Vec<String> = needs.iter().map(|need| one_line(need)).collect();
-    let wants = joined(&[&one_line(said("/wants/said")), &joined_all(&needs)], DOT);
+    let wants = needed(&one_line(said("/wants/said")), &needs, words);
     let now = line(presence, "now");
     // Its step is folded where what it says it does, or what it needs
     // Joel for, took its place: it is what was measured, and was said
@@ -853,9 +934,12 @@ mod tests {
         presence["wants"] = json!({"said": "which way?"});
         let needs = |quest: &str| {
             assert_eq!(quest, "QEST-1", "asked for its own quest's needs");
-            // A title with a break, a mark that turns text round and
-            // one of nothing seen, which is no to-do to say.
-            vec!["Sign\n In\u{202e}".to_owned(), "\u{200b} ".to_owned()]
+            // A title with a break and no space by it, and a mark that
+            // turns text round; one of nothing seen, which is no to-do
+            // to say; and one more, so what stands between two shows.
+            ["Sign\nIn\u{202e}", "\u{200b} ", "Pay up"]
+                .map(str::to_owned)
+                .to_vec()
         };
         let known = Known {
             needs: &needs,
@@ -864,13 +948,123 @@ mod tests {
         let drawn = drawer(Session(&record(&presence)), false, &words(), &known);
         let facts = facts(&drawn);
         assert!(
-            facts.starts_with("Needs You For=which way? \u{b7} Sign In; Last Landing="),
-            "its want, then each to-do on one line with nothing unseen in it: {facts}"
+            facts.starts_with(
+                "Needs You For=which way? \u{b7} Sign In \u{b7} Pay up; Last Landing="
+            ),
+            "its want, then each to-do on one line, a break a space and nothing unseen in \
+             it, a dot between them: {facts}"
         );
         let fold = folded(&drawn);
         assert!(
             !facts.contains("Doing") && fold.contains("; Doing=edit Drawer.qml; "),
             "its step is folded and not in its glance: {facts}, folding {fold}"
+        );
+    }
+
+    /// Its to-dos are said whole, in their order, as far as the line
+    /// holds them with the count of the rest, in letters and not bytes,
+    /// and the rest counted: "2 more" after any said, "3 to-dos" where
+    /// none was. What leads is said whatever its length, a to-do past
+    /// the most cut as a line is. One of nothing seen is neither said
+    /// nor counted, and a quest with only such to-dos needs him for
+    /// nothing.
+    #[test]
+    fn its_to_dos_are_said_while_they_fit_and_the_rest_counted() {
+        let first = |want: &str, to_dos: &[&str]| {
+            let mut presence = busy();
+            if !want.is_empty() {
+                presence["wants"] = json!({"said": want});
+            }
+            let needs =
+                |_: &str| -> Vec<String> { to_dos.iter().map(|&one| one.to_owned()).collect() };
+            let known = Known {
+                needs: &needs,
+                ..known(None, None)
+            };
+            let drawn = drawer(Session(&record(&presence)), false, &words(), &known);
+            let fact = &drawn["drawer"]["facts"][0];
+            format!(
+                "{}={}",
+                fact["label"].as_str().unwrap_or(""),
+                fact["value"].as_str().unwrap_or("")
+            )
+        };
+        // A want that leaves room for a dot, seven letters and "2 more"
+        // after another, in letters of two bytes so a count of bytes
+        // shows; one that leaves a letter less; one that leaves room
+        // for a dot and six letters; and one between.
+        let room = "\u{e9}".repeat(LINE - 19);
+        let tight = "\u{e9}".repeat(LINE - 18);
+        let over = "w".repeat(LINE - 9);
+        let mid = "w".repeat(LINE - 15);
+        let long = "\u{e9}".repeat(LINE + 1);
+        let cut = format!("{}\u{2026}", "\u{e9}".repeat(LINE));
+        let fits = format!("{room} \u{b7} Sign I\u{f1} \u{b7} 2 more");
+        assert_eq!(
+            fits.chars().count(),
+            LINE,
+            "the row that fits to the letter is no longer the line's most"
+        );
+        for (want, to_dos, said, what) in [
+            (
+                room.as_str(),
+                &["Sign I\u{f1}", "Pay up", "x"][..],
+                fits,
+                "a to-do that fits to the letter with the count after it",
+            ),
+            (
+                tight.as_str(),
+                &["Sign I\u{f1}", "Pay up", "x"][..],
+                format!("{tight} \u{b7} 3 to-dos"),
+                "a first to-do whose count is one letter past the line",
+            ),
+            (
+                tight.as_str(),
+                &["Sign I\u{f1}"][..],
+                format!("{tight} \u{b7} Sign I\u{f1}"),
+                "the same to-do with none after it to count",
+            ),
+            (
+                over.as_str(),
+                &["Sign In"][..],
+                format!("{over} \u{b7} 1 to-do"),
+                "one to-do that doesn't fit",
+            ),
+            (
+                over.as_str(),
+                &["Sign In", "\u{200b}"][..],
+                format!("{over} \u{b7} 1 to-do"),
+                "one of nothing seen after one that doesn't fit, not counted",
+            ),
+            (
+                mid.as_str(),
+                &["Sign In!!", "x"][..],
+                format!("{mid} \u{b7} 2 to-dos"),
+                "a short to-do after one that doesn't fit, kept in its order",
+            ),
+            (
+                "",
+                &[long.as_str(), "x"][..],
+                format!("{cut} \u{b7} 1 more"),
+                "a to-do past the most leading, cut, and one after it",
+            ),
+            (
+                "",
+                &["a", "\u{200b}", "b"][..],
+                "a \u{b7} b".to_owned(),
+                "one of nothing seen between two, not counted",
+            ),
+        ] {
+            assert_eq!(
+                first(want, to_dos),
+                format!("Needs You For={said}"),
+                "{what}"
+            );
+        }
+        assert_eq!(
+            first("", &["\u{200b}", " "]),
+            "Doing=edit Drawer.qml",
+            "a quest whose only to-dos draw nothing needs him for nothing"
         );
     }
 
@@ -911,15 +1105,15 @@ mod tests {
             "\n It's on main. \t\n\nTwo ways\u{202e} on:\r\n  - left\n  - right\n\nWhich way?\n"
         ));
         let drawer = &drawn["drawer"];
-        let whole = "It's on main.\n\nTwo ways on:\n  - left\n  - right\n\nWhich way?";
+        let whole = " It's on main.\n\nTwo ways on:\n  - left\n  - right\n\nWhich way?";
         assert_eq!(
             drawer["body"], whole,
-            "the whole ask, each line as the kit draws it"
+            "the whole ask, each line as the kit draws it and indented as written"
         );
         assert_eq!(
-            (&drawer["prose"], &drawer["whole"]),
-            (&json!(true), &Value::Null),
-            "prose the shell cuts to its lines, the rest under the fold"
+            (&drawer["prose"], &drawer["whole"], &drawer["wholeTitle"]),
+            (&json!(true), &Value::Null, &json!(true)),
+            "prose the shell cuts to its lines, the rest under the fold, its title whole"
         );
         let fold = folded(&drawn);
         assert!(
@@ -941,8 +1135,8 @@ mod tests {
             let drawn = asks(asked);
             let drawer = &drawn["drawer"];
             assert_eq!(
-                (&drawer["body"], &drawer["whole"]),
-                (&json!(about), &json!(true)),
+                (&drawer["body"], &drawer["whole"], &drawer["wholeTitle"]),
+                (&json!(about), &json!(true), &Value::Null),
                 "{why} leaves what its quest is about as its prose, whole"
             );
         }
@@ -950,10 +1144,102 @@ mod tests {
             "standsAtTop": {"name": "The Void", "what": "Tell it a thing once."},
             "wants": {"kind": "question", "said": "Which way?",
                 "asked": "Left or right?\nWhich way?"}});
+        let top = &alone(&top)["drawer"];
         assert_eq!(
-            alone(&top)["drawer"]["body"],
-            "Left or right?\nWhich way?",
-            "one at the top that asks says its ask, its own sentence waiting"
+            (&top["body"], &top["prose"], &top["whole"]),
+            (
+                &json!("Left or right?\nWhich way?"),
+                &json!(true),
+                &Value::Null
+            ),
+            "one at the top that asks says its ask as prose, its own sentence waiting"
+        );
+    }
+
+    /// What it asks is its prose only as far as it says more than its
+    /// line and is its session's own words: an ask that is its line
+    /// but for a break, a space or a letter unseen in either is said
+    /// once, one past the most the harness writes is left for the line,
+    /// and a secret asked for never has what releases it drawn, in its
+    /// prose or anywhere in its drawer, under whatever kind it came.
+    /// Its first line keeps its indent, and blank lines never run
+    /// together, those of letters unseen among them.
+    #[test]
+    fn what_it_asks_is_said_once_and_never_a_secrets_item() {
+        let about = "what it's for, at length";
+        let body = |wants: Value| {
+            let mut presence = busy();
+            presence["wants"] = wants;
+            alone(&presence)["drawer"]["body"].clone()
+        };
+        let asks = |said: &str, asked: &str| {
+            body(json!({"kind": "question", "said": said, "asked": asked}))
+        };
+        assert_eq!(
+            asks("Which way?", "  - left\n  - right\n\n \n\t\nWhich way?\n\n"),
+            "  - left\n  - right\n\nWhich way?",
+            "its first line's indent kept, and a run of blank lines one"
+        );
+        let past = "a\n".repeat(2001);
+        for (said, asked, why) in [
+            ("Which way?", "Which\n  way?", "an ask that breaks its line"),
+            (
+                "Which\u{200b}  way?",
+                "Which way?",
+                "a line with a letter unseen and a space more than its ask",
+            ),
+            ("Which way?", past.as_str(), "an ask past the most read"),
+        ] {
+            assert_eq!(asks(said, asked), about, "{why} leaves its quest's prose");
+        }
+        // The want as mycelium's node reads it (src/node/secret_asks.rs).
+        let secret = json!({"kind": "secret-ask", "said": "a secret for gh",
+            "asked": r#"{"kind":"secret-ask","item":"op://v/i/f","argv":["gh"]}"#});
+        let mut presence = busy();
+        presence["wants"] = secret.clone();
+        let drawn = alone(&presence).to_string();
+        assert!(
+            !drawn.contains("op://") && !drawn.contains("argv"),
+            "a secret asked for has its item or its command somewhere in its drawer: {drawn}"
+        );
+        assert_eq!(
+            body(secret),
+            about,
+            "a secret asked for draws the item it names and the command it's for"
+        );
+        // The same payload under a kind spelt as another harness might,
+        // any whole ask that is an object and no words, and a secret's
+        // whole ask that is no object.
+        for (kind, asked, why) in [
+            (
+                "secret-ask",
+                "op://v/i/f for gh",
+                "a secret's whole ask that reads as no object",
+            ),
+            (
+                "secret_ask",
+                r#"{"kind":"secret-ask","item":"op://v/i/f","argv":["gh"]}"#,
+                "a secret's payload under a kind spelt another way",
+            ),
+            (
+                "question",
+                " {\"target\": \"somewhere\"}\n",
+                "a question whose whole ask is an object",
+            ),
+        ] {
+            assert_eq!(
+                body(json!({"kind": kind, "said": "a secret for gh", "asked": asked})),
+                about,
+                "{why} is drawn as its prose"
+            );
+        }
+        assert_eq!(
+            asks(
+                "Which way?",
+                "Left.\n\u{200b}\n \u{2800} \n\u{115f}\nWhich way?"
+            ),
+            "Left.\n\nWhich way?",
+            "lines that draw nothing aren't one blank line"
         );
     }
 
@@ -1228,6 +1514,91 @@ mod tests {
             facts(&alone(&presence)),
             recorded,
             "a landing with words under a newer one with none, both after its own line"
+        );
+    }
+
+    /// Its newest landing is the newest by the time each reads as, in
+    /// whatever order it lists them and however their times sort as
+    /// text: one that reads as no time gives way to one that reads as
+    /// any, and of two at one time, or both at none, the one listed
+    /// first is it, as the harness lists the newest.
+    #[test]
+    fn its_newest_landing_is_by_the_time_each_reads_as() {
+        let landing = |what: &str, at: &str| json!({"what": what, "at": at});
+        for (landings, want, what) in [
+            (
+                [
+                    landing("Newer", "2026-11-10T21:00:00Z"),
+                    landing("Older", "2026-11-10T20:00:00Z"),
+                ],
+                "Last Landing=Newer@clock",
+                "the newest listed first",
+            ),
+            (
+                [
+                    landing("Later", "2026-11-10T21:00:00Z"),
+                    landing("Offset", "2026-11-10T22:30:00+02:00"),
+                ],
+                "Last Landing=Later@clock",
+                "an earlier one whose offset sorts it later as text",
+            ),
+            (
+                [
+                    landing("Zulu", "2026-11-10T21:00:00Z"),
+                    landing("Offset", "2026-11-10T20:30:00-02:00"),
+                ],
+                "Last Landing=Offset@clock",
+                "a later one whose offset sorts it earlier as text",
+            ),
+            (
+                [
+                    landing("Timed", "2026-11-10T20:00:00Z"),
+                    landing("Odd", "zzzz"),
+                ],
+                "Last Landing=Timed@clock",
+                "one after it whose words read as no time and sort high",
+            ),
+            (
+                [
+                    landing("First", "2026-11-10T20:00:00Z"),
+                    landing("Second", "2026-11-10T20:00:00Z"),
+                ],
+                "Last Landing=First@clock",
+                "two at one time",
+            ),
+            (
+                [landing("First", ""), landing("Second", "then")],
+                "Last Landing=First",
+                "two that read as no time",
+            ),
+        ] {
+            let presence = json!({"addresses": ["A"], "landings": landings});
+            assert_eq!(facts(&alone(&presence)), want, "{what}");
+        }
+    }
+
+    /// A line of its own said between a landing with words and a newer
+    /// one with none is weighed by the worded one's time, so it leads,
+    /// and that landing is folded beside it with its ref and its own
+    /// time, not the wordless one's.
+    #[test]
+    fn its_own_line_is_weighed_by_the_landing_that_says_anything() {
+        let presence = json!({"addresses": ["A"],
+            "landings": [
+                {"what": "Serve rows", "ref": "core.nix#1", "at": "2026-11-10T20:44:00Z"},
+                {"what": "\u{200b}", "at": "2026-11-10T21:00:00Z"}],
+            "strip": {"landed": {"text": "Rows are served", "at": "2026-11-10T20:50:00Z"}}});
+        let drawn = alone(&presence);
+        assert_eq!(
+            facts(&drawn),
+            "Last Landing=Rows are served@clock:words",
+            "its own line, said after the landing with words and before the one with none"
+        );
+        assert_eq!(
+            drawn["drawer"]["nerd"][0],
+            json!({"label": "Last Landing", "value": "Serve rows \u{b7} core.nix#1",
+                "at": {"at": 1_794_343_440_000_i64, "as": "clock"}}),
+            "the landing it recorded, folded with its ref and when it landed"
         );
     }
 

@@ -126,6 +126,7 @@ mod tests {
     const SEARCH: &str = "on the search line";
     const LIST: &str = "in the finder's list";
     const LINES: &str = "typing in the finder, or on the command or search line";
+    const TYPED: &str = "on the command or search line";
     const SELECTING: &str = "while selecting";
     const ROWS: &str = "while selecting rows";
     const ASKING: &str = "while the line asks whether to close";
@@ -179,6 +180,9 @@ mod tests {
             ("Down", ..) => key(KeyCode::Down, held),
             ("Left", ..) => key(KeyCode::Left, held),
             ("Right", ..) => key(KeyCode::Right, held),
+            ("Home", ..) => key(KeyCode::Home, held),
+            ("End", ..) => key(KeyCode::End, held),
+            ("Delete", ..) => key(KeyCode::Delete, held),
             ("F1", ..) => key(KeyCode::F(1), held),
             (_, Some(letter), None) if held.contains(CONTROL) => {
                 key(KeyCode::Char(letter.to_ascii_lowercase()), held)
@@ -348,6 +352,7 @@ mod tests {
             COMMAND => vec![command_line()],
             SEARCH => vec![search_line()],
             LINES => vec![finder(), command_line(), search_line()],
+            TYPED => vec![command_line(), search_line()],
             SELECTING => vec![selecting()],
             ROWS => vec![selecting_rows()],
             ASKING => vec![asking()],
@@ -376,11 +381,12 @@ mod tests {
 
     /// Whether the keys did anything where they were pressed: something
     /// asked of the window, the mode changed, or what's typed on a line
-    /// changed.
+    /// or where its caret stands changed.
     fn took(mut modes: Modes, keys: &[Event]) -> bool {
-        let before = modes.mode.clone();
+        let before = (modes.mode.clone(), modes.caret());
         let did = pressed(&mut modes, keys);
-        !refused(&modes) && (!did.is_empty() || modes.mode != before)
+        let moved = (modes.mode.clone(), modes.caret()) != before;
+        !refused(&modes) && (!did.is_empty() || moved)
     }
 
     #[test]
@@ -445,6 +451,14 @@ mod tests {
                     let wrote = modes.mode == Mode::Command(FIRST.to_owned());
                     pressed(&mut modes, keys);
                     wrote && !refused(&modes) && modes.mode == Mode::Command(BEGUN.to_owned())
+                }
+                // A key that goes right in what's typed has work
+                // only once the caret stands inside it.
+                (TYPED, "Right" | "Shift+Right" | "Ctrl+Right" | "End") => {
+                    places(when).into_iter().all(|mut place| {
+                        pressed(&mut place, &[one("Home")]);
+                        took(place, keys)
+                    })
                 }
                 _ => places(when).into_iter().all(|place| took(place, keys)),
             };
@@ -1017,19 +1031,19 @@ mod tests {
 
     /// A line as it's opened, what's typed on it, and where the file
     /// says a key works there.
-    type Line = (fn() -> Modes, &'static str, [&'static str; 2]);
+    type Line = (fn() -> Modes, &'static str, &'static [&'static str]);
 
     #[test]
     fn a_line_takes_no_key_the_key_map_doesn_t_list_for_it_but_to_type_it() {
         let chords = chords();
         let cancels = one("Escape");
         let lines: [Line; 3] = [
-            (finder, SOUGHT, [FINDER, LINES]),
-            (command_line, ASKED, [COMMAND, LINES]),
-            (search_line, SOUGHT, [SEARCH, LINES]),
+            (finder, SOUGHT, &[FINDER, LINES]),
+            (command_line, ASKED, &[COMMAND, LINES, TYPED]),
+            (search_line, SOUGHT, &[SEARCH, LINES, TYPED]),
         ];
         for (line, was, whens) in lines {
-            let mut listed = starts(&chords, &whens);
+            let mut listed = starts(&chords, whens);
             listed.push(&cancels);
             for pressing in every_key() {
                 if listed.contains(&&pressing) {

@@ -87,9 +87,26 @@ Network and Code are worth a look.").
 
 ## Space and Layout
 
-- **A page to read is centred and composed.** Crest, eyebrow, title, lede,
-  standing line and contents stack on one centre axis; the body below
+- **A page to read is centred and composed.** Crest, eyebrow, title, lede
+  and standing line stack on one centre axis, and the one drawing starts
+  under them inside the first screen; the body below
   holds a measure of about 36 rem inside a column of 50 to 64 rem.
+- **The head is short.** At 1440 by 900 and at 390 by 844 the first thing
+  that explains starts inside the first screen: "not having large header
+  areas that require you to scroll to see any content" (2026-12-11). Where
+  it doesn't, the lede loses a sentence, the gaps between the head's parts
+  come down a rung, and anything that only helps a reader move goes,
+  before the drawing moves down (`first.js`). The mark stays a mark and
+  the title keeps its line: "i like having the big decorative logo and
+  header text on linse by themselves" (2026-12-11).
+- **Gaps of one kind are one size.** Between parts of the same rank the
+  space is the same rung down the whole page, head included: "i don't like
+  very disparate white space vertically separating things" (2026-12-11).
+- **A wide screen is used.** Prose keeps its measure; a drawing, a pair, a
+  table and a row of counts take the wide line, side by side where they
+  compare, so information on a large screen is never one narrow column down
+  its middle. At 1280 px and wider the widest part spans half the window or
+  more (`first.js`).
 - **A site of several pages puts every page in sight**: two named groups
   under spaced mono labels, each a run of italic links (the Spring), with
   the hero split as claim beside proof from about 1040 px.
@@ -131,6 +148,23 @@ Network and Code are worth a look.").
   difference shows. Each has its label over a hairline, and one rule set large
   follows the pair (the Forest Floor; the kit's `.paired` draws the two and
   their labels, and the rule after them is the page's own).
+- **The pair shows what differs, before it's pretty.** What changes is the
+  heaviest thing in both drawings: in the second hue, at more weight, with
+  what stays drawn quiet and alike in each. What goes is shown going in the
+  second, dashed or ghosted where it stood, never only absent. Where the
+  changes are numbered, a change wears the same number in both drawings.
+  Cover the words: a reader still points at each change. A pair that only looks alike twice
+  "does not nicely visualize the differences" (2026-12-11).
+- **A number on a drawing says what it means where it stands.** It is a
+  link: resting on it, or reaching it with Tab, says what it stands for in
+  a line kept under the drawing, and pressing it goes to the part that says
+  more. No legend below repeats the numbers (`craft.md`, Numbers on a
+  Drawing; `names.js` names each number that leads nowhere).
+- **Words beside a drawing match it.** About as tall as the drawing and
+  never taller, and about the drawing itself: its parts by the names drawn
+  on it, in the order the eye meets them. Text that overpowers the picture,
+  or speaks of something the picture doesn't show, makes both "confusing"
+  (2026-12-11; `rulings.md`, A Page to Read).
 - **A count is drawn as a block**: the figure large with its unit small and in
   the voice under it, what it counts in words beside it, a thin bar against
   the aim where there is one, and a quiet line saying where it was read and
@@ -138,7 +172,8 @@ Network and Code are worth a look.").
   words' block).
 - **Something he would use is sketched as a screen**, never described: a
   hairline frame, short grey strokes for text, real words only where they
-  decide, numbered badges tying parts to the rows under it, at the size he
+  decide, numbered badges, each a link to the row under it that decides
+  and saying what it marks, at the size he
   works at. A line says the sketch is a shape and what in it is made up.
 - **Names in a drawing are placed by a rule**, each one's box tested against
   every other name and mark, and dropped where nothing fits. Names placed by
@@ -157,16 +192,28 @@ nothing autoplays, and a page whose script doesn't run is complete
 
 ## Navigation and Keys
 
-- **The way through is typography**: an italic line of numbered stops with
-  the numerals in mono and the tint ("01 why deploys fail · 02 the one
-  idea"), or the named groups of a several-page site, or a row of place
-  words. A few pages that make one case are one numbered thread, the same
-  line on every page with the page being read marked (the Forest Floor;
-  the kit's `.pages`).
-- **The keys are said once, quietly, inside the composition**: a line of
-  keycaps under the contents ("j and k step from stop to stop, and ? lists
-  every key"), the three-way switch small beneath it, centred. Never a
-  strip across the top of the page, and never at the top right as chrome.
+- **The way through earns its place.** A page read in one scroll has no
+  row of stops: its headings are the contents, and j and k step through
+  them. A site of several pages names them, as typography: the named
+  groups of a several-page site, a row of place words, or a few pages that
+  make one case as one numbered thread, the same line on every page with
+  the page being read marked (the Forest Floor; the kit's `.pages`).
+- **Where it's kept, it is one run of links.** It wraps to two lines at
+  most at any width, scrolling sideways in its own line before it wraps to a third,
+  and sits above the title or under the page's words, never between the
+  title and what it explains (`first.js`).
+- **The keys work unannounced.** j, k, g, G and ? answer on every page and
+  no line says so. One quiet "?" is all the page shows of them: a control
+  a target's size in the head's top corner, in the muted colour, scrolling
+  away with the head, or at the end of the line of pages where there is
+  one. It opens the Keys list, by a press or a tap as by the key.
+- **The look follows the reader's system.** The three-way switch is in the
+  Keys list, under the keys, for the reader who wants the other look. It is
+  never drawn on the page.
+- **What only helps a reader move takes next to none of the first
+  screen**: that one run of links at most, and the "?". "navigation,
+  controls key help, take way too much space and feel out of place"
+  (2026-12-11; `rulings.md`, The First Screen).
 - **Folds are the reader's questions** ("Can I still deploy my working
   tree to staging?"), opened by one quiet mark that turns.
 

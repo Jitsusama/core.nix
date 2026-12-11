@@ -1,9 +1,10 @@
 # The harness's reader of its own sessions' logs (scripts/pi-recall.ts),
 # which a mycelium node runs to answer a search of what this machine's
-# sessions wrote (../../mycelium/recalls.nix). A node runs its reader
-# outside any session's fence, so the reader is the harness's source at
-# a pinned revision, laid out in the store as pi-fence's is
-# (../fence-run/package.nix) and run by the store's node, where no
+# sessions wrote (../../mycelium/node-readers/recalls.nix). A node runs
+# its reader outside any session's fence, so the reader is the
+# harness's source at a pinned revision, laid out in the store as
+# pi-fence's is (../fence-run/package.nix) and run by the store's
+# node, where no
 # fenced command can write it. The version pi-packages installs lies
 # under the account's home, which the switch warns of. Moving the pin
 # takes the reader as it then stands, and with it what it reads of a log

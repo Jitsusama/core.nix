@@ -32,7 +32,7 @@ use std::time::Duration;
 use portal::record::{Far, Inks, Log, Page, Shown};
 use portal::theme::Theme;
 use signal_hook::consts::SIGWINCH;
-use terminal_kit::layout::cut;
+use terminal_kit::layout::{Room, cut};
 use terminal_kit::{Context, Exit, Failure, Help, flags, ink};
 
 /// How often the log is read for what it gained: as often as the
@@ -212,15 +212,20 @@ fn shows(context: &Context) -> Result<(), Failure> {
     let inks = Inks::of(&theme);
     let mut source = Source::of(&folder, session, socket.as_deref())?;
     // A terminal that changes its width is written the page again,
-    // each row's ground as wide as it is now. With nothing to hear
-    // that by, the page stays as it was first written.
+    // its lines broken for the width it has now and each row's
+    // ground as wide. With nothing to hear that by, the page stays
+    // as it was first written. Into a pipe nothing says a width,
+    // and a line stays whole.
     let resized = Arc::new(AtomicBool::new(false));
     let _ = signal_hook::flag::register(SIGWINCH, Arc::clone(&resized));
     let mut out = io::stdout().lock();
+    let wide = || Room::of_stdout(&context.environment).cells();
     let mut shown = Shown::default();
+    shown.to(wide());
     let mut gained = true;
     loop {
         if resized.swap(false, Ordering::Relaxed) {
+            shown.to(wide());
             shown.anew();
             gained = true;
         }

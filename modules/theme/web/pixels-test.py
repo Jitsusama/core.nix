@@ -730,6 +730,99 @@ def test_a_keycap_showing_its_key_passes(tab: Page) -> None:
     assert named(tab, body) == []
 
 
+def test_the_keys_lists_mark_named_for_what_it_opens_passes(tab: Page) -> None:
+    """A "?" alone, named "?" and then what it opens, is the one mark with no word beside it."""
+    body = '<header><button aria-label="? Keys and look">?</button></header>'
+    assert named(tab, body) == []
+
+
+@pytest.mark.parametrize("label", ['aria-label="?"', 'aria-label="Keys and look"', ""])
+def test_a_question_mark_not_named_for_what_it_opens_is_named(tab: Page, label: str) -> None:
+    """A "?" named by the mark alone, by words that don't start with it, or by nothing."""
+    found = named(tab, f"<header><button {label}>?</button></header>")
+    assert len(found) == 1, found
+    assert found[0].startswith('a control showing only "?"'), found
+    assert found[0].endswith(': name it "?" and then what it opens, as "? Keys and look"'), found
+
+
+def test_another_mark_named_as_the_keys_lists_is_still_a_mark_alone(tab: Page) -> None:
+    """Only "?" stands alone: "/" named "/ Find a cell" still shows no word to say."""
+    found = named(tab, '<header><button aria-label="/ Find a cell">/</button></header>')
+    assert found == [
+        (
+            'a control showing only "/", named "/ Find a cell": '
+            "show its word beside the mark, its name starting with that word"
+        )
+    ]
+
+
+def test_a_word_named_as_the_keys_lists_mark_is_held_to_its_word(tab: Page) -> None:
+    """The name's "?" excuses a control showing "?", not a word the name doesn't start with."""
+    found = named(tab, '<header><button aria-label="? Keys and look">Look</button></header>')
+    assert len(found) == 1, found
+    assert found[0].startswith('a control showing "Look" named "? Keys and look"'), found
+
+
+def keyed(numbers: str, attributes: str = "") -> str:
+    """Give a drawing titled "The gates" whose labels are `numbers`."""
+    return (
+        f'<main><svg viewBox="0 0 640 280" width="320" height="140" role="img"{attributes}>'
+        f"<title>The gates</title>{numbers}</svg></main>"
+    )
+
+
+def badge(number: int, inside: str = "") -> str:
+    """Give a drawing's label that is `number` alone, after `inside`."""
+    return f'{inside}<text x="{number * 100}" y="95" font-size="28">{number}</text>'
+
+
+def test_a_drawings_numbers_that_lead_nowhere_are_named(tab: Page) -> None:
+    """Numbers running 1, 2, 3 stand for things a legend below would have to say."""
+    assert named(tab, keyed(badge(1) + badge(2) + badge(3))) == [
+        (
+            'numbers on "The gates" that lead nowhere (1, 2, 3): make each a link named for what '
+            "it means, said on hover and focus, in place of a legend below, or mark the drawing "
+            'data-numbers="why"'
+        )
+    ]
+
+
+def test_numbers_that_are_links_named_for_what_they_mean_pass(tab: Page) -> None:
+    """A link's title is its name and the browser's hover text, with no script."""
+    linked = "".join(
+        f'<a href="#gate-{number}">{badge(number, f"<title>{number}, the {name}</title>")}</a>'
+        for number, name in ((1, "review"), (2, "build"), (3, "merge"))
+    )
+    assert named(tab, keyed(linked)) == []
+
+
+def test_a_number_linked_and_named_by_its_number_alone_is_named(tab: Page) -> None:
+    """A link that says "2" on hover says nothing a reader didn't see."""
+    linked = (
+        f'<a href="#a">{badge(1, "<title>1, the review</title>")}</a>'
+        f'<a href="#b" aria-label="2">{badge(2)}</a>'
+    )
+    found = named(tab, keyed(linked))
+    assert len(found) == 1, found
+    assert found[0].startswith('numbers on "The gates" that lead nowhere (2): '), found
+
+
+def test_numbers_that_are_the_drawings_own_data_pass(tab: Page) -> None:
+    """A scale's ticks say so, and counts that don't run 1, 2, 3 were never a legend's."""
+    ticks = badge(1) + badge(2) + badge(3)
+    assert named(tab, keyed(ticks, ' data-numbers="a scale of days"')) == []
+    assert named(tab, keyed(f'<g data-numbers="a scale">{ticks}</g>')) == []
+    assert named(tab, keyed(badge(10) + badge(20) + badge(30))) == []
+    assert named(tab, keyed(badge(1))) == []
+
+
+def test_an_interfaces_charts_count_what_they_show(tab: Page) -> None:
+    """A page to work in draws counts, which no legend stands behind."""
+    kind = '<script>document.documentElement.dataset.kind = "interface"</script>'
+    found = probed(tab, keyed(badge(1) + badge(2)), probes=(NAMES,), head=kind)
+    assert found == []
+
+
 def test_a_picture_named_by_its_label_passes(tab: Page) -> None:
     """A theme switch drawn only as a picture shows no words, so its label names it."""
     body = (

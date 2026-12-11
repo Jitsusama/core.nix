@@ -102,6 +102,41 @@ fn each_file_the_account_reads_brings_a_whole_read_when_it_moves() {
     );
 }
 
+// The guard saves its memory every five minutes whatever changed in
+// it, and at every step that passed: watched as a file, it brought a
+// whole read of every disk each time.
+#[test]
+fn the_guards_memory_brings_a_whole_read_only_when_what_it_owes_moves() {
+    let served = Served::saying(&[], &json!({"used_bytes": 1}));
+    served.listed();
+    let memory = served.env.state.join(disk_guard::state::MEMORY);
+    let kept = |text: &str| std::fs::write(&memory, text).expect("the memory is kept");
+    kept(r#"{"emptied": 1}"#);
+    assert!(
+        !served.looked(160.0),
+        "a memory that owes nothing came and the look read the disk whole"
+    );
+    kept(r#"{"emptied": 2, "holders_owed": {"since": 150.5}}"#);
+    assert!(
+        served.looked(220.0),
+        "a measure came to be owed and the next look read nothing"
+    );
+    kept(r#"{"emptied": 3, "more": "saved again", "holders_owed": {"since": 150.5}}"#);
+    assert!(
+        !served.looked(280.0),
+        "the memory saved again, owing as it did, brought a whole read"
+    );
+    kept(r#"{"emptied": 4}"#);
+    assert!(
+        served.looked(340.0),
+        "the measure owed ended and the next look read nothing"
+    );
+    assert!(
+        !served.looked(400.0),
+        "a look after each was taken in read the disk again"
+    );
+}
+
 #[test]
 fn a_tenth_of_a_gib_on_a_disk_or_in_swap_brings_a_whole_read() {
     let served = Served::saying(&[], &json!({"used_bytes": 1}));
@@ -162,6 +197,7 @@ fn a_whole_read_stands_until_a_file_or_a_tenth_of_a_gib_moves() {
         files: vec![mark(10, 4, 7), None],
         used: vec![Some(50 * MOVED), None],
         swapped: 5 * MOVED,
+        owed: None,
     };
     let holds = |used: Vec<Option<u64>>, swapped: u64| {
         let files = read.files.clone();
@@ -169,6 +205,7 @@ fn a_whole_read_stands_until_a_file_or_a_tenth_of_a_gib_moves() {
             files,
             used,
             swapped,
+            owed: None,
         })
     };
     let stands = [

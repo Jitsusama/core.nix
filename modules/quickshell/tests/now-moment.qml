@@ -3420,6 +3420,176 @@ ShellRoot {
         theLauncher.walkTold = stood[2];
         theLauncher.open = stood[3];
         theLauncher.heard = [];
+        // A room's look that names its whole file under its quest's folder here has that
+        // copied out and opened, a long file whole and a picture at all, where its want
+        // carried only the file's start or nothing (LookCopies.js; four pictures a room
+        // made were carried home by hand, WCJQSG, 2026-12-11). The copier is stood in:
+        // its own doors are look-whole-doors.sh's.
+        const wholeAsks = [];
+        const copierStood = now.copiesWhole;
+        now.copiesWhole = (command, then) => wholeAsks.push({ command, then });
+        const wholeQuest = "QEST-20261109-XY9H5C";
+        const wholeSum = "ab".repeat(32);
+        const wholeWant = (address, look) => ({ address, title: "Room W", presence: {
+            quest: wholeQuest, wants: { kind: "approval", since: "2026-11-08T15:00:00.000Z",
+                said: `Look: ${look.title}`, asked: "It is long.",
+                ask: { look, choices: [{ value: "seen", label: "Seen" }] } } } });
+        const wholeNamed = path => ({ quest: wholeQuest, path, sha256: wholeSum });
+        const answersStood = now.lookAnswers;
+        const wholeStood = [agents.answered, theLauncher.hereTold, theLauncher.stayAsked];
+        // What an Open of `look` did once its copy ended as `code`: what the copier was
+        // asked, what was opened, whom was answered, what his foot was told and what a
+        // walk was. One `walked` is asked from outside, and that walk is over by the
+        // time its copy ends, as a copy outlasts the act that began it. Each begins with
+        // no look's file known unopened.
+        const walkStood = theLauncher.walkTold;
+        const wholeOpened = (look, code, walked) => {
+            now.lookAnswers = {};
+            now.wholeShort = {};
+            theLauncher.toldShut = [];
+            theLauncher.walkTold = walked === true ? [] : null;
+            const [asked, opened, answered] = [wholeAsks.length, Niri.spawned.length,
+                agents.answered.length];
+            theLauncher.walking = walked === true;
+            const began = now.openLook(look);
+            const walk = theLauncher.walkTold;
+            theLauncher.walking = false;
+            theLauncher.walkTold = null;
+            const before = [Niri.spawned.length - opened, agents.answered.length - answered];
+            wholeAsks.slice(asked).forEach(ask => ask.then(code));
+            return { began, before, walk, asks: wholeAsks.slice(asked).map(ask => ask.command),
+                opens: Niri.spawned.slice(opened),
+                answers: agents.answered.slice(answered).map(one => one.fields.value),
+                told: theLauncher.toldShut.map(one => one[0][0][0]) };
+        };
+        Sessions.wanting = [wholeWant("ROOMW1", { kind: "file", title: "Long W",
+            target: "/r/long.md", text: "# Long\nIts start.", cut: true, bytes: 90000,
+            copy: wholeNamed("attachments/looks/0123456789ab-long.md") })];
+        const longLook = now.looks.reading.find(one => one.title === "Long W") ?? null;
+        const runtime = Quickshell.env("XDG_RUNTIME_DIR");
+        const wholeAt = `${runtime}/quickshell-look-want-ROOMW1-approval-2026-11-08T15-00-00.000Z`;
+        const longWhole = wholeOpened(longLook, 0);
+        expect("a cut look naming its whole file has that copied out of its quest's folder, "
+            + "by the script beside the shell's files, ended if it takes past its patience, "
+            + "nothing opened or answered before it ends and no walk told anything",
+            longWhole.began === true && JSON.stringify(longWhole.before) === "[0,0]"
+                && longWhole.walk === null && longWhole.asks.length === 1
+                && longWhole.asks[0].slice(0, 3).join(" ") === "timeout 20 sh"
+                && longWhole.asks[0][3].endsWith("/look-whole.sh")
+                && longWhole.asks[0][4].endsWith("/pi/agentic-harness.pi/quest-workflow/quests")
+                && JSON.stringify(longWhole.asks[0].slice(5)) === JSON.stringify([wholeQuest,
+                    "attachments/looks/0123456789ab-long.md", wholeSum, `${wholeAt}-whole.txt`]),
+            JSON.stringify(longWhole));
+        expect("copied, the whole file opens and its look is answered as seen",
+            JSON.stringify([longWhole.opens, longWhole.answers, longWhole.told])
+                === JSON.stringify([[["xdg-open", `${wholeAt}-whole.txt`]], ["seen"], []]),
+            JSON.stringify(longWhole));
+        const longStart = wholeOpened(longLook, 3);
+        const longBroken = wholeOpened(longLook, 6);
+        expect("not here yet, the words its want carried open in its place, as before a look "
+            + "named its whole file, and it is answered as seen; and he's told at his next "
+            + "opening that only its start opened, not yet here said only of one not found",
+            JSON.stringify([longStart.opens, longStart.answers, longStart.told,
+                longBroken.opens, longBroken.answers, longBroken.told])
+                === JSON.stringify([[["xdg-open", `${wholeAt}.txt`]], ["seen"],
+                    [now.waitingSaid("startAway", {})], [["xdg-open", `${wholeAt}.txt`]],
+                    ["seen"], [now.waitingSaid("startUnopened", {})]]),
+            JSON.stringify([longStart, longBroken]));
+        Sessions.wanting = [wholeWant("ROOMW1", { kind: "file", title: "Shot W",
+            target: "/r/shot.png", binary: true, bytes: 4096,
+            copy: wholeNamed("attachments/looks/0123456789ab-shot.png") })];
+        const shotLook = now.looks.reading.find(one => one.title === "Shot W") ?? null;
+        const shotWhole = wholeOpened(shotLook, 0);
+        expect("a room's picture, which carries no words, opens as a picture and is answered",
+            JSON.stringify([shotWhole.opens, shotWhole.answers, shotWhole.told])
+                === JSON.stringify([[["xdg-open", `${wholeAt}-whole.png`]], ["seen"], []]),
+            JSON.stringify(shotWhole));
+        const shotMissing = wholeOpened(shotLook, 3);
+        const shotAway = wholeOpened(shotLook, 6);
+        expect("a picture whose file isn't here, or isn't the one its look named, opens "
+            + "nothing and is answered nothing, which he is told with which of the two it was",
+            JSON.stringify([shotAway.began, shotAway.opens, shotAway.answers, shotAway.told,
+                shotMissing.opens, shotMissing.answers, shotMissing.told])
+                === JSON.stringify([true, [], [], [now.waitingSaid("wholeUnopened", {})],
+                    [], [], [now.waitingSaid("wholeAway", {})]]),
+            JSON.stringify([shotAway, shotMissing]));
+        // Its next Open leads to its session, as one did before a look named its file,
+        // so no ending of the copier leaves a row he can't clear.
+        const ranStood = [Sessions.running, Sessions.wentTo];
+        const ledFrom = [wholeAsks.length, agents.answered.length];
+        Sessions.running = Sessions.wanting;
+        Sessions.wentTo = null;
+        now.lookAnswers = {};
+        const ledThere = now.openLook(shotLook);
+        expect("and its next Open asks no copy again: it leads to its session and is answered "
+            + "as seen, as a picture's look was before it named its file",
+            ledThere === true && wholeAsks.length === ledFrom[0]
+                && Sessions.wentTo?.address === "ROOMW1"
+                && agents.answered.slice(ledFrom[1]).map(one => one.fields.value).join()
+                    === "seen",
+            JSON.stringify([ledThere, wholeAsks.length - ledFrom[0],
+                Sessions.wentTo?.address ?? null, agents.answered.slice(ledFrom[1])]));
+        Sessions.running = ranStood[0];
+        Sessions.wentTo = ranStood[1];
+        // A second Open while the first's copy runs, as a press that showed nothing yet
+        // invites, asks no second copier to write the same file.
+        now.wholeShort = {};
+        const twiceFrom = wholeAsks.length;
+        now.openLook(shotLook);
+        now.openLook(shotLook);
+        const twice = wholeAsks.length - twiceFrom;
+        wholeAsks.slice(twiceFrom).forEach(ask => ask.then(0));
+        now.openLook(shotLook);
+        const thrice = wholeAsks.length - twiceFrom;
+        wholeAsks.slice(twiceFrom + twice).forEach(ask => ask.then(0));
+        expect("a second Open while one's copy runs asks no second copy, and one after it "
+            + "ended asks its own", twice === 1 && thrice === 2, JSON.stringify([twice, thrice]));
+        // Asked from outside, its opening is no press of his: opened, it answers nothing,
+        // and unopened it tells his foot nothing, though the walk that asked has ended
+        // by then and nothing else says it wasn't him. The walk is told as it asks that
+        // the copy is under way, since it ends before the copy does: told nothing, it
+        // answered done for a look that then opened nothing (a council, 2026-12-11).
+        const walkedWhole = wholeOpened(shotLook, 0, true);
+        const walkedUnopened = wholeOpened(shotLook, 3, true);
+        expect("a walk's opening of one answers nothing as seen and tells his foot nothing, "
+            + "and the walk is told its file is being copied out",
+            JSON.stringify([walkedWhole.opens.length, walkedWhole.answers, walkedWhole.walk,
+                walkedUnopened.opens, walkedUnopened.answers, walkedUnopened.told,
+                walkedUnopened.walk])
+                === JSON.stringify([1, [], [now.waitingSaid("wholeOpening", {})], [], [], [],
+                    [now.waitingSaid("wholeOpening", {})]]),
+            JSON.stringify([walkedWhole, walkedUnopened]));
+        const shotSaid = now.lookDrawer(shotLook).facts.map(each => each.value);
+        Sessions.wanting = [wholeWant("ROOMW1", { kind: "file", title: "Long W",
+            target: "/r/long.md", text: "# Long\nIts start.", cut: true, bytes: 90000,
+            copy: wholeNamed("attachments/looks/0123456789ab-long.md") })];
+        const longSaid = now.lookDrawer(now.looks.reading.find(one => one.title === "Long W"))
+            .facts.map(each => each.value);
+        expect("its drawer says its whole file or its picture opens, and how its words begin",
+            shotSaid.includes(now.waitingSaid("opensPicture", {}))
+                && longSaid.includes(now.waitingSaid("opensWhole", {}))
+                && longSaid.includes("# Long\nIts start.") && !shotSaid.includes(""),
+            JSON.stringify([shotSaid, longSaid]));
+        // A look lowered while its copy runs is answered nothing once it ends: the answer
+        // goes for the look as it stands then, not as it stood at the press.
+        now.wholeShort = {};
+        now.lookAnswers = {};
+        const loweredFrom = [wholeAsks.length, agents.answered.length];
+        now.openLook(shotLook);
+        Sessions.wanting = [];
+        wholeAsks.slice(loweredFrom[0]).forEach(ask => ask.then(0));
+        expect("a look lowered while its copy ran is answered nothing as that ends",
+            agents.answered.length === loweredFrom[1],
+            JSON.stringify(agents.answered.slice(loweredFrom[1])));
+        now.wholeShort = {};
+        theLauncher.walkTold = walkStood;
+        now.copiesWhole = copierStood;
+        now.lookAnswers = answersStood;
+        agents.answered = wholeStood[0];
+        theLauncher.hereTold = wholeStood[1];
+        theLauncher.stayAsked = wholeStood[2];
+        theLauncher.heard = [];
+        theLauncher.toldShut = stood[0];
         // The sessions are said anew at each step and each focus move, the
         // same ones wanting Joel; only who wants him is what a look reads.
         Sessions.wanting = [];

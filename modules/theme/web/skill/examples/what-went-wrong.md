@@ -21,12 +21,14 @@ ones.
 
 - **Left-aligned first screen with no composition.** The title starts at
   the column's left edge under a 20 px glyph; nothing is centred, nothing
-  frames it. The loved pages centre a drawn crest, an eyebrow, the title,
-  the lede and the contents on one axis.
+  frames it. The loved pages centre a drawn crest, an eyebrow, the title
+  and the lede on one axis, over the drawing.
 - **The key line and the switch as chrome at the top right.** "j and k step
   from part to part, and ? lists every key" sits across from nothing, with
-  a boxed switch beside it. The Crossing sets the same line small and centred
-  under its contents, as part of the page.
+  a boxed switch beside it. The Crossing set the same line small and centred
+  under its contents, as part of the page, and this skill then asked every
+  page for that; a page that did it faithfully was turned down too
+  ([What Went Wrong on 11 December](#what-went-wrong-on-11-december)).
 - **A tiny mark.** A 20 to 40 px icon where the loved pages draw a 200 to
   260 px crest in the story's metaphor.
 - **No eyebrow, and an upright lede.** The title is followed by a large
@@ -71,14 +73,41 @@ ones.
   composition, an eyebrow, an italic lede, or the standing line: the
   moves that make the loved sites what they are.
 
+## What Went Wrong on 11 December
+
+On 11 December 2026 a proposal was built from this skill as it then stood,
+by a builder who followed it closely, and Joel said: "i just scanned the
+site. navigation, controls key help, take way too much space and feel out
+of place ... I'm sick of it." The page had its mark, its title and its
+drawing, and he liked "the general feel". What he
+turned down was what the skill had made every page carry:
+
+- **A row of numbered stops, a line of key help and the three-way switch**,
+  listed among every first screen's parts, with a gate that failed a page
+  lacking the last two. In the head they pushed the drawing under the
+  fold; moved under the drawing they still took about 225 px at a desk
+  and 290 px on a phone. Nothing measured the room they took.
+- **A pair of drawings, today beside proposed, that didn't show what
+  differed.** It kept the same things in the same places, as the skill
+  said, and left the reader to find the change.
+- **A legend of five rows under the drawing** for the numbers on it.
+- **Parts made of a question, a sentence, a drawing and three labelled
+  facts**, with no prose joining them: "lists without good context".
+- **A page addressed to him** that two more kinds of reader would open.
+
+What changed is in `rulings.md`, The First Screen, and `first.js` now
+measures a first screen. The lesson is `gates.md`'s: a gate that asks for a
+thing can be the fault.
+
 ## Tells
 
 Look at your own first screen at 1440 and 390. Any of these means you've
 built the engineered page:
 
 - The title starts at the left edge under a small icon.
-- A line of key hints or a switch sits at the top right.
-- There's no drawing on the first screen.
+- A line of key hints or a switch sits anywhere on the page, or a row of
+  stops stands between the title and the drawing.
+- There's no drawing on the first screen, or you scroll to reach it.
 - There's no eyebrow over the title, or the lede is upright.
 - Row titles, kinds or states are in mono capitals (a recurring label
   beside a sentence in the serif is not one of these).

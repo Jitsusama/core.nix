@@ -22,5 +22,15 @@
   given to, never for a look named as a member every object has, a row drawn before read
   as stale by its file's look as told and its want's as listed, and
   a read sent back with nothing heard of it too soon to try again until a second answer goes,
-  though never one dated after now, as a clock set back leaves it
+  though never one dated after now, as a clock set back leaves it; and a look names its whole
+  file only where its copy is in shape, a quest's id, long or its six letters alone, that
+  is its session's own, a sum in
+  small hex and a path stepping down within the folder with no part empty, up, in place or
+  of a character unseen, a picture with no words being a look of that file alone and any
+  other of no words leading to its session, its copy here named beside its carried one
+  and opened as a picture or as its words are, its file's sum telling it from another
+  under its id that carries the same words, how the copier ended saying whether the
+  whole, the carried words or nothing opens and why, he being told a file isn't here yet
+  only where none was found, and a drawer showing how its words begin, six lines and 480
+  letters at most
 ''

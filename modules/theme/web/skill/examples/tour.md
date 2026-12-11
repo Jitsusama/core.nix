@@ -25,9 +25,10 @@ show a filled new box beside an outlined old one.
 - **The family's palette turned to the site's tint.** The stylesheet says
   the night is blue where its sisters' is jade, and one `--hue` variable
   carries azure into labels, links, focus rings, drop caps and italics.
-- **Numbered stops as an italic contents line.** All eight stops sit on the
-  first screen as azure mono numbers before lowercase italic names, so the
-  reader sees the whole route and its length before starting.
+- **Numbered stops, each said where it starts.** Every stop opens with a
+  mono eyebrow giving its number and name ("Stop 03 · commit to host"),
+  so a reader always knows where on the route they are, and the keys step
+  from one to the next.
 - **A standing line under the lede.** A gold half-filled circle, one
   sentence on where the work is, and the date it was updated tell a
   returning reader at once whether anything moved.
@@ -45,12 +46,22 @@ show a filled new box beside an outlined old one.
 
 ## The First Screen
 
-One centred column: ornament, mono label, display title, italic lede,
-standing line, contents, key hint and theme switch, and nothing else; no
-bar, no logo row, no sign-in. Trimmed, wrapped at 80:
+One centred column: ornament, mono label, display title, italic lede and
+standing line, and nothing else; no
+bar, no logo row, no sign-in. As it shipped, the column ended on three
+things more, where a drawing would stand: the eight stops as an italic
+contents line, a line of key help and the theme switch. They aren't shown
+here and aren't copied: on 11 December 2026 Joel turned down a page that
+carried the same three, since they "take way too much space and feel out of
+place" (`rulings.md`, The First Screen). A tour built now ends its head on
+its one drawing, here the hand-over figure the Crossing kept for its
+second stop, keeps the keys unannounced, and puts the switch in the Keys
+list behind the one "?" the sample opens with. Trimmed, wrapped at 80:
 
 ```html
 <header class="head">
+  <button type="button" class="ask" aria-label="? Keys and look"
+    aria-haspopup="dialog" commandfor="keys" command="show-modal">?</button>
   <svg class="ornament" width="240" height="56" viewBox="0 0 240 56"
        aria-hidden="true">
     <path d="M8 36 C 52 36, 78 34, 98 28" fill="none"
@@ -66,12 +77,12 @@ bar, no logo row, no sign-in. Trimmed, wrapped at 80:
   <p class="lede">Today a deploy changes code under programs ...</p>
   <p class="standing"><span class="half" aria-hidden="true">◐</span>Three
     pull requests merged and one closed, ...</p>
-  <ol class="contents" aria-label="Stops on the tour">
-  <li><a href="#idea"><span class="num">02</span><em>the one idea</em></a></li>
-  <!-- 01 to 08, each the same -->
-  </ol>
-  <p class="keys"><kbd>j</kbd> and <kbd>k</kbd> step from stop to stop, ...</p>
-  <div class="switch" role="radiogroup" aria-label="Theme">...</div>
+  <figure class="panel">
+    <svg class="wide" viewBox="0 0 960 360" role="img">
+      <title>The new copy starts beside the old, which drains.</title>
+      <!-- the hand-over, the tour's one drawing -->
+    </svg>
+  </figure>
 </header>
 ```
 
@@ -91,15 +102,15 @@ h1 em { font-style: italic; font-weight: 500; color: var(--hue); }
   font-variation-settings: "opsz" 24, "SOFT" 100, "WONK" 1;
   max-width: 34rem; margin: var(--frames) auto 0; color: var(--strong); }
 .standing .half { color: var(--gold); padding-right: var(--mark); }
-.contents { list-style: none; display: flex; flex-wrap: wrap;
-  justify-content: center; gap: var(--mark) var(--groups); }
-.contents .num { font-family: var(--mono); font-style: normal;
-  font-weight: 500; font-size: var(--fine); letter-spacing: 0.1em;
-  color: var(--hue); padding-right: var(--mark); }
+.ask { position: absolute; inset-block-start: var(--inset);
+  inset-inline-end: var(--inset); inline-size: 44px; block-size: 44px;
+  border: 0; background: none; font-family: var(--mono);
+  color: var(--muted); }
 ```
 
 At 390 px the title breaks after the comma, giving "drain old." its own
-line; below 640 px `--display` drops to 54.93px and the contents rewrap.
+line, and below 640 px `--display` drops to 54.93px, so the drawing still
+starts inside a phone's first screen.
 
 ## Type and Colour
 
@@ -181,8 +192,8 @@ ordinary prose opens it with an italic azure drop cap, 98px on an 80px line.
 
 The eight stops walk from problem to proof: why deploys fail, the one idea,
 commit to host, watch and undo, when it breaks, what's proven, the pull
-requests, and what changed here. Stop 02 holds the key line, alone in large
-italic cream as `.big`: "A release never changes a running process's
+requests, and what changed here. Stop 02 holds the tour's one rule, alone in
+large italic cream as `.big`: "A release never changes a running process's
 code." Before it is the cost of not having it; after it, how it is kept.
 Each stop has one skeleton: fleuron, a mono eyebrow ("Stop 03 · commit to
 host"), a heading, a short opening paragraph, then figures, tables, folds.
@@ -200,7 +211,8 @@ summary with a circled plus; each deep dive is a question under a kicker
 ("Deep dive · the host's agent"), its plus turning to a cross as
 `::details-content` animates the height. Proof splits honestly into "Already
 proven" (filled seaglass dots) and "Not yet run anywhere real" (hollow
-ones). Keys `j`, `k`, `g`, `G` and `?` step between stops, and the foot
+ones). Keys `j`, `k`, `g`, `G` and `?` step between stops, unannounced,
+and the foot
 signs off in italic, naming its author and the agents who helped.
 
 ## What It Does Not Do
@@ -215,7 +227,9 @@ signs off in italic, naming its author and the agents who helped.
   heading, paragraph, figure caption and tab is Fraunces.
 - **No app shell or chrome.** No nav bar, sidebar, sticky header, hero
   image or footer of links. The only sticky thing is a notice of what
-  changed, hidden until there is news.
+  changed, hidden until there is news. What it did carry, a contents line,
+  a key line and a switch in its head, is the part of it no longer
+  followed.
 - **No ornament without a meaning.** Boxes round to 4px at most, the only
   circles are step numbers and the flow's moving dot, one soft shadow sits
   on that notice, and the one gradient is the faint harbour wash.
