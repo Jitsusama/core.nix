@@ -55,15 +55,19 @@ heard "the want bell rung, as first heard, marked here again and not looked at" 
   "sessions: rang the want bell for LIVE01 (a want)"
 # Two for a call held until he's back, and one for an ask for his yes
 # that says an answer's mark, which only a question is believed on.
-heard "the want bell rung for an ask for his yes, him marked here, its kind said" 3 \
+heard "the want bell rung for two calls held for him and an ask for his yes marked an answer" 3 \
   "sessions: rang the want bell for LIVE01 (approval)"
+heard "the want bell held for an ask for his yes marked an answer, him marked away" 1 \
+  "sessions: held the want bell for LIVE01 (approval), since his desktop marks him away"
 # An answer he didn't wait for is said by its own words, sounded and held,
-# so the two sounds are counted apart; a want marked no answer rings.
-heard "an answer he didn't wait for sounded softer, him marked here" 1 \
-  "sessions: sounded an answer for LIVE01, softer than the want bell"
+# so the two sounds are counted apart; a want marked no answer rings, as
+# does an answer whose presence speaks of another moment than the want
+# that rang.
+heard "an answer he didn't wait for sounded in the bell's place, him marked here" 1 \
+  "sessions: sounded an answer for LIVE01, in the want bell's place"
 heard "the answer's sound held while his desktop marks him away" 1 \
   "sessions: held the answer's sound for LIVE01, since his desktop marks him away"
-heard "the want bell rung for a want that is marked no answer, its kind said" 2 \
+heard "the want bell rung for a want that is marked no answer, its kind said" 3 \
   "sessions: rang the want bell for LIVE01 (question)"
 unbelieved="sessions: the portal's file FARAWY isn't believed, "
 heard "a portal's line that is no line, once, though another reason came between" 1 \
