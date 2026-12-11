@@ -11838,9 +11838,12 @@ mod tests {
         }
     }
 
-    // The same in a closed leases folder, here one another account
-    // may write in: neither the file there nor the node's own copy of
-    // it is written.
+    // In a closed leases folder, here one another account may write
+    // in, a holding heard three times more as it stands has neither
+    // the file there nor the node's own copy of it written. The mode
+    // is judged there: a file made loose is left one no other
+    // account may write in place, as the case of a file or copy that
+    // fell holds.
     #[test]
     fn in_a_shared_folder_a_carried_holding_heard_again_as_it_stands_is_written_by_nothing() {
         let (_dir, store, leases, own) = room();
@@ -11863,10 +11866,16 @@ mod tests {
     // What the count is for, with a watch standing as on a node whose
     // links ask what crosses: the reading two clones took before the
     // hearings is the one each is handed after, so the folder was not
-    // listed and read again for them. Each reading is waited on by
-    // what the watch tells: the first is of an empty folder, and the
-    // session's own holding shows in the next only once the watch has
-    // told of its file.
+    // listed and read again for them. The first reading is of an
+    // empty folder and the second shows the session's own holding,
+    // so the folder was read again between them. The third is taken
+    // once the far holding is laid and is another reading than the
+    // second, though no holding that names a machine shows in what
+    // is read: whichever of the store's own write and the watch's
+    // word of that file sees it first moves the count, and the other
+    // finds it seen. The assert tells neither from the other, nor
+    // either from a reading kept past its ten seconds, which the
+    // wait, giving up at five, ends short of unless the run stalls.
     #[tokio::test]
     async fn a_carried_holding_heard_again_as_it_stands_has_the_kept_reading_served_on() {
         let (_dir, store, leases) = own_leases();
@@ -11879,10 +11888,15 @@ mod tests {
         read_once_by_both(&clones, 0, "the folder is read with no holding in it").await;
         let own = json!({"session": "here", "leases": [flake.clone()]});
         write_over(&leases, "here", &own);
-        read_once_by_both(&clones, 1, "the watch tells of the session's own holding").await;
+        let told =
+            read_once_by_both(&clones, 1, "the watch tells of the session's own holding").await;
         let list = [flake];
         (store.put_leases("s-far", "osprey", &list)).expect("kept");
-        let kept = read_once_by_both(&clones, 1, "one reading with the far holding kept").await;
+        let kept = read_once_by_both(&clones, 1, "one reading once the far holding is laid").await;
+        assert!(
+            !Arc::ptr_eq(&told, &kept),
+            "a holding the store wrote has the folder read again"
+        );
         for _ in 0..3 {
             (store.put_leases("s-far", "osprey", &list)).expect("heard again");
         }
@@ -11945,5 +11959,107 @@ mod tests {
             [&json!("osprey")],
             "and it names that machine: {kept:?}"
         );
+    }
+
+    // In a closed leases folder, here one another account may write
+    // in, three more states a hearing of the very list writes over: a
+    // link at the holding's name to the node's own copy of it, which
+    // says the list, is the node's own and is made tight here
+    // whatever this run's mask; a holding that has a second name; and
+    // a copy a byte short or a byte long. After each the file there
+    // is a plain file of one name, and it and the copy say the list.
+    #[test]
+    fn in_a_shared_folder_a_link_a_second_name_or_a_copy_a_byte_off_is_written_over() {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        let (_dir, store, leases, own) = room();
+        let flake = json!({"kind": "change", "subject": "core.nix:flake.nix"});
+        let hear = || store.put_leases("s-far", "osprey", std::slice::from_ref(&flake));
+        hear().expect("kept");
+        let (file, copy) = (leases.join("s-far.json"), own.join("s-far.json"));
+        let whole = fs::read(&file).expect("the holding as written");
+        let heard_plain = |fell: &str| {
+            hear().unwrap_or_else(|error| panic!("{fell}: not heard: {error}"));
+            let found = fs::symlink_metadata(&file).expect("the file there");
+            let (plain, names) = (found.is_file(), found.nlink());
+            assert!(
+                plain && names == 1,
+                "{fell}: plain {plain}, of {names} names"
+            );
+            assert_eq!(
+                fs::read(&file).ok().as_ref(),
+                Some(&whole),
+                "{fell}: the file"
+            );
+            assert_eq!(
+                fs::read(&copy).ok().as_ref(),
+                Some(&whole),
+                "{fell}: the copy"
+            );
+        };
+
+        fs::set_permissions(&copy, fs::Permissions::from_mode(0o600)).expect("the copy made tight");
+        fs::remove_file(&file).expect("taken away");
+        std::os::unix::fs::symlink(&copy, &file).expect("a link to the copy");
+        heard_plain("a link to the node's copy");
+
+        let twin = leases.join(".twin");
+        fs::hard_link(&file, &twin).expect("a second name");
+        heard_plain("a second name");
+        fs::remove_file(&twin).expect("the second name taken away");
+
+        fs::write(&copy, &whole[..whole.len() - 1]).expect("the copy cut short");
+        heard_plain("a copy a byte short");
+
+        fs::write(&copy, [&whole[..], b"\n"].concat()).expect("the copy a byte long");
+        heard_plain("a copy a byte long");
+    }
+
+    // A store opened again on the folders an earlier one wrote in, as
+    // a node started again is: it reads the holding that stands, and
+    // a hearing of the very list leaves the file as the earlier store
+    // wrote it and the new store's count where it was.
+    #[test]
+    fn a_store_opened_again_leaves_a_carried_holding_as_an_earlier_one_wrote_it() {
+        let (dir, store, leases) = own_leases();
+        let list = [json!({"kind": "change", "subject": "core.nix:flake.nix"})];
+        (store.put_leases("s-far", "osprey", &list)).expect("kept");
+        let file = holding_file(&leases, "s-far");
+        drop(store);
+        let (mesh, claims) = (dir.path().join("mesh"), dir.path().join("claims"));
+        let again = Folders::open(&mesh, &claims).expect("the folders open again");
+        assert_eq!(held(&again), [far_holding(&list)], "read by the new store");
+        let moved = leases_moved(&again);
+        (again.put_leases("s-far", "osprey", &list)).expect("heard again");
+        assert_eq!(
+            holding_file(&leases, "s-far"),
+            file,
+            "the file as the earlier store wrote it"
+        );
+        assert_eq!(leases_moved(&again), moved, "and the count stays");
+    }
+
+    // The same in a closed leases folder, here one another account
+    // may write in: the store opened again leaves the file there and
+    // the copy the earlier store kept of it, each as that one wrote
+    // it.
+    #[test]
+    fn in_a_shared_folder_a_store_opened_again_leaves_a_carried_holding_and_its_copy() {
+        let (dir, store, leases, own) = room();
+        let list = [json!({"kind": "change", "subject": "core.nix:flake.nix"})];
+        (store.put_leases("s-far", "osprey", &list)).expect("kept");
+        let files = || (holding_file(&leases, "s-far"), holding_file(&own, "s-far"));
+        let stood = files();
+        drop(store);
+        let (mesh, claims) = (dir.path().join("mesh"), dir.path().join("claims"));
+        let again = Folders::open(&mesh, &claims).expect("the folders open again");
+        assert_eq!(held(&again), [far_holding(&list)], "read by the new store");
+        let moved = leases_moved(&again);
+        (again.put_leases("s-far", "osprey", &list)).expect("heard again");
+        assert_eq!(
+            files(),
+            stood,
+            "the file and its copy, each as the earlier store wrote it"
+        );
+        assert_eq!(leases_moved(&again), moved, "and the count stays");
     }
 }
