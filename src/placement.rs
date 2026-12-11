@@ -6723,6 +6723,54 @@ pub(crate) mod tests {
         );
     }
 
+    // What a machine that is no room to fill is weighed as is the
+    // newest of the rooms that could take the work beside it: a newer
+    // kit's room that takes none of it lifts that machine over no room
+    // that does.
+    #[test]
+    fn a_newer_kits_room_that_takes_no_such_work_lifts_no_machine() {
+        let own = machine("skiff", "linux", 30, &[]);
+        let older = room_carrying("osprey", 28, "/nix/store/aaaa-kit-1");
+        let mut newest = room_carrying("tern", 29, "/nix/store/bbbb-kit-2");
+        newest.system = Some("darwin".to_owned());
+        let kits = heard_in_turn(
+            std::slice::from_ref(&older),
+            &[older.clone(), newest.clone()],
+        );
+        assert_eq!(
+            drawn(
+                &needing(vec![Need::System("linux".to_owned())]),
+                &[own, older, newest],
+                &kits,
+                &Weights::STARTING,
+            ),
+            ["skiff", "osprey"],
+            "the person's own machine and the older kit's room, as with no \
+             newer kit's room there"
+        );
+    }
+
+    // Nor does a newer kit's room that meets fewer of the work's
+    // preferences, which ranks after both whatever its kit.
+    #[test]
+    fn a_newer_kits_room_less_preferred_lifts_no_machine() {
+        let own = machine("skiff", "linux", 30, &["home"]);
+        let mut older = room_carrying("osprey", 28, "/nix/store/aaaa-kit-1");
+        older.declared.as_mut().expect("declared").reach = vec!["home".to_owned()];
+        let newest = room_carrying("tern", 29, "/nix/store/bbbb-kit-2");
+        let kits = heard_in_turn(
+            std::slice::from_ref(&older),
+            &[older.clone(), newest.clone()],
+        );
+        let mut work = needing(Vec::new());
+        work.prefers = vec![Need::Reach("home".to_owned())];
+        assert_eq!(
+            drawn(&work, &[own, older, newest], &kits, &Weights::STARTING),
+            ["skiff", "osprey"],
+            "the two that reach home, as with no newer kit's room there"
+        );
+    }
+
     #[test]
     fn the_kits_heard_are_kept_past_a_restart_each_as_first_heard() {
         let dir = tempfile::tempdir().expect("a folder");
