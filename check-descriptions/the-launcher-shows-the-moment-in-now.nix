@@ -107,7 +107,12 @@
   opening of a room's look its session raised another over is told so as an act's word is
   once the launcher is gone, never on the foot outright; a room's ask of its own window
   is a row under its title, its choice first, ending with Put It Off, which puts off the
-  ask it shows; and a send refused over an answer
+  ask it shows; a room's look naming its whole file has that copied out of its quest's
+  folder by the script beside the shell's files, nothing opened or answered until it ends,
+  then opened and answered as seen, the words its want carried opening in its place where
+  the file isn't here, a picture then opening nothing, answered nothing and said so on the
+  foot, and a walk's opening of one answering nothing and telling his foot nothing, its
+  drawer saying which opens and how its words begin; and a send refused over an answer
   an hour out is warned of in the journal with how long it's been out, where one refused
   inside the node's answering is said there with no warning
 ''

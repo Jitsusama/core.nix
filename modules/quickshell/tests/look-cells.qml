@@ -19,6 +19,7 @@
 import QtQuick
 import "Beside.js" as Beside
 import "ForYou.js" as ForYou
+import "LookCopies.js" as LookCopies
 import "LookWants.js" as LookWants
 import "Looks.js" as Looks
 
@@ -709,6 +710,90 @@ QtObject {
         expect("and one that couldn't be written is said as that, in words For You ships",
             [shippedOn.copyUnwritten],
             ["its file's copy couldn't be written here, so nothing opened"]);
+        // A look names its whole file where its words were cut or it has none, as a
+        // copy under a quest's folder the node's share brings home (LookCopies.js): four
+        // pictures a room made were carried home by hand (WCJQSG, 2026-12-11).
+        const quest = "QEST-20261109-XY9H5C";
+        const sum = "ab".repeat(32);
+        const copyNamed = { quest, path: "attachments/looks/0123456789ab-hull.md", sha256: sum };
+        const onQuest = look => {
+            const one = raised("2026-11-08T13:20:00.000Z");
+            one.presence.quest = quest;
+            one.presence.wants.ask = { look: look,
+                choices: [{ value: "seen", label: "Just See" }] };
+            return LookWants.look(one);
+        };
+        const long = onQuest(Object.assign({}, file, { cut: true, bytes: 90000, copy: copyNamed }));
+        expect("a cut file naming its copy in its session's quest's folder names its whole file",
+            [long.kind, long.cut, long.whole],
+            ["file", true, { quest, path: copyNamed.path, sum, picture: false }]);
+        const shot = { kind: "file", title: "Shot", target: "/home/room/shot.PNG", binary: true,
+            bytes: 4096, copy: { quest, path: "attachments/looks/0123456789ab-shot.PNG",
+                sha256: sum } };
+        const picture = onQuest(shot);
+        expect("a room's picture, which carries no words, is a look of its whole file alone, and "
+            + "each drawer says which opens",
+            [picture.kind, picture.text, picture.whole?.picture ?? null, picture.shows,
+                LookWants.opensCopy(picture), LookCopies.opensSaid(picture),
+                LookCopies.opensSaid(long), LookCopies.opensSaid(copy)],
+            ["file", "", true, true, true, "opensPicture", "opensWhole", ""]);
+        const leads = more => onQuest(Object.assign({}, shot, more));
+        expect("one of no words leads to its session where it isn't said to be no text, names "
+            + "no copy or one of another quest, or its copy is no picture by its name",
+            [leads({ binary: undefined }), leads({ copy: undefined }),
+                leads({ copy: Object.assign({}, shot.copy, { quest: "QEST-20261023-Y2YBTS" }) }),
+                leads({ copy: Object.assign({}, shot.copy, { path: "attachments/x.pdf" }) })]
+                .map(one => [one.kind, one.whole]),
+            [["terminal", null], ["terminal", null], ["terminal", null], ["terminal", null]]);
+        const wholeOf = more => LookCopies.whole(Object.assign({}, copyNamed, more), quest);
+        expect("a copy is held to its shape before any of it is joined to a path: its quest an "
+            + "id and its session's own, its sum SHA-256 in small hex, and its path steps "
+            + "down within the folder, none empty, up, in place, or of a character unseen",
+            [wholeOf({}) !== null, wholeOf({ path: `${"a/".repeat(999)}xy` }) !== null,
+                wholeOf({ quest: "QEST-20261109-xy9h5c" }),
+                wholeOf({ quest: "../QEST-20261109-XY9H5C" }), wholeOf({ quest: 7 }),
+                wholeOf({ sha256: sum.toUpperCase() }), wholeOf({ sha256: sum.slice(1) }),
+                wholeOf({ sha256: undefined }), wholeOf({ path: "" }),
+                wholeOf({ path: "/etc/passwd" }), wholeOf({ path: "attachments/../../x" }),
+                wholeOf({ path: "attachments/./x" }), wholeOf({ path: "attachments//x" }),
+                wholeOf({ path: "attachments\\x" }), wholeOf({ path: "attachments/x\u202e.md" }),
+                wholeOf({ path: "attachments/x\n" }), wholeOf({ path: `${"a/".repeat(1000)}x` }),
+                wholeOf({ path: 7 }), LookCopies.whole(copyNamed, "QEST-20261023-Y2YBTS"),
+                LookCopies.whole(null, quest), LookCopies.whole(undefined, quest)],
+            [true, true].concat(Array(19).fill(null)));
+        const copiedAs = (one, reader) => LookCopies.wholeCopied(one,
+            LookWants.copied(one, reader).name, reader);
+        const stem = "quickshell-look-want-F8BA0979-approval-2026-11-08T13-20-00.000Z-whole";
+        expect("its whole file here is named beside its carried copy, a picture keeping its "
+            + "own ending in small letters and opened as the desktop opens one, and words "
+            + "read as its carried copy is",
+            [copiedAs(picture, "/bin/reader"), copiedAs(long, "/bin/reader"), copiedAs(long, ""),
+                LookCopies.wholeCopied({ whole: { path: "notes/run.sh", picture: false } },
+                    "quickshell-look-x.txt", "/bin/reader")],
+            [{ name: `${stem}.png`, by: ["xdg-open"] }, { name: `${stem}.md`, by: ["/bin/reader"] },
+                { name: `${stem}.txt`, by: ["xdg-open"] },
+                { name: "quickshell-look-x-whole.txt", by: ["xdg-open"] }]);
+        expect("how its copy ended says what opens: the whole, else the words its want "
+            + "carried, else nothing; and the journal is told why",
+            [[0, true], [0, false], [3, true], [6, false], [-1, true]]
+                .map(([code, worded]) => LookCopies.fellTo(code, worded))
+                .concat([3, 4, 5, 6, 7, -1].map(code => LookCopies.whySaid(code))),
+            ["whole", "whole", "start", "none", "start",
+                "it isn't in the quest's folder here yet", "a part of its path is a link",
+                "it is past 5 MiB", "its bytes aren't the ones the look named",
+                "its copy couldn't be written", "the copier ended -1"]);
+        expect("a drawer shows how a look's words begin: six lines with something on them, 480 "
+            + "letters, no character unseen, and an ellipsis where more follows",
+            [LookCopies.firstLines(words), LookCopies.firstLines("a\nb\nc\nd\ne\nf\ng"),
+                LookCopies.firstLines("x".repeat(600)), LookCopies.firstLines("a\u202eb\u0007c\n"),
+                LookCopies.firstLines(""), LookCopies.firstLines(undefined)],
+            ["# Hull\nTwo texts for your yes.", "a\nb\nc\nd\ne\nf\u2026",
+                `${"x".repeat(480)}\u2026`, "abc", "", ""]);
+        expect("and what a drawer and the foot say of a whole file are words For You ships",
+            [shippedOn.opensWhole, shippedOn.opensPicture, shippedOn.wholeAway],
+            ["its whole file, brought here with its quest",
+                "its picture, brought here with its quest",
+                "its file isn't on this machine yet, so nothing opened"]);
         // A carried look points at nothing, so its words tell it from another raised under
         // its id: a choice on a row held still went for words he never opened.
         const revised = raised("2026-11-08T13:15:00.000Z");

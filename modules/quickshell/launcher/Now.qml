@@ -36,6 +36,7 @@ import "ForYouKeys.js" as ForYouKeys
 import "Lately.js" as Lately
 import "LookForm.js" as LookForm
 import "Looks.js" as Looks
+import "LookCopies.js" as LookCopies
 import "LookWants.js" as LookWants
 import "NowGroups.js" as Groups
 import "Showing.js" as Showing
@@ -1372,6 +1373,13 @@ Provider {
             // by its own program for markdown, never what the desktop takes the file for.
             const copy = LookWants.copied(one, readerProgram);
             const at = `${Quickshell.env("XDG_RUNTIME_DIR")}/${copy.name}`;
+            // One that names its whole file in a quest's folder here has that copied
+            // out and opened instead, off the shell's own thread, and is answered as
+            // that ends (wholeAsked): he asked for it opened, which it is being.
+            if (one.whole) {
+                wholeAsked(one, copy, at);
+                return true;
+            }
             if (!lookCopied(one, at)) {
                 copyUnwritten(one);
                 return false;
@@ -1413,6 +1421,93 @@ Provider {
     function copyUnwritten(one) {
         const why = waitingSaid("copyUnwritten", {});
         provider.launcher?.toldNothing({ told: [[why, ""]], loose: true, about: one.id }, why);
+    }
+
+    // Where quests' folders lie on this machine, as the harness keeps them and the
+    // node's share brings a room's home: the one folder a look's whole file is read
+    // under, made here and never said by a look (LookCopies.js).
+    readonly property string questsFolder: `${Quickshell.env("XDG_DATA_HOME")
+        || `${Quickshell.env("HOME")}/.local/share`}/pi/agentic-harness.pi/quest-workflow/quests`
+    // What copies a look's whole file out, as the script beside the shell's files
+    // says, where it's linted and run through each door by a case of its own
+    // (a-looks-whole-file-is-copied-through-no-link).
+    readonly property string wholeCopier: String(Qt.resolvedUrl("../look-whole.sh"))
+        .replace(/^file:\/\//, "")
+    // Runs `command` and tells `then` how it ended, -1 where it couldn't be run at
+    // all. The cases put their own in its place.
+    property var copiesWhole: (command, then) => wholeCopying.createObject(provider,
+        { command: command, then: then })
+    Component {
+        id: wholeCopying
+
+        Process {
+            id: copier
+
+            required property var then
+            property bool began: false
+            property bool told: false
+
+            function tell(code) {
+                if (told)
+                    return;
+                told = true;
+                then(code);
+                destroy();
+            }
+
+            running: true
+            onStarted: began = true
+            onRunningChanged: {
+                if (!running && !began)
+                    tell(-1);
+            }
+            onExited: code => tell(code)
+        }
+    }
+
+    // Opens the whole file look `one` names (LookCopies.js's whole): a room's long
+    // file, of which its want carries only the start, or its picture, of which it
+    // carries nothing, where the node's share has brought it home under its quest's
+    // folder. The script copies it out through no link and holds its bytes to the sum
+    // the look named, off the shell's own thread, and how it ended says what opens
+    // (wholeEnded). Whether the press was his is read now, as the act runs, never as
+    // the copy ends, when a walk from outside that asked it would have ended and its
+    // opening would be answered as seen by him (answerLook's guard).
+    function wholeAsked(one, copy, at) {
+        const whole = LookCopies.wholeCopied(one, copy.name, readerProgram);
+        const to = { copy, at, whole, his: Sprouting.fromJoel(provider.launcher ?? null),
+            dest: `${Quickshell.env("XDG_RUNTIME_DIR")}/${whole.name}` };
+        copiesWhole(["sh", wholeCopier, questsFolder, one.whole.quest, one.whole.path,
+            one.whole.sum, to.dest], code => wholeEnded(one, to, code));
+    }
+
+    // What follows the copy of look `one`'s whole file ending as `code`: copied, it
+    // opens; else the words its want carried open in its place, as they did before a
+    // look named its whole file, only its start where its room cut it, and the
+    // journal says why the whole didn't; and with no words, as a picture has none,
+    // nothing opens, which he's told as for a copy unwritten, and the look stays his
+    // to open again once the file is here. Opened either way, one asking nothing back
+    // is answered as seen, where the press was his.
+    function wholeEnded(one, to, code) {
+        const fell = LookCopies.fellTo(code, one.text !== "");
+        if (fell !== "whole")
+            console.warn(`Now: look ${Presented.quoted(one.id)}'s whole file wasn't opened, `
+                + `since ${LookCopies.whySaid(code)}, so `
+                + (fell === "start" ? "the words its want carried open in its place"
+                    : "nothing opened and the look stays unanswered"));
+        if (fell === "none" || (fell === "start" && !lookCopied(one, to.at))) {
+            // Told only where the press was his: a walk from outside has ended by now,
+            // and a word told then would open his launcher for a press he never made.
+            const why = waitingSaid(fell === "none" ? "wholeAway" : "copyUnwritten", {});
+            if (to.his)
+                provider.launcher?.toldNothing({ told: [[why, ""]], loose: true,
+                    about: one.id }, why);
+            return;
+        }
+        Niri.spawn(fell === "whole" ? to.whole.by.concat([to.dest]) : to.copy.by.concat([to.at]));
+        const seen = to.his ? LookWants.openAnswers(one) : null;
+        if (seen !== null)
+            answerLook(one, { value: seen, label: one.offers[0].label }, true);
     }
 
     // Writes the copy of a room's file that carried look `one` opens to `at`, in the
@@ -2075,9 +2170,12 @@ Provider {
             // the nerdy bits, where y copies it (Y2YBTS, 2026-11-12). A
             // room's file carried by its want points at nothing here, so
             // it says what its Open opens: a copy, or only its start.
+            // One naming its whole file here says that opens, and one carrying words
+            // shows how they begin, so what it is reads before it's opened.
             fact("target", LookWants.opensSaid(one) === ""
                 ? ForYou.pointsAt(one.kind, target, say)
-                : waitingSaid(LookWants.opensSaid(one), {}))
+                : waitingSaid(LookCopies.opensSaid(one) || LookWants.opensSaid(one), {})),
+            fact("begins", LookWants.opensCopy(one) ? LookCopies.firstLines(one.text) : "")
         ]).filter(each => each.value !== "");
         return Object.assign(lookFrom(one, say), {
             title: one.title,

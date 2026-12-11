@@ -450,6 +450,9 @@
         "copyUnwritten": "its file's copy couldn't be written here, so nothing opened",
         "notGoneTo": "its session couldn't be gone to, so nothing opened",
         "opensStart": "the start of its file, cut short where it was sent",
+        "opensWhole": "its whole file, brought here with its quest",
+        "opensPicture": "its picture, brought here with its quest",
+        "wholeAway": "its file isn't on this machine yet, so nothing opened",
         "review": "{at} review",
         "diff": "{at} diff",
         "yesterday": "yesterday",
@@ -576,6 +579,11 @@
       "id": "on:waiting:target",
       "in": "on:waiting",
       "name": "Target"
+    },
+    {
+      "id": "on:waiting:begins",
+      "in": "on:waiting",
+      "name": "Begins"
     },
     {
       "id": "on:waiting:item",
