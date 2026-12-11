@@ -24,10 +24,13 @@
 //! slower. Lines that couldn't be taken are asked of again, not
 //! passed, after the waits of an ask that failed. A unit that end
 //! says is shut at the fence it was asked at is asked of no more,
-//! and each cell here held as strictly is refused it, saying so, for
-//! as long as the node runs ([`super::sensing::Sensing::shut_by_maker`]);
-//! the fence asked is the strictest of the cells that sense it, so
-//! once those are refused a looser cell's sense is asked of again.
+//! and each cell here held as strictly is refused it, saying so
+//! ([`super::sensing::Sensing::shut_by_maker`]); the fence asked is
+//! the strictest of the cells that sense it, so once those are
+//! refused a looser cell's sense is asked of again. Such a unit is
+//! asked of again as a cell here comes to sense it anew, and every
+//! one as that end answers again after asks of it failed, since it
+//! may have started again and read its table anew.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -179,6 +182,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                                     "mycelium: {maker} answers again what it reads of \
                                      {source} here"
                                 );
+                                self.shut_let_go(&maker);
                             }
                             (after, failed) = (count, 0);
                             keep_failed(&failing, &source, 0, None);
@@ -204,6 +208,20 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 );
             }
             tokio::time::sleep_until(due).await;
+        }
+    }
+
+    /// Lets go of each unit `maker` said is shut, as it answers again
+    /// after asks of it failed, waking the gathering so each is asked
+    /// of once more.
+    fn shut_let_go(&self, maker: &str) {
+        let let_go = self.sensing.let_go_of_maker(maker);
+        if let_go > 0 {
+            said!(
+                "mycelium: {maker} answers again, so the {let_go} units it said are shut \
+                 to cells here are asked of it once more"
+            );
+            self.said.sessions_said();
         }
     }
 
