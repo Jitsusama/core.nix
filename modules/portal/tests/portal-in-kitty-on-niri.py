@@ -402,7 +402,7 @@ FROM_AFAR = "How the gate ran on its room"
 ITS_QUEST = "QEST-20261204-RM5LNK"
 ITS_PLACE = "attachments/the-gate-s-run.md"
 AFAR_SAYS = "The gate ran on the room it built. Every check it names went green.\n"
-QUESTS = ".local/share/pi/agentic-harness.pi/quest-workflow/quests"
+QUEST_FOLDERS = ".local/share/pi/agentic-harness.pi/quest-workflow/quests"
 COPIES = "portal/looks"
 SAW_AFAR = "Gate on a Room, Run in the Sandbox It Builds is told you saw it"
 # The address of the cell the fourth window is asked for, whose session's
@@ -989,7 +989,7 @@ def through_his_looks(desk: Desk, pictures: Path) -> None:
     pages = Path(os.environ["HOME"]) / PAGES
     notes = Path(os.environ["HOME"]) / NOTES
     notes.write_text(NOTES_SAY)
-    whole = Path(os.environ["HOME"]) / QUESTS / ITS_QUEST / ITS_PLACE
+    whole = Path(os.environ["HOME"]) / QUEST_FOLDERS / ITS_QUEST / ITS_PLACE
     whole.parent.mkdir(parents=True)
     whole.write_text(AFAR_SAYS)
 
