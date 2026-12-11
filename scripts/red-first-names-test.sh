@@ -1464,6 +1464,16 @@ RED_FIRST_CARGO="${work}/split" expect 0 main words "${stood_split} 0 fail, 0 pa
   "and the last line says none said one result"
 RED_FIRST_CARGO="${work}/split" unsaid main words "and none ran" \
   "where it doesn't say none ran"
+# One the run names and left out didn't run: the line says none ran.
+printf '#!%s\n' "${BASH}" > "${work}/idle"
+cat >> "${work}/idle" << 'EOF'
+echo "   Compiling stand-in v0.1.0 ($(pwd -P))"
+echo "test tests::still ... ignored"
+echo "test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 8 filtered out"
+EOF
+chmod +x "${work}/idle"
+RED_FIRST_CARGO="${work}/idle" expect 0 main words "${stood_none} 0 fail, 0 pass, 1 not run." \
+  "one the run left out is counted as not run, in a line that says none ran"
 
 # A run in which cargo ran no test at all says nothing of a test
 # that stood, and ends 2 with cargo's own words, as it does where a
@@ -1577,6 +1587,25 @@ expect 0 paired astray-last "stood, changed, passes on main's code: trails" \
   "a test its file ends inside is named and run"
 expect 0 paired astray-last \
   "tests/trail.rs holds a test whose end wasn't found as rustfmt lays one" \
+  "and its file is said"
+# A line of a string that reads as a test attribute, as far out as
+# the function it is in, ends that test there too. What stands
+# under it is kept with the test, so a change there is said still,
+# as it was when a test ran to its closing line alone.
+git checkout -q -b lettered main
+printf '%s\n' '#[test]' 'fn shows() {' '    let _ = r"' '#[test]' '";' '    let _ = 8;' '}' \
+  > tests/shows.rs
+echo 'plain weak calm still spare shows' > src/lib.rs
+commit 'feat(tests): one that shows an attribute'
+git checkout -q -b astray-string lettered
+relaid tests/shows.rs '    let _ = 8;' '    let _ = 9;'
+commit 'test(tests): ask less under a shown attribute'
+echo 'plain weak calm still spare shows more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 lettered astray-string "stood, changed, passes on main's code: shows" \
+  "a test changed under a string's line that reads as a test attribute is run still"
+expect 0 lettered astray-string \
+  "tests/shows.rs holds a test whose end wasn't found as rustfmt lays one" \
   "and its file is said"
 
 # Main's code that doesn't build with the test as changed ends the
