@@ -548,6 +548,7 @@ impl<S: Store> Shared<S> {
         };
         self.lines_unread(&unread);
         folder.trees_gone(&self.held);
+        self.before_swept(&folder, &kept);
         let mut kept: HashMap<String, Line> =
             (kept.into_iter().map(|line| (line.id.clone(), line))).collect();
         let seated = self.seat_holds(&folder, &boot, sessions, &mut kept);
@@ -567,8 +568,7 @@ impl<S: Store> Shared<S> {
             // word, so one said in another hold takes no line of a
             // hold that still lies here.
             if let Some(newer) = seats.get(line.session.as_str()).filter(|_| !lies) {
-                let why = format!("its session stands in the hold {newer} since");
-                self.forget(&folder, line, &why);
+                self.stands_in_newer(&folder, line, newer);
                 continue;
             }
             if line.boot != boot {
@@ -764,7 +764,7 @@ impl<S: Store> Shared<S> {
     }
 
     /// Takes `line` away from `lines`, the log saying `why`.
-    fn forget(&self, lines: &Kept, line: &Line, why: &str) {
+    pub(super) fn forget(&self, lines: &Kept, line: &Line, why: &str) {
         match lines.take_away(&line.id) {
             Ok(()) => said!(
                 "the hold {} of {} is no longer kept to come back after a boot: {why}",

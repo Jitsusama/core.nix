@@ -12137,6 +12137,52 @@ says in a shape this end can't read is read as none. Until 11
 December 2026 a row said nothing of a return, and a session its
 node was about to begin read as one that ended by itself.
 
+A session that stands in a hold says `held_before` where its own
+machine's node keeps that it stood in other holds before: a list of
+holds' ids and nothing else, newest first, at most eight, never the
+hold it says as `held`, and no such field where there is none. A
+window keeps the id of the hold it joined, a boot ends that hold,
+and the session comes back in another; this is what leads the old
+id to the new hold. THE ORDER A READER SEES for one hold OLD:
+`returning` with `was` OLD, `waits` then `asked`; `asked` with
+`hold` NEW; then no `returning`, `held` NEW and `held_before`
+holding OLD, for as long as the row says a hold. What is kept is
+one file a hold, `OLD.back`, `{"session", "when"}`, in the folder
+the lines are kept in (A Held Session), written before the line of
+OLD is taken away, at the two places a line an earlier boot left
+goes while its session may be here again: where its session stands
+in a newer hold, and where the look lets it go. A node ended
+between the two leaves the line, and the next look does both again.
+Where the file can't be written the log says once `the hold OLD
+can't be kept as one SESSION stood in before: ERROR; a window that
+kept its id is led nowhere by it`, the line goes all the same, and
+no later look writes it. A file stays while a line there names its
+session or a hold lying on the machine resumes it, through a node
+started again and later boots. The minute's look takes away one
+whose session has neither, one that doesn't read, and the oldest
+past eight of one session, so that the ninth hold drops the first:
+each only ten minutes or more after it was written. That look reads
+the folder and the holds as they lie and never what the node
+remembers of its sessions, so a node that has judged none yet takes
+none away for it. The node reads the files at its first judgement
+of its sessions, so a row says them from its first answer. Nothing
+else that reads that folder takes a name ending `.back`: the lines'
+read takes `ID.json` alone, the trees' sweep `ID.tree` alone, a
+line's write goes by `.ID.new`, and all else there goes by a hold's
+id; a build older than this leaves the files lying. KNOWING AN OLD
+ID GRANTS NOTHING: the row names a hold, as `held` and `returning`
+already do, and a join of that hold meets the judge every join
+meets. An end older than this reads the row and drops the field,
+and a node older than this that passes a row on passes it without.
+It is the session's own machine's word alone, as `returning` is: a
+link carries none of it. KNOWN WRONG: a session that came back on
+another machine says none there; a session a host runs seats no
+hold, so what is kept of its old hold goes after the ten minutes; a
+hold two sessions stand in is no one's seat, and no line of it is
+kept to say; and a file written while a look reads the folder may
+be missing from the row until the look after. Until this, an old id
+led nowhere once its session was back.
+
 A
 held session of this machine's has as its `window` the latest window
 joined to its holder that is still joined, or none. A held session says

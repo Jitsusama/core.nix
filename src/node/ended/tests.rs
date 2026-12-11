@@ -3,7 +3,6 @@ use serde_json::{Value, json};
 
 /// When the tests stand: 17 November 2026, 06:00 UTC.
 const NOW: i64 = 1_795_413_600_000;
-
 /// An hour, in milliseconds.
 const HOUR: i64 = 60 * 60 * 1000;
 
@@ -41,6 +40,7 @@ pub(super) fn session(id: &str, machine: &str, state: State, presence: Value) ->
         made_by: None,
         asked_by: None,
         returning: None,
+        held_before: Vec::new(),
         joined: None,
         unjoined_since: None,
         attach: None,

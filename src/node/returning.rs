@@ -215,6 +215,7 @@ impl<S: Store> Shared<S> {
         if !self.returns.unread(&self.kept_holds().name().to_string()) {
             return;
         }
+        self.before_read();
         if let Some(kept) = self.returns_kept() {
             self.returns.read(kept);
         }

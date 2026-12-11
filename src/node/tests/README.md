@@ -931,6 +931,13 @@ areas sharing one would hide one from a reader:
   says it was asked, then the hold that resumes it, and nothing once
   its line is taken away; one let go says so with why; and one that
   watches is told a change of it as that row's.
+- `held_before.rs`: the holds a session stood in before, said on its
+  row once it is back. What an old hold held is kept before its line
+  is taken away, where the node began the session and where a hand
+  did before the look; a node made anew says it and takes none away
+  at its first look; and a session says eight at most, the ninth, a
+  stranger's and one that doesn't read going once ten minutes old,
+  and all of them once the session has no hold and no line here.
 - `made_again.rs`: a folder a boot took, made again for the session
   that ran in it. Where its line says the folder it lay in is the
   place it was, on the same device and this node's own account's,
