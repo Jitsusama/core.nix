@@ -2322,6 +2322,39 @@ fn a_room_takes_a_ways_lines_far_end_for_no_sibling_until_a_way_kept_bears_its_n
     );
 }
 
+// What a quest so refused ends in. A room that finds a quest
+// nowhere nearer asks the rooms beside it, all at once, and counts
+// each that refuses as one that holds none, but for one whose
+// refusal ends `ask again`: where any did, it tells its asker to
+// ask again. This refusal ends as soon as a way kept bears the
+// name out, within its maker's first saying of the ways, and said
+// as a standing one it had the asker told that no room beside
+// held the quest (our council on the cut, 000112: F26). A start
+// is asked again by whoever asked it, by no words of its refusal,
+// so its refusal ends as it did.
+#[test]
+fn a_quest_refused_until_a_way_bears_a_name_out_says_to_ask_again() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(home, &[], &there);
+    made_by(home, "tern");
+    named(home, &there);
+    let (_node, log) = Log::writing_ways(home, &home.join("told"));
+
+    log.says(UNPROVED);
+    let quest = beside(home, "192.0.2.10");
+    assert!(
+        quest.contains(WAITS) && quest.ends_with("bears that name out; ask again\"}"),
+        "a quest refused until a way kept bears a name out isn't one to ask again: {quest}"
+    );
+    let start = answered(home, "192.0.2.10");
+    assert!(
+        start.contains(WAITS) && !start.contains("ask again"),
+        "and a start so refused is, or says nothing of what ends it: {start}"
+    );
+}
+
 // What the line must not be said of: a line of a file that lies
 // apart from the ways is a hand's, at a place whoever wrote it
 // chose, named or not, and its far end is proved by that hand's
