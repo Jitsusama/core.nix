@@ -240,8 +240,10 @@ impl Drop for Carrying {
 /// as one out unheard: what an end that answers at once has to say
 /// hello ([`super::dial::HELLO_WITHIN`]). A way that keeps the
 /// name its machine says ([`super::dial::Dial::names`]), said yet
-/// or not, is watched for as long as a machine named has
-/// ([`super::dial::NAMED_HELLO_WITHIN`]). Until the change after
+/// or not, is watched for as long as a machine heard over its way
+/// has ([`super::dial::HEARD_HELLO_WITHIN`]), heard yet or not: a
+/// way not yet heard over is given up by its link later than that
+/// ([`super::dial::UNHEARD_HELLO_WITHIN`]). Until the change after
 /// head 2 of 9 December 2026 a way held its turn that long too.
 pub const BROUGHT_UP_WITHIN: Duration = super::dial::HELLO_WITHIN;
 

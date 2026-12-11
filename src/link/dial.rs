@@ -86,8 +86,8 @@ pub struct Connection {
     pub reached: Option<String>,
     /// How long the other end has to say hello before the link gives up:
     /// [`HELLO_WITHIN`] for an end that answers at once,
-    /// [`NAMED_HELLO_WITHIN`] for a provider's machine already heard
-    /// over its way in this run of its node, [`UNNAMED_HELLO_WITHIN`]
+    /// [`HEARD_HELLO_WITHIN`] for a provider's machine already heard
+    /// over its way in this run of its node, [`UNHEARD_HELLO_WITHIN`]
     /// for one not yet heard, or none for an end that needs no bound,
     /// as a link that came in.
     pub hello_within: Option<Duration>,
@@ -99,26 +99,26 @@ pub const HELLO_WITHIN: Duration = Duration::from_secs(30);
 
 /// How long a provider's machine already heard over its way in this
 /// run of its node ([`Program::heard`]), as one linked before in it
-/// is, has to say hello once its program runs. It is named for the
-/// machine named, since a way was heard as its first hello named it
+/// is, has to say hello once its program runs. Its program needn't
+/// make it again, so an end silent this long is wedged, as rooms 4, 5
+/// and 7 were for over an hour on 2 December while their machines
+/// ran, and is dialled afresh rather than waited on for good. Long
+/// enough for a stopped machine to be started again first. Until the
+/// change after the one of 11 December 2026 it was named for the
+/// machine named, as a way was heard when its first hello named it,
 /// until the way a node dials a machine it made by was named ahead.
-/// Its program needn't make it
-/// again, so an end silent this long is wedged, as rooms 4, 5 and 7 were
-/// for over an hour on 2 December while their machines ran, and is
-/// dialled afresh rather than waited on for good. Long enough for a
-/// stopped machine to be started again first.
-pub const NAMED_HELLO_WITHIN: Duration = Duration::from_secs(300);
+pub const HEARD_HELLO_WITHIN: Duration = Duration::from_secs(300);
 
 /// How long a provider's machine not yet heard over its way in this
 /// run of its node has to say hello once its program runs. Such a
 /// machine may be met for the first time, its program reading the
 /// key it is proved by as it boots, which takes minutes; but on a
 /// node just started every way is unheard, and until 9 December
-/// 2026 no unnamed way was bounded, so a program that wedged
+/// 2026 no way that held no name was bounded, so a program that wedged
 /// silently then was waited on for good and its machine never
 /// dialled again. The way a node dials a machine it made by is
 /// named from its book before any link, and until the change after
-/// 11 December 2026 [`NAMED_HELLO_WITHIN`] bounded it from its
+/// 11 December 2026 [`HEARD_HELLO_WITHIN`] bounded it from its
 /// first dial, the very one whose program may first read that key,
 /// so that dial was ended once and made again. It has this bound
 /// now until its far end is heard, as a `--via` or a vias line to
@@ -128,17 +128,17 @@ pub const NAMED_HELLO_WITHIN: Duration = Duration::from_secs(300);
 /// minute, and five to eight more the once a place's key is first
 /// read), a number reasoned and not measured. A program ended at it
 /// loses nothing: the machine stands and a key once read is kept.
-pub const UNNAMED_HELLO_WITHIN: Duration = Duration::from_secs(900);
+pub const UNHEARD_HELLO_WITHIN: Duration = Duration::from_secs(900);
 
 /// How long a provider's program has to say hello over a way whose
 /// far end `heard` holds as heard in this run or not:
-/// [`UNNAMED_HELLO_WITHIN`] until it is, whatever name the way
-/// holds, and [`NAMED_HELLO_WITHIN`] once it is.
+/// [`UNHEARD_HELLO_WITHIN`] until it is, whatever name the way
+/// holds, and [`HEARD_HELLO_WITHIN`] once it is.
 fn program_hello_within(heard: &OnceLock<()>) -> Duration {
     if heard.get().is_some() {
-        NAMED_HELLO_WITHIN
+        HEARD_HELLO_WITHIN
     } else {
-        UNNAMED_HELLO_WITHIN
+        UNHEARD_HELLO_WITHIN
     }
 }
 
@@ -860,7 +860,7 @@ pub struct Program {
     /// run of its node, which carries the far end's words and none
     /// of the program's own: until then the program may be reading
     /// for the first time the key its machine is proved by, so its
-    /// hello has the longer bound ([`UNNAMED_HELLO_WITHIN`]) whatever
+    /// hello has the longer bound ([`UNHEARD_HELLO_WITHIN`]) whatever
     /// name the way holds. Every copy of the way shares it, as each
     /// shares its name.
     pub heard: Arc<OnceLock<()>>,
@@ -944,7 +944,7 @@ impl Dial for Program {
         let hello_within = Some(program_hello_within(&self.heard));
         let heard = Arc::clone(&self.heard);
         std::future::ready(carried(program, from).map(|connection| Connection {
-            reading: Box::new(Hearing {
+            reading: Box::new(Marking {
                 reading: connection.reading,
                 heard,
             }),
@@ -1156,16 +1156,16 @@ impl<R: AsyncRead + Unpin> AsyncRead for Closing<R> {
     }
 }
 
-/// What a provider's program sends, noting the first of it: its way
-/// is heard over from then ([`Program::heard`]). A read that finds
-/// the output closed brought nothing.
-struct Hearing<R> {
+/// What a provider's program sends, marking its way as heard over
+/// at the first of it ([`Program::heard`]). A read that finds the
+/// output closed brought nothing.
+struct Marking<R> {
     reading: R,
     /// Set once a read brings anything.
     heard: Arc<OnceLock<()>>,
 }
 
-impl<R: AsyncRead + Unpin> AsyncRead for Hearing<R> {
+impl<R: AsyncRead + Unpin> AsyncRead for Marking<R> {
     fn poll_read(
         mut self: Pin<&mut Self>,
         context: &mut Context<'_>,
@@ -1732,7 +1732,7 @@ mod tests {
         assert_eq!(
             connection.hello_within,
             Some(Duration::from_secs(900)),
-            "the link waits fifteen minutes on the program of a machine not yet named"
+            "the link waits fifteen minutes on the program of a machine not yet heard"
         );
         connection
             .writing
@@ -2375,7 +2375,7 @@ mod tests {
             .expect("the program starts again");
         assert_eq!(
             made.hello_within,
-            Some(NAMED_HELLO_WITHIN),
+            Some(HEARD_HELLO_WITHIN),
             "a machine heard is dialled afresh when it doesn't say hello in time"
         );
     }
@@ -2404,7 +2404,7 @@ mod tests {
             let unheard = way.dial("work").await.expect("the program starts");
             assert_eq!(
                 unheard.hello_within,
-                Some(UNNAMED_HELLO_WITHIN),
+                Some(UNHEARD_HELLO_WITHIN),
                 "a way named ahead and not yet heard over has fifteen minutes, at its {dial} dial"
             );
         }
@@ -2414,7 +2414,7 @@ mod tests {
             let after = way.dial("work").await.expect("the program starts");
             assert_eq!(
                 after.hello_within,
-                Some(NAMED_HELLO_WITHIN),
+                Some(HEARD_HELLO_WITHIN),
                 "once its far end is heard, {which} is bounded sooner"
             );
         }
@@ -2432,7 +2432,7 @@ mod tests {
         let after = way.dial("work").await.expect("the program starts");
         assert_eq!(
             after.hello_within,
-            Some(UNNAMED_HELLO_WITHIN),
+            Some(UNHEARD_HELLO_WITHIN),
             "a way that closed with nothing said was not heard over"
         );
     }

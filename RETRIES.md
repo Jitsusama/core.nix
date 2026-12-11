@@ -351,7 +351,7 @@ case, and none of it by knowing who asks:
    minutes is counted no longer and its program lives on, that of a
    way heard over in this run until its link gives it up at those same
    five minutes, but that of one not yet heard over until fifteen,
-   whatever name the way holds (`UNNAMED_HELLO_WITHIN`;
+   whatever name the way holds (`UNHEARD_HELLO_WITHIN`;
    9R6RA6 34ab0aa0: past every honest run of its program, reasoned and
    not measured). So where every tunnel wedges for good on a node just
    started, the 28 that waited start as the fifth minute ends and all
