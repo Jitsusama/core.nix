@@ -10,6 +10,9 @@
 //! `EXIT_STATUS`) beside the hold's; elsewhere, or when the journal
 //! won't take it, it is a line on the holder's standard error, which a
 //! node's holder shares with the node, so it lands on the node's log.
+//!
+//! Long because its tests, over half of it, each fill or read a socket
+//! of their own to hold a bound or a wait by.
 
 use std::io;
 use std::os::unix::net::UnixDatagram;
@@ -224,7 +227,10 @@ impl TooOften {
 /// How many characters of a broken attach's session, and of its fault's
 /// words, an entry keeps: one is the command's own word and the other
 /// an error's, neither chosen here, and the journal takes an entry only
-/// as one datagram.
+/// as one datagram. Its realm and host are kept to as many. So the
+/// longest entry is under 40,000 bytes, which a datagram takes: each of
+/// the four is said twice, in its field and in the line, and a
+/// character escapes to nine bytes at the most.
 pub const WORDS_AT_MOST: usize = 512;
 
 /// An attach to a session in a pi host that broke: its join ended in a
@@ -364,12 +370,24 @@ impl SystemJournal {
 
     /// Says an attach to a session in a pi host broke. No holder says
     /// it, so it is no part of [`Journal`], which each holder's
-    /// stand-in would have to learn. Where the journal won't take it,
-    /// as on a machine with none, nothing more is said: the attach's
-    /// own window has the fault's line already, as no end of a held
-    /// program has, so standard error would be told it a second time.
+    /// stand-in would have to learn. Where the journal won't take it
+    /// at once, as on a machine with none or where its socket is
+    /// full, nothing more is said: the attach's own window is told the
+    /// fault as its command ends, as no end of a held program is, so
+    /// standard error would be told it a second time. It is sent
+    /// without waiting, as a holder's entries are not: the fault is
+    /// returned to the window only after this, and a journal that
+    /// reads nothing would else hold the window's line back with it.
     pub fn broke(&self, broke: &Broke) {
-        let _ = self.send(&broke.entry());
+        let _ = self.send_unwaited(&broke.entry());
+    }
+
+    /// Sends `entry` where the journal takes it now, and fails where
+    /// it would have to wait.
+    fn send_unwaited(&self, entry: &str) -> io::Result<()> {
+        let unwaited = UnixDatagram::unbound()?;
+        unwaited.set_nonblocking(true)?;
+        unwaited.send_to(entry.as_bytes(), &self.socket).map(drop)
     }
 
     fn send(&self, entry: &str) -> io::Result<()> {
@@ -717,6 +735,164 @@ mod tests {
             crate::lines::written(),
             Vec::<Vec<u8>>::new(),
             "no line of the log, said or told"
+        );
+    }
+
+    // A keeper's row on the cases above: the controls they lay are a
+    // line feed, a return, an escape and a bell. The note on what is
+    // kept says each format character too, and the separators that
+    // break a line though no control: none was laid.
+    #[test]
+    fn a_broken_attach_has_each_format_character_and_line_separator_escaped() {
+        let entry = broke(
+            "tern",
+            "left\u{202e}right\u{200b} \u{85}\u{2028}\u{2029}end",
+        )
+        .entry();
+        assert!(
+            entry.ends_with(
+                "MYCELIUM_BROKE=left\\u{202e}right\\u{200b} \\u{85}\\u{2028}\\u{2029}end\n"
+            ),
+            "one that turns the line, one unseen, and each that breaks it: {entry:?}"
+        );
+        assert_eq!(entry.lines().count(), 7, "a field a line: {entry:?}");
+    }
+
+    // The same keeper's row: the cut was cased for the session and the
+    // fault's words alone, not for the realm, the host or the line
+    // that holds all four.
+    #[test]
+    fn a_broken_attach_cuts_its_realm_and_host_too_and_its_line_holds_each_as_cut() {
+        let long = "\u{e9}".repeat(WORDS_AT_MOST + 7);
+        let cut = format!("{} (and 7 more characters)", "\u{e9}".repeat(WORDS_AT_MOST));
+        let entry = Broke {
+            realm: long.clone(),
+            host: long.clone(),
+            session: long.clone(),
+            why: long,
+        }
+        .entry();
+        for field in ["MYCELIUM_REALM", "MYCELIUM_HOST"] {
+            assert!(
+                entry.contains(&format!("\n{field}={cut}\n")),
+                "{field} is cut as the others are: {entry:?}"
+            );
+        }
+        assert!(
+            entry.starts_with(&format!(
+                "MESSAGE=attach to {cut} through the pi host {cut} of {cut} broke: {cut}\n"
+            )),
+            "and the line says each as its field does: {entry:?}"
+        );
+    }
+
+    // The same row: that no escape is cut in two, and that what lies
+    // past the cut is counted and not said, stood on how the cut is
+    // written and on no case.
+    #[test]
+    fn a_broken_attach_says_nothing_of_what_lies_past_its_cut_but_its_count() {
+        let kept = "a".repeat(WORDS_AT_MOST);
+        assert!(
+            broke("tern", &format!("{kept}\n\x1b]0;caught\x07"))
+                .entry()
+                .ends_with(&format!("MYCELIUM_BROKE={kept} (and 12 more characters)\n")),
+            "controls past the cut are counted as the characters they were"
+        );
+        let edge = "a".repeat(WORDS_AT_MOST - 1);
+        assert!(
+            broke("tern", &format!("{edge}\n\x1b"))
+                .entry()
+                .ends_with(&format!(
+                    "MYCELIUM_BROKE={edge}\\n (and 1 more characters)\n"
+                )),
+            "one at the cut is escaped whole, the next left out"
+        );
+    }
+
+    // Three keepers' row: the longest entry the cut allows was summed
+    // by a reader and sent by no case, and one a datagram won't take is
+    // dropped unsaid. Each word here is as long as is kept, of a
+    // character that escapes to the most bytes any does, nine.
+    #[test]
+    fn the_longest_broken_attach_reaches_the_journal_in_one_datagram() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("journal");
+        let journal = UnixDatagram::bind(&socket).expect("a journal listening");
+        let longest = "\u{e0001}".repeat(WORDS_AT_MOST + 1_000_000);
+        let broke = Broke {
+            realm: longest.clone(),
+            host: longest.clone(),
+            session: longest.clone(),
+            why: longest,
+        };
+        let entry = broke.entry();
+        assert!(
+            (8 * 9 * WORDS_AT_MOST..40_000).contains(&entry.len()),
+            "each word twice at nine bytes a character, and little more: {}",
+            entry.len()
+        );
+        SystemJournal::at(&socket).broke(&broke);
+        let mut said = vec![0; 2 * entry.len()];
+        let read = journal.recv(&mut said).expect("an entry");
+        assert_eq!(
+            String::from_utf8_lossy(&said[..read]),
+            entry,
+            "whole, in one datagram"
+        );
+    }
+
+    // A keeper's row: the entry was sent as a holder's are, on a socket
+    // that waits, and before the fault is returned, so a journal whose
+    // socket is full and whose reader is stuck held the window's own
+    // line back, where before the window showed the fault at once.
+    #[test]
+    fn a_broken_attach_is_not_held_by_a_journal_that_reads_nothing() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("journal");
+        let journal = UnixDatagram::bind(&socket).expect("a journal listening");
+        // A sender stops at what it may itself have unread, well before
+        // the journal holds all it will, so the journal is full only once
+        // a sender that has sent nothing is turned away.
+        let mut fillers = Vec::new();
+        let mut count = 0;
+        loop {
+            let filler = UnixDatagram::unbound().expect("a socket to fill it by");
+            filler
+                .set_nonblocking(true)
+                .expect("a filler that stops where it would wait");
+            let before = count;
+            while filler.send_to(&[b'x'; 1024], &socket).is_ok() {
+                count += 1;
+                assert!(count < 1_000_000, "a journal that reads nothing fills");
+            }
+            fillers.push(filler);
+            if count == before {
+                break;
+            }
+        }
+        let (done, ended) = std::sync::mpsc::channel();
+        let full = SystemJournal::at(&socket);
+        let sender = std::thread::spawn(move || {
+            full.broke(&broke("tern", "reset"));
+            let _ = done.send(());
+        });
+        let came_back = ended.recv_timeout(Duration::from_secs(5));
+        // A sender that waits is let go, so its thread ends either way.
+        journal
+            .set_nonblocking(true)
+            .expect("a journal that says when it holds no more");
+        let mut entry = vec![0; 4096];
+        while !sender.is_finished() {
+            let _ = journal.recv(&mut entry);
+            std::thread::yield_now();
+        }
+        sender.join().expect("a sender that ends");
+        // Held till here, so nothing they sent left the journal early.
+        drop(fillers);
+        assert_eq!(
+            came_back,
+            Ok(()),
+            "it came back at once, the journal having taken {count} and no more"
         );
     }
 }
