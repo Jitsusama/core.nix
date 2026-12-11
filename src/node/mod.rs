@@ -5230,12 +5230,12 @@ async fn stood_aside(
     }
     match store::stopped_unheld(store, &machine, at, by) {
         store::StopSaid::Reads(Readiness::Stopped) => {
-            said!("{machine} reads stopped till it is named afresh");
+            said!("{machine} reads stopped till it is named afresh or a take names it");
         }
         store::StopSaid::Reads(_) => {
             said!(
                 "{machine} is said stopped, but declared nothing, so it reads out of reach till \
-                 it is named afresh"
+                 it is named afresh or a take names it"
             );
         }
         store::StopSaid::Unkept => {
