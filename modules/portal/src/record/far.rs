@@ -14,6 +14,10 @@
 //! answer the node cut at a bound of its own, or one that stops with
 //! no ending said, is asked on after the last entry read whole: what
 //! came after the last line break is no line then, and is dropped.
+//! Whoever shows the page is handed it at each piece that changed
+//! its lines, so a long record is read as it comes: a log of tens
+//! of megabytes crosses a link in pieces over many seconds, and a
+//! screen that waited for the last of them would stand empty.
 //!
 //! A node's refusal is the error, in the node's words and nothing
 //! added, so who shows it says what the node said. A session on
@@ -88,6 +92,10 @@ pub struct Far {
     waits: (Duration, Duration),
 }
 
+/// What is done with the page at each piece of an answer that
+/// changed its lines, by whoever shows it. Its error ends the read.
+pub type Shows<'shown> = dyn FnMut(&Page) -> io::Result<()> + 'shown;
+
 /// How one ask ended.
 #[derive(Default)]
 struct Asked {
@@ -99,18 +107,25 @@ struct Asked {
 
 impl Far {
     /// Asks the node at `socket` for the record of `session` whole,
-    /// and again after each answer it cut short until one ends.
+    /// and again after each answer it cut short until one ends,
+    /// handing `shows` the page as it comes.
     ///
     /// # Errors
     ///
-    /// The node refused, in its words; it couldn't be asked; or it
-    /// stopped answering before it said any more of the record.
-    pub fn of(socket: &Path, session: &str) -> io::Result<Self> {
-        Self::within(socket, session, (FIRST, QUIET))
+    /// The node refused, in its words; it couldn't be asked; it
+    /// stopped answering before it said any more of the record; or
+    /// `shows` failed, with its error.
+    pub fn of(socket: &Path, session: &str, shows: &mut Shows<'_>) -> io::Result<Self> {
+        Self::within(socket, session, (FIRST, QUIET), shows)
     }
 
     /// As `of`, waiting on the node for as long as `waits` says.
-    fn within(socket: &Path, session: &str, waits: (Duration, Duration)) -> io::Result<Self> {
+    fn within(
+        socket: &Path,
+        session: &str,
+        waits: (Duration, Duration),
+        shows: &mut Shows<'_>,
+    ) -> io::Result<Self> {
         let mut far = Self {
             socket: socket.to_owned(),
             session: session.to_owned(),
@@ -121,7 +136,7 @@ impl Far {
         };
         loop {
             let from = far.last.clone();
-            if far.asks()?.whole {
+            if far.asks(shows)?.whole {
                 return Ok(far);
             }
             // An answer cut short that read on is asked on from
@@ -141,7 +156,7 @@ impl Far {
     /// As `of`. The page keeps what it read, and asking again asks
     /// after the last entry it read whole.
     pub fn more(&mut self) -> io::Result<bool> {
-        Ok(self.asks()?.changed)
+        Ok(self.asks(&mut |_| Ok(()))?.changed)
     }
 
     pub fn page(&self) -> &Page {
@@ -149,8 +164,9 @@ impl Far {
     }
 
     /// Asks once, after the last entry read whole, and takes what
-    /// the node says until the answer ends or stops.
-    fn asks(&mut self) -> io::Result<Asked> {
+    /// the node says until the answer ends or stops, handing `shows`
+    /// the page at each piece that changed its lines.
+    fn asks(&mut self, shows: &mut Shows<'_>) -> io::Result<Asked> {
         let at = self.socket.display().to_string();
         let unasked = |why: io::Error| {
             let unasked = format!("the node at {at} couldn't be asked: {why}");
@@ -203,7 +219,10 @@ impl Far {
                     return Err(io::Error::other(odd));
                 };
                 held.extend(piece);
-                asked.changed |= self.takes(&mut held);
+                if self.takes(&mut held) {
+                    asked.changed = true;
+                    shows(&self.page)?;
+                }
                 if held.len() > HELD {
                     let endless = "the node said more than a line of a session's log holds \
                         with no line break";
@@ -455,6 +474,12 @@ mod tests {
 
     const ENDED: &str = "\"Ended\"";
 
+    /// The record of `s1` as the node at `socket` says it, shown to
+    /// no one as it comes.
+    fn read(socket: &Path) -> io::Result<Far> {
+        Far::of(socket, "s1", &mut |_| Ok(()))
+    }
+
     /// What a stand-in node is given as a line to say nothing for
     /// [`PAUSED`] where it stands.
     const PAUSE: &str = "pause";
@@ -498,7 +523,7 @@ mod tests {
         let three = entry(&typed("e3", "Three"));
         let second = [entering(), out(&format!("{one}{two}{three}")), ENDED.into()];
         let node = Node::of("record-far-whole", vec![first.to_vec(), second.to_vec()]);
-        let mut far = Far::of(&node.socket(), "s1").expect("the node says the record");
+        let mut far = read(&node.socket()).expect("the node says the record");
         assert_eq!(said(far.page()), ["Person e1: One", "Model e2: Two"]);
         let asked = node.asked.try_recv().expect("it was asked");
         assert_eq!(asked, json!({"Entries": {"session": "s1"}}), "the whole");
@@ -533,7 +558,7 @@ mod tests {
             vec![entering(), out(&lines[2]), ENDED.to_owned()],
         ];
         let node = Node::of("record-far-cut", answers);
-        let far = Far::of(&node.socket(), "s1").expect("the node says the record");
+        let far = read(&node.socket()).expect("the node says the record");
         let held = ["Person e1: One", "Model e2: Two", "Person e3: Three"];
         assert_eq!(said(far.page()), held, "half a line is no line");
         let (one, two) = (Some("e1".to_owned()), Some("e2".to_owned()));
@@ -554,7 +579,7 @@ mod tests {
         ];
         let node = Node::of("record-far-refused", answers);
         let why = |socket: &Path| {
-            let read = Far::of(socket, "s1").map(|far| said(far.page()));
+            let read = read(socket).map(|far| said(far.page()));
             read.expect_err("no record is read").to_string()
         };
         assert_eq!(
@@ -600,7 +625,7 @@ mod tests {
         // the two apart.
         let read = || {
             let waits = (Duration::from_secs(60), PAUSED / 3);
-            let far = Far::within(&node.socket(), "s1", waits);
+            let far = Far::within(&node.socket(), "s1", waits, &mut |_| Ok(()));
             far.map(|far| said(far.page()))
         };
         // The node holds an ask for another machine's session before
@@ -618,6 +643,36 @@ mod tests {
     }
 
     #[test]
+    fn a_record_is_shown_at_each_piece_of_it_and_no_further_once_that_fails() {
+        let (one, two) = (entry(&typed("e1", "One")), entry(&replied("e2", "Two")));
+        // A piece that ends no line changes no line, and shows none.
+        let (start, end) = two.split_at(30);
+        let answer = vec![
+            entering(),
+            out(&one),
+            out(start),
+            out(end),
+            ENDED.to_owned(),
+        ];
+        let node = Node::of("record-far-shown", vec![answer.clone(), answer]);
+        let mut shown = Vec::new();
+        let far = Far::of(&node.socket(), "s1", &mut |page| {
+            shown.push(said(page).len());
+            Ok(())
+        });
+        assert!(far.is_ok(), "the node says the record");
+        assert_eq!(shown, [1, 2], "the page, each time it gained a line");
+        // A terminal that takes no more ends the read where it is.
+        let mut asked = 0;
+        let gone = Far::of(&node.socket(), "s1", &mut |_| {
+            asked += 1;
+            Err(io::ErrorKind::BrokenPipe.into())
+        });
+        let why = gone.err().map(|why| why.kind());
+        assert_eq!((why, asked), (Some(io::ErrorKind::BrokenPipe), 1));
+    }
+
+    #[test]
     fn a_log_that_rolled_over_starts_its_page_later_since_one_log_is_said() {
         let lines = [
             entry(&typed("e3", "Three")),
@@ -626,7 +681,7 @@ mod tests {
         ];
         let answer = vec![entering(), out(&lines.concat()), ENDED.to_owned()];
         let node = Node::of("record-far-rolled", vec![answer]);
-        let far = Far::of(&node.socket(), "s1").expect("the node says the record");
+        let far = read(&node.socket()).expect("the node says the record");
         let missing = format!("Missing : {MISSING}");
         let held = [&missing, "Person e3: Three", "Model e4: Four"];
         assert_eq!(said(far.page()), held);

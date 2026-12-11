@@ -55,6 +55,10 @@ fn asked(folder: &Folder, session: &str) -> Command {
     program
 }
 
+/// What a stand-in node is given as a line to say nothing more of
+/// an answer and not hang up, for longer than any case waits.
+const HOLD: &str = "hold";
+
 /// A node standing in at a socket under `folder`: it answers each
 /// ask in turn with the lines given for it and hangs up. Gives the
 /// socket.
@@ -69,6 +73,9 @@ fn node(folder: &Folder, answers: Vec<Vec<String>>) -> PathBuf {
             let heard = asker.try_clone().expect("the connection, to read");
             let _ = BufReader::new(heard).read_line(&mut String::new());
             for line in answer {
+                if line == HOLD {
+                    thread::sleep(PATIENCE * 3);
+                }
                 // A program that has ended hears nothing more.
                 let _ = writeln!(asker, "{line}");
             }
@@ -234,32 +241,52 @@ fn a_record_longer_than_its_terminal_keeps_says_how_many_rows_came_before() {
     assert!(!oldest, "a row not kept was written: {:?}", running.written);
 }
 
-#[test]
-fn a_session_with_no_log_here_is_asked_of_the_node_and_written_on_as_it_says_more() {
-    let folder = Folder::of("afar");
-    let entering = json!({"Ok": {"Entering": {"machine": "kestrel"}}}).to_string();
-    // A piece of the reader's output as the node says one, in
-    // base64: each of these is one entry as the harness's reader
-    // says it, a line, `{"type":"entry","entry":{…}}`. The first
-    // is e1, a message of the user's that reads «Run the gate»;
-    // the second e2, the assistant's after it, «It passed.».
-    let typed = "eyJ0eXBlIjoiZW50cnkiLCJlbnRyeSI6eyJ0eXBlIjoibWVzc2FnZSIsImlkIjoiZTEiLCJtZXNzYWdl\
-        Ijp7InJvbGUiOiJ1c2VyIiwiY29udGVudCI6IlJ1biB0aGUgZ2F0ZSJ9fX0K";
-    let replied = "eyJ0eXBlIjoiZW50cnkiLCJlbnRyeSI6eyJ0eXBlIjoibWVzc2FnZSIsImlkIjoiZTIiLCJwYXJlbnRJ\
-        ZCI6ImUxIiwibWVzc2FnZSI6eyJyb2xlIjoiYXNzaXN0YW50IiwiY29udGVudCI6W3sidHlwZSI6InRl\
-        eHQiLCJ0ZXh0IjoiSXQgcGFzc2VkLiJ9XX19fQo=";
-    let out = |piece: &str| json!({ "Out": piece }).to_string();
-    let ended = "\"Ended\"".to_owned();
-    let answers = vec![
-        vec![entering.clone(), out(typed), ended.clone()],
-        vec![entering, out(replied), ended],
-    ];
-    let socket = node(&folder, answers);
+/// A piece of the reader's output as the node says one, in base64:
+/// each of these is one entry as the harness's reader says it, a
+/// line, `{"type":"entry","entry":{…}}`. The first is e1, a message
+/// of the user's that reads «Run the gate»; the second e2, the
+/// assistant's after it, «It passed.».
+const TYPED: &str = "\
+    eyJ0eXBlIjoiZW50cnkiLCJlbnRyeSI6eyJ0eXBlIjoibWVzc2FnZSIsImlkIjoiZTEiLCJtZXNzYWdl\
+    Ijp7InJvbGUiOiJ1c2VyIiwiY29udGVudCI6IlJ1biB0aGUgZ2F0ZSJ9fX0K";
+const REPLIED: &str = "\
+    eyJ0eXBlIjoiZW50cnkiLCJlbnRyeSI6eyJ0eXBlIjoibWVzc2FnZSIsImlkIjoiZTIiLCJwYXJlbnRJ\
+    ZCI6ImUxIiwibWVzc2FnZSI6eyJyb2xlIjoiYXNzaXN0YW50IiwiY29udGVudCI6W3sidHlwZSI6InRl\
+    eHQiLCJ0ZXh0IjoiSXQgcGFzc2VkLiJ9XX19fQo=";
+
+/// The program asked for `s1`, which has no log in a folder of the
+/// test's own, with a node standing in that answers each ask in
+/// turn with the pieces given for it, and ends each answer but one
+/// whose last piece is [`HOLD`].
+fn asked_afar(test: &str, pieces: &[&[&str]]) -> (Running, Folder) {
+    let folder = Folder::of(test);
+    let answer = |pieces: &&[&str]| {
+        let entering = json!({"Ok": {"Entering": {"machine": "kestrel"}}}).to_string();
+        let said = pieces.iter().map(|piece| match *piece {
+            HOLD => HOLD.to_owned(),
+            piece => json!({ "Out": piece }).to_string(),
+        });
+        let mut answer: Vec<String> = std::iter::once(entering).chain(said).collect();
+        answer.push("\"Ended\"".to_owned());
+        answer
+    };
+    let socket = node(&folder, pieces.iter().map(answer).collect());
     let mut asked = asked(&folder, "s1");
     asked.arg("--socket").arg(&socket);
-    let mut running = Running::start(asked);
+    (Running::start(asked), folder)
+}
+
+#[test]
+fn a_session_with_no_log_here_is_asked_of_the_node_and_written_on_as_it_says_more() {
+    let (mut running, _folder) = asked_afar("afar", &[&[TYPED], &[REPLIED]]);
     running.until("Run the gate");
     running.until("It passed.");
+}
+
+#[test]
+fn a_record_the_node_is_still_saying_is_written_as_far_as_it_has_come() {
+    let (mut running, _folder) = asked_afar("coming", &[&[TYPED, HOLD]]);
+    running.until("Run the gate");
 }
 
 #[test]
