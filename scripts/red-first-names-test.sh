@@ -1503,6 +1503,77 @@ RED_FIRST_CARGO="${work}/dies" expect 2 main words "SIGABRT: process abort signa
 RED_FIRST_CARGO="${work}/dies" unsaid main words "cargo ran no test at all" \
   "and isn't told that cargo ran no test"
 
+# A test that stood whose end the layout loses doesn't take the
+# tests after it with it. A pair in a module, one under an
+# attribute with a bracket open in its string, and one a file ends
+# on with words after its closing brace, each of which passes on
+# main's code.
+git checkout -q -b paired main
+printf '%s\n' '#[cfg(test)]' 'mod tests {' '    #[test]' '    fn above() {' \
+  '        let _ = 1;' '    }' '    // between' '    #[test]' '    fn below() {' \
+  '        let _ = 2;' '    }' '    // further' '    #[test]' \
+  '    #[should_panic(expected = "an open [")]' '    fn odd() {' '        let _ = 3;' \
+  '    }' '}' > src/pair.rs
+printf '%s\n' '#[test]' 'fn trails() {' '    let _ = 4;' '} // done' > tests/trail.rs
+echo 'plain weak calm still spare above below odd trails' > src/lib.rs
+commit 'feat(src): a pair, an odd one and one that trails'
+# A `test` commit changes the lower of the pair, and a fix then
+# leaves the upper closing on a line that is no bare brace. Read
+# over the whole range the upper ran on through the lower, so the
+# lower was no test the head holds, was asked of no run, and was
+# said nowhere: a test changed to pass whatever the fix does landed
+# unrun. The upper now ends at the lower's attribute, the file is
+# said, and the lower is run.
+git checkout -q -b astray-end paired
+relaid src/pair.rs '        let _ = 2;' '        let _ = 5;'
+commit 'test(src): ask less of the lower of the pair'
+relaid src/pair.rs '        let _ = 1;' '        let _ = 1; if true {'
+relaid src/pair.rs '    }' '    } }'
+commit 'fix(src): close the upper on no bare brace'
+expect 0 paired astray-end "stood, changed, passes on main's code: below" \
+  "a test under one whose closing line the layout loses is run all the same"
+expect 0 paired astray-end \
+  "stood, changed by no \`test\` commit, so not run in its new words: above" \
+  "beside the one whose end was lost, said as the fix's own"
+expect 0 paired astray-end "Tests that stood, changed: 2. On main's code 0 fail, 1 pass, 1 not run." \
+  "both counted"
+astray="src/pair.rs holds a test whose end wasn't found as rustfmt lays one"
+expect 0 paired astray-end "${astray}" "and the file is said"
+unsaid main words "whose end wasn't found" "which no file read whole is"
+# One a `test` commit changed there and a later commit laid back
+# can't be told from one misread, so it is run and said as changed.
+git checkout -q -b astray-back paired
+relaid src/pair.rs '        let _ = 2;' '        let _ = 5;'
+commit 'test(src): ask less of the lower of the pair'
+relaid src/pair.rs '        let _ = 5;' '        let _ = 2;'
+relaid src/pair.rs '        let _ = 1;' '        let _ = 1; if true {'
+relaid src/pair.rs '    }' '    } }'
+commit 'fix(src): lay the lower back and close the upper oddly'
+expect 0 paired astray-back "stood, changed, passes on main's code: below" \
+  "one laid back in a file whose layout lost an end is run all the same"
+# One under an attribute whose brackets don't close by its
+# function's line was read as attribute to the next test, and never
+# named.
+git checkout -q -b astray-open paired
+relaid src/pair.rs '        let _ = 3;' '        let _ = 6;'
+commit 'test(src): ask less of the odd one'
+echo 'plain weak calm still spare above below odd trails more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 paired astray-open "stood, changed, passes on main's code: odd" \
+  "a test under an attribute whose brackets stay open is named and run"
+expect 0 paired astray-open "${astray}" "and its file is said"
+# And one a file ends inside was never named either.
+git checkout -q -b astray-last paired
+relaid tests/trail.rs '    let _ = 4;' '    let _ = 7;'
+commit 'test(tests): ask less of the one that trails'
+echo 'plain weak calm still spare above below odd trails more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 paired astray-last "stood, changed, passes on main's code: trails" \
+  "a test its file ends inside is named and run"
+expect 0 paired astray-last \
+  "tests/trail.rs holds a test whose end wasn't found as rustfmt lays one" \
+  "and its file is said"
+
 # Main's code that doesn't build with the test as changed ends the
 # run 2, as it does where a test is added: a test changed to name
 # what only the fix adds is owed a stand-in in its `test` commit.
