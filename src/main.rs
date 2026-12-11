@@ -16835,14 +16835,30 @@ mod tests {
         #[test]
         fn a_key_refused_at_two_sockets_is_kept_once_a_socket() {
             let dir = tempfile::tempdir().expect("a temporary folder");
-            let sockets = ["one", "other"].map(|name| {
+            // Each stand-in is kept hearing to the end. One whose
+            // hearer is dropped stops at its first connection, and
+            // the ask after it waits a link's twenty seconds for a
+            // node and is refused for want of one, which is kept
+            // nowhere: until 11 December 2026 this case dropped
+            // both, so its second round held the count for that
+            // cause and took forty seconds.
+            let stood = ["one", "other"].map(|name| {
                 let folder = dir.path().join(name);
                 std::fs::create_dir(&folder).expect("a folder for a socket");
-                hearing(&folder).0
+                hearing(&folder)
             });
+            let sockets = stood.each_ref().map(|(socket, _)| socket.clone());
 
             for socket in sockets.iter().chain(&sockets) {
-                key_refused(dir.path(), socket, LINK);
+                let refused = key_refused(dir.path(), socket, LINK).to_string();
+                assert_eq!(refused, anothers_said(), "each for the account there");
+            }
+            for (socket, heard) in &stood {
+                assert_eq!(
+                    heard_until_now(socket, heard),
+                    [None, None],
+                    "each ask reached what answers there and asked it nothing"
+                );
             }
 
             let kept = refusals_kept(dir.path());
