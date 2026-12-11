@@ -266,6 +266,9 @@ struct Begins {
     /// asker's home, and the folder it begins in is named by its id
     /// once it has one ([`own_folder`]).
     own: bool,
+    /// Where within the checkout at `folder` it was asked to begin,
+    /// where that is a zone not checked out there ([`begun_in`]).
+    out: Option<PathBuf>,
 }
 
 impl Begins {
@@ -274,6 +277,7 @@ impl Begins {
             folder,
             note: None,
             own: false,
+            out: None,
         }
     }
 
@@ -283,6 +287,7 @@ impl Begins {
             folder: home.join(OWN_ROOT),
             note: Some(NO_REPOSITORY.to_owned()),
             own: true,
+            out: None,
         }
     }
 }
@@ -436,7 +441,9 @@ fn named_place(name: &str, home: &Path, disk: &impl Disk) -> Result<Begins, Refu
 /// Where work asked for in `place` begins: in it; or, for a zone not
 /// checked out, at the top of its checkout, the session told to work in
 /// a tree of its own that has the zone, since checking one out changes
-/// the tree for everyone working in it.
+/// the tree for everyone working in it. Where the zone lies within that
+/// checkout is kept ([`Begins::out`]), for a rule that moves the work
+/// out of the checkout ([`Out`]).
 fn begun_in(place: &Place, all: &[Place]) -> Begins {
     let checkout = all
         .iter()
@@ -454,6 +461,11 @@ fn begun_in(place: &Place, all: &[Place]) -> Begins {
                 place.name
             )),
             own: false,
+            out: place
+                .folder
+                .strip_prefix(&checkout.folder)
+                .ok()
+                .map(Path::to_owned),
         },
         _ => Begins::at(place.folder.clone()),
     }
@@ -955,6 +967,39 @@ pub struct Sprouted {
     /// in a start [`start`] alone builds, whose work naming any machine is
     /// then left as asked, since naming this one can't be told apart.
     pub here: String,
+    /// The zone it was asked to begin in, where that isn't checked out
+    /// on the machine it was judged on, so it begins at its checkout's
+    /// top, told why; none for any other.
+    pub out: Option<Out>,
+}
+
+/// A zone a sprout was asked to begin in that isn't checked out where
+/// it was judged. Such a sprout begins at its checkout's top, its
+/// session told to work in a tree of its own that has the zone. Where
+/// a rule then moves it out of that checkout ([`prefers_as_declared`]),
+/// it never begins there: it carries the zone as one checked out does,
+/// so a machine that cuts trees cuts one with it, and its session is
+/// told what such a one is and nothing of the checkout's top.
+///
+/// The person's sprout of 11 December 2026, to a room, named a zone of
+/// his checkout that wasn't checked out at home. Moved with no zone,
+/// it had no tree cut and stood in its account's home.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Out {
+    /// Where the zone lies within its checkout.
+    zone: PathBuf,
+    /// The start's command, told nothing of the checkout's top.
+    command: Vec<String>,
+    /// What that command's seed leaves out, each with why.
+    reasons: Vec<String>,
+}
+
+impl Out {
+    /// Where the zone lies within its checkout.
+    #[must_use]
+    pub fn zone(&self) -> &Path {
+        &self.zone
+    }
 }
 
 /// What a sprout's seed leaves out, kept to be said once its start has
@@ -1222,6 +1267,7 @@ pub fn starting(
         folder: found,
         note,
         own,
+        out,
     } = begins(
         Asked {
             folder: asked.folder.as_deref(),
@@ -1259,12 +1305,29 @@ pub fn starting(
     } else {
         within_home(found, home)
     };
-    let mut sprouted = start(machine, Some(begun), &seed, (from, note.as_deref()), &id);
+    let mut sprouted = start(
+        machine,
+        Some(begun.clone()),
+        &seed,
+        (from, note.as_deref()),
+        &id,
+    );
+    sprouted.out = out.map(|zone| {
+        let plain = start(machine, Some(begun), &seed, (from, None), &id);
+        Out {
+            zone,
+            command: plain.start.command,
+            reasons: plain.left_out.reasons,
+        }
+    });
     sprouted.kept_here = kept_here;
     here.clone_into(&mut sprouted.here);
     placed_by_needs(&mut sprouted.start.work, asked);
     if let Some(model) = &asked.model {
         runs_on(&mut sprouted.start.command, model);
+        if let Some(out) = &mut sprouted.out {
+            runs_on(&mut out.command, model);
+        }
     }
     Ok(sprouted)
 }
@@ -1354,7 +1417,8 @@ pub fn as_declared(
     }
     let was = start.folder.clone();
     let left_out = &mut sprouted.left_out.reasons;
-    sprouted.cut = prefers_as_declared(start, asking, home, prefers, left_out, disk);
+    let out = sprouted.out.as_ref();
+    sprouted.cut = prefers_ruled(start, asking, home, prefers, (left_out, out), disk);
     let now = start
         .folder
         .clone()
@@ -1442,12 +1506,31 @@ pub fn freed_as_declared(
 /// there within the tree it works in, and to say in its first line
 /// which; and what it says is that place ([`Sprouted::cut`]). Where what
 /// it is told leaves its seed out ([`tell_too`]), why goes in `left_out`.
+/// A start built by hand names no zone that isn't checked out; a sprout
+/// judged whole says one where it has it ([`as_declared`]).
 pub fn prefers_as_declared(
     start: &mut Start,
     asking: Rather<'_>,
     home: &Path,
     rules: &[PrefersIn],
     left_out: &mut Vec<String>,
+    disk: &impl Disk,
+) -> Option<PathBuf> {
+    prefers_ruled(start, asking, home, rules, (left_out, None), disk)
+}
+
+/// [`prefers_as_declared`], of a start asked in the zone `out` where
+/// that isn't checked out here, so it begins at its checkout's top.
+/// Moved out of that checkout, it is the zone it was asked in that it
+/// carries and is told of, as a zone checked out is, and its command is
+/// the one told nothing of the checkout's top ([`Out`]); left where it
+/// is, it stays as it was judged.
+fn prefers_ruled(
+    start: &mut Start,
+    asking: Rather<'_>,
+    home: &Path,
+    rules: &[PrefersIn],
+    (left_out, out): (&mut Vec<String>, Option<&Out>),
     disk: &impl Disk,
 ) -> Option<PathBuf> {
     if start.work.needs.iter().any(|need| {
@@ -1467,9 +1550,21 @@ pub fn prefers_as_declared(
         .is_some()
         .then(|| within_its_checkout(start, asking.words, &rule.folders, home, disk))
         .flatten();
+    // Asked in a zone that isn't checked out, it stands at its
+    // checkout's top only for want of the zone's folder here.
+    let out = out.filter(|_| matches!(&within, Some((_, at)) if at.as_os_str().is_empty()));
+    let within = match (within, out) {
+        (Some((checkout, _)), Some(out)) => {
+            start.command.clone_from(&out.command);
+            left_out.clone_from(&out.reasons);
+            Some((checkout, out.zone.clone()))
+        }
+        (within, _) => within,
+    };
     if let Some(folder) = moved
         && let Some(asked) = start.folder.replace(folder.clone())
     {
+        let asked = out.map_or_else(|| asked.clone(), |out| asked.join(&out.zone));
         told.push(format!(
             "It was asked to begin in {}, and begins in {} instead, where each machine \
              work like it would rather go to has its repository.",
@@ -1788,6 +1883,7 @@ pub fn start(
         kept_here: false,
         cut: None,
         here: String::new(),
+        out: None,
     }
 }
 
@@ -2342,6 +2438,80 @@ pub(crate) mod tests {
         assert!(
             told.contains("Nobody else loads it. It was asked to begin in //areas/tools/wren"),
             "{told}"
+        );
+    }
+
+    /// A rule sending new work in `~/basin` to the cloud, begun in
+    /// `~/basin/trees`, and [`places::tests::home`] holding that folder.
+    fn basin_shared() -> (Vec<PrefersIn>, Held) {
+        let rule = PrefersIn {
+            folders: vec![PathBuf::from("basin")],
+            words: Vec::new(),
+            prefers: vec![Need::Cloud],
+            begins_in: Some(PathBuf::from("basin/trees")),
+            told: None,
+        };
+        let mut disk = places::tests::home();
+        disk.folders
+            .insert(PathBuf::from("/home/kestrel/basin/trees"));
+        (vec![rule], disk)
+    }
+
+    /// A sprout asked in the zone `wren`, which isn't checked out, on
+    /// the machine `on` or wherever placement chooses, as osprey's node
+    /// judges it by `rules` on `disk`.
+    fn wren_ruled(on: Option<&str>, rules: &[PrefersIn], disk: &Held) -> Sprouted {
+        let home = Path::new("/home/kestrel");
+        let asked = sprouting("tidy the rows", Some("wren"), on);
+        let mut sprouted = starting(&asked, home, home, "osprey", disk).expect("it starts");
+        let _ = as_declared(&mut sprouted, &asked, home, (&[], rules), disk);
+        sprouted
+    }
+
+    // The person's sprout of 11 December 2026 named a zone of his
+    // checkout that isn't checked out at home, to a room. It began at
+    // the checkout's top, so the rule that moves such work to where
+    // rooms cut trees moved it with no zone: the room cut no tree and
+    // its session stood in its account's home, told to work in a tree
+    // of its own. A zone named by its place rides the start a rule
+    // moves, checked out where it was asked or not; one no rule moves
+    // begins at its checkout's top and is told why, as before.
+    #[test]
+    fn a_zone_not_checked_out_rides_the_start_a_rule_moves_as_one_checked_out_does() {
+        let (rules, disk) = basin_shared();
+        for on in [Some("tern"), None] {
+            let moved = wren_ruled(on, &rules, &disk);
+            let zone = Some(PathBuf::from("areas/tools/wren"));
+            assert_eq!(moved.start.zone, zone, "{on:?}: the start carries its zone");
+            assert_eq!(moved.cut, zone, "{on:?}: and its asker is told of it");
+            assert_eq!(moved.start.folder, Some(PathBuf::from("basin/trees")));
+            let told = moved.start.command.join(" ");
+            assert!(
+                told.contains(
+                    "It was asked to begin in ~/basin/trees/root/src/areas/tools/wren, and \
+                     begins in ~/basin/trees instead"
+                ),
+                "{on:?}: told where it was asked to begin: {told}"
+            );
+            assert!(
+                told.contains("Within the tree you work in, work in areas/tools/wren, where"),
+                "{on:?}: and where to work in its tree: {told}"
+            );
+            assert!(
+                !told.contains("isn't checked out"),
+                "{on:?}: and nothing of a checkout it never begins in: {told}"
+            );
+        }
+        let stays = wren_ruled(Some("tern"), &shared(), &disk);
+        assert_eq!(stays.start.zone, None, "no rule moves it: no zone");
+        assert_eq!(
+            stays.start.folder,
+            Some(PathBuf::from("basin/trees/root/src"))
+        );
+        let told = stays.start.command.join(" ");
+        assert!(
+            told.contains("//areas/tools/wren, which isn't checked out in"),
+            "and it is told why it begins at the top: {told}"
         );
     }
 

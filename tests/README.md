@@ -358,7 +358,10 @@ reader.
   its own hold and on a room beside, a join named starting the lane
   and saying it joins none, and one naming none of them sending none;
   and the word `none` sent as said for a lane with no repository,
-  where no folder is so named in the folder it is asked from
+  where no folder is so named in the folder it is asked from; and,
+  as the person asks it, a zone not checked out here that a rule here
+  moves asked of the node as the zone's own folder, and by its name
+  where no rule moves it
 - `ssh.rs`: what another machine's link key may run, as SSH runs it,
   a host its key asks for that isn't one, or a realm, or a word after
   `ssh`, its pinned line gets wrong, failing rather than asked wrongly
