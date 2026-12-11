@@ -51,7 +51,7 @@ def test_a_held_chord_opens_the_launcher_once_and_a_held_return_does_its_row_onc
     # Each time niri runs the chord's launcher-say, systemd starts it a scope of its own. They're
     # counted, rather than the launcher looked at, since a repeat toggles it shut and the next
     # one open again, faster than a look sees. From the mark alone, as Keep Awake's are: read
-    # whole, the journal dropped an old line between the two counts and one start read as -1.
+    # whole, the journal once held fewer old lines at the second count and the case said -1.
     chords = screens.in_niri(f"journalctl --user --since @{since} -o cat")
     chord = "Started app-niri-launcher\\x2dsay-"
 
@@ -139,8 +139,12 @@ def polkit_lets_it_run(screens: Screens, on: set[str]) -> None:
     """
     machine = screens.machine
     machine.succeed("rm -f /run/polkit-allowed")
+    # Counted from a mark, as the held chord's starts are: the whole journal can hold fewer
+    # old lines at a later read, and the wait below would then never see the count rise.
+    since = machine.succeed("date +%s").strip()
     keys = screens.in_niri(
-        "journalctl --user -u quickshell -o cat | grep -cF 'report[keys polkit]' || true"
+        f"journalctl --user -u quickshell --since @{since} -o cat"
+        " | grep -cF 'report[keys polkit]' || true"
     )
     before = int(machine.succeed(keys))
     # Spawned by niri, so it asks from the graphical session, where polkit's agent is.
@@ -163,9 +167,10 @@ def test_a_screen_coming_back_leaves_the_launcher_open_on_the_other(first_gone: 
     """
     screens = first_gone
     # How often the shell has said it heard two screens, which it says once it's heard them
-    # change and done what that asks of the launcher.
+    # change and done what that asks of the launcher. From a mark, as the held chord's starts.
+    since = screens.machine.succeed("date +%s").strip()
     heard = screens.in_niri(
-        "journalctl --user -u quickshell -o cat"
+        f"journalctl --user -u quickshell --since @{since} -o cat"
         " | grep -c -F 'report[launcher heard 2 screens' || true"
     )
     before = int(screens.machine.succeed(heard))
