@@ -82,6 +82,8 @@ impl Heard {
                 leases,
                 held,
                 started_by,
+                held_before,
+                returning,
             } => {
                 // Made in the body kept, so each patch copies it once.
                 let Some(body) = self.bodies.get_mut(&session) else {
@@ -100,6 +102,8 @@ impl Heard {
                     leases,
                     held,
                     started_by,
+                    held_before,
+                    returning,
                 })
             }
             frame => {
@@ -137,6 +141,8 @@ mod tests {
             leases: Some(Vec::new()),
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         }
     }
 
@@ -148,6 +154,8 @@ mod tests {
             leases: Some(Vec::new()),
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         }
     }
 
@@ -168,6 +176,8 @@ mod tests {
             leases: Some(vec![json!({"name": "tern"})]),
             held: Some("wren".to_owned()),
             started_by: Some("skiff".to_owned()),
+            held_before: Vec::new(),
+            returning: None,
         };
         assert_eq!(
             heard.whole(leased),
@@ -177,6 +187,8 @@ mod tests {
                 leases: Some(vec![json!({"name": "tern"})]),
                 held: Some("wren".to_owned()),
                 started_by: Some("skiff".to_owned()),
+                held_before: Vec::new(),
+                returning: None,
             })
         );
     }

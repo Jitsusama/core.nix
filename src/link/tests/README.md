@@ -31,6 +31,13 @@ grow no further:
   its machine. It is kept only of the machine that made this one, over
   a link a key proved, with when this end heard it. A word its node
   did not answer takes none back, and one said again moves only that.
+- `holds_before.rs`: the holds a far session stood in before, and how
+  bringing it back stands, as its end says them beside its presence.
+  They are kept as the frame says them and never as the body does:
+  each hold an id a hold could have, eight at most, only of a session
+  held; a return without its node's own sentence. A word this build
+  can't read costs that word and never the presence, a patch says
+  them as a presence does, and a worker's word of them is kept.
 - `node_away.rs`: a start asked while this machine's node is away, as
   it is while a take restarts it. It is held until the node is back,
   no longer than its asker waits, eight at once, and handed on once.

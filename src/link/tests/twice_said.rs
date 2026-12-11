@@ -98,6 +98,8 @@ fn skiffs_word(session: &str, mut body: Value) -> Frame {
         leases: None,
         held: None,
         started_by: None,
+        held_before: Vec::new(),
+        returning: None,
     }
 }
 

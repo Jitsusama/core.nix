@@ -676,6 +676,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         }
     }
 
@@ -688,6 +690,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         }
     }
 
@@ -788,6 +792,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         let (tally, lines) = counted(&[
             presence("lane", Some("wren")),

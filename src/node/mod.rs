@@ -48313,6 +48313,8 @@ esac
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         }
     }
 

@@ -142,6 +142,8 @@ fn kept_link_saying(
                 leases: None,
                 held: None,
                 started_by: None,
+                held_before: Vec::new(),
+                returning: None,
             },
         ];
         for word in words {

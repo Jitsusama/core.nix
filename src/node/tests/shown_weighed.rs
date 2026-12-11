@@ -38,6 +38,8 @@ async fn one_told_as_a_rooms_end_says_it_with_a_list_of_no_leases_is_listed() {
         leases: Some(Vec::new()),
         held: None,
         started_by: None,
+        held_before: Vec::new(),
+        returning: None,
     };
     tern.says(&[as_said]).await;
 
@@ -75,6 +77,8 @@ async fn one_that_says_a_lease_or_more_is_listed_nowhere_and_one_of_no_leases_is
             leases,
             held: held.then(|| "e0d4".to_owned()),
             started_by: started_by.then(|| "OAR001".to_owned()),
+            held_before: Vec::new(),
+            returning: None,
         }
     };
     let lease = json!({"kind": "changing", "what": "src/link/shown.rs"});
