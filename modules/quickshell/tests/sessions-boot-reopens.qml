@@ -50,6 +50,8 @@ ShellRoot {
     // Each hello the node hasn't answered yet, and whether it answers now.
     property var unanswered: []
     property bool nodeUp: false
+    // Whether it says its machines yet, which it does after its sessions.
+    property bool machinesUp: false
     // The boot's entry of the one its walk holds queued, as Agents' row
     // would hand it to his press, and the walk's own entry of it.
     property var hisEntry: null
@@ -168,7 +170,8 @@ ShellRoot {
             parser: SplitParser {
                 onRead: line => {
                     const ask = JSON.parse(line);
-                    if (ask.ask === "watch" && root.nodeUp) {
+                    if (ask.ask === "watch" && root.nodeUp
+                        && (ask.kind !== "machine" || root.machinesUp)) {
                         root.lists(nodeAsking, ask);
                         return;
                     }
@@ -215,7 +218,25 @@ ShellRoot {
             [Sessions.bootOnce.brought, Niri.spawns, root.notedNow()],
             [null, [], root.before]);
         root.nodeUp = true;
-        root.unanswered.forEach(one => root.lists(one.line, one.ask));
+        root.unanswered.filter(one => one.ask.kind !== "machine")
+            .forEach(one => root.lists(one.line, one.ask));
+        stage = "machineless";
+    }
+    // The node has listed its sessions and not yet its machines, so
+    // whether it says its first look at all isn't known: a look later
+    // nothing is decided, and then it says its machines.
+    function machineless() {
+        if (Sessions.heard)
+            stage = "unlooked";
+    }
+    function unlooked() {
+        Expect.same("nothing is decided or begun before the node has said its machines, so "
+            + "one that says its first look isn't taken for one from before that word",
+            [Sessions.firstLookOver, Sessions.bootOnce.brought, Niri.spawns, root.notedNow()],
+            [null, null, [], root.before]);
+        root.machinesUp = true;
+        root.unanswered.filter(one => one.ask.kind === "machine")
+            .forEach(one => root.lists(one.line, one.ask));
         stage = "looking";
     }
 

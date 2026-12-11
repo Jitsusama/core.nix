@@ -1332,10 +1332,14 @@ Singleton {
     }
     // This machine's node's word on its first look of this boot at what
     // the boot before ended (SessionReturns.lookOver), from the machines'
-    // records the mark is read from.
+    // records the mark is read from: null in a realm until its node has
+    // said its machines once, so a shell that hears its sessions first
+    // doesn't take a node that has the word for one from before it.
     readonly property var firstLookOver: {
         void PiSource.markKind?.revision;
-        return SessionReturns.lookOver(Object.values(PiSource.markKind?.held ?? {}));
+        const said = !holds || PiSource.markKind?.answered === true;
+        return SessionReturns.lookOver(
+            said ? Object.values(PiSource.markKind?.held ?? {}) : null, machine);
     }
     // Nothing is decided while that look isn't over and one the boot ended
     // says no return yet: its node may not have read its line, and may

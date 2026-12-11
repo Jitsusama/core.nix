@@ -49,18 +49,26 @@ function nodes(one) {
 
 // This machine's node's word on its first look of this boot at the
 // sessions the boot before ended, among the machines' records
-// `machines`: true once it is over and each session says its return,
-// false until then, and undefined where no record here says either, as
-// a node from before the word, or one not yet heard, leaves it.
-function lookOver(machines) {
-    const here = machines.find(one => one?.here === true);
+// `machines`, this one the record that says it is here or bears its
+// name `machine` (as SessionLines.markedAway finds it): true once it is
+// over and each session says its return, false until then, and undefined
+// where no record of this machine says either, as a node from before
+// the word leaves it. `machines` is null while its node hasn't yet said
+// its machines, and so is the answer.
+function lookOver(machines, machine) {
+    if (machines === null) {
+        return null;
+    }
+    const here = machines.find(one => one?.here === true
+        || (machine !== "" && one?.name === machine));
     return typeof here?.first_look_over === "boolean" ? here.first_look_over : undefined;
 }
 
-// Whether a boot's own walk waits on that look: its node says it isn't
-// over, and one the boot ended here says no return yet, which its node
-// may not have read. Nothing waits on a node that says neither.
+// Whether a boot's own walk waits on that look: its node hasn't yet said
+// its machines, so whether it has the word isn't known; or it says the
+// look isn't over, and one the boot ended here says no return yet, which
+// its node may not have read. Nothing waits on a node that says neither.
 function awaited(over, lost) {
-    return over === false
-        && lost.some(one => one.machine === undefined && one.returning === undefined);
+    return over === null || (over === false
+        && lost.some(one => one.machine === undefined && one.returning === undefined));
 }

@@ -2389,27 +2389,36 @@ QtObject {
                 "nothing here may begin it, its node and its record not saying one fence it "
                 + "ran in, as its row says"]);
         // Its node's first look of the boot: read off this machine's record
-        // alone, and waited on only while it says it isn't over and one the
+        // alone, found as here or by its name, and waited on while its node
+        // hasn't said its machines, or says the look isn't over and one the
         // boot ended here says no return yet.
+        const overSaid = (machines, machine) => {
+            const over = SessionReturns.lookOver(machines, machine);
+            return over === undefined ? "unsaid" : over === null ? "unheard" : over;
+        };
         expect("the first look is this machine's node's word, or nobody's",
-            [SessionReturns.lookOver([{ name: "reef", first_look_over: true },
-                { name: "dory", here: true, first_look_over: false }]),
-                SessionReturns.lookOver([{ name: "dory", here: true, first_look_over: true }]),
-                SessionReturns.lookOver([{ name: "dory", here: true }]),
-                SessionReturns.lookOver([{ name: "dory", here: true, first_look_over: "no" }]),
-                SessionReturns.lookOver([{ name: "reef", first_look_over: false }]),
-                SessionReturns.lookOver([])],
-            [false, true, undefined, undefined, undefined, undefined]);
+            [overSaid([{ name: "reef", first_look_over: true },
+                { name: "dory", here: true, first_look_over: false }], ""),
+                overSaid([{ name: "dory", here: true, first_look_over: true }], ""),
+                overSaid([{ name: "dory", first_look_over: true }], "dory"),
+                overSaid([{ name: "dory", here: true }], "dory"),
+                overSaid([{ name: "dory", here: true, first_look_over: "no" }], ""),
+                overSaid([{ name: "reef", first_look_over: false }], "dory"),
+                overSaid([{ name: "", first_look_over: false }], ""),
+                overSaid([], "dory"), overSaid(null, "dory")],
+            [false, true, true, "unsaid", "unsaid", "unsaid", "unsaid", "unsaid", "unheard"]);
         const unsaidHere = [returns("shell"), { id: "s-unsaid", way: "boot" }];
         const unsaidFar = [returns("shell"),
             { id: "s-far", way: "boot", machine: "lighthouse" }];
         expect("a boot's walk waits on a look not over while one here says no return, and "
             + "on nothing once it is over, where its node says neither, or where only one "
-            + "held elsewhere says none",
+            + "held elsewhere says none; and on a node that hasn't said its machines, "
+            + "whatever the boot ended",
             [SessionReturns.awaited(false, unsaidHere), SessionReturns.awaited(true, unsaidHere),
                 SessionReturns.awaited(undefined, unsaidHere),
-                SessionReturns.awaited(false, unsaidFar), SessionReturns.awaited(false, [])],
-            [true, false, false, false, false]);
+                SessionReturns.awaited(false, unsaidFar), SessionReturns.awaited(false, []),
+                SessionReturns.awaited(null, unsaidFar), SessionReturns.awaited(null, [])],
+            [true, false, false, false, false, true, true]);
 
         // What the node is asked where a session is begun again through
         // it, and how its answers and its holds are read (Sessions.qml's
