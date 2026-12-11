@@ -7074,13 +7074,16 @@ log, and is said again, newer than the worker's.
 A worker's copy of a record's file that holds nothing is never taken
 over one here that holds something, whatever it was built on, as its
 deletion never is: a file cut to nothing loses what a deleted one
-does. It is put beside, this machine's stands and is said newer, and
-the worker takes it back. On 10 December 2026 a room's 62 empty
-copies, cut to nothing there after it had said it held this machine's,
-were taken so once the room was given the quest to write, and each
-machine sharing the quest cut its own. What a worker hands over for a
-carry is taken as it differs, as before, and so is an empty file where
-this machine holds none or an empty one.
+does. It is put beside as a copy written apart is, so it is neither
+written nor told where a copy of that worker's already beside holds
+it; this machine's stands and is said newer, and the worker takes it
+back. On 10 December 2026 a room held 62 copies cut to nothing there
+after it had said it held this machine's: once it was given the quest
+to write 58 of them were taken, the four this machine had changed
+since going beside, and each machine sharing the quest cut its own.
+What a worker hands over for a carry is taken as it differs, as
+before, and an empty file where this machine holds none or an empty
+one settles as it did.
 Anything else is put beside this machine's copy and said, never merged
 in, though a copy already beside as it came, its places read as this
 machine names them, is neither written nor said again. Whichever way
@@ -7183,7 +7186,9 @@ told and the time the mark showed, for 16,384 workers and quests, and
 one more lets all go, so each is told of once more; a file outlasts
 its gift and its worker, and is taken away only by a link that heard
 the worker say such a change and finds it given the quest to write or
-given it no longer, or that hears it as the quest's writer. Where that
+given it no longer, or that hears it as the quest's writer, or by the
+link that kept it, at once, where its telling went to the log alone.
+Where that
 file can't be read or kept the log says so, with where it is, at each
 link's first such line, and nobody is told, for as long as that lasts;
 one that reads and holds no count is read as never told. A gift said
@@ -8258,6 +8263,12 @@ A change found while hearing the other end is said at the next look:
   there; one that can't be read is written over, readable by its owner.
   A file with no mode, as from an end older than `mode` or a merged journey,
   keeps its own. A change of mode alone waits for the file's next write.
+  Each file is written under a hidden name beside it, flushed to its
+  disk and then renamed into place. Before 11 December 2026 it was not
+  flushed: by its journal's reading a room was reset on 4 December
+  seconds after files were laid there, and held each under its name
+  with no bytes, which its node, started again, said as the room's own
+  change.
 
 A node started with `--pace-shares FILE` sends the bytes of the files
 it shares, a `Piece` or a `File` with a body, only as one allowance

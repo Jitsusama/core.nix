@@ -12984,15 +12984,15 @@ impl Exchange {
     /// that would be taken whole, holds nothing where this end's
     /// holds something. A file cut to nothing loses what a deleted
     /// one does, and a worker's deletion is never taken
-    /// ([`Self::may_write`]): on 10 December 2026 a room's 62 empty
-    /// copies, cut to nothing there after it had said it held this
-    /// end's, came home as its writing once it was given the quest
-    /// to write. It
-    /// goes beside, so this end's stands and is said newer, the
-    /// worker takes it back, and the quest's sessions are told of
-    /// the copy. One a worker hands over for a carry is its own to
-    /// write as it likes, and a file this end holds empty or not at
-    /// all loses nothing to an empty one.
+    /// ([`Self::may_write`]): on 10 December 2026, 58 of a room's 62
+    /// copies cut to nothing there after it had said it held this
+    /// end's came home as its writing once it was given the quest
+    /// to write. It goes beside, so this end's stands and is said
+    /// newer, the worker takes it back, and the quest's sessions are
+    /// told of the copy as of any put beside: not where one of that
+    /// worker's already beside holds it. One a worker hands over for
+    /// a carry is its own to write as it likes, and a file this end
+    /// holds empty or not at all loses nothing to an empty one.
     fn cut_to_nothing(
         &self,
         quest: &Quest,
