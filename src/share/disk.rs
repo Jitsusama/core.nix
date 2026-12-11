@@ -462,6 +462,10 @@ pub(super) fn is_name_byte(byte: u8) -> bool {
 /// Writes `bytes` to `path` by a hidden file, flushed to its disk and
 /// then renamed over it, so nobody reads half of it and a machine
 /// reset just after holds no file of that name with nothing in it.
+/// Where a step after the hidden file's making fails it is removed,
+/// tried once. The folder is not flushed, so after a reset the name
+/// may read as it stood before. For a record's file all of it runs
+/// under the quest's lock, the flush too.
 ///
 /// Answers what the file holds as the ledger sees it, taken from the staged
 /// file, whose size and time its rename keeps: seen after the rename, a
@@ -497,19 +501,22 @@ fn staged_write(path: &Path, bytes: &[u8], mode: Option<u32>) -> io::Result<Opti
         options.mode(mode);
     }
     let mut file = options.open(&staged)?;
-    if let Some(mode) = mode {
-        // The mask may have taken bits the mode gives; it never adds any.
-        file.set_permissions(fs::Permissions::from_mode(mode))?;
-    }
-    file.write_all(bytes)?;
+    // The mask may have taken bits the mode gives; it never adds any.
+    let moded = mode.map_or(Ok(()), |mode| {
+        file.set_permissions(fs::Permissions::from_mode(mode))
+    });
     // A name can outlast a reset that its bytes, never flushed, do not.
-    file.sync_all()?;
+    let laid = moded
+        .and_then(|()| file.write_all(bytes))
+        .and_then(|()| file.sync_all());
     drop(file);
     let written = seen(&staged);
-    fs::rename(&staged, path).inspect_err(|_| {
-        // Nothing reads a staged file, so one left behind is only clutter.
-        let _ = fs::remove_file(&staged);
-    })?;
+    laid.and_then(|()| fs::rename(&staged, path))
+        .inspect_err(|_| {
+            // Nothing reads a staged file, so one left behind is only
+            // clutter, whichever step left it.
+            let _ = fs::remove_file(&staged);
+        })?;
     written
 }
 
