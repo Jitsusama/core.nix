@@ -2027,11 +2027,13 @@ mod tests {
         // Proves a stub names its session's addresses as the session
         // said them, the one it signs with first and each once, and of
         // more than a presence is judged by only those its own node
-        // judges ([`crate::forage::judged_by`]), whether a home node
-        // tells it or a room tells its maker. Laid by spelling, as each
-        // was until 11 December, the node that held only the stub judged
-        // another 64 than the session's own node did, and reached the
-        // session by none of the names it had taken last.
+        // judges ([`crate::forage::judged_by`]), where a home node
+        // tells it; a room tells its maker those in the same order,
+        // and of more than a maker's row says the first and the newest.
+        // Laid by spelling, as each was until 11 December, the node
+        // that held only the stub judged another 64 than the session's
+        // own node did, and reached the session by none of the names
+        // it had taken last.
         let said = ["ZULU01", "ALFA01", "mike01", "ALFA01"];
         let many: Vec<String> = (0..70).rev().map(|n| format!("TERN{n:02}")).collect();
         let many: Vec<&str> = many.iter().map(String::as_str).collect();
@@ -2058,8 +2060,10 @@ mod tests {
         );
         assert_eq!(
             to_a_maker["k2"]["addresses"],
-            json!(judged),
-            "a room's stub lists other than the 64 its session is judged by here"
+            json!([
+                "TERN69", "TERN06", "TERN05", "TERN04", "TERN03", "TERN02", "TERN01", "TERN00"
+            ]),
+            "a room's stub lists other than the first and the newest seven its maker takes"
         );
     }
 
@@ -2131,8 +2135,47 @@ mod tests {
         );
         assert_eq!(
             to_a_maker[lane_of]["addresses"],
-            json!(judged),
-            "a room's stub: not the first, its own and the newest, each once"
+            json!([
+                "SIGN01", "KEST0002", "PAST62", "PAST63", "PAST64", "PAST65", "PAST66", "PAST67"
+            ]),
+            "a room's stub: not the first, its own and the newest six, each once"
+        );
+    }
+
+    #[test]
+    fn a_room_tells_its_maker_of_a_session_in_a_row_its_maker_takes() {
+        // Proves what a room tells its maker of a session on a room
+        // beside it is a row that maker keeps, however many addresses
+        // the session lists. A maker takes a row of eight at most
+        // ([`super::super::shown::told`]) and refused one of nine, so
+        // a session that had taken nine names showed at no maker: it
+        // was told as its node judges it, sixty-four at most.
+        let lane_of = "20261205-0a1b2c3dkest0002";
+        let mut said = vec!["SIGN01".to_owned(), "KEST0002".to_owned()];
+        said.extend((1..=7).map(|n| format!("PAST{n:02}")));
+        let said: Vec<&str> = said.iter().map(String::as_str).collect();
+        let presences = [lane(lane_of, "kestrel", &said)];
+        let links = BTreeSet::from(["kestrel".to_owned()]);
+        let door = super::super::shown::Door {
+            here: "osprey",
+            teller: "tern",
+            links: &links,
+        };
+
+        let (to_a_maker, _) = beside(&presences, "osprey", &BTreeSet::new());
+        let row = (lane_of, &to_a_maker[lane_of], true);
+        let refused = super::super::shown::told(row, door, |_| true).err();
+
+        assert_eq!(
+            refused, None,
+            "its maker refuses the row a room tells of a session of nine addresses"
+        );
+        assert_eq!(
+            to_a_maker[lane_of]["addresses"],
+            json!([
+                "SIGN01", "KEST0002", "PAST02", "PAST03", "PAST04", "PAST05", "PAST06", "PAST07"
+            ]),
+            "the row lists other than the first, its own and the newest six"
         );
     }
 
