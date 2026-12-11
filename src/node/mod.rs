@@ -12292,7 +12292,7 @@ impl<S: Store> Shared<S> {
                         notice.stretches.len(),
                         ended::finding::counted(&notice, &lanes)
                     );
-                    if let Err(error) = self.lost.told.sent(&notice, now) {
+                    if let Err(error) = self.lost.sent(&notice, &lanes, now) {
                         said!(
                             "what {} was told of its lost lanes can't be kept, so this node \
                              started again tells it of them once more: {error}",
@@ -32205,6 +32205,8 @@ mod tests {
     mod lost_asked;
     // And what the log says where that machine's node said nothing.
     mod lost_counted;
+    // And a lane told before a word of here came to shut it out.
+    mod lost_hid_after;
     // And what a session says of its hold, which proves nothing.
     mod said_held;
     // And a hold elsewhere two sessions claim, ended for no starter.

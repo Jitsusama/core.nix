@@ -125,8 +125,8 @@ pub(super) struct Noticed {
     /// Those of them whose id a session listed with its presence
     /// emptied went by at the last look ([`Self::shown_again`]).
     hid: HashSet<(String, String)>,
-    /// Those of them passed on as ended while such a session went
-    /// by their id ([`Self::told_hid`]).
+    /// Those of them a cell here was told of
+    /// ([`Self::told_hid`]).
     told: HashSet<(String, String)>,
 }
 
@@ -157,7 +157,7 @@ impl Noticed {
 
     /// Keeps which of the goings known are hid at this look: each
     /// whose id `hides` answers for ([`Self::shown_again`]), but
-    /// one passed on as ended while hid ([`Self::told_hid`]).
+    /// one told ([`Self::told_hid`]).
     pub(super) fn hid_by(&mut self, hides: &dyn Fn(&str) -> bool) {
         let Self {
             since, hid, told, ..
@@ -167,18 +167,28 @@ impl Noticed {
         *hid = since.keys().filter(hides).cloned().collect();
     }
 
-    /// The going of `id` from `machine` was passed on as ended while
-    /// hid: its machine's node said so, asked. Its clock is left as
-    /// it is from here, whenever what hides it goes: it is told, so
-    /// nothing waits to land for it, and a clock begun again would
-    /// outlast the day a telling is kept and tell it twice. A going
-    /// of that id known anew is no such going
-    /// ([`Self::since`]).
+    /// The going of `id` from `machine` was told to a cell here,
+    /// hid then or not. Its clock is left as it is from here,
+    /// whether what hides it stands, comes to stand or goes: it is
+    /// told, so nothing waits to land for it, and a clock begun
+    /// again would outlast the day a telling is kept and tell it
+    /// twice. Until 11 December 2026 only a going hid as this was
+    /// said of it was kept so, and it was said of one passed on as
+    /// ended alone: one told on another word, and hid later, began
+    /// its clock again.
+    /// A going of that id known anew is no such going
+    /// ([`Self::since`]), and one this keeps no going for is let
+    /// go at the next look ([`Self::hid_by`]).
     pub(super) fn told_hid(&mut self, machine: &str, id: &str) {
         let key = (machine.to_owned(), id.to_owned());
-        if self.hid.remove(&key) {
-            self.told.insert(key);
-        }
+        self.hid.remove(&key);
+        self.told.insert(key);
+    }
+
+    /// Whether a cell here was told of the going of `id` from
+    /// `machine` this keeps ([`Self::told_hid`]).
+    pub(super) fn told(&self, machine: &str, id: &str) -> bool {
+        self.told.contains(&(machine.to_owned(), id.to_owned()))
     }
 
     /// Each of `gone` with when this node first knew it gone: `now`
@@ -261,8 +271,7 @@ mod tests {
         noticed.since[&("tern".to_owned(), id.to_owned())].0
     }
 
-    /// Whether `noticed` keeps tern's going of `id` as passed on
-    /// while hid.
+    /// Whether `noticed` keeps tern's going of `id` as told.
     fn told(noticed: &Noticed, id: &str) -> bool {
         noticed.told.contains(&("tern".to_owned(), id.to_owned()))
     }
@@ -345,22 +354,27 @@ mod tests {
         );
     }
 
-    // Only a going hid is kept as told so: one passed on with no
-    // file going by its id has a telling kept for it as any lane
-    // has, and a file that comes to go by its id later hides it as
-    // any.
+    // Our councils on these cases (000276 and 000279, 10 December
+    // 2026): a case here held that a going marked with no file
+    // going by its id is kept as told by nothing, and that its
+    // clock begins again once a file that came to go by its id
+    // later went. A going told so, and passed on no more under the
+    // file, was then known anew and told a second time, a telling
+    // being kept a day. A going told is kept so whether or not a
+    // file hid it then.
     #[test]
-    fn a_going_passed_on_while_not_hid_is_kept_as_told_by_nothing() {
+    fn a_going_told_before_a_file_hid_it_keeps_its_clock_when_shown_again() {
         let mut noticed = Noticed::default();
         look(&mut noticed, vec![went("0p01")], false, after(0));
+        let first = clock(&noticed, "0p01");
         noticed.told_hid("tern", "0p01");
-        assert!(noticed.told.is_empty(), "{:?}", noticed.told);
+        assert!(told(&noticed, "0p01"), "told, it is kept so");
         look(&mut noticed, vec![went("0p01")], true, after(60));
         look(&mut noticed, vec![went("0p01")], false, after(120));
         assert_eq!(
             clock(&noticed, "0p01"),
-            after(120),
-            "a going hid after it was passed on kept its clock when shown"
+            first,
+            "a going told before a file hid it began a clock again"
         );
     }
 }

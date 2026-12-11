@@ -32,13 +32,23 @@
 //! look that finds it gone knows the lane's going anew
 //! ([`super::goings::Noticed::shown_again`]), so the lane drops
 //! out of those due for its settle, its ask is let go, and it is
-//! asked and told as any lane is. One told on `ended` under the
-//! presence keeps its clock ([`super::goings::Noticed::told_hid`]):
-//! known anew, it would outlast the day its telling is kept and
-//! be told twice. What a look knew a presence hid, and which of
-//! those it passed on, is this node's memory alone: a node
-//! started again while the presence stands knows anew, when it
-//! goes, a going told before it started.
+//! asked and told as any lane is. One a cell here was told of,
+//! under the presence or before it stood, keeps its clock
+//! ([`super::goings::Noticed::told_hid`]): known anew, it would
+//! outlast the day its telling is kept and be told twice. One
+//! told before it stood, on no word that it ended, is not hushed
+//! either, since a hush would outlast the presence with the
+//! clock and a cell yet to be told would be told nothing: it is
+//! left out of each look under the presence, asked nothing, and
+//! what is kept of its ask is let go. Once the presence goes it
+//! is asked once more where a cell is yet to be told, and told
+//! on that answer, so a session that came to run again while no
+//! word of it could land is hushed as any that runs. What a
+//! look knew a presence hid, and which of those a cell was told
+//! of, is this node's memory alone: a node
+//! started again while the presence stands, or before it came to
+//! stand, knows anew, when it goes, a going told before it
+//! started.
 //!
 //! What bounds the asking, each said in RETRIES.md too. A lane is
 //! asked of once while this node lives and the lane is due, never
@@ -110,6 +120,11 @@ enum Asked {
     Told(There),
     /// Answered, and no look has read it yet.
     In(Stands),
+    /// To be asked once more: a cell was told of it, a presence
+    /// then shut it out, and what was kept of its ask, no word
+    /// that it ended, was let go. It is told on nothing until
+    /// that ask is answered.
+    Anew,
 }
 
 /// What a node keeps of the lanes it asked of, by each lane's
@@ -130,6 +145,26 @@ impl Confirming {
     fn keep(&self, stretch: Stretch, asked: Asked) {
         let mut lanes = self.lanes.lock().unwrap_or_else(PoisonError::into_inner);
         lanes.insert(stretch, asked);
+    }
+
+    /// Leaves the lane `stretch`, which a cell was told of and a
+    /// presence now shuts out, to be asked once more after that
+    /// presence, and answers whether it is left so. It is not
+    /// where its ask is out, where what came back says it ended,
+    /// which is told under the presence, or where a look is yet
+    /// to say, or said, that its session may run.
+    fn left_anew(&self, stretch: &Stretch) -> bool {
+        let mut lanes = self.lanes.lock().unwrap_or_else(PoisonError::into_inner);
+        let left = match lanes.get(stretch) {
+            None | Some(Asked::Anew) => true,
+            Some(Asked::Told(there)) => !there.confirmed(),
+            Some(Asked::In(stands)) => read_as(stands).is_ok_and(|there| !there.confirmed()),
+            Some(Asked::Out | Asked::Hushed) => false,
+        };
+        if left {
+            lanes.insert(stretch.clone(), Asked::Anew);
+        }
+        left
     }
 
     /// Lets go of every lane that is not among `due`: one that came
@@ -270,7 +305,12 @@ impl<S: Store> Shared<S> {
     /// answered that it ended: one whose machine can't be asked is
     /// left out of this look, and one answered otherwise, or whose
     /// ask couldn't be put once out, for as long as the presence
-    /// that shuts it out stands.
+    /// that shuts it out stands. Such a lane is hushed, which the
+    /// log says, but one a cell was told of before the presence
+    /// stood ([`super::lost::Telling::told_a_cell`]): that one is
+    /// left out, asked nothing, and what is kept of its ask let
+    /// go, so that it is asked once more after the presence goes
+    /// where a cell is yet to be told, and told on that answer.
     pub(in crate::node) fn lanes_asked_there(
         &self,
         lanes: Vec<Lost>,
@@ -287,8 +327,31 @@ impl<S: Store> Shared<S> {
                 continue;
             };
             let stretch = lane.stretch();
+            // A cell was told of it before the presence that shuts
+            // it out stood. A hush would outlast the presence, since
+            // a going told keeps its clock and its ask with it, and
+            // the answer kept is from before words of the session
+            // were shut out: it is asked nothing and told nothing
+            // while the presence stands, and asked once more after.
+            if lane.shut_out
+                && self.lost.told_a_cell(&lane.machine, &session)
+                && asking.left_anew(&stretch)
+            {
+                continue;
+            }
             let there = match asking.of(&stretch) {
-                None if !untold(&lane) || !self.asks_reach(&lane.machine) => {
+                // It waits for the ask it is owed: no word from
+                // before the presence tells a cell of it, and none
+                // can be had of a name its machine would refuse the
+                // whole ask for.
+                Some(Asked::Anew)
+                    if untold(&lane)
+                        && !(self.asks_reach(&lane.machine)
+                            && Stands::named_within(std::slice::from_ref(&session))) =>
+                {
+                    continue;
+                }
+                None | Some(Asked::Anew) if !untold(&lane) || !self.asks_reach(&lane.machine) => {
                     if !lane.shut_out {
                         told.push(lane);
                     }
@@ -296,7 +359,7 @@ impl<S: Store> Shared<S> {
                 }
                 // Its machine would refuse the whole ask for it.
                 None if !Stands::named_within(std::slice::from_ref(&session)) => There::Unasked,
-                None => {
+                None | Some(Asked::Anew) => {
                     asking.keep(stretch.clone(), Asked::Out);
                     if lane.shut_out {
                         shut.insert(stretch.clone());
@@ -333,9 +396,6 @@ impl<S: Store> Shared<S> {
                 );
                 asking.keep(stretch, Asked::Hushed);
                 continue;
-            }
-            if lane.shut_out {
-                self.lost.told_shut_out(&lane.machine, &session);
             }
             asking.keep(stretch, Asked::Told(there.clone()));
             lane.there = Some(there);
