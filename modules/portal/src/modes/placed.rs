@@ -94,7 +94,10 @@ impl Modes {
             }
         });
         let offered = offered.collect();
-        self.offer(from, offered, back);
+        // A word he opened with `++in=` has it on every one written,
+        // so the menu lists the places alone, over where his begins.
+        let listed = if bare { from } else { from + IN.len() };
+        self.offer(listed, offered, back);
     }
 }
 
@@ -130,6 +133,14 @@ mod tests {
         pressed(&mut modes, &typed(&format!(":{said}")));
         pressed(&mut modes, &vec![key(KeyCode::Left, NONE); back]);
         modes
+    }
+
+    /// The words the menu over the line lists, how far into the line
+    /// they stand, and what he typed of the word they finish.
+    fn listed(modes: &Modes) -> (Vec<String>, usize, String) {
+        let menu = modes.suggested().expect("a menu over the line");
+        let words = menu.rows.into_iter().map(|row| row.word);
+        (words.collect(), menu.from, menu.sought)
     }
 
     fn tab(modes: &mut Modes) -> Vec<Does> {
@@ -188,6 +199,11 @@ mod tests {
         // after `++in=`, which is what has the line take it for one.
         assert_eq!(line(&modes), "Sprout //system/reef mend it");
         assert_eq!(noted(&modes), ["1 of 3"]);
+        // The menu lists each as it would be written, over where
+        // his word begins.
+        let written = ["//system/reef", "++in=~/src/reef", "++in=/srv/reef"];
+        let over = (written.map(str::to_owned).to_vec(), 7, "//re".to_owned());
+        assert_eq!(listed(&modes), over);
         let steps = [
             (key(KeyCode::Tab, NONE), "++in=~/src/reef", "2 of 3"),
             (key(KeyCode::Char('n'), CONTROL), "++in=/srv/reef", "3 of 3"),
@@ -220,6 +236,11 @@ mod tests {
         modes.places_found("re", true, found(&["//system/reef", "~/src/reef"]));
         assert_eq!(line(&modes), "Sprout ++in=~/src/reef");
         assert_eq!(noted(&modes), ["2 of 2"]);
+        // Every one written has the `++in=` he typed, so the menu
+        // lists the places alone, over where his own begins.
+        let places = ["//system/reef", "~/src/reef"];
+        let over = (places.map(str::to_owned).to_vec(), 12, "re".to_owned());
+        assert_eq!(listed(&modes), over);
         tab(&mut modes);
         assert_eq!(line(&modes), "Sprout ++in=//system/reef");
         // A key typed takes the one written as typed, and Tab after
