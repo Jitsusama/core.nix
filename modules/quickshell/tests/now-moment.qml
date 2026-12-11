@@ -3769,6 +3769,21 @@ ShellRoot {
         const stoodIs = said => one => one.id === `stood:STOOD1:${said}`;
         const stoodOne = now.looks.waiting.find(stoodIs("stood-1")) ?? null;
         const stoodTwo = now.looks.reading.find(stoodIs("stood-2")) ?? null;
+        // Its session wanting Joel by something else: the one only to read blocks none
+        // and its row's side says none, as one of the looks folder's that asks nothing;
+        // the one that asks blocks its session still, and its side says so, as before.
+        const stoodWanting = Sessions.wanting;
+        Sessions.wanting = [{ address: "STOOD1", title: "Session S",
+            presence: { session: "s-2", addresses: [] } }];
+        const blocksSaid = one => one === null ? null : [now.lookThing(one).blocks,
+            now.lookSide(one, Date.now(), now.forYouSaid(Date.now())).includes("blocks 1")];
+        const blocksOf = asks => now.lookThing({ session: "s-2", address: "STOOD1", asks,
+            since: 1 }).blocks;
+        root.same("a look that asks nothing blocks no session and its side says none, read "
+            + "from a presence or the looks folder, where one that asks blocks its session",
+            [blocksSaid(stoodTwo), blocksSaid(stoodOne), blocksOf(false), blocksOf(true)],
+            [[0, false], [1, true], 0, 1]);
+        Sessions.wanting = stoodWanting;
         const stoodFrom = Sessions.steered.length;
         const stoodSent = () => Sessions.steered.slice(stoodFrom).map(one => [one.address,
             one.fields?.act, one.fields?.look, one.fields?.value, one.fields?.raised]);

@@ -630,14 +630,15 @@ fn the_session_that_holds_a_start_is_found_among_the_node_s_sessions() {
 fn how_every_session_stands_is_read_from_the_node_s_sessions() {
     // The stand-in gives what it is asked for: each session's state,
     // its machine, when its record last changed, since when its
-    // machine hasn't been reached and whether its node brings it
-    // back, whole, and nothing else of it.
+    // machine hasn't been reached, whether its node brings it
+    // back, whole, and the address it went by, and nothing else of
+    // it.
     let since = 1_796_731_020_000_i64;
     let returning = json!({"state": "waits", "was": "h1",
         "why": "its start was refused for now, and it is asked again"});
     let sessions = json!([
         {"key": "session:id-GATE01", "state": "ended", "machine": "kestrel",
-            "at": "2026-12-08T11:48:00.000Z", "held": "h1",
+            "at": "2026-12-08T11:48:00.000Z", "held": "h1", "address": "GATE01",
             "returning": returning,
             "presence": {"cwd": "/home/joel/src/core.nix"}},
         {"key": "session:id-MIRROR", "state": "unreachable", "machine": "room-7",
@@ -648,7 +649,7 @@ fn how_every_session_stands_is_read_from_the_node_s_sessions() {
     let listed = node::states(&node).expect("the stand-in lists them");
     let ended = json!({"key": "session:id-GATE01", "kind": "session",
         "state": "ended", "machine": "kestrel", "at": "2026-12-08T11:48:00.000Z",
-        "returning": returning});
+        "address": "GATE01", "returning": returning});
     let unreached = json!({"key": "session:id-MIRROR", "kind": "session",
         "state": "unreachable", "machine": "room-7",
         "presence": {"unreachableSince": since}});
@@ -710,6 +711,32 @@ fn answering(answers: fn(&Value) -> Value) -> (Folder, Node, Receiver<Value>) {
         realm: None,
     };
     (folder, node, told)
+}
+
+#[test]
+fn the_sessions_that_ended_for_good_are_watched_and_a_node_without_the_kind_holds_none() {
+    let (_folder, node, asked) = answering(|asked| {
+        let end = json!({"key": "end:id-GATE01", "kind": "end", "session": "id-GATE01"});
+        json!({"id": asked["id"], "records": [end]})
+    });
+    let held = node::ends(&node, |_| {}).expect("the node holds its ends");
+    assert!(
+        held.get("end:id-GATE01").is_some(),
+        "its first answer isn't held"
+    );
+    let watch = json!({"id": 2, "ask": "watch", "kind": "end"});
+    assert_eq!(heard(&asked, "the watch"), watch, "asked otherwise");
+    // A node from before the kind refuses it, in these words of a
+    // room's node on 11 December 2026, and that is no word that
+    // nothing ended.
+    let (_folder, node, _asked) = answering(|asked| {
+        let refused = json!({"code": "unknown-kind", "message": "this node holds no \"end\""});
+        json!({"id": asked["id"], "error": refused})
+    });
+    assert!(
+        node::ends(&node, |_| {}).is_none(),
+        "a node that refused the kind was taken to hold no ends"
+    );
 }
 
 #[test]

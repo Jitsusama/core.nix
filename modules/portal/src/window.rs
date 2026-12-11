@@ -763,7 +763,9 @@ impl<Out: Write> Window<Out> {
                 return self.said(said);
             }
             // A join the window left says nothing it still hears.
-            Told::Cell(..) => {}
+            // Which sessions ended for good is a waiting line's to
+            // hear (coming.rs): a window open on a cell shows none.
+            Told::Cell(..) | Told::Node(Heard::Ends(_)) => {}
             Told::Reach(answered) => self.answered(answered)?,
             Told::Opened(went) => self.opened(went),
             Told::Woke(at) => self.woke(at),

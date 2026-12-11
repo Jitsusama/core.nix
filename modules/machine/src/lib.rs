@@ -3,7 +3,7 @@
 //! and what each
 //! of the kernel's files says, made into records ([`processor`],
 //! [`memory`], [`disk`], [`boot`], [`using`], [`tree`], [`heat`],
-//! [`supply`], [`sleep`], [`firmware`], [`light`], and what the backlight
+//! [`supply`], [`sleep`], [`pressure`], [`firmware`], [`light`], and what the backlight
 //! program steers the screen to, [`steered`], who has each camera open,
 //! [`camera`], and the keyboards connected, caps lock and a board's layer,
 //! [`keyboards`], what key-counts has tallied of each, [`counts`], and
@@ -13,15 +13,19 @@
 //! user units the shell may
 //! restart, [`units`], and the parts Heat's rows say, gathered from those
 //! records and the processor's own telemetry ([`parts`], [`telemetry`]),
-//! and Heat's, Power's and Machine's own rows made of them, ready for the
-//! launcher ([`heat_rows`], [`power_rows`], [`machine_rows`],
-//! [`processor_rows`], [`disk_rows`], and what held the processor back and kept it from
+//! and Heat's, Power's, Machine's and Firmware's own rows made of them,
+//! ready for the launcher ([`heat_rows`], [`power_rows`], [`machine_rows`],
+//! [`firmware_rows`], [`processor_rows`], [`disk_rows`], and what held the
+//! processor back and kept it from
 //! resting, [`telemetry_rows`], placed and graphed through [`rows`] and
 //! worded through [`words`]). Every file is read through
 //! a [`Root`], `/` in use and a fixture tree in the tests, so a record is
 //! a function of the files and the read before. What Firmware asks the
-//! machine to do is done through [`acts`], and what the shell asks of the
-//! disk guard through [`guard`]. How long each kind of a read took, for
+//! machine to do is done through [`acts`], what Screens asks of the
+//! screen's light through [`screen_acts`], and what the shell asks of the
+//! disk guard through [`guard`]. What the machine is kept to, its locks
+//! against sleep and its power profile, is read and told through
+//! [`kept`]. How long each kind of a read took, for
 //! health to say, is timed through [`spent`].
 //!
 //! A record names every figure its source has, as the source counts it,
