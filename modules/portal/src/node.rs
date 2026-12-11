@@ -171,13 +171,11 @@ pub fn cells(node: &Node, hear: impl Fn(Heard) + Send + 'static) -> Result<Held,
 /// Opens a watch of the sessions of the node's machine that it has
 /// seen end for good (its `end` kind, each keyed `end:` and its
 /// session's id) and waits for them whole, then follows it as the
-/// cells' is followed, handing `hear` each answer after. A node that
-/// hangs up is said nothing of: what ended for good stays so.
-///
-/// None where the node holds no such kind, as one from before 8
-/// December 2026 doesn't, or says nothing in time, which isn't that
-/// no session ended: nothing follows it then, and it isn't asked
-/// again.
+/// cells' is followed, handing `hear` each answer after and nothing
+/// where the node hangs up: what ended for good stays so. None where
+/// the node holds no such kind, as one from before 8 December 2026
+/// doesn't, or says nothing in time, which isn't that no session
+/// ended: nothing follows it then, and it isn't asked again.
 pub fn ends(node: &Node, hear: impl Fn(Heard) + Send + 'static) -> Option<Held> {
     let hears = move |answer: Option<Value>| {
         if let Some(answer) = answer {
@@ -187,9 +185,8 @@ pub fn ends(node: &Node, hear: impl Fn(Heard) + Send + 'static) -> Option<Held> 
     watched(node, "end", hears).ok()
 }
 
-/// Opens a watch of one `kind` and waits for its records whole, then
-/// follows it on a thread of its own, handing `hear` each answer
-/// after, and nothing once where the node hangs up.
+/// Opens a watch of one `kind`, waits for its records whole and follows
+/// it on its own thread: `hear` takes each answer, or none at a hang-up.
 fn watched(
     node: &Node,
     kind: &'static str,
@@ -632,15 +629,13 @@ pub fn holds(node: &Node) -> Option<Vec<Value>> {
 /// whether its machine's node brings it back after a boot
 /// (`returning`, which a node from before 11 December 2026 leaves
 /// out), what it says it is for (`presence.worksOn`), the address
-/// its cell went by (`address`) and nothing
-/// else of it but its key: what tells a buffer
-/// whose session ended from one whose machine isn't reached and
-/// from one that is to come, and what such a buffer was about,
-/// the node holding a session's record
-/// after it holds no cell for it, and what tells a line waiting on
-/// a cell which sessions answered to the name it waits on. None
-/// where the node isn't answering or won't list them so, which
-/// isn't that no session ended.
+/// its cell went by (`address`) and nothing else of it but its key:
+/// what tells a buffer whose session ended from one whose machine
+/// isn't reached and from one that is to come, what such a buffer
+/// was about, the node holding a session's record after it holds no
+/// cell for it, and which sessions answered to the name a line
+/// waits on. None where the node isn't answering or won't list them
+/// so, which isn't that no session ended.
 pub fn states(node: &Node) -> Option<Vec<Value>> {
     let fields = [
         "state",
