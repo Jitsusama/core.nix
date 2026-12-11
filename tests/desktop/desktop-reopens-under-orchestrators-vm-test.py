@@ -558,6 +558,21 @@ def settled_since(desktop: Desktop, since: str) -> None:
     )
 
 
+def said_since(desktop: Desktop, since: str) -> str:
+    """Give what the shell said of its sessions after `since` and the holds its node lists.
+
+    For a red's own words: on 2026-12-11 ten given back began none in four minutes on one
+    run of two at one commit, and its log held neither, so nothing said whether the shell
+    asked or its node stayed quiet.
+    """
+    shell = desktop.as_account(
+        "journalctl --user --unit=quickshell --no-pager --output=cat"
+        f" --after-cursor={shlex.quote(since)} | grep -F 'sessions: ' | tail -n 60; true"
+    )
+    holds = desktop.as_account("timeout 10 mycelium --realm harbour holds 2>&1 | tail -n 20; true")
+    return f"the shell said of its sessions:\n{shell}\nand its node lists the holds:\n{holds}"
+
+
 # How many sessions the rollback drill gives back, and how many columns their viewers fill on
 # each workspace (item 11's run sheet, attachments of QEST-20261109-5KBYD7).
 GIVEN = 10
@@ -774,7 +789,9 @@ def test_ten_given_back_by_their_host_come_back_as_plain_pis_where_their_viewers
         # Its stand-in titles each window a moment after niri lays it out.
         deadline = began + BACK
         while sorted(back := sitting(desktop, "11r")) != sessions:
-            assert time.monotonic() < deadline, f"not all ten back: {back}"
+            assert time.monotonic() < deadline, (
+                f"not all ten back: {back}; {said_since(desktop, since)}"
+            )
             time.sleep(0.2)
         took = time.monotonic() - began
         settled_since(desktop, since)

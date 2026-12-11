@@ -241,11 +241,13 @@
 # unit stopped after the clipboard's as the session's target stops, the
 # copies' directory gone once both have, and that unit left running
 # through a restart of the clipboard's, the copies where they were,
-# then by 366 that day to the 48073 counted, for a desktop booted twice:
+# then by 380 that day to the 48087 counted, for a desktop booted twice:
 # only a machine powered off and started again shows the kernel's id for
 # the boot moving, the node's kept holds, the agents daemon's kept places
 # and the shell's note of the boot it last started in meeting after one,
-# each session begun once, through the node, as it was.
+# each session begun once, through the node, as it was, 14 of them for
+# the reopen under orchestrators saying what the shell and its node said
+# where ten given back began none, which only that machine's journal holds.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -262,7 +264,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 48073;
+    vm-test-lines = 48087;
   };
   setOn = {
     duplicated-lines = "2026-12-10";
