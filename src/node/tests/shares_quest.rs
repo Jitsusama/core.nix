@@ -506,3 +506,73 @@ async fn a_handover_a_seat_lays_is_judged_before_any_ledger_is_kept() {
     room.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
 }
+
+// A quest's scratch folder is the seat's to lay as its handover is,
+// so one laid as a link leads the node to no handover elsewhere.
+#[tokio::test]
+async fn a_scratch_folder_a_seat_lays_as_a_link_leads_to_no_handover() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated_alone(dir.path(), &store).await;
+    let top = "QEST-20261210-TOP001";
+    made_here(dir.path(), top);
+
+    // A link with nothing behind it yet is refused as one that leads
+    // to a handover is: what lies there may be laid after.
+    let refused = Err(
+        "QEST-20261210-TOP001 isn't shared, since its scratch folder is a link, which a \
+         seat's ask doesn't follow; `mycelium share QEST-20261210-TOP001` asked by the \
+         node's account does",
+    );
+    let elsewhere = dir.path().join("elsewhere");
+    fs::create_dir_all(&elsewhere).expect("a folder elsewhere");
+    let scratch = places(dir.path()).join("scratch");
+    fs::create_dir_all(&scratch).expect("the room's scratch");
+    std::os::unix::fs::symlink(&elsewhere, scratch.join(top)).expect("its scratch laid as a link");
+    let bare = asks(&room, share_of(top)).await;
+    assert_eq!(said_of(&bare), refused, "a link that leads to no handover");
+    assert!(
+        !ledger_of(dir.path(), top).exists(),
+        "and no ledger is kept"
+    );
+
+    // Elsewhere holds a plain handover, as another quest's scratch may.
+    fs::create_dir_all(elsewhere.join("handover")).expect("a handover elsewhere");
+    fs::write(elsewhere.join("handover").join("note.md"), "a note\n").expect("a note in it");
+    let linked = asks(&room, share_of(top)).await;
+    assert_eq!(said_of(&linked), refused, "a link that leads to a handover");
+    assert!(
+        !ledger_of(dir.path(), top).exists(),
+        "and no ledger is kept"
+    );
+
+    // A scratch that can't be looked at is not taken for no link.
+    let shut = fs::Permissions::from_mode(0o000);
+    fs::set_permissions(&scratch, shut).expect("the room's scratch shut");
+    let unseen = asks(&room, share_of(top)).await;
+    let open = fs::Permissions::from_mode(0o755);
+    fs::set_permissions(&scratch, open).expect("the room's scratch opened again");
+    let why = said_of(&unseen).expect_err("a scratch folder that can't be looked at refuses");
+    let opening = "QEST-20261210-TOP001 isn't shared, since its scratch folder can't be \
+                   looked at: ";
+    assert!(why.starts_with(opening), "{why}");
+    assert!(
+        !ledger_of(dir.path(), top).exists(),
+        "and no ledger is kept"
+    );
+
+    // The control: the same handover in a scratch folder of its own.
+    fs::remove_file(scratch.join(top)).expect("the link taken away");
+    fs::create_dir_all(scratch.join(top)).expect("a scratch folder of its own");
+    fs::rename(
+        elsewhere.join("handover"),
+        scratch.join(top).join("handover"),
+    )
+    .expect("the handover moved in");
+    let shared = asks(&room, share_of(top)).await;
+    let said = said_of(&shared).expect("in a scratch folder of its own it is shared");
+    assert!(said.contains("with its scratch's handover"), "{said}");
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+}

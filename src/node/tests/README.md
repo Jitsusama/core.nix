@@ -332,6 +332,7 @@ areas sharing one would hide one from a reader:
   sharing as many as a link names are each refused, and one shared
   already, whole or as a quest above another, is left as it is.
   Refused too are one under a quest not shared here, one whose
+  scratch folder is a link or can't be looked at, one whose
   handover is a link or can't cross, one whose README is no plain
   file, and one whose record waits to move aside; a ledger or a
   record of the room's maker that can't be read is a fault the log

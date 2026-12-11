@@ -6,10 +6,11 @@
 //! room, so that machine never takes it up, can give it to no other
 //! room, and the seat that made it can be carried nowhere.
 //!
-//! The room is trusted as one: any hold here may ask it, of any
-//! quest whose record is a folder of this node's own quests. The
-//! ask carries the quest's id and nothing else, and the node reads
-//! the record itself. It shares the quest as its own account's
+//! The room is trusted as one: a process in any one hold here may
+//! ask it, of any quest whose record is a folder of this node's own
+//! quests. The ask carries the quest's id and nothing else, and the
+//! node reads the record itself. It shares the quest as its own
+//! account's
 //! `mycelium share` does, with its handover alone of its scratch,
 //! gives it to no machine, lifts no stop of a person's, shares no
 //! quest above it, changes nothing of one shared already and tries
@@ -75,13 +76,19 @@ pub(super) async fn answer<S: Store>(
 /// # Errors
 ///
 /// In one line, with nothing changed: where the process runs in no
-/// hold here ([`own::asker_hold`]); where this machine keeps none as
-/// having made it, so is no room, where the node's own account
-/// shares a quest; and wherever the share is refused. Where a file
+/// hold here or in more than one, or can't be told from one that
+/// took its number ([`own::asker_hold`]); where this machine keeps
+/// none as having made it, so is no room, where the node's own
+/// account shares a quest; and wherever the share is refused, a
+/// mark of a person's stop that can't be told and a ledger of a
+/// quest above that can't be looked at among those that refuse it
+/// with no line said. Where a file
 /// of the node's own can't be read or kept, the record of its maker
 /// among them, the log alone says why, with the quest once its id
 /// is judged one, as it may name this node's files, and the quest's
-/// ledger may stand kept by then.
+/// ledger may stand kept by then. Where the share ends before it
+/// answers, as one that panicked does, the answer says that and the
+/// node says no line of its own of it.
 async fn judged<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),

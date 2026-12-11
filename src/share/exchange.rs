@@ -2899,9 +2899,7 @@ impl Places {
             )));
         }
         if let Err(why) = self.seat_handover(id) {
-            return Ok(Err(format!(
-                "{id} isn't shared, since its handover can't be: {why}"
-            )));
+            return Ok(Err(format!("{id} isn't shared, since {why}")));
         }
         let (with, _) = self.offered(id, &[], Some(above))?;
         Ok(Ok(SeatShared::Now(with)))
@@ -2912,17 +2910,37 @@ impl Places {
     /// there, or it is a folder of the quest's scratch and no link
     /// to one, which may be named ([`Self::scratch_fits`]). A seat
     /// lays what it likes there: a link would lead this node to a
-    /// folder only it may list, so none is followed, and what is
-    /// read whole of a clone there, its `.git`'s `config` and
-    /// `HEAD`, is read only where `.git` is a folder and each is a
-    /// plain file or not there, since a pipe's read never ends.
+    /// folder only it may list, so neither the quest's scratch
+    /// folder nor its handover is followed where it is one. The
+    /// scratch folder is looked at first, by its own name: a link
+    /// there is refused whether or not a handover lies behind it
+    /// yet, and one that can't be looked at is not taken for no
+    /// link. What is read whole of a clone there, its `.git`'s
+    /// `config` and `HEAD`, is read only where `.git` is a folder
+    /// and each is a plain file or not there, since a pipe's read
+    /// never ends.
     fn seat_handover(&self, id: &str) -> Result<(), String> {
-        let handover = self.scratch.join(id).join(HANDOVER);
+        let scratch = self.scratch.join(id);
+        match fs::symlink_metadata(&scratch) {
+            Ok(held) if held.file_type().is_symlink() => {
+                return Err(format!(
+                    "its scratch folder is a link, which a seat's ask doesn't follow; \
+                     `mycelium share {id}` asked by the node's account does"
+                ));
+            }
+            Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                return Err(format!("its scratch folder can't be looked at: {error}"));
+            }
+            _ => {}
+        }
+        let handover = scratch.join(HANDOVER);
         let Ok(held) = fs::symlink_metadata(&handover) else {
             return Ok(());
         };
         if held.file_type().is_symlink() {
-            return Err("it is a link, which a seat's ask doesn't follow".to_owned());
+            return Err(
+                "its handover can't be: it is a link, which a seat's ask doesn't follow".to_owned(),
+            );
         }
         if !held.is_dir() {
             return Ok(());
@@ -2935,10 +2953,10 @@ impl Places {
         };
         if !(fits(&git, true) && fits(&git.join("config"), false) && fits(&git.join("HEAD"), false))
         {
-            return Err("its `.git` is no folder of plain files".to_owned());
+            return Err("its handover can't be: its `.git` is no folder of plain files".to_owned());
         }
         self.scratch_fits(id, HANDOVER)
-            .map_err(|error| error.to_string())
+            .map_err(|error| format!("its handover can't be: {error}"))
     }
 
     /// Whether `quest` may be shared from here, as [`Self::offer`] would
