@@ -107,6 +107,46 @@ pub enum Stood {
     Failed,
 }
 
+/// Where a carry's failure arose, as the program that failed it
+/// says beside its step: on the machine the carry was made from, or
+/// on the machine it went to. It is said in a word of its own
+/// ([`WHERE`]), written where the failure is raised and never read
+/// back out of what the step said, so whatever acts on it acts on
+/// no prose.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Arose {
+    /// On the machine the carry was made from.
+    Here,
+    /// On the machine it went to.
+    There,
+}
+
+/// The field that says where a carry's failure arose ([`Arose`]): on
+/// a carry's own failed line, and on the line a node keeps of the
+/// failure. A line that holds none says nothing of it.
+pub const WHERE: &str = "where";
+
+impl Arose {
+    /// The word as a line says it.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Here => "here",
+            Self::There => "there",
+        }
+    }
+
+    /// What `line` says of where its failure arose: none where it
+    /// says nothing of it, or says a word that is neither.
+    #[must_use]
+    pub fn said(line: &Value) -> Option<Self> {
+        [Self::Here, Self::There]
+            .into_iter()
+            .find(|one| line.get(WHERE).and_then(Value::as_str) == Some(one.name()))
+    }
+}
+
 /// One line a carry says: a step, how it stands, and one plain line.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Line {
@@ -120,6 +160,10 @@ pub struct Line {
     /// or failed: from the first line that said it was begun.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ms: Option<u64>,
+    /// Where the failure arose, on a failed line whose step can tell
+    /// ([`Arose`]); left out of every other line.
+    #[serde(rename = "where", skip_serializing_if = "Option::is_none")]
+    pub arose: Option<Arose>,
 }
 
 /// A session started again on the other machine.
@@ -1426,7 +1470,12 @@ fn shared_there<F: FnMut(&Value)>(
         let holding = held_there(hands, (quest, to), (done, sessions), &mut |waiting| {
             said.line(Step::Share, Stood::Doing, waiting);
         });
-        said.or_failed(Step::Share, holding)?;
+        // The one failure of a share that is the other machine's:
+        // it never came to hold what was shared with it.
+        if let Err(unheld) = holding {
+            said.line_arisen(Step::Share, Stood::Failed, unheld.why, unheld.arose);
+            return Err(Failed { step: Step::Share });
+        }
     }
     if let Err(why) = hands.gift_stands(quest, to) {
         // A gift that can't be said to stand is taken back as one
@@ -1484,12 +1533,18 @@ fn gift_said(hands: &mut impl Hands, quest: &str, to: &str) -> String {
 /// the quest is seen to cross as a wait for its starts sees it
 /// ([`Crossed::look`]), so a large quest's handover isn't given up
 /// on while its files still arrive there.
+///
+/// Where the wait ends with `to` having said of none that it holds
+/// it, the failure arose there ([`Arose::There`]): a machine that
+/// takes no handover is that machine's to mend. Where this
+/// machine's node stopped, or what `to` holds couldn't be told, it
+/// says nothing of where.
 fn held_there(
     hands: &mut impl Hands,
     (quest, to): (&str, &str),
     (done, sessions): (&[Done], &[Session]),
     waiting: &mut impl FnMut(String),
-) -> Result<(), String> {
+) -> Result<(), Unheld> {
     let each = || done.iter().map(|one| one.session.clone()).collect();
     let mut fewest: Option<usize> = None;
     let mut crossed = Crossed::default();
@@ -1533,17 +1588,22 @@ fn held_there(
                      {BACK_HERE}, by its id: {ids}"
                 )
             };
-            let why = match untold {
-                _ if hands.stopped() => format!(
-                    "this machine's node stopped before {to} said it holds the done file \
-                     of {names} as it stands here"
+            let (why, arose) = match untold {
+                _ if hands.stopped() => (
+                    format!(
+                        "this machine's node stopped before {to} said it holds the done \
+                         file of {names} as it stands here"
+                    ),
+                    None,
                 ),
-                Some(why) => {
-                    format!("whether {to} holds the done file of {names} can't be told ({why})")
-                }
-                None => {
-                    format!("{to} hasn't said it holds the done file of {names} as it stands here")
-                }
+                Some(why) => (
+                    format!("whether {to} holds the done file of {names} can't be told ({why})"),
+                    None,
+                ),
+                None => (
+                    format!("{to} hasn't said it holds the done file of {names} as it stands here"),
+                    Some(Arose::There),
+                ),
             };
             // A carry made again shares again, which is what lets a
             // machine asked to carry back take the files once more:
@@ -1553,14 +1613,24 @@ fn held_there(
             } else {
                 format!(", which goes on from what {to} holds by then")
             };
-            return Err(format!(
+            let why = format!(
                 "{why}, so no session was started there; each waits in the handover \
                  here{}{}. Carry again{again}{back}",
                 crossed.ended_said(quest, to),
                 gift_said(hands, quest, to)
-            ));
+            );
+            return Err(Unheld { why, arose });
         }
     }
+}
+
+/// Why [`held_there`]'s wait ended with a done file not held, and
+/// where that arose, where it can be told.
+struct Unheld {
+    /// What the share step says failed it.
+    why: String,
+    /// Where it arose.
+    arose: Option<Arose>,
 }
 
 /// The session among `sessions` whose own id is `id`.
@@ -1985,6 +2055,12 @@ impl<'a, F: FnMut(&Value)> Saying<'a, F> {
 
     /// Says how `step` stands, with how long it took once it finished.
     fn line(&mut self, step: Step, state: Stood, said: String) {
+        self.line_arisen(step, state, said, None);
+    }
+
+    /// As [`Self::line`], saying besides where a failure `arose`,
+    /// where the step that failed can tell.
+    fn line_arisen(&mut self, step: Step, state: Stood, said: String, arose: Option<Arose>) {
         let now = (self.clock)();
         let opened = self.open.iter().position(|(open, _)| *open == step);
         let ms = match (state, opened) {
@@ -2008,7 +2084,8 @@ impl<'a, F: FnMut(&Value)> Saying<'a, F> {
             step,
             state,
             said,
-            ms
+            ms,
+            arose
         }));
     }
 
