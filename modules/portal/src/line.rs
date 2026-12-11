@@ -1078,7 +1078,7 @@ mod tests {
     #[test]
     fn a_cell_s_name_on_a_command_line_is_cut_to_the_room_it_has() {
         let named = [
-            "World in a Sandbox as a Guest Kernel Filesystem".to_owned(),
+            "Kelp in an Estuary as a Tidal Garden Breakwater".to_owned(),
             "50 of 50".to_owned(),
         ];
         let says = Says {
@@ -1092,12 +1092,12 @@ mod tests {
             [
                 (
                     "",
-                    "World in a Sandbox as a Guest Kernel Filesystem \u{b7} 50 of 50"
+                    "Kelp in an Estuary as a Tidal Garden Breakwater \u{b7} 50 of 50"
                 ),
                 // Which of how many goes first, and then the name's
                 // end: the address alone says less than half a name.
-                ("", "World in a Sandbox as a Guest Kernel Filesystem"),
-                ("", "World in a Sandbox as\u{2026}"),
+                ("", "Kelp in an Estuary as a Tidal Garden Breakwater"),
+                ("", "Kelp in an Estuary as\u{2026}"),
                 // With no room for a word or two of it the line says
                 // what it would with no name.
                 ("", "W 7"),
@@ -1257,22 +1257,22 @@ mod tests {
         // What's before the caret is followed to it where it's
         // longer than the row, and what's after it is cut at the
         // row's end.
-        let long = "Sprout in //areas/scm/delta fix the thing";
+        let long = "Sprout in //areas/core/kelp fix the thing";
         assert_eq!(
             drawn(30, long, 27),
-            (":Sprout in //areas/scm/delta f".to_owned(), Some(28)),
+            (":Sprout in //areas/core/kelp f".to_owned(), Some(28)),
             "a caret with room before it"
         );
         assert_eq!(
             drawn(16, long, 27),
-            (":\u{2026}eas/scm/delta".to_owned(), Some(15)),
+            (":\u{2026}eas/core/kelp".to_owned(), Some(15)),
             "a caret past the row's width"
         );
     }
 
     #[test]
     fn a_command_longer_than_the_row_is_followed_to_its_end_under_the_caret() {
-        let long = "Sprout in //areas/scm/delta fix the thing";
+        let long = "Sprout in //areas/core/kelp fix the thing";
         let drawn = |columns: u16, mode: Mode| {
             let mut frame = Frame::new(columns, 1);
             let caret = typed(&mut frame, 0, mode, END, &theme());
