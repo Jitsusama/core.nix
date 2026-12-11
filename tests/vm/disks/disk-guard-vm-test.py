@@ -466,6 +466,7 @@ def test_once_filling_an_idle_target_goes_and_a_fresh_one_and_a_cache_stay(
     """
     filling(0.26)
     on_test_bands.gone("/home/joel/src/idle/target/debug/bulk")
+    on_test_bands.there(STATUS.replace("status", "survey"))  # Its survey, kept for the boot.
     on_test_bands.wait_for_band("/home", "healthy")
     on_test_bands.there("/home/joel/src/fresh/target/debug/bulk")
     on_test_bands.there("/home/joel/.cache/thing/blob")

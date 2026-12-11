@@ -730,6 +730,14 @@ def given_back(desktop: Desktop, sessions: list[str]) -> None:
         desktop.in_session("! mycelium --realm harbour sessions | grep -q '11r[0-9]-given'"),
         timeout=dt.timedelta(seconds=60),
     )
+    # Nor does the shell read one as running here, which it hears of its node a moment after
+    # the node's own list says it: it said the same of all ten again that day, pressed 0.5 s
+    # after the node listed none.
+    gone = shlex.quote(" ".join(sessions))
+    desktop.machine.wait_until_succeeds(
+        desktop.in_session(f"test \"$(qs ipc call sessions runsHere {gone})\" = '[]'"),
+        timeout=dt.timedelta(seconds=60),
+    )
     released = dt.datetime.now(dt.UTC).isoformat()
     kept(
         desktop,

@@ -7,10 +7,17 @@
 //! was gone with it.
 //!
 //! The window keeps the notes and runs the program that writes a
-//! record with them as its words (`src/bin/portal-record.rs`,
-//! `--notes`), three to a note. So `:messages` is a page on a
-//! screen the window's keys already move over, search and copy
-//! from, as a record is, and nothing here moves a cursor.
+//! record on them (`src/bin/portal-record.rs`, `--notes`). So
+//! `:messages` is a page on a screen the window's keys already
+//! move over, search and copy from, as a record is, and nothing
+//! here moves a cursor.
+//!
+//! The notes are handed to that program in a file only his
+//! account reads, three words to a note and each word ended by a
+//! NUL, and the program removes it once read. They were its words
+//! once, and a program's words are read by every account on the
+//! machine for as long as it runs: a note may name a cell or pass
+//! on a node's refusal.
 //!
 //! A row is the time, the cell and what was said, the first two
 //! muted so the eye runs down the third. What was said goes on
@@ -19,7 +26,10 @@
 //! cell's name or a node's refusal, which another wrote: each is
 //! held to what prints.
 
-use std::io::{self, Write};
+use std::fs::{self, OpenOptions};
+use std::io::{self, Read, Write};
+use std::os::unix::fs::OpenOptionsExt;
+use std::path::Path;
 
 use crossterm::cursor::MoveTo;
 use crossterm::queue;
@@ -87,6 +97,43 @@ impl Notes {
         };
         let notes = words.chunks(3).map(note).collect::<Option<_>>()?;
         Some(Self { notes })
+    }
+
+    /// Hands `words` over in a new file at `file` that his account
+    /// alone reads, each ended by a NUL, which no word holds. The
+    /// file is made only where nothing is, so a link laid at its
+    /// name is written through by nothing.
+    ///
+    /// # Errors
+    ///
+    /// The file can't be made, as where something is at its name,
+    /// or can't be written.
+    pub fn hand(words: impl Iterator<Item = String>, file: &Path) -> io::Result<()> {
+        let mut made = OpenOptions::new();
+        let mut made = made.write(true).create_new(true).mode(0o600).open(file)?;
+        for word in words {
+            made.write_all(word.replace('\0', " ").as_bytes())?;
+            made.write_all(b"\0")?;
+        }
+        Ok(())
+    }
+
+    /// The notes handed over in `file`, which is removed once it is
+    /// read, since nothing reads it twice: none where its words
+    /// aren't notes (`of`). A link or a pipe at its name is neither
+    /// followed nor waited on.
+    ///
+    /// # Errors
+    ///
+    /// The file can't be opened or read, or is no plain file.
+    pub fn handed(file: &Path) -> io::Result<Option<Self>> {
+        let mut words = String::new();
+        crate::wrote::opened(file)?.read_to_string(&mut words)?;
+        // One that can't be removed is in a folder of his own, and
+        // the window takes it away as it hands over the next.
+        let _ = fs::remove_file(file);
+        let words: Vec<String> = words.split_terminator('\0').map(str::to_owned).collect();
+        Ok(Self::of(&words))
     }
 
     /// Writes `out` the notes as a page for a terminal `wide`
@@ -360,6 +407,29 @@ mod tests {
         assert_eq!(Notes::of(&two), None);
         let timeless: Vec<String> = words(&["noon", "gate", "said"]);
         assert_eq!(Notes::of(&timeless), None);
+    }
+
+    #[test]
+    fn notes_handed_over_are_read_back_once_and_never_through_a_link() {
+        let state = crate::last::State::of("notes-file");
+        fs::create_dir_all(&state.0).expect("a folder is made");
+        let file = state.0.join("notes");
+        // A NUL would end a word early, and is handed over as a space.
+        let words = ["60", "the gate", "no\0command"].map(str::to_owned);
+        Notes::hand(words.into_iter(), &file).expect("they're handed over");
+        let read = Notes::handed(&file).expect("the file is read");
+        assert_eq!(read, Some(notes(&[(60, "the gate", "no command")])));
+        assert!(!file.exists(), "read, the file was left");
+        // A link laid at the name is neither written nor read through.
+        let his = state.0.join("his");
+        fs::write(&his, "his own").expect("a file is written");
+        std::os::unix::fs::symlink(&his, &file).expect("a link is laid");
+        let over = Notes::hand(["1".to_owned()].into_iter(), &file);
+        assert!(over.is_err(), "written through a link: {over:?}");
+        let through = Notes::handed(&file);
+        assert!(through.is_err(), "read through a link: {through:?}");
+        let kept = fs::read_to_string(&his).expect("his file is read");
+        assert_eq!(kept, "his own");
     }
 
     #[test]

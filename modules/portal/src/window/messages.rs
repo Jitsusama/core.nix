@@ -7,15 +7,18 @@
 //!
 //! Each note is kept as it is first drawn, where the journal is
 //! told of it, with when that was and the cell it was said over.
-//! They are held here and nowhere else: no file, and nothing asked
-//! of the node. A window closed takes them with it, as his editor
-//! does, and the journal still has each.
+//! They are held here, and nothing is asked of the node. A window
+//! closed takes them with it, as his editor does, and the journal
+//! still has each.
 //!
 //! `:messages` shows them as a page in the cell's place, as a
 //! record is shown (`recording`): the program that writes a record
-//! is run with the notes as its words, on a screen every key that
-//! moves over a cell's moves over, so he can scroll them, search
-//! them and copy from them. His editor lists them over its command
+//! is run on them, on a screen every key that moves over a cell's
+//! moves over, so he can scroll them, search them and copy from
+//! them. They are handed to it in a file his account alone reads,
+//! in his login's runtime folder, which the program removes once
+//! it has read it: as the program's words they were read by every
+//! account on the machine. His editor lists them over its command
 //! line until a key is pressed; here they are a page, left as a
 //! record is, since a list that a key takes away can't be searched.
 //! The page is the notes as they stood when it was asked for, as
@@ -24,16 +27,25 @@
 //! forgets them, as it does there.
 
 use std::collections::VecDeque;
-use std::io::Write;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::fs;
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use terminal_kit::layout::cut;
 
 use super::Window;
 use super::recording::Whose;
+use crate::folders;
+use crate::record::Notes;
+
+/// How many files of notes this program has handed over, so each
+/// is at a name no other is at, whichever window of it asks.
+static HANDED: AtomicU64 = AtomicU64::new(0);
 
 /// The most notes kept, the newest: more than a day of his has
-/// said, and few enough to be a program's words.
+/// said, and few enough that a page of them is written at once.
 const KEPT: usize = 500;
 
 /// The most squares of a note that are kept: as many as the longest
@@ -60,6 +72,17 @@ pub(super) struct Messages {
     /// The note the row said as the last frame was drawn, which a
     /// frame that says it still doesn't say again.
     last: Option<Vec<String>>,
+    /// The file the notes were last handed over in, until it is
+    /// known to be gone.
+    pub(super) handed: Option<PathBuf>,
+}
+
+impl Drop for Messages {
+    /// A page's program that ended before it read its file left it
+    /// there, and it isn't left past the window.
+    fn drop(&mut self) {
+        self.unhands();
+    }
 }
 
 impl Messages {
@@ -83,10 +106,45 @@ impl Messages {
             .push_back([when, cut(named, NAMED), cut(&said, SAID)]);
     }
 
-    /// The notes as a program's words, three to a note.
-    fn words(&self) -> impl Iterator<Item = String> + '_ {
+    /// The notes as the page's program reads them, three words to a
+    /// note.
+    pub(super) fn words(&self) -> impl Iterator<Item = String> + '_ {
         self.told.iter().flatten().cloned()
     }
+
+    /// Hands the notes over in a new file under `folder`, and says
+    /// which. The file handed over before is taken away first, if
+    /// its program left it.
+    fn hands(&mut self, folder: &Path) -> io::Result<&Path> {
+        self.unhands();
+        let count = HANDED.fetch_add(1, Ordering::Relaxed);
+        let named = format!("portal-notes-{}-{count}", std::process::id());
+        let file = folder.join(named);
+        // What an ended portal of this number left at the name is
+        // no file of this window's, and the new one is made only
+        // where nothing is.
+        let _ = fs::remove_file(&file);
+        Notes::hand(self.words(), &file)?;
+        Ok(self.handed.insert(file))
+    }
+
+    /// Takes away the file last handed over, where it is there
+    /// still.
+    fn unhands(&mut self) {
+        if let Some(file) = self.handed.take() {
+            let _ = fs::remove_file(file);
+        }
+    }
+}
+
+/// The folder the notes are handed over in: his login's runtime
+/// folder, which is his alone and gone at his logout, and where
+/// none is named the one for temporary files, which is his alone
+/// on a Mac. Anywhere else the file is still read by his account
+/// alone, though every account sees its name.
+fn folder() -> PathBuf {
+    let runtime = folders::named(std::env::var_os("XDG_RUNTIME_DIR"));
+    runtime.unwrap_or_else(std::env::temp_dir)
 }
 
 impl<Out: Write> Window<Out> {
@@ -105,6 +163,10 @@ impl<Out: Write> Window<Out> {
             &cell.name
         };
         self.recorded.told.drawn(named, news, SystemTime::now());
+        // A key typed into a cell takes a note only once it has
+        // stood a while from this frame, the first he could read it
+        // in (modes.rs).
+        self.modes.drawn(Instant::now());
     }
 
     /// Shows what the window told him as a page in the place of the
@@ -115,10 +177,19 @@ impl<Out: Write> Window<Out> {
             self.recorded.told.told.clear();
             return;
         }
-        let program = self.recorded.program.iter().cloned();
-        let notes = std::iter::once("--notes".to_owned()).chain(self.recorded.told.words());
-        let words: Vec<String> = program.chain(notes).collect();
-        if let Err(why) = self.covers(&words, SAYS, Whose::TheWindow, "", "messages") {
+        let handed = self.recorded.told.hands(&folder()).and_then(|file| {
+            let unnamed =
+                || io::Error::other("the folder for its notes has a name that is no text");
+            file.to_str().map(str::to_owned).ok_or_else(unnamed)
+        });
+        let shown = handed.and_then(|file| {
+            let program = self.recorded.program.iter().cloned();
+            let words: Vec<String> = program.chain(["--notes".to_owned(), file]).collect();
+            self.covers(&words, SAYS, Whose::TheWindow, "", "messages")
+        });
+        if let Err(why) = shown {
+            // No program reads the file now, so it isn't left.
+            self.recorded.told.unhands();
             self.modes
                 .stand(&["couldn't show the messages", &why.to_string()]);
         }
@@ -127,9 +198,11 @@ impl<Out: Write> Window<Out> {
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::fs::PermissionsExt;
     use std::time::Duration;
 
     use super::*;
+    use crate::last::State;
 
     fn note(parts: &[&str]) -> Vec<String> {
         parts.iter().map(|part| (*part).to_owned()).collect()
@@ -154,6 +227,44 @@ mod tests {
         let said = "no command foo \u{b7} :q closes";
         let words = ["60", "the gate", said, "90", "WALK02", said];
         assert_eq!(told.words().collect::<Vec<_>>(), words);
+    }
+
+    #[test]
+    fn the_notes_are_handed_over_in_a_file_his_account_alone_reads_and_none_is_left() {
+        let state = State::of("notes-handed");
+        fs::create_dir_all(&state.0).expect("a folder is made");
+        let mut told = Messages::default();
+        told.drawn("the gate", Some(&note(&["no command foo"])), at(60));
+        let first = told
+            .hands(&state.0)
+            .expect("they're handed over")
+            .to_owned();
+        let read = fs::metadata(&first)
+            .expect("the file is there")
+            .permissions();
+        assert_eq!(read.mode() & 0o777, 0o600, "who may read it");
+        let words = fs::read(&first).expect("it is read");
+        assert_eq!(words, b"60\0the gate\0no command foo\0");
+        // Handed over again they are at another name, and the file
+        // a program never read isn't left beside it.
+        let second = told
+            .hands(&state.0)
+            .expect("they're handed over")
+            .to_owned();
+        assert_ne!(first, second, "two pages were named one file");
+        assert!(!first.exists(), "the file before was left");
+        // Nor is the last left past the window.
+        drop(told);
+        assert!(!second.exists(), "a file was left past the window");
+    }
+
+    #[test]
+    fn notes_that_can_t_be_handed_over_name_no_file() {
+        let state = State::of("notes-unhanded");
+        let mut told = Messages::default();
+        let nowhere = told.hands(&state.0).map(Path::to_owned);
+        assert!(nowhere.is_err(), "handed over in no folder: {nowhere:?}");
+        assert_eq!(told.handed, None, "a file that was never made is kept");
     }
 
     #[test]

@@ -161,7 +161,8 @@ impl<Out: Write> Window<Out> {
                 }
             }
             Step::Pages(halves) => {
-                let page = finder::page(self.columns, self.rows.saturating_sub(UNDER));
+                let under = self.rows.saturating_sub(UNDER);
+                let page = finder::page(self.columns, under, self.finding.lists);
                 let rows = (i32::from(page) * halves / 2).abs().max(1) * halves.signum();
                 choice.by(rows, found);
             }
