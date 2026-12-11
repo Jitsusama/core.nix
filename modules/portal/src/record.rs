@@ -61,6 +61,11 @@ const CALL: usize = 200;
 /// What a page that starts later than the talk did says first.
 const MISSING: &str = "The talk before this is in a log that wasn't read here.";
 
+/// What a page says first while the talk before it is being read:
+/// a record another machine holds is read from its newest, so he
+/// reads where the session is before the rest has crossed.
+const COMING: &str = "The talk before this is still being read.";
+
 /// What a line of the page is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -124,6 +129,8 @@ pub struct Page {
     lines: Vec<Line>,
     /// Whether the talk began before the first entry given.
     later: bool,
+    /// Whether the talk before the first entry given is being read.
+    coming: bool,
 }
 
 impl Page {
@@ -179,6 +186,14 @@ impl Page {
         self.lines = self.branch();
     }
 
+    /// Says that the talk before the first entry given is being read
+    /// still: the page's first line says so, until a page made from
+    /// all of it takes this one's place.
+    pub fn starts_unread(&mut self) {
+        self.coming = true;
+        self.lines = self.branch();
+    }
+
     /// The lines of the branch the newest entry ends, from the first
     /// entry it leads back to: the record's first, or one that
     /// follows an entry never given.
@@ -194,10 +209,15 @@ impl Page {
             back.push((id, entry));
             at = entry.follows.as_deref();
         }
-        let missing = self.later.then(|| Line {
+        let said = if self.coming {
+            Some(COMING)
+        } else {
+            self.later.then_some(MISSING)
+        };
+        let missing = said.map(|said| Line {
             kind: Kind::Missing,
             at: String::new(),
-            text: MISSING.to_owned(),
+            text: said.to_owned(),
         });
         let back = back.iter().rev();
         let held = back.flat_map(|(id, entry)| entry.lines(id));

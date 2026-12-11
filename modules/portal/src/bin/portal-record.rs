@@ -19,8 +19,12 @@
 //! none here is asked of the node at the socket named, which says
 //! the entries of a session on any machine it can read them from
 //! (`portal::record::Far`). While the node hasn't said a word of it
-//! the terminal reads that the node is asked, and the page is then
-//! written as it comes, a piece at a time. Where the node gives
+//! the terminal reads that the node is asked. The record's newest
+//! entries are asked for first and are the page at once; the talk
+//! before them is read behind it, and the page is written again
+//! from all of it the once, when its first word is read. A node
+//! from before that says the whole record from its first entry,
+//! and the page is written as it comes. Where the node gives
 //! none, the terminal reads that the record can't be read and
 //! why, the node's words whole, and that stands until the
 //! terminal goes: a page that ended took its reason off his
@@ -269,10 +273,13 @@ impl Source {
         }
     }
 
-    /// How long to leave it before it's read for what it gained.
+    /// How long to leave it before it's read for what it gained:
+    /// no time at all while the node still owes the talk before
+    /// the entries read.
     fn every(&self) -> Duration {
         match self {
             Self::Here(_) => EVERY,
+            Self::Afar(far) if far.owed() => Duration::ZERO,
             Self::Afar(_) => ASKED_EVERY,
         }
     }
