@@ -32,10 +32,13 @@ use crate::{Refused, Slack, retry_after, search};
 /// a connection, so one id is enough.
 const CALL: u64 = 1;
 
+/// A field of one of Slack's methods, the tool's field it goes as, and
+/// whether it goes as a number.
+type Field = (&'static str, &'static str, bool);
+
 /// The gateway's tool for each of Slack's methods read this way, and
-/// which field of the method's goes as which of the tool's, with
-/// whether it is a number.
-const TOOLS: [(&str, &str, &[(&str, &str, bool)]); 3] = [
+/// which field of the method's goes as which of the tool's.
+const TOOLS: [(&str, &str, &[Field]); 3] = [
     (
         "conversations.history",
         "slack_read_channel",
