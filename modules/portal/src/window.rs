@@ -2199,7 +2199,7 @@ mod tests {
         opened.finds();
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.asked();
-        let page = usize::from(finder::page(60, 23));
+        let page = usize::from(finder::page(60, 23, finder::Lists::Changed));
         assert!(
             (6..19).contains(&page),
             "a page of {page} rows tells no distance from another here"
@@ -2697,22 +2697,23 @@ mod tests {
         let heard = Told::Reach(Answered::Lines(Some(sessions)));
         opened.window.hear(heard).expect("it hears");
         assert_eq!(opened.gathers(), 0, "an answer was asked for again");
-        // The newest is first, each ending in the cell that wants
-        // it, by its name where the node holds its cell; a want that
-        // points at nothing is no row.
+        // The newest is first, each a row of its title, and under
+        // the list the cell that wants it, by its name where the
+        // node holds its cell; a want that points at nothing is no
+        // row.
         let titled = opened.starting("Looks  ");
         assert!(titled.ends_with("  2 of 2"), "two looks: {titled}");
         let first = opened.rested_on();
         assert!(
-            first.contains(" The plan  ") && first.ends_with("  s9"),
-            "the newest isn't first, or isn't its session's: {first}"
+            first.contains(" The plan  ") && !first.contains("s9") && said(&opened, "s9"),
+            "the newest isn't first, or isn't said its session's under the list: {first}"
         );
         assert!(said(&opened, "first the mirror"), "its words aren't shown");
         opened.type_in("j");
         let second = opened.rested_on();
         assert!(
-            second.contains(" Mirror rebuilt  ") && second.ends_with("  The Mirror Builds"),
-            "the older isn't second, or isn't its cell's: {second}"
+            second.contains(" Mirror rebuilt  ") && said(&opened, "The Mirror Builds"),
+            "the older isn't second, or isn't said its cell's under the list: {second}"
         );
         // Return on a look where the portal runs on no desk opens
         // nothing and asks the node nothing: the line says the
@@ -2857,7 +2858,9 @@ mod tests {
         opened.window.hear(heard).expect("it hears");
         opened.asked();
         let first = opened.rested_on();
-        assert!(first.ends_with("  The Mirror Builds"), "{first}");
+        let rows = opened.rows();
+        let names = rows.iter().any(|row| row.trim() == "The Mirror Builds");
+        assert!(first.contains(" The plan  ") && names, "{first}: {rows:#?}");
         // Through ssh, or on no desk, the line says its path.
         let went = Instant::now() + Duration::from_secs(2);
         opened.returns(went);
