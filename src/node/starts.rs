@@ -2318,6 +2318,57 @@ mod tests {
         assert_eq!(next.asked.resumes, None, "so one more counts as new work");
     }
 
+    /// The node's own bringing back of `session`, as the node books
+    /// it: a resume that says its own line kept no starter of it.
+    fn returning(cell: &str, session: &str, at: i64) -> Kept {
+        Kept {
+            left_with_no_starter: Some(session.to_owned()),
+            ..resuming(cell, session, at)
+        }
+    }
+
+    // The book tells the node's own return from every other start by
+    // what its line says, so one that says more or less than that
+    // counts from its second in the hour, as any resume does.
+    #[test]
+    fn no_start_but_the_nodes_own_return_is_free_past_its_first_in_the_hour() {
+        let relayed = Kept {
+            relayed_from: Some("tern".to_owned()),
+            ..returning("OSPREY", "s-0", NOW + 1)
+        };
+        let arrival = Kept {
+            arrives: true,
+            ..returning("OSPREY", "s-0", NOW + 1)
+        };
+        let shapes = [
+            ("an asker's resume", resuming("OSPREY", "s-0", NOW + 1)),
+            ("one a link relayed", relayed),
+            ("one shaped as a carry's arrival", arrival),
+        ];
+        for (which, second) in shapes {
+            let (_dir, starts) = book();
+            started(&starts, returning("OSPREY", "s-0", NOW), "h-1");
+            let second = starts.admit(second).expect("it may start");
+            assert_eq!(
+                second.asked.resumes, None,
+                "{which} of a session brought back in the hour counts"
+            );
+        }
+    }
+
+    #[test]
+    fn the_nodes_own_returns_are_held_to_the_nodes_uncounted_an_hour() {
+        let (_dir, starts) = book();
+        for one in 0..RESUMED_AN_HOUR {
+            let at = NOW + i64::try_from(one).expect("few");
+            started(&starts, returning("OSPREY", &format!("s-{one}"), at), "h");
+        }
+        let next = starts
+            .admit(returning("OSPREY", "s-more", NOW + 200))
+            .expect("the cell has room for new work");
+        assert_eq!(next.asked.resumes, None, "so one more counts as new work");
+    }
+
     #[test]
     fn resumes_dated_up_to_an_hour_ahead_still_fill_the_nodes_uncounted() {
         let ahead = |by: i64| {
