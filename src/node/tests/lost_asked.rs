@@ -21,18 +21,18 @@ use super::*;
 
 /// The node's side of a link's `Carry` connection, as a test holds
 /// the link's: what the node hands it, and where it answers.
-type Link = (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf);
+pub(super) type Link = (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf);
 
 /// What the end of tern's link with skiff says as it opens its
 /// `Carry` connection, of a build that carries an ask how sessions
 /// stand.
-fn terns_end() -> Value {
+pub(super) fn terns_end() -> Value {
     json!({"Carry": {"machine": "tern", "reopens": true, "stands": true}})
 }
 
 /// A lane of tern's, held there as `held`, its presence last written
 /// eleven minutes ago, that tern's link said ended.
-fn gone_from_tern(store: &Memory, (id, address): (&str, &str), held: &str) {
+pub(super) fn gone_from_tern(store: &Memory, (id, address): (&str, &str), held: &str) {
     lane_on(store, (id, address), ("tern", held), 11);
     store.remove_presence(id, "tern").expect("let go");
 }
@@ -40,7 +40,11 @@ fn gone_from_tern(store: &Memory, (id, address): (&str, &str), held: &str) {
 /// Skiff over `store`, a node that first kept word of lost lanes two
 /// days ago, with the end of tern's link carried as `carry` says
 /// before its first look, and that look made.
-async fn skiff_linked(dir: &Path, store: &Memory, carry: &Value) -> (Shared<Memory>, Link) {
+pub(super) async fn skiff_linked(
+    dir: &Path,
+    store: &Memory,
+    carry: &Value,
+) -> (Shared<Memory>, Link) {
     let first = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(48);
     let kept = json!({"first": first.to_string()});
     fs::write(dir.join("lost-asked-work.jsonl"), format!("{kept}\n")).expect("kept");
@@ -88,7 +92,7 @@ pub(super) async fn told_once_each(skiff: &Shared<Memory>, store: &Memory, lanes
 }
 
 /// Whether the link whose `lines` these are is handed nothing more.
-async fn handed_nothing(lines: &mut Lines<BufReader<OwnedReadHalf>>) -> bool {
+pub(super) async fn handed_nothing(lines: &mut Lines<BufReader<OwnedReadHalf>>) -> bool {
     tokio::time::timeout(Duration::from_millis(50), lines.next_line())
         .await
         .is_err()
@@ -109,7 +113,7 @@ fn answer(asked: &Value, stands: &Value) -> Value {
 }
 
 /// Moves the node's clock on by `time`, and nothing else.
-async fn passes(time: Duration) {
+pub(super) async fn passes(time: Duration) {
     tokio::time::pause();
     tokio::time::advance(time).await;
     tokio::time::resume();
@@ -448,7 +452,7 @@ async fn a_lane_with_no_cell_here_to_tell_or_yet_to_settle_has_its_machine_asked
 /// Stands a presence of the lane `id` under skiff's own name that
 /// names skiff, as a store may hold one: while it stands the store
 /// takes no other machine's word of the id.
-fn names_skiff(store: &Memory, (id, address): (&str, &str)) {
+pub(super) fn names_skiff(store: &Memory, (id, address): (&str, &str)) {
     let word = json!({"session": id, "addresses": [address], "groups": [],
                       "state": "idle", "at": jiff::Timestamp::now().to_string()});
     store.start_elsewhere(id, "skiff", word);

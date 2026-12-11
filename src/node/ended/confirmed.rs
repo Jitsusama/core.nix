@@ -194,12 +194,33 @@ fn read_as(stands: &Stands) -> Result<There, String> {
     }
 }
 
+/// What the log says is told of `asked` lanes whose machine's node
+/// said nothing of them, `shut` of them shut out: each as before it
+/// was asked, but for those shut out, which are told to nobody.
+/// Where every lane is shut out it says so of all, rather than
+/// `each` and then all of them taken back, as it read until our
+/// council of 10 December 2026.
+fn told_of(asked: usize, shut: usize) -> String {
+    let each = "so each is told as before it was asked, saying so";
+    match shut {
+        0 => each.to_owned(),
+        shut if shut >= asked => "and a presence that names this machine shuts each of them \
+                                  out, so none is told to anybody"
+            .to_owned(),
+        shut => format!(
+            "{each}, but the {shut} of them a presence that names this machine shuts out, \
+             told to nobody"
+        ),
+    }
+}
+
 /// Asks `machine`'s node, through `asks`, how the sessions of
 /// `lanes` stand there, each a session's id and its lane's stretch,
 /// and keeps what it answers in `telling` for the next look. `shut`
 /// of them are shut out ([`Lost::shut_out`]): where that node says
 /// nothing they are told to nobody, and the log's line counts them
-/// apart from those told as before.
+/// apart from those told as before, or says that none is told
+/// where every lane asked is shut out.
 async fn ask(
     asks: Asks,
     telling: std::sync::Arc<super::lost::Telling>,
@@ -210,18 +231,11 @@ async fn ask(
     let sessions: BTreeSet<String> = lanes.iter().map(|(session, _)| session.clone()).collect();
     let answered = asks.stands(&machine, sessions.into_iter().collect()).await;
     if let Some(why) = telling.there.answered(&machine, &lanes, answered) {
-        let but = match shut {
-            0 => String::new(),
-            shut => format!(
-                ", but the {shut} of them a presence that names this machine shuts out, told \
-                 to nobody"
-            ),
-        };
         said!(
-            "{}'s node said nothing of how the sessions of {} lanes stand there, so each is \
-             told as before it was asked, saying so{but}: {}",
+            "{}'s node said nothing of how the sessions of {} lanes stand there, {}: {}",
             machine.escape_debug(),
             lanes.len(),
+            told_of(lanes.len(), shut),
             crate::forage::one_line(&why)
         );
     }
