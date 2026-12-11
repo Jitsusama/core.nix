@@ -43,7 +43,7 @@ use serde::Serialize;
 
 use super::ground;
 use super::refusal::one_line;
-use super::{Step, step_said};
+use super::{Arose, START_UNSENT, Step, step_said};
 use crate::balance::{Flag, HELD_FROM, Reading, WINDOW};
 use crate::declared::{Declared, Kind};
 use crate::facts::Machine;
@@ -277,17 +277,18 @@ pub struct Moved {
 }
 
 /// A carry this machine's node made that it kept as failed: where it
-/// went, the step it failed at and when the node last said so. One
-/// that failed at its `start` or its `answer` started no session
-/// where it went, or told of none seen running there, so for
-/// [`REASK`] after it nothing is carried to that machine: a room that
-/// takes no start is handed no next session each [`COOLDOWN`], one
-/// after another. A start the node proved began nothing there, which
-/// it keeps by a step of its own ([`super::START_UNSENT`]), is its
+/// went, the step it failed at, when the node last said so and where
+/// the node's line says the failure arose. One that failed at its
+/// `start` or its `answer` started no session where it went, or told
+/// of none seen running there, so for [`REASK`] after it nothing is
+/// carried to that machine: a room that takes no start is handed no
+/// next session each [`COOLDOWN`], one after another
+/// ([`Self::holds`]). A start the node proved began nothing there,
+/// which it keeps by a step of its own ([`START_UNSENT`]), is its
 /// start, as a cell is told it ([`step_said`]): a room that refuses
 /// an arrival in so many words is held as one that lost it is. Its
-/// push, its share and its close say nothing of the machine, nor
-/// does a carry refused before it was kept, which keeps no failure.
+/// push and its close say nothing of the machine, nor does a carry
+/// refused before it was kept, which keeps no failure.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Failed {
     /// The machine it went to.
@@ -297,6 +298,47 @@ pub struct Failed {
     /// When the node said it failed, or where its line says no time
     /// that reads, when the carry was ordered.
     pub at: Timestamp,
+    /// Where the failure arose, as the node's line of it says in a
+    /// word of its own ([`Arose`]); none where the line says none,
+    /// as every line a build before the word kept.
+    pub arose: Option<Arose>,
+}
+
+impl Failed {
+    /// Whether the failure holds the machine the carry went to. A
+    /// `start` or an `answer` does, whatever is said of where. Two
+    /// steps tell nothing by their name alone, and go by the word
+    /// the failure's writer kept beside them:
+    ///
+    /// - a `share` fails on this machine (its mark, its gift, its
+    ///   node stopped) or because the other never came to hold the
+    ///   handover, and holds only where its line says it arose
+    ///   there: until that word a room that takes no handover was
+    ///   handed the next session each [`COOLDOWN`];
+    /// - a start that began nowhere ([`START_UNSENT`]) is kept so
+    ///   whether the room refused it or this node did before it
+    ///   asked any machine (the person's stop of agents' starts, the
+    ///   limits pacing them, placement here answering nowhere), and
+    ///   holds unless its line says it arose here: until that word
+    ///   the person's own stop held the room, and was said as a
+    ///   carry that failed there.
+    ///
+    /// A line that says nothing of where, or a word that is neither,
+    /// reads as before the word: a `share` holds nothing and such a
+    /// start holds.
+    fn holds(&self) -> bool {
+        let step = self.step.as_str();
+        if step == Step::Share.name() {
+            return self.arose == Some(Arose::There);
+        }
+        if step == START_UNSENT && self.arose == Some(Arose::Here) {
+            return false;
+        }
+        let said = step_said(step);
+        [Step::Start, Step::Answer]
+            .iter()
+            .any(|one| one.name() == said)
+    }
 }
 
 /// For each session, by id, the machines a carry its node makes to ease
@@ -567,17 +609,12 @@ impl History {
     }
 
     /// Those of `peers` no carry of this node's failed at within
-    /// [`REASK`] before `now`, at its `start` or its `answer` as a
-    /// cell is told the step ([`step_said`]), and why each other is
-    /// left out, by the latest such failure there. One dated ahead
-    /// of `now` holds until its own time and [`REASK`].
+    /// [`REASK`] before `now` by a failure that holds its machine
+    /// ([`Failed::holds`]), and why each other is left out, by the
+    /// latest such failure there, its step said as a cell is told it
+    /// ([`step_said`]). One dated ahead of `now` holds until its own
+    /// time and [`REASK`].
     fn not_failed_lately(&self, peers: &[Machine], now: Timestamp) -> (Vec<Machine>, Vec<String>) {
-        let dark = |step: &str| {
-            let said = step_said(step);
-            [Step::Start, Step::Answer]
-                .iter()
-                .any(|one| one.name() == said)
-        };
         let mut left_out = Vec::new();
         let taking = peers
             .iter()
@@ -585,7 +622,7 @@ impl History {
                 let latest = self
                     .failed
                     .iter()
-                    .filter(|one| one.to == machine.name && dark(&one.step))
+                    .filter(|one| one.to == machine.name && one.holds())
                     .filter(|one| now.duration_since(one.at) < REASK)
                     .max_by_key(|one| one.at);
                 left_out.extend(latest.map(|one| {
