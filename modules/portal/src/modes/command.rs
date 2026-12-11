@@ -70,6 +70,9 @@ enum Runs {
     /// Shows what the row under the bar has told him, the oldest
     /// first, as `:messages` shows what his editor has.
     Messages,
+    /// Starts the portal installed now in this window's place, on
+    /// the cell shown, as `:restart` starts his editor again.
+    Restarts,
 }
 
 /// A command the line knows.
@@ -118,7 +121,7 @@ const fn known(whole: &'static str, short: &'static str, says: &'static str, run
 /// The commands the command line knows, in the order its menu lists
 /// them. Two that do one thing are Vim's two names for it, and the
 /// menu lists the first alone.
-const COMMANDS: [Known; 21] = [
+const COMMANDS: [Known; 22] = [
     known("quit", "q", "closes", Runs::Closes),
     known("nohlsearch", "noh", "unlights", Runs::Unlights),
     known("ls", "ls", "lists", Runs::Lists),
@@ -136,6 +139,7 @@ const COMMANDS: [Known; 21] = [
     known("files", "files", "lists", Runs::Lists),
     known("help", "h", "lists keys", Runs::Helps),
     known("messages", "mes", "shows past notes", Runs::Messages),
+    known("restart", "rest", "starts it again", Runs::Restarts),
     known("Sprout", "Sp", "sprouts", Runs::Sprouts),
     known("sprout", "sprout", "sprouts", Runs::Sprouts),
     known("Record", "Rec", "shows history", Runs::Records),
@@ -614,6 +618,8 @@ impl Modes {
                 vec![Does::Record(None)]
             }
             Some(Runs::Unlights) => vec![Does::Seek(Seek::Unlights)],
+            // Over a list too, which goes with the window.
+            Some(Runs::Restarts) => vec![Does::Restart],
             // Over a list too, which the one named takes the place
             // of, as the keys' own does.
             Some(Runs::Lists) => self.floated(Does::Buffers),
@@ -714,6 +720,9 @@ mod tests {
             }
         };
         both("q", "quit", &[Does::Leave]);
+        // Vim's `:res` is `:resize`, which the portal has none of.
+        both("rest", "restart", &[Does::Restart]);
+        assert_eq!(ran(&mut normal(), "res"), [], "what :res does");
         both("noh", "nohlsearch", &[Does::Seek(Seek::Unlights)]);
         both("bn", "bnext", &[Does::Along { back: false }]);
         both("bp", "bprevious", &[Does::Along { back: true }]);

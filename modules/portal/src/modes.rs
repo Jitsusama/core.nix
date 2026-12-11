@@ -409,6 +409,10 @@ pub enum Does {
     Again(Option<u32>),
     /// The window closes; the cell runs on.
     Leave,
+    /// The window closes and the portal installed now is started in
+    /// its place on the cell shown, as `:restart` starts his editor
+    /// again; the cell runs on.
+    Restart,
     /// The finder's choice moves, over what's now typed.
     Choose(Step),
     /// What the finder's choice rests on is opened: a cell, or a list
