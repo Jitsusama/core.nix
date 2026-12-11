@@ -35,6 +35,13 @@ let
         repository's changes as `changes/HOST/OWNER/NAME`, and naming one
         opens it and everything beneath it. A sense grants no reading, so
         the list names only what every cell so fenced could read itself.
+        That is how a cell of this machine is judged. A cell of a
+        machine this one made is judged by that machine's own lists
+        before it asks here, and from the lock at mycelium's 71f90dc9
+        this node then tells it a unit that any of the three lists
+        names, unless its machine says the cell runs strictly fenced,
+        or says nothing of its fence: then it is told only what the
+        table opens to a strictly fenced cell.
         A unit that neither this list nor the others under `senses` name
         is shut, and so is every unit while none is named. The node reads
         them as it starts, and no switch restarts a Linux node, so a

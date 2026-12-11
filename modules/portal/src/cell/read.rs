@@ -39,10 +39,22 @@
 //! rows would match a row off. And a row of his own that has changed
 //! since, a count ticking or a spinner, is found nowhere: he's left
 //! where the count put him.
+//!
+//! A screen the cell draws over has one row that changes and is his
+//! all the same: the line a session is still writing, which reads on
+//! from what it read and is drawn a row up as the next begins under
+//! it. A real pi left him on his row there while its lines went up
+//! past him, where they took him with them once they were whole. So
+//! where no rows read as his did, his own and the one under it are
+//! his if they open with what they read, under a row that reads as
+//! the one over him did (`written_on`). A row of too few letters to
+//! be told by isn't looked for so: any row opens with them. Nor is
+//! one on the cell's own screen, where a talk half drawn again has
+//! rows that open as his did above the ones that are his.
 
 use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::{Column, Line, Point};
-use alacritty_terminal::term::Term;
+use alacritty_terminal::term::{Term, TermMode};
 
 /// What three rows read as a key of his left him: the one over the
 /// cursor's, the cursor's own and the one under it.
@@ -78,15 +90,41 @@ pub(super) fn taken<T>(screen: &Term<T>) -> Option<Read> {
     (!his.is_empty() && !alike).then_some(Read(rows))
 }
 
-/// The line nearest `from` whose row and the two round it read as
-/// they did: `from` itself before any other, the one under it
-/// before one as far over it, and none far from it.
-pub(super) fn found<T>(screen: &Term<T>, read: &Read, from: i32) -> Option<i32> {
+/// The line nearest `from` that `his` says is his: `from` itself
+/// before any other, the one under it before one as far over it,
+/// and none far from it.
+fn nearest<T>(screen: &Term<T>, from: i32, his: impl Fn(i32) -> bool) -> Option<i32> {
     let (top, bottom) = (screen.topmost_line().0, screen.bottommost_line().0);
     (0..=NEAR)
         .flat_map(|by| [from + by, from - by])
         .filter(|row| (top..=bottom).contains(row))
-        .find(|row| reads(screen, *row) == read.0[1] && round(screen, *row) == read.0)
+        .find(|row| his(*row))
+}
+
+/// The line nearest `from` whose row and the two round it read as
+/// they did, or where none do on a screen the cell draws over,
+/// the nearest whose rows read on from what they did.
+pub(super) fn found<T>(screen: &Term<T>, read: &Read, from: i32) -> Option<i32> {
+    let his = |row| reads(screen, row) == read.0[1] && round(screen, row) == read.0;
+    let drawn_over = screen.mode().contains(TermMode::ALT_SCREEN);
+    nearest(screen, from, his)
+        .or_else(|| drawn_over.then(|| written_on(screen, read, from)).flatten())
+}
+
+/// The line nearest `from` whose rows read on from what his did:
+/// the row over it as it read, and its own and the one under it
+/// opening with what they read. None where his row had too few
+/// letters to be told by.
+fn written_on<T>(screen: &Term<T>, read: &Read, from: i32) -> Option<i32> {
+    let [over, his, under] = &read.0;
+    let letters = his.chars().filter(|letter| !letter.is_whitespace());
+    let goes_on = |row| {
+        let [above, on, below] = round(screen, row);
+        above == *over && on.starts_with(his.as_str()) && below.starts_with(under.as_str())
+    };
+    (letters.count() >= FEW)
+        .then(|| nearest(screen, from, goes_on))
+        .flatten()
 }
 
 /// The letters his line opens with, by which he's found again in
@@ -210,8 +248,60 @@ mod tests {
     use alacritty_terminal::index::Line;
     use alacritty_terminal::term::test::TermSize;
 
-    use super::{opening, opens, opens_from};
+    use super::{opening, opens, opens_from, taken};
     use crate::written::{goes_on, screen};
+
+    /// The line a row written on is found on, on a screen the cell
+    /// draws over: the cursor put on `line` of `said` as its rows
+    /// are kept, then looked for from the same line of `now`.
+    fn written_on(said: &str, line: i32, now: &str) -> Option<i32> {
+        let mut was = screen(said);
+        was.vi_mode_cursor.point.line = Line(line);
+        let read = taken(&was).expect("rows he can be found by");
+        super::found(&screen(&format!("\x1b[?1049h{now}")), &read, line)
+    }
+
+    #[test]
+    fn a_row_written_on_is_his_under_the_row_that_was_over_it() {
+        let said = "a line whole\r\nthe one he rea";
+        // Written on where it is, and with another begun under it.
+        let on = "a line whole\r\nthe one he reads";
+        assert_eq!(written_on(said, 1, on), Some(1));
+        let on = "a line whole\r\nthe one he reads\r\nand the ne";
+        assert_eq!(written_on(said, 1, on), Some(1));
+        // Drawn a row down, it's found there.
+        let on = "new\r\na line whole\r\nthe one he reads";
+        assert_eq!(written_on(said, 1, on), Some(2));
+        // Under another row it's another line that opens as his did,
+        // and one that opens otherwise is none of his.
+        let on = "a line apart\r\nthe one he reads";
+        assert_eq!(written_on(said, 1, on), None);
+        let on = "a line whole\r\nthe one she reads";
+        assert_eq!(written_on(said, 1, on), None);
+        // The row under his is written on as his is, and not anew.
+        let said = "a line whole\r\nthe one he reads\r\nand the ne";
+        let on = "a line whole\r\nthe one he reads\r\nand the next";
+        assert_eq!(written_on(said, 1, on), Some(1));
+        let on = "a line whole\r\nthe one he reads\r\nor another";
+        assert_eq!(written_on(said, 1, on), None);
+    }
+
+    #[test]
+    fn a_row_of_few_letters_is_never_found_by_what_it_opens_with() {
+        let said = "a line whole\r\nthe one";
+        let on = "a line whole\r\nthe one he reads";
+        assert_eq!(written_on(said, 1, on), None);
+    }
+
+    #[test]
+    fn a_row_written_on_is_looked_for_on_no_screen_but_one_drawn_over() {
+        let mut was = screen("a line whole\r\nthe one he rea");
+        was.vi_mode_cursor.point.line = Line(1);
+        let read = taken(&was).expect("rows he can be found by");
+        let on = "a line whole\r\nthe one he reads";
+        assert_eq!(super::found(&screen(on), &read, 1), None);
+        assert_eq!(super::found(&was, &read, 1), Some(1));
+    }
 
     /// The line the cursor is found on again once it's put on
     /// `line`, the screen made `columns` wide and the cursor taken

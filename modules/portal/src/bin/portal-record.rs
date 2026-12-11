@@ -17,9 +17,12 @@
 //! A session whose log is on this machine is read from it. One with
 //! none here is asked of the node at the socket named, which says
 //! the entries of a session on any machine it can read them from
-//! (`portal::record::Far`). Where the node gives none, what it said
-//! is written as it said it, on a line by itself, and the program
-//! ends as not found: the window says that line as its why.
+//! (`portal::record::Far`). While the node hasn't said a word of it
+//! the terminal reads that the node is asked, and the page is then
+//! written as it comes, a piece at a time. Where the node gives
+//! none, what it said is written as it said it, on a line by
+//! itself, and the program ends as not found: the window says that
+//! line as its why.
 //!
 //! A screen keeps only so many rows once they've scrolled off it.
 //! Told how many its own keeps, it writes a record longer than
@@ -56,6 +59,11 @@ const ASKED_EVERY: Duration = Duration::from_secs(2);
 /// rows of a narrow window that its line reads the why from.
 const REFUSED: usize = 240;
 
+/// What the terminal reads while the node is asked for a record and
+/// has said none of it: a session on another machine may be half a
+/// minute in answering, and an empty screen says nothing of why.
+const ASKING: &str = "asking the node for this session's record";
+
 /// The options it takes, for the refusal of one it doesn't.
 const OPTIONS: [&str; 2] = ["--socket", "--keeps"];
 
@@ -89,6 +97,56 @@ fn help() -> Help {
     )
 }
 
+/// The terminal the page is written to.
+struct Screen<'context> {
+    shown: Shown,
+    inks: Inks,
+    out: io::StdoutLock<'static>,
+    context: &'context Context,
+    /// Set once the terminal's size has changed.
+    resized: Arc<AtomicBool>,
+    /// Whether it took no more, which is the window letting it go.
+    gone: bool,
+}
+
+impl Screen<'_> {
+    fn wide(&self) -> Option<usize> {
+        Room::of_stdout(&self.context.environment).cells()
+    }
+
+    /// Takes the terminal's width where its size changed, and says
+    /// whether it did. One that changed its width is written the
+    /// page again, its lines broken for the width it has now and
+    /// each row's ground as wide. One that changed its height alone
+    /// is left as it stands: nothing written was broken or painted
+    /// for a height, and a page written again takes whoever was
+    /// reading it from his lines until it is whole. With nothing to
+    /// hear that by, the page stays as it was first written. Into a
+    /// pipe nothing says a width, and a line stays whole.
+    fn turned(&mut self) -> bool {
+        let turned = self.resized.swap(false, Ordering::Relaxed);
+        if turned {
+            self.shown.to(self.wide());
+        }
+        turned
+    }
+
+    /// Writes what `page` gained, at the width the terminal has now.
+    fn write(&mut self, page: &Page) -> io::Result<()> {
+        self.turned();
+        let written = self.shown.write(page, &self.inks, &mut self.out);
+        self.gone |= written.is_err();
+        written
+    }
+
+    /// Says that the node is asked, until the page takes its place.
+    fn asking(&mut self) -> io::Result<()> {
+        let written = self.shown.waits(ASKING, &self.inks, &mut self.out);
+        self.gone |= written.is_err();
+        written
+    }
+}
+
 /// Where a session's record is read from.
 enum Source {
     /// Its log on this machine.
@@ -99,26 +157,40 @@ enum Source {
 
 impl Source {
     /// The record of `session`: from its log under `folder`, else
-    /// from the node at `socket`, where one is named.
+    /// from the node at `socket`, where one is named, written to
+    /// `screen` as the node says it. None where the terminal took
+    /// no more before the node had said it all.
     ///
     /// A node that gives none has said why, or why it couldn't be
     /// asked is said for it, in one sentence written here as it is,
     /// with nothing of the kit's around it: the window shows the
     /// record's last line as the reason it has none, and a refusal
     /// is shown in the words the node refused in.
-    fn of(folder: &Path, session: &str, socket: Option<&Path>) -> Result<Self, Failure> {
+    fn of(
+        folder: &Path,
+        session: &str,
+        socket: Option<&Path>,
+        screen: &mut Screen,
+    ) -> Result<Option<Self>, Failure> {
         let unread = match (Log::of(folder, session), socket) {
-            (Ok(log), _) => return Ok(Self::Here(log)),
+            (Ok(log), _) => return Ok(Some(Self::Here(log))),
             (Err(why), Some(socket)) if why.kind() == io::ErrorKind::NotFound => {
-                let far = Far::of(socket, session).map_err(|why| {
-                    // The node may be passing on another machine's
-                    // words: they are written as a line of a page
-                    // is, printable and of one line.
-                    let why = cut(&why.to_string(), REFUSED);
-                    eprintln!("{why}");
-                    Failure::new(Exit::NotFound, why).said_already()
-                });
-                return far.map(Self::Afar);
+                let asking = screen.asking();
+                let far = asking
+                    .and_then(|()| Far::of(socket, session, &mut |page: &Page| screen.write(page)));
+                return match far {
+                    Ok(far) => Ok(Some(Self::Afar(far))),
+                    Err(_) if screen.gone => Ok(None),
+                    Err(why) => {
+                        // The node may be passing on another
+                        // machine's words: they are written as a
+                        // line of a page is, printable and of one
+                        // line.
+                        let why = cut(&why.to_string(), REFUSED);
+                        eprintln!("{why}");
+                        Err(Failure::new(Exit::NotFound, why).said_already())
+                    }
+                };
             }
             (Err(why), _) => why,
         };
@@ -239,30 +311,26 @@ fn shows(context: &Context) -> Result<(), Failure> {
         return Err(Failure::new(Exit::Config, unsaid).try_this("set HOME"));
     };
     let theme = Theme::read(ink::theme(&context.environment).as_ref(), &context.out);
-    let inks = Inks::of(&theme);
-    let mut source = Source::of(&folder, session, socket.as_deref())?;
-    // A terminal that changes its width is written the page again,
-    // its lines broken for the width it has now and each row's
-    // ground as wide. One that changes its height alone is left
-    // as it stands: nothing written was broken or painted for a
-    // height, and a page written again takes whoever was reading
-    // it from his lines until it is whole. With nothing to hear
-    // that by, the page stays as it was first written. Into a
-    // pipe nothing says a width, and a line stays whole.
     let resized = Arc::new(AtomicBool::new(false));
     let _ = signal_hook::flag::register(SIGWINCH, Arc::clone(&resized));
-    let mut out = io::stdout().lock();
-    let wide = || Room::of_stdout(&context.environment).cells();
-    let mut shown = Shown::default();
-    shown.keeping(keeps);
-    shown.to(wide());
+    let mut screen = Screen {
+        shown: Shown::default(),
+        inks: Inks::of(&theme),
+        out: io::stdout().lock(),
+        context,
+        resized,
+        gone: false,
+    };
+    screen.shown.keeping(keeps);
+    screen.shown.to(screen.wide());
+    let source = Source::of(&folder, session, socket.as_deref(), &mut screen)?;
+    let Some(mut source) = source else {
+        return Ok(());
+    };
     let mut gained = true;
     loop {
-        if resized.swap(false, Ordering::Relaxed) {
-            shown.to(wide());
-            gained = true;
-        }
-        if gained && shown.write(source.page(), &inks, &mut out).is_err() {
+        gained |= screen.turned();
+        if gained && screen.write(source.page()).is_err() {
             return Ok(());
         }
         thread::sleep(source.every());
