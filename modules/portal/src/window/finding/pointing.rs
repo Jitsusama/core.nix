@@ -5,12 +5,18 @@
 //! look points at something that's no page, the line says what it
 //! points at instead: an address whole, which his terminal opens
 //! under the mouse and `y` copies.
+//!
+//! A look that asks only to be seen is answered so once its page
+//! has opened, as his launcher answers one it opens
+//! (looks/answer.rs): its session stops needing him and the look
+//! leaves the list. One nothing here opened is answered nothing.
 
 use std::io::Write;
 
 use super::super::Window;
+use crate::looks::answer::{Lowered, Pointed, Tell};
 use crate::looks::{self, Look};
-use crate::opener::{Open, Opened};
+use crate::opener::Open;
 
 impl<Out: Write> Window<Out> {
     /// Has the page a look points at opened, and says so; or says
@@ -26,17 +32,47 @@ impl<Out: Write> Window<Out> {
         };
         let said = format!("opening {}", open.target);
         // A thread that has gone opens nothing: the address is said.
+        let target = open.target.clone();
         let sent = self.browses.send(open).is_ok();
         let said = if sent { said } else { looks::said(look) };
         self.modes.note = Some(vec![said]);
+        // What tells its session he saw it waits on the opener.
+        if let Some(answer) = look.answer.clone().filter(|_| sent) {
+            let by = look.by.clone();
+            self.lowering.push((target, Tell { answer, by }));
+        }
     }
 
     /// Says an opener that failed, with the address it was handed,
-    /// so he still has it; one that went well says nothing more.
-    pub(in crate::window) fn opened(&mut self, opened: Opened) {
-        if let Err(why) = opened.went {
-            let failed = format!("couldn't open it: {why}");
-            self.modes.note = Some(vec![failed, opened.target]);
+    /// so he still has it; one that went well says nothing more,
+    /// and has each session whose look it opened told he saw it.
+    /// How telling one went is said by the cell's name.
+    pub(in crate::window) fn opened(&mut self, pointed: Pointed) {
+        let opened = match pointed {
+            Pointed::Page(opened) => opened,
+            Pointed::Seen(Lowered { by, went }) => {
+                let said = match went {
+                    Ok(()) => format!("{by} is told you saw it"),
+                    Err(why) => format!("couldn't tell {by} you saw it: {why}"),
+                };
+                self.modes.note = Some(vec![said]);
+                return;
+            }
+        };
+        let waiting = std::mem::take(&mut self.lowering);
+        let (seen, rest) = waiting
+            .into_iter()
+            .partition(|(target, _)| *target == opened.target);
+        self.lowering = rest;
+        match opened.went {
+            // A thread that has gone tells nobody: the look stays.
+            Ok(()) => seen.into_iter().for_each(|(_, tell): (String, Tell)| {
+                let _ = self.lowers.send(tell);
+            }),
+            Err(why) => {
+                let failed = format!("couldn't open it: {why}");
+                self.modes.note = Some(vec![failed, opened.target]);
+            }
         }
     }
 }
