@@ -23,8 +23,10 @@
 //! The folder is one a command of his in a fence may write too, and
 //! the window writes it as him outside any: so a link laid where the
 //! file goes, or where it's written beside, is never written
-//! through, a pipe laid there is neither waited on nor read, and a
-//! line that holds what steers a terminal is no line he ran.
+//! through nor read through, which would copy a file the fence
+//! hides to where it reads; a pipe laid there is neither waited on
+//! nor read, and a line that holds what steers a terminal is no
+//! line he ran.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
@@ -242,10 +244,12 @@ impl Modes {
 }
 
 /// The file of the lines at `path`, opened as `opens` says, only
-/// where it is a plain file: a pipe laid there is not waited on,
-/// and neither it nor a folder is read or written.
-fn plain(opens: &mut OpenOptions, flags: i32, path: &Path) -> io::Result<File> {
-    let file = opens.custom_flags(flags | libc::O_NONBLOCK).open(path)?;
+/// where it is a plain file: a link laid there is not followed, a
+/// pipe is not waited on, and neither it nor a folder is read or
+/// written.
+fn plain(opens: &mut OpenOptions, path: &Path) -> io::Result<File> {
+    let asked = libc::O_NOFOLLOW | libc::O_NONBLOCK;
+    let file = opens.custom_flags(asked).open(path)?;
     if file.metadata()?.is_file() {
         return Ok(file);
     }
@@ -263,7 +267,7 @@ fn append(file: &Path, line: &str) -> io::Result<()> {
     }
     let mut opens = OpenOptions::new();
     opens.append(true).create(true).mode(HIS_ALONE);
-    let mut file = plain(&mut opens, libc::O_NOFOLLOW, file)?;
+    let mut file = plain(&mut opens, file)?;
     file.write_all(format!("{line}\n").as_bytes())
 }
 
@@ -274,7 +278,7 @@ fn append(file: &Path, line: &str) -> io::Result<()> {
 /// whole lines are taken. Nor is one that holds what steers a
 /// terminal, which no window writes and so something else did.
 fn read(file: &Path) -> io::Result<(Vec<String>, bool)> {
-    let mut file = match plain(OpenOptions::new().read(true), 0, file) {
+    let mut file = match plain(OpenOptions::new().read(true), file) {
         Ok(file) => file,
         // No window of the realm's has run a line yet.
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok((Vec::new(), true)),
@@ -486,16 +490,13 @@ mod tests {
 
     #[test]
     fn a_file_that_can_t_be_read_or_written_says_why_once_and_the_lines_are_still_his() {
-        // It is a link into a folder that isn't there: nothing is
-        // read, for there is no file, and the first line run is
-        // written through no link.
+        // There is no file as the window opens, which is nothing
+        // run yet, and a folder where it goes by the first line run.
         let state = State::of("history-barred");
         let file = home(&state).expect("a file named");
-        fs::create_dir_all(file.parent().expect("its folder")).expect("the folder");
-        let nowhere = state.0.join("no folder/home");
-        std::os::unix::fs::symlink(nowhere, &file).expect("a link that leads nowhere");
         let mut history = History::kept(Some(file.clone()));
         assert_eq!(history.untold(), None, "a file never written failed");
+        fs::create_dir_all(&file).expect("a folder where the file goes");
         history.keep("b 2");
         let why = history.untold().expect("why it wasn't written");
         let begins = format!(
@@ -524,16 +525,23 @@ mod tests {
         let folder = file.parent().expect("its folder").to_owned();
         fs::create_dir_all(&folder).expect("the folder");
         // A link where the file goes, to a file of something else's
-        // choosing: no line he runs is written there.
+        // choosing with more lines than are left be: it's neither
+        // read, which would cut it back to a file anything reads in
+        // the link's place, nor written by a line he runs.
         let chosen = state.0.join("chosen");
-        fs::write(&chosen, "as it was\n").expect("the file chosen");
+        let hidden = "as it was\n".repeat(2 * KEPT + 1);
+        fs::write(&chosen, &hidden).expect("the file chosen");
         std::os::unix::fs::symlink(&chosen, &file).expect("a link to it");
         let mut history = History::kept(Some(file.clone()));
+        let why = history.untold().expect("why it wasn't read");
+        assert!(why.contains(" wasn't read: "), "{why:?} doesn't say so");
+        assert_eq!(gone(&mut history, "", "<"), [None], "it read a link");
         history.keep("b 2");
-        let why = history.untold().expect("why it wasn't written");
-        assert!(why.contains(" wasn't written: "), "{why:?} doesn't say so");
         let read = |path: &Path| fs::read_to_string(path).expect("a file there");
-        assert_eq!(read(&chosen), "as it was\n", "his line went through a link");
+        assert_eq!(read(&chosen), hidden, "his line went through a link");
+        let link = fs::symlink_metadata(&file).expect("what's at the file");
+        assert!(link.is_symlink(), "what the link names was copied there");
+        fs::write(&chosen, "as it was\n").expect("the file chosen");
         // A file with more lines than are left be, some of them no
         // window's: one that steers a terminal, and one with a tab.
         fs::remove_file(&file).expect("the link");
