@@ -950,7 +950,8 @@ impl Sensing {
     /// after asks of it failed or a new link reaches it
     /// ([`Self::let_go_of_maker`]); at most
     /// [`SHUT_BY_MAKER_MOST`] are, and one past them is asked of again
-    /// as cells sense it.
+    /// as cells sense it. What the tray held of one newly kept is let
+    /// go of ([`Tray::let_go_of_shut`]): it is no newer than the word.
     pub(super) fn shut_by_maker(
         &self,
         maker: &str,
@@ -960,7 +961,7 @@ impl Sensing {
         let mut kept = (self.shut_by_maker)
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        let mut moved = false;
+        let (mut moved, mut newly) = (false, Vec::new());
         for unit in shut {
             let Some(&fence) = fences.get(unit) else {
                 continue;
@@ -974,8 +975,11 @@ impl Sensing {
                 }
                 None => continue,
             }
+            newly.extend(Unit::parse(unit));
             moved = true;
         }
+        drop(kept);
+        self.tray.let_go_of_shut(&newly);
         moved
     }
 
@@ -6770,6 +6774,38 @@ mod tests {
             sensing.let_go_of_maker("osprey"),
             SHUT_BY_MAKER_MOST,
             "and the most, no more, are let go of"
+        );
+    }
+
+    // A row of 11 December 2026: the machine that made a room shut a
+    // change to its cells for five hours, and a cell that came to
+    // sense it after was told at once what the room had kept of it
+    // the day before, as though it stood so.
+    #[test]
+    fn a_unit_its_maker_shuts_is_told_to_no_cell_as_it_was_kept() {
+        let three = format!("{SKIFF}/3");
+        let (sensing, judged) = two_sensing(&three);
+        sensing.keep(judged(&["aaaaaa"]), 1_000);
+        assert_eq!(said_draft(&sensing, &three, "no", 2_000), 1);
+        let fences = BTreeMap::from([(three.clone(), Kind::None)]);
+        let shut = std::slice::from_ref(&three);
+        assert!(sensing.shut_by_maker("osprey", shut, &fences));
+        sensing.keep(judged(&["aaaaaa", "bbbbbb"]), 3_000);
+        let told = |sensing: &Sensing| {
+            let read = sensing.tray.of("bbbbbb", "BBBBBB", 0, Proof::Alone);
+            assert_eq!(read.len(), 1, "the cell comes to sense it: {read:?}");
+            read[0]["told"].clone()
+        };
+        assert_eq!(
+            told(&sensing),
+            json!([]),
+            "what was kept of it before its maker shut it is told to nobody"
+        );
+        assert_eq!(said_draft(&sensing, &three, "yes", 4_000), 1);
+        assert_eq!(
+            told(&sensing)[0]["fields"]["draft"],
+            json!("yes"),
+            "and what its maker tells of it next is"
         );
     }
 }
