@@ -1956,6 +1956,30 @@
       "A pi window nobody is at keeps its full weight beside the apps, or one outside a terminal isn't weighed."
       (given "--background" "%t/pi/background" && given "--weigh" "mycelium-pi-");
 
+  # When the kernel's reclaim thread gives up, the sorter asks for idle
+  # cache of the group that holds the cgroup --revive names, which it takes
+  # to be that cgroup's parent (jobs-sorter/src/revive.rs), and for what
+  # comes off programs of the cgroup itself. So it names jobs.slice, and
+  # that alone: a slice right under the account's manager, whose parent is
+  # the account's whole service, with the apps', the agents', the
+  # background's and the session's slices in it. Named a level down, the
+  # ask for idle cache would reach jobs alone again, and nothing would say
+  # so: on 11 December nine give-ups in twelve minutes took jobs' idle
+  # cache from 3,176 MiB to 81, then its programs, beside 13,443 MiB idle
+  # in the three slices next to it. Named another slice, that one's
+  # programs would be asked.
+  idle-cache-is-given-back-by-the-whole-account =
+    let
+      sorter = graphical.config.systemd.user.services.jobs-sorter.serviceConfig;
+      # The word after each --revive, as the unit quotes it.
+      revived = map (part: lib.head (lib.splitString " " part)) (
+        lib.drop 1 (lib.splitString " --revive " "${sorter.ExecStart} ")
+      );
+    in
+    holds "idle-cache-is-given-back-by-the-whole-account"
+      "The sorter isn't told to revive kswapd from jobs.slice alone, a slice right under the account's manager, so the idle cache it asks for first isn't the whole account's, or programs outside jobs are asked."
+      (revived == [ (lib.escapeShellArg "jobs.slice") ]);
+
   # A real-time thread runs ahead of every cgroup's weight, and what agents
   # start inherits the account's real-time limit, so the sorter takes real
   # time from everything in agents' and timers' cgroups. Joel's own terminal
