@@ -1,11 +1,11 @@
 //! A start's own tree, cut for the zone it carries before it begins.
 //!
-//! The person's sprout from a zone of a monorepo's checkout on their own
-//! machine went to a room, where the zone isn't checked out: its session
-//! was told the zone and began beside it, in a tree with nothing of it
-//! (WCJQSG 3f5ed791). A session told to cut a tree of its own first must
-//! find the monorepo's tools on the room, and a cold cut there takes
-//! minutes. So a room declaring how to cut a tree
+//! The person's sprout from a zone of a many-zoned repository's checkout
+//! on their own machine went to a room, where the zone isn't checked
+//! out: its session was told the zone and began beside it, in a tree
+//! with nothing of it. A session told to cut a tree of its own first
+//! must find that repository's tools on the room, and a cold cut there
+//! takes minutes. So a room declaring how to cut a tree
 //! ([`crate::declared::Trees`]) cuts one for the zone a
 //! start carries ([`crate::wire::Start::zone`]) before its command runs,
 //! within the same launcher and as the same account as the command, and
@@ -49,8 +49,8 @@ use crate::wire::Start;
 
 /// How much longer a sprout carrying a zone waits for its session to be
 /// present than one carrying none, since a room cuts its tree before pi
-/// starts: a cold cut of a monorepo's zone on a room took about three
-/// minutes.
+/// starts: a cold cut of a many-zoned repository's zone on a room took
+/// about three minutes.
 const CUT_WITHIN: Duration = Duration::from_secs(180);
 
 /// How long a sprout's start waits for its session to be present, given
@@ -797,7 +797,7 @@ mod tests {
 
     #[test]
     fn a_zone_is_a_path_within_the_checkout_of_plain_parts() {
-        for zone in ["areas/rows", "home/someone/dotfiles", "a"] {
+        for zone in ["areas/rows", "home/someone/harbour", "a"] {
             assert!(is_a_zone(Path::new(zone)), "{zone}");
         }
         for zone in [

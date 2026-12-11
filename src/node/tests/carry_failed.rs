@@ -4141,7 +4141,7 @@ async fn a_carry_s_line_keeps_the_folder_its_session_ran_in() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("skiff").join("work.sock");
     let mut also = parked_off();
-    also["cwd"] = json!("/world/trees/harbour-lane");
+    also["cwd"] = json!("/basin/trees/harbour-lane");
     let rooms = (
         paid_room("skiff", &["remote", "big"]),
         paid_room("tern", &["remote"]),
@@ -4153,7 +4153,7 @@ async fn a_carry_s_line_keeps_the_folder_its_session_ran_in() {
     let line = carry_kept(&socket);
     assert_eq!(
         line["folder"],
-        json!("/world/trees/harbour-lane"),
+        json!("/basin/trees/harbour-lane"),
         "its line keeps where it ran: {line}"
     );
 }
@@ -4177,8 +4177,8 @@ fn the_start_that_brings_a_session_back_names_the_folder_its_carry_s_line_keeps(
         "a line that keeps none names none"
     );
     assert_eq!(
-        back_in(json!({"folder": "/world/trees/harbour-lane"})),
-        Some(PathBuf::from("/world/trees/harbour-lane")),
+        back_in(json!({"folder": "/basin/trees/harbour-lane"})),
+        Some(PathBuf::from("/basin/trees/harbour-lane")),
         "a full path as it is"
     );
     assert_eq!(
@@ -4187,7 +4187,7 @@ fn the_start_that_brings_a_session_back_names_the_folder_its_carry_s_line_keeps(
         "one under home as one within it"
     );
     for climbing in [
-        json!("/world/trees/../../etc"),
+        json!("/basin/trees/../../etc"),
         json!("../harbour"),
         json!(""),
         json!(7),
@@ -4202,7 +4202,7 @@ fn the_start_that_brings_a_session_back_names_the_folder_its_carry_s_line_keeps(
     // one's folder is where it ran a stay ago, another session's is
     // not its own, and one from another machine is that machine's.
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let also = json!({"folder": "/world/trees/older-lane"});
+    let also = json!({"folder": "/basin/trees/older-lane"});
     let (skiff, _session, began) = carried_on_saying(dir.path(), "HARBOR", &also);
     let later = |seconds: i64, session: &str, from: &str, folder: &str| {
         let at = began + jiff::SignedDuration::from_secs(seconds);
@@ -4211,15 +4211,15 @@ fn the_start_that_brings_a_session_back_names_the_folder_its_carry_s_line_keeps(
                "why": "skiff is short of memory", "fence": "none", "folder": folder})
     };
     for carry in [
-        later(1, "s-harbour", "skiff", "/world/trees/harbour-lane"),
-        later(2, "s-quay", "skiff", "/world/trees/quay-lane"),
-        later(3, "s-harbour", "wren", "/world/trees/wren-lane"),
+        later(1, "s-harbour", "skiff", "/basin/trees/harbour-lane"),
+        later(2, "s-quay", "skiff", "/basin/trees/quay-lane"),
+        later(3, "s-harbour", "wren", "/basin/trees/wren-lane"),
     ] {
         ordered::keep(&skiff.carries, &carry).expect("the carry is kept");
     }
     assert_eq!(
         skiff.back_start("s-harbour").folder,
-        Some(PathBuf::from("/world/trees/harbour-lane")),
+        Some(PathBuf::from("/basin/trees/harbour-lane")),
         "its newest carry from here says where"
     );
 }
