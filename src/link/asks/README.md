@@ -3,6 +3,15 @@
 What one machine's node asks of another's over a link, a file or a
 folder for each thing asked.
 
+- `quests.rs`: a quest the other end asks of this machine's node.
+  How an end that asks stands to this one, why one is answered no
+  quest, and the end's answer, handed on to what answers by what
+  each machine was given. That answering, and what bounds it, is in
+  `hyphae.rs` in the folder above until it moves in. The asking half
+  has not moved in: the end's file holds whether a quest this
+  machine's node asks is sent over a link. Two refusals of an asker
+  stay there too, one of an end whose asks are refused and one of a
+  machine beside this one that waits on a way to bear its name out.
 - `senses.rs`: what a room asks to be told of an outside source its
   maker's machine reads, as the machine that reads it answers. The
   ask as it crosses, its bounds, what a link holds of the asks,
@@ -22,5 +31,5 @@ folder for each thing asked.
   a talk followed are in
   `steers.rs` in the folder above until it moves in.
 
-Starts, runs, carries, lends, builds and quests move in by the map in
-the folder above.
+Starts, runs, carries, lends and builds move in by the map in the
+folder above.
