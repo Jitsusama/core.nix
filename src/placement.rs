@@ -6537,6 +6537,72 @@ pub(crate) mod tests {
         );
     }
 
+    /// A room to fill with `free` room carrying the kit at `path`.
+    fn room_carrying(name: &str, free: u64, path: &str) -> Machine {
+        let mut one = carrying(name, free, path);
+        one.held_for = HeldFor::Agents;
+        one
+    }
+
+    /// The kits heard where those of `older` were heard on the first of
+    /// December and those of `all` not heard by then two days on.
+    fn heard_in_turn(older: &[Machine], all: &[Machine]) -> Kits {
+        let at = |when: &str| when.parse::<jiff::Timestamp>().expect("a time");
+        let mut kits = Kits::default();
+        let kept = (
+            kits.hear(older, at("2026-12-01T00:00:00Z")),
+            kits.hear(all, at("2026-12-03T00:00:00Z")),
+        );
+        assert!(
+            kept.0.is_none() && kept.1.is_none(),
+            "kits with no file keep none"
+        );
+        kits
+    }
+
+    // A room lost and made again on an older image carries that image's
+    // kit, which this node heard before the newer one: the kit is as old
+    // as it was, though its machine was first seen today.
+    #[test]
+    fn a_room_made_again_on_an_older_kit_is_no_newer_for_it() {
+        let (older, newer) = ("/nix/store/aaaa-kit-1", "/nix/store/bbbb-kit-2");
+        let before = [
+            room_carrying("osprey", 30, older),
+            room_carrying("tern", 20, newer),
+        ];
+        let mut kits = heard_in_turn(&before[..1], &before);
+        let realm = [room_carrying("wren", 40, older), before[1].clone()];
+        let kept = kits.hear(&realm, "2026-12-05T00:00:00Z".parse().expect("a time"));
+        assert!(kept.is_none(), "a kit heard before is not heard anew");
+        assert_eq!(
+            drawn(
+                &needing(vec![Need::Cloud]),
+                &realm,
+                &kits,
+                &Weights::STARTING
+            ),
+            ["tern"],
+            "the newer kit's room, though wren was made after it and has more room"
+        );
+    }
+
+    // A lent build says its cores and no more, and the rooms kept for
+    // builds are made on whichever image they were: a run goes where the
+    // most room is, whatever kit is there.
+    #[test]
+    fn a_run_that_needs_no_cloud_machine_weighs_no_kit() {
+        let realm = [
+            room_carrying("osprey", 48, "/nix/store/aaaa-kit-1"),
+            room_carrying("tern", 30, "/nix/store/bbbb-kit-2"),
+        ];
+        let kits = heard_in_turn(&realm[..1], &realm);
+        assert_eq!(
+            drawn(&needing(Vec::new()), &realm, &kits, &Weights::for_a_run()),
+            ["osprey"],
+            "the room with the most, though its kit is the older"
+        );
+    }
+
     #[test]
     fn the_kits_heard_are_kept_past_a_restart_each_as_first_heard() {
         let dir = tempfile::tempdir().expect("a folder");
