@@ -32587,6 +32587,8 @@ mod tests {
     mod every_end;
     // And what that record can't know, held where a fault lived.
     mod every_end_known;
+    // And how the hold each ended in ended, said with its end.
+    mod end_how;
     // And how one session stands, answered by its id.
     mod stands_asked;
     // And a machine that holds this one off for a while.

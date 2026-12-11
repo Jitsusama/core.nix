@@ -16,7 +16,7 @@ const QUEST: &str = "QEST-20261115-HARBOR";
 
 /// The ends skiff's node keeps, as the daemon interface lists the
 /// kind, by the session each names.
-fn ends(skiff: &Shared<Memory>) -> BTreeMap<String, Value> {
+pub(super) fn ends(skiff: &Shared<Memory>) -> BTreeMap<String, Value> {
     use crate::daemon::Holds as _;
     skiff
         .records("end")
