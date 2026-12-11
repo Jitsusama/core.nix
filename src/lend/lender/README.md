@@ -5,9 +5,9 @@ asks of it, judged, carried to this machine's model relay with the key
 added here, and its answer streamed back as it comes. `mod.rs` says the
 rules whole in its opening note.
 
-`mod.rs` holds the lender itself: what it is made of and holds, what it
-is handed and hands on, and the file helpers the rest share. It is still
-too long, and is being cut a subject a head.
+`mod.rs` holds the lender itself: what it is made of, the bounds and
+records its files share, how one reading a lend file is made, and the
+file helpers the rest share.
 
 ## What Each File Holds
 
@@ -38,6 +38,15 @@ What the lender reads and keeps:
 - `plain_file.rs`: reading the files a lend turns on so that nothing
   standing in a file's place holds the reader.
 - `kept.rs`: what a lender was handed, kept through its node's start.
+
+A lend handed to this machine by the one that made it:
+
+- `handed.rs`: a lender of what it is handed made, how it sees the
+  machine that handed it its lend, and the taking of a hand.
+- `held.rs`: what it was handed, held: how long that stands with a
+  link to the machine that handed it and with none, and its ending.
+- `past.rs`: the lends made of it past the time it stands with a link,
+  counted and said in the log every so often.
 
 What the lender hands the machines it lends to, and says of itself:
 

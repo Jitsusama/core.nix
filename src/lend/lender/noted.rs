@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use super::NOTED_MOST;
+use super::Lender;
 
 /// What ends a reason a lender notes of a machine, short of a budget
 /// handed it or another reason said in its place. Whoever notes a
@@ -99,5 +99,64 @@ impl Reasons {
         if self.of.get(machine).is_some_and(a_look_ends) {
             self.of.remove(machine);
         }
+    }
+}
+
+/// How many machines' reasons a lender notes ([`Lender::notes_anew`]).
+pub const NOTED_MOST: usize = 1024;
+
+impl Lender {
+    /// Whether `why` is another reason `machine` is handed nothing than
+    /// the one last said of it here, which it notes: so the log says a
+    /// reason once for this lender, whichever link asks, and not again
+    /// at each link-up. Past [`NOTED_MOST`] machines the one asked of
+    /// longest ago is forgotten for another, so the reasons kept never
+    /// grow without end and a machine that never links again holds no
+    /// place among them. One forgotten is said anew when next asked:
+    /// its link keeps what its own look last found, said or not, so
+    /// that is once a link-up and never once a look. Whoever asks says what the
+    /// reason is `ended_by`: a look that finds the budget standing
+    /// forgets one a look ends and leaves a key not had
+    /// ([`Self::notes_none_a_look_sees`]).
+    pub fn notes_anew(&self, machine: &str, why: &str, ended_by: EndedBy) -> bool {
+        self.noted
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .anew(machine, why, ended_by)
+    }
+
+    /// Counts a look at `machine` whose reason stands as its link last
+    /// found it, which says nothing and keeps the machine's place among
+    /// those noted: so past the most a machine whose link stands is
+    /// never forgotten before one no link looks at.
+    pub fn notes_still(&self, machine: &str) {
+        self.noted
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .still(machine);
+    }
+
+    /// Forgets why `machine` was last handed nothing where a look that
+    /// finds its budget standing sees that reason over, whichever link
+    /// noted it: each noted as one a look ends ([`EndedBy::ALook`]),
+    /// which is that it is cut off, its lend not read, more than one
+    /// lend naming it or none, a lend naming no budget to hand it, or
+    /// a budget refused it. A key not had is kept, since such a look
+    /// asks no key.
+    pub fn notes_none_a_look_sees(&self, machine: &str) {
+        self.noted
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .none_a_look_sees(machine);
+    }
+
+    /// Forgets why `machine` was last handed nothing, as it is handed a
+    /// budget or nothing is to be said of it, so a reason that comes
+    /// back is said again.
+    pub fn notes_none(&self, machine: &str) {
+        self.noted
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .none(machine);
     }
 }

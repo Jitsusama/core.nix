@@ -8,7 +8,7 @@ use std::path::Path;
 
 use super::refusal::{CUT_OFF, CUTS_UNREAD};
 use super::written::unparsed_as;
-use super::{EVERY, lock_file, plain_file, write_whole};
+use super::{EVERY, Lender, lock_file, plain_file, write_whole};
 
 /// The machines a lend is cut off from.
 pub enum Cut {
@@ -114,4 +114,16 @@ pub fn uncut(folder: &Path, cut: &Cut) -> io::Result<Vec<String>> {
     }
     write_whole(folder, &folder.join("cuts.json"), &cuts)?;
     Ok(cuts)
+}
+
+impl Lender {
+    /// Why `machine` is cut off, as the cuts say now, where it is: cuts
+    /// that can't be read say so, and cut every machine off, since a
+    /// lend can't be told apart from one meant to have ended; why goes
+    /// to this machine's log.
+    pub(super) fn cut_off_why(&self, machine: &str) -> Option<String> {
+        std::iter::once(&self.folder)
+            .chain(&self.cut_beside)
+            .find_map(|folder| cut_off_in(folder, machine))
+    }
 }
