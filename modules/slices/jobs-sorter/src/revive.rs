@@ -172,12 +172,14 @@
 //! The group with the most is asked first, each for what is still
 //! wanted or its figure, until the ask is met, no group has a
 //! mebibyte left, or `AT_ONCE` groups have been asked. Each write
-//! is held besides to the least that the user's service and each
-//! group over it holds above its own floors, read just before that
-//! write, so that the asks between them take nothing those floors
-//! keep, and a group out of the asking takes none of that from the
-//! next. The groups the unit names as never asked, the apps' and
-//! the session's, which hold what the person touches, are asked for
+//! is held besides to what its group holds above its own floors and
+//! to the least that the user's service and each group over it
+//! holds above its own, all read just before that write: a figure
+//! is as old as the walk and the writes since, and the asks between
+//! them are to take nothing those floors keep, with a group out of
+//! the asking taking none of that from the next. The groups the
+//! unit names as never asked, the apps' and the session's, which
+//! hold what the person touches, are asked for
 //! none: above a floor is what reclaim may take, not what it would,
 //! and the machine's own reclaim spreads over every group by size
 //! where these asks reach the account alone, so their share is left

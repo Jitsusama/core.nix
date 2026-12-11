@@ -51,6 +51,56 @@ pub(super) struct Each {
     pub(super) held: bool,
 }
 
+impl Each {
+    /// What the groups made of an ask that `asked` these of them,
+    /// with the `leads` of what befell it and where it `stopped`
+    /// short of the bytes by another thing than the groups' own
+    /// figures, of so many groups `askable` and so many of those
+    /// with `little` to ask for.
+    fn ended(
+        asked: Vec<Of>,
+        mut leads: Vec<String>,
+        stopped: Option<String>,
+        (askable, little): (usize, usize),
+    ) -> Each {
+        // Floors over the groups that left nothing to ask any group
+        // for protect nothing by sending the whole ask the plain way,
+        // which is made inside the user's service too: the jobs
+        // slice's own idle cache goes before its programs, as where
+        // no group may be asked. What befell the groups is no part of
+        // why then.
+        if let (true, Some(held)) = (asked.is_empty(), &stopped) {
+            return Each {
+                asked,
+                leads: vec![format!(
+                    "{held}, which leaves idle cache to be asked of the jobs slice by its own \
+                     count"
+                )],
+                askable: true,
+                held: true,
+            };
+        }
+        if let Some(stopped) = stopped {
+            leads.push(stopped);
+        } else if asked.is_empty() && little > 0 {
+            let each = if leads.is_empty() {
+                "each group's"
+            } else {
+                "each other group's"
+            };
+            leads.push(format!(
+                "and under a mebibyte of {each} cache reads as surely idle above its floors"
+            ));
+        }
+        Each {
+            asked,
+            leads,
+            askable: askable > 0,
+            held: false,
+        }
+    }
+}
+
 /// The kernel as an ask reaches it: what it is told through, and the
 /// clock its answer is timed by.
 pub(super) struct Through<'a> {
@@ -273,19 +323,25 @@ impl Groups {
                     }
                 }
                 Err(Unread::Gone) => {}
-                Err(Unread::Why(why)) => self.once(
-                    "unread",
-                    &name,
-                    format!(
-                        "The idle cache {name} holds above its floors can't be read ({why}), \
-                         so none of it is asked for while that is so."
-                    ),
-                    said,
-                ),
+                Err(Unread::Why(why)) => self.unread(&name, &why, said),
             }
         }
         groups.sort_by(|one, other| other.2.cmp(&one.2).then_with(|| one.0.cmp(&other.0)));
         Weighed { groups, alone }
+    }
+
+    /// Says once that what the group named `name` holds above its
+    /// floors can't be read, and `why`.
+    fn unread(&mut self, name: &str, why: &str, said: &mut Vec<String>) {
+        self.once(
+            "unread",
+            name,
+            format!(
+                "The idle cache {name} holds above its floors can't be read ({why}), so none \
+                 of it is asked for while that is so."
+            ),
+            said,
+        );
     }
 
     /// Says once that the group named `name` doesn't count its floor
@@ -388,8 +444,9 @@ impl Groups {
     /// Asks the groups for `bytes` of idle cache alone at `now`,
     /// `through` the kernel: the group with the most above the floors
     /// first, each for no more than its figure, than is still wanted,
-    /// or than the user's service and the groups over it hold above
-    /// their own floors as that write is made; until the bytes are
+    /// than it holds above its own floors as its write is made, or
+    /// than the user's service and the groups over it hold above
+    /// theirs then; until the bytes are
     /// met, no group has a mebibyte left, or [`AT_ONCE`] have been
     /// asked. A group whose answer is short, or across whose ask a
     /// floor in it is taken from, is left alone as the jobs slice's
@@ -438,9 +495,31 @@ impl Groups {
                 ));
                 break;
             }
+            // The group's figure is as old as the walk and each write
+            // since, and an ask of it doesn't see its own floors, so
+            // what it holds above them is read anew straight before
+            // its write. What the floors inside it keep stays as it
+            // was weighed: the count read around the write is the
+            // test of those.
+            let spare = match floors::spare(&path) {
+                Ok(spare) => spare,
+                Err(unread) => {
+                    if let Unread::Why(why) = unread {
+                        self.unread(&name, &why, said);
+                    }
+                    askable -= 1;
+                    little -= 1;
+                    continue;
+                }
+            };
+            let most = wanted.min(figure).min(spare);
+            // Its holding fell to its floor since: the next may have
+            // more, the order being that of the walk.
+            if mib(most) == 0 {
+                continue;
+            }
             // Read anew before each write, so what a group out of the
             // asking would have given is no part of what the next may.
-            let most = wanted.min(figure);
             let over = match &nothing {
                 Some(held) => Some(Over {
                     bytes: 0,
@@ -483,40 +562,6 @@ impl Groups {
                 gave,
             });
         }
-        // Floors over the groups that left nothing to ask any group
-        // for protect nothing by sending the whole ask the plain way,
-        // which is made inside the user's service too: the jobs
-        // slice's own idle cache goes before its programs, as where
-        // no group may be asked. What befell the groups is no part of
-        // why then.
-        if let (true, Some(held)) = (asked.is_empty(), &stopped) {
-            return Ok(Each {
-                asked,
-                leads: vec![format!(
-                    "{held}, which leaves idle cache to be asked of the jobs slice by its own \
-                     count"
-                )],
-                askable: true,
-                held: true,
-            });
-        }
-        if let Some(stopped) = stopped {
-            leads.push(stopped);
-        } else if asked.is_empty() && little > 0 {
-            let each = if leads.is_empty() {
-                "each group's"
-            } else {
-                "each other group's"
-            };
-            leads.push(format!(
-                "and under a mebibyte of {each} cache reads as surely idle above its floors"
-            ));
-        }
-        Ok(Each {
-            asked,
-            leads,
-            askable: askable > 0,
-            held: false,
-        })
+        Ok(Each::ended(asked, leads, stopped, (askable, little)))
     }
 }

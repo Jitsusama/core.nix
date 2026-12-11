@@ -234,6 +234,40 @@ fn a_group_over_the_users_service_that_holds_less_above_its_floors_holds_the_ask
 }
 
 #[test]
+fn a_group_whose_holding_fell_toward_its_floor_after_the_weighing_is_asked_by_what_is_left() {
+    // What agents.slice holds as the kernel answers the ask before
+    // its own, over a soft floor of 700 MiB, and what it is asked.
+    for (name, held, asked) in [("fell-to", 700, None), ("fell-toward", 800, Some(100))] {
+        let own = service(name);
+        // Weighed, it holds 300 MiB of idle cache, all above its floor.
+        let agents = own.0.join("agents.slice");
+        group(&agents, 300 * MIB, 1000 * MIB, 700 * MIB);
+        loose(&own.0.join("background.slice"), 400 * MIB);
+        let falls: Answer = Box::new(move |group, _| {
+            if group.ends_with("background.slice") {
+                floors(&agents, held * MIB, "0", &(700 * MIB).to_string());
+            }
+            Ok(())
+        });
+        let (mut reviver, heard) = asking(&own.0, &[], falls);
+        assert!(
+            reviver.step(&laptop(23_044, 1), Instant::now()),
+            "asked at once"
+        );
+        let mut wanted = vec![cache("background.slice", 400 * MIB)];
+        wanted.extend(asked.map(|asked| cache("agents.slice", asked * MIB)));
+        wanted.push(plain(ASKED - (400 + asked.unwrap_or(0)) * MIB));
+        assert_eq!(
+            *heard.lock().unwrap(),
+            wanted,
+            "a group that held {held} MiB over a floor of 700 MiB as its own ask was made \
+             was asked by the 300 MiB it held above that floor when it was weighed, an \
+             ask before: an ask of it doesn't see its own floor"
+        );
+    }
+}
+
+#[test]
 fn a_group_out_of_the_asking_takes_nothing_off_what_the_next_may_be_asked() {
     let (heard, said) = with_300_above("spared", short);
     assert_eq!(
