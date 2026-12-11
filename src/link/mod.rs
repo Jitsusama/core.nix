@@ -815,8 +815,12 @@ pub enum Frame {
     /// that releases it: only those that go to that machine from
     /// another than its own, and of each only what an arrival there
     /// is held to rather than all [`kept::told`] says.
+    ///
+    /// [`kept::told`]: crate::carry::kept::told
     Carries {
         /// The carries, at most [`kept::MOST_TOLD`].
+        ///
+        /// [`kept::MOST_TOLD`]: crate::carry::kept::MOST_TOLD
         carries: Vec<Value>,
     },
 }
@@ -4825,6 +4829,8 @@ enum Arrivals {
     /// other, nor of one that leaves this machine itself
     /// ([`arriving_there`]), each time those differ from what it
     /// last told ([`End::tell_arriving`]).
+    ///
+    /// [`arriving_there`]: crate::link::asks::carries::arriving_there
     Tells,
     /// The other end said it releases this machine, as the end that
     /// made it does: what it tells of carries that come here is kept

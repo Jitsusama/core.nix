@@ -123,6 +123,8 @@ impl<S: Store> End<S> {
     /// kept stays. Nothing an end tells that no key a hand pinned
     /// to its name proved lets go or takes the place of what the
     /// maker told under that name ([`Self::put_told`]).
+    ///
+    /// [`Exchange::made_by_the_other`]: crate::share::exchange::Exchange::made_by_the_other
     pub(in crate::link) fn keep_carries(&self, carries: &[Value]) {
         let record = format!("{}'s carries", self.other);
         let marked = |carry: &Value| carry.get(crate::carry::MAKERS).is_some();
@@ -196,6 +198,8 @@ impl<S: Store> End<S> {
     /// machine told until it ends, a lock every process over these
     /// folders shares, so no two links under one name stand at once,
     /// and each writes only what its own name told.
+    ///
+    /// [`takeover::claimed`]: crate::link::takeover::claimed
     pub(in crate::link) fn put_told(&self, told: &[Value]) -> io::Result<()> {
         let makers = |carry: &Value| carry.get(crate::carry::MAKERS).is_some();
         let by_a_hands_pin = self.proven && self.pinned == membership::Pinned::ByAHand;
@@ -248,6 +252,8 @@ impl<S: Store> End<S> {
     /// machine that another machine's end asks is held by neither:
     /// its arrivals are no carry's this end asked, and are weighed
     /// as any other start of the machine that asks them.
+    ///
+    /// [`Hello::homes`]: crate::link::membership::Hello::homes
     pub(in crate::link) fn asks_no_carry_back(
         &self,
         quest: &str,
@@ -359,6 +365,8 @@ impl<S: Store> End<S> {
     /// and this lets only what the person asked here. Which of the
     /// sessions listed arrives is the room's word, as what its
     /// handover holds is.
+    ///
+    /// [`CarryingBack::lets`]: crate::link::asks::asked_back::CarryingBack::lets
     pub(in crate::link) fn carried_back(&self, start: &Start) -> bool {
         let now = tokio::time::Instant::now();
         let asked = crate::carry::sibling_arrival(start, &self.other, &self.here);
@@ -420,6 +428,8 @@ impl<S: Store> End<S> {
     /// then ([`Self::asks_no_carry_back`]); one that can't by the
     /// time the arrival comes refuses it here, its session ended on
     /// the room.
+    ///
+    /// [`CarryingBack::let_under`]: crate::link::asks::asked_back::CarryingBack::let_under
     pub(in crate::link) fn answer_back(&mut self, ask: u64, mut start: Start) {
         let room = &self.other;
         let arrival = crate::carry::unordered_arrival(&start.command);
@@ -541,6 +551,8 @@ impl<S: Store> End<S> {
     /// One that says who `asked` it in the person's place is no
     /// person's carry, and is handed to this machine's node whole
     /// ([`Self::carry_asked`]).
+    ///
+    /// [`weighed`]: crate::link::weighed
     pub(in crate::link) fn carry(
         &self,
         ask: u64,
@@ -712,6 +724,8 @@ impl<S: Store> End<S> {
     /// nothing here, and neither is a carry to any other machine, nor
     /// one asked by an end this one doesn't vouch for: each is judged
     /// as before.
+    ///
+    /// [`Hello::homes`]: crate::link::membership::Hello::homes
     fn starts_nowhere_back(&self, quest: &str, to: &str) -> Option<String> {
         let (here, made) = (&self.here, &self.other);
         let room = !matches!(self.homed.here, Here::Unjudged | Here::Lasting);

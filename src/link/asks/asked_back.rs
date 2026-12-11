@@ -11,6 +11,8 @@ use std::time::Duration;
 /// machine that room's start of the quest's arrival is handed to this
 /// machine's node ([`End::carried_back`]): the hour a room's node
 /// takes an arrival within of the carry its maker told.
+///
+/// [`End::carried_back`]: crate::link::End::carried_back
 pub(in crate::link) const CARRIES_BACK_WITHIN: Duration = Duration::from_secs(60 * 60);
 
 // What this machine's node keeps on disk of such a carry lets an
@@ -80,6 +82,10 @@ pub(in crate::link) struct CarryingBack {
     /// carry back is asked only where it holds
     /// ([`End::asks_no_carry_back`]), and only where it holds is an
     /// arrival let ([`End::carried_back`]).
+    ///
+    /// [`End::carried_back`]: crate::link::End::carried_back
+    /// [`Connection::booked`]: crate::link::dial::Connection::booked
+    /// [`End::asks_no_carry_back`]: crate::link::End::asks_no_carry_back
     pub(in crate::link) booked: bool,
     /// Each carry kept, by its ask.
     pub(in crate::link) asked: HashMap<u64, AskedBack>,

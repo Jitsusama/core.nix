@@ -456,6 +456,8 @@ impl<S: Store> End<S> {
     /// let only where a pinned key proved it
     /// ([`Self::starts_for_a_sibling`]), and each of an end yet to say
     /// what it is is refused as before.
+    ///
+    /// [`Homed::siblings`]: crate::link::Homed::siblings
     pub(in crate::link) fn asks_an_arrival(&self, start: &Start) -> bool {
         !self.worker && self.homed.siblings() && crate::carry::opens_as_an_arrival(&start.command)
     }

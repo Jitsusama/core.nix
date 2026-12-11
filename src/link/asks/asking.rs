@@ -52,6 +52,8 @@ pub(in crate::link) const ASKS_TAKEN_WITHIN: Duration = Duration::from_secs(5);
 /// is there, for a link `machine` dialled alone: such a link outlives
 /// its node's restart, and holds a start asked meanwhile until a node
 /// answers anew ([`node_away::Away`]).
+///
+/// [`node_away::Away`]: crate::link::node_away::Away
 pub(in crate::link) async fn asked_of(
     starting: Option<&Starting>,
     (machine, copies): (&str, bool),
@@ -435,6 +437,9 @@ impl<S: Store> End<S> {
     /// sends it no other until a link says another hello or ten
     /// minutes pass ([`starts::Asks::runless`]). The log says so
     /// where that is news, with what it answered cut to 200 letters.
+    ///
+    /// [`Runs::ran`]: crate::link::asks::running::Runs::ran
+    /// [`starts::Asks::runless`]: crate::link::starts::Asks::runless
     pub(in crate::link) fn ran(&mut self, ask: u64, ran: Ran) {
         if let (Ran::Failed(why), Some((asks, hello))) = (&ran, &self.runless)
             && self.runs.asked.contains_key(&ask)
