@@ -86,8 +86,8 @@
 //! further down, so no give-up is left with less than the plain ask
 //! gave it, only later: the plain ask waits for the kernel to answer
 //! the one for cache, and the line says how long that took. For
-//! [`AGAIN`] after the kernel says idle
-//! cache gave less, every ask of the same trouble goes the plain way:
+//! [`AGAIN`] after the kernel says idle cache gave less, every ask
+//! of the same trouble goes the plain way:
 //! the give-up's own asks, and those of one come back within
 //! [`AGAIN`] of its end. So a give-up asked every few seconds, or
 //! come straight back, pays that wait once, and one that lasts for
@@ -103,8 +103,8 @@
 //! meets and at the first ask of a give-up that begins [`AGAIN`] or
 //! more after the last ended: that one is asked for its cache first,
 //! as every give-up was before, and a short answer to it is the first
-//! of a row. Left alone, an ask
-//! gets what the plain way gives and no more: the
+//! of a row. Left alone, an ask gets what the plain way gives and
+//! no more: the
 //! part a short cache ask would have given besides is gone. Its line
 //! says how long ago the kernel's short answer came, counted from
 //! that answer, and how long from then the cache is left alone.
@@ -171,11 +171,11 @@
 //! 1,024 MiB given, came back within a second or two, and a gibibyte
 //! held it back no longer than less did: it gave up again 1 s, 4 s,
 //! 7 s and 32 s after asks of 1,024 MiB. One that began 4 s after
-//! the last came
-//! back, 90 MiB short, took 602 MiB of idle cache and 421 MiB more
-//! off cache and programs alike, and the slice's swap rose 253 MiB
-//! in those ten seconds; its programs in memory fell from 2,198 MiB
-//! to 76 in 24 minutes. So the gibibyte, and the rest of one, are
+//! the last came back, 90 MiB short, took 602 MiB of idle cache and
+//! 421 MiB more off cache and programs alike, and the jobs slice's
+//! swap rose 253 MiB in those ten seconds; its programs in memory
+//! fell from 2,198 MiB to 76 in 24 minutes. So the gibibyte, and the
+//! rest of one, are
 //! what idle cache may be asked for, and programs are asked only for
 //! the shortfall. A give-up that outlasts two asks is asked from its
 //! third as it was before, so none is left with less than it had,
@@ -235,16 +235,16 @@ pub const SPACED: Duration = Duration::from_secs(5);
 /// same trouble come back, which what was asked then didn't keep away.
 /// It is counted on a clock that stops while the machine sleeps, so a
 /// give-up soon after a wake can be taken for one come back: it is
-/// asked the gibibyte of its idle cache, as every give-up was before
-/// sizing, and goes on with the last one's row, its cache left alone
-/// for what was left of that time as the machine slept.
+/// asked the gibibyte, of idle cache as one come back is, and goes
+/// on with the last one's row, its cache left alone for what was left
+/// of that time as the machine slept.
 pub const AGAIN: Duration = Duration::from_mins(1);
 
 /// The most time between two asks while a give-up lasts.
 pub const LONGEST: Duration = Duration::from_mins(5);
 
-/// The longest idle cache is left alone after it gave
-/// less: fourteen minutes, a minute under three asks of a give-up
+/// The longest idle cache is left alone after it gave less:
+/// fourteen minutes, a minute under three asks of a give-up
 /// that lasts, so its third ask finds the time run out whenever the
 /// kernel's short answer took under that minute. A quarter of an hour
 /// would run out as that ask is made, and the look's grain and the
@@ -609,7 +609,8 @@ impl Reviver {
     /// ask met, is asked for what is left of [`WHOLE`]; then [`WHOLE`]
     /// again [`SPACED`] later, then after twice the wait before, up to
     /// [`LONGEST`]. The plain part of each of its first two asks is
-    /// [`held`] by the shortfall at that look. Says whether it asked.
+    /// held to what the shortfall at that look is sized to. Says
+    /// whether it asked.
     pub fn step(&mut self, zoneinfo: &str, now: Instant) -> bool {
         if !hopeless(zoneinfo) {
             if let Some(gave_up) = self.gave_up.take() {
@@ -670,8 +671,8 @@ impl Reviver {
             if waited < gave_up.spacing {
                 return false;
             }
-            // The give-up outlasted a whole gibibyte, or a sized ask the
-            // slice fell short of, so this ask waits longer for the next.
+            // The give-up outlasted asks sized to a whole gibibyte, or one
+            // the slice fell short of, so this ask waits longer for the next.
             gave_up.spacing = (gave_up.spacing * 2).min(LONGEST);
             WHOLE
         };
