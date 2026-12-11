@@ -54,11 +54,20 @@ note names it. What else a move must see to:
 - A doc's link that named a module of `mod.rs` no longer resolves
   from the new file, and nothing the gate runs says so: the head gives
   the link its full path at the doc's end, in a commit of its own.
-- `tests/sources.rs` names `dial.rs`, `copies.rs`, `hyphae.rs` and
-  `mod.rs` by path: the head that moves one, or moves out of `mod.rs`
-  what a case there reads it for, renames it there.
-- `RETRIES.md` names files here by path too, and nothing fails when
-  one goes stale: the head that moves one renames it there.
+- Cases of `tests/sources.rs` open `dial.rs`, `copies.rs`,
+  `hyphae.rs`, `hyphae/counted.rs` and `mod.rs` by path, and fail
+  when one is gone: the head that moves one, or moves out of `mod.rs`
+  what a case there reads it for, renames it there. One case reads
+  every file under this folder but its tests, so a piece is held to
+  `said!` wherever it moves.
+- Comments and notes name files here by path too, in
+  `tests/sources.rs`, `RETRIES.md` and the node's tests, and nothing
+  fails when one goes stale: the head that moves a file greps the
+  tree for its old path and renames each.
+- Nothing the tree runs holds a move to its rule, so the head's
+  description carries the proof: the added and the removed lines of
+  its Rust diff, each sorted, and of them every line that is new,
+  said by its kind.
 - A file on `nix/long-files-waiting.txt`, or one with a count in
   `nix/suppressions-waiting.txt`, can't move as it is: each list is
   keyed by path and only shrinks. It is brought under the bar first.

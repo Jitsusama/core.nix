@@ -1,0 +1,4 @@
+//! The pieces of a link's end that send at its pace, each in a file
+//! of its own, as the folder's note lists them.
+
+pub(super) mod handover;
