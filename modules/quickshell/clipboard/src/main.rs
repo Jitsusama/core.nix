@@ -1639,7 +1639,9 @@ fn lost(error: impl std::fmt::Display) -> String {
     format!("lost Wayland: {error}")
 }
 
-fn run(settings: &Settings, words: Words, emoji: Vec<Value>) -> Result<(), String> {
+/// The copies a run starts with: what a run before it left on file for
+/// this session, the journal told what was found.
+fn begun(settings: &Settings) -> Result<History, String> {
     let mut history = History::new(settings.keep, settings.files.clone(), settings.room);
     let dir = settings.files.as_deref().unwrap_or(Path::new(""));
     let found = history
@@ -1648,6 +1650,11 @@ fn run(settings: &Settings, words: Words, emoji: Vec<Value>) -> Result<(), Strin
     if let Some(said) = found.said(dir) {
         eprintln!("{said}");
     }
+    Ok(history)
+}
+
+fn run(settings: &Settings, words: Words, emoji: Vec<Value>) -> Result<(), String> {
+    let history = begun(settings)?;
     let connection = Connection::connect_to_env().map_err(|e| format!("no Wayland: {e}"))?;
     let (globals, mut queue) =
         registry_queue_init::<State>(&connection).map_err(|e| format!("no registry: {e}"))?;
