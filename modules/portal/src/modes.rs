@@ -1200,7 +1200,7 @@ impl Modes {
     }
 
     /// Takes a figure as the start of a count or as more of one, said
-    /// at the line's right as Vim says one.
+    /// on the row under the line, where Vim says one.
     fn counts_on(&mut self, figure: char, count: Option<u32>) {
         let counted = count.unwrap_or(0).saturating_mul(10);
         let counted = counted.saturating_add(figure.to_digit(10).unwrap_or(0));
@@ -1335,9 +1335,9 @@ impl Modes {
                 self.waits_on(pair, count, now);
                 vec![]
             }
-            // A figure begins a count or goes on with one, said at the
-            // line's right as Vim says one; 0 begins none, since alone
-            // it's the key to a line's start.
+            // A figure begins a count or goes on with one, said on the
+            // row under the line, where Vim says one; 0 begins none,
+            // since alone it's the key to a line's start.
             (_, KeyCode::Char(figure @ '0'..='9'))
                 if plain && (figure != '0' || count.is_some()) =>
             {

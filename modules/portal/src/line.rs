@@ -47,7 +47,9 @@
 //! until a command, a place asked for or a search is typed, and then
 //! holds that after its prompt ([`typed`]); the line over it names the
 //! mode and goes on saying what it says in Normal, as his editor's
-//! does.
+//! does. A note for the moment is said on that row too, while nothing
+//! is typed on it ([`noted`]), and not in the counts' place, where
+//! only what a place is asked for is still said.
 //!
 //! Short of room it gives way in one order, each thing going without a
 //! trace: the chord to Normal and how far back the cell is scrolled,
@@ -507,8 +509,8 @@ pub fn draw(frame: &mut Frame, row: u16, says: &Says, theme: &Theme) {
 /// into it, or its end: a command after its colon, a
 /// place asked for after the prompt that asks it, or a search after
 /// the way it goes, as his editor's command line has them under its
-/// status line. At any other time the row is empty. It has no ground
-/// of its own either.
+/// status line. At any other time the row is empty, but for a note
+/// ([`noted`]). It has no ground of its own either.
 pub fn typed(frame: &mut Frame, row: u16, mode: Mode, at: usize, theme: &Theme) -> Option<u16> {
     frame.fill(0, row, frame.columns, Style::default());
     let (prompt, typed) = match mode {
@@ -539,6 +541,29 @@ pub fn typed(frame: &mut Frame, row: u16, mode: Mode, at: usize, theme: &Theme) 
     let rest = frame.columns.saturating_sub(column);
     frame.write(column, row, &one_line(after), text, rest);
     Some(column)
+}
+
+/// Says a note on the row under the line, where nothing is typed on
+/// it: what the portal has to say for the moment, as his editor's
+/// messages are said on the row under its status line and never on
+/// the line. Said at the line's right it took the counts' place, so
+/// what the line says of who needs him came and went by the key
+/// (Joel, 2026-12-11: "i don't like how the needs you part of the
+/// bar changes"). It starts on the row's first square in the text's
+/// own ink, as his editor's messages do. With no room for all of it
+/// the parts after its first go, which say what could be done
+/// instead, and then its first is cut at a whole word; one that's
+/// said `whole` or not at all is left unsaid.
+pub fn noted(frame: &mut Frame, row: u16, note: &[String], whole: bool, theme: &Theme) {
+    let room = usize::from(frame.columns);
+    let all = one_line(&note.join(&separator(theme))).into_owned();
+    let said = match note {
+        _ if width(&all) <= room => all,
+        [first, ..] if !whole => cut(first, room),
+        _ => return,
+    };
+    let text = Style::inked(theme.ink("text"));
+    frame.write(0, row, &said, text, frame.columns);
 }
 
 #[cfg(test)]
@@ -1013,6 +1038,46 @@ mod tests {
             typed(&mut frame, 1, Mode::Command("qu"), END, &theme());
             let caret = typed(&mut frame, 1, mode, END, &theme());
             assert_eq!((frame.row_text(1).as_str(), caret), ("", None), "{mode:?}");
+        }
+    }
+
+    /// What a row of `columns` under a line says of `note`.
+    fn under(columns: u16, note: &[&str], whole: bool) -> String {
+        let note: Vec<String> = note.iter().map(|part| (*part).to_owned()).collect();
+        let mut frame = Frame::new(columns, 2);
+        noted(&mut frame, 1, &note, whole, &theme());
+        assert_eq!(frame.row_text(0), "", "a note was said on the line");
+        frame.row_text(1)
+    }
+
+    #[test]
+    fn a_note_is_said_on_the_row_under_the_line_from_its_first_square() {
+        // All of it where it fits, to the row's last square.
+        let unknown = ["no command nonesuch", ":q closes"];
+        let all = "no command nonesuch \u{b7} :q closes";
+        assert_eq!(under(31, &unknown, false), all);
+        // What could be done instead goes first, whole, and then what
+        // was done is cut at a whole word.
+        assert_eq!(under(30, &unknown, false), "no command nonesuch");
+        assert_eq!(under(19, &unknown, false), "no command nonesuch");
+        assert_eq!(under(18, &unknown, false), "no command\u{2026}");
+        // The leader's verbs are said whole or not at all.
+        let verbs = ["b back \u{b7} f find \u{b7} n next"];
+        assert_eq!(under(24, &verbs, true), verbs[0]);
+        assert_eq!(under(23, &verbs, true), "");
+    }
+
+    #[test]
+    fn a_note_under_the_line_is_in_the_text_s_ink_on_no_ground() {
+        let theme = Theme::of(&[("muted", Color::Grey), ("text", Color::White)], &[]);
+        let note = ["mark not set".to_owned()];
+        let mut frame = Frame::new(40, 2);
+        noted(&mut frame, 1, &note, false, &theme);
+        // As his editor's messages are: its text, on the terminal's
+        // own ground.
+        for column in 0..12 {
+            let style = frame.get(column, 1).style;
+            assert_eq!((style.ink, style.ground), (Color::White, Color::Reset));
         }
     }
 
