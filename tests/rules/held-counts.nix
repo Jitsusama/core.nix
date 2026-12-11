@@ -234,7 +234,7 @@
 # then by 8 that day for what keeps the store read of a real Nix: only
 # Nix itself shows its dump and its roots read as it prints them, and a
 # system's roots found by the links a real machine gives them,
-# then by 125 on 2026-12-11 for a desktop booted twice: only a machine
+# then by 169 on 2026-12-11 for a desktop booted twice: only a machine
 # powered off and started again shows the kernel's id for the boot
 # moving, the node's kept holds, the agents daemon's kept places and the
 # shell's note of the boot it last started in meeting after one, each
@@ -257,7 +257,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 47791;
+    vm-test-lines = 47835;
   };
   setOn = {
     duplicated-lines = "2026-12-10";
