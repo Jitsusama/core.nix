@@ -2727,6 +2727,7 @@ mod tests {
         let asked = Open {
             with: "opens-it",
             target: pull.to_owned(),
+            whole: None,
         };
         assert_eq!(sent, [asked]);
         assert_eq!(under(&opened).trim(), format!("opening {pull}"));
@@ -2810,9 +2811,13 @@ mod tests {
         opened.window.opener = Some("opens-it");
         opened.returns(went + Duration::from_secs(2));
         let sent: Vec<Open> = opened.browsed.try_iter().collect();
-        let with = "opens-it";
-        let target = plan.clone();
-        assert_eq!(sent, [Open { with, target }]);
+        let (with, target, whole) = ("opens-it", plan.clone(), None);
+        let asked = Open {
+            with,
+            target,
+            whole,
+        };
+        assert_eq!(sent, [asked]);
         assert_eq!(under(&opened).trim(), "opening plan.md");
         let target = plan.clone();
         let ended = Pointed::Page(opener::Opened {
@@ -2845,6 +2850,64 @@ mod tests {
         );
         let said = under(&opened);
         assert!(said.trim().starts_with("nothing to open here"), "{said}");
+    }
+
+    #[test]
+    fn a_file_on_another_machine_is_copied_here_where_its_look_names_a_copy() {
+        let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        runs(&mut opened, "Looks");
+        // A room's session says where a copy of its file lies in its
+        // quest's folder, which the node's share brings to every
+        // machine the quest is on, and the sum of its bytes.
+        let sum = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
+        let far = "/work/quests/U30BT9/attachments/as-said.md";
+        let copy = json!({"quest": "U30BT9", "path": "attachments/plan.md", "sha256": sum});
+        let look = json!({"id": "L30", "title": "The plan", "kind": "file", "target": far,
+            "state": "waiting", "raised": 3, "at": "2026-12-08T11:30:00Z", "copy": copy});
+        let session = json!({"key": "session:s2", "here": false,
+            "presence": {"looks": [look]}});
+        let heard = Told::Reach(Answered::Lines(Some(vec![session])));
+        opened.window.hear(heard).expect("it hears");
+        opened.asked();
+        // On no desk nothing copies it: the line says where it is.
+        let went = Instant::now() + Duration::from_secs(2);
+        opened.returns(went);
+        assert_eq!(opened.browsed.try_iter().count(), 0, "a copy was asked for");
+        let said = under(&opened);
+        assert!(said.trim().starts_with("nothing to open here"), "{said}");
+        // On a desk the opener's thread is handed what the look
+        // names, by its path there and the three parts of its copy.
+        opened.window.opener = Some("opens-it");
+        opened.returns(went + Duration::from_secs(2));
+        let sent: Vec<Open> = opened.browsed.try_iter().collect();
+        let whole = Some(crate::looks::Whole {
+            quest: "U30BT9".to_owned(),
+            path: "attachments/plan.md".to_owned(),
+            sum: sum.to_owned(),
+        });
+        let asked = Open {
+            with: "opens-it",
+            target: far.to_owned(),
+            whole,
+        };
+        assert_eq!(sent, [asked]);
+        // What opens is the copy, so the line calls it by its name.
+        assert_eq!(under(&opened).trim(), "opening plan.md");
+        // A copy that couldn't be made is said with why, and its
+        // session is told nothing: he hasn't seen it.
+        let unmade = Err("it isn't in the quest's folder here yet".to_owned());
+        let target = far.to_owned();
+        let ended = Pointed::Page(opener::Opened {
+            target,
+            went: unmade,
+        });
+        opened.window.hear(Told::Opened(ended)).expect("it hears");
+        let said = under(&opened);
+        let why = "couldn't open it: it isn't in the quest's folder here yet";
+        assert!(said.trim().starts_with(why), "{said}");
+        assert_eq!(opened.lowered.try_iter().count(), 0, "told he saw it");
     }
 
     #[test]

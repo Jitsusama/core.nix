@@ -27,8 +27,12 @@ use crate::cells;
 
 pub mod answer;
 mod here;
+mod web;
+pub mod whole;
 
 pub use answer::Answer;
+use web::{on_the_web, plain};
+pub use whole::Whole;
 
 /// How the harness words a want that is a look, where it says no
 /// look of its own.
@@ -93,6 +97,9 @@ pub struct Look {
     /// What it points at, on one line: an address on the web, or a
     /// path on the session's own machine.
     pub target: String,
+    /// The file whole, where the look names a copy of it that a
+    /// quest's folder holds on every machine the quest is on.
+    pub whole: Option<Whole>,
     /// A file's words, where the want carries them.
     pub text: Option<String>,
     /// Whether those are only the file's start.
@@ -132,43 +139,14 @@ fn asking(wants: &Value) -> bool {
     })
 }
 
-/// Whether `target` is an address on the web, the only thing of a
-/// look's that names the same thing on every machine.
-fn web(target: &str) -> bool {
-    let host = target
-        .strip_prefix("https://")
-        .map(|rest| rest.split('/').next());
-    host.flatten().is_some_and(|host| !host.is_empty()) && !target.contains(char::is_whitespace)
-}
-
-/// Whether an address on the web is a pull request's: its fourth
-/// step is `pull` and its fifth a number.
-fn pull(target: &str) -> bool {
-    let mut steps = target.split('/').skip(5);
-    let numbered =
-        |step: &str| !step.is_empty() && step.bytes().all(|digit| digit.is_ascii_digit());
-    steps.next() == Some("pull") && steps.next().is_some_and(numbered)
-}
-
-/// What a look on the web is, where it says it is a page, a pull
-/// request or nothing and its target is an address there: a pull
-/// request where it says so or its address is one's.
-fn on_the_web(said: &str, target: &str) -> Option<Kind> {
-    let may = matches!(said, "pr" | "page" | "") && web(target);
-    let kind = if said == "pr" || pull(target) {
-        Kind::Pull
-    } else {
-        Kind::Page
-    };
-    may.then_some(kind)
-}
-
 /// One look a session's presence says stands.
 struct Stood {
     id: String,
     title: String,
     kind: Kind,
     target: String,
+    /// Its whole file, where it names a copy of one (whole.rs).
+    whole: Option<Whole>,
     asks: bool,
     at: Option<String>,
     /// What tells its session he saw it, less the session's cell.
@@ -198,6 +176,7 @@ fn standing(session: &Value) -> Vec<Stood> {
             title,
             kind,
             target,
+            whole: whole::named(&given["copy"]),
             asks: given["asks"] == Value::Bool(true),
             at: cells::instant(given["at"].as_str().unwrap_or("")),
             seen: answer::stood(given),
@@ -296,7 +275,9 @@ pub fn among(
         let at = cells::instant(wants["since"].as_str().unwrap_or(""));
         let mut stood = standing(session).into_iter();
         let said = stood.find(|stood| stood.target == target);
+        let copy = whole::named(&wants["ask"]["look"]["copy"]);
         Some(Look {
+            whole: copy.or_else(|| said.as_ref()?.whole.clone()),
             key: said.map_or(key, |stood| named(&stood.id, &stood.target)),
             answer: address
                 .as_deref()
@@ -330,6 +311,7 @@ pub fn among(
                 title: stood.title,
                 kind: stood.kind,
                 target: stood.target,
+                whole: stood.whole,
                 text: None,
                 cut: false,
                 asks: stood.asks,
@@ -378,22 +360,20 @@ pub fn opens(look: &Look) -> Option<&str> {
 
 /// What a look being opened is called on the line: a page by its
 /// address, and a file here by its name alone, since its path is
-/// whole beside the list and a line has no room for most.
-pub fn called(look: &Look) -> &str {
-    let name = || std::path::Path::new(&look.target).file_name()?.to_str();
-    let named = (look.kind == Kind::Here).then(name).flatten();
+/// whole beside the list and a line has no room for most. Where
+/// it is `copy` that opens, a file's copy out of its quest's
+/// folder, the name is the copy's own: the look's target is its
+/// session's word as the copy is, and the two need not agree.
+pub fn called<'look>(look: &'look Look, copy: Option<&'look Whole>) -> &'look str {
+    fn name(path: &str) -> Option<&str> {
+        std::path::Path::new(path).file_name()?.to_str()
+    }
+    let named = match copy {
+        Some(whole) => name(&whole.path),
+        None if look.kind == Kind::Here => name(&look.target),
+        None => None,
+    };
     named.unwrap_or(&look.target)
-}
-
-/// Whether an address names its host plainly. A browser goes to
-/// what follows an `@` in the host's place and takes what stands
-/// before it as a name to sign in by, so `https://one@other/` reads
-/// as one and opens the other; and some read a backslash as a
-/// slash. No look a session lays in good faith holds either.
-fn plain(target: &str) -> bool {
-    let rest = target.strip_prefix("https://").unwrap_or(target);
-    let host = rest.split(['/', '?', '#']).next().unwrap_or(rest);
-    !host.contains('@') && !target.contains('\\')
 }
 
 /// Whether a look answers what's typed: its title, what it points
