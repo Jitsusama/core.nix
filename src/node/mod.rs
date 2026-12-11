@@ -32479,6 +32479,8 @@ mod tests {
     mod returning;
     // And the holds it stood in before, said there once it is back.
     mod held_before;
+    // And its row where no presence of it outlasted the boot.
+    mod unseated;
     // And a machine no way in names any more.
     mod unnamed;
     // And the end of a hold whose record is longer than is read.
