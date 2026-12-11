@@ -59,6 +59,7 @@
         "and": "and",
         "toDo": "{count} to-do",
         "toDos": "{count} to-dos",
+        "moreToDos": "{count} more",
         "full": "{share}% full",
         "contextOf": "{used} of {limit}",
         "turnTook": "{took} \u00b7 {out} out",

@@ -266,6 +266,9 @@ CHOSEN_NAMED = "The Steward Keeps What Waits on Joel"
 # word that heads the finder's list.
 CELL = "INS"
 FINDER = "Cells"
+# Every word the portal's line may open with, which tells the line from the
+# row under it, where a note or what's typed stands only for a moment.
+MODES = (NORMAL, LINES, LETTERS, CELL, COMMANDING)
 # The list a level out names the list of what needs Joel by this, and in
 # that list the stand-in node's one cell that needs him asks this.
 NEEDING = "Needs you"
@@ -497,7 +500,7 @@ class Desk:
         press("-k", "Escape")
         self.held(lambda: self.opens(NORMAL), "Escape hadn't given Normal")
         press(":q")
-        self.held(lambda: ":q" in line(self.listening), "the line didn't hold the command typed")
+        self.held(lambda: ":q" in under(self.listening), "the line didn't hold the command typed")
         press("-k", "Return")
         self.held(lambda: not titles(), "the window stayed open after :q", closing=True)
 
@@ -540,16 +543,21 @@ def copied() -> list[str]:
     return [yanked.strip() for yanked in clipboard().splitlines()]
 
 
-def line(listening: str) -> str:
-    """Give the last row of kitty's screen that holds anything: the line, or what's typed."""
+def under(listening: str) -> str:
+    """Give the last row of kitty's screen that holds anything: what's typed, a note or the line."""
     rows = [row.strip() for row in screen(listening).splitlines() if row.strip()]
     return rows[-1] if rows else ""
 
 
-def over_typed(listening: str) -> str:
-    """Give the row over the last that holds anything: the line, while a command is typed."""
+def line(listening: str) -> str:
+    """Give the portal's line, which a note or what's typed may stand under for a moment.
+
+    The row under the line is blank but for that moment, so the line is the last row that
+    holds anything or the one before it: whichever opens with a mode's name, as only the
+    line does.
+    """
     rows = [row.strip() for row in screen(listening).splitlines() if row.strip()]
-    return rows[-2] if len(rows) > 1 else ""
+    return next((row for row in reversed(rows[-2:]) if row.split()[0] in MODES), "")
 
 
 def until(
@@ -651,7 +659,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     held(lambda: opens(NORMAL), "Escape hadn't given Normal")
     shot(pictures, "2-escape")
     press(f"/{SOUGHT}")
-    held(lambda: f"/{SOUGHT}" in line(desk.listening), "the line didn't hold the search typed")
+    held(lambda: f"/{SOUGHT}" in under(desk.listening), "the line didn't hold the search typed")
     press("-k", "Return")
     held(lambda: opens(NORMAL), "Return hadn't ended the search")
     shot(pictures, "3-slash-a-pattern-return")
@@ -742,9 +750,9 @@ def by_what_fits(desk: Desk, pictures: Path) -> None:
     # in Normal, and names no command.
     of_cells = line(desk.listening).split()[1:]
     press(":")
-    held(lambda: line(desk.listening) == ":", ": hadn't opened the command line")
+    held(lambda: under(desk.listening) == ":", ": hadn't opened the command line")
     said = "the line said otherwise of the cells while a command was typed than in Normal"
-    held(lambda: over_typed(desk.listening).split() == [COMMANDING, *of_cells], said)
+    held(lambda: line(desk.listening).split() == [COMMANDING, *of_cells], said)
     shot(pictures, "29c5-nothing-typed")
     press("-k", "Escape")
     held(lambda: desk.opens(NORMAL), "Escape on an empty command line hadn't given Normal")

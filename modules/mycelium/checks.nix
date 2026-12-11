@@ -1648,6 +1648,101 @@ onLinux {
         )
       );
 
+  # Only a machine told a reader of a session's entries hands its home
+  # realm's node one, as the one JSON list the node reads a command
+  # from, so the node says a session's entries to the portal that asks
+  # (../portal). A machine told none hands none, so its node refuses
+  # each such ask, and a further realm's node is handed none either
+  # way; no module of core tells a machine one. The node told is built
+  # from a stand-in whose source names the flag
+  # (tests/stale-mycelium/reads-entries), so this holds on either side
+  # of core's lock taking a mycelium that does: it doesn't show that
+  # the locked node knows the flag. A reader named by no path is
+  # refused, as is a list of no words, and a node built from a source
+  # that names no such flag isn't told, with the switch warning of it.
+  # A word that names a path outside the store is warned of by name
+  # and handed all the same. What a reader's words may be is
+  # node-readers/told.nix's, shared with a search's reader, and held word by
+  # word by mycelium-recalls-only-where-told. It proves what the node
+  # is handed, not that the reader runs or what it says.
+  mycelium-says-entries-only-where-told =
+    holds "mycelium-says-entries-only-where-told"
+      "A machine told a reader of a session's entries doesn't hand its home realm's node the reader's words as one JSON list, on Linux or on a Mac, hands them as a search's reader, a further realm's node is handed one, a machine told none hands one, a reader named by no absolute path isn't refused, a list of no words is taken, a node built from a source that names no such flag is told all the same or the switch doesn't warn of it, or a reader's path outside the store goes unwarned."
+      (
+        let
+          reader = [
+            "${builtins.storeDir}/a-node/bin/node"
+            "--a-word=said"
+            "${builtins.storeDir}/a-harness/scripts/pi-record.ts"
+          ];
+          stray = "/home/tern/harness/pi-record.ts";
+          told = {
+            entriesWith = reader;
+          };
+          words = builtins.toJSON reader;
+          # An account whose node is built from a source that names
+          # the flag, on either system.
+          reading =
+            bare: role: settings:
+            account (machineFrom bare role (standIn "reads-entries") settings);
+          onLinux = reading bareNixos self.nixosModules.workstation;
+          start = home: toString home.systemd.user.services.mycelium.Service.ExecStart;
+          hands = lib.hasInfix "--entries-with";
+          entering = onLinux (both // told);
+          refused =
+            home:
+            lib.any (
+              one: !one.assertion && lib.hasInfix "jitsusama.mycelium.entriesWith " one.message
+            ) home.assertions;
+          warned = home: lib.filter (lib.hasInfix "entriesWith") home.warnings;
+          macWords =
+            (reading bareDarwin self.darwinModules.workstation (both // told))
+            .launchd.agents.mycelium.config.ProgramArguments;
+          at = lib.lists.findFirstIndex (word: word == "--entries-with") null macWords;
+          # A node built from a source that names no such flag.
+          without = withoutAs (links // told);
+          straying = onLinux (links // { entriesWith = reader ++ [ stray ]; });
+          # The node told `said`, forced whole so words the option's
+          # type refuses fail here.
+          nodeTold =
+            said:
+            let
+              line = start (onLinux (links // { entriesWith = said; }));
+            in
+            builtins.deepSeq line line;
+        in
+        lib.hasInfix " --entries-with ${lib.escapeShellArg words} " (start entering)
+        && !(lib.hasInfix "--recalls-with" (start entering))
+        && !(hands (toString entering.systemd.user.services.mycelium-other.Service.ExecStart))
+        && !refused entering
+        && warned entering == [ ]
+        && at != null
+        && lib.elemAt macWords (at + 1) == words
+        && !(hands (nodeTold null))
+        && !(hands (start (linux links)))
+        && refused (
+          onLinux (
+            links
+            // {
+              entriesWith = [
+                "reader"
+                "/a/file"
+              ];
+            }
+          )
+        )
+        && !(builtins.tryEval (nodeTold [ ])).success
+        && !(hands (start without))
+        && map (lib.hasInfix "(stand-in-without)") (warned without) == [ true ]
+        && map (lib.hasInfix "refuses each ask for a session's entries") (warned without) == [ true ]
+        && warned (withoutAs links) == [ ]
+        &&
+          map (lib.hasInfix "entriesWith names ${stray}, outside ${builtins.storeDir} ") (warned straying)
+          == [ true ]
+        && hands (start straying)
+        && !refused straying
+      );
+
   # A lending machine told tokens to feed hands its home realm's node a
   # store file of them beside its lend, and one feeding none hands no
   # such file; a machine told a command for the secrets other machines'
@@ -2683,6 +2778,13 @@ onLinux {
           # The node of a machine told a reader of what its sessions wrote.
           (toString
             (linux (links // { recallsWith = [ "/bin/reader" ]; }))
+            .systemd.user.services.mycelium.Service.ExecStart
+          )
+          # The node of a machine told a reader of a session's entries,
+          # whose line names the flag only once the lock's mycelium
+          # does (node-readers/entries.nix), so until then it adds no flag.
+          (toString
+            (linux (links // { entriesWith = [ "/bin/reader" ]; }))
             .systemd.user.services.mycelium.Service.ExecStart
           )
           # The node of a machine that names a taints file.
@@ -12391,7 +12493,7 @@ onLinux {
         # searched as text, so by that search no node
         # core starts is handed one; a word built from
         # parts would pass it, and no check holds it.
-        # `--recalls-with` is said by recalls.nix too,
+        # `--recalls-with` is said by node-readers/recalls.nix too,
         # which hands it only where `recallsWith` is
         # set. One file of core sets it, by the same
         # search: modules/pi/recall-reader/home.nix, as

@@ -74,8 +74,8 @@ in
     cfg.hereMark
   ];
 
-  # A warning and the node not told, as recalls.nix does, and only where
-  # a machine said the file itself: the default names none for a source
+  # A warning and the node not told, as node-readers/recalls.nix does,
+  # and only where a machine said the file itself: the default names none for a source
   # without the flag.
   warnings = lib.optional (told && !knowsIt) (
     "jitsusama.mycelium.hereMark is set, but the mycelium the nodes are built from ("
