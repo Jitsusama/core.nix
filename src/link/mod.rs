@@ -22981,9 +22981,44 @@ mod tests {
     /// nothing started: the clock moves to each thing due in turn
     /// only once all that was due before it is done, a read made
     /// away from the link's thread included, so what a look or a
-    /// keep in that time does is done as this returns.
+    /// keep in that time does is done as this returns. The clock
+    /// waits so for the whole runtime to stand idle and for each
+    /// thread it lent (`spawn_blocking`) to end; a thread started
+    /// any other way holds it back from nothing. A clock moved on
+    /// by hand (`tokio::time::advance`) waits for neither. On a
+    /// clock that runs this panics, where it would sleep `long` out
+    /// for real: moving a clock on by nothing is refused there.
     async fn time_passes(long: Duration) {
+        tokio::time::advance(Duration::ZERO).await;
         tokio::time::sleep(long).await;
+    }
+
+    // What every case that lets time pass leans on, held by itself.
+    // A task due a look into the time awaits a thread the runtime
+    // lent, as a look's read does, and the thread's work is one
+    // that takes its time and no clock: it starts a thread of its
+    // own and joins it. The time passed is two looks, so the task
+    // is not due at the instant this returns.
+    #[tokio::test(start_paused = true)]
+    async fn time_that_passes_waits_out_a_thread_lent_to_what_fell_due_in_it() {
+        let done = Arc::new(AtomicBool::new(false));
+        let told = Arc::clone(&done);
+        let due = tokio::spawn(async move {
+            tokio::time::sleep(LOOK_EVERY).await;
+            tokio::task::spawn_blocking(|| std::thread::spawn(|| ()).join())
+                .await
+                .expect("lent")
+                .expect("joined");
+            told.store(true, Ordering::Relaxed);
+        });
+
+        time_passes(LOOK_EVERY * 2).await;
+
+        assert!(
+            done.load(Ordering::Relaxed),
+            "the time passed with a thread lent to what fell due in it still out"
+        );
+        due.await.expect("ended");
     }
 
     /// What skiff, a machine that declares what `declared` says,
@@ -37539,30 +37574,19 @@ mod tests {
             .any(|one| one.session == session && one.elsewhere.as_deref() == Some(machine))
     }
 
-    /// Moves the clock on by `long`, a look at a time as a running
-    /// clock brings them, since one jump of the whole time fires one
-    /// look. Each step is slept, on the clock that stands still: a
-    /// case that sleeps has the clock moved on for it only once the
-    /// link is idle and no thread it awaits still runs, where a
-    /// clock moved on by hand waits for nothing, and stepped past a
-    /// look that stood in such a thread on a busy machine, so that
-    /// what the looks stepped past were to bring wasn't there to be
-    /// counted. Then waits until the link `writing` says to has taken
-    /// `sentinel`, a session said after, so what the time brought is
-    /// behind it. A look due as the sentinel comes may still run
-    /// after it: what must be over is waited on by its own effect.
+    /// Lets `long` pass as [`time_passes`] does, so each look that
+    /// falls due in it is run and done in its turn. Then waits
+    /// until the link `writing` says to has taken `sentinel`, a
+    /// session said after, so what the time brought is behind it.
+    /// A look due as the sentinel comes may still run after it:
+    /// what must be over is waited on by its own effect.
     async fn passes(
         store: &Memory,
         writing: &mut WriteHalf<DuplexStream>,
         long: Duration,
         sentinel: &str,
     ) {
-        let mut left = long;
-        while !left.is_zero() {
-            let step = left.min(LOOK_EVERY);
-            tokio::time::sleep(step).await;
-            left -= step;
-        }
+        time_passes(long).await;
         says(writing, &[present(sentinel)]).await;
         until(store, |store| standing(store, sentinel)).await;
     }
