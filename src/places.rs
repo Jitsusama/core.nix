@@ -228,6 +228,46 @@ pub fn found<'a>(places: &'a [Place], name: &str) -> Result<&'a Place, Unfound> 
     Err(Unfound::Several(several))
 }
 
+/// The places in `places` nearest the zone's path `name`, which names
+/// none of them: those whose names end in the most of its last steps,
+/// one at least, as `//system/tools/reef` ends as `//areas/tools/reef`
+/// does; each by its whole name, sorted, the first few. None for one
+/// plain step, which names every place that ends in it already.
+#[must_use]
+pub fn nearest(places: &[Place], name: &str) -> Vec<String> {
+    if zone_path(name).is_none() {
+        return Vec::new();
+    }
+    let shared = |place: &Place| ends_alike(&place.name, name);
+    let most = places.iter().map(shared).max().unwrap_or(0);
+    if most == 0 {
+        return Vec::new();
+    }
+    let mut near: Vec<String> = places
+        .iter()
+        .filter(|place| shared(place) == most)
+        .map(|place| place.name.clone())
+        .collect();
+    near.sort_unstable();
+    near.dedup();
+    near.truncate(LISTED_MOST);
+    near
+}
+
+/// How many of their last steps the place named `place` and the zone's
+/// path `name` share, counted from the end: two for `//areas/tools/reef`
+/// and `//system/tools/reef`, one for `~/src/reef` and `//areas/reef`.
+#[must_use]
+pub fn ends_alike(place: &str, name: &str) -> usize {
+    let place = place.trim_start_matches('/');
+    let name = name.trim_start_matches('/');
+    place
+        .rsplit('/')
+        .zip(name.rsplit('/'))
+        .take_while(|(one, other)| one == other)
+        .count()
+}
+
 /// The folder a link into `checkout` begins in: the deepest zone the
 /// path after its `tree/<ref>/` or `blob/<ref>/` lies in, where that zone
 /// is checked out; the checkout itself otherwise.

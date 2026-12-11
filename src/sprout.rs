@@ -269,6 +269,10 @@ struct Begins {
     /// Where within the checkout at `folder` it was asked to begin,
     /// where that is a zone not checked out there ([`begun_in`]).
     out: Option<PathBuf>,
+    /// The place it begins in, by its whole name, where the one it was
+    /// asked to begin in names none and this alone ends as that does
+    /// ([`named_place`]).
+    took: Option<String>,
 }
 
 impl Begins {
@@ -278,6 +282,7 @@ impl Begins {
             note: None,
             own: false,
             out: None,
+            took: None,
         }
     }
 
@@ -288,6 +293,7 @@ impl Begins {
             note: Some(NO_REPOSITORY.to_owned()),
             own: true,
             out: None,
+            took: None,
         }
     }
 }
@@ -419,15 +425,42 @@ pub fn place_named<'a>(named: &'a Path, cwd: &Path, disk: &impl Disk) -> Option<
     is_place.then_some(said)
 }
 
+/// The fewest last steps a zone's path that names no place shares with
+/// the one place nearest it for that place to be taken as the one
+/// meant ([`named_place`]). One shared step is any common last name,
+/// and work begun in the wrong place costs its asker more than a
+/// refusal that names the right one: a cell at work elsewhere, to be
+/// found and stopped.
+const TAKEN_FROM: usize = 2;
+
 /// Where work asked for in the place `name` begins ([`places::found`]).
+/// A zone's path that names none begins in the one place that ends as
+/// it does ([`places::nearest`]) in two steps or more ([`TAKEN_FROM`]),
+/// which is the one meant by a path that begins wrongly and ends
+/// rightly, and is said to have been taken ([`Sprouted::took`]). Where
+/// one ends as it does in its last step alone, or several end so, it
+/// is refused naming them, since which was meant can't be told.
 fn named_place(name: &str, home: &Path, disk: &impl Disk) -> Result<Begins, Refusal> {
     let all = places::on(home, disk);
     match places::found(&all, name) {
         Ok(place) => Ok(begun_in(place, &all)),
-        Err(Unfound::None) => Err(Refusal::new(
-            Code::NoSuchPlace,
-            format!("no checkout or zone here is named {name}: `mycelium places` lists them"),
-        )),
+        Err(Unfound::None) => {
+            let nearest = places::nearest(&all, name);
+            if let [one] = nearest.as_slice()
+                && places::ends_alike(one, name) >= TAKEN_FROM
+                && let Some(place) = all.iter().find(|place| place.name == *one)
+            {
+                return Ok(Begins {
+                    took: Some(one.clone()),
+                    ..begun_in(place, &all)
+                });
+            }
+            let why = names_none(name, &nearest);
+            Err(Refusal {
+                nearest,
+                ..Refusal::new(Code::NoSuchPlace, why)
+            })
+        }
         Err(Unfound::Several(names)) => Err(Refusal::new(
             Code::SeveralPlaces,
             format!(
@@ -435,6 +468,22 @@ fn named_place(name: &str, home: &Path, disk: &impl Disk) -> Result<Begins, Refu
                 names.join(", ")
             ),
         )),
+    }
+}
+
+/// What a sprout into the place `name`, which names none here, is
+/// told: the places `near` it ([`places::nearest`]) where there are
+/// any, to say which of them is meant, and where every place is listed
+/// where there are none.
+fn names_none(name: &str, near: &[String]) -> String {
+    let none = format!("no checkout or zone here is named {name}");
+    match near {
+        [] => format!("{none}: `mycelium places` lists them"),
+        [one] => format!("{none}: the nearest is {one}, and `mycelium places` lists them all"),
+        several => format!(
+            "{none}, and several end as it does, so say which: {}",
+            several.join(", ")
+        ),
     }
 }
 
@@ -466,6 +515,7 @@ fn begun_in(place: &Place, all: &[Place]) -> Begins {
                 .strip_prefix(&checkout.folder)
                 .ok()
                 .map(Path::to_owned),
+            took: None,
         },
         _ => Begins::at(place.folder.clone()),
     }
@@ -971,6 +1021,12 @@ pub struct Sprouted {
     /// on the machine it was judged on, so it begins at its checkout's
     /// top, told why; none for any other.
     pub out: Option<Out>,
+    /// The place it begins in, by its whole name, where the one it was
+    /// asked to begin in is a zone's path that names none and this
+    /// alone ends as that does, in two steps or more
+    /// ([`places::nearest`]); none for any other. Its asker is told which was taken, and a node asked for
+    /// it is asked by this name, which every node knows.
+    pub took: Option<String>,
 }
 
 /// A zone a sprout was asked to begin in that isn't checked out where
@@ -1268,6 +1324,7 @@ pub fn starting(
         note,
         own,
         out,
+        took,
     } = begins(
         Asked {
             folder: asked.folder.as_deref(),
@@ -1321,6 +1378,7 @@ pub fn starting(
         }
     });
     sprouted.kept_here = kept_here;
+    sprouted.took = took;
     here.clone_into(&mut sprouted.here);
     placed_by_needs(&mut sprouted.start.work, asked);
     if let Some(model) = &asked.model {
@@ -1884,6 +1942,7 @@ pub fn start(
         cut: None,
         here: String::new(),
         out: None,
+        took: None,
     }
 }
 
@@ -2530,6 +2589,83 @@ pub(crate) mod tests {
             let none = named(gone).err().expect("refused");
             assert_eq!(none.code, Code::NoSuchPlace, "{gone}");
             assert!(none.why.contains("`mycelium places`"), "{gone}");
+        }
+    }
+
+    // The person asked twice in a day for a zone by a path that began
+    // wrongly and ended rightly, and was refused each time. A zone's
+    // path that names none begins in the one place that ends in the
+    // most of its last steps, two at least. Where one ends in its last
+    // step alone, or several end so, it is refused naming them, in its
+    // words and as a list; one ending as no place does is refused in
+    // the words and the answer it was.
+    #[test]
+    fn a_zones_path_that_names_none_begins_in_the_one_place_that_ends_as_it_does() {
+        let home = places::tests::home();
+        let wrens = places::tests::home().holding(
+            "/home/kestrel/basin/trees/root/src/.meta/manifest.json",
+            r#"{"//areas/tools/wren": {}, "//system/wren": {}}"#,
+        );
+        let on = |disk: &Held, place: &str| {
+            let cwd = Path::new("/home/kestrel");
+            begins(asked(Some(Path::new(place)), cwd), &words("x"), disk)
+        };
+        for (disk, said, meant) in [
+            (&home, "//system/tools/wren", "//areas/tools/wren"),
+            (&wrens, "//gone/tools/wren", "//areas/tools/wren"),
+        ] {
+            let taken = on(disk, said).unwrap_or_else(|refused| {
+                panic!("{said} begins in {meant}, the one place ending as it does: {refused:?}")
+            });
+            let asked = on(disk, meant).expect("the place meant begins");
+            assert_eq!(
+                (&taken.folder, &taken.note, &taken.out),
+                (&asked.folder, &asked.note, &asked.out),
+                "{said} begins as {meant} does, asked by its own name"
+            );
+        }
+        let refused = |place: &str| {
+            let refused = named(place).err().expect("refused");
+            assert_eq!(refused.code, Code::NoSuchPlace, "{place} names no place");
+            let said = serde_json::to_value(&refused).expect("a refusal is JSON");
+            (refused.why, said)
+        };
+        let (one, said) = refused("//areas/skiff");
+        assert_eq!(
+            one,
+            "no checkout or zone here is named //areas/skiff: the nearest is ~/src/skiff, and \
+             `mycelium places` lists them all",
+            "one place ends in its last step alone, any common name, so it isn't taken"
+        );
+        assert_eq!(
+            said["nearest"],
+            serde_json::json!(["~/src/skiff"]),
+            "and it is listed, by its whole name: {said}"
+        );
+        let (two, said) = refused("//tools/reef");
+        assert_eq!(
+            two,
+            "no checkout or zone here is named //tools/reef, and several end as it does, so \
+             say which: //areas/reef, //system/reef",
+            "two zones end in its last step, so neither is taken"
+        );
+        assert_eq!(
+            said["nearest"],
+            serde_json::json!(["//areas/reef", "//system/reef"]),
+            "and each is listed for a program that reads no words: {said}"
+        );
+        for none in ["//system/gone", "gone"] {
+            let (why, said) = refused(none);
+            assert_eq!(
+                why,
+                format!("no checkout or zone here is named {none}: `mycelium places` lists them"),
+                "one ending as none does, or one plain step, is told what it was"
+            );
+            assert_eq!(
+                said,
+                serde_json::json!({"code": "no_such_place", "why": why}),
+                "{none}: and its answer holds no word it didn't"
+            );
         }
     }
 

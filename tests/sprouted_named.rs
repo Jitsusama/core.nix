@@ -150,6 +150,16 @@ fn a_sprout_below_asked_for_no_repository_says_the_word_to_the_worker_socket() {
 /// has the folder `~/trees` for one to begin work in: whether it went
 /// well.
 fn sprout_ruled(home: &Path, socket: &Path, rules: &serde_json::Value, args: &[&str]) -> bool {
+    sprout_said(home, socket, rules, args).status.success()
+}
+
+/// The same ask as [`sprout_ruled`]: how it ended and what it said.
+fn sprout_said(
+    home: &Path,
+    socket: &Path,
+    rules: &serde_json::Value,
+    args: &[&str],
+) -> std::process::Output {
     let config = home.join("config");
     std::fs::create_dir_all(config.join("mycelium")).expect("its configuration");
     std::fs::create_dir_all(home.join("trees")).expect("where a rule begins work");
@@ -172,8 +182,46 @@ fn sprout_ruled(home: &Path, socket: &Path, rules: &serde_json::Value, args: &[&
         .env_remove("AGENTS_RUNTIME_DIR")
         .output()
         .expect("mycelium runs")
-        .status
-        .success()
+}
+
+// The person asked for a zone by a path that began wrongly and ended
+// rightly, and was refused. The command takes such a path for the one
+// place that ends as it does and says which it took. It asks the node
+// for that place by its own name, since the node judges the sprout
+// again and one from before any was taken would refuse the path as it
+// was said.
+#[test]
+fn a_zones_path_that_names_none_is_asked_as_the_one_place_that_ends_as_it_does() {
+    let (home, rows) = checkout_on_tern();
+    std::fs::create_dir(rows.join(".meta")).expect("the checkout's records");
+    std::fs::write(
+        rows.join(".meta/manifest.json"),
+        r#"{"//areas/tools/wren": {}}"#,
+    )
+    .expect("its zones");
+    let socket = home.path().join("now.sock");
+    let held = serde_json::json!({
+        "machine": "tern", "held": "5e55", "folder": rows, "attach": ["mycelium"]
+    });
+    let started = always(serde_json::json!({"Ok": {"Started": held}}));
+    let asked = node_answering(&socket, vec![started]);
+    let named = ["--need=cloud", "--in=//system/tools/wren", "make", "tea"];
+
+    let ran = sprout_said(home.path(), &socket, &serde_json::json!([]), &named);
+
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "it started: {said}");
+    assert!(
+        said.contains("no place is named //system/tools/wren, so it begins in //areas/tools/wren"),
+        "its asker is told which place was taken, and for what: {said}"
+    );
+    let asks = asked.lock().expect("the asks kept");
+    let ask: serde_json::Value =
+        serde_json::from_str(asks.first().expect("one ask")).expect("an ask is JSON");
+    assert_eq!(
+        ask["Sprout"]["folder"], "//areas/tools/wren",
+        "and the node is asked for that place by its own name"
+    );
 }
 
 // A node from before a zone not checked out rode its start hears a

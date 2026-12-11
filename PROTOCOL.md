@@ -17487,7 +17487,17 @@ home, or asked from no repository with none named: `it needs a
 repository to work in, and <folder> isn't one: say which, ...`, which
 names `--in none` for work with none),
 `no_such_place` or `several_places` (naming the first eight). A
-launcher offers the places on `needs_folder`. Anything else is an
+zone's path that names no place begins in the one place that ends in
+the most of its last steps, two at least, as `//system/tools/reef`
+begins in `//areas/tools/reef` where no other place ends in
+`tools/reef`; `mycelium sprout` says which place it took, and asks its
+node for that place by its own name. Where one place ends as it does in
+its last step alone, or several end so, it is refused as
+`no_such_place` naming the first eight: in `why`, and as a list
+`nearest` beside `code` and `why`, each place by its whole name, for a
+program to offer without reading words. The list is left out where no
+place ends as the path does, and from every other refusal. A launcher
+offers the places on `needs_folder`. Anything else is an
 error saying why, as `an agent's sprout is judged on the disk as it
 sees it, and <why it can't be read>; the person can start it`.
 `mycelium sprout` judges the sprout on its own disk first, so it
