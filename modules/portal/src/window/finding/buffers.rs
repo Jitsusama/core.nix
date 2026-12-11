@@ -624,11 +624,7 @@ impl<Out: Write> Window<Out> {
             }
             [cell] => self.turns_to((*cell).clone()),
             found => {
-                let how = if found.is_empty() {
-                    "no"
-                } else {
-                    "more than one"
-                };
+                let how = found.first().map_or("no", |_| "more than one");
                 let unmet = format!("{how} cell matches {said_short}");
                 self.opens_none(&[&unmet, ":Ex lists them"]);
             }
