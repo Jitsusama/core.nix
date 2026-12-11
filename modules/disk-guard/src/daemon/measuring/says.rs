@@ -45,6 +45,17 @@ pub(super) fn goes_on(asked: bool, hours: Option<Hours>) -> String {
     }
 }
 
+/// As a clear someone asked for is made outside a measure's `hours`
+/// on disks that owe none: what it changed is read in them, and never
+/// by day for the clear alone.
+pub(super) fn cleared_waits(hours: Hours) -> String {
+    format!(
+        "what a clear asked for changed is measured in the measure's hours, {hours}: no disk \
+         has been short of room since the last whole measure, so none begins by day for the \
+         clear alone"
+    )
+}
+
 /// As a writers' hold has a measure stand down, with when it
 /// `goes_on`.
 pub(super) fn stood_down(goes_on: &str) -> String {

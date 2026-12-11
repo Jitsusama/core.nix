@@ -38,7 +38,7 @@ pub(crate) fn owed_since(home: &Home) -> Option<f64> {
 /// Asks the guard of `home` to clear a folder with nothing in it to
 /// clear, at `wall`: its pass ends at the next step, and asks for a
 /// measure.
-fn clear_asked(home: &Home, wall: f64) {
+pub(crate) fn clear_asked(home: &Home, wall: f64) {
     let empty = home.root.join("scratch/nothing-here");
     fs::create_dir_all(&empty).unwrap();
     disk_guard::clears::ask(&home.root.join("state"), &empty, wall).unwrap();
@@ -112,35 +112,6 @@ fn a_guard_of_disks_never_pressed_owes_no_measure_and_begins_none() {
         (began(&home), owed_since(&home)),
         (None, None),
         "a guard of healthy disks within budget measured, or owes a measure"
-    );
-}
-
-// The ask stood for as long as its guard ran, whatever the disks: the
-// step a disk first turned filling, days on, a whole measure began by
-// day, saying a clear had been asked for.
-#[test]
-fn a_clear_on_disks_that_owe_no_measure_begins_none_once_a_disk_fills_by_day() {
-    let home = Home::new();
-    home.cold_scratch("build");
-    let [_, day] = halves();
-    let mut guard = healthy(&home, day);
-    clear_asked(&home, NIGHT);
-    stepped(&mut guard, NIGHT);
-    assert_eq!(
-        began(&home),
-        None,
-        "a clear on disks that owe no measure began one"
-    );
-    // Pressed outside its hours, by the guard that reads the same
-    // memory.
-    drop(guard);
-    let mut pressed = keeping(&home, day);
-    stepped(&mut pressed, NIGHT + 600.0);
-    assert_eq!(
-        began(&home),
-        None,
-        "a clear asked for while the disks owed no measure began one outside its hours \
-         once a disk filled"
     );
 }
 
@@ -530,16 +501,31 @@ fn a_measure_whose_thread_ends_without_a_word_is_said_and_waits_for_its_hours() 
         Some(NIGHT + DAY),
         "a measure whose thread failed wasn't made again once its hours next began"
     );
-    // Owed two days, by day: the warning says the thread failed, and
-    // offers no other hours, which would have it fail by day.
-    stepped(&mut guard, NIGHT + 2.0 * DAY + HALF);
-    let heard = heard.lock().unwrap();
-    let warned = heard.last().map(String::as_str).unwrap_or_default();
-    let failed = "and the last tried failed, its thread refused or ended without a word, \
-                  as this log said when it did, so no holder is sized";
+    // Owed two days as the third night's fails: the warning says the
+    // thread failed, and offers no other hours, which would have it
+    // fail by day.
+    let thrice = || heard.lock().unwrap().len() >= 9;
+    until_or(&mut guard, NIGHT + 2.0 * DAY, &thrice, &|| {
+        format!("the guard said only {:?}", heard.lock().unwrap())
+    });
+    let failed = ", its thread refused or ended without a word, as this log said then, so \
+                  no holder is sized";
+    let warned = heard.lock().unwrap().last().cloned().unwrap_or_default();
     assert!(
-        heard.len() == 7 && warned.ends_with(failed),
+        warned.contains("and the last tried failed on ") && warned.ends_with(failed),
         "a measure owed two days whose thread failed each night isn't warned of as that: \
+         {warned}"
+    );
+    // Asleep through the night after, a day and a half on: what keeps
+    // the measure by then is that none is tried, which hours mend.
+    stepped(&mut guard, NIGHT + 3.0 * DAY + HALF);
+    let heard = heard.lock().unwrap();
+    let idle = heard.last().map(String::as_str).unwrap_or_default();
+    assert!(
+        heard.len() == 10
+            && idle.contains("and none began in its hours")
+            && idle.contains("needs `holders.hours` set"),
+        "a failure a day old with none tried since isn't said as that, with its mend: \
          {heard:?}"
     );
 }
@@ -653,8 +639,8 @@ fn that_a_measure_waits_is_kept_the_step_it_is_said() {
 // A guard from before what is owed was kept writes it back as it found
 // it through its own nights, each ending whole: brought forward again,
 // the guard warned of a measure owed for days that was made every
-// night. A clear's ask as old stands, and ends as any does on healthy
-// disks.
+// night. A clear's ask as old stands, none being lost for it, and on
+// healthy disks owes the measure's hours one as any does.
 #[test]
 fn a_measure_owed_since_before_the_last_whole_one_is_let_go_as_a_guard_starts() {
     let home = Home::new();
@@ -678,16 +664,17 @@ fn a_measure_owed_since_before_the_last_whole_one_is_let_go_as_a_guard_starts() 
     let heard = hearing(&mut again);
     let late = day + 2.0 * DAY + 60.0;
     stepped(&mut again, late);
-    heard_only(&heard, &[]);
+    heard_only(&heard, &["is measured in the measure's hours"]);
+    let ask = serde_json::json!({ "since": late, "for_clear": true });
     assert_eq!(
         (
             again.status(late + 20.0).holders_owed_since,
             began(&home),
             home.memory().get("holders_owed")
         ),
-        (None, Some(NIGHT), None),
+        (Some(late), Some(NIGHT), Some(&ask)),
         "a guard started on a memory that owes a measure from before the last whole one \
-         says it is owed, or measured by day for it"
+         says it is owed since then, or measured by day for it, or lost the clear's ask"
     );
     // The ask as old stands: on a disk pressed at the first step it
     // measures once, by day, and warns of nothing.
@@ -726,5 +713,37 @@ fn a_clears_ask_is_kept_though_its_step_fails_as_its_file_is_let_go() {
         home.memory()["holders_owed"]["asked"].as_bool(),
         Some(true),
         "a step that failed as its clear's ask was let go kept no word of the ask"
+    );
+}
+
+// Settled as a guard started, where no clock is known, a whole measure
+// the ledger dates ahead of now, made while the clock ran ahead, let
+// go of all that was owed at every start until the clock passed it:
+// a disk pressed by day since was never measured, with no line said.
+#[test]
+fn a_last_whole_measure_dated_ahead_of_now_lets_go_of_nothing_owed() {
+    let home = Home::new();
+    let [night, _] = halves();
+    // The clock three days ahead as the measure is made.
+    let mut pressed = keeping(&home, night);
+    until(&mut pressed, NIGHT + 3.0 * DAY, &|| {
+        !walks(&home, "holders").is_empty()
+    });
+    drop(pressed);
+    // Set right since, a disk pressed by day is owed a measure.
+    let day = NIGHT - HALF;
+    let mut memory = home.memory();
+    memory["holders_owed"] = serde_json::json!({ "since": day });
+    let kept = home.root.join("state").join(disk_guard::state::MEMORY);
+    fs::write(kept, memory.to_string()).unwrap();
+    let mut guard = healthy(&home, night);
+    stepped(&mut guard, day + 60.0);
+    assert_eq!(
+        (
+            guard.status(day + 90.0).holders_owed_since,
+            owed_since(&home)
+        ),
+        (Some(day), Some(day)),
+        "a guard let go of a measure owed by a last whole one dated ahead of now"
     );
 }
