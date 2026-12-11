@@ -563,3 +563,25 @@ async fn a_patchs_word_in_a_shape_this_build_cant_read_costs_that_word_and_never
         "and the return beside them stands: {lane}"
     );
 }
+
+// Who begins a session again, why, and the fence it ran in are its
+// own machine's words alone: one that begins sessions there acts
+// on them. A worker's node is whoever runs on the machine lent,
+// and `hand` kept on a row here would say «somebody else begin
+// this» of its session, so none of the three is kept of any end.
+#[tokio::test]
+async fn a_return_is_kept_without_who_begins_it_or_the_fence_it_ran_in() {
+    let mut said = a_return();
+    said["begins"] = json!("hand");
+    said["cause"] = json!("begins-none");
+    said["ran"] = json!("none");
+    let beside = json!({"returning": said});
+    let kept = kept_once_said(&[presence_of("lane01", json!({}), &beside)]).await;
+    let mut without = a_return();
+    without.as_object_mut().expect("a return").remove("said");
+    assert_eq!(
+        kept["lane01"][RETURNING_AS], without,
+        "its state, its holds and its reason, and no word of who begins it: {}",
+        kept["lane01"]
+    );
+}

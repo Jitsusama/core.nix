@@ -1693,6 +1693,34 @@ mod tests {
         );
     }
 
+    // A presence another machine wrote may say who begins its
+    // session again, why and in what fence it ran: a link's end
+    // from before those were cut may have kept them, and a writer
+    // of this machine's presence folder can lay any. The row made
+    // of it says none of the three, so nothing here begins a far
+    // session by a far word.
+    #[test]
+    fn a_session_elsewhere_says_no_word_of_who_begins_it_again() {
+        let returning = json!({"state": "waits", "was": "57fceab9", "why": "it waits its turn",
+            "begins": "hand", "cause": "begins-none", "ran": "none"});
+        let body = json!({"session": "01a1", "addresses": ["KESTRL"],
+            "at": "2026-12-11T04:00:00Z", "returningAs": returning});
+        let presence = Presence {
+            session: "01a1".to_owned(),
+            body: body.into(),
+            elsewhere: Some("kestrel".to_owned()),
+            lives: true,
+            unreachable_since: None,
+        };
+        let read = session(&presence, "skiff").expect("a presence reads");
+        let said = serde_json::to_value(read).expect("a record");
+        assert_eq!(
+            said["returning"],
+            json!({"state": "waits", "was": "57fceab9", "why": "it waits its turn"}),
+            "how its return stands and why, and no word of who begins it"
+        );
+    }
+
     // Joel, 10 December 2026: «from the portal I could not load the
     // buffers with them at all». A window keeps the id of the hold
     // its session stood in, and after a boot only that session's own

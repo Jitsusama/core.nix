@@ -35,7 +35,8 @@ grow no further:
   bringing it back stands, as its end says them beside its presence.
   They are kept as the frame says them and never as the body does:
   each hold an id a hold could have, eight at most, only of a session
-  held by such an id; a return without its node's own sentence, its
+  held by such an id; a return without its node's own sentence or
+  who begins it, why and in what fence it ran, its
   reason the one line of 160 bytes a row reads, without the blanks
   at its ends, those at its head gone before it is cut, and none
   where no letter of it is left. A word this

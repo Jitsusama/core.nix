@@ -1087,7 +1087,9 @@ areas sharing one would hide one from a reader:
   still waits names that hold, and `holds kept` says the same of
   each. A word of who begins it that can't be read is read as none,
   and the fence is the cause said first, before a node that begins
-  none.
+  none. A row that says who begins it says the fence it ran in,
+  strict where its line says none, as `holds kept` does; one let
+  go says neither, and a node asked of its sessions leaves it out.
 - `held_before.rs`: the holds a session stood in before, said on its
   row once it is back. What an old hold held is kept before its line
   is taken away, where the node began the session and where a hand
