@@ -5124,13 +5124,16 @@ Three seams shape a link:
   nothing the node heeds, as where its provider erred or the machine
   is starting, is dialled as any way whose link dropped, 2 seconds
   doubling to 60, or to 600 where no link over it has come up, which
-  is what links a machine just started. One said gone waits to be
-  named afresh, one that turned this machine away for that to be
-  withdrawn, and one whose account ran out is dialled each hour; no
-  take dials these. A take within the minute of a take's dial has
-  nothing dialled, and waits for the link only where no way in has
-  said stopped since: until one does or that minute ends, 25 seconds
-  at most, whether or not a way dials still.
+  is what links a machine just started; so is one given by `--via`
+  whose way in then says gone, since nothing names it afresh. One a
+  `--vias-file` line names, said gone, waits to be named afresh; one
+  that turned this machine away waits for that to be withdrawn, or
+  to lapse where the node was given `--refused-again-after`; and one
+  whose account ran out is dialled each hour, or sooner once named
+  afresh. No take dials these three. A take within the minute of a
+  take's dial has nothing dialled, and waits for the link only where
+  no way in has said stopped since: until one does or that minute
+  ends, 25 seconds at most, whether or not a way dials still.
   The log says `MACHINE, which its way in said is stopped, is
   dialled once more: a take names it`, and the line that says such a
   way isn't dialled again names the take too; of a way whose machine
