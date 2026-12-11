@@ -1,15 +1,15 @@
 # What the home realm's node runs to say the entries of a session's log
-# on this machine (home.nix's `entriesWith`), and the arguments that
+# on this machine (../home.nix's `entriesWith`), and the arguments that
 # tell the node so. It changes only when what says a session's entries
 # does, apart from how the node is run, and from how any reader is named
-# and told (told-reader.nix).
+# and told (told.nix).
 {
   config,
   lib,
   mycelium,
 }:
 let
-  reader = import ./told-reader.nix { inherit config lib mycelium; } {
+  reader = import ./told.nix { inherit config lib mycelium; } {
     option = "entriesWith";
     flag = "--entries-with";
     field = "entries_with";

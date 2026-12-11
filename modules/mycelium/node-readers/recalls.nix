@@ -1,15 +1,15 @@
 # What the home realm's node runs to answer a search of what this
-# machine's sessions wrote (home.nix's `recallsWith`), and the arguments
+# machine's sessions wrote (../home.nix's `recallsWith`), and the arguments
 # that tell the node so. It changes only when what answers such a search
 # does, apart from how the node is run, and from how any reader is named
-# and told (told-reader.nix).
+# and told (told.nix).
 {
   config,
   lib,
   mycelium,
 }:
 let
-  reader = import ./told-reader.nix { inherit config lib mycelium; } {
+  reader = import ./told.nix { inherit config lib mycelium; } {
     option = "recallsWith";
     flag = "--recalls-with";
     field = "recalls_with";

@@ -1662,7 +1662,7 @@ onLinux {
   # that names no such flag isn't told, with the switch warning of it.
   # A word that names a path outside the store is warned of by name
   # and handed all the same. What a reader's words may be is
-  # told-reader.nix's, shared with a search's reader, and held word by
+  # node-readers/told.nix's, shared with a search's reader, and held word by
   # word by mycelium-recalls-only-where-told. It proves what the node
   # is handed, not that the reader runs or what it says.
   mycelium-says-entries-only-where-told =
@@ -2782,7 +2782,7 @@ onLinux {
           )
           # The node of a machine told a reader of a session's entries,
           # whose line names the flag only once the lock's mycelium
-          # does (entries.nix), so until then this adds no flag to ask.
+          # does (node-readers/entries.nix), so until then it adds no flag.
           (toString
             (linux (links // { entriesWith = [ "/bin/reader" ]; }))
             .systemd.user.services.mycelium.Service.ExecStart
@@ -12493,7 +12493,7 @@ onLinux {
         # searched as text, so by that search no node
         # core starts is handed one; a word built from
         # parts would pass it, and no check holds it.
-        # `--recalls-with` is said by recalls.nix too,
+        # `--recalls-with` is said by node-readers/recalls.nix too,
         # which hands it only where `recallsWith` is
         # set. One file of core sets it, by the same
         # search: modules/pi/recall-reader/home.nix, as
