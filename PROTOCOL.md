@@ -11990,17 +11990,19 @@ a run or a carry that names it, waits only while a way may yet bring
 the link: where every way kept to the machine stands aside, its way
 in having said the machine is stopped, no dial is on its way, so the
 wait ends: what was asked is answered as of any machine no link
-reaches, and the run or the carry is judged as of one. A way no link
-has come up over in this run of the node is counted to the machine
-whose name the node keeps over it: among the ways kept to a machine
-by the name read as the way is first kept, among those aside by the
-name read as it stands aside. The node keeps such a name over a way
-through a provider's program alone. A way a line of an `--ssh-file`
-gives is counted only once a link over it has named its machine, and
-one the node's own `--ssh` gives, which keeps no name, to no
-machine. A rest forgotten as a way is kept no longer counts each way
-by the name a link said in this run alone. The wait as a start names
-it reads
+reaches, and the run or the carry is judged as of one. A way gives
+its machine's name itself once a link over it has said one in this
+run of the node, and a way to a machine the node made gives it from
+the node's book before any link. One that gives none yet is counted
+to the machine whose name the node keeps over it: among the ways kept
+to a machine by the name read as the way is first kept, among those
+aside by the name read as it stands aside. The node keeps such a name
+over a way through a provider's program alone. A way a line of an
+`--ssh-file` gives is counted only once a link over it has named its
+machine, and one the node's own `--ssh` gives, which keeps no name,
+to no machine. A rest forgotten as a way is kept no longer counts
+each way by the name the way itself gives, never the kept one. The
+wait as a start names it reads
 nothing of which ways stand aside, and ends as it did. No rest is
 asked of it in that minute either, and its row counts toward one
 only from the minute's end:

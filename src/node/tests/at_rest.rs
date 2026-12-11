@@ -545,6 +545,10 @@ async fn a_run_or_a_carry_waits_for_no_link_let_rest_whose_only_way_stands_aside
     let _aside = skiff.at_rest.aside().stands("wren");
 
     for why in ["a run names it", "a carry names it"] {
+        assert!(
+            skiff.at_rest.awaited("wren"),
+            "{why}: wren is awaited still, so nothing but its way aside ends the wait"
+        );
         let began = tokio::time::Instant::now();
         skiff.dialled("wren", why).await;
         assert!(

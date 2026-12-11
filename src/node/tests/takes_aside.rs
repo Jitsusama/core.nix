@@ -354,6 +354,11 @@ async fn an_ask_waits_for_a_link_let_rest_while_a_way_not_linked_in_this_run_dia
     store
         .keep_named_over(&way.describe(), "wren")
         .expect("the name a link said over it before is kept");
+    assert_eq!(
+        way.lasting().and_then(|words| store.named_over(&words)),
+        Some("wren".to_owned()),
+        "and is read back by the words the way lasts under"
+    );
     let membership = Realm {
         name: "work".to_owned(),
         machine: "skiff".to_owned(),
@@ -384,6 +389,10 @@ async fn an_ask_waits_for_a_link_let_rest_while_a_way_not_linked_in_this_run_dia
     );
     // The way that linked it dialled, and its way in said stopped.
     let _aside = at_rest.aside().stands("wren");
+    assert!(
+        at_rest.may_bring("wren"),
+        "two ways are kept to wren, one by its kept name, and one stands aside"
+    );
     let asks = Asks::default().resting(at_rest.clone());
 
     let began = tokio::time::Instant::now();
@@ -396,6 +405,65 @@ async fn an_ask_waits_for_a_link_let_rest_while_a_way_not_linked_in_this_run_dia
         began.elapsed() >= link::starts::DIALLED_WITHIN,
         "it waits on the way that dials still, as long as any ask of it does: {:?}",
         began.elapsed()
+    );
+    keeping.abort();
+}
+
+// Councils 000141 (F2, F11) and 000143 (F52, F58) on the change
+// that counts a way by its kept name: no test stood a way not
+// linked in this run aside by the node's own road, so nothing held
+// that the way is counted aside by the name it is counted kept by.
+#[tokio::test(start_paused = true)]
+async fn a_way_not_linked_in_this_run_stands_aside_by_the_name_kept_over_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (dialled, mut dials) = mpsc::unbounded_channel();
+    // Its way in says wren is stopped, and no link comes up over it.
+    let way = Saying {
+        named: false,
+        ..stopped(dialled)
+    };
+    let store = Memory::default();
+    store
+        .keep_named_over(&way.describe(), "wren")
+        .expect("the name a link said over it before is kept");
+    let membership = Realm {
+        name: "work".to_owned(),
+        machine: "skiff".to_owned(),
+    };
+    let refusals = Refusals::default();
+    let at_rest = refusals.at_rest.clone();
+    let (_naming, named) = link::discovery::naming(1);
+    let keeping = tokio::spawn(keep_linked(
+        Arc::new(way),
+        store,
+        membership,
+        (None, starting_in(dir.path()), refusals),
+        Whose::Given(named),
+        || false,
+    ));
+    tokio::time::timeout(PATIENCE, dials.recv())
+        .await
+        .expect("the way not linked in this run is kept and dials")
+        .expect("the link is kept");
+    // Nothing tells the case that the way stands aside: the clock
+    // stands still, so waiting out a dial that never comes lets the
+    // way reach its rest before the count is read.
+    assert!(
+        tokio::time::timeout(REDIAL_MOST * 4, dials.recv())
+            .await
+            .is_err(),
+        "a machine said stopped isn't dialled again by itself"
+    );
+    assert!(
+        !at_rest.may_bring("wren"),
+        "wren's one way is kept to it and stands aside for it, each by its kept name"
+    );
+
+    // A second way, which linked wren in this run and stands aside not.
+    let _linked = at_rest.kept(|| Some("wren".to_owned()));
+    assert!(
+        at_rest.may_bring("wren"),
+        "two ways are kept to wren now and one stands aside"
     );
     keeping.abort();
 }

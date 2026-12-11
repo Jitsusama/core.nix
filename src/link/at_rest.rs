@@ -151,10 +151,10 @@ impl Counted {
     }
 
     /// Counts the way among those that may yet bring `machine`'s
-    /// link ([`AtRest::may_bring`]) until a link over it names one
-    /// in this run of the node: `machine` is the name the node
-    /// keeps over it, read once as the way is first kept. A
-    /// forgetting counts such a way to no machine still
+    /// link ([`AtRest::may_bring`]) until the way itself gives a
+    /// name: `machine` is the one the node keeps over it, read
+    /// once as the way is first kept. A forgetting counts such a
+    /// way to no machine still
     /// ([`AtRest::forget`]), as this did: with the machine's other
     /// way aside an ask was answered at once though this way
     /// dialled still (the owner's row, 5c8643ec).
@@ -348,8 +348,8 @@ impl AtRest {
     /// Whether a way may yet bring `machine`'s link: no way to it
     /// stands aside ([`StoodAside::stands`]), or more ways that
     /// reach it are kept ([`Self::kept`]) than stand aside, a way
-    /// no link named a machine over in this run counted by the name
-    /// kept before ([`Counted::named_before`]), as one aside is.
+    /// that gives no name itself counted by the name kept before
+    /// ([`Counted::named_before`]), as one aside is.
     /// What is asked over the link of a machine dialled out of its
     /// rest ([`crate::link::starts::Asks`]) waits for that link
     /// only while this holds, and so does the node's own wait as a
@@ -372,19 +372,19 @@ impl AtRest {
 
     /// Counts a way as kept, until what this gives is dropped:
     /// `machine` names the machine it reaches at each look, none
-    /// until a link over it has said one. Counted from when the way
-    /// is first kept, and not from when it first hears a rest: where
-    /// a rest couldn't be marked, the way that took it dialled again
-    /// before the other heard of it, and that way going forgot the
-    /// hour and the dial though the other linked the machine still
-    /// (council 000032: F19). A way that names no machine yet, or
-    /// another, holds none of this one's hour or dial standing: one
-    /// that never linked in this run of the node is such a way
-    /// until its first hello, whatever [`Self::may_bring`] counts
-    /// it to. `machine` is run with the record let go, so it may be
-    /// any dial's, but it is run at each forgetting and at each
-    /// look of a wait for a link dialled out of a rest while a way
-    /// stands aside ([`Self::may_bring`]), so it must be cheap.
+    /// until a link over it has said one, but that a way to a
+    /// machine the node made names it from the first. Counted from
+    /// when the way is first kept, and not from when it first hears
+    /// a rest: where a rest couldn't be marked, the way that took
+    /// it dialled again before the other heard of it, and that way
+    /// going forgot the hour and the dial though the other linked
+    /// the machine still (council 000032: F19). A way that names no
+    /// machine yet, or another, holds none of this one's hour or
+    /// dial standing, whatever [`Self::may_bring`] counts it to.
+    /// `machine` is run with the record let go, so it may be any
+    /// dial's, but it is run at each forgetting and at each look of
+    /// a wait while a way stands aside ([`Self::may_bring`]), so it
+    /// must be cheap.
     #[must_use]
     pub fn kept(&self, machine: impl Fn() -> Option<String> + Send + Sync + 'static) -> Counted {
         let mut of = self.of();
