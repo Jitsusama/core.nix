@@ -4203,15 +4203,18 @@ mod tests {
         // It answers, and one has come to need him: that's the news.
         hears(&mut opened, "NEARBY", "needs-you");
         said_in_normal(&opened, "1 needs you");
-        // A note that says nothing of the counts stays whatever they
-        // do: the command line's menu, and no cell to go back to.
+        // While a command is typed the line says who needs him as
+        // it does in Normal, and no command (Joel, 2026-12-11: "i
+        // don't like how the needs you part of the bar changes
+        // wheter i am in insert, normal or ex mode").
         opened.type_in(":");
+        let line = &opened.rows()[13];
+        assert!(line.ends_with("1 needs you"), "{line:?}");
         hears(&mut opened, "LISTS1", "needs-you");
         let line = &opened.rows()[13];
-        assert!(
-            line.contains("  q closes \u{b7} noh unlights \u{b7} "),
-            "{line:?}"
-        );
+        assert!(line.ends_with("2 need you"), "{line:?}");
+        // A note that says nothing of the counts stays whatever they
+        // do: no cell to go back to.
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.type_in(" b");
         hears(&mut opened, "LISTS1", "quiet");
@@ -6025,13 +6028,13 @@ mod tests {
     fn what_could_finish_a_command_is_listed_over_the_line_which_says_what_normal_says() {
         let mut opened = among_lanes();
         let cell = opened.rows()[9..13].to_vec();
-        // Nothing typed lists nothing, as his editor's line doesn't:
-        // the line's right names the commands there, as it did.
+        // Nothing typed lists nothing, as his editor's line doesn't,
+        // and the line's right names no command: it says what it
+        // says in Normal.
         opened.type_in(":");
         let rows = opened.rows();
         assert_eq!(rows[9..13], cell[..], "an empty line listed something");
-        let said = at_right(&rows[13]);
-        assert!(said.starts_with("q closes \u{b7} "), "{said:?}");
+        assert_eq!(sides(&rows[13]), ("CMD", "W 1 needs you"));
         // A name being typed lists what it could be over the line,
         // a step of shade round the words, and the line under them
         // says what it says in Normal.
@@ -6130,8 +6133,10 @@ mod tests {
         opened.type_in(":e zebra");
         opened.press(KeyCode::Tab, KeyModifiers::NONE);
         written_and_said(&opened, "e zebra", "no cell matches zebra");
+        // A letter more and that's said no longer: the line's right
+        // is the counts' again, as in Normal.
         opened.type_in("s");
-        written_and_said(&opened, "e zebras", "e opens any");
+        written_and_said(&opened, "e zebras", "1 needs you");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         // An address is begun from its start: letters from inside one
         // are no part of a name.
