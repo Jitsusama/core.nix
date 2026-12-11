@@ -190,7 +190,7 @@ impl Modes {
                 return vec![];
             }
             KeyCode::Enter if plain => {
-                self.note = Some(self.not_here(&named(key.code, control, plain)));
+                self.note = Some(self.not_here(&named(key)));
                 // A count typed before it is spent with it.
                 self.count = None;
                 return vec![];
@@ -225,8 +225,7 @@ impl Modes {
             _ => None,
         };
         let Some(of) = of.filter(|_| plain && self.selects.is_some()) else {
-            let control = key.modifiers == KeyModifiers::CONTROL;
-            self.spends(way, key.code, &named(key.code, control, plain));
+            self.spends(way, key.code, &named(key));
             return Some(vec![]);
         };
         let around = way == 'a';
@@ -528,7 +527,7 @@ mod tests {
             (letter('3'), "i 3"),
             (letter('i'), "i i"),
             (key(KeyCode::Char('w'), CONTROL), "i Ctrl+w"),
-            (key(KeyCode::Enter, NONE), "i that key"),
+            (key(KeyCode::Enter, NONE), "i Return"),
         ] {
             let typed = [letter('2'), letter('i'), second];
             assert_eq!(pressed(&mut modes, &typed), [], "{said}");
@@ -621,7 +620,7 @@ mod tests {
         pressed(&mut modes, &[letter('v')]);
         let enter = key(KeyCode::Enter, NONE);
         assert_eq!(pressed(&mut modes, &[letter('2'), enter]), []);
-        assert_eq!(noted(&modes), ["that key not here", "y yanks", "Esc ends"]);
+        assert_eq!(noted(&modes), ["Return not here", "y yanks", "Esc ends"]);
         assert_eq!(modes.mode, Mode::Normal, "Return left normal");
         assert_eq!(modes.selects(), Some(Span::Letters), "Return ended it");
         // The count typed before it was spent with it.

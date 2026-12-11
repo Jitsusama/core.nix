@@ -44,12 +44,15 @@ function read(text) {
     return null;
 }
 
-// The file's one line for a word, with when it is said: the word and its
-// times and nothing of what he typed or where.
-function line(state, said) {
+// The file's one line for a word, with when it is said and whether the
+// lock is asked for or up as it is: the word and its times and nothing of
+// what he typed or where. Keys at a locked screen are a password being
+// typed, by him or not, so a reader weighs a "here" said locked by that.
+function line(state, said, locked) {
     const told = state.word === "still"
-        ? { word: "still", since: state.since, said }
-        : { word: "here", since: state.since, still_from: state.stillFrom, said };
+        ? { word: "still", since: state.since, said, locked: locked === true }
+        : { word: "here", since: state.since, still_from: state.stillFrom, said,
+            locked: locked === true };
     return `${JSON.stringify(told)}\n`;
 }
 

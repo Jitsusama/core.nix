@@ -70,10 +70,22 @@ Scope {
     // said so only when it was let go, and 0.3.2 only when it's taken.
     property bool held: false
 
+    // A lock asked for again takes back a let go still waiting on niri, so
+    // the screens end as last asked.
     function lock() {
+        lettingGo = false;
         sessionLock.locked = true;
         held = sessionLock.locked;
     }
+
+    // Whether a let go waits for niri to say the lock is up. The protocol
+    // takes an unlock only of a lock the compositor has confirmed, and
+    // Quickshell sends one whenever its locked is put false: asked for and
+    // let go in one turn on a nested niri, niri answered "Session is not
+    // locked" and ended the shell's connection, every surface of the shell
+    // going with it (2026-12-11). So one asked before then waits, the lock
+    // reading held meanwhile, since it is still being taken.
+    property bool lettingGo: false
 
     // A password half typed, or a question PAM is waiting on, goes with it,
     // so the next lock starts with an empty field.
@@ -88,7 +100,16 @@ Scope {
         question = "";
         said = "";
         failed = false;
-        sessionLock.locked = false;
+        lettingGo = !sessionLock.secure;
+        if (!lettingGo)
+            sessionLock.locked = false;
+    }
+
+    // Lets go once niri has said the lock is up, where that was asked
+    // before it had and no lock was asked for since.
+    function letGoAsked() {
+        if (lettingGo)
+            release();
     }
 
     function enter(text) {
@@ -233,6 +254,9 @@ Scope {
             // Said to the journal each time, so a lock that stops coming
             // shows as a gap: the lock writes nothing else that lasts.
             console.info(sessionLock.secure ? "lock: drawn on every screen" : "lock: lifted");
+            // Later, so the lock isn't let go inside its own word that it's up.
+            if (sessionLock.secure && root.lettingGo)
+                Qt.callLater(root.letGoAsked);
         }
     }
 

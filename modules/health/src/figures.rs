@@ -188,7 +188,9 @@ fn felt(feel: &[Pain], figures: &mut BTreeMap<String, f64>) {
 }
 
 /// What each watched program held, in MiB: the most its copies held
-/// together, and a typical and a heavy copy, each the mean over the day's
+/// together, the most one copy held, which is the figure for a program run
+/// as one, since the sum counts its old and new copy both at a hand-over,
+/// and a typical and a heavy copy, each the mean over the day's
 /// looks, when it was seen running, beside the share of those looks that
 /// counted every copy by its Pss. The share marks the scale the typical
 /// and heavy copy are on: under 100 on a day partly by Rss, so a fall
@@ -207,6 +209,14 @@ fn held(memory: &BTreeMap<String, Memory>, figures: &mut BTreeMap<String, f64>) 
             format!("memory.{name}.most-mib"),
             memory.most_kib as f64 / 1024.0,
         );
+        // A day kept before the one copy's most was has none, and a 0 there
+        // would read as the program holding nothing.
+        if memory.most_one_kib > 0 {
+            figures.insert(
+                format!("memory.{name}.copy-most-mib"),
+                memory.most_one_kib as f64 / 1024.0,
+            );
+        }
         if memory.looks > 0 {
             let mean = |sum: u64| sum as f64 / memory.looks as f64 / 1024.0;
             figures.insert(
@@ -346,6 +356,38 @@ mod tests {
                 (Some(1.0), Some(2.0)),
             ),
             "a figure wasn't worked out from the day's tally: {figures:?}"
+        );
+    }
+
+    #[test]
+    fn the_most_one_copy_held_is_figured_apart_from_the_sum() {
+        let mut day = Day::new("2026-12-11");
+        day.memory.insert(
+            "quickshell".into(),
+            Memory {
+                most_kib: 863 << 10,
+                most_one_kib: 478 << 10,
+                ..Memory::default()
+            },
+        );
+        day.memory.insert(
+            "pi".into(),
+            Memory {
+                most_kib: 30 << 20,
+                ..Memory::default()
+            },
+        );
+        let figures = of(&day);
+        let figure = |name: &str| figures.get(name).copied();
+        assert_eq!(
+            (
+                figure("memory.quickshell.most-mib"),
+                figure("memory.quickshell.copy-most-mib"),
+                figure("memory.pi.copy-most-mib"),
+            ),
+            (Some(863.0), Some(478.0), None),
+            "the sum of two shells at a hand-over was figured as one's, or a day \
+             kept before one copy's most was figured as holding nothing: {figures:?}"
         );
     }
 

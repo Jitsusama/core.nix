@@ -266,6 +266,31 @@ fn a_tree_whose_holders_have_all_ended_is_over_unless_a_live_quest_lists_it() {
     );
 }
 
+// The account takes a README cut short as it was written for unread,
+// so it ends no tree by it. What the guard clears by goes on reading
+// one as far as it goes: left out, a going quest would keep none of
+// the trees it lists, and their builds would go.
+#[test]
+fn a_going_quest_whose_readme_is_cut_short_still_keeps_the_trees_it_lists() {
+    let root = tempfile::tempdir().unwrap();
+    let (records, quests) = (root.path().join("cut"), root.path().join("quests"));
+    fs::create_dir_all(&records).unwrap();
+    let body = r#"{"identity":{"key":"kept"},"path":"/t/kept","owners":[]}"#;
+    fs::write(records.join("kept.json"), body).unwrap();
+    fs::create_dir_all(quests.join("DEF456")).unwrap();
+    let cut_short = "---\nstatus: active\ntrees:\n  - path: /t/kept\n";
+    fs::write(quests.join("DEF456/README.md"), cut_short).unwrap();
+    // A file named as a quest beside it is no quest, and loses none.
+    fs::write(quests.join("ABC123"), "kept by a hand\n").unwrap();
+    let unheld = |quests: &Path| {
+        let nobody = |_: u32, _: f64| false;
+        disk_guard::workspaces::unheld_trees(&records, quests, (None, &Parks::default()), nobody)
+    };
+    assert_eq!(unheld(&quests), Vec::<PathBuf>::new(), "its tree is kept");
+    fs::remove_file(quests.join("DEF456/README.md")).unwrap();
+    assert_eq!(unheld(&quests), [PathBuf::from("/t/kept")], "with no quest");
+}
+
 #[test]
 fn a_tree_is_held_while_a_hosts_roster_holds_its_session() {
     // On 17 November a pi host restarted at 11:06 and resumed the

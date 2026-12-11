@@ -262,7 +262,8 @@
 # clipboard's unit having it started again, and what is copied after
 # that stop gone with the session,
 # then raised by 121 that day to the 48191 counted, for a second boot
-# inside the first's minute: only a machine powered off again before any
+# before any session of the first has said itself: only a machine powered
+# off again before any
 # session of the boot before said itself shows the node's kept lines
 # standing through it, and each session back once after it,
 # then raised by 5 that day to the 48196 counted, for the ask Deal With
@@ -293,7 +294,12 @@
 # an ask for cache alone leaves programs' own memory where there is swap
 # to take it to, that the asker is refused a group over its own, and
 # that an ask met in full from under a floor is counted, each of which
-# needs its own units and its own asks.
+# needs its own units and its own asks,
+# then raised by 83 that day to the 48564 counted, for who begins each
+# session after a boot: only a node that kept a line of each, a daemon
+# reading the harness's list and a shell reading both show a session
+# that ran in a fence left for his press and brought by it inside that
+# fence, and one whose list and node name two fences begun by neither.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -310,7 +316,7 @@
   held = {
     duplicated-lines = 10771;
     suppressions = 564;
-    vm-test-lines = 48481;
+    vm-test-lines = 48564;
   };
   setOn = {
     duplicated-lines = "2026-12-11";

@@ -5882,12 +5882,14 @@ onLinux {
           # key is written with none.
           holding = "${machine.pkgs.writeText "mycelium-lend.json" (builtins.toJSON lending)}";
           # The lender's main file with the seven its code left for
-          # at 376b1744 (`refactor(lend): take a lend's answering
-          # out`), read as one in this order, as the link's files are
-          # below: a run is held whole wherever of the eight it stands,
-          # and a count is of all eight. Which of them a line stands in
-          # is not held, but for the lines that mount each and bring
-          # its names to the main file, read whole in `besides`.
+          # at 4e38c2d1, mycelium's 1628th main (`refactor(lend):
+          # take a lend's answering out`), read as one in this order,
+          # as the link's files are below: a run is held whole
+          # wherever of the eight it stands, and a count is of all
+          # eight. Which of them a line stands in is not held, but
+          # for the lines that mount each and bring its names to the
+          # main file, read whole in `besides`, and for `pub(super)`,
+          # which the main file alone (`mainAlone`) says nowhere.
           lenderMoved = [
             "allowed.rs"
             "answering.rs"
@@ -5902,6 +5904,9 @@ onLinux {
             file: builtins.readFile "${self.inputs.mycelium}/src/lend/lender/${file}"
           ) ([ "mod.rs" ] ++ lenderMoved);
           lines = lib.splitString "\n" source;
+          mainAlone = lib.splitString "\n" (
+            builtins.readFile "${self.inputs.mycelium}/src/lend/lender/mod.rs"
+          );
           # The lender's file that says whom a lend is for, which holds
           # the struct each lend is read as.
           saying = lib.splitString "\n" (
@@ -6898,9 +6903,12 @@ onLinux {
             ]
             # None of the eight holds a test of its own or a line built
             # for a test's run alone but the main file's six, counted
-            # in `parses`.
+            # in `parses`. A test is marked in three spellings in the
+            # locked source, the third with words after it
+            # (`#[tokio::test(start_paused = true)]`).
             && reading (countScan mainFile lines "#[test]" 0)
             && reading (countScan mainFile lines "::test]" 0)
+            && reading (countScan mainFile lines "::test(" 0)
             && reading (countScan mainFile lines "mod tests" 1)
             && lib.all (
               file:
@@ -8815,7 +8823,11 @@ onLinux {
             # each in a file its tests or its caller stand apart
             # from, are open to the lender's module and no further
             # (`pub(super)`). So no file outside the folder calls
-            # one.
+            # one: the main file itself says `pub(super)` nowhere,
+            # where the word would open a function to all of
+            # src/lend, so each of the three stands in a file
+            # under it.
+            && reading (countScan "mod.rs alone" mainAlone "pub(super)" 0)
             && lib.all (
               at:
               reading (codeScan mainFile lines at.name (at.main or 0))
@@ -9083,7 +9095,7 @@ onLinux {
             # gains 29 lines and loses 12, read: which
             # addresses a presence is judged by, and tests of
             # that; none of them says `booked` or `pin`. The
-            # other files of src this lock changes, 32 in all,
+            # others of the 32 files of src this lock changes
             # were not read for what fills `booked` or pins a
             # way.
             && reading (
@@ -10130,20 +10142,25 @@ onLinux {
             # Two names more, each said by one file beside, which this
             # check reads for it: the look by src/link/hands.rs, and
             # the answer to a room beside by src/link/hyphae.rs, whose
-            # own function of that name it is, each with the tests
-            # filed under its name. So a file more that
+            # own function of that name it is, each with the files
+            # of the tests' folder under its name and no other file
+            # there. So a file more that
             # brought the lender's answer in a list of names, or took
             # a look itself, is a line astray though it says no path.
+            # That a file of a tests' folder is built for tests
+            # alone is not held here.
             && reading (
               strayScan "which this check reads in src/link/hands.rs alone of the files beside, its tests apart" (
                 lib.filter
-                  (held: !lib.hasPrefix "src/link/hands" held.file)
+                  (held: held.file != "src/link/hands.rs" && !lib.hasPrefix "src/link/hands/tests/" held.file)
                   linkOthers
               ) [ (lineHolding "looks_at") ]
             )
             && reading (
               strayScan "which this check reads in src/link/hyphae.rs alone of the files beside, its tests apart"
-                (lib.filter (held: !lib.hasPrefix "src/link/hyphae" held.file) linkOthers)
+                (lib.filter (
+                  held: held.file != "src/link/hyphae.rs" && !lib.hasPrefix "src/link/hyphae/tests/" held.file
+                ) linkOthers)
                 [ (lineHolding "answer_beside") ]
             )
             # The lines that make each of those files part of the
@@ -10320,6 +10337,7 @@ onLinux {
             && reading (ofLink (countScan "what moved out of src/link/mod.rs" movedLines "cfg" 0))
             && reading (ofLink (countScan "what moved out of src/link/mod.rs" movedLines "#[test]" 0))
             && reading (ofLink (countScan "what moved out of src/link/mod.rs" movedLines "::test]" 0))
+            && reading (ofLink (countScan "what moved out of src/link/mod.rs" movedLines "::test(" 0))
             && reading (ofLink (countScan "what moved out of src/link/mod.rs" movedLines "mod tests" 0))
             && reading (
               saysScan "src/link/mod.rs with what moved out of it" linkAll "answer_named(" [

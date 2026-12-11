@@ -562,7 +562,9 @@ impl Inputs {
     /// back only once a window joins it, where that boot kept a place
     /// of its window that this boot hasn't kept one of since
     /// (unjoined.rs, arrangement.rs's awaited): it is offered as the
-    /// last boot's though the file names it no more.
+    /// last boot's though the file names it no more. Each the last boot
+    /// ended here says what the node's row says of its return
+    /// (returning.rs).
     pub(crate) fn reopens(&self) -> Vec<Value> {
         let arranged = self.arrangement.arranged(self.restoring());
         let held = self.held_unshown();
@@ -608,6 +610,8 @@ impl Inputs {
             there: &there,
         };
         let place = reopen::worded(&mut offered, &wording);
+        let rows = self.sessions.records().map(|(_, one)| one);
+        crate::returning::laid(&mut offered, rows, &self.words.to_reopen);
         offered.extend(place);
         offered
     }
@@ -1818,6 +1822,49 @@ mod tests {
         );
     }
 
+    /// No record made of the inputs holds a letter of what releases a
+    /// secret asked for where its kind alone keeps it out, no shape of
+    /// a payload in it: its ask in words with no line, and its ask in
+    /// words under a line past its cut. The sessions of the two cases
+    /// above are each a question or a yes, so a reader taking a
+    /// secret's ask as written was held by a drawer's own case and by
+    /// no record served (a reader of a council, 2026-12-11).
+    #[test]
+    fn a_secrets_ask_in_words_is_in_no_record_served() {
+        let line = "Which tide? ".repeat(21);
+        let line = line.trim_end();
+        let mut inputs = inputs();
+        inputs.sessions.took(&json!({"records": [
+            {"key": "session:w", "standing": "running", "here": true,
+             "presence": {"addresses": ["W"], "session": "s-w", "worksOn": "mends the reef",
+                "wants": {"kind": "secret-ask", "asked": "op://v/i/f for gh",
+                    "since": "2026-11-13T12:00:00Z"}}},
+            {"key": "session:x", "standing": "running", "here": true,
+             "presence": {"addresses": ["X"], "session": "s-x", "worksOn": "mends the reef",
+                "wants": {"kind": "secret-ask", "said": line, "asked": "op://v/i/f for gh",
+                    "since": "2026-11-13T13:00:00Z"}}}
+        ]}));
+        let served = served(&inputs);
+        assert_eq!(
+            serving_a_payload(&served),
+            Vec::<&str>::new(),
+            "the records that serve a letter of a secret's ask in words"
+        );
+        let said = |key: &str, at: &str| served.get(key)?.pointer(at).cloned();
+        assert_eq!(
+            [
+                said("drawer:agents:W", "/drawer/facts/0/value"),
+                said("drawer:agents:X", "/drawer/body"),
+            ],
+            [
+                Some(json!("what it asks can't be shown here")),
+                Some(json!("mends the reef")),
+            ],
+            "the first fact of the drawer of a secret asked for in words with no line, \
+             and the prose of one whose line is past its cut, which is what it works on"
+        );
+    }
+
     /// The keys of the records served that hold a letter of a secret's
     /// item or its command.
     fn serving_a_payload(served: &served::Served) -> Vec<&str> {
@@ -2653,6 +2700,50 @@ mod tests {
         assert!(
             served_of(&inputs).get("reopen:agents:s-viewed").is_none(),
             "and is back once its viewer is open"
+        );
+    }
+
+    // The row the node makes of a kept line has no presence behind it,
+    // so it counts as no session here, and its record to reopen stands
+    // with the node's word on it.
+    #[test]
+    fn a_session_to_reopen_is_served_what_its_node_says_of_its_return() {
+        let mut inputs = inputs();
+        inputs.boot = "this-one".into();
+        inputs.restore = Some(json!({"boot": "the-last", "sessions": [
+            {"id": "s-waits", "cwd": "/tmp", "env": {"PI_SANDBOX": "fence"}},
+            {"id": "s-unsaid", "cwd": "/tmp"}
+        ]}));
+        inputs.sessions.took(&json!({"records": [
+            {"key": "session:s-waits", "id": "s-waits", "here": true, "state": "ended",
+             "presence": {"kept": "h-old"},
+             "returning": {"state": "waits", "was": "h-old", "begins": "hand",
+                 "cause": "fence", "ran": "fence", "why": "it ran in a fence"}}
+        ]}));
+        let served = served(&inputs);
+        assert_eq!(
+            served
+                .get("reopen:agents:s-waits")
+                .map(|one| one["returning"].clone()),
+            Some(
+                json!({"state": "waits", "begins": "hand", "cause": "fence", "ran": "fence",
+                "why": "it ran in a fence", "by": "press"})
+            ),
+            "the record the shell reads says who begins it again and who brings it back"
+        );
+        assert_eq!(
+            served
+                .get("reopen:agents:s-waits")
+                .map(|one| one["row"]["note"].clone()),
+            Some(json!("ran in a fence, so only your Reopen brings it back")),
+            "and its row says what brings it back"
+        );
+        assert_eq!(
+            served
+                .get("reopen:agents:s-unsaid")
+                .map(|one| one.get("returning").is_none()),
+            Some(true),
+            "one its node says no return of is served with none"
         );
     }
 

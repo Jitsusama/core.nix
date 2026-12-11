@@ -457,7 +457,11 @@
         "goneMany": "{count} folders gone",
         "reopened": "reopened",
         "folderGone": "folder gone",
-        "foldersGone": "folders gone"
+        "foldersGone": "folders gone",
+        "byNode": "its node brings it back",
+        "byPress": "ran in a fence, so only your Reopen brings it back",
+        "fenceUnsaid": "can't be reopened here: its node doesn't say the fence it ran in",
+        "fenceDiffers": "can't be reopened here: its node and its record disagree on its fence"
       }
     },
     {

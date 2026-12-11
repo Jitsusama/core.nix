@@ -22,7 +22,11 @@
 //! node from before those words drops them from the ask and says
 //! the whole log, which is told by an answer that names no `first`
 //! and is read as it always was. A reader from before them ends on
-//! them having said nothing, and is asked once more without.
+//! them having said nothing, and is asked once more without. Either
+//! way he waits on the whole log for where the session is, so once
+//! more entries have come than the newest asked for, the page says
+//! under its last line that it is read oldest first and why, until
+//! it is read: there, since that is where he reads as it comes.
 
 use std::io;
 
@@ -101,7 +105,36 @@ impl Far {
             self.earlier = Some(Earlier { walked, blocks });
             self.page.starts_unread(false);
         } else {
-            self.given = None;
+            self.read();
+        }
+    }
+
+    /// Keeps `entry`, one the page was given, while it may be among
+    /// the record's newest alone, and says whether what the page
+    /// says of itself changed. More than the newest asked for, of a
+    /// reader that answered no ask for less, is a log said whole
+    /// from its start, by a node or a reader from before the words:
+    /// none of it is kept twice, and the page says under its last
+    /// line why its newest comes last, as he would else only wait.
+    pub(super) fn keeps(&mut self, entry: String) -> bool {
+        let Some(given) = &mut self.given else {
+            return false;
+        };
+        if self.lean || given.len() < NEWEST {
+            given.push(entry);
+            return false;
+        }
+        self.given = None;
+        self.page.comes_whole(true);
+        true
+    }
+
+    /// Takes the record to be read to its newest from its first
+    /// entry: nothing is kept to make the page again from, and a
+    /// page that said it was still read whole says so no more.
+    pub(super) fn read(&mut self) {
+        if self.given.take().is_none() {
+            self.page.comes_whole(false);
         }
     }
 
@@ -180,7 +213,7 @@ mod tests {
     use super::*;
     use crate::record::far::tests::{ENDED, Node, entering, entry, out, read};
     use crate::record::tests::said;
-    use crate::record::{COMING, UNREAD};
+    use crate::record::{COMING, UNREAD, WHOLE};
     use crate::wrote::{replied, typed};
 
     /// Where a reader that knows the words is caught up to: the
@@ -199,6 +232,18 @@ mod tests {
     fn dropped() -> Vec<String> {
         let failed = json!({"Failed": "the link dropped"});
         vec![entering(), failed.to_string()]
+    }
+
+    /// A piece of an answer that says the entries `ids` number.
+    fn entries(ids: std::ops::Range<usize>) -> String {
+        let lines = ids.map(|id| entry(&typed(&format!("e{id}"), "Typed")));
+        out(&lines.collect::<String>())
+    }
+
+    /// Whether `page` says under its last line that it comes whole,
+    /// and how many lines it holds.
+    fn whole(page: &Page) -> (bool, usize) {
+        (page.foot() == Some(WHOLE), said(page).len())
     }
 
     #[test]
@@ -392,6 +437,34 @@ mod tests {
     }
 
     #[test]
+    fn a_page_is_told_from_a_whole_log_where_the_answer_ends_and_by_no_first_line() {
+        let line = |said: Value| format!("{said}\n");
+        let header = line(json!({"type": "header", "header": {"type": "session"}}));
+        let paged = line(json!({"type": "page", "last": NEWEST, "lean": true}));
+        let ended = line(json!({"type": "caught-up", "last": "e2"}));
+        let two = entry(&typed("e2", "Two"));
+        // A reader says its log's header first whether it gives a
+        // page or the whole log, and only a later one says before
+        // it that a page follows: where it is caught up to says
+        // which it gave, at every reader's age.
+        let answers = [
+            (vec![header.clone(), two.clone(), caught("e2", true)], true),
+            (
+                vec![paged, header.clone(), two.clone(), caught("e2", true)],
+                true,
+            ),
+            (vec![header, two, ended], false),
+        ];
+        for (at, (lines, owed)) in answers.into_iter().enumerate() {
+            let node = Node::of(&format!("record-far-told-{at}"), vec![answer(&lines)]);
+            let far = read(&node.socket()).expect("the node says the record");
+            assert_eq!(far.owed(), owed, "answer {at}: the talk before is owed");
+            let coming = said(far.page())[0] == format!("Missing : {COMING}");
+            assert_eq!(coming, owed, "answer {at}: and the page says so first");
+        }
+    }
+
+    #[test]
     fn a_reader_from_before_the_words_is_asked_again_without_them() {
         // Such a reader ends on a word it doesn't know, and its node
         // says how it ended.
@@ -420,10 +493,6 @@ mod tests {
     fn a_whole_log_from_a_node_before_the_words_is_shown_as_it_comes() {
         // The node dropped the words, so every entry comes, the
         // oldest first, and the answer names no first entry.
-        let entries = |ids: std::ops::Range<usize>| {
-            let lines = ids.map(|id| entry(&typed(&format!("e{id}"), "Typed")));
-            out(&lines.collect::<String>())
-        };
         let pieces = [
             entries(0..NEWEST),
             entries(NEWEST..NEWEST + 1),
@@ -435,12 +504,57 @@ mod tests {
         let node = Node::of("record-far-dropped", vec![answer]);
         let mut shown = Vec::new();
         let far = Far::of(&node.socket(), "s1", &mut |page| {
-            shown.push(said(page).len());
+            shown.push(whole(page));
             Ok(())
         });
         let far = far.expect("the node says the record");
-        assert_eq!(shown, [NEWEST, NEWEST + 1, NEWEST + 2], "at each piece");
+        // More than the newest asked for is a log said from its
+        // start, which the page says under it from that entry on.
+        let pieces = [(false, NEWEST), (true, NEWEST + 1), (true, NEWEST + 2)];
+        assert_eq!(shown, pieces, "at each piece, and why its newest is last");
         assert!(!far.owed(), "nothing is owed of a log said whole");
-        assert_eq!(said(far.page()).len(), NEWEST + 2, "every entry");
+        let read = (false, NEWEST + 2);
+        assert_eq!(whole(far.page()), read, "every entry, and no such line");
+    }
+
+    #[test]
+    fn a_whole_log_says_so_across_a_reader_asked_again_and_an_answer_cut_short() {
+        let ended = json!({"Failed": "pi-record.ts ended as exit status: 2"}).to_string();
+        let last = format!("e{}", NEWEST - 1);
+        let cut = json!({"Cut": {"after": last, "why": "32 MiB an answer: ask again"}});
+        let answers = vec![
+            vec![entering(), ended],
+            vec![entering(), entries(0..NEWEST), cut.to_string()],
+            vec![entering(), entries(NEWEST..NEWEST + 1), ENDED.to_owned()],
+        ];
+        let node = Node::of("record-far-whole-cut", answers);
+        let mut shown = Vec::new();
+        let far = Far::of(&node.socket(), "s1", &mut |page| {
+            shown.push(whole(page));
+            Ok(())
+        });
+        let far = far.expect("the node says the record");
+        let pieces = [(false, NEWEST), (true, NEWEST + 1)];
+        assert_eq!(shown, pieces, "said once more came than a newest holds");
+        let read = (false, NEWEST + 1);
+        assert_eq!(whole(far.page()), read, "and no more once it is read");
+        let asked = [
+            json!({"lean": true, "last": NEWEST}),
+            json!({}),
+            json!({"after": last}),
+        ];
+        assert_eq!(node.asked(), asked, "asked on from where it was cut");
+    }
+
+    #[test]
+    fn a_reader_that_says_more_than_asked_for_and_the_record_s_first_leaves_no_such_line() {
+        let lines = [entries(0..NEWEST + 1), out(&caught("e0", false))];
+        let mut answer = vec![entering()];
+        answer.extend(lines);
+        answer.push(ENDED.to_owned());
+        let node = Node::of("record-far-more", vec![answer]);
+        let far = read(&node.socket()).expect("the node says the record");
+        let read = (false, NEWEST + 1);
+        assert_eq!(whole(far.page()), read, "the record is read to its first");
     }
 }

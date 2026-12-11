@@ -1,10 +1,14 @@
 # shellcheck shell=bash # The check that reads it runs under bash.
-# What chunks-given-back-check.sh and chunks-given-back-floor-check.sh
+# What chunks-given-back-check.sh, chunks-given-back-floor-check.sh
+# and chunks-given-back-packing-check.sh
 # run chunks-given-back.sh, the script named first, among: stand-ins
 # for btrfs, date, timeout and sleep, each
-# answering only the calls the script may make, and the accounts'
+# answering only the calls the script may make, the accounts'
 # runtime folders in a folder of its own, where a mark says someone is
-# at the machine. btrfs's usage says the disk's size, the bytes in no
+# at the machine, and a mount table and a folder of block devices,
+# where the device the disk is mounted from counts the sectors written
+# to it: a step adds to them, and so does a wait for someone. btrfs's
+# usage says the disk's size, the bytes in no
 # chunk and what the metadata chunks take and hold, kept in files, and
 # each balance step adds what a file of steps gives that step, to the
 # bytes in no chunk for a data step and off the metadata chunks for a
@@ -105,8 +109,27 @@ if [[ \$filter == -musage=* ]]; then
   fi
 fi
 echo "\$step" >>"$work/steps"
+# A step is written to the device the disk is mounted from, a data
+# step as a metadata one: a GiB and 100 MiB each, in the sectors the
+# kernel's file counts seventh, where the case's device has one. A
+# device that came again as the step ran counts from nothing, and one
+# that went as it ran has no count.
+written="$work/blocks/dm-3/stat"
+if [ -s "\$written" ]; then
+  awk '{ \$7 += 2301952; print }' "\$written" >"\$written.new"
+  mv "\$written.new" "\$written"
+  if [ -e "$work/came-again" ]; then
+    echo "1 0 8 0 1 0 8 0 0 0 0" >"\$written"
+  fi
+  if [ -e "$work/goes-unread" ]; then
+    rm "\$written"
+  fi
+fi
 if [ -e "$work/step-garbles" ]; then
   : >"$work/garbled"
+fi
+if [ -e "$work/step-breaks" ]; then
+  echo broken >"$work/garbled"
 fi
 # A script at fault may run a step over and over, where the clock moves
 # only as it waits: past sixty steps the night is ended, and noted.
@@ -296,6 +319,12 @@ case "\$*" in
   ;;
 30)
   on 30
+  # Whoever the script waits for writes as it waits: 3 GiB a half
+  # minute to the device the disk is mounted from.
+  if [ -s "$work/blocks/dm-3/stat" ]; then
+    awk '{ \$7 += 6291456; print }' "$work/blocks/dm-3/stat" >"$work/blocks/dm-3/stat.new"
+    mv "$work/blocks/dm-3/stat.new" "$work/blocks/dm-3/stat"
+  fi
   if [ -s "$work/takes" ]; then
     cp "$work/takes" "$work/free"
   elif [ -e "$work/takes" ]; then
@@ -412,13 +441,15 @@ disk() {
   rm -f "$work/garbled" "$work/no-metadata" "$work/hold" "$work/outlived"
   rm -f "$work/real-timeout" "$work/begun" "$work/takes" "$work/goes"
   rm -f "$work/overrun" "$work/misplaced" "$work/garbles" "$work/took"
-  rm -f "$work/step-garbles" "$work/frees"
+  rm -f "$work/step-garbles" "$work/frees" "$work/came-again" "$work/goes-unread"
+  rm -f "$work/step-breaks"
   rm -rf "$work/run" "$work/kept" "$work/tmp"
   mkdir -p "$work/run/1000" "$work/kept" "$work/tmp"
   echo 0 >"$work/stays"
   : >"$work/ended"
   echo $(($1 * gib)) >"$work/size"
   echo $(($2 * gib)) >"$work/free"
+  device
   metadata 10 8
   system 8388608 16384
   shift 2
@@ -467,6 +498,25 @@ hold() {
   echo "$1 $((${2:-0} * gib))" >"$work/hold"
 }
 
+# The disk is mounted from an opened volume, named as the kernel names
+# one, by a link to it, on the last of the lines for its mount point:
+# an earlier one names what it was mounted over, and another mount
+# point's another device, whose sectors written never move. The
+# volume's have been written 3 GiB and 300 MiB as the night starts.
+device() {
+  rm -rf "$work/devices" "$work/blocks"
+  mkdir -p "$work/devices/mapper" "$work/blocks/dm-3" "$work/blocks/sda1" "$work/blocks/sda2"
+  : >"$work/devices/dm-3"
+  ln -s ../dm-3 "$work/devices/mapper/root"
+  echo "9 0 72 3 5 0 6905856 7 0 3 10" >"$work/blocks/dm-3/stat"
+  echo "9 0 72 3 5 0 8192 7 0 3 10" >"$work/blocks/sda1/stat"
+  echo "9 0 72 3 5 0 8192 7 0 3 10" >"$work/blocks/sda2/stat"
+  printf '%s\n' \
+    "21 1 8:1 / / rw,relatime shared:1 - ext4 /dev/sda1 rw" \
+    "29 21 0:27 /root / rw,noatime shared:2 master:1 - btrfs $work/devices/mapper/root rw,ssd" \
+    "33 29 8:2 / /home rw,relatime shared:3 - ext4 /dev/sda2 rw" >"$work/mounts"
+}
+
 # The disk's metadata chunks take HELD GiB and hold FILLED GiB.
 metadata() {
   echo $(($1 * gib)) >"$work/held"
@@ -488,6 +538,7 @@ system() {
 # temporary file falls on a machine's disk.
 as_given=(
   env CHUNKS_GIVEN_BACK_RUNTIME="$work/run" RUNTIME_DIRECTORY="$work/kept"
+  CHUNKS_GIVEN_BACK_MOUNTS="$work/mounts" CHUNKS_GIVEN_BACK_BLOCKS="$work/blocks"
   TMPDIR="$work/tmp" PATH="$work/bin:$PATH" bash "$given" /
 )
 
@@ -540,6 +591,36 @@ give() {
     cat "$work/out" "$work/err"
     exit 1
   fi
+}
+
+# Runs the script by night as give does, and ends it by the signal a
+# unit stopped sends once its first step is under way, noting how it
+# ended. Both waits ask twenty times a second, a minute at most: the
+# step's start and its noted end each come in their own time.
+give_ended() {
+  local script status=0 asked=0
+  echo 03:00:00 >"$work/clock"
+  echo 0 >"$work/shift"
+  env -u JOURNAL_STREAM CHUNKS_GIVEN_BACK_STATE="$work/state" "${as_given[@]}" \
+    >"$work/out" 2>"$work/err" &
+  script=$!
+  until [ -e "$work/begun" ]; do
+    asked=$((asked + 1))
+    if [ "$asked" -gt 1200 ]; then
+      echo "a step the script was to be ended under never began"
+      exit 1
+    fi
+    "$real_sleep" 0.05
+  done
+  kill -TERM "$script"
+  wait "$script" || status=$?
+  asked=0
+  until [ -s "$work/ended" ] || [ "$asked" -gt 1200 ]; do
+    asked=$((asked + 1))
+    "$real_sleep" 0.05
+  done
+  echo "$status" >"$work/status"
+  expect_nothing_kept
 }
 
 expect() {

@@ -43,7 +43,8 @@ lists it until a steer answers, by that look's id and raising, with one of
 those labels letter for letter: that he saw it is refused, as is any word
 the look never offered. The session of the work the check starts
 lists in its presence its own screen as a look, which nothing but its own
-cell shows and no answer here lowers. Every session works in a worktree but the
+cell shows, and lists it until a steer says, by that look's id, that he
+saw it. Every session works in a worktree but the
 steward's, which works in a folder, and every one ran under no fence but
 the launcher's, which ran strict. The stand-in for the desktop's shell
 (shell-standing-in.py) says here which sessions it brought back and the
@@ -263,14 +264,22 @@ WHOLE = {
 # The page a fourth session points him at the same way, the oldest, which
 # asks him to pick: the session, the answers it offers, each by its label
 # and what follows it, with no value apart from the label, and the look as
-# its entry says it. Why it matters is fifty lines, more than a side has
-# rows for and fewer than two pages of it, each one word so that a side of
-# any width the check's window gives it holds one to a row.
+# its entry says it. Why it matters opens with one word wider than any
+# side the check's window gives, an address forty steps deep, which a side
+# breaks across rows; then fifty lines, more than a side has rows for and
+# fewer than two pages of it, each one word so that a side of any width
+# the check's window gives it holds one to a row.
 WHICH_BY = "KEYS02"
+WHICH_DEEP = "https://tern.example/keys/" + "/".join(f"step-{step:02}" for step in range(1, 41))
 WHICH_MATTERS = " ".join(
-    f"room-{room:02}-is-keyed-after-room-{room - 1:02}-and-waits-a-day-for-it"
-    "-while-the-node-cuts-its-key-and-says-so-to-the-rooms-beside-it"
-    for room in range(1, 51)
+    [
+        WHICH_DEEP,
+        *(
+            f"room-{room:02}-is-keyed-after-room-{room - 1:02}-and-waits-a-day-for-it"
+            "-while-the-node-cuts-its-key-and-says-so-to-the-rooms-beside-it"
+            for room in range(1, 51)
+        ),
+    ]
 )
 WHICH_OFFERS = [
     ("The first room", "It is keyed now and the second waits a day."),
@@ -300,8 +309,9 @@ SEEN = ["seen"]
 STOOD_TAKES = {str(WHICH["id"]): [label for label, _ in WHICH_OFFERS]}
 # The look the session of the work the check starts says in its presence:
 # its own screen, which is on its machine and nowhere else, so nothing is
-# opened for it and no word that he saw it is taken.
-SCREEN = {
+# opened for it: it is read in that session's cell, and that he saw it is
+# taken as any look's is.
+SCREEN: dict[str, object] = {
     "id": "the-old-room-s-screen",
     "title": "The old room, as it is tidied",
     "kind": "terminal",
@@ -309,6 +319,7 @@ SCREEN = {
     "state": "waiting",
     "at": LOOK_SINCE,
 }
+STOOD[str(SCREEN["id"])] = (SPROUT, SCREEN)
 # The three lines every session keeps above its prompt: what it does now is
 # the first of the two when a watch of it opens and the second MOVES seconds
 # on, no key pressed.
@@ -457,8 +468,7 @@ def lines() -> list[dict[str, object]]:
 
     One that has ended keeps none, and is listed by its key alone; every
     other runs here but one, and four say a look their presence alone
-    points him at, each until he has answered it but the one no answer
-    lowers.
+    points him at, each until he has answered it.
     """
 
     def strip(address: str) -> dict[str, object]:
@@ -466,7 +476,7 @@ def lines() -> list[dict[str, object]]:
             return {}
         kept = presence(DOING.get(address, NOW[0]), address)
         unseen = [(by, look) for seen, (by, look) in STOOD.items() if seen not in STOOD_SEEN]
-        said = [look for by, look in [*unseen, (SPROUT, SCREEN)] if by == address]
+        said = [look for by, look in unseen if by == address]
         looks = {"looks": said} if said else {}
         return {"here": address != WHOLE_BY, "presence": {"strip": kept["strip"]} | looks}
 
