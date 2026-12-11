@@ -3,7 +3,7 @@
 //! back by their place among the asks.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::{self, BufRead, BufReader, Write};
+use std::io::{self, BufRead};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::time::Duration;
@@ -11,6 +11,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::Swarm;
+use crate::client::{Answers, Bounds, written_bounded};
 
 /// Reads the swarm from the node at `socket` in the daemon interface,
 /// giving up on any read or write taking longer than `within`.
@@ -101,21 +102,17 @@ pub(crate) fn asked(
 
 /// Asks the node at `socket` each of `asks` in the daemon interface,
 /// after its hello, each by its place in `asks` counting from one, and
-/// gives the connection its answers come back on.
-pub(crate) fn asking(
-    socket: &Path,
-    within: Duration,
-    asks: &[Value],
-) -> io::Result<BufReader<UnixStream>> {
-    let mut writing = UnixStream::connect(socket).map_err(|error| {
+/// gives the connection its answers come back on. `within` bounds
+/// each write of the asks and each read of an answer alone, never an
+/// answer's whole ([`Bounds::Each`]): an answer of every session is
+/// long in coming and is read on while it comes.
+pub(crate) fn asking(socket: &Path, within: Duration, asks: &[Value]) -> io::Result<Answers> {
+    let writing = UnixStream::connect(socket).map_err(|error| {
         io::Error::new(
             error.kind(),
             format!("no node answers at {}: {error}", socket.display()),
         )
     })?;
-    writing.set_read_timeout(Some(within))?;
-    writing.set_write_timeout(Some(within))?;
-    let reading = BufReader::new(writing.try_clone()?);
     // Every ask goes in one write. Written a piece at a time, the later
     // asks wait on a node still writing its first answer, which waits on
     // this reading it: neither moves until the timeout. One write is
@@ -131,8 +128,8 @@ pub(crate) fn asking(
             ),
         ));
     }
-    writing.write_all(asked.as_bytes())?;
-    Ok(reading)
+    written_bounded(&writing, asked.as_bytes(), within, Bounds::Each)?;
+    Answers::of(writing, within)
 }
 
 /// The most bytes a connection's asks may hold together, so a node busy
