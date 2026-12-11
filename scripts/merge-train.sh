@@ -653,7 +653,10 @@ gits_words() {
 # branch is a train. A branch under train/ is its pusher's to name
 # as one under landing/ is, so where its delete fails one whose name
 # isn't plain is said as that spent train: until the change after
-# 11 December 2026's tenth it was said by name.
+# 11 December 2026's tenth it was said by name. It is said with
+# twelve letters of the commit origin listed it at, which git wrote
+# and no pusher chose: until the change after 11 December 2026's
+# eleventh nothing told which train it was.
 sweep() {
   local ref sha trains name spent plain
   trains=$(git ls-remote origin 'refs/heads/train/*')
@@ -664,7 +667,10 @@ sweep() {
       name=${ref#refs/heads/}
       spent="merge-train: couldn't delete the spent ${name}."
       plain_name "${name}"
-      ((plain == 1)) || spent="merge-train: couldn't delete that spent train."
+      if ((plain == 0)); then
+        spent="merge-train: couldn't delete that spent train, which"
+        spent+=" origin listed at ${sha:0:12}."
+      fi
       drop "${name}" "${sha}" "${spent}"
     fi
   done <<< "${trains}"
