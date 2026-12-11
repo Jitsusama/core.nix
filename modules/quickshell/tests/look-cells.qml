@@ -791,20 +791,23 @@ QtObject {
                 { name: "quickshell-look-x-whole.txt", by: ["xdg-open"] }]);
         expect("how its copy ended says what opens: the whole, else the words its want "
             + "carried, else nothing; and the journal is told why",
-            [[0, true], [0, false], [3, true], [6, false], [-1, true]]
+            [[0, true], [0, false], [66, true], [65, false], [-1, true]]
                 .map(([code, worded]) => LookCopies.fellTo(code, worded))
-                .concat([3, 4, 5, 6, 7, 124, -1].map(code => LookCopies.whySaid(code))),
+                .concat([66, 77, 65, 1, 64, 124, 3, -1].map(code => LookCopies.whySaid(code))),
             ["whole", "whole", "start", "none", "start",
-                "it isn't in the quest's folder here yet", "a part of its path is a link",
-                "it is past 5 MiB", "its bytes aren't the ones the look named",
-                "its copy couldn't be written", "its copy took too long and was ended",
+                "it isn't in the quest's folder here yet",
+                "a part of its path is a link, or it is no plain file",
+                "it is past 5 MiB, or its bytes aren't the ones the look named",
+                "its copy couldn't be written", "the copier was asked wrongly",
+                "its copy took too long and was ended", "the copier ended 3",
                 "the copier ended -1"]);
         expect("he's told a file isn't here yet only where none was found, and any other "
             + "ending as one that couldn't be opened, for the start opened or for nothing",
-            [[3, "none"], [6, "none"], [124, "none"], [3, "start"], [4, "start"], [-1, "start"]]
+            [[66, "none"], [65, "none"], [124, "none"], [66, "start"], [77, "start"],
+                [-1, "start"], [3, "start"]]
                 .map(([code, fell]) => LookCopies.shortSaid(code, fell)),
             ["wholeAway", "wholeUnopened", "wholeUnopened", "startAway", "startUnopened",
-                "startUnopened"]);
+                "startUnopened", "startUnopened"]);
         expect("a drawer shows how a look's words begin: six lines with something on them, 480 "
             + "letters, no character unseen, and an ellipsis where more follows",
             [LookCopies.firstLines(words), LookCopies.firstLines("a\nb\nc\nd\ne\nf\ng"),

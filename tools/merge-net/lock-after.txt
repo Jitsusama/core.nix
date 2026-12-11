@@ -20,7 +20,9 @@
 # sessions-come-back's; since 5 December omni's too, which asks the
 # locked program for the help of each command its table runs, at build
 # alone, and since 10 December pineapple's, which reads the text of one
-# of mycelium's files at evaluation alone, for how a stop ends; two more
+# of mycelium's files at evaluation alone, for how a stop ends, and since
+# 11 December a second of pineapple's, which hands the locked client each
+# copy of a stop where no node listens, at build alone; two more
 # take it and were named here only on 10 December, by no audit: slack's,
 # which runs the locked program, and pi's recall reader's, which
 # evaluates machines whose node is built from it):
@@ -48,7 +50,9 @@
 # first no longer reverts cleanly, and whoever merged it fixes it forward.
 # A route of omni's written onto a bump holds it in the same way: with
 # the route on main the bump's revert fails omni's check, so such a route
-# merges only once the net's round over the bump has passed.
+# merges only once the net's round over the bump has passed. A field
+# pineapple adds to a stop's copy, which only the mycelium a bump brought
+# keeps, holds it too: the bump's revert fails pineapple's second check.
 # One test still runs first, named by must-run.txt's `lock:mycelium`: on
 # 4 December a bump redrew the window a person types in as a session
 # moved, and the net said so only after the merge.

@@ -118,18 +118,18 @@
     return headed.find(shown) ?? headed[0];
   };
   const shown = (element) => element?.isConnected === true && element.checkVisibility();
-  const within = (holds) =>
-    new Promise((answer) => {
-      const until = performance.now() + 2000;
-      const look = () => {
-        if (holds() || performance.now() >= until) {
-          answer(holds());
-        } else {
-          requestAnimationFrame(look);
-        }
-      };
-      look();
-    });
+  // A tab that isn't drawn is given no frames, so the clock is read on a
+  // timer too and the wait always ends.
+  const within = async (holds) => {
+    const until = performance.now() + 2000;
+    while (!holds() && performance.now() < until) {
+      await new Promise((resolve) => {
+        requestAnimationFrame(resolve);
+        setTimeout(resolve, 50);
+      });
+    }
+    return holds();
+  };
   const press = (key, code) =>
     (page.activeElement ?? page.body).dispatchEvent(
       new KeyboardEvent("keydown", {
@@ -299,13 +299,15 @@
   }
 
   // A page to read explains with figures. Each part under a heading holds
-  // a drawing (an inline SVG with role="img", as craft.md draws one) or a
+  // a drawing (an inline SVG with role="img", or role="group" where it holds
+  // links, as craft.md draws one) or a
   // table, or says in data-figure why it has none, as a suppression says
   // why. A page with no drawing at all, only words and tables, is a page
   // with its imagery gone, unless the page says why as a whole: a dated
   // record kept as written, its main or its article marked data-figure.
   if (toRead) {
-    const pictures = "svg[role='img'], table";
+    const drawings = "svg[role='img'], svg[role='group']";
+    const pictures = `${drawings}, table`;
     const said = (element) => element?.closest("[data-figure]")?.dataset.figure?.trim() ?? "";
     const headings = [...page.querySelectorAll("h2")].filter(
       (heading) => heading.closest("dialog, [role='dialog'], aside") === null,
@@ -317,7 +319,7 @@
       }
     }
     const whole = said(main) !== "" || said(main?.querySelector("article")) !== "";
-    if (page.querySelector("svg[role='img']") === null && !whole) {
+    if (page.querySelector(drawings) === null && !whole) {
       missing.push('a drawing: no SVG with role="img", so nothing is pictured');
     }
   }
@@ -334,7 +336,8 @@
     const size = Number.parseFloat(getComputedStyle(label).fontSize);
     return scale === null ? size : size * Math.hypot(scale.a, scale.b);
   };
-  for (const picture of [...page.querySelectorAll("svg[role='img']")].filter(shown)) {
+  const labelled = "svg[role='img'], svg[role='group']";
+  for (const picture of [...page.querySelectorAll(labelled)].filter(shown)) {
     const smallest = Math.min(...[...picture.querySelectorAll("text")].filter(shown).map(onScreen));
     if (smallest < floor - 0.5) {
       const caption = picture.querySelector("title")?.textContent.trim() ?? "";

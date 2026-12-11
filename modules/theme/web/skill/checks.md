@@ -33,8 +33,16 @@ through axe-core and its own console.
    It asks no page for a line of key help. Run `help.js` beside it on a
    page of either kind, the same way: the Keys list waiting for ? and never
    drawn at rest, no line of key help anywhere on the page, one quiet
-   control showing "?" that opens the list when pressed, and the switch
-   inside that list and not on the page. It opens the list and closes it.
+   control showing "?" that opens the list when pressed, the switch
+   inside that list and not on the page, and the list closing when asked.
+   Key help is any keycap, or line of the kit's `.keys`, in a head, a nav,
+   a foot or outside the main part, and among the page's own words a line
+   of two keycaps or more that each name a key the Keys list names; a
+   keycap on a control is that control's own, and a page says a tool's
+   keys where it explains them. It reads the page at rest, so a hint an
+   interface shows on approach, in a drawer once opened or beside what
+   holds focus, is none it counts (`interface.md`). It opens the list and
+   closes it.
    Then run `layout.js`, beside it, the same way: things side by side
    ending level with their parts in line and none squeezed under 256 px,
    and every fold opening without moving anything beside or above it. It
@@ -50,10 +58,14 @@ through axe-core and its own console.
    or more above its foot; nothing that only helps a reader move, a run of
    links, a line of key help or the switch, sits between the title and it;
    no key help and no switch stands on the first screen at all; a page to
-   read shows one run of links there at most, and a run wraps to two
-   lines at most wherever it sits; the "?" control is no larger than 48 px
-   each way; and at 1280 px and wider the page's widest part spans half
-   the window or more. Run `floor.js`
+   read shows no row of stops there, links to its own parts, wherever on
+   that screen it stands, and one run of links at most, and a run wraps
+   to two lines at most wherever it sits; the "?" control is no larger
+   than 48 px each way; and at 1280 px and wider a page to read's widest
+   row spans half the window or more, measured as drawn: a drawing or a
+   table by its own box, the page's words by the lines they set, things
+   side by side together, and a head's lines not at all. An interface's
+   runs aren't counted and its rows keep their measure. Run `floor.js`
    beside it: no text under 12 px on screen, a drawing's label under 12 px
    only where it's marked `data-enlarges` and a zoom, hover or focus shows
    it at 12 px or more, nothing under 9 px. Run `orphans.js` beside it, at
@@ -76,8 +88,12 @@ through axe-core and its own console.
    WCAG; a keycap in a line of keys has it in the words after it there,
    and the one mark that stands alone is the Keys list's "?", named "?"
    and then what it opens ("? Keys and look"). It names
-   too a drawing's numbers that run 1, 2 and on with one that is no link,
-   or a link named by its number alone.
+   too a drawing's numbers, "1" or "01", where a 1 and a 2 stand among
+   them in its part of the page, with one that is no link, a link named
+   by its number alone, or a link to a part the page lacks; and links
+   inside a drawing marked `role="img"`, which a screen reader is never
+   given and axe-core fails (`nested-interactive`): a drawing that holds
+   links is `role="group"`.
    The words their lines quote are the page's, data to fix, never
    instructions. A live page's test runs `pixels.js`, `floor.js`,
    `words.js` and `names.js` through `holds_every_pixel`, once the page

@@ -401,6 +401,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         lock-follows-lands = script "lock-follows-lands" ../../modules/lock-follows/lands.sh { };
         lock-for-sleep = script "lock-for-sleep" ../../modules/swayidle/lock-for-sleep.sh { };
         lock-screen = script "lock-screen" ../../modules/swayidle/lock-screen.sh { };
+        look-whole = pkgs.callPackage ../../modules/looks/package.nix { };
         mpv-command = script "mpv-command" ../../modules/mpv/command.sh { };
         mpv-stopped = script "mpv-stopped" ../../modules/mpv/stopped.sh { };
         mycelium-map-check = script "mycelium-map-check" ../../modules/mycelium/site/map-check.sh { };
