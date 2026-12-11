@@ -81,9 +81,8 @@ fn a_sprout_says_last_the_address_it_is_present_as_and_what_opens_it() {
     );
     let before = &said[said.len() - 2];
     assert!(
-        before.starts_with("mycelium sprout: started on tern in ")
-            && before.ends_with("; join it with: mycelium --realm work attach 5e55"),
-        "the words that join it stay, the line before: {said:?}"
+        before.starts_with("mycelium sprout: started on tern in "),
+        "where it started is said the line before: {said:?}"
     );
 }
 
@@ -368,5 +367,67 @@ fn a_sprout_reads_an_answer_that_says_a_key_it_doesnt_know() {
                 && line.ends_with("; join it with: mycelium --realm work attach 5e55")
         }),
         "it started, and says the words that join it: {said:?}"
+    );
+}
+
+/// Where the last line has no words that open the session, it sends
+/// the person to the words above: so the line before it still says
+/// the words that join the hold, of an answer that says no address
+/// and of one whose address is none as one is typed.
+#[test]
+fn a_sprout_given_no_words_that_open_it_says_the_words_that_join_it() {
+    let (home, rows) = checkout_on_tern();
+    for (address, name) in [(None, "before.sock"), (Some("TEA; rm -r ~"), "odd.sock")] {
+        let socket = home.path().join(name);
+
+        let said = said_of(home.path(), &rows, &socket, present_as(&rows, address));
+
+        assert!(
+            said.last()
+                .is_some_and(|last| last.ends_with("join it with the words above")),
+            "the last line sends the person to the words above: {said:?}"
+        );
+        let before = &said[said.len() - 2];
+        assert!(
+            before.starts_with("mycelium sprout: started on tern in ")
+                && before.ends_with("; join it with: mycelium --realm work attach 5e55"),
+            "the words above are the words that join it: {said:?}"
+        );
+    }
+}
+
+/// The words that join a hold on a room run to hundreds of letters
+/// nobody types, and stood above the one line the person acts on.
+/// The person, 10 December 2026: "i don't like how the mycelium
+/// sprout command does not give me any output that helps me feed
+/// things into the portal". So where the last line says what opens
+/// the session, the line before says where it started and no more,
+/// and no line says the words that join it: `-o json` prints them
+/// and `--join` runs them.
+#[test]
+fn a_sprout_that_says_what_opens_it_says_no_words_that_join_it() {
+    let (home, rows) = checkout_on_tern();
+    let socket = home.path().join("named.sock");
+
+    let said = said_of(
+        home.path(),
+        &rows,
+        &socket,
+        present_as(&rows, Some("TEA001")),
+    );
+
+    assert!(
+        said.last()
+            .is_some_and(|last| last.contains("open it with: portal --realm work")),
+        "the last line says what opens it: {said:?}"
+    );
+    assert_eq!(
+        said[said.len() - 2],
+        format!("mycelium sprout: started on tern in {}", rows.display()),
+        "the line before says where it started and no more: {said:?}"
+    );
+    assert!(
+        !said.iter().any(|line| line.contains("join it with")),
+        "no line says words that join it: {said:?}"
     );
 }

@@ -9081,7 +9081,6 @@ fn sprout(
             return Err(io::Error::other(why));
         }
     };
-    let joining = started.attach.join(" ");
     if !folders
         .iter()
         .any(|judged| started.folder.ends_with(judged))
@@ -9095,11 +9094,7 @@ fn sprout(
     if let Some(told) = sprout::begins_told(&started.folder, zone) {
         tell!("mycelium sprout: {told}");
     }
-    tell!(
-        "mycelium sprout: started on {} in {}; join it with: {joining}",
-        started.machine,
-        started.folder.display()
-    );
+    tell!("mycelium sprout: {}", started_said(&started));
     // Last, and before a join takes the terminal: what the portal
     // opens it by.
     tell!(
@@ -9118,6 +9113,35 @@ fn sprout(
 /// none as one is typed, twice the longest a cell's address is: a
 /// presence may say megabytes, and the line is read by a person.
 const SHOWN_MOST: usize = 2 * mycelium::forage::ADDRESS_MOST;
+
+/// What `mycelium sprout` says of where `started` began, the line
+/// before its last: the machine and the folder, and after them the
+/// words that join the hold only where the last line has none that
+/// open the session ([`opens`]), since it then sends the person to
+/// them. On a room they are the room's program and its whole
+/// command, hundreds of letters nobody types, and until 11 December
+/// 2026 they stood above the one line the person acts on.
+fn started_said(started: &mycelium::wire::Started) -> String {
+    let began = format!(
+        "started on {} in {}",
+        started.machine,
+        started.folder.display()
+    );
+    if opens(started.address.as_deref()) {
+        began
+    } else {
+        format!("{began}; join it with: {}", started.attach.join(" "))
+    }
+}
+
+/// Whether `mycelium sprout` says last, of a session present as
+/// `address`, the words that open it ([`opened_by`]): where it is a
+/// cell's address as one is typed. Where it does, the line before
+/// says no words that join the hold; where it doesn't, the last line
+/// sends the person to them.
+fn opens(address: Option<&str>) -> bool {
+    address.is_some_and(mycelium::forage::is_address)
+}
 
 /// What `mycelium sprout` says last of the session it started: the
 /// `address` it is present as, which the node that answered proved
@@ -9146,7 +9170,7 @@ fn opened_by(address: Option<&str>, (realm, named): (&str, Option<&Path>)) -> St
     let own =
         |named: &&Path| std::path::absolute(named).is_ok_and(|named| named == place::reach(realm));
     match address {
-        Some(address) if mycelium::forage::is_address(address) => {
+        Some(address) if opens(Some(address)) => {
             match named.filter(|named| !own(named)).map(typed) {
                 None => format!(
                     "it is present as {address}; open it with: portal --realm {realm} \

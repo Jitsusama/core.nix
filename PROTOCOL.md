@@ -16671,7 +16671,7 @@ nothing of it.
 
 `mycelium sprout` says on its error stream, before it asks, that
 the node answers once a session of it is present. Once answered it
-says the machine, the folder and the words that join the hold, and
+says the machine and the folder, and
 last, before a `--join` takes the terminal, `it is present as
 ADDRESS; open it with: portal --realm REALM ADDRESS (inside a
 portal of that realm: :e ADDRESS)`. REALM is the realm the sprout
@@ -16693,7 +16693,15 @@ letters and digits alone, at most 32, it says the address and no
 words to type, since a session's presence is its own word and the
 line tells the person what to run; of one longer than 64
 characters it shows the first 64 and says how many bytes more
-there were. With `-o json` it prints the answer as the node said
+there were. In those two cases, where the last line gives no words
+that open the session, the line that says the machine and the
+folder says after them the words that join the hold, since the
+last line sends the person to them; where it gives such words, no
+line says the words that join it. On a room they are the room's
+program and its whole command, hundreds of letters nobody types,
+and until 11 December 2026 every sprout said them above the one
+line the person acts on. `-o json` prints them and `--join` runs
+them. With `-o json` it prints the answer as the node said
 it, `address` among its keys where one was said. The worker socket's
 `Sprouted` says one for a lane on a room beside its asker's, where
 one session alone says its hold, and none for a lane begun on its
@@ -16777,11 +16785,12 @@ answers nothing until it has.
 or address, and `words`, where given, are the new session's first
 prompt, refused where empty or opening with `-`, `@`, `!` or `/`. An
 address names each session listed by it, and only where none is, the
-one whose own address it is: a session says its own address, the last
-eight characters of its id with the dashes aside, its whole life, while
-the one it is listed by follows the quest it is on. Any other address
-it says is a quest's, which names a session only while one is listed by
-it. A
+one that says it and whose own address it is: a session says its own
+address, the last eight characters of its id with the dashes aside,
+its whole life, while the one it is listed by follows the quest it is
+on, and a session that says no such address is named by one nowhere.
+Any other address it says is a quest's, which names a session only
+while one is listed by it. A
 session that runs only on another machine is refused, naming the
 machine whose node keeps its log, as is a name several sessions here
 go by. Who may fork is judged as a reopening is: the person, or an
