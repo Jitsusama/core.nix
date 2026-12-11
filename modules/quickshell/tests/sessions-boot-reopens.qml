@@ -7,17 +7,21 @@ pragma ComponentBehavior: Bound
 // it finds another boot noted than this; the daemon then offers four the
 // boot before ended, one of them with its folder gone and one another
 // machine holds, and one carried here, with the earlier boot's places kept.
-// With no press, Reopen Them All's walk is begun over the two held here
-// that can be reopened: the one that had a window is opened classed as
-// spawned, with no activation token, on its kept screen, niri asked to
-// focus nothing, and told to carry on; the boot's other windows wait to be
-// put back; the rest are left, and the shell notes this boot as the one it
-// started in. Then the once itself: with none of the boot's left and the
-// once put back by hand, as a first look that finds none has it, it is
-// spent all the same, so one the daemon lists as the boot's afterwards is
-// brought by nothing. Which sessions come, and when nothing is decided, is
-// settled as rows in places.qml (SessionStarts.bootsOwn). It exits 0 once
-// that holds, and otherwise 1, saying what didn't.
+// Nothing is decided, and the boot noted is left as found, until the node
+// has listed its sessions. Then, with no press, Reopen Them All's walk is
+// begun over the two held here that can be reopened: the one that had a
+// window is opened classed as spawned, with no activation token, on its
+// kept screen, niri asked for no focus as it opens, and told to carry on;
+// the boot's other windows wait to be put back without the keys; the rest
+// are left, and the shell notes this boot as the one it started in. Then
+// the once itself, put back by hand each time, as a shell that hasn't
+// decided has it: with none of the boot's left it is spent all the same;
+// and with the daemon's list short of its count it is spent once the
+// shell's patience, set short here, runs out, so one the daemon lists as
+// the boot's afterwards is brought by nothing. Which sessions come, and
+// when nothing is decided, is settled as rows in places.qml
+// (SessionStarts.bootsOwn). It exits 0 once that holds, and otherwise 1,
+// saying what didn't.
 import qs
 import Quickshell
 import Quickshell.Io
@@ -41,7 +45,7 @@ ShellRoot {
     property bool nodeUp: false
 
     // The file the shell notes its boot in, written here before Sessions
-    // is made and read again once it has started.
+    // is made, and read afresh at each look at it after (notedNow).
     FileView {
         id: noted
         path: Quickshell.statePath("started-in-boot")
@@ -51,6 +55,9 @@ ShellRoot {
         printErrors: false
     }
 
+    function notedNow() {
+        return Sessions.readNow(Quickshell.statePath("started-in-boot")).trim();
+    }
     function offer(way, id, fields, row, at) {
         const one = Object.assign({ id, address: id.slice(2).toUpperCase(), title: id,
             cwd: Quickshell.env("HOME"), lostAt: 1 }, fields);
@@ -103,10 +110,11 @@ ShellRoot {
         }
     }
 
-    // The realm's node, which answers once the case lets it and holds no
-    // session, so the shell then knows none running or parked here.
-    function greets(line, id) {
-        line.write(`${JSON.stringify({ id, version: 1, domain: "node", state: "answering" })}\n`);
+    // The realm's node, which greets at once, lists its sessions only once
+    // the case lets it, and holds none, so the shell then knows none
+    // running or parked here.
+    function lists(line, id) {
+        line.write(`${JSON.stringify({ id, records: [] })}\n`);
         line.flush();
     }
     SocketServer {
@@ -117,17 +125,17 @@ ShellRoot {
             parser: SplitParser {
                 onRead: line => {
                     const ask = JSON.parse(line);
-                    if (ask.ask === "hello" && root.nodeUp) {
-                        root.greets(nodeAsking, ask.id);
+                    if (ask.ask === "watch" && root.nodeUp) {
+                        root.lists(nodeAsking, ask.id);
                         return;
                     }
-                    if (ask.ask === "hello") {
+                    if (ask.ask === "watch") {
                         root.unanswered = root.unanswered.concat([{ line: nodeAsking,
                             id: ask.id }]);
                         return;
                     }
-                    const answer = ask.ask === "watch" ? { id: ask.id, records: [] }
-                        : { id: ask.id };
+                    const answer = ask.ask === "hello" ? { id: ask.id, version: 1,
+                        domain: "node", state: "answering" } : { id: ask.id };
                     nodeAsking.write(`${JSON.stringify(answer)}\n`);
                     nodeAsking.flush();
                 }
@@ -151,18 +159,21 @@ ShellRoot {
         }
     }
 
-    // The daemon's list is whole and the boot it restores named, but the
-    // node hasn't answered: a look later nothing is decided, and then the
-    // node answers.
+    // The daemon's list is whole, the boot it restores named and the node
+    // has greeted, but hasn't listed its sessions: a look later nothing is
+    // decided, and then the node lists them.
     function unheard() {
-        if (Sessions.lastBoot.length === 4 && Sessions.restoring.boot !== "")
+        if (Sessions.lastBoot.length === 4 && Sessions.restoring.boot !== ""
+            && Sessions.node?.state === "answering" && root.unanswered.length > 0)
             stage = "silent";
     }
     function silent() {
-        Expect.same("nothing is decided or begun before the node has answered",
-            [Sessions.bootOnce.brought, Niri.spawns], [null, []]);
+        Expect.same("nothing is decided or begun before the node has listed its sessions, "
+            + "and the boot noted is left as it was found",
+            [Sessions.bootOnce.brought, Niri.spawns, root.notedNow()],
+            [null, [], root.before]);
         root.nodeUp = true;
-        root.unanswered.forEach(one => root.greets(one.line, one.id));
+        root.unanswered.forEach(one => root.lists(one.line, one.id));
         stage = "looked";
     }
 
@@ -176,9 +187,8 @@ ShellRoot {
             return;
         Expect.same("the shell found the boot it last started in", Sessions.bootBefore,
             root.before);
-        noted.reload();
         Expect.same("and notes this boot as the one it started in, once it has decided",
-            [noted.text().trim() === Sessions.bootId, Sessions.bootId !== ""], [true, true]);
+            [root.notedNow() === Sessions.bootId, Sessions.bootId !== ""], [true, true]);
         Expect.same("the last boot's two held here that can be reopened come back with no "
             + "press: not the one whose folder is gone, the one another machine holds, nor "
             + "the one carried here", Sessions.bootOnce.brought, ["s-sat", "s-held"]);
@@ -191,13 +201,13 @@ ShellRoot {
         Expect.expect("it is told to carry on, as his press tells it",
             spawned[0].includes(Sessions.carryOn), spawned[0]);
         const opens = Niri.acts.filter(act => act.OpenNextWindowOn !== undefined);
-        Expect.expect("niri is asked to open it on its kept screen, and to focus nothing",
+        const asked = JSON.stringify(Niri.acts);
+        Expect.expect("niri is asked to open it on its kept screen, and for no focus as it opens",
             opens.length === 1
                 && Niri.workspace(opens[0].OpenNextWindowOn.reference?.Id)?.output === "Virtual-2"
-                && Niri.acts.every(act => Object.keys(act).every(key => !key.startsWith("Focus"))),
-            JSON.stringify(Niri.acts));
-        Expect.same("the boot's other windows wait to be put back, as his press has them",
-            Sessions.puttingBack?.boot, "an-earlier-boot");
+                && !asked.includes("\"Focus") && !asked.includes("\"focus\":true"), asked);
+        Expect.same("the boot's other windows wait to be put back without the keys",
+            [Sessions.puttingBack?.boot, Sessions.puttingBack?.quiet], ["an-earlier-boot", true]);
         Expect.same("once brought, the shell decides nothing more, so none comes twice",
             Sessions.bootsOwn, null);
         // None of the boot's is left, as the daemon says once each is back.
@@ -222,13 +232,39 @@ ShellRoot {
         Expect.same("with none of the boot's left to bring, the once is spent all the same",
             Sessions.bootOnce.brought, []);
         // One the daemon lists as the boot's afterwards, as one he stops
-        // hours on is.
-        root.tells([root.offer("boot", "s-later", {}, {}, 1), root.counted(1)], []);
+        // hours on is, its list short of its count.
+        root.tells([root.offer("boot", "s-later", {}, {}, 1), root.counted(2)], []);
+        stage = "listed";
+    }
+
+    // The once is put back by hand again, which stands this shell where
+    // one the daemon never gave a whole list stands.
+    function listed() {
+        if (Sessions.lastBoot.length !== 1 || Sessions.reopenPlace.lastBoot !== 2)
+            return;
+        Sessions.bootOnce.brought = null;
+        Sessions.bootOnceRevision += 1;
+        stage = "undecided";
+    }
+
+    function undecided() {
+        Expect.same("with the list short of its count nothing is decided",
+            Sessions.bootOnce.brought, null);
+        Sessions.bootPatience = 1;
+        stage = "overdue";
+    }
+
+    function overdue() {
+        if (Sessions.bootOnce.brought === null)
+            return;
+        Expect.same("past its patience the once is spent with none brought",
+            Sessions.bootOnce.brought, []);
+        root.tells([root.counted(1)], []);
         stage = "later";
     }
 
     function later() {
-        if (Sessions.lastBoot.some(one => one.id === "s-later"))
+        if (Sessions.reopenPlace.lastBoot === 1)
             stage = "last";
     }
 

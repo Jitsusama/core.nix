@@ -2241,16 +2241,18 @@ QtObject {
         // opened unfocused, as it first starts in a boot; null while
         // nothing is decided, and none once it is decided with none to bring.
         const ended = [{ id: "s-sat", way: "boot" }, { id: "s-adrift", way: "boot" },
-            { id: "s-held", way: "boot" }, { id: "s-far", way: "boot", machine: "lighthouse" }];
+            { id: "s-held", way: "boot", focused: true },
+            { id: "s-far", way: "boot", machine: "lighthouse" }];
         const booted = fields => SessionStarts.bootsOwn(Object.assign({ before: "b-1",
             boot: "b-2", done: false, heard: true, lost: ended, counted: 4,
             rows: { "s-adrift": { gone: true } }, restoring: "b-1",
             kept: { "s-sat": { workspace: 1 } } }, fields));
         const none = { go: [], waits: "" };
         expect("a first start in a boot brings back what the boot before ended, each "
-            + "unfocused, but one whose folder is gone and one another machine holds",
-            booted({}), { go: [{ id: "s-sat", way: "boot", quiet: true },
-                { id: "s-held", way: "boot", quiet: true }], waits: "" });
+            + "unfocused and as none he asked for by itself, whatever its entry says, but one "
+            + "whose folder is gone and one another machine holds", booted({}),
+            { go: [{ id: "s-sat", way: "boot", quiet: true, focused: false },
+                { id: "s-held", way: "boot", focused: false, quiet: true }], waits: "" });
         expect("and leaves each as it was listed", ended[0], { id: "s-sat", way: "boot" });
         expect("a shell started again in the same boot decides nothing",
             booted({ before: "b-2" }), null);

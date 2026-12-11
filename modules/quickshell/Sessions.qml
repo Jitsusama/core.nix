@@ -1148,14 +1148,17 @@ Singleton {
     // what he types in (SessionStarts.bootsOwn): held to its workspace
     // alone, since only a focused column can be moved, so two that sat
     // stacked come back side by side. The boot's other windows are put
-    // back as his press puts them, the keys going with one he opens
-    // later (putBack). Those apart, carried here or given back by a host,
-    // still wait for him, as do one whose folder is gone and one another
-    // machine holds, whose join would open where he is.
-    // It decides once the node has answered, so those running or parked
-    // here are known, and the daemon has named the boot it restores: with
-    // none of that boot's left to bring, the once is spent all the same,
-    // so one he stops hours on is never brought back by this.
+    // back to their workspaces without the keys too, those open by the
+    // walk's end and none after, so one he opens hours on stays where he
+    // opened it (putBack). Those apart, carried here or given back by a
+    // host, still wait for him, as do one whose folder is gone and one
+    // another machine holds, whose join would open where he is.
+    // It decides once the node's sessions are heard, so those running or
+    // parked here are known, and the daemon has named the boot it
+    // restores: with none of that boot's left to bring, the once is spent
+    // all the same, as it is where nothing is decided within bootPatience
+    // of the shell's start, so one he stops hours on is never brought
+    // back by this. Each way it ends is said in the journal.
     // The boot it last started in is kept in a file, and it runs only where
     // that names another boot than this: a shell started again in the same
     // boot, as each switch starts it, opens nothing, and neither does the
@@ -1187,6 +1190,10 @@ Singleton {
         bootBefore = /^[0-9a-f-]{36}$/.test(noted) ? noted : "";
         if (bootBefore === "")
             bootNotes();
+        const found = bootBefore === "" || bootId === "" ? "no boot was noted before this start"
+            : bootBefore === bootId ? "the shell started in this boot before" : "";
+        console.info(found === "" ? "sessions: another boot is noted, so this start reopens what "
+            + "that boot ended, once" : `sessions: ${found}, so this start reopens none by itself`);
     }
     function bootNotes() {
         if (bootId !== "")
@@ -1197,29 +1204,50 @@ Singleton {
         return SessionStarts.bootsOwn({ before: bootBefore, boot: bootId,
             done: bootOnce.brought !== null, lost: lastBoot, counted: reopenPlace.lastBoot,
             rows: reopenRows, restoring: restoring.boot,
-            kept: arrangement[restoring.boot],
-            heard: !holds || node !== null && node.state !== "starting"
-                && node.state !== "not answering" });
+            kept: arrangement[restoring.boot], heard: !holds || heard });
     }
     onBootsOwnChanged: Qt.callLater(bootBrings)
+    function bootSpent(ids) {
+        bootOnce.brought = ids;
+        bootOnceRevision += 1;
+        bootNotes();
+    }
     function bootBrings() {
         const own = bootsOwn;
         if (own === null)
             return;
-        bootOnce.brought = own.go.map(one => one.id);
-        bootOnceRevision += 1;
-        bootNotes();
-        if (own.waits !== "") {
-            console.info(`sessions: ${own.waits}, so the ${lastBoot.length} sessions it ended `
-                + "wait for Reopen Them All");
+        bootSpent(own.go.map(one => one.id));
+        if (own.waits !== "" || own.go.length === 0) {
+            const none = lastBoot.length === 0 ? "the boot before this one ended none still to "
+                + "reopen" : "none the boot before this one ended can be reopened here";
+            console.info(`sessions: ${own.waits === "" ? none : own.waits}, so this start `
+                + `reopens none by itself (${lastBoot.length} wait for Reopen Them All)`);
             return;
         }
-        if (own.go.length === 0)
-            return;
         console.info(`sessions: the shell's first start this boot reopens ${own.go.length} of `
             + `the ${lastBoot.length} sessions the boot before ended, as Reopen Them All does, `
             + "each window unfocused");
-        reopenThemAll(own.go);
+        reopenThemAll(own.go, undefined, undefined, true);
+    }
+    // How long a shell that found another boot noted waits to decide. A
+    // node or daemon that first answers hours on would otherwise have it
+    // reopen what he has stopped since; past this they wait for his press.
+    property int bootPatience: 300000
+    Timer {
+        interval: root.bootPatience
+        running: {
+            void root.bootOnceRevision;
+            return root.bootOnce.brought === null && root.bootBefore !== ""
+                && root.bootId !== "" && root.bootBefore !== root.bootId;
+        }
+        onTriggered: {
+            root.bootSpent([]);
+            console.warn("sessions: what the boot before ended wasn't known within "
+                + `${root.bootPatience} ms of the shell's start (the node's sessions `
+                + `${!root.holds || root.heard ? "heard" : "not heard"}, the boot restored `
+                + `"${root.restoring.boot}", ${root.lastBoot.length} listed of `
+                + `${root.reopenPlace.lastBoot}), so any it ended wait for Reopen Them All`);
+        }
     }
 
     // Joel forgets one of them, which the daemon keeps, since restore.json
@@ -2857,6 +2885,8 @@ Singleton {
             return;
         }
         root.putBackOpen();
+        if (puttingBack?.quiet === true)
+            puttingBack = null;
         arranging.restart();
         // Only when a session reopened moved it: one another session
         // started leaves Joel's focus where he has it. One begun where the
@@ -4058,12 +4088,15 @@ Singleton {
     // `tell` hears what the walk found gone, counted where its list joins
     // the walk (reopenHere). `keptAt`, when given, says where each sat, else
     // where the shell kept it this boot or in the boot being restored
-    // (reopenAll).
-    function reopenThemAll(lost, tell, keptAt) {
+    // (reopenAll). `quiet`, for the walk a boot runs by itself, puts those
+    // windows back without the keys, to their workspaces alone, and only
+    // those open by the walk's end (reopenDone).
+    function reopenThemAll(lost, tell, keptAt, quiet) {
         const boot = root.arrangedBefore();
         const kept = Array.isArray(arrangedOthers[boot]) ? arrangedOthers[boot] : [];
         puttingBack = kept.length > 0
-            ? { boot, kept, used: [], back: [], seen: [], given: [] } : null;
+            ? { boot, kept, used: [], back: [], seen: [], given: [], quiet: quiet === true }
+            : null;
         root.reopenAll(lost, undefined, keptAt, carryOn, tell);
     }
     // Each window but kitty's, as it first shows tiled this boot, matched to
@@ -4076,10 +4109,11 @@ Singleton {
         if (puttingBack === null || root.placingNow())
             return;
         const back = Niri.current;
+        const quiet = puttingBack.quiet;
         root.focusedIds = [];
         const moved = Object.values(Niri.windows).sort((a, b) => a.id - b.id)
             .filter(window => root.putBack(window));
-        if (moved.length > 0 && back !== null) {
+        if (moved.length > 0 && back !== null && !quiet) {
             root.focusForShell(root.focusedIds.concat([back]));
             Niri.act({ FocusWindow: { id: back } });
         }
@@ -4120,7 +4154,8 @@ Singleton {
         const shared = where.make && Object.values(Niri.windows)
             .some(other => other.id !== window.id && other.workspace_id === window.workspace_id);
         if (workspace && (shared || !Places.holds(where, { workspace, column }, beside)))
-            into = root.moveTo(window, where, workspace, column, beside);
+            into = going.quiet ? root.moveQuietly(window, where, workspace)
+                : root.moveTo(window, where, workspace, column, beside);
         if (into !== null && kept.away !== null)
             root.noteAway(kept.away, into);
         going.back.push({ id: window.id, at });

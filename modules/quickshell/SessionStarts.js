@@ -493,6 +493,6 @@ function bootsOwn(known) {
         return { go: [], waits: "the boot before this one kept no places" };
     }
     const comes = one => one.machine === undefined && known.rows[one.id]?.gone !== true;
-    return { go: known.lost.filter(comes).map(one => Object.assign({}, one, { quiet: true })),
-        waits: "" };
+    const unasked = { quiet: true, focused: false };
+    return { go: known.lost.filter(comes).map(one => Object.assign({}, one, unasked)), waits: "" };
 }
