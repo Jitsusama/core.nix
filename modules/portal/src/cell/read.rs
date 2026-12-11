@@ -13,11 +13,12 @@
 //! his row and the one above and under it read is kept as a key of
 //! his leaves him, and looked for once the count has put him: where
 //! it put him first, then outward from there a row at a time, the
-//! nearest being his, since the count is nearly right, and none
-//! further off than a hundred rows, where rows that read the same
-//! are likelier another block's than his: the same command run
-//! again, a table's rules. `g v` finds the last selection the same
-//! way (`select::again`).
+//! nearest being his, since the count is nearly right, and the one
+//! under before one as far over, which is only the order they're
+//! looked in. None is looked for further off than a hundred rows,
+//! where rows that read the same are likelier another block's than
+//! his: the same command run again, a table's rules. `g v` finds
+//! the last selection the same way (`select::again`).
 //!
 //! The rows are a session's text, kept here in memory alone and
 //! never written, said or recorded. A cursor on a blank row keeps
@@ -65,7 +66,8 @@ pub(super) fn taken<T>(screen: &Term<T>) -> Option<Read> {
 }
 
 /// The line nearest `from` whose row and the two round it read as
-/// they did, `from` itself before any other and none far from it.
+/// they did: `from` itself before any other, the one under it
+/// before one as far over it, and none far from it.
 pub(super) fn found<T>(screen: &Term<T>, read: &Read, from: i32) -> Option<i32> {
     let (top, bottom) = (screen.topmost_line().0, screen.bottommost_line().0);
     (0..=NEAR)
