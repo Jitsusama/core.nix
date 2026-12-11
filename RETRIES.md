@@ -663,6 +663,23 @@ each start is one ask of this machine's own node. This section is
 here for its pace, since a machine that held eighteen sessions comes
 up owing eighteen starts at once.
 
+A NODE STARTED TO BEGIN NONE ASKS NOTHING HERE. With
+`--boot-begins-none` (or `MYCELIUM_BOOT_BEGINS_NONE` in its unit)
+no look of this section begins, marks or reads anything: the lines
+are kept and told, each row waits saying so, and a hand begins each
+session, at whatever pace that hand keeps, which nothing here
+bounds. It is for a person's machine whose shell brings his
+sessions back itself, and comes off when that shell's press reaches
+a session the node began; no room takes it. WHEN IT COMES OFF, THE
+HERD IS EVERY BOOT'S: under the word no line an earlier boot left
+is let go but one whose session stands in a newer hold, so the
+first look of a node started without it owes a start for each line
+of every earlier boot that still waits, one after another under
+items 1 and 2, and nothing bounds how many boots' lines those are.
+They are read by `mycelium holds kept` and judged by a hand before
+the word comes off. The items below are of a node started without
+it.
+
 1. EVERY ONE AT A LOOK, ONE AFTER ANOTHER, and a look a minute,
    the first as the node starts: a machine that held twenty-eight
    is asked for twenty-eight starts at its first look, each answered,

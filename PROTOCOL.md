@@ -27722,6 +27722,46 @@ keeps no line and says why, once, and keeps none in its state either:
 lines in two places would have a later boot begin sessions from
 both.
 
+A node started with `--boot-begins-none`, or with
+`MYCELIUM_BOOT_BEGINS_NONE` in its unit's environment set to any
+word but an empty one, which a build from before the flag reads
+past, begins no session again after a boot. Its look begins none,
+marks no line and reads nothing for it, and the node says once in
+its log, while it runs,
+`this node was started to begin no session again after a boot
+(--boot-begins-none): each one the boot before this one ended is
+kept and told, and none is begun until a hand begins it`. Each such
+row reads `waits` with those words as its why, and the session's
+row says `its machine's node begins no session after a restart: a
+hand begins it`. A hand's start of such a session is taken as any
+start is: no hold is listed for it before, the kept line holds
+nothing back, and the minute's look takes the line away once the
+session stands in its new hold. The bring-back after a carry that
+failed is as it was.
+
+Under the word the lines are kept and told, and fewer leave. The
+minute's look still takes away a line whose session stands in a
+newer hold here, and of this boot's own holds one carried from
+here, one ended as asked and one this machine outlived. A line an
+earlier boot left is let go by nothing else: one whose session was
+carried away before the boot, runs on another machine, runs here
+outside a hold of its own or lost its address to another session
+reads `waits` for as long as the word stands, where a node started
+without it lets each go at its first look.
+
+The word is for one kind of machine: a person's, whose shell brings
+his sessions back itself and can't yet give a window to one the
+node began. It comes off that machine when the shell's press
+reaches a session the node began (core #9604 is cut for that). A
+node started without it then reads, at its first look, the lines of
+every earlier boot that still wait, not the last boot's alone, and
+begins each, one after another: sessions nobody brought back across
+several boots are all begun at once. So before the word comes off a
+machine, `mycelium holds kept` is read there and the lines of boots
+before the last are judged by a hand. No room takes the word: a
+room has no shell, so nothing else would begin its sessions, and no
+line of the program refuses it there.
+
 Wherever the lines lie, the node opens their folder once for each
 thing it does there, as a folder and never through a link, and it is
 the folder it opened that it judges, lists, reads and writes, whatever
@@ -27754,7 +27794,9 @@ comes each minute and begins every session the boot before this one
 ended, one after another`), under a fifth of the machine's memory
 free or what would be once the sessions the last look began took
 theirs, what the machine would run no session for, the person's stop
-for one that ran in a fence, or another line that keeps its session.
+for one that ran in a fence, or another line that keeps its session;
+and before any of those, on a node started to begin none (above),
+that it was so started.
 It is read from what the node remembers of its last look, so it is
 that look's word. Until 10 December 2026 such a row said `waits`
 and no why. After those come
