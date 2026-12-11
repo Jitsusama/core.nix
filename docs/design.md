@@ -2397,20 +2397,28 @@ works the same way everywhere.
   should be silenced"), which two things say: his own word, from the
   one that he's leaving until the one that he's back, as the machine's
   node says its mark; and the desktop itself, once nothing is typed or
-  moved for ten minutes with no window asking the compositor to stay
-  awake, as a call or a video in the browser does. A shell that starts
-  where the one before said him away, and finds no key in its first
-  second and nobody marked at the machine, says him away still, until
-  his next key. The desktop's word is a reading of his words and not
-  his naming: the mark says only what he told a session, and on
-  2026-12-11 it read "here", unwritten for fifteen hours, as the bell
-  rang at 06:25Z with nobody there, so either holds it. That costs a
-  bell he would have heard: sitting still by the machine; reading with
-  Keep Awake on, which holds the login manager's lock and not the
-  compositor's, the only one that count heeds; or typing after he came
-  back and told no session so, since the mark's "away" holds the bell
-  whatever the keys say. It leaves one ringing to an empty room where
-  a call or a video stops the count and keeps the screen unlocked. Nor
+  moved for an hour, whatever keeps the screen awake (his words,
+  2026-12-11: "i am fine if our logic for away gets extended, any time
+  i do not interface with the computer for an hour, but then, we need
+  to have logic to auto-discover when i am back, and it can't be tied
+  simply to agentic use"). His first key or pointer after it says him
+  back, with nothing typed to any session. A shell that starts where
+  the one before said his keys still, and finds no key in its first
+  second and nobody marked at the machine, says them still from when
+  that one said, so a switch's restart starts no new hour. The
+  desktop's word is a reading of his words and not his naming: the
+  mark says only what he told a session, and on 2026-12-11 it read
+  "here", unwritten for fifteen hours, as the bell rang at 06:25Z with
+  nobody there, so either holds it. Ten still minutes held it for a
+  day, which cost the bell he would have heard from across the room.
+  The hour still costs one: sitting an hour by the machine with no
+  key; or typing after he came back and told no session so, since the
+  mark's "away" holds the bell whatever the keys say. It leaves one
+  ringing to an empty room for the hour after his last key, where
+  something keeps the screen unlocked. The desktop says the same
+  reading in `$XDG_RUNTIME_DIR/quickshell-still` for what outside it
+  asks whether he's at the machine: the word, still or here, and its
+  times, and nothing of what he typed or where. Nor
   does it sound while the screen is locked, from the lock being asked
   for until it is let go (his words, 2026-12-11: "my machine being
   locked would be another example. under any of those we should be

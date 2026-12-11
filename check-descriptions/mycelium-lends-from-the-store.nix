@@ -49,10 +49,13 @@
   in as many by the name alone, so that none is called in a line more with a word of its own,
   nor taken under another name where its name is no plain word, the three of them that are the
   folder's own beginning as lines read whole, so that none is called from outside it, the word
-  a link tells the lender said in eleven lines of the link's main file and no other, each read
-  whole, the first setting it from a name a make booked that the way's pin held ahead, the
+  a link tells the lender said in sixteen lines of the link's main file and the sixteen files
+  its code was moved to, those files named one by one, mounted by lines read, holding no line
+  of conditional compiling and no tests' module, and read with the main file as one in a set
+  order, and in no other file of the link's, each line read whole, the first setting it from
+  a name a make booked that the way's pin held ahead, the
   holder one of them keeps it in for carries back made in one run, named in the lines of
-  that file's code this check reads and in no code of another file of the link's, each read
+  those files' code this check reads and in no code of another file of the link's, each read
   by the line, its word said in ten lines and read in three, the three runs that weigh it and
   the five of the holder's they lean on each read whole, the third of those runs named in
   four lines of that file's code above its tests and in no other file of the link's, the
@@ -66,8 +69,10 @@
   lays an ask in a listing and puts a change in place, the two names the mark and the listing
   are filed under, and each line of the share's that calls for or names their folder, no
   file of the link's mounting
-  another by a path or an include, that file calling the lender's answer in one line,
-  with that word, and the file that
+  another by a path or an include, those files calling the lender's answer in one line,
+  with that word, no other file of the link's naming that answer, the word or what it passes
+  through, each line of theirs that brings a name from the lender's folder read, and each
+  of them that names the exchange's places bringing them by a line of its own, and the file that
   hands a machine its look calling the look in one, what carries the word between them read above
   each file's tests, two of the three functions it passes through as runs and the third down
   to the arm that refuses, each line that names the two read whole, the one that lends for a
@@ -150,7 +155,8 @@
   includes one, in four spellings, and where a test's raw text ends in another line than
   its closing one, in none, opens beside other code, or has code between its end and its
   module's; the frame that asks another machine for a session's entries is said, comments
-  apart, in seven lines of three files of the link's folder and in no other file of it, each
+  apart, in eight lines of the link's main file, the files its code was moved to and two
+  files more of the link's folder, and in no other file of it, each
   read whole, none of them making one, so that an end of the locked mycelium that starts to
   send the ask in that spelling is a line more, a frame made outside that folder or under
   another spelling not being read; and the lender joins a relative upstream

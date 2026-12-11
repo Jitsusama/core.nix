@@ -3997,19 +3997,60 @@ def made_by_agents(shell: Shell) -> int:
     return shell.rows_made("agents")
 
 
+def read_at_return(shell: Shell, address: str, title: str, since: str) -> None:
+    """Press Return on a To Read row that only shows him its session's terminal: read, and gone.
+
+    No window is gone to, so nothing says it wasn't opened; its session is told once that
+    he saw it; and its row leaves To Read at that press, the launcher still up, while its
+    session wants him still, as one slow or deaf to the word does for good.
+    """
+    told = steers(address)
+    in_for_you(shell)
+    shell.launcher_until(lambda shown: "To Read" in shown["rows"])
+    shell.down_to("To Read")
+    shell.step_in()
+    shell.launcher_until(lambda shown: title in shown["rows"])
+    shell.down_to(title)
+    shell.send_key("ret")
+    shell.launcher_until(lambda shown: title not in shown["rows"])
+    shown = shell.showing()
+    assert shown["open"], f"the launcher shut on a Return that read a look: {shown}"
+    assert "not opened" not in foot(shown), f"a look read in place was said unopened: {shown}"
+    shell.launcher_until(lambda _: len(steers(address) - told) > 0)
+    answered = [json.loads(one.read_text()) for one in steers(address) - told]
+    assert len(answered) == 1, f"one Return that read a look told its session: {answered}"
+    assert wanting_since(shell, address) == since, (
+        f"{address}'s want was lowered, so its row left by that and not by his press"
+    )
+    shell.close_launcher()
+    in_for_you(shell)
+    shell.launcher_until(lambda shown: "To Look At" in shown["rows"])
+    if "To Read" in shell.showing()["rows"]:
+        shell.down_to("To Read")
+        shell.step_in()
+    rows = shell.showing()["rows"]
+    assert title not in rows, (
+        f"a look read at Return is listed again while its session wants him still: {rows}"
+    )
+
+
 def test_return_on_a_look_whose_session_cant_be_gone_to_keeps_the_launcher(shell: Shell) -> None:
     """Return on a look that leads to its session keeps the launcher where it can't go there.
 
-    A look a session raises to show him its terminal leads to that session, and being a
+    A look a session raises with choices of its own leads to that session, and being a
     want its Return runs at once, the launcher still up. A session laid here runs in no
     terminal the launcher can reach, so the foot says it wasn't opened; the Return that
     ran the act then shut the launcher a frame on, and the press showed nothing (#9446's
     round, mended over a stand-in by #9452, whose round asked for the press itself).
     The foot names the session pressed, so no word an earlier case left passes for it,
-    and a look that opened nothing isn't answered as seen.
+    and a look that opened nothing isn't answered. One that only shows him its session's
+    terminal asks nothing, so Return is the reading of it (read_at_return).
     """
     since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-    for address, title in (("ROOMER", "Room Terminal"), ("ROOMR2", "Other Terminal")):
+    just_see = [{"value": "seen", "label": "Just See"}]
+    either = [{"value": "yes", "label": "Go Ahead"}, {"value": "no", "label": "Hold Off"}]
+    laid = (("ROOMER", "Room Terminal"), ("ROOMR3", "Third Terminal"), ("ROOMR2", "Read Terminal"))
+    for address, title in laid:
         wants = {
             "kind": "approval",
             "since": since,
@@ -4017,16 +4058,16 @@ def test_return_on_a_look_whose_session_cant_be_gone_to_keeps_the_launcher(shell
             "asked": "Open: /home/room",
             "ask": {
                 "look": {"kind": "terminal", "title": title, "target": "/home/room"},
-                "choices": [{"value": "seen", "label": "Just See"}],
+                "choices": just_see if address == "ROOMR2" else either,
             },
         }
         lay(address, f"{title} Quest", {"state": "listening", "busy": False, "wants": wants})
     steered = steers("ROOMER")
     try:
-        heard_wanting(shell, ("ROOMER", "ROOMR2"), since)
+        heard_wanting(shell, [address for address, _ in laid], since)
         in_for_you(shell)
-        shell.launcher_until(lambda shown: "To Read" in shown["rows"])
-        shell.down_to("To Read")
+        shell.launcher_until(lambda shown: "To Look At" in shown["rows"])
+        shell.down_to("To Look At")
         shell.step_in()
         shell.launcher_until(lambda shown: "Room Terminal" in shown["rows"])
         shell.down_to("Room Terminal")
@@ -4040,12 +4081,14 @@ def test_return_on_a_look_whose_session_cant_be_gone_to_keeps_the_launcher(shell
         assert steers("ROOMER") == steered, (
             f"a look that opened nothing was answered: {steers('ROOMER') - steered}"
         )
-    finally:
-        for address in ("roomer", "roomr2"):
-            (PRESENCE / f"{address}.json").unlink(missing_ok=True)
         shell.close_launcher()
-        left_the_node("s-roomer")
-        left_the_node("s-roomr2")
+        read_at_return(shell, "ROOMR2", "Read Terminal", since)
+    finally:
+        for address, _ in laid:
+            (PRESENCE / f"{address.lower()}.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        for address, _ in laid:
+            left_the_node(f"s-{address.lower()}")
 
 
 def landings_looked(shell: Shell) -> int:
