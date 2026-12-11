@@ -413,7 +413,9 @@ pub fn crashes(json: &str) -> BTreeMap<String, u32> {
 /// or holds it by an owner line is told, unless the run is a red one,
 /// which has to fail (`holders::red`). A part of its name that's only
 /// digits, a scope's pid, is put as `*`, so the agents' many work scopes
-/// are one name.
+/// are one name. Nor is the account's manager one when its stop ran out
+/// of time: it is given five seconds so a restart is quick, and systemd
+/// says a manager still stopping its units then as failed by `timeout`.
 #[must_use]
 pub fn failed_units(
     json_lines: &str,
@@ -430,13 +432,18 @@ pub fn failed_units(
         invocation: Option<String>,
         #[serde(rename = "USER_INVOCATION_ID")]
         user_invocation: Option<String>,
+        #[serde(rename = "UNIT_RESULT")]
+        result: Option<String>,
     }
     let mut named = BTreeMap::new();
     for line in json_lines.lines() {
         let Ok(entry) = serde_json::from_str::<Entry>(line) else {
             continue;
         };
-        let Some(unit) = entry.user_unit.or(entry.unit) else {
+        let stopped_in_time = entry.result.as_deref() != Some("timeout");
+        let manager = |unit: &String| unit.starts_with("user@") && unit.ends_with(".service");
+        let unit = entry.unit.filter(|unit| stopped_in_time || !manager(unit));
+        let Some(unit) = entry.user_unit.or(unit) else {
             continue;
         };
         let invocation = entry.user_invocation.or(entry.invocation);
@@ -674,6 +681,38 @@ mod tests {
         assert!(
             named.contains_key("keeps_its_name-_-a_1.service"),
             "a part with letters, or of underscores alone, was said as a number: {named:?}"
+        );
+    }
+
+    // On 11 December the day's note asked for an owner of «a failure of
+    // user@*.service, new, once»: Thursday's reboot, where the account's
+    // manager was still walking 355 stops when its five seconds ran out.
+    #[test]
+    fn the_accounts_manager_ended_by_its_stop_limit_isnt_a_failed_unit() {
+        let lines = concat!(
+            r#"{"UNIT":"user@1000.service","UNIT_RESULT":"timeout"}"#,
+            "\n",
+            r#"{"UNIT":"user@1000.service","UNIT_RESULT":"exit-code"}"#,
+            "\n",
+            r#"{"UNIT":"camera.service","UNIT_RESULT":"timeout"}"#,
+            "\n",
+            r#"{"USER_UNIT":"user@host.service","UNIT_RESULT":"timeout"}"#,
+        );
+        let named = failed_units(lines, &holders::Runs::new(), &|_| false);
+        assert_eq!(
+            named.get("user@*.service"),
+            Some(&1),
+            "the manager's stop limit was counted, or its other failure wasn't: {named:?}"
+        );
+        assert_eq!(
+            named.get("camera.service"),
+            Some(&1),
+            "another unit's timeout went uncounted: {named:?}"
+        );
+        assert_eq!(
+            named.get("user@host.service"),
+            Some(&1),
+            "a unit of the account's own by that name went uncounted: {named:?}"
         );
     }
 
