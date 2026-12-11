@@ -410,6 +410,25 @@ def test_the_threads_list_has_no_numbers_of_its_own_and_is_level_at_a_desk(tab: 
     assert edges(tab, ".pages > li:nth-child(2)")["top"] == edges(tab, ".pages > li")["top"]
 
 
+def test_a_thread_of_five_pages_is_one_line_on_a_phone(tab: Page) -> None:
+    """The kit's own thread meets the first-screen probe, with no override a site must copy."""
+    names = ("where it stands", "what a mycelium does", "the order", "the record", "who")
+    items = "".join(f'<li><a href="{at}.html">{name}</a></li>' for at, name in enumerate(names))
+    tab.set_viewport_size(PHONE)
+    # Above the title, where a site's line of pages goes.
+    opened(tab, f'<ol class="pages">{items}</ol><h1>A site</h1><p>The page\'s own words.</p>')
+    tops = tab.evaluate(
+        "[...document.querySelectorAll('.pages > li')].map((item) => "
+        "Math.round(item.getBoundingClientRect().top))"
+    )
+    assert len(set(tops)) == 1, f"the thread's five names stand on {len(set(tops))} lines: {tops}"
+    assert edges(tab, ".pages > li")["left"] >= 0, "the thread's first name starts off the page"
+    found = tab.evaluate((SKILL / "first.js").read_text())
+    assert [line for line in found if "run of links" in line] == [], found
+    wide = tab.evaluate((SKILL / "pixels.js").read_text())
+    assert [line for line in wide if "reaches" in line] == [], wide
+
+
 def test_the_thread_numbers_its_pages_apart_from_their_names(tab: Page) -> None:
     tab.set_viewport_size(PHONE)
     opened(tab, sample())

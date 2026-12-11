@@ -6,7 +6,8 @@
   its unit is cut as the voice, small, slanted and on a line of its own, a long count's column
   grows past a short one's to hold it clear of the words beside it, a pair sits level at a
   desk and stacks on a phone, its label ends where its figure does, the thread's list has no
-  numbers of its own and is level at a desk, its pages are numbered by its own counter with
+  numbers of its own and is level at a desk, five pages stay one line on a phone and scroll
+  sideways, its pages are numbered by its own counter with
   the numbers apart from their names and no smaller than the floor, its names are cut as the
   voice, slanted and a target tall, only the page being read is underlined, a row's label is
   set as the kit's label is by each property the kit's rule sets, beside its words at a desk
