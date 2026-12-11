@@ -28325,7 +28325,10 @@ mod tests {
     mod twice_held;
     // And a start asked here of a session a hold here resumes.
     mod held_already;
-    // And a start whose asker hung up before anything began it.
+    // And a start whose asker hung up before anything began it:
+    // Linux's alone, whose kernel always tells a gone asker's
+    // number, so a stand-in can say whose it was.
+    #[cfg(target_os = "linux")]
     mod asker_gone;
     // And one whose asker nothing tells the node of, as a Mac's
     // kernel tells it nothing of an asker wholly gone.

@@ -977,7 +977,8 @@ areas sharing one would hide one from a reader:
   anything began it. The node begins no holder for it and asks it
   of no other machine, keeps it as refused and says so in its log;
   one whose asker only ended its own saying, and one asked under a
-  name, are begun as they were.
+  name, are begun as they were. Linux's alone: a Mac's kernel
+  names no process of an asker wholly gone.
 - `asker_untold.rs`: a start whose asker nothing tells the node
   of, as a Mac's kernel tells it nothing of one wholly gone. It is
   judged an agent fenced strictly, never looser, and begins
