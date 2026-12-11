@@ -45,18 +45,15 @@ fn unset_for_an_end_gone(set: &io::Result<()>) -> bool {
         && matches!(set, Err(error) if error.kind() == io::ErrorKind::InvalidInput)
 }
 
-/// Fills `reading` by one read of `stream` that waits no later than
-/// `until`, and answers how many bytes `reading` then holds: none at
-/// the stream's end. A read that was interrupted is made again:
-/// until `until` as it stood, or, where `afresh` gives a wait, for
-/// that long anew, as the standard library makes again a read under
-/// a timeout the socket was set once.
-fn filled(
-    stream: &UnixStream,
-    reading: &mut impl BufRead,
-    mut until: Instant,
-    afresh: Option<Duration>,
-) -> io::Result<usize> {
+/// Fills `reading`, where it holds nothing, by one read of `stream`
+/// that waits no later than `until`, and answers how many bytes
+/// `reading` then holds: none at the stream's end. A read that was
+/// interrupted is made again until `until` as it stood, never for
+/// longer: made again for its whole wait anew, as the standard
+/// library makes again a read under a timeout the socket was set
+/// once, a bound was none against an end that says nothing while
+/// signals keep coming.
+fn filled(stream: &UnixStream, reading: &mut impl BufRead, until: Instant) -> io::Result<usize> {
     loop {
         let left = until.saturating_duration_since(Instant::now());
         if left.is_zero() {
@@ -68,11 +65,7 @@ fn filled(
         }
         match reading.fill_buf() {
             Ok(held) => return Ok(held.len()),
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => {
-                if let Some(within) = afresh {
-                    until = Instant::now() + within;
-                }
-            }
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
             Err(error) => return Err(error),
         }
     }
@@ -94,9 +87,10 @@ pub(crate) fn line_within(
 /// Reads a line of `stream` through `reading`, its end with it, as
 /// [`line_within`] does where `bounds` is the whole line's, and
 /// where it is each read's giving up on any one read that takes
-/// longer than `within`, however long the line is in coming: there a
-/// read that was interrupted is made again and waits that long anew,
-/// as it did read through the socket's own timeout.
+/// longer than `within`, however long the line is in coming: a read
+/// that was interrupted is made again for what is left of its own
+/// wait, and the wait begins anew only with a read that brought
+/// something.
 pub(crate) fn line_bounded(
     stream: &UnixStream,
     reading: &mut impl BufRead,
@@ -105,10 +99,9 @@ pub(crate) fn line_bounded(
     bounds: Bounds,
 ) -> io::Result<Vec<u8>> {
     let mut until = Instant::now() + within;
-    let afresh = (bounds == Bounds::Each).then_some(within);
     let mut line = Vec::new();
     loop {
-        if filled(stream, reading, until, afresh)? == 0 {
+        if filled(stream, reading, until)? == 0 {
             return Ok(line);
         }
         // Held since the read above, so nothing more is read for it.
@@ -144,9 +137,9 @@ pub(crate) fn written_within(
 /// Writes `bytes` to `stream` whole, as [`written_within`] does where
 /// `bounds` is the whole's, and where it is each write's giving up on
 /// any one write that takes longer than `within`, however long they
-/// all take: there a write that was interrupted is made again and
-/// waits that long anew, as it did written through the socket's own
-/// timeout.
+/// all take: a write that was interrupted is made again for what is
+/// left of its own wait, and the wait begins anew only with a write
+/// that took something.
 pub(crate) fn written_bounded(
     stream: &UnixStream,
     bytes: &[u8],
@@ -183,12 +176,14 @@ fn written_through(
         waits(left)?;
         match writing.write(bytes) {
             Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
-            Ok(wrote) => bytes = &bytes[wrote..],
+            Ok(wrote) => {
+                bytes = &bytes[wrote..];
+                if bounds == Bounds::Each {
+                    until = Instant::now() + within;
+                }
+            }
             Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
             Err(error) => return Err(error),
-        }
-        if bounds == Bounds::Each {
-            until = Instant::now() + within;
         }
     }
     Ok(())
@@ -247,7 +242,7 @@ impl BufRead for Answers {
     fn fill_buf(&mut self) -> io::Result<&[u8]> {
         if self.reading.buffer().is_empty() {
             let until = Instant::now() + self.within;
-            filled(&self.stream, &mut self.reading, until, Some(self.within))?;
+            filled(&self.stream, &mut self.reading, until)?;
         }
         Ok(self.reading.buffer())
     }
@@ -290,7 +285,7 @@ impl Client {
     /// or write that takes longer than `within`, as a reader that must end
     /// in time does: each read's bound and each write's, never an
     /// answer's whole ([`Bounds::Each`]). One that was interrupted is
-    /// made again and waits that long anew.
+    /// made again for what is left of its own wait.
     pub fn connect_within(socket: &Path, within: Duration) -> io::Result<Self> {
         let mut client = Self::connect(socket)?;
         client.writing.set_read_timeout(Some(within))?;
@@ -395,7 +390,8 @@ impl Client {
         let mut line = String::new();
         if let Some((within, most, bounds)) = self.bound {
             let read = line_bounded(&self.writing, &mut self.reading, most, within, bounds)?;
-            line = String::from_utf8(read).map_err(io::Error::other)?;
+            let read = String::from_utf8(read);
+            line = read.map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
         } else {
             self.reading.read_line(&mut line)?;
         }
