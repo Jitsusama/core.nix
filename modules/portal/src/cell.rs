@@ -3901,29 +3901,29 @@ mod tests {
     /// being read: thirty lines, a row of nothing and a foot of one
     /// row under them, its cursor left under the foot. Told to, it
     /// writes the foot again under three more lines, then under one
-    /// more, and then takes the foot away for good, each time by
-    /// going up to the row of nothing and erasing from there down,
-    /// byte for byte as `portal-record` does at a width its foot's
-    /// words fit in one row.
+    /// more, and then takes the foot away for good and writes the
+    /// page's two newest lines where it and the row of nothing
+    /// stood, each time by going up to the row of nothing and
+    /// erasing from there down, byte for byte as `portal-record`
+    /// does at a width its foot's words fit in one row.
     const FOOTED: &str = "stty -echo; \
         rows() { i=$1; while [ $i -le $2 ]; do printf 'line %d\\033[0m\\033[0m\\n' $i; \
         i=$((i+1)); done; }; \
         foot() { printf '\\n\\033[38;2;183;182;157m still being read\\033[0m\\033[0m\\n'; }; \
         again() { printf '\\033[2F\\033[J'; }; \
         footed() { rows 1 30; foot; read -r go; again; rows 31 33; foot; read -r go; \
-        again; rows 34 34; foot; read -r go; again; sleep 30; }; footed";
+        again; rows 34 34; foot; read -r go; again; rows 35 36; sleep 30; }; footed";
 
-    /// Tells that cell to go on, waits until its foot is under the
-    /// line `last`, or gone where `last` is none, and looks as the
-    /// window does at whatever a cell has drawn.
-    fn footed_until(joined: &Joined, last: Option<&str>) {
+    /// Tells that cell to go on, waits until its newest line is
+    /// `last` with its foot under it, or gone where it no longer
+    /// `stands`, and looks as the window does at whatever a cell has
+    /// drawn.
+    fn footed_until(joined: &Joined, (last, stands): (&str, bool)) {
         joined.write(b"\n".to_vec());
         awaits(joined, "the cell never drew its foot again", |joined| {
             let lines = joined.lines(6);
             let said = |word: &str| lines.iter().any(|line| line.trim_end() == word);
-            last.map_or(!said(" still being read"), |last| {
-                said(last) && said(" still being read")
-            })
+            said(last) && said(" still being read") == stands
         });
         // The window asks for its cursor again after each thing it
         // hears, which moves one that no key has moved yet.
@@ -3934,8 +3934,8 @@ mod tests {
     #[test]
     fn a_foot_a_page_writes_again_under_its_lines_leaves_a_cursor_held_over_it_on_its_line() {
         // Each step of the cell's: three lines more, one more, and
-        // the foot gone for good.
-        let steps = [Some("line 33"), Some("line 34"), None];
+        // the foot gone for good with the page's last two in its place.
+        let steps = [("line 33", true), ("line 34", true), ("line 36", false)];
         // Held on a line of the page's, he's on it through each: the
         // foot erased and written again reads as no screen cleared,
         // and the view goes back by as many lines as the page gained.
@@ -3970,21 +3970,22 @@ mod tests {
             );
         }
         // With no key pressed he rides the cell's own cursor, under
-        // the foot; once the foot is gone that's the row of nothing
-        // it stood under, with two rows of nothing below it.
+        // the foot, and under the page's last line once the foot has
+        // gone: no row of nothing is left between him and the page.
         let (joined, _, _) = shown(FOOTED, "still being read");
         joined.stand(true);
-        for (step, row) in steps.into_iter().zip([5, 5, 3]) {
+        for step in steps {
             footed_until(&joined, step);
             assert_eq!(
                 (stood(&joined), joined.back()),
-                (((0, row), String::new()), 0),
+                (((0, 5), String::new()), 0),
                 "with no key pressed, after {step:?}"
             );
         }
         assert_eq!(
-            joined.lines(6)[..3],
-            ["line 32", "line 33", "line 34"].map(|line| format!("{line:<40}")),
+            joined.lines(6)[..5],
+            ["line 32", "line 33", "line 34", "line 35", "line 36"]
+                .map(|line| format!("{line:<40}")),
             "the page's newest lines once its foot has gone"
         );
     }
