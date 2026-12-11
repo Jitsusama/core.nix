@@ -431,3 +431,84 @@ fn a_sprout_that_says_what_opens_it_says_no_words_that_join_it() {
         "no line says words that join it: {said:?}"
     );
 }
+
+/// What a sprout asked `--in none` said, of a node at `socket` that
+/// began it in `folder`, present as TEA001.
+fn said_of_none(home: &Path, rows: &Path, socket: &Path, folder: &Path) -> Vec<String> {
+    let _asked = node_answering(socket, vec![always(present_as(folder, Some("TEA001")))]);
+    let [flag, named] = at(socket);
+    let (ran, said) = worker_sprouts(home, rows, None, &[flag, named, "--in", "none"]);
+    assert!(ran, "it started: {said}");
+    said.lines().map(str::to_owned).collect()
+}
+
+/// The person, 10 December 2026: "it is possible that I will something
+/// need to sprout something with no repo associated with it". A sprout
+/// asked `--in none` was refused before any node was asked. It is
+/// answered as any other: its last line ends with the words that open
+/// it in a portal, the line before says the folder of its own it began
+/// in, and no line says that folder isn't the one asked, though the
+/// node that began it names it by an id of its own making.
+#[test]
+fn a_sprout_asked_for_no_repository_says_last_what_opens_it() {
+    let (home, rows) = checkout_on_tern();
+    let socket = home.path().join("none.sock");
+    let own = home
+        .path()
+        .join(".local/state/mycelium-sprouts/sprout-1796972400000-0badcafe");
+
+    let said = said_of_none(home.path(), &rows, &socket, &own);
+
+    assert_eq!(
+        said.last().map(String::as_str),
+        Some(
+            format!(
+                "mycelium sprout: it is present as TEA001; open it with: portal --realm work \
+                 --socket {} TEA001 (inside a portal on that socket: :e TEA001)",
+                socket.display()
+            )
+            .as_str()
+        ),
+        "{said:?}"
+    );
+    assert_eq!(
+        said[said.len() - 2],
+        format!("mycelium sprout: started on tern in {}", own.display()),
+        "the line before says the folder of its own: {said:?}"
+    );
+    assert!(
+        !said
+            .iter()
+            .any(|line| line.contains("not the folder asked")),
+        "no line says it began elsewhere than asked: {said:?}"
+    );
+}
+
+/// A room's launcher begins each session with no tree in its sessions'
+/// account's home, and its node can't make a folder there. So a sprout
+/// with no repository that lands on one begins in that home, and its
+/// asker is told so in words that are true of it: the folder asked
+/// wasn't one that machine lacked, and no guard ends the session.
+#[test]
+fn a_sprout_with_no_repository_begun_in_a_rooms_home_is_told_so_plainly() {
+    let (home, rows) = checkout_on_tern();
+    let socket = home.path().join("room.sock");
+
+    let said = said_of_none(home.path(), &rows, &socket, Path::new("/home/worker"));
+
+    assert!(
+        said.last()
+            .is_some_and(|last| last.contains("open it with: portal --realm work")),
+        "the last line says what opens it: {said:?}"
+    );
+    assert!(
+        said.iter().any(|line| line
+            == "mycelium sprout: tern makes no folder for work with no repository, so it \
+                began in /home/worker, as its sessions with no tree do"),
+        "it says where it began and why: {said:?}"
+    );
+    assert!(
+        !said.iter().any(|line| line.contains("its guard ends it")),
+        "and nothing of a guard: {said:?}"
+    );
+}

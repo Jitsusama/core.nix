@@ -32517,6 +32517,8 @@ mod tests {
     mod woken_claims;
     // And an arrival that began no session, asked after and answered.
     mod unbegun;
+    // And a sprout asked for no repository, begun in a folder it makes.
+    mod no_repository;
     // And a secret's value handed to a node.
     mod secret;
     // And the holds a node keeps word of past a boot.
