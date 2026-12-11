@@ -494,7 +494,10 @@ pub fn waits(node: &Node) -> Result<Vec<Value>, Failure> {
 /// The fields of a session `lines` asks the node for, each a path
 /// of dotted steps the node keeps whole: what a look is read from
 /// is among them, and its test holds that nothing it reads isn't.
-pub const LINES: [&str; 10] = [
+/// Whether the session runs `here` is the node's own word of it,
+/// by which a file it points at is one of this machine's.
+pub const LINES: [&str; 11] = [
+    "here",
     "presence.strip",
     "presence.looks",
     "events",
