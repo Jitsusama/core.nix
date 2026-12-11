@@ -188,7 +188,7 @@ fn kept(word: &str) -> String {
 /// Whether a character draws nothing of its own or ends a line: a
 /// control, a line or paragraph separator, or one that only orders or
 /// joins what is beside it.
-fn unseen(character: char) -> bool {
+pub(crate) fn unseen(character: char) -> bool {
     character.is_control()
         || matches!(
             character,

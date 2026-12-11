@@ -8,8 +8,10 @@
 //!
 //! It's sent on a thread of its own, so a key never waits on the
 //! node, and how it went is said back. A look that offers him a
-//! choice is answered by nothing here, nor is one a presence alone
-//! says: no want stands behind that one.
+//! choice or wants his words is answered by nothing here. One a
+//! presence alone says has no want behind it, and is answered by
+//! its own id, which its session's harness takes for a look that
+//! asks nothing but to be seen (agentic-harness.pi, `seenSteered`).
 
 use std::sync::mpsc::{self, Sender};
 use std::thread;
@@ -24,6 +26,20 @@ use crate::opener::Opened;
 /// whose whole numbers are exact only this far.
 const RAISED_MOST: u64 = (1 << 53) - 1;
 
+/// The most letters a look's id is taken to have.
+const ID_MOST: usize = 128;
+
+/// What an answer names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Names {
+    /// A want, as the harness names one: its kind, an `@` and since
+    /// when, to the thousandth of a second.
+    Want(String),
+    /// A look no want stands behind, by the id its session's
+    /// presence gives it.
+    Look(String),
+}
+
 /// What tells a session he has seen the look it wants seen: the
 /// answer his launcher sends as it opens one that asks nothing
 /// back (modules/agents/src/wants.rs, `answer_of`).
@@ -31,10 +47,9 @@ const RAISED_MOST: u64 = (1 << 53) - 1;
 pub struct Answer {
     /// The address of the session's cell.
     pub address: String,
-    /// The want it answers, as the harness names one: its kind, an
-    /// `@` and since when, to the thousandth of a second.
-    pub want: String,
-    /// Which raising of that want, where the session counts them.
+    /// The want or the look it answers.
+    pub names: Names,
+    /// Which raising of that, where the session counts them.
     pub raised: Option<u64>,
 }
 
@@ -56,8 +71,39 @@ pub(super) fn seen(wants: &Value, address: &str) -> Option<Answer> {
     let raised = wants["ask"]["raised"].as_u64();
     (only["value"] == "seen" && worded).then(|| Answer {
         address: address.to_owned(),
-        want: format!("{kind}@{second}.{}Z", &parts[..3]),
+        names: Names::Want(format!("{kind}@{second}.{}Z", &parts[..3])),
         raised: raised.filter(|count| (1..=RAISED_MOST).contains(count)),
+    })
+}
+
+/// What answers a look a presence alone says, as it is `given`
+/// there, that he saw it; whose cell it goes to is put in by who
+/// knows it. The harness takes that word only for a look that
+/// offers no choice and wants no words of his, while it waits or
+/// was opened, and only naming the raising the look says where it
+/// says one: any other is answered by nothing here, and so is one
+/// whose raising is no count or whose id isn't a plain line, a
+/// letter that draws nothing or orders those beside it in it.
+pub(super) fn stood(given: &Value) -> Option<Answer> {
+    let picks = match &given["choices"] {
+        Value::Null => false,
+        Value::Array(choices) => !choices.is_empty(),
+        _ => true,
+    };
+    let words = !matches!(given["words"], Value::Null | Value::Bool(false));
+    let stands = matches!(given["state"].as_str(), Some("waiting" | "opened"));
+    let id = given["id"].as_str()?;
+    let plain = id.trim() == id && !id.chars().any(crate::journal::unseen);
+    let raised = match &given["raised"] {
+        Value::Null => None,
+        said => Some(said.as_u64().filter(|count| *count <= RAISED_MOST)?),
+    };
+    // One with no id is no look at all (looks.rs).
+    let sized = id.len() <= ID_MOST;
+    (!picks && !words && stands && plain && sized).then(|| Answer {
+        address: String::new(),
+        names: Names::Look(id.to_owned()),
+        raised,
     })
 }
 
@@ -132,13 +178,13 @@ mod tests {
         let whole = wanting("s1", ("look", "2026-12-08T11:00:00Z"), &seen, 3);
         let told = Answer {
             address: "MIRROR".to_owned(),
-            want: "look@2026-12-08T11:00:00.000Z".to_owned(),
+            names: Names::Want("look@2026-12-08T11:00:00.000Z".to_owned()),
             raised: Some(3),
         };
         assert_eq!(answer(whole), Some(told.clone()));
         let parts = wanting("s1", ("look", "2026-12-08T11:00:00.7654Z"), &seen, 0);
         let later = Answer {
-            want: "look@2026-12-08T11:00:00.765Z".to_owned(),
+            names: Names::Want("look@2026-12-08T11:00:00.765Z".to_owned()),
             raised: None,
             ..told
         };
@@ -148,8 +194,9 @@ mod tests {
         let since = "2026-12-08T11:00:00Z";
         let (long, longer) = ("k".repeat(64), "k".repeat(65));
         let longest = wanting("s1", (&long, since), &seen, 1);
-        let named = answer(longest).map(|answer| answer.want);
-        assert_eq!(named, Some(format!("{long}@2026-12-08T11:00:00.000Z")));
+        let named = answer(longest).map(|answer| answer.names);
+        let whole = Names::Want(format!("{long}@2026-12-08T11:00:00.000Z"));
+        assert_eq!(named, Some(whole));
         let more = json!([{"value": "seen"}, {"value": "keep"}]);
         let other = json!([{"value": "keep"}]);
         for (id, kind, since, choices) in [
@@ -169,6 +216,71 @@ mod tests {
     }
 
     #[test]
+    fn a_look_only_a_presence_says_is_answered_by_its_id_where_it_asks_only_to_be_seen() {
+        let saying = |id: &str, more: Value| {
+            let mut look = json!({"id": "L7", "title": "The plan", "kind": "page",
+                "target": "https://tern.example/plan", "state": "waiting", "asks": true});
+            for (field, said) in more.as_object().expect("fields") {
+                look[field] = said.clone();
+            }
+            json!({"key": format!("session:{id}"), "kind": "session",
+                "presence": {"looks": [look]}})
+        };
+        // Named by its id and the raising it says, whatever it
+        // says of asking: what it asks beyond being seen is words.
+        let told = Answer {
+            address: "MIRROR".to_owned(),
+            names: Names::Look("L7".to_owned()),
+            raised: Some(3),
+        };
+        assert_eq!(
+            answer(saying("s1", json!({"raised": 3}))),
+            Some(told.clone())
+        );
+        let opened = json!({"state": "opened", "raised": 0, "choices": [], "words": false});
+        let counted = Answer {
+            raised: Some(0),
+            ..told.clone()
+        };
+        assert_eq!(answer(saying("s1", opened)), Some(counted));
+        let uncounted = Answer {
+            raised: None,
+            ..told
+        };
+        assert_eq!(answer(saying("s1", json!({}))), Some(uncounted));
+        // The longest id and the most raisings there are still go.
+        let most = json!({"id": "k".repeat(ID_MOST), "raised": RAISED_MOST});
+        let bound = answer(saying("s1", most)).expect("answered at its bounds");
+        assert_eq!(
+            (bound.names, bound.raised),
+            (Names::Look("k".repeat(ID_MOST)), Some(RAISED_MOST)),
+            "a look at its bounds is answered as it says"
+        );
+        // One that offers a choice, wants his words, has left his
+        // list, counts its raisings unplainly, isn't named on one
+        // plain line or isn't a cell's here waits for him.
+        for (id, more) in [
+            ("s1", json!({"choices": [{"value": "keep"}]})),
+            ("s1", json!({"choices": "keep"})),
+            ("s1", json!({"words": true})),
+            ("s1", json!({"words": "yes"})),
+            ("s1", json!({"state": "answered"})),
+            ("s1", json!({"state": null})),
+            ("s1", json!({"raised": -1})),
+            ("s1", json!({"raised": 1.5})),
+            ("s1", json!({"raised": "3"})),
+            ("s1", json!({"raised": RAISED_MOST + 1})),
+            ("s1", json!({"id": " L7"})),
+            ("s1", json!({"id": "L\n7"})),
+            ("s1", json!({"id": "L\u{202e}7"})),
+            ("s1", json!({"id": "k".repeat(ID_MOST + 1)})),
+            ("s2", json!({})),
+        ] {
+            assert_eq!(answer(saying(id, more.clone())), None, "{id} {more}");
+        }
+    }
+
+    #[test]
     fn each_answer_sent_is_told_in_turn_and_how_it_went_said_back() {
         // No node is there to tell: each is said as it went, by the
         // name of the cell it was for, and never taken as told.
@@ -183,7 +295,7 @@ mod tests {
         for by in ["The Mirror Builds", "The Gate"] {
             let answer = Answer {
                 address: "MIRROR".to_owned(),
-                want: "look@2026-12-08T11:00:00.000Z".to_owned(),
+                names: Names::Want("look@2026-12-08T11:00:00.000Z".to_owned()),
                 raised: None,
             };
             let by = by.to_owned();
