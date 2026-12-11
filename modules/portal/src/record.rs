@@ -45,6 +45,7 @@ use crate::wrote;
 mod broken;
 mod far;
 mod log;
+mod marked;
 mod shown;
 
 pub use far::Far;
