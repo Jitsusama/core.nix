@@ -11376,6 +11376,10 @@ impl<S: Store> End<S> {
         if let Some(fields) = body.as_object_mut() {
             fields.remove(mesh::HELD_AS);
             fields.remove(mesh::STARTED_BY_AS);
+            // Nor are the holds it stood in before and its return,
+            // which no end says yet: none is kept.
+            fields.remove(mesh::HELD_BEFORE_AS);
+            fields.remove(mesh::RETURNING_AS);
             // What a holder counts is said only of a session the other
             // end says one keeps.
             if held.is_none() {
@@ -16701,6 +16705,8 @@ fn unclaimed(body: &Value) -> Value {
         fields.remove(mesh::HELD_AS);
         fields.remove(mesh::STARTED_BY_AS);
         fields.remove(mesh::JOINED_AS);
+        fields.remove(mesh::HELD_BEFORE_AS);
+        fields.remove(mesh::RETURNING_AS);
     }
     body
 }

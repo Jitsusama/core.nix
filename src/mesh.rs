@@ -11,7 +11,9 @@ use serde_json::{Value, json};
 
 use crate::group::Group;
 use crate::hold::Held;
-use crate::record::{Doing, Event, Intent, Landing, Message, Session, State, Want, Window};
+use crate::record::{
+    Doing, Event, Intent, Landing, Message, Returning, Session, State, Want, Window,
+};
 use crate::store::Presence;
 use crate::wire::Draft;
 
@@ -594,8 +596,14 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         starter_quest: None,
         made_by: None,
         asked_by: None,
-        returning: None,
-        held_before: Vec::new(),
+        // This machine's node says a session's return, and the holds
+        // it stood in before, from the lines it keeps; a link writes
+        // what another machine's node says of both into its presence;
+        // one that names this machine has neither.
+        returning: far.and_then(|_| returning_as(&presence.body)),
+        held_before: far
+            .map(|_| held_before_as(&presence.body))
+            .unwrap_or_default(),
         // This machine's holders count the terminals joined to what
         // they hold; a link writes what another machine's holder
         // counts into its presence, beside the held id and only with
@@ -636,6 +644,68 @@ pub const STARTED_BY_AS: &str = "startedByAs";
 /// terminals are `joined` to it now and, while none is, the
 /// `unjoined_since` it says.
 pub const JOINED_AS: &str = "joinedAs";
+
+/// The field of a presence carried from another machine that a link
+/// writes the holds its session stood in before into, newest first,
+/// as that machine's node keeps them.
+pub const HELD_BEFORE_AS: &str = "heldBeforeAs";
+
+/// The field of a presence carried from another machine that a link
+/// writes what that machine's node says of its session's return
+/// after a boot into, without that node's own sentence.
+pub const RETURNING_AS: &str = "returningAs";
+
+/// The most holds a row says its session stood in before, and the
+/// most bytes of why its return stands as it does, as a session's
+/// own machine's node bounds both.
+const BEFORE_MOST: usize = 8;
+const WHY_MOST: usize = 160;
+
+/// The holds `body`, a presence carried from another machine, says
+/// its session stood in before the one it stands in, newest first:
+/// none where the link named no hold for it, [`BEFORE_MOST`] at the
+/// most, each shaped as a hold's id, the hold it stands in never
+/// among them. What it gives: a window that kept an old hold's id
+/// finds the session on its row, and knowing an old id grants
+/// nothing.
+fn held_before_as(body: &Value) -> Vec<String> {
+    let Some(held) = body.get(HELD_AS).and_then(Value::as_str) else {
+        return Vec::new();
+    };
+    let said = body.get(HELD_BEFORE_AS).and_then(Value::as_array);
+    (said.into_iter().flatten())
+        .filter_map(Value::as_str)
+        .filter(|id| crate::hold::is_an_id(id) && *id != held)
+        .take(BEFORE_MOST)
+        .map(str::to_owned)
+        .collect()
+}
+
+/// What `body`, a presence carried from another machine, says that
+/// machine's node says of its session's return after a boot: none
+/// where it reads as none, or the hold the boot ended it in is
+/// shaped as no hold's id. The hold that resumes it is left out
+/// where it is shaped as none, why is one line cut to
+/// [`WHY_MOST`] bytes, and the node's own sentence is never read:
+/// it is for a hand on that machine. To be drawn and never weighed.
+fn returning_as(body: &Value) -> Option<Box<Returning>> {
+    let said = Returning::deserialize(body.get(RETURNING_AS)?).ok()?;
+    if !crate::hold::is_an_id(&said.was) {
+        return None;
+    }
+    let why = said.why.map(|why| {
+        let line: String = why.chars().filter(|letter| !letter.is_control()).collect();
+        let most = WHY_MOST.min(line.len());
+        let end = (0..=most).rev().find(|at| line.is_char_boundary(*at));
+        line[..end.unwrap_or_default()].to_owned()
+    });
+    Some(Box::new(Returning {
+        hold: said.hold.filter(|id| crate::hold::is_an_id(id)),
+        why,
+        said: None,
+        ..said
+    }))
+}
 
 /// What `body`, a presence carried from another machine, says its
 /// session's holder counts: how many terminals are joined to it and,
