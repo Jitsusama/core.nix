@@ -1,6 +1,6 @@
-# Four more names of what builds on core.nix, a work repository, its trees,
-# a provider of lent machines and a merge queue, were in 19 files on 11
-# December 2026, each an example in a test or a comment. Joel's word that
+# Four more names of what builds on core.nix, the work's repository, its
+# trees, a provider of lent machines and a merge queue, were in 19 files on
+# 11 December 2026, each an example in a test or a comment. Joel's word that
 # day was a shared core with only the work's own in the work's layer, so
 # they leave: stands-alone-waiting/ keeps each file's count of such lines,
 # a file that says more or a new one fails, and one that says fewer fails
