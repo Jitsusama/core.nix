@@ -70,9 +70,6 @@ const NEWER: &str = "problem-";
 /// (`fu_engine_ensure_device_supported`): the laptop's BIOS has it and
 /// its flash region, locked, hasn't (a read of it, 2026-12-11).
 const KNOWN: &str = "supported";
-/// The record's mark that the ask of what's offered went unanswered
-/// (`firmware::Declined`).
-const UNANSWERED: &str = "unanswered";
 /// An update that finishes only at a restart, as the BIOS's does.
 const AT_RESTART: &str = "needs-reboot";
 /// What fwupd names a vendor it doesn't know.
@@ -326,29 +323,28 @@ fn unnamed(record: &Value) -> String {
 ///   kept from people for good lists nothing, whatever else is named
 ///   beside it: the BIOS's flash region, hidden for being locked, was
 ///   a row of its own beside the BIOS for good (a council and a read
-///   of the laptop, 2026-12-11). An ask that went unanswered changes
-///   none of that: one kept from people has no update an answer
-///   would have shown, fwupd knowing no firmware for it or showing
-///   its twin, and kept on the list whenever its ask failed, the
-///   flash region came and went with how fwupd fared, and stayed for
-///   good under an fwupd that answers every ask with an error (a
-///   second council, 2026-12-11).
+///   of the laptop, 2026-12-11).
 /// - It has an update offered and fwupd says in its own words why it
 ///   won't go in. One offered with no word of why stays out: listed, it
 ///   read "ready" with an Install that asked, for a device fwupd would
-///   refuse (the same council). Nothing offered is fwupd's own answer
-///   alone: where the ask went unanswered, one fwupd knows firmware
-///   for (`KNOWN`) keeps its row by its words, or a device held with
-///   an update left the list as up to date for as long as fwupd was
-///   slow.
+///   refuse (the same council).
+///
+/// An ask of what's offered that went unanswered is no sign here. The
+/// daemon carries the device's last real answer into its record
+/// (`firmware::answers::Answers`), so a held update keeps its row through a
+/// slow fwupd by being offered still. Read here as a sign of its own,
+/// each rule for it made a row come and go with how fwupd fared: the
+/// flash region listed whenever its ask failed, then the lesser of two
+/// that had words, and a device up to date and held by words alone,
+/// each for good under an fwupd that answers every ask with an error
+/// (two councils, 2026-12-11).
 fn shown_though_hidden(device: &Device) -> bool {
     let record = device.record;
     let offered = device.offered.is_some();
-    let unasked = record[UNANSWERED] == true && holds(record, "flags", KNOWN);
     let named = problems_of(record).next().is_some();
     device.waits.is_some()
         || (named && (offered || !kept_from_people(record)))
-        || ((offered || unasked) && !unnamed(record).is_empty())
+        || (offered && !unnamed(record).is_empty())
 }
 
 /// Whether a hidden device with nothing offered is one fwupd keeps
@@ -1949,13 +1945,13 @@ mod tests {
             "insecure-platform",
             "firmware-locked",
         ];
-        let rows: Vec<&str> = table
+        let kept_out: Vec<&str> = table
             .iter()
             .filter(|(bit, _)| !listed(*bit, 0))
             .map(|(_, name)| *name)
             .collect();
         assert_eq!(
-            rows, out,
+            kept_out, out,
             "the problems a region fwupd knows no firmware for is no row under"
         );
         assert!(
@@ -2018,40 +2014,45 @@ mod tests {
             out,
             "the lesser of two fwupd takes for one stays out, known firmware or not"
         );
-        // An ask that went unanswered moves none of them: a region fwupd
-        // knows no firmware for and the lesser of two stay out, and one
-        // it knows firmware for keeps its row, as answered.
+        // An ask that went unanswered, with no answer of before to
+        // carry, moves none of them: each is a row or not as it is
+        // answered with nothing offered. The mark is written as the
+        // daemon's record writes it, not read from a name kept here.
+        let is_row = |record: Value| bios_said(record).0.is_some();
         let unanswered = |record: Value| {
             let mut record = nothing_offered(record);
             record["no_update"] = json!("no reply in time");
-            record[UNANSWERED] = json!(true);
-            bios_said(record).0.is_some()
+            record["unanswered"] = json!(true);
+            record
         };
+        let each = [
+            hidden(&["firmware-locked"], ""),
+            hidden(&["lower-priority"], ""),
+            known(hidden(&["lower-priority"], "")),
+            known(hidden(&["lower-priority"], "Device is busy.")),
+            known(hidden(&["firmware-locked"], "")),
+            hidden(&["require-ac-power"], ""),
+            known(hidden(&[], "Device is busy.")),
+            hidden(&[], "Device is busy."),
+            known(hidden(&[], "")),
+        ];
+        let answered = each.clone().map(|record| is_row(nothing_offered(record)));
         assert_eq!(
-            [
-                unanswered(hidden(&["firmware-locked"], "")),
-                unanswered(hidden(&["lower-priority"], "")),
-                unanswered(known(hidden(&["lower-priority"], ""))),
-                unanswered(known(hidden(&["firmware-locked"], ""))),
-                unanswered(hidden(&["require-ac-power"], "")),
-            ],
-            [false, false, false, true, true],
-            "whether one whose ask went unanswered is a row: a locked region fwupd knows no \
-             firmware for, the lesser of two, the same known, a locked one known, and one \
-             held for the charger"
+            (answered, each.map(|record| is_row(unanswered(record)))),
+            (
+                [false, false, false, false, true, true, false, false, false],
+                answered
+            ),
+            "whether one with nothing offered is a row, answered and then unanswered: a \
+             locked region fwupd knows no firmware for, the lesser of two, the same known, \
+             the same with words, a locked one known, one held for the charger, then \
+             three held by words alone: known, not known, and known with no word of why"
         );
-        // Held by fwupd's words alone, one it knows firmware for keeps
-        // its row through an unanswered ask, where its update showed a
-        // minute before; one it knows none for has none to show.
-        assert_eq!(
-            [
-                unanswered(known(hidden(&[], "Device is busy."))),
-                unanswered(hidden(&[], "Device is busy.")),
-                unanswered(known(hidden(&[], ""))),
-            ],
-            [true, false, false],
-            "whether one held by words alone whose ask went unanswered is a row: known, \
-             not known, and known with no word of why"
+        // The lesser of two is a row where fwupd offers it an update,
+        // as any device named a problem with one offered is.
+        assert!(
+            is_row(known(hidden(&["lower-priority"], ""))),
+            "the lesser of two with an update offered is a row"
         );
         // Its own update in hand outranks what stands.
         let mut staged = nothing_offered(hidden(&["firmware-locked"], ""));
@@ -2069,6 +2070,56 @@ mod tests {
                 "an update waiting to go in \u{b7} firmware locked"
             ))),
             "one that names its own update staged, its history unread, stays listed"
+        );
+    }
+
+    #[test]
+    fn a_held_update_keeps_its_row_through_an_ask_that_went_unanswered() {
+        use crate::firmware::answers::Answers;
+        use crate::firmware::{Declined, Offered, records};
+        // A hidden BIOS fwupd holds by its words alone, as it lists one.
+        let device = [
+            json!({ "DeviceId": "b10", "Name": "System Firmware", "Version": "1.12.0",
+            "Flags": 1u64 | 1 << 37, "UpdateError": "Device is busy." }),
+        ];
+        let asked = |answers: &mut Answers, offered: Offered| {
+            let offered = BTreeMap::from([("b10".to_owned(), offered)]);
+            let mut found = records(&device, &offered, &BTreeMap::new());
+            answers.carry(&mut found);
+            bios_said(found.remove(0))
+        };
+        let slow = || Err(Declined::Unanswered("no reply in time".to_owned()));
+        let held = || Ok(Some(json!({ "Version": "1.13.0" })));
+        let mut answers = Answers::default();
+        let listed = asked(&mut answers, held());
+        assert_eq!(
+            listed,
+            (
+                Some((
+                    json!([{ "keep": 2, "said": "1.13.0 ready \u{b7} from 1.12.0" },
+                        { "keep": 1, "said": "device is busy" }]),
+                    Some(json!("device is busy")),
+                    Some((json!("device is busy"), json!([])))
+                )),
+                Some(json!("1 update ready"))
+            ),
+            "a held update answered: its side, what blocks it, an Install that says why \
+             and does nothing, and the headline"
+        );
+        assert_eq!(
+            [asked(&mut answers, slow()), asked(&mut answers, slow())],
+            [listed.clone(), listed.clone()],
+            "the same through two asks that went unanswered in a row"
+        );
+        assert_eq!(
+            asked(&mut answers, Ok(None)).0,
+            None,
+            "and gone once fwupd answers that it offers none"
+        );
+        assert_eq!(
+            asked(&mut Answers::default(), slow()).0,
+            None,
+            "one never answered has nothing carried, so no row"
         );
     }
 

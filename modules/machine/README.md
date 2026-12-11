@@ -239,7 +239,7 @@ units, or named here as left out with the reason.
 |                 | fwupd's own words for why an update won't go | the same three, for one it hides with no problem the words name said |
 |                 | the update: version, urgency, size, date, time to install, summary, notes | Offered and its drawer |
 |                 | fwupd's words for offering none              | the drawer's Nothing Offered              |
-|                 | `unanswered`: the ask of what's offered failed, what was said in an answer's place where those words go | which hidden devices are listed |
+|                 | `unanswered`: the ask of what's offered failed, the update and those words then fwupd's last answer of this version, or none and what was said in an answer's place | nothing: the rows read what is carried |
 |                 | the last update's state, version, error      | at the restart, Last Install              |
 |                 | when an update last went in                  | Last Updated                              |
 |                 | flashes left, battery, protocols             | each device's drawer                      |
