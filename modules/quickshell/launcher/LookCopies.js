@@ -10,8 +10,10 @@
 // (tests/look-cells.qml).
 .pragma library
 
-// A quest's id, as the harness mints one; the only words joined to the quests' folder.
-const QUEST = /^QEST-\d{8}-[0-9A-Z]{6}$/u;
+// A quest's id, as the harness mints one, long or, as each is from 9 Dec 2026, its six
+// letters alone (QuestId.js's SHAPE, said again here since look-cells copies this file
+// without that one's folder); the only words joined to the quests' folder.
+const QUEST = /^(?:QEST-\d{8}-)?[0-9A-Z]{6}$/u;
 // A file's sum as the harness says it: SHA-256, in small hex.
 const SUM = /^[0-9a-f]{64}$/u;
 // The longest path within a quest's folder the harness names.
@@ -31,7 +33,7 @@ const LETTERS_SHOWN = 480;
 // that sets how text runs or hides in it, as the marks that turn its direction do.
 function unseen(code) {
     return code < 0x20 || (code >= 0x7f && code <= 0x9f) || code === 0xad || code === 0x61c
-        || (code >= 0x200b && code <= 0x200f) || (code >= 0x202a && code <= 0x202e)
+        || (code >= 0x200b && code <= 0x200f) || (code >= 0x2028 && code <= 0x202e)
         || (code >= 0x2060 && code <= 0x206f) || code === 0xfeff;
 }
 
@@ -45,8 +47,10 @@ function plainPart(part) {
 // The whole file a look's `copy` names, for a look raised by a session on `quest`: which
 // quest's folder it lies in, its `path` within, the `sum` of its bytes and whether it is a
 // `picture` by its name; null where any part is out of shape, or the quest isn't the one
-// its session is on, so a session names no file under another quest's folder. One lying
-// in another quest's folder, as its parent's, is left to its carried words by that.
+// its session says it is on. That quest is the session's own word too, as the copy is, so
+// it fences nothing: what holds is the sum, since only bytes the session could already
+// name are ever copied, and the copy never travels back (HBZALA, 2026-12-11). One lying in
+// another quest's folder, as its parent's, is left to its carried words by that.
 function whole(copy, quest) {
     const path = typeof copy?.path === "string" ? copy.path : "";
     if (typeof copy?.quest !== "string" || !QUEST.test(copy.quest) || copy.quest !== quest
@@ -98,6 +102,17 @@ function opensSaid(one) {
     return one.whole.picture ? "opensPicture" : "opensWhole";
 }
 
+// What tells look `one` from another raised under its id gains the sum of the whole file
+// it names (LookWants.js's saysOf reads `reads`): a long file revised past the start its
+// want carries is another look, though every carried word is the same.
+function summed(one) {
+    const sum = one?.whole?.sum;
+    if (typeof sum === "string" && !String(one.reads ?? "").includes(sum)) {
+        one.reads = `${one.reads ?? ""} whole:${sum}`;
+    }
+    return one;
+}
+
 // What became of an Open of a look's whole file, by how look-whole.sh ended (`code`) and
 // whether the look carries words of its own (`worded`): "whole" where the file opened;
 // "start" where it didn't and the carried words open in its place, which are only its
@@ -113,7 +128,15 @@ function fellTo(code, worded) {
 function whySaid(code) {
     return { 3: "it isn't in the quest's folder here yet", 4: "a part of its path is a link",
         5: "it is past 5 MiB", 6: "its bytes aren't the ones the look named",
-        7: "its copy couldn't be written" }[code] ?? `the copier ended ${code}`;
+        7: "its copy couldn't be written", 124: "its copy took too long and was ended" }[code]
+        ?? `the copier ended ${code}`;
+}
+
+// Which of the launcher's words tell him what an Open that fell short did (`fell`, as
+// fellTo says it), by how the copier ended: only one that found no file (3) says it isn't
+// here yet, which waiting may mend; any other says it couldn't be opened here.
+function shortSaid(code, fell) {
+    return `${fell === "start" ? "start" : "whole"}${code === 3 ? "Away" : "Unopened"}`;
 }
 
 // The first lines of a look's carried words, for its drawer, so what it is can be read

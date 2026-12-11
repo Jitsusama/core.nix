@@ -111,8 +111,9 @@
   # quest's folder by the script the shell links only where no part of its
   # path is a link, it is a plain file of at most 5 MiB and its bytes are
   # the ones the look named, through each of those
-  # (modules/quickshell/tests/look-whole-doors.sh), and nothing is left
-  # where it isn't. The whole is cut at a minute.
+  # (modules/quickshell/tests/look-whole-doors.sh), and a copy an earlier
+  # Open made is left as it was where it isn't. The whole is cut at a
+  # minute.
   a-looks-whole-file-is-copied-through-no-link =
     let
       linked = (account graphical).xdg.configFile."quickshell/look-whole.sh".source;

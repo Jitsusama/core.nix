@@ -737,6 +737,17 @@ QtObject {
                 LookWants.opensCopy(picture), LookCopies.opensSaid(picture),
                 LookCopies.opensSaid(long), LookCopies.opensSaid(copy)],
             ["file", "", true, true, true, "opensPicture", "opensWhole", ""]);
+        const resummed = look => onQuest(Object.assign({}, look,
+            { copy: Object.assign({}, look.copy, { sha256: "cd".repeat(32) }) }));
+        expect("its whole file's sum tells a look from another under its id that carries the "
+            + "same words, or none, so a long file revised past its start is another look",
+            [long.reads.endsWith(` whole:${sum}`), picture.reads,
+                LookWants.saysOf(long) === LookWants.saysOf(resummed(Object.assign({}, file,
+                    { cut: true, bytes: 90000, copy: copyNamed }))),
+                LookWants.saysOf(picture) === LookWants.saysOf(resummed(shot)),
+                LookWants.saysOf(long) === LookWants.saysOf(onQuest(Object.assign({}, file,
+                    { cut: true, bytes: 90000, copy: copyNamed })))],
+            [true, `whole:${sum}`, false, false, true]);
         const leads = more => onQuest(Object.assign({}, shot, more));
         expect("one of no words leads to its session where it isn't said to be no text, names "
             + "no copy or one of another quest, or its copy is no picture by its name",
@@ -750,6 +761,11 @@ QtObject {
             + "id and its session's own, its sum SHA-256 in small hex, and its path steps "
             + "down within the folder, none empty, up, in place, or of a character unseen",
             [wholeOf({}) !== null, wholeOf({ path: `${"a/".repeat(999)}xy` }) !== null,
+                LookCopies.whole(Object.assign({}, copyNamed, { quest: "XY9H5C" }), "XY9H5C")
+                    !== null,
+                LookCopies.whole(Object.assign({}, copyNamed, { quest: "xy9h5c" }), "xy9h5c"),
+                LookCopies.whole(Object.assign({}, copyNamed, { quest: "XY9H5" }), "XY9H5"),
+                LookCopies.whole(Object.assign({}, copyNamed, { quest: "XY9H5C\n" }), "XY9H5C\n"),
                 wholeOf({ quest: "QEST-20261109-xy9h5c" }),
                 wholeOf({ quest: "../QEST-20261109-XY9H5C" }), wholeOf({ quest: 7 }),
                 wholeOf({ sha256: sum.toUpperCase() }), wholeOf({ sha256: sum.slice(1) }),
@@ -760,7 +776,7 @@ QtObject {
                 wholeOf({ path: "attachments/x\n" }), wholeOf({ path: `${"a/".repeat(1000)}x` }),
                 wholeOf({ path: 7 }), LookCopies.whole(copyNamed, "QEST-20261023-Y2YBTS"),
                 LookCopies.whole(null, quest), LookCopies.whole(undefined, quest)],
-            [true, true].concat(Array(19).fill(null)));
+            [true, true, true].concat(Array(22).fill(null)));
         const copiedAs = (one, reader) => LookCopies.wholeCopied(one,
             LookWants.copied(one, reader).name, reader);
         const stem = "quickshell-look-want-F8BA0979-approval-2026-11-08T13-20-00.000Z-whole";
@@ -777,23 +793,38 @@ QtObject {
             + "carried, else nothing; and the journal is told why",
             [[0, true], [0, false], [3, true], [6, false], [-1, true]]
                 .map(([code, worded]) => LookCopies.fellTo(code, worded))
-                .concat([3, 4, 5, 6, 7, -1].map(code => LookCopies.whySaid(code))),
+                .concat([3, 4, 5, 6, 7, 124, -1].map(code => LookCopies.whySaid(code))),
             ["whole", "whole", "start", "none", "start",
                 "it isn't in the quest's folder here yet", "a part of its path is a link",
                 "it is past 5 MiB", "its bytes aren't the ones the look named",
-                "its copy couldn't be written", "the copier ended -1"]);
+                "its copy couldn't be written", "its copy took too long and was ended",
+                "the copier ended -1"]);
+        expect("he's told a file isn't here yet only where none was found, and any other "
+            + "ending as one that couldn't be opened, for the start opened or for nothing",
+            [[3, "none"], [6, "none"], [124, "none"], [3, "start"], [4, "start"], [-1, "start"]]
+                .map(([code, fell]) => LookCopies.shortSaid(code, fell)),
+            ["wholeAway", "wholeUnopened", "wholeUnopened", "startAway", "startUnopened",
+                "startUnopened"]);
         expect("a drawer shows how a look's words begin: six lines with something on them, 480 "
             + "letters, no character unseen, and an ellipsis where more follows",
             [LookCopies.firstLines(words), LookCopies.firstLines("a\nb\nc\nd\ne\nf\ng"),
                 LookCopies.firstLines("x".repeat(600)), LookCopies.firstLines("a\u202eb\u0007c\n"),
-                LookCopies.firstLines(""), LookCopies.firstLines(undefined)],
+                LookCopies.firstLines(""), LookCopies.firstLines(undefined),
+                LookCopies.firstLines("a\u2028b\u2029c")],
             ["# Hull\nTwo texts for your yes.", "a\nb\nc\nd\ne\nf\u2026",
-                `${"x".repeat(480)}\u2026`, "abc", "", ""]);
-        expect("and what a drawer and the foot say of a whole file are words For You ships",
-            [shippedOn.opensWhole, shippedOn.opensPicture, shippedOn.wholeAway],
-            ["its whole file, brought here with its quest",
-                "its picture, brought here with its quest",
-                "its file isn't on this machine yet, so nothing opened"]);
+                `${"x".repeat(480)}\u2026`, "abc", "", "", "abc"]);
+        expect("and what a drawer, the foot and a walk are told of a whole file are words For "
+            + "You ships",
+            [shippedOn.opensWhole, shippedOn.opensPicture, shippedOn.wholeAway,
+                shippedOn.wholeUnopened, shippedOn.startAway, shippedOn.startUnopened,
+                shippedOn.wholeOpening],
+            ["its whole file once its quest has brought it here, else its start",
+                "its picture, once its quest has brought it here",
+                "its file isn't on this machine yet; Open again goes to its session",
+                "its file couldn't be opened here; Open again goes to its session",
+                "only its start opened, since its whole file isn't on this machine yet",
+                "only its start opened, since its whole file couldn't be opened here",
+                "its whole file is being copied out here, and opens once that's done"]);
         // A carried look points at nothing, so its words tell it from another raised under
         // its id: a choice on a row held still went for words he never opened.
         const revised = raised("2026-11-08T13:15:00.000Z");

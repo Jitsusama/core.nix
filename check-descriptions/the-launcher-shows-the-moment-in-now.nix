@@ -108,10 +108,14 @@
   once the launcher is gone, never on the foot outright; a room's ask of its own window
   is a row under its title, its choice first, ending with Put It Off, which puts off the
   ask it shows; a room's look naming its whole file has that copied out of its quest's
-  folder by the script beside the shell's files, nothing opened or answered until it ends,
-  then opened and answered as seen, the words its want carried opening in its place where
-  the file isn't here, a picture then opening nothing, answered nothing and said so on the
-  foot, and a walk's opening of one answering nothing and telling his foot nothing, its
+  folder by the script beside the shell's files, ended past its patience, nothing opened
+  or answered until it ends, then opened and answered as seen, the words its want carried
+  opening in its place where the file isn't here or can't be opened, which he's told at
+  his next opening, a picture then opening nothing, answered nothing and said so on the
+  foot with which it was, its next Open leading to its session and answering it as seen,
+  a second Open while a copy runs asking no second, one lowered while its copy ran
+  answered nothing, and a walk's opening of one answering nothing, telling his foot
+  nothing and told itself that the file is being copied out, its
   drawer saying which opens and how its words begin; and a send refused over an answer
   an hour out is warned of in the journal with how long it's been out, where one refused
   inside the node's answering is said there with no warning

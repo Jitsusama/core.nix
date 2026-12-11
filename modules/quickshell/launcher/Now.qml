@@ -1376,15 +1376,23 @@ Provider {
             // One that names its whole file in a quest's folder here has that copied
             // out and opened instead, off the shell's own thread, and is answered as
             // that ends (wholeAsked): he asked for it opened, which it is being.
-            if (one.whole) {
+            if (one.whole && !wholeLeads(one)) {
                 wholeAsked(one, copy, at);
                 return true;
             }
-            if (!lookCopied(one, at)) {
+            // A picture carries no words to open in its file's place: one whose file
+            // couldn't be opened at his last Open leads to its session, as it did before
+            // a look named its file, and is answered as seen below, so it is never a row
+            // he can't clear.
+            if (one.text === "") {
+                if (!goToCell(one))
+                    return false;
+            } else if (!lookCopied(one, at)) {
                 copyUnwritten(one);
                 return false;
+            } else {
+                Niri.spawn(copy.by.concat([at]));
             }
-            Niri.spawn(copy.by.concat([at]));
         } else {
             Niri.spawn(["xdg-open", one.target]);
         }
@@ -1433,8 +1441,23 @@ Provider {
     // (a-looks-whole-file-is-copied-through-no-link).
     readonly property string wholeCopier: String(Qt.resolvedUrl("../look-whole.sh"))
         .replace(/^file:\/\//, "")
+    // How long a copy may take, in seconds, before `timeout` ends it (124): a folder
+    // whose store has stopped answering, or a pipe traded in for the file, would hold
+    // a copier for good, the press unanswered and unsaid.
+    readonly property int wholePatience: 20
+    // The looks whose whole file is being copied out now, by id: a second Open of one,
+    // as a press that has shown nothing yet invites, rides the first's copy, so no two
+    // copiers write one look's file at once.
+    property var wholeGoing: ({})
+    // The wordless looks whose file couldn't be opened at his last Open, each by id to
+    // the sum it named: its next Open leads to its session (openLook). One naming
+    // another sum since is tried afresh.
+    property var wholeShort: ({})
+    function wholeLeads(one) {
+        return one.text === "" && wholeShort[one.id] === one.whole.sum;
+    }
     // Runs `command` and tells `then` how it ended, -1 where it couldn't be run at
-    // all. The cases put their own in its place.
+    // all, its own words of why journalled. The cases put their own in its place.
     property var copiesWhole: (command, then) => wholeCopying.createObject(provider,
         { command: command, then: then })
     Component {
@@ -1456,6 +1479,10 @@ Provider {
             }
 
             running: true
+            stderr: SplitParser {
+                onRead: line => console.warn("Now: a look's whole file: "
+                    + Presented.typedShown(line, Options.reports))
+            }
             onStarted: began = true
             onRunningChanged: {
                 if (!running && !began)
@@ -1472,39 +1499,58 @@ Provider {
     // the look named, off the shell's own thread, and how it ended says what opens
     // (wholeEnded). Whether the press was his is read now, as the act runs, never as
     // the copy ends, when a walk from outside that asked it would have ended and its
-    // opening would be answered as seen by him (answerLook's guard).
+    // opening would be answered as seen by him (answerLook's guard). Such a walk is
+    // told now that the copy is under way, since it ends before the copy does: told
+    // nothing, it answered done for a look that may yet open nothing.
     function wholeAsked(one, copy, at) {
+        const his = Sprouting.fromJoel(provider.launcher ?? null);
+        if (!his)
+            provider.launcher?.walkRefused?.(waitingSaid("wholeOpening", {}));
+        if (wholeGoing[one.id] === true)
+            return;
+        wholeGoing[one.id] = true;
         const whole = LookCopies.wholeCopied(one, copy.name, readerProgram);
-        const to = { copy, at, whole, his: Sprouting.fromJoel(provider.launcher ?? null),
+        const to = { copy, at, whole, his,
             dest: `${Quickshell.env("XDG_RUNTIME_DIR")}/${whole.name}` };
-        copiesWhole(["sh", wholeCopier, questsFolder, one.whole.quest, one.whole.path,
-            one.whole.sum, to.dest], code => wholeEnded(one, to, code));
+        copiesWhole(["timeout", String(wholePatience), "sh", wholeCopier, questsFolder,
+            one.whole.quest, one.whole.path, one.whole.sum, to.dest], code => {
+            delete wholeGoing[one.id];
+            wholeEnded(one, to, code);
+        });
     }
 
     // What follows the copy of look `one`'s whole file ending as `code`: copied, it
     // opens; else the words its want carried open in its place, as they did before a
     // look named its whole file, only its start where its room cut it, and the
-    // journal says why the whole didn't; and with no words, as a picture has none,
-    // nothing opens, which he's told as for a copy unwritten, and the look stays his
-    // to open again once the file is here. Opened either way, one asking nothing back
-    // is answered as seen, where the press was his.
+    // journal says why the whole didn't, and he's told at his next opening that only
+    // its start opened, where its drawer said the whole would; and with no words, as
+    // a picture has none, nothing opens, which he's told with why, only a file not
+    // found said as not here yet, and its next Open leads to its session (wholeLeads),
+    // so no ending leaves a look he can't clear. Opened either way, one asking nothing
+    // back is answered as seen, where the press was his.
     function wholeEnded(one, to, code) {
         const fell = LookCopies.fellTo(code, one.text !== "");
         if (fell !== "whole")
             console.warn(`Now: look ${Presented.quoted(one.id)}'s whole file wasn't opened, `
                 + `since ${LookCopies.whySaid(code)}, so `
                 + (fell === "start" ? "the words its want carried open in its place"
-                    : "nothing opened and the look stays unanswered"));
+                    : "nothing opened, and its next Open leads to its session"));
+        if (fell === "none")
+            wholeShort[one.id] = one.whole.sum;
         if (fell === "none" || (fell === "start" && !lookCopied(one, to.at))) {
             // Told only where the press was his: a walk from outside has ended by now,
             // and a word told then would open his launcher for a press he never made.
-            const why = waitingSaid(fell === "none" ? "wholeAway" : "copyUnwritten", {});
+            const why = waitingSaid(fell === "none" ? LookCopies.shortSaid(code, fell)
+                : "copyUnwritten", {});
             if (to.his)
                 provider.launcher?.toldNothing({ told: [[why, ""]], loose: true,
                     about: one.id }, why);
             return;
         }
         Niri.spawn(fell === "whole" ? to.whole.by.concat([to.dest]) : to.copy.by.concat([to.at]));
+        if (fell === "start" && to.his)
+            provider.launcher?.tellOnOpen([[waitingSaid(LookCopies.shortSaid(code, fell), {}),
+                ""]], true, one.id);
         const seen = to.his ? LookWants.openAnswers(one) : null;
         if (seen !== null)
             answerLook(one, { value: seen, label: one.offers[0].label }, true);

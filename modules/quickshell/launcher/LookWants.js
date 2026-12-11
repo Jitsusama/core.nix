@@ -233,7 +233,7 @@ function look(session) {
         whole: pointed.kind === "file" ? LookCopies.whole(wants.ask?.look?.copy, quest) : null,
         want: Object.assign({ address, asks }, raised === null ? {} : { raised })
     });
-    one.words = LookForm.wordsOf(one);
+    one.words = LookForm.wordsOf(LookCopies.summed(one));
     // One that only shows him something asks nothing back, as one offering nothing does; one
     // that also takes his words asks, as the daemon says its session does.
     one.shows = Shows.only(wants);

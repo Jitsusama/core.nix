@@ -16,17 +16,24 @@
 # their shape. The file is taken only where its true path is the one the
 # words spell under the quest's own true folder, so no part of it is a
 # link, and only where it is a plain file of at most 5 MiB, the most the
-# harness copies. Its bytes are read once, into a file beside DEST, and
-# it is those bytes that are summed: a file swapped after is never the
-# one opened, and one whose sum differs from the want's is removed. Only
-# then is it renamed to DEST, so what opens DEST never reads half.
+# harness copies. Its bytes are read once, into a file of this run's own
+# beside DEST, and it is those bytes that are summed: bytes changed
+# after are never the ones opened, and a copy whose sum differs from the
+# want's is removed. Only then is it renamed to DEST, so what opens DEST
+# never reads half, and two runs for one DEST never share a file: each
+# sums its own and the last to end names DEST. The file is opened by its
+# name after its path is checked, so a link traded in between the two
+# is followed; what that reaches is held by the sum all the same.
 #
 # It ends 0 with the file at DEST; 3 where the quest's folder or the
 # file isn't here, as before the share has carried it; 4 where a part of
 # its path is a link or it is no plain file; 5 where it is too big; 6
 # where its bytes aren't the ones the want named, as once it's written
 # again; and 7 where the copy couldn't be made. Each but 0 says why in
-# one line, which the shell's journal keeps, and leaves nothing at DEST.
+# one line, which the shell's journal keeps, and leaves DEST as it was:
+# a copy an earlier Open made is replaced only by a whole one, since its
+# viewer may be opening it yet. Nothing of this run's is left behind,
+# whatever ends it.
 set -eu
 
 quests=$1
@@ -35,11 +42,21 @@ path=$3
 sum=$4
 dest=$5
 most=5242880
-part=$dest.part
+part=
 
-# A copy from an earlier Open goes first, so whatever ends this, what
-# lies at DEST after is this run's or nothing.
-rm -f -- "$part" "$dest"
+# The quest is one name within the quests' folder, never a way out of
+# it: LookCopies.js holds it to an id's shape, and this stands alone.
+case $quest in
+'' | . | .. | */*)
+    echo "look-whole: the quest's id is no folder's name" >&2
+    exit 4
+    ;;
+*) ;;
+esac
+
+# What this run wrote goes with it however it ends, a signal too.
+trap '[ -z "$part" ] || rm -f -- "$part"' EXIT
+trap 'exit 7' HUP INT TERM
 
 folder=$(realpath -e -- "$quests/$quest" 2>/dev/null) || {
     echo "look-whole: the quest's folder isn't here" >&2
@@ -59,30 +76,32 @@ if [ "$real" != "$folder/$path" ] || [ -L "$real" ] || [ ! -f "$real" ]; then
     exit 4
 fi
 
-umask 077
+# A file of this run's own, his alone as mktemp makes one.
+part=$(mktemp -- "$dest.XXXXXX" 2>/dev/null) || {
+    part=
+    echo "look-whole: the copy couldn't be begun" >&2
+    exit 7
+}
 # One byte past the most, so a file that grew past it is seen as too big
 # rather than opened short.
 head -c "$((most + 1))" -- "$real" > "$part" || {
-    rm -f -- "$part"
     echo "look-whole: the file couldn't be copied" >&2
     exit 7
 }
-# His alone, whatever the folder gives a new file by default.
-chmod 600 -- "$part"
-size=$(stat -c %s -- "$part")
+size=$(stat -c %s -- "$part") || {
+    echo "look-whole: the copy couldn't be measured" >&2
+    exit 7
+}
 if [ "$size" -gt "$most" ]; then
-    rm -f -- "$part"
     echo "look-whole: the file is past 5 MiB" >&2
     exit 5
 fi
 found=$(sha256sum -- "$part") || found=
 if [ "${found%% *}" != "$sum" ]; then
-    rm -f -- "$part"
     echo "look-whole: the file's bytes aren't the ones its look named" >&2
     exit 6
 fi
 mv -f -- "$part" "$dest" || {
-    rm -f -- "$part"
     echo "look-whole: the copy couldn't be put in place" >&2
     exit 7
 }
