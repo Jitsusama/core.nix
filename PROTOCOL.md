@@ -106,8 +106,9 @@ That holds of two files judged here alone: a session parked here this
 boot stands over a far machine's living word of it too, and the word
 is only refused. Where a link has held such a word 45 seconds, and it
 says the session lives there (neither parked nor ended), the session
-is held twice, unless every word this machine has of it says it
-ended, which holds its id here and no session. A link reads that from
+is held twice, unless every word of it that is this machine's own
+says it ended, which holds its id here and no session. A link reads
+that from
 the presences once for each time they move, and takes an id as ended
 only from a reading that was whole and left no file out: until it has
 one, such an id is said held twice still, and one that stands here
@@ -879,9 +880,10 @@ machine's, kept as it was said: it is said to no end as living,
 no stub is told of it, it holds no address against a worker's
 word, no file of its quest goes at its machine's word on its
 account, and on its own machine a line for an address it alone
-answers to is found to have reached nobody (A Link, below). On the
-node that keeps its word, its own id it holds against a worker's
-word for as long as that node's store keeps it standing.
+answers to is found to have reached nobody (A Link, below). On each
+node whose store keeps the word standing, its own machine's or
+another's, its own id it holds against a worker's word for as long
+as that store does.
 The end of a session is told by an
 `Ended` frame of its own, whole or stub, at the pass that finds it
 no longer living; where the link drops before that pass, the

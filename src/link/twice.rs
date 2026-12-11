@@ -167,10 +167,11 @@ impl Refused {
 
 /// The sessions this machine's own word says ended
 /// ([`super::says_ended`]), as the reading a link last gathered them
-/// from has them. Such a word holds its id here for as long as its
-/// writer runs, and no session, so another machine's living word of
-/// it, which the store refuses, is of a session that lives in one
-/// place at most: no session held twice.
+/// from has them. Such a word holds its id here for as long as the
+/// store keeps it standing ([`super::kept_standing`]), its writer
+/// running or the word parked, and no session, so another
+/// machine's living word of it, which the store refuses, is of a
+/// session that lives in one place at most: no session held twice.
 #[derive(Default)]
 pub(super) struct Ended {
     /// The store's count of presence's moves
