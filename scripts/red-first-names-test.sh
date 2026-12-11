@@ -1406,10 +1406,13 @@ if [[ ! -e ${work}/built-for || $(< "${work}/built-for") != "--lib" ]]; then
   echo "FAIL only the target holding a test that stood is built for it" >&2
   failed=1
 fi
-stood_end="so there's nothing to judge. Named by the plain reading alone: 0."
+stood_end="so none is judged red first: those that stood and a \`test\` commit"
+stood_end+=" changed ran on main's code. Named by the plain reading alone: 0."
 stood_end+=" Tests that stood, changed: 1. On main's code"
 expect 0 main words "${stood_end} 0 fail, 1 pass, 0 not run." \
   "and counted in the line that says no test added is judged"
+unsaid main words "nothing to judge" \
+  "a run that built and ran a test that stood doesn't say nothing is judged"
 expect 0 main signed "stood, changed, passes on main's code: calm" \
   "as is one whose line changed and kept its name"
 git checkout -q -b stood-lone-red main
@@ -1434,6 +1437,26 @@ RED_FIRST_CARGO="${work}/mute" expect 0 main words \
 RED_FIRST_CARGO="${work}/mute" expect 0 main words "${stood_end} 0 fail, 0 pass, 1 not run." \
   "and counted as not run"
 
+# A run in which cargo ran no test at all says nothing of a test
+# that stood, and ends 2 with cargo's own words, as it does where a
+# test is added. The change of 11 December 2026 that built for them
+# let such a run end 0 with each said as having no result, so a
+# cargo that never began, as one with no way to its crates, read as
+# a test the build left out.
+printf '#!%s\n' "${BASH}" > "${work}/unbegun"
+echo 'echo "error: failed to get the stand-in as a dependency"' >> "${work}/unbegun"
+chmod +x "${work}/unbegun"
+RED_FIRST_CARGO="${work}/unbegun" expect 2 main words \
+  "Can't judge: the run said no test's result" \
+  "a run for a test that stood in which cargo ran no test ends the run 2"
+RED_FIRST_CARGO="${work}/unbegun" expect 2 main words \
+  "error: failed to get the stand-in as a dependency" \
+  "with cargo's own words"
+RED_FIRST_CARGO="${work}/unbegun" expect 2 main words \
+  "Next: cargo ran no test at all." "and with what to do next"
+RED_FIRST_CARGO="${work}/unbegun" unsaid main words "no one result on main's code" \
+  "and is said as no test the build left out"
+
 # Main's code that doesn't build with the test as changed ends the
 # run 2, as it does where a test is added: a test changed to name
 # what only the fix adds is owed a stand-in in its `test` commit.
@@ -1443,6 +1466,30 @@ chmod +x "${work}/unbuilt"
 RED_FIRST_CARGO="${work}/unbuilt" expect 2 main words \
   "Can't judge: main's code with HEAD's tests doesn't compile" \
   "a test that stood, changed so main's code doesn't build, ends the run 2"
+
+# So does a commit of another kind that can't be laid back over the
+# commits after it, as it does where a test is added: here the
+# `test` commit that changes the test rewrites the fix's own line.
+git checkout -q -b stood-tangled main
+echo 'plain weak calm still spare tangled' > src/lib.rs
+commit 'fix(src): the fix'
+relaid src/tests.rs '    let _ = 1;' '    let _ = 2;'
+echo 'plain weak calm still spare tangled again' > src/lib.rs
+commit 'test(src): ask more of one that stood and move the fix'
+expect 2 main stood-tangled "doesn't revert cleanly" \
+  "a fix the test commit after it rewrote can't be laid back for a test that stood"
+
+# A commit that says it pins and adds no test is said on this road
+# as it is where nothing is built.
+git checkout -q -b stood-pin-said main
+relaid src/tests.rs '    let _ = 1;' '    let _ = 2;'
+commit 'test(src): pin what one that stood asks'
+echo 'plain weak calm still spare more' > src/lib.rs
+commit 'fix(src): more'
+expect 0 main stood-pin-said "says it pins and adds no test this can name" \
+  "a commit that says it pins and adds no test is said where a test that stood is built"
+expect 0 main stood-pin-said "stood, changed, passes on main's code: still" \
+  "beside the test that stood, run"
 
 # Where nothing is built none is run, and each is said all the same:
 # a head of `test` commits alone that adds no test, whose tree the
