@@ -67,6 +67,7 @@ use turns::{Asked, Turns};
 mod arrival;
 mod asked_carry;
 mod asker;
+mod asking_hold;
 mod asks_carry;
 pub use asker::Processes;
 mod begins_again;
@@ -2079,14 +2080,18 @@ fn rather_a_cutter(asked: &Start) -> bool {
 /// says who asked it; where an agent's start has no cell; and where
 /// its command hands its session no one seed to hash. What the ask
 /// itself said there is never read, so whichever this says replaces
-/// it. A sprout this node itself asks for a session of its own is
-/// said apart, since its command hands that session no seed
-/// ([`Shared::sprout_asked`]).
+/// it. With them, of a cell's sprout at this node's own socket, how
+/// the hold it was asked from stood, `asker`, as this node read it
+/// ([`asking_hold::of_client`]); of the person's it says none
+/// ([`crate::wire::Asked::fit`]). A sprout this node itself asks for
+/// a session of its own is said apart, since its command hands that
+/// session no seed ([`Shared::sprout_asked`]).
 fn said_asking(
     (by, started_by): (By, Option<&str>),
     at: i64,
     command: &[String],
     relayed: Option<(&str, bool)>,
+    asker: Option<Box<crate::wire::Asker>>,
 ) -> Option<crate::wire::Asked> {
     use crate::wire::Asked;
     if relayed.is_some() {
@@ -2094,7 +2099,6 @@ fn said_asking(
     }
     let by = starts::found_asking(by, started_by)?;
     let words = sprout::seed_hash(command)?;
-    let asker = None;
     Asked {
         by,
         at,
@@ -7205,6 +7209,13 @@ struct Shared<S> {
     /// of itself, as it judged that asker while it still ran; none for
     /// every client, each judged as it asks.
     vouched: Option<Arc<Vouched>>,
+    /// How the hold a sprout was asked from at this node's own socket
+    /// stood, as the node read it while it judged that sprout
+    /// ([`asking_hold::of_client`]), which the start that sprout makes
+    /// says of its asking ([`said_asking`]); none for every client, a
+    /// start one asks itself among them, and for every ask of the
+    /// node's own.
+    sprout_stood: Option<Arc<crate::wire::Asker>>,
     /// The start this node asks to bring back a session whose carry
     /// it carried on failed, with what that carry's line kept of the
     /// session's starter here ([`Self::back_here`]); none for every
@@ -10900,6 +10911,7 @@ impl<S: Store> Shared<S> {
             client_started: None,
             client_user: None,
             vouched: None,
+            sprout_stood: None,
             brings_back: None,
             tree_kept: None,
             carry_starts: None,
@@ -20870,7 +20882,7 @@ impl<S: Store> Shared<S> {
 
     /// Sprouts as [`Self::sprout`] does, waiting `patience` for a session
     /// of its start to be present.
-    async fn sprouted_within(&self, asked: Sprout, patience: Duration) -> Answer {
+    async fn sprouted_within(&self, mut asked: Sprout, patience: Duration) -> Answer {
         let by = match self.judged().await {
             Ok((by, _)) => by,
             Err(why) => return Answer::Err(why),
@@ -20882,34 +20894,42 @@ impl<S: Store> Shared<S> {
         let declared_at = self.declared.clone();
         let (client, started, processes) =
             (self.client, self.client_started, self.processes.clone());
+        let (held, typed) = (self.held.clone(), asked.typed.take());
         // What's declared is read, and its folders resolved, beside the
         // judging, off the node's serving thread, so a folder that hangs
-        // holds up only this sprout.
+        // holds up only this sprout; and how its asker's hold stood,
+        // which is read of that hold's record.
         let judged = tokio::task::spawn_blocking(move || {
             // Read as it starts, so a switch's new word counts from then.
             let declared = crate::declared::read(&declared_at);
             let connected = client.zip(started);
-            sprouted(
-                &asked,
-                by,
-                connected,
-                &processes,
-                &home,
-                &here,
-                declared.as_ref(),
+            let declared = declared.as_ref();
+            let judged = sprouted(&asked, by, connected, &processes, &home, &here, declared);
+            let asking = client.map(|client| (client, started));
+            (
+                judged,
+                asking_hold::of_client(&held, asking, &processes, typed),
             )
         })
         .await;
         let (
-            sprout::Sprouted {
-                start, left_out, ..
-            },
-            moved,
+            (
+                sprout::Sprouted {
+                    start, left_out, ..
+                },
+                moved,
+            ),
+            (stood, dropped),
         ) = match judged {
-            Ok(Ok(sprouted)) => sprouted,
-            Ok(Err(refused)) => return refused,
+            Ok((Ok(sprouted), stood)) => (sprouted, stood),
+            Ok((Err(refused), _)) => return refused,
             Err(error) => return Answer::Err(format!("the sprout couldn't be judged: {error}")),
         };
+        // Said once the sprout is judged one that starts, so a sprout
+        // refused says nothing of what it would have kept.
+        if let Some(dropped) = dropped {
+            said!("{dropped}");
+        }
         // A log that can't be written takes nothing from the asker, whose
         // session started or didn't as the reply says.
         // A write that panicked leaves at most part of a line behind,
@@ -20927,7 +20947,10 @@ impl<S: Store> Shared<S> {
         // running far, though not proved, still says it. One carrying a
         // zone waits for a room to cut its tree too.
         let patience = cut::waits_for(&start, patience);
-        let reply = self.start(fenced_for_the_cloud(by, start)).await;
+        // Asked as this client, saying how its hold stood.
+        let mut asking = self.clone();
+        asking.sprout_stood = stood.map(Arc::new);
+        let reply = asking.start(fenced_for_the_cloud(by, start)).await;
         {
             let mut log = self
                 .log
@@ -22081,7 +22104,8 @@ impl<S: Store> Shared<S> {
         relayed: Option<(&str, bool)>,
     ) {
         let sprouted = self.sprout_asked(asked.asked.take(), who, at);
-        asked.asked = sprouted.or_else(|| said_asking(who, at, &asked.command, relayed));
+        let stood = || self.sprout_stood.as_deref().cloned().map(Box::new);
+        asked.asked = sprouted.or_else(|| said_asking(who, at, &asked.command, relayed, stood()));
     }
 
     /// What this node says asked a sprout it asks itself, for a
@@ -68492,6 +68516,7 @@ exec sleep 30 >/dev/null 2>&1
             needs: Vec::new(),
             cwd: None,
             model: None,
+            typed: None,
         }
     }
 
@@ -77446,6 +77471,7 @@ esac
             needs: Vec::new(),
             cwd: cwd.map(Path::to_owned),
             model: None,
+            typed: None,
         }
     }
 

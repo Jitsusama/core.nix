@@ -3097,6 +3097,7 @@ pub(crate) mod tests {
             needs: Vec::new(),
             cwd: None,
             model: None,
+            typed: None,
         }
     }
 
@@ -3310,6 +3311,7 @@ pub(crate) mod tests {
             needs: Vec::new(),
             cwd: None,
             model: None,
+            typed: None,
         };
         let mut sprouted = start(
             None,

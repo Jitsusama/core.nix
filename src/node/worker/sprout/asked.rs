@@ -7,12 +7,13 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+use crate::hold::Held;
 use crate::node::Shared;
+use crate::node::asking_hold;
 use crate::node::starts::Kept;
-use crate::node::worker::own::still_the_asker;
 use crate::placement::Need;
 use crate::store::Store;
-use crate::wire::{Asked, Asker, Maker, Model, Started, Typed};
+use crate::wire::{Asked, Maker, Model, Started, Typed};
 
 /// A sprout as the worker socket takes it: its words, where it
 /// begins and what a person's sprout may name too, nothing else. Any
@@ -61,71 +62,44 @@ pub(in crate::node::worker) struct Sprouting {
     /// comes of ([`Typed`]): its word alone, kept with the start
     /// beside how the asking hold stood ([`stood`]) and told to the
     /// lane's seat ([`told`]). One that couldn't be so, or that a
-    /// command the session fenced may have said ([`its_harness`]),
-    /// is dropped whole and the lane starts all the same.
+    /// command the session fenced may have said
+    /// ([`asking_hold::stood`]), is dropped whole and the lane starts
+    /// all the same.
     #[serde(default, deserialize_with = "Typed::or_none")]
     pub(super) typed: Option<Typed>,
 }
 
 /// What this node says asked the sprout whose lane is told `first`
-/// first, which the session at `address` asks from `hold`: that
-/// cell, now, and the hash a seed of those first words and no link
-/// would have ([`crate::sprout::hash_of`]), since a sprout's command
-/// hands its lane no seed to hash, so its seat hashes the first
-/// words it was handed, parsing nothing; and with them how that hold stood, as its
-/// record says, and what the session says was `typed` ([`Asker`]),
-/// kept only where the process `client` that asks is its harness's
-/// own ([`its_harness`]) and said in the node's log where it is
-/// dropped for that. The start says who and when again as it counts
-/// it and keeps the rest ([`Shared::sprout_asked`]). None where the
-/// hold's record isn't read or counts no terminals, as one whose
-/// holder is from before the count.
+/// first, which the session at `address` asks from the hold `own`:
+/// that cell, now, and the hash a seed of those first words and no
+/// link would have ([`crate::sprout::hash_of`]), since a sprout's
+/// command hands its lane no seed to hash, so its seat hashes the
+/// first words it was handed, parsing nothing; and with them how
+/// that hold stood, as its record says, and what the session says
+/// was `typed`, kept only where the process `client` that asks is
+/// its harness's own ([`asking_hold::stood`]), whose line of what
+/// it dropped is said in the node's log here. The start says who
+/// and when again as it counts it and keeps the rest
+/// ([`Shared::sprout_asked`]). None where the hold's record counts
+/// no terminals.
 pub(super) fn stood<S: Store>(
     shared: &Shared<S>,
-    (hold, address): (&str, &str),
+    (own, address): (&Held, &str),
     first: &str,
     client: (i32, Option<u64>),
     typed: Option<Typed>,
 ) -> Option<Asked> {
-    let kept = crate::hold::held(&shared.held);
-    let own = kept.into_iter().find(|one| one.id == hold)?;
-    let typed = typed.filter(|_| {
-        let kept = its_harness(shared, client);
-        if !kept {
-            said!(
-                "{address} in {hold} said what was typed, but the node can't tell the asking \
-                 process is one its pi started itself that may still gain privileges, as no \
-                 fenced command is, so none of it is kept: its sprout starts all the same"
-            );
-        }
-        kept
-    });
-    let asker = Asker {
-        joined: own.joined?,
-        unjoined_since: own.unjoined_since,
-        typed,
-    };
+    let who = format!("{address} in {}", own.id);
+    let (asker, dropped) = asking_hold::stood(own, &who, client, &shared.processes, typed);
+    if let Some(dropped) = dropped {
+        said!("{dropped}");
+    }
     Some(Asked {
         by: Maker::Cell(address.to_owned()),
         at: jiff::Timestamp::now().as_millisecond(),
         words: crate::sprout::hash_of(first, ""),
-        asker: Some(Box::new(asker)),
+        asker: Some(Box::new(asker?)),
     })
-}
-
-/// Whether the process `client`, which asks a sprout, is one its
-/// session's pi started by itself and fenced in nothing, as the
-/// kernel tells it ([`Processes::started_by_pi_unfenced`]), and is
-/// still the process that connected, read after
-/// ([`still_the_asker`]). What was typed is kept from such a one
-/// alone: a command a session fenced reaches this socket as its
-/// harness does, and a model writes its commands, so a claim from
-/// one could be of a line no person typed.
-///
-/// [`Processes::started_by_pi_unfenced`]: crate::node::Processes::started_by_pi_unfenced
-fn its_harness<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> bool {
-    shared.processes.started_by_pi_unfenced(client.0)
-        && still_the_asker(client, &shared.processes).is_ok()
 }
 
 /// What a hold's seat is told of the asking of its start, among who
