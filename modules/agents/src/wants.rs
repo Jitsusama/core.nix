@@ -236,6 +236,7 @@ pub fn records(
                 "wants": wants["kind"].as_str().unwrap_or(""),
                 "said": wants["said"].as_str().unwrap_or(""),
                 "whole": whole(wants),
+                "withheld": withheld(wants),
                 "since": since,
                 "parked": one.lives() == Lives::Parked,
                 "answers": answers(wants),
@@ -268,36 +269,93 @@ const WHOLE_AT_MOST: usize = 4000;
 /// payload under a kind spelt another way, which `joels::asks_joel`
 /// takes for a want of his, was still served here as the want's whole
 /// question, the item it names and the command it's for drawn where he
-/// answers (a council, 2026-12-11). Every reader asks here, so the
-/// refusal is here.
+/// answers (a council, 2026-12-11). Every reader in this daemon asks
+/// here, the want record and the drawer, so the refusal is here. The
+/// shell's reading of a look (launcher/LookWants.js) takes the
+/// presence's own `asked` and is not held by it.
 pub fn whole(wants: &Value) -> &str {
+    beside(wants)
+        .filter(|asked| !a_payload(asked))
+        .unwrap_or("")
+}
+
+/// Whether a want asks more than its short line and that is held back
+/// as a payload, so where he answers can say there is more it can't
+/// show rather than nothing. The harness writes no payload as the
+/// whole ask of a question or a yes (read in its source at 5222958f,
+/// 2026-12-11, by its keeper), but a session's own words may be bare
+/// JSON, and a look said as a want carries whatever its session wrote.
+pub fn withheld(wants: &Value) -> bool {
+    beside(wants).is_some_and(a_payload)
+}
+
+/// What a want says beside its short line, where it says more than
+/// that line and no more than the harness writes.
+fn beside(wants: &Value) -> Option<&str> {
     let said = wants["said"].as_str().unwrap_or("").trim();
     wants["asked"]
         .as_str()
         .filter(|asked| !asked.trim().is_empty() && asked.trim() != said)
         .filter(|asked| asked.chars().count() <= WHOLE_AT_MOST)
-        .filter(|asked| !a_payload(asked))
-        .unwrap_or("")
 }
 
 /// Whether what a want asks in full is no words of its session's but a
 /// payload: JSON that is an object, or a list holding one, as the node
-/// reads a secret ask. It is read as the kit puts words on a line, so
-/// a letter unseen or a blank that is no space, standing before its
-/// brace, hides nothing: read as written, a byte-order mark ahead of
-/// it failed the reading and the payload was drawn with the mark
-/// dropped (a council, 2026-12-11). A sentence in quotes, a list of
-/// words and prose that opens with a brace are words still.
+/// reads a secret ask, or either written as a string. It is read as
+/// the kit puts words on a line and with every letter that takes no
+/// cell left out, so nothing unseen standing against a brace hides
+/// it: read as written, a byte-order mark ahead of it failed the
+/// reading and the payload was drawn with the mark dropped, and with
+/// only the kit's unseen letters dropped a joiner, a soft hyphen or a
+/// variation selector did the same (two councils, 2026-12-11).
+///
+/// Nor does it rest on the reading ending well, which let through
+/// whatever stood after a payload, a second one on the next line, one
+/// cut short and a list nested deeper than the reader goes. Each
+/// value read before the reading fails is weighed, and a text that
+/// leads with a brace or a bracket and anywhere opens an object as
+/// JSON writes one is a payload though it never closes. A sentence in
+/// quotes, a list of words and prose that opens with a brace are
+/// words still.
 fn a_payload(asked: &str) -> bool {
     fn holds_an_object(read: &Value) -> bool {
         match read {
             Value::Object(_) => true,
             Value::Array(items) => items.iter().any(holds_an_object),
+            Value::String(written) => a_payload(written),
             _ => false,
         }
     }
-    serde_json::from_str::<Value>(&terminal_kit::layout::spaced(asked))
-        .is_ok_and(|read| holds_an_object(&read))
+    let mut letter = [0; 4];
+    let seen: String = terminal_kit::layout::spaced(asked)
+        .chars()
+        .filter(|one| terminal_kit::layout::width(one.encode_utf8(&mut letter)) > 0)
+        .collect();
+    let seen = seen.trim();
+    (seen.starts_with(['{', '[']) && opens_an_object(seen))
+        || serde_json::Deserializer::from_str(seen)
+            .into_iter::<Value>()
+            .map_while(Result::ok)
+            .any(|read| holds_an_object(&read))
+}
+
+/// Whether a text anywhere opens an object as JSON writes one: a
+/// brace, a key in quotes and its colon, whatever follows or doesn't.
+fn opens_an_object(text: &str) -> bool {
+    text.match_indices('{').any(|(at, _)| {
+        let Some(key) = text[at + 1..].trim_start().strip_prefix('"') else {
+            return false;
+        };
+        let mut escaped = false;
+        for (end, letter) in key.char_indices() {
+            match letter {
+                '\\' if !escaped => escaped = true,
+                '"' if !escaped => return key[end + 1..].trim_start().starts_with(':'),
+                _ => escaped = false,
+            }
+        }
+        false
+    })
 }
 
 /// Whether a want stops its session on Joel's keys now, a question or a
@@ -722,7 +780,7 @@ mod tests {
             wants[0],
             json!({"key": "want:agents:BUOY", "kind": "want", "address": "BUOY",
                 "title": "BUOY Quest", "asked": "BUOY Quest", "wants": "approval", "said": "",
-                "whole": "", "since": "2026-11-13T04:00:00Z",
+                "whole": "", "withheld": false, "since": "2026-11-13T04:00:00Z",
                 "parked": true, "answers": null, "rings": true, "putOff": false,
                 "known": "BUOY approval 2026-11-13T04:00:00Z"}),
             "one asking nothing in words is named by its session, and offers no answers"
@@ -797,35 +855,67 @@ mod tests {
         );
     }
 
-    /// A whole ask that is a payload is served to no reader: the one a
-    /// node reads to release a secret, under a kind spelt another way,
-    /// behind a letter unseen or a blank that is no space, or in a
-    /// list. One that only looks like one is words, and served.
+    /// A whole ask that is a payload is served to no reader, and its
+    /// record says one was held back: the one a node reads to release a
+    /// secret, under a kind spelt another way, behind a letter unseen or
+    /// a blank that is no space, or in a list. Nor behind a letter the
+    /// kit keeps that takes no cell, against its braces or inside them;
+    /// nor where a reading to its end would fail, with more after it, a
+    /// second on the next line, cut short, in a list nested deeper than
+    /// the reader goes, or written as a string, more after that too. One
+    /// that only looks like one is words, served, and nothing is said
+    /// held back.
     #[test]
     fn a_whole_ask_that_is_a_payload_is_never_served() {
         let payload = r#"{"kind":"secret-ask","item":"op://v/i/f","argv":["gh"]}"#;
         let marked = format!("\u{feff}\u{2800}{payload}\u{200b}\n");
-        let listed = format!("[1, [{payload}]]");
-        let quoted = "\"Left, or right after the gate?\"";
-        let (list, braced) = ("[\"left\", \"right\"]", "{ left } or { right }?");
-        let rows = [
-            ("SKIFF", "secret_ask", payload, ""),
-            ("MAST", "question", marked.as_str(), ""),
-            ("BUOY", "question", listed.as_str(), ""),
-            ("KELP", "approval", " {\"target\": \"somewhere\"}\n", ""),
-            ("REEF", "question", quoted, quoted),
-            ("KEEL", "question", list, list),
-            ("HELM", "question", braced, braced),
+        let deep = format!("{}{payload}{}", "[".repeat(200), "]".repeat(200));
+        let held = [
+            ("SKIFF", "secret_ask", payload.to_owned()),
+            ("MAST", "question", marked),
+            ("BUOY", "question", format!("[1, [{payload}]]")),
+            ("KELP", "approval", " {\"target\": 1}\n".to_owned()),
+            ("HULL", "secret_ask", format!("\u{200d}{payload}\u{fe0f}")),
+            ("SPAR", "question", format!("\u{ad}{payload}")),
+            ("BOOM", "question", payload.replacen('{', "{\u{200d}", 1)),
+            ("YARD", "approval", format!("{payload};")),
+            ("STAY", "question", format!("{payload}\n{payload}")),
+            ("KNOT", "question", payload[..payload.len() - 9].to_owned()),
+            ("DECK", "question", deep),
+            ("BILGE", "question", format!("{};", Value::from(payload))),
         ];
-        let wants = served(&rows.map(|(address, kind, asked, _)| {
+        let words = [
+            ("REEF", "\"Left, or right after the gate?\""),
+            ("KEEL", "[\"left\", \"right\"]"),
+            ("HELM", "{ left } or { right }?"),
+            ("TILLER", "Say {\"left\": 1} or {\"right\": 2}?"),
+        ];
+        let asks = |address: &str, kind: &str, asked: &str| {
             let want = json!({"kind": kind, "said": "a secret for gh", "asked": asked,
                 "since": "2026-12-11T05:00:00Z"});
             asking(address, "running", &want)
-        }));
+        };
+        let sessions: Vec<Value> = held
+            .iter()
+            .map(|(address, kind, asked)| asks(address, kind, asked))
+            .chain(words.map(|(address, asked)| asks(address, "question", asked)))
+            .collect();
+        let wants = served(&sessions);
+        let wanted: Vec<(&str, &str)> = held
+            .iter()
+            .map(|(address, _, _)| (*address, ""))
+            .chain(words)
+            .collect();
         assert_eq!(
             wholes(&wants),
-            rows.map(|(address, _, _, served)| (address, served)),
+            wanted,
             "a payload is served as a want's whole question, or words that are none are held back"
+        );
+        let withheld: Vec<bool> = wants.iter().map(|one| one["withheld"] == true).collect();
+        assert_eq!(
+            withheld,
+            [vec![true; held.len()], vec![false; words.len()]].concat(),
+            "a payload held back isn't said so on its record, or words are said held back"
         );
         let said = Value::Array(wants).to_string();
         assert!(
