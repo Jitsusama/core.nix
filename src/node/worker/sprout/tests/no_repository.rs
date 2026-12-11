@@ -11,7 +11,7 @@
 
 use std::os::unix::fs::PermissionsExt as _;
 
-use super::beside::{a_room, skiff_beside_rooms, sprouts};
+use super::beside::{a_room, fenced_by, skiff_beside_rooms, sprouts};
 use super::*;
 
 /// What a lane asked for by `folder`, and nothing else beside its
@@ -108,6 +108,87 @@ async fn a_folder_named_none_in_its_holds_tree_is_meant_before_the_word() {
     assert!(
         fs::symlink_metadata(dir.path().join("worker/.local")).is_err(),
         "and no folder of its own is made"
+    );
+}
+
+// What the tree holds by that name is meant before the word whatever
+// it is: a file so named isn't a folder, and a link so named that
+// leads nowhere isn't there. Each is refused as a folder named, with
+// nothing begun and no folder of its own made, so the word never
+// begins a lane beside something its asker's tree calls `none`.
+#[tokio::test]
+async fn a_file_or_a_link_to_nothing_named_none_is_refused_as_a_folder_named() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given, _) = a_room(dir.path(), "skiff");
+    let named = dir.path().join("none");
+    fs::write(&named, "a file").expect("a file of that name");
+    match sprouts_in(&room, "none").await {
+        Err(why) => assert!(
+            why.contains("none isn't a folder"),
+            "a file named none is no folder: {why}"
+        ),
+        Ok(started) => panic!("a file named none is meant, and is no folder: {started:?}"),
+    }
+    fs::remove_file(&named).expect("the file is taken away");
+    std::os::unix::fs::symlink(dir.path().join("gone"), &named).expect("a link to nothing");
+    match sprouts_in(&room, "none").await {
+        Err(why) => assert!(
+            why.contains("none isn't there"),
+            "a link named none that leads nowhere isn't there: {why}"
+        ),
+        Ok(started) => panic!("a link named none is meant, and leads nowhere: {started:?}"),
+    }
+    assert!(!given.exists(), "and nothing was started");
+    assert!(
+        fs::symlink_metadata(dir.path().join("worker/.local")).is_err(),
+        "and no folder of its own is made"
+    );
+}
+
+// A lane with no repository is a sprout of its hold as any other: the
+// node's log says who asked and from which hold, never the words,
+// which are the work's; it is fenced as its room fences a sprout
+// below its hold; and the book keeps it as a sprout of that hold,
+// started by the cell that asked, so it ends when the hold does and
+// counts toward that cell. A trial on a room (11 December 2026) read
+// each of these from a live node's log and book.
+#[tokio::test]
+async fn a_lane_with_no_repository_is_logged_fenced_and_booked_as_a_sprout_of_its_hold() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given, _) = a_room(dir.path(), "skiff");
+    let started = match sprouts_in(&room, "none").await {
+        Ok(started) => started,
+        Err(why) => panic!("a lane begins with no repository: {why}"),
+    };
+    let log = crate::lines::said();
+    assert!(
+        (log.iter()).any(|line| line == "4UHC5Q in 5e551011 sprouts a lane with no repository"),
+        "the log says who sprouts it and from which hold: {log:?}"
+    );
+    assert!(
+        !log.iter().any(|line| line.contains("plan the trip")),
+        "and never its words: {log:?}"
+    );
+    assert_eq!(
+        fenced_by(&given),
+        Some("FENCED=fence"),
+        "fenced as a room fences a sprout below its hold"
+    );
+    let book = dir.path().join("mycelium").join("starts.jsonl");
+    let kept = fs::read_to_string(&book).expect("a book");
+    let line: Value = kept
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .find(|line| line["held"] == json!(started.held))
+        .expect("the book keeps its start");
+    assert_eq!(
+        (&line["by"], &line["sprouted_from"], &line["started_by"]),
+        (
+            &json!({"Agent": "fence"}),
+            &json!("5e551011"),
+            &json!("4UHC5Q")
+        ),
+        "booked at that fence, a sprout of its hold, counted toward its cell: {line}"
     );
 }
 

@@ -12,5 +12,7 @@ What `../sprout.rs` keeps apart from itself for its length:
 - `tests.rs`: a lane sprouted through the worker socket. Its words and
   folder are judged, it starts on this machine within the asking hold's
   tree in the strict fence, it counts toward the asking session, and its
-  family ends once the hold it sprouted from does.
+  family ends once the hold it sprouted from does. A lane on a room
+  beside, and one with no repository, which begins below no tree, are
+  in `tests/`.
 - `tests/`: its tests past those, one file to an area.
