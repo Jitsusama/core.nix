@@ -11250,7 +11250,7 @@ impl<S: Store> Shared<S> {
     fn read_sessions(&self) {
         let began = tokio::time::Instant::now();
         self.returns_first();
-        let returns = (self.returns.all(), self.held_before.all());
+        let returns = (self.returns_now(), self.held_before.all());
         let held = hold::held(&self.held);
         let reading = self.store.reading();
         let last = self.judgements.last();
