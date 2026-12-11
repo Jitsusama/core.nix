@@ -27553,13 +27553,27 @@ started, and a closing window hangs up on its own session only.
 `mycelium attach <name>`, where no hold of this login's has or had
 `<name>` as its id, joins a session by its cell's name. It reads the
 node's cells, finds the one `<name>` names as `mycelium cells <name>`
-does, by its address in either case or by words of its title, and
+does, and
 reads that session in the node's `Sessions` and the node's own
 machine in its `Machine` (The Socket). Each of those two answers is
 waited for whole for four seconds, and one that doesn't come is said
 as `it didn't answer within 4s`; the cells are read as `mycelium
 cells` reads them. The words after `attach` are one name, joined by
-a space, so a title needs no quotes. A session on another machine is
+a space, so a title needs no quotes. A cell is named by its address
+in either case. Where the name is no cell's address, a cell is named
+by another address its session's presence says it goes by, of those
+that could be an address and the sixty-four it says last, or by
+words of its title. Whatever else is named so, a cell is named by
+the last eight letters of its session's id too, in either case. One
+cell named so is picked; two or more are several, said as below,
+and none is picked. A session says its own addresses and its own
+title, and what starts it says its id, so a word two cells go by
+picks neither. Only a cell's own address is found before a cell
+that says it as another: each session of a quest may say its
+quest's address, which is one cell's own. A lane that reads its
+machine alone is handed neither another lane's id nor the addresses
+it says, so there a cell is named by its address or its title's
+words alone. A session on another machine is
 joined by becoming its `attach` words, which its node builds, so it
 is joined on whichever machine holds it, once its hold, or its pi
 host and conversation, are judged here as below. One on the node's own
