@@ -516,7 +516,7 @@ areas sharing one would hide one from a reader:
   here is asked once to go on. A failure is kept against the carry
   that failed, never one ordered since, and says where it arose: a
   start the room's end refused, its node declined or no link took
-  arose there, one placement here answered nowhere arose here, and
+  arose there, one placement here answered nowhere is unplaced, and
   a push or a start that may run says nothing of where. One whose
   done file another
   carry holds has no word left and is started by nobody, nor has
@@ -584,7 +584,8 @@ areas sharing one would hide one from a reader:
   look once the stop is let go brings it back, asks it to go on and
   tells of it, once. The failure is kept as one arisen here, and
   so is that of a carry one of whose starts placement here
-  answered nowhere before the stop refused the next.
+  answered nowhere before the stop refused the next, and that of
+  one whose start the limits pacing agents refused.
 - `named_before.rs`: a carry's start asked under a name an earlier
   ask went out by and was never answered. The first ask may have
   begun where it went, so the name stays one to ask again under

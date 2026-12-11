@@ -123,6 +123,57 @@ async fn a_start_the_persons_stop_refused_is_kept_as_a_failure_arisen_here() {
     );
 }
 
+/// Has agents of five cells start, within the hour, as many
+/// sessions through skiff's node as the limits let agents start
+/// there, each begun to nothing, so the next agent's start is
+/// paced whatever cell it counts toward.
+fn agents_started_their_most(skiff: &Shared<Memory>) {
+    let at = jiff::Timestamp::now().as_millisecond();
+    let by = By::Agent(crate::declared::Kind::Fence);
+    for nth in 0..starts::NODE_AN_HOUR {
+        let asked = starts::Kept {
+            started_by: Some(format!("OAR00{}", nth % 5 + 1)),
+            ..starts::Kept::asked(at, by, &start_of_skiff())
+        };
+        let admitted = (skiff.starts.admit(asked)).expect("each is within its cell's hour");
+        let began_nothing = Err("it began nothing".to_owned());
+        skiff.starts.keep(admitted, began_nothing, 0);
+    }
+}
+
+// Our council on the word of a start placed nowhere (000299, 11
+// December 2026): the pages rest the hold of every carry on two
+// refusals this node makes as it admits a start, the person's stop
+// and the limits pacing agents, and every case of the second word
+// refused by the stop. The limits refuse a carry's start as the
+// stop does, before it is placed anywhere, so it began nowhere and
+// the failure arose here: the next start, wherever it went, would
+// be paced the same.
+#[tokio::test]
+async fn a_start_the_limits_paced_is_kept_as_a_failure_arisen_here() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = eased(dir.path());
+    agents_started_their_most(&skiff);
+    let refused = tokio::time::timeout(PATIENCE, arrival_answered(&skiff))
+        .await
+        .expect("the limits answer at once")
+        .expect_err("the limits refuse one more start of an agent's");
+    assert!(
+        refused.ends_with(starts::PACED_FOR_AN_AGENT),
+        "in the limits' words: {refused}"
+    );
+    let why = format!("HARBOR didn't start on tern: {refused}");
+    let failing = carry_fails(&skiff, (&session, began), "node@skiff", ("start", &why));
+    tokio::time::timeout(PATIENCE, Box::pin(failing))
+        .await
+        .expect("what the node does of its failing ends in time");
+    assert_eq!(
+        arose_kept(&skiff),
+        json!("here"),
+        "the limits are this node's own, and tern was asked nothing"
+    );
+}
+
 // A carry asks its starts one after another, and one this node's
 // placement answered nowhere says nothing for the next: where the
 // person's stop refused a later one, the carry arose here, as the

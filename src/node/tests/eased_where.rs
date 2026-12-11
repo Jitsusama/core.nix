@@ -7,9 +7,11 @@
 //! its answer within the half hour is carried to by no look, by the
 //! record of carries as each look reads it, so a node started again
 //! holds the same; a share holds its machine only where the line
-//! kept of it says the failure arose there, and a start this node
+//! kept of it says the failure arose there, a start this node
 //! refused itself, kept as arisen here, holds no machine by name
-//! and every carry of the look for a half hour of its own.
+//! and every carry of the look for a half hour of its own, and a
+//! start its placement answered nowhere, kept as unplaced, holds
+//! the machine its carry named alone.
 
 use std::collections::BTreeSet;
 
@@ -359,19 +361,22 @@ async fn a_share_the_room_never_held_holds_that_room() {
 // The same council, the other term: the node keeps a start that
 // began nowhere by one step, `start-unsent`, whether the room
 // refused the arrival or this node refused the start itself as it
-// admitted it: the person's stop, the limits pacing agents, its own
-// placement answering nowhere. The second held the room its half
+// admitted it: the person's stop or the limits pacing agents. The
+// second held the room its half
 // hour, and the look said a carry «failed at its start» at a room
 // that was asked nothing: a stop of the person's own, laid to the
 // room. Where the writer says the failure arose here, no machine
 // is held by name. Until this case such a failure held nothing at
 // all (our council, 000296, 11 December 2026, and a term of the
-// mover's turn-on): what refused the start is this node's own, the limits
-// pacing agents' starts or its placement finding a room gone, so
+// mover's turn-on): what refused the start is this node's own, so
 // the next session's start would be refused the same, and the look
 // chose one each five minutes, each closed here and begun here
 // again for nothing. So it holds every carry of the look, wherever
-// the failed one was going, and says so of this machine.
+// the failed one was going, and says so of this machine. Until our
+// council on that hold (000297, 11 December 2026) a start this
+// node's placement answered nowhere was kept by the same word; it
+// is kept as unplaced now and holds one machine, as the case of
+// two rooms below has it.
 #[tokio::test]
 async fn a_start_this_node_refused_itself_holds_every_carry_and_blames_no_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
