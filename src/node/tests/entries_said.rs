@@ -35,7 +35,7 @@ fn reader_doing(dir: &Path, script: &str) {
 /// Leaves skiff's node in `dir` a reader that keeps the line it is
 /// handed as `asked` beside the socket, says `lines` as they are
 /// and then does `then`, a shell's words.
-fn reader_saying(dir: &Path, lines: &str, then: &str) {
+pub(super) fn reader_saying(dir: &Path, lines: &str, then: &str) {
     let beside = dir.join("skiff");
     let (asked, said) = (beside.join("asked"), beside.join("said"));
     reader_doing(
@@ -51,14 +51,14 @@ fn reader_saying(dir: &Path, lines: &str, then: &str) {
 
 /// The line the reader of skiff's node in `dir` was handed, where
 /// it was handed one.
-fn handed(dir: &Path) -> Option<Value> {
+pub(super) fn handed(dir: &Path) -> Option<Value> {
     let asked = fs::read_to_string(dir.join("skiff").join("asked")).ok()?;
     Some(serde_json::from_str(&asked).expect("an ask is JSON"))
 }
 
 /// Skiff's node in `dir`, asked by this process as the person's own
 /// login, begun at 4242 by the kernel's word.
-fn skiff(dir: &Path) -> Node {
+pub(super) fn skiff(dir: &Path) -> Node {
     skiff_keeping(dir, &Memory::default())
 }
 
@@ -119,7 +119,7 @@ pub(super) async fn rest(said: &mut Said) -> (String, Value) {
 
 /// What skiff's node in `dir` says of `ask` once it has said that
 /// skiff's reader reads them.
-async fn entering(dir: &Path, ask: &Value) -> Said {
+pub(super) async fn entering(dir: &Path, ask: &Value) -> Said {
     let mut said = asks(dir, ask).await;
     assert_eq!(
         next(&mut said).await,
@@ -137,7 +137,7 @@ async fn entered(dir: &Path, ask: &Value) -> (String, Value) {
 
 /// The bytes `said` holds next, a piece at a time, until they come
 /// to `whole`'s length.
-async fn as_far_as(said: &mut Said, whole: &str) -> String {
+pub(super) async fn as_far_as(said: &mut Said, whole: &str) -> String {
     let mut bytes = Vec::new();
     while bytes.len() < whole.len() {
         let line = next(said).await;
@@ -152,7 +152,7 @@ async fn as_far_as(said: &mut Said, whole: &str) -> String {
 /// answering, with nothing waited out: the clock is held, set on by
 /// `time` and let go again, so what was waiting for a moment within
 /// it has been woken, and nothing begun after this has.
-async fn passes(time: Duration) {
+pub(super) async fn passes(time: Duration) {
     tokio::time::pause();
     tokio::time::advance(time).await;
     tokio::time::resume();
@@ -168,7 +168,7 @@ pub(super) fn entry(id: &str, more: usize) -> String {
 
 /// Whether the node's log on this thread says a reader of entries
 /// failed, and names the session s-a in no line of it.
-fn said_its_reader_failed() -> bool {
+pub(super) fn said_its_reader_failed() -> bool {
     let said = crate::lines::said();
     assert!(
         !said.iter().any(|line| line.contains("s-a")),
@@ -476,6 +476,7 @@ async fn an_asker_that_never_takes_its_first_line_is_hung_up_on_and_its_turn_is_
     let asked = crate::wire::Entries {
         session: "s-a".to_owned(),
         after: None,
+        follow: false,
     };
     let turns = Arc::clone(&shared.entries_here);
     let answered = tokio::spawn(async move {
@@ -522,6 +523,7 @@ async fn an_asker_refused_that_takes_nothing_is_hung_up_on() {
     let asked = crate::wire::Entries {
         session: "s-a".to_owned(),
         after: None,
+        follow: false,
     };
     let answered = tokio::spawn(async move {
         entries::hand_on(&shared, asked, lines, writing).await;

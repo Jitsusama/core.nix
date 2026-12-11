@@ -4444,7 +4444,7 @@ The lines are:
     link: whatever asked sees how it ended, and asks again.
 33. `{"Entries": {"ask", "asked"}}`: say the entries of a session's
     log on the other end's machine, as an `"Entries"` request says
-    them: `asked` is its `session` and `after`. The other end
+    them: `asked` is its `session`, `after` and `follow`. The other end
     answers `{"Entered": {"ask", "entered"}}` a line for each
     `Entered` its node's reader says, how they ended last. It hands
     the ask to its own node's socket as `EntriesFor` (The Socket,
@@ -11873,7 +11873,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Hypha": {"quest", "document", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](#hyphae)); `asked_by`, `{"machine", "by"}`, is who asked as the end of a link says, for the log alone, and absent where a client asks for itself |
 | `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened", "fences"?}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first, named in any list of the table where `fences` says its cell runs in `"fence"` or `"none"`, open to every cell where it says `"strict"` or nothing; answered only to the node's own process and for a machine a link it keeps in that process reaches; one that would tell nothing is held until something it asks of moves, an hour at most, or its asker hangs up |
 | `{"Recall": {"from", "asked", "proven", "made"}}` | `{"Recalled": {"recalled", "unread", "unread_why"}}`, what this machine's reader found of a recall the machine that made this one asked, as the end of its link says (A `recall` searches what sessions wrote); every other asker is refused |
-| `{"Entries": {"session", "after"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line: what a reader says of the log a session writes, this machine's for a session here and, over a link this node dialled, the reader of the machine that runs it, which `machine` names (A session's entries are said as data); only the person's own login is answered |
+| `{"Entries": {"session", "after", "follow"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line: what a reader says of the log a session writes, this machine's for a session here and, over a link this node dialled, the reader of the machine that runs it, which `machine` names (A session's entries are said as data); only the person's own login is answered |
 | `{"EntriesFor": {"from", "asked", "proven", "made"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line, as `Entries` is answered: what this machine's reader says of the log a session here writes, asked by this machine's end of a link for the machine at its other end; only the machine this one reads as its maker is answered |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer", "proven"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with"}}`, where it was put, who ordered a carry, whether the node carries it on, and whether with those it named |
@@ -12200,8 +12200,8 @@ for an arrival that machine is asked whether it would let,
 `{"Stands": {"sessions"}}` for sessions that machine is asked how
 they stand there, `{"StartsOf": act}` for the starts agents ask of
 that machine, to stop, resume or list,
-`{"Entries": {"session", "after"?}}` for a session's entries that
-machine is asked to say, or `"Update"`, and the
+`{"Entries": {"session", "after"?, "follow"?}}` for a session's
+entries that machine is asked to say, or `"Update"`, and the
 link writes back `{"ask", "reply"}` with the other end's reply. Beside a
 `Start` whose asker waits only so long the node writes `"within"` too,
 how many milliseconds more that asker waits as the line is written,
@@ -24748,10 +24748,47 @@ send where the answer hasn't ended by then; and an asker that
 hangs up, or says anything more, has the ask let go over the link,
 which ends that machine's reader. The node asks no machine again.
 
+An ask for entries may follow. It says `"follow": true`, left out
+where it follows nothing, as
+`{"Entries": {"session", "after", "follow"}}`, and is judged,
+refused and answered as any ask for entries is. The node hands the
+reader the word as the ask said it, and the reader is what stays:
+one that knows the word says what the log holds and then each entry
+as it is written, and doesn't end of itself. While the node that
+runs the reader
+has sent nothing for 15 seconds under a follow it says `"Quiet"`,
+a line that ends nothing, and says it again each 15 seconds in
+which it sends nothing; an ask that follows nothing is never said
+it. A follow is answered under the bounds any ask has, the bytes
+and the seconds above, so it is one answer among many: its `Cut`
+says as `after` the last entry sent whole, or, where none was, the
+entry the ask named; and where the ask named none either, its
+`Cut` has no `after` and a `why` that ends `ask again`, which asks
+the whole again. A follow so never ends as a `Failed` for having
+been sent no entry, and the node's log says nothing of it. Its
+asker asks again as the `Cut` says, following still; no node asks
+again for it.
+Follows take turns of their own: a node answers 8 at once
+beside those 4, and refuses the next at once, as
+`8 asks to follow a session's entries are being answered here
+already, the most at once: ask without following, and follow again
+once one has ended`,
+holding none to wait. An asker so refused asks without the word,
+which is answered as any ask is, and doesn't ask to follow again at
+once. A follow of a session the record shows on another machine
+takes one of these 8 from before it is sent until its answer is
+let go, and is one of the 2 that machine's end answers over one
+link, follows and the rest together. A node or a reader from
+before the word reads none of it and answers as it answers any
+ask, so under a follow `"Ended"` says the entries were NOT
+followed: it is the only sign such a node gives, and its asker
+reads on by asking again after the last entry it read whole.
+
 The end of a link asks its machine's node a session's entries for
 the machine at the link's other end as `{"EntriesFor": {"from",
 "asked", "proven", "made"}}` on the node's own socket. `asked` is an
-`Entries`' `session` and `after`, held to such ids by the node that
+`Entries`' `session`, `after` and `follow`, the first two held to
+such ids by the node that
 answers it; `proven` and `made` are that end's words of `from`, as
 of a recall it asks for that machine. The asker is judged as that
 recall's is, held to the process that connected as that recall's
@@ -24769,7 +24806,12 @@ answers 4 at once, turns of their own that take none from its own
 machine's askers, and refuses the next at once, as
 `4 asks for a session's entries made over links are being answered
 here already, the most at once: ask again once one has ended`,
-holding none to wait. Its log says once while it runs that the
+holding none to wait. Of those that follow it answers 8 at once,
+turns apart again, and refuses the next at once, as
+`8 asks to follow a session's entries made over links are being
+answered here already, the most at once: ask without following, and
+follow again once one has ended`.
+Its log says once while it runs that the
 machine named was answered and once that an asker was refused, each
 line opening `entries:`. What it read where a machine named wasn't
 read as its maker it says once for each thing read: in a line

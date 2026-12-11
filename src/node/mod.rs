@@ -96,7 +96,8 @@ mod entries;
 /// hold the document to.
 pub mod entries_bounds {
     pub use super::entries::{
-        AFAR_AT_ONCE, HERE_AT_ONCE, LAST_WITHIN, LINE_LONGEST, LONGEST, SAID_MOST,
+        AFAR_AT_ONCE, FOLLOWS_AFAR_AT_ONCE, FOLLOWS_HERE_AT_ONCE, HERE_AT_ONCE, LAST_WITHIN,
+        LINE_LONGEST, LONGEST, QUIET_EVERY, SAID_MOST,
     };
 }
 mod feeding;
@@ -7390,6 +7391,12 @@ struct Shared<S> {
     /// The turns of the asks for entries made over links that this
     /// node answers at once, one each ([`entries::AFAR_AT_ONCE`]).
     entries_afar: Arc<tokio::sync::Semaphore>,
+    /// The turns of the asks for entries that follow, one each
+    /// ([`entries::FOLLOWS_HERE_AT_ONCE`]), apart from the rest.
+    follows_here: Arc<tokio::sync::Semaphore>,
+    /// The turns of those made over links
+    /// ([`entries::FOLLOWS_AFAR_AT_ONCE`]).
+    follows_afar: Arc<tokio::sync::Semaphore>,
     /// The account its fences' launchers run what it starts as, where it
     /// is another than the node's own, as a worker machine's is
     /// (`worker`); none otherwise, and then no folder is judged for it.
@@ -10843,6 +10850,8 @@ impl<S: Store> Shared<S> {
             entries: entries.into(),
             entries_here: Arc::new(tokio::sync::Semaphore::new(entries::HERE_AT_ONCE)),
             entries_afar: Arc::new(tokio::sync::Semaphore::new(entries::AFAR_AT_ONCE)),
+            follows_here: Arc::new(tokio::sync::Semaphore::new(entries::FOLLOWS_HERE_AT_ONCE)),
+            follows_afar: Arc::new(tokio::sync::Semaphore::new(entries::FOLLOWS_AFAR_AT_ONCE)),
             launches_as,
             launches_home: launches_as.and_then(enters::home_of),
             spoken: Arc::default(),
@@ -32616,6 +32625,8 @@ mod tests {
     mod entries_afar;
     // And those its node asks of the machine that runs the session.
     mod entries_asked;
+    // And those an ask follows, said as each is written.
+    mod entries_followed;
     // And what the node takes under its own name.
     mod vouched;
     // And a take whose word names its rooms, every room, or none.

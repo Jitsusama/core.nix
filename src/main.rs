@@ -9724,11 +9724,17 @@ fn run_once(socket: &Path, run: &Run) -> io::Result<Went> {
 /// at all where the answer ends short. It ends well where the reader
 /// did; as not now ([`Exit::TryAgain`]) where the node ended its
 /// answer at a bound of its own, saying the entry to ask again
-/// after; and fails, saying why, where the node refused, the reader
+/// after, where it names one; and fails, saying why, where the node refused, the reader
 /// failed or the node hung up before its answer ended.
 fn entries(socket: &Path, session: String, after: Option<String>) -> io::Result<ExitCode> {
     let mut client = Client::connect(socket)?;
-    match client.ask(&Request::Entries(Entries { session, after }))? {
+    // This verb follows nothing: it asks what the log holds.
+    let asked = Entries {
+        session,
+        after,
+        follow: false,
+    };
+    match client.ask(&Request::Entries(asked))? {
         Ok(Response::Entering { .. }) => {}
         Ok(other) => return Err(io::Error::other(format!("the node answered {other:?}"))),
         Err(why) if why.starts_with("not a request: unknown variant") => {
@@ -9763,8 +9769,15 @@ fn entries(socket: &Path, session: String, after: Option<String>) -> io::Result<
                 out.flush()?;
                 return Ok(ExitCode::SUCCESS);
             }
+            // Said to an ask that follows alone, which this isn't.
+            Some(Entered::Quiet) => {}
             Some(Entered::Cut { after, why }) => {
-                tell!("mycelium: the node ended its answer after the entry {after}: {why}");
+                match after {
+                    Some(after) => {
+                        tell!("mycelium: the node ended its answer after the entry {after}: {why}");
+                    }
+                    None => tell!("mycelium: the node ended its answer, naming no entry: {why}"),
+                }
                 return Ok(ExitCode::from(Exit::TryAgain.code()));
             }
             Some(Entered::Failed(why)) => return Err(io::Error::other(why)),

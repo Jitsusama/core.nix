@@ -26,6 +26,12 @@ const ONLY_ITS_MAKER: &str =
 const BUSY: &str = "4 asks for a session's entries made over links are being answered here \
                     already, the most at once: ask again once one has ended";
 
+/// The line a node refuses an ask to follow over a link by while it
+/// answers as many of those as it follows at once.
+const FOLLOWS_BUSY: &str = "8 asks to follow a session's entries made over links are being \
+                            answered here already, the most at once: ask without following, \
+                            and follow again once one has ended";
+
 /// Has the room in `dir` read this process, which the kernel names
 /// as the one at each connection's other end, as its end of a link,
 /// or as a session's process where `a_sessions`.
@@ -330,6 +336,43 @@ async fn a_room_answers_four_asks_for_entries_over_links_at_once_and_refuses_a_f
         );
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
+}
+
+// Follows made over links take turns of their own as the person's
+// own do here: the pages its maker's person keeps open hold eight
+// readers at the most, never one of the four that read, and a ninth
+// is refused at once in words of its own.
+#[tokio::test]
+async fn a_room_answers_eight_follows_over_links_beside_four_reads_and_refuses_a_ninth() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut link, _) = a_room(dir.path(), Keeps::AsAWorker, false);
+    asks_as(dir.path(), false);
+    reads(&mut link, dir.path(), "sleep 30", &entry("e1"));
+    let read = || json!({"session": "s-a"});
+    let follow = || json!({"session": "s-a", "follow": true});
+    let mut answering = Vec::new();
+    for nth in 1..=4 {
+        let mut said = asks(&link, (MAKER, true, true), read()).await;
+        assert_eq!(next(&mut said).await, entering(), "read {nth}");
+        answering.push(said);
+    }
+    for nth in 1..=8 {
+        let mut said = asks(&link, (MAKER, true, true), follow()).await;
+        assert_eq!(next(&mut said).await, entering(), "follow {nth}");
+        answering.push(said);
+    }
+    let mut ninth = asks(&link, (MAKER, true, true), follow()).await;
+    assert_eq!(
+        next(&mut ninth).await,
+        json!({"Err": FOLLOWS_BUSY}),
+        "a ninth follow is refused in words of its own"
+    );
+    let mut fifth = asks(&link, (MAKER, true, true), read()).await;
+    assert_eq!(
+        next(&mut fifth).await,
+        json!({"Err": BUSY}),
+        "and a fifth read as it was"
+    );
 }
 
 // An ask over a link is held to what the person's own is, before a
