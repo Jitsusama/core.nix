@@ -1,7 +1,8 @@
 //! A machine's handover at one end of a link: where it stands, the
 //! end's word that its machine has handed over, said to an end that
-//! can release it once all it holds has gone, and what the end does
-//! with the other's word of the same.
+//! can release it once it has said all it holds, and what the end
+//! does with the other's word of the same, which waits on the files
+//! it has still to take.
 
 use std::io;
 use std::sync::Arc;
