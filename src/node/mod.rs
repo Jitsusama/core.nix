@@ -48941,6 +48941,44 @@ esac
         );
     }
 
+    // The address a session is listed by names it to a steer before
+    // any other a session says it goes by, so what a name reached it
+    // still reaches, though a session elsewhere comes to say that name.
+    #[tokio::test]
+    async fn a_steer_reaches_the_session_listed_by_an_address_before_one_that_only_says_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        store.start_here("here", listening("here", &["QUEST1"]), true);
+        store
+            .put_presence(
+                "s-far",
+                "tern",
+                &json!({"session": "s-far", "addresses": ["OTHER1", "QUEST1"], "groups": [],
+                        "busy": false, "state": "listening", "quest": "QEST-1",
+                        "at": jiff::Timestamp::now().to_string()}),
+            )
+            .expect("its session is kept");
+        let (_stop, _node) = alone(&store, "skiff", &socket);
+        let mut client = Speaking::greeted(&socket).await;
+
+        let said = json!({"act": "pause", "from": "joel", "at": "2026-12-11T02:00:00Z"});
+        client
+            .ask(json!({"id": 2, "ask": "steer", "address": "quest1", "steer": said}))
+            .await;
+        let steered = client.next().await;
+        assert_eq!(
+            (&steered["id"], &steered["steered"]["machine"]),
+            (&json!(2), &json!("skiff")),
+            "the one listed by it is the one steered: {steered}"
+        );
+        assert_eq!(
+            held_in(&inboxes(&socket).join("QUEST1")).len(),
+            1,
+            "what was said is in its inbox here, once"
+        );
+    }
+
     // A carry is kept, and told together with others, by the address
     // its session is listed by; told by another, a later carry with it
     // would not find it, so it is refused with the name to tell it by.
