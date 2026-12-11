@@ -51,11 +51,18 @@ in
       The disk-account daemon's socket on a machine that runs it, absolute
       or under the user's runtime folder: the disk's page is then mounted
       at disk/ and reads its feed from there. Left null, on a machine with
-      no such daemon, the page is neither mounted nor listed. The daemon
-      lands apart from the page, in a module of its own: until a machine
-      runs it nothing answers here, and the page says it isn't hearing the
-      disk's account. Whatever does answer here is drawn as the disk's
-      account, so name only that daemon's socket.
+      no such daemon, the page is neither mounted nor listed. A machine
+      runs the daemon by importing its module
+      (modules/disk-account/home.nix), as the workstation role does for
+      every account of a NixOS machine: systemd then holds
+      daemons/disk-account.sock in the account's runtime folder from login
+      and starts the daemon at the first ask there. So the machine that
+      names that socket here is one that imports the module, and on any
+      other nothing answers. While the daemon doesn't answer, the page
+      says it isn't hearing the disk's account, or, where it has heard
+      it, keeps what it drew and says since when that isn't live.
+      Whatever does answer here is drawn as the disk's account, so name
+      only that daemon's socket.
     '';
   };
 

@@ -91,6 +91,14 @@ held for them.
   list of them and in `told.rs` too, told or left out, or it's in no
   record: the guard's suite fails until the first and this one until
   the second.
+- The record the cases build of an account that says every field
+  (`tells`, in `src/serve/tests/tells.rs`) is kept as a file too,
+  `modules/disk-guard/site/tests/daemons-record.json`, which the
+  disk's page's tests read and draw. A case fails, saying which field,
+  until the two agree, so change them together. The page's feed
+  declares each field at that record's top
+  (`modules/local-sites/disk.nix`), read from the guard's list, so a
+  field told here reaches the page with no list to mend.
 - The cases ([`src/serve/tests.rs`][tests]) ask over a real socket, each
   with a folder of its own for a disk, and set what the daemon reads:
   the time, what a disk holds at a glance and, where a case is of when
