@@ -35,14 +35,17 @@ from desktop_session import (
     ARRANGED,
     KEPT_PLACES,
     PI_PRESENCE,
+    handing,
     kept,
     listed_quest,
+    presents,
     quests_listed,
     retry,
+    sitting,
 )
 
 if TYPE_CHECKING:
-    from desktop_session import Desktop
+    from desktop_session import Desktop, Sits
 
 # How long every window of a list may take to come back where it sat, on a loaded builder.
 BACK = 240
@@ -54,66 +57,6 @@ BACK = 240
 # more for the shell to take in what it is told, stretched on a loaded host as every wait is
 # (vm_helpers.pace).
 WATCH_TELLS = dt.timedelta(seconds=3)
-# Where a window sits: its workspace's number, its column and its tile in that column.
-Sits = tuple[int, int, int]
-
-
-def sitting(desktop: Desktop, prefix: str) -> dict[str, Sits]:
-    """Give each stand-in session's workspace, column and tile, by its session."""
-    spaces = json.loads(desktop.as_account("niri msg --json workspaces"))
-    idx = {one["id"]: one["idx"] for one in spaces}
-    return {
-        # "pi --session <id>", then what it was told, if anything.
-        window["title"].split()[2]: (
-            idx[window["workspace_id"]],
-            *window["layout"]["pos_in_scrolling_layout"],
-        )
-        for window in desktop.windows()
-        if (window["title"] or "").startswith(f"pi --session {prefix}")
-        and window["layout"]["pos_in_scrolling_layout"]
-    }
-
-
-def handing(desktop: Desktop, sessions: list[dict[str, Any]]) -> None:
-    """Hand the shell these, as `quest restore` and `quest spawn` do, without the focus."""
-    handed = shlex.quote(json.dumps({"sessions": [{**one, "focus": False} for one in sessions]}))
-    answer = desktop.as_account(f"qs ipc call sessions reopen {handed}").strip()
-    assert answer == "taken", answer
-
-
-def presents(desktop: Desktop, session: str, address: str, said: dict[str, Any]) -> None:
-    """Say a reopened stand-in's record, as pi says its own once it starts.
-
-    The stand-in wrote its process and kitty window by its session
-    (tests/stand-ins/pi-stand-in.sh).
-    """
-    # Its kitty's socket and window when kitty says them, else none: a session is known to
-    # run here by its process alone.
-    pid, scope, window = [
-        *desktop.as_account(f"cat $XDG_RUNTIME_DIR/pi-owner-{session}").split(),
-        "",
-        "",
-    ][:3]
-    ticks = desktop.as_account(f"awk '{{sub(/.*\\) /, \"\"); print $20}}' /proc/{pid}/stat")
-    record = {
-        "session": session,
-        "addresses": [address],
-        "title": f"pi --session {session}",
-        "at": dt.datetime.now(dt.UTC).isoformat(),
-        "owner": {
-            "pid": int(pid),
-            "bootId": desktop.as_account("cat /proc/sys/kernel/random/boot_id").strip(),
-            "startTicks": int(ticks),
-            "startedAt": int(desktop.as_account("date +%s%3N")),
-        },
-        "terminal": {"driverId": "kitty", "kind": "kitty-window", "value": window, "scope": scope},
-        **said,
-    }
-    name = address.lower()
-    desktop.as_account(
-        f"printf %s {shlex.quote(json.dumps(record))} > {PI_PRESENCE}/.{name}"
-        f" && mv {PI_PRESENCE}/.{name} {PI_PRESENCE}/{name}.json"
-    )
 
 
 def kept_before(
