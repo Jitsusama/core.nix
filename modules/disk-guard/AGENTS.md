@@ -1379,9 +1379,17 @@ or launchd, and [`home.nix`][2] the account's.
   empty mount among them, names no disk, as the address has it: the
   page reads that record into no account and says it unread on its
   standing line. A key is held to that one rule of the address's and
-  no other: a record whose mount holds a control or a mark of format
-  is still read into an account and drawn as a place its address
-  cannot open, so a press on it, or its digit, shows no disk.
+  no other, so two kinds of record are still read into an account and
+  drawn as a place its own address cannot open. A record whose mount
+  holds a control or a mark of format has an address that names no
+  disk, so a press on its place, or its digit, shows no disk. One
+  whose mount ends on a slash and isn't `/` has an address that names
+  the mount less those slashes: a press on its place, or its digit,
+  shows the disk told at that shorter mount, `/home` for `/home/` and
+  `/` for `//`, and where none is told there takes the account off
+  the page, which says no account of the shorter mount, beside a link
+  to the place pressed that leads to the same. The daemon keys a disk
+  by the kernel's spelling of its mount, so it tells no such key.
   The disks are then a row of places under
   the head, laid out of the flow over room the page already keeps,
   between the standing line and the hold's first ink, so a disk told

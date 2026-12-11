@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { accountsOf, foldersPast, judged, overOf, wentUnread } from "../model.ts";
+import { addressOf, namedBy } from "../words.ts";
 import { GIB, holding, laced, nameless, read, STRAY, since, theDay, told } from "./day.ts";
 
 /** A size in MiB, for an amount too small for the page's tenths of a GiB to say. */
@@ -380,6 +381,25 @@ it("a record whose mount opens on no slash reads into no account, however whole 
       `${key} wasn't said as unread, by its key`,
     );
   }
+});
+
+it("a key ending on a slash reads into an account whose own address names another mount", () => {
+  // The address drops the slashes a name ends on and a key isn't held to that, so such a
+  // record is a place whose press shows the disk at the shorter mount, or none (MOUNTED,
+  // model.ts). No daemon tells one, and this holds what the page does until a rule moves.
+  const keys = ["disk-account:/home/", "disk-account://"];
+  const others = keys.map((key) => ({ ...theDay(), key }));
+  const { accounts, unread } = accountsOf(holding([theDay(), ...others]));
+  assert.deepEqual(unread, [], "a key ending on a slash was said as unread");
+  assert.deepEqual(
+    accounts.map((account) => [account.mount, namedBy(addressOf(account.mount))]),
+    [
+      ["/", "/"],
+      ["//", "/"],
+      ["/home/", "/home"],
+    ],
+    "each is a disk by its key's own spelling, which its address names less its last slashes",
+  );
 });
 
 it("a disk whose record reads into no account is told from one no record names", () => {

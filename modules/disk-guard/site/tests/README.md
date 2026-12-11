@@ -83,8 +83,9 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
   for no count, and one not yet counted; budgets that went unread, and a
   yes to that left stale; the count's notes as how many; a record it
   can't read said, one whose mount opens on no slash, or is empty, read
-  into no account however whole it is, and a disk whose record read
-  into no account told
+  into no account however whole it is, one whose mount ends on a slash
+  read into an account whose own address names another mount, and a
+  disk whose record read into no account told
   from one no record names; two disks with `/` first; and each drive
   kept under its name.
 - `daemon.test.ts` tries the record the daemon's own suite has it

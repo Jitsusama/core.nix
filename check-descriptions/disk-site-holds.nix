@@ -17,7 +17,8 @@
   past its line counted and never named, a path or a folder's name an older daemon tells read
   into no account and drawn nowhere, a disk off Btrfs promised no count, one not yet counted
   or held to no line, a record it can't read said, one whose mount opens on no slash read
-  into no account; its sizes as the guard's command writes
+  into no account, one whose mount ends on a slash read into an account whose own address
+  names another mount; its sizes as the guard's command writes
   them to the digit, the moments it was read and counted, its address naming a disk only by
   a name that opens on a slash, runs no longer than a path can and holds no control, mark of
   format or line break, words from the root a link chose naming one all the same, the

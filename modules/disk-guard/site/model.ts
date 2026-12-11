@@ -28,10 +28,19 @@ const KEYED = "disk-account:";
 /**
  * What the key of a record that names a disk opens with: a mount is a path from the
  * root, as the page's address has it too (`namedBy`, words.ts). That is the one rule of
- * the address's a key is held to. A record whose mount holds a control or a mark of
- * format, the joiner of no width in a volume's label among them, is still read into an
- * account and drawn as a place, and its address names no disk: a press on that place,
- * or its digit, moves the address and leaves the disk shown as it was.
+ * the address's a key is held to, so two kinds of record are still read into an account
+ * and drawn as a place whose own address opens no such disk. One's mount holds a control
+ * or a mark of format, the joiner of no width in a volume's label among them: its
+ * address names no disk, and a press on that place, or its digit, moves the address and
+ * leaves the disk shown as it was. The other's mount ends on a slash and isn't `/`: its
+ * address names the mount less the slashes it ends on, which the address drops. A press
+ * on that place, or its digit, shows the disk told at that shorter mount with that
+ * disk's place marked, as `/home` for `/home/` and `/` for `//`. Where none is told
+ * there it takes the account off the page, which says no account of the shorter mount
+ * and that it may be unmounted, and the sentence's link to the place pressed leads back
+ * to the same. The daemon tells no key of the second kind: it keys a disk by the
+ * kernel's spelling of its mount (`mounted`, modules/disk-account/src/serve.rs), which
+ * ends on a slash only as `/`.
  */
 const MOUNTED = `${KEYED}/`;
 
