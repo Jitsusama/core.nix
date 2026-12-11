@@ -4691,7 +4691,10 @@ mod tests {
         let waits = ["lanes Are Woven isn't up yet", "opens when it is"];
         runs(&mut opened, "b 3");
         notes(&opened, &waits);
-        // Return on its row says the same, and asks the node nothing.
+        // So it is by a part of what it was called, and Return on
+        // its row says the same, and asks the node nothing.
+        runs(&mut opened, "b woven");
+        notes(&opened, &waits);
         opened.type_in("G");
         let _looked = opened.asked();
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -4734,6 +4737,19 @@ mod tests {
         // A row this narrow cuts the name to say both.
         assert!(row.contains("3    lanes Are"), "{row:?} isn't named");
         assert!(row.contains("last seen 3 h  NEARBY"), "{row:?}");
+        // What it was called is all he has of it, so a part of that
+        // name names it as its number does: to `:b`, which says why
+        // it has no cell, to Tab, and to `:bd`, which takes it off.
+        let _looked = opened.asked();
+        runs(&mut opened, "b rewoven");
+        notes(&opened, &["no cell: lanes Are Rewoven", "last seen 3 h"]);
+        assert_eq!(opened.asked(), [""; 0], "a cell not held was asked for");
+        opened.type_in(":b rew");
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        written_and_said(&opened, "b NEARBY", "lanes Are Rewoven \u{b7} 1 of 1");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        runs(&mut opened, "bd rewoven");
+        notes(&opened, &["buffer 3 deleted"]);
     }
 
     #[test]

@@ -458,9 +458,9 @@ fn an_ask_no_set_took_ends_when_told_to_and_says_why_once_where_told_later() {
         (Some(WAITS), false),
         "the words he asked of, set after his ask was ended"
     );
-    // Ended as another file opened, he is told there and nothing waits
-    // to be told when another page shows.
-    assert_eq!(take_lapse(&page), None, "an ask ended where he was told");
+    // Ended with no set to end it, nothing is kept to tell: as he
+    // leaves he is told there, and no line waits for another page.
+    assert_eq!(take_lapse(&page), None, "an ask ended by no set");
     assert!(ask_of(&page), "his ask after one ended was not taken");
     ask_unread(&page);
     assert_eq!(
@@ -474,6 +474,12 @@ fn an_ask_no_set_took_ends_when_told_to_and_says_why_once_where_told_later() {
         "what the foot says of each ending"
     );
     assert_ne!(LAPSED, UNREAD, "two endings say one thing");
+    // An ask made while the page can't be read ends the same way, so
+    // its line advises none at once.
+    assert!(
+        !UNREAD.contains("asks again"),
+        "the line for a page that could not be read advises an ask at once: {UNREAD}"
+    );
     // A new ask starts over: one that lapsed before says nothing of it.
     assert!(ask_of(&page), "his ask after two ended was not taken");
     ask_unread(&page);
@@ -533,6 +539,14 @@ fn leaving_a_page_or_a_set_that_fails_says_what_became_of_his_ask() {
         (LEFT_LAPSED, LEFT_UNREAD),
         "what the foot says of each ending as its page is left"
     );
+    // The two for an ask a set had ended open by naming the page left,
+    // and the window's case counts them by that opening.
+    for said in [LEFT_LAPSED, LEFT_UNREAD] {
+        assert!(
+            said.starts_with("No picture asked for on the page left: "),
+            "a line for an ask a set had ended does not name the page left: {said}"
+        );
+    }
     // A set that fails says the page could not be read, whatever ended
     // the ask: the line for changed words advises an ask that fails too.
     assert!(ask_of(&page), "his ask after three ended was not taken");
@@ -541,6 +555,56 @@ fn leaving_a_page_or_a_set_that_fails_says_what_became_of_his_ask() {
         (unset_said(&page), unset_said(&page)),
         (Some(UNREAD), None),
         "what a failed set says of an ask ended by changed words, and said again"
+    );
+}
+
+#[test]
+fn an_ask_by_a_name_is_found_by_it_wherever_the_name_leads_since() {
+    let own = TestFolder::new("web-ask-name");
+    let (first, second, link) = (
+        own.join("first.md"),
+        own.join("second.md"),
+        own.join("link.md"),
+    );
+    std::fs::write(&first, "# First\n").expect("a page");
+    std::fs::write(&second, "# Second\n").expect("another");
+    let turn = |to: &Path| {
+        let _ = std::fs::remove_file(&link);
+        std::os::unix::fs::symlink(to, &link).expect("the link turned");
+    };
+    turn(&first);
+    shows(&link, "words");
+    assert!(ask_of(&link), "his ask by the link was not taken");
+    // Its writer turns the name before he leaves. Looked for by where
+    // the name leads now, his ask stood, unsaid, for the first page's
+    // next set to take.
+    turn(&second);
+    assert_eq!(
+        (left_said(&link), ask_over(&first)),
+        (Some(LEFT), false),
+        "what leaving says of an ask by a name turned since, and whether it stood after"
+    );
+    // A set by the name turned ends it too, and its ending is told by
+    // the name.
+    turn(&first);
+    assert!(ask_of(&link), "his ask after one ended was not taken");
+    turn(&second);
+    let _ = Page::set(&link, "other words");
+    assert_eq!(
+        (ask_over(&first), take_lapse(&link)),
+        (false, Some(Lapse::Changed)),
+        "whether an ask stood past a set by its name turned since, and why it lapsed"
+    );
+    // And one a set that read none ended, the name turned after, is
+    // told as he leaves by that name.
+    turn(&first);
+    assert!(ask_of(&link), "his ask after two ended was not taken");
+    ask_unread(&link);
+    turn(&second);
+    assert_eq!(
+        (left_said(&link), left_said(&link)),
+        (Some(LEFT_UNREAD), None),
+        "what leaving says of an ending kept before the name turned, and said again"
     );
 }
 
