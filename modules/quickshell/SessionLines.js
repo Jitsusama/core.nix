@@ -224,8 +224,12 @@ function markedAway(records, machine) {
 // "stilled" while the shell itself says him away (`shellAway`, which is
 // given Away.qml's `now`: nothing typed or moved for ten minutes with
 // nothing keeping the screen awake, or the shell before this one having
-// said so and no key since); or "" where no sound is set or notices are
-// held, which says nothing. The mark alone was asked, and it says only
+// said so and no key since); "hushed" while notices are held (`quiet`,
+// Quiet.qml's `on`), as they are for as long as a call shares the
+// screen; or "" where no sound is set, which says nothing. Hushed, it
+// said nothing either, so two wants that came in a call with him at his
+// desk read in the journal as two rings lost (2026-12-11, 18:02Z and
+// 18:06Z). The mark alone was asked, and it says only
 // that he told a session of this machine he was leaving: on 2026-12-11 it
 // read "here", unwritten for fifteen hours, and the bell rang at 06:25Z
 // with the shell saying him away, against his "when i am away it should
@@ -239,8 +243,11 @@ function markedAway(records, machine) {
 // screen awake, or a screen he locked under ten minutes ago, leaves the
 // shell saying him here, so it may still ring with nobody there.
 function wantBell(sound, quiet, away, shellAway) {
-    if (sound === "" || quiet) {
+    if (sound === "") {
         return "";
+    }
+    if (quiet) {
+        return "hushed";
     }
     if (away) {
         return "held";
@@ -250,8 +257,12 @@ function wantBell(sound, quiet, away, shellAway) {
 
 // Why a sound was held, by what became of it (wantBell), as its line ends:
 // the mark's words first, as they were before the shell's own away held
-// one too, so a count of either reads the journal apart.
+// one too, so a count of either reads the journal apart, and the held
+// notices' own where they hushed it, whichever away stood beside them.
 function heldSince(bell) {
+    if (bell === "hushed") {
+        return "since notices are held";
+    }
     return bell === "stilled" ? "since his desktop's keys have been still"
         : "since his desktop marks him away";
 }

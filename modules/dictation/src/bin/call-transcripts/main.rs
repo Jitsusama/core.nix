@@ -85,6 +85,7 @@ mod ask;
 mod book;
 mod filed;
 mod follow;
+mod freed;
 mod hear;
 mod mark;
 mod meet;

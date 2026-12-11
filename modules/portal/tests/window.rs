@@ -214,23 +214,29 @@ fn at_home(
     }
     let tools = home.0.join("bin");
     std::fs::create_dir(&tools).expect("a folder for the stand-in");
-    // A shell writes each stand-in, so the file is never open for writing
-    // in this process, where a join another test starts just then could
-    // take the open file with it and have the stand-in refused as busy.
     for (name, script) in [("mycelium", MYCELIUM), ("qs", SHELL)] {
-        let written = Command::new("sh")
-            .args([
-                "-c",
-                "printf '%s' \"$1\" > \"$2\" && chmod 755 \"$2\"",
-                "sh",
-            ])
-            .arg(script)
-            .arg(tools.join(name))
-            .status()
-            .expect("a shell to write the stand-in");
-        assert!(written.success(), "the stand-in for {name} wasn't written");
+        stands_in(&home, name, script);
     }
     (node, home)
+}
+
+/// Puts `script` on the portal's path as `name`, in the home's own
+/// folder of programs. A shell writes it, so the file is never open
+/// for writing in this process, where a join another test starts
+/// just then could take the open file with it and have the stand-in
+/// refused as busy.
+fn stands_in(home: &Folder, name: &str, script: &str) {
+    let written = Command::new("sh")
+        .args([
+            "-c",
+            "printf '%s' \"$1\" > \"$2\" && chmod 755 \"$2\"",
+            "sh",
+        ])
+        .arg(script)
+        .arg(home.0.join("bin").join(name))
+        .status()
+        .expect("a shell to write the stand-in");
+    assert!(written.success(), "the stand-in for {name} wasn't written");
 }
 
 /// Runs `portal` with `named` in a home `at_home` made, in the harbour
@@ -817,6 +823,68 @@ fn it_tells_the_journal_that_it_opened_what_its_line_said_and_how_it_ended() {
         "MESSAGE=ended over GATE01: he closed it\nPRIORITY=6\nSYSLOG_IDENTIFIER=portal\n\
          PORTAL_CELL=GATE01\nPORTAL_ENDED=he closed it\n",
         "its end, said last"
+    );
+}
+
+#[test]
+fn colon_restart_starts_the_portal_installed_in_its_place_on_the_cell_it_showed() {
+    let cells = json!([cell(
+        "GATE01",
+        "\u{3c0} - Gate on a Room - core.nix",
+        "moving"
+    )]);
+    // Each join says the shell it runs as, so one made anew is told
+    // from the one before.
+    let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true,
+        "attach": ["sh", "-c", "echo joined as $$; cat"]});
+    let (node, home) = at_home(cells, session, None);
+    // What his login finds as `portal`: it keeps the words it was
+    // run with and runs the one built here in its own place.
+    let installed =
+        format!("#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$HOME/again\"\nexec {PORTAL} \"$@\"\n");
+    stands_in(&home, "portal", &installed);
+    let heard = UnixDatagram::bind(home.0.join("run").join(JOURNAL)).expect("a socket to hear on");
+    heard
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .expect("a wait that ends");
+    let socket = node.socket.display().to_string();
+    let line = ["--wait", "--socket", &socket, "gate"];
+    let running = started("xterm-kitty", &line, node, home);
+    let joined = |rows: &[String]| rows[0].starts_with("joined as ");
+    let first = running.until("the cell over the line", joined)[0].clone();
+    running.type_in(":restart");
+    running.until("the command typed", |rows| rows[24] == ":restart");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    let anew = running.until("the cell joined anew", |rows| {
+        joined(rows) && rows[0] != first
+    });
+    // The keys are the window's, as any window opens, and the line
+    // names the cell it showed.
+    assert_eq!(anew[23], "Gate on a Room", "the line under the cell");
+    running.type_in(":q");
+    running.until("the command typed", |rows| rows[24] == ":q");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(running.ended(), Some(0), "closing the one started again");
+    // The one installed was run once, with the line's own options
+    // and the cell by its address.
+    let again = std::fs::read_to_string(running.home.0.join("again")).unwrap_or_default();
+    let typed = format!("--wait --realm harbour --socket {socket} -- GATE01\n");
+    assert_eq!(again, typed, "what the one installed was run with");
+    let entries = journalled(&heard);
+    let said: Vec<&str> = (entries.iter())
+        .filter_map(|entry| entry.lines().next())
+        .filter(|said| said.contains(" over GATE01") || said.contains("opened on "))
+        .map(|said| said.split_once(" (").map_or(said, |(before, _)| before))
+        .collect();
+    assert_eq!(
+        said,
+        [
+            "MESSAGE=opened on GATE01",
+            "MESSAGE=ended over GATE01: he started it again",
+            "MESSAGE=opened on GATE01",
+            "MESSAGE=ended over GATE01: he closed it",
+        ],
+        "what the journal was told"
     );
 }
 

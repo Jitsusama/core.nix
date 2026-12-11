@@ -16,12 +16,26 @@
 //! Only a zone is read so. A folder's path that matches no place may
 //! be a folder all the same, and the places named like it are
 //! nothing he asked for.
+//!
+//! A list is a help while he types and none once he has pressed
+//! Return: the zone went as he typed it and the node refused it,
+//! most of a minute on. So where one zone alone shares the most of
+//! his last steps, and those are two or more, the work starts in
+//! that zone and the line says which (`meant`). The node's own
+//! command draws the same line, and one from before it did is asked
+//! by the zone's own name, which every node takes.
 
 /// How a zone's name begins.
 const ZONE: &str = "//";
 
 /// The most zones listed for one that names none.
 const MOST: usize = 5;
+
+/// The fewest last steps one zone alone shares with a zone that
+/// names none for work to start in it unasked. One step is a guess,
+/// and a start in the wrong place costs more than a refusal that
+/// names the right one.
+const TAKEN_FROM: usize = 2;
 
 /// A zone's last step and the step before it, empty where it has
 /// none, and nothing for a name that is no zone's.
@@ -60,9 +74,36 @@ pub(super) fn alike<'a>(names: impl Iterator<Item = &'a str>, typed: &str) -> Ve
     found.into_iter().map(|(_, name)| name).collect()
 }
 
+/// The zone among `names` that the zone `typed`, which names none,
+/// is taken for: the one alone that shares the most of its last
+/// steps, whatever their case, where those are `TAKEN_FROM` or
+/// more. None where two share as many or `typed` is no zone, and
+/// none for one that ends at a `/`, which shares no step.
+pub(super) fn meant<'a>(names: impl Iterator<Item = &'a str>, typed: &str) -> Option<&'a str> {
+    let path = typed.strip_prefix(ZONE)?;
+    let shared = |theirs: &str| {
+        let steps = theirs.rsplit('/').zip(path.rsplit('/'));
+        let same = |(theirs, his): &(&str, &str)| theirs.eq_ignore_ascii_case(his);
+        steps.take_while(same).count()
+    };
+    let (mut most, mut alone) = (0, None);
+    for name in names {
+        let Some(theirs) = name.strip_prefix(ZONE) else {
+            continue;
+        };
+        let steps = shared(theirs);
+        if steps == most {
+            alone = None;
+        } else if steps > most {
+            (most, alone) = (steps, Some(name));
+        }
+    }
+    alone.filter(|_| most >= TAKEN_FROM)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::alike;
+    use super::{alike, meant};
 
     const ZONES: [&str; 9] = [
         "~/src/kelp",
@@ -105,6 +146,38 @@ mod tests {
             "one begun before one whole"
         );
         assert_eq!(like("//x/kelpi"), ["//system/kelpie"]);
+    }
+
+    #[test]
+    fn a_zone_misnamed_is_taken_for_the_one_zone_that_shares_two_last_steps_or_more() {
+        let zones = [
+            "~/src/core/kelp",
+            "//system/reef",
+            "//areas/core/kelp",
+            "//system/shoal/core/kelp",
+            "//areas/tide/pool",
+            "//deep/tide/pool",
+        ];
+        let taken = |typed: &str| meant(zones.into_iter(), typed);
+        // One zone alone ends in his last two steps, whatever case
+        // he typed them in.
+        assert_eq!(taken("//shore/system/reef"), Some(zones[1]));
+        assert_eq!(taken("//Shore/System/Reef"), Some(zones[1]));
+        // One that shares three of his steps before one with two,
+        // and no checkout is counted among them.
+        assert_eq!(taken("//x/shoal/core/kelp"), Some(zones[3]));
+        assert_eq!(taken("//src/core/kelp"), None);
+        // Two that share as many are his to choose between.
+        assert_eq!(taken("//x/core/kelp"), None);
+        assert_eq!(taken("//shore/tide/pool"), None);
+        // His last step alone is a guess, and a `/` ends none.
+        assert_eq!(taken("//areas/reef"), None);
+        assert_eq!(taken("//reef"), None);
+        assert_eq!(taken("//x/shoal/core/kelp/"), None);
+        // What is no zone is never taken for one.
+        assert_eq!(taken("~/src/shoal/core/kelp"), None);
+        assert_eq!(taken("/x/shoal/core/kelp"), None);
+        assert_eq!(taken(""), None);
     }
 
     #[test]
