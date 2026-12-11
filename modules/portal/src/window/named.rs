@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 use terminal_kit::layout::{cut, one_line, width};
 
-use super::Window;
+use super::{UNDER, Window};
 use crate::frame::{Frame, Looks};
 
 /// How long the name stands over a cell the window has just come to
@@ -65,8 +65,9 @@ impl<Out: Write> Window<Out> {
         if self.named.is_none() || floats {
             return;
         }
-        // The window's last row is the line's, never the cell's.
-        let screen = self.rows.saturating_sub(1);
+        // The window's last rows are the line's and the one under
+        // it, never the cell's.
+        let screen = self.rows.saturating_sub(UNDER);
         let band = screen.min(4);
         let top = (screen - band) / 2;
         let style = self.over("on_accent", "accent");

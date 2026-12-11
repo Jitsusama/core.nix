@@ -535,7 +535,7 @@ def copied() -> list[str]:
 
 
 def line(listening: str) -> str:
-    """Give the last row of kitty's screen that holds anything, which is the portal's line."""
+    """Give the last row of kitty's screen that holds anything: the line, or what's typed."""
     rows = [row.strip() for row in screen(listening).splitlines() if row.strip()]
     return rows[-1] if rows else ""
 

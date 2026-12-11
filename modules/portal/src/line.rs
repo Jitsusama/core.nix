@@ -26,6 +26,14 @@
 //! how many others need him and how many are stuck. It says nothing
 //! the desktop says (docs/design.md, One Home for Each Fact).
 //!
+//! Under it lies one row more, as his editor's command line lies
+//! under its status line (Joel, 2026-12-11: "I also want the Ex line
+//! to be below the status line like normal neovim"). It's empty
+//! until a command, a place asked for or a search is typed, and then
+//! holds that after its prompt ([`typed`]); the line over it names the
+//! mode and goes on saying what it says in Normal, as his editor's
+//! does.
+//!
 //! Short of room it gives way in one order, each thing going without a
 //! trace: the chord to Normal and how far back the cell is scrolled,
 //! then at rest the chord to the next, then the counts' words (their
@@ -211,33 +219,9 @@ fn left(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
             };
             spans.push((named.to_owned(), Style::inked(theme.ink("accent"))));
         }
-        Mode::Command(typed) => {
-            spans.push(("CMD ".to_owned(), Style::inked(theme.ink("accent"))));
-            spans.push((":".to_owned(), Style::inked(theme.ink("accent"))));
-            spans.push((
-                one_line(typed).into_owned(),
-                Style::inked(theme.ink("text")),
-            ));
-            return spans;
-        }
-        Mode::Place(typed) => {
-            spans.push(("CMD ".to_owned(), Style::inked(theme.ink("accent"))));
-            spans.push((ASKS.to_owned(), Style::inked(theme.ink("accent"))));
-            spans.push((
-                one_line(typed).into_owned(),
-                Style::inked(theme.ink("text")),
-            ));
-            return spans;
-        }
-        Mode::Search { typed, back } => {
-            let way = if back { "?" } else { "/" };
-            spans.push(("CMD ".to_owned(), Style::inked(theme.ink("accent"))));
-            spans.push((way.to_owned(), Style::inked(theme.ink("accent"))));
-            spans.push((
-                one_line(typed).into_owned(),
-                Style::inked(theme.ink("text")),
-            ));
-            return spans;
+        // What's typed is on the row under the line ([`typed`]).
+        Mode::Command(_) | Mode::Place(_) | Mode::Search { .. } => {
+            spans.push(("CMD".to_owned(), Style::inked(theme.ink("accent"))));
         }
     }
     if given.steps < 1 && says.back > 0 {
@@ -351,9 +335,6 @@ fn told(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
             note
         };
         return vec![(one_line(&parts.join(&separator)).into_owned(), muted)];
-    }
-    if let Mode::Command(_) | Mode::Place(_) | Mode::Search { .. } = says.mode {
-        return Vec::new();
     }
     let Some((needs, stuck)) = says.wanting else {
         let mut spans: Vec<Span> = marked(theme, &["caution"], "warning").into_iter().collect();
@@ -493,8 +474,8 @@ fn held_to(right: Vec<Span>, room: usize) -> Vec<Span> {
     }
 }
 
-/// What stands for the start of a command followed past the row's
-/// first square, as a name cut at its end closes.
+/// What stands for the start of what's typed where it's followed past
+/// the row's first square, as a name cut at its end closes.
 const OFF: &str = "\u{2026}";
 
 /// What's typed, kept to its end where it's longer than `room`: the
@@ -503,9 +484,9 @@ const OFF: &str = "\u{2026}";
 /// scroll as I was typing so there was no way to see it all"). [`OFF`]
 /// takes the place of its start, and no character as wide as two squares is ever halved: the
 /// line is a square short there instead.
-fn followed(left: &mut [Span], room: usize) {
-    let over = spans_width(left).saturating_sub(room);
-    let Some((typed, _)) = left.last_mut() else {
+fn followed(spans: &mut [Span], room: usize) {
+    let over = spans_width(spans).saturating_sub(room);
+    let Some((typed, _)) = spans.last_mut() else {
         return;
     };
     if over == 0 {
@@ -523,35 +504,20 @@ fn followed(left: &mut [Span], room: usize) {
     *typed = format!("{OFF}{end}");
 }
 
-/// Draws the line on a row of the frame, and says the square the caret
-/// stands on while a command is typed.
-pub fn draw(frame: &mut Frame, row: u16, says: &Says, theme: &Theme) -> Option<u16> {
+/// Draws the line on a row of the frame.
+pub fn draw(frame: &mut Frame, row: u16, says: &Says, theme: &Theme) {
     // No ground of the line's own in any mode: the terminal's shows
     // through the whole row, and a picture behind it, as they do
     // behind the cell's own line over it. Its words start on the
     // row's first square and end on its last, where the cell's do.
     frame.fill(0, row, frame.columns, Style::default());
     let room = frame.columns;
-    let (mut left, right) = fitted(says, theme, usize::from(room));
-    // What's typed leaves the row's last square to the caret after it.
-    // The sides are fitted to the whole row all the same, the right
-    // one ending on its last square as at any other time: only a
-    // command as long as the row itself is a square short, and that
-    // one is followed to its end, where nothing else is.
-    let typed = matches!(
-        says.mode,
-        Mode::Command(_) | Mode::Place(_) | Mode::Search { .. }
-    );
-    let held = room.saturating_sub(u16::from(typed));
-    if typed {
-        followed(&mut left, usize::from(held));
-    }
+    let (left, right) = fitted(says, theme, usize::from(room));
     let mut column = 0;
     for (words, style) in &left {
-        let rest = held.saturating_sub(column);
+        let rest = room.saturating_sub(column);
         column += frame.write(column, row, words, *style, rest);
     }
-    let caret = typed.then_some(column);
     let wide = u16::try_from(spans_width(&right)).unwrap_or(u16::MAX);
     // The right side keeps to the right edge, and never starts before
     // the left's end, whatever was fitted.
@@ -560,7 +526,39 @@ pub fn draw(frame: &mut Frame, row: u16, says: &Says, theme: &Theme) -> Option<u
         let rest = room.saturating_sub(at);
         at += frame.write(at, row, words, *style, rest);
     }
-    caret
+}
+
+/// Draws the row under the line, and says the square the caret stands
+/// on while something is typed there: a command after its colon, a
+/// place asked for after the prompt that asks it, or a search after
+/// the way it goes, as his editor's command line has them under its
+/// status line. At any other time the row is empty. It has no ground
+/// of its own either.
+pub fn typed(frame: &mut Frame, row: u16, mode: Mode, theme: &Theme) -> Option<u16> {
+    frame.fill(0, row, frame.columns, Style::default());
+    let (prompt, typed) = match mode {
+        Mode::Command(typed) => (":", typed),
+        Mode::Place(typed) => (ASKS, typed),
+        Mode::Search { typed, back } => (if back { "?" } else { "/" }, typed),
+        _ => return None,
+    };
+    let mut spans = [
+        (prompt.to_owned(), Style::inked(theme.ink("accent"))),
+        (
+            one_line(typed).into_owned(),
+            Style::inked(theme.ink("text")),
+        ),
+    ];
+    // What's typed leaves the row's last square to the caret after
+    // it, and one longer than that is followed to its end.
+    let held = frame.columns.saturating_sub(1);
+    followed(&mut spans, usize::from(held));
+    let mut column = 0;
+    for (words, style) in &spans {
+        let rest = held.saturating_sub(column);
+        column += frame.write(column, row, words, *style, rest);
+    }
+    Some(column)
 }
 
 #[cfg(test)]
@@ -869,7 +867,8 @@ mod tests {
             (swept(Mode::Normal, None, both), "NOR "),
             (swept(Mode::Normal, Some(&stray), both), "NOR "),
             (swept(Mode::Normal, None, None), "NOR "),
-            (swept(Mode::Command("q"), Some(&menu), both), "CMD :q "),
+            (swept(Mode::Command("q"), Some(&menu), both), "CMD "),
+            (swept(Mode::Command("q"), None, both), "CMD "),
             // Where he is, beside each thing that can follow it.
             (lit(swept(Mode::Normal, None, both)), "NOR "),
             (lit(swept(Mode::Normal, Some(&stray), both)), "NOR "),
@@ -968,19 +967,20 @@ mod tests {
             note: Some(&menu),
             ..shown(Standing::Quiet)
         };
-        let narrowing = [58, 38, 28, 18, 10].map(|columns| at(columns, &says));
+        let narrowing = [56, 36, 26, 16, 10].map(|columns| at(columns, &says));
         assert_eq!(
             narrowing.each_ref().map(|line| parted(line)),
             [
                 (
-                    "CMD :",
+                    "CMD",
                     "q closes \u{b7} noh unlights \u{b7} ls lists \u{b7} b opens"
                 ),
-                ("CMD :", "q closes \u{b7} noh unlights"),
-                ("CMD :", "q closes"),
-                ("CMD :", "q closes"),
-                // With no room for one the line is the command's alone.
-                ("CMD :", ""),
+                ("CMD", "q closes \u{b7} noh unlights"),
+                ("CMD", "q closes"),
+                ("CMD", "q closes"),
+                // With no room for one the line says what it would
+                // with no menu.
+                ("CMD", "W 7"),
             ]
         );
     }
@@ -996,38 +996,42 @@ mod tests {
             note: Some(&named),
             ..shown(Standing::Quiet)
         };
-        let narrowing = [78, 62, 38, 22].map(|columns| at(columns, &says));
+        let narrowing = [68, 52, 28, 12].map(|columns| at(columns, &says));
         assert_eq!(
             narrowing.each_ref().map(|line| parted(line)),
             [
                 (
-                    "CMD :b YSD6OO",
+                    "CMD",
                     "World in a Sandbox as a Guest Kernel Filesystem \u{b7} 50 of 50"
                 ),
                 // Which of how many goes first, and then the name's
                 // end: the address alone says less than half a name.
-                (
-                    "CMD :b YSD6OO",
-                    "World in a Sandbox as a Guest Kernel Filesystem"
-                ),
-                ("CMD :b YSD6OO", "World in a Sandbox as\u{2026}"),
-                // With no room for a word or two of it the line is
-                // the command's alone.
-                ("CMD :b YSD6OO", ""),
+                ("CMD", "World in a Sandbox as a Guest Kernel Filesystem"),
+                ("CMD", "World in a Sandbox as\u{2026}"),
+                // With no room for a word or two of it the line says
+                // what it would with no name.
+                ("CMD", "W 7"),
             ]
         );
     }
 
     #[test]
-    fn a_command_being_typed_takes_the_line_and_holds_the_caret() {
+    fn a_command_being_typed_is_on_the_row_under_the_line_which_holds_the_caret() {
         let says = Says {
             mode: Mode::Command("qu"),
             ..shown(Standing::Quiet)
         };
-        let mut frame = Frame::new(40, 1);
-        let caret = draw(&mut frame, 0, &says, &theme());
-        assert_eq!(frame.row_text(0), "CMD :qu");
-        assert_eq!(caret, Some(7), "the caret isn't after what's typed");
+        let mut frame = Frame::new(40, 2);
+        draw(&mut frame, 0, &says, &theme());
+        let caret = typed(&mut frame, 1, says.mode, &theme());
+        // The line over it names the mode and says what it says in
+        // Normal, as his editor's status line does over a command.
+        assert_eq!(
+            parted(&frame.row_text(0)),
+            ("CMD", "W 7 need you \u{b7} ! 2 stuck")
+        );
+        assert_eq!(frame.row_text(1), ":qu");
+        assert_eq!(caret, Some(3), "the caret isn't after what's typed");
         // A match still under the cursor is left unsaid while he types
         // a command, as his editor's line says none over its own.
         let lit = Says {
@@ -1035,31 +1039,52 @@ mod tests {
             picked: Some(Picked::Lines(3)),
             ..says
         };
-        assert_eq!(at(40, &lit), "CMD :qu");
+        assert_eq!(at(40, &lit), at(40, &says));
     }
 
     #[test]
-    fn a_place_asked_for_takes_the_line_by_a_prompt_of_its_own() {
+    fn the_row_under_the_line_is_empty_until_something_is_typed_there() {
+        for mode in [
+            Mode::Cell,
+            Mode::Finder,
+            Mode::List,
+            Mode::Normal,
+            Mode::Selecting(Selects::Lines),
+        ] {
+            let mut frame = Frame::new(40, 2);
+            // What a command left there is gone once it's run.
+            typed(&mut frame, 1, Mode::Command("qu"), &theme());
+            let caret = typed(&mut frame, 1, mode, &theme());
+            assert_eq!((frame.row_text(1).as_str(), caret), ("", None), "{mode:?}");
+        }
+    }
+
+    #[test]
+    fn a_place_asked_for_is_typed_under_the_line_by_a_prompt_of_its_own() {
         let drawn = |columns: u16, says: &Says| {
-            let mut frame = Frame::new(columns, 1);
-            let caret = draw(&mut frame, 0, says, &theme());
-            (frame.row_text(0), caret)
+            let mut frame = Frame::new(columns, 2);
+            draw(&mut frame, 0, says, &theme());
+            let caret = typed(&mut frame, 1, says.mode, &theme());
+            (frame.row_text(0), frame.row_text(1), caret)
         };
         // The prompt stands where a command's colon does, the caret
-        // after what's typed, and no count is said beside it.
+        // after what's typed.
         let asks = Says {
             mode: Mode::Place("~/src/reef"),
             ..shown(Standing::Quiet)
         };
-        let whole = ("CMD in: ~/src/reef".to_owned(), Some(18));
-        assert_eq!(drawn(60, &asks), whole);
+        let (_, under, caret) = drawn(60, &asks);
+        assert_eq!((under.as_str(), caret), ("in: ~/src/reef", Some(14)));
         // A place longer than the row is followed to its end.
         let long = Says {
             mode: Mode::Place("~/src/github.com/reef/shoal"),
             ..asks
         };
-        let end = ("CMD in: \u{2026}reef/shoal".to_owned(), Some(19));
-        assert_eq!(drawn(20, &long), end);
+        let (_, under, caret) = drawn(20, &long);
+        assert_eq!(
+            (under.as_str(), caret),
+            ("in: \u{2026}com/reef/shoal", Some(19))
+        );
         // What it asks is said whole where there's room, and gives
         // up its last part first where there isn't, as a menu does.
         let note = ["a folder or a place", "for: mend it", "Esc leaves it"].map(str::to_owned);
@@ -1067,80 +1092,87 @@ mod tests {
             note: Some(&note),
             ..asks
         };
-        let (line, _) = drawn(80, &noted);
+        let (line, ..) = drawn(80, &noted);
         let (left, right) = parted(&line);
-        assert_eq!(left, "CMD in: ~/src/reef");
+        assert_eq!(left, "CMD");
         for part in &note {
             assert!(right.contains(part.as_str()), "{part} unsaid in: {right}");
         }
-        let (line, _) = drawn(60, &noted);
+        let (line, under, _) = drawn(40, &noted);
         let (left, right) = parted(&line);
-        assert_eq!(left, "CMD in: ~/src/reef");
+        assert_eq!((left, under.as_str()), ("CMD", "in: ~/src/reef"));
         assert!(right.starts_with("a folder or a place"), "said: {right}");
         assert!(right.ends_with("for: mend it"), "cut mid-part: {right}");
     }
 
     #[test]
     fn a_command_longer_than_the_row_is_followed_to_its_end_under_the_caret() {
-        let typed = "Sprout in //areas/scm/delta fix the thing";
+        let long = "Sprout in //areas/scm/delta fix the thing";
         let drawn = |columns: u16, mode: Mode| {
-            let says = Says {
-                mode,
-                ..shown(Standing::Quiet)
-            };
             let mut frame = Frame::new(columns, 1);
-            let caret = draw(&mut frame, 0, &says, &theme());
+            let caret = typed(&mut frame, 0, mode, &theme());
             (frame.row_text(0), caret)
         };
         // The row's last square is the caret's, and the mark says the
         // command's start is off the row.
         assert_eq!(
-            drawn(20, Mode::Command(typed)),
-            ("CMD :\u{2026}fix the thing".to_owned(), Some(19)),
+            drawn(16, Mode::Command(long)),
+            (":\u{2026}fix the thing".to_owned(), Some(15)),
             "a long command"
         );
-        let back = Mode::Search { typed, back: true };
+        let back = Mode::Search {
+            typed: long,
+            back: true,
+        };
         assert_eq!(
-            drawn(20, back),
-            ("CMD ?\u{2026}fix the thing".to_owned(), Some(19)),
+            drawn(16, back),
+            ("?\u{2026}fix the thing".to_owned(), Some(15)),
             "a long search"
         );
         // One that just fits is whole, and a letter more is followed.
         assert_eq!(
-            drawn(20, Mode::Command("Sprout a thing")),
-            ("CMD :Sprout a thing".to_owned(), Some(19)),
+            drawn(16, Mode::Command("Sprout a thing")),
+            (":Sprout a thing".to_owned(), Some(15)),
             "a command as long as its room"
         );
         assert_eq!(
-            drawn(20, Mode::Command("Sprout a things")),
-            ("CMD :\u{2026}rout a things".to_owned(), Some(19)),
+            drawn(16, Mode::Command("Sprout a things")),
+            (":\u{2026}rout a things".to_owned(), Some(15)),
             "a command a letter longer"
         );
-        // A character two squares wide is never halved: the line is
+        // A character two squares wide is never halved: the row is
         // a square short instead.
         assert_eq!(
-            drawn(9, Mode::Command("a\u{4e16}\u{754c}b")),
-            ("CMD :\u{2026}b".to_owned(), Some(7)),
+            drawn(5, Mode::Command("a\u{4e16}\u{754c}b")),
+            (":\u{2026}b".to_owned(), Some(3)),
             "a wide character at the cut"
         );
-        // A row with no room for a letter of it still says the mode.
-        let (row, caret) = drawn(5, Mode::Command(typed));
-        assert_eq!((row.trim_end(), caret), ("CMD", Some(4)), "a row of five");
+        // A row with no room for a letter of it still holds the
+        // prompt and the caret.
+        let (row, caret) = drawn(2, Mode::Command(long));
+        assert_eq!((row.trim_end(), caret), (":", Some(1)), "a row of two");
     }
 
     #[test]
-    fn a_search_being_typed_takes_the_line_by_the_way_it_goes() {
-        for (back, line) in [(false, "CMD /two"), (true, "CMD ?two")] {
+    fn a_search_being_typed_is_under_the_line_by_the_way_it_goes() {
+        for (back, under) in [(false, "/two"), (true, "?two")] {
             let says = Says {
                 mode: Mode::Search { typed: "two", back },
                 found: Some(Place { nth: 2, of: 17 }),
                 back: 40,
                 ..shown(Standing::Quiet)
             };
-            let mut frame = Frame::new(40, 1);
-            let caret = draw(&mut frame, 0, &says, &theme());
-            assert_eq!(frame.row_text(0), line);
-            assert_eq!(caret, Some(8), "the caret isn't after what's typed");
+            let mut frame = Frame::new(60, 2);
+            draw(&mut frame, 0, &says, &theme());
+            let caret = typed(&mut frame, 1, says.mode, &theme());
+            // How far back the cell is scrolled still follows the
+            // mode, as in Normal, and no match is said.
+            assert_eq!(
+                parted(&frame.row_text(0)),
+                ("CMD 40 lines back", "W 7 need you \u{b7} ! 2 stuck")
+            );
+            assert_eq!(frame.row_text(1), under);
+            assert_eq!(caret, Some(4), "the caret isn't after what's typed");
         }
     }
 
