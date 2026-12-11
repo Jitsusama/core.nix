@@ -5,7 +5,7 @@
 use terminal_kit::{Exit, Failure, Help};
 
 /// Every flag the sorter takes, each with a value, as its units give it.
-const FLAGS: [(&str, &str); 33] = [
+const FLAGS: [(&str, &str); 34] = [
     (
         "--under SLICE[=CGROUP]",
         "a slice of terminals it watches, and where their busy work goes; app.slice",
@@ -79,7 +79,11 @@ const FLAGS: [(&str, &str); 33] = [
     ),
     (
         "--revive CGROUP",
-        "a cgroup that gives memory back, after its parent's idle cache, when reclaim gives up",
+        "a cgroup that gives memory back, after its siblings' idle cache, when reclaim gives up",
+    ),
+    (
+        "--revive-never GROUP",
+        "a sibling of the --revive cgroup never asked for its idle cache",
     ),
     (
         "--door CGROUP",

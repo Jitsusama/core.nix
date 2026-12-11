@@ -73,7 +73,8 @@
 //! slice is given back, as `src/leftovers.rs` says why and how.
 //!
 //! With `--revive`, a cgroup gives memory back when the kernel's reclaim
-//! thread gives up, after the idle cache of the group that holds it, as
+//! thread gives up, after the idle cache each group beside it holds
+//! above its floors, but those `--revive-never` names, as
 //! `src/revive.rs` says why and how.
 //!
 //! With `--orchestrators`, a window holding a session others report to,
@@ -176,6 +177,8 @@ struct Settings {
     low_weight: u64,
     weigh: Vec<String>,
     revive: Option<String>,
+    /// The groups beside that cgroup never asked for their idle cache.
+    revive_never: Vec<String>,
     orchestrators: Option<PathBuf>,
     door: Option<String>,
     /// The slice whose memory ceiling follows the room, and the ceiling it
@@ -3066,6 +3069,7 @@ fn settings(mut args: impl Iterator<Item = String>) -> Result<Settings, Failure>
             "--background" => settings.background = Some(PathBuf::from(value()?)),
             "--weigh" => settings.weigh.push(value()?),
             "--revive" => settings.revive = Some(value()?),
+            "--revive-never" => settings.revive_never.push(value()?),
             "--door" => settings.door = Some(value()?),
             "--ceiling" => settings.ceiling = Some(ceiling_from(&value()?)?),
             "--spare" => settings.spare.push(slice_from("--spare", &value()?)?),
@@ -3128,6 +3132,7 @@ fn unset() -> Settings {
         low_weight: 10,
         weigh: Vec::new(),
         revive: None,
+        revive_never: Vec::new(),
         orchestrators: None,
         door: None,
         ceiling: None,
@@ -3804,7 +3809,7 @@ fn run(settings: &Settings) -> Result<(), String> {
     );
     let sends = sends_from(&root, settings)?;
     if let Some(cgroup) = &settings.revive {
-        revive::watch(&root.join(cgroup));
+        revive::watch(&root.join(cgroup), &settings.revive_never);
     }
     if let Some((held_down, _)) = &settings.ceiling {
         leftovers::watch(&root.join(held_down));
@@ -5164,6 +5169,7 @@ mod tests {
             low_weight: 10,
             weigh: Vec::new(),
             revive: None,
+            revive_never: Vec::new(),
             orchestrators: None,
             door: None,
             ceiling: None,
