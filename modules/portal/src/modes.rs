@@ -48,11 +48,13 @@ mod placing;
 mod registered;
 mod rows;
 mod selecting;
+mod suggests;
 mod wheel;
 mod yanking;
 
 pub use jumping::Jump;
 pub use selecting::{Object, Of, Span};
+pub use suggests::{Row, Suggested};
 pub use yanking::Taken;
 
 /// How soon after the Return that gave a cell the keys another is the

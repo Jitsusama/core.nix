@@ -57,6 +57,7 @@ use crate::journal::{self, Journal, Weight};
 use crate::keys;
 use crate::last::Last;
 use crate::line::{self, Says};
+use crate::menu;
 use crate::modes::{Does, Mode, Modes, Span, Step};
 use crate::mouse;
 use crate::node::Heard;
@@ -77,7 +78,7 @@ mod waiting;
 
 use finding::{Awaited, Finding};
 use recording::Recorded;
-use terminal_kit::layout::one_line;
+use terminal_kit::layout::{one_line, width};
 use terminal_kit::{Exit, Failure};
 use waiting::Waiting;
 
@@ -935,6 +936,10 @@ impl<Out: Write> Window<Out> {
         // would.
         let waits = self.unread.then(|| self.joining());
         let another = self.another();
+        // What could finish a command is listed over the line it's
+        // typed on, so the line's right says it no more; a place's
+        // note says what work the place is for, which no list does.
+        let listed = self.modes.suggested().is_some() && !self.modes.places();
         let says = Says {
             mode,
             standing: self.cell.standing,
@@ -947,7 +952,7 @@ impl<Out: Write> Window<Out> {
             note: verbs
                 .as_ref()
                 .map(<[String; 1]>::as_slice)
-                .or(self.modes.note.as_deref())
+                .or(self.modes.note.as_deref().filter(|_| !listed))
                 .or(waits.as_deref())
                 .or(self.record_says()),
             whole: verbs.is_some(),
@@ -966,6 +971,7 @@ impl<Out: Write> Window<Out> {
                 if self.sought().is_some() {
                     self.float(&mut frame);
                 }
+                self.suggests(&mut frame, row, typing.unwrap_or(0));
                 typing.map(|column| Caret {
                     column,
                     row: row + 1,
@@ -976,6 +982,19 @@ impl<Out: Write> Window<Out> {
             Mode::Find(_) | Mode::Listed(_) => self.float(&mut frame),
         };
         frame
+    }
+
+    /// Lists what could finish the command line over the line's
+    /// row, `under`, where the row typed on has its caret on the
+    /// square `caret`: each row's word over the word it would
+    /// finish, which what's typed of it ends at the caret.
+    fn suggests(&self, frame: &mut Frame, under: u16, caret: u16) {
+        let (Some(menu), Mode::Command(typed)) = (self.modes.suggested(), &self.modes.mode) else {
+            return;
+        };
+        let finishing = typed.get(menu.from..).unwrap_or_default();
+        let wide = u16::try_from(width(finishing)).unwrap_or(u16::MAX);
+        menu::draw(frame, under, caret.saturating_sub(wide), &menu, &self.theme);
     }
 
     /// Draws the window as it should read now over what it last drew.
@@ -5244,6 +5263,13 @@ mod tests {
         let found = Answered::Places("co".to_owned(), false, Ok(places));
         opened.window.hear(Told::Reach(found)).expect("it hears");
         notes(&opened, &["1 of 2", "for: mend the gate's hinge"]);
+        // They're listed over the line, their words over the place
+        // typed, and the line still says what the place is for,
+        // which nothing else on the window does.
+        let rows = opened.rows();
+        assert_eq!(rows[10..12], ["    ~/src/core", "    ~/src/core.nix"]);
+        let said = "1 of 2 \u{b7} for: mend the gate's hinge";
+        assert_eq!(at_right(&rows[13]), said, "the list took the note");
         opened.press(KeyCode::Tab, KeyModifiers::NONE);
         assert_eq!(opened.rows()[14], "in: ~/src/core.nix");
         assert_eq!(sprouts_asked(&opened), [""; 0], "it asked the node again");
@@ -5528,7 +5554,7 @@ mod tests {
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.type_in(":e mir");
         opened.press(KeyCode::Tab, KeyModifiers::NONE);
-        written_and_said(&opened, "e MIRROR", "1 of 1");
+        written_and_said(&opened, "e MIRROR", "The Mirror Builds \u{b7} 1 of 1");
     }
 
     #[test]
@@ -5877,15 +5903,90 @@ mod tests {
         left_the_list_for(&mut opened, "NEARBY");
     }
 
-    /// Holds the command line to what's written on it and the line
-    /// over it to what its right says.
+    /// Holds the command line to what's written on it and, where
+    /// `said` is a name and a place among those offered, as `Lanes ·
+    /// 1 of 2`, the menu over it to that row chosen of that many;
+    /// any other `said` is what the line's right says, with no menu.
     fn written_and_said(opened: &Opened, written: &str, said: &str) {
         let rows = opened.rows();
         let (line, under) = (&rows[13], &rows[14]);
-        assert!(
-            *under == format!(":{written}") && line.trim_end().ends_with(said),
-            "{under:?} isn't :{written} under {line:?} with {said:?} at its right"
+        assert_eq!(*under, format!(":{written}"), "what's written");
+        let (name, place) = said.rsplit_once(" \u{b7} ").unwrap_or(("", said));
+        let counted = place.split_once(" of ").and_then(|(nth, many)| {
+            Some((nth.parse::<usize>().ok()?, many.parse::<usize>().ok()?))
+        });
+        let menu = opened.window.modes.suggested();
+        let Some((nth, many)) = counted else {
+            assert!(
+                menu.is_none() && line.trim_end().ends_with(said),
+                "{line:?} hasn't {said:?} at its right, or lies under {menu:?}"
+            );
+            return;
+        };
+        let menu = menu.expect("a menu over the line");
+        let chosen = menu.chosen.map(|at| (at + 1, menu.rows[at].about.as_str()));
+        assert_eq!(
+            (chosen, menu.rows.len()),
+            (Some((nth, name)), many),
+            "the row chosen over :{written}"
         );
+    }
+
+    #[test]
+    fn what_could_finish_a_command_is_listed_over_the_line_which_says_what_normal_says() {
+        let mut opened = among_lanes();
+        let cell = opened.rows()[9..13].to_vec();
+        // Nothing typed lists nothing, as his editor's line doesn't:
+        // the line's right names the commands there, as it did.
+        opened.type_in(":");
+        let rows = opened.rows();
+        assert_eq!(rows[9..13], cell[..], "an empty line listed something");
+        let said = at_right(&rows[13]);
+        assert!(said.starts_with("q closes \u{b7} "), "{said:?}");
+        // A name being typed lists what it could be over the line,
+        // a step of shade round the words, and the line under them
+        // says what it says in Normal.
+        opened.type_in("bu");
+        let rows = opened.rows();
+        let listed = ["", "  buffer   opens", "  buffers  lists", ""];
+        assert_eq!(rows[9..13], listed);
+        assert_eq!(sides(&rows[13]), ("CMD", "W 1 needs you"));
+        assert_eq!(rows[14], ":bu");
+        // A key of the menu's writes a row on the line and lights it.
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        let frame = opened.window.frame();
+        let style = |row: u16| frame.get(1, row).style;
+        assert_eq!(frame.row_text(14), ":buffer");
+        assert_eq!(frame.row_text(10), listed[1], "the rows moved");
+        assert_ne!(style(10), style(11), "the row written isn't lit");
+        assert_eq!(style(11), style(12), "a row not written is lit");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        assert_eq!(opened.rows()[9..13], cell[..], "the menu outlived the line");
+        // The cells a command takes stand over where one is written.
+        opened.type_in(":e LA");
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        let rows = opened.rows();
+        let cells = ["   LANES2  Lanes", "   NEARBY  lanes Are Woven"];
+        assert_eq!(rows[10..12], cells);
+        assert_eq!(rows[14], ":e LANES2");
+        assert_eq!(sides(&rows[13]), ("CMD", "W 1 needs you"));
+    }
+
+    #[test]
+    fn the_finder_s_float_is_laid_over_the_rows_the_cell_has_and_no_fewer() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 15));
+        opened.until("ready");
+        let shade = Color::AnsiValue(1);
+        opened.window.theme = Theme::of(&[("sunken", shade)], &[]);
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        runs(&mut opened, "ls");
+        // Thirteen rows are the cell's: four fifths of them, ten,
+        // are the float's, in their middle.
+        let frame = opened.window.frame();
+        let shaded: Vec<u16> = (0..frame.rows)
+            .filter(|row| frame.get(30, *row).style.ground == shade)
+            .collect();
+        assert_eq!(shaded, (1..=10).collect::<Vec<u16>>());
     }
 
     #[test]

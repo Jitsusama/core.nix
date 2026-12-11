@@ -782,8 +782,8 @@ pub(crate) struct Inks {
     /// The chosen row's ground, under its name and under its address,
     /// which is a hint and so drawn in text there, since muted words
     /// can't be read on the selection.
-    chosen: Style,
-    chosen_name: Style,
+    pub(crate) chosen: Style,
+    pub(crate) chosen_name: Style,
     /// A row just copied, for the moment his editor lights what it
     /// yanked: the chosen row's colours turned about, so the chosen
     /// row flashes too.
