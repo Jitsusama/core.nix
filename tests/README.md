@@ -372,8 +372,11 @@ reader.
   asked of the node as it was said, its asker told that it is asked
   to begin with none only where no checkout here fetches from it
 - `sprouted_typed.rs`: `mycelium sprout --typed` asked of a node's
-  own socket: a sprout the node refuses is its answer, with the
-  word or without it, and is asked no second time
+  own socket. What its asker says was typed sent with the sprout;
+  what is no JSON, or none a harness says, left out and said so, the
+  lane asked all the same; a node from before the word asked once
+  more without it, and said so; and any other refusal, or that one
+  of an ask that said nothing typed, asked no second time
 - `ssh.rs`: what another machine's link key may run, as SSH runs it,
   a host its key asks for that isn't one, or a realm, or a word after
   `ssh`, its pinned line gets wrong, failing rather than asked wrongly
