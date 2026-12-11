@@ -23,6 +23,8 @@ no disk, say a disk asked for and no longer told, keep to its budget, and pass
 the web-design skill's page checks at a phone's width and a desk's in both
 looks. Anything the page logs fails it. The server, the browser and the tab
 are modules/local-sites/tests/live_page.py's.
+Long because every case reads the one page against the one stand-in daemon and
+the day it holds, which a split would copy into each half.
 """
 
 import copy
