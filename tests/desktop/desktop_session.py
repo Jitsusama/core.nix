@@ -1549,6 +1549,68 @@ ARRANGED = "~/.local/state/agents/arrangement.json"
 KEPT_PLACES = "~/.local/state/agents/kept-places.json"
 
 
+# Where a window sits: its workspace's number, its column and its tile in that column.
+Sits = tuple[int, int, int]
+
+
+def sitting(desktop: Desktop, prefix: str) -> dict[str, Sits]:
+    """Give each stand-in session's workspace, column and tile, by its session."""
+    spaces = json.loads(desktop.as_account("niri msg --json workspaces"))
+    idx = {one["id"]: one["idx"] for one in spaces}
+    return {
+        # "pi --session <id>", then what it was told, if anything.
+        window["title"].split()[2]: (
+            idx[window["workspace_id"]],
+            *window["layout"]["pos_in_scrolling_layout"],
+        )
+        for window in desktop.windows()
+        if (window["title"] or "").startswith(f"pi --session {prefix}")
+        and window["layout"]["pos_in_scrolling_layout"]
+    }
+
+
+def handing(desktop: Desktop, sessions: list[Json]) -> None:
+    """Hand the shell these, as `quest restore` and `quest spawn` do, without the focus."""
+    handed = shlex.quote(json.dumps({"sessions": [{**one, "focus": False} for one in sessions]}))
+    answer = desktop.as_account(f"qs ipc call sessions reopen {handed}").strip()
+    assert answer == "taken", answer
+
+
+def presents(desktop: Desktop, session: str, address: str, said: Json) -> None:
+    """Say a reopened stand-in's record, as pi says its own once it starts.
+
+    The stand-in wrote its process and kitty window by its session
+    (tests/stand-ins/pi-stand-in.sh).
+    """
+    # Its kitty's socket and window when kitty says them, else none: a session is known to
+    # run here by its process alone.
+    pid, scope, window = [
+        *desktop.as_account(f"cat $XDG_RUNTIME_DIR/pi-owner-{session}").split(),
+        "",
+        "",
+    ][:3]
+    ticks = desktop.as_account(f"awk '{{sub(/.*\\) /, \"\"); print $20}}' /proc/{pid}/stat")
+    record = {
+        "session": session,
+        "addresses": [address],
+        "title": f"pi --session {session}",
+        "at": datetime.now(UTC).isoformat(),
+        "owner": {
+            "pid": int(pid),
+            "bootId": desktop.as_account("cat /proc/sys/kernel/random/boot_id").strip(),
+            "startTicks": int(ticks),
+            "startedAt": int(desktop.as_account("date +%s%3N")),
+        },
+        "terminal": {"driverId": "kitty", "kind": "kitty-window", "value": window, "scope": scope},
+        **said,
+    }
+    name = address.lower()
+    desktop.as_account(
+        f"printf %s {shlex.quote(json.dumps(record))} > {PI_PRESENCE}/.{name}"
+        f" && mv {PI_PRESENCE}/.{name} {PI_PRESENCE}/{name}.json"
+    )
+
+
 def lighthouse_listed(desktop: Desktop) -> None:
     """List Lighthouse as an orchestrator, as the harness would, its inbox empty."""
     listed = {

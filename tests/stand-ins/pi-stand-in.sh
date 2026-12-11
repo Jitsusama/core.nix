@@ -160,11 +160,18 @@ fi
 # told, so the test can find where it opened, and its process and kitty
 # window written down by its session, so a test can say its record as pi
 # would (desktop-reopens-under-orchestrators); a sprouted one, told its
-# first words and no session, by the name sprouted.
-if [ -e "$XDG_RUNTIME_DIR/pi-stays" ]; then
+# first words and no session, by the name sprouted. It stays while a test
+# leaves ~/pi-stays too, which a boot's end leaves where it takes the
+# runtime folder's, so one begun again after a boot stays before any test
+# can say so; and where a test made ~/pi-begun, each start of a session is
+# written there by its session, with the fence its environment names, or
+# none, and all it was told, a line a start, so a test counts how often
+# each was begun and under what (desktop-comes-back-after-a-boot).
+if [ -e "$XDG_RUNTIME_DIR/pi-stays" ] || [ -e "$HOME/pi-stays" ]; then
   printf '\033]2;pi %s\007' "$*"
   if [ "${1:-}" = --session ]; then
     echo "$$ ${KITTY_LISTEN_ON:-} ${KITTY_WINDOW_ID:-}" >"$XDG_RUNTIME_DIR/pi-owner-$2"
+    [ ! -d "$HOME/pi-begun" ] || echo "$$ ${PI_SANDBOX:-none} $*" >>"$HOME/pi-begun/$2"
   elif [ -n "${QUEST_WORKFLOW_FIRST_TEXT:-}" ]; then
     echo "$$" >"$XDG_RUNTIME_DIR/pi-owner-sprouted"
   fi

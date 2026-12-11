@@ -128,7 +128,8 @@ let
   # launcher-answers, whose Queue the node tells of the machine queue
   # (Jobs.qml). Those two link nothing, so they need no key. And
   # moves-keep-their-window, whose sessions move in their holds, which only
-  # the node joins to the windows they're in.
+  # the node joins to the windows they're in. And comes-back-after-a-boot,
+  # whose sessions the node keeps through the machine's second boot.
   runsTheNode =
     isLooks
     || builtins.elem area [
@@ -141,7 +142,26 @@ let
       "launcher-keeps-up"
       "looks-machine"
       "moves-keep-their-window"
+      "comes-back-after-a-boot"
     ];
+  # The part of comes-back-after-a-boot whose node begins again what a boot
+  # ended, the word that tells a desktop's node to begin none taken off
+  # (modules/mycelium's `bootBeginsNone`), so the node's own look and the
+  # shell's walk meet over the same sessions. A machine nobody sits at:
+  # the word comes off no machine of his by this.
+  theNodeBegins = area == "comes-back-after-a-boot" && part == "the-node-begins";
+  # mycelium as every hand on that area's machine calls it by name, ahead
+  # of the realm's own on the account's path: the realm's own, but an ask
+  # to start the session ~/slow-start names first stops this machine's
+  # node, as a node slow to answer one start is
+  # (tests/desktop/stand-ins/mycelium-slow-to-start.sh).
+  realmsOwn = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  slowToStart = pkgs.lib.hiPrio (
+    pkgs.writeShellScriptBin "mycelium" ''
+      exec ${pkgs.lib.getExe pkgs.bash} ${./stand-ins/mycelium-slow-to-start.sh} \
+        ${pkgs.lib.getExe realmsOwn} "$@"
+    ''
+  );
   # The areas whose launcher has WARP, as a machine whose system installs
   # warp-cli does: where its looks are shot, and where a terminal is shown
   # it through `launcher show`.
@@ -1072,7 +1092,12 @@ import ../lib/pytest-vm-test.nix { inherit pkgs; } {
           ++ lib.optional servesTheSafeWord self.homeModules.pineapple
           ++ lib.optionals runsTheNode [
             self.homeModules.mycelium
-            { jitsusama.mycelium.realm = "harbour"; }
+            {
+              jitsusama.mycelium = {
+                realm = "harbour";
+                bootBeginsNone = lib.mkIf theNodeBegins false;
+              };
+            }
           ];
         # The safe word's Slack reader stays down, as servesTheSafeWord says.
         # The condition wraps the service's whole value rather than one of
@@ -1111,7 +1136,9 @@ import ../lib/pytest-vm-test.nix { inherit pkgs; } {
         jitsusama.quickshell.launcher.providers.vms = lib.mkIf listsMachines {
           virsh = lib.mkForce (lib.getExe' standInVirsh "virsh");
         };
-        home.packages = lib.optional listsMachines standInVirsh;
+        home.packages =
+          lib.optional listsMachines standInVirsh
+          ++ lib.optional (area == "comes-back-after-a-boot") slowToStart;
         jitsusama.quickshell.launcher.recents = lib.optionals bringsChrome [
           {
             app = "google-chrome";
