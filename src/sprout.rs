@@ -3798,6 +3798,37 @@ pub(crate) mod tests {
         );
     }
 
+    // A folder named none where a sprout is asked from, and a place so
+    // named, were begun in before the word meant no repository, and
+    // each is meant before it still.
+    #[test]
+    fn a_folder_or_a_place_named_none_is_begun_in_as_ever() {
+        let home = Path::new("/home/kestrel");
+        let folder = Held::of(&["/home/kestrel/notes", "/home/kestrel/notes/none"], &[]);
+        let start = starting(
+            &sprouting("plan the trip", Some("none"), None),
+            Path::new("/home/kestrel/notes"),
+            home,
+            "osprey",
+            &folder,
+        )
+        .expect("a folder so named is begun in")
+        .start;
+        assert_eq!(start.folder, Some(PathBuf::from("notes/none")));
+        let place = Held::of(&["/home/kestrel/src"], &[])
+            .fetching("/home/kestrel/src/none", "https://example.com/kestrel/none");
+        let start = starting(
+            &sprouting("plan the trip", Some("none"), None),
+            home,
+            home,
+            "osprey",
+            &place,
+        )
+        .expect("a place so named is begun in")
+        .start;
+        assert_eq!(start.folder, Some(PathBuf::from("src/none")));
+    }
+
     // Its session is told it has no repository, so it looks for none
     // and says so to the person rather than working in a tree.
     #[test]

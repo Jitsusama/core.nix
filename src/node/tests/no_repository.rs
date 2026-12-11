@@ -174,3 +174,50 @@ async fn where_its_launcher_runs_it_as_another_account_it_begins_in_that_account
         "and the node makes nothing in a home that isn't its account's"
     );
 }
+
+// The node makes that one shape and no other: a start naming any
+// other folder this machine hasn't, beside it, below it, a part
+// short, within the node's own records or the same parts under
+// another folder, is refused that folder as ever, and one that isn't
+// strict begins at home as ever, each with nothing made.
+#[tokio::test]
+async fn a_start_naming_any_other_folder_it_hasnt_has_nothing_made() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, theirs) = skiff_launching_as(dir.path(), this_account());
+    let named = own("0badcafe");
+    let whole = dir.path().join("whole").join(&named);
+    for other in [
+        PathBuf::from(".local/state/mycelium-sprouts/notes"),
+        PathBuf::from(".local/state/mycelium-sprouts/sprout-1796972400000-0BADCAFE"),
+        named.join("below"),
+        PathBuf::from(".local/state/sprout-1796972400000-0badcafe"),
+        PathBuf::from(".local/state/mycelium/sprouts/sprout-1796972400000-0badcafe"),
+        Path::new("elsewhere").join(&named),
+        Path::new(".").join(&named),
+        whole,
+    ] {
+        match link.relayed("tern", sprouts_in(&other)).await {
+            Err(why) => assert!(
+                start::lacks_folder(&why, "skiff", &other),
+                "{other:?} is refused as a folder it hasn't: {why}"
+            ),
+            started => panic!("{other:?} is refused: {started:?}"),
+        }
+    }
+    let loose = Start {
+        strict: false,
+        ..sprouts_in(&named)
+    };
+    match link.relayed("tern", loose).await {
+        Ok(Response::Started(started)) => assert_eq!(
+            started.folder, theirs,
+            "one that isn't strict begins at home"
+        ),
+        other => panic!("one that isn't strict starts: {other:?}"),
+    }
+    assert!(
+        fs::symlink_metadata(theirs.join(".local")).is_err()
+            && fs::symlink_metadata(dir.path().join("whole")).is_err(),
+        "and nothing was made for any of them"
+    );
+}
