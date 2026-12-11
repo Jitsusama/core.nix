@@ -5012,14 +5012,19 @@ Singleton {
     // after, and nothing kept said which window had the keys or what its
     // file read then. Its fields are written over, never the object, so
     // an ask inside a pass makes nothing again.
-    readonly property var focusSaw: ({ window: null, name: "", said: false, cell: "" })
+    readonly property var focusSaw: ({ focused: "", window: null, name: "", unread: "",
+        said: false, cell: "", doubt: "" })
     function focusCell() {
         const window = focusedWindow();
         const kitty = sessionsKittyPid !== "" || window === undefined
             ? sessionsKittyPid : kittyPidNow();
         const name = portalFile(window, kitty);
-        Object.assign(focusSaw, { window: window === undefined ? null : Number(window.id),
-            name, said: false, cell: "" });
+        const named = String(window?.opened ?? "");
+        Object.assign(focusSaw, { focused: Number.isInteger(Niri.current)
+            ? String(Niri.current) : "", window: window === undefined ? null : Number(window.id),
+            name, unread: name !== "" ? "" : SessionWindows.unread(aPortalsName(named),
+                named.startsWith("pi-"), String(window?.pid ?? ""), kitty),
+            said: false, cell: "", doubt: "" });
         if (name === "") {
             if (kitty === "" && aPortalsName(String(window?.opened ?? "")))
                 portalUnread(window);
@@ -5030,11 +5035,13 @@ Singleton {
         const comm = said === null ? "" : readNow(`/proc/${said.pid}/comm`);
         const portals = comm === `${portalProgram}\n`;
         const cell = portals ? PiSource.capitals(said.cell) : "";
-        if (cell === "" && text !== "")
-            portalTold(name, SessionWindows.disbelieved(said, comm, portals));
+        const doubt = cell === "" && text !== ""
+            ? SessionWindows.disbelieved(said, comm, portals) : null;
+        if (doubt !== null)
+            portalTold(name, doubt);
         else if (portalToldFor[name] !== undefined)
             portalToldFor[name] = SessionWindows.believed(portalToldFor[name]);
-        Object.assign(focusSaw, { said: text !== "", cell });
+        Object.assign(focusSaw, { said: text !== "", cell, doubt: doubt?.kind ?? "" });
         return cell;
     }
     // Says that a portal's file wasn't believed, and why: he hears only

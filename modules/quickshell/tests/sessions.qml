@@ -975,14 +975,32 @@ ShellRoot {
             JSON.stringify(many.says) === JSON.stringify(["", "", "", "", "", "", "",
                 "; no more is said of this file until the shell starts again", null, null]),
             JSON.stringify(many.says));
-        // What a bell that rang says of the keys (keysSaid), for the one
-        // shape no bell above rang under: a window no file is read for.
-        const keys = [{ window: 91, name: "", said: false, cell: "" },
-            { window: 90, name: "kitty-900", said: true, cell: "OUTRCH" }]
+        // What a bell that rang says of the keys (keysSaid), for the shapes
+        // no bell above rang under: a window no file is read for, by each
+        // reason none is, one named a portal's apart from any other of a
+        // session's; and one niri names that the shell holds no record of,
+        // apart from no window at all.
+        const unreadFor = (portals, classed, pid) => ({ focused: "91", window: 91, name: "",
+            unread: SessionWindows.unread(portals, classed, pid, "700") });
+        const keys = [unreadFor(true, true, "800"), unreadFor(false, true, "700"),
+            unreadFor(false, false, ""), unreadFor(false, false, "700"),
+            { focused: "91", window: 91, name: "",
+                unread: SessionWindows.unread(true, true, "800", "") },
+            { focused: "92", window: null }, { focused: "", window: null },
+            { focused: "90", window: 90, name: "kitty-900", said: true, cell: "", doubt: "gone" },
+            { focused: "90", window: 90, name: "kitty-900", said: true, cell: "OUTRCH" }]
             .map(SessionWindows.keysSaid);
+        const rang = "sessions: as it rang window 91 had the keys, no portal's file read for it, ";
         expect("a bell that rang says which window had the keys and what its file gave",
             JSON.stringify(keys) === JSON.stringify([
-                "sessions: as it rang window 91 had the keys, one no portal's file is read for",
+                `${rang}named a portal's but drawn by another than the sessions' terminal`,
+                `${rang}opened under a session's class`, `${rang}of no pid niri says`,
+                `${rang}drawn by the sessions' terminal`,
+                `${rang}named a portal's while the sessions' terminal's pid is unread`,
+                "sessions: as it rang window 92 had the keys, one the shell holds no record of",
+                "sessions: as it rang no window had the keys",
+                "sessions: as it rang window 90 had the keys, its portal's file kitty-900 "
+                    + "not believed, its pid running nothing",
                 "sessions: as it rang window 90 had the keys, its portal's file kitty-900 "
                     + "showing OUTRCH"]), JSON.stringify(keys));
     }

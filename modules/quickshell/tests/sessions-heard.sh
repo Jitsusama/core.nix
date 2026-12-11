@@ -14,7 +14,7 @@
 # own name, eight lines a file at most, its line's own words never repeated; and a window
 # opened as a portal's, unread for want of the sessions terminal's pid, is said so once;
 # and each sound that sounded, and none that was held, says under its own line which window
-# had the keys and what its portal's file gave.
+# had the keys and what its portal's file gave, with why where its line wasn't believed.
 # Every count that's off is said before the log, and
 # a log that can't be read fails as that, not as an empty count.
 set -euo pipefail
@@ -120,7 +120,8 @@ heard "what had the keys, under each sound that sounded and no other" 15 "sessio
 heard "no window having the keys as it rang" 12 "sessions: as it rang no window had the keys"
 rang="sessions: as it rang window 90 had the keys, its portal's file kitty-900 "
 heard "a portal showing another cell as it rang, the cell said" 1 "${rang}showing OUTRCH"
-heard "a portal's line not believed as it rang" 1 "${rang}not believed"
+heard "a portal's line not believed as it rang, and why" 1 \
+  "${rang}not believed, its pid running no portal"
 heard "a terminal of his own holding no portal as it rang" 1 "${rang}saying nothing"
 
 if [ "$off" != 0 ]; then

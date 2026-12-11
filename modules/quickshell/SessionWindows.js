@@ -121,24 +121,56 @@ function believed(kept) {
     return { kinds: [], lines: kept.lines };
 }
 
+// Why no portal's file is read for a window (Sessions.qml's portalFile),
+// in words for the line under a bell: `portals` whether it is named as
+// one the launcher opened, `classed` whether it was opened under a
+// session's class, `pid` the one niri says draws it and `kitty` the
+// sessions' terminal's as its asker took it, "" for unread. One named a
+// portal's lands here only by that pid, unread or another's, which
+// reads otherwise as any window of a session's and was the one road a
+// bell for a cell on his screen could take unsaid.
+function unread(portals, classed, pid, kitty) {
+    if (portals) {
+        return kitty === "" ? "named a portal's while the sessions' terminal's pid is unread"
+            : "named a portal's but drawn by another than the sessions' terminal";
+    }
+    if (classed) {
+        return "opened under a session's class";
+    }
+    if (!aPid(pid)) {
+        return "of no pid niri says";
+    }
+    return "drawn by the sessions' terminal";
+}
+
+// Why a file's line wasn't believed, by disbelieved's kind, in words that
+// repeat nothing of the line or of a program's name.
+const DOUBTS = { line: "its line unwhole", gone: "its pid running nothing",
+    cell: "its cell no address", program: "its pid running no portal" };
+
 // What the journal says under a bell that rang, of the window that had
 // the keys as the shell asked (`saw`, Sessions.qml's focusSaw): niri's
-// number for it, the portal's file read for it by name, and what that
-// file gave, a cell said only where its line was believed. A window's
-// own name is its program's to choose, so none is said.
+// number for it, whether the shell holds a record of it, the portal's
+// file read for it by name or why none is, and what that file gave, a
+// cell said only where its line was believed and why where it wasn't,
+// since the line that says so is said once a kind. A window's own name
+// is its program's to choose, so none is said.
 function keysSaid(saw) {
     if (saw.window === null) {
-        return "sessions: as it rang no window had the keys";
+        return saw.focused === "" ? "sessions: as it rang no window had the keys"
+            : `sessions: as it rang window ${saw.focused} had the keys, one the shell `
+                + "holds no record of";
     }
     const held = `sessions: as it rang window ${saw.window} had the keys`;
     if (saw.name === "") {
-        return `${held}, one no portal's file is read for`;
+        return `${held}, no portal's file read for it, ${saw.unread}`;
     }
     const file = `${held}, its portal's file ${saw.name}`;
     if (!saw.said) {
         return `${file} saying nothing`;
     }
-    return saw.cell === "" ? `${file} not believed` : `${file} showing ${saw.cell}`;
+    return saw.cell === "" ? `${file} not believed, ${DOUBTS[saw.doubt] ?? "unsaid why"}`
+        : `${file} showing ${saw.cell}`;
 }
 
 // Whether `word` is a pid as niri and the kernel write one: digits alone,
