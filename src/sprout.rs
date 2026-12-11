@@ -244,13 +244,14 @@ pub(crate) fn lexical(path: &Path) -> PathBuf {
 /// no folder there and no place, it is the root its own folder is made
 /// under ([`OWN_ROOT`]) in the asker's home, since the folder itself
 /// is named by an id the sprout has only once it starts
-/// ([`starting`]).
+/// ([`starting`]); and so it is where nothing is named and neither a
+/// link nor the folder it was asked from gives one, since work that
+/// says no place has none to be asked for.
 ///
 /// # Errors
 ///
-/// When none of those gives a folder, or the one named is home or isn't
-/// here, or the place named is none or several, saying what to name
-/// instead.
+/// When the one named is home or isn't here, or the place named is
+/// none or several, saying what to name instead.
 pub fn folder(asked: Asked<'_>, seed: &Seed, disk: &impl Disk) -> Result<PathBuf, Refusal> {
     begins(asked, seed, disk).map(|begins| begins.folder)
 }
@@ -302,6 +303,8 @@ impl Begins {
 /// repository, in any case: `mycelium sprout --in none ...`. A folder
 /// so named in the folder asked from, or a place so named, is meant
 /// before it, so nothing that began before the word begins elsewhere.
+/// A sprout that names no place, asked from no repository by words
+/// that lead to none, begins as one that says the word does.
 ///
 /// The person, 10 December 2026: "it is possible that I will something
 /// need to sprout something with no repo associated with it". Until
@@ -402,15 +405,11 @@ fn begins(asked: Asked<'_>, seed: &Seed, disk: &impl Disk) -> Result<Begins, Ref
     {
         return Ok(begins);
     }
-    Err(Refusal::new(
-        Code::NeedsFolder,
-        format!(
-            "it needs a repository to work in, and {} isn't one: say which, as `mycelium \
-             sprout --in <folder or place> ...`, or `--in none` for work with none; \
-             `mycelium places` lists the places",
-            asked.cwd.display()
-        ),
-    ))
+    // The person's sprouts of 11 December 2026 named no place and
+    // were asked from his home folder: each was refused for want of
+    // a folder, and his launcher asked a second time with the word
+    // for none. Nothing said where it begins, so it begins with none.
+    Ok(Begins::of_its_own(asked.home))
 }
 
 /// The place `named` names, where it names one rather than a folder: a
