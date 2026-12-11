@@ -32565,6 +32565,8 @@ mod tests {
     mod entries_said;
     // And those a link's end asks for the machine that made this one.
     mod entries_afar;
+    // And those its node asks of the machine that runs the session.
+    mod entries_asked;
     // And what the node takes under its own name.
     mod vouched;
     // And a take whose word names its rooms, every room, or none.
