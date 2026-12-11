@@ -2434,13 +2434,10 @@ pub(crate) mod tests {
             "/home/kestrel/src/one",
             "https://example.org/group/owner/skiff.git",
         );
-        let refused = in_repository("example.org:owner/skiff", &nested)
-            .expect_err("a group's repository isn't the owner's");
-        assert_eq!(refused.code, Code::NoSuchPlace);
-        assert!(
-            refused.why.contains("example.org/owner/skiff"),
-            "{}",
-            refused.why
+        assert_eq!(
+            in_repository("example.org:owner/skiff", &nested),
+            Ok(PathBuf::from("/home/kestrel").join(OWN_ROOT)),
+            "a group's repository isn't the owner's, so it begins with none"
         );
         let several = Held::default()
             .fetching(
@@ -4445,6 +4442,49 @@ pub(crate) mod tests {
             assert!(
                 first.contains("no repository") && !first.contains("Its link leads to"),
                 "{words} in {named:?}: told it begins with none, and of nothing to clone: {first}"
+            );
+        }
+    }
+
+    // The person, 11 December 2026, asked that a sprout work in a
+    // repository he names that is checked out nowhere here.
+    // A repository named as a tree spells it, checked out nowhere here,
+    // was refused as no place. It begins with none, its session told
+    // which it was asked to work in and to clone it first: named by
+    // its host, by the word for the forge and in capitals, and beside
+    // a checkout of a group's repository of that owner and name.
+    #[test]
+    fn a_repository_named_that_no_checkout_here_fetches_begins_with_none_told_to_clone_it() {
+        let home = Path::new("/home/kestrel");
+        let bare = Held::of(&[], &[]);
+        let nested = Held::default().fetching(
+            "/home/kestrel/src/one",
+            "https://example.org/group/owner/skiff.git",
+        );
+        let spelled = "example.org:owner/skiff";
+        for (named, said, disk) in [
+            (spelled, "example.org/owner/skiff", &bare),
+            ("github:Owner/Skiff", "github.com/owner/skiff", &bare),
+            (spelled, "example.org/owner/skiff", &nested),
+        ] {
+            let asked = sprouting("mend the keel", Some(named), None);
+            let sprouted = starting(&asked, home, home, "osprey", disk)
+                .unwrap_or_else(|why| panic!("in {named} starts: {why:?}"));
+            let folder = sprouted.start.folder.as_deref();
+            assert!(
+                folder.and_then(own_id).is_some(),
+                "in {named}: it begins in a folder of its own: {folder:?}"
+            );
+            let first = (sprouted.start.command.iter())
+                .find_map(|word| word.strip_prefix(FIRST_TEXT))
+                .expect("its first words");
+            assert!(
+                first.contains("no repository"),
+                "in {named}: its session is told it begins with none: {first}"
+            );
+            assert!(
+                first.contains(&format!("asked to work in {said},")) && first.contains("clone it"),
+                "in {named}: and which it was asked to work in, to clone first: {first}"
             );
         }
     }

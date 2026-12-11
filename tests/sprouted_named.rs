@@ -331,3 +331,86 @@ fn a_sprout_naming_no_place_from_no_repository_is_asked_as_the_word_for_none() {
         "the node is asked by the word for none, and beside a folder so named by no place"
     );
 }
+
+// The person, 11 December 2026, asked that a sprout work in a
+// repository he names that is checked out nowhere here. A
+// repository named as a tree spells it, `<host>:<owner>/<repo>`, was
+// made a folder's whole path before anything judged it, so his own
+// sprout naming one was refused as no folder here, with a checkout of
+// it or with none. It goes to the node as it was said, as a place's
+// name does; and only where no checkout here fetches from it does the
+// command say that it is asked to begin with none. A node from before
+// such a sprout began with none refuses it as no place, and the
+// command then says what to ask in its stead, asking nothing twice.
+#[test]
+fn a_repository_named_as_a_tree_spells_it_is_asked_of_the_node_as_it_was_said() {
+    let (home, rows) = checkout_on_tern();
+    let socket = home.path().join("now.sock");
+    let started = || {
+        let held = serde_json::json!({
+            "machine": "tern", "held": "5e55", "folder": rows, "attach": ["mycelium"]
+        });
+        always(serde_json::json!({"Ok": {"Started": held}}))
+    };
+    let older = serde_json::json!({"Refused": {
+        "code": "no_such_place",
+        "why": "no checkout here fetches from example.com/harbour/skiff: `mycelium places` \
+                lists them"
+    }});
+    let asked = node_answering(&socket, vec![started(), always(older), started()]);
+    let rules = serde_json::json!([]);
+    let named = "example.com:Harbour/skiff";
+    let none = "no checkout here fetches from example.com/harbour/skiff, so it is asked to begin \
+                with none";
+    let args = ["--in", named, "make", "tea"];
+
+    let ran = sprout_said(home.path(), &socket, &rules, &args);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        ran.status.success(),
+        "naming a repository checked out nowhere here, it started: {said}"
+    );
+    assert!(
+        said.contains(none),
+        "its asker is told it is asked to begin with none, and why: {said}"
+    );
+
+    let ran = sprout_said(home.path(), &socket, &rules, &args);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        !ran.status.success(),
+        "refused by a node from before it began with none, it ends badly: {said}"
+    );
+    assert!(
+        said.contains("ask it `--in none`, and name example.com/harbour/skiff in the words"),
+        "so refused, its asker is told what to ask in its stead: {said}"
+    );
+
+    let housed = home.path().join("src/example.com/Harbour/skiff/.git");
+    std::fs::create_dir_all(housed).expect("its checkout, under its host and owner");
+    let ran = sprout_said(home.path(), &socket, &rules, &args);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        ran.status.success(),
+        "naming a repository checked out here, it started: {said}"
+    );
+    assert!(
+        !said.contains(none),
+        "with a checkout of it here, nothing says it begins with none: {said}"
+    );
+
+    let folders: Vec<serde_json::Value> = asked
+        .lock()
+        .expect("the asks kept")
+        .iter()
+        .map(|line| {
+            let ask: serde_json::Value = serde_json::from_str(line).expect("an ask is JSON");
+            ask["Sprout"]["folder"].clone()
+        })
+        .collect();
+    assert_eq!(
+        folders,
+        [named, named, named].map(|said| serde_json::json!(said)),
+        "the node is asked for it once each time, as it was said, never as a folder's path"
+    );
+}
