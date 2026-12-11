@@ -139,6 +139,7 @@ impl<Out: Write> Window<Out> {
         if !self.answering {
             self.buffers.came_back((self.clock)());
         }
+        self.follows_sessions();
         self.notes_buffers();
         self.asks_what_became(false);
         self.opens_wanted();
@@ -362,6 +363,21 @@ impl<Out: Write> Window<Out> {
         self.buffers.addresses().map(held).collect()
     }
 
+    /// The buffers a name said to a command is sought among: each by
+    /// what `:ls` lists it as, so one the node holds no cell for is
+    /// named by what it was called, which is all he has of it, and
+    /// one nothing is remembered of by its address alone.
+    fn nameable(&self) -> Vec<Cell> {
+        let called = |address: &str| {
+            self.buffers
+                .was(address)
+                .is_some_and(|was| !was.name.is_empty())
+        };
+        let known =
+            |cell: &Cell| cells::at(&self.held, &cell.address).is_some() || called(&cell.address);
+        self.listed().into_iter().filter(known).collect()
+    }
+
     /// The buffers that answer what's typed over their list, in the
     /// order of their numbers, as `:ls` lists them: no turn a cell
     /// takes moves one, so a number is where his eye left it.
@@ -541,15 +557,15 @@ impl<Out: Write> Window<Out> {
             return;
         }
         // The address a buffer is listed under names it as its
-        // number does, so one the node holds no cell for is said
-        // gone and no name that holds its address is opened for it.
+        // number does, so no name that holds an address is opened
+        // for the buffer at it.
         let listed = |address: &&str| address.eq_ignore_ascii_case(said);
         let listed = self.buffers.addresses().find(listed);
         if let Some(number) = listed.and_then(|address| self.buffers.number(address)) {
             self.numbered(number);
             return;
         }
-        let buffered = self.buffered();
+        let buffered = self.nameable();
         let said_short = cut(said, NAMED);
         match meant(&buffered, said).as_slice() {
             [] if !self.answering => {
@@ -559,7 +575,13 @@ impl<Out: Write> Window<Out> {
                 let none = format!("no buffer matches {said_short}");
                 self.opens_none(&[&none, ":e opens any cell"]);
             }
-            [cell] => self.turns_to((*cell).clone()),
+            // By its number, so one with no cell says why, or is
+            // waited for, as it is by any other key. Each of these
+            // is listed; were one not, no number is said to exist.
+            [cell] => {
+                let number = self.buffers.number(&cell.address);
+                self.numbered(number.unwrap_or_default());
+            }
             _ => {
                 let many = format!("more than one buffer matches {said_short}");
                 self.opens_none(&[&many, ":ls lists them"]);
@@ -701,7 +723,7 @@ impl<Out: Write> Window<Out> {
         if let Some(address) = gone.map(str::to_owned).next() {
             return Some(address);
         }
-        let buffered = self.buffered();
+        let buffered = self.nameable();
         let said_short = cut(said, NAMED);
         match meant(&buffered, said).as_slice() {
             [cell] => return Some(cell.address.clone()),
@@ -730,7 +752,7 @@ impl<Out: Write> Window<Out> {
         let among = if every {
             finder::matching(&cells::sessions(&self.held), "", &self.order)
         } else {
-            self.buffered()
+            self.nameable()
         };
         let sought = said.to_lowercase();
         let rank = |cell: &Cell| {

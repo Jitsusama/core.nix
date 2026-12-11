@@ -4647,7 +4647,10 @@ mod tests {
         let waits = ["lanes Are Woven isn't up yet", "opens when it is"];
         runs(&mut opened, "b 3");
         notes(&opened, &waits);
-        // Return on its row says the same, and asks the node nothing.
+        // So it is by a part of what it was called, and Return on
+        // its row says the same, and asks the node nothing.
+        runs(&mut opened, "b woven");
+        notes(&opened, &waits);
         opened.type_in("G");
         let _looked = opened.asked();
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -4690,6 +4693,69 @@ mod tests {
         // A row this narrow cuts the name to say both.
         assert!(row.contains("3    lanes Are"), "{row:?} isn't named");
         assert!(row.contains("last seen 3 h  NEARBY"), "{row:?}");
+        // What it was called is all he has of it, so a part of that
+        // name names it as its number does: to `:b`, which says why
+        // it has no cell, to Tab, and to `:bd`, which takes it off.
+        let _looked = opened.asked();
+        runs(&mut opened, "b rewoven");
+        notes(&opened, &["no cell: lanes Are Rewoven", "last seen 3 h"]);
+        assert_eq!(opened.asked(), [""; 0], "a cell not held was asked for");
+        opened.type_in(":b rew");
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        written_and_said(&opened, "b NEARBY", "lanes Are Rewoven \u{b7} 1 of 1");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        runs(&mut opened, "bd rewoven");
+        notes(&opened, &["buffer 3 deleted"]);
+    }
+
+    #[test]
+    fn a_buffer_follows_its_session_to_the_address_the_node_holds_it_under_now() {
+        let mut opened = among_turns();
+        buffered(&mut opened, &["MIRROR", "NEARBY"]);
+        let hears = |opened: &mut Opened, said: Value| {
+            opened
+                .window
+                .hear(Told::Node(Heard::Answer(said)))
+                .expect("it hears");
+        };
+        // The lanes' session as the node holds it under another
+        // address: a cell goes by its session's letters until its
+        // quest names it, and is one cell to him all the while.
+        let under = |address: &str| {
+            let mut lanes = turned(address, "lanes Are Woven", "quiet", 31);
+            lanes["id"] = json!("NEARBY");
+            lanes
+        };
+        // The node lets the old address go and holds the session
+        // under a new one: the buffer is that one, under its number,
+        // and the cell before the one shown still.
+        hears(&mut opened, json!({"gone": ["cell:NEARBY"]}));
+        hears(&mut opened, json!({"changed": [under("LANES2")]}));
+        runs(&mut opened, "ls");
+        let row = row_of(&opened, "lanes Are Woven");
+        assert!(row.contains("3 #h lanes Are Woven"), "{row:?} isn't it");
+        assert!(row.ends_with("LANES2"), "{row:?} is at the old address");
+        assert!(!row.contains("gone"), "{row:?} is said gone");
+        // Its number opens it where it is now, the list left.
+        runs(&mut opened, "b 3");
+        let asked = opened.asked();
+        assert_eq!(asked.last().map(String::as_str), Some("join LANES2"));
+        opened.hears_joined("LANES2", "echo at LANES2; sleep 30");
+        opened.until("at LANES2");
+        shows_in_normal(&opened, "LANES2");
+        // Named anew while it is the cell shown, the node holding
+        // both for a moment: the window is on the same cell under
+        // its new address once the old is let go, and joins nothing
+        // again, the join it has being the session's.
+        hears(&mut opened, json!({"changed": [under("WOVEN3")]}));
+        assert_eq!(opened.window.cell.address, "LANES2", "it moved early");
+        hears(&mut opened, json!({"gone": ["cell:LANES2"]}));
+        assert_eq!(opened.window.cell.address, "WOVEN3");
+        assert_eq!(opened.window.buffers.number("WOVEN3"), Some(3));
+        assert_eq!(opened.window.buffers.number("LANES2"), None);
+        let joins = |ask: &String| ask.starts_with("join");
+        assert!(!opened.asked().iter().any(joins), "it was joined again");
+        shows_in_normal(&opened, "WOVEN3");
     }
 
     #[test]
