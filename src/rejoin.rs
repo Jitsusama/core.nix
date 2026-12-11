@@ -3188,11 +3188,15 @@ impl Joining for Over {
     fn asks(&mut self, line: &str) {
         // What was typed before the line is said answers nothing it
         // asks. What is heard before is passed over as it is read;
-        // what still waits to be read is dropped here.
-        let _ = rustix::termios::tcflush(
-            rustix::stdio::stdin(),
-            rustix::termios::QueueSelector::IFlush,
-        );
+        // what still waits to be read is dropped here, but by no
+        // join behind its person's terminal, which that terminal
+        // stops for the drop: a line said as a join ends asks for
+        // no key, and such a join was stopped where it had ended,
+        // its line unsaid (our council 000016 of 11 December 2026).
+        let terminal = rustix::stdio::stdin();
+        if sets_unasked(terminal) {
+            let _ = rustix::termios::tcflush(terminal, rustix::termios::QueueSelector::IFlush);
+        }
         self.say(line);
     }
 }
