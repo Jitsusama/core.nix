@@ -4993,6 +4993,47 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn a_shut_unit_is_let_go_as_its_cell_comes_back_across_a_gathering_that_ends_early() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = sensing_node(dir.path());
+        let owner = (58, 500);
+        runs_pi(dir.path(), owner, "aaaaaa", "PI_SANDBOX=fence\0");
+        let senses = |said: &[&str]| {
+            let body = presence("AAAAAA", Some(owner), said);
+            shared.store.start_here("aaaaaa", body, true);
+        };
+        let open = open();
+        let shut = [TERN.to_owned()];
+        let loose = BTreeMap::from([(TERN.to_owned(), Kind::None)]);
+        let wanted = [format!("wanted:{TERN}")];
+        senses(&[TERN]);
+        shared.gather_senses_once(&open).await;
+        assert_eq!(covered(&shared.sensing), wanted, "the gathering asked");
+        assert!(shared.sensing.shut_by_maker("osprey", &shut, &loose));
+        shared.gather_senses_once(&open).await;
+        assert_eq!(covered(&shared.sensing), [""; 0], "kept, it is refused");
+        senses(&[]);
+        shared.gather_senses_once(&open).await;
+        senses(&[TERN]);
+        shared.gather_senses_once(&open).await;
+        assert_eq!(
+            covered(&shared.sensing),
+            wanted,
+            "a cell sensing it again after a gathering where none sensed lets it go"
+        );
+        assert!(shared.sensing.shut_by_maker("osprey", &shut, &loose));
+        shared.gather_senses_once(&open).await;
+        assert_eq!(covered(&shared.sensing), [""; 0], "kept again");
+        shared.gather_senses_once(&Open::shut()).await;
+        shared.gather_senses_once(&open).await;
+        assert_eq!(
+            covered(&shared.sensing),
+            wanted,
+            "as does one after a gathering where no unit was open"
+        );
+    }
+
     /// Holds, as the node's own, a receptor of each of `sources` that
     /// reads and has brought nothing in.
     fn receptors_of(shared: &Shared<Memory>, sources: &[&str]) {
