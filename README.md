@@ -77,7 +77,10 @@ The harness mesh's messages and presence, carried between machines:
   ended. A join that ended with 3, as one does whose pi host let the
   conversation go back to plain pi, keeps no window: it says so, one
   line, and exits 3 at once, so what runs in the window next
-  reads that code.
+  reads that code. A window that kept the id of a hold its session
+  stands in no more, as from before that machine booted, is led on:
+  it says both ids and joins the hold this machine's node says the
+  session stands in now.
 - Links run over SSH, so a machine needs nothing but the `mycelium`
   command and an SSH login.
 - Each node serves a local socket in niri's shape, which pi, Quickshell
