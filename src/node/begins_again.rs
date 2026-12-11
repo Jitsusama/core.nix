@@ -20,7 +20,8 @@
 //! one of the rest, one after another, those that ran before those
 //! that were parked and the longest held first, and none while the
 //! machine is short of memory ([`Shared::short_of_memory`]), which is
-//! read before each. Until 10 December 2026 a look began three, a
+//! read before each, what the look itself began allowed for
+//! ([`super::begun_memory`]). Until 10 December 2026 a look began three, a
 //! refusal counting as one, and a laptop that held twenty-eight was
 //! reopened by hand first. A parked one is begun as the others are:
 //! the holder that would have woken it went with the boot.
@@ -53,7 +54,6 @@
 //! nothing to a session it begins.
 
 use std::collections::{HashMap, HashSet};
-use std::fs;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -61,7 +61,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use super::comes_back::{Again, Kept, Line};
 use super::tree_again::{self, TreeKept};
 use super::{
-    BroughtBack, Processes, Shared, Vouched, answered, ended, moved_on, shown_since, stands, starts,
+    BroughtBack, Shared, Vouched, answered, begun_memory, ended, moved_on, shown_since, stands,
+    starts,
 };
 use crate::carry::{easing, kept};
 use crate::declared::{Effect, Kind};
@@ -71,12 +72,6 @@ use crate::placement;
 use crate::record::{Session, State};
 use crate::store::Store;
 use crate::wire::{Answer, By, Request, Response};
-
-/// What the log says where a look begins none for want of memory,
-/// once until a look finds enough.
-const SHORT: &str = "this machine has under a fifth of its memory free, so no session the boot \
-                     before this one ended is begun again at this look: each waits for a look \
-                     that finds more free";
 
 /// What the log says where a look passes over the sessions that ran
 /// in a fence, since the person's stop holds agents' starts, once
@@ -322,6 +317,7 @@ impl<S: Store> Shared<S> {
                 &other.id,
             ))
         });
+        let mut began = Vec::new();
         for line in due {
             let sessions = self.lock().state.sessions();
             let left = Self::left(&line, &left_since);
@@ -332,9 +328,9 @@ impl<S: Store> Shared<S> {
             if self.kept_twice(&line, &ended) || self.stop_holds(&line) {
                 continue;
             }
-            if self.short_of_memory() {
+            if let Some(coming) = self.short_of_memory(&began, &sessions) {
                 if !self.begun_again.short.swap(true, Ordering::AcqRel) {
-                    said!("{SHORT}");
+                    said!("{}", begun_memory::says(coming));
                 }
                 break;
             }
@@ -344,6 +340,9 @@ impl<S: Store> Shared<S> {
                 break;
             }
             let came = self.begin(&kept, &line, &here).await;
+            if matches!(came, Came::Began(_)) {
+                began.push(line.session.clone());
+            }
             self.keep_asked(&kept, line, (&boot, state_of(&here)), came);
         }
     }
@@ -591,30 +590,6 @@ impl<S: Store> Shared<S> {
             );
         }
         true
-    }
-
-    /// Whether this machine has under a fifth of its memory free, as
-    /// its kernel's `meminfo` says, the share under which the node
-    /// judges a machine short of it (`room::felt`). One whose kernel
-    /// says neither, as a Mac's, is never judged short, so there a
-    /// look is paced only by each start's answer coming before the next.
-    fn short_of_memory(&self) -> bool {
-        let Processes::Folder(procs) = self.processes.kernel() else {
-            return false;
-        };
-        let Ok(meminfo) = fs::read_to_string(procs.join("meminfo")) else {
-            return false;
-        };
-        let read = |name: &str| {
-            meminfo.lines().find_map(|line| {
-                let kib = line.strip_prefix(name)?.trim().strip_suffix("kB")?;
-                kib.trim().parse::<u64>().ok()
-            })
-        };
-        match (read("MemAvailable:"), read("MemTotal:")) {
-            (Some(free), Some(total)) => free.saturating_mul(5) < total,
-            _ => false,
-        }
     }
 
     /// Asks this node for the start that begins the session of `line`
