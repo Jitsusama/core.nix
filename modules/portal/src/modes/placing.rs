@@ -19,6 +19,10 @@
 //! written as typed, so a `/` after a place and Tab again goes into
 //! its folders. The answer `none` asks for work with no repository
 //! (places.rs), which the line names so he needn't remember it.
+//!
+//! The places that could finish what's typed are listed over the
+//! line as he types it too, none written (suggests.rs), as his
+//! editor's line lists what fits before Tab is pressed.
 
 use std::time::Instant;
 
@@ -39,6 +43,7 @@ impl Modes {
             return false;
         }
         self.placing = Some(words.to_owned());
+        self.listed = None;
         self.caret.ends();
         self.mode = Mode::Command(String::new());
         self.note = self.asking();
@@ -137,10 +142,11 @@ impl Modes {
             return vec![Does::Places { typed, back }];
         }
         // Any other key takes the place written as typed.
-        self.completing = None;
+        let written = self.completing.take().is_some();
         let Mode::Command(typed) = &mut self.mode else {
             return vec![];
         };
+        let was = (typed.clone(), self.caret.behind());
         let leaves = match key.code {
             KeyCode::Esc => true,
             KeyCode::Char('c') if control => true,
@@ -165,10 +171,38 @@ impl Modes {
             self.mode = self.ended();
             let kept = ": and Up has it as typed";
             self.note = Some(parts(&["not sprouted: no place named", kept]));
-        } else {
-            self.note = self.asking();
+            return vec![];
         }
-        vec![]
+        self.note = self.asking();
+        // A key that left the line and its caret as they were asks
+        // for nothing again, unless it took a place Tab wrote as
+        // typed, which what's listed doesn't fit yet.
+        let now = (self.typed().to_owned(), self.caret.behind());
+        if now == was && !written {
+            return vec![];
+        }
+        self.fits_a_place()
+    }
+
+    /// What's typed on the command line, or nothing where none is.
+    fn typed(&self) -> &str {
+        match &self.mode {
+            Mode::Command(typed) => typed,
+            _ => "",
+        }
+    }
+
+    /// Asks the window to list the places that could finish the one
+    /// the line now ends on, as his editor's line lists what fits
+    /// as it's typed. Not over an empty line, nor while the caret
+    /// stands before the line's end, where nothing is listed.
+    fn fits_a_place(&mut self) -> Vec<Does> {
+        let typed = self.typed().to_owned();
+        if typed.trim().is_empty() || self.caret.behind() > 0 {
+            self.listed = None;
+            return vec![];
+        }
+        vec![Does::Fit { typed }]
     }
 
     /// Starts the work asked about in `place`, and keeps the line
@@ -229,6 +263,14 @@ mod tests {
         key(KeyCode::Enter, NONE)
     }
 
+    /// What `keys` did, apart from asking what fits the place as
+    /// each letter of it is typed (suggests.rs has those).
+    fn did(modes: &mut Modes, keys: &[Event]) -> Vec<Does> {
+        let mut did = pressed(modes, keys);
+        did.retain(|does| !matches!(does, Does::Fit { .. }));
+        did
+    }
+
     #[test]
     fn the_ask_opens_an_empty_line_that_says_what_it_is_for() {
         let modes = asked();
@@ -242,7 +284,7 @@ mod tests {
         let mut modes = asked();
         let mut keys = typed(" ~/src/reef ");
         keys.push(enter());
-        let does = pressed(&mut modes, &keys);
+        let does = did(&mut modes, &keys);
         let started = Does::Sprout {
             words: WORK.to_owned(),
             place: Some("~/src/reef".to_owned()),
@@ -278,7 +320,7 @@ mod tests {
         keys.push(key(KeyCode::Char('w'), CONTROL));
         keys.push(key(KeyCode::Backspace, NONE));
         keys.push(key(KeyCode::Char('h'), CONTROL));
-        assert_eq!(pressed(&mut modes, &keys), []);
+        assert_eq!(did(&mut modes, &keys), []);
         assert_eq!(modes.mode, Mode::Command("src/reef".to_owned()));
         assert_eq!(noted(&modes), ASKS);
         // No key goes through commands or the lines he ran.
@@ -331,6 +373,22 @@ mod tests {
             assert_eq!(line(&modes), "co", "after {way:?}");
             assert_eq!(noted(&modes), ASKS, "after {way:?}");
         }
+    }
+
+    #[test]
+    fn a_place_tab_wrote_is_asked_about_as_typed_once_a_key_takes_it() {
+        let mut modes = asked();
+        pressed(&mut modes, &typed("co"));
+        pressed(&mut modes, &[key(KeyCode::Tab, NONE)]);
+        modes.places_found("co", false, found(&["~/src/core", "~/src/coral"]));
+        // Up goes through no lines here and edits nothing, but it
+        // takes what Tab wrote as typed, which what was listed for
+        // `co` no longer fits.
+        let up = key(KeyCode::Up, NONE);
+        let typed = "~/src/core".to_owned();
+        assert_eq!(pressed(&mut modes, from_ref(&up)), [Does::Fit { typed }]);
+        // Pressed again it changes nothing, and asks for nothing.
+        assert_eq!(pressed(&mut modes, from_ref(&up)), []);
     }
 
     #[test]
@@ -474,7 +532,7 @@ mod tests {
         let mut modes = asked();
         let mut keys = typed("src/reef");
         keys.push(key(KeyCode::Esc, NONE));
-        assert_eq!(pressed(&mut modes, &keys), []);
+        assert_eq!(did(&mut modes, &keys), []);
         // The next line run is a command, and names no command.
         let mut keys = typed(":src/reef");
         keys.push(enter());

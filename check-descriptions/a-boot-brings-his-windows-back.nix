@@ -8,7 +8,9 @@
   are left, and the shell notes this boot only once it has decided; with none of the boot's
   left, or nothing decided within its patience, the once is spent all the same, so one listed
   as the boot's afterwards is brought by nothing; an entry's own word to tell it nothing is
-  left where the list is read, and his press as the boot's walk still goes takes over the
-  one that walk holds queued, which is then told to carry on and opened as his press opens
-  one
+  left where the list is read; a list handed over as the boot's walk still goes takes over
+  none that walk holds and tells none it began; and his press as the boot's walk still goes
+  takes over the one that walk holds queued, which is then told to carry on and opened as
+  his press opens one, and the one that walk began telling it nothing waits to be told to
+  carry on once it runs
 ''

@@ -5272,6 +5272,7 @@ mod tests {
             }
             Sprouting::Find(started) => format!("find {}", started.held),
             Sprouting::Places(typed, back) => format!("places [{typed}] back {back}"),
+            Sprouting::Fit(typed) => format!("fit [{typed}]"),
         };
         opened.sprouted.try_iter().map(said).collect()
     }
@@ -5341,6 +5342,8 @@ mod tests {
             (at_left(&rows[13]), rows[14].as_str()),
             ("CMD", "in: ~/src/reef")
         );
+        let fits = sprouts_asked(&opened).len();
+        assert_eq!(fits, 10, "each letter asks what fits the place");
         // Return starts the same work there, and nothing was typed
         // twice.
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -5362,11 +5365,19 @@ mod tests {
         hears_unplaced(&mut opened, None);
         assert_eq!(sprouts_asked(&opened).len(), 1, "the work was asked for");
         opened.type_in("co");
+        // Each letter asks for the places that fit the line, which
+        // are listed over it as they come, none of them written.
+        assert_eq!(sprouts_asked(&opened), ["fit [c]", "fit [co]"]);
+        let places = ["~/src/core", "~/src/core.nix"].map(str::to_owned).to_vec();
+        let fit = Answered::Fit("co".to_owned(), Ok(places.clone()));
+        opened.window.hear(Told::Reach(fit)).expect("it hears");
+        let rows = opened.rows();
+        assert_eq!(rows[10..12], ["    ~/src/core", "    ~/src/core.nix"]);
+        assert_eq!(rows[14], "in: co", "listing them wrote one");
         opened.press(KeyCode::Tab, KeyModifiers::NONE);
         assert_eq!(sprouts_asked(&opened), ["places [co] back false"]);
         // The places come from the thread that asked the node, and
         // the first is written on the line with which of them it is.
-        let places = ["~/src/core", "~/src/core.nix"].map(str::to_owned).to_vec();
         let found = Answered::Places("co".to_owned(), false, Ok(places));
         opened.window.hear(Told::Reach(found)).expect("it hears");
         notes(&opened, &["1 of 2", "for: mend the gate's hinge"]);

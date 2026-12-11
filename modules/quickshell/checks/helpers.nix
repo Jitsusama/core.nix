@@ -707,15 +707,20 @@ let
         function session(each) { return sessionOf[each.title] ?? null; }
         function watched(each) { return true; }
         function waitsFor(each) { return null; }
+        // What the index says of a quest a look names, which holds none here.
+        function ownerOf(quest) { return null; }
       '';
       # Where an item is done names its session, and For You lists
       # the sessions wanting Joel and those to reopen.
       sessions = ../tests/stand-ins/now-sessions.qml;
       # A look For You opens is opened through niri, which nothing here
-      # does; the window with the keys is the one the case names.
+      # does: what it was asked to run is kept, each by its words, for a
+      # case that reads which file an Open opened. The window with the keys
+      # is the one the case names.
       niri = singleton "Niri.qml" ''
         property var focused: null
-        function spawn(command) {}
+        property var spawned: []
+        function spawn(command) { spawned = spawned.concat([command]); }
       '';
       # Now says a minute turned for the opening test, which these don't
       # read; without it, a minute turning mid-case threw before the time

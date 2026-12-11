@@ -483,6 +483,12 @@ pub enum Does {
         typed: String,
         back: bool,
     },
+    /// What could finish the place being typed for new work is
+    /// listed over the line that asks for it, none of it written:
+    /// what's typed so far.
+    Fit {
+        typed: String,
+    },
     /// New work is started in a cell of its own, which the window
     /// opens once the node holds it: the work as he typed it, and
     /// the folder or place he named for it, where he named one.

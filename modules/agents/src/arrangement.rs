@@ -216,6 +216,15 @@ fn id_of(one: Session) -> Option<String> {
 /// those opened again doesn't make the rest closed by hand.
 const ORPHANED: &str = "orphaned";
 
+/// What a place of the boot being restored is marked once this boot has
+/// kept a window of its session, by this boot's id: its window came
+/// back, so one the node holds on in no window after it's closed again
+/// isn't offered to reopen a second time (unjoined.rs). The mark
+/// outlives the place this boot kept, which goes once the window has
+/// been closed [`CLOSED_FOR`], and says nothing to a later boot that
+/// restores the same one, where the window is awaited anew.
+const BACK: &str = "back";
+
 /// The addresses whose window windows.rs couldn't tell from another's.
 fn untold_of(paired: &[Value]) -> HashSet<&str> {
     paired
@@ -449,6 +458,7 @@ impl Arrangement {
             .before(boot, restoring)
             .and_then(|before| self.boots.get(before))
             .and_then(Value::as_object);
+        let shown: Vec<String> = now.keys().cloned().collect();
         for (id, place) in now {
             let placed_before = restored
                 .and_then(|those| those.get(&id))
@@ -464,6 +474,7 @@ impl Arrangement {
                 if let Some(marks) = there.as_object_mut() {
                     marks.remove("closed");
                     marks.remove(ORPHANED);
+                    marks.remove(BACK);
                 }
                 this.insert(id, there);
                 continue;
@@ -474,8 +485,13 @@ impl Arrangement {
         kept.boots.insert(boot.to_owned(), Value::Object(this));
         kept.others.insert(boot.to_owned(), Value::Array(others));
         if let Some(before) = self.before(boot, restoring) {
-            kept.boots
-                .insert(before.to_owned(), self.boots[before].clone());
+            let mut those = self.boots[before].clone();
+            for id in &shown {
+                if let Some(place) = those.get_mut(id).and_then(Value::as_object_mut) {
+                    place.insert(BACK.to_owned(), json!(boot));
+                }
+            }
+            kept.boots.insert(before.to_owned(), those);
             if let Some(Value::Array(those)) = self.others.get(before) {
                 kept.others
                     .insert(before.to_owned(), Value::Array(those.clone()));
@@ -524,6 +540,22 @@ impl Arrangement {
             .get(restoring)
             .and_then(Value::as_object)
             .map(|places| places.keys().cloned().collect())
+            .unwrap_or_default()
+    }
+
+    /// Those of [`Self::arranged`] whose window `boot`, this one, hasn't
+    /// kept yet, so its coming back is still awaited.
+    pub fn awaited(&self, restoring: &str, boot: &str) -> HashSet<String> {
+        self.boots
+            .get(restoring)
+            .and_then(Value::as_object)
+            .map(|places| {
+                places
+                    .iter()
+                    .filter(|(_, place)| place[BACK] != boot)
+                    .map(|(id, _)| id.clone())
+                    .collect()
+            })
             .unwrap_or_default()
     }
 

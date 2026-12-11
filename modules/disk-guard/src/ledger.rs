@@ -13,11 +13,14 @@ use std::path::{Path, PathBuf};
 /// The file, in a guard's state folder.
 pub const FILE: &str = "ledger.json";
 
-/// How long a measurement is kept, in seconds.
-const KEPT: f64 = 2.0 * DAY;
+/// How long a measurement is kept, and how far back growth is read
+/// from one, in seconds: two days and an hour, so after a night with
+/// no measure a night's, begun seconds later than the one two nights
+/// before, still reads from that.
+const KEPT: f64 = 2.0 * DAY + HOUR;
 
-/// How far back growth is read from where a measurement lies there, in
-/// seconds.
+/// How old the measurement growth is read from is by choice, in
+/// seconds: the nearest to it of those there are.
 const DAY: f64 = 24.0 * 3600.0;
 
 /// How old a measurement must be before growth is read from it, in
@@ -166,8 +169,12 @@ pub fn last(state: &Path, places: Vec<Place>) -> Option<Measure> {
 }
 
 /// How much each place in `measured`, taken at `at`, grew since the
-/// measurement nearest a day old, of those kept that are at least an
-/// hour old. One within the day alone was read from until measures
+/// measurement nearest a day old, of those at least an hour old and
+/// no older than one is `KEPT`: `record` reads growth before it lets
+/// the old go, and a guard started again reads it after (`last`), so
+/// with no far bound here the first measure after a week off said a
+/// week's growth, listed as a leak, and the guard started next said
+/// none. One within the day alone was read from until measures
 /// kept to the night: each begins at the first step of its hours, a
 /// few seconds earlier or later than the last, so every other night
 /// the last lay seconds past the day and no holder said it grew. A
@@ -183,7 +190,7 @@ pub fn grown(entries: &[Entry], at: f64, measured: &[(Place, u64)], rested: &Res
     let from_a_day = |entry: &&Entry| (at - entry.at - DAY).abs();
     let Some(then) = entries
         .iter()
-        .filter(|entry| at - entry.at >= HOUR)
+        .filter(|entry| (HOUR..=KEPT).contains(&(at - entry.at)))
         .min_by(|one, other| from_a_day(one).total_cmp(&from_a_day(other)))
     else {
         return Grown::new();

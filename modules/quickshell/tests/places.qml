@@ -950,6 +950,36 @@ QtObject {
                 + "back there",
                 "sessions: Joel went to a workspace with no window, so the reopening gives "
                     + "nothing back"]);
+        // His press as a boot's own walk still goes: each that walk holds
+        // queued and untold is taken over where it stood, each it began
+        // untold is told, and a list that isn't his press takes none. On
+        // 2026-12-11 a hand-over's list joining the walk took its entries.
+        const bootHeld = id => ({ one: { id, untold: true, quiet: true }, told: "", by: "boot" });
+        const pressed = id => ({ one: { id }, told: "carry on", by: "press" });
+        const walkHolds = [bootHeld("b1"), bootHeld("b2"), pressed("p0"), bootHeld("b3")];
+        const shape = his => [his.queue.map(entry => `${entry.one.id}:${entry.by}`).join(" "),
+            his.taken.join(" "), his.tells.map(entry => entry.one.id).join(" ")];
+        expect("his press takes over each queued untold where it stood, and tells those begun",
+            shape(GivingBack.takenOver(walkHolds, [pressed("b3"), pressed("b0"), pressed("b1"),
+                pressed("p0"), pressed("p9")], true, ["b0", "b7"])),
+            ["b1:press b2:boot p0:press b3:press", "b1 b3", "b0"]);
+        expect("a list that isn't his press takes none over and tells none",
+            shape(GivingBack.takenOver(walkHolds, [pressed("b3"), pressed("b0")], false, ["b0"])),
+            ["b1:boot b2:boot p0:press b3:boot", "", ""]);
+        expect("nor does a list untold itself, as a boot's own walk's",
+            shape(GivingBack.takenOver(walkHolds, [bootHeld("b3"), bootHeld("b0")], true, ["b0"])),
+            ["b1:boot b2:boot p0:press b3:boot", "", ""]);
+        expect("the journal says what his press took over and told, and nothing of neither",
+            [GivingBack.tookSaid(["b1", "b3"], ["b0"], id => `<${id}>`),
+                GivingBack.tookSaid([], ["b0"], id => id),
+                GivingBack.tookSaid(["b1"], [], id => id), GivingBack.tookSaid([], [], id => id)],
+            ["sessions: his press joins the boot's own walk, taking over 2 it held queued, each "
+                + "opened and told as his press does (<b1>, <b3>), and telling 1 it had begun "
+                + "untold to carry on once each runs (<b0>)",
+                "sessions: his press joins the boot's own walk, and telling 1 it had begun "
+                    + "untold to carry on once each runs (b0)",
+                "sessions: his press joins the boot's own walk, taking over 1 it held queued, "
+                    + "each opened and told as his press does (b1)", ""]);
         // What Reopen Them All's lists find gone, counted by the walk
         // Sessions joins each to: its own while it may still find one of
         // its tally's folders gone, else one of the list's own. Each

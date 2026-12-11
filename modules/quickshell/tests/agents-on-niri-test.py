@@ -6454,6 +6454,83 @@ def test_an_asking_sessions_return_goes_to_it_with_its_question_in_sight(
         left_the_node("s-asking")
 
 
+# What a session asks at length, as the harness writes it in its want: paragraphs, a list
+# indented under one, a run of blank lines, and the one line its row says last.
+LONG_ASK = (
+    "It's on main, and two ways lead on from here.\n\nTwo ways on:\n"
+    "  - left, which keeps the old rows\n  - right, which draws them again\n\n\n\n"
+    "The first is less to undo.\n\nThe second reads better.\n\nWhich way?"
+)
+# The same as its drawer says it: each run of blank lines one, its list indented as written.
+LONG_ASK_DRAWN = LONG_ASK.replace("\n\n\n\n", "\n\n")
+# A session's name too long for two lines of its drawer's title.
+LONG_NAME = (
+    "A quest of its own whose name runs on past the two lines a title is cut to,"
+    " so that its end would be lost to a mark for as long as its session asks"
+)
+# How far apart a drawer's title sets its lines (Theme.level.title.pitch), and how near a
+# reported length is, which the shell says to a hundredth.
+TITLE_LEADING = 24
+NEAR = 0.02
+# The lines a drawer's prose shows while its fold is shut (Drawer.qml's proseMost).
+PROSE_AT_REST = 5
+
+
+def test_a_session_asking_at_length_says_all_of_it_in_its_drawer(shell: Shell) -> None:
+    """A session asking at length says all of it in its drawer: five lines at rest, z a the rest.
+
+    Its drawer said only its one line, so Joel opened a session that had asked for him and had
+    to ask it what for (2026-12-11). Its name stays whole over the ask, as it is over what its
+    quest is about, and the fold is left shut, as it was found. Here and not in a unit case,
+    since only the shell's own drawer says how many lines Qt laid its name and its prose in.
+    """
+    since = datetime.now(UTC).isoformat()
+    wants = {"kind": "question", "since": since, "said": "Which way?", "asked": LONG_ASK}
+    lay("ATLENGTH", LONG_NAME, {"state": "listening", "busy": False, "wants": wants})
+
+    def asks_at_rest(shown: Json) -> bool:
+        drawer = shown["drawer"]
+        return (
+            (shown["selected"] or {}).get("name") == LONG_NAME
+            and drawer["body"] == LONG_ASK_DRAWN
+            and drawer["folded"] is True
+            and drawer["bodyLines"] == PROSE_AT_REST
+        )
+
+    try:
+        shell.as_account(shell.ipc("collection", "agents"))
+        shell.launcher_ready()
+        shell.launcher_until(lambda shown: LONG_NAME in shown["rows"])
+        # By its address, so whatever else the run left in Agents, the row is this session's.
+        shell.type_in("atlength", selecting=LONG_NAME)
+        shell.launcher_until(asks_at_rest)
+        drawer = shell.showing()["drawer"]
+        drawn = str(drawer["bodyDrawn"])
+        assert drawn.endswith("\u2026"), f"its ask isn't cut at rest: {drawer}"
+        assert any(line.startswith("  - left") for line in drawn.splitlines()), (
+            f"its list lost its indent as drawn: {drawn!r}"
+        )
+        lines = drawer["lines"]
+        assert float(lines["titleLast"]) - float(lines["title"]) >= 2 * TITLE_LEADING - NEAR, (
+            f"its name is cut to two lines while it asks: {lines}"
+        )
+        shell.normal()
+        shell.send_chars("za")
+        shell.launcher_until(
+            lambda shown: (
+                shown["drawer"]["folded"] is False
+                and shown["drawer"]["bodyLines"] >= len(LONG_ASK_DRAWN.splitlines())
+            )
+        )
+        shell.send_chars("za")
+        shell.launcher_until(asks_at_rest)
+        shell.on_find()
+    finally:
+        (PRESENCE / "atlength.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        left_the_node("s-atlength")
+
+
 def test_a_step_into_a_landing_to_try_leaves_it_unread_and_its_step_under_him(
     shell: Shell,
 ) -> None:

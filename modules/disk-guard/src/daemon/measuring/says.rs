@@ -57,7 +57,10 @@ pub(super) fn stood_down(goes_on: &str) -> String {
 /// As the measure begun at `at`, in wall seconds, ends: what it read
 /// and how long it took, and of its places how many it walked, rested
 /// and spared, how many weren't there to walk and how many a fault
-/// left short; or that it was cut short, and when it `goes_on`.
+/// left short; or that it was cut short, and when it `goes_on`. A
+/// place that wouldn't open for a fault is there, and is said once,
+/// among those not sized whole: counted as not there too, one such
+/// place read as two in trouble, the one that matters gone.
 pub(super) fn ended(at: f64, walked: Walked, ended: Option<&Ended>, goes_on: &str) -> String {
     let began = crate::clock::stamp(at);
     let read = walked
@@ -71,10 +74,11 @@ pub(super) fn ended(at: f64, walked: Walked, ended: Option<&Ended>, goes_on: &st
         );
     };
     let (walks, rested, spared) = (ended.walks, ended.rested, ended.spared);
-    // Gone, as most that won't open are, or kept from being opened.
-    let unopened = match ended.places.saturating_sub(walks + rested + spared) {
+    // Gone, as most that won't open are.
+    let met = walks + rested + spared + ended.unopened;
+    let gone = match ended.places.saturating_sub(met) {
         0 => String::new(),
-        unopened => format!(", {unopened} not there to walk"),
+        gone => format!(", {gone} not there to walk"),
     };
     let short = match ended.short {
         0 => String::new(),
@@ -83,7 +87,7 @@ pub(super) fn ended(at: f64, walked: Walked, ended: Option<&Ended>, goes_on: &st
     format!(
         "the measure of what holds the disks begun at {began} read {read} in {seconds:.0} s: \
          of {} places it walked {walks}, {rested} resting on their last walk and {spared} \
-         spared by their stamps{unopened}{short}",
+         spared by their stamps{gone}{short}",
         ended.places
     )
 }
@@ -91,27 +95,34 @@ pub(super) fn ended(at: f64, walked: Walked, ended: Option<&Ended>, goes_on: &st
 /// As the thread of the measure begun at `at`, in wall seconds, ends
 /// with nothing to say for itself, having panicked. It isn't made
 /// again at once: whatever felled it would again, at gigabytes a try.
-pub(super) fn unheard(at: f64) -> String {
+/// It stands as the one of its `hours`, so the next is theirs next;
+/// with none kept to, the next goes by how far the disks move, half
+/// an hour on at the soonest.
+pub(super) fn unheard(at: f64, hours: Option<Hours>) -> String {
+    let next = match hours {
+        Some(hours) => format!("when its hours, {hours}, next begin"),
+        None => "half an hour on at the soonest, once the disks have moved".to_owned(),
+    };
     format!(
         "the measure of what holds the disks begun at {} ended without a word, its thread \
-         having failed: what the last whole one sized stands, and the next begins in its \
-         hours or as a clear is asked for",
+         having failed: what the last whole one sized stands, and the next begins {next}, \
+         or as a clear is asked for",
         crate::clock::stamp(at)
     )
 }
 
 /// As a measure's thread won't start, for `error`: it is owed still,
-/// and tried at the next step it may begin at.
-pub(super) fn unbegun(error: &std::io::Error) -> String {
+/// and tried again `wait` seconds on at the soonest.
+pub(super) fn unbegun(error: &std::io::Error, wait: f64) -> String {
     format!(
-        "the measure of what holds the disks couldn't begin, and is tried again at the \
-         next step: {error}"
+        "the measure of what holds the disks couldn't begin, and is tried again {wait:.0} s \
+         on at the soonest: {error}"
     )
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Ended, begins, ended, goes_on, resting, stood_down};
+    use super::{Ended, begins, ended, goes_on, resting, stood_down, unheard};
     use crate::disk_reads::Walked;
     use crate::holders::RESTS;
     use crate::hours::Hours;
@@ -160,6 +171,7 @@ mod tests {
             spared: 760,
             rested: 40,
             short,
+            unopened: 0,
             costliest: Vec::new(),
         };
         let said = |read, ended_as: Option<Ended>| {
@@ -184,6 +196,17 @@ mod tests {
                 .ends_with("3 not there to walk; 2 of its places weren't sized whole"),
             "the places a fault left short aren't counted in the line of a measure's end"
         );
+        // One of the three is there, and wouldn't open for a fault:
+        // said as not there too, it read as two places in trouble.
+        let faulted = Ended {
+            unopened: 1,
+            ..whole(1)
+        };
+        assert!(
+            said(Some(7 << 30), Some(faulted))
+                .ends_with("2 not there to walk; 1 of its places weren't sized whole"),
+            "a place that wouldn't open for a fault is counted as not there too"
+        );
         let all = Ended {
             places: 809,
             ..whole(0)
@@ -200,6 +223,33 @@ mod tests {
                  on in its hours"
             ),
             "a measure cut short, its reads untold as on a Mac, isn't said as it ends"
+        );
+    }
+
+    // With no hours kept to, as on a Mac, a measure whose thread
+    // failed said the next began in its hours: it goes by how far the
+    // disks move, half an hour on.
+    #[test]
+    fn a_measure_whose_thread_failed_says_when_the_next_begins_by_the_hours_it_keeps() {
+        let night = Hours::parse("01:30-07:00").unwrap();
+        let began = crate::clock::stamp(BEGAN);
+        assert_eq!(
+            [Some(night), None].map(|hours| unheard(BEGAN, hours)),
+            [
+                format!(
+                    "the measure of what holds the disks begun at {began} ended without a \
+                     word, its thread having failed: what the last whole one sized stands, \
+                     and the next begins when its hours, 01:30-07:00, next begin, or as a \
+                     clear is asked for"
+                ),
+                format!(
+                    "the measure of what holds the disks begun at {began} ended without a \
+                     word, its thread having failed: what the last whole one sized stands, \
+                     and the next begins half an hour on at the soonest, once the disks \
+                     have moved, or as a clear is asked for"
+                ),
+            ],
+            "a thread that failed doesn't say when the next measure begins"
         );
     }
 
