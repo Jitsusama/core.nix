@@ -432,7 +432,12 @@ pub(super) fn by_hand(failed: &Failed, gift: Gift, target: &Reached, name: &str)
     if !failed.refused || gift == Gift::Stop {
         return None;
     }
-    let drop = left::dropped(HOLDS, target.realm.as_deref(), &target.machine, name);
+    let drop = left::dropped(
+        WHILE_REFUSED,
+        target.realm.as_deref(),
+        &target.machine,
+        name,
+    );
     Some(match left::marked(&target.machine, name) {
         Some(marked) => format!("{drop}, {marked}"),
         None => drop,
@@ -440,7 +445,7 @@ pub(super) fn by_hand(failed: &Failed, gift: Gift, target: &Reached, name: &str)
 }
 
 /// What a refused resume or end says ahead of its drop.
-const HOLDS: &str = "the stop holds there while this is refused, and should that last, a \
+const WHILE_REFUSED: &str = "the stop holds there while this is refused, and should that last, a \
                      person ends it by";
 
 /// Whether `why` is the client here saying it couldn't start, so
