@@ -1332,31 +1332,63 @@ fn the_speaker_models_compiled_model_stays_through_a_load_of_parakeet() {
         model: PathBuf::from("/models/parakeet"),
         device: "NPU".to_owned(),
         cache: Some(cache.path().to_owned()),
-        voices: None,
+        voices: Some(PathBuf::from("/models/titanet.onnx")),
     };
-    let kept = settings.voices_cache().expect("a cache was given");
-    std::fs::create_dir_all(&kept).unwrap();
+    // The speaker model as a piece of a take loads it, but for OpenVINO:
+    // what it's loaded from and where it's to keep what it compiles.
+    let mut given = None;
+    let embedded = embed_with(
+        &settings,
+        &mut Speakers::default(),
+        &[0.0; 16],
+        |model, kept| {
+            given = Some((model.to_owned(), kept.map(Path::to_owned)));
+            Err("no OpenVINO in a test".to_owned())
+        },
+    );
+    assert_eq!(
+        embedded,
+        Ok(None),
+        "a speaker model that won't load failed the piece"
+    );
+    let (model, kept) = given.expect("the speaker model wasn't loaded for a piece");
+    assert_eq!(model, Path::new("/models/titanet.onnx"));
+    let kept = kept.expect("with a cache, it was given nowhere to keep what it compiles");
+    assert!(
+        kept.is_dir(),
+        "the folder it's kept compiled in wasn't made before it loaded"
+    );
     let compiled = kept.join("8588553731441661755.blob");
     std::fs::write(&compiled, b"compiled").unwrap();
     // What a load of Parakeet does to its cache once it succeeds, at
     // every call's first take.
-    Parakeet::forget_others(&settings.model, &settings.device, cache.path());
+    let parakeets = Parakeet::kept(&settings.model, &settings.device, cache.path());
+    dictation::cache::forget_others(cache.path(), &parakeets);
     assert!(
         compiled.exists(),
         "a load of Parakeet removed the speaker model's compiled model, to be compiled again \
          at every call"
     );
     assert!(
-        kept.starts_with(cache.path()),
-        "it's kept outside the cache, where nothing removes one compiled for another build"
+        kept != parakeets && kept.starts_with(&parakeets),
+        "it isn't in a folder of its own inside Parakeet's, to go when Parakeet's does"
+    );
+    assert!(
+        !Parakeet::compiled(&settings.model, &settings.device, settings.cache.as_deref()),
+        "kept compiled, it was taken for Parakeet's, which then isn't compiled ahead of a call"
     );
     let unset = Settings {
         cache: None,
         ..settings
     };
+    let mut given = None;
+    let _ = embed_with(&unset, &mut Speakers::default(), &[0.0; 16], |_, kept| {
+        given = Some(kept.map(Path::to_owned));
+        Err("no OpenVINO in a test".to_owned())
+    });
     assert_eq!(
-        unset.voices_cache(),
-        None,
+        given,
+        Some(None),
         "with no cache it's compiled as it loads, kept nowhere"
     );
 }

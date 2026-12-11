@@ -349,16 +349,18 @@ impl Settings {
         )
     }
 
-    /// Where the speaker model's compiled model is kept: in Parakeet's
-    /// own folder of the cache, which a load of Parakeet leaves, so it
-    /// goes when a new build's Parakeet is compiled and not before. Kept
-    /// loose in the cache, every call's first load of Parakeet removed
-    /// it as compiled for another, and the call's first take of theirs
-    /// waited while it was compiled again (2026-12-11).
+    /// Where the speaker model's compiled model is kept: in a folder of
+    /// its own inside Parakeet's of the cache, which a load of Parakeet
+    /// leaves, so it goes when a new build's Parakeet is compiled and
+    /// not before. Kept loose in the cache, every call's first load of
+    /// Parakeet removed it as compiled for another, and the call's first
+    /// take of theirs waited while it was compiled again (2026-12-11).
+    /// A new speaker model alone leaves the old one's 40 MB there until
+    /// then, since OpenVINO names each by what made it and removes none.
     pub fn voices_cache(&self) -> Option<PathBuf> {
         self.cache
             .as_deref()
-            .map(|cache| Parakeet::kept(&self.model, &self.device, cache))
+            .map(|cache| Parakeet::kept(&self.model, &self.device, cache).join("speakers"))
     }
 
     /// Parakeet, at the NPU's background priority.

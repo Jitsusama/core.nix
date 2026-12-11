@@ -37,8 +37,9 @@
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
+use std::path::Path;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use dictation::echo;
 use dictation::mel::RATE;
@@ -229,11 +230,20 @@ struct Speakers {
 
 impl Speakers {
     /// The model, loaded with `load` first when it isn't and hasn't
-    /// refused, a refusal logged once.
+    /// refused, a refusal logged once, and a load with how long it took:
+    /// compiled it takes seconds, and read from where it's kept a moment,
+    /// so the journal shows a call whose first take waited for it.
     fn get(&mut self, load: impl FnOnce() -> Result<Voices, String>) -> Option<&mut Voices> {
         if self.model.is_none() && !self.refused {
+            let began = Instant::now();
             match load() {
-                Ok(loaded) => self.model = Some(loaded),
+                Ok(loaded) => {
+                    eprintln!(
+                        "call-transcripts: the speaker model loaded in {:.1} s",
+                        began.elapsed().as_secs_f64()
+                    );
+                    self.model = Some(loaded);
+                }
                 Err(why) => {
                     eprintln!("call-transcripts: the speaker model didn't load: {why}");
                     self.refused = true;
@@ -660,11 +670,30 @@ fn embed(
     speakers: &mut Speakers,
     samples: &[f32],
 ) -> Result<Option<Vec<f32>>, String> {
+    embed_with(settings, speakers, samples, Voices::load)
+}
+
+/// `embed`, the speaker model loaded by `load` from its file and the
+/// folder it's kept compiled in, which is made first: only a load reads
+/// where that is, not each piece.
+fn embed_with(
+    settings: &Settings,
+    speakers: &mut Speakers,
+    samples: &[f32],
+    load: impl FnOnce(&Path, Option<&Path>) -> Result<Voices, String>,
+) -> Result<Option<Vec<f32>>, String> {
     let Some(model) = settings.voices.as_deref() else {
         return Ok(None);
     };
-    let cache = settings.voices_cache();
-    let Some(voices) = speakers.get(|| Voices::load(model, cache.as_deref())) else {
+    let loaded = speakers.get(|| {
+        let cache = settings.voices_cache();
+        if let Some(cache) = &cache {
+            std::fs::create_dir_all(cache)
+                .map_err(|why| format!("making {}: {why}", cache.display()))?;
+        }
+        load(model, cache.as_deref())
+    });
+    let Some(voices) = loaded else {
         return Ok(None);
     };
     voices.embed(samples)
