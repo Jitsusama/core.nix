@@ -103,7 +103,9 @@ to an area, each a module of `tests.rs` that shares its helpers:
   its own session ended and of one held again under its id hold on,
   and what is kept of an end asked before a hold began again says
   nothing of what it sprouts since. A room's session ends the lane it
-  sprouted below its own hold, and none sprouted from another.
+  sprouted below its own hold, and none sprouted from another. An
+  end asked under a name that is a path takes away nothing beside
+  the held sessions, at that call and at the two below it.
 - `shown.rs`: which sessions such a lane shows as its own, by what
   each presence says of itself. One busy by its flag is counted as
   any that lives is, and one parked is passed over wherever it is

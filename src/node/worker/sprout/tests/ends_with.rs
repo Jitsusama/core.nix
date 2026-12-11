@@ -325,3 +325,113 @@ async fn a_lane_here_sprouted_from_another_hold_is_refused_its_end() {
         "and the lane was ended all the same"
     );
 }
+
+// Our council 000024 (F22), 11 December 2026: what was kept of an end
+// that failed was taken back by whatever name the end was asked under,
+// and a name that is a path led out of the node's own folder. Asked to
+// end `../kept`, with a `kept.json` beside the folder of held sessions,
+// a node took away the folder `kept` there and all in it. Only an id
+// names what is kept of an end asked, as it is kept and as it is taken
+// back.
+#[test]
+fn an_end_asked_under_a_path_takes_nothing_away_beside_the_held_sessions() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let held = dir.path().join("held");
+    fs::create_dir(&held).expect("the folder of held sessions");
+    end_asked_of(&held, "0dd0dd00");
+    let beside = dir.path().join("kept");
+    fs::write(dir.path().join("kept.json"), b"{}").expect("a file beside the held sessions");
+    fs::create_dir(&beside).expect("a folder beside them");
+    fs::write(beside.join("note"), "kept\n").expect("a file in it");
+
+    let refused = end_with_its_sprouts(&held, "../kept").expect_err("no hold's id");
+    assert_eq!(
+        refused.kind(),
+        io::ErrorKind::NotFound,
+        "the control: refused as a hold that isn't held, not otherwise: {refused}"
+    );
+    assert!(
+        beside.join("note").exists(),
+        "an end asked under a path took away a folder beside the held sessions"
+    );
+    assert!(
+        held.with_extension("families").join("0dd0dd00").is_file(),
+        "and what was kept of another hold's end went with it"
+    );
+}
+
+// HBZALA's trial of the same fault, 11 December 2026: nothing need
+// stand beside what is named. A whole path, padded until its record's
+// name is past the longest path while the path itself is not, can't be
+// looked for, so it read as a hold that left something, and the folder
+// it names was emptied.
+#[test]
+fn an_end_asked_under_a_path_too_long_to_look_for_empties_no_folder() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let held = dir.path().join("held");
+    fs::create_dir(&held).expect("the folder of held sessions");
+    let other = dir.path().join("kept");
+    fs::create_dir(&other).expect("a folder of the node's account");
+    fs::write(other.join("note"), "kept\n").expect("a file in it");
+    let mut named = other.to_str().expect("a path in words").to_owned();
+    while named.len() + 2 <= 4093 {
+        named.push_str("/.");
+    }
+
+    let refused = end_with_its_sprouts(&held, &named).expect_err("no hold's id");
+    assert_eq!(
+        refused.kind(),
+        io::ErrorKind::NotFound,
+        "the control: refused as a hold that isn't held, not otherwise: {refused}"
+    );
+    assert!(
+        other.join("note").exists(),
+        "an end asked under a whole path emptied the folder it names"
+    );
+}
+
+// The same held at the lowest calls, so no later caller hands either
+// a path: what is taken away of what is kept is one name in its
+// folder, and what is no id is looked for nowhere.
+#[test]
+fn what_is_taken_away_is_one_name_kept_and_never_a_path() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let keeps = dir.path().join("keeps");
+    fs::create_dir(&keeps).expect("the folder of what is kept");
+    fs::write(keeps.join("0dd0dd00"), "0dd0dd00").expect("a word kept");
+    let beside = dir.path().join("kept");
+    fs::create_dir(&beside).expect("a folder beside it");
+    fs::write(beside.join("note"), "kept\n").expect("a file in it");
+
+    for path in ["../kept", beside.to_str().expect("a path in words")] {
+        assert!(
+            !taken(&mut keeping(), &keeps, path.as_ref()),
+            "{path} was said taken away, and it is no name kept there"
+        );
+        assert!(
+            beside.join("note").exists(),
+            "{path} led out of the folder of what is kept"
+        );
+    }
+    assert!(
+        taken(&mut keeping(), &keeps, "0dd0dd00".as_ref()) && !keeps.join("0dd0dd00").exists(),
+        "the control: a name kept there wasn't taken away"
+    );
+}
+
+#[test]
+fn a_name_that_is_no_id_is_looked_for_nowhere_as_a_hold() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let held = dir.path().join("held");
+    fs::create_dir(&held).expect("the folder of held sessions");
+    fs::write(dir.path().join("kept.json"), b"{}").expect("a file beside the held sessions");
+    fs::write(held.join("0dd0dd00.json"), b"{}").expect("a hold's record");
+    assert!(
+        left_nothing(&held, "../kept"),
+        "a path was looked for beside the held sessions as a hold's record"
+    );
+    assert!(
+        !left_nothing(&held, "0dd0dd00"),
+        "the control: a hold whose record stands was said to have left nothing"
+    );
+}
