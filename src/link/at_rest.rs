@@ -333,7 +333,7 @@ impl AtRest {
     /// dial of the rest is on its way, and what waited on waited the
     /// whole of its patience for nothing (council 000138: F1, F7,
     /// F11, F15). Each way is asked with the record let go, as
-    /// [`Self::forgotten`] asks them.
+    /// [`Self::forget`] asks them.
     #[must_use]
     pub fn may_bring(&self, machine: &str) -> bool {
         let Some(aside) = self.0.aside.stand(machine) else {
