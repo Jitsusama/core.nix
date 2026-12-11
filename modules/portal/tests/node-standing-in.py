@@ -25,7 +25,11 @@ so it has nothing to join. A steer that closes a cell is answered as the node
 answers one it handed on, and a moment later every watch of cells still open
 is told that cell has gone, as a session that closed is no more among the
 node's cells; the one whose session ended is refused, the node holding
-nothing at its address. Every session works in a worktree but the
+nothing at its address. The cell that needs Joel points him at a page and
+asks only that he see it, as a session's want says a look, and the list of
+sessions with their lines says so until a steer answers that want, by the
+name the harness gives it and as Joel, that he saw it: any other answer is
+refused, and one taken closes no cell. Every session works in a worktree but the
 steward's, which works in a folder, and every one ran under no fence but
 the launcher's, which ran strict. The stand-in for the desktop's shell
 (shell-standing-in.py) says here which sessions it brought back and the
@@ -162,6 +166,19 @@ UNFENCED = "none"
 # How long the cell that needs Joel has waited on him, which its row in the
 # finder says as "2 h" for the half hour after the check starts.
 WAITED = dt.timedelta(hours=2, minutes=30)
+# The page the cell that needs Joel points him at, asking only that he see
+# it: what its want says of the look, since when it has wanted it seen, as
+# the node says an instant and as the harness names the want by it, and the
+# cells whose look he has seen.
+LOOK = {
+    "title": "The mirror's plan for the hour",
+    "kind": "page",
+    "target": "https://tern.example/mirror/plan",
+}
+LOOKED = dt.datetime.now(dt.UTC) - WAITED
+LOOK_SINCE = LOOKED.strftime("%Y-%m-%dT%H:%M:%SZ")
+LOOK_WANT = LOOKED.strftime("look@%Y-%m-%dT%H:%M:%S.000Z")
+LOOK_SEEN: set[str] = set()
 # The three lines every session keeps above its prompt: what it does now is
 # the first of the two when a watch of it opens and the second MOVES seconds
 # on, no key pressed.
@@ -316,10 +333,42 @@ def lines() -> list[dict[str, object]]:
         kept = presence(DOING.get(address, NOW[0]), address)
         return {"presence": {"strip": kept["strip"]}}
 
+    def wants(standing: str, address: str) -> dict[str, object]:
+        if standing != NEEDS or address in LOOK_SEEN:
+            return {}
+        ask = {"look": LOOK, "choices": [{"value": "seen", "label": "Seen"}], "raised": 1}
+        return {"wants": {"kind": "look", "since": LOOK_SINCE, "ask": ask}}
+
     return [
-        {"key": f"{SESSION}{address}", "kind": "session"} | strip(address) | events(address)
-        for address, _, _, _ in CELLS
+        {"key": f"{SESSION}{address}", "kind": "session"}
+        | strip(address)
+        | events(address)
+        | wants(standing, address)
+        for address, _, standing, _ in CELLS
     ]
+
+
+def answers(asked: dict[str, object]) -> bool:
+    """Say whether a steer is Joel's answer to a want, which closes no cell."""
+    steer = asked.get("steer")
+    return isinstance(steer, dict) and steer.get("act") == "answer"
+
+
+def saw(asked: dict[str, object]) -> dict[str, object]:
+    """Take the answer that Joel saw the look a cell wants seen, or refuse any other.
+
+    The harness takes one only for the want it raised, by the name it gives
+    that want and the raising it counts, and only as Joel's.
+    """
+    steer = asked.get("steer")
+    address = str(asked.get("address"))
+    needing = [of[0] for of in CELLS if of[2] == NEEDS and of[0] not in LOOK_SEEN]
+    said = {"want": LOOK_WANT, "from": "joel", "value": "seen", "raised": 1}
+    told = {name: steer.get(name) for name in said} if isinstance(steer, dict) else {}
+    if address not in needing or told != said or not isinstance(steer.get("at"), str):
+        return {"error": {"code": "refused", "message": f"{address} asks something else now"}}
+    LOOK_SEEN.add(address)
+    return {"steered": {"machine": MACHINE}}
 
 
 def murmurs(fields: object) -> list[dict[str, object]]:
@@ -462,6 +511,8 @@ def answered(asked: dict[str, object], command: list[str], quiet: Path) -> dict[
         said |= {"records": murmurs(asked.get("fields"))}
     elif asked.get("ask") == "steer" and asked.get("address") == ENDED:
         said |= {"error": {"code": "not-found", "message": f"no session is at {ENDED}"}}
+    elif asked.get("ask") == "steer" and answers(asked):
+        said |= saw(asked)
     elif asked.get("ask") == "steer":
         said |= {"steered": {"machine": MACHINE}}
     else:
@@ -536,7 +587,7 @@ def serve(stream: socket.socket, command: list[str], quiet: Path) -> None:
                 later.start()
             if (asked.get("ask"), asked.get("kind")) == ("watch", "cell"):
                 WATCHING.append((stream, asked.get("id")))
-            if "steered" in said:
+            if "steered" in said and not answers(asked):
                 ends = threading.Timer(ENDS, closed, args=(str(asked.get("address")),))
                 ends.daemon = True
                 ends.start()

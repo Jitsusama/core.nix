@@ -151,6 +151,12 @@ work started on, and then, no key pressed, the window titled by the cell of
 that work, which takes the portal running the node's command with the work
 as its last word, here the stand-in for it (mycelium-standing-in.py),
 finding the cell by the hold that command answered, and opening it;
+unless `:Looks` and Return list the page the cell that needs him points at,
+Return on its row hands that page's address, once, to the desktop's opener,
+here a stand-in that keeps what it is handed and opens nothing, the row
+under the line then says that cell is told he saw it, and `:Looks` run again
+lists no look, which takes the portal asking the node for each session's
+want, running the opener, and answering the want as Joel once it ends well;
 and unless Escape, `:q` and Return close that window as well.
 
 What is on the screen is read as kitty tells it over its own socket, which
@@ -298,6 +304,16 @@ COULD_BE = "buffers  lists"
 FITS = "STEWRD  The Steward Keeps"
 # The chosen cell's name as a row of a list says it.
 CHOSEN_NAMED = "The Steward Keeps What Waits on Joel"
+# What `:Looks` lists of the cell that needs him, which is the title of the
+# page its session wants seen; the address Return on that row hands the
+# desktop's opener, and the file the stand-in for the opener keeps each
+# address in; what the row under the line says once the session is told he
+# saw it; and what the list says once no session points him at anything.
+POINTED_AT = "The mirror's plan for the hour"
+ITS_PAGE = "https://tern.example/mirror/plan"
+PAGES = "pages-opened"
+SAW_IT = "The Mirror Builds Every Hour is told you saw it"
+NO_LOOK = "no look has come from the node"
 # What the portal's line opens with while the keys are the cell's, and the
 # word that heads the finder's list.
 CELL = "insert"
@@ -786,6 +802,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     to_rows_of_the_view(desk, pictures)
     past_the_end(desk, pictures)
     through_folds(desk, pictures)
+    through_his_looks(desk, pictures)
     press(" ")
     press("f")
     held(lambda: shows(FINDER), "Space and f hadn't floated the finder again")
@@ -805,6 +822,43 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     among_buffers(desk, pictures, title, left)
     narrowed(pictures)
     desk.closed()
+
+
+def through_his_looks(desk: Desk, pictures: Path) -> None:
+    """List what cells point him at, open the one page, and hold its cell to being told."""
+    held, opens, shows = desk.held, desk.opens, desk.shows
+    pages = Path(os.environ["HOME"]) / PAGES
+
+    def handed() -> list[str]:
+        return pages.read_text().splitlines() if pages.exists() else []
+
+    press(":Looks")
+    press("-k", "Return")
+    held(lambda: shows(POINTED_AT), ":Looks hadn't listed the page the cell that needs him says")
+    shot(pictures, "28c1-looks")
+    press("-k", "Return")
+    held(
+        lambda: handed() == [ITS_PAGE],
+        "Return on a look hadn't handed its page, once, to the desktop's opener",
+    )
+    held(
+        lambda: SAW_IT in under(desk.listening),
+        "the cell wasn't told he saw the page that opened, or the row under the line didn't say so",
+    )
+    shot(pictures, "28c2-return-on-a-look")
+    press(":q")
+    press("-k", "Return")
+    held(lambda: not shows(POINTED_AT), ":q and Return hadn't put the looks away")
+    press(":Looks")
+    press("-k", "Return")
+    held(lambda: shows(NO_LOOK), "a look its cell was told he saw was listed still")
+    held(lambda: handed() == [ITS_PAGE], "a page was handed to the opener that he never asked for")
+    press(":q")
+    press("-k", "Return")
+    held(
+        lambda: not shows(NO_LOOK) and opens(NORMAL),
+        ":q and Return hadn't put the list of no looks away",
+    )
 
 
 def to_a_line_s_end(desk: Desk, pictures: Path) -> None:
