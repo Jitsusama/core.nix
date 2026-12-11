@@ -194,6 +194,11 @@ def retry(test: Callable[[bool], bool], timeout: timedelta) -> None:
     test_driver.machine.retry(test, timeout=timeout)
 
 
+def state_is(unit: str, states: str) -> str:
+    """Give a command that holds while systemd says the unit's state is one of these."""
+    return f"systemctl --user show -p ActiveState --value {unit} | grep -Eqx '{states}'"
+
+
 def margin_sets(*wanted: tuple[str, str, str]) -> Callable[[str], bool]:
     """Test what the margin says it draws: each glyph's mark, kind and colour, left to right."""
 
@@ -453,6 +458,54 @@ class Desktop:  # The helpers every area shares, as one machine's desktop.
         """
         allowed = quiet * vm_helpers.pace(vm_helpers.busyness())
         return diagnosed(lambda: self.machine.execute(self.in_session(command), timeout=allowed))
+
+    # What a session's end stops, as the rest of systemctl's stop line: its target, by jobs
+    # nothing replaces, the mode niri's session script ends a session in: it starts
+    # niri-shutdown.target so, which conflicts with this target. A start that needs the
+    # session up cancels a plain stop, and the portal's unit needs it: run alone, a test
+    # stops a session seconds old, where a program still starting asks for the portal, and
+    # about every other run the stop was cancelled, which left the session up and what
+    # stops with it running.
+    SESSION_ENDS = "--job-mode=replace-irreversibly graphical-session.target"
+
+    @contextlib.contextmanager
+    def session_ended(self, back: str, also: str = "") -> Iterator[Callable[[str], None]]:
+        """Give a wait for what a session's end leaves, and bring the session back after.
+
+        What is given waits for a command to hold once the block has stopped `SESSION_ENDS`,
+        and where it never does prints how the target, each unit of `back` and each of `also`
+        stand. Leaving, however the block ended, the compositor and the shell are started
+        again, the shell being the one unit here the session doesn't start, and the target and
+        each unit of `back` come up again: the session is back, not the shell alone, so a test
+        after this one starts on a whole one. Kept here since two areas end a session, and
+        the copy one of them had left that last read out (a council, 2026-12-11).
+        """
+        target = "graphical-session.target"
+
+        def down(holds: str) -> None:
+            try:
+                self.machine.wait_until_succeeds(
+                    self.in_session(holds), timeout=timedelta(seconds=30)
+                )
+            except Exception:
+                # Which of them stayed up is the whole of why, and the wait can't say.
+                units = f"{also} {back} {target}"
+                print(self.diagnosis(f"systemctl --user show -p Id,ActiveState,Result {units}"))
+                raise
+
+        try:
+            yield down
+        finally:
+            self.as_account("systemctl --user start compositor")
+            self.as_account("systemctl --user start quickshell")
+            self.machine.wait_until_succeeds(
+                self.in_session("qs ipc show | grep -q launcher"), timeout=STARTING
+            )
+            # Each by itself: systemctl's is-active holds where any one of the units it is
+            # given is. Waited for, since a unit the target wants starts after the target
+            # has, which the launcher's answer doesn't wait on.
+            up = " && ".join(state_is(unit, "active") for unit in [target, *back.split()])
+            self.machine.wait_until_succeeds(self.in_session(up), timeout=timedelta(seconds=30))
 
     # What whereabouts keeps of where the laptop is, read back as it starts.
     KEPT_HERE = "$XDG_RUNTIME_DIR/whereabouts/here.json"

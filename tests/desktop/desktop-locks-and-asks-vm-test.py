@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 import vm_helpers
-from desktop_session import PICTURE_COLOURS, SIGNING, STARTING, retry
+from desktop_session import PICTURE_COLOURS, SIGNING, STARTING, retry, state_is
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -626,11 +626,6 @@ def test_the_lock_holds_when_the_shell_restarts_and_only_for_its_niri(desktop: D
 HELD = 3
 
 
-def state_is(unit: str, states: str) -> str:
-    """Give a command that holds while systemd says the unit's state is one of these."""
-    return f"systemctl --user show -p ActiveState --value {unit} | grep -Eqx '{states}'"
-
-
 @contextmanager
 def a_watcher_killed_as_it_stops(desktop: Desktop) -> Iterator[Callable[[str], None]]:
     """Give a way to stop units while a watcher runs with the mark down, and dies in the stop.
@@ -722,7 +717,6 @@ def test_the_mark_goes_with_a_session_whose_swayidle_away_dies_as_it_ends(
     one unit here that the session doesn't start: the watcher stays down, since this desktop
     has no session start it (desktop.nix).
     """
-    machine = desktop.machine
     down = " && ".join(
         [
             state_is("graphical-session.target", "inactive"),
@@ -731,38 +725,15 @@ def test_the_mark_goes_with_a_session_whose_swayidle_away_dies_as_it_ends(
             state_is("swayidle-away", "failed|inactive"),
         ]
     )
-    # Each by itself: systemctl's is-active holds where any one of the units it is given is.
-    back = " && ".join(
-        [
-            state_is("graphical-session.target", "active"),
-            state_is("mark-goes-with-the-session", "active"),
-        ]
-    )
-    units = "swayidle-away mark-goes-with-the-session graphical-session.target"
-    try:
-        with a_watcher_killed_as_it_stops(desktop) as dies_as_these_stop:
-            # Stopped by jobs nothing replaces, the mode niri's session script ends a session
-            # in: it starts niri-shutdown.target so, which conflicts with this target. A start
-            # that needs the session up cancels a plain stop, and the portal's unit needs it:
-            # run alone, this test stops a session seconds old, where a program still starting
-            # asks for the portal, and about every other run the stop was cancelled, which
-            # left the session up and the mark's unit running.
-            dies_as_these_stop("--job-mode=replace-irreversibly graphical-session.target")
-            try:
-                machine.wait_until_succeeds(desktop.in_session(down), timeout=timedelta(seconds=30))
-            except Exception:
-                # Which of the three stayed up is the whole of why, and the wait can't say.
-                print(desktop.diagnosis(f"systemctl --user show -p Id,ActiveState,Result {units}"))
-                raise
-            desktop.as_account(f"test ! -e {HERE}")
-    finally:
-        desktop.as_account("systemctl --user start compositor")
-        desktop.as_account("systemctl --user start quickshell")
-        machine.wait_until_succeeds(
-            desktop.in_session("qs ipc show | grep -q launcher"), timeout=STARTING
-        )
-        # The session is back, not the shell alone, which is started by hand above.
-        desktop.as_account(back)
+    # The session back is its target and the mark's unit: the watcher stays down.
+    with (
+        desktop.session_ended("mark-goes-with-the-session", also="swayidle-away") as went,
+        a_watcher_killed_as_it_stops(desktop) as dies_as_these_stop,
+    ):
+        # Why by jobs nothing replaces is said where the words are kept.
+        dies_as_these_stop(desktop.SESSION_ENDS)
+        went(down)
+        desktop.as_account(f"test ! -e {HERE}")
 
 
 def test_quickshell_warned_of_nothing_it_drew_all_along(desktop: Desktop) -> None:
