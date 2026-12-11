@@ -1877,6 +1877,84 @@ if [[ ${said} != *"the remote hung up"*"the line went dead"*"${words}"*"${unknow
   echo "FAIL and each is said in the order it came, the unknown last: ${said}" >&2
   failed=1
 fi
+# A train's name is its pusher's to choose as well: one a shell would
+# run is said on no road of the sweep, nor are git's words of it.
+# Until the change after 11 December 2026's tenth the sweep said the
+# name where its delete failed, which its pusher can make it do by
+# moving the branch. Here git refuses the delete in words that hold
+# the name, and then can't read it.
+odd_train="train/gone;touch\${IFS}ran;\$(id)"
+git push -q origin "${unread_after}:refs/heads/${odd_train}"
+mkdir "${work}/odd-train"
+printf '#!%s\n' "${BASH}" > "${work}/odd-train/git"
+cat >> "${work}/odd-train/git" << ODDTRAIN
+if [[ \$1 == push && " \$* " == *" --delete "*"train/gone"* ]]; then
+  echo "error: failed to push \${!#}" >&2
+  exit 1
+fi
+if [[ \$1 == ls-remote && \${!#} == refs/heads/train/gone* ]]; then
+  : > "${work}/odd-train/played"
+  echo "fatal: couldn't read \${!#}" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+ODDTRAIN
+chmod +x "${work}/odd-train/git"
+odd_swept=$(adds "${swept_at}" odd-swept)
+PATH="${work}/odd-train:${PATH}" rode goes "riding ${odd_swept:0:12}" \
+  "a train is made though one a shell would run can't be deleted" \
+  make "${odd_swept}"
+played odd-train "a train is made though one a shell would run can't be deleted"
+for each in \
+  "merge-train: what git said of that branch holds its name, so it isn't said here." \
+  "merge-train: couldn't delete that spent train." \
+  "merge-train: whether that branch still stands isn't known: origin couldn't be read after."; do
+  if [[ ${said} != *"${each}"* ]]; then
+    echo "FAIL a spent train whose name a shell would run is swept unnamed" \
+      "where its delete fails (${each}): ${said}" >&2
+    failed=1
+  fi
+done
+if [[ ${said} == *'gone;touch'* ]]; then
+  echo "FAIL and neither git's words of it nor the sweep's say its" \
+    "name: ${said}" >&2
+  failed=1
+fi
+# The road its pusher can force is the one where the delete is
+# refused and the branch, read back, stands: there too only that
+# git said something, and that the train couldn't be deleted.
+mkdir "${work}/odd-stands"
+printf '#!%s\n' "${BASH}" > "${work}/odd-stands/git"
+cat >> "${work}/odd-stands/git" << ODDSTANDS
+if [[ \$1 == push && " \$* " == *" --delete "*"train/gone"* ]]; then
+  : > "${work}/odd-stands/played"
+  echo "error: failed to push \${!#}" >&2
+  exit 1
+fi
+exec "${real_git}" "\$@"
+ODDSTANDS
+chmod +x "${work}/odd-stands/git"
+odd_stood=$(adds "${swept_at}" odd-stood)
+PATH="${work}/odd-stands:${PATH}" rode goes "riding ${odd_stood:0:12}" \
+  "a train is made though one a shell would run stands undeleted" \
+  make "${odd_stood}"
+played odd-stands "a train is made though one a shell would run stands undeleted"
+for each in \
+  "merge-train: what git said of that branch holds its name, so it isn't said here." \
+  "merge-train: couldn't delete that spent train."; do
+  if [[ ${said} != *"${each}"* ]]; then
+    echo "FAIL a spent train whose name a shell would run is unnamed" \
+      "where it stands after a refused delete (${each}): ${said}" >&2
+    failed=1
+  fi
+done
+if [[ ${said} == *'gone;touch'* || ${said} == *"isn't known"* ]]; then
+  echo "FAIL and its name isn't said, nor that whether it stands isn't" \
+    "known: ${said}" >&2
+  failed=1
+fi
+whole "refs/heads/${odd_train}" "${unread_after}" "and that branch stands"
+git push -q origin --delete "refs/heads/${odd_train}"
 # Two landers race to delete one branch, and the one git refuses has
 # lost nothing: where the branch is gone after a delete that failed,
 # nothing is said of it. Until the change after 7 December 2026 the
@@ -3880,7 +3958,7 @@ PATH="${work}/odd-held:${PATH}" \
   "a landing carries the one head that may ride" land "${kept}"
 played odd-held "a landing carries the one head that may ride"
 for each in \
-  "isn't said here, stands at ${spent:0:12}, a train's tip dated 19" \
+  "isn't said here, stands at ${spent:0:12}, a train's tip dated " \
   "merge-train: what git said of that branch holds its name, so it isn't said here." \
   "merge-train: whether that branch still stands isn't known: origin couldn't be read after."; do
   if [[ ${said} != *"${each}"* ]]; then
@@ -4163,6 +4241,68 @@ in_main "${keeps_head}" yes "the landing's own head is in main"
 in_main "${out_head}" no "what was taken out of main stays out"
 in_main "${late_head}" no "and so does the head made on it"
 git push -q origin --delete "refs/heads/landing/${late}"
+
+# The wait that dates a train past its main ends two more ways, and
+# no case ran either until the change after 11 December 2026's
+# tenth. Where `sleep` takes no fraction it waits a whole second a
+# turn: here main is dated four seconds ahead and `sleep` refuses one.
+real_sleep=$(command -v sleep)
+real_date=$(command -v date)
+mkdir "${work}/whole-sleep"
+printf '#!%s\n' "${BASH}" > "${work}/whole-sleep/sleep"
+cat >> "${work}/whole-sleep/sleep" << WHOLE
+if [[ \$1 == *.* ]]; then
+  echo "sleep: invalid time interval" >&2
+  exit 1
+fi
+: > "${work}/whole-sleep/played"
+exec "${real_sleep}" "\$@"
+WHOLE
+chmod +x "${work}/whole-sleep/sleep"
+soon=$(git ls-remote origin refs/heads/main | cut -f 1)
+soon_at=$(date +%s)
+GIT_COMMITTER_DATE="$((soon_at + 4)) +0000" moves "${soon}" > /dev/null
+soon=$(git ls-remote origin refs/heads/main | cut -f 1)
+soon_at=$(git log -1 --format=%ct "${soon}")
+slept=$(adds "${soon}" slept-whole)
+PATH="${work}/whole-sleep:${PATH}" rode goes "riding ${slept:0:12}" \
+  "a train is made where sleep takes no fraction" make "${slept}"
+played whole-sleep "a train is made where sleep takes no fraction"
+whole_tip=$(made)
+whole_at=$(git log -1 --format=%ct "${whole_tip}")
+if ((whole_at <= soon_at)); then
+  echo "FAIL and it is dated past its main by the clock, whole seconds" \
+    "waited: main ${soon_at}, the train ${whole_at}" >&2
+  failed=1
+fi
+# Where the clock doesn't pass main the wait ends after a hundred
+# turns and the train is dated a second past main: here the clock
+# stands at main's own second and `sleep` returns at once.
+mkdir "${work}/stood-still"
+printf '#!%s\n' "${BASH}" > "${work}/stood-still/date"
+cat >> "${work}/stood-still/date" << STOOD
+if [[ \$* == +%s ]]; then
+  echo x >> "${work}/stood-still/played"
+  echo "${soon_at}"
+  exit 0
+fi
+exec "${real_date}" "\$@"
+STOOD
+printf '#!%s\nexit 0\n' "${BASH}" > "${work}/stood-still/sleep"
+chmod +x "${work}/stood-still/date" "${work}/stood-still/sleep"
+stood=$(adds "${soon}" stood-still)
+PATH="${work}/stood-still:${PATH}" rode goes "riding ${stood:0:12}" \
+  "a train is made where the clock doesn't pass its main" make "${stood}"
+turns_taken=$(wc -l < "${work}/stood-still/played")
+played stood-still "a train is made where the clock doesn't pass its main"
+stood_tip=$(made)
+stood_at=$(git log -1 --format=%ct "${stood_tip}")
+if ((stood_at != soon_at + 1 || turns_taken < 101)); then
+  echo "FAIL and after a hundred turns it is dated a second past its" \
+    "main: main ${soon_at}, the train ${stood_at}, the clock read" \
+    "${turns_taken} times" >&2
+  failed=1
+fi
 
 # Last, since every train after it would be dated ahead too: a main
 # whose clock is ahead dates the merge made onto it a second past
