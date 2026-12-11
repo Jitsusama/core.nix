@@ -297,6 +297,12 @@ reader.
   neither, nor where the node refused or hung up, nor once what
   the command prints to has closed, learnt as it prints or as the
   node says the answer quiet
+- `entered_paged.rs`: `mycelium entries` asked for a page of a
+  log, saying the node how many of its last entries, before which
+  and how light, each as it was given; and a follow that began
+  with a page asking again with no count of the last: after the
+  entry the node cut it at, for all that follows, and for the
+  whole where an answer said quiet held nothing
 - `rests.rs`: `mycelium rests` asking the node, by a word of its
   own, which links it would let rest, and printing its answer as one
   line; and failing, printing no machine, at a node started before

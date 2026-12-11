@@ -418,6 +418,49 @@ async fn entries_asked_over_a_link_are_held_to_an_asks_shape_and_to_this_machine
     );
 }
 
+// A page asked over a link is the person's own page: the reader of
+// the machine that answers is handed how many of the last entries
+// are wanted, before which and how light, as the far node said
+// them, and the node that answers holds them to a page's shape
+// itself, whatever the node that asked read of them.
+#[tokio::test]
+async fn a_page_of_entries_asked_over_a_link_is_handed_the_reader_as_said_and_held_to_its_shape() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut link, _) = a_room(dir.path(), Keeps::AsAWorker, false);
+    asks_as(dir.path(), false);
+    reads(&mut link, dir.path(), "true", &entry("e7"));
+    let maker = (MAKER, true, true);
+    for (asked, why) in [
+        (
+            json!({"session": "s-a", "last": 2001}),
+            "an ask for the last of a session's entries says how many, from 1 to 2000",
+        ),
+        (
+            json!({"session": "s-a", "before": "e9"}),
+            "an ask for the entries before one says how many of the last it wants",
+        ),
+    ] {
+        let mut said = asks(&link, maker, asked.clone()).await;
+        assert_eq!(next(&mut said).await, json!({"Err": why}), "{asked}");
+    }
+    assert!(
+        !dir.path().join("asked").exists(),
+        "no reader heard of either"
+    );
+
+    let asked = json!({"session": "s-a", "last": 50, "before": "e9", "lean": true});
+    let mut said = asks(&link, maker, asked.clone()).await;
+    assert_eq!(next(&mut said).await, entering(), "a page in shape is read");
+    let (text, ended) = rest(&mut said).await;
+    assert_eq!((text, ended), (entry("e7"), json!("Ended")), "to its end");
+    let handed = fs::read_to_string(dir.path().join("asked")).expect("what it was handed");
+    assert_eq!(
+        serde_json::from_str::<Value>(&handed).expect("an ask is JSON"),
+        asked,
+        "its reader is handed each word as the far node said it"
+    );
+}
+
 /// The line an ask is refused by where its process isn't known to
 /// be the one that connected.
 const TAKEN: &str = "the process that asked can't be told from one that took its number since";
