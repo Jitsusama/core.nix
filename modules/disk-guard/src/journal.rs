@@ -252,8 +252,9 @@ pub enum Line {
         /// On a guard's first whole survey, how many entries it and the
         /// surveys before it since the start walked again that the guard
         /// before had sized and not yet kept, as sizes are kept once an
-        /// hour: what that hour costs in walks, said where it can be
-        /// counted.
+        /// hour: the part of what that wait costs in walks that can be
+        /// counted (`Sizes::after_a_guard_surveyed`), none among them
+        /// said as none.
         unkept: Option<usize>,
     },
     /// A filling disk mounted at `path` left with nothing to clear twice

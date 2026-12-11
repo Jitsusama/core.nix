@@ -82,17 +82,45 @@ fn of_a_survey_kept_for_the_boot_and_one_beside_the_memory_the_later_is_read() {
     }
 }
 
+// Left as it stood, the survey a guard before this one kept beside the
+// memory answered every plan for as long as the folder for the boot
+// refused the write, whatever its age.
 #[test]
-fn a_survey_that_cant_be_kept_for_the_boot_leaves_the_one_beside_the_memory() {
+fn a_survey_the_boots_folder_refuses_is_kept_beside_the_memory_and_said() {
     let home = tempfile::tempdir().unwrap();
     let state = dir(&home.path().join("state"));
     // A file where the folder would be: nothing can be written in it.
     file(&home.path().join("run"), "");
     let boot = home.path().join("run/disk-guard");
     surveyed::save(None, &state, &survey(1.0)).unwrap();
+    for at in [2.0, 3.0] {
+        assert!(
+            surveyed::save(Some(&boot), &state, &survey(at)).is_err(),
+            "a survey kept in a folder that can't be isn't said as refused"
+        );
+        assert_eq!(
+            surveyed::load(Some(&boot), &state),
+            Some(survey(at)),
+            "a survey the folder for the boot refused isn't the one a plan reads"
+        );
+    }
+}
+
+// Where neither takes it, the one beside the memory stands: a plan is
+// left with the last a guard could keep.
+#[test]
+fn a_survey_nothing_takes_leaves_the_one_beside_the_memory() {
+    let home = tempfile::tempdir().unwrap();
+    let state = dir(&home.path().join("state"));
+    file(&home.path().join("run"), "");
+    let boot = home.path().join("run/disk-guard");
+    surveyed::save(None, &state, &survey(1.0)).unwrap();
+    // A file where its next copy is written: that write fails too.
+    fs::remove_dir(state.join(".writing")).unwrap();
+    file(&state.join(".writing"), "");
     assert!(
         surveyed::save(Some(&boot), &state, &survey(2.0)).is_err(),
-        "a survey was kept in a folder that can't be"
+        "a survey nothing took isn't said as refused"
     );
     assert_eq!(
         surveyed::load(Some(&boot), &state),
@@ -203,15 +231,44 @@ fn sizes_are_kept_once_an_hour_and_only_where_they_changed() {
         sizes.keep(&state, 1000.0 + KEEP_EVERY).unwrap(),
         "sizes that changed weren't kept once the hour was up"
     );
-    assert_ne!(
-        fs::read(state.join(FILE)).unwrap(),
-        first,
+    let (_, read) = offers_sized(&config, now(), Sizes::load(&state));
+    assert_eq!(
+        read.walked, 0,
         "the file kept after the hour holds the sizes before the change"
     );
     let (_, mut sizes) = offers_sized(&config, now(), sizes);
     assert!(
         !sizes.keep(&state, 1000.0 + 9.0 * KEEP_EVERY).unwrap(),
         "sizes that hadn't changed were kept again"
+    );
+    // A clock set back by more than the hour is no hour to wait out:
+    // read as time yet to pass, it held every keeping until the clock
+    // passed the last again.
+    rebuilt(&one, "libapp-2.rlib");
+    let (_, mut sizes) = offers_sized(&config, now(), sizes);
+    assert!(
+        sizes.keep(&state, 1000.0 - 2.0 * KEEP_EVERY).unwrap(),
+        "sizes that changed weren't kept by a clock set back two hours"
+    );
+}
+
+#[test]
+fn sizes_a_write_refused_stay_due() {
+    let home = tempfile::tempdir().unwrap();
+    let home = real(home.path());
+    let (config, _, state) = built(&home);
+    settle();
+    let (_, mut sizes) = offers_sized(&config, now(), Sizes::default());
+    // A file where the state's folder would be: nothing is written in it.
+    let refusing = home.join("refusing");
+    file(&refusing, "");
+    assert!(
+        sizes.keep(&refusing, 1000.0).is_err(),
+        "sizes kept in a folder that can't be aren't said as refused"
+    );
+    assert!(
+        sizes.keep(&state, 1000.0).unwrap(),
+        "sizes a write refused wait out the hour as if they were kept"
     );
 }
 
@@ -396,12 +453,17 @@ fn a_guards_first_whole_survey_says_what_the_one_before_sized_and_never_kept() {
     // Each long enough after the last that the machine counts as awake.
     after.step(&at(2500.0), &CALM).unwrap();
     after.step(&at(3200.0), &CALM).unwrap();
-    let said = unkept(&home);
+    drop(after);
+    // Kept at that first whole survey, nothing sized since: none.
+    let mut third = home.guard(home.config("0%", "100%"));
+    third.step(&at(3900.0), &CALM).unwrap();
+    third.step(&at(4600.0), &CALM).unwrap();
+    // Only the lines that say it: one that tells of a read says none.
+    let said: Vec<u64> = unkept(&home).into_iter().flatten().collect();
     assert_eq!(
         said,
-        [Some(1)],
-        "only the second guard's first whole survey says what the one before it sized and \
-         never kept, the one entry: the first has no kept sizes to count from, and no other \
-         survey here walked a root or read what it can tell of"
+        [1, 0],
+        "each later guard's first whole survey alone says what the one before it sized and \
+         never kept, the one entry and then none: the first has no kept sizes to count from"
     );
 }

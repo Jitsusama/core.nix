@@ -9,7 +9,9 @@
 //! workstation's was 6.7 MB written to its disk after each of 24 to 208
 //! whole surveys a day, for a plan asked a few times a week. After a
 //! boot there's none until the first whole survey, and a plan asked
-//! before then surveys for itself.
+//! before then surveys for itself. An account's folder lasts as long
+//! as the account has a session or lingers, so one that logs out
+//! whole within a boot starts as after a boot.
 
 use crate::plan::Candidate;
 use crate::survey::Offer;
@@ -59,16 +61,23 @@ pub fn path(folder: &Path) -> PathBuf {
 /// Keeps `surveyed` in `boot`, the folder that lasts until the next
 /// boot, and else in `state`. The one an earlier guard kept in `state`
 /// goes only once `boot` holds this one, so a plan is never left with
-/// neither by a write that failed.
+/// neither by a write that failed. Where `boot` refuses it, it is
+/// kept in `state` as it was before any was kept for the boot: left
+/// as it stood there, a survey a guard before this one made answered
+/// every plan for as long as the folder refused, whatever its age.
 ///
 /// # Errors
 ///
-/// When it can't be written, or the one in `state` can't be removed.
+/// When it can't be written to `boot`, kept in `state` or not, or the
+/// one in `state` can't be removed.
 pub fn save(boot: Option<&Path>, state: &Path, surveyed: &Surveyed) -> io::Result<()> {
     let Some(boot) = boot else {
         return crate::state::save(&path(state), surveyed);
     };
-    crate::state::save(&path(boot), surveyed)?;
+    if let Err(refused) = crate::state::save(&path(boot), surveyed) {
+        crate::state::save(&path(state), surveyed)?;
+        return Err(refused);
+    }
     match fs::remove_file(path(state)) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
         _ => Ok(()),
@@ -78,8 +87,11 @@ pub fn save(boot: Option<&Path>, state: &Path, surveyed: &Surveyed) -> io::Resul
 /// The survey kept in `boot`, or the one a guard left in `state`, the
 /// later where both hold one: a guard from before any was kept for the
 /// boot, run again after a rollback, keeps its own in `state` while the
-/// one in `boot` stands. None when neither holds one that can be read,
-/// since a plan then only surveys for itself.
+/// one in `boot` stands, and so does a guard whose `boot` refused the
+/// write. None when neither holds one that can be read, since a plan
+/// then only surveys for itself. The two are told apart by the wall
+/// time each guard wrote, so a clock set back between them reads the
+/// older until the next whole survey.
 pub fn load(boot: Option<&Path>, state: &Path) -> Option<Surveyed> {
     // One that won't read is as none: the plan surveys for itself.
     let kept =

@@ -35,7 +35,8 @@ const STAMP_DEPTH: usize = 2;
 pub const SETTLED: f64 = 0.1;
 
 /// Where in a daemon's state the record is kept across restarts, so the
-/// first survey after one walks only what changed while it was down.
+/// first survey after one walks only what changed while it was down
+/// and since the guard before last kept it (`KEEP_EVERY`).
 pub const FILE: &str = "sizes.json";
 
 /// The shape of the record's file, its own rather than the state's: a
@@ -58,11 +59,16 @@ pub const REMEASURE_SHARE: usize = 10;
 /// could take as long as walking everything.
 pub const REMEASURE_FOR: Duration = Duration::from_secs(60);
 
-/// The longest a size a survey learned waits to be kept in the file, in
-/// wall seconds. The record was written whole after every whole survey:
-/// on 11 December a workstation's was 12.8 MB and its guard surveyed
-/// 24 to 208 times a day. A guard started again walks once more what
-/// changed in the wait, which its first whole survey counts and says.
+/// The least between two keepings of the record in the file, in wall
+/// seconds: a size a survey learned is kept at the first whole survey
+/// an hour or more after the last keeping, which is up to the surveys'
+/// longest spacing later. The record was written whole after every
+/// whole survey: on 11 December a workstation's was 12.8 MB and its
+/// guard surveyed 24 to 208 times a day. A stop keeps nothing, by
+/// choice: it has seconds before it is killed, and how long the
+/// record takes to write then is unmeasured. A guard started again
+/// walks once more what changed since the last keeping, and its
+/// first whole survey counts and says the part of that it can tell.
 pub const KEEP_EVERY: f64 = 3_600.0;
 
 /// The sizes of the entries surveys sized, each by the stamp it was sized
@@ -188,7 +194,11 @@ impl Sizes {
     /// walked again that the guard before this one had sized and not
     /// kept: `began` is when its last survey did, in wall seconds.
     /// Nothing is counted where the file read doesn't say which survey
-    /// its sizes are of.
+    /// its sizes are of. It counts an entry whose stamp moved between
+    /// the survey kept and `began`, so it is a part of what the wait
+    /// costs and not the whole: a size walked again for its age and
+    /// lost unkept isn't in it, and where `began` is of a survey a stop
+    /// cut short, an entry that one never reached is.
     pub fn after_a_guard_surveyed(&mut self, began: f64) {
         self.unkept = self.read_of.map(|after| Unkept {
             after,

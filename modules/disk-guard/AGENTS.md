@@ -119,10 +119,15 @@ or launchd, and [`home.nix`][2] the account's.
   record is kept in `sizes.json` at a guard's first whole survey and then
   once an hour at most, and only when it differs from what the file
   holds: on 11 December a laptop's guard wrote its 12.8 MB after each of
-  24 to 208 whole surveys a day. A restart walks what changed while the
-  guard was down and what the guard before sized in its last unkept hour,
-  which its first whole survey counts as `sized_unkept` on its `survey`
-  line in the journal, so what the hour costs can be read; a file of
+  24 to 208 whole surveys a day. That is the first whole survey an hour
+  or more after the last keeping, and a stop keeps nothing. A restart
+  walks what changed while the guard was down and what the guard before
+  sized since its last keeping. Its first whole survey counts as
+  `sized_unkept` on its `survey` line in the journal, none said as 0,
+  each entry whose stamp moved between the survey kept and the
+  beginning of that guard's last: a part of what the wait costs, which
+  leaves out a size walked again for its age and takes in what a
+  survey a stop cut short never reached. A file of
   another version, or one that can't be read, starts it empty. A size
   walked more than six hours ago is walked again, oldest first, a tenth
   of the record or a minute of walking per survey at most, which is what
@@ -130,12 +135,14 @@ or launchd, and [`home.nix`][2] the account's.
   which only `disk-guard plan` reads, is kept where it lasts until the
   next boot and takes no write to the disk, in the folder under `/run`
   each guard keeps its status in, and beside the memory on a Mac, which
-  has none.
+  has none, or where that folder refuses the write. An account's lasts
+  while the account has a session or lingers.
   A plan reads the later of that and one beside the memory, as a guard
   from before leaves after a rollback, and surveys for itself where
   neither is there, as after a boot. A guard whose `--state` is named by
   hand keeps none for the boot, so one tried beside the machine's own
-  writes nothing where that one reads.
+  writes nothing where that one reads; a state moved by the environment
+  alone isn't told from the machine's own.
 - **A tree's stamp is its subvolume's.** A folder that is a Btrfs
   subvolume of its own holding no other, as every tree a broker clones
   is, is stamped by the subvolume's record instead (`subvolume::whole`):
@@ -638,7 +645,9 @@ or launchd, and [`home.nix`][2] the account's.
   the pass's `surveyed` and `survey_read` are the walk's own seconds
   and read again, not a second walk. A whole survey for the passes
   journals a `survey` line as well, where it walked a root or can tell
-  of a read: how many roots it walked for builds (`walked`), how many
+  of a read, and at a guard's first where it has a kept survey to count
+  from (`sized_unkept`, above): how many roots it walked for builds
+  (`walked`), how many
   folders under them it spared (`spared`), what those walks read
   (`walk_read`) and what each source read beside them, by name
   (`reads`), a source that read nothing left out, and how many quests

@@ -293,7 +293,8 @@ impl Env {
     /// next boot: its own folder for that, and none where its state is
     /// one `named` by hand. Such a guard keeps everything in the folder
     /// named, so one tried beside the machine's own writes nothing where
-    /// that one reads.
+    /// that one reads. One whose state the environment moved is told
+    /// from the machine's own by nothing, here as for its status.
     pub fn boot_of(&self, scope: crate::config::Scope, named: Option<&Path>) -> Option<PathBuf> {
         let own = match scope {
             crate::config::Scope::User => &self.boot,
