@@ -128,7 +128,7 @@ const COMMANDS: [Known; 19] = [
 
 /// What names the folder or place new work begins in, before its
 /// words, as `++enc=` names an encoding before a file's name there.
-const IN: &str = "++in=";
+pub(super) const IN: &str = "++in=";
 
 /// New work as typed after the command: the folder or place named
 /// first by `++in=`, where one is, and the words, whole. None where
@@ -350,7 +350,10 @@ impl Modes {
     pub(super) fn pasted(&mut self) -> Vec<Does> {
         self.completing = None;
         self.history.ends();
-        if let Mode::Command(typed) = &self.mode {
+        if self.places() {
+            // A place pasted is no command the menu could finish.
+            self.note = self.asking();
+        } else if let Mode::Command(typed) = &self.mode {
             self.note = Some(menu(typed, self.over.is_some()));
         }
         vec![]
@@ -358,6 +361,9 @@ impl Modes {
 
     pub(super) fn command(&mut self, key: &KeyEvent, now: Instant) -> Vec<Does> {
         let control = key.modifiers == KeyModifiers::CONTROL;
+        if self.places() {
+            return self.names_a_place(key, now);
+        }
         if let Some((back, every)) = self.recalls(key) {
             return self.recalled(back, every);
         }
