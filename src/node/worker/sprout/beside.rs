@@ -142,7 +142,14 @@ impl Known {
     /// link here reaches now.
     fn lacks<S: Store>(&self, shared: &Shared<S>, room: &str) -> Option<Lacks> {
         if room == shared.machine {
-            return Some(Lacks::told("it is this machine"));
+            // Said with what does work from where the asker stands.
+            return Some(Lacks::told(match self.asks {
+                Asks::Sprout => {
+                    "it is this machine, which cuts no tree for a zone (leave the zone out \
+                     and the lane begins here, within its asker's tree)"
+                }
+                Asks::Run => "it is this machine, where its session runs a command itself",
+            }));
         }
         if self.maker.as_deref() == Some(room) {
             return Some(Lacks::told(format!(
@@ -486,21 +493,27 @@ pub(in crate::node::worker) fn lacking<S: Store>(
 /// nothing so named ([`super::asks_none`]); or, where it names
 /// a room beside this one ([`Known::lacks`]), in a tree that room cuts for
 /// the zone it names, since the hold's tree isn't there and a folder
-/// named there could be another session's. Refused in a line where it
-/// names a machine that is no such room, saying which it could be; a
-/// folder with one; a zone with none; or no zone a cut may be given
-/// ([`cut::is_a_zone`]).
+/// named there could be another session's. Its own machine named
+/// with no zone is where it begins with none named, so it is taken as
+/// that: the person saw a session name its own room on 11 December
+/// 2026 and be refused, where the ask naming none began there.
+/// Refused in a line where it names a machine that is no such room,
+/// saying which it could be; a folder with one; a zone with none or
+/// with its own machine, saying that the zone left out begins here;
+/// or no zone a cut may be given ([`cut::is_a_zone`]).
 pub(super) fn begins<S: Store>(
     shared: &Shared<S>,
     hold: &str,
     asked: &Sprouting,
 ) -> Result<Begins, String> {
-    let Some(room) = asked.on.as_deref() else {
+    let here = |room: &&str| *room == shared.machine && asked.zone.is_none();
+    let Some(room) = asked.on.as_deref().filter(|room| !here(room)) else {
         if asked.zone.is_some() {
             return Err(format!(
                 "a sprout names a zone only on a room beside {}, which cuts a tree for it, \
-                 so {hold} sprouts nothing: here it begins within its own tree",
-                shared.machine
+                 so {hold} sprouts nothing: leave the zone out and the lane begins here, \
+                 within its asker's tree, or name a room beside {} with it",
+                shared.machine, shared.machine
             ));
         }
         let tree = crate::hold::held(&shared.held)
