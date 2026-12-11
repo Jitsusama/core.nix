@@ -294,6 +294,24 @@
       touch $out
     '';
 
+  # The splash's fonts folder on the disk is the initrd's own, which a
+  # machine with the splash turned off doesn't have: it is given none, where
+  # asking for it would stop the evaluation on a name that says nothing of
+  # the splash.
+  a-machine-without-the-splash-keeps-no-fonts-for-it =
+    let
+      machine = bareNixos [
+        self.nixosModules.graphical
+        {
+          jitsusama.login.account = "someone";
+          boot.plymouth.enable = lib.mkForce false;
+        }
+      ];
+    in
+    holds "a-machine-without-the-splash-keeps-no-fonts-for-it"
+      "A machine with the splash turned off is still given the splash's folder of fonts."
+      (!(machine.config.environment.etc ? "plymouth/fonts"));
+
   # clippy finds nothing in what tells Plymouth of a slow boot or
   # shutdown, its tests included.
   plymouth-waits-passes-clippy = passesClippy "plymouth-waits-passes-clippy" (
