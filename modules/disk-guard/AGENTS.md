@@ -116,12 +116,26 @@ or launchd, and [`home.nix`][2] the account's.
   surveys walked every candidate afresh for 136 GB. A size known this
   way adds nothing to the survey's shared blocks, nothing about idleness
   or use comes from it, and a walk a stop cut short keeps no size. The
-  record is kept in `sizes.json` after each whole survey, so a restart
-  walks only what changed while the guard was down; a file of another
-  version, or one that can't be read, starts it empty. A size walked more
-  than six hours ago is walked again, oldest first, a tenth of the record
-  or a minute of walking per survey at most, which is what counts a
-  change deeper than the stamp reads.
+  record is kept in `sizes.json` at a guard's first whole survey and then
+  once an hour at most, and only when it differs from what the file
+  holds: on 11 December a laptop's guard wrote its 12.8 MB after each of
+  24 to 208 whole surveys a day. A restart walks what changed while the
+  guard was down and what the guard before sized in its last unkept hour,
+  which its first whole survey counts as `sized_unkept` on its `survey`
+  line in the journal, so what the hour costs can be read; a file of
+  another version, or one that can't be read, starts it empty. A size
+  walked more than six hours ago is walked again, oldest first, a tenth
+  of the record or a minute of walking per survey at most, which is what
+  counts a change deeper than the stamp reads. The last whole survey,
+  which only `disk-guard plan` reads, is kept where it lasts until the
+  next boot and takes no write to the disk, in the folder under `/run`
+  each guard keeps its status in, and beside the memory on a Mac, which
+  has none.
+  A plan reads the later of that and one beside the memory, as a guard
+  from before leaves after a rollback, and surveys for itself where
+  neither is there, as after a boot. A guard whose `--state` is named by
+  hand keeps none for the boot, so one tried beside the machine's own
+  writes nothing where that one reads.
 - **A tree's stamp is its subvolume's.** A folder that is a Btrfs
   subvolume of its own holding no other, as every tree a broker clones
   is, is stamped by the subvolume's record instead (`subvolume::whole`):
@@ -2380,7 +2394,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/store_roots.rs`      | the links a tool keeps its builds by, found through Nix  |
 | `src/store_holders.rs`    | what keeps the Nix store, its roots sorted into declared kinds |
 | `src/store_kept.rs`       | the store's holders as read of Nix, kept for every account |
-| `src/surveyed.rs`         | the last pass's survey, kept for `disk-guard plan` to read |
+| `src/surveyed.rs`         | the last pass's survey, kept a boot long for `disk-guard plan` |
 | `src/state.rs`            | what the guard keeps between runs, each file written whole |
 | `src/state/paths.rs`      | a path as those files keep it, and as the status tells it |
 | `src/sizes.rs`            | what surveys sized, by each entry's stamp, kept on disk  |

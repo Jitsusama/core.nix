@@ -3,7 +3,7 @@
 
 use super::reads::running;
 use super::{Env, failed, read_config};
-use crate::config::Scope;
+use crate::config::{Config, Scope};
 use crate::daemon::{Guard, Places};
 use crate::serve::{answering, hold, leave_when_held_up, steps, stopping};
 use std::fs;
@@ -18,6 +18,22 @@ const STOPS: &[i32] = &[libc::SIGTERM, libc::SIGINT, libc::SIGHUP];
 
 /// How often a daemon steps.
 const STEP_EVERY: Duration = Duration::from_secs(5);
+
+/// The config at `path`, refused where it's the other daemon's than
+/// the `scope` this one runs as, which `name` says.
+fn config_of(path: &Path, scope: Scope, name: &str) -> Result<Config, Failure> {
+    let config = read_config(path)?;
+    if config.scope != scope {
+        return Err(Failure::new(
+            Exit::Config,
+            format!(
+                "{} is a config for the other daemon, not the {name} daemon",
+                path.display()
+            ),
+        ));
+    }
+    Ok(config)
+}
 
 /// Runs a daemon until it's told to stop.
 pub(super) fn daemon(
@@ -34,16 +50,8 @@ pub(super) fn daemon(
         Scope::System => (&env.system_config, &env.system_state, "system"),
     };
     let config_path = config.unwrap_or_else(|| default_config.clone());
-    let config = read_config(&config_path)?;
-    if config.scope != scope {
-        return Err(Failure::new(
-            Exit::Config,
-            format!(
-                "{} is a config for the other daemon, not the {name} daemon",
-                config_path.display()
-            ),
-        ));
-    }
+    let config = config_of(&config_path, scope, name)?;
+    let boot = env.boot_of(scope, state.as_deref());
     let state = state.unwrap_or_else(|| default_state.clone());
     make_state(&state, scope).map_err(|error| {
         Failure::new(
@@ -63,6 +71,7 @@ pub(super) fn daemon(
         Scope::User => Places {
             state: state.clone(),
             status: Some(env.status.clone()),
+            boot,
             processes: env.processes.clone(),
             system: Some(env.system_socket.clone()),
             running: running(),
@@ -84,6 +93,7 @@ pub(super) fn daemon(
             Places {
                 state: state.clone(),
                 status: Some(env.system_status.clone()),
+                boot,
                 processes: env.processes.clone(),
                 system: None,
                 running: running(),

@@ -435,7 +435,7 @@ impl Guard {
         let kept = if fresh {
             None
         } else {
-            crate::surveyed::load(self.state())
+            crate::surveyed::load(self.boot.as_deref(), self.state())
         };
         let (surveyed, offers): (_, Vec<(u64, Candidate)>) = match kept {
             Some(kept) => (

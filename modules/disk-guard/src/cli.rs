@@ -104,11 +104,17 @@ pub struct Env {
     pub state: PathBuf,
     /// The user daemon's status file.
     pub status: PathBuf,
+    /// The folder the user daemon keeps what need only last until the
+    /// next boot in, where that folder is held in memory.
+    pub boot: Option<PathBuf>,
     pub system_config: PathBuf,
     /// The system daemon's memory and journal, in a folder any account may
     /// pass through to read the journal alone.
     pub system_state: PathBuf,
     pub system_status: PathBuf,
+    /// The system daemon's folder for what need only last until the
+    /// next boot, as `boot` is the user daemon's.
+    pub system_boot: Option<PathBuf>,
     pub system_socket: PathBuf,
     /// Where processes are read from: `/proc`.
     pub processes: PathBuf,
@@ -283,6 +289,19 @@ fn clear() -> Help {
 }
 
 impl Env {
+    /// Where the daemon of `scope` keeps what need only last until the
+    /// next boot: its own folder for that, and none where its state is
+    /// one `named` by hand. Such a guard keeps everything in the folder
+    /// named, so one tried beside the machine's own writes nothing where
+    /// that one reads.
+    pub fn boot_of(&self, scope: crate::config::Scope, named: Option<&Path>) -> Option<PathBuf> {
+        let own = match scope {
+            crate::config::Scope::User => &self.boot,
+            crate::config::Scope::System => &self.system_boot,
+        };
+        own.clone().filter(|_| named.is_none())
+    }
+
     /// The places the XDG base directories, the account and this platform
     /// give.
     pub fn from_environment() -> Env {
@@ -322,9 +341,13 @@ impl Env {
             config: config.join("disk-guard/config.json"),
             state: state.join("disk-guard"),
             status: runtime.join("disk-guard/status.json"),
+            // A Mac's are folders on its disk, so nothing is spared a
+            // write by being kept there.
+            boot: (!mac).then(|| runtime.join("disk-guard")),
             system_config: PathBuf::from("/etc/disk-guard/config.json"),
             system_state: PathBuf::from(system_state),
             system_status: Path::new(system_run).join("status.json"),
+            system_boot: (!mac).then(|| PathBuf::from(system_run)),
             system_socket: Path::new(system_run).join("socket"),
             processes: PathBuf::from("/proc"),
         }

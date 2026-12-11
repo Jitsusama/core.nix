@@ -310,6 +310,7 @@ impl Store {
         Guard::new(
             crate::unpaced(config),
             &Places {
+                boot: None,
                 state: self.root.join("state"),
                 status: Some(self.root.join("status.json")),
                 processes: self.root.join("proc"),
@@ -1962,6 +1963,7 @@ fn a_user_daemon_collects_itself_while_the_system_daemon_is_down() {
     let mut guard = Guard::new(
         crate::unpaced(user_config(&store, "100%")),
         &Places {
+            boot: None,
             state: store.root.join("state"),
             status: None,
             processes: store.root.join("proc"),
@@ -1983,6 +1985,7 @@ fn a_user_daemon_leaves_garbage_to_a_system_daemon_that_answers() {
     let mut guard = Guard::new(
         crate::unpaced(user_config(&store, "100%")),
         &Places {
+            boot: None,
             state: store.root.join("state"),
             status: None,
             processes: store.root.join("proc"),

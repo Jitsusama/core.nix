@@ -62,6 +62,23 @@ fn say_parked(line: &mut Value, (held, untold): &(usize, Vec<PathBuf>)) {
     }
 }
 
+/// Adds to a survey's `line`, where it's a guard's first whole one, how
+/// many entries were sized again that the guard before never kept.
+fn say_unkept(line: &mut Value, unkept: Option<usize>) {
+    if let Some(unkept) = unkept {
+        line["sized_unkept"] = json!(unkept);
+    }
+}
+
+/// A survey's line: when it began, how many roots it `walked` and how
+/// many folders it spared, and what it read of what.
+fn surveyed(at: f64, [walked, spared]: [usize; 2], reads: &crate::survey::Reads) -> Value {
+    json!({
+        "event": "survey", "at": at, "walked": walked, "spared": spared,
+        "walk_read": reads.walks, "reads": reads.sources,
+    })
+}
+
 /// A walk's `line` saying too how many places it `spared`, how many it
 /// `rested` and how many a fault left short, where it tells, and that a
 /// hold cut it short, where one did.
@@ -232,6 +249,12 @@ pub enum Line {
         /// each where it isn't none, counting those and naming the first
         /// few.
         parked: (usize, Vec<PathBuf>),
+        /// On a guard's first whole survey, how many entries it and the
+        /// surveys before it since the start walked again that the guard
+        /// before had sized and not yet kept, as sizes are kept once an
+        /// hour: what that hour costs in walks, said where it can be
+        /// counted.
+        unkept: Option<usize>,
     },
     /// A filling disk mounted at `path` left with nothing to clear twice
     /// running, and how long it rests before it's surveyed again: until
@@ -318,13 +341,12 @@ impl Line {
                 reads,
                 unread,
                 parked,
+                unkept,
             } => {
-                let mut line = json!({
-                    "event": "survey", "at": at, "walked": walked, "spared": spared,
-                    "walk_read": reads.walks, "reads": reads.sources,
-                });
+                let mut line = surveyed(*at, [*walked, *spared], reads);
                 say_unread(&mut line, unread);
                 say_parked(&mut line, parked);
+                say_unkept(&mut line, *unkept);
                 line
             }
             Line::Start {

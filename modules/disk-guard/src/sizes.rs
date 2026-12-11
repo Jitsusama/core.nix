@@ -18,6 +18,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -57,6 +58,13 @@ pub const REMEASURE_SHARE: usize = 10;
 /// could take as long as walking everything.
 pub const REMEASURE_FOR: Duration = Duration::from_secs(60);
 
+/// The longest a size a survey learned waits to be kept in the file, in
+/// wall seconds. The record was written whole after every whole survey:
+/// on 11 December a workstation's was 12.8 MB and its guard surveyed
+/// 24 to 208 times a day. A guard started again walks once more what
+/// changed in the wait, which its first whole survey counts and says.
+pub const KEEP_EVERY: f64 = 3_600.0;
+
 /// The sizes of the entries surveys sized, each by the stamp it was sized
 /// at, kept by a daemon from one survey to the next.
 #[derive(Debug, Default)]
@@ -78,6 +86,28 @@ pub struct Sizes {
     /// The entries of quests' scratch surveys found too young to offer,
     /// kept here since both spare the next survey a read of what it knows.
     pub young: crate::scratch::Young,
+    /// When the survey began whose sizes the file read at the start held,
+    /// where it says.
+    read_of: Option<f64>,
+    /// What the record came to when the file last held it, as read or
+    /// as kept.
+    held: Option<u64>,
+    /// When this guard last kept the record, in wall seconds.
+    kept_at: Option<f64>,
+    /// What the guard before this one sized and never kept, counted
+    /// until this guard's first whole survey says it.
+    unkept: Option<Unkept>,
+}
+
+/// The entries walked again whose newest change lies after the survey
+/// the file's sizes are of began and no later than the last survey of
+/// the guard before began: that guard sized each at the stamp it has
+/// now, and stopped before its hour to keep it came.
+#[derive(Clone, Copy, Debug)]
+struct Unkept {
+    after: f64,
+    until: f64,
+    walked: usize,
 }
 
 /// An entry's size, the stamp it was sized at, and when it was walked,
@@ -98,6 +128,10 @@ struct Record {
     /// from before they were kept has none, and each is dated once.
     #[serde(default)]
     young: Vec<(String, f64)>,
+    /// When the survey these sizes are of began, in wall seconds. A
+    /// file from before it was kept says none.
+    #[serde(default)]
+    surveyed: Option<f64>,
 }
 
 /// One entry's size as the file holds it.
@@ -118,6 +152,10 @@ impl Sizes {
     pub fn load(state: &Path) -> Sizes {
         let record: Option<Record> = crate::state::load(&state.join(FILE)).ok().flatten();
         let record = record.filter(|record| record.version == VERSION);
+        let read_of = record
+            .as_ref()
+            .and_then(|record| record.surveyed)
+            .filter(|surveyed| surveyed.is_finite());
         let (sizes, kept) =
             record.map_or_else(Default::default, |record| (record.sizes, record.young));
         let mut young = crate::scratch::Young::default();
@@ -136,11 +174,75 @@ impl Sizes {
                 (PathBuf::from(kept.path), known)
             })
             .collect();
-        Sizes {
+        let mut sizes = Sizes {
             known,
             young,
+            read_of,
             ..Sizes::default()
+        };
+        sizes.held = Some(sizes.digest());
+        sizes
+    }
+
+    /// Counts, from here to the first whole survey's end, each entry
+    /// walked again that the guard before this one had sized and not
+    /// kept: `began` is when its last survey did, in wall seconds.
+    /// Nothing is counted where the file read doesn't say which survey
+    /// its sizes are of.
+    pub fn after_a_guard_surveyed(&mut self, began: f64) {
+        self.unkept = self.read_of.map(|after| Unkept {
+            after,
+            until: began,
+            walked: 0,
+        });
+    }
+
+    /// How many entries were walked again since the guard started that
+    /// the guard before it had sized and not kept, said once: none after
+    /// the first asking, and none where nothing was counted.
+    pub fn unkept_walked(&mut self) -> Option<usize> {
+        self.unkept.take().map(|unkept| unkept.walked)
+    }
+
+    /// Keeps the record in `state` at the wall time `wall` where it's
+    /// due: it differs from what the file holds, and this guard last
+    /// kept it [`KEEP_EVERY`] ago or never has. Whether it was kept.
+    ///
+    /// # Errors
+    ///
+    /// When the file can't be written, which leaves it due.
+    pub fn keep(&mut self, state: &Path, wall: f64) -> io::Result<bool> {
+        if self
+            .kept_at
+            .is_some_and(|at| (wall - at).abs() < KEEP_EVERY)
+        {
+            return Ok(false);
         }
+        let digest = self.digest();
+        if self.held == Some(digest) {
+            return Ok(false);
+        }
+        self.save(state)?;
+        self.held = Some(digest);
+        self.kept_at = Some(wall);
+        Ok(true)
+    }
+
+    /// What the record comes to, to tell whether the file holds it
+    /// without holding a second copy of it.
+    fn digest(&self) -> u64 {
+        let mut hasher = DefaultHasher::new();
+        for (path, known) in &self.known {
+            path.hash(&mut hasher);
+            known.stamp.to_bits().hash(&mut hasher);
+            known.size.hash(&mut hasher);
+            known.walked.to_bits().hash(&mut hasher);
+        }
+        for (path, written) in self.young.kept() {
+            path.hash(&mut hasher);
+            written.to_bits().hash(&mut hasher);
+        }
+        hasher.finish()
     }
 
     /// Keeps the record in the state folder `state`, whole, for the guard
@@ -168,6 +270,7 @@ impl Sizes {
             version: VERSION,
             sizes,
             young,
+            surveyed: Some(self.now),
         };
         crate::state::save(&state.join(FILE), &record)
     }
@@ -224,6 +327,13 @@ impl Sizes {
             return known.size;
         }
         self.walked += 1;
+        if let Some(unkept) = &mut self.unkept
+            && known.is_none()
+            && stamp > unkept.after
+            && stamp <= unkept.until
+        {
+            unkept.walked += 1;
+        }
         let began = Instant::now();
         let measured = measure();
         // Only a walk again for age spends the time for it: a changed
@@ -355,4 +465,74 @@ pub fn stamp(path: &Path) -> f64 {
 /// When an entry last changed, in wall seconds.
 fn changed(meta: &fs::Metadata) -> f64 {
     crate::units::wall(meta.ctime(), meta.ctime_nsec())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A record of one entry and one too young to offer.
+    fn record(known: Known, written: f64) -> Sizes {
+        let mut sizes = Sizes::default();
+        sizes.known.insert(PathBuf::from("/t/target"), known);
+        sizes.young.keep(PathBuf::from("/q/tmp/lab"), written);
+        sizes
+    }
+
+    #[test]
+    fn whatever_the_file_keeps_of_a_record_changes_what_it_comes_to() {
+        let known = Known {
+            stamp: 1.0,
+            size: 2,
+            walked: 3.0,
+        };
+        let same = record(known, 4.0).digest();
+        assert_eq!(
+            record(known, 4.0).digest(),
+            same,
+            "one record came to two things, so every survey would keep it"
+        );
+        let others = [
+            (
+                "stamp",
+                record(
+                    Known {
+                        stamp: 1.5,
+                        ..known
+                    },
+                    4.0,
+                ),
+            ),
+            ("size", record(Known { size: 5, ..known }, 4.0)),
+            (
+                "walk",
+                record(
+                    Known {
+                        walked: 3.5,
+                        ..known
+                    },
+                    4.0,
+                ),
+            ),
+            ("young entry's write", record(known, 4.5)),
+        ];
+        for (what, other) in others {
+            assert_ne!(
+                other.digest(),
+                same,
+                "a record with another {what} came to the same, so it would never be kept"
+            );
+        }
+        let mut more = record(known, 4.0);
+        more.known.insert(PathBuf::from("/t/other"), known);
+        assert_ne!(more.digest(), same, "an entry more came to the same");
+        let mut moved = Sizes::default();
+        moved.known.insert(PathBuf::from("/t/other"), known);
+        moved.young.keep(PathBuf::from("/q/tmp/lab"), 4.0);
+        assert_ne!(
+            moved.digest(),
+            same,
+            "the same size of another entry came to the same"
+        );
+    }
 }
