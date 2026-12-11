@@ -14,7 +14,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -45,8 +45,7 @@ pub(super) enum Unasked {
     NoNode,
     /// The node took the ask and said nothing within [`ANSWERED_WITHIN`].
     Unanswered,
-    /// The node can't read the ask, as one older than
-    /// [`Request::StartedBy`] says.
+    /// The node can't read the ask, as one older than the ask says.
     Refused,
     /// The node answered the ask with an error of its own, or with
     /// something no node answers it with.
@@ -204,13 +203,28 @@ impl Starters {
 
 /// The starter of each of `held` that the node on `node` names one for, or
 /// why it named none.
-async fn asked(node: &PathBuf, held: Vec<String>) -> Result<BTreeMap<String, String>, Unasked> {
+async fn asked(node: &Path, held: Vec<String>) -> Result<BTreeMap<String, String>, Unasked> {
+    let named = |answer: Response| match answer {
+        Response::StartedBy(named) => Some(named),
+        _ => None,
+    };
+    answered(node, &Request::StartedBy(held), named).await
+}
+
+/// What the node on `node` answers `ask` with, as `read` takes it from
+/// an answer, or why it gave none: an answer `read` takes nothing from is
+/// one no node answers that ask with.
+pub(super) async fn answered<T>(
+    node: &Path,
+    ask: &Request,
+    read: impl FnOnce(Response) -> Option<T>,
+) -> Result<T, Unasked> {
     let asking = async {
         let (reading, mut writing) = tokio::net::UnixStream::connect(node)
             .await
             .map_err(|_| Unasked::NoNode)?
             .into_split();
-        let mut ask = serde_json::to_vec(&Request::StartedBy(held)).map_err(|_| Unasked::Failed)?;
+        let mut ask = serde_json::to_vec(ask).map_err(|_| Unasked::Failed)?;
         ask.push(b'\n');
         writing.write_all(&ask).await.map_err(|_| Unasked::NoNode)?;
         let line = BufReader::new(reading)
@@ -220,7 +234,7 @@ async fn asked(node: &PathBuf, held: Vec<String>) -> Result<BTreeMap<String, Str
             .map_err(|_| Unasked::NoNode)?
             .ok_or(Unasked::NoNode)?;
         match serde_json::from_str::<Reply>(&line) {
-            Ok(Ok(Response::StartedBy(named))) => Ok(named),
+            Ok(Ok(answer)) => read(answer).ok_or(Unasked::Failed),
             // What a node says of an ask it can't read.
             Ok(Err(why)) if why.starts_with("not a request") => Err(Unasked::Refused),
             _ => Err(Unasked::Failed),
