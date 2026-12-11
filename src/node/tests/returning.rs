@@ -302,11 +302,13 @@ async fn a_node_asked_of_its_sessions_says_each_ones_return_without_its_own_sent
     let asks = json!({"Returns": ["s-waits", "s-other", "s-unheard-of"]});
     let asks: Request = serde_json::from_value(asks).expect("an ask this node reads");
     let told = serde_json::to_value(skiff.answer(asks)).expect("an answer in JSON");
-    says.as_object_mut().expect("an object").remove("said");
+    for stays in ["said", "begins", "cause"] {
+        says.as_object_mut().expect("an object").remove(stays);
+    }
     assert_eq!(
         told,
         json!({"Ok": {"Returns": {"s-waits": {"returning": says}}}}),
-        "its return as its row says it, the node's own sentence left out"
+        "its return as its row says it, without the node's own sentence or who begins it"
     );
 
     let many: Vec<String> = (0..=1024).map(|n| format!("s-{n}")).collect();
@@ -316,4 +318,140 @@ async fn a_node_asked_of_its_sessions_says_each_ones_return_without_its_own_sent
         .answer(asks)
         .expect_err("more than it answers in one ask");
     assert!(told.contains("1024"), "{told}");
+}
+
+// On 11 December 2026 a shell that brings its person's sessions back
+// could not tell, of a session a boot ended, whether its node would
+// begin it: it waited 75 seconds on a node that gave no answer,
+// began the session by a holder of its own, and the node, awake,
+// began it a second time. So the row says who begins it. One its
+// node asks by itself at a look says `node`, from the first
+// judgement.
+#[tokio::test]
+async fn a_session_its_node_begins_by_itself_says_so_on_its_row() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    kept_before(dir.path(), "w1", "s-waits");
+    let skiff = booted(dir.path());
+    ended_here(&skiff, "s-waits", "LANE01");
+    let says = row(&skiff, "s-waits")["returning"].clone();
+    assert!(
+        says["state"] == "waits" && says["begins"] == "node" && says["cause"].is_null(),
+        "its node begins it, and no cause is said: {says}"
+    );
+}
+
+// One refused for good is begun by no look, so its row says a hand
+// begins it, and that the refusal is the cause.
+#[tokio::test]
+async fn a_session_refused_for_good_says_a_hand_begins_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "f1", ("s.no.id", "LANE01"), &none);
+    ended_here(&skiff, "s.no.id", "LANE01");
+    skiff.settle_carries();
+    asked(dir.path(), "f1").await;
+    let says = returning(&skiff, "s.no.id", "failed").await;
+    assert!(
+        says["begins"] == "hand" && says["cause"] == "refused",
+        "a hand begins it, since it was refused for good: {says}"
+    );
+}
+
+// A node started to begin none says of each session that a hand
+// begins it, with that word as the cause. Once a hold here resumes
+// one, as where a shell began it, its row names that hold while it
+// still waits, so a reader joins it and begins nothing.
+#[tokio::test]
+async fn a_node_that_begins_none_says_a_hand_begins_each_and_the_hold_that_resumes_one() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = booted(dir.path());
+    skiff.after_boot = AfterBoot::BeginsNone;
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "w1", ("s-waits", "LANE01"), &none);
+    ended_here(&skiff, "s-waits", "LANE01");
+    let says = row(&skiff, "s-waits")["returning"].clone();
+    assert!(
+        says["state"] == "waits" && says["begins"] == "hand" && says["cause"] == "begins-none",
+        "a hand begins it, since its node begins none: {says}"
+    );
+    assert!(says["hold"].is_null(), "and no hold resumes it yet: {says}");
+    let resumes = json!({"command": ["pi", "--session", "s-waits"]});
+    comes_back::holds(dir.path(), "h2", &resumes);
+    skiff.read_sessions();
+    let says = row(&skiff, "s-waits")["returning"].clone();
+    assert!(
+        says["state"] == "waits" && says["hold"] == "h2" && says["was"] == "w1",
+        "it names the hold that resumes it now: {says}"
+    );
+}
+
+// A session that ran in a fence is begun in that fence or not at
+// all. Where this machine's own launcher runs no command in it, no
+// look of its node begins the session and no wait mends it, so its
+// row says a hand begins it and that the fence is the cause, before
+// any ask; one that ran in no fence is still its node's to begin.
+// The word follows what the machine declares at each judgement:
+// once it declares that fence's launcher again, its node begins the
+// session.
+#[tokio::test]
+async fn a_fenced_session_where_no_launcher_runs_its_fence_says_a_hand_begins_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    kept_before(dir.path(), "w2", "s-plain");
+    let skiff = booted(dir.path());
+    let declared = fs::read(&skiff.declared).expect("what this machine declares");
+    fs::remove_file(&skiff.declared).expect("it declares nothing now");
+    left_by_a_boot(&skiff, dir.path(), "w1", ("s-fenced", "LANE02"), &json!({}));
+    let says = row(&skiff, "s-fenced")["returning"].clone();
+    assert!(
+        says["state"] == "waits" && says["begins"] == "hand" && says["cause"] == "fence",
+        "a hand begins it, since nothing here runs its fence: {says}"
+    );
+    let says = row(&skiff, "s-plain")["returning"].clone();
+    assert!(
+        says["begins"] == "node" && says["cause"].is_null(),
+        "one that ran in no fence is its node's to begin: {says}"
+    );
+    fs::write(&skiff.declared, declared).expect("it declares its launchers again");
+    skiff.read_sessions();
+    let says = row(&skiff, "s-fenced")["returning"].clone();
+    assert!(
+        says["begins"] == "node" && says["cause"].is_null(),
+        "its node begins it once its fence runs here: {says}"
+    );
+}
+
+// `holds kept` says the same of each session a boot ended, for a
+// shell that asks it and a hand that reads it: who begins it, the
+// cause where that is a hand, and the hold that resumes one that
+// still waits.
+#[tokio::test]
+async fn each_hold_a_boot_ended_is_told_with_who_begins_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    fs::remove_file(&skiff.declared).expect("it declares nothing now");
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "k1", ("s-plain", "LANE01"), &none);
+    left_by_a_boot(&skiff, dir.path(), "k2", ("s-fenced", "LANE02"), &json!({}));
+    let resumes = json!({"command": ["pi", "--session", "s-plain"]});
+    comes_back::holds(dir.path(), "h3", &resumes);
+    let asks: Request = serde_json::from_value(json!("HoldsKept")).expect("an ask");
+    let told = serde_json::to_value(skiff.answer(asks)).expect("an answer in JSON");
+    let told = told["Ok"]["HoldsKept"].as_array().expect("a list").clone();
+    let of = |session: &str| {
+        let one = told.iter().find(|one| one["session"] == session);
+        one.unwrap_or_else(|| panic!("{session} among {told:?}"))
+            .clone()
+    };
+    let plain = of("s-plain");
+    assert!(
+        plain["state"] == "waits" && plain["begins"] == "node" && plain["cause"].is_null(),
+        "its node begins the one that ran in no fence: {plain}"
+    );
+    assert_eq!(plain["hold"], "h3", "and the hold that resumes it: {plain}");
+    let fenced = of("s-fenced");
+    assert!(
+        fenced["begins"] == "hand" && fenced["cause"] == "fence" && fenced["hold"].is_null(),
+        "a hand begins the fenced one, since nothing here runs its fence: {fenced}"
+    );
 }

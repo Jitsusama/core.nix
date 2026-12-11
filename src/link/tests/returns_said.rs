@@ -12,7 +12,6 @@
 //! one another machine dialled does.
 
 use super::*;
-use crate::record::{Returning, Returns as Stands};
 use crate::wire::Returned;
 
 /// The name the holds before are kept under in a presence's body, as
@@ -37,17 +36,13 @@ enum Answers {
 
 /// What kestrel's node says of `0e50`: that it stood in `before`,
 /// newest first, and was begun again after a boot that ended it in
-/// hold01.
+/// hold01. The return is laid by its words, as a node's answer
+/// comes, so a word the record gains costs this nothing.
 fn back(before: &[&str]) -> Answers {
+    let asked = json!({"state": "asked", "was": "hold01"});
     Answers::Saying(Some(Returned {
         held_before: before.iter().map(|id| (*id).to_owned()).collect(),
-        returning: Some(Returning {
-            state: Stands::Asked,
-            was: "hold01".to_owned(),
-            hold: None,
-            why: None,
-            said: None,
-        }),
+        returning: Some(serde_json::from_value(asked).expect("a return")),
     }))
 }
 

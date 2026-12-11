@@ -1061,7 +1061,14 @@ areas sharing one would hide one from a reader:
   says it was asked, then the hold that resumes it, and nothing once
   its line is taken away; one let go says so with why; one that
   watches is told a change of it as that row's; and a node asked of
-  its sessions says each one's return without its own sentence.
+  its sessions says each one's return without its own sentence or
+  who begins it. The row says who begins it again: its node, for
+  one it asks by itself; a hand, with the cause, for one refused
+  for good, for each where the node was started to begin none, and
+  for one that ran in a fence no launcher here runs, until the
+  machine declares that launcher again. One a hold resumes while it
+  still waits names that hold, and `holds kept` says the same of
+  each.
 - `held_before.rs`: the holds a session stood in before, said on its
   row once it is back. What an old hold held is kept before its line
   is taken away, where the node began the session and where a hand
