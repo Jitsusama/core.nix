@@ -7,7 +7,7 @@ use std::cell::Cell;
 use std::fs;
 use std::path::Path;
 
-use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, unreached};
+use pineapple::pause::carry::{AGAIN_MS, Carrier, Gift, unreached};
 use pineapple::pause::{self, AT_ONCE};
 use serde_json::json;
 
@@ -559,17 +559,20 @@ fn a_stop_on_everything_pressed_elsewhere_is_carried_to_each_machine_listed_here
             keeps_at(&here, "odd"),
             keeps_at(&here, "mac"),
             runs_on(&here, "odd"),
+            state.join("paused").exists(),
         ),
         (
             vec![gave(ALL, "room", Gift::Stop)],
             Some((true, 1_000)),
             1,
             1,
-            0
+            0,
+            false
         ),
         "a room that takes this machine's word is given the stop, sent as the clock \
          reads with no press here to follow, and each other machine is asked once \
-         and run nothing"
+         and run nothing, the press's road finding no press here to ask by and \
+         making no lock to look"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -610,17 +613,33 @@ fn a_room_is_given_a_stop_on_everything_whose_press_couldnt_write_what_it_pauses
             &mut here.machine,
         );
 
-        // What a look does of a machine of Joel's own, which takes the
-        // stop by a run, is tests/pause/node/later.rs's.
-        let to_room: Vec<Carried> = gives
-            .into_iter()
-            .filter(|one| one.machine == "room")
+        let unsent = "couldn't note that it is asked, so it wasn't asked to stop: ";
+        let told: Vec<(&str, Option<bool>)> = gives
+            .iter()
+            .map(|one| {
+                let why = one.failed.as_deref();
+                (one.machine.as_str(), why.map(|why| why.starts_with(unsent)))
+            })
             .collect();
+        // Where the press kept a record of what it pauses, its road
+        // has the Mac to ask and can't note it; where it kept none,
+        // nothing here is the press's to ask by.
+        let wanted = if noted {
+            vec![("room", None), ("mac", Some(true))]
+        } else {
+            vec![("room", None)]
+        };
         assert_eq!(
-            (to_room, at_room(&here.machine).map(|(stands, _)| stands)),
-            (vec![gave(ALL, "room", Gift::Stop)], Some(true)),
+            (
+                told,
+                runs_on(&here.machine, "mac"),
+                at_room(&here.machine).map(|(stands, _)| stands)
+            ),
+            (wanted, 0, Some(true)),
             "the stop stands all the same, so the carrier gives it to the room, as \
-             the failure said one whose own node keeps its stops is, noted once: {noted}"
+             the failure said one whose own node keeps its stops is, and the Mac, \
+             which takes the stop by a run, is asked none until the press's record \
+             can be written, as the failure said too, noted once: {noted}"
         );
         let _ = fs::remove_dir_all(&state);
     }

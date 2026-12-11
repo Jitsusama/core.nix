@@ -24,7 +24,7 @@ use crate::pause::words::closed;
 use crate::pause::{one_line, typed};
 
 /// A machine left out of one of Joel's stops on everything, its node
-/// having answered that the act isn't for it: asked nothing more of
+/// having answered that the act isn't for it: asked for no copy of
 /// the stop for an hour, and noted as holding nothing of it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LeftOut {
