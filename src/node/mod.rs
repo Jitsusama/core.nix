@@ -9767,6 +9767,18 @@ enum Whither {
     Here,
 }
 
+/// What tells whether `asked`, a start counted `whither`, spent
+/// anything here where it is refused before it begins
+/// ([`Shared::kept_ended`]): whether it was to start here, the
+/// folder it named and the sessions its command names.
+fn unbegun_here(whither: Whither, asked: &Start) -> (bool, Option<PathBuf>, Vec<String>) {
+    (
+        matches!(whither, Whither::Here),
+        asked.folder.clone(),
+        hold::turn::sessions_named(&asked.command),
+    )
+}
+
 /// The launcher a held start runs within here, the first start and every
 /// one after a park. On a Mac, a node that `fences` its held starts, one
 /// in the fence `kind` runs within the launcher that fence declares
@@ -24082,13 +24094,7 @@ impl<S: Store> Shared<S> {
         let run = run_held_as(&asked.command);
         asked.may_cost &= !dropped;
         let fence = if dropped { None } else { fence_of(by) };
-        // The node's own bringing back resumes its session whether or
-        // not a row of it stands: on a machine whose node keeps the
-        // presences none does once a carry closed the session, and
-        // until 11 December 2026 that start was booked as new work,
-        // which the limits paced and left closed.
-        let resumes = Self::brought_there(reopened, on, &mut asked, whither)
-            .or_else(|| Some(self.brought_back(&asked)?.session.clone()));
+        let resumes = self.resumed(reopened, on, &mut asked, whither);
         let carried = self.carried_by_order(by, started_by.as_deref(), &asked, whither);
         let kept = starts::Kept {
             started_by,
@@ -24121,11 +24127,7 @@ impl<S: Store> Shared<S> {
             self.ends_refused(lead.take(), named, (at, refused));
         })?;
         // A start here refused before it began spent nothing here.
-        let unbegun_here = (
-            matches!(whither, Whither::Here),
-            asked.folder.clone(),
-            hold::turn::sessions_named(&asked.command),
-        );
+        let unbegun_here = unbegun_here(whither, &asked);
         let answered = match (whither, again) {
             // Asked again where it was asked under that name, in the
             // fence its first ask was placed in ([`Self::placed_held`]).
@@ -25337,6 +25339,29 @@ impl<S: Store> Shared<S> {
                     }
             })
             .map(|marked| marked.wake.clone())
+    }
+
+    /// The session `asked` resumes: the one the node judged it to
+    /// bring back, `reopened` or run `on` a machine
+    /// ([`Self::brought_there`]), and else the one this node itself
+    /// brings back by it ([`Self::brought_back`]). The node's own
+    /// bringing back resumes its session whether or not a row of it
+    /// stands: on a machine whose node keeps the presences none does
+    /// once a carry closed the session, and until 11 December 2026
+    /// that start was booked as new work, which the limits paced and
+    /// left closed.
+    ///
+    /// What it gives: a start's line says which session it resumes
+    /// by one rule, read in one place.
+    fn resumed(
+        &self,
+        reopened: Option<(String, String, Option<PathBuf>)>,
+        on: Option<String>,
+        asked: &mut Start,
+        whither: Whither,
+    ) -> Option<String> {
+        Self::brought_there(reopened, on, asked, whither)
+            .or_else(|| Some(self.brought_back(asked)?.session.clone()))
     }
 
     /// The session `asked` brings back uncounted, `reopened` as the node
