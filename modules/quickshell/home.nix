@@ -1115,11 +1115,12 @@ in
       away, by either of two
       words: the machine's node marking him away from it
       (`jitsusama.mycelium.hereMark`), or the shell itself saying so,
-      nothing typed or moved for ten minutes with nothing keeping the
-      screen awake, whatever the mark says and on a machine that names
-      no mark too. So ten still minutes at the machine hold it, and a
-      call or a video keeping the screen awake lets it ring with nobody
-      there. One held is not rung later. Where the machine has pi it's
+      nothing typed or moved for an hour whatever keeps the screen
+      awake, until the next key or pointer, whatever the mark says and
+      on a machine that names no mark too. So an hour still at the
+      machine holds it, and where something keeps the screen unlocked
+      it rings with nobody there for the hour after the last key. One
+      held is not rung later. Where the machine has pi it's
       pi's low bell struck twice (modules/pi/chime.nix), since the
       theme's message sits at 840 Hz to 5 kHz, where it scared Joel's
       dog. Null makes none.
