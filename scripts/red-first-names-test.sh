@@ -2602,8 +2602,8 @@ parted newer-more "and so is one that gains an attribute this reading alone keep
 # the other's, so a string this reading alone keeps is read as
 # one, blanks and all.
 parted quoted "a case whose string changed under a quote the first reading left open is a test added" \
-  '/* why */ #[should_panic(expected = "no such cell")]' '#[allow(unused)] // " \' \
-  -- '/* why */ #[should_panic(expected = "nosuchcell")]' '#[allow(unused)] // " \'
+  '/* why */ #[should_panic(expected = "no such cell")]' $'#[allow(unused)] // " \\' \
+  -- '/* why */ #[should_panic(expected = "nosuchcell")]' $'#[allow(unused)] // " \\'
 # The same where the test stands: one that loses the comment that
 # held its seeming attribute, and so is no longer run, is named.
 git checkout -q -b seemed-here main
