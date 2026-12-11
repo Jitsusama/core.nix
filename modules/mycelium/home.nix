@@ -463,15 +463,6 @@ let
       package
       ;
   };
-  # What acts on the pack verdict the balance keeps (packs.nix).
-  packs = import ./packs.nix {
-    inherit
-      config
-      lib
-      pkgs
-      package
-      ;
-  };
   agentsSocket = import ./agents-socket.nix { inherit config lib isLinux; };
   gates = import ./gates.nix { inherit config lib isLinux; };
   pace = import ./pace.nix {
@@ -486,15 +477,13 @@ let
   };
   # The home realm's node alone eases the machine, since a further realm's
   # sessions aren't its to move, alone lends, since the machines it
-  # lends to are the ones it made, alone reads the file its pack loop
-  # keeps, since that loop reads the home realm's balance, and alone is
-  # given a reader of what sessions wrote, since that reads the home
-  # realm's logs. It alone is told the taints file a machine names,
-  # since the file names machines as they say hello in one realm.
+  # lends to are the ones it made, and alone is given a reader of what
+  # sessions wrote, since that reads the home realm's logs. It alone is
+  # told the taints file a machine names, since the file names machines
+  # as they say hello in one realm.
   node =
     nodeIn cfg.realm cfg.links cfg.vias cfg.providers [ ]
     ++ eases.args
-    ++ packs.args
     ++ lendArgs
     ++ agentsSocket.args
     ++ gates.args
@@ -571,9 +560,19 @@ let
   ];
 in
 {
+  # A machine still naming the pack loop's option, which went with the
+  # loop, is told why nothing reads it now.
   imports = [
     ../signing/home.nix
     ./state-subvolume.nix
+    (lib.mkRemovedOptionModule
+      [
+        "jitsusama"
+        "mycelium"
+        "packs"
+      ]
+      "mycelium runs no pack loop now: the loop that acted on the balance's pack verdict went with the verb it called."
+    )
   ];
 
   options.jitsusama.mycelium = {
@@ -997,8 +996,7 @@ in
   // here.options
   // taints.options
   // pace.options
-  // tells.options
-  // packs.options;
+  // tells.options;
 
   config = lib.mkMerge [
     { inherit (eases) warnings; }
@@ -1153,14 +1151,6 @@ in
           message = "jitsusama.mycelium.tellsPaid names groups on a machine that tells nothing: it is told on Linux, in a realm.";
         }
         {
-          assertion = !packs.unheeded;
-          message = "jitsusama.mycelium.packs is set on a machine that runs no pack loop: it runs on Linux, in a realm.";
-        }
-        {
-          assertion = !packs.shared;
-          message = "jitsusama.mycelium.alsoJoins names a realm pack beside the pack loop, whose node would keep its state in the folder the loop keeps its file in.";
-        }
-        {
           assertion = !(cfg.alsoJoins ? balance);
           message = "jitsusama.mycelium.alsoJoins names a realm balance, whose node's unit would be the one that reads the home realm's balance.";
         }
@@ -1280,24 +1270,6 @@ in
         Unit.Description = "Tells what the ${cfg.realm} realm's paid machines carried, each hour";
         Timer.OnCalendar = "hourly";
         Install.WantedBy = [ "timers.target" ];
-      };
-    })
-    # Each minute the loop decides again which machine, if any, new work
-    # is kept off (packs.nix), and prints what it decided and why, which
-    # the journal keeps. It ends where its folder isn't its account's
-    # alone to write, or no node answers yet, and is started again as
-    # the balance is.
-    (lib.mkIf (isLinux && packs.start != null) {
-      systemd.user.services.${packs.unit} = {
-        Unit.Description = "Keeps new work off the machine the ${cfg.realm} realm would empty first";
-        Service = {
-          ExecStartPre = lib.escapeShellArgs packs.folderMade;
-          ExecStart = lib.escapeShellArgs packs.start;
-          Restart = "always";
-          RestartSec = "30s";
-          Slice = "agents.slice";
-        };
-        Install.WantedBy = [ "default.target" ];
       };
     })
     (lib.mkIf (isDarwin && serving) {
