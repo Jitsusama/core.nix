@@ -10113,10 +10113,34 @@ fn with_its_return(unheld: io::Error, socket: &Path, was: &str, account: u32) ->
 }
 
 /// The most letters of a session's title that are said of its
-/// return: a title is its session's own text, so its control
-/// characters and backticks are left out first, since the line it is
-/// said in goes to a terminal and names a command in backticks.
+/// return ([`who_said`]).
 const RETURNS_TITLE_AT_MOST: usize = 80;
+
+/// `session` as a line names it: its address and, in a bracket, as
+/// far as [`RETURNS_TITLE_AT_MOST`] letters of its title, or
+/// `untitled`. A title is its session's own text, and the line it
+/// is said in goes to a terminal and names a command in backticks:
+/// so each run of its white space, a line's end and a tab among
+/// them, is said as one space and none at either end, and its
+/// other control characters and its backticks are left out, before
+/// its letters are counted. Left out whole, a line's end ran two
+/// of its words together (our council 000164).
+fn who_said(session: &mycelium::record::Session) -> String {
+    let said = |word: &str| -> String {
+        let letters = word.chars();
+        letters
+            .filter(|letter| !letter.is_control() && *letter != '`')
+            .collect()
+    };
+    let title = session.title.as_deref().unwrap_or("untitled");
+    let words = title
+        .split_whitespace()
+        .map(said)
+        .filter(|word| !word.is_empty());
+    let title = words.collect::<Vec<_>>().join(" ");
+    let title: String = title.chars().take(RETURNS_TITLE_AT_MOST).collect();
+    format!("its session {} ({title})", session.address)
+}
 
 /// What the node's `sessions` say of the one a boot ended in the
 /// hold `was`, as one clause that names the session and says how its
@@ -10130,11 +10154,7 @@ fn returns_said(sessions: &[mycelium::record::Session], was: &str) -> Option<Str
         let returning = session.returning.as_deref()?;
         (returning.was == was).then_some((session, returning))
     })?;
-    let title: String = (session.title.as_deref().unwrap_or("untitled").chars())
-        .filter(|letter| !letter.is_control() && *letter != '`')
-        .take(RETURNS_TITLE_AT_MOST)
-        .collect();
-    let who = format!("its session {} ({title})", session.address);
+    let who = who_said(session);
     let why = (returning.why.as_deref()).map_or_else(String::new, |why| format!(": {why}"));
     Some(match (returning.state, returning.hold.as_deref()) {
         (Returns::Asked, Some(hold)) if shaped_as_a_holds_id(hold) => format!(

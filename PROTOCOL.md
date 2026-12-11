@@ -26601,8 +26601,10 @@ hold's id names a hold alone, so no cell was looked for`. Where
 nothing is held as a hold's id and this machine's node says of a
 session that it returns from that hold (`returning`, The Socket),
 the line goes on to name that session, by its address and as far
-as eighty letters of its title, with its control characters and
-backticks left out and `untitled` where it has none, and to say
+as eighty letters of its title, each run of white space within
+it said as one space and none at its ends, its other control
+characters and its backticks left out, and `untitled` where it
+has none, and to say
 how its return stands: begun again and held as another hold, with
 the words that join it, `mycelium attach <hold>`, and no `why`;
 or, each with the node's `why` after it where it says one, begun
