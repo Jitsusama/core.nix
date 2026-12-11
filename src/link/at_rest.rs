@@ -348,8 +348,8 @@ impl AtRest {
     /// Whether a way may yet bring `machine`'s link: no way to it
     /// stands aside ([`StoodAside::stands`]), or more ways that
     /// reach it are kept ([`Self::kept`]) than stand aside, a way
-    /// no link named a machine over in this run counted by the name
-    /// kept before ([`Counted::named_before`]), as one aside is.
+    /// that gives no name itself counted by the name kept before
+    /// ([`Counted::named_before`]), as one aside is.
     /// What is asked over the link of a machine dialled out of its
     /// rest ([`crate::link::starts::Asks`]) waits for that link
     /// only while this holds, and so does the node's own wait as a
@@ -382,8 +382,9 @@ impl AtRest {
     /// machine yet, or another, holds none of this one's hour or
     /// dial standing, whatever [`Self::may_bring`] counts it to.
     /// `machine` is run with the record let go, so it may be any
-    /// dial's, but at each forgetting and each look of a wait while
-    /// a way stands aside, so it must be cheap.
+    /// dial's, but it is run at each forgetting and at each look of
+    /// a wait while a way stands aside ([`Self::may_bring`]), so it
+    /// must be cheap.
     #[must_use]
     pub fn kept(&self, machine: impl Fn() -> Option<String> + Send + Sync + 'static) -> Counted {
         let mut of = self.of();
