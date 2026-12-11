@@ -862,8 +862,9 @@ mod tests {
     /// kit keeps that takes no cell, against its braces or inside them;
     /// nor where a reading to its end would fail, with more after it, a
     /// second on the next line, cut short, in a list nested deeper than
-    /// the reader goes, or written as a string. One that only looks like
-    /// one is words, served, and nothing is said held back.
+    /// the reader goes, or written as a string, more after that too. One
+    /// that only looks like one is words, served, and nothing is said
+    /// held back.
     #[test]
     fn a_whole_ask_that_is_a_payload_is_never_served() {
         let payload = r#"{"kind":"secret-ask","item":"op://v/i/f","argv":["gh"]}"#;
@@ -881,7 +882,7 @@ mod tests {
             ("STAY", "question", format!("{payload}\n{payload}")),
             ("KNOT", "question", payload[..payload.len() - 9].to_owned()),
             ("DECK", "question", deep),
-            ("BILGE", "question", Value::from(payload).to_string()),
+            ("BILGE", "question", format!("{};", Value::from(payload))),
         ];
         let words = [
             ("REEF", "\"Left, or right after the gate?\""),
