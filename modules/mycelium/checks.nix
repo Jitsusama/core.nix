@@ -1941,10 +1941,15 @@ onLinux {
   # `bootBeginsNone`), since that shell brings its person's sessions back
   # itself: the home realm's unit and each further realm's say
   # MYCELIUM_BOOT_BEGINS_NONE=1 in their environment, and no node's words
-  # hold the flag, which a build from before it would end on. A machine
-  # without the shell, a Mac among them, names the variable nowhere, so
-  # its node brings its sessions back; one that sets the option either
-  # way is taken at its word, on Linux and on a Mac. The locked
+  # hold the flag, which a build from before it would end on. A Mac
+  # whose account loads the sessions-come-back agent says the same in
+  # each node's agent, since that agent starts each kept session after
+  # a boot itself: the Mac here is in the workstation role, which loads
+  # it, and the case reads that it does, so a role that drops the agent
+  # fails here until the word comes off with it. A Linux machine
+  # without the shell names the variable nowhere, so its node brings
+  # its sessions back; one that sets the option either way is taken at
+  # its word, on Linux and on a Mac. The locked
   # mycelium's main.rs names that variable as the one a node's unit says
   # the word in, by the one line that sets it, so a lock whose mycelium
   # renamed it fails here and not as a node that begins sessions beside
@@ -1953,7 +1958,7 @@ onLinux {
   # mycelium's own.
   mycelium-begins-none-after-a-boot-beside-the-shell =
     holds "mycelium-begins-none-after-a-boot-beside-the-shell"
-      "A machine whose account declares the desktop's shell doesn't tell each of its nodes MYCELIUM_BOOT_BEGINS_NONE=1 in its unit's environment; or one without the shell, or a Mac, names the variable unasked; or a machine's own word either way isn't taken; or a node's words hold --boot-begins-none; or the locked mycelium's src/main.rs no longer sets BOOT_BEGINS_NONE_SAID to that name, so a node would read past what its unit says."
+      "A machine whose account declares the desktop's shell doesn't tell each of its nodes MYCELIUM_BOOT_BEGINS_NONE=1 in its unit's environment; or a Mac whose account loads the sessions-come-back agent doesn't tell each of its nodes the same, or the workstation role no longer loads that agent; or a Linux machine without the shell names the variable unasked; or a machine's own word either way isn't taken; or a node's words hold --boot-begins-none; or the locked mycelium's src/main.rs no longer sets BOOT_BEGINS_NONE_SAID to that name, so a node would read past what its unit says."
       (
         let
           word = "MYCELIUM_BOOT_BEGINS_NONE";
@@ -1980,12 +1985,13 @@ onLinux {
             "mycelium-other"
           ];
           # Each machine once: with the shell, with it and told not to,
-          # without it and told to, and a Mac left alone and told to.
+          # without it and told to, and a Mac left alone and told not
+          # to.
           shelled = desktop both;
           shelledUnset = desktop (both // { bootBeginsNone = false; });
           plainSet = linux (both // { bootBeginsNone = true; });
           macPlain = mac both;
-          macSet = mac (both // { bootBeginsNone = true; });
+          macUnset = mac (both // { bootBeginsNone = false; });
         in
         lib.all (
           name:
@@ -1993,12 +1999,13 @@ onLinux {
           && silent bothOn name
           && says plainSet name
           && silent shelledUnset name
-          && macNamed macPlain name == null
-          && macNamed macSet name == "1"
+          && macNamed macPlain name == "1"
+          && macNamed macUnset name == null
           && !(flagged (toString (unit shelled name).ExecStart))
           && !(flagged (toString (unit plainSet name).ExecStart))
-          && !(flagged (toString (agent macSet name).ProgramArguments))
+          && !(flagged (toString (agent macPlain name).ProgramArguments))
         ) nodes
+        && macPlain.launchd.agents ? sessions-come-back
         && lib.elem "const BOOT_BEGINS_NONE_SAID: &str = \"${word}\";" (lockedLines "main.rs")
       );
 
