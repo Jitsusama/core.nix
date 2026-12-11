@@ -284,8 +284,7 @@ function drawDisks(account: Account | undefined): void {
   // its mount's opening show and never its middle with both ends cut. Only then: a
   // reading that shows the same disk leaves the row where the reader left it. While no
   // place is the disk shown's none is remembered, so a disk that went and is told again
-  // is brought in again. A window narrowed and a disk told later bring nothing in: the
-  // row moves at the reader's own step and no other.
+  // is brought in again. A window narrowed and a disk told later bring nothing in.
   const place = disks.querySelector<HTMLElement>("[aria-current]");
   if (place === null) {
     placedAt = undefined;

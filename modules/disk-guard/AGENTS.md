@@ -1274,10 +1274,11 @@ or launchd, and [`home.nix`][2] the account's.
   trying again. A page whose address names a disk not told still shows
   the other disks' figures as places to go, so it keeps the kit's
   line, since when and how it stood. The address names a disk as
-  `#disk=` and its mount, and only by a name that opens on `/`, runs
-  to 4,096 characters at the most and holds no control, mark of format
-  or line break; any other leaves the page as it is and is drawn
-  nowhere. The address is anyone's to write, and that rule bounds what
+  `#disk=` and its mount, and only by a name that opens on `/`, is no
+  longer than a path can be, 4,096 as a script counts a string's
+  length, and holds no control, mark of format or line break; any other
+  leaves the page as it is and is drawn nowhere. The address is
+  anyone's to write, and that rule bounds what
   a link can do with it without refusing a link its words: a name that
   passes is a link's choosing all the same, and where the daemon tells
   no disk of it the page says it back under its title, cut to 64
@@ -1327,11 +1328,12 @@ or launchd, and [`home.nix`][2] the account's.
   The disks are then a row of places under
   the head, laid out of the flow over room the page already keeps,
   between the standing line and the hold's first ink, so a disk told
-  later moves nothing, and the drawing writes no word over its hull's
-  rail however full the disk, a figure the water or a line would lift
-  there standing under the line or under the swell: the row and the hold share one positioned box
+  later moves nothing: the row and the hold share one positioned box
   after the head, and the head and the hero stay unpositioned for the
-  head's "?". The row is one line, which scrolls sideways within itself
+  head's "?". The drawing writes no word in that room however full the
+  disk: a figure the water or a line would lift over its hull's rail
+  stands under the line or under the swell. The row is one line, which
+  scrolls sideways within itself
   where the mounts outrun it and never wraps onto the drawing. The place
   of a disk newly shown is brought to the row's middle, or to its start
   where the place is wider than the row, and a reading of the same disk
