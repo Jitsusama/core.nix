@@ -3506,11 +3506,11 @@ enum Whose {
     Made,
     /// The node was given it, so its link ends once what named it no
     /// longer does. After its provider says it is stopped it is dialled
-    /// again once it is named afresh, since dialling it before only
-    /// fails again; so is one a file names after its provider says it
-    /// is gone, while one named for good is dialled again as a link
-    /// that dropped, since nothing would name it afresh and the node
-    /// can't let it go.
+    /// again once it is named afresh or a take names it, since dialling
+    /// it before only fails again; so is one a file names after its
+    /// provider says it is gone, once named afresh, while one named
+    /// for good is dialled again as a link that dropped, since nothing
+    /// would name it afresh and the node can't let it go.
     Given(Named),
 }
 
@@ -4459,9 +4459,10 @@ async fn turned_away_before(dial: &impl Dial, refusals: &Refusals, words: &[Stri
 
 /// Waits, where the way in `dial` dials by `words` said before this
 /// node started that its machine is stopped or gone, a machine `whose`
-/// says a file names, until what names it names it afresh or
-/// [`refused::looked_after`] has passed, saying so first: what
-/// [`linking`] does before its first dial, once any refusal kept is
+/// says a file names, until what names it names it afresh, a take
+/// names one said stopped or [`refused::looked_after`] has passed,
+/// saying so first: what [`linking`] does before its first dial,
+/// once any refusal kept is
 /// withdrawn ([`turned_away_before`]). So a
 /// node that starts dials none of them with the ways that are up, and
 /// each is still dialled once, since it may have been started again
@@ -5006,8 +5007,8 @@ enum Heeded {
     /// The link ends, as this says.
     Ends(Linked),
     /// Its machine is stopped or gone, as its way in's line says, so it
-    /// is dialled again at once once what names it names it afresh
-    /// ([`stood_aside`]).
+    /// is dialled again at once once what names it names it afresh,
+    /// or, where stopped, a take names it ([`stood_aside`]).
     Afresh(refused::Rests),
     /// It is dialled again after the wait a dropped link waits.
     Redials,

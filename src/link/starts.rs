@@ -357,8 +357,9 @@ impl Ask {
 pub(super) type Word = (oneshot::Receiver<()>, oneshot::Receiver<Reply>);
 
 /// How long an ask waits for the link of a machine dialled again for
-/// it, whose link was let rest ([`Asks::dialled_first`]): as long as
-/// a start waits for a link that dropped lately.
+/// it, whose link was let rest ([`Asks::dialled_first`]), and the
+/// most a take waits for one whose way in said it is stopped: as
+/// long as a start waits for a link that dropped lately.
 pub const DIALLED_WITHIN: Duration = Duration::from_secs(25);
 
 /// How often such an ask looks whether the link has come.

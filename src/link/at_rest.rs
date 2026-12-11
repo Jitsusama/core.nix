@@ -58,7 +58,9 @@ impl Pace {
 /// ask waits for its link and a turn of its way's besides. Only the
 /// first to name it took it out of its rest; a start, a run or an
 /// ask that named it seconds later read a machine plainly out of
-/// reach, and was refused where the first one waited.
+/// reach, and was refused where the first one waited. It is also
+/// the minute a take's dial of a machine standing aside is kept to
+/// ([`super::aside::StoodAside::names`]).
 pub const DIALLED_FOR: Duration = Duration::from_secs(60);
 
 /// How long no rest is asked of a machine whose rest couldn't be
