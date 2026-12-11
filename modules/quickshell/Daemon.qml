@@ -440,18 +440,83 @@ Scope {
         return Hearing.telling(notedAs, () => KeyTimes.now(), tell);
     }
 
-    // While an opening is felt its hearing is noted too, whole and by its
-    // parsing and comparing, so a stall says whose lines the thread was in
-    // (Hearing.noted); otherwise no clock is read for that.
+    // A line read is heard at once, but for one read while an opening is
+    // felt and the daemons' lines have had their share of the thread for
+    // now (Hearing.linesWait): that one is held, with any read after it,
+    // and heard in the order read once the share is free again
+    // (linesHeardLater). Every daemon the opening woke answers within a few
+    // milliseconds of the rest, and each answer's socket is read in the
+    // one turn of the shell's loop, so their lines ran back to back with
+    // no key or frame let in between: 17 ms of one turn hearing programs,
+    // wifi, agents and code in Joel's opening of 22:52:33, 10 Dec 2026,
+    // usable only 71 ms from its chord.
     function said(line) {
         const at = KeyTimes.now();
+        if (linesHeld.length === 0 && Hearing.linesWait(at) === 0) {
+            heardRead(line, at, false);
+            return;
+        }
+        linesHeld.push({ line, at });
+        if (!laterLines.running) {
+            laterLines.interval = Math.max(1, Hearing.linesWait(at));
+            laterLines.start();
+        }
+    }
+    // The lines read and not yet heard, oldest first, each with when it
+    // was read. Nothing binds to it, so it's changed in place.
+    property var linesHeld: []
+    // What each line heard is charged of the lines' share: the time it
+    // took, or this many ms where a case sets it, so the case sees lines
+    // held however quick its builder, and judges no time.
+    property real lineCharged: -1
+    // Those held are heard while the share has room, and the rest wait
+    // on for the next stretch.
+    function linesHeardLater() {
+        while (linesHeld.length > 0) {
+            const wait = Hearing.linesWait(KeyTimes.now());
+            if (wait > 0) {
+                laterLines.interval = wait;
+                laterLines.start();
+                return;
+            }
+            const next = linesHeld.shift();
+            heardRead(next.line, next.at, true);
+        }
+    }
+    // Every line held is heard now, in the order read, as its wire goes:
+    // each was read before the going, so none is lost to it or heard
+    // after what the going lets go.
+    function linesHeardNow() {
+        laterLines.stop();
+        const due = linesHeld;
+        linesHeld = [];
+        for (const next of due)
+            heardRead(next.line, next.at, true);
+    }
+    Timer {
+        id: laterLines
+
+        onTriggered: daemon.linesHeardLater()
+    }
+
+    // Hears a line read at `at`, marked as heard from then, so a change
+    // it makes is timed from its reading though it was `held` since.
+    // While an opening is felt its hearing is noted too, from when it
+    // began to be heard, whole and by its parsing and comparing, so a
+    // stall says whose lines the thread was in (Hearing.noted), and is
+    // charged to the lines' share; otherwise no clock is read for that.
+    function heardRead(line, at, held) {
+        const began = held ? KeyTimes.now() : at;
         const was = Hearing.begun(at, heardAs);
         try {
             hear(line);
         } finally {
             Hearing.ended(was);
-            if (Hearing.listening())
-                Hearing.noted("hearing", notedAs, at, KeyTimes.now());
+            if (Hearing.listening()) {
+                const now = KeyTimes.now();
+                Hearing.linesTook(lineCharged >= 0 ? lineCharged : now - began);
+                Hearing.noted("hearing", notedAs, began, now);
+            }
         }
     }
 
@@ -655,6 +720,7 @@ Scope {
         // the shell let go (connects) is read from connects, not from who
         // called: the loaders' bindings may take the socket or child down
         // before onConnectsChanged runs, and their own handlers call this.
+        linesHeardNow();
         const chosen = !connects;
         const said = Hearing.goneSaid(heardAs, Object.keys(awaited), chosen);
         if (said !== "" && chosen)

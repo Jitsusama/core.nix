@@ -98,16 +98,55 @@ function putOff(kept) {
 const noting = { on: false, spans: [], beside: null };
 const NOTED_MOST = 512;
 
+// The daemons' lines' share of the shell's thread while an opening is
+// felt: LINES_MOST ms of every stretch of LINES_STRETCH, all daemons'
+// together, so the thread comes back to his keys and the frame between
+// them. The launcher's felt record ticks every 16 ms and calls a tick
+// late past 17 more (Launcher.qml's feltPace), and a tick that came due
+// in one turn of the loop was seen heard only after the next, so no turn
+// may run past half a tick: two of 16 and 17 ms, the second mostly lines,
+// were the 34 ms stall of Joel's opening of 22:52:33, 10 Dec 2026.
+// A line is never cut short, so a stretch runs over by its last line.
+// Outside an opening no line waits: nothing he typed is waiting then.
+const LINES_MOST = 8;
+const LINES_STRETCH = 16;
+const share = { from: -1, spent: 0 };
+
 function listening() {
     return noting.on || noting.beside !== null;
 }
 
-// Listens from now, or no longer, giving the spans noted until now.
+// Listens from now, or no longer, giving the spans noted until now. The
+// lines' share of the thread begins anew with it (linesWait).
 function listen(on) {
     const spans = noting.spans;
     noting.on = on === true;
     noting.spans = [];
+    share.from = -1;
+    share.spent = 0;
     return spans;
+}
+
+// How long a line read at `now`, on KeyTimes' clock, waits to be heard,
+// in whole ms: 0 where it's heard now, as every line is while no opening
+// is felt and while the stretch `now` falls in has room left; else until
+// that stretch ends, 1 at least. A stretch begins with the first line
+// asked of after the last one ended.
+function linesWait(now) {
+    if (!noting.on) {
+        return 0;
+    }
+    if (share.from < 0 || now - share.from >= LINES_STRETCH) {
+        share.from = now;
+        share.spent = 0;
+    }
+    return share.spent < LINES_MOST ? 0
+        : Math.max(1, Math.ceil(share.from + LINES_STRETCH - now));
+}
+
+// A line heard took `ms` of its stretch's share.
+function linesTook(ms) {
+    share.spent += Math.max(0, ms);
 }
 
 // Listens beside the opening, for a drawer waiting on its frame, which

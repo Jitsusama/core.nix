@@ -41,7 +41,9 @@
 // counted by its name, for the launcher's census, and begun again once
 // said. While the launcher listens, as an opening is felt, each line's
 // hearing is noted by its daemon, its parsing and comparing inside it, and
-// not otherwise. A going says the asks it left unanswered, said as let go where the
+// not otherwise; and the daemons' lines share the thread then, one past
+// its stretch's room held with those read after it and heard in the order
+// read, a going hearing those held at once. A going says the asks it left unanswered, said as let go where the
 // shell let the connection go itself. A client holding its wire watches
 // neither its socket nor its folder. A socket that refuses is tried again
 // twice as late each time, a minute at most, counted again from its next
@@ -380,6 +382,23 @@ ShellRoot {
         command: ["noted-child"]
         kind: "row"
         connects: false
+    }
+    // What `unlinked` told of the lines the share's cases gave it, each by
+    // what its record then held and when its line was marked as read; how
+    // the share read by its figures alone; what was heard as the lines
+    // were read, and the clock once they were; and how a going went.
+    property var linesTold: []
+    property string lineShare: ""
+    property string linesAtOnce: ""
+    property real linesRead: 0
+    property string linesGoing: ""
+    Connections {
+        target: unlinked
+
+        function onHeard(changed) {
+            if (changed.includes("row:p"))
+                root.linesTold.push({ n: unlinked.held["row:p"]?.n, at: Hearing.heardAt() });
+        }
     }
     // What a listener beside the opening's is noted, each line said by its
     // end: alone; begun before an opening listens and ended after it has;
@@ -954,6 +973,75 @@ ShellRoot {
             },
             shows: () => `noted ${JSON.stringify(root.notedOf(true,
                 '{"changed":[{"key":"row:a","n":3}]}').map(span => span.name))}`
+        },
+        {
+            // Every daemon an opening wakes answers within a few ms of the
+            // rest, and their lines ran back to back in one turn of the
+            // shell's loop, 17 ms of it in Joel's opening of 22:52:33, 10
+            // Dec 2026. Each line here is charged a stretch's whole room, so
+            // what is held is read, never how long anything took.
+            what: "while the launcher listens the daemons' lines share the thread: a line past"
+                + " its stretch's room is held with those read after it, each heard in the order"
+                + " read once a stretch has room, marked as heard from its reading, and none"
+                + " waits while the launcher doesn't listen",
+            run: () => {
+                Hearing.listen(true);
+                const share = [Hearing.linesWait(100)];
+                Hearing.linesTook(5);
+                share.push(Hearing.linesWait(103));
+                Hearing.linesTook(3);
+                share.push(Hearing.linesWait(104), Hearing.linesWait(115.5),
+                    Hearing.linesWait(116));
+                Hearing.listen(false);
+                share.push(Hearing.linesWait(117));
+                Hearing.linesTook(99);
+                share.push(Hearing.linesWait(118));
+                root.lineShare = share.join(" ");
+                Hearing.listen(true);
+                unlinked.lineCharged = 8;
+                root.linesTold = [];
+                for (const n of [11, 12, 13])
+                    unlinked.said(`{"changed":[{"key":"row:p","n":${n}}]}`);
+                root.linesRead = KeyTimes.now();
+                root.linesAtOnce = `${root.linesTold.map(told => told.n).join(" ")} heard, `
+                    + `${unlinked.linesHeld.length} held`;
+            },
+            holds: () => {
+                if (unlinked.linesHeld.length > 0 || root.linesTold.length < 3)
+                    return false;
+                Hearing.listen(false);
+                unlinked.lineCharged = -1;
+                return root.lineShare === "0 0 12 1 0 0 0"
+                    && root.linesAtOnce === "11 heard, 2 held"
+                    && root.linesTold.map(told => told.n).join(" ") === "11 12 13"
+                    && root.linesTold.every(told => told.at > 0 && told.at <= root.linesRead);
+            },
+            shows: () => `its share read ${root.lineShare}; at once ${root.linesAtOnce}; told `
+                + `${JSON.stringify(root.linesTold)}, all read by ${root.linesRead}; `
+                + `${unlinked.linesHeld.length} still held`
+        },
+        {
+            what: "a line read while another is held waits behind it though the share has room"
+                + " again, and a going hears those held at once, in the order read",
+            holds: () => {
+                Hearing.listen(true);
+                unlinked.lineCharged = 8;
+                root.linesTold = [];
+                for (const n of [21, 22])
+                    unlinked.said(`{"changed":[{"key":"row:p","n":${n}}]}`);
+                // The share begins anew, as at the next opening, with one held.
+                Hearing.listen(true);
+                unlinked.said('{"changed":[{"key":"row:p","n":23}]}');
+                const before = `${root.linesTold.map(told => told.n).join(" ")} heard, `
+                    + `${unlinked.linesHeld.length} held`;
+                unlinked.gone();
+                root.linesGoing = `${before}; gone, ${root.linesTold.map(told => told.n).join(" ")}`
+                    + ` heard, ${unlinked.linesHeld.length} held`;
+                Hearing.listen(false);
+                unlinked.lineCharged = -1;
+                return root.linesGoing === "21 heard, 2 held; gone, 21 22 23 heard, 0 held";
+            },
+            shows: () => root.linesGoing
         },
         {
             // Joel's Super+N stalled 61, 80 and 161 ms "hearing a line from
