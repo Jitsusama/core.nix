@@ -1554,6 +1554,21 @@ does = "Choose the cell before"
 when = "in the finder"
 group = "finder"
 
+# The keys his editor's finder pages its preview by, which fzf-lua
+# binds so and his configuration leaves as they come: a look says
+# more than its side has rows for, and these reach the rest.
+[[key]]
+chord = "Shift+Down"
+does = "Page a look's side on"
+when = "in the finder"
+group = "finder"
+
+[[key]]
+chord = "Shift+Up"
+does = "Page a look's side back"
+when = "in the finder"
+group = "finder"
+
 [[key]]
 chord = "j"
 does = "Choose the next cell"
