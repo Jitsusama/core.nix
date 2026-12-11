@@ -276,3 +276,33 @@ fn a_key_asking_a_hold_a_row_would_lead_on_from_is_led_nowhere() {
         );
     }
 }
+
+// The lead's word, 11 December 2026 (its terms (c) and (d)): between
+// a new hold's start and the node's look a row says its session
+// begun again (`asked`) with the hold that resumes it, and a join by
+// the old id goes on to that hold too, by one line that names both.
+#[test]
+fn a_join_by_a_hold_its_session_returns_from_reaches_the_hold_that_resumes_it() {
+    let home = short_home();
+    let (socket, asked) = node(home.path(), &resumed());
+    let (code, shown) = attached_from_a_terminal(home.path(), &socket);
+    assert!(
+        shown.contains(
+            "mycelium: joining 7bf12940 in place of 0e500e50: its session 5E55AB (Harbour \
+             work) was begun again after the boot that ended it in 0e500e50 and its node says \
+             7bf12940 resumes it"
+        ),
+        "it says first where it is led, by both ids: {shown}"
+    );
+    assert!(
+        shown.contains("led there")
+            && shown.contains("mycelium: the session held as 7bf12940 has ended"),
+        "then what was typed reaches the program held there, to its end: {shown}"
+    );
+    assert_eq!(code, Some(0), "and it ends as a join that joined: {shown}");
+    assert_eq!(
+        asked.try_iter().collect::<Vec<_>>(),
+        [r#""Sessions""#, r#""Machine""#],
+        "the node asked its sessions once, then its machine once"
+    );
+}
