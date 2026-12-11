@@ -999,7 +999,21 @@ enum Action {
     /// ends 75 where the node ended its answer at a bound of its
     /// own, saying the entry it ended after: ask again with --after
     /// and that entry for what follows.
-    #[command(after_help = "Example:\n  mycelium entries 01a2b3c4 --after 9f8e7d6c")]
+    ///
+    /// With --follow it prints each entry as it is written and
+    /// doesn't end of itself: where the node ends its answer at a
+    /// bound of its own it asks again after the entry the node
+    /// named, following still, and what each answer's reader says
+    /// first is printed again. It ends well only where the node or
+    /// the reader that answered can't follow, having printed what
+    /// the log held, or where what it prints to has closed, which
+    /// it learns as it prints. It ends 75 where the node ended an
+    /// answer that read no new entry whole, and that was not quiet
+    /// or cut a line short: ask again after the last entry read
+    /// whole, and give up where 75 comes again with no entry between.
+    /// Refused or hung up on it fails and asks nothing again. Stop
+    /// it by a signal, or by closing what reads it.
+    #[command(after_help = "Example:\n  mycelium entries 01a2b3c4 --after 9f8e7d6c --follow")]
     Entries {
         /// The session's id.
         session: String,
@@ -1007,6 +1021,9 @@ enum Action {
         /// is named.
         #[arg(long, value_name = "ID")]
         after: Option<String>,
+        /// Print each entry as it is written, until stopped.
+        #[arg(long)]
+        follow: bool,
     },
     /// Steers a session by its address, from standard input.
     ///
@@ -4676,7 +4693,18 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Lend {
             act: LendAct::Uncut(cutting),
         } => lend_cuts(mycelium::lend::lender::uncut, &cutting.into()),
-        Action::Entries { session, after } => return entries(&socket, session, after),
+        Action::Entries {
+            session,
+            after,
+            follow,
+        } => {
+            let asked = Entries {
+                session,
+                after,
+                follow,
+            };
+            return entries(&socket, asked);
+        }
         Action::Steer { address } => steer(&socket, address),
         Action::Orchestrates {
             heads,
@@ -9717,24 +9745,101 @@ fn run_once(socket: &Path, run: &Run) -> io::Result<Went> {
     }
 }
 
-/// Asks the node at `socket` for the entries of `session` after the
-/// entry `after`, the whole where none is named, and prints what its
-/// reader said as it is, a whole line at a time: what came after the
-/// last line break is no line until its own break comes, and none
-/// at all where the answer ends short. It ends well where the reader
-/// did; as not now ([`Exit::TryAgain`]) where the node ended its
-/// answer at a bound of its own, saying the entry to ask again
-/// after, where it names one; and fails, saying why, where the node refused, the reader
-/// failed or the node hung up before its answer ended.
-fn entries(socket: &Path, session: String, after: Option<String>) -> io::Result<ExitCode> {
+/// How a node ended its answer to an ask for a session's entries,
+/// where it ended it itself.
+enum EntriesEnd {
+    /// Its reader ended, having said all it had.
+    Ended,
+    /// The node ended it at a bound of its own.
+    Cut {
+        /// The entry to ask again after, where the node named one.
+        after: Option<String>,
+        /// Why, in the node's words.
+        why: String,
+        /// Whether asking the same again loses nothing and costs a
+        /// node's whole wait: the node said the answer quiet, which
+        /// it says only of a follow it sent nothing for a time, and
+        /// no line was cut short.
+        quiet: bool,
+        /// Whether a whole line of this answer was printed.
+        read: bool,
+    },
+}
+
+/// Asks the node at `socket` for the entries `asked`, and prints
+/// what its reader said as it is, a whole line at a time: what came
+/// after the last line break is no line until its own break comes,
+/// and none at all where the answer ends short. It ends well where
+/// the reader did; as not now ([`Exit::TryAgain`]) where the node
+/// ended its answer at a bound of its own, saying the entry to ask
+/// again after, where it names one; and fails, saying why, where
+/// the node refused, the reader failed or the node hung up before
+/// its answer ended.
+///
+/// An ask that follows is asked again here where the node cut its
+/// answer, and nowhere else, each time by something the node said
+/// and by no clock of this command's: after an entry the node named
+/// that isn't the one asked, in an answer that held a whole line,
+/// which a node names having sent it whole, so each ask again has
+/// read something new; or the same again where the node said the
+/// answer quiet and cut no line short, which costs the node's own
+/// wait each time. A cut that is neither says nothing of what
+/// asking again would read or cost, so it ends as not now: a node
+/// that cuts at once, having sent no whole line and said no quiet,
+/// is not asked in a spin. Under such an ask the reader's end says
+/// that nothing was followed, which is said.
+fn entries(socket: &Path, mut asked: Entries) -> io::Result<ExitCode> {
+    let mut out = io::stdout().lock();
+    loop {
+        let (after, why, quiet, read) = match entries_answered(socket, &asked, &mut out)? {
+            EntriesEnd::Ended => {
+                if asked.follow {
+                    tell!(
+                        "mycelium: the entries were not followed: the node or the reader that \
+                         answered doesn't know the word; ask again after the last entry printed"
+                    );
+                }
+                return Ok(ExitCode::SUCCESS);
+            }
+            EntriesEnd::Cut {
+                after,
+                why,
+                quiet,
+                read,
+            } => (after, why, quiet, read),
+        };
+        let past = read && after.is_some() && after != asked.after;
+        if asked.follow && (past || quiet) {
+            if past {
+                asked.after = after;
+            }
+            continue;
+        }
+        match after {
+            Some(after) => {
+                tell!("mycelium: the node ended its answer after the entry {after}: {why}");
+            }
+            None => tell!("mycelium: the node ended its answer, naming no entry: {why}"),
+        }
+        return Ok(ExitCode::from(Exit::TryAgain.code()));
+    }
+}
+
+/// Asks the node at `socket` once for the entries `asked` and
+/// prints to `out` each whole line its reader said; how the node
+/// ended its answer.
+///
+/// # Errors
+///
+/// When the node refused, its reader failed, the node hung up
+/// before its answer ended, or `out` takes no more.
+fn entries_answered(
+    socket: &Path,
+    asked: &Entries,
+    out: &mut impl Write,
+) -> io::Result<EntriesEnd> {
     let mut client = Client::connect(socket)?;
-    // This verb follows nothing: it asks what the log holds.
-    let asked = Entries {
-        session,
-        after,
-        follow: false,
-    };
-    match client.ask(&Request::Entries(asked))? {
+    match client.ask(&Request::Entries(asked.clone()))? {
         Ok(Response::Entering { .. }) => {}
         Ok(other) => return Err(io::Error::other(format!("the node answered {other:?}"))),
         Err(why) if why.starts_with("not a request: unknown variant") => {
@@ -9745,8 +9850,8 @@ fn entries(socket: &Path, session: String, after: Option<String>) -> io::Result<
         }
         Err(why) => return Err(io::Error::other(why)),
     }
-    let mut out = io::stdout().lock();
     let mut held = Vec::new();
+    let (mut quiet, mut read) = (false, false);
     loop {
         match client.next_entered()? {
             Some(Entered::Out(said)) => {
@@ -9761,24 +9866,25 @@ fn entries(socket: &Path, session: String, after: Option<String>) -> io::Result<
                 out.write_all(&held)?;
                 out.write_all(&piece[..=broke])?;
                 out.flush()?;
+                read = true;
                 held.clear();
                 held.extend(&piece[broke + 1..]);
             }
             Some(Entered::Ended) => {
                 out.write_all(&held)?;
                 out.flush()?;
-                return Ok(ExitCode::SUCCESS);
+                return Ok(EntriesEnd::Ended);
             }
-            // Said to an ask that follows alone, which this isn't.
-            Some(Entered::Quiet) => {}
+            // Said to an ask that follows alone.
+            Some(Entered::Quiet) => quiet = true,
             Some(Entered::Cut { after, why }) => {
-                match after {
-                    Some(after) => {
-                        tell!("mycelium: the node ended its answer after the entry {after}: {why}");
-                    }
-                    None => tell!("mycelium: the node ended its answer, naming no entry: {why}"),
-                }
-                return Ok(ExitCode::from(Exit::TryAgain.code()));
+                let quiet = quiet && held.is_empty();
+                return Ok(EntriesEnd::Cut {
+                    after,
+                    why,
+                    quiet,
+                    read,
+                });
             }
             Some(Entered::Failed(why)) => return Err(io::Error::other(why)),
             None => {
