@@ -28380,6 +28380,8 @@ mod tests {
     mod entries_asked;
     // And those an ask follows, said as each is written.
     mod entries_followed;
+    // And a page of them, what its reader is handed and says of it.
+    mod entries_paged;
     // And what the node takes under its own name.
     mod vouched;
     // And a take whose word names its rooms, every room, or none.

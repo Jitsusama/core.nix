@@ -461,6 +461,30 @@ async fn a_page_of_entries_asked_over_a_link_is_handed_the_reader_as_said_and_he
     );
 }
 
+// A reader that pages says so in a first line of its own, which
+// names no entry. A room reads of a line only an entry's id, so
+// the machine that made it is said that line first and as it is,
+// and reads by it that a page follows.
+#[tokio::test]
+async fn a_readers_line_that_names_its_page_is_said_first_and_unchanged_over_a_link() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut link, _) = a_room(dir.path(), Keeps::AsAWorker, false);
+    asks_as(dir.path(), false);
+    let page = "{\"type\":\"page\",\"last\":2}\n";
+    let lines = format!("{page}{}{}", entry("e7"), entry("e8"));
+    reads(&mut link, dir.path(), "true", &lines);
+
+    let asked = json!({"session": "s-a", "last": 2});
+    let mut said = asks(&link, (MAKER, true, true), asked).await;
+    assert_eq!(next(&mut said).await, entering(), "the page is read");
+    let (text, ended) = rest(&mut said).await;
+    assert!(
+        text.starts_with(page),
+        "the page's line comes first: {text}"
+    );
+    assert_eq!((text, ended), (lines, json!("Ended")), "and all, unchanged");
+}
+
 /// The line an ask is refused by where its process isn't known to
 /// be the one that connected.
 const TAKEN: &str = "the process that asked can't be told from one that took its number since";

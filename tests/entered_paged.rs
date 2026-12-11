@@ -208,3 +208,49 @@ fn entries_followed_from_a_page_and_cut_quiet_having_read_nothing_asks_again_for
         said(&ran)
     );
 }
+
+// A follow that began with a page of a log that held no entry is
+// said a line, what its reader says first, and then nothing: the
+// node says the answer quiet and names no entry. The ask again is
+// the ask as it was, its count with it, since no entry was passed
+// to ask on after.
+#[test]
+fn entries_followed_from_a_page_and_cut_quiet_having_read_no_entry_asks_the_same_again() {
+    let home = tempfile::tempdir().expect("a home");
+    let header = "{\"type\":\"header\",\"header\":{\"id\":\"s-a\"}}\n";
+    let whole = "an ask for entries is answered for 300 seconds at most: ask again";
+    let answers = vec![
+        vec![
+            entering(),
+            out(header),
+            WAITED.to_owned(),
+            "\"Quiet\"".to_owned(),
+            format!("{{\"Cut\":{{\"why\":\"{whole}\"}}}}"),
+        ],
+        vec![format!("{{\"Err\":\"{BUSY}\"}}")],
+    ];
+    let words = ["s-a", "--follow", "--last", "50"];
+
+    let (ran, asks) = asked_of_a_node_answering_each(home.path(), &words, answers);
+
+    assert_eq!(
+        asks,
+        [
+            "{\"Entries\":{\"session\":\"s-a\",\"follow\":true,\"last\":50}}",
+            "{\"Entries\":{\"session\":\"s-a\",\"follow\":true,\"last\":50}}",
+        ],
+        "the ask again is the ask as it was, its count with it: {}",
+        said(&ran)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&ran.stdout),
+        header,
+        "what the reader said first is printed"
+    );
+    assert_eq!(ran.status.code(), Some(1), "refused then, it fails");
+    assert!(
+        said(&ran).contains(BUSY),
+        "in the node's words: {}",
+        said(&ran)
+    );
+}
