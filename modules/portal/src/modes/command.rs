@@ -171,6 +171,19 @@ pub(super) fn zone(words: &str) -> Option<&str> {
     named.then_some(first)
 }
 
+/// The folder of his home the words of new work open with, where
+/// they do: a `~`, a slash and what follows, as his shell names
+/// one. He says the folder first as he says a zone, with nothing
+/// before it to remember (Joel, 11 December 2026: "i didn't type
+/// in=, i would never be able to remember that"), so it is where
+/// the work begins and the words stay whole. A slash alone opens
+/// none: a word of the work may open with one.
+fn homed(words: &str) -> Option<&str> {
+    let first = words.split(' ').next()?;
+    let below = first.strip_prefix("~/")?;
+    (!below.is_empty()).then_some(first)
+}
+
 /// What's typed after the command that starts new work, as far as
 /// `before` goes, where that is the command it names: the place a
 /// line names comes first there, which Tab finishes (placed.rs).
@@ -183,8 +196,8 @@ pub(super) fn sprouting(before: &str) -> Option<&str> {
 }
 
 /// New work as typed after the command: the folder or place named
-/// first by `++in=`, where one is, or the zone the words open
-/// with, and the words, whole. None where no words say the work,
+/// first by `++in=`, where one is, or the zone or the folder of
+/// his home the words open with, and the words, whole. None where no words say the work,
 /// or what names the place names nothing.
 fn sprout(after: &str) -> Option<Does> {
     let (place, words) = match after.strip_prefix(IN) {
@@ -192,7 +205,7 @@ fn sprout(after: &str) -> Option<Does> {
             let (place, words) = named.split_once(' ')?;
             (Some(place).filter(|place| !place.is_empty()), words.trim())
         }
-        None => (zone(after), after),
+        None => (zone(after).or_else(|| homed(after)), after),
     };
     // What names a place names one, or the line is none of his.
     let unplaced = after.starts_with(IN) && place.is_none();
@@ -543,7 +556,7 @@ impl Modes {
     fn sprouts(&mut self, asks: bool, after: &str) -> Vec<Does> {
         let Some(asked) = sprout(after) else {
             // Vim's own words for it, E471.
-            let takes = ":Sprout WORDS, or ++in=FOLDER WORDS";
+            let takes = ":Sprout [//zone or ~/folder] WORDS";
             self.note = Some(parts(&["argument required", takes]));
             return vec![];
         };
@@ -825,14 +838,30 @@ mod tests {
         assert_eq!(ran(&mut normal(), &format!("Sprout {zoned}")), within);
         let alone = sprouts("//system/reef", Some("//system/reef"));
         assert_eq!(ran(&mut normal(), "Sprout //system/reef"), alone);
+        // A folder of his home said first is where it begins too,
+        // with nothing before it to remember, and no `!` asks for
+        // a place he named so.
+        let homed = "~/src/kelp review the hinge";
+        let within = sprouts(homed, Some("~/src/kelp"));
+        assert_eq!(ran(&mut normal(), &format!("Sprout {homed}")), within);
+        assert_eq!(ran(&mut normal(), &format!("Sp! {homed}")), within);
+        let alone = sprouts("~/src/kelp", Some("~/src/kelp"));
+        assert_eq!(ran(&mut normal(), "Sprout ~/src/kelp"), alone);
         // Two slashes before nothing, before a third or before what
         // no path holds name no zone, and neither does one said
-        // after the first word.
+        // after the first word. His home alone names no folder of
+        // it, another's home is none of his, and a slash alone
+        // may open a word of the work.
         for unzoned in [
             "// mend it",
             "///reef mend it",
             "//reef?x=1 mend it",
             "mend //system/reef",
+            "~ mend it",
+            "~/ mend it",
+            "~tern/src mend it",
+            "/src/kelp mend it",
+            "mend ~/src/kelp",
         ] {
             let asked = format!("Sprout {unzoned}");
             assert_eq!(
@@ -849,7 +878,7 @@ mod tests {
         for line in ["Sprout", "sprout  ", "Sp ++in=reef", "Sp ++in= mend it"] {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), [], "what :{line} does");
-            let takes = ":Sprout WORDS, or ++in=FOLDER WORDS";
+            let takes = ":Sprout [//zone or ~/folder] WORDS";
             assert_eq!(noted(&modes), ["argument required", takes], ":{line}");
         }
         // Small letters short of the whole word are no command, and

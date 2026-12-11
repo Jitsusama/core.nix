@@ -1715,16 +1715,8 @@ mod tests {
                     "since": "2026-11-13T10:00:00Z"}}}
         ]}));
         let served = served(&inputs);
-        let serving: Vec<&str> = served
-            .all()
-            .filter(|record| {
-                let said = record.to_string();
-                said.contains("op://") || said.contains("argv")
-            })
-            .map(|record| record["key"].as_str().unwrap_or("a record with no key"))
-            .collect();
         assert_eq!(
-            serving,
+            serving_a_payload(&served),
             Vec::<&str>::new(),
             "the records that serve a letter of a held line"
         );
@@ -1775,6 +1767,68 @@ mod tests {
             "what the rows, a drawer and the want records of the seven sessions say and say \
              was held"
         );
+    }
+
+    /// A drawer made of the inputs holds no letter of a payload
+    /// either, on the two roads its prose and first fact took last: a
+    /// line past its cut beside a payload as the ask, where the line
+    /// is the drawer's prose and never the ask as written, and a line
+    /// that draws nothing beside one, where the drawer says an ask
+    /// can't be shown. The seven sessions of the case above reach
+    /// neither as a drawer: none says a line past a line's letters
+    /// that is served, and the drawer of the one whose line draws
+    /// nothing was never read (two readers of a council, 2026-12-11).
+    #[test]
+    fn a_drawers_prose_is_the_line_and_never_a_held_ask_beside_it() {
+        let payload = r#"{"kind":"secret-ask","item":"op://v/i/f","argv":["gh"]}"#;
+        let line = "Which tide? ".repeat(21);
+        let line = line.trim_end();
+        let mut inputs = inputs();
+        inputs.sessions.took(&json!({"records": [
+            {"key": "session:u", "standing": "running", "here": true,
+             "presence": {"addresses": ["U"], "session": "s-u", "worksOn": "mends the reef",
+                "wants": {"kind": "approval", "said": "\u{200b}", "asked": payload,
+                    "since": "2026-11-13T10:00:00Z"}}},
+            {"key": "session:v", "standing": "running", "here": true,
+             "presence": {"addresses": ["V"], "session": "s-v", "worksOn": "mends the reef",
+                "wants": {"kind": "question", "said": line, "asked": payload,
+                    "since": "2026-11-13T11:00:00Z"}}}
+        ]}));
+        let served = served(&inputs);
+        assert_eq!(
+            serving_a_payload(&served),
+            Vec::<&str>::new(),
+            "the records that serve a letter of a held ask"
+        );
+        let said = |key: &str, at: &str| served.get(key)?.pointer(at).cloned();
+        assert_eq!(
+            [
+                said("drawer:agents:U", "/drawer/facts/0/value"),
+                said("drawer:agents:V", "/drawer/body"),
+                said("want:agents:V", "/withheld"),
+            ],
+            [
+                Some(json!("what it asks can't be shown here")),
+                Some(json!(line)),
+                Some(json!(true)),
+            ],
+            "the first fact of a drawer whose line draws nothing beside a payload, the \
+             prose of one whose line is past its cut beside a payload, and whether that \
+             one's want says something was held"
+        );
+    }
+
+    /// The keys of the records served that hold a letter of a secret's
+    /// item or its command.
+    fn serving_a_payload(served: &served::Served) -> Vec<&str> {
+        served
+            .all()
+            .filter(|record| {
+                let said = record.to_string();
+                said.contains("op://") || said.contains("argv")
+            })
+            .map(|record| record["key"].as_str().unwrap_or("a record with no key"))
+            .collect()
     }
 
     /// Every record served of what the inputs say now.
