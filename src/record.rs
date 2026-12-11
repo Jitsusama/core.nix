@@ -126,6 +126,47 @@ pub enum Returns {
     LetGo,
 }
 
+/// Who begins again a session a boot ended, as its own machine's
+/// node says it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Begins {
+    /// Its node, by itself, at a look: it asked the start, or asks
+    /// it once the session's turn comes or what holds it back
+    /// passes. Whoever else would begin it begins nothing.
+    Node,
+    /// No look of its node begins it, so it comes back only where
+    /// another begins it: [`Cause`] says why.
+    Hand,
+}
+
+/// Why no look of a session's node begins it again
+/// ([`Begins::Hand`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Cause {
+    /// It ran in a fence this machine's own launcher runs no
+    /// command in now, so nothing may begin it there but in that
+    /// fence: no wait mends it, only what the machine declares.
+    Fence,
+    /// Its start was refused for good in this boot.
+    Refused,
+    /// Its node was started to begin no session after a boot.
+    BeginsNone,
+}
+
+/// A word of a return as it was said, or none where a later build
+/// says one this build can't read: it costs a reader the word and
+/// not the return.
+pub(crate) fn word_or_none<'de, D, T>(said: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::de::DeserializeOwned,
+{
+    let said = Option::<Value>::deserialize(said)?;
+    Ok(said.and_then(|said| serde_json::from_value(said).ok()))
+}
+
 /// What a session's own machine's node says of bringing it back
 /// after a boot that ended it, from the line that node keeps of the
 /// hold it stood in. A word of that node alone: of a session on
@@ -150,6 +191,25 @@ pub struct Returning {
     /// a hand.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub said: Option<String>,
+    /// Who begins it again: left out of one let go, which nothing
+    /// begins. Said on its own machine alone, where a shell that
+    /// brings its person's sessions back acts on it; no link
+    /// carries it, and no reader of another machine's row acts on
+    /// one.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "word_or_none"
+    )]
+    pub begins: Option<Begins>,
+    /// Why no look of its node begins it, where a hand does; as
+    /// `begins`, its own machine's word alone.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "word_or_none"
+    )]
+    pub cause: Option<Cause>,
 }
 
 /// A session as its presence says it stands. Only the machine it runs on

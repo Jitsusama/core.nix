@@ -17,11 +17,11 @@ use std::sync::PoisonError;
 use std::sync::atomic::Ordering;
 
 use super::comes_back::{Again, Line};
-use super::{Shared, stands, views};
+use super::{Shared, returning, stands, views};
 use crate::carry::easing;
 use crate::declared::Kind;
 use crate::hold;
-use crate::record::Session;
+use crate::record::{Returns, Session};
 use crate::store::Store;
 use crate::wire::KeptHold;
 
@@ -70,11 +70,14 @@ pub(super) fn begun_in(session: &str, lying: &[hold::Held]) -> Option<String> {
 /// that lie here: none for a line of this boot whose hold lies here
 /// no more, which a look takes away or marks as ended. A line an
 /// earlier boot left is told by what it keeps of this boot's ask:
-/// begun where that ask says no why, with the hold it was begun in
-/// ([`begun_in`]); refused for good where it says a why and counts
-/// no wait; and waiting where it was not asked in this boot or its
-/// refusal may pass. One not asked in this boot is told with why,
-/// `unasked`, in place of what an earlier boot's ask left on it.
+/// begun where that ask says no why; refused for good where it
+/// says a why and counts no wait; and waiting where it was not
+/// asked in this boot or its refusal may pass; each with the hold
+/// that resumes it now, where one does ([`begun_in`]), its node's
+/// or one another began. Who begins it is laid on by the one that
+/// asks ([`Shared::who_begins`]). One not asked in this boot is
+/// told with why, `unasked`, in place of what an earlier boot's ask
+/// left on it.
 fn told(line: Line, boot: &str, lying: &[hold::Held], unasked: &str) -> Option<KeptHold> {
     let asked = line.again.as_ref().filter(|again| again.boot == boot);
     let again = if asked.is_none() && line.boot != boot {
@@ -88,11 +91,12 @@ fn told(line: Line, boot: &str, lying: &[hold::Held], unasked: &str) -> Option<K
         }
         (KeptHold::STANDS, Some(line.id.clone()), None)
     } else {
-        let (state, hold) = match line.again.as_ref().filter(|again| again.boot == boot) {
-            Some(Again { why: None, .. }) => (KeptHold::ASKED, begun_in(&line.session, lying)),
-            Some(Again { waits: 0, .. }) => (KeptHold::FAILED, None),
-            _ => (KeptHold::WAITS, None),
+        let state = match line.again.as_ref().filter(|again| again.boot == boot) {
+            Some(Again { why: None, .. }) => KeptHold::ASKED,
+            Some(Again { waits: 0, .. }) => KeptHold::FAILED,
+            _ => KeptHold::WAITS,
         };
+        let hold = begun_in(&line.session, lying);
         (state, hold, Some(line.id.clone()))
     };
     Some(KeptHold {
@@ -106,6 +110,8 @@ fn told(line: Line, boot: &str, lying: &[hold::Held], unasked: &str) -> Option<K
         boot: Some(line.boot),
         again,
         state: state.to_owned(),
+        begins: None,
+        cause: None,
     })
 }
 
@@ -124,6 +130,8 @@ fn unkept(hold: &hold::Held, session: String, seat: Option<&Session>) -> KeptHol
         boot: None,
         again: None,
         state: KeptHold::UNKEPT.to_owned(),
+        begins: None,
+        cause: None,
     }
 }
 
@@ -177,9 +185,19 @@ impl<S: Store> Shared<S> {
             .filter(|line| line.boot == boot)
             .map(|line| line.id.clone())
             .collect();
+        let mut runs = returning::Runs::new();
         let tells = |line: Line| {
             let (_, unasked) = self.waits_on(&line);
-            told(line, &boot, &lying, &unasked)
+            let fence = line.ran.unwrap_or(Kind::Strict);
+            let mut told = told(line, &boot, &lying, &unasked)?;
+            let state = match told.state.as_str() {
+                KeptHold::ASKED => Returns::Asked,
+                KeptHold::FAILED => Returns::Failed,
+                KeptHold::WAITS => Returns::Waits,
+                _ => return Some(told),
+            };
+            (told.begins, told.cause) = self.who_begins(state, fence, &mut runs);
+            Some(told)
         };
         let mut said: Vec<KeptHold> = lines.into_iter().filter_map(tells).collect();
         let unkept = self.holds_unkept_told(&lying, &kept, &said);

@@ -20,7 +20,7 @@ use crate::flow::{Crossing, Refusal};
 use crate::group::{Group, Pattern};
 use crate::offer::Offer;
 use crate::placement::{Need, Placement, Work};
-use crate::record::{Intent, Message, Returning, Session, Window};
+use crate::record::{Begins, Cause, Intent, Message, Returning, Session, Window};
 
 /// How a session stands on the machine asked, as its node can say
 /// it of an id: exactly one of these. Whoever reads it purges what
@@ -2838,9 +2838,10 @@ pub struct KeptHold {
     pub quest: Option<String>,
     /// The hold it is in now, by the id `holds ID attach` takes: its
     /// line's own where it `stands`, the hold that holds it where it
-    /// is `unkept`, and where it was `asked` the one hold here that
-    /// names it and is no view. Left out where none lies here, or
-    /// more than one names it.
+    /// is `unkept`, and of one a boot ended the one hold here that
+    /// names it and is no view, asked by its node or begun by
+    /// another. Left out where none lies here, or more than one
+    /// names it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hold: Option<String>,
     /// The hold a boot before this one ended it in. Left out where
@@ -2865,6 +2866,21 @@ pub struct KeptHold {
     /// [`Self::UNKEPT`]. A reader leaves alone one that says any
     /// other word, as a later build may.
     pub state: String,
+    /// Who begins it again, of one a boot ended, as its row says
+    /// it ([`Returning::begins`]). Left out of any other.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::record::word_or_none"
+    )]
+    pub begins: Option<Begins>,
+    /// Why no look of its node begins it, where a hand does.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::record::word_or_none"
+    )]
+    pub cause: Option<Cause>,
 }
 
 impl KeptHold {

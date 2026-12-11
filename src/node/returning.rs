@@ -41,8 +41,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use super::comes_back::{Again, Line};
 use super::{Shared, kept_told};
 use crate::carry::easing;
+use crate::declared::Kind;
 use crate::hold;
-use crate::record::{Returning, Returns, Session, State};
+use crate::record::{Begins, Cause, Returning, Returns, Session, State};
 use crate::store::Store;
 use crate::wire::Returned;
 
@@ -100,6 +101,9 @@ pub(super) struct Book {
     /// The row each line an earlier boot left makes of its session,
     /// for where no presence here makes one ([`row_of`]).
     rows: Mutex<HashMap<String, Session>>,
+    /// The fence each line an earlier boot left says its session
+    /// ran in, strict where it says none, by session.
+    fences: Mutex<HashMap<String, Kind>>,
     /// The folder whose lines were last read into it, where any
     /// were.
     read: Mutex<Option<String>>,
@@ -123,9 +127,11 @@ impl Book {
 
     /// Has the rows say `kept`, what the lines say now, and what
     /// they said of each session let go that `kept` holds no word
-    /// of, and keeps `rows`, the row each line makes; whether that
-    /// moved any.
-    fn read(&self, (mut kept, rows): Lines) -> bool {
+    /// of, and keeps `rows`, the row each line makes, and `fences`,
+    /// the fence each ran in; whether that moved any.
+    fn read(&self, (mut kept, rows, fences): Lines) -> bool {
+        let ran = self.fences.lock();
+        *ran.unwrap_or_else(PoisonError::into_inner) = fences;
         let made = self.rows.lock();
         let mut made = made.unwrap_or_else(PoisonError::into_inner);
         let remade = *made != rows;
@@ -194,8 +200,17 @@ impl Book {
 }
 
 /// What the lines an earlier boot left say of each session's return,
-/// and the row each makes of its session, both by session.
-type Lines = (HashMap<String, Returning>, HashMap<String, Session>);
+/// the row each makes of its session, and the fence each says its
+/// session ran in, all by session.
+type Lines = (
+    HashMap<String, Returning>,
+    HashMap<String, Session>,
+    HashMap<String, Kind>,
+);
+
+/// Whether this machine's own launcher runs a command in each fence
+/// asked of so far, read once for all that one telling says.
+pub(super) type Runs = BTreeMap<Kind, bool>;
 
 /// The word a row made of a line says in its presence, where no
 /// presence's body lies: the hold whose line made it.
@@ -264,8 +279,10 @@ fn row_of(line: &Line, machine: &str) -> Session {
 /// of another machine, what its row already says, as a link carried
 /// it from that machine's node; nothing of one of this machine the
 /// book holds no word of.
-/// One asked, or let go, says the hold that resumes it now, where
-/// exactly one here names it ([`kept_told::begun_in`]).
+/// Each says the hold that resumes it now, where exactly one here
+/// names it ([`kept_told::begun_in`]): one its node asked, and one
+/// another began while its row still waits or says it failed, so a
+/// reader that would begin it joins that hold.
 pub(super) fn on_row(
     book: &HashMap<String, Returning>,
     session: &Session,
@@ -278,9 +295,7 @@ pub(super) fn on_row(
     }
     let id = easing::id(session);
     let mut says = book.get(id)?.clone();
-    if matches!(says.state, Returns::Asked | Returns::LetGo) {
-        says.hold = kept_told::begun_in(id, held);
-    }
+    says.hold = kept_told::begun_in(id, held);
     Some(says)
 }
 
@@ -314,7 +329,58 @@ impl<S: Store> Shared<S> {
             hold: None,
             why: why.map(|why| one_line(why, WHY_MOST)),
             said: said.map(|said| one_line(&said, SAID_MOST)),
+            begins: None,
+            cause: None,
         }
+    }
+
+    /// Who begins again a session whose return stands as `state`
+    /// and that ran in `fence`, and why where a hand does: none of
+    /// one let go. Its node does, by itself at a look, but for
+    /// three: one whose fence this machine's own launcher runs no
+    /// command in now, read from what it declares and never from a
+    /// refusal's words, and held in `runs` for the rest of one
+    /// telling; one refused for good; and every one where this
+    /// node was started to begin none. One the node asked already
+    /// is its own, whatever the machine declares since.
+    ///
+    /// What it gives: a shell that brings its person's sessions
+    /// back begins only what its node won't, so no session is begun
+    /// by both, and it begins none outside the fence it ran in.
+    pub(super) fn who_begins(
+        &self,
+        state: Returns,
+        fence: Kind,
+        runs: &mut Runs,
+    ) -> (Option<Begins>, Option<Cause>) {
+        let mut unrun =
+            || fence != Kind::None && !*runs.entry(fence).or_insert_with(|| self.launches(fence));
+        let hand = |cause| (Some(Begins::Hand), Some(cause));
+        let none = self.after_boot == kept_told::AfterBoot::BeginsNone;
+        match state {
+            Returns::LetGo => (None, None),
+            Returns::Failed | Returns::Waits if unrun() => hand(Cause::Fence),
+            Returns::Failed => hand(Cause::Refused),
+            Returns::Waits if none => hand(Cause::BeginsNone),
+            Returns::Asked | Returns::Waits => (Some(Begins::Node), None),
+        }
+    }
+
+    /// What the book says of each session's return now, each
+    /// saying who begins it ([`Self::who_begins`]) by what this
+    /// machine declares as this is asked: so at each judgement, and
+    /// a launcher declared since the last one moves the row.
+    pub(super) fn returns_now(&self) -> HashMap<String, Returning> {
+        let mut says = self.returns.all();
+        let fences = self.returns.fences.lock();
+        // Let go before what the machine declares is read.
+        let fences = fences.unwrap_or_else(PoisonError::into_inner).clone();
+        let mut runs = Runs::new();
+        for (session, one) in &mut says {
+            let fence = fences.get(session).copied().unwrap_or(Kind::Strict);
+            (one.begins, one.cause) = self.who_begins(one.state, fence, &mut runs);
+        }
+        says
     }
 
     /// What the lines an earlier boot left say of each session's
@@ -326,7 +392,9 @@ impl<S: Store> Shared<S> {
         let left = || lines.iter().filter(|line| line.boot != boot);
         let says = left().map(|line| (line.session.clone(), self.returns_of(line, &boot)));
         let rows = left().map(|line| (line.session.clone(), row_of(line, &self.machine)));
-        Some((says.collect(), rows.collect()))
+        let ran = |line: &Line| line.ran.unwrap_or(Kind::Strict);
+        let fences = left().map(|line| (line.session.clone(), ran(line)));
+        Some((says.collect(), rows.collect(), fences.collect()))
     }
 
     /// Reads the lines into the book where none were read yet: at
@@ -376,6 +444,8 @@ impl<S: Store> Shared<S> {
             hold: None,
             why: Some(one_line(why, WHY_MOST)),
             said: Some(one_line(said, SAID_MOST)),
+            begins: None,
+            cause: None,
         };
         if self.returns.say(&line.session, returning) {
             self.returns_moved();
@@ -395,7 +465,9 @@ impl<S: Store> Shared<S> {
     /// What this node's rows say of the return, and of the holds it
     /// stood in before, of each session of this machine among
     /// `asked` ([`crate::wire::Request::Returns`]): as the row says
-    /// them, but for the node's own sentence, which is left here.
+    /// them, but for the node's own sentence, and who begins it and
+    /// why, which are left here: only one on this machine acts on
+    /// those, and no link carries them.
     /// One whose row says neither, one of another machine and one
     /// this node holds no row of are left out. What it gives: an
     /// end of a link, which reads no row, says both beside the
@@ -424,7 +496,12 @@ impl<S: Store> Shared<S> {
                 let returning = one.returning.as_deref().cloned();
                 let told = Returned {
                     held_before: one.held_before.clone(),
-                    returning: returning.map(|says| Returning { said: None, ..says }),
+                    returning: returning.map(|says| Returning {
+                        said: None,
+                        begins: None,
+                        cause: None,
+                        ..says
+                    }),
                 };
                 (told != Returned::default()).then(|| (easing::id(one).to_owned(), told))
             });

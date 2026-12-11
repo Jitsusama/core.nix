@@ -89,13 +89,8 @@ async fn one_that_says_a_lease_or_more_is_listed_nowhere_and_one_of_no_leases_is
         let body = json!({"session": session, "addresses": [session], "groups": [],
                           "relayedFrom": "wren"});
         let returning = back.then(|| {
-            Box::new(record::Returning {
-                state: record::Returns::Waits,
-                was: "e0d3".to_owned(),
-                hold: None,
-                why: None,
-                said: None,
-            })
+            let waits = json!({"state": "waits", "was": "e0d3"});
+            Box::<record::Returning>::new(serde_json::from_value(waits).expect("a return"))
         });
         link::Frame::Presence {
             session: session.to_owned(),
