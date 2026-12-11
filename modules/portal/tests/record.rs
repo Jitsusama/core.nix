@@ -10,7 +10,8 @@
 //! no node is run.
 
 use std::fs;
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::os::fd::{FromRawFd, OwnedFd};
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -98,6 +99,34 @@ impl Running {
             .spawn()
             .expect("the program runs");
         let out = program.stdout.take().expect("what it writes is piped");
+        Self::heard(program, out)
+    }
+
+    /// Starts it writing to a terminal of the test's own, `wide`
+    /// squares across, as the window runs it.
+    fn on_a_terminal(mut asked: Command, wide: u16) -> Self {
+        let (mut ours, mut its) = (0, 0);
+        let size = libc::winsize {
+            ws_row: 24,
+            ws_col: wide,
+            ws_xpixel: 0,
+            ws_ypixel: 0,
+        };
+        let (name, set) = (std::ptr::null_mut(), std::ptr::null());
+        // SAFETY: the two numbers are this function's own to be
+        // written, the size is read and outlives the call, and no
+        // name or settings are asked for.
+        let opened =
+            unsafe { libc::openpty(&raw mut ours, &raw mut its, name, set, &raw const size) };
+        assert_eq!(opened, 0, "a terminal is opened");
+        // SAFETY: each is an open descriptor nothing else holds.
+        let (ours, its) = unsafe { (fs::File::from_raw_fd(ours), OwnedFd::from_raw_fd(its)) };
+        let program = asked.stdout(its).spawn().expect("the program runs");
+        Self::heard(program, ours)
+    }
+
+    /// The `program` and each row it writes to `out`.
+    fn heard(program: Child, out: impl Read + Send + 'static) -> Self {
         let (tell, rows) = mpsc::channel();
         thread::spawn(move || {
             for row in BufReader::new(out).lines().map_while(Result::ok) {
@@ -287,6 +316,29 @@ fn a_session_with_no_log_here_is_asked_of_the_node_and_written_on_as_it_says_mor
 fn a_record_the_node_is_still_saying_is_written_as_far_as_it_has_come() {
     let (mut running, _folder) = asked_afar("coming", &[&[TYPED, HOLD]]);
     running.until("Run the gate");
+}
+
+#[test]
+fn a_record_the_node_refuses_stays_on_a_terminal_as_a_page_that_says_why_whole() {
+    let folder = Folder::of("refused-shown");
+    // Longer than a line into a pipe is cut to.
+    let no_reader = "its node was given no reader of entries, ".repeat(7);
+    let refusal = format!("kestrel refused the entries: {no_reader}and that is all");
+    let socket = node(&folder, vec![vec![json!({"Err": refusal}).to_string()]]);
+    let mut asked = asked(&folder, "s1");
+    asked.arg("--socket").arg(&socket);
+    let mut running = Running::on_a_terminal(asked, 400);
+    running.until("this session's record can't be read from here");
+    running.until("kestrel refused the entries");
+    let whole = running
+        .written
+        .iter()
+        .any(|row| row.contains("and that is all"));
+    assert!(whole, "the why was cut: {:?}", running.written);
+    // The page is the window's to leave: the program stays under it.
+    thread::sleep(Duration::from_millis(300));
+    let ended = running.program.try_wait().expect("it is asked after");
+    assert_eq!(ended, None, "the page went from under him");
 }
 
 #[test]

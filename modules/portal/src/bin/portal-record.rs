@@ -21,9 +21,14 @@
 //! (`portal::record::Far`). While the node hasn't said a word of it
 //! the terminal reads that the node is asked, and the page is then
 //! written as it comes, a piece at a time. Where the node gives
-//! none, what it said is written as it said it, on a line by
-//! itself, and the program ends as not found: the window says that
-//! line as its why.
+//! none, the terminal reads that the record can't be read and
+//! why, the node's words whole, and that stands until the
+//! terminal goes: a page that ended took its reason off his
+//! screen with it, and the window had one row to say it in
+//! (Joel, 2026-12-11: "My screen flashed and other than that
+//! nothing changed"). Into a pipe what the node said is written
+//! as it said it, on a line by itself, and the program ends as
+//! not found.
 //!
 //! A screen keeps only so many rows once they've scrolled off it.
 //! Told how many its own keeps, it writes a record longer than
@@ -50,7 +55,7 @@ use std::time::Duration;
 use portal::record::{Far, Inks, Log, Notes, Page, Shown};
 use portal::theme::Theme;
 use signal_hook::consts::SIGWINCH;
-use terminal_kit::layout::{Room, cut};
+use terminal_kit::layout::{Room, cut, one_line};
 use terminal_kit::{Context, Exit, Failure, Help, flags, ink, local};
 
 /// How often the log is read for what it gained: as often as the
@@ -64,10 +69,13 @@ const EVERY: Duration = Duration::from_millis(250);
 /// node follows a log itself and says each entry as it lands.
 const ASKED_EVERY: Duration = Duration::from_secs(2);
 
-/// The most squares of why a node gave no record that are written:
-/// more than any refusal of a node's own, and no more than the few
-/// rows of a narrow window that its line reads the why from.
+/// The most squares of why a node gave no record that are written
+/// into a pipe: more than any refusal of a node's own, and a line
+/// something else may read whole.
 const REFUSED: usize = 240;
+
+/// What the terminal reads over why the node gave no record.
+const UNREAD: &str = "this session's record can't be read from here";
 
 /// What the terminal reads while the node is asked for a record and
 /// has said none of it: a session on another machine may be half a
@@ -107,7 +115,8 @@ fn help() -> Help {
     )
     .exit(
         Exit::NotFound,
-        "the session has no log on this machine, and no node gave its record",
+        "the session has no log on this machine, and no node gave its record: on a terminal \
+         a node's reason stays as the page instead",
     )
     .exit(
         Exit::Failed,
@@ -163,9 +172,28 @@ impl Screen<'_> {
 
     /// Says that the node is asked, until the page takes its place.
     fn asking(&mut self) -> io::Result<()> {
-        let written = self.shown.waits(ASKING, &self.inks, &mut self.out);
+        let written = self.shown.waits(&[ASKING], &self.inks, &mut self.out);
         self.gone |= written.is_err();
         written
+    }
+
+    /// Says in the page's place that there is no record and `why`,
+    /// whole, and again at each width its terminal comes to have,
+    /// until the terminal goes. The width is asked for rather than
+    /// a signal waited on: a terminal that is gone reads as eighty
+    /// wide and takes no write, which ends this for a program that
+    /// was started deaf to its holder's hang-up.
+    fn unread(&mut self, why: &str) {
+        let said = [UNREAD, "", why];
+        while let Some(wide) = self.wide() {
+            self.shown.to(Some(wide));
+            if self.shown.waits(&said, &self.inks, &mut self.out).is_err() {
+                return;
+            }
+            while self.wide() == Some(wide) {
+                thread::sleep(EVERY);
+            }
+        }
     }
 }
 
@@ -184,10 +212,10 @@ impl Source {
     /// no more before the node had said it all.
     ///
     /// A node that gives none has said why, or why it couldn't be
-    /// asked is said for it, in one sentence written here as it is,
-    /// with nothing of the kit's around it: the window shows the
-    /// record's last line as the reason it has none, and a refusal
-    /// is shown in the words the node refused in.
+    /// asked is said for it, in one sentence. A terminal is written
+    /// it whole as the page, which stays, and none is given once
+    /// the terminal goes. Into a pipe it is written as it is, with
+    /// nothing of the kit's around it, and the program ends.
     fn of(
         folder: &Path,
         session: &str,
@@ -208,7 +236,12 @@ impl Source {
                         // machine's words: they are written as a
                         // line of a page is, printable and of one
                         // line.
-                        let why = cut(&why.to_string(), REFUSED);
+                        let why = why.to_string();
+                        if screen.wide().is_some() {
+                            screen.unread(&one_line(&why));
+                            return Ok(None);
+                        }
+                        let why = cut(&why, REFUSED);
                         eprintln!("{why}");
                         Err(Failure::new(Exit::NotFound, why).said_already())
                     }

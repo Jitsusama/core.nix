@@ -12714,8 +12714,9 @@ mod tests {
     fn a_record_that_can_t_be_shown_says_why_over_its_cell() {
         let notes = |opened: &Opened| opened.window.modes.note.clone().unwrap_or_default();
         // The program that reads a record ends so where the session
-        // has no log on this machine and its node gave none
-        // (`Exit::NotFound`), having written what the node said.
+        // has no log on this machine and it was named no node to
+        // ask (`Exit::NotFound`), having written why: what a node
+        // refused in it keeps on its page, and doesn't end.
         let refused = "that session runs on kestrel, and no link carries a session's entries yet";
         let record = format!("echo \"{refused}\"; exit 66");
         let mut opened = recorded_by("echo the gate; sleep 30", &record);
