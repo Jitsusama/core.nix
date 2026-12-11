@@ -1347,8 +1347,10 @@ fn a_window_closes_at_once_on_a_join_that_ended_as_a_release_does_and_says_so() 
 /// `dir`, a shell that runs its words as one with job control runs
 /// a command ended with `&`, in a group of their own with the
 /// terminal's foreground left to the shell, and says the code they
-/// ended with, or the 128 and a signal's number that say the
-/// terminal stopped them.
+/// ended with. Of a command the terminal stopped it says the 128 and
+/// the signal's number only under a shell that hears a job stop: the
+/// `sh` of a Mac (bash 3.2, read there 11 December 2026) hears none
+/// where no person types at it and says nothing until the job ends.
 fn behind(dir: &Path, join: &Command) -> Command {
     program(
         dir,
@@ -1397,19 +1399,43 @@ fn a_window_behind_its_terminal_ends_on_a_join_that_ended_as_a_release_does() {
 // terminal, where a join that dropped what was typed would have
 // ended as one that dropped nothing. This holds `behind` to what it
 // says of itself: a command that sets the terminal from behind it
-// is stopped there, by the signal a terminal sends for that, the
-// 22nd.
+// is stopped there, by the signal a terminal sends for that (TTOU,
+// the 22nd). The terminal sends it to the command's whole group, so
+// the case reads it by a `sets` of that group that takes the signal
+// and says so, whenever it comes, then ends the `stty` it started,
+// which the same signal stops. Where the `stty` ends, as one in front
+// of its terminal or one handed no terminal does, `sets` says what it
+// ended with and never that line. Until 11 December 2026 the case
+// read the stop by `behind`'s own shell, which the `sh` of a Mac
+// never hears, so it failed there. Our council 000024 of that day:
+// a `sets` that read the signal by its `wait` alone waited for ever
+// where the signal came before the `wait` began.
 #[test]
 fn a_command_behind_its_terminal_is_stopped_where_it_sets_that_terminal() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut sets = Command::new("stty");
-    sets.arg("-echo");
+    // A command a shell starts with `&` and no job control reads
+    // nothing, so `stty` is handed the terminal `sets` reads.
+    program(
+        dir.path(),
+        "sets",
+        "trap 'echo \"sets: sent the signal for setting it\"; kill -9 $!; exit 0' TTOU\n\
+         exec 3<&0\n\
+         stty -echo <&3 &\n\
+         wait $!\n\
+         echo \"sets: ended with $?\"\n",
+    );
+    let sets = Command::new(dir.path().join("sets"));
 
     let mut window = Window::on(behind(dir.path(), &sets));
 
     assert!(
-        window.says("behind: ended with 150\r\n"),
-        "stopped for setting it, which a shell says as 128 and 22: {:?}",
+        window.says("sets: sent the signal for setting it\r\n"),
+        "stopped for setting it, by the signal a terminal sends for that: {:?}",
+        window.said
+    );
+    assert!(
+        window.says("behind: ended with 0\r\n"),
+        "and `sets` ends, which `behind` says: {:?}",
         window.said
     );
     assert_eq!(window.ends(), Some(0), "and its shell after it");
