@@ -710,7 +710,9 @@ ShellRoot {
             ["for an ask that says no mark", { kind: "question", since: reply.since }, "here",
                 [1, 0]],
             ["for a want whose mark isn't true", Object.assign({}, reply, { answer: "true" }),
-                "here", [1, 0]]
+                "here", [1, 0]],
+            ["for an ask for his yes that says the mark",
+                Object.assign({}, reply, { kind: "approval" }), "here", [1, 0]]
         ];
         const got = rows.map(([, wants, mark]) => {
             live.presence.wants = wants;

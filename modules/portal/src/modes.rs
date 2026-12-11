@@ -2421,6 +2421,16 @@ mod tests {
             );
             assert_eq!(modes.mode, Mode::Normal);
         }
+        // Both read while the cell opened are typed ahead and no
+        // more: what's typed on from them is nobody's, as from any.
+        let mut modes = chose(now);
+        for ahead in [&first, &second] {
+            modes.waited(ahead, answered);
+        }
+        modes.answered(answered);
+        modes.keep();
+        assert_eq!(modes.mode, Mode::Normal);
+        assert!(modes.still_held(&letter('x'), soon), "x typed on was a key");
         // Ctrl+\ typed on from what was typed ahead is nobody's as
         // the rest is, and is sent to no cell once one has the keys.
         let mut modes = typed_ahead_of(now, answered);
