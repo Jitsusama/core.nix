@@ -1003,3 +1003,32 @@ what one ask may hold, and for how long.
    the node's own hang-up at its clock, let the ask go over the
    link, which ends that machine's reader, as the link's own end
    does; that machine's node ends it at bounds of its own besides.
+6. A FOLLOW IS ASKED AGAIN BY ITS ASKER, NEVER BY A NODE. An ask
+   that says `follow`, of a session here or on another machine, is
+   answered as entries are written, under the bounds any ask has:
+   300 s (`LONGEST`) and the most bytes (`SAID_MOST`), at either of
+   which the node that runs the reader ends it with a `Cut`. That
+   node says `Quiet` each 15 s (`QUIET_EVERY`) in which it sent
+   nothing, so an asker need not guess by a clock of its own
+   whether a quiet answer has died. WHO ASKS AGAIN, AND ON WHAT:
+   the asker alone, on a `Cut` (after the entry it names, the
+   whole where it names none) and on a link lost or a node that
+   hung up (after the last entry it read whole). No node asks
+   again, here or over a link, and no node keeps a follow across
+   its own restart. WHAT AN ASK AGAIN COSTS: one reader run on the
+   session's machine, handed `after`, and one turn; over a link,
+   one of the 2 its far end answers at once besides (item 3). A
+   session followed for an hour has a reader run for it twelve
+   times at the least. WHAT BOUNDS THE HERD: follows take turns of
+   their own, 8 here (`FOLLOWS_HERE_AT_ONCE`) and 8 made over
+   links (`FOLLOWS_AFAR_AT_ONCE`), beside the 4 and 4 of the rest;
+   a ninth is refused at once, never held, in words that tell its
+   asker to ask without following and to follow again only once
+   one has ended. A node that starts again under any count of open
+   pages so runs 8 followed readers for the person's login at the
+   most and 8 for links, and 4 and 4 more for askers that fall
+   back to a read. ITS COST: the node paces no asker, so one that
+   asks to follow again at once after each refusal is refused as
+   often as it asks, each a line written and no reader run; and 8
+   pages that follow refuse a ninth its follow for as long as they
+   stay open, though never a read.

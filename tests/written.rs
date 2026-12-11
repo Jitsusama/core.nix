@@ -227,7 +227,8 @@ fn what_is_written_of_a_recalls_bounds_is_what_the_node_holds() {
 // it holds by: each moved alone, every other test passing, would
 // have the document promise an answer the node cuts sooner, or a
 // turn it refuses. Each stands once in the document, which says in
-// a word how many pieces wait.
+// a word how many pieces wait. A follow's beat and its turns, here
+// and made over links, stand there the same way.
 #[test]
 fn what_is_written_of_an_ask_for_entries_bounds_is_what_the_node_holds() {
     let protocol = protocol();
@@ -257,6 +258,30 @@ fn what_is_written_of_an_ask_for_entries_bounds_is_what_the_node_holds() {
         format!("printed a line past {} bytes", entries_bounds::LINE_LONGEST),
         format!("the base64 of {} bytes at most", mycelium::run::PIECE),
         format!("and {waiting} waiting at most"),
+        format!(
+            "has sent nothing for {} seconds under a follow",
+            entries_bounds::QUIET_EVERY.as_secs()
+        ),
+        format!(
+            "says it again each {} seconds in",
+            entries_bounds::QUIET_EVERY.as_secs()
+        ),
+        format!(
+            "a node answers {} at once",
+            entries_bounds::FOLLOWS_HERE_AT_ONCE
+        ),
+        format!(
+            "`{} asks to follow a session's entries are being answered here",
+            entries_bounds::FOLLOWS_HERE_AT_ONCE
+        ),
+        format!(
+            "Of those that follow it answers {} at once",
+            entries_bounds::FOLLOWS_AFAR_AT_ONCE
+        ),
+        format!(
+            "`{} asks to follow a session's entries made over links are being",
+            entries_bounds::FOLLOWS_AFAR_AT_ONCE
+        ),
     ];
     for written in written {
         assert_eq!(
