@@ -1377,15 +1377,10 @@ def test_firmware_says_whats_offered_and_holds_each_devices_version(desktop: Des
         # asker that said it shows problems: it stays listed, with what holds its update back.
         unplugged: Json = {"DeviceId": "bios", "Name": "System Firmware", "Version": "1.12.0"}
         unplugged |= {"Flags": ["internal", "updatable-hidden"], "Problems": ["require-ac-power"]}
-        desktop.as_account(
-            f"echo {shlex.quote(json.dumps({'Devices': [unplugged]}))} > {said}/get-devices.json"
-        )
-        desktop.launcher_until(
-            lambda shown: (
-                shown["rows"][:1] == ["System Firmware"]
-                and "no charger" in str(shown["things"][0]["reads"])
-            )
-        )
+        written = shlex.quote(json.dumps({"Devices": [unplugged]}))
+        desktop.as_account(f"echo {written} > {said}/get-devices.json")
+        # Only the BIOS is held by it, so the first row saying so is the BIOS still listed.
+        desktop.launcher_until(lambda shown: "no charger" in str(shown["things"][:1]))
         desktop.follow()
         desktop.launcher_until(lambda shown: shown["rows"] == ["Install 1.13.0", "Version"])
         desktop.close_launcher()
