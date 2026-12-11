@@ -241,12 +241,14 @@ QtObject {
                 JSON.stringify(leftOff).includes("tide")],
             [["known", "kind", "visited", "at", "mark"], true, false]);
         expect("the same ask raised anew stays put off, and one of its kind that says other "
-            + "things, or offers other answers under the same words, is a new ask and is let go",
+            + "things, offers other answers under the same words, or says other words over "
+            + "the same answers, is a new ask and is let go",
             [left(leftOff, again), left(leftOff, next),
                 left(leftOff, look(next.since, first.said, ["Seen", "Start Again"])),
+                left(leftOff, look(next.since, next.said, ["Seen"])),
                 WantsLeft.standing(leftOff, { SKIFF: again }),
                 WantsLeft.standing(leftOff, { SKIFF: next })],
-            [true, false, false, leftOff, {}]);
+            [true, false, false, false, leftOff, {}]);
         // What a session says as its turn ends offers nothing, and is new
         // words each time: one of its kind is the same ask whatever it
         // says, as it was, under an ask put off that offered answers too.
