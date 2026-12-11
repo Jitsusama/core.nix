@@ -614,12 +614,21 @@ Programs run beside the repository rather than built into the command:
   red-first's that says a name the plain reading alone has or a
   file its reader lost its place in. Each case red-first says only
   changed file is looked for where the tests ran: a line of cargo's
-  that says a test of that name passed or was ignored. One with no
+  that says a test of that name passed. One with no
   such line is a red, `MOVED IS RED`, the first forty named, so a
   case moved under a module the build leaves out, or into a file
-  no `mod` names, doesn't land as moved. A test of the same name
-  in another module stands in for it, and a case built for
-  another system alone can't be moved by a head this run passes.
+  no `mod` names, doesn't land as moved. One cargo ignored there
+  is a red too, named apart: red-first's readings can miss an
+  `#[ignore]` laid over a case as it moves, so a case that ran
+  nowhere is taken as one that stopped running. A test of the
+  same name in another module stands in for it. A case built for
+  another system alone, and one ignored as it stands, can't be
+  moved by a head this run passes: the tree held no ignored test
+  on 11 December 2026. Known wrong: a case that didn't run on
+  BASE, under a module the build left out there or inside a
+  comment, and arrives running reads as moved and passes here;
+  until every test of the tip's tree is counted, a writer says
+  the count of tests listed at main and at the tip.
   It lays the head
   in the checkout it stands in, so it refuses one standing on a
   branch at another commit. Run main's copy, as the gate is run;
