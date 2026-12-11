@@ -1899,6 +1899,26 @@ mod tests {
     }
 
     #[test]
+    fn a_session_whose_word_says_it_ended_holds_its_id_from_one_that_goes_by_it() {
+        // Its own id it holds for as long as the store keeps it
+        // standing, as where a worker's word of a name is judged:
+        // a session that goes by that id as an address is told
+        // without it, as it was while the first said no end (our
+        // council on the ended word's mend, 000115: F29).
+        let mut left = lane("k1", "kestrel", &["K1K1K1"]);
+        Arc::make_mut(&mut left.body)["ended"] = json!("2026-12-01T05:00:00Z");
+        let presences = [left, lane("k2", "kestrel", &["K1", "K2K2K2"])];
+
+        let to_tern = told(&presences, "tern", false, workers, |_| false);
+
+        assert_eq!(
+            to_tern.stubs["k2"]["addresses"],
+            json!(["K2K2K2"]),
+            "one that says it ended holds its own id no longer: {to_tern:?}"
+        );
+    }
+
+    #[test]
     fn a_stub_stands_for_no_mark_ahead_of_the_clock_nor_over_a_twin_in_reach() {
         // Proves a stub told stands through its session's link being
         // down only where the mark of that reads right: one dated
