@@ -3,7 +3,14 @@
 //! the node asks the cell one question from itself, naming each unit
 //! that moved and the sense it moved under, and wakes it by its park's
 //! own wake file for that question ([`crate::wake::wake`]), as a sender
-//! here wakes a parked peer it questions.
+//! here wakes a parked peer it questions. The question goes to an
+//! address the park's own marker says it answers to, never to one only
+//! its presence says, so no other cell is asked of what it senses.
+//!
+//! Only a move the node's own reader or the person's own login said
+//! rouses a cell: one a room's lane said is any lane's word, and a
+//! wake is a turn the cell pays for
+//! ([`super::super::sensed::Tray::moved_after`]).
 //!
 //! A move many parked cells sense, as a main's, must not wake them all
 //! in one second, so each wake is put off by a draw of up to
@@ -162,12 +169,9 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// itself, and wakes it for that question, saying in the log
     /// which way it went.
     fn wake_one_for_moves(&self, park: &Parked, moved: &[Moved]) {
-        let Some(cell) = moved.first().map(|one| one.cell.as_str()) else {
+        let Some(cell) = moved.first().and_then(|one| asked_at(park, &one.cell)) else {
             return;
         };
-        if cell.is_empty() || !cell.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
-            return;
-        }
         let Some(group) = mesh::group_for(&format!("@{cell}")) else {
             return;
         };
@@ -193,6 +197,16 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             Err(why) => said!("mycelium: couldn't ask parked cell {cell} of moved units: {why}"),
         }
     }
+}
+
+/// The address `park`'s cell is asked at: the one of those its marker
+/// says it answers to that its records' `cell` names, ignoring case,
+/// or else the first; none where that isn't letters and digits alone.
+fn asked_at<'a>(park: &'a Parked, cell: &str) -> Option<&'a str> {
+    let named = |address: &&String| address.eq_ignore_ascii_case(cell);
+    let address = (park.addresses.iter().find(named)).or(park.addresses.first())?;
+    let plain = !address.is_empty() && address.bytes().all(|byte| byte.is_ascii_alphanumeric());
+    plain.then_some(address.as_str())
 }
 
 /// Waits until `at`, or for ever where there is none.

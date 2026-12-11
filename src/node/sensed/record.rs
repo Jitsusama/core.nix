@@ -49,6 +49,9 @@ pub(super) struct Record {
     ended: bool,
     /// The count it last moved at.
     pub(super) seq: u64,
+    /// The count it last moved at by a saying that may wake its cell
+    /// ([`Self::take`]), nought where none has since it was taken.
+    roused: u64,
     told: BTreeMap<Unit, Told>,
     /// How far its cell's own session has read it since it last
     /// moved.
@@ -127,6 +130,7 @@ impl Record {
             stands: Stands::Taken(sense.clone()),
             ended: false,
             seq,
+            roused: 0,
             told: BTreeMap::new(),
             read: Read::No,
         };
@@ -164,6 +168,7 @@ impl Record {
             stands: Stands::Refused(refused.clone()),
             ended: false,
             seq,
+            roused: 0,
             told: BTreeMap::new(),
             read: Read::No,
         }
@@ -227,6 +232,12 @@ impl Record {
         Some(told.map(|(unit, _)| unit.to_string()).collect())
     }
 
+    /// Whether it moved after the count `after` by a saying that may
+    /// wake its cell.
+    pub(super) fn roused_after(&self, after: u64) -> bool {
+        self.roused > after
+    }
+
     /// Whether this is a sense taken of `unit`, or of one above it.
     pub(super) fn senses(&self, unit: &Unit) -> bool {
         matches!(&self.stands, Stands::Taken(sense) if sense.unit().holds(unit))
@@ -234,8 +245,16 @@ impl Record {
 
     /// Tells this record of `event`, a change that moved, and whether
     /// it `ends`, where its sense takes it; whether the record moved,
-    /// which it then did at `seq`.
-    pub(super) fn take(&mut self, event: &Event, ends: bool, at: &str, seq: u64) -> bool {
+    /// which it then did at `seq`, and by a saying that may wake its
+    /// cell where it `rouses`.
+    pub(super) fn take(
+        &mut self,
+        event: &Event,
+        ends: bool,
+        at: &str,
+        seq: u64,
+        rouses: bool,
+    ) -> bool {
         let (Stands::Taken(sense), Some(unit)) = (&self.stands, &event.unit) else {
             return false;
         };
@@ -275,6 +294,9 @@ impl Record {
         if moved {
             self.seq = seq;
             self.read = Read::No;
+            if rouses {
+                self.roused = seq;
+            }
         }
         moved
     }
@@ -417,6 +439,7 @@ impl Record {
             stands: Stands::Taken(sense.clone()),
             ended: units.get(sense.unit()).is_some_and(|kept| kept.ended),
             seq,
+            roused: 0,
             told,
             read: read_as(rested),
         })
