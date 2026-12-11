@@ -231,8 +231,8 @@ fn a_survey_with_a_candidate_idle_forever_is_read_back() {
             candidate: never,
         }],
     };
-    surveyed::save(dir.path(), &survey).unwrap();
-    assert_eq!(surveyed::load(dir.path()), Some(survey));
+    surveyed::save(None, dir.path(), &survey).unwrap();
+    assert_eq!(surveyed::load(None, dir.path()), Some(survey));
 }
 
 // JSON holds only text, and serde refuses a path that isn't UTF-8, so a
@@ -410,9 +410,9 @@ fn a_survey_offering_a_path_that_isnt_utf8_is_read_back() {
             },
         }],
     };
-    surveyed::save(dir.path(), &survey)
+    surveyed::save(None, dir.path(), &survey)
         .unwrap_or_else(|error| panic!("the survey was refused: {error}"));
-    assert_eq!(surveyed::load(dir.path()), Some(survey));
+    assert_eq!(surveyed::load(None, dir.path()), Some(survey));
 }
 
 #[test]

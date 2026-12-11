@@ -155,11 +155,18 @@ unless, once a cell opened there is closed and the node says it brings that
 cell's session back, `:ls` says of its buffer that it waits to start and
 `:b` with its number says it isn't up yet and why, in the node's words,
 which takes the portal reading what the node says of a session's return;
-unless `:Sprout`, some work and Return have the line say the machine that
-work started on, and then, no key pressed, the window titled by the cell of
-that work, which takes the portal running the node's command with the work
-as its last word, here the stand-in for it (mycelium-standing-in.py),
-finding the cell by the hold that command answered, and opening it;
+unless `:Sprout`, some work and Return, which the node's command refuses
+for want of a place to begin in, have the row under the line ask for one;
+unless letters no place holds have the line say no place matches them,
+and the line emptied have it ask again; unless the letters of a zone's
+last step list that zone over the one that only begins with them, though
+the command lists it after, Tab writes it, and Return has the line say the
+machine that work started on, and then, no key pressed, the window titled
+by the cell of that work, which takes the portal running the node's command
+with the work as its last word, here the stand-in for it
+(mycelium-standing-in.py), asking it where work can begin, putting first
+the place named whole, giving it the zone he chose by its name, finding
+the cell by the hold that command answered, and opening it;
 unless, back on the cell shown before it, `:Looks` and Return list the
 screen that work's session points him at in its presence, which nothing
 here opens, Return on its row has the window titled by that work's cell
@@ -296,6 +303,19 @@ LEFT = "\u03c0 - The Steward Keeps What Waits on Joel - core.nix"
 # that node gives the cell of that work.
 SPROUTS = ":Sprout Tidy the Old Room"
 SPROUTED_ON = "sprouted on kestrel"
+# What the line says once the stand-in for the node's command has refused
+# that work for want of a place, and what the row under it opens with while
+# one is typed; letters no place the stand-in lists holds, and what the line
+# says of them; the last step of the one zone the stand-in starts work in,
+# that zone, and the zone it lists before it, which only begins with that
+# step.
+ASKS_WHERE = "it needs a place"
+PLACING = "in: "
+NO_SUCH_PLACE = "zz"
+NO_PLACE = "no place matches zz"
+NAMES_A_PLACE = "reef"
+PLACE = "//system/reef"
+BEGINS_WITH_IT = "//system/reef-build"
 SPROUTED = "\u03c0 - Tidy the Old Room - core.nix"
 # What `:Looks` lists of that work's session once it is among the cells,
 # which is the title of the look its presence says: its own screen.
@@ -429,7 +449,7 @@ FINDER = "Cells"
 # while something is typed there: a command, a search either way, or a place
 # asked for.
 NAMES = (CELL, LETTERS, LINES)
-PROMPTS = (COMMANDING, "/", "?", "in: ")
+PROMPTS = (COMMANDING, "/", "?", PLACING)
 # The list a level out names the list of what needs Joel by this, and in
 # that list the stand-in node's one cell that needs him asks this.
 NEEDING = "Needs you"
@@ -609,6 +629,8 @@ CTRL_O = ("-M", "ctrl", "o", "-m", "ctrl")
 # Ctrl held around 6, the key his editor goes to the buffer before by, as
 # a terminal says Ctrl+^ where no Shift is told beside it.
 CTRL_6 = ("-M", "ctrl", "6", "-m", "ctrl")
+# Ctrl held around u, the key his editor empties its command line by.
+CTRL_U = ("-M", "ctrl", "u", "-m", "ctrl")
 # How far in from the screen's corner the pointer goes, which is over the
 # cell, and how far its wheel turns each way, in the dots a touchpad counts:
 # a few of kitty's rows.
@@ -1907,11 +1929,59 @@ def a_buffer_that_returns(desk: Desk, pictures: Path, before: str) -> None:
     held(lambda: desk.opens(NORMAL), "a buffer not up yet asked for hadn't left Normal")
 
 
+def to_a_place_asked_for(desk: Desk, pictures: Path) -> None:
+    """Start work that has nowhere to begin, and name its place from those the node lists.
+
+    The row under the line asks where. Letters no place holds have the line say so, the
+    place named whole is listed over the one that only begins with what's typed, Tab writes
+    that first one, and Return starts the work in it.
+    """
+    held, shows = desk.held, desk.shows
+    press(SPROUTS)
+    press("-k", "Return")
+    held(
+        lambda: shows(ASKS_WHERE) and under(desk.listening) == PLACING.strip(),
+        ":Sprout of work with nowhere to begin hadn't asked him for a place",
+    )
+    shot(pictures, "30c-asks-where")
+    press(NO_SUCH_PLACE)
+    held(lambda: shows(NO_PLACE), "letters no place holds hadn't had the line say none matches")
+    press(*CTRL_U)
+    held(
+        lambda: shows(ASKS_WHERE) and not shows(NO_PLACE),
+        "the line emptied hadn't asked him for a place again",
+    )
+
+    def listed() -> bool:
+        # The longer name opens with the shorter, so the shorter read
+        # first on the screen is a row of its own over the longer's.
+        drawn = screen(desk.listening)
+        return 0 <= drawn.find(PLACE) < drawn.find(BEGINS_WITH_IT)
+
+    press(NAMES_A_PLACE)
+    held(
+        listed,
+        "a zone's last step typed hadn't listed that zone over the one that begins with it",
+    )
+    shot(pictures, "30c1-places-listed")
+    press("-k", "Tab")
+    held(
+        lambda: under(desk.listening) == f"{PLACING}{PLACE}",
+        "Tab hadn't written the first place listed on the line",
+    )
+    press("-k", "Return")
+    held(
+        lambda: shows(SPROUTED_ON),
+        "Return on the place hadn't had the line say the machine the work started on",
+    )
+    shot(pictures, "30c2-sprouted")
+
+
 def back_in(desk: Desk, pictures: Path, left: str, before: str) -> None:
     """Hold a portal given no name, with no cell needing Joel, to the cell he was in last.
 
     And hold its Ctrl and 6 to the cell the window before showed last, titled `before`,
-    and its `:Sprout` to the cell of the work it starts.
+    and its `:Sprout` to the cell of the work it starts, in the place he names.
     """
     desk.held(lambda: titles() == [left], f"no window was titled by the cell he left, {left!r}")
     desk.held(lambda: desk.shows(SOUGHT), "the cell he left hadn't drawn what it printed")
@@ -1957,13 +2027,7 @@ def back_in(desk: Desk, pictures: Path, left: str, before: str) -> None:
     desk.held(lambda: desk.opens(NORMAL), "Escape hadn't left the keys the window's")
     a_buffer_left_behind(desk, pictures)
     a_buffer_that_returns(desk, pictures, before)
-    press(SPROUTS)
-    press("-k", "Return")
-    desk.held(
-        lambda: desk.shows(SPROUTED_ON),
-        ":Sprout, its work and Return hadn't said the machine the work started on",
-    )
-    shot(pictures, "30c-sprouted")
+    to_a_place_asked_for(desk, pictures)
     sprouted = before.replace(NAMED, SPROUTED)
     desk.held(
         lambda: titles() == [sprouted],

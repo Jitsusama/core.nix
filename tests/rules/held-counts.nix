@@ -264,7 +264,11 @@
 # then raised by 5 that day to the 48196 counted, for the ask Deal With
 # It names: only the agents daemon serving its row to the shell that
 # reads it shows the field one writes being the field the other reads,
-# then raised by 5 that day to the 48201 counted, for ten given back
+# then raised by 1 that day to the 48197 counted, for the disk guard's
+# survey being in its account's runtime folder: only an account's own
+# manager gives the guard that folder, where the survey is kept for
+# the boot and no longer written to the disk it watches,
+# then raised by 5 that day to the 48202 counted, for ten given back
 # gone to the shell before Reopen Them All is pressed: the case pressed
 # once the node listed none, the shell still read all ten as running
 # here and began none, and only the shell's own word says it reads none.
@@ -284,7 +288,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 48201;
+    vm-test-lines = 48202;
   };
   setOn = {
     duplicated-lines = "2026-12-10";

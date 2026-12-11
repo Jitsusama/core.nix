@@ -467,6 +467,8 @@ impl Machine {
         let dir = tempfile::tempdir().unwrap();
         let root = fs::canonicalize(dir.path()).unwrap();
         let env = Env {
+            boot: None,
+            system_boot: None,
             config: root.join("config/disk-guard/config.json"),
             state: root.join("state/disk-guard"),
             status: root.join("run/disk-guard/status.json"),
@@ -960,6 +962,7 @@ fn status_fits_a_narrow_terminal_without_folding() {
 
 #[test]
 fn each_platform_keeps_the_guard_where_it_keeps_such_things() {
+    use disk_guard::config::Scope;
     use std::path::PathBuf;
     let environment = |pairs: &'static [(&str, &str)]| {
         move |name: &str| {
@@ -982,6 +985,27 @@ fn each_platform_keeps_the_guard_where_it_keeps_such_things() {
     assert_eq!(linux.system_state, Path::new("/var/lib/disk-guard"));
     assert_eq!(linux.system_socket, Path::new("/run/disk-guard/socket"));
     assert_eq!(linux.processes, Path::new("/proc"));
+    assert_eq!(
+        (linux.boot.as_deref(), linux.system_boot.as_deref()),
+        (
+            Some(Path::new("/run/user/1000/disk-guard")),
+            Some(Path::new("/run/disk-guard"))
+        ),
+        "on Linux each guard keeps what lasts a boot in its runtime folder, held in memory"
+    );
+    for scope in [Scope::User, Scope::System] {
+        assert_eq!(
+            linux.boot_of(scope, Some(Path::new("/tmp/tried"))),
+            None,
+            "a {scope:?} guard whose state is named by hand would keep what lasts a boot \
+             where the machine's own guard reads it"
+        );
+    }
+    assert_eq!(
+        [Scope::User, Scope::System].map(|scope| linux.boot_of(scope, None)),
+        [linux.boot.clone(), linux.system_boot.clone()],
+        "each guard on its own state keeps what lasts a boot in its own folder"
+    );
 
     let mac = Env::for_os(
         "macos",
@@ -1003,6 +1027,11 @@ fn each_platform_keeps_the_guard_where_it_keeps_such_things() {
         Path::new("/var/run/disk-guard/status.json")
     );
     assert_eq!(mac.system_socket, Path::new("/var/run/disk-guard/socket"));
+    assert_eq!(
+        (mac.boot.as_deref(), mac.system_boot.as_deref()),
+        (None, None),
+        "a Mac's runtime folders are on its disk, so nothing is kept there for the boot"
+    );
     let bare = Env::for_os("macos", environment(&[("HOME", "/Users/u")]), 501);
     assert_eq!(
         bare.status,
@@ -1152,15 +1181,10 @@ fn the_journal_says_which_walk_read_how_much_and_for_how_long() {
     );
 }
 
-#[test]
-fn the_journal_says_what_a_survey_read_and_which_source_read_most() {
+/// The row `disk-guard journal` shows for a journal holding `survey`
+/// alone.
+fn surveyed_row(survey: &serde_json::Value) -> String {
     let machine = Machine::new();
-    let survey = serde_json::json!({
-        "event": "survey", "at": wall() - 60.0, "walked": 3, "spared": 290,
-        "unread": 2, "unread_first": ["/home/me/src/app/closed"],
-        "walk_read": 1_073_741_824_u64,
-        "reads": { "quests": 6_442_450_944_u64, "cargo": 2_147_483_648_u64 }
-    });
     fs::write(
         machine.env.state.join("journal.jsonl"),
         format!("{survey}\n"),
@@ -1169,13 +1193,39 @@ fn the_journal_says_what_a_survey_read_and_which_source_read_most() {
     let (code, out, _) = machine.run("journal");
     assert_eq!(code, 0, "{out}");
     let row = out.lines().find(|row| row.contains("surveyed"));
+    row.unwrap_or_else(|| panic!("the journal shows no survey: {out}"))
+        .to_owned()
+}
+
+#[test]
+fn the_journal_says_what_a_survey_read_and_which_source_read_most() {
+    let row = surveyed_row(&serde_json::json!({
+        "event": "survey", "at": wall() - 60.0, "walked": 3, "spared": 290,
+        "unread": 2, "unread_first": ["/home/me/src/app/closed"],
+        "walk_read": 1_073_741_824_u64,
+        "reads": { "quests": 6_442_450_944_u64, "cargo": 2_147_483_648_u64 }
+    }));
     assert!(
-        row.is_some_and(|row| row.contains("quests")
+        row.contains("quests")
             && row.contains("9.0 GiB")
             && row.contains("3 roots, 290 folders spared, 2 unread")
-            && !row.contains('?')),
+            && !row.contains("sized again")
+            && !row.contains('?'),
         "a survey should say which source read most, all it read, what it walked, \
-         spared and couldn't read, and no band: {out}"
+         spared and couldn't read, and no band: {row}"
+    );
+}
+
+#[test]
+fn the_journal_says_what_a_guards_first_survey_sized_again_for_want_of_a_kept_size() {
+    let row = surveyed_row(&serde_json::json!({
+        "event": "survey", "at": wall() - 60.0, "walked": 0, "spared": 0,
+        "walk_read": 0, "reads": {}, "sized_unkept": 41
+    }));
+    assert!(
+        row.contains("0 roots, 0 folders spared, 41 sized again for want of a kept size"),
+        "a guard's first survey should say how much it sized again that the guard before \
+         it never kept: {row}"
     );
 }
 
@@ -1608,6 +1658,24 @@ fn plan_reads_the_survey_the_daemon_kept() {
         "{out}"
     );
     assert!(out.contains("seen.txt"), "what that survey saw: {out}");
+    // Kept for the boot alone, as a guard keeps it where a folder lasts
+    // that long: read from there, with no word of a walk first.
+    let mut machine = machine;
+    let boot = machine.root.join("run");
+    fs::create_dir_all(&boot).unwrap();
+    fs::rename(
+        machine.env.state.join("survey.json"),
+        boot.join("survey.json"),
+    )
+    .unwrap();
+    machine.env.boot = Some(boot);
+    let (code, out, err) = machine.run("plan --band filling");
+    assert_eq!(code, 0, "{err}");
+    assert!(
+        out.starts_with("From the survey the daemon's last pass made, 10 m")
+            && out.contains("seen.txt"),
+        "a survey kept for the boot wasn't the one a plan read: {out}"
+    );
     let (code, out, err) = machine.run("plan --band filling --fresh");
     assert_eq!(code, 0, "{err}");
     assert!(out.starts_with("Surveying every source"), "{out}");
