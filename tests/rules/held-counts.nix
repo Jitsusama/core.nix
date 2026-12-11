@@ -234,6 +234,10 @@
 # then by 8 that day for what keeps the store read of a real Nix: only
 # Nix itself shows its dump and its roots read as it prints them, and a
 # system's roots found by the links a real machine gives them,
+# then by 67 on 11 December for a session's long ask drawn in its own
+# drawer: only a drawn shell shows Qt break indented prose at the
+# drawer's width, five lines at rest with the rest under the fold, and
+# the session's name whole above it while it asks,
 # and duplicated lines lowered that day to the 10762 counted, below the
 # figure they were held at.
 # `held` is the most each may count, and `setOn` the day it was set, so a
@@ -252,11 +256,11 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 47666;
+    vm-test-lines = 47733;
   };
   setOn = {
     duplicated-lines = "2026-12-10";
     suppressions = "2026-11-30";
-    vm-test-lines = "2026-12-10";
+    vm-test-lines = "2026-12-11";
   };
 }

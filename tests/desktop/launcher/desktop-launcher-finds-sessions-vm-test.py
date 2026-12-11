@@ -231,6 +231,91 @@ def test_the_launcher_finds_a_pi_session_by_its_quest_and_goes_to_its_window(
     )
 
 
+# What a session asks at length, as the harness writes it in its want: paragraphs, a list
+# indented under one, a run of blank lines, and the one line its row says last.
+LONG_ASK = (
+    "It's on main, and two ways lead on from here.\n\nTwo ways on:\n"
+    "  - left, which keeps the old rows\n  - right, which draws them again\n\n\n\n"
+    "The first is less to undo.\n\nThe second reads better.\n\nWhich way?"
+)
+# The same as its drawer says it: each run of blank lines one, its list indented as written.
+LONG_ASK_DRAWN = LONG_ASK.replace("\n\n\n\n", "\n\n")
+# A session's name too long for two lines of its drawer's title.
+LONG_NAME = (
+    "A quest of its own whose name runs on past the two lines a title is cut to,"
+    " so that its end would be lost to a mark for as long as its session asks"
+)
+# How far apart a drawer's title sets its lines (Theme.level.title.pitch), as
+# tests/desktop/looks/looks_session.py has it, and how near a reported length is.
+TITLE_LEADING = 24
+NEAR = 0.02
+# The lines a drawer's prose shows while its fold is shut (Drawer.qml's proseMost).
+PROSE_AT_REST = 5
+
+
+def test_a_session_asking_at_length_says_all_of_it_in_its_drawer(desktop: Desktop) -> None:
+    """A session asking at length says all of it in its drawer: five lines at rest, z a the rest.
+
+    Its drawer said only its one line, so Joel opened a session that had asked for him and had
+    to ask it what for (2026-12-11). Its name stays whole over the ask, as it is over what its
+    quest is about, and the fold is left shut, as it was found.
+    """
+    machine = desktop.machine
+    desktop.pi_session()
+    began = machine.succeed("date -u +%Y-%m-%dT%H:%M:%SZ").strip()
+    wants = {"kind": "question", "since": began, "said": "Which way?", "asked": LONG_ASK}
+    desktop.presence_says(
+        {
+            "session": "01a1face-test",
+            "addresses": ["TESTQA"],
+            "busy": False,
+            "owns": ["QEST-20261022-TESTQA"],
+            "worksOn": "Tidy the tests",
+            "questInfo": {"id": "QEST-20261022-TESTQA", "title": LONG_NAME, "short": "TESTQA"},
+            "wants": wants,
+        }
+    )
+    desktop.as_account("qs ipc call launcher toggle")
+    desktop.launcher_ready()
+    desktop.type_in("agents")
+    desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == "Agents")
+    machine.send_key("ret")
+    desktop.launcher_until(lambda shown: shown["held"] == ["agents"])
+    # By its address, so whatever else a run left in Agents, the row is this session's.
+    desktop.type_in("testqa", selecting=LONG_NAME)
+
+    def asks_at_rest(shown: Json) -> bool:
+        drawer = shown["drawer"]
+        return (
+            shown["held"] == ["agents"]
+            and (shown["selected"] or {}).get("name") == LONG_NAME
+            and drawer["body"] == LONG_ASK_DRAWN
+            and drawer["folded"] is True
+            and drawer["bodyLines"] == PROSE_AT_REST
+        )
+
+    drawer = desktop.launcher_until(asks_at_rest)["drawer"]
+    assert str(drawer["bodyDrawn"]).endswith("\u2026"), f"its ask isn't cut at rest: {drawer}"
+    assert any(line.startswith("  - left") for line in str(drawer["bodyDrawn"]).splitlines()), (
+        f"its list lost its indent as drawn: {drawer['bodyDrawn']!r}"
+    )
+    lines = drawer["lines"]
+    assert float(lines["titleLast"]) - float(lines["title"]) >= 2 * TITLE_LEADING - NEAR, (
+        f"its name is cut to two lines while it asks: {lines}"
+    )
+    desktop.shoot("launcher-agent-asks-at-length")
+    desktop.normal()
+    desktop.press_at_once("z a")
+    desktop.launcher_until(
+        lambda shown: (
+            shown["drawer"]["folded"] is False
+            and shown["drawer"]["bodyLines"] >= len(LONG_ASK_DRAWN.splitlines())
+        )
+    )
+    desktop.press_at_once("z a")
+    desktop.launcher_until(asks_at_rest)
+
+
 def an_orchestrator(desktop: Desktop) -> None:
     """Make pi's session an orchestrator, Lighthouse, as the harness lists one, its inbox empty."""
     desktop.pi_session()
