@@ -6,8 +6,10 @@
 //! it had held: each session stayed ended until a hand started it
 //! again, and only where that hand knew its id and its folder.
 //!
-//! So at each look the node keeps a line for each hold here that one
-//! session of this machine stands in ([`Shared::keep_holds`]), a file
+//! So at each look, and at the judgement that first finds its seat
+//! ([`super::line_kept`]), the node keeps a line for each hold here
+//! that one session of this machine stands in
+//! ([`Shared::keep_holds`]), a file
 //! a hold in a folder of its own state, beside its record of carries
 //! ([`Kept`]), written whole under another name first: the hold's id,
 //! the boot it was seen in, when it began, the folder its program
@@ -538,6 +540,8 @@ impl<S: Store> Shared<S> {
         // Lines of another boot are left as they stand, but for one
         // whose session stands in a newer hold: what begins those
         // sessions again keeps its own word in them ([`Again`]).
+        // One keeps lines at a time, this look or a judgement.
+        let _keeping = self.kept_seats.keeping();
         let Some((folder, boot, kept)) = self.lines_read() else {
             return;
         };
