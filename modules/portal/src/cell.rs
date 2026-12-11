@@ -964,9 +964,19 @@ impl Joined {
         // of its newest. The screen's clearing left the cursor on its
         // first row: it's put on his line, as far down the talk as it
         // was, and the view left on the newest until the rest is
-        // there or the wait has run out.
+        // there or the wait has run out. A row is one the cell has
+        // drawn once lines have scrolled off again, each row having
+        // then been its newest, or while it's no further down than
+        // the cell's own cursor: a talk begun anew and ended above it
+        // leaves him where the timeout does, not on a row of nothing.
         let under = i32::try_from(was.off - seen.off).unwrap_or(i32::MAX);
-        let there = was.line.saturating_add(under) <= screen.bottommost_line().0;
+        let row = was.line.saturating_add(under);
+        let drawn = if seen.off > 0 {
+            screen.bottommost_line().0
+        } else {
+            screen.grid().cursor.point.line.0
+        };
+        let there = row <= drawn;
         if there && !was.found {
             was.put(screen, seen.off);
         }
@@ -3725,6 +3735,31 @@ mod tests {
             assert_eq!(
                 (stood(&joined), joined.back()),
                 (((3, 4), "line 29".into()), 0),
+                "{after:?} after the cell drew again"
+            );
+        }
+    }
+
+    #[test]
+    fn a_talk_drawn_again_too_short_for_his_line_puts_the_cursor_on_no_row_under_it() {
+        // A talk one line longer than the screen, so that his line
+        // counted from its top is still a row of the screen: one the
+        // cell draws nothing on, its talk begun anew.
+        let tall = Size { rows: 30, ..SIZE };
+        let (joined, _, _) = shown_in(&format!("{REDRAWS} 2"), "end", tall);
+        joined.stand(true);
+        joined.go(Motion::Up, 25);
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((3, 4), "line 6".into()), 0)
+        );
+        told_until(&joined, "again");
+        let cleared = Instant::now();
+        for after in [Duration::ZERO, REDRAWN] {
+            joined.keep(cleared + after);
+            assert_eq!(
+                (stood(&joined), joined.back()),
+                (((3, 0), "line 1".into()), 0),
                 "{after:?} after the cell drew again"
             );
         }
