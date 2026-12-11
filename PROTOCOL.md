@@ -2283,7 +2283,8 @@ The lines are:
    again. The node keeps the words of 64 such ends, of 4,096 lines
    each, and takes 1,024 lines of a word; an end past those is
    refused, and a line past them is judged as one no word named.
-4. `{"Presence": {"session", "body", "leases", "held", "started_by"}}`:
+4. `{"Presence": {"session", "body", "leases", "held", "started_by",
+   "held_before", "returning"}}`:
    a living session of the sending end's machine, or one parked as the
    Have counts it. It goes again at once when its leases, its `held`
    id or its starter change, or the `addresses`, `groups`, `stops` or
@@ -2338,7 +2339,9 @@ The lines are:
    other end, so neither is ever the session's own word. So are
    `heldBeforeAs` and `returningAs`, by which a row of another
    machine's session reads the holds it stood in before and its
-   return (A Held Session): no end says either yet. Nor does
+   return (A Held Session): the other end lays under them what the
+   frame says beside the presence, as below, and no end says either
+   yet. Nor does
    the node's listing read either, or a `joinedAs`, or any word of
    its body but those it reads into a field of its own, from a
    presence that names as its `machine` the machine reading it,
@@ -2388,6 +2391,26 @@ The lines are:
    afresh knows no starter until its node first answers, so the other
    end says none for that long: about 5 seconds, or for a node that
    can't answer, until it can. An end older than `started_by` says none.
+   `held_before` is the holds that machine's node says the session
+   stood in before the one it is held by now, their ids alone, newest
+   first, and `returning` how bringing it back after a boot stands,
+   each as that node's row of the session says it (The Socket), the
+   return without that node's own sentence, its `said`. The other end
+   writes them into the presence as `heldBeforeAs` and `returningAs`,
+   in place of anything the presence says under those names, which
+   it drops first as it drops a `heldAs`. The holds are kept only
+   where the frame names a `held` id: each an id a hold could have,
+   never the `held` one, none twice and eight at most. The return is
+   kept only where its `was` is such an id, without a `hold` that is
+   none and without a `why` that is no one line of 240 bytes at
+   most. Either word in a shape the end can't read is read as none
+   said: it costs neither the presence nor the word beside it. A
+   return so kept is drawn and never weighed: no judge, look or
+   placement at the end that hears it reads it. Knowing a hold's id
+   grants nothing, here as in the row: a join of it meets its own
+   machine's judge, so a worker's word of either is kept as any
+   end's is, as its `held` is and its `started_by` is not. No end
+   says either word yet, and an end older than them drops both.
    What a holder there counts of the terminals joined to it goes in
    the presence itself as `joinedAs`, an object of `joined` and, while
    that is 0, `unjoined_since`, as the holder's record says them:
@@ -2558,10 +2581,13 @@ The lines are:
    whole.
    To an end saying `patches`, a session this link has sent goes again
    as `{"Patch": {"session", "set", "unset", "leases", "held",
-   "started_by"}}`: `set` holds each field at the top of its body that
+   "started_by", "held_before", "returning"}}`: `set` holds each
+   field at the top of its body that
    is new or changed since the body last sent, as it now reads, and
-   `unset` names each field gone. `leases`, `held` and `started_by` go
-   as in a `Presence`. A field that moved goes whole, so a tick goes as
+   `unset` names each field gone. `leases`, `held`, `started_by`,
+   `held_before` and `returning` go as in a `Presence`, whole each
+   time, so a patch that says none of one leaves none kept. A field
+   that moved goes whole, so a tick goes as
    its `at` alone. The end keeps, of each session, the body last heard
    over the link, until it ends, and makes each patch whole against it
    before weighing it as the presence it stands for. A patch of a
@@ -12351,7 +12377,16 @@ machine's node's word alone. Of another machine's session a row says
 what a link wrote into its presence as `returningAs`, that machine's
 node's word without `said`, its `why` one line of 160 bytes at the
 most; never what a presence says of itself, and never of a presence
-of this machine's. No end says it yet, so until one does such a row
+of this machine's. KNOWN WRONG: that holds only of a presence a link
+wrote. A presence file laid in this machine's own folder that names
+another machine was on no link, and is read as that machine's all
+the same, `returningAs` and all: whoever can write that folder,
+which is every session where node and sessions are one account, can
+make such a row say a return no link said. The same stands of
+`heldAs`, `startedByAs`, `joinedAs` and `heldBeforeAs`, and one cure
+is owed for the five. An end that hears a `returning` beside a
+presence writes it so (A Link, frame 4), and no end says it yet, so
+until one does such a row
 says no `returning`, and a reader asks that machine. A `returning`
 heard is drawn and never weighed: no judge, no look for lost lanes
 and no placement reads it. An end older than it says none, and one a
@@ -12462,8 +12497,13 @@ It is the session's own machine's node's word alone, as `returning`
 is: of another machine's session a row says what a link wrote into
 its presence as `heldBeforeAs`, only beside a `heldAs`, eight at the
 most, each shaped as a hold's id and the hold it stands in never
-among them; never what a presence says of itself. No end says it
-yet. KNOWN WRONG: a session that came back on
+among them; never what a presence says of itself. An end that hears
+`held_before` beside a presence writes it so (A Link, frame 4), and
+no end says it yet. KNOWN WRONG: a presence file laid in this
+machine's own folder that names another machine is read as that
+machine's though no link wrote it, so «never what a presence says of
+itself» is untrue in that arm, as of `returning` above; a session
+that came back on
 another machine says none there until an end does; a session a host
 runs seats no
 hold, so what is kept of its old hold goes after the ten minutes; a

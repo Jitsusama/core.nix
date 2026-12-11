@@ -51,6 +51,7 @@
 mod ahead;
 pub mod aside;
 pub mod at_rest;
+mod before;
 mod beside;
 mod brake;
 pub mod budget;
@@ -145,10 +146,12 @@ use crate::mesh;
 use crate::node::document::{Mark, mark_here};
 use crate::own_health;
 use crate::record::Intent;
+use crate::record::Returning;
 use crate::share::exchange::{Exchange, GIFTS_WAIT, Made, Marking, Places, Say};
 use crate::stimuli;
 use crate::store::{self, Change, Claim, Reading, Store};
 use crate::wire::{Draft, Entered, Fare, Ran, Reply, Response, Run, Start, Started};
+use before::Before;
 use dial::Connection;
 use membership::{Hello, Membership};
 use runs::{RunSaid, RunningHere};
@@ -434,6 +437,26 @@ pub enum Frame {
         /// names one; an end older than this names none.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         started_by: Option<String>,
+        /// The holds it stood in before the one it is held by now, as
+        /// this end's node says them, newest first ([`before`]); an
+        /// end older than this names none, and what a later one
+        /// writes in another shape is read as none.
+        #[serde(
+            default,
+            skip_serializing_if = "Vec::is_empty",
+            deserialize_with = "before::ids_read"
+        )]
+        held_before: Vec<String>,
+        /// How bringing it back after a boot stands, as this end's
+        /// node says it, without that node's own sentence
+        /// ([`before`]); an end older than this says none, and what
+        /// a later one writes in another shape is read as none.
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "before::returning_read"
+        )]
+        returning: Option<Box<Returning>>,
     },
     /// A living session of this end's machine, as what moved of its
     /// presence since this link last said it ([`patch`]), with its leases,
@@ -457,6 +480,20 @@ pub enum Frame {
         /// The cell this end's node's book says started it, if it names one.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         started_by: Option<String>,
+        /// The holds it stood in before, as a presence says them.
+        #[serde(
+            default,
+            skip_serializing_if = "Vec::is_empty",
+            deserialize_with = "before::ids_read"
+        )]
+        held_before: Vec<String>,
+        /// How bringing it back stands, as a presence says it.
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "before::returning_read"
+        )]
+        returning: Option<Box<Returning>>,
     },
     /// A session of this end's machine has ended.
     Ended {
@@ -8246,14 +8283,8 @@ impl<S: Store> End<S> {
             // one a home node hears is kept for its list alone where
             // it says who lives on a room the worker links itself
             // ([`Self::shown_or_dropped`]).
-            Frame::Presence {
-                session,
-                body,
-                leases,
-                held,
-                started_by,
-            } if body.get(stubs::RELAYED_FROM).is_some() => {
-                let bare = unleased(leases.as_deref()) && held.is_none() && started_by.is_none();
+            Frame::Presence { session, body, .. } if body.get(stubs::RELAYED_FROM).is_some() => {
+                let bare = says_its_body_alone(frame);
                 Some(self.shown_or_dropped(session, body, bare).await)
             }
             Frame::Presence { session, body, .. } if !speaks_for(body, other) => {
@@ -9033,6 +9064,8 @@ impl<S: Store> End<S> {
             leases,
             held,
             started_by,
+            held_before,
+            returning,
         } = frame
         else {
             return;
@@ -9040,7 +9073,11 @@ impl<S: Store> End<S> {
         // What it said before is no longer its word, so it never comes back
         // over this ([`Self::names_back`]).
         self.renamed.remove(&session);
-        let body = self.stamped(body, held, started_by);
+        let before = Before {
+            held_before,
+            returning,
+        };
+        let body = self.stamped(body, held, started_by, before);
         // One held back for another reason owes no proof an earlier
         // word of its session did.
         if unproven {
@@ -11263,14 +11300,14 @@ impl<S: Store> End<S> {
         session: &str,
         body: Value,
         leases: Option<Vec<Value>>,
-        held: Option<String>,
-        started_by: Option<String>,
+        (held, started_by): (Option<String>, Option<String>),
+        before: Before,
     ) {
         if self.past_few(session) {
             return;
         }
         self.unproven.remove(session);
-        let body = self.stamped(body, held, started_by);
+        let body = self.stamped(body, held, started_by, before);
         let put = self.keep_presence(session, body, leases);
         (self.refusals).room_for(session, |told| self.unkept.contains_key(told));
         if self.refusals.first(session, &put) {
@@ -11365,9 +11402,16 @@ impl<S: Store> End<S> {
         frame
     }
 
-    /// `body`, a presence the other end sent, with the held id and the
-    /// starter the link heard of it in place of any it says of itself.
-    fn stamped(&self, mut body: Value, held: Option<String>, started_by: Option<String>) -> Value {
+    /// `body`, a presence the other end sent, with the held id, the
+    /// starter and what `before` holds, as the link heard them of it,
+    /// in place of any it says of itself.
+    fn stamped(
+        &self,
+        mut body: Value,
+        held: Option<String>,
+        started_by: Option<String>,
+        before: Before,
+    ) -> Value {
         // A starter means something only for a hold, and a worker's node is
         // whoever runs on the machine lent, so its word is no book's.
         let started_by = started_by
@@ -11377,10 +11421,10 @@ impl<S: Store> End<S> {
         if let Some(fields) = body.as_object_mut() {
             fields.remove(mesh::HELD_AS);
             fields.remove(mesh::STARTED_BY_AS);
-            // Nor are the holds it stood in before and its return,
-            // which no end says yet: none is kept.
-            fields.remove(mesh::HELD_BEFORE_AS);
-            fields.remove(mesh::RETURNING_AS);
+            // Nor are the holds it stood in before and its return:
+            // each is taken off and laid as the far end's node said
+            // it, where it said one.
+            before.laid(fields, held.as_deref());
             // What a holder counts is said only of a session the other
             // end says one keeps.
             if held.is_none() {
@@ -11409,7 +11453,8 @@ impl<S: Store> End<S> {
     /// `taken`, as [`Self::keep_renamed`] keeps one taken at once: without
     /// it, a lane held back and then kept without its quest's code would
     /// never answer to it again. Its held id is said again as it was,
-    /// since the link stamped it in ([`Self::stamped`]).
+    /// since the link stamped it in ([`Self::stamped`]), and so are
+    /// the holds it stood in before and its return.
     fn unkept_renamed(
         &mut self,
         session: &str,
@@ -11421,6 +11466,10 @@ impl<S: Store> End<S> {
             .get(mesh::HELD_AS)
             .and_then(Value::as_str)
             .map(str::to_owned);
+        let Before {
+            held_before,
+            returning,
+        } = Before::stamped_in(&body);
         self.stripped.insert(session.to_owned(), taken);
         self.renamed.insert(
             session.to_owned(),
@@ -11430,6 +11479,8 @@ impl<S: Store> End<S> {
                 leases,
                 held,
                 started_by: None,
+                held_before,
+                returning,
             },
         );
     }
@@ -15442,9 +15493,15 @@ impl<S: Store> End<S> {
             leases,
             held,
             started_by,
+            held_before,
+            returning,
         } = presence
         else {
             return Ok(());
+        };
+        let before = Before {
+            held_before,
+            returning,
         };
         let session = session.as_str();
         let routed = paced::routed(&body);
@@ -15452,7 +15509,7 @@ impl<S: Store> End<S> {
         if moved {
             self.routes.insert(session.to_owned(), routed);
         }
-        self.hear_presence(session, body, leases, held, started_by);
+        self.hear_presence(session, body, leases, (held, started_by), before);
         self.take_waiting(writing).await?;
         self.send_held_back(moved, writing).await
     }
@@ -15714,6 +15771,8 @@ impl<S: Store> End<S> {
                 leases: Some(said.leases.clone()),
                 held: said.held.clone(),
                 started_by: said.started_by.clone(),
+                held_before: Vec::new(),
+                returning: None,
             },
             None => Frame::Presence {
                 session: session.to_owned(),
@@ -15721,6 +15780,8 @@ impl<S: Store> End<S> {
                 leases: Some(said.leases.clone()),
                 held: said.held.clone(),
                 started_by: said.started_by.clone(),
+                held_before: Vec::new(),
+                returning: None,
             },
         }
     }
@@ -16254,6 +16315,8 @@ impl<S: Store> End<S> {
                 leases: Some(said.leases.clone()),
                 held: said.held.clone(),
                 started_by: said.started_by.clone(),
+                held_before: Vec::new(),
+                returning: None,
             };
             send(writing, &last).await?;
         }
@@ -17362,6 +17425,17 @@ enum Kept {
 /// no leases, and a word that says no list says none either.
 fn unleased(leases: Option<&[Value]>) -> bool {
     leases.is_none_or(<[Value]>::is_empty)
+}
+
+/// Whether `frame`, a presence, says its body alone: no lease, no
+/// hold, no starter, no hold stood in before and no return beside
+/// it. A word that is no presence says none of them, and is none.
+fn says_its_body_alone(frame: &Frame) -> bool {
+    matches!(
+        frame,
+        Frame::Presence { leases, held: None, started_by: None, held_before, returning: None, .. }
+            if unleased(leases.as_deref()) && held_before.is_empty()
+    )
 }
 
 /// Whether a presence a worker said speaks only for a session of its own
@@ -18899,6 +18973,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         let facts = linking(&kestrel, &["tern"]);
         let said = vec![facts.clone(), moved.clone()];
@@ -19166,6 +19242,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         sender.send(Ok(presence.clone())).expect("sent");
         let mut heard = Vec::new();
@@ -19811,6 +19889,8 @@ mod tests {
                 leases: None,
                 held: None,
                 started_by: None,
+                held_before: Vec::new(),
+                returning: None,
             },
             Frame::Ended {
                 session: "a".to_owned(),
@@ -19841,6 +19921,8 @@ mod tests {
                 leases: None,
                 held: None,
                 started_by: None,
+                held_before: Vec::new(),
+                returning: None,
             },
         ]
     }
@@ -21406,6 +21488,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         says(far, &[ended, next]).await;
         let kept = || skiff.presences().iter().any(|one| one.session == "s-next");
@@ -21495,6 +21579,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         says(far, &[theirs]).await;
         let kept = within_patience(async {
@@ -22277,6 +22363,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         says(
             &mut far_writing,
@@ -22297,6 +22385,8 @@ mod tests {
                     leases: None,
                     held: None,
                     started_by: None,
+                    held_before: Vec::new(),
+                    returning: None,
                 },
                 said("zz-marker"),
             ],
@@ -22341,6 +22431,8 @@ mod tests {
                     leases: None,
                     held: None,
                     started_by: None,
+                    held_before: Vec::new(),
+                    returning: None,
                 },
             ],
         )
@@ -22448,6 +22540,8 @@ mod tests {
                     leases: None,
                     held: None,
                     started_by: None,
+                    held_before: Vec::new(),
+                    returning: None,
                 },
             ],
         )
@@ -22572,6 +22666,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         });
         says(&mut far_writing, &said).await;
         let mut lines = BufReader::new(far_reading).lines();
@@ -22658,6 +22754,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         });
         says(&mut far_writing, &said).await;
         let mut lines = BufReader::new(far_reading).lines();
@@ -22904,6 +23002,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         }
     }
 
@@ -23812,6 +23912,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         says(&mut far_writing, &[lane]).await;
         heard_until(&mut lines, |frame| presence_of(frame, "cell01")).await;
@@ -24538,6 +24640,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         });
         said
     }
@@ -24870,6 +24974,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         says(&mut far_writing, &opens_saying("tern", vec![terns])).await;
         until(&skiff, |store| lives_on(store, "tern01", "tern")).await;
@@ -24911,6 +25017,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         says(&mut far_writing, &opens_saying("tern", vec![terns])).await;
         until(&skiff, |store| lives_on(store, "tern01", "tern")).await;
@@ -26790,6 +26898,8 @@ mod tests {
                     leases: None,
                     held: None,
                     started_by: None,
+                    held_before: Vec::new(),
+                    returning: None,
                 },
                 present("own001"),
             ],
@@ -26824,6 +26934,8 @@ mod tests {
             leases: Some(Vec::new()),
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         let stub = |session: &str, addresses: &[&str], at: Value| {
             json!({
@@ -27082,6 +27194,8 @@ mod tests {
                 leases: None,
                 held: None,
                 started_by: None,
+                held_before: Vec::new(),
+                returning: None,
             }],
         )
         .await;
@@ -27105,6 +27219,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         says(&mut far_writing, &[kestrel(json!(["7ARV2T"]))]).await;
         let held = recent(0, "16V6F4", 0);
@@ -27136,6 +27252,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         says(&mut far_writing, &[kestrel(json!(["7ARV2T"]))]).await;
         let held: Vec<String> = (0..12).rev().map(|n| recent(0, "16V6F4", n)).collect();
@@ -27181,6 +27299,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         let reached_by = |address: &'static str| {
             move |store: &Memory| {
@@ -27269,6 +27389,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         }
     }
 
@@ -27441,6 +27563,8 @@ mod tests {
                 leases: None,
                 held: None,
                 started_by: None,
+                held_before: Vec::new(),
+                returning: None,
             }],
         )
         .await;
@@ -27498,6 +27622,8 @@ mod tests {
                 leases: None,
                 held: None,
                 started_by: None,
+                held_before: Vec::new(),
+                returning: None,
             }],
         )
         .await;
@@ -27856,6 +27982,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         let unkept = || said_past(before, "of the presences kestrel said unkept here");
 
@@ -28272,6 +28400,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         let held = recent(5_400_000, "16V6F4", 0);
         said(&skiff, &held, "@20KSI7");
@@ -28368,6 +28498,8 @@ mod tests {
                 leases: None,
                 held: None,
                 started_by: None,
+                held_before: Vec::new(),
+                returning: None,
             }],
         )
         .await;
@@ -28668,6 +28800,8 @@ mod tests {
             leases: Some(Vec::new()),
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         }
     }
 
@@ -28908,6 +29042,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         says(
             &mut far_writing,
@@ -29047,6 +29183,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         let refused = "refused kest01 from kestrel";
         says(&mut far_writing, &[titled("one"), present("kest03")]).await;
@@ -29186,6 +29324,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         let said = vec![
             own("wren02", "W2W2W2"),
@@ -29266,6 +29406,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         let said = vec![signed(&word, "W1W1W1"), own];
         says(&mut far_writing, &opens_saying("wren", said)).await;
@@ -29322,6 +29464,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         // One word comes ahead of its sender's presence, as a link
         // opens, and waits for it; one comes after. One is signed
@@ -29725,6 +29869,8 @@ mod tests {
             leases: Some(vec![json!({"name": "tests"})]),
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         says(&mut far_writing, &opens_saying("tern", vec![own])).await;
         until(&skiff, |store| lives_on(store, "tern01", "tern")).await;
@@ -30782,6 +30928,8 @@ mod tests {
             leases: None,
             held: held.then(|| format!("held-{session}")),
             started_by: started_by.map(str::to_owned),
+            held_before: Vec::new(),
+            returning: None,
         }
     }
 
@@ -30878,6 +31026,8 @@ mod tests {
             leases: None,
             held: held.then(|| format!("held-{session}")),
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         says(
             &mut far_writing,
@@ -31258,6 +31408,8 @@ mod tests {
             leases: None,
             held: held.then(|| format!("held-{session}")),
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         says(
             &mut far_writing,
@@ -33671,6 +33823,8 @@ mod tests {
                 leases: None,
                 held: None,
                 started_by: None,
+                held_before: Vec::new(),
+                returning: None,
             },
             Frame::Message {
                 id: good.clone(),
@@ -34477,6 +34631,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         vec![
             Frame::Hello(realm("tern").hello()),
@@ -35291,6 +35447,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         }
     }
 
@@ -36910,6 +37068,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         says(&mut far_writing, &[lane, message(&after, "C0FFEE12")]).await;
         until(&skiff, |store| store.message(&after).is_some()).await;
@@ -36992,6 +37152,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         says(&mut far_writing, &[lane, message(&after, "C0FFEE12")]).await;
         until(&skiff, |store| store.message(&after).is_some()).await;
@@ -37079,6 +37241,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         says(&mut far_writing, &[seat, signed(&looked, "LOOKED")]).await;
         until(&skiff, |store| store.message(&looked).is_some()).await;
@@ -37114,6 +37278,8 @@ mod tests {
                 leases: None,
                 held: None,
                 started_by: None,
+                held_before: Vec::new(),
+                returning: None,
             }
         };
         let lanes = [
@@ -37238,6 +37404,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         let hub = json!({"session": "hub", "addresses": ["QUEST1"]});
         let after = recent(0, "C0FFEE12", 4);
@@ -37458,6 +37626,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         }
     }
 
@@ -37469,6 +37639,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         }
     }
 
@@ -37619,6 +37791,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         }
     }
 
@@ -39815,6 +39989,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         let said = [ends("lane01"), ends("lane03"), ends("lane05")];
         says(&mut tern_writing, &said).await;
@@ -39931,6 +40107,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         says(
             &mut far_writing,
@@ -39990,6 +40168,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         says(
             &mut far_writing,
@@ -40069,6 +40249,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         }));
         says(&mut far_writing, &frames).await;
         let held = tokio::time::timeout(PATIENCE, async {
@@ -40191,6 +40373,8 @@ mod tests {
                     leases: None,
                     held: None,
                     started_by: None,
+                    held_before: Vec::new(),
+                    returning: None,
                 },
             ],
         )
@@ -40276,6 +40460,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         says(
             &mut far_writing,
@@ -40364,6 +40550,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         says(
             &mut far_writing,
@@ -40428,6 +40616,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         says(
             &mut far_writing,
@@ -40479,6 +40669,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         let hello = |machine: &str| {
             [
@@ -40538,6 +40730,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         let hello = |machine: &str| {
             [
@@ -40584,6 +40778,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         }
     }
 
@@ -40619,6 +40815,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         };
         let taken: Vec<String> = taken.iter().map(|&name| name.to_owned()).collect();
         match kept_named("tern", &frame, &taken) {
@@ -41088,6 +41286,8 @@ mod tests {
                     leases: None,
                     held: None,
                     started_by: None,
+                    held_before: Vec::new(),
+                    returning: None,
                 },
             ],
         )
@@ -41146,6 +41346,8 @@ mod tests {
                     leases: None,
                     held: Some("hold01".to_owned()),
                     started_by: None,
+                    held_before: Vec::new(),
+                    returning: None,
                 },
             ],
         )
@@ -43810,6 +44012,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         }
     }
 
@@ -45625,6 +45829,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         }
     }
 
@@ -61398,6 +61604,8 @@ mod tests {
             leases: None,
             held: None,
             started_by: None,
+            held_before: Vec::new(),
+            returning: None,
         }
     }
 
@@ -66948,6 +67156,8 @@ mod tests {
                     leases: None,
                     held: None,
                     started_by: None,
+                    held_before: Vec::new(),
+                    returning: None,
                 },
             ],
         )
@@ -66990,6 +67200,8 @@ mod tests {
                     leases: None,
                     held: None,
                     started_by: None,
+                    held_before: Vec::new(),
+                    returning: None,
                 },
             ],
         )
