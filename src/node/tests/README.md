@@ -393,9 +393,11 @@ areas sharing one would hide one from a reader:
   one at another machine and another asker's hold nothing.
   By the word its line keeps of where the failure arose, a share
   the room never came to hold holds that room, said as the carry's
-  share, and a start this node refused itself holds none; any
-  other failure holds as it does with no such word, and the half
-  hour is held a minute short of its end and lifted at it.
+  share, and a start this node refused itself holds no machine by
+  name and every carry of the look, wherever the failed one was
+  going, for a half hour of its own; any other failure holds as it
+  does with no such word, and each half hour is held a minute short
+  of its end and lifted at the look that reaches it.
 - `room_given.rs`: a room's own carry held to what its own disk says
   the room beside would refuse the seat's start for. Its carry
   refuses, and its look passes over every room for, a quest the room

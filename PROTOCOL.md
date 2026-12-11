@@ -9621,7 +9621,10 @@ in order and says each step:
    whether it runs unknown, not ended; what started stays started.
 
 Each step prints `{"step", "state", "said"}` on a line as it begins
-(`doing`) and ends (`done`, `skipped` or `failed`), and the last line is
+(`doing`) and ends (`done`, `skipped` or `failed`); a `share` that
+failed because the machine it goes to never came to hold the handover
+says `"where": "there"` on that line besides, the word the node keeps
+of such a failure, as below. The last line is
 `{"step": "carried", "state": "done", "machine", "sessions"}`, each
 session `{"address", "held", "attach"}`, with `skipped`, the addresses
 of the sessions left where they are, where any were: the parked ones an
@@ -9758,10 +9761,13 @@ way there, for an arrival that machine's node answered began no
 session, and for a share that machine never came to hold. The
 carry's own failed line says the same word of such a share, and of
 nothing else. Any other failure keeps none. Only the node's look to
-ease its machine reads the word, as below; no word left in a
-handover holds it, nothing told to a cell does, and no carry shown
-to a client. A build before the word passes it over, and a line
-with none reads as it did.
+ease its machine reads the word, as below. The kept line's word
+goes no further: no word left in a handover holds it, nothing told
+to a cell does, and no carry the node shows a client. The carry's
+own failed share line does go further: it is printed, its word
+with it, to whoever ran `mycelium carry`, and the node's log holds
+it of a carry the node carried on. A build before the word passes
+it over, and a line with none reads as it did.
 It keeps `asked` too: who asked the carry as the node judged them
 while it ran, `{"by", "charged", "unfenced"}`, the person or an
 agent and its fence, the session its starts count toward and the
@@ -11336,8 +11342,13 @@ again. The node keeps a start that began nowhere by one step,
 `start-unsent`, whoever refused it, so the line's `"where"` tells
 the two apart: one that arose `"here"`, which this node refused
 before it asked any machine (the person's stop of agents' starts,
-the limits pacing them, placement here answering nowhere), holds
-no machine and blames none. A `share` holds that machine only
+the limits pacing them, placement here answering nowhere, as of a
+room it reads as gone), holds no machine and blames none. It holds
+every carry of the look instead, wherever the next would go, for a
+half hour of its own from when the node kept it: what refused that
+start is this machine's, so it would refuse the next, and each try
+closes a session here only to begin it here again. The look says so
+of this machine, and of no other. A `share` holds that machine only
 where its line says the failure arose `"there"`: the machine never
 came to hold the handover, so the next would wait as long and
 start here again; the look says the carry failed at its share.

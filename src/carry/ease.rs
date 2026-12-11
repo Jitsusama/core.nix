@@ -83,6 +83,16 @@ pub const COOLDOWN: SignedDuration = SignedDuration::from_mins(5);
 /// answer, nothing is carried to that machine ([`Failed`]).
 pub const REASK: SignedDuration = SignedDuration::from_mins(30);
 
+/// How long after this node itself refused the start of a carry it
+/// made, before it asked any machine, nothing is carried anywhere
+/// ([`Failed::holds_every`]). What refuses a start so is this
+/// machine's own (the limits pacing agents' starts, its placement
+/// finding no machine to start on), so the next session's start
+/// would be refused the same, and each try closes a session here
+/// only to begin it here again. A clock of its own, though as long
+/// as [`REASK`], so either may move without the other.
+pub const REASK_HERE: SignedDuration = SignedDuration::from_mins(30);
+
 /// How long after a session came here from a machine nothing goes there.
 pub const NO_RETURN: SignedDuration = SignedDuration::from_hours(1);
 
@@ -321,7 +331,8 @@ impl Failed {
     ///   limits pacing them, placement here answering nowhere), and
     ///   holds unless its line says it arose here: until that word
     ///   the person's own stop held the room, and was said as a
-    ///   carry that failed there.
+    ///   carry that failed there. One that arose here holds every
+    ///   carry instead ([`Self::holds_every`]).
     ///
     /// A line that says nothing of where, or a word that is neither,
     /// reads as before the word: a `share` holds nothing and such a
@@ -331,13 +342,23 @@ impl Failed {
         if step == Step::Share.name() {
             return self.arose == Some(Arose::There);
         }
-        if step == START_UNSENT && self.arose == Some(Arose::Here) {
+        if self.holds_every() {
             return false;
         }
         let said = step_said(step);
         [Step::Start, Step::Answer]
             .iter()
             .any(|one| one.name() == said)
+    }
+
+    /// Whether the failure holds every carry of the look, wherever
+    /// the next would go, for [`REASK_HERE`]: a start that began
+    /// nowhere ([`START_UNSENT`]) whose line says it arose here,
+    /// which this node refused before it asked any machine. No
+    /// machine is at fault, so none is held by name
+    /// ([`Self::holds`]); what refused it would refuse the next.
+    fn holds_every(&self) -> bool {
+        self.step == START_UNSENT && self.arose == Some(Arose::Here)
     }
 }
 
@@ -613,8 +634,27 @@ impl History {
     /// ([`Failed::holds`]), and why each other is left out, by the
     /// latest such failure there, its step said as a cell is told it
     /// ([`step_said`]). One dated ahead of `now` holds until its own
-    /// time and [`REASK`].
+    /// time and [`REASK`]. None of them, with the one why, where
+    /// this node refused a carry's start itself within
+    /// [`REASK_HERE`] before `now` ([`Failed::holds_every`]), by the
+    /// latest such start, held alike where dated ahead.
     fn not_failed_lately(&self, peers: &[Machine], now: Timestamp) -> (Vec<Machine>, Vec<String>) {
+        let refused_here = self
+            .failed
+            .iter()
+            .filter(|one| one.holds_every())
+            .filter(|one| now.duration_since(one.at) < REASK_HERE)
+            .max_by_key(|one| one.at);
+        if let Some(one) = refused_here {
+            let why = format!(
+                "a carry from here failed at its {} on this machine at {}, before any machine \
+                 was asked, so none is carried within {} minutes of that",
+                step_said(&one.step),
+                one.at,
+                REASK_HERE.as_mins()
+            );
+            return (Vec::new(), vec![why]);
+        }
         let mut left_out = Vec::new();
         let taking = peers
             .iter()
