@@ -882,16 +882,18 @@ named() {
 # `#[ignore] // why */` was read from past its mark and so was
 # none, and so was an attribute's own line whose string held one.
 # The first reading of them, raw lines and raw brackets, is run
-# beside this one, and the longer of the two runs of lines is the
-# test's: each is the lines since its reading last met one that
-# is no attribute's, so this reading adds to a test's words and
-# takes none away. Its brackets are counted on its lines less
+# beside this one, each run the lines since its reading last met
+# one that is no attribute's, and where the two runs differ both
+# are the test's, the first's and then this one's with a byte
+# between: a test is in the same words only where each reading
+# says so, on BASE's side as on the head's, so the two together
+# let by nothing either refuses. Its brackets are counted on its lines less
 # their comments and the strings a line holds whole, never below
 # none, and anew in each file: until the change after that one, a
 # comment before `#[ignore]` on its line hid it, a `]` in a string
 # or a comment of an attribute over lines ended it early, and a
 # bracket one file left open was open still in the next. A file a
-# side of which holds one of the three bytes a test's words are
+# side of which holds one of the four bytes a test's words are
 # told with is read less surely and says none: written into a
 # comment, the byte a line's end is kept as would stand for one.
 stood_by() {
@@ -981,7 +983,7 @@ stood_by() {
   # the raw line asked whether it opens `#[` and its brackets
   # counted raw, under state of its own, `was`: the letter of the
   # side and `0`. What it kept over a test stays in that test.
-  function kept(was, line,    probe) {
+  function firstly(was, line,    probe) {
     if (high[was] > 0 || (!veil[was] && line ~ /^[[:space:]]*#\[/)) {
       over[was] = over[was] line "\n"
       high[was] += spans(line)
@@ -997,7 +999,8 @@ stood_by() {
   }
   # One line of a side, `b` as BASE held it and `h` as the head does.
   function reads(s, line,    probe, at, bare, plain) {
-    if (index(line, "\034") || index(line, "\035") || index(line, "\036")) astray = 1
+    if (index(line, "\034") || index(line, "\035") || index(line, "\036") ||
+      index(line, "\037")) astray = 1
     if (line ~ /^[[:space:]]*(\/\/.*)?$/) return
     for (at = 1; at <= short[s]; at++) held[s, cut[s, at]] = held[s, cut[s, at]] line "\n"
     if (body[s]) {
@@ -1024,13 +1027,13 @@ stood_by() {
       veil[s] = 0
       deep[s] = spans(line)
       first[s] = ""
-      text[s] = (length(over[s "0"]) > length(over[s]) ? over[s "0"] : over[s]) line "\n"
+      text[s] = (over[s "0"] == over[s] ? "" : over[s "0"] "\037") over[s] line "\n"
       over[s] = over[s "0"] = ""
       high[s] = high[s "0"] = veil[s "0"] = 0
       return
     }
     if (!armed[s]) {
-      kept(s "0", line)
+      firstly(s "0", line)
       probe = line
       gsub(/"([^"\\]|\\.)*"/, "", probe)
       at = index(probe, "*/")
