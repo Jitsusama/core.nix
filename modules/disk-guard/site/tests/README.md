@@ -92,7 +92,12 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
   the log, the stores, the hold and the stamps; the same account read
   from it once trimmed to the fields the feed passes, which the build
   hands in as `DISK_KINDS`, so a field the page reads however its code
-  spells the read is one the feed passes; and the day in its
+  spells the read is one the feed passes; that again of the record with
+  its use, what is divided and what none has counted other than the
+  page reckons where none is said, and of it with the budgets unread,
+  since as served it says what the page falls back to; each field the
+  feed passes as one whose loss alone changes what the page reads of
+  one of those three, so none can be dropped unseen; and the day in its
   shape, naming each field it has, in the shape it has it, and no other.
 - `words.test.ts` tries the words: sizes as the guard's own command
   writes them, with no comma and a tie to the even digit; a moment by

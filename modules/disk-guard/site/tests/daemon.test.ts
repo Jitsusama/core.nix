@@ -4,7 +4,8 @@
 // daemon serves, its key, its kind and when it was read among its fields):
 // that the page reads it whole, that each part of the page it feeds
 // is drawn from it, that it reads as the same account once trimmed to the
-// fields the feed passes, and that the day the other tests read is in its
+// fields the feed passes, that the loss of any one of those changes what
+// is read, and that the day the other tests read is in its
 // shape, field for field. So a field the daemon comes to tell another way, or to
 // leave out, fails here rather than drawing a page that looks whole. Its
 // sizes are a few bytes each, so the page says them in bytes.
@@ -12,6 +13,7 @@
 import assert from "node:assert/strict";
 import { env } from "node:process";
 import { test as it } from "node:test";
+import { isDeepStrictEqual } from "node:util";
 import { caveatOf, linesOf, logOf, notesOf, rowOf, storesOf, sumOf } from "../draw.ts";
 import { holdOf } from "../hold.ts";
 import { type Account, accountsOf, type Cargo } from "../model.ts";
@@ -189,24 +191,71 @@ function passedByTheFeed(): readonly string[] {
   return fields;
 }
 
-// The other cases hand the page records whole, and the server hands it only the fields
-// the feed names, with the key. So a field the page reads that the feed drops, however the
-// page's code spells the read, draws its fallback live with every other case green: here
-// it reads as another account.
-it("the record trimmed to the fields the feed passes reads as the same account", () => {
+/**
+ * The daemon's record three ways, so that each field the feed passes says something in one
+ * of them that the page can't work out from the rest: as it is served; with what is in use,
+ * what is divided and what none has counted each other than the page reckons where a
+ * record doesn't say; and with the budgets unread. As served, each of those four says
+ * what the page would fall back to, so the record alone reads the same without them.
+ */
+function threeWays(): readonly Told[] {
   const record = theDaemons();
-  const passed = new Set(["key", ...passedByTheFeed()]);
+  return [
+    record,
+    { ...record, used_bytes: 61, divided_bytes: 8, uncounted_bytes: 3 },
+    { ...record, budgets: null, budgets_unread: true },
+  ];
+}
+
+/** `record` as a feed passing only `fields` hands it on: those of them it has, and its key. */
+function trimmedTo(record: Told, fields: readonly string[]): Told {
+  const passed = new Set(fields);
   const trimmed: Told = { key: record.key };
   for (const [field, said] of Object.entries(record)) {
     if (passed.has(field)) {
       trimmed[field] = said;
     }
   }
+  return trimmed;
+}
+
+/** Whether the page reads `one` and `other` as the same accounts, with the same unread. */
+function readAlike(one: Told, other: Told): boolean {
+  return isDeepStrictEqual(accountsOf(holding([one])), accountsOf(holding([other])));
+}
+
+// The other cases hand the page records whole, and the server hands it only the fields
+// the feed names, with the key. So a field the page reads that the feed drops, however the
+// page's code spells the read, draws its fallback live with every other case green: here
+// it reads as another account.
+it("the record trimmed to the fields the feed passes reads as the same account, three ways", () => {
+  for (const record of threeWays()) {
+    assert.deepEqual(
+      accountsOf(holding([trimmedTo(record, passedByTheFeed())])),
+      accountsOf(holding([record])),
+      "the page reads a field off the daemon's record that its feed doesn't pass: name it " +
+        "in fields, in modules/local-sites/disk-fields.nix",
+    );
+  }
+});
+
+// The case above sees a field dropped only where the page reads the record as another
+// account without it. So each field the feed passes must be one whose loss alone changes
+// what the page reads of one of the three records, or the feed could drop it with that
+// case green.
+it("each field the feed passes changes what the page reads once it alone is dropped", () => {
+  const unproven = passedByTheFeed().filter((field) =>
+    threeWays().every((record) => {
+      const rest = Object.keys(record).filter((each) => each !== field);
+      return readAlike(trimmedTo(record, rest), record);
+    }),
+  );
   assert.deepEqual(
-    accountsOf(holding([trimmed])),
-    accountsOf(holding([record])),
-    "the page reads a field off the daemon's record that its feed doesn't pass: name it " +
-      "in fields, in modules/local-sites/disk-fields.nix",
+    unproven,
+    [],
+    "none of the three records reads as another account without these fields the feed " +
+      "passes, so the feed dropping one would show nowhere here: give one of the records a " +
+      "value for each that the page can't work out from the rest",
   );
 });
 

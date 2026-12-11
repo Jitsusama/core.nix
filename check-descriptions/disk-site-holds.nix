@@ -2,8 +2,10 @@
   the disk's page typechecks on the kit at its strictest and builds, its tests passing: the
   record the disk-account daemon's own suite tells read whole, with nothing unread and every
   class a row, each part of the page it feeds drawn from it, and the same account read from
-  it once trimmed to the fields the feed passes as a machine declares it; a day's record,
-  held to that
+  it once trimmed to the fields the feed passes as a machine declares it, as served, with
+  its use, what is divided and what none has counted other than the page would reckon, and
+  with its budgets unread, each field passed being one whose loss alone changes what is read
+  of one of the three; a day's record, held to that
   one's fields, each in its shape and no other, read as a disk's account, its rows the largest
   first and summing to what the disk has in use straight after a count and once more is
   written, with what has gone since the count reckoned once more is cleared; a class told with
