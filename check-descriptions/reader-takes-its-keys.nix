@@ -25,6 +25,7 @@
   only once the page's own set is said shown, an ask of a page whose file can't be read
   saying that and when to ask, in its whole line, a page whose name becomes a pipe nobody
   writes set as no regular file, the reloader going on, an ask still standing as another
-  file is opened said ended there, once, the reloader held before its set until then,
+  file is opened said ended there, once, the reloader held before its set until then, as
+  it says once it may be,
   and closes on :q; markdown files open in it
 ''
