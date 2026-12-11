@@ -2101,18 +2101,23 @@ onLinux {
   # at each look and which, while it names none, lets it carry nowhere:
   # that node alone is handed the path, once, on Linux and on a Mac,
   # and then no name `easesOnto` lists, since the file stands in their
-  # place. The path alone turns no carry on. Core lays nothing there:
-  # no file of the account's and no tmpfiles rule names the path, since
-  # a file laid at a switch would wipe a name a hand wrote. A node built
-  # from a source without the flag is told all the same and the switch
-  # warns, since one that went on without the file would carry wherever
-  # its own terms let it. A name that is no whole path of plain words is
-  # refused. It proves what a node is handed, not what a node reads of
-  # the file, nor that an activation script or another module writes
-  # nothing there.
+  # place. The path alone turns no carry on, and a machine that carries
+  # is told the file ahead of the word to. Core lays nothing there: no
+  # file of the account's, on Linux or a Mac, ends as the path does and
+  # no tmpfiles rule names it, since a file laid at a switch would wipe
+  # a name a hand wrote. A node built from a source without the flag,
+  # shown by a stand-in whose main.rs names it only in a comment and by
+  # a longer name, is told all the same and the switch warns, since one
+  # that went on without the file would carry wherever its own terms
+  # let it; the script a Linux node starts by names the flag nowhere,
+  # so it leaves it unsaid for no build. The locked node reads a file
+  # it can't read as naming no machine. A name that is no whole path of
+  # plain words is refused. It proves what a node is handed, not what a
+  # node does with the file, nor that an activation script or another
+  # module writes nothing there.
   mycelium-holds-easing-to-a-file-where-told =
     holds "mycelium-holds-easing-to-a-file-where-told"
-      "A machine naming a file of the machines its node may ease onto doesn't hand it once to its home realm's node alone; or that node is still told a name easesOnto lists; or one naming none is handed one; or the path turns a carry on; or core lays a file there; or a node built from a source without the flag goes untold or unwarned; or a name that is no whole path of plain words is taken."
+      "A machine naming a file of the machines its node may ease onto doesn't hand it once to its home realm's node alone; or that node is still told a name easesOnto lists; or one naming none is handed one; or the path turns a carry on; or a machine that carries isn't told the file; or core lays a file there; or a node built from a source without the flag goes untold or unwarned; or the script a Linux node starts by names the flag; or the locked node no longer reads a file it can't read as naming no machine; or a name that is no whole path of plain words is taken."
       (
         let
           file = "/home/someone/.config/mycelium/eases-onto";
@@ -2131,6 +2136,12 @@ onLinux {
             settings:
             account (machineFrom bareNixos self.nixosModules.workstation (standIn "flagless") settings);
           lacking = flagless (naming file);
+          carrying = linux (naming file // { easesCarry = true; });
+          # Whether the account lays a file whose path ends as this one.
+          lays =
+            home:
+            lib.any (laid: lib.hasSuffix "mycelium/eases-onto" laid.target) (lib.attrValues home.home.file);
+          starter = builtins.readFile ./starts-its-link.sh;
           warns = home: lib.filter (lib.hasInfix "easesOntoFile") home.warnings;
           taken = name: (builtins.tryEval (byUnit (linux (naming name)) "mycelium")).success;
         in
@@ -2145,13 +2156,19 @@ onLinux {
         && !(lib.hasInfix "--eases-onto" (byUnit told "mycelium-other"))
         && !(lib.hasInfix "--eases-onto" (byAgent toldMac "mycelium-other"))
         && !(lib.hasInfix "--eases-carry" (byUnit told "mycelium"))
-        && lib.all (laid: laid.target != ".config/mycelium/eases-onto") (lib.attrValues told.home.file)
+        && lib.hasInfix " --eases --eases-onto-file ${file} --eases-carry " " ${byUnit carrying "mycelium"} "
+        && told.home.file != { }
+        && !(lays told)
+        && !(lays toldMac)
         && !(lib.any (lib.hasInfix file) told.systemd.user.tmpfiles.rules)
+        && lib.hasInfix "\nlate=(" starter
+        && !(lib.hasInfix "--eases-onto-file" starter)
         && warns told == [ ]
         && handed (byUnit lacking "mycelium")
         && map (lib.hasInfix "(stand-in-flagless)") (warns lacking) == [ true ]
         && warns (flagless lent) == [ ]
         && lib.elem "    eases_onto_file: Option<PathBuf>," (lockedLines "main.rs")
+        && lib.elem "        let only = named.unwrap_or_default();" (lockedLines "node/mod.rs")
         && taken file
         && !(lib.any taken [
           "%h/eases-onto"
@@ -2160,6 +2177,7 @@ onLinux {
           "/a folder/eases-onto"
           "/a/folder/"
           "/a//eases-onto"
+          "/a/$HOME/eases-onto"
           "--eases-carry"
           "/"
           ""

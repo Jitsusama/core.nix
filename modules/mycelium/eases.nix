@@ -153,11 +153,17 @@ in
         Set, the node is told the file and none of `easesOnto`'s
         names, whatever that option lists. Null, the default, tells the
         node no file. On Linux, where no switch restarts the node, the
-        path takes hold at the node's next start. It needs a mycelium
-        that knows the flag, as core's lock does: where the source the
-        node is built from names no such file the switch warns, and
-        the node is told all the same, since one that went on without
-        the file would carry wherever mycelium's own terms let it.
+        path takes hold at the node's next start, and a node that
+        already carries goes on unheld until then, so restart it to
+        hold it now (systemctl --user restart mycelium). It needs a
+        mycelium that knows the flag, as core's lock does, in each
+        build the node may start as, the one a link names among them:
+        a node that doesn't know it ends as it starts, naming the
+        flag, and carries nowhere. Where the source the node is built
+        from names no such file the switch warns, though it reads
+        that source alone and no build a link names, and the node is
+        told all the same, since one that went on without the file
+        would carry wherever mycelium's own terms let it.
       '';
     };
   };
