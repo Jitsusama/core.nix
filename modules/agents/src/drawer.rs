@@ -781,8 +781,8 @@ fn asked(presence: Option<&Value>) -> String {
     let read = wants::weighed(wants);
     let above = one_line(if read.held { read.whole } else { read.line });
     // The fact above says a line only to its cut. A held line is read
-    // as none, so it is never past it.
-    let cut = !read.held && above != spaced(read.line);
+    // as none (`wants::weighed`), so there is none of it to lay here.
+    let cut = above != spaced(read.line);
     let line = if cut { laid(read.line) } else { String::new() };
     let ask = if crate::joels::asks_a_secret(wants) {
         String::new()
