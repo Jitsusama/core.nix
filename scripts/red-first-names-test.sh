@@ -1719,6 +1719,10 @@ echo 'plain weak calm still spare veiled more' > src/lib.rs
 commit 'fix(src): hold more'
 expect 0 veiled astray-bared "stood, changed, passes on main's code: veiled" \
   "a test only the head's side reads in a file read less surely is asked"
+# In a file read whole a name only one side holds is no test that
+# stood: one given another name there is a new test and no more.
+expect 0 main over "Named by the plain reading alone: 0. Tests that stood, changed: 0." \
+  "where one given another name in a file read whole is no test that stood"
 
 # Main's code that doesn't build with the test as changed ends the
 # run 2, as it does where a test is added: a test changed to name
