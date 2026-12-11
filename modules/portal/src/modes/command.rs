@@ -403,6 +403,12 @@ impl Modes {
     fn fits(&self) -> Vec<Does> {
         let asks = |(said, every)| Does::Lists { said, every };
         let ends = self.caret.behind() == 0;
+        // The place a `:Sprout` line names is listed as it's typed
+        // too, once something of it is (placed.rs).
+        let place = self.place_typed().filter(|typed| ends && !typed.is_empty());
+        if let Some(typed) = place {
+            return vec![Does::Fit { typed }];
+        }
         let named = self.names_a_cell().filter(|_| ends);
         named.map(asks).into_iter().collect()
     }
@@ -684,7 +690,8 @@ mod tests {
     }
 
     /// Types a line on the command line and runs it: what that did,
-    /// apart from the lists a cell's name asks for as it's typed.
+    /// apart from the lists a cell's name, or a place's, asks for
+    /// as it's typed.
     fn ran(modes: &mut Modes, line: &str) -> Vec<Does> {
         let keys: Vec<_> = format!(":{line}")
             .chars()
@@ -692,7 +699,7 @@ mod tests {
             .chain([key(KeyCode::Enter, NONE)])
             .collect();
         let mut did = pressed(modes, &keys);
-        did.retain(|does| !matches!(does, Does::Lists { .. }));
+        did.retain(|does| !matches!(does, Does::Lists { .. } | Does::Fit { .. }));
         did
     }
 

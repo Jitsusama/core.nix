@@ -6287,8 +6287,11 @@ mod tests {
         opened.until("ready");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         runs(&mut opened, "Sprout ++in=reef mend the gate's hinge");
+        // Each letter of the place the line names asks what fits
+        // it, as the prompt's does, and Return starts the work.
         let start = "start [mend the gate's hinge] in [reef] from GATE01";
-        assert_eq!(sprouts_asked(&opened), [start]);
+        let asked = ["fit [r]", "fit [re]", "fit [ree]", "fit [reef]", start];
+        assert_eq!(sprouts_asked(&opened), asked);
         notes(&opened, &["sprouting", "its cell opens once it's here"]);
         assert_eq!(opened.window.modes.mode, Mode::Normal);
         // It started, and the node said the address its session is
