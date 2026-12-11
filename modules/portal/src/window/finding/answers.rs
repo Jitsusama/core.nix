@@ -53,7 +53,9 @@ impl<Out: Write> Window<Out> {
             Answered::Far(ask, told) => self.recalled_afar(ask, told),
             Answered::Closed { asked, unasked } => self.closed(asked, unasked.len()),
             Answered::Reopened(shut, opened) => self.reopened(shut, &opened),
-            Answered::Sprouted(from, asked, started) => self.sprouted(&from, &asked, started),
+            Answered::Sprouted(from, asked, took, started) => {
+                self.sprouted(&from, &asked, took.as_deref(), started);
+            }
             Answered::Held(started, holder) => self.held_by(&started, holder.as_deref()),
             Answered::Places(typed, back, found) => self.modes.places_found(&typed, back, found),
             Answered::Fit(typed, found) => self.modes.places_fit(&typed, found),
