@@ -18,6 +18,8 @@ use std::sync::Arc;
 /// any other would let each word go, said in its log, and never say
 /// which machines it reaches, so it would be told for as long as its
 /// link stood.
+///
+/// [`Hello::lists`]: crate::link::membership::Hello::lists
 pub(in crate::link) fn keeps_shown(starting: Option<&Starting>, worker: bool) -> bool {
     worker && starting.is_some_and(|starting| starting.shown.is_some())
 }

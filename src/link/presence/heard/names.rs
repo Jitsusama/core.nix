@@ -66,6 +66,8 @@ pub(in crate::link) fn long_gone(presence: &store::Presence, now: i64) -> bool {
 /// ([`refused_to`]). A worker's session that comes back is judged as
 /// any worker's is, so a name another worker's session was kept with
 /// meanwhile stays that one's.
+///
+/// [`refused_to`]: crate::link::refused_to
 pub(in crate::link) fn holds_name(presence: &store::Presence, name: &str, now: i64) -> bool {
     if name.eq_ignore_ascii_case(&presence.session) {
         return kept_standing(presence);
@@ -295,6 +297,8 @@ impl<S: Store> End<S> {
     /// ([`Reading::whole`]): a file it has given up on, as one
     /// unread alone for half a minute, leaves a reading whole and its
     /// session read as none.
+    ///
+    /// [`UNSETTLED_LOOKS_MOST`]: crate::link::presence::heard::unkept::UNSETTLED_LOOKS_MOST
     pub(in crate::link) async fn names_back(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,

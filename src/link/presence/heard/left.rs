@@ -247,6 +247,8 @@ impl Settled {
 /// lead after its machine's drop reads as dropped since
 /// ([`link_stands`]; council 000024 on the test that met it: F4, F9,
 /// F16).
+///
+/// [`link_stands`]: crate::link::link_stands
 pub(in crate::link) fn left_now() -> i64 {
     static LAST: std::sync::Mutex<i64> = std::sync::Mutex::new(i64::MIN);
     let mut last = LAST

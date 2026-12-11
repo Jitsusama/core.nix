@@ -15,6 +15,9 @@ pub(in crate::link) enum Keeps {
     Every,
     /// No more than [`stubs::MOST_FROM`] where both ends are workers
     /// ([`Homed::keeps_few`]), with none left out yet.
+    ///
+    /// [`stubs::MOST_FROM`]: crate::link::stubs::MOST_FROM
+    /// [`Homed::keeps_few`]: crate::link::Homed::keeps_few
     Few,
     /// The same, the log having heard of one left out.
     FewSaid,
@@ -56,6 +59,9 @@ impl<S: Store> End<S> {
     /// declares. One left out is said once a link, is kept when it is
     /// told again with room, and what it says it is reached by counts
     /// all the same ([`Self::spoke`]).
+    ///
+    /// [`stubs::MOST_FROM`]: crate::link::stubs::MOST_FROM
+    /// [`Homed::keeps_few`]: crate::link::Homed::keeps_few
     pub(in crate::link) fn past_few(&mut self, session: &str) -> bool {
         if matches!(self.keeps, Keeps::Every) || !self.homed.keeps_few() {
             return false;
@@ -108,6 +114,8 @@ impl<S: Store> End<S> {
     /// else kept [`stubs::MOST_FROM`] more at every link made again.
     /// The store is read the once, never as each presence comes, since
     /// a read is of every presence.
+    ///
+    /// [`stubs::MOST_FROM`]: crate::link::stubs::MOST_FROM
     fn count_left(&mut self) {
         if matches!(
             std::mem::replace(&mut self.earlier, Earlier::Counted),
@@ -129,6 +137,9 @@ impl<S: Store> End<S> {
     /// The first by id stay, and one let go is kept if told again with
     /// room. What each says it is reached by counts all the same
     /// ([`Self::spoke`]).
+    ///
+    /// [`stubs::MOST_FROM`]: crate::link::stubs::MOST_FROM
+    /// [`Homed::keeps_few`]: crate::link::Homed::keeps_few
     pub(in crate::link) fn keep_few(&mut self) -> io::Result<()> {
         if matches!(self.keeps, Keeps::Every) || !self.homed.keeps_few() {
             return Ok(());

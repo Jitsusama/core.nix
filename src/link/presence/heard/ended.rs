@@ -36,6 +36,8 @@ use std::time::Duration;
 /// ended reads as living that much longer. It is the least an end is
 /// held: one is carried out at the first look after, up to
 /// [`LOOK_EVERY`] and that look's length on.
+///
+/// [`settle_left`]: crate::link::presence::heard::left::settle_left
 pub(in crate::link) const ENDS_AFTER: Duration = Duration::from_secs(20);
 
 /// How long this end remembers an end it held and carried out, to say
@@ -44,6 +46,8 @@ pub(in crate::link) const ENDS_AFTER: Duration = Duration::from_secs(20);
 /// is this link's memory alone, so a return over a later link isn't
 /// said so. It is also how long after its link ended an end that
 /// link left is given up ([`settle_left`]).
+///
+/// [`settle_left`]: crate::link::presence::heard::left::settle_left
 pub(in crate::link) const RETURN_WATCHED: Duration = Duration::from_secs(10 * 60);
 
 /// How many ends carried out are remembered so at once.
@@ -113,6 +117,9 @@ impl<S: Store> End<S> {
     /// such an end before each line signed by a name nobody holds
     /// would have the record read for every one (council 000151,
     /// F24, F25).
+    ///
+    /// [`Refusals`]: crate::link::presence::heard::refusals::Refusals
+    /// [`last_words::LastWords`]: crate::link::last_words::LastWords
     pub(in crate::link) fn hear_ended(&mut self, session: &str) -> io::Result<()> {
         // One it told for the list alone leaves it, no end noted, and
         // a word of it let go since is said anew.
@@ -243,6 +250,8 @@ impl<S: Store> End<S> {
     /// was: the measure the hold is sized by. One carried out with no
     /// link standing is said as it goes ([`settle_left`]), and its
     /// return reads to the next link as a new session's presence.
+    ///
+    /// [`settle_left`]: crate::link::presence::heard::left::settle_left
     pub(in crate::link) fn returned(&mut self, session: &str) {
         if let Some(held) = self.ending.remove(session) {
             let took = held.came.elapsed();

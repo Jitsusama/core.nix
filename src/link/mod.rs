@@ -5092,6 +5092,9 @@ struct End<S: Store> {
     /// for that one's end, no longer than [`MOVES_WITHIN`], and one
     /// that waited its time out is remembered, so saying it again
     /// starts no new wait. At most [`MOST_MOVING`].
+    ///
+    /// [`MOST_MOVING`]: crate::link::presence::heard::moving::MOST_MOVING
+    /// [`MOVES_WITHIN`]: crate::link::presence::heard::moving::MOVES_WITHIN
     moving: BTreeMap<String, Moving>,
     /// The longest a session a worker said had ended took to return,
     /// said as it grows, so the log holds the measure the hold is sized
@@ -5102,10 +5105,15 @@ struct End<S: Store> {
     /// them, each with when its end first came: a presence of one kept
     /// after says how long the session took to return, and how far
     /// past the hold that was.
+    ///
+    /// [`MOST_ENDED`]: crate::link::presence::heard::ended::MOST_ENDED
+    /// [`RETURN_WATCHED`]: crate::link::presence::heard::ended::RETURN_WATCHED
     ended: VecDeque<(String, tokio::time::Instant)>,
     /// The names each of a worker's sessions was kept without, as another
     /// session holds them ([`kept_named`]), by session: a word it signs
     /// with one is refused, so the session is told ([`Self::tell_refused`]).
+    ///
+    /// [`kept_named`]: crate::link::presence::heard::names::kept_named
     stripped: BTreeMap<String, Vec<String>>,
     /// The presence each of those sessions last said, whole, so it is
     /// judged again as the sessions here move, and a name it was kept
@@ -5118,6 +5126,8 @@ struct End<S: Store> {
     /// ([`names_lapse`]), while a session of the other end's is kept
     /// without a name: the look after it judges those again, since no
     /// change in presence says a name came free so.
+    ///
+    /// [`names_lapse`]: crate::link::presence::heard::names::names_lapse
     names_lapse: Option<i64>,
     /// When a look next judges them where the last pass had no reading
     /// to judge by ([`Self::names_unsettled`]): a wait and no time of
@@ -7023,6 +7033,8 @@ impl<S: Store> End<S> {
     /// own time is let go and said by the machine's watch
     /// ([`settle_left`]), which is handed when each came, as given
     /// here ([`Self::watch_left`]).
+    ///
+    /// [`settle_left`]: crate::link::presence::heard::left::settle_left
     fn leave_waiting(&mut self) -> Vec<tokio::time::Instant> {
         let waited = self.waiting.take();
         if waited.is_empty() {
@@ -34068,6 +34080,8 @@ mod tests {
     /// listing `addresses`, once `taken` are judged, as the addresses it
     /// is taken with: as said where it is taken as it is, none where it
     /// is dropped.
+    ///
+    /// [`kept_named`]: crate::link::presence::heard::names::kept_named
     fn kept_as(session: &str, addresses: &[&str], taken: &[&str]) -> Option<Value> {
         let frame = Frame::Presence {
             session: session.to_owned(),

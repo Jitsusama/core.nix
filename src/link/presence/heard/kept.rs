@@ -222,6 +222,10 @@ impl<S: Store> End<S> {
     /// for it each second would hold this link deaf for each reading
     /// a slow disk drew out. Where they can't be read, what was last
     /// read stands until presence moves again.
+    ///
+    /// [`twice`]: crate::link::twice
+    /// [`twice::Ended`]: crate::link::twice::Ended
+    /// [`kept_standing`]: crate::link::kept_standing
     pub(in crate::link) async fn say_twice(&mut self) {
         let mut twice = self.refused_since.twice(&self.unkept, MOVES_WITHIN);
         if !twice.is_empty() {
