@@ -41,7 +41,10 @@ let
         this node then tells it a unit that any of the three lists
         names, unless its machine says the cell runs strictly fenced,
         or says nothing of its fence: then it is told only what the
-        table opens to a strictly fenced cell.
+        table opens to a strictly fenced cell. Which machines count
+        as made so widens at the lock at 5e529f18: also one this
+        node's own program dialled at its very name, and one whose
+        name an earlier link over the same way said.
         A unit that neither this list nor the others under `senses` name
         is shut, and so is every unit while none is named. The node reads
         them as it starts, and no switch restarts a Linux node, so a
