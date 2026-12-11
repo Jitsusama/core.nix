@@ -127,6 +127,9 @@ by its deadline:
   after Shift+Escape there it holds Escape alone, spelled the same way,
   which takes kitty telling the two apart and the portal sending the cell
   its own;
+- after Escape there, I, then A, then g and i each give that cell the keys
+  as i did, Escape taking them back between, which takes every key his
+  editor begins typing with on a line beginning it here;
 - after Escape, [ and b the window is titled by the cell over that
   one in the finder's list, the one whose turn was the next newer, which
   takes the cells he goes round being in the list's order: by their names
@@ -477,6 +480,8 @@ NO_LOOK = "no look has come from the node"
 # word that heads the finder's list.
 CELL = "insert"
 FINDER = "Cells"
+# The other keys his editor begins typing with on a line, each as it is typed.
+TYPES = ("I", "A", "gi", "gI")
 # Every mode the portal's line names, and what the row under it opens with
 # while something is typed there: a command, a search either way, or a place
 # asked for.
@@ -1016,6 +1021,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     heard_by_the_cell(desk, pictures)
     press("-k", "Escape")
     held(lambda: opens(NORMAL), "Escape hadn't taken the keys from the chosen cell")
+    by_each_key_that_types(desk)
     among_buffers(desk, pictures, title, left)
     narrowed(pictures)
     desk.closed()
@@ -1335,6 +1341,17 @@ def heard_by_the_cell(desk: Desk, pictures: Path) -> None:
     held(lambda: shows(ESCAPED), "Shift+Escape hadn't reached the cell as Escape alone")
     held(lambda: opens(CELL), "Shift+Escape had taken the keys from the cell")
     shot(pictures, "29aa-shift-escape-is-the-cells")
+
+
+def by_each_key_that_types(desk: Desk) -> None:
+    """Give the cell the keys by each other key his editor types with, Escape between."""
+    held, opens = desk.held, desk.opens
+    for keys in TYPES:
+        for key in keys:
+            press(key)
+        held(lambda: opens(CELL), f"{keys} hadn't given the chosen cell the keys")
+        press("-k", "Escape")
+        held(lambda: opens(NORMAL), f"Escape hadn't taken the keys back after {keys}")
 
 
 def by_the_wheel(desk: Desk, pictures: Path) -> None:

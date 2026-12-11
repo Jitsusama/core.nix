@@ -178,7 +178,7 @@ pub(super) fn zone(words: &str) -> Option<&str> {
 /// in=, i would never be able to remember that"), so it is where
 /// the work begins and the words stay whole. A slash alone opens
 /// none: a word of the work may open with one.
-fn homed(words: &str) -> Option<&str> {
+pub(super) fn homed(words: &str) -> Option<&str> {
     let first = words.split(' ').next()?;
     let below = first.strip_prefix("~/")?;
     (!below.is_empty()).then_some(first)
