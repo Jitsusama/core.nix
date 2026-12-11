@@ -85,6 +85,7 @@ fn a_commit_off_the_branch_line_is_refused_and_nothing_moves() {
     fixture.change("aside");
     let aside = head(&fixture);
     git(&fixture, &["checkout", "--quiet", "main"]);
+    let built = fixture.versions();
 
     let refused = update_at(&config, &aside);
 
@@ -93,6 +94,7 @@ fn a_commit_off_the_branch_line_is_refused_and_nothing_moves() {
         "a commit off main's line was taken: {refused:?}"
     );
     assert_eq!(fixture.place().current_commit(), Some(first));
+    assert_eq!(fixture.versions(), built, "a refused commit was built");
 }
 
 #[test]
@@ -117,6 +119,7 @@ fn a_commit_behind_what_is_installed_is_refused_and_nothing_moves() {
     fixture.update();
     fixture.advance("second");
     let second = head(&fixture);
+    let built = fixture.versions();
 
     let refused = update_at(&config, &first);
 
@@ -125,6 +128,7 @@ fn a_commit_behind_what_is_installed_is_refused_and_nothing_moves() {
         "a step back was taken by an update: {refused:?}"
     );
     assert_eq!(fixture.place().current_commit(), Some(second));
+    assert_eq!(fixture.versions(), built, "a refused step back was built");
 }
 
 #[test]
@@ -141,6 +145,23 @@ fn a_named_commit_already_installed_is_left_alone() {
         outcome.done,
         Done::Current { commit: installed },
         "an update named what is installed moved it"
+    );
+}
+
+#[test]
+fn the_other_packages_are_left_as_they_are() {
+    let fixture = Fixture::new();
+    fixture.update();
+    fixture.change("second");
+    let cleared = head(&fixture);
+
+    update_at(&fixture.config, &cleared).expect("an update");
+
+    assert_eq!(fixture.place().current_commit(), Some(cleared));
+    assert_eq!(
+        fixture.neighbour().current_commit(),
+        None,
+        "an update named for one package moved another"
     );
 }
 
