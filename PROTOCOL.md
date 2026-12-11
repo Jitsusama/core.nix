@@ -23613,7 +23613,8 @@ as a recall's is and refused in a recall's words, with
 names what is no such `id` is refused before any reader is run; a
 session the record shows on another machine is refused as
 `that session runs on MACHINE, and no link carries a session's entries yet`;
-and a node started with no reader refuses each ask as
+and a node started with no reader refuses an ask refused for none
+of those as
 `this machine's node was given no reader of entries (--entries-with)`.
 The node reads no log. It runs the machine's reader, the words its
 start names as `--entries-with JSON`, hands it `{"session", "after"}`
@@ -23625,24 +23626,32 @@ the reader printed, each written before the next is taken and four
 waiting at most, so an asker that reads slowly slows the reader.
 One line ends the answer: `"Ended"`, the reader ended well;
 `{"Cut": {"after", "why"}}`, the node ended it at a bound of its
-own; or `{"Failed": WHY}`, the reader didn't start, ended badly,
-printed a line past 68157440 bytes, or reached a bound before the
-node had sent an entry whole. The node holds one line of the
+own; or `{"Failed": WHY}`: the reader didn't start or was started
+unheard, what it said or how it ended couldn't be read, it ended
+badly, it printed a line past 68157440 bytes, it reached a bound
+before the node had sent an entry whole, or its end went unsaid.
+The node holds one line of the
 reader's at a time and reads of it only `entry.id`, where that is
 such an `id`, to know the last entry it sent whole. It ends the
-reader once it has sent an entry whole and the reader's lines come
-to 33554432 bytes or more, or once it has answered for 300 seconds,
+reader at the first entry it has sent whole by which the reader's
+lines, those that are no entry among them, come to 33554432 bytes
+or more, or once it has answered for 300 seconds,
 and its `Cut` says as `after` the id of the last entry it sent
 whole and a `why` that ends `ask again after this entry`. Before a
-`Cut` or a `Failed`, what was sent after the last line break is no
-line and is dropped by its asker. A node answers 4 such asks at once
+`Cut` or a `Failed`, and where the node hangs up with no last
+line, what was sent after the last line break is no line and is
+dropped by its asker. A node answers 4 such asks at once
 and refuses the next at once, as
 `4 asks for a session's entries are being answered here already, the
 most at once: ask again once one has ended`,
 holding none to wait: the node paces no asker, so one that asks
 again paces itself. An asker that hangs up, or says anything more,
 ends the reader, which is killed with all it started in its process
-group however the answer ends. The node asks no reader again and
+group however the answer ends. An asker that has not taken its
+answer's end 30 seconds past those 300 is hung up on, within a
+line where one was being written, so the turn it held is
+another's: it asks again after the last entry it read whole.
+The node asks no reader again and
 keeps nothing of an ask or of what was said; its log says
 `a reader of entries failed: WHY` where one did, with no session
 named and no line said. A node that stops as it answers closes the
