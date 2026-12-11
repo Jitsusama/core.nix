@@ -10095,10 +10095,16 @@ fn attach_named(
 /// nothing of the hold leaves `unheld` as it was, as does any
 /// failing that isn't that nothing is held.
 ///
-/// Where one row alone names the hold ([`stands_since`]) the hold
-/// that row says its session is held as now is joined in its place,
-/// in `held` of `realm`, by [`join`]: said first, and then joined by
-/// the one function every join of a hold here comes to ([`attach`]),
+/// Where one row alone names the hold and leads on from it
+/// ([`stands_since`]), to the hold it says its session is held as
+/// now or to the one it says resumes a session begun again, that
+/// hold is joined in its place, and only by a row of the node's own
+/// machine: the node is asked which that is, as it was asked its
+/// sessions, and a row of another, or a node that doesn't say, is
+/// led nowhere, and what is said is as where no row leads. The
+/// hold is joined in `held` of `realm`, by [`join`]: said first,
+/// and then by the one function every join of a hold here comes
+/// to ([`attach`]),
 /// so the old id opens no road past the judge a join by the new one
 /// meets. That judge's refusal is said in its own words, and where
 /// they are that nothing is held as the new hold either, what led
@@ -10125,22 +10131,40 @@ fn in_its_place(
     if unheld.kind() != io::ErrorKind::NotFound || !hold::is_an_id(was) {
         return Err(unheld);
     }
-    let asked = Client::connect_whole_within(socket, SWARM_WITHIN, SESSIONS_AT_MOST).and_then(
-        |mut node| {
-            runs_as(&node, account)?;
-            node.ask(&Request::Sessions)
-        },
-    );
-    let Ok(Ok(Response::Sessions(sessions))) = asked else {
+    let asks = |request: &Request| {
+        let mut node = Client::connect_whole_within(socket, SWARM_WITHIN, SESSIONS_AT_MOST)?;
+        runs_as(&node, account)?;
+        node.ask(request)
+    };
+    let Ok(Ok(Response::Sessions(sessions))) = asks(&Request::Sessions) else {
         return Err(unheld);
     };
+    // What is said where no row leads on: `unheld`, and after it
+    // what the node says of a return from the hold.
+    let told = |unheld: io::Error| match returns_said(&sessions, was) {
+        Some(returns) => not_found(format!("{unheld}; {returns}")),
+        None => unheld,
+    };
     match stands_since(&sessions, was) {
-        Since::In(session, now) => {
-            let led = format!(
-                "in place of {was}: {} stood in {was} before and its node says it is held as \
-                 {now} now",
-                who_said(session)
-            );
+        Since::In(session, now, led) => {
+            // A hold's id names a hold of this machine alone, so a
+            // row of another's leads to none here, whatever goes by
+            // the same id (the lead's word, 11 December 2026).
+            let here = asks(&Request::Machine);
+            if !matches!(here, Ok(Ok(Response::Machine(here))) if here.name == session.machine) {
+                return Err(told(unheld));
+            }
+            let who = who_said(session);
+            let led = match led {
+                Led::Stood => format!(
+                    "in place of {was}: {who} stood in {was} before and its node says it is \
+                     held as {now} now"
+                ),
+                Led::Resumed => format!(
+                    "in place of {was}: {who} was begun again after the boot that ended it in \
+                     {was} and its node says {now} resumes it"
+                ),
+            };
             let joined = Joined {
                 name: session.address.clone(),
                 said: format!("{now} {led}"),
@@ -10156,17 +10180,26 @@ fn in_its_place(
             rows.len(),
             rows_said(&rows)
         ))),
-        Since::Nowhere => Err(match returns_said(&sessions, was) {
-            Some(returns) => not_found(format!("{unheld}; {returns}")),
-            None => unheld,
-        }),
+        Since::Nowhere => Err(told(unheld)),
     }
+}
+
+/// What in a row leads a join on from a hold nothing is held as.
+#[derive(Clone, Copy)]
+enum Led {
+    /// That its session stood in that hold before, and is held as
+    /// another now.
+    Stood,
+    /// That its session returns from that hold, begun again, and
+    /// another resumes it.
+    Resumed,
 }
 
 /// Where a node's rows lead a join of a hold nothing is held as.
 enum Since<'said> {
-    /// To the hold the one session that stood in it is held as now.
-    In(&'said mycelium::record::Session, &'said str),
+    /// To this hold, by the one row that names the old one, and what
+    /// in that row leads there.
+    In(&'said mycelium::record::Session, &'said str, Led),
     /// Nowhere, as these rows name it, two or more, and none is
     /// chosen.
     InSeveral(Vec<&'said mycelium::record::Session>),
@@ -10175,14 +10208,20 @@ enum Since<'said> {
 }
 
 /// Where the node's `sessions` lead a join of the hold `was`, which
-/// nothing is held as: to the hold a row says its session is held as
-/// now, where that row alone names `was` and says it among the holds
-/// its session stood in before (`held_before`). A row names `was`
-/// by that or by returning from it (`returning`); where two or more
-/// do, and one of them by the holds it stood in before, none is
-/// chosen. Only a word shaped as a hold's id is led on, and only to
-/// a hold shaped as one: the row is its node's word, and a hold's id
-/// names nothing outside the folder of this login's holds.
+/// nothing is held as. A row names `was` by saying it among the
+/// holds its session stood in before (`held_before`) or by
+/// returning from it (`returning`), and only a row that alone names
+/// it leads on: to the hold it says its session is held as now,
+/// where it names `was` as stood in before; and otherwise to the
+/// hold it says resumes its session ([`resumes`]), which its node
+/// says from that hold's start until its own look keeps it as the
+/// one held (our council 000165, and the lead's word of 11 December
+/// 2026). Where two rows or more name `was`, and one of them by the
+/// holds it stood in before, none is chosen; two that only return
+/// from it lead nowhere. Only a word shaped as a hold's id is led
+/// on, and only to a hold shaped as one: the row is its node's
+/// word, and a hold's id names nothing outside the folder of this
+/// login's holds.
 fn stands_since<'said>(sessions: &'said [mycelium::record::Session], was: &str) -> Since<'said> {
     if !shaped_as_a_holds_id(was) {
         return Since::Nowhere;
@@ -10196,16 +10235,34 @@ fn stands_since<'said>(sessions: &'said [mycelium::record::Session], was: &str) 
     let rows: Vec<_> = (sessions.iter())
         .filter(|session| stood(session) || returns(session))
         .collect();
-    if !rows.iter().any(stood) {
-        return Since::Nowhere;
-    }
     if let [session] = rows[..] {
-        return match session.held.as_deref() {
-            Some(now) if shaped_as_a_holds_id(now) => Since::In(session, now),
+        let stands = (session.held.as_deref())
+            .filter(|_| stood(&session))
+            .map(|now| (now, Led::Stood));
+        return match stands.or_else(|| resumes(session, was)) {
+            Some((now, led)) if shaped_as_a_holds_id(now) => Since::In(session, now, led),
             _ => Since::Nowhere,
         };
     }
-    Since::InSeveral(rows)
+    if rows.iter().any(stood) {
+        Since::InSeveral(rows)
+    } else {
+        Since::Nowhere
+    }
+}
+
+/// The hold `session`'s row says resumes it, where it says its
+/// session returns from the hold `was`, begun again (`asked`): a
+/// row that waits, failed or was let go names no hold a join is led
+/// to, and one begun again that names none yet leads nowhere.
+fn resumes<'said>(
+    session: &'said mycelium::record::Session,
+    was: &str,
+) -> Option<(&'said str, Led)> {
+    let returning = session.returning.as_deref()?;
+    let begun = returning.was == was && returning.state == mycelium::record::Returns::Asked;
+    let hold = returning.hold.as_deref().filter(|_| begun)?;
+    Some((hold, Led::Resumed))
 }
 
 /// The most rows that are named where several name one hold
