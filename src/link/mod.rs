@@ -148,7 +148,7 @@ use crate::record::Intent;
 use crate::share::exchange::{Exchange, GIFTS_WAIT, Made, Marking, Places, Say};
 use crate::stimuli;
 use crate::store::{self, Change, Claim, Reading, Store};
-use crate::wire::{Draft, Fare, Ran, Reply, Response, Run, Start, Started};
+use crate::wire::{Draft, Entered, Fare, Ran, Reply, Response, Run, Start, Started};
 use dial::Connection;
 use membership::{Hello, Membership};
 use runs::{RunSaid, RunningHere};
@@ -567,7 +567,7 @@ pub enum Frame {
         /// Which ask.
         ask: u64,
         /// What was entered.
-        entered: crate::wire::Entered,
+        entered: Entered,
     },
     /// The asker of a session's entries has let go of them, so their
     /// reader is ended.
@@ -5252,6 +5252,7 @@ fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'static str> {
         ),
         Asked::Run(..) => (said.runs, "run commands"),
         Asked::Lend(..) => (said.lends, "lend model calls"),
+        Asked::Entries(..) => (said.entries, "say a session's entries"),
         Asked::Carry { .. } => (said.carries, "carry sessions"),
         Asked::End {
             by: hold::end::Asker::Starter(_),
@@ -6602,6 +6603,9 @@ struct Runs {
     lending: HashMap<u64, RunningHere>,
     /// The entries the other end asked of this machine.
     entering: entries::Entering,
+    /// Where what each ask for entries made of the other machine
+    /// says goes, by ask.
+    entered: HashMap<u64, mpsc::UnboundedSender<Entered>>,
     /// Where runs and lends tell the link's loop what to send.
     saying: mpsc::UnboundedSender<RunSaid>,
 }
@@ -6616,6 +6620,7 @@ impl Runs {
             borrowed: HashMap::new(),
             lending: HashMap::new(),
             entering: entries::Entering::default(),
+            entered: HashMap::new(),
             saying,
         };
         (runs, said)
@@ -6631,6 +6636,20 @@ impl Runs {
         }
         if ends {
             self.asked.remove(&ask);
+        }
+    }
+
+    /// Hands what the entries asked as `ask` of the other machine
+    /// say on to their asker, letting go of it once they end. What
+    /// comes under a number no asker here holds, as after its asker
+    /// let go, is dropped.
+    fn entered(&mut self, ask: u64, entered: Entered) {
+        let ends = entered.ends();
+        if let Some(asker) = self.entered.get(&ask) {
+            let _ = asker.send(entered);
+        }
+        if ends {
+            self.entered.remove(&ask);
         }
     }
 
@@ -7782,9 +7801,9 @@ impl<S: Store> End<S> {
             Frame::Message { id, body, path } => self.take_message(id, body, path, writing).await?,
             presence @ Frame::Presence { .. } => self.take_presence(presence, writing).await?,
             // A patch is made whole as it was heard ([`Self::hear`]),
-            // so none comes. No entries are asked of the other end yet,
-            // so none it says has an asker here.
-            Frame::Patch { .. } | Frame::Entered { .. } => {}
+            // so none comes.
+            Frame::Patch { .. } => {}
+            Frame::Entered { ask, entered } => self.runs.entered(ask, entered),
             Frame::Ended { session } if self.holds_ends() && self.kept_through(&session) => {
                 // A word of it from before its end that couldn't be
                 // kept goes as the end is held, so no look puts it
@@ -9316,15 +9335,8 @@ impl<S: Store> End<S> {
         }
         let id = self.next_ask;
         self.next_ask += 1;
-        if let Asked::Run(run, asker) = ask.asked {
-            self.runs
-                .asked
-                .insert(id, self.follow(id, asker, RunSaid::Unrun(id)));
-            // The asker may have given up; then the run is let go.
-            let _ = ask.answer.send(Ok(Response::Running {
-                machine: self.other.clone(),
-            }));
-            return self.say(Frame::Run { ask: id, run }, writing).await;
+        if matches!(ask.asked, Asked::Run(..) | Asked::Entries(..)) {
+            return self.ask_followed(id, ask, writing).await;
         }
         if let Asked::Lend(lend, asker) = ask.asked {
             // A lend is under way as a run is; the asker may have given up.
@@ -9395,8 +9407,44 @@ impl<S: Store> End<S> {
             }),
             Asked::Run(..) => unreachable!("a run is sent above"),
             Asked::Lend(..) => unreachable!("a lend is sent above"),
+            Asked::Entries(..) => unreachable!("entries are asked above"),
         };
         self.say_told(frame, ask.written, writing).await
+    }
+
+    /// Asks the other end, as `id`, the run or the session's entries
+    /// that `ask` is. Each is under way once asked: what the other
+    /// end says of it is followed to its asker ([`Self::follow`]),
+    /// which is answered the machine it is asked of before the frame
+    /// is said. `id` is of the one count of this end's asks, so it
+    /// is said for no other while the link stands.
+    async fn ask_followed(
+        &mut self,
+        id: u64,
+        ask: Ask,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        let machine = self.other.clone();
+        let (frame, under_way) = match ask.asked {
+            Asked::Run(run, asker) => {
+                let ran = self.follow(id, asker, RunSaid::Unrun(id));
+                self.runs.asked.insert(id, ran);
+                (Frame::Run { ask: id, run }, Response::Running { machine })
+            }
+            Asked::Entries(which, asker) => {
+                let entered = self.follow(id, asker, RunSaid::Unentries(id));
+                self.runs.entered.insert(id, entered);
+                let asks = Frame::Entries {
+                    ask: id,
+                    asked: which,
+                };
+                (asks, Response::Entering { machine })
+            }
+            _ => unreachable!("only a run and a session's entries are asked so"),
+        };
+        // The asker may have given up; then what it asked is let go.
+        let _ = ask.answer.send(Ok(under_way));
+        self.say(frame, writing).await
     }
 
     /// Says `frame` in its turn: at once, or, where a file said before it
@@ -10134,6 +10182,10 @@ impl<S: Store> End<S> {
             RunSaid::Unrun(ask) => {
                 self.runs.asked.remove(&ask);
                 Frame::Unrun { ask }
+            }
+            RunSaid::Unentries(ask) => {
+                self.runs.entered.remove(&ask);
+                Frame::Unentries { ask }
             }
             RunSaid::Lent(ask, lent, told) => {
                 let (frame, held) = self.runs.lending_said(ask, lent, told);
@@ -18024,6 +18076,18 @@ impl Piece for Ran {
     fn dropped(other: &str) -> Option<Self> {
         Some(Self::Failed(format!(
             "the link to {other} dropped before the run ended"
+        )))
+    }
+}
+
+impl Piece for Entered {
+    fn last(&self) -> bool {
+        self.ends()
+    }
+
+    fn dropped(other: &str) -> Option<Self> {
+        Some(Self::Failed(format!(
+            "the link to {other} dropped before the entries ended"
         )))
     }
 }

@@ -29,11 +29,12 @@ use crate::share::exchange::Places;
 use crate::steer::Steer;
 use crate::take::{Kind, RESTARTING, Take, Taken};
 use crate::wire::{
-    CarryAsked, Ran, Reply, Request, Response, Run, Secret, Start, Started, Stay, Unbegun, View,
+    CarryAsked, Entered, Entries, Ran, Reply, Request, Response, Run, Secret, Start, Started, Stay,
+    Unbegun, View,
 };
 
-/// How long a run, a lend or a steer asked of another machine has to be
-/// answered.
+/// How long a run, a lend, a steer or a session's entries asked of
+/// another machine have to be answered.
 const ANSWERED_WITHIN: Duration = Duration::from_secs(30);
 
 /// How long an arrival weighed before its carry has to be answered:
@@ -236,6 +237,11 @@ pub(super) enum Asked {
     /// answer to the sender as it comes; answered once the lend is asked
     /// of the other end. Dropping the receiver lets the lend go.
     Lend(Lend, mpsc::Sender<Lent>),
+    /// Say the entries of a session's log there, handing what that
+    /// machine's reader says to the sender as it comes; answered once
+    /// they are asked of the other end. Dropping the receiver lets
+    /// the ask go there.
+    Entries(Entries, mpsc::Sender<Entered>),
     /// Carry `quest`'s sessions off that machine to the machine `to`, as
     /// the person asks, once this machine's node `checked` the person
     /// asked. `back` is what that node says to this machine's end
@@ -773,6 +779,26 @@ impl Asks {
         let (ran, said) = mpsc::channel(crate::run::BACKLOG);
         self.send(machine, Asked::Run(run, ran), Some(ANSWERED_WITHIN))
             .await??;
+        Ok(said)
+    }
+
+    /// Asks `machine` for the entries `asked` names, of a session it
+    /// runs, through the link reaching it, answering what its reader
+    /// says as it comes and how it ended, or why it can't be asked.
+    /// Dropping what this answers lets the ask go there, which ends
+    /// that reader.
+    pub async fn entries(
+        &self,
+        machine: &str,
+        asked: Entries,
+    ) -> Result<mpsc::Receiver<Entered>, String> {
+        let (entered, said) = mpsc::channel(crate::run::BACKLOG);
+        self.send(
+            machine,
+            Asked::Entries(asked, entered),
+            Some(ANSWERED_WITHIN),
+        )
+        .await??;
         Ok(said)
     }
 

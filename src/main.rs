@@ -991,7 +991,9 @@ enum Action {
     /// Prints the entries of a session's log, as JSON lines.
     ///
     /// The lines of the log the session SESSION writes, as the reader
-    /// this machine's node was started with prints them, unchanged.
+    /// of the machine that runs it prints them, unchanged: the one
+    /// this machine's node was started with, or the one of another
+    /// machine this node dialled a link to.
     /// Where an answer ends short, what follows its last line break
     /// is not printed. Only the person's own login is answered. It
     /// ends 75 where the node ended its answer at a bound of its
@@ -1779,7 +1781,7 @@ struct Node {
     /// machine, as a JSON list of its words, the program first: the
     /// ask goes on its input as one JSON object on one line, and each
     /// line it prints is sent on to the asker. Unnamed, each ask for
-    /// a session's entries is refused.
+    /// the entries of a session this machine runs is refused.
     #[arg(long, value_name = "JSON", value_parser = words_of)]
     entries_with: Option<Words>,
     /// The file this machine's desktop keeps one word in, `here` or
