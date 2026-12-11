@@ -4009,6 +4009,10 @@ async fn linking(
     let (mut wait, mut ever_up, mut carrying) = (REDIAL_FIRST, false, None);
     let (mut hurried, mut ran_out) = (Hurried::by(&refusals), RanOut::default());
     let here = membership.hello().machine;
+    // The machine whose newer link took over the last link this way
+    // made: what a way that keeps no name reaches, as far as this
+    // node knows.
+    let mut taken_over_by: Option<String> = None;
     loop {
         // Held from before the dial, so no other way of this node's to
         // the same machine is dialled meanwhile, and through the next
@@ -4016,7 +4020,8 @@ async fn linking(
         // machine goes on carrying it across a drop.
         carrying = carrying_alone(&*dial, &refusals.carried, carrying).await;
         let beside = |room: &str| beside(room, &store, shares.as_ref(), &starting, whose);
-        resting_on_its_dial(&*dial, &store, &here, beside).await;
+        let room = dial.machine().or_else(|| taken_over_by.take());
+        resting_on_its_dial(&*dial, &store, (&here, room), beside).await;
         let turn = taking_a_turn(&dial, &store, &refusals.bringing).await;
         let started = tokio::time::Instant::now();
         // What names the machine as it is dialled, so one named afresh
@@ -4040,6 +4045,8 @@ async fn linking(
             }
             Err(error) => (Err(error), None),
         };
+        let took_over = ended.as_ref().err().and_then(link::taken_over_by);
+        taken_over_by = took_over.map(str::to_owned);
         drop(turn);
         let noted = (said.as_ref(), refused_here(&ended));
         hold_noted(&*dial, &refusals.holds, &here, noted);
@@ -4524,8 +4531,9 @@ async fn rested(
     rest_ended(dial, refusals, words);
 }
 
-/// Waits while the room beside this one that `dial` reaches carries its
-/// own link here, where this machine's name sorts after its. Two rooms
+/// Waits while `room`, the room beside this one that `dial` reaches,
+/// carries its own link here, where this machine's name sorts after
+/// its. Two rooms
 /// told of each other each dialled the other, and each dial took the
 /// other's over as a newer link from its machine: about every 64
 /// seconds on 6 December, so nothing that rode a pair's link lived
@@ -4552,13 +4560,28 @@ async fn rested(
 /// can't be looked at rests nothing, said where it ends a rest; and
 /// only a room beside is rested on, never its room or the maker this
 /// machine keeps.
+///
+/// The room is the one the way keeps the name of
+/// ([`Dial::machine`]) or, of a way that keeps none, as the node's
+/// own `--ssh`, the machine whose newer link took over the last link
+/// the way made ([`link::taken_over_by`]): that link held the
+/// machine's claim here, so the newer one is the room's own dial or
+/// another way to it, and the claim it holds now is looked at as any
+/// is. A link of such a way that ended otherwise says nothing of
+/// what the way reaches, so the dial after may take the room's link
+/// over the once more. Until the change after 11 December 2026 a
+/// way that keeps no name rested on none: a room given its six
+/// neighbours as `--ssh` dialled each whose name sorts first about
+/// once a minute though that room's own dial stood, 15 links taken
+/// over in ten minutes on it and 32 on a neighbour, and neither said
+/// once that a dial of its own rests.
 async fn resting_on_its_dial(
     dial: &impl Dial,
     store: &impl Store,
-    here: &str,
+    (here, room): (&str, Option<String>),
     beside: impl Fn(&str) -> bool,
 ) {
-    let Some(room) = dial.machine().filter(|room| here > room.as_str()) else {
+    let Some(room) = room.filter(|room| here > room.as_str()) else {
         return;
     };
     if !beside(&room) {

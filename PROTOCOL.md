@@ -1212,7 +1212,15 @@ dial after each start may take the other room's link over once, as
 that room's takes this one's when it comes again after a drop: the
 room that rested dials within a second of the claim going free, and
 the other dials again two seconds after its drop or later, so a drop
-of a pair's link may cost one more link made and taken over. A claim
+of a pair's link may cost one more link made and taken over. A way
+that never keeps the name of the machine it reaches, as the node's
+own `--ssh`, is taken to reach the machine whose newer link took over
+the last link it made, and rests on that room so; a link of its own
+that ended any other way says nothing of what it reaches, so its
+dial after such an end may take the other room's link over once
+more. Until 11 December 2026 such a way rested on nothing, and rooms
+given each other as `--ssh` took each other's link over about once a
+minute. A claim
 that can't be looked at rests nothing. The
 link
 lets go of what it carried when the session ends. When the link drops,

@@ -13,8 +13,8 @@
 //! a mark read whole that holds none is none, since the next ask writes
 //! over it, so that ask isn't taken for the one before.
 
-use std::io;
 use std::time::Duration;
+use std::{fmt, io};
 
 use super::{LOOK_EVERY, refusal};
 use crate::store::{Claim, Store};
@@ -231,8 +231,30 @@ pub(super) async fn superseded_as(store: &impl Store, machine: &str, mut asks: A
 pub(super) fn took_over(machine: &str) -> io::Error {
     io::Error::new(
         io::ErrorKind::ConnectionAborted,
-        format!("a newer link with {machine} took over"),
+        TookOver(machine.to_owned()),
     )
+}
+
+/// The end of a link that let its claim on the machine named go to a
+/// newer link with it. It reads as it did while it was words alone;
+/// kept apart from them so what keeps the link up can tell which
+/// machine's newer link it was ([`taken_over_by`]).
+#[derive(Debug)]
+struct TookOver(String);
+
+impl fmt::Display for TookOver {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "a newer link with {} took over", self.0)
+    }
+}
+
+impl std::error::Error for TookOver {}
+
+/// The machine whose newer link took over the link that ended in
+/// `error` ([`took_over`]); none for a link that ended any other way.
+pub(super) fn taken_over_by(error: &io::Error) -> Option<&str> {
+    let took = error.get_ref()?.downcast_ref::<TookOver>()?;
+    Some(&took.0)
 }
 
 /// Whether `read`, a look at a mark, shows an ask newer than `asked`,

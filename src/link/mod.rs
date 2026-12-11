@@ -5372,6 +5372,18 @@ pub fn never_stood(error: &io::Error) -> bool {
             .is_some_and(<dyn std::error::Error + Send + Sync>::is::<TurnedAway>)
 }
 
+/// The machine whose newer link took over the link that ended in
+/// `error`, which that link held the claim of here: the far machine's
+/// own dial, served here, or another way of this node's to it. None
+/// for a link that ended any other way. It is the name the link's own
+/// hello was let in by, and what keeps a link up reads it only to
+/// rest a dial: a way that keeps no name of the machine it reaches
+/// learns from it which room beside carries itself here.
+#[must_use]
+pub fn taken_over_by(error: &io::Error) -> Option<&str> {
+    takeover::taken_over_by(error)
+}
+
 /// A living session's presence as last sent, judged by what of it far
 /// readers read, and the starter compared too, so a presence goes again
 /// once its node names one.
@@ -31572,6 +31584,14 @@ mod tests {
                 |()| true
             ),
             "the older end lets its claim go, as one whose other end is gone: {ended:?}"
+        );
+        // Its end names the machine whose newer link it was, for what
+        // keeps a link up to rest a dial by.
+        assert!(
+            ended
+                .as_ref()
+                .map_or_else(|why| taken_over_by(why) == Some("kestrel"), |()| true),
+            "a link taken over says whose newer link took it: {ended:?}"
         );
         until(&skiff, |store| {
             matches!(
