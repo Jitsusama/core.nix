@@ -86,10 +86,10 @@ impl<S: Store> End<S> {
         let node = if !self.proved() {
             Err((
                 UNPROVED,
-                format!(
+                self.unproved(format!(
                     "{here} says how sessions stand here only over a link something proved \
                      the other end of, which this one isn't"
-                ),
+                )),
             ))
         } else if !Stands::named_within(&sessions) {
             Err((

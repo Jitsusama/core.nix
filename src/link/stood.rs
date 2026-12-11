@@ -165,10 +165,10 @@ impl<S: Store> End<S> {
                 (Some(node), Ok(turn)) => Ok((node, turn)),
             }
         } else {
-            Err(format!(
+            Err(self.unproved(format!(
                 "{here} says how its take went only to a machine its link proved, by its key \
                  or by {here}'s own dial of it, which this one didn't"
-            ))
+            )))
         };
         let (node, turn) = match handed {
             Ok(handed) => handed,

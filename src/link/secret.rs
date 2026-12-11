@@ -107,10 +107,10 @@ impl<S: Store> End<S> {
         } else if !self.proved() {
             Err((
                 UNPROVED,
-                format!(
+                self.unproved(format!(
                     "{here} takes a secret's value only over a link something proved the \
                      other end of, which this one isn't"
-                ),
+                )),
             ))
         } else if let Some(amiss) = secret.amiss() {
             Err((

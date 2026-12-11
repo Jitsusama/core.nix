@@ -1109,7 +1109,46 @@ is free, said in its log as it starts to rest and as it dials again.
 Such a pair holds one link, dialled by its lesser name. What a room
 asks of the other is let by what proves the other's name at the end
 that hears it: the key the link came in by, at the end serving it,
-and the dial of a line of its SSH file, at the end that dialled. A take
+and the dial of a line of its SSH file, at the end that dialled. One
+line's place proves nothing alone: a line of the file written from the
+ways this node holds, which it takes to be a file of SSH links lying
+in the folder of the file `--ways` names, whose place is the word of
+whichever machine said that way. Its far end, where no pinned key
+proves it, is proved only once that file names it as it says itself
+and a way this node keeps bears that name out, and wherever this
+page says the dial of a line of the SSH file proves a far end, such a
+line is read so. Until then the link stands as one nothing proved:
+what its far end asks as a room beside this one is refused, and a
+start or a quest refused for want of that proof alone says what would
+prove it, `HERE dialled ROOM by a line of the file written from the
+ways it holds, whose place alone proves nothing: over this link
+nothing proves it until that file names it ROOM and a way HERE keeps
+bears that name out`, or, of a link that opened with no such name to
+weigh, the same ending `while it stands, since it opened with no name
+for that line that a way HERE keeps could bear out`, as what else its
+far end is so refused may say. What this node would ask of it, a build
+passed on, a lend, a quest or a take by name, its own node is refused
+in the words this page gives, unchanged. The log says as the link
+opens, or once no way kept speaks against its name, `ROOM, which a
+line of the file written from the ways this node holds reached at
+ADDRESS, is proved by no pinned key: that line's place alone proves
+nothing, so what ROOM asks as a room beside this one is refused until
+a way kept bears its name out`, or, of a link that opened with no such
+name to weigh, `...: that line's place alone proves nothing, and over
+this link no way kept can bear a name out for it, so what ROOM asks
+as a room beside this one is refused while it stands`; and once a way
+kept bears the name out, the same with `what proves it is that line's
+place, its name borne out by a way kept` after the colon. What is
+not asked as a room beside, the ways each end says among it, crosses
+such a link by its own rules, as before. The link asks nothing again
+because a name was
+borne out: what was refused waits on whoever asks it next, and two
+asks may never come again, a build passed on, since a refusal ends
+that room's turn for that proof, and a lane the look for lost lanes
+asked that room of, which may not be asked of again while the asking
+node runs and the lane's presence stands. None of it outlasts the
+link: one dialled again, as after its node starts again, is weighed
+anew as it opens. A take
 goes by neither end alone: it crosses the pair's one link from either
 end, the dialled end handed it by its node on the `Carry` connection, so
 between such a pair each room asks the other; a room takes a sibling's
