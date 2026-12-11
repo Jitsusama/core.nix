@@ -5,7 +5,7 @@
 Starts NODE, the stand-in node, on the socket of a realm under the runtime
 folder, as his own node's is, with COMMAND, the words that join a cell, and
 a kitty running `portal --hold` in that realm on the niri in
-NIRI_SOCKET, three times over. The first is run with `--wait` as well, as the
+NIRI_SOCKET, four times over. The first is run with `--wait` as well, as the
 launcher's row runs it, after the stand-in node is told its machine has
 just booted, so it holds no session's cell. First it types with wtype,
 Shift+Escape with Shift held as a
@@ -184,6 +184,22 @@ portal asking the node what became of the buffers it kept as it opens, and
 not only once he lists them; and unless `:q` and Return put the finder away,
 and again close the window.
 
+Then a fourth is run in a kitty of its own with the address of a cell, the
+one whose session's log is written here as pi writes its own, and the walk
+fails unless the window is titled by that cell; unless, after Escape,
+`:Record` and Return, kitty's screen holds what he typed to that session and
+the two lines its model wrote back, and nothing the cell printed, a tool
+printed or the model thought, the row under the line saying a record is read
+and that `:q` goes back, and the line naming the cell still, which takes the
+portal running the program beside it on a terminal of its own in the cell's
+place and that program reading the log; unless g twice, j, V and y put what
+he typed on the clipboard, and a search for a word of the model's last line,
+V and y put that line there, which takes Normal's keys going about the
+record as they go about a cell; unless `:q` and Return show the cell again
+in the window still open, its prompt as it was, no key pressed over the
+record having reached it; and unless Escape, `:q` and Return close that
+window too.
+
 What is on the screen is read as kitty tells it over its own socket, which
 is text and what a step waits on before the next key goes. After each step
 the screen is written to PICTURES as a PNG once it holds still, for a person
@@ -356,6 +372,21 @@ NOTED = "Notes on linking the rooms"
 NOTES = "notes-on-the-rooms.md"
 NOTES_SAY = "The first pair of rooms links. The second waits on its keys.\n"
 SAW_THEM = "Rooms Link to Rooms is told you saw it"
+# The address of the cell the fourth window is asked for, whose session's
+# log is written here, and the title the stand-in node gives that cell; its
+# name as the portal says it over a cell it has just opened and as the
+# portal's line opens with it; what reads a session's record; the two
+# things the row under the line says while one is read; a word only the
+# last line of that record holds; and how the row of the cell's prompt
+# reads while nothing typed has reached the cell.
+RECORDED = "DRAWER"
+ITS_OWN = "\u03c0 - A Drawer Draws in Time While Joel Types - core.nix"
+ASKED_FOR = "A   D r a w e r   D r a w s   i n   T i m e   W h i l e   J o e l   T y p e s"
+RECORD_NAMED = "A Drawer Draws in Time While Joel Types"
+RECORDS = ":Record"
+RECORD_SAYS = ("record", ":q goes back")
+LAST_HOLDS = "shadow"
+UNTYPED = ">"
 NO_LOOK = "no look has come from the node"
 # What the portal's line opens with while the keys are the cell's, and the
 # word that heads the finder's list.
@@ -1894,6 +1925,67 @@ def asked_for_at_once(desk: Desk, pictures: Path, left: str) -> None:
     desk.closed()
 
 
+def through_a_record(desk: Desk, pictures: Path, title: str) -> None:
+    """Read the record of the session of a cell asked for by name, by his keys, and leave it."""
+    held, opens, shows = desk.held, desk.opens, desk.shows
+    held(lambda: titles() == [title], f"no window was titled by the cell asked for, {title!r}")
+    held(lambda: shows(SOUGHT), "the cell asked for hadn't drawn what it printed")
+    # At the screen's whole width, which is the width he reads at.
+    niri("action", "maximize-column")
+    # Whoever has the keys over a cell he named, Escape leaves them the window's.
+    press("-k", "Escape")
+    held(lambda: opens(NORMAL), "Escape hadn't taken the keys from the cell asked for")
+    press(RECORDS)
+    press("-k", "Return")
+    held(
+        lambda: shows(ASKED_IT) and all(shows(wrote) for wrote in ANSWERED),
+        ":Record hadn't shown what he typed to the session and the two lines its model wrote",
+    )
+    held(
+        lambda: not (shows(SOUGHT) or shows(THOUGHT) or shows(PRINTED)),
+        "a record was shown with what its cell printed, a tool printed or the model thought",
+    )
+    held(
+        lambda: all(said in under(desk.listening) for said in RECORD_SAYS),
+        "the row under the line hadn't said a record is read and how to go back",
+    )
+    held(lambda: desk.names(RECORD_NAMED), "the line hadn't named the cell whose record is read")
+    held(lambda: opens(NORMAL), "a record shown hadn't left the keys the window's, in Normal")
+    held(lambda: not shows(ASKED_FOR), "the name of the cell asked for was still over its record")
+    shot(pictures, "32-record")
+    press("ggjV")
+    held(lambda: opens(LINES), "g twice, j and V hadn't selected a line of the record")
+    press("y")
+    held(
+        lambda: copied() == [ASKED_IT],
+        f"the record's second line, {ASKED_IT!r}, wasn't on the clipboard",
+    )
+    press(f"/{LAST_HOLDS}")
+    press("-k", "Return")
+    held(lambda: opens(NORMAL), "Return hadn't ended the search of the record")
+    press("V")
+    held(lambda: opens(LINES), "a search and V hadn't selected a line of the record")
+    press("y")
+    held(
+        lambda: copied() == [ANSWERED[1]],
+        f"the line searched for, {ANSWERED[1]!r}, wasn't on the clipboard",
+    )
+    shot(pictures, "33-a-search-in-a-record")
+    press(":q")
+    press("-k", "Return")
+    held(
+        lambda: shows(SOUGHT) and not shows(ASKED_IT) and titles() == [title],
+        ":q and Return over a record hadn't shown its cell again in the window still open",
+    )
+    held(
+        lambda: UNTYPED in placed(desk.listening),
+        "a key pressed over the record had reached the cell under it",
+    )
+    held(lambda: opens(NORMAL), "a record left hadn't left the keys the window's, in Normal")
+    shot(pictures, "34-back-from-a-record")
+    desk.closed()
+
+
 def ended(program: subprocess.Popen[bytes]) -> None:
     """End a program, killing it where it hasn't gone by itself in time."""
     program.terminate()
@@ -1907,9 +1999,10 @@ def ended(program: subprocess.Popen[bytes]) -> None:
 def windowed(
     serving: subprocess.Popen[bytes], socket: Path, typed: Callable[[Desk], None], *more: str
 ) -> None:
-    """Run the portal with no cell named in a kitty of its own, and hold both to ending well.
+    """Run the portal in a kitty of its own, and hold both to ending well.
 
-    `more` is what the portal is run with besides its realm and `--hold`.
+    `more` is what the portal is run with besides its realm and `--hold`: it names no
+    cell but where `more` names one.
     """
     listening = f"unix:{socket.with_name('kitty.sock')}"
     ending = socket.with_name("portal-ended")
@@ -1997,7 +2090,7 @@ def logged(home: Path) -> None:
 
 
 def main() -> None:
-    """Start the stand-in node, type into the portal's kitty three times over, and end all."""
+    """Start the stand-in node, type into the portal's kitty four times over, and end all."""
     node, pictures, mark, command = sys.argv[1], Path(sys.argv[2]), sys.argv[3], sys.argv[4:]
     socket = Path(os.environ["XDG_RUNTIME_DIR"]) / "mycelium" / f"{REALM}.sock"
     socket.parent.mkdir()
@@ -2034,6 +2127,10 @@ def main() -> None:
         # the buffers that one kept: two have no cell, and one of those returns.
         sprouted = f"{mark} {SPROUTED}"
         windowed(serving, socket, lambda desk: asked_for_at_once(desk, pictures, sprouted))
+        # The fourth is asked for a cell by its address, the one whose
+        # session's log is written here, and reads that session's record.
+        own = f"{mark} {ITS_OWN}"
+        windowed(serving, socket, lambda desk: through_a_record(desk, pictures, own), RECORDED)
     finally:
         ended(serving)
 
