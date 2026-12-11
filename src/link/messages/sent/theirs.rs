@@ -50,6 +50,9 @@ impl LeftToTheirs {
 /// an end this machine has heard refuses the line still, for as
 /// long as that session holds the name there ([`holds_name`];
 /// council 000010: F3).
+///
+/// [`said_elsewhere_alone`]: crate::link::messages::sent::read_back::said_elsewhere_alone
+/// [`holds_name`]: crate::link::presence::heard::names::holds_name
 fn held_elsewhere_alone(reading: &Reading) -> BTreeSet<String> {
     let (mut here, mut elsewhere) = (BTreeSet::new(), BTreeSet::new());
     for presence in &reading.presences {
@@ -77,6 +80,8 @@ fn held_elsewhere_alone(reading: &Reading) -> BTreeSet<String> {
 /// links: an end that says a line can't read it for the end it says
 /// to, and one that weighed its own would say a line again, at each
 /// opening of a link, to an end that refuses it.
+///
+/// [`holds_name`]: crate::link::presence::heard::names::holds_name
 pub(in crate::link) fn holds_by_its_word(presence: &store::Presence, name: &str) -> bool {
     if name.eq_ignore_ascii_case(&presence.session) {
         kept_standing(presence)

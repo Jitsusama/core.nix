@@ -73,6 +73,8 @@ impl<S: Store> End<S> {
     /// writer would hold each back, so none is judged for it, noted
     /// as sent there or held back under its name, and the node's
     /// word that a line reached nobody stands.
+    ///
+    /// [`copies`]: crate::link::copies
     fn lines_that_cross(&self, ids: Vec<String>) -> Vec<String> {
         if self.copies().is_some() {
             return Vec::new();
@@ -232,6 +234,8 @@ impl<S: Store> End<S> {
     /// from the far end since or come to live on another machine, is
     /// sent once, noted as sent so its sender is told nothing of it,
     /// and judged no more on this link.
+    ///
+    /// [`HELD_FOR`]: crate::link::messages::sent::held_back::HELD_FOR
     pub(in crate::link) fn lives(&self) -> usable::Lives {
         let worker = self.sends_to_a_worker();
         let known = usable::known(&self.store.reading(), now());

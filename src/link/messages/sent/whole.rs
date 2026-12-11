@@ -18,6 +18,8 @@ pub(in crate::link) struct Whole {
     /// ([`facts::Attended`]), as its node alone says it: a word untold,
     /// as while that node is slow to answer, moves nothing. The end
     /// that made this machine is told them whole without it.
+    ///
+    /// [`facts::Attended`]: crate::facts::Attended
     pub(in crate::link) attended: bool,
     /// Whether this end told them whole as it last looked, so what it
     /// held back before is read again once
@@ -59,6 +61,10 @@ impl<S: Store> End<S> {
     /// What this machine heard over a link is its sender's to tell.
     /// The machine that keeps copies is sent no line, whatever it
     /// says of a person there ([`Self::lines_that_cross`]).
+    ///
+    /// [`usable`]: crate::link::usable
+    /// [`Homed::made`]: crate::link::Homed::made
+    /// [`weighed`]: crate::link::weighed
     pub(in crate::link) const fn tells_its_own_whole(&self) -> bool {
         (self.homed.made || self.whole.attended)
             && matches!(self.homed.here, Here::Worker)
@@ -154,6 +160,10 @@ impl<S: Store> End<S> {
     /// next link's reach, which starts ten minutes before it. The
     /// log says the first such mark of a link, and once a mark that
     /// couldn't be kept.
+    ///
+    /// [`Hearing::linked_until`]: crate::link::Hearing::linked_until
+    /// [`DayRead::stood`]: crate::link::messages::sent::read_back::DayRead::stood
+    /// [`DayRead::heard_since`]: crate::link::messages::sent::read_back::DayRead::heard_since
     pub(in crate::link) fn mark_told_whole(&mut self) {
         let heard_since = self.day.heard_since();
         if !self.whole.told {

@@ -101,6 +101,8 @@ pub(in crate::link) struct DayRead {
     pub(in crate::link) went: bool,
     /// How many frames of the other end's have come, as the task
     /// reading them counts each it reads whole ([`read_frames`]).
+    ///
+    /// [`read_frames`]: crate::link::read_frames
     pub(in crate::link) came: Arc<AtomicU64>,
     /// How many had come as a keep last asked.
     pub(in crate::link) asked: u64,
@@ -198,6 +200,8 @@ impl DayRead {
     /// arrived (council 000106, F1), so a slice waits as a catch-up
     /// does to be trusted ([`Hearing::linked_until`]), and a keep
     /// with the other end unheard marks nothing.
+    ///
+    /// [`Hearing::linked_until`]: crate::link::Hearing::linked_until
     pub(in crate::link) fn stood(&mut self, heard_since: bool) -> Option<Slice> {
         let mut stood = None;
         while heard_since && self.slices.front().is_some_and(|slice| slice.keeps >= 2) {

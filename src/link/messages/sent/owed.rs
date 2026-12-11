@@ -35,6 +35,8 @@ impl<S: Store> End<S> {
     /// twice, which the far end answers unsaid: a reading is short
     /// as a node comes back from a start, when a line taken for
     /// sent ahead and not remembered would be the one lost.
+    ///
+    /// [`Homed::marks_heard`]: crate::link::Homed::marks_heard
     pub(in crate::link) fn went_ahead(
         &mut self,
         id: &str,

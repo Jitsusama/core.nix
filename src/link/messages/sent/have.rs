@@ -30,6 +30,8 @@ pub(in crate::link) const REACH: Duration = Duration::from_secs(7 * 24 * 60 * 60
 /// does, which is some 270 KiB a second, or 320 where the living
 /// sessions are at their most too: a slower link to a machine that
 /// holds as much doesn't open, as it didn't before there was a most.
+///
+/// [`SILENT_AFTER`]: crate::link::SILENT_AFTER
 pub(in crate::link) const HAVE_LARGEST: usize = 48 << 20;
 
 /// The most a `Have` names of the sessions living on its machine, in
@@ -65,6 +67,8 @@ pub(in crate::link) const HAVE_LARGEST: usize = 48 << 20;
 /// any it leaves out; one that has yet to hear what the other end is
 /// tells it few too, and those left keep their place until it tells
 /// of them.
+///
+/// [`ENDS_AFTER`]: crate::link::presence::heard::ended::ENDS_AFTER
 pub(in crate::link) const LIVING_LARGEST: usize = 8 << 20;
 
 /// How far back a link to `machine` reaches for messages, in milliseconds
@@ -80,6 +84,8 @@ pub(in crate::link) const LIVING_LARGEST: usize = 8 << 20;
 /// was never part of would take it as new. The link after it reaches from
 /// the first one's mark, so up to ten minutes of what was said before the
 /// machines were first linked crosses then.
+///
+/// [`Hearing::linked_until`]: crate::link::Hearing::linked_until
 pub(in crate::link) fn reach_start(store: &impl Store, machine: &str) -> i64 {
     let now = now();
     let week = now.saturating_sub(millis(REACH));
