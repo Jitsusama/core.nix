@@ -897,7 +897,7 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// run or node left keeps its `since` and what earlier runs saw, and
     /// gains `seen`, never before its `since`, as nothing is seen gone
     /// before it went. With no `seen`, as a link running apart from the
-    /// node marks it, only `since` is kept. Carrying it again clears the
+    /// node marks it, the mark gains none. Carrying it again clears the
     /// mark. What the presence says of a mark already is read against
     /// `at`, the caller's own clock as it calls, as
     /// [`marks_out_of_reach`] says.
@@ -1406,19 +1406,28 @@ fn put_leaving(store: &impl Store, machine: &str, at: jiff::Timestamp) {
 /// no step that small moves a true mark.
 ///
 /// One further ahead is dated anew, from the since handed or from a
-/// day ahead of the clock, whichever is later. The since handed
-/// keeps a true mark where a sweep hands the machine's last link,
-/// which the node keeps in a folder of its own, as it did. The day
-/// ahead keeps a mark laid by hand far ahead from holding for good:
-/// where what is handed is no later, it comes to be a day old
-/// ([`UNRECORDED_KEPT`]) within two days of the marking that meets
-/// it.
+/// day ahead of the clock, whichever is later. Where a sweep hands
+/// the machine's last link, which the node keeps in a folder of its
+/// own, and that link reads later than a day ahead, the mark is
+/// dated from the link, as it was, and a seen beside it is written
+/// as that date, as it was. The day ahead keeps a mark laid by hand
+/// far ahead from holding for good: where what is handed is no
+/// later, it comes to be a day old ([`UNRECORDED_KEPT`]) within two
+/// days of the marking that meets it.
 ///
-/// KNOWN WRONG: a true mark under a clock more than a day back,
-/// handed a since earlier than its own, as a sweep's clock is where
-/// no last link is kept, is dated a day ahead of that clock, and
-/// once the clock is put right it is let go early. The node does
-/// not read the clock's step itself.
+/// KNOWN WRONG: a true mark that reads more than a day ahead, as
+/// one does only under a clock more than a day back, handed a since
+/// earlier than its own, as a sweep's clock is where no last link
+/// is kept, is dated a day ahead of that clock, and once the clock
+/// is put right it is let go early. The node does not read the
+/// clock's step itself.
+///
+/// What the day costs: a since or a seen up to a day ahead stands,
+/// whether a clock set back left it so, or one that ran ahead and
+/// was put right, or a hand. While a since reads ahead its session
+/// is counted where it was and holds no stub; while a seen reads
+/// ahead nothing is added to the time its machine was seen gone,
+/// so its lane and its names are held for that much longer.
 pub const MARK_AHEAD: i64 = 24 * 60 * 60 * 1000;
 
 /// Marks `fields`, what a carried presence says, out of reach since
@@ -1427,11 +1436,13 @@ pub const MARK_AHEAD: i64 = 24 * 60 * 60 * 1000;
 ///
 /// A since the presence says, no more than [`MARK_AHEAD`] past
 /// `at`, is the mark's own and is left as it is. A seen beside it
-/// is held to that bound. With no seen beside it, the mark gains
-/// `seen` where one is given, no earlier than its since, and is
-/// left where none is. Nothing else is changed: a mark that stands
-/// whole is this run's or a killed run's, whose time down counts
-/// as seen.
+/// is held to that bound where `seen` is given, and left as it is
+/// where none is, as a link running apart from its node gives none
+/// and leaves the seeing to the node. With no seen beside it, the
+/// mark gains `seen` where one is given, no earlier than its since,
+/// and is left where none is. Nothing else is changed: a mark that
+/// stands whole is this run's or a killed run's, whose time down
+/// counts as seen.
 ///
 /// A since further ahead is dated anew: from `since` or from
 /// [`MARK_AHEAD`] past `at`, whichever is later. A seen beside it
@@ -1455,7 +1466,11 @@ pub(crate) fn marks_out_of_reach(
     let stood = (laid("unreachableSince"), laid("unreachableSeen"));
     let (since, seen) = match stood {
         (Some(stood), had) if stood <= most => {
-            let held = had.map(|had| had.min(most));
+            let held = if seen.is_some() {
+                had.map(|had| had.min(most))
+            } else {
+                had
+            };
             (stood, held.or(seen.map(|seen| seen.max(stood))))
         }
         (Some(_), had) => {
