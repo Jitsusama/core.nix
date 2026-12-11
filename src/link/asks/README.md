@@ -22,9 +22,12 @@ folder for each thing asked.
 - `carries.rs`: a carry of a quest's sessions from one machine to
   another. What the two ends tell each other of the carries their
   nodes ordered, the asking of one, the arrival of one asked back,
-  and the carrying of this machine's own sessions as the other end
-  asks. How those carries cross a link one of whose ends made the
-  other stays in the end's file.
+  the carrying of this machine's own sessions as the other end
+  asks, and whether a take-back spent a carry, which `starting.rs`
+  reads as it lets an arrival. Which end tells and which keeps over
+  a link one of whose ends made the other stays in the end's file,
+  and so does the line said of what an end asked, which `ends.rs`
+  says by too.
 - `ends.rs`: the end of a session held here that the other machine
   asks. How one is refused an end weighed as a worker, and the
   handing of it to this machine's node.
@@ -36,12 +39,12 @@ folder for each thing asked.
   How an end that asks stands to this one, why one is answered no
   quest, and the end's answer, handed on to what answers by what
   each machine was given. That answering, and what bounds it, is in
-  `hyphae.rs` in the folder above until it moves in. The asking half
-  has not moved in: the end's file holds whether a quest this
-  machine's node asks is sent over a link, which `asking.rs` reads
-  as it asks. Two refusals of an asker
-  stay there too, one of an end whose asks are refused and one of a
-  machine beside this one that waits on a way to bear its name out.
+  `hyphae.rs` in the folder above until it moves in. Of the asking
+  half, `asking.rs` frames a quest this machine's node asks and
+  answers one that is sent to no end; whether one is sent over a
+  link stays in the end's file. Two refusals of an asker stay there
+  too, one of an end whose asks are refused and one of a machine
+  beside this one that waits on a way to bear its name out.
 - `running.rs`: the running of what another machine asks. The runs
   and lends an end carries, a run handed to this machine's node,
   what lets a room beside this one run here, what a run says sent
@@ -58,7 +61,10 @@ folder for each thing asked.
 - `starting.rs`: the starting of a session another machine asks.
   Which starts an end answers and how each is let, the arrival of a
   carried session and the mark it is let on, a gate's start, and the
-  handing of a start to this machine's node.
+  handing of a start to this machine's node. Whether this end
+  vouches that the other end made this machine, which other asks
+  read too, here and in the folder above, and the writing of each
+  answer that crosses as a start's does, are here as well.
 - `talks.rs`: the talks one end follows and the other carries on
   with, as the end sees to them. Which talks a link opens telling of,
   the replies kept of one, the talks asked for again once they can

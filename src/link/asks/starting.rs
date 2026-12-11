@@ -1,7 +1,10 @@
 //! The starting of a session another machine asks: which starts an
 //! end answers and how each is let, the arrival of a carried session
 //! and the mark it is let on, a gate's start, and the handing of a
-//! start to this machine's node.
+//! start to this machine's node; and with them whether this end
+//! vouches that the other end made this machine, which other asks
+//! read too, here and in the folder above, and the writing of each
+//! answer that crosses as a start's does.
 
 use crate::gate::Gates;
 use crate::link::starts::Starting;
