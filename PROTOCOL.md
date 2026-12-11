@@ -20945,7 +20945,12 @@ seconds the ask began with. Where none answers, the refusal above
 ends
 `; and none of the machines beside it that its record says were given
 the quest too answered for it:` and their names, each with why it
-answered nothing, two hundred letters of it at most. A room is told
+answered nothing, two hundred letters of it at most, and
+`...; ask again` after those where the cut would lose that
+machine's word to ask again. Where the machine above or any of
+them said to ask again, the whole refusal ends `; ask again`
+too, so its reader knows it by its last words as one to ask for
+again. A room is told
 who else was given the quests it is served itself and, of those it
 reaches and isn't served, the first 256 by id
 ([A Shared Quest](#a-shared-quest)). So this reads a quest the room

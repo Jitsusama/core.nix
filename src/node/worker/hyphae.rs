@@ -221,6 +221,10 @@ const NOR_BESIDE: &str = "; and none of the machines beside it that its record s
 /// refusal says, since that machine wrote them.
 const WHY_SAID: usize = 200;
 
+/// What a refusal ends with where a machine it names said to ask
+/// again: the words an asker knows such a refusal by.
+const AGAIN: &str = "; ask again";
+
 /// What a view's refusal says after why the machine a node hangs
 /// from said nothing, ahead of the one machine a line here says
 /// keeps copies of the quests shared with it and why it answered no
@@ -737,7 +741,10 @@ async fn beside<S: Store>(
 /// on past the one wait a quest's ask has from when this began, so
 /// whoever reads through the node waits no longer for more machines
 /// asked; and where none answers, the refusal says why `lender`
-/// didn't and why each of them didn't.
+/// didn't and why each of them didn't ([`cut`]), and ends
+/// `; ask again` where `lender` or any of them said to, since each
+/// of their words lies inside the refusal and a reader knows one
+/// to ask again by its last words.
 pub(super) async fn far(
     asks: &Asks,
     (lender, beside): (&str, &[String]),
@@ -798,18 +805,29 @@ pub(super) async fn far(
     let beside: Vec<String> = beside
         .iter()
         .map(|machine| match refused.get(machine) {
-            Some(why) => {
-                let why: String = why.chars().take(WHY_SAID).collect();
-                format!("{machine} ({why})")
-            }
+            Some(why) => format!("{machine} ({})", cut(why)),
             None => machine.clone(),
         })
         .collect();
+    let again = (unanswered.iter().chain(refused.values())).any(|why| why.ends_with("ask again"));
     Err(format!(
-        "{}{NOR_BESIDE}{}",
+        "{}{NOR_BESIDE}{}{}",
         unanswered.unwrap_or_default(),
-        beside.join(", ")
+        beside.join(", "),
+        if again { AGAIN } else { "" }
     ))
+}
+
+/// Why a machine beside answered nothing, as a refusal says it: its
+/// first [`WHY_SAID`] letters, and where that cuts off its word to
+/// ask again, three dots and that word after them.
+fn cut(why: &str) -> String {
+    let mut said: String = why.chars().take(WHY_SAID).collect();
+    if said.len() < why.len() && why.ends_with("ask again") {
+        said.push_str("...");
+        said.push_str(AGAIN);
+    }
+    said
 }
 
 /// What is answered through `asks` for a quest's open view, named
