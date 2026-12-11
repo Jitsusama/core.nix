@@ -163,8 +163,17 @@ RETURNING = {"state": "waits", "why": "its machine is short of memory"}
 # that ended, and all that says what it was about once its cell is gone.
 WORKS = {"STEWRD": "what he is asked is listed once and stays until he answers it"}
 # The fields the portal asks how each session stands by (src/node.rs's
-# `states`), said whole as the lines' are.
-STANDS = ["state", "machine", "at", "presence.unreachableSince", "returning", "presence.worksOn"]
+# `states`), said whole as the lines' are: the last is the address its cell
+# went by, which a line waiting on a cell knows its sessions by.
+STANDS = [
+    "state",
+    "machine",
+    "at",
+    "presence.unreachableSince",
+    "returning",
+    "presence.worksOn",
+    "address",
+]
 # The one cell whose session's log is on another machine, where a reader the
 # node asks finds what it wrote: who wrote each line, the newest first, and
 # how many older lines that reader says hold whatever words it found any of.
@@ -529,7 +538,8 @@ def states() -> list[dict[str, object]]:
             record |= {"returning": RETURNING}
         if address in WORKS:
             record |= {"presence": {"worksOn": f"{name}: {WORKS[address]}"}}
-        records.append(record | {"state": state, "machine": MACHINE, "at": now})
+        stands = {"state": state, "machine": MACHINE, "at": now, "address": address}
+        records.append(record | stands)
     return records
 
 
