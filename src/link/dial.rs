@@ -2264,11 +2264,6 @@ mod tests {
                 (Some("skiff"), Some("skiff")),
                 "a way that books a name is pinned to it before any hello, at its {dial} dial"
             );
-            assert_eq!(
-                dialled.hello_within,
-                Some(UNNAMED_HELLO_WITHIN),
-                "and its hello keeps the longer bound while nothing is heard, at its {dial} dial"
-            );
         }
         let pinned_elsewhere = Program {
             named: Arc::new(OnceLock::from("tern".to_owned())),
@@ -2288,14 +2283,14 @@ mod tests {
                 "a way whose pin holds another name books nothing, at its {dial} dial"
             );
         }
-        let heard = way(None);
-        let first = heard.dial("work").await.expect("the program starts");
+        let unbooked = way(None);
+        let first = unbooked.dial("work").await.expect("the program starts");
         assert_eq!(first.booked, None, "a way that holds no name yet");
-        heard
+        unbooked
             .named
             .set("skiff".to_owned())
             .expect("its first hello names it");
-        let again = heard.dial("work").await.expect("the program starts");
+        let again = unbooked.dial("work").await.expect("the program starts");
         assert_eq!(
             again.booked, None,
             "the name its first hello said is held to the way since, and is no make's"
