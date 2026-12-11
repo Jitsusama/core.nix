@@ -4,6 +4,12 @@
 //! of its `wants`; a harness from before it said one in the want's
 //! words alone, "Look: TITLE" and a last line "Open: TARGET").
 //!
+//! A harness that says them so also says every look it or its
+//! quest has standing in its presence (`presence.looks`), on every
+//! machine, home too, where only a room raises a want of one. Both
+//! are read, and a look both say is listed once, with the words
+//! its want carries.
+//!
 //! They're read from the node as the cells are, never from a file of
 //! the machine the portal runs on, so the list is the same wherever
 //! a portal is opened: a look a room laid is listed on the laptop,
@@ -27,6 +33,10 @@ const OPENS: &str = "Open: ";
 /// it: a want that says more is none the harness raised, and none of
 /// it is read.
 const TEXT_MOST: usize = 32_000;
+
+/// The most looks a session says stand, as the harness holds them:
+/// a presence that lists more is read no further.
+const STANDING_MOST: usize = 16;
 
 /// What a look points at.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,8 +66,9 @@ impl Kind {
 /// One thing a session points him at, as the node says it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Look {
-    /// The node's key for the session that wants it, which tells it
-    /// from every other: a session wants one thing at a time.
+    /// What tells it from every other: the look's own id where its
+    /// session's presence says one, and else the node's key for the
+    /// session that wants it, which wants one thing at a time.
     pub key: String,
     /// The address of that session's cell, or nothing where the node
     /// holds none for it.
@@ -124,6 +135,62 @@ fn pull(target: &str) -> bool {
     steps.next() == Some("pull") && steps.next().is_some_and(numbered)
 }
 
+/// What a look on the web is, where it says it is a page, a pull
+/// request or nothing and its target is an address there: a pull
+/// request where it says so or its address is one's.
+fn on_the_web(said: &str, target: &str) -> Option<Kind> {
+    let may = matches!(said, "pr" | "page" | "") && web(target);
+    let kind = if said == "pr" || pull(target) {
+        Kind::Pull
+    } else {
+        Kind::Page
+    };
+    may.then_some(kind)
+}
+
+/// One look a session's presence says stands.
+struct Stood {
+    id: String,
+    title: String,
+    kind: Kind,
+    target: String,
+    asks: bool,
+    at: Option<String>,
+}
+
+/// The looks a session's presence says it or its quest has standing
+/// (`presence.looks`), as far as the most a harness says. One with
+/// no id or no title is none. It carries no file's words, so a file
+/// is on its machine unless a want of the session's carries them.
+fn standing(session: &Value) -> Vec<Stood> {
+    let text = |field: &Value| one_line(field.as_str().unwrap_or("")).trim().to_owned();
+    let stood = |given: &Value| {
+        let (id, title, target) = (
+            text(&given["id"]),
+            text(&given["title"]),
+            text(&given["target"]),
+        );
+        let said = text(&given["kind"]);
+        let kind = on_the_web(&said, &target).unwrap_or(Kind::There);
+        (!id.is_empty() && !title.is_empty()).then(|| Stood {
+            id,
+            title,
+            kind,
+            target,
+            asks: given["asks"] == Value::Bool(true),
+            at: cells::instant(given["at"].as_str().unwrap_or("")),
+        })
+    };
+    let listed = session["presence"]["looks"].as_array();
+    let listed = listed.into_iter().flatten().take(STANDING_MOST);
+    listed.filter_map(stood).collect()
+}
+
+/// The key of a look its session's presence gives an id.
+fn named(id: &str) -> String {
+    format!("look:{id}")
+}
+
 /// What a want's look says: its title, its kind, its target and its
 /// words, from the look the want carries or else from its wording.
 fn pointed(wants: &Value) -> Option<(String, Kind, String, Option<String>, bool)> {
@@ -152,12 +219,11 @@ fn pointed(wants: &Value) -> Option<(String, Kind, String, Option<String>, bool)
     let words = given["text"].as_str();
     let words =
         words.filter(|words| !words.trim().is_empty() && words.chars().count() <= TEXT_MOST);
-    let kind = match said.as_str() {
-        "file" if words.is_some() => Kind::File,
-        "pr" | "page" | "" if web(&target) && (said == "pr" || pull(&target)) => Kind::Pull,
-        "pr" | "page" | "" if web(&target) => Kind::Page,
+    let kind = match (said.as_str(), on_the_web(&said, &target)) {
+        ("file", _) if words.is_some() => Kind::File,
+        (_, Some(kind)) => kind,
         // A want that only words a look names one on the web.
-        "" if !given.is_object() => return None,
+        ("", None) if !given.is_object() => return None,
         _ => Kind::There,
     };
     let carried = (kind == Kind::File)
@@ -171,24 +237,38 @@ fn pointed(wants: &Value) -> Option<(String, Kind, String, Option<String>, bool)
 /// and after them any whose instant can't be read; `cell` says the
 /// address and the name of the cell of a session, by its id, and
 /// `now` is in seconds since 1970.
+///
+/// Each session's want that is a look comes first, under the id
+/// its own presence gives what it points at, and then every look
+/// a presence says stands that isn't listed by then: one a quest's
+/// sessions all say is listed once, by the first that says it.
 pub fn among(
     sessions: &[Value],
     now: i64,
     cell: impl Fn(&str) -> Option<(String, String)>,
 ) -> Vec<Look> {
-    let look = |session: &Value| {
+    let whose = |session: &Value| {
         let key = session["key"].as_str()?;
         let id = key.strip_prefix("session:")?;
+        let key = key.to_owned();
+        Some(match cell(id) {
+            Some((address, name)) => (key, Some(address), name),
+            None => (key, None, one_line(id).trim().to_owned()),
+        })
+    };
+    let ago = |at: &Option<String>| {
+        let waited = at.as_deref().and_then(|at| cells::waited(at, now));
+        waited.unwrap_or_default()
+    };
+    let wanted = |session: &Value| {
+        let (key, address, by) = whose(session)?;
         let wants = &session["wants"];
         let (title, kind, target, text, cut) = pointed(wants)?;
         let at = cells::instant(wants["since"].as_str().unwrap_or(""));
-        let ago = at.as_deref().and_then(|at| cells::waited(at, now));
-        let (address, by) = match cell(id) {
-            Some((address, name)) => (Some(address), name),
-            None => (None, one_line(id).trim().to_owned()),
-        };
+        let mut stood = standing(session).into_iter();
+        let said = stood.find(|stood| stood.target == target);
         Some(Look {
-            key: key.to_owned(),
+            key: said.map_or(key, |stood| named(&stood.id)),
             address,
             by,
             title,
@@ -197,11 +277,35 @@ pub fn among(
             text,
             cut,
             asks: asking(wants),
-            ago: ago.unwrap_or_default(),
+            ago: ago(&at),
             at,
         })
     };
-    let mut all: Vec<Look> = sessions.iter().filter_map(look).collect();
+    let mut all: Vec<Look> = sessions.iter().filter_map(wanted).collect();
+    for session in sessions {
+        let Some((_, address, by)) = whose(session) else {
+            continue;
+        };
+        for stood in standing(session) {
+            let key = named(&stood.id);
+            if all.iter().any(|look| look.key == key) {
+                continue;
+            }
+            all.push(Look {
+                key,
+                address: address.clone(),
+                by: by.clone(),
+                title: stood.title,
+                kind: stood.kind,
+                target: stood.target,
+                text: None,
+                cut: false,
+                asks: stood.asks,
+                ago: ago(&stood.at),
+                at: stood.at,
+            });
+        }
+    }
     all.sort_by(|one, other| (&other.at, &one.key).cmp(&(&one.at, &other.key)));
     all
 }
@@ -354,6 +458,104 @@ mod tests {
         assert_eq!(all[0].lines().count(), 0, "a page carried words");
     }
 
+    /// A session that says what stands in its presence, and wants
+    /// nothing.
+    fn saying(id: &str, looks: &Value) -> Value {
+        json!({"key": format!("session:{id}"), "kind": "session",
+            "presence": {"looks": looks}})
+    }
+
+    #[test]
+    fn a_look_a_presence_says_stands_is_listed_once_with_its_want_s_words() {
+        let pull = "https://git.example/tern/nest/pull/12";
+        let plan = json!({"id": "L1", "title": "The plan", "kind": "file",
+            "target": "/work/plan.md", "at": "2026-12-08T11:00:00Z", "state": "waiting"});
+        let rebuilt = json!({"id": "L2", "title": "Mirror rebuilt", "kind": "pr",
+            "target": pull, "at": "2026-12-08T11:30:00Z", "state": "opened", "asks": true});
+        let tracker = json!({"id": "L3", "title": "The tracker", "kind": "page",
+            "target": "https://tern.example/plan", "at": "2026-12-08T11:58:00Z"});
+        // The session with a cell wants its file seen and carries
+        // its words; it and another of its quest both say the pull
+        // request stands.
+        let file = json!({"title": "The plan", "kind": "file", "target": "/work/plan.md",
+            "text": "# Plan\n"});
+        let mut wants = wanting("s1", "2026-12-08T11:00:00Z", &file);
+        wants["presence"] = json!({"looks": [plan, rebuilt]});
+        let all = pointed_at(&json!([
+            saying("s2", &json!([rebuilt, tracker])),
+            wants,
+            // What says no id, no title or nothing read is none,
+            // as is what stands where no list does.
+            saying(
+                "s3",
+                &json!([
+                    {"title": "No id", "kind": "page", "target": pull},
+                    {"id": "L4", "title": " ", "kind": "page", "target": pull},
+                    {"id": 5, "title": "A number", "kind": "page", "target": pull},
+                    "L6",
+                    null,
+                ])
+            ),
+            saying("s4", &json!({"id": "L7", "title": "No list"})),
+        ]));
+        let read: Vec<_> = all
+            .iter()
+            .map(|one| {
+                (
+                    &*one.key,
+                    &*one.title,
+                    one.kind,
+                    &*one.ago,
+                    &*one.by,
+                    one.asks,
+                )
+            })
+            .collect();
+        assert_eq!(
+            read,
+            [
+                ("look:L3", "The tracker", Kind::Page, "2 min", "s2", false),
+                (
+                    "look:L2",
+                    "Mirror rebuilt",
+                    Kind::Pull,
+                    "30 min",
+                    "s2",
+                    true
+                ),
+                (
+                    "look:L1",
+                    "The plan",
+                    Kind::File,
+                    "1 h",
+                    "The Mirror Builds",
+                    false
+                ),
+            ],
+            "each once, by the first that says it, a want's under its look's id"
+        );
+        assert_eq!(all[2].text.as_deref(), Some("# Plan\n"), "its want's words");
+        assert_eq!(all[1].target, pull);
+        assert_eq!(all[1].address, None, "a session with no cell held");
+        // A file only a presence says carries no words here, so it
+        // is on its machine; and a presence is read no further than
+        // the most a harness says.
+        let alone = pointed_at(&json!([saying("s1", &json!([plan]))]));
+        let said: Vec<_> = alone.iter().map(|one| (one.kind, &one.text)).collect();
+        assert_eq!(said, [(Kind::There, &None)]);
+        assert_eq!(alone[0].address.as_deref(), Some("MIRROR"), "its cell's");
+        let many: Vec<Value> = (0..=STANDING_MOST)
+            .map(|count| json!({"id": format!("M{count}"), "title": "One of many"}))
+            .collect();
+        let most = pointed_at(&json!([saying("s1", &Value::Array(many))]));
+        assert_eq!(most.len(), STANDING_MOST);
+        assert!(
+            most.iter()
+                .all(|one| one.key != named(&format!("M{STANDING_MOST}"))),
+            "the one past the most was read"
+        );
+    }
+
     /// A session's record cut to some fields as the node cuts one:
     /// its key and its kind, and what stands at each path of
     /// dotted steps, whole.
@@ -379,6 +581,9 @@ mod tests {
             "text": "# Plan\n", "cut": true});
         let mut carried = wanting("s1", "2026-12-08T11:00:00Z", &file);
         carried["wants"]["ask"]["choices"] = json!([{"value": "keep"}, {"value": "drop"}]);
+        carried["presence"] = json!({"fence": "strict", "looks": [{"id": "L9",
+            "title": "Mirror rebuilt", "kind": "pr", "at": "2026-12-08T11:45:00Z",
+            "target": "https://git.example/tern/nest/pull/12"}]});
         let worded = json!({"key": "session:s2", "kind": "session", "wants": {
             "since": "2026-12-08T11:30:00Z", "said": "Look: The tracker",
             "asked": "Open: https://tern.example/plan"}});
@@ -400,6 +605,7 @@ mod tests {
         assert_eq!(
             said,
             [
+                ("Mirror rebuilt", Kind::Pull, "15 min", false, false),
                 ("The tracker", Kind::Page, "30 min", false, false),
                 ("The plan", Kind::File, "1 h", true, true),
             ]
