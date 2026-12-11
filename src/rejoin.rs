@@ -917,6 +917,26 @@ impl Windows {
         }
     }
 
+    /// What is told each session that a watch of this hold's
+    /// join comes to see in the hold `target` names on `on`, a
+    /// window on the hold ([`watched`]): it lets go the task
+    /// [`Self::learns`] left standing as this is made, where one
+    /// is, then hands the one seen to [`keeps`] to write beside
+    /// the hold, once, whatever comes of it. It borrows nothing
+    /// of these windows.
+    fn keeps_seen(&self, on: &str, target: &Target) -> impl FnMut(&Seat) + use<> {
+        let (dir, id) = (self.dir.clone(), self.id.clone());
+        let (on, held) = (on.to_owned(), target.id().to_owned());
+        let older = self.learning.as_ref();
+        let older = older.map(|learning| learning.task.abort_handle());
+        move |seen: &Seat| {
+            if let Some(older) = &older {
+                older.abort();
+            }
+            let _ = keeps(&dir, &id, &seen.id, &on, &held);
+        }
+    }
+
     /// Whether the hold is this process's own and counts the
     /// terminals joined to it: its record says this process's parent
     /// is its holder and says a count of its own. Not so of a join a
@@ -1326,13 +1346,9 @@ async fn watched(
     }
 }
 
-/// Told a session a watch came to see, by a join that keeps
-/// nothing as it is heard ([`watched`]): one that waits for a
-/// window keeps what it saw as a window opens, and one that waits
-/// on a carry keeps what it saw nowhere. No try follows a wait on
-/// a carry, the join ending with it, so another session seen in
-/// the hold then is known to the join started next only once its
-/// own watch hears the node list it.
+/// Told a session a watch came to see, by a join that waits for a
+/// window: it keeps nothing as it is heard ([`watched`]), and
+/// what it saw as a window opens.
 fn keeps_none_yet(_: &Seat) {}
 
 /// What one watch keeps of the hold it watches.
@@ -2575,9 +2591,12 @@ impl Over {
     /// before that one is written and whether or not the write
     /// lands: it slept on, and woke to write its older session
     /// over the one just kept (our council 000153). So where the
-    /// write of the one heard fails, it is not written again in
-    /// this try; a further session heard is written as it is
-    /// heard.
+    /// write of the one heard fails, it is written again in this
+    /// try only once the join has gone by another and what the
+    /// node says leaves it going by that one again: a session is
+    /// written each time what the node says leaves the join going
+    /// by another than it did ([`watched`],
+    /// [`Windows::keeps_seen`]).
     /// Where the join knows no session and none is kept, the watch
     /// that learns one stands already ([`Windows::learns`]), and
     /// this one begins once that has kept what it listed and ended,
@@ -2598,21 +2617,15 @@ impl Over {
         let waits = (again, self.returns_within);
         let kept = windows.kept(&on, &target);
         let mut seat = windows.seat.take().or(kept);
-        let (dir, hold) = (windows.dir.clone(), windows.id.clone());
         let mut learning = if seat.is_none() {
             windows.learning.take()
         } else {
             None
         };
-        // What is still to write the session this try began with.
-        let older = windows.learning.as_ref();
-        let older = older.map(|learning| learning.task.abort_handle());
-        let mut keeps_seen = |seen: &Seat| {
-            if let Some(older) = &older {
-                older.abort();
-            }
-            let _ = keeps(&dir, &hold, &seen.id, &on, target.id());
-        };
+        // Made once that task is taken, so it lets go none this
+        // try waits on, only one left standing beside a session
+        // in hand.
+        let mut keeps_seen = windows.keeps_seen(&on, &target);
         // When the node is watched next: not while the session is
         // still learnt, nor once the hold couldn't be pointed.
         let mut watches_at = learning.is_none().then(tokio::time::Instant::now);
@@ -2741,6 +2754,15 @@ impl Over {
     /// join back to its holder, where it waits and watches as it
     /// would have; its own terminal's hang-up ends it with
     /// [`HUNG_UP`]. Each is heard while the node is asked, too.
+    /// A session its watch comes to see in the hold that is
+    /// another than the one in hand is written beside the hold as
+    /// it is heard, as a try's watch writes one
+    /// ([`Windows::keeps_seen`]), and what was still to write an
+    /// older one is let go first, as there. The join ends with
+    /// this wait, so no try of it follows to write one that could
+    /// not be written. Before, this wait kept none, and a session so
+    /// heard was known to the join started next only once its own
+    /// node listed it (KP0L6A's row of 10 December 2026).
     ///
     /// The wait has an end. The node's carries are asked again
     /// after the join's wait and its spread, then after twice as
@@ -2780,6 +2802,7 @@ impl Over {
         self.say(&carried_line(&saw.name, &on));
         self.say(ACTS[1]);
         self.closes.push(code);
+        let mut keeps_seen = windows.keeps_seen(&on, &target);
         let again = self.watches_again + spread(self.watches_again);
         let waits = (again, self.returns_within);
         let began = tokio::time::Instant::now();
@@ -2792,7 +2815,7 @@ impl Over {
             let left = async {
                 tokio::select! {
                     biased;
-                    left = leaves(&node, &on, &target, seat, waits, keeps_none_yet) => Some(left),
+                    left = leaves(&node, &on, &target, seat, waits, &mut keeps_seen) => Some(left),
                     () = tokio::time::sleep_until(asks_at) => None,
                 }
             };
@@ -2840,7 +2863,7 @@ impl Over {
         loop {
             let left = async {
                 if watches {
-                    leaves(&node, &on, &target, seat, waits, keeps_none_yet).await
+                    leaves(&node, &on, &target, seat, waits, &mut keeps_seen).await
                 } else {
                     std::future::pending().await
                 }
@@ -6411,9 +6434,10 @@ mod tests {
     }
 
     // Where the watch of a try hears another session and its
-    // write fails, what was to write the older is let go all the
-    // same, and the try after writes the one heard (KP0L6A's row
-    // of 10 December 2026). The
+    // write fails, the try after writes the one heard (KP0L6A's
+    // row of 10 December 2026). That what was to write the older
+    // is let go as the other is heard is held by the case above
+    // and not here, where the try after lets it go too. The
     // seat's own name holds a folder here, so no seat can be named,
     // and the name a seat is written by first is a pipe this case
     // reads: what the join wrote there is waited for, on no clock,

@@ -2062,6 +2062,64 @@ fn a_join_that_waits_on_a_carry_closes_its_window_at_a_key() {
     });
 }
 
+// A join that waited on a carry kept nothing its watch came to see
+// (KP0L6A's row of 10 December 2026): it ended with that wait, so
+// another session its node listed in the hold meanwhile was known
+// to nothing, and the join started next went by the older seat
+// until its own node listed the newer. Here the session the window
+// saw is carried away and the node lists another in its hold while
+// the window waits: the seat comes to say that one. Thirty first
+// waits of 300 s are the join's wait, so the window waits on
+// throughout.
+#[test]
+fn a_join_that_waits_on_a_carry_keeps_another_session_its_node_lists_in_the_hold() {
+    let home = short_home();
+    let words = join_words(home.path(), true).replace("--first-wait 5 ", "--first-wait 300000 ");
+    assert!(words.contains("--first-wait 300000 "), "the wait is given");
+    let (node, mut holder, mut first) = open_on_skiff(home.path(), "kept1", &words);
+    // The watch of the try stands, told what the node listed
+    // till now, before the node lists another: one that began
+    // after would hear that one as the words ran and keep it
+    // itself, and no carry takes that one.
+    let watched = node.watching.recv_timeout(PATIENCE);
+    assert!(watched.is_ok(), "never: the try's watch stands");
+    let seat = home.path().join("r/mycelium/harbour.held/kept1.seat");
+    assert_eq!(
+        fs::read_to_string(&seat).ok().as_deref(),
+        Some("0e50 skiff 5e55\n"),
+        "the session the window saw is kept as its words run"
+    );
+    let carries = serde_json::json!([carry_of(
+        "2026-11-16T10:04:00Z",
+        "0e50",
+        "skiff",
+        "kestrel",
+        "carrying"
+    )]);
+    *node.carries.lock().expect("no thread panicked") = listing(&carries);
+    let mut another = seat_on("skiff", "0e51", "idle", &[]);
+    another["held"] = "5e55".into();
+    let lists = serde_json::json!({"SessionsChanged": {"sessions": [another]}});
+    *node.lists.lock().expect("no thread panicked") = lists.to_string();
+    ends_far(home.path());
+
+    until(
+        "the join that waits on a carry keeps the session its node lists in the hold",
+        || {
+            let kept = fs::read_to_string(&seat).ok();
+            (kept.as_deref() == Some("0e51 skiff 5e55\n")).then_some(())
+        },
+    );
+    assert!(
+        holder.0.try_wait().ok().flatten().is_none(),
+        "the window waits on"
+    );
+    closes_by_key(&mut first);
+    until("the hold ends at the key", || {
+        holder.0.try_wait().ok().flatten()
+    });
+}
+
 /// What a window that waited on a carry as long as it does says of
 /// a session still listed nowhere.
 const NOWHERE: &str = "Harbour work is still listed nowhere. This window still follows it once \

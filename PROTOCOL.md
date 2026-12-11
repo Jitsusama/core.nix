@@ -12421,7 +12421,13 @@ lists its sessions, so a window can open between the two on a join
 that knows none, and the older session kept there was the one a join
 started in its place followed for as long as that window stayed).
 One that can't be written then is kept by a try that begins after it
-is seen, after the wait below.
+is seen, after the wait below, where one follows. A join that waits
+on a carry, above,
+writes one its watch says in the hold, another than the one it went
+by, as it is said, too. The join ends with that wait, so no try of
+it follows to write one that could not be written. Before, such a
+wait kept none, and a session so said was known to the join started
+in its place only once its own node listed it (10 December 2026).
 A join keeps it as a wait ends in a window opening, where the session
 it saw is not the one kept already. A join that starts with a window
 on its hold, as one a carry leaves in a hold the person's window is
@@ -12448,14 +12454,17 @@ as it waited for a window or one the watch of its try before heard
 while its words ran, is written again after the same wait and seconds
 more, and so on while a window stays on the hold, of the id the join
 has in hand: the node is asked nothing for it. What is still to write
-one session is let go as the watch of a try hears another in the
-hold, before that one is written and whether or not the write lands,
+one session is let go as the watch of a try, or of a wait on a
+carry, hears another in the hold, before that one is written and
+whether or not the write lands,
 and where a try begins knowing another, which is then the one written:
 left standing it wrote its older session over the one just kept, or
 wrote it once the seat could be written while nothing wrote the newer
 (our council 000153). Where the write of the one heard fails, it is
-not written again in that try, though a further session the watch
-hears is written as it is heard. Until it
+written again in that try only once the join has gone by another and
+what the node says leaves it going by that one again: a session is
+written each time what the node says leaves the join going by
+another than it did. Until it
 is written the join started next knows the session kept before it,
 or none, as below. Nothing is said of a watch that ended or a seat
 unwritten: what shows it is the window opened next joining the
