@@ -69,26 +69,29 @@ impl Drop for Waiting<'_> {
 }
 
 impl Tray {
-    /// Counts one more ask of `reader` waiting, until what is returned
-    /// is dropped.
+    /// Counts one more ask of `reader` waiting on the tray of `cell`,
+    /// an address `reader` was proved to read by, until what is
+    /// returned is dropped.
     ///
     /// # Errors
     ///
     /// When [`MOST_WAITING`] of its asks wait already.
-    fn wait(&self, reader: &Reader) -> Result<Waiting<'_>, String> {
+    fn wait(&self, reader: &Reader, cell: &str) -> Result<Waiting<'_>, String> {
         let counted = Counted::of(reader);
         let mut waiting = self.waiting.lock().unwrap_or_else(PoisonError::into_inner);
         let count = waiting.entry(counted.clone()).or_default();
         if *count >= MOST_WAITING {
-            return Err(match counted {
-                Counted::Session(_) => format!(
-                    "{MOST_WAITING} asks of this session wait already for what it senses to move"
-                ),
-                Counted::Person(_) => format!(
-                    "{MOST_WAITING} asks of the person's own login wait already for what this \
-                     cell senses to move"
-                ),
-            });
+            let whose = match counted {
+                Counted::Session(_) => "this session wait already for what it senses",
+                Counted::Person(_) => {
+                    "the person's own login wait already for what this cell senses"
+                }
+            };
+            return Err(format!(
+                "{MOST_WAITING} asks of {whose} to move: one that ends, answered or hung up, \
+                 makes room for another, and the same ask with no `--wait`, `mycelium sensed \
+                 --cell {cell}`, reads at once"
+            ));
         }
         *count += 1;
         Ok(Waiting {
@@ -131,7 +134,7 @@ impl<S: Store> Shared<S> {
     /// what it was kept from ([`Tray::answered`]).
     pub(super) async fn waited(&self, reader: &Reader, cell: &str, after: u64, wait: u32) -> Reply {
         let tray = &self.sensing.tray;
-        let _waiting = tray.wait(reader)?;
+        let _waiting = tray.wait(reader, cell)?;
         let mut told = tray.told.subscribe();
         let within = Duration::from_secs(u64::from(wait.min(LONGEST_WAIT)));
         let until = tokio::time::Instant::now() + within;

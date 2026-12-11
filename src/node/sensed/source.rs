@@ -15,6 +15,13 @@ use crate::sense::{Open, Sense, Sources, Unit};
 /// says much nor a busy day of changes takes the other's room.
 pub(super) const MOST_SAID: usize = MOST_UNITS / 2;
 
+/// What a cell refused a source is told to do of it: a source is said
+/// by the file this node is started with alone, never by an ask nor by
+/// the person's hand, so its cell says so to its orchestrator.
+const SAID_BY: &str = "no ask of a cell says one; a source is said in this node's table of \
+                       senses, a file it is started with, and that isn't the person's to do \
+                       by hand: tell your orchestrator, as a finding, naming the source asked";
+
 impl Tray {
     /// Whether the table the node read as it started says `source`;
     /// not until it has read it.
@@ -61,13 +68,15 @@ impl<'a> Reads<'a> {
         let own = changes::SOURCE;
         let alone = format!("this node keeps what a receptor finds of {own} alone");
         Err(match said {
-            None => {
-                format!("this node has yet to read its table of senses, and until then {alone}")
-            }
-            Some(said) if *said == Sources::default() => alone,
+            None => format!(
+                "this node has yet to read its table of senses, and until then {alone}: say it \
+                 again once the table is read, and if the table doesn't say its source, \
+                 {SAID_BY}"
+            ),
+            Some(said) if *said == Sources::default() => format!("{alone}: {SAID_BY}"),
             Some(_) => format!(
                 "this node keeps what a receptor finds of {own} and of each source its table of \
-                 senses says"
+                 senses says: {SAID_BY}"
             ),
         })
     }

@@ -270,6 +270,17 @@ const UNSHOWN: &str = "the look at this machine's processes didn't tell it";
 /// Why a fence is untold where the record of fences seen can't be read.
 const UNSEEN: &str = "what was kept of the fences seen here can't be read";
 
+/// What who isn't let sense `unit` is told to do of it: a unit is
+/// opened by the file this node is started with alone, never by an ask
+/// nor by the person's hand, so its cell says so to its orchestrator.
+fn opened_by(unit: &Unit) -> String {
+    format!(
+        "no ask of a cell opens it; a unit is opened in this node's table of senses, a file it \
+         is started with, and that isn't the person's to do by hand: tell your orchestrator, \
+         as a finding, naming {unit}"
+    )
+}
+
 impl Fence {
     /// The fence its cell is held to.
     fn kind(self) -> Kind {
@@ -486,7 +497,12 @@ fn shut_to(unit: &Unit, open: &Open, fence: Fence) -> (String, Option<String>) {
     if open.names(unit) {
         let why = match fence.told() {
             Ok(kind) => {
-                format!("{unit} isn't open on this machine to a cell that runs {kind}")
+                format!(
+                    "{unit} isn't open on this machine to a cell that runs {kind}: the fence is \
+                     why, and no ask of a cell under it lifts that, nor is it the person's to do \
+                     by hand: tell your orchestrator, as a finding, that a cell that runs {kind} \
+                     wants {unit}"
+                )
             }
             Err(untold) => format!(
                 "{unit} isn't open on this machine to a cell whose fence can't be told: {untold}"
@@ -501,8 +517,9 @@ fn shut_to(unit: &Unit, open: &Open, fence: Fence) -> (String, Option<String>) {
         ),
         None => format!(
             "{unit} isn't open on this machine to any cell, and no unit of {} like it is open \
-             to {judged}",
-            unit.source()
+             to {judged}: {}",
+            unit.source(),
+            opened_by(unit)
         ),
     };
     let judged = match fence.told() {
@@ -563,7 +580,10 @@ pub(super) fn shut(sessions: &[Session], here: &str) -> BTreeMap<String, Cell> {
         };
         for wanted in asked.taken {
             let unit = wanted.sense.unit();
-            let why = format!("{unit} isn't open on this machine, where no unit is open");
+            let why = format!(
+                "{unit} isn't open on this machine, where no unit is open: {}",
+                opened_by(unit)
+            );
             cell.refused.push(Refused {
                 id: wanted.id,
                 why,
