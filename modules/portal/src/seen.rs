@@ -9,13 +9,13 @@
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
-use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use crate::cells;
 use crate::last;
 use crate::node;
+use crate::wrote;
 
 /// The most of the file that is read, in bytes: past what the most
 /// cells kept could fill, each an address and an instant.
@@ -62,7 +62,11 @@ impl Seen {
     pub fn read(&mut self) {
         let Some(file) = &self.file else { return };
         let mut kept = String::new();
-        let read = File::open(file).and_then(|file| file.take(LONGEST).read_to_string(&mut kept));
+        // A link there is no file of the portal's: what it names
+        // isn't read, so it is never written back where another
+        // could read it.
+        let read =
+            wrote::opened(file).and_then(|file| file.take(LONGEST).read_to_string(&mut kept));
         if read.is_err() {
             return;
         }
@@ -344,6 +348,15 @@ mod tests {
         assert_eq!(cells, ["DRAWER", "GATE01", "MIRROR", "ROOMS1"]);
         fs::write(folder.join("home"), [0xff, b'\n']).expect("no words");
         assert!(!home(&state).changed("GATE01", Some(TEN)), "not words");
+        // A link where the file goes is not read through: a file of
+        // his that holds bare words is no cells he saw.
+        let his = state.0.join("his-own");
+        fs::write(&his, "GATE01\nMIRROR\n").expect("a file of his");
+        fs::remove_file(folder.join("home")).expect("the file");
+        std::os::unix::fs::symlink(&his, folder.join("home")).expect("a link");
+        assert!(!home(&state).changed("MIRROR", Some(TEN)), "read through");
+        fs::remove_file(folder.join("home")).expect("the link");
+        fs::write(folder.join("home"), [0xff, b'\n']).expect("no words");
         // An address that isn't one word is never written.
         let mut seen = home(&state);
         seen.saw("two words", Some(NINE));

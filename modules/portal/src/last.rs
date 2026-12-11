@@ -5,11 +5,12 @@
 //! on the cell this names. Once the node says where he was, this file
 //! gives way to it.
 
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 use crate::node;
+use crate::wrote;
 
 /// The most of the file that is read, in bytes: far past any address
 /// the node gives a cell.
@@ -54,10 +55,11 @@ impl Last {
     /// The address kept, or none where none was or it can't be read.
     /// No more is read than an address could fill, so a file that
     /// holds something else, however long, holds a bare portal up no
-    /// longer than one that holds a cell.
+    /// longer than one that holds a cell. A link at the file's name
+    /// is read as no file: nothing of the portal's is one.
     pub fn read(&self) -> Option<String> {
         let mut kept = String::new();
-        File::open(self.file.as_ref()?)
+        wrote::opened(self.file.as_ref()?)
             .ok()?
             .take(LONGEST)
             .read_to_string(&mut kept)
@@ -272,6 +274,12 @@ mod tests {
         let kept = fs::symlink_metadata(folder.join("home")).expect("the file");
         assert!(kept.is_file(), "the realm's file is a link");
         assert!(fs::symlink_metadata(&beside).is_err(), "the link was left");
+        // A link where the realm's file is isn't read through, so
+        // no file of his is taken for what a window kept.
+        fs::write(&his, "ROOMS1\n").expect("a file of his");
+        fs::remove_file(folder.join("home")).expect("the file");
+        std::os::unix::fs::symlink(&his, folder.join("home")).expect("a link");
+        assert_eq!(state.last("home").read(), None, "a link was read through");
         // One that names nothing is no file there either.
         std::os::unix::fs::symlink(state.0.join("nowhere"), &beside).expect("a link");
         last.keep("MIRROR");
