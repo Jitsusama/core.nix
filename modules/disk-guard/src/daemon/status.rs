@@ -647,6 +647,8 @@ impl Guard {
         status.notice = crate::notices::standing(&status);
         self.tell_holders(&mut status, home);
         mark(&mut status, self.state(), home);
+        // After the keeps and asks, which say each holder anew.
+        self.memory.holders_owed.marks(&mut status.holders, home);
         status
     }
 

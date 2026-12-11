@@ -53,6 +53,8 @@ mod git;
 mod holders;
 #[cfg(target_os = "linux")]
 mod holders_by_night;
+#[cfg(target_os = "linux")]
+mod holders_cleared;
 mod holders_clears;
 mod holders_folds;
 #[cfg(target_os = "linux")]
