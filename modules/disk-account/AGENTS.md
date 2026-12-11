@@ -84,9 +84,12 @@ It reads as much as it's asked ([`src/serve.rs`][serve]):
   the last whole read, which health's `read_at` dates: chunks cut or
   given back while under a tenth of a GiB moved show at the next one.
 - A look reads no quest's README, a file a quest, so whether an owner
-  of the store's roots has `ended` is as old as the last whole read,
-  both ways: a quest opened again, or a going quest that came to list
-  a tree, goes on reading `yes` in a watcher's record until then.
+  of the store's roots has `ended`, and `quests_unread` with it, is as
+  old as the last whole read, both ways: a quest opened again, or a
+  going quest that came to list a tree, goes on reading `yes` in a
+  watcher's record until then, and a README caught between its fences
+  by that read goes on as unread though it was whole a moment later.
+  A get or a list reads whole.
 - With nobody watching it sleeps and reads nothing.
 
 So what a guard keeps is seen within a minute while watched, not as it's

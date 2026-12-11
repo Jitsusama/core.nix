@@ -643,33 +643,44 @@ pub fn finished(quests: &Path) -> Vec<(String, String)> {
 pub type Standing = (bool, Vec<PathBuf>);
 
 /// Each quest, by its id, with whether it's over and the trees its
-/// README lists, or neither where its README won't read as one: what
-/// says whether the owner of a store's roots has ended
-/// (`crate::cli::store`). A folder of quests that isn't there holds
-/// none.
+/// README lists, or neither where its README won't read as one, whole
+/// between its two fences: what says whether the owner of a store's
+/// roots has ended (`crate::cli::store`). A folder of quests that
+/// isn't there holds none.
 ///
 /// # Errors
 ///
-/// Why the folder couldn't be listed, where it is there and couldn't:
-/// the quests in it may be going and may list any tree.
+/// Why the folder, or an entry of it, couldn't be listed, where it is
+/// there and couldn't: the quests in it may be going and may list any
+/// tree.
 pub fn standing(quests: &Path) -> std::io::Result<Vec<(String, Option<Standing>)>> {
-    let said = |frontmatter: String| (ended(&frontmatter), listed(&frontmatter));
-    let quests = quest_readmes(quests)?.into_iter();
+    let folder = quest_readmes(quests);
+    if let Some(error) = folder.unlisted {
+        return Err(error);
+    }
+    // One cut short as it was written says nothing yet: read as far
+    // as it goes, a going quest would list fewer trees than it has.
+    let said = |(frontmatter, whole): (String, bool)| {
+        whole.then(|| (ended(&frontmatter), listed(&frontmatter)))
+    };
+    let quests = folder.quests.into_iter();
     Ok(quests
-        .map(|(id, frontmatter)| (id, frontmatter.map(said)))
+        .map(|(id, readme)| (id, readme.and_then(said)))
         .collect())
 }
 
 /// Each quest, by its id, with its README's frontmatter and whether it's
 /// over: concluded or retired. One whose README won't read as one is
-/// left out, as each is where their folder won't list, so nothing of
-/// it is taken and no tree waits on it.
+/// left out, so nothing of it is taken and no tree waits on it. What
+/// the guard clears by takes a frontmatter with no closing fence as
+/// far as it goes, and a folder by what of it listed: held to the
+/// whole, a going quest caught mid-write would keep none of its trees.
 fn quest_frontmatters(quests: &Path) -> Vec<(String, String, bool)> {
     quest_readmes(quests)
-        .unwrap_or_default()
+        .quests
         .into_iter()
-        .filter_map(|(id, frontmatter)| {
-            let frontmatter = frontmatter?;
+        .filter_map(|(id, readme)| {
+            let (frontmatter, _) = readme?;
             let over = ended(&frontmatter);
             Some((id, frontmatter, over))
         })
@@ -684,40 +695,60 @@ fn ended(frontmatter: &str) -> bool {
         .any(|field| &field[1] == "status" && matches!(&field[2], "concluded" | "retired"))
 }
 
-/// Each quest, by its id, with its README's frontmatter, or none where
-/// the README can't be read or holds none whole, between its two
-/// fences: one cut short as it was written says nothing yet. Only a
-/// folder is a quest, and a folder of quests that isn't there holds
-/// none; one that is there and won't list, or an entry of it that
-/// won't say what it is, is why none is given.
-fn quest_readmes(quests: &Path) -> std::io::Result<Vec<(String, Option<String>)>> {
+/// A folder of quests as it listed.
+#[derive(Default)]
+struct Folder {
+    /// Each quest, by its id, with its README's frontmatter and whether
+    /// that is whole, between its two fences, or neither where the
+    /// README can't be read or opens with none.
+    quests: Vec<(String, Option<(String, bool)>)>,
+    /// Why the folder, or the first entry of it that wouldn't,
+    /// couldn't be listed, where it is there and couldn't.
+    unlisted: Option<std::io::Error>,
+}
+
+/// The quests in a folder of them. Only a folder, or a link to one, is
+/// a quest, and a folder of quests that isn't there holds none.
+fn quest_readmes(quests: &Path) -> Folder {
+    let mut found = Folder::default();
     let entries = match fs::read_dir(quests) {
         Ok(entries) => entries,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(error),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return found,
+        Err(error) => {
+            found.unlisted = Some(error);
+            return found;
+        }
     };
-    let mut found = Vec::new();
     for entry in entries {
-        let entry = entry?;
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(error) => {
+                found.unlisted.get_or_insert(error);
+                continue;
+            }
+        };
         let name = entry.file_name();
         let Some(id) = name.to_str().filter(|name| QUEST_ID.is_match(name)) else {
             continue;
         };
-        if !entry.file_type()?.is_dir() {
-            continue;
-        }
         // A README that can't be read says nothing of its quest, which
         // is kept by its id with no frontmatter: whoever asks decides
-        // what a quest that said nothing means.
-        let text = fs::read_to_string(entry.path().join("README.md")).ok();
-        let frontmatter = text
-            .as_deref()
-            .and_then(|text| text.strip_prefix("---\n"))
-            .and_then(|rest| rest.split_once("\n---"))
-            .map(|(frontmatter, _)| frontmatter);
-        found.push((id.to_owned(), frontmatter.map(str::to_owned)));
+        // what a quest that said nothing means. A file named as a
+        // quest is none, and read through the entry a quest's folder
+        // may be a link to one.
+        let text = match fs::read_to_string(entry.path().join("README.md")) {
+            Ok(text) => Some(text),
+            Err(error) if error.kind() == std::io::ErrorKind::NotADirectory => continue,
+            Err(_) => None,
+        };
+        let opened = text.as_deref().and_then(|text| text.strip_prefix("---\n"));
+        let readme = opened.map(|rest| match rest.split_once("\n---") {
+            Some((frontmatter, _)) => (frontmatter.to_owned(), true),
+            None => (rest.to_owned(), false),
+        });
+        found.quests.push((id.to_owned(), readme));
     }
-    Ok(found)
+    found
 }
 
 /// Whether the workspace's quest is over, which a workspace has to be for

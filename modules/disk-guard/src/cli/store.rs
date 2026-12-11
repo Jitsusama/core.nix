@@ -9,6 +9,7 @@ use crate::store_kept::{Kept, Owned, Said};
 use crate::units::shown as size;
 use crate::workspaces::Standing;
 use serde_json::Value;
+use std::collections::BTreeSet;
 use terminal_kit::Context;
 use terminal_kit::layout::{self, Align};
 
@@ -62,7 +63,7 @@ pub(super) struct Quests {
     read: Vec<(String, Option<Standing>)>,
     /// Why the account's config, which names the quests' folders, says
     /// none: it is there and isn't one the guard reads.
-    unread: Option<String>,
+    config_unread: Option<String>,
     /// Each folder of quests that is there and couldn't be listed,
     /// with why: the quests in it may be going, and may name any owner.
     unlisted: Vec<String>,
@@ -78,7 +79,7 @@ impl Quests {
             return Quests::default();
         }
         let unread = |why: &dyn std::fmt::Display| Quests {
-            unread: Some(format!("{}: {why}", env.config.display())),
+            config_unread: Some(format!("{}: {why}", env.config.display())),
             ..Quests::default()
         };
         let text = match std::fs::read_to_string(&env.config) {
@@ -91,13 +92,13 @@ impl Quests {
             Err(error) => return unread(&error),
         };
         match Config::parse(&text) {
-            Ok(config) => Quests::read(&config),
+            Ok(config) => Quests::named_by(&config),
             Err(why) => unread(&why),
         }
     }
 
     /// The quests the guard's `config` names the folders of.
-    fn read(config: &Config) -> Quests {
+    fn named_by(config: &Config) -> Quests {
         let mut quests = Quests::default();
         let folders = config.sources.values().filter_map(|source| match source {
             Source::Workspaces { quests, .. } => Some(quests),
@@ -120,23 +121,28 @@ impl Quests {
     /// of owners not said would read as an account that has no quests.
     fn unread(&self) -> Vec<String> {
         let mut said = Vec::new();
-        if let Some(why) = &self.unread {
+        if let Some(why) = &self.config_unread {
             said.push(format!(
                 "This account's quests couldn't be read, so no owner is said to have ended \
-                 or not: {why}"
+                 or not: {why}."
             ));
         }
         for why in &self.unlisted {
             said.push(format!(
                 "A folder of this account's quests couldn't be listed, so no owner is said \
-                 to have ended: {why}"
+                 to have ended: {why}."
             ));
         }
         let unread = self.read.iter().filter(|(_, said)| said.is_none());
         let unread: Vec<&str> = unread.map(|(id, _)| id.as_str()).collect();
-        // By the least of their ids, so the one named never turns on
-        // how their folder lists them.
-        match (unread.len(), unread.iter().min()) {
+        // A quest there under both spellings of its folder is one
+        // quest, and the one named is the least of their ids, so it
+        // never turns on how their folder lists them.
+        let ends: BTreeSet<&str> = unread
+            .iter()
+            .filter_map(|id| id.rsplit('-').next())
+            .collect();
+        match (ends.len(), unread.iter().min()) {
             (_, None) => {}
             (1, Some(id)) => said.push(format!(
                 "One of this account's quests couldn't be read, {id}, so it isn't said to \
@@ -224,14 +230,15 @@ fn owners(kept: &Kept, quests: &Quests, context: &Context) -> Vec<Vec<String>> {
 
 /// Says in `store`, the account's answer of what keeps the store,
 /// whether each owner of `kept` has ended, and as `quests_unread`
-/// what of the quests went unread, or null: the kept file carries
-/// none of it, since only an account knows its quests.
+/// what of the quests went unread, a sentence each, or null where
+/// nothing did: the kept file carries none of it, since only an
+/// account knows its quests.
 pub(super) fn say_ended(store: &mut Value, kept: &Kept, quests: &Quests) {
     let unread = quests.unread();
     store["quests_unread"] = if unread.is_empty() {
         Value::Null
     } else {
-        unread.join(" ").into()
+        unread.into()
     };
     let Some(said) = store.get_mut("owners").and_then(Value::as_array_mut) else {
         return;

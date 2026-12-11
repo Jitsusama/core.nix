@@ -247,7 +247,7 @@ mod said {
     use crate::written::said::account;
     use disk_guard::store_holders::Shape;
     use disk_guard::store_kept::{FILE, Kept, Owned};
-    use serde_json::Value;
+    use serde_json::{Value, json};
     use std::fmt::Write as _;
     use terminal_kit::layout::Room;
 
@@ -330,6 +330,13 @@ mod said {
         let (_, out, _) = machine.run(&format!("account --json {}", machine.root.display()));
         let answer: Value = serde_json::from_str(&out).unwrap();
         answer["store"]["quests_unread"].clone()
+    }
+
+    /// Whether `sentence` opens with `why` and closes, after a reason,
+    /// with a full stop.
+    fn gives_a_reason(sentence: &Value, why: &str) -> bool {
+        let reason = sentence.as_str().and_then(|said| said.strip_prefix(why));
+        reason.is_some_and(|reason| reason.len() > 1 && reason.ends_with('.'))
     }
 
     /// `OWNERS` with whether each has ended where one quest more may
@@ -463,12 +470,19 @@ mod said {
                        so it isn't said to have ended, nor is any tree.";
             let said = account(&machine);
             assert!(said.contains(one), "{one:?} isn't in: {said}");
-            assert_eq!(unread(&machine), one, "with {readme:?}");
+            assert_eq!(unread(&machine), json!([one]), "with {readme:?}");
             // More than one are counted, and the first by its id named.
             write_file(&machine.root.join("quests/CCCCCB/README.md"), unfenced);
             let two = "2 of this account's quests couldn't be read, the first CCCCCB, so \
                        none of them is said to have ended, nor is any tree.";
-            assert_eq!(unread(&machine), two, "with {readme:?}");
+            assert_eq!(unread(&machine), json!([two]), "with {readme:?}");
+            // The first is neither the first made nor the last, and a
+            // quest unread under both spellings is one.
+            write_file(&machine.root.join("quests/CCCCCD/README.md"), unfenced);
+            let both = machine.root.join("quests/QEST-20261122-CCCCCB/README.md");
+            write_file(&both, unfenced);
+            let three = two.replacen('2', "3", 1);
+            assert_eq!(unread(&machine), json!([three]), "with {readme:?}");
         }
     }
 
@@ -479,7 +493,8 @@ mod said {
         let machine = keeping(&kept(&[(Shape::Quest, "AAAAAA")]));
         let ended = |machine: &Machine| told(machine)[0].1.clone();
         assert_eq!(ended(&machine), "yes", "with the whole id alone");
-        write_file(&machine.root.join("quests/AAAAAA/README.md"), "torn\n");
+        let cut_short = "---\nstatus: concluded\n";
+        write_file(&machine.root.join("quests/AAAAAA/README.md"), cut_short);
         assert_eq!(ended(&machine), "not said", "with the short one unread");
         quest(&machine, "AAAAAA", "active", &[]);
         assert_eq!(ended(&machine), "no", "with the short one going");
@@ -526,12 +541,42 @@ mod said {
         );
         let said = account(&machine);
         assert!(said.contains(&why), "{why:?} isn't in: {said}");
-        let unread = unread(&machine);
-        let reason = unread.as_str().and_then(|said| said.strip_prefix(&why));
+        let unlisted = unread(&machine);
         assert!(
-            reason.is_some_and(|reason| !reason.is_empty()),
-            "no reason follows: {unread}"
+            gives_a_reason(&unlisted[0], &why) && unlisted[1].is_null(),
+            "{unlisted}"
         );
+        // A quest unread in the folder that did list is said after it,
+        // each a sentence of its own.
+        let torn = machine.root.join("quests/QEST-20261122-CCCCCC/README.md");
+        write_file(&torn, "torn\n");
+        let one = "One of this account's quests couldn't be read, QEST-20261122-CCCCCC, \
+                   so it isn't said to have ended, nor is any tree.";
+        let both = unread(&machine);
+        assert!(
+            gives_a_reason(&both[0], &why) && both[1] == one && both[2].is_null(),
+            "{both}"
+        );
+        let said = account(&machine);
+        assert!(said.contains(&why) && said.contains(one), "{said}");
+    }
+
+    // A quest whose folder is a link was read through it, and one
+    // taken for no quest would leave its tree to the others.
+    #[test]
+    fn a_quest_whose_folder_is_a_link_is_read_through_it_and_one_to_nothing_is_unread() {
+        let machine = keeping(&kept(&[(Shape::Tree, "/home/u/trees/both-over")]));
+        assert_eq!(told(&machine)[0].1, "yes", "with every quest over");
+        let going = "---\nstatus: active\ntrees:\n  - path: /home/u/trees/both-over\n---\n";
+        write_file(&machine.root.join("linked/README.md"), going);
+        let quests = machine.root.join("quests");
+        std::os::unix::fs::symlink(machine.root.join("linked"), quests.join("EEEEEE")).unwrap();
+        assert_eq!(told(&machine)[0].1, "no", "with one going behind a link");
+        assert_eq!(unread(&machine), Value::Null, "the linked one was read");
+        std::os::unix::fs::symlink(machine.root.join("gone"), quests.join("FFFFFF")).unwrap();
+        let one = "One of this account's quests couldn't be read, FFFFFF, so it isn't said \
+                   to have ended, nor is any tree.";
+        assert_eq!(unread(&machine), json!([one]), "with a link to nothing");
     }
 
     #[test]
@@ -539,8 +584,8 @@ mod said {
         let machine = keeping(&kept(&owners()));
         // One that won't parse, and one that won't read: a folder
         // where the file should be, for root as for anyone.
-        for parses in [false, true] {
-            if parses {
+        for a_folder in [false, true] {
+            if a_folder {
                 std::fs::remove_file(&machine.env.config).unwrap();
                 std::fs::create_dir(&machine.env.config).unwrap();
             } else {
@@ -554,10 +599,9 @@ mod said {
             );
             assert!(said.contains(&why), "{why:?} isn't in: {said}");
             let unread = unread(&machine);
-            let reason = unread.as_str().and_then(|said| said.strip_prefix(&why));
             assert!(
-                reason.is_some_and(|reason| !reason.is_empty()),
-                "no reason follows: {unread}"
+                gives_a_reason(&unread[0], &why) && unread[1].is_null(),
+                "{unread}"
             );
             assert!(
                 told(&machine).iter().all(|(_, ended)| ended == "not said"),
