@@ -16354,25 +16354,28 @@ though a node a link from before the ask reaches, or one the ask
 couldn't be put to, was handed nothing to answer. N counts the
 lanes the ask named that are lost lanes yet at that look, and S
 those of them that look finds told on `ended` alone (below), which
-are then told to nobody. Where S is fewer than N it says before
-the colon `, but the S of them a presence that names this machine
-shuts out, told to nobody`. Where all N are, it says in place of
-`so each is told as before it was asked, saying so` the words `and
-a presence that names this machine shuts each of them out, so none
-is told to anybody`, and nothing more before the colon. Where none
-of the lanes the ask named is a lost lane at that look (each came
-back, aged past telling or is known gone anew), N is how many the
-ask named and it says in place of those words `and at this look
-none of them is a lost lane to tell of`. Until 11 December 2026
-the line was said as the ask came back, counting S as the ask was
-put, so a presence come or gone while the ask was out made it say
-other than what the look then did. WHY is made one line. Of a
-refusal it is what the asked machine said, or what this machine's
-own end of the link said where it refused the ask itself and put
-nothing to that machine, and a refusal may say anything, this
-node's own reasons among them: the line doesn't tell whose word it
-is. Of every other way it is what this node, or its link, says
-came back.
+are then told to nobody. Where S is more than none and fewer than
+N it says before the colon `, but the S of them a presence that
+names this machine shuts out, told to nobody`. Where all N are, it
+says in place of `so each is told as before it was asked, saying
+so` the words `and a presence that names this machine shuts each
+of them out, so none is told to anybody`, and nothing more before
+the colon. Where none of the lanes the ask named is a lost lane at
+that look (each came back, aged past telling or is known gone
+anew), N is how many the ask named and it says in place of those
+words `and at this look none of them is a lost lane to tell of`.
+Until 11 December 2026 the line was said as the ask came back,
+counting S as the ask was put, so a presence come or gone while
+the ask was out made it say other than what the look then did. WHY
+is made one line. Of a refusal it is what the asked machine said,
+or what this machine's own end of the link said where it refused
+the ask itself and put nothing to that machine, and a refusal may
+say anything, this node's own reasons among them: the line doesn't
+tell whose word it is. Of every other way it is what this node, or
+its link, says came back. A lane asked once more (below) whose ask
+couldn't be put is not among the lanes the line is said of: it
+waits, which a line of its own says, and where every lane the ask
+named is such a lane this line is not said.
 
 One lane is told on `ended` alone: one whose session's id a
 presence under the node's own machine that names that machine
@@ -16391,23 +16394,38 @@ lane so answered, above. Of every other the log says once
 `MACHINE's node didn't say the session ID ended there, and a
 presence that names this machine keeps any other machine's word
 of it out, so its lane, held HELD, is told as ended to nobody`.
-Not so a lane the node told a cell of before that presence came
-to stand, on anything but `ended`: while the presence stands it
-is left out of each look and asked nothing more, and what was
+Not so a lane the node told a cell of before that presence came to
+stand, on anything but `ended`: while the presence stands it is
+left out of each look and asked nothing more, and what was
 answered of it before is let go with no line in the log. Once the
 presence goes it is asked of once more, with no settle first, at
 the first look at which a cell is yet to be told of it and a link
-reaches its machine or rests, and that cell is told on that
-answer as any lane is told; one whose session's name its machine
-would refuse the whole ask for is then told to no cell more. It
-is so asked once for each time such a presence comes and goes,
-and nothing but the presence paces that. Where one comes to
-stand while an ask of the lane is out, the first as one after,
-its answer is read under it: `ended` tells it, `runs`, `parked`
-or `carried` has the log say of it what it says of any lane so
-answered, and any other, or none, is let go as the one before
-was, the log's line of an ask that came back with a reason
-counting the lane among those shut out.
+reaches its machine or rests, and that cell is told on that answer
+as any lane is told. Until it is so asked it is told to no cell
+more, and the first look that finds it can't be asked says once in
+the log `MACHINE's node is yet to be asked once more how the
+session ID stands there, so its lane, held HELD, is told to nobody
+more until it is: WHY`. WHY is `no link reaches MACHINE`; or, of a
+session whose name its machine would refuse the whole ask for,
+which is asked of nobody for as long as it is due, `an ask names
+no id as long as its session's, so none is put`; or `this look
+runs where no ask can be made`. Where the ask is put and couldn't
+be, over a link from before the ask or one that went first, no
+cell is told on that either: the lane waits to be asked over
+another link to its machine, never over the same again and never
+by dialling a machine at rest, and the next look says the line
+once more, with `, over a link that comes after its ask couldn't
+be put` before the colon and what came back as WHY. It is so asked
+once for each time such a presence comes and goes where an ask was
+answered, and nothing but the presence paces that; one that waits
+keeps its wait through a presence that comes and goes again, and
+nothing but a link's coming paces its ask. Where one comes to
+stand while an ask of the lane is out, the first as one after, its
+answer is read under it: `ended` tells it, `runs`, `parked` or
+`carried` has the log say of it what it says of any lane so
+answered, and any other, or none, is let go as the one before was,
+the log's line of an ask that came back with a reason counting the
+lane among those shut out.
 The look that finds such a presence gone knows anew, from then,
 the going of a lane no cell was told of, where a look of this
 node since it started saw the presence stand: but for the word
