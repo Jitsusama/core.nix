@@ -2013,7 +2013,10 @@ ShellRoot {
         // waits to be told to carry on, and its window waits on its
         // record. Told again of a record that says the same, nothing
         // moves; once its record says the hold its node began it in, its
-        // window joins that, with no ask more of the node.
+        // walk long gone on, it is placed by a walk of its own and told
+        // nothing more, never joined by the place its first walk asked,
+        // which that walk found with nothing of its own open (the boot's
+        // machine test with the word off, 2026-12-11).
         asks() {
             root.entries = { "s-nodes": root.returns("s-nodes", { state: "waits", by: "node" }) };
             Sessions.reopenEntry = id => root.entries[id];
@@ -2033,30 +2036,55 @@ ShellRoot {
                     Sessions.nodeBegins.map(each => each.one.id)], [1, 0, ["s-nodes"]]);
             root.entries = { "s-nodes": root.returns("s-nodes",
                 { state: "asked", by: "node", hold: "h-node" }) };
-            Sessions.nodeBegan();
-            const joined = root.since();
-            Expect.expect("once its record says the hold its node began it in, its window "
-                + "joins that hold, and its node is asked nothing more",
-                joined.length === 1 && joined[0].endsWith(joins(root.classed, "h-node"))
-                && root.nodeAsks.length === 1 && Sessions.nodeBegins.length === 0,
-                `${root.nodeAsks.join("; ")}\n${joined.join("\n")}`);
+            const later = root.placedLaterBy(() => Sessions.nodeBegan());
+            Expect.same("once its record says the hold its node began it in, its walk gone "
+                + "on, it is placed by a walk of its own, joined by no place its first walk "
+                + "asked, and its node is asked nothing more",
+                [later.map(one => [one.id, one.returning?.hold]), root.since(),
+                    root.nodeAsks.length, Sessions.nodeBegins.length],
+                [[["s-nodes", "h-node"]], [], 1, 0]);
             return true;
         }
     }, {
         // One its node begins that comes to be listed by its hold alone,
         // as one running here in no window is once its presence stands:
-        // its window joins that hold.
+        // placed the same way, by the hold it is listed by.
         asks() {
             root.entries = { "s-stood": root.returns("s-stood", { state: "waits", by: "node" }) };
             root.classed = Sessions.reopened(root.entries["s-stood"], "/tmp", "", null);
         },
         holds() {
             root.entries = { "s-stood": { id: "s-stood", held: "h-stood" } };
-            Sessions.nodeBegan();
+            const later = root.placedLaterBy(() => Sessions.nodeBegan());
+            Expect.same("one listed by its hold alone once its node began it is placed by a "
+                + "walk of its own, by that hold",
+                [later.map(one => [one.id, one.held]), root.since(), root.nodeAsks.length],
+                [[["s-stood", "h-stood"]], [], 1]);
+            return true;
+        }
+    }, {
+        // One whose record names its hold as its walk reaches it, its
+        // node's list not yet saying that hold: its window joins it by
+        // the place that walk asks, and no walk of its own is begun.
+        asks() {
+            root.entries = { "s-named": root.returns("s-named",
+                { state: "asked", by: "node", hold: "h-named" }) };
+            // Stood in for until its holds, since its node answers after this step.
+            root.later = [];
+            root.placing = Sessions.placedLater;
+            Sessions.placedLater = one => {
+                root.later = root.later.concat([one]);
+            };
+            root.classed = Sessions.reopened(root.entries["s-named"], "/tmp", "", null);
+        },
+        holds() {
+            Sessions.placedLater = root.placing;
             const joined = root.since();
-            Expect.expect("one listed by its hold alone once its node began it is joined there",
-                joined.length === 1 && joined[0].endsWith(joins(root.classed, "h-stood"))
-                && root.nodeAsks.length === 1, `${root.nodeAsks.join("; ")}\n${joined.join("\n")}`);
+            Expect.expect("one named as its walk reaches it joins that hold by the place its "
+                + "walk asked, with no walk of its own",
+                joined.length === 1 && joined[0].endsWith(joins(root.classed, "h-named"))
+                && root.later.length === 0 && Sessions.nodeBegins.length === 0,
+                `${root.later.length}; ${root.nodeAsks.join("; ")}\n${joined.join("\n")}`);
             return true;
         }
     }, {
@@ -2138,6 +2166,22 @@ ShellRoot {
     // An entry to reopen that says its return, as the daemon lays it.
     function returns(id, returning) {
         return { id, way: "boot", returning };
+    }
+    // Those handed to a walk of their own while `run` runs, the walk
+    // itself stood in for (Sessions.qml's placedLater), and what a step
+    // keeps of them for its holds.
+    property var later: []
+    property var placing: null
+    function placedLaterBy(run) {
+        const placing = Sessions.placedLater;
+        const handed = [];
+        Sessions.placedLater = one => handed.push(one);
+        try {
+            run();
+        } finally {
+            Sessions.placedLater = placing;
+        }
+        return handed;
     }
     // What was spawned since the step began, as it stands now.
     function since() {

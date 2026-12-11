@@ -689,22 +689,33 @@ Singleton {
     // since its record is told as its node's row of it changes (the
     // agents daemon's returning.rs). One is joined once its record says
     // the hold its node began it in, or the hold it is offered by once
-    // its presence stands there; it is let go where it is listed no
+    // its presence stands there: named as its walk reached it, by the
+    // place that walk asked; named `later`, by a walk of its own, placed
+    // beside what is back by then, since the place its walk asked was
+    // found with nothing of that walk open, and two so joined opened in
+    // one place (the boot's machine test with the word off, 2026-12-11;
+    // KP0L6A the same day: one its node begins once its first look is
+    // over holds back nothing, and is placed when its hold is named). It
+    // is let go where it is listed no
     // more, since it is back or he forgot it; and where its node comes
     // to leave it to another, as a start refused for good does, it is
     // begun as that record says, if this walk may (SessionReturns.comes).
     // `reopenEntry` gives a session's entry as it is listed now; the
     // cases put their own in its place.
     property var reopenEntry: id => root.toReopen.find(each => each.id === id)
+    // The walk of its own one named later is placed by, the cases' too;
+    // it tells it nothing, its first walk having told it what his press
+    // meant it to hear (begunAgain's untold).
+    property var placedLater: one => root.reopenAll([one], undefined, undefined, "")
     property var nodeBegins: []
     onToReopenChanged: Qt.callLater(nodeBegan)
     function nodeBegan() {
         const waiting = root.nodeBegins;
         root.nodeBegins = [];
         for (const each of waiting)
-            root.nodeBegun(each.one, each.opens);
+            root.nodeBegun(each.one, each.opens, true);
     }
-    function nodeBegun(one, opens) {
+    function nodeBegun(one, opens, later) {
         const now = root.reopenEntry(one.id);
         if (now === undefined) {
             console.info(`sessions: ${one.id}, left to its node, is listed to reopen no more, `
@@ -712,6 +723,13 @@ Singleton {
             return;
         }
         const hold = now.returning?.hold ?? now.held;
+        if (SessionStarts.holdNamed(hold) && later === true) {
+            console.info(`sessions: ${one.id}'s node names its hold ${hold} after its walk `
+                + "went on, so its window is placed by a walk of its own");
+            root.placedLater(Object.assign({}, one,
+                { returning: now.returning, held: now.held }));
+            return;
+        }
         if (SessionStarts.holdNamed(hold)) {
             root.joinsHeld(one.id, { id: hold, windowed: false }, opens);
             return;
@@ -1380,8 +1398,19 @@ Singleton {
         }
         console.info(`sessions: the shell's first start this boot reopens ${go.length} of `
             + `the ${lastBoot.length} sessions the boot before ended, as Reopen Them All does, `
-            + "each window unfocused and none told to carry on");
+            + "each window unfocused and none told to carry on" + root.lookSaid(go));
         reopenThemAll(go, undefined, undefined, true);
+    }
+    // What the boot's walk goes by, said with it, so a window that came
+    // late says whether its node's look was over as the walk began and
+    // how many its node begins named no hold then.
+    function lookSaid(go) {
+        const over = firstLookOver;
+        const unheld = go.filter(one => SessionReturns.nodes(one)
+            && typeof one.returning.hold !== "string").length;
+        return `; its node's first look of the boot is ${over === true ? "over"
+            : over === false ? "not over" : "unsaid"}, ${unheld} its node begins naming `
+            + "no hold yet";
     }
     // Says each of `lost` a walk leaves where it is, and why, since
     // nothing fails silently: `pressed` where his press began the walk.
