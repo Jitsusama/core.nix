@@ -324,6 +324,13 @@ fn the_most_one_copy_held_is_kept_apart_from_the_sum() {
         (41, 1),
         "one copy's most is its own, kept as first where a later one held as much"
     );
+    memory.saw(4, &[copy(50)]);
+    assert_eq!(
+        (memory.most_one_kib, memory.most_one_at),
+        (51, 4),
+        "a later copy that held more is the day's most one held"
+    );
+    assert_eq!(memory.most_kib, 72, "and the sum's most stands");
 }
 
 #[test]
