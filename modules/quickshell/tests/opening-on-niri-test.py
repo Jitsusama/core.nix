@@ -749,6 +749,48 @@ def viewers_line_opened(shell: Shell, timed: int) -> Json:
     return seen[-1]
 
 
+def made_past(shell: Shell, before: dict[str, int]) -> dict[str, int]:
+    """Give the rows each source has made past `before`, the count each stood at."""
+    after = json.loads(shell.as_account(shell.ipc("made")))["rows"]
+    return {
+        name: rows - before.get(name, 0)
+        for name, rows in after.items()
+        if rows > before.get(name, 0)
+    }
+
+
+def viewers_line_made(
+    shell: Shell, stood: Callable[[], None]
+) -> tuple[dict[str, int], int, Json, int]:
+    """Say a viewer's line over the shut card, and give what its opening made and searched.
+
+    The closed card holds home first, then `stood` sets what stands before the line is said, as
+    a window opened meanwhile. A try a closing's spots landed in counts nothing of the
+    opening's, so it's closed, its own spots waited for, and made again. It gives the rows each
+    source made, how many searches ran, the opening as it was timed, and the log's mark from
+    before the line was said.
+    """
+    for _ in range(REOPENINGS_TRIED):
+        shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+        stood()
+        began = shell.mark()
+        timed = latest(openings(shell))
+        before = json.loads(shell.as_account(shell.ipc("made")))["rows"]
+        searched = launcher_on_niri.searched(shell)
+        opening = viewers_line_opened(shell, timed)
+        searches = launcher_on_niri.searched(shell) - searched
+        made = made_past(shell, before)
+        said, _ = shell.said_since(began)
+        if not any(line.startswith(SPOTS_MADE) for line in said):
+            break
+        closing = shell.mark()
+        shell.close_launcher()
+        shell.reported(SPOTS_MADE_SHUT[0], lambda _: True, closing)
+    else:
+        pytest.fail(f"a closing's spots were made as each of {REOPENINGS_TRIED} tries opened")
+    return made, searches, opening, began
+
+
 def test_a_viewers_command_line_makes_no_rows(shell: Shell) -> None:
     """A viewer's command line, as : in swayimg opens it, makes no source's rows as it opens.
 
@@ -764,28 +806,7 @@ def test_a_viewers_command_line_makes_no_rows(shell: Shell) -> None:
     settled 50 ms with no work named (2026-12-03, 18:32:49). Here nothing changes while it's
     shut, so only the search shows it, said once the closed card holds home, as Joel's was.
     """
-    for _ in range(REOPENINGS_TRIED):
-        shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
-        began = shell.mark()
-        timed = latest(openings(shell))
-        before = json.loads(shell.as_account(shell.ipc("made")))["rows"]
-        searched = launcher_on_niri.searched(shell)
-        opening = viewers_line_opened(shell, timed)
-        searches = launcher_on_niri.searched(shell) - searched
-        after = json.loads(shell.as_account(shell.ipc("made")))["rows"]
-        said, _ = shell.said_since(began)
-        if not any(line.startswith(SPOTS_MADE) for line in said):
-            break
-        closing = shell.mark()
-        shell.close_launcher()
-        shell.reported(SPOTS_MADE_SHUT[0], lambda _: True, closing)
-    else:
-        pytest.fail(f"a closing's spots were made as each of {REOPENINGS_TRIED} tries opened")
-    made = {
-        name: rows - before.get(name, 0)
-        for name, rows in after.items()
-        if rows > before.get(name, 0)
-    }
+    made, searches, opening, began = viewers_line_made(shell, lambda: None)
     assert not made, f"opening a viewer's command line, sources made rows: {made}: {opening}"
     assert opening["rows"] == 0, f"a viewer's command line made rows before its frame: {opening}"
     assert searches == 0, f"a viewer's command line searched {searches} times: {opening}"
@@ -795,6 +816,91 @@ def test_a_viewers_command_line_makes_no_rows(shell: Shell) -> None:
         if "launcher: home opened whole" in line
     ]
     assert not whole, f"a viewer's command line was said as home opened whole: {whole}"
+
+
+def test_no_source_follows_a_viewers_command_line(shell: Shell) -> None:
+    """No source follows the opening of a viewer's line, said after a window opened while shut.
+
+    The line is said over a viewer just opened, so something has always changed since the card
+    shut: the viewer's own window at the least. A source that follows the launcher's open asks
+    again for what it reads while the card is up, as Windows asks its daemon, which a closed
+    launcher never hears, and makes its rows as the answer comes, in the opening's turn or a
+    frame after it. Joel's two over swayimg on 11 December, each seconds after a pick opened a
+    picture in it, made 32 and 34 rows, Applications' 12 and 11 the most, and took 52 and 60 ms
+    to their frames, for a card that draws none of them. The rows come whenever the answers do,
+    so it's who follows that is asked, which is so from the opening's first moment.
+    """
+    opened: list[Json] = []
+    try:
+        made, _, opening, began = viewers_line_made(
+            shell, lambda: opened.append(shell.opened(f"Petrel {len(opened)}"))
+        )
+        following = json.loads(shell.as_account(shell.ipc("following")))
+    finally:
+        for window in opened:
+            shell.close(window)
+    assert not following, f"sources followed a viewer's line as it opened: {following}"
+    assert not made, f"a viewer's line after a window opened, sources made rows: {made}: {opening}"
+    assert opening.get("over") == "swayimg", f"the opening didn't say its viewer: {opening}"
+    took: list[str] = []
+
+    def its_line_said(_: Json) -> bool:
+        said = shell.log.read_bytes()[began:].decode(errors="replace").splitlines()
+        took[:] = [line for line in said if "launcher: opening took" in line]
+        return bool(took)
+
+    shell.launcher_until(its_line_said)
+    assert ", over swayimg" in took[-1], f"the opening's line didn't name its viewer: {took[-1]}"
+
+
+def test_a_viewers_command_line_over_an_open_launcher_searches_nothing(shell: Shell) -> None:
+    """A viewer's line said while home isn't held puts home back as kept, searching nothing.
+
+    Home is held only by a closed card that has kept it, a turn after it fades. Said before
+    then the line emptied the steps and searched home, every source home names making its rows
+    for a list the line hides. An open launcher is one that doesn't hold home, whatever let
+    it go, so the line is said over one here, where nothing races the closed card's keeping.
+
+    Its sources follow the open already and go on following: stopped under the line, each
+    would take the launcher as shut while its rows still stand behind the line.
+    """
+    opened_from_kept(shell)
+    searched = launcher_on_niri.searched(shell)
+    before = json.loads(shell.as_account(shell.ipc("made")))["rows"]
+    told("command-line swayimg 1 picture.png")
+    shell.launcher_until(lambda shown: (shown.get("command") or {}).get("over") == ["picture.png"])
+    searches = launcher_on_niri.searched(shell) - searched
+    made = made_past(shell, before)
+    following = json.loads(shell.as_account(shell.ipc("following")))
+    assert following, "a viewer's line over an open launcher stopped its sources following"
+    assert searches == 0, f"a viewer's line over an open launcher searched {searches} times"
+    assert not made, f"a viewer's line over an open launcher, sources made rows: {made}"
+
+
+def test_help_on_a_viewers_line_opens_shortcuts_with_its_sources_following(shell: Shell) -> None:
+    """`:help` on a viewer's line opens Shortcuts, and the sources follow that opening.
+
+    No source follows the line's own opening, and each is let follow again only as the launcher
+    closes. The line closes it before a command of its runs, so Shortcuts opens afresh; were
+    it stepped into under the line instead, it would stand with nothing following, its rows
+    as old as the last time the card was up.
+
+    Every source follows it, not Shortcuts' alone: a place opened whole has its own source
+    follow as it's entered, whatever the closing did, while the rest follow only if the
+    closing let them. Windows and Applications stand for the rest, as the two that made the
+    most rows under his lines.
+    """
+    viewers_line_made(shell, lambda: None)
+    shell.send_chars("help")
+    shell.send_key("ret")
+    shell.launcher_until(lambda shown: shown["open"] and shown["held"] and not shown.get("command"))
+    held = shell.showing()["held"]
+    assert str(held[:1]).lower() == "['shortcuts']", f":help on a viewer's line opened in {held}"
+    following = json.loads(shell.as_account(shell.ipc("following")))
+    assert following, "Shortcuts opened from a viewer's line with no source following it"
+    assert "shortcuts" in following, f"Shortcuts' own source doesn't follow it: {following}"
+    rest = {"windows", "applications"} - set(following)
+    assert not rest, f"the line's closing left sources following no later opening: {sorted(rest)}"
 
 
 # What a Go To to a session not held says here: this check runs no node, so no session is
