@@ -646,6 +646,22 @@ alone, so a package's sources, which a gate with a Mac counts too, aren't said. 
 the file: remove it once a Mac has built its checks at a head, and the next such round starts it
 again.
 
+## A Folder With a Gate of Its Own
+
+Mycelium's crate lands by its own gate once it is brought in under
+`mycelium/`, and that gate's pass is kept on the room that ran it, said by
+no commit. So where a merge since the last main the net called good moved
+a path under `mycelium/`, the net calls the new main good only once it
+holds, at that main, a pass of each check
+`tools/merge-net/mycelium-gate.txt` names, moved or not. It reads the list
+from the base the folder first moved from, so a change can't thin the list
+that judges it. A listed check the main doesn't have, or can't evaluate,
+is a refusal said with its name, as a `gate-unpassed` finding; none goes
+on behind the round, and no quarantine entry excuses one. What is owed is
+kept in `gate-owed.json` until a main passes it all. A base that holds no
+list owes nothing, which the net says. It reads nothing of what else that
+gate asks, its red-first cases and its keepers' yeses.
+
 ## What Holds Nothing
 
 A test that failed before that merge too, or

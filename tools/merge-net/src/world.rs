@@ -1440,6 +1440,30 @@ impl World for Real {
         Ok(changed)
     }
 
+    fn moved_under(&self, base: &str, head: &str, folder: &str) -> Result<bool, String> {
+        let moved = self.git(&[
+            "diff",
+            "--name-only",
+            "--no-renames",
+            "-z",
+            base,
+            head,
+            "--",
+            folder,
+        ])?;
+        Ok(!moved.is_empty())
+    }
+
+    fn text_at(&self, commit: &str, path: &str) -> Result<Option<String>, String> {
+        // Asked of the tree first, so a commit that holds no such file
+        // is told from a git that failed.
+        let held = self.git(&["ls-tree", "--name-only", commit, "--", path])?;
+        if held.trim().is_empty() {
+            return Ok(None);
+        }
+        self.git(&["show", &format!("{commit}:{path}")]).map(Some)
+    }
+
     fn has_check(&self, commit: &str, check: &str) -> Result<bool, String> {
         if crate::macs::base_of(check).is_some() {
             return Ok(true);
