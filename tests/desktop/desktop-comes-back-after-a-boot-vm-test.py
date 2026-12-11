@@ -69,7 +69,10 @@ def laid_down(
     all for this boot. Gives where each window sat.
     """
     boot = desktop.as_account("cat /proc/sys/kernel/random/boot_id").strip()
-    desktop.as_account(f"touch ~/pi-stays && mkdir -p {REEF} ~/pi-begun && rm -f ~/pi-begun/*")
+    # Found, not globbed: the account's shell fails a pattern that matches nothing.
+    desktop.as_account(
+        f"touch ~/pi-stays && mkdir -p {REEF} ~/pi-begun && find ~/pi-begun -type f -delete"
+    )
     every = windowed + quiet
     handing(
         desktop,
@@ -103,7 +106,7 @@ def laid_down(
         read = json.loads(desktop.as_account(f"cat {ARRANGED} 2>/dev/null || echo '{{}}'"))
         here = read.get("boots", {}).get(boot, {})
         whole = set(windowed) <= set(here) and not set(quiet) & set(here)
-        whole = whole and here[aside]["workspace"] != here[windowed[0]]["workspace"]
+        whole = whole and here[aside].get("workspace") != here[windowed[0]].get("workspace")
         assert whole or not last, f"the agents daemon kept other places than these: {read}"
         return whole
 
@@ -125,7 +128,7 @@ def booted_again(desktop: Desktop) -> None:
 
     Nothing a boot's end takes is written by hand: each pi's start is counted afresh from here.
     """
-    desktop.as_account("rm -f ~/pi-begun/*")
+    desktop.as_account("find ~/pi-begun -type f -delete")
     desktop.machine.shutdown()
     desktop.machine.start()
     desktop.start()
@@ -179,7 +182,10 @@ def test_a_boot_brings_each_session_back_once_as_it_was_and_tells_none(desktop: 
         f"the node is {'told to begin none' if word else 'left to begin each'} after a boot;"
         f" begun by the shell's ask: {by_the_shell}; the shell said:\n{read}"
     )
-    assert f"{BRINGS} {len(every)} of the {len(every)} sessions" in read, (
+    # With the word off the node may have begun each before the shell first looked, and one
+    # that runs here is the shell's to join only where a place was kept, so how many its walk
+    # counted is read only where the shell alone brings them.
+    assert not word or f"{BRINGS} {len(every)} of the {len(every)} sessions" in read, (
         f"the shell's first start this boot didn't bring back all {len(every)}: {read}"
     )
     holds = desktop.as_account("mycelium --realm harbour holds").splitlines()
