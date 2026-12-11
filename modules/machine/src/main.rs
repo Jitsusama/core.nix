@@ -1925,7 +1925,7 @@ fn offered_by(
         for bit in firmware::unknown_first(device["Problems"].as_u64(), &UNKNOWN_SAID) {
             eprintln!(
                 "<4>fwupd names a problem this daemon's table doesn't know, bit {bit}, of \
-                 device {id}: its rows say it as problem-{bit}"
+                 device {id}: said as problem-{bit} where its device is listed"
             );
         }
         let flags = device["Flags"].as_u64();
@@ -1933,7 +1933,7 @@ fn offered_by(
         if !firmware::takes_updates(flags) {
             continue;
         }
-        let shown = told || !firmware::is_hidden(flags);
+        let shown = firmware::shown_to_its_asker(told, flags);
         let said = match proxy.call::<_, _, Vec<Dict>>("GetUpgrades", &(id,)) {
             Ok(releases) => Ok(releases.first().map(as_json)),
             Err(zbus::Error::MethodError(name, why, _)) => {
