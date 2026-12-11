@@ -50,7 +50,6 @@ use crate::cell::{Joined, Size};
 use crate::cells::{self, Cell, Order, Standing, Waits};
 use crate::chords;
 use crate::far::{self, Far};
-use crate::finder;
 use crate::frame::{Caret, Frame, Shape};
 use crate::handed::Handed;
 use crate::journal::{self, Journal, Weight};
@@ -859,18 +858,6 @@ impl<Out: Write> Window<Out> {
         self.answering.then(|| cells::wanting(&self.held))
     }
 
-    /// Whether another cell that needs Joel is left that next could
-    /// show, which a cell that couldn't be opened when last asked for
-    /// isn't until it opens. It isn't known while the node isn't
-    /// answering.
-    fn another(&self) -> bool {
-        self.answering
-            && finder::needing(&self.held, &self.order.waits)
-                .iter()
-                .filter(|cell| cell.address != self.cell.address)
-                .any(|cell| !self.shut.contains(&cell.address))
-    }
-
     /// Titles the window's terminal: the portal's mark, a space and the
     /// words, a cell's name or the title its own program set, so
     /// whatever reads the title knows the portal runs here and which
@@ -956,7 +943,6 @@ impl<Out: Write> Window<Out> {
         // and that nothing typed does anything, which nothing else
         // would.
         let waits = self.unread.then(|| self.joining());
-        let another = self.another();
         // What could finish a command is listed over the line it's
         // typed on, so the line's right says it no more; a place's
         // note says what work the place is for, which no list does.
@@ -969,7 +955,6 @@ impl<Out: Write> Window<Out> {
             found: self.joined.found(),
             picked: self.rows_picked().or_else(|| self.joined.picked()),
             wanting: self.counts(),
-            onward: chords::onward().filter(|_| another),
             note: verbs
                 .as_ref()
                 .map(<[String; 1]>::as_slice)
@@ -1502,6 +1487,7 @@ mod tests {
 
     use super::*;
     use crate::cells::Standing;
+    use crate::finder;
     use crate::frame::Looks;
     use crate::handed::{self, Closes, PART};
     use crate::language;
@@ -4236,15 +4222,18 @@ mod tests {
         // It answers, and one has come to need him: that's the news.
         hears(&mut opened, "NEARBY", "needs-you");
         said_in_normal(&opened, "1 needs you");
-        // A note that says nothing of the counts stays whatever they
-        // do: the command line's menu, and no cell to go back to.
+        // While a command is typed the line says who needs him as
+        // it does in Normal, and no command (Joel, 2026-12-11: "i
+        // don't like how the needs you part of the bar changes
+        // wheter i am in insert, normal or ex mode").
         opened.type_in(":");
+        let line = &opened.rows()[13];
+        assert!(line.ends_with("1 needs you"), "{line:?}");
         hears(&mut opened, "LISTS1", "needs-you");
         let line = &opened.rows()[13];
-        assert!(
-            line.contains("  q closes \u{b7} noh unlights \u{b7} "),
-            "{line:?}"
-        );
+        assert!(line.ends_with("2 need you"), "{line:?}");
+        // A note that says nothing of the counts stays whatever they
+        // do: no cell to go back to.
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.type_in(" b");
         hears(&mut opened, "LISTS1", "quiet");
@@ -5129,6 +5118,107 @@ mod tests {
         node_says(&mut opened, &[lanes]);
         let row = row_of(&opened, "NEARBY");
         assert!(!row.contains("ended"), "{row:?} is said ended still");
+    }
+
+    #[test]
+    fn a_buffer_whose_session_a_boot_ended_says_whether_the_node_brings_it_back() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 15));
+        opened.until("ready");
+        let lanes = says("NEARBY", "lanes Are Woven", "quiet");
+        let rooms = says("ROOMS1", "Rooms Link", "quiet");
+        let mirror = says("MIRROR", "The Mirror Builds", "quiet");
+        node_says(&mut opened, &[lanes.clone(), rooms, mirror]);
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        buffered(&mut opened, &["NEARBY", "ROOMS1", "MIRROR"]);
+        // The node holds none of the three, and was never silent
+        // under this window: no five minutes are given them.
+        let gone = json!({"gone": ["cell:NEARBY", "cell:ROOMS1", "cell:MIRROR"]});
+        let heard = Told::Node(Heard::Answer(gone));
+        opened.window.hear(heard).expect("it hears");
+        node_says(&mut opened, &[]);
+        assert_eq!(opened.states(), 1, "asked once as their cells went");
+        let says_states = |opened: &mut Opened, returning: [Value; 3]| {
+            let ended = |address: &str, returning: &Value| {
+                json!({"key": format!("session:{address}"), "kind": "session",
+                    "state": "ended", "machine": "kestrel",
+                    "at": "2026-12-08T11:48:00.000Z", "returning": returning})
+            };
+            let [lanes, rooms, mirror] = &returning;
+            let states = vec![
+                ended("NEARBY", lanes),
+                ended("ROOMS1", rooms),
+                ended("MIRROR", mirror),
+            ];
+            let heard = Told::Reach(Answered::States(Some(states)));
+            opened.window.hear(heard).expect("it hears");
+        };
+        // The node says which it brings back: one waits, one was
+        // refused until the machine next boots, one is let go.
+        let later = "its start was refused for now, and it is asked again";
+        let never = "its start was refused, and it isn't asked again until \
+                     this machine restarts";
+        let waits = json!({"state": "waits", "was": "h1", "why": later});
+        let failed = json!({"state": "failed", "was": "h2", "why": never});
+        let steers = "it runs\u{1b}[2J already";
+        let let_go = json!({"state": "let-go", "was": "h3", "why": steers});
+        says_states(&mut opened, [waits.clone(), failed.clone(), let_go]);
+        runs(&mut opened, "ls");
+        for row in [
+            "waits to start  NEARBY",
+            "not brought back  ROOMS1",
+            "let go  MIRROR",
+        ] {
+            assert!(opened.rows().iter().any(|is| is.contains(row)), "{row}");
+        }
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // One that's coming is waited for, with the node's why; one
+        // that isn't says so, and is no wait.
+        runs(&mut opened, "b 2");
+        let coming = ["lanes Are Woven isn't up yet", later];
+        notes(&opened, &coming);
+        let wanted = Some(("NEARBY", "GATE01"));
+        assert_eq!(opened.window.buffers.wanted(), wanted);
+        runs(&mut opened, "b 3");
+        let refused = format!("not brought back: {never}");
+        notes(&opened, &["no cell: Rooms Link", &refused]);
+        runs(&mut opened, "b 4");
+        let ran = "let go: it runs [2J already";
+        notes(&opened, &["no cell: The Mirror Builds", ran]);
+        assert_eq!(opened.window.buffers.wanted(), wanted, "another's refusal");
+        // It's waited for as long as the node says it's coming,
+        // past any five minutes, and the node is asked by the
+        // minute while it says so.
+        opened.states();
+        opened.window.clock = || NOW + 360;
+        node_says(&mut opened, &[]);
+        assert_eq!(opened.window.buffers.wanted(), wanted, "given up");
+        notes(&opened, &["no cell: The Mirror Builds", ran]);
+        assert_eq!(opened.states(), 1, "what it says of a return is old");
+        // The node gives it up: so does the window, and says why.
+        says_states(&mut opened, [failed.clone(), failed.clone(), Value::Null]);
+        notes(&opened, &["no cell: lanes Are Woven", &refused]);
+        assert_eq!(opened.window.buffers.wanted(), None, "waited for still");
+        // Asked of the machine and not here yet, it's coming still;
+        // once held it's said by its number, so nothing moves
+        // under his hands this long after he asked.
+        let asked = json!({"state": "asked", "was": "h1"});
+        says_states(&mut opened, [asked, failed, Value::Null]);
+        runs(&mut opened, "ls");
+        let row = "starting again  NEARBY";
+        assert!(opened.rows().iter().any(|is| is.contains(row)), "{row}");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        runs(&mut opened, "b 2");
+        let begun = ["lanes Are Woven isn't up yet", "it is being started again"];
+        notes(&opened, &begun);
+        opened.asked();
+        node_says(&mut opened, &[lanes]);
+        notes(&opened, &["lanes Are Woven is up", ":b 2 opens it"]);
+        assert_eq!(opened.asked(), [""; 0], "it was opened under him");
+        // A silent node's last word is no word on what it does now.
+        let silent = Told::Node(Heard::Silent);
+        opened.window.hear(silent).expect("it hears");
+        runs(&mut opened, "b 3");
+        notes(&opened, &["Rooms Link isn't up yet", "opens when it is"]);
     }
 
     #[test]
@@ -6040,13 +6130,13 @@ mod tests {
     fn what_could_finish_a_command_is_listed_over_the_line_which_says_what_normal_says() {
         let mut opened = among_lanes();
         let cell = opened.rows()[9..13].to_vec();
-        // Nothing typed lists nothing, as his editor's line doesn't:
-        // the line's right names the commands there, as it did.
+        // Nothing typed lists nothing, as his editor's line doesn't,
+        // and the line's right names no command: it says what it
+        // says in Normal.
         opened.type_in(":");
         let rows = opened.rows();
         assert_eq!(rows[9..13], cell[..], "an empty line listed something");
-        let said = at_right(&rows[13]);
-        assert!(said.starts_with("q closes \u{b7} "), "{said:?}");
+        assert_eq!(sides(&rows[13]), ("CMD", "W 1 needs you"));
         // A name being typed lists what it could be over the line,
         // a step of shade round the words, and the line under them
         // says what it says in Normal.
@@ -6145,8 +6235,10 @@ mod tests {
         opened.type_in(":e zebra");
         opened.press(KeyCode::Tab, KeyModifiers::NONE);
         written_and_said(&opened, "e zebra", "no cell matches zebra");
+        // A letter more and that's said no longer: the line's right
+        // is the counts' again, as in Normal.
         opened.type_in("s");
-        written_and_said(&opened, "e zebras", "e opens any");
+        written_and_said(&opened, "e zebras", "1 needs you");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         // An address is begun from its start: letters from inside one
         // are no part of a name.
@@ -7353,7 +7445,7 @@ mod tests {
         opened.gives();
         assert_eq!(
             opened.rows()[7],
-            format!("INS{}W 1 needs you \u{b7} Alt+n next", " ".repeat(31))
+            format!("INS{}W 1 needs you", " ".repeat(44))
         );
     }
 
@@ -7387,13 +7479,9 @@ mod tests {
             .expect("it hears");
         // Neither says since when, so by name the gate is first.
         opened.waits(&[]);
-        // The line says how many more need him whoever has the keys,
-        // and while they are the cell's, the chord to the next.
+        // The line says how many more need him whoever has the keys.
         let (rows, _) = opened.until("1 more needs you");
-        assert_eq!(
-            rows[7],
-            format!("INS{}W 1 more needs you \u{b7} Alt+n next", " ".repeat(26))
-        );
+        assert_eq!(rows[7], format!("INS{}W 1 more needs you", " ".repeat(39)));
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         assert_eq!(
             opened.rows()[7],
@@ -7434,7 +7522,7 @@ mod tests {
         assert_eq!(opened.window.cell.standing, Standing::Unsaid);
         assert_eq!(
             opened.window.frame().row_text(7),
-            format!("INS{}W 1 needs you \u{b7} Alt+n next", " ".repeat(31)),
+            format!("INS{}W 1 needs you", " ".repeat(44)),
             "the cell that went is still counted, or the one elsewhere isn't"
         );
     }
@@ -7983,7 +8071,7 @@ mod tests {
         opened.press(KeyCode::Char('i'), KeyModifiers::NONE);
         assert_eq!(
             at_right(&opened.rows()[7]),
-            "W 1 needs you \u{b7} Alt+n next",
+            "W 1 needs you",
             "the line says a wait that is over"
         );
         std::fs::write(&gate, "").expect("the gate opened");
@@ -8128,12 +8216,12 @@ mod tests {
     }
 
     #[test]
-    fn the_line_names_the_key_to_the_next_for_no_cell_that_couldn_t_be_opened() {
+    fn next_goes_round_to_no_cell_it_was_just_refused_and_the_line_counts_it_still() {
         let chord = (KeyCode::Char('n'), KeyModifiers::ALT);
         let mut opened = opened_in(ONCE, (60, 15));
         opened.until("ready");
         opened.gives();
-        assert_eq!(at_rest(&opened), "W 1 needs you \u{b7} Alt+n next");
+        assert_eq!(at_rest(&opened), "W 1 needs you");
         let pressed = Instant::now() + Duration::from_secs(60);
         opened.struck_at(chord.0, chord.1, pressed);
         assert_eq!(opened.asked(), ["join MIRROR"], "the chord asked for it");
@@ -8147,14 +8235,10 @@ mod tests {
             "next asked again for the one cell that had just refused"
         );
         said_in_normal(&opened, "can't open any other cell that needs you");
-        // With the keys the cell's again the mirror is counted still,
-        // and no key is named that would only take them and fail.
+        // With the keys the cell's again the mirror is counted still:
+        // it needs him, whether or not it could be opened.
         opened.pressed_at(KeyCode::Char('i'), pressed + Duration::from_secs(120));
-        assert_eq!(
-            at_rest(&opened),
-            "W 1 needs you",
-            "the line named the key to a cell that couldn't be opened"
-        );
+        assert_eq!(at_rest(&opened), "W 1 needs you");
         // The key still asks, and a cell that opens is shut no more.
         opened.struck_at(chord.0, chord.1, pressed + Duration::from_secs(180));
         assert_eq!(opened.asked(), ["join MIRROR"], "he asked for it anew");
@@ -8239,7 +8323,7 @@ mod tests {
         opened.gives();
         // What it opened on was read before it opened.
         assert_eq!(opened.read(), [""; 0], "it asked for waits it was given");
-        assert_eq!(at_rest(&opened), "W 1 needs you \u{b7} Alt+n next");
+        assert_eq!(at_rest(&opened), "W 1 needs you");
         let more = [
             says("GATE01", "Gate on a Room", "needs-you"),
             says("NEARBY", "lanes Are Woven", "needs-you"),
@@ -8248,7 +8332,7 @@ mod tests {
         assert_eq!(opened.read(), ["GATE01 MIRROR NEARBY"]);
         // The line counts the others, which no answer of the node's
         // on how long each has waited changes.
-        let others = "W 2 more need you \u{b7} Alt+n next";
+        let others = "W 2 more need you";
         assert_eq!(at_rest(&opened), others);
         // A turn taken begins no wait and ends none.
         let turn = [json!({"key": "cell:MIRROR",
@@ -8275,7 +8359,7 @@ mod tests {
         // three the waits held were read for.
         node_says(&mut opened, &[says("GATE01", "Gate on a Room", "quiet")]);
         assert_eq!(opened.read(), ["MIRROR NEARBY"]);
-        assert_eq!(at_rest(&opened), "W 2 need you \u{b7} Alt+n next");
+        assert_eq!(at_rest(&opened), "W 2 need you");
         node_says(
             &mut opened,
             &[says("GATE01", "Gate on a Room", "needs-you")],
@@ -8296,14 +8380,14 @@ mod tests {
             Answered::Waited(now, None),
         ] {
             opened.window.hear(Told::Reach(answered)).expect("it hears");
-            assert_eq!(at_rest(&opened), "W 3 more need you \u{b7} Alt+n next");
+            assert_eq!(at_rest(&opened), "W 3 more need you");
         }
         node_says(&mut opened, &turn);
         assert_eq!(opened.read(), ["GATE01 MIRROR NEARBY ZONES1"]);
         let zones = since("08:00:00");
         let four = [three[0], three[1], three[2], ("ZONES1", &*zones)];
         opened.waits(&four);
-        assert_eq!(at_rest(&opened), "W 3 more need you \u{b7} Alt+n next");
+        assert_eq!(at_rest(&opened), "W 3 more need you");
         // The list is in the order they have waited, each row saying
         // how long.
         opened.finds();
@@ -8444,7 +8528,7 @@ mod tests {
         opened.window.hear(heard).expect("it hears");
         // None says since when it has waited, so by name they go.
         opened.waits(&[]);
-        let others = "W 2 more need you \u{b7} Alt+n next";
+        let others = "W 2 more need you";
         assert_eq!(at_rest(&opened), others);
         let mut at = Instant::now();
         for (place, next) in [(2, "NEARBY"), (3, "MIRROR")] {
@@ -8489,7 +8573,7 @@ mod tests {
         // what it says of the cells again.
         at += Duration::from_secs(60);
         opened.pressed_at(KeyCode::Char('i'), at);
-        assert_eq!(at_rest(&opened), "W 1 more needs you \u{b7} Alt+n next");
+        assert_eq!(at_rest(&opened), "W 1 more needs you");
         // A cell whose ask the node holds no words for says none.
         at += Duration::from_secs(60);
         opened.struck_at(chord.0, chord.1, at);
@@ -8585,7 +8669,7 @@ mod tests {
         assert_eq!((frame.columns, frame.rows), (50, 7));
         assert_eq!(
             frame.row_text(5),
-            format!("INS{}W 1 needs you · Alt+n next", " ".repeat(21))
+            format!("INS{}W 1 needs you", " ".repeat(34))
         );
         assert_eq!(frame.row_text(6), "", "the row under the line");
     }

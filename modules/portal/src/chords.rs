@@ -83,26 +83,6 @@ pub fn every() -> Vec<[String; 3]> {
 /// Where a key works that is taken from the cell, as the file says it.
 const CELL: &str = "while the cell has the keys";
 
-/// The chord that does one of the leader's verbs outright from inside
-/// a cell, with that verb, where the file lists one.
-fn outright(keys: &str) -> Option<(String, String)> {
-    listed(keys).iter().find_map(|key| {
-        let verb = said(key, "goes")?;
-        let chord = said(key, "chord")?;
-        (said(key, "when") == Some(CELL)).then(|| (chord.to_owned(), verb.to_owned()))
-    })
-}
-
-/// The chord that opens the next cell that needs Joel from inside a
-/// cell, and the verb it does, as the portal's line names them there.
-pub fn onward() -> Option<(&'static str, &'static str)> {
-    static ONWARD: OnceLock<Option<(String, String)>> = OnceLock::new();
-    ONWARD
-        .get_or_init(|| outright(KEYS))
-        .as_ref()
-        .map(|(chord, verb)| (chord.as_str(), verb.as_str()))
-}
-
 /// The first chord the file lists that takes the keys from the cell
 /// and does nothing more, and that the terminal can be heard to press,
 /// with Escape said as its key's cap says it. Escape itself is the
@@ -1166,14 +1146,7 @@ mod tests {
     }
 
     #[test]
-    fn the_line_names_the_chord_the_file_lists_as_doing_next_from_a_cell() {
-        assert_eq!(onward(), Some(("Alt+n", "next")));
-        // A key that does a verb outright only from Normal is none the
-        // line could name over a cell, nor is a file that lists none.
-        let normal = "[[key]]\nchord = \"Alt+n\"\ndoes = \"Go on\"\ngoes = \"next\"\n";
-        assert_eq!(outright(normal), None);
-        // Whatever it names is a chord taken from the cell that does
-        // the verb it says.
+    fn a_chord_the_file_lists_as_doing_a_verb_outright_does_it() {
         let named: Vec<Listed> = chords()
             .into_iter()
             .filter(|listed| listed.goes.is_some())

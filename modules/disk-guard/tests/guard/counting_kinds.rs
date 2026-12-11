@@ -4,7 +4,7 @@
 //! cases beside these are.
 
 use crate::counting_by_night::{
-    ELSEWHERE, NIGHT, PATIENCE, also, begins, declaring, found, heard_only, hearing, still, until,
+    ELSEWHERE, NIGHT, also, begins, declaring, found, heard_only, hearing, still, until,
 };
 use crate::daemon::{Home, walks};
 use disk_guard::accounting::{Counted, kept};
@@ -345,11 +345,11 @@ pub(crate) fn on_its_own(root: &std::path::Path) -> Placing {
 }
 
 /// As `taken_up`, of a count begun at `wall`.
+#[track_caller]
 pub(crate) fn taken_up_at(guard: &mut Guard, wall: f64) {
-    let began = test_pace::Timed::start();
+    let mut waited = crate::waiting::Waited::begun();
     while begins(guard, wall) {
-        assert!(began.within(PATIENCE), "{}", began.said(PATIENCE));
-        std::thread::yield_now();
+        waited.pauses(|| "the count's thread to have ended".to_owned());
     }
 }
 
