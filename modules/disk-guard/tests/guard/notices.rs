@@ -8,9 +8,6 @@ const GIB: u64 = 1 << 30;
 
 fn status(bands: &[(&str, Band, u64)], last: Option<LastPass>) -> Status {
     Status {
-        version: 2,
-        heartbeat: 0.0,
-        says: String::new(),
         filesystems: bands
             .iter()
             .map(|&(path, band, free)| FilesystemStatus {
@@ -31,18 +28,9 @@ fn status(bands: &[(&str, Band, u64)], last: Option<LastPass>) -> Status {
                 exhausted: false,
             })
             .collect(),
-        cleared: Vec::new(),
         failed: last.clone().filter(|last| last.failing.is_some()),
         last,
-        passing: None,
-        frozen: Vec::new(),
-        writer: None,
-        notice: None,
-        holders: Vec::new(),
-        holders_at: None,
-        holders_owed_since: None,
-        disks: Vec::new(),
-        wont_run: std::collections::BTreeMap::new(),
+        ..crate::daemon::blank(0.0)
     }
 }
 

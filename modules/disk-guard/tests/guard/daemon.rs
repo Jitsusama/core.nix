@@ -3850,9 +3850,6 @@ fn a_disk_mounted_by_a_name_that_isnt_utf8_is_told_by_its_text() {
         failing: None,
     };
     let status = Status {
-        version: 2,
-        heartbeat: 2.0,
-        says: String::new(),
         filesystems: vec![FilesystemStatus {
             waiting: false,
             held: false,
@@ -3870,7 +3867,6 @@ fn a_disk_mounted_by_a_name_that_isnt_utf8_is_told_by_its_text() {
             says: String::new(),
             exhausted: false,
         }],
-        cleared: Vec::new(),
         last: Some(pass.clone()),
         passing: Some(Passing {
             since: 1.0,
@@ -3890,13 +3886,7 @@ fn a_disk_mounted_by_a_name_that_isnt_utf8_is_told_by_its_text() {
             path: crate::odd(b"/mnt/d\xe9"),
             at: 3.0,
         }],
-        writer: None,
-        notice: None,
-        holders: Vec::new(),
-        holders_at: None,
-        holders_owed_since: None,
-        disks: Vec::new(),
-        wont_run: std::collections::BTreeMap::new(),
+        ..blank(2.0)
     };
     let told = serde_json::to_value(&status)
         .unwrap_or_else(|error| panic!("the status was refused: {error}"));
@@ -3938,6 +3928,29 @@ fn a_beat_rewrites_the_status_last_written_with_a_fresh_heartbeat() {
 }
 
 /// A disk's estimates are remade from its fill's trend at every step, and
+/// A status of no disk that says nothing, written at `heartbeat`: what
+/// a case builds its own on.
+pub(crate) fn blank(heartbeat: f64) -> disk_guard::daemon::Status {
+    disk_guard::daemon::Status {
+        version: 2,
+        heartbeat,
+        says: String::new(),
+        filesystems: Vec::new(),
+        cleared: Vec::new(),
+        last: None,
+        passing: None,
+        failed: None,
+        frozen: Vec::new(),
+        writer: None,
+        notice: None,
+        holders: Vec::new(),
+        holders_at: None,
+        holders_owed_since: None,
+        disks: Vec::new(),
+        wont_run: std::collections::BTreeMap::new(),
+    }
+}
+
 /// written each time they woke the desktop 26 times a minute for figures
 /// it showed no differently (2026-10-31). They're news only once they
 /// move far, or come or go.
@@ -3963,22 +3976,9 @@ fn a_status_whose_estimates_only_drift_is_no_news() {
         exhausted: false,
     };
     let status = |one: FilesystemStatus, heartbeat: f64| Status {
-        version: 2,
-        heartbeat,
         says: one.says.clone(),
         filesystems: vec![one],
-        cleared: Vec::new(),
-        last: None,
-        passing: None,
-        failed: None,
-        frozen: Vec::new(),
-        writer: None,
-        notice: None,
-        holders: Vec::new(),
-        holders_at: None,
-        holders_owed_since: None,
-        disks: Vec::new(),
-        wont_run: std::collections::BTreeMap::new(),
+        ..blank(heartbeat)
     };
     let said = "The disk has room.";
     let written = status(
@@ -4037,22 +4037,8 @@ fn a_disks_counts_alone_are_no_news_and_its_health_or_a_disk_coming_is() {
         rated_wear_in: used.map(|_| float(written)),
     };
     let status = |disks: Vec<DiskStatus>, heartbeat: f64| Status {
-        version: 2,
-        heartbeat,
-        says: String::new(),
-        filesystems: Vec::new(),
-        cleared: Vec::new(),
-        last: None,
-        passing: None,
-        failed: None,
-        frozen: Vec::new(),
-        writer: None,
-        notice: None,
-        holders: Vec::new(),
-        holders_at: None,
-        holders_owed_since: None,
         disks,
-        wont_run: std::collections::BTreeMap::new(),
+        ..blank(heartbeat)
     };
     let written = status(vec![disk("nvme0n1", 1000, Some(2))], now - 5.0);
     let counted = status(vec![disk("nvme0n1", 9000, Some(2))], now);
