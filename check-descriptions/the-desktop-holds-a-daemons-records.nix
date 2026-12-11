@@ -19,9 +19,13 @@
   its own where one begins or ends inside the other, only the newest such listening, a reader
   told with it alone listening named, and no more than 512 kept; while the launcher listens
   the daemons' lines share the thread, a line past its stretch's room held with those read
-  after it and each heard in the order read once a stretch has room, marked as heard from
-  its reading, one read behind a held line waiting though the share has room again, a going
-  hearing those held at once, and none waiting while the launcher doesn't listen; and
+  after it and each heard in the order read in a turn of its own while the share is spent,
+  marked as heard from its reading and noted from its hearing, a stretch run over paid for
+  by those after it, one read behind a held line waiting though the share has room again, a
+  going hearing those held at once with an answer among them given to its ask, a connection
+  owed an answer hearing it as it's read with those it held first, a held line that throws
+  holding back none behind it, those held as the launcher stops listening heard still, and
+  none waiting while the launcher doesn't listen; and
   a connection the shell lets go with an ask in flight is said let go, as information rather than
   a warning; and a binding's work wrapped as a reader gives what it gave, counts as one asked,
   and is noted with the work inside its span only where an opening listens, one that throws too

@@ -106,8 +106,11 @@ const NOTED_MOST = 512;
 // in one turn of the loop was seen heard only after the next, so no turn
 // may run past half a tick: two of 16 and 17 ms, the second mostly lines,
 // were the 34 ms stall of Joel's opening of 22:52:33, 10 Dec 2026.
-// A line is never cut short, so a stretch runs over by its last line.
-// Outside an opening no line waits: nothing he typed is waiting then.
+// A line is never cut short, so a stretch runs over by its last line,
+// and what it ran over is taken from the stretches after it: two lines
+// of 20 ms each were else heard back to back, each in a stretch begun
+// anew. Outside an opening no line waits: nothing he typed is waiting
+// then.
 const LINES_MOST = 8;
 const LINES_STRETCH = 16;
 const share = { from: -1, spent: 0 };
@@ -130,15 +133,19 @@ function listen(on) {
 // How long a line read at `now`, on KeyTimes' clock, waits to be heard,
 // in whole ms: 0 where it's heard now, as every line is while no opening
 // is felt and while the stretch `now` falls in has room left; else until
-// that stretch ends, 1 at least. A stretch begins with the first line
-// asked of after the last one ended.
+// that stretch ends, 1 at least. Each stretch ended since takes its room
+// off what was spent, and one with nothing left spent begins at the
+// first line asked of after it.
 function linesWait(now) {
     if (!noting.on) {
         return 0;
     }
-    if (share.from < 0 || now - share.from >= LINES_STRETCH) {
+    const past = share.from < 0 ? 0 : Math.floor((now - share.from) / LINES_STRETCH);
+    share.spent = share.from < 0 ? 0 : Math.max(0, share.spent - LINES_MOST * past);
+    if (share.spent === 0 && (past > 0 || share.from < 0)) {
         share.from = now;
-        share.spent = 0;
+    } else {
+        share.from += past * LINES_STRETCH;
     }
     return share.spent < LINES_MOST ? 0
         : Math.max(1, Math.ceil(share.from + LINES_STRETCH - now));
@@ -170,7 +177,7 @@ function besideEnded(mine) {
 
 // `what` of a line from the daemon `by` ran from `from` to `to`: its
 // "hearing" whole, and inside it its "parsing" and its "comparing" with
-// what's held (Daemon.qml's said, hear and took).
+// what's held (Daemon.qml's heardRead, hear and took).
 function noted(what, by, from, to) {
     const felt = noting.on && noting.spans.length < NOTED_MOST;
     const beside = noting.beside !== null && noting.beside.length < NOTED_MOST;

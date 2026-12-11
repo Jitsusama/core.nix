@@ -449,9 +449,18 @@ Scope {
     // one turn of the shell's loop, so their lines ran back to back with
     // no key or frame let in between: 17 ms of one turn hearing programs,
     // wifi, agents and code in Joel's opening of 22:52:33, 10 Dec 2026,
-    // usable only 71 ms from its chord.
+    // usable only 71 ms from its chord. A connection owed an answer hears
+    // at once, those it held first: a key typed as the launcher opens is
+    // held 8 ms for its answers (Launcher.qml's answersWaited), and one
+    // held past that listed the key without them.
     function said(line) {
         const at = KeyTimes.now();
+        if (Object.keys(awaited).length > 0) {
+            const behind = linesHeld.length > 0;
+            linesHeardNow();
+            heardRead(line, at, behind);
+            return;
+        }
         if (linesHeld.length === 0 && Hearing.linesWait(at) === 0) {
             heardRead(line, at, false);
             return;
@@ -465,10 +474,6 @@ Scope {
     // The lines read and not yet heard, oldest first, each with when it
     // was read. Nothing binds to it, so it's changed in place.
     property var linesHeld: []
-    // What each line heard is charged of the lines' share: the time it
-    // took, or this many ms where a case sets it, so the case sees lines
-    // held however quick its builder, and judges no time.
-    property real lineCharged: -1
     // Those held are heard while the share has room, and the rest wait
     // on for the next stretch.
     function linesHeardLater() {
@@ -479,21 +484,35 @@ Scope {
                 laterLines.start();
                 return;
             }
-            const next = linesHeld.shift();
-            heardRead(next.line, next.at, true);
+            heardHeld();
         }
     }
-    // Every line held is heard now, in the order read, as its wire goes:
-    // each was read before the going, so none is lost to it or heard
-    // after what the going lets go.
+    // Every line held is heard now, in the order read, as its wire goes
+    // or an answer it's owed comes: each was read before that. Each is
+    // taken off the list as it's heard, so a going begun by one of them
+    // hears the rest itself and none is heard twice.
     function linesHeardNow() {
         laterLines.stop();
-        const due = linesHeld;
-        linesHeld = [];
-        for (const next of due)
-            heardRead(next.line, next.at, true);
+        while (linesHeld.length > 0)
+            heardHeld();
     }
-    Timer {
+    // The oldest held is heard. One whose hearing throws is said by its
+    // kind alone, never its message, which could carry what the daemon
+    // served, and holds back none behind it: nothing else would hear
+    // them, the timer having ended, and a going would stop half done.
+    function heardHeld() {
+        const next = linesHeld.shift();
+        try {
+            heardRead(next.line, next.at, true);
+        } catch (error) {
+            console.warn(`${heardAs}: hearing a line it held threw `
+                + `${error instanceof Error ? error.name : typeof error}`);
+        }
+    }
+    // On the loop's own clock, not QML's Timer, which ends a wait shorter
+    // than a frame only as a frame swaps (key-times/walltimer.h): a line
+    // held would wait on the very frames an opening is late to draw.
+    WallTimer {
         id: laterLines
 
         onTriggered: daemon.linesHeardLater()
@@ -514,7 +533,7 @@ Scope {
             Hearing.ended(was);
             if (Hearing.listening()) {
                 const now = KeyTimes.now();
-                Hearing.linesTook(lineCharged >= 0 ? lineCharged : now - began);
+                Hearing.linesTook(now - began);
                 Hearing.noted("hearing", notedAs, began, now);
             }
         }
@@ -561,7 +580,7 @@ Scope {
         // comes as `changed`. Heard under its line, each opening's catching
         // up was said as a change in every place it woke, 270 to 380 ms from
         // the line (Joel's journal, 2026-11-11), so it's heard unmarked, and
-        // `said` puts the mark back once it's heard.
+        // `heardRead` puts the mark back once it's heard.
         if (Array.isArray(answer.records) && (whole || answer.id === "ahead"))
             Hearing.begun(0);
         if (answer.id in apart)
@@ -720,6 +739,10 @@ Scope {
         // the shell let go (connects) is read from connects, not from who
         // called: the loaders' bindings may take the socket or child down
         // before onConnectsChanged runs, and their own handlers call this.
+        // The wire is let go first, so nothing a held line's hearing asks
+        // or tells goes to one that went; then the lines held are heard,
+        // before the asks are said, so an answer read reaches its ask.
+        wire = null;
         linesHeardNow();
         const chosen = !connects;
         const said = Hearing.goneSaid(heardAs, Object.keys(awaited), chosen);
@@ -728,7 +751,6 @@ Scope {
         else if (said !== "")
             console.warn(said);
         unreadSaid = false;
-        wire = null;
         state = "not answering";
         answeredThisWatch = false;
         apart = {};
