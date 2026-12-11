@@ -1247,13 +1247,14 @@ def test_an_opening_as_the_shell_starts_puts_off_keeping_its_places(shell: Shell
 
 
 def test_a_kept_place_opens_afresh_while_niri_hasnt_said_its_casts(shell: Shell) -> None:
-    """A chord into a kept place opens it afresh until niri has said nothing casts the screen.
+    """The first chord into a kept place opens it afresh while niri hasn't said its casts.
 
     Its rows were kept before any share could begin, so a chord in a call drew them on its first
     frame: Super+V a copy, Super+O a waiting ask. Here a stand-in for the windows daemon holds
-    the shell where niri is yet to say its casts, which counts as a share, and home opens afresh
-    there too. Each says its first frame's drawing apart as a kept opening does, since its frame
-    is told it as it's swapped.
+    the shell where niri is yet to say its casts, which counts as a share, and home's first
+    opens afresh there too; a second of either would draw what the first kept. Each says its
+    first frame's drawing apart as a kept opening does, since its frame is told it as it's
+    swapped, and says which reason refused its card: kept with nothing sharing.
     """
     with casts_stood_in(shell, said=False):
         since = shell.mark()
@@ -1262,7 +1263,9 @@ def test_a_kept_place_opens_afresh_while_niri_hasnt_said_its_casts(shell: Shell)
         shell.launcher_closed()
         home = opened_by(shell, "toggle")
         said = shell.log.read_bytes()[since:].decode(errors="replace")
-    unsaid_why = "as niri hasn't said its casts yet"
+    unsaid_why = (
+        "as niri hasn't said its casts yet, its card kept with nothing sharing, or while shut"
+    )
     assert not into_on.get("kept"), f"On was drawn from its kept rows under a share: {into_on}"
     # Opened afresh, its working is done as its fill is told, not as its kept frame begins.
     working_spent(into_on)
