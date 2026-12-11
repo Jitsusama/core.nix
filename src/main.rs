@@ -17936,6 +17936,102 @@ mod tests {
             );
         }
 
+        /// The hold the session stands in since.
+        const NOW: &str = "7bf12940";
+
+        /// What a join of [`NOW`] in the place of [`WAS`] is refused
+        /// with where nothing is held as [`NOW`] either: the words
+        /// of the judge every join of a hold meets, and what led
+        /// there after them.
+        const LED: &str = "nothing is held as 7bf12940; `mycelium holds` lists what is; it \
+                           was asked for in place of 0e500e50: its session 5E55AB (Harbour \
+                           work) stood in 0e500e50 before and its node says it is held as \
+                           7bf12940 now";
+
+        // A window keeps the id of the hold it joined; a boot ends
+        // that hold and the session comes back in another, whose
+        // row then names the old one (`held_before`). Joel, 10
+        // December 2026, of those windows: «i could not load the
+        // buffers with them at all, i got an error». No test stands
+        // at a terminal, so the join shows by the hold its refusal
+        // names: the new one, which nothing here holds.
+        #[test]
+        fn a_join_of_a_hold_its_session_stood_in_before_joins_the_hold_it_stands_in_now() {
+            assert_eq!(
+                refused_among(&json!([stood("5E55AB", NOW, &[WAS])])),
+                LED,
+                "the one row that names the hold typed"
+            );
+            let sessions = json!([
+                stood("0B0EAB", "c0ffee00", &["5ca1ab1e"]),
+                stood("5E55AB", NOW, &["5ca1ab1e", WAS, "0ddba11s"]),
+            ]);
+            assert_eq!(
+                refused_among(&sessions),
+                LED,
+                "found among other rows, and among the holds its own row names"
+            );
+        }
+
+        // The road of a hold that says how it ended is another of
+        // the join's than one nothing is kept of: it leads on too,
+        // and how the old hold ended is no part of what the judge of
+        // the new one says.
+        #[test]
+        fn a_join_of_a_hold_that_says_how_it_ended_joins_the_hold_its_session_stands_in_now() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let held = dir.path().join("held");
+            std::fs::create_dir(&held).expect("a folder of holds");
+            killed(&held, WAS);
+            let socket = node_listing(dir.path(), &json!([stood("5E55AB", NOW, &[WAS])]));
+            assert_eq!(
+                refused_at(dir.path(), &socket, this()),
+                LED,
+                "joined in the place of a hold that says how it ended"
+            );
+        }
+
+        // The lead's word, 11 December 2026: where two rows name one
+        // old id the join refuses and says so rather than choosing.
+        #[test]
+        fn a_join_of_a_hold_two_sessions_stood_in_joins_neither_and_says_so() {
+            let neither = format!(
+                "{UNHELD}; 2 sessions' rows here say they stood in it, so none is joined in its \
+                 place"
+            );
+            let sessions = json!([
+                stood("5E55AB", NOW, &[WAS]),
+                stood("A11EAB", "c0ffee00", &[WAS]),
+            ]);
+            assert_eq!(
+                refused_among(&sessions),
+                neither,
+                "two that say they stood in it before"
+            );
+            let mut returns = stood("A11EAB", "c0ffee00", &[]);
+            returns["returning"] = json!({"state": "waits", "was": WAS});
+            assert_eq!(
+                refused_among(&json!([returns, stood("5E55AB", NOW, &[WAS])])),
+                neither,
+                "one that stood in it before and one that returns from it"
+            );
+        }
+
+        // A title's line end, said as nothing, ran two of its words
+        // together (our council 000164).
+        #[test]
+        fn a_join_of_a_hold_a_boot_ended_says_each_run_of_a_titles_white_space_as_one_space() {
+            let waits = json!({"state": "waits", "was": WAS});
+            assert_eq!(
+                refused(" Harbour\nwork\t ` twice\r\n", Some(waits)),
+                format!(
+                    "{UNHELD}; its session 5E55AB (Harbour work twice) is to be begun again \
+                     after the boot that ended it and isn't yet"
+                ),
+                "a line's end and a tab are one space between two words, and none at an end"
+            );
+        }
+
         #[test]
         fn a_join_of_a_hold_no_session_returns_from_says_only_that_nothing_is_held() {
             assert_eq!(
