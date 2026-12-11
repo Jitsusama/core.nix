@@ -43,6 +43,13 @@ const AGAIN_AFTER: Duration = Duration::from_secs(60);
 /// burst of writes is read once.
 const SETTLED_AFTER: Duration = Duration::from_millis(20);
 
+/// The most watches one wait for a folder that isn't there makes anew
+/// with no [`AGAIN_AFTER`] of quiet between ([`made_or_after`]): one
+/// for each folder made on the way down to it, eight deep, and past
+/// that whatever is above reads as another folder at each look, which
+/// no watch follows.
+const ANEW_MOST: u32 = 8;
+
 /// How many of each inbox's talks are served whatever their state, the
 /// newest, as a launcher shows a session's latest talks rather than
 /// every one it was ever told; those still open are served beside them
@@ -1092,26 +1099,38 @@ fn which(folder: &Path) -> Option<Which> {
 /// made its watch anew, at each change above and each `after` with
 /// none, for as long as the node ran. Where it is there and can't be
 /// watched, or no folder above it can be, it waits `after`, as nothing
-/// says sooner that it may be.
+/// says sooner that it may be. So it does once it has made its watch
+/// anew [`ANEW_MOST`] times with no `after` of quiet between: what is
+/// above then reads as another folder at each look, as one a program
+/// swaps for another over and over does, and until 11 December 2026
+/// each such look made a watcher and went back with nothing awaited,
+/// on the node's one thread.
 async fn made_or_after(folder: &Path, after: Duration) {
     if folder.exists() {
         tokio::time::sleep(after).await;
         return;
     }
     let mut above: Option<Above> = None;
+    let mut anew = 0;
     loop {
         let nearest = folder.ancestors().skip(1).find(|one| one.is_dir());
         if !above.as_ref().is_some_and(|kept| kept.watches(nearest)) {
+            if anew == ANEW_MOST {
+                break;
+            }
+            anew += 1;
             above = nearest.and_then(Above::watching);
             if above.is_some() {
                 // Looked at again: a folder made while the watch was
-                // being set up said nothing to it.
+                // being set up said nothing to it. Whatever else the
+                // node's thread has to do runs first.
+                tokio::task::yield_now().await;
                 continue;
             }
         }
+        // No folder above can be watched.
         let Some(kept) = above.as_mut() else {
-            tokio::time::sleep(after).await;
-            return;
+            break;
         };
         if folder.exists() {
             return;
@@ -1120,18 +1139,23 @@ async fn made_or_after(folder: &Path, after: Duration) {
             // Nothing said for `after`: looked at again all the same,
             // by the watch kept where it still watches, since a
             // folder mounted over or left behind says nothing to it.
-            Err(_) => continue,
-            Ok(None) => {
-                // The watch ended by itself, so nothing says what is
-                // made.
-                tokio::time::sleep(after).await;
-                return;
+            Err(_) => {
+                anew = 0;
+                continue;
             }
+            // The watch ended by itself, so nothing says what is
+            // made.
+            Ok(None) => break,
             Ok(Some(())) => {}
         }
         // A burst of changes is looked at once.
         tokio::time::sleep(SETTLED_AFTER).await;
         while kept.told.try_recv().is_ok() {}
+    }
+    // Nothing says sooner that it may be watched, unless it was made
+    // meanwhile.
+    if !folder.exists() {
+        tokio::time::sleep(after).await;
     }
 }
 
@@ -2639,6 +2663,84 @@ mod tests {
             3,
             "one watch asked for the folder not there, one kept on the folder above \
              through its three changes, and one of the folder once made"
+        );
+    }
+
+    // A folder that is there and couldn't be watched is tried again
+    // after the time given and no sooner, and by no watch of anything:
+    // this is all that stands between a folder that can't be watched,
+    // as where the system has no watch left to give, and a caller
+    // asking again with nothing awaited.
+    #[tokio::test]
+    async fn a_folder_that_is_there_is_waited_on_for_its_time_by_no_watch() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let before = crate::watching::made();
+        let after = Duration::from_millis(100);
+        let began = Instant::now();
+        made_or_after(dir.path(), after).await;
+        assert!(
+            began.elapsed() >= after,
+            "the wait is its whole time: {:?}",
+            began.elapsed()
+        );
+        assert_eq!(
+            crate::watching::made(),
+            before,
+            "and no watch is asked for meanwhile"
+        );
+    }
+
+    // Our round on the watch kept (council 000056, F37 and F43): a
+    // look that found another folder nearest made its watch anew and
+    // went back to look again with nothing awaited and no count. So
+    // where the folder above read as another at each look, as one a
+    // program swaps for another over and over does, the wait made a
+    // watcher at each, on the node's one thread, for as long as the
+    // swapping went on.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_folder_above_swapped_over_and_over_is_watched_anew_only_so_often() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        use rustix::fs::{CWD, RenameFlags, renameat_with};
+
+        // The most watches one wait makes with no quiet between.
+        const MOST: usize = 8;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (one, other) = (dir.path().join("one"), dir.path().join("other"));
+        fs::create_dir(&one).expect("a folder");
+        fs::create_dir(&other).expect("another");
+        let awaited = one.join("state/inbox");
+        let stop = Arc::new(AtomicBool::new(false));
+        let swapping = {
+            let stop = Arc::clone(&stop);
+            std::thread::spawn(move || {
+                // The two trade names in one step, so a folder named
+                // `one` is there throughout and is another each time;
+                // a file made in it says so to whatever watches it.
+                while !stop.load(Ordering::Relaxed) {
+                    renameat_with(CWD, &one, CWD, &other, RenameFlags::EXCHANGE)
+                        .expect("the two trade names");
+                    fs::write(one.join("said"), "").expect("a file in it");
+                    std::thread::sleep(Duration::from_millis(2));
+                }
+            })
+        };
+        let before = crate::watching::made();
+        let swapped_for = Duration::from_millis(1500);
+        let waited = tokio::time::timeout(swapped_for, made_or_after(&awaited, AGAIN_AFTER)).await;
+        stop.store(true, Ordering::Relaxed);
+        swapping.join().expect("the swapping ends");
+        assert!(
+            waited.is_err(),
+            "the folder was never made, so the wait goes on"
+        );
+        let made = crate::watching::made() - before;
+        assert!(
+            made <= MOST,
+            "{made} watches asked for in a second and a half of swapping, where {MOST} is \
+             the most one wait makes with no quiet between"
         );
     }
 }
