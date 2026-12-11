@@ -29,9 +29,11 @@ pub(super) struct Focus {
     /// Whether the terminal has it, as far as it has said: it says
     /// nothing as the window opens, when it's taken to have it.
     pub(super) has: bool,
-    /// What the cell shown was told last, since it asked to hear.
-    /// A cell just shown has asked nothing yet, so this is of it.
-    said: Option<bool>,
+    /// Which join was told last and what, since it asked to hear.
+    /// A cell shown in another's place runs before it's first
+    /// looked at here, and may have asked by then: the join's
+    /// number keeps what the one before was told from being its.
+    said: Option<(u64, bool)>,
 }
 
 impl Focus {
@@ -40,6 +42,22 @@ impl Focus {
         let (has, said) = (true, None);
         Self { has, said }
     }
+
+    /// What the cell of this join is owed now, where anything:
+    /// where the focus is, as it's first seen asking and as the
+    /// focus changes. One that doesn't ask is owed nothing, and is
+    /// owed it anew when it next asks.
+    fn owes(&mut self, join: u64, asks: bool) -> Option<bool> {
+        if !asks {
+            self.said = None;
+            return None;
+        }
+        let says = (join, self.has);
+        (self.said != Some(says)).then(|| {
+            self.said = Some(says);
+            self.has
+        })
+    }
 }
 
 impl<Out: Write> Window<Out> {
@@ -47,13 +65,32 @@ impl<Out: Write> Window<Out> {
     /// hear and wasn't told so already. One that stops asking is
     /// told again when it next asks, as a harness begun again is.
     pub(super) fn says_the_focus(&mut self) {
-        if !self.joined.mode().contains(TermMode::FOCUS_IN_OUT) {
-            self.focus.said = None;
-            return;
+        let asks = self.joined.mode().contains(TermMode::FOCUS_IN_OUT);
+        if let Some(has) = self.focus.owes(self.join, asks) {
+            self.joined.write(keys::focus(has));
         }
-        if self.focus.said != Some(self.focus.has) {
-            self.joined.write(keys::focus(self.focus.has));
-            self.focus.said = Some(self.focus.has);
-        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Focus;
+
+    #[test]
+    fn a_cell_shown_in_another_s_place_is_told_though_it_asked_before_it_was_looked_at() {
+        let mut focus = Focus::taken();
+        assert_eq!(focus.owes(1, true), Some(true), "the first not told");
+        assert_eq!(focus.owes(1, true), None, "the first told twice");
+        // The next cell is running by the time the window looks at
+        // it, and has asked: no look saw it not asking.
+        assert_eq!(focus.owes(2, true), Some(true), "the next not told");
+        focus.has = false;
+        assert_eq!(focus.owes(2, true), Some(false), "the loss not told");
+        assert_eq!(focus.owes(2, false), None, "told though not asking");
+        assert_eq!(
+            focus.owes(2, true),
+            Some(false),
+            "not told as it asks again"
+        );
     }
 }
