@@ -9071,7 +9071,7 @@ fn sprout(
         Some(Err(twice)) => return refusing(&asked.output, twice),
         named => named.and_then(Result::ok),
     };
-    let sprouting = Sprout {
+    let mut sprouting = Sprout {
         words: asked.words,
         folder,
         from: asked.from,
@@ -9098,6 +9098,9 @@ fn sprout(
         Err(refused) => return refusing(&asked.output, refused),
     };
     let (folders, zone) = judged_folders(&judged, &sprouting, &home);
+    if let Some(whole) = zones_own_folder(&judged, &sprouting, zone.as_ref(), (&home, &here)) {
+        sprouting.folder = Some(whole);
+    }
     let sprout::Sprouted {
         start, left_out, ..
     } = judged;
@@ -9330,8 +9333,8 @@ fn tilde_as_home(named: PathBuf) -> PathBuf {
 /// command stands that `cwd` ends in already, and that isn't on this
 /// machine so made, is refused before anything is asked: said from
 /// within a zone of a tree, a zone's path names that path again below
-/// it, and a room told to cut a tree with such a zone cuts none
-/// (KP0L6A 1997422e). Any other that isn't here is left to the node,
+/// it, and a room told to cut a tree with such a zone cuts none.
+/// Any other that isn't here is left to the node,
 /// which may know it on the machine the sprout goes to, and refuses
 /// it for a sprout judged here.
 fn folder_named(
@@ -9356,6 +9359,30 @@ fn folder_named(
         return Ok(Err(twice));
     }
     Ok(Ok(whole))
+}
+
+/// The folder to ask the node for in place of the zone `asked` names,
+/// where that zone isn't checked out here, the sprout is another
+/// machine's to judge, naming one or a need, and a rule this machine
+/// declares moved it with that zone (`moved`, as [`judged_folders`]
+/// says it): the zone's own folder in its checkout, as `places` lists
+/// it. A node from before a zone not checked out rode its start hears
+/// a place's name, begins it at the checkout's top and moves it with no
+/// zone, so no tree is cut for it; a folder below a checkout it moves
+/// with its zone, on disk or not, since it judges such a sprout as
+/// elsewhere. None where no rule here moved it, so it is asked by its
+/// name and begins at its checkout's top as before; and none for one
+/// judged here, whose folder its node asks to be on this disk.
+fn zones_own_folder(
+    judged: &mycelium::sprout::Sprouted,
+    asked: &Sprout,
+    moved: Option<&(PathBuf, PathBuf)>,
+    (home, here): (&Path, &str),
+) -> Option<PathBuf> {
+    let out = judged.out.as_ref()?;
+    let elsewhere = asked.on.as_deref().is_some_and(|on| on != here) || !asked.needs.is_empty();
+    let (_, zone) = moved.filter(|(_, zone)| elsewhere && zone == out.zone())?;
+    Some(home.join(judged.start.folder.as_ref()?).join(zone))
 }
 
 /// The folders the sprout `judged` here, as `asked` from `home`, may begin
