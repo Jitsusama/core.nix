@@ -177,7 +177,7 @@ struct Settings {
     low_weight: u64,
     weigh: Vec<String>,
     revive: Option<String>,
-    /// The groups beside that cgroup never asked for their idle cache.
+    /// The slices beside that cgroup never asked for their idle cache.
     revive_never: Vec<String>,
     orchestrators: Option<PathBuf>,
     door: Option<String>,
@@ -3069,7 +3069,10 @@ fn settings(mut args: impl Iterator<Item = String>) -> Result<Settings, Failure>
             "--background" => settings.background = Some(PathBuf::from(value()?)),
             "--weigh" => settings.weigh.push(value()?),
             "--revive" => settings.revive = Some(value()?),
-            "--revive-never" => settings.revive_never.push(value()?),
+            "--revive-never" => {
+                let slice = slice_from("--revive-never", &value()?)?;
+                settings.revive_never.push(slice);
+            }
             "--door" => settings.door = Some(value()?),
             "--ceiling" => settings.ceiling = Some(ceiling_from(&value()?)?),
             "--spare" => settings.spare.push(slice_from("--spare", &value()?)?),
@@ -3183,6 +3186,13 @@ fn paired(settings: Settings) -> Result<Settings, Failure> {
     if settings.test_call.is_some() && settings.calls.is_none() {
         return Err(wrongly(
             "--test-call is heard beside --calls' pw-dump, and none is given",
+        ));
+    }
+    // A slice never asked is one beside the cgroup that revives, and
+    // alone would leave nothing unasked, unseen.
+    if !settings.revive_never.is_empty() && settings.revive.is_none() {
+        return Err(wrongly(
+            "--revive-never names a slice beside the --revive cgroup, and none is given",
         ));
     }
     // A ceiling that nothing's wait could bring down would only ever rise.
@@ -3299,6 +3309,31 @@ mod settings_tests {
                     "jobs-sorter's help names {flag}, but it refuses it as unknown"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn the_slices_never_asked_are_named_beside_the_cgroup_that_revives_and_not_alone() {
+        let parsed = |words: &str| settings(words.split_whitespace().map(str::to_owned));
+        let got =
+            parsed("--revive jobs.slice --revive-never app.slice --revive-never session.slice")
+                .expect("a cgroup that revives and two slices never asked");
+        assert_eq!(
+            got.revive_never,
+            ["app.slice", "session.slice"],
+            "each slice named is kept, in the order given"
+        );
+        assert!(
+            parsed("--revive-never app.slice").is_err(),
+            "a slice never asked was taken with no cgroup that revives beside it, where it \
+             would leave nothing unasked, unseen"
+        );
+        for wrong in ["app.slice/chrome.scope", "app", "app-chrome.slice"] {
+            assert!(
+                parsed(&format!("--revive jobs.slice --revive-never {wrong}")).is_err(),
+                "{wrong} was taken for a slice right under the account's, where it would \
+                 match no group that is asked and leave the slice meant asked, unseen"
+            );
         }
     }
 

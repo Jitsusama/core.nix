@@ -79,11 +79,11 @@ const FLAGS: [(&str, &str); 34] = [
     ),
     (
         "--revive CGROUP",
-        "a cgroup that gives memory back, after its siblings' idle cache, when reclaim gives up",
+        "a cgroup that gives memory back when reclaim gives up, after the idle cache beside it",
     ),
     (
-        "--revive-never GROUP",
-        "a sibling of the --revive cgroup never asked for its idle cache",
+        "--revive-never SLICE",
+        "a slice beside the --revive cgroup never asked for its idle cache",
     ),
     (
         "--door CGROUP",
