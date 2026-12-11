@@ -270,6 +270,18 @@ usage="merge-train.sh make SHA... | merge-train.sh land TIP"
 # 7 December 2026 a train was made on, and judged against, what such a
 # tag named.
 main_ref=refs/remotes/origin/main
+# The crate's folder, said from the checkout's top with no slash at
+# either end: nothing while the crate is the whole repository, and the
+# one word here that changes when it lies under a folder of a larger
+# one. Main's gate is read from that folder, and a tip made again is
+# laid whole and type-checked in that folder of it.
+crate=
+# The same folder with the slash a path said from the top needs after
+# it, and nothing where the crate is the top.
+below=${crate:+${crate}/}
+# The dev shell whose cargo type-checks a tip, as the flake at the
+# top names it: nothing where it is the flake's own.
+shell=
 verb=${1:?${usage}}
 shift
 
@@ -503,8 +515,8 @@ make_train() {
   # well partway down it, and git would be stopped still writing.
   if [[ -z ${laying_again} ]]; then
     local gate owed=0
-    if ! gate=$(git show "${main_ref}:scripts/merge-gate.sh"); then
-      echo "merge-train: main's copy of scripts/merge-gate.sh couldn't be" \
+    if ! gate=$(git show "${main_ref}:${below}scripts/merge-gate.sh"); then
+      echo "merge-train: main's copy of ${below}scripts/merge-gate.sh couldn't be" \
         "read, as git says above, so nothing says whether a head owes" \
         "tests and no train is pushed: make it again." >&2
       exit 1
@@ -1079,7 +1091,7 @@ rides_with() {
   words=$(git for-each-ref --sort=committerdate \
     --format='%(objectname) %(refname)' refs/remotes/origin/landing) || return 0
   [[ -n ${words} ]] || return 0
-  gate=$(git show "${main_ref}:scripts/merge-gate.sh" 2> /dev/null) || return 0
+  gate=$(git show "${main_ref}:${below}scripts/merge-gate.sh" 2> /dev/null) || return 0
   # Each head is laid here as the making will lay it, unsigned and
   # pushed nowhere, to say whether the next merges clean after it.
   at=$(git rev-parse "${main_ref}")
@@ -1545,10 +1557,14 @@ unlaid() {
 # hand there since is dated as laid. It ends the landing where the
 # tip can't be laid.
 lays() {
-  local passed_at=$1 tip=$2 tree=$3 new="$3.new" list="$3.files" file="" was=""
+  local passed_at=$1 tip=$2 tree=$3 new="$3.new" list="$3.files" file="" was="" up=""
   rm -rf "${new}" || unlaid "${passed_at}" "${tip}" "${tree}"
   mkdir -p "${new}" || unlaid "${passed_at}" "${tip}" "${tree}"
-  git archive "${tip}" | tar -xm -C "${new}" ||
+  # Asked from the checkout's top, wherever the landing was asked
+  # from: from a folder below it git would lay that folder alone,
+  # with no flake to name a shell by.
+  up=$(git rev-parse --show-cdup) || unlaid "${passed_at}" "${tip}" "${tree}"
+  git -C "${up}" archive "${tip}" | tar -xm -C "${new}" ||
     unlaid "${passed_at}" "${tip}" "${tree}"
   if [[ -d ${tree} ]]; then
     find "${new}" -type f -print0 > "${list}" ||
@@ -1658,10 +1674,10 @@ type_checks() {
   # left by a landing that is gone, is of no tip asked now.
   rm -f "${checks_laid}/moved" "${checks_laid}"/moved.*
   set -m
-  (cd "${tree}" && CARGO_TARGET_DIR="${checks_laid}/target" CARGO_TERM_COLOR=never \
+  (cd "${tree}/${crate}" && CARGO_TARGET_DIR="${checks_laid}/target" CARGO_TERM_COLOR=never \
     exec env -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS -u CARGO_BUILD_RUSTFLAGS -u CARGO \
-    RUSTC_WRAPPER= nix develop "path:${tree}" -c cargo-clippy clippy --color never --locked \
-    --all-targets -- -D warnings > "${heard}" 2>&1 < /dev/null) &
+    RUSTC_WRAPPER= nix develop "path:${tree}${shell:+#${shell}}" -c cargo-clippy clippy \
+    --color never --locked --all-targets -- -D warnings > "${heard}" 2>&1 < /dev/null) &
   checking=$!
   looks "${tip}" &
   looking=$!
@@ -1736,7 +1752,7 @@ type_checks() {
   fi
   echo "merge-train: ${tip:0:12}, which is ${passed_at:0:12} made again," \
     "couldn't be type-checked here, so nothing landed: \`nix develop" \
-    "path:${tree} -c cargo-clippy clippy --color never --locked --all-targets" \
+    "path:${tree}${shell:+#${shell}} -c cargo-clippy clippy --color never --locked --all-targets" \
     "-- -D warnings\` ended ${ended}" \
     "with no word from" \
     "cargo that it doesn't compile, saying last: ${said##*$'\n'}" >&2
@@ -1893,15 +1909,15 @@ land_train() {
   # said on as it was.
   local refused=0 gate_said=""
   if [[ -n ${passed_at} ]] && ((${#carried_tips[@]} > 0)); then
-    gate_said=$(git show "${main_ref}:scripts/merge-gate.sh" |
+    gate_said=$(git show "${main_ref}:${below}scripts/merge-gate.sh" |
       bash -s -- --remade "${passed_at}" "${tip}" "${carried_tips[@]}") ||
       refused=$?
   elif [[ -n ${passed_at} ]]; then
-    gate_said=$(git show "${main_ref}:scripts/merge-gate.sh" |
+    gate_said=$(git show "${main_ref}:${below}scripts/merge-gate.sh" |
       bash -s -- --remade "${passed_at}" "${tip}") || refused=$?
   else
-    gate_said=$(git show "${main_ref}:scripts/merge-gate.sh" | bash -s -- "${tip}") ||
-      refused=$?
+    gate_said=$(git show "${main_ref}:${below}scripts/merge-gate.sh" |
+      bash -s -- "${tip}") || refused=$?
   fi
   [[ -z ${gate_said} ]] || printf '%s\n' "${gate_said}"
   # The gate's refusals end 1 or 3. Any other end is no verdict: git
@@ -1940,7 +1956,7 @@ land_train() {
     echo "merge-train: the gate ended well without its yes of ${tip:0:12}, the" \
       "line saying it holds main, so nothing landed, and nothing is said of" \
       "its checks: land ${passed_at:-${tip}} again. Where it says so twice," \
-      "main's copy of scripts/merge-gate.sh is no gate, and main is mended" \
+      "main's copy of ${below}scripts/merge-gate.sh is no gate, and main is mended" \
       "first." >&2
     exit 1
   fi

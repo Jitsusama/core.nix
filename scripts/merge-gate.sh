@@ -31,6 +31,7 @@ trap '
 #   merge-gate.sh --after SHA
 #   merge-gate.sh --asks
 #   merge-gate.sh --asks --after
+#   merge-gate.sh --asks --around
 #   merge-gate.sh --remade PASSED SHA [RIDING...]
 #   merge-gate.sh --owes SHA
 #
@@ -110,7 +111,12 @@ trap '
 # each, and --asks --after each one left for main, reading no checkout,
 # so whatever builds a tip or a main asks the gate rather than keep a
 # list of its own to fall behind. A list with nothing in it is refused,
-# so an end that names nothing is never taken for nothing to build. Main
+# so an end that names nothing is never taken for nothing to build.
+# --asks --around names, of the checks a merge waits for, those that
+# are a larger repository's own and read the crate's folder, so a
+# reader can count them apart from the crate's; they are in what
+# --asks alone says too, and where there are none it says nothing and
+# ends well, the one list here that may be empty. Main
 # is fetched first, as for a merge, and the names go on as lines, which
 # a Mac's zsh passes on as bash does where an unquoted word would stay
 # whole there:
@@ -248,7 +254,8 @@ holds() {
 # named whole, asks nothing rather than the weaker question.
 usage="Name the commit by its whole sha: merge-gate.sh SHA, or merge-gate.sh --after SHA"
 usage+="; or ask for the checks by name, and no commit: merge-gate.sh --asks, or"
-usage+=" merge-gate.sh --asks --after; or name a passed tip made again on a main that"
+usage+=" merge-gate.sh --asks --after, or merge-gate.sh --asks --around;"
+usage+=" or name a passed tip made again on a main that"
 usage+=" moved, both whole, and after them each passed tip that rides with it,"
 usage+=" whole: merge-gate.sh --remade PASSED SHA [RIDING...]; or ask only"
 usage+=" whether a"
@@ -256,6 +263,13 @@ usage+=" tip owes tests, before anything is built at it: merge-gate.sh --owes SH
 asks=0
 if [[ ${1:-} == --asks ]]; then
   asks=1
+  shift
+fi
+# Whether, of the checks asked for by name, only those of a larger
+# repository's own are: asked with --asks alone, never of a landing.
+around_alone=0
+if ((asks)) && [[ ${1:-} == --around ]]; then
+  around_alone=1
   shift
 fi
 after_landing=0
@@ -296,7 +310,7 @@ if ((!asks && !after_landing)) && [[ -z ${passed_at} && ${1:-} == --owes ]]; the
   shift
 fi
 if ((asks)); then
-  if (($# != 0)); then
+  if (($# != 0)) || ((around_alone && after_landing)); then
     echo "merge-gate: ${usage}" >&2
     end_as 1
   fi
@@ -305,6 +319,19 @@ elif (($# != 1)) || [[ ! $1 =~ ^[0-9a-f]{40}$ ]]; then
   end_as 1
 fi
 sha=${1:-}
+# The crate's folder, said from the checkout's top with no slash at
+# either end: nothing while the crate is the whole repository, and the
+# one word here that changes when it lies under a folder of a larger
+# one. The gate works from that folder, so each path below is said from
+# it, a list keeps its paths as it always has, and git is asked for a
+# file there as `SHA:./PATH`, which reads from the folder git runs in.
+crate=
+# The same folder with the slash a path said from the top needs after
+# it, and nothing where the crate is the top.
+below=${crate:+${crate}/}
+# The flake a writer is told to build a check from, a commit's sha
+# after it.
+flake=github:Jitsusama/mycelium
 system=x86_64-linux
 # Every check the flake has on Linux is in one of these two lists;
 # nix/checks.nix fails when they and the flake's part ways. These a merge
@@ -330,6 +357,38 @@ after=(
   mycelium-needs-no-libraries
   mycelium-tests-pass-in-dev
 )
+# The word that goes ahead of a check's name in the flake, its hyphen
+# with it: nothing while the flake is the crate's own, and the one
+# word here that changes when the crate's checks stand among a larger
+# repository's. A check whose own name begins with that word keeps
+# its name as it is. The name as the flake has it is left in
+# `as_flake`, and every name below is said that way: the lists asked
+# for, what is kept as passed, and what a writer is told to build.
+ahead=
+as_flake=
+flake_name() {
+  as_flake=$1
+  [[ -z ${ahead} || $1 == "${ahead%-}"* ]] || as_flake=${ahead}$1
+}
+for nth in "${!checks[@]}"; do
+  flake_name "${checks[nth]}"
+  checks[nth]=${as_flake}
+done
+for nth in "${!after[@]}"; do
+  flake_name "${after[nth]}"
+  after[nth]=${as_flake}
+done
+# The larger repository's own checks that read the crate's folder,
+# named as its flake has them, no word laid ahead: none while the
+# crate is the whole repository. A merge waits for each as it does
+# for the crate's own, so they go after those in the one list every
+# step below reads.
+around=()
+checks+=("${around[@]}")
+# The check that names each line a reader counts, built at a head
+# that raises a list.
+flake_name counts-name-their-lines
+lines_check=${as_flake}
 
 # The lists themselves, asked for by name: said before anything reads a
 # checkout or what was kept, since they are the same wherever asked.
@@ -337,6 +396,12 @@ if ((asks)); then
   named=("${checks[@]}")
   if ((after_landing)); then
     named=("${after[@]}")
+  fi
+  if ((around_alone)); then
+    for check in "${around[@]}"; do
+      echo "checks.${system}.${check}"
+    done
+    end_as 0
   fi
   if ((${#named[@]} == 0)); then
     echo "merge-gate: the gate names no check there, which is no list to build." >&2
@@ -379,7 +444,14 @@ fi
 # an index out, from the folder it runs in. Read outside the `cd`, so a
 # folder outside any checkout stops the gate in git's words.
 top=$(git rev-parse --show-toplevel)
-cd "${top}"
+# Into the crate's folder, which is the top until the crate lies
+# under one. A checkout that doesn't hold the folder can't be asked
+# from it, and the gate there has judged nothing.
+if ! cd "${top}${crate:+/${crate}}"; then
+  echo "merge-gate: this checkout holds no ${crate} to work from, so the" \
+    "gate judged nothing: check out a commit that holds the crate." >&2
+  exit 4
+fi
 # The remote's branch by its whole name, fetched and read: a tag the
 # remote names main is taken for the branch where it is fetched by its
 # short name, which until 7 December 2026 it was, leaving the branch as
@@ -497,7 +569,7 @@ if ((after_landing)); then
   # judged so: what merges is held to main's lists, further on.
   held_to=("${checks[@]}" "${after[@]}")
   every="every Linux check"
-  if its_gate=$(git show "${sha}:scripts/merge-gate.sh" 2> /dev/null) &&
+  if its_gate=$(git show "${sha}:./scripts/merge-gate.sh" 2> /dev/null) &&
     grep -qF -- '== --asks' <<< "${its_gate}" &&
     its_waits=$(bash -s -- --asks <<< "${its_gate}" 2> /dev/null) &&
     its_left=$(bash -s -- --asks --after <<< "${its_gate}" 2> /dev/null) &&
@@ -528,7 +600,7 @@ if ((after_landing)); then
   if ((${#missing[@]} > 0)); then
     echo "merge-gate: nothing kept in ${kept_in} says these passed at ${sha:0:12}:" \
       "${missing[*]}. Build them at that commit, as nix-offload there" \
-      "github:Jitsusama/mycelium/${sha} ${missing[*]}" >&2
+      "${flake}/${sha} ${missing[*]}" >&2
     end_as 1
   fi
   said="merge-gate: ${sha:0:12} is on main's line, and it, with all it held,"
@@ -599,15 +671,19 @@ scratch=$(mktemp -d)
 empty_tree=4b825dc642cb6eb9a060e54bf8d69288fbee4904
 # A commit's tree written out under the scratch folder, by an index
 # of its own there, and how the git that couldn't ended left in
-# `unwritten`.
+# `unwritten`. It is the crate's folder of that tree, and no more,
+# that the index holds, each name as said from that folder; and git
+# is asked from the checkout's top to write it, since asked from a
+# folder below it writes only the names that begin with that folder.
 unwritten=0
 write_out() {
   local commit=$1 index=${scratch}/$2 under=${scratch}/$3/
   unwritten=0
-  GIT_INDEX_FILE="${index}" git read-tree "${commit}" || unwritten=$?
+  GIT_INDEX_FILE="${index}" git read-tree "${commit}:${crate}" || unwritten=$?
   if ((!unwritten)); then
     GIT_INDEX_FILE="${index}" GIT_ATTR_SOURCE="${empty_tree}" \
-      git -c core.symlinks=false checkout-index -a --prefix="${under}" || unwritten=$?
+      git -C "${top}" -c core.symlinks=false checkout-index -a --prefix="${under}" ||
+      unwritten=$?
   fi
 }
 # Asked only what tests a tip owes, none of the counts is read: they
@@ -658,7 +734,7 @@ if ((!owes)); then
       "have nothing to judge the next head by: keep the rule." >&2
     end_as 1
   fi
-  git show "${main}:${rule}" > "${scratch}/counts.sh"
+  git show "${main}:./${rule}" > "${scratch}/counts.sh"
   raised=""
   for list in nix/long-files-waiting.txt nix/suppressions-waiting.txt; do
     # Main's entry read outside any condition, as the rule's is; one that
@@ -666,7 +742,7 @@ if ((!owes)); then
     main_entry=$(git ls-tree "${main}" -- "${list}")
     main_list=""
     if [[ ${main_entry} =~ ${as_file} ]]; then
-      main_list=$(git show "${main}:${list}")
+      main_list=$(git show "${main}:./${list}")
     fi
     head_list=""
     if [[ -f "${scratch}/tree/${list}" ]]; then
@@ -935,7 +1011,8 @@ suites_why=(
   "hold the hub records to their bar, which no check a merge waits for does"
   "read ten thousand cells against their bars by the fixture and the assert kept there"
 )
-suite=mycelium-tests-pass-in-dev
+flake_name mycelium-tests-pass-in-dev
+suite=${as_flake}
 changed=0
 changes_suites() {
   local differs=0 from=$1 to=$2
@@ -1147,7 +1224,10 @@ alone_of() {
   local index=${scratch}/alone tree made laid
   alone=""
   rm -f "${index}"
-  git ls-tree -r -z "$1" -- "${suites_for[@]}" > "${scratch}/listed" || return 0
+  # Each entry by its whole name from the top, as an index keeps it:
+  # said from the crate's folder, the folders would be laid at the
+  # top of the tree made here and read there as no folders at all.
+  git ls-tree -r -z --full-name "$1" -- "${suites_for[@]}" > "${scratch}/listed" || return 0
   GIT_INDEX_FILE="${index}" git update-index -z --index-info \
     < "${scratch}/listed" || return 0
   tree=$(GIT_INDEX_FILE="${index}" git write-tree) || return 0
@@ -1772,7 +1852,7 @@ say_untested() {
       each+=" (kept there only as built from a flake in a folder beside its"
       each+=" root's, which is no pass of them)"
     fi
-    builds+="${builds:+ && }nix-offload there github:Jitsusama/mycelium/${at}"
+    builds+="${builds:+ && }nix-offload there ${flake}/${at}"
     builds+=" checks.${system}.${suite}"
   done
   if [[ -n ${no_line} ]]; then
@@ -1973,7 +2053,7 @@ if [[ -n ${passed_at} ]]; then
   if ((${#missing[@]} > 0)); then
     echo "merge-gate: nothing kept in ${kept_in} says these passed at ${passed_at:0:12}:" \
       "${missing[*]}. Build the checks a merge waits for at the tip made again, as" \
-      "nix-offload there github:Jitsusama/mycelium/${sha}${build}" >&2
+      "nix-offload there ${flake}/${sha}${build}" >&2
     end_as 3
   fi
   # GNU's stat, then BSD's, as a Mac has.
@@ -2026,7 +2106,7 @@ lacking "${checks[@]}"
 if ((${#missing[@]} > 0)); then
   echo "merge-gate: nothing kept in ${kept_in} says these passed at ${sha:0:12}:" \
     "${missing[*]}. Build them at that commit, as nix-offload there" \
-    "github:Jitsusama/mycelium/${sha} ${missing[*]}" >&2
+    "${flake}/${sha} ${missing[*]}" >&2
   end_as 1
 fi
 # And the tests a change under a folder named above waits for, said
@@ -2050,9 +2130,9 @@ if [[ -n ${rises} ]]; then
     # Git's own name for the key, read with no pathspec magic and unquoted,
     # must be the key: a path through ./ or ../, a doubled slash or a magic
     # word names the file to git but another, or none, to its readers.
-    listed=$(git --literal-pathspecs ls-tree -z --full-tree --name-only "${sha}" -- "${file}" \
-      | tr -d '\0') || listed=""
-    if [[ ${listed} != "${file}" ]]; then
+    listed=$(git --literal-pathspecs ls-tree -z --full-tree --name-only "${sha}" \
+      -- "${below}${file}" | tr -d '\0') || listed=""
+    if [[ ${listed} != "${below}${file}" ]]; then
       echo "${said_rises}" >&2
       echo "merge-gate: ${sha:0:12} raises ${file}'s count, naming it other than as git" \
         "does, so it isn't the file its readers count: name it by its path from the top." >&2
@@ -2133,7 +2213,7 @@ if [[ -n ${rises} ]]; then
   status=0
   timeout --foreground --kill-after=60 "${limit}" nix build --no-link --print-out-paths \
     --option accept-flake-config false \
-    "git+file://${top}?rev=${sha}#checks.${system}.counts-name-their-lines" \
+    "git+file://${top}?rev=${sha}#checks.${system}.${lines_check}" \
     < /dev/null > "${scratch}/built" || status=$?
   built=$(< "${scratch}/built")
   if ((status == 124)); then
@@ -2157,7 +2237,7 @@ if [[ -n ${rises} ]]; then
   fi
   if ((status != 0)); then
     echo "merge-gate: ${sha:0:12}'s reader couldn't be built here as" \
-      "checks.${system}.counts-name-their-lines, so its rise can't be judged. Nix" \
+      "checks.${system}.${lines_check}, so its rise can't be judged. Nix" \
       "says why above: fix the head if its reader or flake fails, or land it from" \
       "a machine that builds ${system}." >&2
     end_as 1
