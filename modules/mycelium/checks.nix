@@ -6656,14 +6656,19 @@ onLinux {
           # a305ba31. Of that reading these lines hold its last
           # step as it is written: the word a link tells the lender
           # is one value, `name_booked`, which src/link/mod.rs says
-          # in the eleven lines of `toldBooked` and no other, the
+          # in the twelve lines of `toldBooked` and no other, the
           # first of them the one that sets it, from a name a make
           # booked that the way's pin held ahead. Ten of them carry
           # it to the lender. The third as the file has them, which
-          # the lock at 18b1dd1a brought, hands it to no lender: it
-          # keeps the word in what a link's end holds of carries
-          # back, `carrying_back`, a `CarryingBack`, as its
-          # `booked`. That holder is read as the word is, in the
+          # the lock at 11769b2e brought, hands it to no lender:
+          # where the link's end also releases, what a room says of
+          # the fence each of its units' cells runs in is handed on
+          # to this machine's node, and otherwise dropped, so the
+          # node judges every unit at the strictest. The fourth,
+          # which the lock at 18b1dd1a brought, hands it to none
+          # either: it keeps the word in what a link's end holds
+          # of carries back, `carrying_back`, a `CarryingBack`, as
+          # its `booked`. That holder is read as the word is, in the
           # file's code above its tests: the four lines that make
           # it, as one run, so the word alone fills it there; the
           # eleven lines that say `carrying_back`, each whole, so
@@ -8031,6 +8036,7 @@ onLinux {
           toldBooked = [
             "    let name_booked = booked.is_some() && pinned_ahead == booked;"
             "        lender: lends_to(starting.as_ref(), lent || releases, name_booked),"
+            "            if releases && name_booked {"
             "            booked: name_booked,"
             "    let _handing = handing_through(&end.lender, &end.said).map(|(lender, name_booked)| {"
             "            (end.other.clone(), name_booked),"

@@ -1,12 +1,13 @@
 """Stand in for the node's command, for a check that opens the portal in a real terminal.
 
-    mycelium-standing-in.py --realm REALM sprout -o json -- WORK
+    mycelium-standing-in.py --realm REALM sprout -o json --need=cloud -- WORK
 
 Run as `mycelium`, the command the portal runs to have new work started. It
 holds the portal to the words the command takes from it: the realm its node
-is of, `sprout`, `-o json`, by which the command answers a line of JSON, and
-after `--` the work as one word, whatever spaces it holds, so nothing typed
-is read as an option. Anything else is answered as the command answers what
+is of, `sprout`, `-o json`, by which the command answers a line of JSON,
+`--need=cloud`, by which the work starts on a cloud machine, and after `--`
+the work as one word, whatever spaces it holds, so nothing typed is read as
+an option. Anything else is answered as the command answers what
 it can't start: a line of JSON saying `Err` and why. Nothing here starts a
 session, so it says the work to the stand-in node (node-standing-in.py),
 whose socket is the realm's own under XDG_RUNTIME_DIR, by an ask no node
@@ -22,7 +23,7 @@ import sys
 from pathlib import Path
 
 # The words between the realm and the work, as the portal asks for a sprout.
-ASKS = ["sprout", "-o", "json", "--"]
+ASKS = ["sprout", "-o", "json", "--need=cloud", "--"]
 # How many words that is with the realm before them and the work after.
 WORDS = len(ASKS) + 3
 
