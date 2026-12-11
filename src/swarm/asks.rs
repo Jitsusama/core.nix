@@ -105,7 +105,10 @@ pub(crate) fn asked(
 /// gives the connection its answers come back on. `within` bounds
 /// each write of the asks and each read of an answer alone, never an
 /// answer's whole ([`Bounds::Each`]): an answer of every session is
-/// long in coming and is read on while it comes.
+/// long in coming and is read on while it comes. No wait is set as
+/// it connects: given no time at all the asks are given up on as
+/// timed out, and a node that has hung up already is told by the
+/// write or by the first read.
 pub(crate) fn asking(socket: &Path, within: Duration, asks: &[Value]) -> io::Result<Answers> {
     let writing = UnixStream::connect(socket).map_err(|error| {
         io::Error::new(

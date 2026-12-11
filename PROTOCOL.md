@@ -27364,7 +27364,8 @@ holder's own holds under the name. The file is kept from run to run
 and goes with the hold's other files as the hold ends.
 `mycelium holds self stood` asks the node to write it,
 `{"StoodOwn": {}}` of the worker socket, waiting no longer than five
-seconds to send the ask and again for its answer, prints the answer
+seconds to send the ask whole and again to read its answer whole,
+however often a little more of either goes or comes, prints the answer
 and fails where it is refused, answered neither or not answered in
 time; told no worker socket it writes the file beside the one
 `MYCELIUM_PARKED` names, over nothing, and prints `{"Ok": "Stood"}`;
