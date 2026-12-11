@@ -29,7 +29,7 @@ mod pointing;
 mod rows;
 mod sprouting;
 
-pub(super) use sprouting::Awaited;
+pub(super) use sprouting::Awaiting;
 
 /// What a window holds while its finder floats.
 #[derive(Debug, Default)]

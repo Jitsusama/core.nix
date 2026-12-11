@@ -504,6 +504,13 @@ pub enum Does {
     /// or of the buffer of the number he gave, whose cell may be
     /// long gone: its session's record outlives it.
     Record(Option<u32>),
+    /// What the row under the bar has told him takes the cell's
+    /// place, as a page of every note the oldest first; or, where
+    /// `clear` is asked, it is all forgotten, as `:messages clear`
+    /// forgets his editor's.
+    Messages {
+        clear: bool,
+    },
 }
 
 /// How the key that asked was last heard: pressed once, pressed again
