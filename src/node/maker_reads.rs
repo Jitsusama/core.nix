@@ -30,7 +30,11 @@
 //! refused a looser cell's sense is asked of again. Such a unit is
 //! asked of again as a cell here comes to sense it anew, and every
 //! one as that end answers again after asks of it failed, since it
-//! may have started again and read its table anew.
+//! may have started again and read its table anew. Every one is
+//! asked of again too as a new link reaches that end: where every
+//! unit of a source is shut no ask of it stands to fail, so an end
+//! that started again, and may judge this room's fences anew, is
+//! known by its link alone.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -79,6 +83,8 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     pub(super) async fn read_through_maker(self) {
         let mut told = self.sensing.told();
         let mut receptors = self.said.receptors.subscribe();
+        let mut links = Some(self.asks.taken_moved());
+        let mut linked = self.makers_link();
         let mut asking: BTreeMap<String, Asking> = BTreeMap::new();
         let failing = Failing::default();
         loop {
@@ -111,10 +117,37 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             tokio::select! {
                 gone = told.changed() => if gone.is_err() { break },
                 gone = receptors.changed() => if gone.is_err() { break },
+                gone = taken(&mut links) => {
+                    if gone {
+                        links = None;
+                    } else if relinked(&mut linked, self.makers_link()) {
+                        self.let_go_on_a_new_link();
+                    }
+                }
             }
         }
         for held in asking.into_values() {
             held.task.abort();
+        }
+    }
+
+    /// The number of the link that reaches the machine that made
+    /// this one now, none where none does or none is read as it.
+    fn makers_link(&self) -> Option<u64> {
+        let maker = self.reads_its_maker().ok()?;
+        let reached = self.asks.reached_by().into_iter();
+        reached
+            .filter(|(machine, _)| *machine == maker)
+            .map(|(_, link)| link)
+            .next()
+    }
+
+    /// Lets go of each unit the machine that made this one said is
+    /// shut, as a new link reaches it ([`relinked`]).
+    fn let_go_on_a_new_link(&self) {
+        if let Ok(maker) = self.reads_its_maker() {
+            let again = format!("a new link reaches {maker}");
+            self.shut_let_go(&maker, &again);
         }
     }
 
@@ -182,7 +215,8 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                                     "mycelium: {maker} answers again what it reads of \
                                      {source} here"
                                 );
-                                self.shut_let_go(&maker);
+                                let again = format!("{maker} answers again");
+                                self.shut_let_go(&maker, &again);
                             }
                             (after, failed) = (count, 0);
                             keep_failed(&failing, &source, 0, None);
@@ -212,14 +246,15 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     }
 
     /// Lets go of each unit `maker` said is shut, as it answers again
-    /// after asks of it failed, waking the gathering so each is asked
-    /// of once more.
-    fn shut_let_go(&self, maker: &str) {
+    /// after asks of it failed or a new link reaches it, which
+    /// `again` says, waking the gathering so each is asked of once
+    /// more.
+    fn shut_let_go(&self, maker: &str, again: &str) {
         let let_go = self.sensing.let_go_of_maker(maker);
         if let_go > 0 {
             said!(
-                "mycelium: {maker} answers again, so the {let_go} units it said are shut \
-                 to cells here are asked of it once more"
+                "mycelium: {again}, so the {let_go} units it said are shut to cells \
+                 here are asked of it once more"
             );
             self.said.sessions_said();
         }
@@ -242,6 +277,29 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         self.rest_tray().await;
         Ok(())
     }
+}
+
+/// Whether a link's take of asks moved, as `links` says: true where
+/// its teller is gone, so it is heard no more; never where none is.
+async fn taken(links: &mut Option<tokio::sync::watch::Receiver<u64>>) -> bool {
+    match links {
+        Some(links) => links.changed().await.is_err(),
+        None => std::future::pending().await,
+    }
+}
+
+/// Whether `now`, the number of the link reaching the machine that
+/// made this one, is a link other than `last`, the one last read,
+/// keeping it as the last: a number is given once, so another is a
+/// new link. None, no link reaching it, is no new link, and the one
+/// before is kept, so the next link is new beside it.
+fn relinked(last: &mut Option<u64>, now: Option<u64>) -> bool {
+    let Some(now) = now else {
+        return false;
+    };
+    let new = *last != Some(now);
+    *last = Some(now);
+    new
 }
 
 /// How many asks of `source` in a row have failed, as `failing` keeps,

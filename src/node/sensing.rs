@@ -935,7 +935,8 @@ impl Sensing {
     /// moved what is kept. Only a unit `fences` names, one this room
     /// asked of, is kept, at the loosest fence it was shut at, till a
     /// cell here comes to sense it anew or that machine answers again
-    /// after asks of it failed ([`Self::let_go_of_maker`]); at most
+    /// after asks of it failed or a new link reaches it
+    /// ([`Self::let_go_of_maker`]); at most
     /// [`SHUT_BY_MAKER_MOST`] are, and one past them is asked of again
     /// as cells sense it.
     pub(super) fn shut_by_maker(
@@ -1029,7 +1030,8 @@ impl Sensing {
 
     /// Lets go of each unit `maker` was kept as saying is shut
     /// ([`Self::shut_by_maker`]), as it answers again after asks of it
-    /// failed, since it may have read its table anew as it started:
+    /// failed or a new link reaches it, since it may have read its
+    /// table anew as it started, or judge this room's fences anew:
     /// how many were let go, each to be asked of once more.
     pub(super) fn let_go_of_maker(&self, maker: &str) -> usize {
         let mut kept = (self.shut_by_maker)
