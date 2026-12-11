@@ -43,7 +43,8 @@ lists it until a steer answers, by that look's id and raising, with one of
 those labels letter for letter: that he saw it is refused, as is any word
 the look never offered. The session of the work the check starts
 lists in its presence its own screen as a look, which nothing but its own
-cell shows and no answer here lowers. Every session works in a worktree but the
+cell shows, and lists it until a steer says, by that look's id, that he
+saw it. Every session works in a worktree but the
 steward's, which works in a folder, and every one ran under no fence but
 the launcher's, which ran strict. The stand-in for the desktop's shell
 (shell-standing-in.py) says here which sessions it brought back and the

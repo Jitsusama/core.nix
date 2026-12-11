@@ -178,9 +178,9 @@ unless, back on the cell shown before it, `:Looks` and Return list the
 screen that work's session points him at in its presence, which nothing
 here opens, Return on its row has the window titled by that work's cell
 again with the list gone, nothing more handed to the desktop's opener, and
-`:Looks` lists it still, which takes the portal leading a look at something
-on its session's own machine to that session's cell and telling the
-session nothing;
+`:Looks` then says no look has come, which takes the portal leading a look
+at something on its session's own machine to that session's cell and
+telling the session he saw it as that cell is shown;
 unless `:Looks` and Return list the page the cell that needs him points at,
 Return on its row hands that page's address, once, to the desktop's opener,
 here a stand-in that keeps what it is handed and opens nothing, the row
