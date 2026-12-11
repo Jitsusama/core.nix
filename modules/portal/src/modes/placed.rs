@@ -118,16 +118,16 @@ impl Modes {
     /// Takes the places that fit what he had `typed` of one on a
     /// `:Sprout` line, to list over the word. None is written: Tab
     /// asks for them again and writes its first. Those that come
-    /// once the word reads otherwise, the caret has left the line's
-    /// end or Tab has written one are of something he no longer
-    /// asks. None that fit, and none that could be read, list
-    /// nothing and say nothing: Tab says why.
+    /// once the word reads otherwise, or the caret has left the
+    /// line's end, are of something he no longer asks. None that
+    /// fit, and none that could be read, list nothing and say
+    /// nothing: Tab says why.
     pub(super) fn placed_fit(&mut self, typed: &str, found: Result<Vec<String>, String>) {
         let Mode::Command(line) = &self.mode else {
             return;
         };
         let asked = word(line).is_some_and(|(_, said, _)| said == typed);
-        if !asked || self.caret.behind() > 0 || self.completing.is_some() {
+        if !asked || self.caret.behind() > 0 {
             return;
         }
         let mut places = found.unwrap_or_default();
