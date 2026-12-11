@@ -196,8 +196,9 @@ place and that program reading the log; unless g twice, j, V and y put what
 he typed on the clipboard, and a search for a word of the model's last line,
 V and y put that line there, which takes Normal's keys going about the
 record as they go about a cell; unless `:q` and Return show the cell again
-in the window still open, its prompt as it was, no key pressed over the
-record having reached it; and unless Escape, `:q` and Return close that
+in the window still open, its name not said over it, since he went to no
+other cell, its prompt as it was, no key pressed over the record having
+reached it; and unless Escape, `:q` and Return close that
 window too.
 
 What is on the screen is read as kitty tells it over its own socket, which
@@ -1977,6 +1978,10 @@ def through_a_record(desk: Desk, pictures: Path, title: str) -> None:
         lambda: shows(SOUGHT) and not shows(ASKED_IT) and titles() == [title],
         ":q and Return over a record hadn't shown its cell again in the window still open",
     )
+    # Its name would stand a second and a half, so it is looked for once, as the cell shows.
+    if shows(ASKED_FOR):
+        read = screen(desk.listening)
+        sys.exit(f"the cell's name was said over it as its own record was left:\n{read}")
     held(
         lambda: UNTYPED in placed(desk.listening),
         "a key pressed over the record had reached the cell under it",
