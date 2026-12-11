@@ -96,6 +96,62 @@ fn maker_or_none<'de, D: serde::Deserializer<'de>>(
     crate::wire::Maker::or_none(said).map(|maker| maker.map(Box::new))
 }
 
+/// What a record says of its session's return, read so that one a
+/// later build says in a shape this one can't read is read as none:
+/// it costs a reader the word and not the record.
+fn returning_or_none<'de, D: serde::Deserializer<'de>>(
+    said: D,
+) -> Result<Option<Box<Returning>>, D::Error> {
+    let said = Option::<Value>::deserialize(said)?;
+    Ok(said.and_then(|said| serde_json::from_value(said).ok()))
+}
+
+/// How the return of a session a boot ended stands, as its own
+/// machine's node says it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Returns {
+    /// Not begun yet: not asked in this boot, or refused for a
+    /// cause that may pass and asked again while the boot lasts.
+    Waits,
+    /// Its node asked a start of it in this boot, and the start was
+    /// held.
+    Asked,
+    /// Refused for good: nothing begins it again before its machine
+    /// next boots.
+    Failed,
+    /// Its node keeps no line of it any more and begins it nowhere:
+    /// it runs already, was carried away, or another session stands
+    /// by its address.
+    LetGo,
+}
+
+/// What a session's own machine's node says of bringing it back
+/// after a boot that ended it, from the line that node keeps of the
+/// hold it stood in. A word of that node alone: a link carries none
+/// of it, so a session on another machine says none. To be drawn and
+/// never weighed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Returning {
+    /// How its return stands.
+    pub state: Returns,
+    /// The hold the boot ended it in, by its id, which a join asked
+    /// for that hold finds it by.
+    pub was: String,
+    /// The hold that resumes it now, by its id: there only while
+    /// exactly one hold on its machine names it by the very word.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hold: Option<String>,
+    /// Why, in one line a person reads cold, with no id and no path
+    /// in it: always there but for one asked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
+    /// The node's own sentence, in one line, as its log has it, for
+    /// a hand.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub said: Option<String>,
+}
+
 /// A session as its presence says it stands. Only the machine it runs on
 /// writes its presence, and only that machine can say whether it lives.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -216,6 +272,19 @@ pub struct Session {
         deserialize_with = "maker_or_none"
     )]
     pub asked_by: Option<Box<crate::wire::Maker>>,
+    /// What its own machine's node says of bringing it back after a
+    /// boot that ended it: there only while that node keeps a line
+    /// of the hold the boot ended it in, or let it go since the node
+    /// started, and never of a session on another machine. None says
+    /// the node brings nothing back for it. One a later build says
+    /// in a shape this one can't read is read as none. Boxed as
+    /// [`Session::made_by`] is.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "returning_or_none"
+    )]
+    pub returning: Option<Box<Returning>>,
     /// The words that join it from a terminal on this machine, when it
     /// is held, or in a pi host, and its machine is in reach. They are
     /// the node's own, to be run as given, but for a session in a pi

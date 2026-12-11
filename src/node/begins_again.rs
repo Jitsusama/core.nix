@@ -116,6 +116,10 @@ const WAITS_MOST: i64 = 16 * 60;
 /// words, which at home is sixty machines for each of its holds.
 const WHY_MOST: usize = 240;
 
+/// Why a line is let go: in a few words read cold, which name
+/// nothing, then whole, as the log says it.
+type Gone = (&'static str, String);
+
 /// What asking a line's session to begin again came to.
 pub(super) enum Came {
     /// It began, as the hold named.
@@ -254,6 +258,7 @@ impl<S: Store> Shared<S> {
         drop(runtime.spawn(async move {
             let _looking = looking;
             node.begin_again().await;
+            node.returns_read(false);
         }));
     }
 
@@ -322,7 +327,7 @@ impl<S: Store> Shared<S> {
             let sessions = self.lock().state.sessions();
             let left = Self::left(&line, &left_since);
             if let Some(why) = self.lives_or_left(&line, left, &sessions) {
-                self.let_go(&kept, &line, &why);
+                self.let_go(&kept, &line, why);
                 continue;
             }
             if self.kept_twice(&line, &ended) || self.stop_holds(&line) {
@@ -464,19 +469,21 @@ impl<S: Store> Shared<S> {
     ///
     /// What it gives: a session a window was opened on after a boot
     /// is begun by nothing beside that window.
-    fn lives_or_left(&self, line: &Line, left: bool, sessions: &[Session]) -> Option<String> {
+    fn lives_or_left(&self, line: &Line, left: bool, sessions: &[Session]) -> Option<Gone> {
         if left {
-            return Some("it was carried from here".to_owned());
+            let moved = "it was moved to another machine";
+            return Some((moved, "it was carried from here".to_owned()));
         }
         let resumes = |held: &hold::Held| {
             hold::turn::resumes(&held.command, &line.session)
                 && !moved_on(held, &line.session, sessions, &self.machine)
         };
         if let Some(held) = hold::held(&self.held).into_iter().find(resumes) {
-            return Some(format!(
+            let whole = format!(
                 "the hold {} here resumes it already",
                 held.id.escape_debug()
-            ));
+            );
+            return Some(("a hold on its machine runs it already", whole));
         }
         let lives = |one: &&Session| {
             if one.machine == self.machine {
@@ -494,17 +501,18 @@ impl<S: Store> Shared<S> {
         };
         let mut living = sessions.iter().filter(lives);
         if let Some(one) = living.clone().find(|one| easing::id(one) == line.session) {
-            return Some(format!("it runs {} already", on(one)));
+            return Some(("it runs already", format!("it runs {} already", on(one))));
         }
         living
             .find(|one| one.address.eq_ignore_ascii_case(&line.address))
             .map(|one| {
-                format!(
+                let whole = format!(
                     "another session, {}, stands by its address {} {}",
                     easing::id(one).escape_debug(),
                     line.address.escape_debug(),
                     on(one)
-                )
+                );
+                ("another session has taken its address", whole)
             })
     }
 
@@ -729,6 +737,7 @@ impl<S: Store> Shared<S> {
             again: Some(again.clone()),
             ..line
         };
+        self.returns_asked(&asked, boot);
         let unkept = kept.keep(&asked).err();
         if let Some(error) = &unkept {
             said!(
@@ -750,15 +759,20 @@ impl<S: Store> Shared<S> {
     }
 
     /// Takes `line` away, the log saying `why` its session is begun
-    /// nowhere again; one that can't be taken away is said once.
-    fn let_go(&self, kept: &Kept, line: &Line, why: &str) {
+    /// nowhere again, and its row saying so in its few words
+    /// ([`super::returning`]); one that can't be taken away is said
+    /// once.
+    fn let_go(&self, kept: &Kept, line: &Line, (short, why): Gone) {
         let session = line.session.escape_debug();
         match kept.take_away(&line.id) {
-            Ok(()) => said!(
-                "{session}, which the boot before this one ended in the hold {}, isn't begun \
-                 again and its line is let go: {why}",
-                line.id
-            ),
+            Ok(()) => {
+                said!(
+                    "{session}, which the boot before this one ended in the hold {}, isn't \
+                     begun again and its line is let go: {why}",
+                    line.id
+                );
+                self.returns_let_go(line, short, &why);
+            }
             Err(error) => {
                 let unkept = format!(
                     "the line of the hold {}, whose session isn't begun again, can't be taken \

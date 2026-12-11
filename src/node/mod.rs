@@ -75,6 +75,7 @@ mod cell;
 mod comes_back;
 mod kept_told;
 mod made_again;
+mod returning;
 mod tree_again;
 #[cfg(target_os = "linux")]
 mod viewed;
@@ -7035,6 +7036,9 @@ struct Shared<S> {
     /// What paces the beginning again of the sessions a boot ended
     /// ([`Self::begin_kept_again`]).
     begun_again: Arc<begins_again::Pace>,
+    /// What each session's row says of its return after a boot
+    /// ([`returning`]).
+    returns: Arc<returning::Book>,
     /// The carries this node is asking other machines' nodes to make
     /// and has no answer to yet, each as it is told
     /// ([`Self::tell_asking`]).
@@ -8764,6 +8768,13 @@ impl KeptSession {
     /// Whether the book named its hold as `starter` and `naming` say.
     fn named_as(&self, starter: Option<&str>, naming: Option<&starts::Naming>) -> bool {
         self.book.0.as_deref() == starter && self.book.1.as_ref() == naming
+    }
+
+    /// Whether its session's row says of its return what `returning`
+    /// says now.
+    fn returns_as(&self, returning: Option<&crate::record::Returning>) -> bool {
+        let says = self.session.as_ref();
+        says.and_then(|session| session.returning.as_deref()) == returning
     }
 }
 
@@ -10569,6 +10580,7 @@ impl<S: Store> Shared<S> {
             hostname: rustix::system::uname().nodename().to_string_lossy().into(),
             unreadable: Arc::default(),
             begun_again: Arc::default(),
+            returns: Arc::default(),
             carries_asking: Arc::default(),
             turns: Arc::default(),
             carries_handed: Arc::default(),
@@ -10958,20 +10970,28 @@ impl<S: Store> Shared<S> {
     /// What a judgement makes of `presence` once the `book` of starts,
     /// its starters and its namings, names `first`, what it made of it
     /// before: what the last judgement made where the book names its
-    /// hold as it did, which is not made again, and else the session
-    /// made of it and named, which is.
+    /// hold as it did and `returns` says of its return what it said
+    /// ([`returning::on_row`]), which is not made again, and else
+    /// the session made of it, named and saying its return, which
+    /// is.
     fn judged_named(
         &self,
         presence: &store::Presence,
         held: &[hold::Held],
         first: First<'_>,
         book: &(starts::Starters, starts::Named),
+        returns: &HashMap<String, crate::record::Returning>,
     ) -> (Arc<KeptSession>, bool) {
         let claim = first.claim();
         let starter = claim.and_then(|(machine, held)| book.0.of(machine, held));
         let naming = claim.and_then(|(machine, held)| book.1.of(machine, held));
+        let returning = (first.session())
+            .and_then(|session| returning::on_row(returns, session, &self.machine, held));
+        let stands = |kept: &KeptSession| {
+            kept.named_as(starter, naming) && kept.returns_as(returning.as_ref())
+        };
         let (holding, made) = match first {
-            First::Stands(kept) if kept.named_as(starter, naming) => return (kept, false),
+            First::Stands(kept) if stands(&kept) => return (kept, false),
             First::Stands(_) => (hold_of(presence, held), self.made(presence, held)),
             First::Made(holding, made) => (holding, made.map(|made| *made)),
         };
@@ -10980,6 +11000,7 @@ impl<S: Store> Shared<S> {
             if session.held.is_some() {
                 named_by(&mut session, &line);
             }
+            session.returning = returning.map(Box::new);
             session
         });
         (
@@ -10996,6 +11017,8 @@ impl<S: Store> Shared<S> {
     /// compared with the ones held.
     fn read_sessions(&self) {
         let began = tokio::time::Instant::now();
+        self.returns_first();
+        let returns = self.returns.all();
         let held = hold::held(&self.held);
         let reading = self.store.reading();
         let last = self.judgements.last();
@@ -11024,7 +11047,7 @@ impl<S: Store> Shared<S> {
             self.starts.named().but_shared(claims()),
         );
         let judged: Vec<_> = (reading.presences.iter().zip(first))
-            .map(|(presence, first)| self.judged_named(presence, &held, first, &book))
+            .map(|(presence, first)| self.judged_named(presence, &held, first, &book, &returns))
             .collect();
         let twice = self.asks.twice();
         let mut inner = self.lock();
@@ -11410,6 +11433,7 @@ impl<S: Store> Shared<S> {
         self.tell_lost(&sessions, now);
         self.note_ends(&sessions, now);
         self.keep_holds(&sessions, now);
+        self.returns_read(true);
         // A notes folder there but unread could hide any lane's jobs, so
         // none is told this minute.
         let Some(waiting) = self.waiting_here(now) else {
