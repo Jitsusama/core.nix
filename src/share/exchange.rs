@@ -32974,6 +32974,96 @@ mod tests {
         assert_eq!(said.len(), 1, "but that it isn't taken, once: {said:?}");
     }
 
+    // A README a look reads whole says its word as ever where its
+    // front matter is never closed, one of exactly what a look reads
+    // among them; and a line that closes a front matter closes it
+    // with blanks after it, in a README far longer.
+    #[test]
+    fn a_readme_a_look_reads_whole_says_its_word_with_its_front_matter_open() {
+        const ABOVE: &str = "QEST-20261013-ABOVE1";
+        let skiff = Machine::new("skiff");
+        skiff.write("README.md", "# Shared\n");
+        skiff.places.offer(QUEST, &[]).expect("shared");
+        put(
+            &skiff.places.quests,
+            &format!("{ABOVE}/README.md"),
+            "# Above\n",
+        );
+        let named = || {
+            skiff
+                .places
+                .named_above(QUEST)
+                .map_err(|error| error.to_string())
+        };
+        let open = format!("---\nstatus: concluded\nparent: {ABOVE}\n");
+        skiff.write("README.md", &open);
+        assert!(
+            skiff.places.ended(QUEST),
+            "a short one left open says its end"
+        );
+        assert_eq!(named(), Ok(Some(ABOVE.to_owned())), "and the quest above");
+
+        let rest = (1 << 20) - open.len();
+        let odd = if rest % 2 == 1 { "xx\n" } else { "" };
+        let exact = format!("{open}{odd}{}", "x\n".repeat((rest - odd.len()) / 2));
+        assert_eq!(exact.len(), 1 << 20, "exactly what a look reads");
+        skiff.write("README.md", &exact);
+        assert!(
+            skiff.places.ended(QUEST),
+            "one of exactly what a look reads, left open, says its end"
+        );
+        assert_eq!(named(), Ok(Some(ABOVE.to_owned())), "and the quest above");
+
+        let blanks = format!(
+            "---\nstatus: concluded\nparent: {ABOVE}\n---  \n{}",
+            "x\n".repeat(1 << 20)
+        );
+        skiff.write("README.md", &blanks);
+        assert!(
+            skiff.places.ended(QUEST),
+            "a far longer one closed by a line with blanks after it says its end"
+        );
+        assert_eq!(named(), Ok(Some(ABOVE.to_owned())), "and the quest above");
+    }
+
+    // A worker's README is weighed only past the bound as it would
+    // land: one within it is taken with its front matter left open,
+    // one of exactly the bound among them, and so is one that holds
+    // no whole line that far in, which opens no front matter.
+    #[test]
+    fn a_workers_readme_within_the_bound_is_taken_with_its_front_matter_open() {
+        let (skiff, tern, mut near, mut far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        let open = format!("---\nid: {QUEST}\nstatus: active\n# Never closed\n");
+        tern.write("README.md", &open);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(open.as_str()),
+            "a short one left open is taken"
+        );
+
+        let rest = (1 << 18) - open.len();
+        let odd = if rest % 2 == 1 { "xx\n" } else { "" };
+        let exact = format!("{open}{odd}{}", "x\n".repeat((rest - odd.len()) / 2));
+        assert_eq!(exact.len(), 1 << 18, "exactly the bound");
+        tern.write("README.md", &exact);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").map(|readme| readme.len()),
+            Some(1 << 18),
+            "one of exactly the bound, left open, is taken"
+        );
+
+        let line = "x".repeat((1 << 18) + 1);
+        tern.write("README.md", &line);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").map(|readme| readme.len()),
+            Some((1 << 18) + 1),
+            "one of no whole line that far in opens no front matter, and is taken"
+        );
+    }
+
     #[test]
     fn only_a_readme_saying_so_has_ended() {
         for (readme, ended) in [
