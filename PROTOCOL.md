@@ -2335,7 +2335,10 @@ The lines are:
    presence names a `held` id, and the sending end is no worker, whose
    node is whoever runs on the machine lent. Either field a presence
    says of itself is dropped first, by the sender and again by the
-   other end, so neither is ever the session's own word. Nor does
+   other end, so neither is ever the session's own word. So are
+   `heldBeforeAs` and `returningAs`, by which a row of another
+   machine's session reads the holds it stood in before and its
+   return (A Held Session): no end says either yet. Nor does
    the node's listing read either, or a `joinedAs`, or any word of
    its body but those it reads into a field of its own, from a
    presence that names as its `machine` the machine reading it,
@@ -12342,9 +12345,15 @@ for as long as its node runs, kept in that node's memory alone: a
 node started again in the same boot says nothing of it, the row
 then reads `ended` with no `returning`, and a reader that waited on
 its return ends by what the row says then. It is the session's own
-machine's word alone: a link carries none of it, so a row of
-another machine's session says no `returning`, and a reader asks
-that machine. An end older than it says none, and one a later build
+machine's node's word alone. Of another machine's session a row says
+what a link wrote into its presence as `returningAs`, that machine's
+node's word without `said`, its `why` one line of 160 bytes at the
+most; never what a presence says of itself, and never of a presence
+of this machine's. No end says it yet, so until one does such a row
+says no `returning`, and a reader asks that machine. A `returning`
+heard is drawn and never weighed: no judge, no look for lost lanes
+and no placement reads it. An end older than it says none, and one a
+later build
 says in a shape this end can't read is read as none. Until 11
 December 2026 a row said nothing of a return, and a session its
 node was about to begin read as one that ended by itself.
@@ -12447,9 +12456,14 @@ ID GRANTS NOTHING: the row names a hold, as `held` and `returning`
 already do, and a join of that hold meets the judge every join
 meets. An end older than this reads the row and drops the field,
 and a node older than this that passes a row on passes it without.
-It is the session's own machine's word alone, as `returning` is: a
-link carries none of it. KNOWN WRONG: a session that came back on
-another machine says none there; a session a host runs seats no
+It is the session's own machine's node's word alone, as `returning`
+is: of another machine's session a row says what a link wrote into
+its presence as `heldBeforeAs`, only beside a `heldAs`, eight at the
+most, each shaped as a hold's id and the hold it stands in never
+among them; never what a presence says of itself. No end says it
+yet. KNOWN WRONG: a session that came back on
+another machine says none there until an end does; a session a host
+runs seats no
 hold, so what is kept of its old hold goes after the ten minutes; a
 hold two sessions stand in is no one's seat, and no line of it is
 kept to say; a file written while a look reads the folder may

@@ -11377,6 +11377,10 @@ impl<S: Store> End<S> {
         if let Some(fields) = body.as_object_mut() {
             fields.remove(mesh::HELD_AS);
             fields.remove(mesh::STARTED_BY_AS);
+            // Nor are the holds it stood in before and its return,
+            // which no end says yet: none is kept.
+            fields.remove(mesh::HELD_BEFORE_AS);
+            fields.remove(mesh::RETURNING_AS);
             // What a holder counts is said only of a session the other
             // end says one keeps.
             if held.is_none() {
@@ -16702,6 +16706,8 @@ fn unclaimed(body: &Value) -> Value {
         fields.remove(mesh::HELD_AS);
         fields.remove(mesh::STARTED_BY_AS);
         fields.remove(mesh::JOINED_AS);
+        fields.remove(mesh::HELD_BEFORE_AS);
+        fields.remove(mesh::RETURNING_AS);
     }
     body
 }
@@ -30842,6 +30848,60 @@ mod tests {
             Value::Null,
             "none for a session nothing holds"
         );
+    }
+
+    // A session's presence may say anything, and the holds it stood
+    // in before and its return are its machine's node's to say, as a
+    // link carries them. So what a presence says of itself under
+    // those names is kept by neither end: taken off as it goes, and
+    // as it is heard.
+    #[tokio::test]
+    async fn what_a_presence_says_of_its_own_old_holds_and_return_crosses_no_link() {
+        let claims = |session: &str| {
+            json!({"session": session, "heldBeforeAs": ["57fceab9"],
+                   "returningAs": {"state": "asked", "was": "57fceab9"}})
+        };
+        assert_eq!(
+            unclaimed(&claims("0e50")),
+            json!({"session": "0e50"}),
+            "taken off as it goes"
+        );
+        let skiff = Memory::default();
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _skiff_end = end(&skiff, "skiff", near);
+        let (_far_reading, mut far_writing) = tokio::io::split(far);
+        let heard = |session: &str, held: bool| Frame::Presence {
+            session: session.to_owned(),
+            body: claims(session),
+            leases: None,
+            held: held.then(|| format!("held-{session}")),
+            started_by: None,
+        };
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("kestrel").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(["held", "unheld"].map(str::to_owned).to_vec()),
+                },
+                heard("held", true),
+                heard("unheld", false),
+            ],
+        )
+        .await;
+        until(&skiff, |store| store.presences().len() == 2).await;
+        for presence in skiff.presences() {
+            assert_eq!(
+                (
+                    presence.body.get("heldBeforeAs"),
+                    presence.body.get("returningAs")
+                ),
+                (None, None),
+                "taken off as it is heard: {}",
+                presence.body
+            );
+        }
     }
 
     #[tokio::test]

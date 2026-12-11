@@ -11,7 +11,9 @@ use serde_json::{Value, json};
 
 use crate::group::Group;
 use crate::hold::Held;
-use crate::record::{Doing, Event, Intent, Landing, Message, Session, State, Want, Window};
+use crate::record::{
+    Doing, Event, Intent, Landing, Message, Returning, Session, State, Want, Window,
+};
 use crate::store::Presence;
 use crate::wire::Draft;
 
@@ -594,8 +596,14 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         starter_quest: None,
         made_by: None,
         asked_by: None,
-        returning: None,
-        held_before: Vec::new(),
+        // This machine's node says a session's return, and the holds
+        // it stood in before, from the lines it keeps; a link writes
+        // what another machine's node says of both into its presence;
+        // one that names this machine has neither.
+        returning: far.and_then(|_| returning_as(&presence.body)),
+        held_before: far
+            .map(|_| held_before_as(&presence.body))
+            .unwrap_or_default(),
         // This machine's holders count the terminals joined to what
         // they hold; a link writes what another machine's holder
         // counts into its presence, beside the held id and only with
@@ -636,6 +644,68 @@ pub const STARTED_BY_AS: &str = "startedByAs";
 /// terminals are `joined` to it now and, while none is, the
 /// `unjoined_since` it says.
 pub const JOINED_AS: &str = "joinedAs";
+
+/// The field of a presence carried from another machine that a link
+/// writes the holds its session stood in before into, newest first,
+/// as that machine's node keeps them.
+pub const HELD_BEFORE_AS: &str = "heldBeforeAs";
+
+/// The field of a presence carried from another machine that a link
+/// writes what that machine's node says of its session's return
+/// after a boot into, without that node's own sentence.
+pub const RETURNING_AS: &str = "returningAs";
+
+/// The most holds a row says its session stood in before, and the
+/// most bytes of why its return stands as it does, as a session's
+/// own machine's node bounds both.
+const BEFORE_MOST: usize = 8;
+const WHY_MOST: usize = 160;
+
+/// The holds `body`, a presence carried from another machine, says
+/// its session stood in before the one it stands in, newest first:
+/// none where the link named no hold for it, [`BEFORE_MOST`] at the
+/// most, each shaped as a hold's id, the hold it stands in never
+/// among them. What it gives: a window that kept an old hold's id
+/// finds the session on its row, and knowing an old id grants
+/// nothing.
+fn held_before_as(body: &Value) -> Vec<String> {
+    let Some(held) = body.get(HELD_AS).and_then(Value::as_str) else {
+        return Vec::new();
+    };
+    let said = body.get(HELD_BEFORE_AS).and_then(Value::as_array);
+    (said.into_iter().flatten())
+        .filter_map(Value::as_str)
+        .filter(|id| crate::hold::is_an_id(id) && *id != held)
+        .take(BEFORE_MOST)
+        .map(str::to_owned)
+        .collect()
+}
+
+/// What `body`, a presence carried from another machine, says that
+/// machine's node says of its session's return after a boot: none
+/// where it reads as none, or the hold the boot ended it in is
+/// shaped as no hold's id. The hold that resumes it is left out
+/// where it is shaped as none, why is one line cut to
+/// [`WHY_MOST`] bytes, and the node's own sentence is never read:
+/// it is for a hand on that machine. To be drawn and never weighed.
+fn returning_as(body: &Value) -> Option<Box<Returning>> {
+    let said = Returning::deserialize(body.get(RETURNING_AS)?).ok()?;
+    if !crate::hold::is_an_id(&said.was) {
+        return None;
+    }
+    let why = said.why.map(|why| {
+        let line: String = why.chars().filter(|letter| !letter.is_control()).collect();
+        let most = WHY_MOST.min(line.len());
+        let end = (0..=most).rev().find(|at| line.is_char_boundary(*at));
+        line[..end.unwrap_or_default()].to_owned()
+    });
+    Some(Box::new(Returning {
+        hold: said.hold.filter(|id| crate::hold::is_an_id(id)),
+        why,
+        said: None,
+        ..said
+    }))
+}
 
 /// What `body`, a presence carried from another machine, says its
 /// session's holder counts: how many terminals are joined to it and,
@@ -1621,6 +1691,105 @@ mod tests {
             None,
             "its own machine's holders are read where they run, never from a presence"
         );
+    }
+
+    // Joel, 10 December 2026: «from the portal I could not load the
+    // buffers with them at all». A window keeps the id of the hold
+    // its session stood in, and after a boot only that session's own
+    // machine could say which hold that had become. A link writes
+    // the holds a session stood in before, and what its machine's
+    // node says of its return, into its presence, and the session
+    // made of another machine's presence says both.
+    #[test]
+    fn a_session_elsewhere_says_the_holds_it_stood_in_before_and_its_return() {
+        let presence = |more: Value| {
+            let mut body = json!({"session": "01a1", "addresses": ["KESTRL"],
+                "at": "2026-12-11T04:00:00Z"});
+            let fields = body.as_object_mut().expect("an object");
+            fields.extend(more.as_object().expect("an object").clone());
+            Presence {
+                session: "01a1".to_owned(),
+                body: body.into(),
+                elsewhere: Some("kestrel".to_owned()),
+                lives: true,
+                unreachable_since: None,
+            }
+        };
+        let says = |presence: &Presence| {
+            let read = session(presence, "skiff").expect("a presence reads");
+            let said = serde_json::to_value(read).expect("a record");
+            (
+                said.get("held_before").cloned(),
+                said.get("returning").cloned(),
+            )
+        };
+        let asked = json!({"state": "asked", "was": "57fceab9", "hold": "70a191a8",
+            "why": "its start was asked"});
+        let mut carried = asked.clone();
+        carried["said"] = json!("the node's own sentence, for a hand there");
+        let whole = json!({"heldAs": "70a191a8", "heldBeforeAs": ["57fceab9", "5e551011"],
+            "returningAs": carried});
+        assert_eq!(
+            says(&presence(whole.clone())),
+            (Some(json!(["57fceab9", "5e551011"])), Some(asked.clone())),
+            "as its link wrote them, the node's own sentence left where it was said"
+        );
+        let ended = Presence {
+            lives: false,
+            ..presence(whole.clone())
+        };
+        assert_eq!(
+            says(&ended).1,
+            Some(asked),
+            "one that ended says its return all the same"
+        );
+
+        let many: Vec<String> = (0..12).map(|n| format!("01d{n:02}")).collect();
+        let mut said = vec![json!("70a191a8"), json!("../etc"), json!(7)];
+        said.extend(many.iter().map(|id| json!(id)));
+        let bounded = presence(json!({"heldAs": "70a191a8", "heldBeforeAs": said}));
+        assert_eq!(
+            says(&bounded).0,
+            Some(json!(many[..8])),
+            "eight at most, each shaped as a hold's id, the hold it stands in never among them"
+        );
+
+        let waits = json!({"state": "waits", "was": "57fceab9", "why": "it waits its turn"});
+        let unheld = presence(json!({"heldBeforeAs": ["57fceab9"], "returningAs": waits}));
+        assert_eq!(
+            says(&unheld),
+            (None, Some(waits)),
+            "one in no hold says none before, and its return all the same"
+        );
+        let misshapen = json!({"state": "asked", "was": "57fceab9", "hold": "a/b"});
+        assert_eq!(
+            says(&presence(json!({"returningAs": misshapen}))).1,
+            Some(json!({"state": "asked", "was": "57fceab9"})),
+            "a hold that is shaped as none is left out"
+        );
+        for unread in [
+            json!({"returningAs": {"state": "asked", "was": "../etc"}}),
+            json!({"returningAs": {"state": "soon", "was": "57fceab9"}}),
+            json!({"returningAs": "asked"}),
+            json!({"heldAs": "70a191a8", "heldBeforeAs": "57fceab9"}),
+        ] {
+            assert_eq!(says(&presence(unread.clone())), (None, None), "{unread}");
+        }
+
+        for (machine, why) in [
+            (None, "its own"),
+            (Some("skiff"), "one naming this machine"),
+        ] {
+            let own = Presence {
+                elsewhere: machine.map(str::to_owned),
+                ..presence(whole.clone())
+            };
+            assert_eq!(
+                says(&own),
+                (None, None),
+                "{why} says neither by its body: this machine's node says them itself"
+            );
+        }
     }
 
     // Our council on the look's read of a holder's count (000248, 10

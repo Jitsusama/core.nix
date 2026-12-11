@@ -256,8 +256,10 @@ fn row_of(line: &Line, machine: &str) -> Session {
 }
 
 /// What the row of `session` says of its return by `book`, with
-/// `held` the holds that lie on `machine`, this one: nothing of a
-/// session of another machine or one the book holds no word of.
+/// `held` the holds that lie on `machine`, this one: of a session
+/// of another machine, what its row already says, as a link carried
+/// it from that machine's node; nothing of one of this machine the
+/// book holds no word of.
 /// One asked, or let go, says the hold that resumes it now, where
 /// exactly one here names it ([`kept_told::begun_in`]).
 pub(super) fn on_row(
@@ -267,7 +269,8 @@ pub(super) fn on_row(
     held: &[hold::Held],
 ) -> Option<Returning> {
     if session.machine != machine {
-        return None;
+        // Its own machine's node's word, as its link carried it.
+        return session.returning.as_deref().cloned();
     }
     let id = easing::id(session);
     let mut says = book.get(id)?.clone();

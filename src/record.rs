@@ -128,9 +128,9 @@ pub enum Returns {
 
 /// What a session's own machine's node says of bringing it back
 /// after a boot that ended it, from the line that node keeps of the
-/// hold it stood in. A word of that node alone: a link carries none
-/// of it, so a session on another machine says none. To be drawn and
-/// never weighed.
+/// hold it stood in. A word of that node alone: of a session on
+/// another machine it is what a link carried of that machine's
+/// node's word, without `said`. To be drawn and never weighed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Returning {
     /// How its return stands.
@@ -275,8 +275,9 @@ pub struct Session {
     /// What its own machine's node says of bringing it back after a
     /// boot that ended it: there only while that node keeps a line
     /// of the hold the boot ended it in, or let it go since the node
-    /// started, and never of a session on another machine. None says
-    /// the node brings nothing back for it. One a later build says
+    /// started; of a session on another machine, what its link
+    /// carried of that machine's node's word. None says the node
+    /// brings nothing back for it, or no link said. One a later build says
     /// in a shape this one can't read is read as none. Boxed as
     /// [`Session::made_by`] is.
     #[serde(
@@ -291,9 +292,10 @@ pub struct Session {
     /// machine's node says them while it stands in a hold there
     /// ([`Session::held`]): a window that kept one of these ids,
     /// as from before a boot, is led by it to `held`. Empty where
-    /// it stands in no hold, stood in none before, or is another
-    /// machine's. An end from before this reads the row and drops
-    /// it.
+    /// it stands in no hold or stood in none before; of another
+    /// machine's, what its link carried of them, and empty where it
+    /// carried none. An end from before this reads the row and
+    /// drops it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub held_before: Vec<String>,
     /// The words that join it from a terminal on this machine, when it

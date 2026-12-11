@@ -314,13 +314,19 @@ impl Book {
 
 /// The holds the row of `session` says it stood in before, by
 /// `book`: those of a session of `machine`, this one, that stands
-/// in a hold now, that hold never among them; none of any other.
+/// in a hold now, that hold never among them, and none of one that
+/// stands in none; of a session of another machine, what its row
+/// already says, as a link carried it from that machine's node.
 pub(super) fn on_row(
     book: &HashMap<String, Vec<String>>,
     session: &Session,
     machine: &str,
 ) -> Vec<String> {
-    let (true, Some(held)) = (session.machine == machine, session.held.as_deref()) else {
+    if session.machine != machine {
+        // Its own machine's node's word, as its link carried it.
+        return session.held_before.clone();
+    }
+    let Some(held) = session.held.as_deref() else {
         return Vec::new();
     };
     let ids = book.get(easing::id(session)).map(Vec::as_slice);
