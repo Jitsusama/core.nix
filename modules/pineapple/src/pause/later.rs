@@ -28,7 +28,7 @@
 //! the one it holds, so nothing more is noted of a stop that stands
 //! no longer by then. Where the lock can't be had again in
 //! time, or the record can't be written, the machine stays named as
-//! asked and not as holding, is asked again a minute on, and its
+//! asked and not as holding, is asked again when its line says, and its
 //! resume is owed all the while. Half a second outlasts a look of the
 //! daemon's own that asks no node; one that asks a node which hangs,
 //! a stop pressed and a resume typed hold the lock for longer, and
@@ -127,7 +127,7 @@ pub(super) fn asked(
         Ok(false) => return Err(Unasked::Nothing),
         Err(why) => one.failed.push(format!(
             "couldn't note how it took the stop, so it is resumed until it can be, and \
-             asked again a minute on: {why}"
+             asked again: {why}"
         )),
     }
     Ok((one, fell))
@@ -169,6 +169,13 @@ pub(super) fn standing(state: &Path, name: &str) -> Option<(Value, Value)> {
 /// Notes `machine` under the lock as asked the stop kept under `name`,
 /// with when its copy says it was sent, and lets the lock go.
 fn begin(state: &Path, name: &str, machine: &Reached, runs: &dyn Runs) -> Result<Begun, Unasked> {
+    // Read before the lock: whom to ask was settled as the look began
+    // this stop, and a resume typed while a machine before this one
+    // was asked holds the lock through each machine it asks. A stop
+    // resumed so is none to ask, and its look left no stop alone.
+    if standing(state, name).is_none() {
+        return Err(Unasked::Nothing);
+    }
     let held = match try_lock(state) {
         Ok(Some(held)) => held,
         Ok(None) => return Err(Unasked::Held),

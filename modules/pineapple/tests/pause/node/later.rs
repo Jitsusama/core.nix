@@ -388,11 +388,17 @@ fn a_stop_on_everything_whose_pause_is_undone_is_asked_later_of_no_machine() {
 
     let gives = look(&mut carrier, &naming(&["bare"]), &state, 1_000, &mut here);
 
+    let left: Vec<(String, bool)> = carrier
+        .take_left_out()
+        .into_iter()
+        .map(|left| (left.machine, left.road))
+        .collect();
     assert_eq!(
-        (gives, keeps_at(&here, "bare"), runs_on(&here, "bare")),
-        (vec![], 1, 0),
+        (gives, keeps_at(&here, "bare"), runs_on(&here, "bare"), left),
+        (vec![], 1, 0, vec![("bare".to_owned(), false)]),
         "a pause already undone has no resume left to undo a stop asked now, so \
-         none is asked by its road"
+         none is asked by its road, and the machine left out is told that nothing \
+         here asks it"
     );
     let _ = fs::remove_dir_all(&state);
 }

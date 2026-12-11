@@ -56,6 +56,38 @@ impl Runs for Meanwhile<'_> {
     }
 }
 
+/// Keeps the press's record under `state` as a press cut off leaves
+/// it, naming none as held, and as undone at `undone` where given.
+fn cut_off(state: &Path, undone: Option<u64>) {
+    let mut cut_off = record(state);
+    let fields = cut_off.as_object_mut().expect("the press's record");
+    fields
+        .remove("held")
+        .expect("the machines it named as held");
+    if let Some(at) = undone {
+        fields.insert("undone".to_owned(), json!(at));
+    }
+    fs::write(
+        state.join(format!("paused/{ALL}.json")),
+        cut_off.to_string(),
+    )
+    .expect("the record as a press cut off leaves it");
+}
+
+/// Three looks of `carrier` spanning a minute from two seconds in,
+/// through the fake machine alone.
+fn a_minute_of_looks(
+    carrier: &mut Carrier,
+    named: &Plan,
+    state: &Path,
+    here: &mut Machine,
+) -> Vec<Vec<Carried>> {
+    [0, 30_000, 60_001]
+        .iter()
+        .map(|after| look(carrier, named, state, 2_000 + after, here))
+        .collect()
+}
+
 /// One look of `carrier` at `at` through `here`, as `look` is one
 /// through the fake machine alone.
 fn look_through(
@@ -193,7 +225,7 @@ fn a_pause_folder_held_once_a_machine_has_answered_leaves_it_asked_again() {
             1,
             Some(
                 "couldn't note how it took the stop, so it is resumed until it can be, \
-                 and asked again a minute on: the pause's folder is held by another"
+                 and asked again: the pause's folder is held by another"
             ),
             1,
             Some(true),
@@ -323,6 +355,47 @@ fn a_stop_resumed_under_a_lock_still_held_once_a_machine_answered_is_told_of_no_
 }
 
 #[test]
+fn a_stop_resumed_between_two_machines_asks_in_a_look_is_left_alone_by_no_look() {
+    let state = scratch("node-meanwhile-resumed-between");
+    let (fake, mut carrier) = pressed_alone(&state, 1);
+    let held = RefCell::new(None);
+    let mut here = Meanwhile {
+        machine: fake,
+        then: Some(Box::new(|| {
+            take(&state, &held);
+            resumed(&state, 62_000);
+        })),
+        rested: None,
+    };
+    let named = naming(&["bare", "odd"]);
+    let holder = lock_of(&state);
+    holder.lock().expect("held as by a holder that hangs");
+    look_through(&mut carrier, &named, &state, 1_000, &mut here);
+    look_through(&mut carrier, &named, &state, 31_000, &mut here);
+    holder.unlock().expect("let go");
+
+    let gives = look_through(&mut carrier, &named, &state, 61_001, &mut here);
+
+    assert_eq!(
+        (
+            gives,
+            (
+                runs_on(&here.machine, "bare"),
+                runs_on(&here.machine, "odd")
+            ),
+            carrier.take_passed_over()
+        ),
+        (vec![], (1, 0), vec![]),
+        "a resume typed while the first machine is asked holds the lock through \
+         each machine it asks: the machine after it finds the stop resumed, is \
+         asked nothing, and the look is none that left the stop alone, though two \
+         held looks over the minute before it had"
+    );
+    drop(held.take());
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn a_machine_owed_the_stop_by_the_presss_road_under_a_lock_held_for_a_minute_is_told_of() {
     let state = scratch("node-meanwhile-passed-over");
     let (mut here, mut carrier) = pressed_alone(&state, 1);
@@ -364,16 +437,7 @@ fn a_machine_the_road_owes_under_a_lock_held_over_a_press_cut_off_is_told_of() {
     let state = scratch("node-meanwhile-cut-off-held");
     let (mut here, mut carrier) = pressed_alone(&state, 1);
     let named = naming(&["bare"]);
-    let mut cut_off = record(&state);
-    let fields = cut_off.as_object_mut().expect("the press's record");
-    fields
-        .remove("held")
-        .expect("the machines it named as held");
-    fs::write(
-        state.join(format!("paused/{ALL}.json")),
-        cut_off.to_string(),
-    )
-    .expect("the record as a press cut off leaves it");
+    cut_off(&state, None);
     here.refusing = Some("--need machine=bare");
     look(&mut carrier, &named, &state, 1_000, &mut here);
     here.refusing = None;
@@ -381,13 +445,7 @@ fn a_machine_the_road_owes_under_a_lock_held_over_a_press_cut_off_is_told_of() {
     let lock = lock_of(&state);
     lock.lock().expect("held as by a holder that hangs");
 
-    let looks: Vec<Vec<Carried>> = [0, 30_000, 60_001]
-        .iter()
-        .map(|after| {
-            let at = 2_000 + after;
-            look(&mut carrier, &named, &state, at, &mut here)
-        })
-        .collect();
+    let looks = a_minute_of_looks(&mut carrier, &named, &state, &mut here);
 
     assert_eq!(
         (
@@ -408,6 +466,30 @@ fn a_machine_the_road_owes_under_a_lock_held_over_a_press_cut_off_is_told_of() {
          which only the press's road would ask and nothing notes as lacking \
          the stop, is one such a look leaves without it, though it waits out \
          its minute through the first two, so a minute of them is told"
+    );
+    drop(lock);
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_press_cut_off_whose_pause_is_undone_is_owed_to_none_by_its_road_under_a_held_lock() {
+    let state = scratch("node-meanwhile-cut-off-undone");
+    let (mut here, mut carrier) = pressed_alone(&state, 1);
+    let named = naming(&["bare"]);
+    cut_off(&state, Some(5));
+    look(&mut carrier, &named, &state, 1_000, &mut here);
+    let lock = lock_of(&state);
+    lock.lock().expect("held as by a holder that hangs");
+
+    let looks = a_minute_of_looks(&mut carrier, &named, &state, &mut here);
+
+    assert_eq!(
+        (looks, runs_on(&here, "bare"), carrier.take_passed_over()),
+        (vec![vec![], vec![], vec![]], 0, vec![]),
+        "a record that doesn't say whom its press reached is left alone while \
+         the folder is held, but one whose pause is undone is a road that asks \
+         nothing: a machine whose node said the act isn't for it is owed the \
+         stop by nothing here, so a minute of such looks leaves none without it"
     );
     drop(lock);
     let _ = fs::remove_dir_all(&state);

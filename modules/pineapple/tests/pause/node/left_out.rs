@@ -15,12 +15,12 @@ use pineapple::pause::carry::{
 use pineapple::pause::{self, Plan};
 use serde_json::{Value, json};
 
-use super::super::carry::{gave, keep};
+use super::super::carry::{gave, heard, keep};
 use super::super::realms::NO_LINKS;
 use super::super::{json as read, machine, resumed, scratch};
 use super::every::{ALL, keeps_at};
 use super::pressing::{ONLY_HERE, journalled};
-use super::{look, naming, runs_on};
+use super::{NAME, look, naming, runs_on};
 
 /// What the node of the machine that keeps no stops says of the act.
 const NO_FOLDER: &str = "its node, asked first, said mycelium: no-folder: bare's node keeps \
@@ -526,8 +526,8 @@ fn each_machine_left_out_is_journalled_in_one_line_when_it_is_left_out() {
     let mut looking = Looking::default();
     let lines = journalled(&mut looking, &named, &state, 1_000, &mut here);
 
-    let then = "so no copy is given it from here: the press's own road asks it the stop, \
-                and its node is asked again in an hour while the stop stands";
+    let then = "so no copy is given it from here: it is the press's own road that asks it \
+                the stop, while it is listed and until it holds it";
     assert_eq!(
         lines,
         vec![
@@ -579,6 +579,39 @@ fn a_machine_left_out_of_a_stop_whose_press_kept_no_record_here_is_told_nothing_
         "a stop whose press kept no record of what it paused here, as one pressed \
          elsewhere or one whose press couldn't write it, is asked of no machine by \
          the press's road, and the line of a machine left out says so"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_known_to_take_a_run_is_told_as_left_out_of_a_stop_no_road_asks_it() {
+    let state = scratch("node-left-out-taker");
+    keep(&state, NAME, &heard("slack:C1:1.000000"));
+    let mut here = machine();
+    let named = naming(&[]);
+    let mut looking = Looking::default();
+    journalled(&mut looking, &named, &state, 1_000, &mut here);
+    let before = runs_on(&here, "mac");
+    keep(&state, ALL, &pause::record(ALL, "here", 1));
+
+    let lines = journalled(&mut looking, &named, &state, 2_000, &mut here);
+
+    assert_eq!(
+        (before, lines, runs_on(&here, "mac") - before),
+        (
+            1,
+            vec![format!(
+                "left mac out of the stop {ALL}: its node takes no word of this \
+                 machine's, so no copy is given it from here, and nothing here asks it \
+                 the stop, no press's record that stands being kept here to ask it by: \
+                 its node is asked again in an hour while the stop stands"
+            )],
+            0
+        ),
+        "a machine known to take a run, by a heard stop's run there, is the press's \
+         road's to ask a stop on everything; where no press's record stands here \
+         that road asks nothing, so its node is asked as any other's and it is told \
+         as left out, not passed over in silence"
     );
     let _ = fs::remove_dir_all(&state);
 }

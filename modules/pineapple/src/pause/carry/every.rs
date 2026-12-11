@@ -346,21 +346,24 @@ impl Carrier {
     /// Those of `machines` a standing stop kept under `name` goes to:
     /// each, but for Joel's stop on everything, which goes to none its
     /// press names as holding it, none whose node said the act isn't
-    /// for it within the hour and none known to take a run.
+    /// for it within the hour and, where the press's road asks
+    /// ([`later::standing`]), none known to take a run, which is the
+    /// road's. Where the road asks nothing, such a machine's node is
+    /// asked as any other's, so the line of a machine left out tells
+    /// of it too.
     pub(super) fn reached(&self, state: &Path, name: &str, machines: &[Reached]) -> Vec<Reached> {
         if !is(name) {
             return machines.to_vec();
         }
         let pressed = left_to_press(state, name);
+        let road = later::standing(state, name).is_some();
         let runs = |machine: &str| self.takers.iter().any(|(_, known)| known == machine);
         machines
             .iter()
             .filter(|one| {
-                !pressed.contains(&one.machine)
-                    && !self
-                        .unasked
-                        .contains_key(&(one.machine.clone(), name.to_owned()))
-                    && !runs(&one.machine)
+                let key = (one.machine.clone(), name.to_owned());
+                let the_roads = road && runs(&one.machine);
+                !(pressed.contains(&one.machine) || self.unasked.contains_key(&key) || the_roads)
             })
             .cloned()
             .collect()

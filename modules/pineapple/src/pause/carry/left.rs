@@ -78,7 +78,10 @@ impl LeftOut {
     /// isn't whole is marked so where the drop names it. Any other
     /// is told plainly: one of Joel's own machines answers so each
     /// time it is asked. Of a stop the line says whether the press's
-    /// own road asks the machine, or nothing here does.
+    /// own road asks the machine, or nothing here does. Of the road
+    /// it says no more than holds: a machine the road has stopped is
+    /// asked nothing more by it, and nothing of its node by the
+    /// carrier, which gives to none the press's record names.
     pub(super) fn line(&self) -> String {
         let what = self.gift.said();
         let machine = near(&self.machine);
@@ -89,8 +92,8 @@ impl LeftOut {
         );
         let then = match self.gift {
             Gift::Stop if self.road => {
-                "so no copy is given it from here: the press's own road asks it the stop, \
-                 and its node is asked again in an hour while the stop stands"
+                "so no copy is given it from here: it is the press's own road that asks it \
+                 the stop, while it is listed and until it holds it"
             }
             Gift::Stop => {
                 "so no copy is given it from here, and nothing here asks it the stop, no \
@@ -254,8 +257,8 @@ mod tests {
         assert_eq!(
             asked.line(),
             "left mac out of the stop stop-all-1: its node takes no word of this \
-             machine's, so no copy is given it from here: the press's own road asks it \
-             the stop, and its node is asked again in an hour while the stop stands",
+             machine's, so no copy is given it from here: it is the press's own road that \
+             asks it the stop, while it is listed and until it holds it",
             "and with that the press's own road asks it where its record stands here"
         );
         assert_eq!(
@@ -316,6 +319,24 @@ mod tests {
             ),
             "of a stop that stands the drop is named for after its resume, the machine \
              being asked the stop again meanwhile"
+        );
+        let both = LeftOut {
+            held: true,
+            road: true,
+            ..left("room", Gift::Stop, None)
+        };
+        assert_eq!(
+            both.line(),
+            "<4>left room out of the stop stop-all-1: its node takes no word of this \
+             machine's, so no copy is given it from here: it is the press's own road that \
+             asks it the stop, while it is listed and until it holds it, though it is \
+             noted as holding a copy it took from here, which may stand there with \
+             nothing here to end it unless its node keeps the stop when asked again; once \
+             the stop is resumed here a person ends such a copy by mycelium stops drop -- \
+             room stop-all-1, typed on the machine that made it, whose word alone its \
+             node takes",
+            "and where the press's road asks it, that is said ahead of the copy and its \
+             drop"
         );
         let odd = LeftOut {
             name: "it's all".to_owned(),

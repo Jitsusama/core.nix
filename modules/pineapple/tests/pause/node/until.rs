@@ -421,7 +421,7 @@ fn a_machine_out_of_reach_in_one_realm_whose_run_fails_in_its_other_waits_longer
         ..plan()
     };
     let run = "mycelium run --realm personal --need machine=builder --";
-    here.unreached = Some("--need machine=builder");
+    here.dropped = Some("--need machine=builder");
     let mut asked_at = Vec::new();
 
     for minute in 0..=8 {
@@ -443,9 +443,10 @@ fn a_machine_out_of_reach_in_one_realm_whose_run_fails_in_its_other_waits_longer
     assert_eq!(
         asked_at,
         vec![0, 1, 3, 7],
-        "a machine whose node answers in one realm, where its run keeps failing, is \
-         in reach, so no link reaching it in its other realm from the second look \
-         on ends no longer wait: its run is asked a minute on, then two, then four"
+        "a machine whose node answers in one realm, where its run begins and its \
+         link drops each time, is in reach, so no link reaching it in its other \
+         realm from the second look on ends no longer wait: its run is asked a \
+         minute on, then two, then four"
     );
     let _ = fs::remove_dir_all(&state);
 }
