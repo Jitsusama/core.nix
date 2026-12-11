@@ -576,3 +576,88 @@ async fn a_scratch_folder_a_seat_lays_as_a_link_leads_to_no_handover() {
     room.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
 }
+
+// A README is a seat's to write at whatever length, and it is read
+// with every seat's turn held: so no further than a bound.
+#[tokio::test]
+async fn a_readme_a_seat_lays_is_read_no_further_than_its_bound() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated_alone(dir.path(), &store).await;
+    let long = "QEST-20261210-LONG01";
+    made_here(dir.path(), long);
+    let readme = places(dir.path())
+        .join("quests")
+        .join(long)
+        .join("README.md");
+    let kept = fs::read(&readme).expect("its README as made");
+    fs::write(&readme, "x".repeat((1 << 20) + 1)).expect("a README one byte past the bound");
+    let past = asks(&room, share_of(long)).await;
+    assert_eq!(
+        said_of(&past),
+        Err(
+            "QEST-20261210-LONG01 isn't shared, since the README of QEST-20261210-LONG01 \
+             can't be read: it holds more than 1048576 bytes"
+        ),
+        "a README past the bound refuses the ask"
+    );
+    assert!(
+        !ledger_of(dir.path(), long).exists(),
+        "and no ledger is kept"
+    );
+
+    // The control: the README as it was made is read, and the quest shared.
+    fs::write(&readme, kept).expect("the README as it was made");
+    let shared = asks(&room, share_of(long)).await;
+    assert!(
+        said_of(&shared).is_ok(),
+        "within the bound it is shared: {shared}"
+    );
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+// A link among the quests is followed for no quest above the one
+// asked either, so the answer says nothing of what stands behind it.
+#[tokio::test]
+async fn a_quest_above_laid_as_a_link_among_the_quests_is_read_by_no_seats_ask() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated_alone(dir.path(), &store).await;
+    let above = "QEST-20261210-LINK01";
+    let child = "QEST-20261210-CHLD01";
+    let quests = places(dir.path()).join("quests");
+    let elsewhere = dir.path().join("elsewhere");
+    fs::create_dir_all(&elsewhere).expect("a folder elsewhere");
+    fs::write(elsewhere.join("README.md"), "# Elsewhere\n").expect("a README there");
+    fs::create_dir_all(&quests).expect("the room's quests");
+    std::os::unix::fs::symlink(&elsewhere, quests.join(above)).expect("a link among the quests");
+    let under = quests.join(child);
+    fs::create_dir_all(&under).expect("the folder of the one under it");
+    let readme = format!("---\nparent: {above}\n---\n# Under it\n");
+    fs::write(under.join("README.md"), readme).expect("its README");
+
+    let linked = asks(&room, share_of(child)).await;
+    assert_eq!(
+        said_of(&linked),
+        Err(
+            "QEST-20261210-CHLD01 isn't shared, since the README of QEST-20261210-LINK01 \
+             can't be read: its record can't be opened: it is no folder"
+        ),
+        "a quest above that is a link is opened by nothing"
+    );
+    assert!(
+        !ledger_of(dir.path(), child).exists(),
+        "and no ledger is kept"
+    );
+
+    // The control: a quest above that is a folder of the room's quests.
+    fs::remove_file(quests.join(above)).expect("the link taken away");
+    made_here(dir.path(), above);
+    let first = asks(&room, share_of(above)).await;
+    assert!(said_of(&first).is_ok(), "the one above is shared: {first}");
+    let then = asks(&room, share_of(child)).await;
+    assert!(said_of(&then).is_ok(), "then the one under it: {then}");
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+}

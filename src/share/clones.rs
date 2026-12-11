@@ -354,6 +354,106 @@ mod tests {
         );
     }
 
+    /// A clone at `folder` with an origin and a branch, as git lays one.
+    fn laid(folder: &Path) -> PathBuf {
+        let git = folder.join(".git");
+        fs::create_dir_all(&git).expect("made");
+        fs::write(
+            git.join("config"),
+            "[remote \"origin\"]\n\turl = git@github.com:example/widgets.git\n",
+        )
+        .expect("written");
+        fs::write(git.join("HEAD"), "ref: refs/heads/main\n").expect("written");
+        git
+    }
+
+    // A clone in a shared scratch is a session's to lay, and a look
+    // reads it with the quest's ledger held: so its `.git` is opened
+    // as itself, its two files through no link, and neither past a
+    // bound. What is not read so is no clone to say.
+    #[test]
+    fn a_clone_is_read_through_no_link_and_no_further_than_a_bound() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let folder = dir.path().join("ttc");
+        let git = laid(&folder);
+        let whole = Some(clone("git@github.com:example/widgets.git", Some("main")));
+        assert_eq!(
+            Clone::read(&folder),
+            whole,
+            "the control: a clone as git lays it"
+        );
+
+        // Its config laid as a link to one elsewhere.
+        let elsewhere = dir.path().join("elsewhere");
+        fs::create_dir_all(&elsewhere).expect("made");
+        fs::rename(git.join("config"), elsewhere.join("config")).expect("moved");
+        std::os::unix::fs::symlink(elsewhere.join("config"), git.join("config")).expect("linked");
+        assert_eq!(
+            Clone::read(&folder),
+            None,
+            "a config that is a link is not read"
+        );
+        fs::remove_file(git.join("config")).expect("the link taken away");
+        fs::rename(elsewhere.join("config"), git.join("config")).expect("moved back");
+        assert_eq!(
+            Clone::read(&folder),
+            whole,
+            "and is read again as a plain file"
+        );
+
+        // Its `.git` laid as a link to a clone's elsewhere.
+        fs::rename(&git, elsewhere.join("git")).expect("moved");
+        std::os::unix::fs::symlink(elsewhere.join("git"), &git).expect("linked");
+        assert_eq!(
+            Clone::read(&folder),
+            None,
+            "a `.git` that is a link is not opened"
+        );
+        fs::remove_file(&git).expect("the link taken away");
+        fs::rename(elsewhere.join("git"), &git).expect("moved back");
+
+        // Its config a plain file past the bound, its origin at the
+        // start, where a read cut short at the bound would find it.
+        let config = fs::read_to_string(git.join("config")).expect("read");
+        let long = format!("{config}{}", "#\n".repeat(1 << 19));
+        fs::write(git.join("config"), long).expect("written");
+        assert_eq!(
+            Clone::read(&folder),
+            None,
+            "a config past a mebibyte is not read"
+        );
+    }
+
+    // A pipe's open waits for its other end, which a session need
+    // never give: a clone's config laid as one is read by nothing.
+    // On a tree that reads it, the reader is let go once the wait
+    // is up, so the case ends either way.
+    #[test]
+    fn a_clones_config_laid_as_a_pipe_holds_no_read_of_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let folder = dir.path().join("ttc");
+        let git = laid(&folder);
+        fs::remove_file(git.join("config")).expect("the config taken away");
+        let made = Command::new("mkfifo")
+            .arg(git.join("config"))
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "a pipe laid as the config");
+
+        let (said, heard) = std::sync::mpsc::channel();
+        let reading = {
+            let folder = folder.clone();
+            thread::spawn(move || said.send(Clone::read(&folder)))
+        };
+        let read = heard.recv_timeout(std::time::Duration::from_secs(10));
+        // A reader still waiting on the pipe is let go: a writer's
+        // open finds it, and closes at once.
+        let flags = rustix::fs::OFlags::WRONLY | rustix::fs::OFlags::NONBLOCK;
+        let _ = rustix::fs::open(git.join("config"), flags, rustix::fs::Mode::empty());
+        assert_eq!(read, Ok(None), "a pipe is no config, and holds no read");
+        reading.join().expect("the reader ended").expect("said");
+    }
+
     #[test]
     fn only_a_remote_over_the_network_may_be_cloned() {
         for remote in [
