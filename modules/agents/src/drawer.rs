@@ -60,6 +60,14 @@ pub fn key(address: &str) -> String {
 /// 2026-11-14, a2101591): it runs to 47 to 282 letters in each of Joel's
 /// 202 drawers that day, which as the ruling's second fact wrapped past
 /// the first screen of a 288-pixel drawer, hiding every figure after it.
+///
+/// One asking him at length keeps the first place alone, what it needs
+/// him for, and the rest lead its fold in this order: its ask is its
+/// prose under the glance, and under six facts its first line stood
+/// below the drawer's foot, so he opened a session that had asked for
+/// him and read everything but what it asked ("You needed me for
+/// somtehing?", 2026-12-11; laid on a nested niri, the ask's first line
+/// at 444.5 under a foot at 426).
 const GLANCE: [&[&str]; 6] = [
     &["wants", "now", "step"],
     &["waits-on"],
@@ -78,7 +86,8 @@ const GLANCE: [&[&str]; 6] = [
 /// what it needs Joel for, which is measured where its words may be
 /// hours old, and the landing it recorded where its own words took that
 /// place, with when, so its ref is never lost (two councils, 2026-12-10
-/// and 2026-12-11).
+/// and 2026-12-11). Before them all go the places of its glance that an
+/// ask at length took (`GLANCE`), in the glance's order.
 const FOLD: [&str; 16] = [
     "last-turn",
     "step-measured",
@@ -429,16 +438,23 @@ pub fn drawer(session: Session, orchestrates: bool, words: &Words, known: &Known
     }
     told.extend(last(session, &title, words, known));
     told.extend(hears(session, words));
-    let facts: Vec<Value> = GLANCE
-        .iter()
-        .filter_map(|place| place.iter().find_map(|id| taken(&mut told, id)))
-        .collect();
+    let asks = asked(presence);
+    // What its glance holds, and what gave way to an ask at length,
+    // which leads its fold so none is lost.
+    let (glance, under) = GLANCE.split_at(if asks.is_empty() { GLANCE.len() } else { 1 });
+    let mut placed = |places: &[&[&str]]| -> Vec<Value> {
+        places
+            .iter()
+            .filter_map(|place| place.iter().find_map(|id| taken(&mut told, id)))
+            .collect()
+    };
+    let facts = placed(glance);
+    let gave_way = placed(under);
     // Its prose: the whole of what it asks him where it asks more than
     // its line, cut by the shell to its lines at rest; else what it
     // stands for at the top, else what its quest is about, that one
     // drawn whole, since z a opens the fold rather than reading on
     // (VKCF3Z, e3bb38e5); what runs past the card is its more line's.
-    let asks = asked(presence);
     let stands_for = session.stands_for();
     let prose = if asks.is_empty() && stands_for.is_empty() {
         taken(&mut told, "works")
@@ -450,9 +466,9 @@ pub fn drawer(session: Session, orchestrates: bool, words: &Words, known: &Known
         Some(about) => text(Some(about), "/value"),
         None => stands_for,
     };
-    let nerd: Vec<Value> = FOLD
-        .iter()
-        .filter_map(|id| taken(&mut told, id))
+    let nerd: Vec<Value> = gave_way
+        .into_iter()
+        .chain(FOLD.iter().filter_map(|id| taken(&mut told, id)))
         .map(folded)
         .collect();
     let address = session.address();
@@ -1181,6 +1197,53 @@ mod tests {
             top["wholeTitle"],
             json!(true),
             "one at the top that asks has its name cut"
+        );
+    }
+
+    /// One asking at length has its glance give way to the ask: what it
+    /// needs him for alone stands over its prose, and what it waits on,
+    /// what it landed and how full its context is lead its fold in the
+    /// glance's order, a fact there as any folded bit is. One asking in a
+    /// line keeps its glance whole, since its line is all it asks.
+    #[test]
+    fn what_it_asks_at_length_has_its_glance_give_way_to_it() {
+        let asks = |asked: &str| {
+            let mut presence = busy();
+            presence["strip"] = json!({
+                "waitingOn": {"text": "Its gate", "at": "2026-11-10T21:01:00Z"}});
+            presence["wants"] = json!({"kind": "question", "said": "Which way?", "asked": asked});
+            alone(&presence)
+        };
+        let rest = "Waiting On=Its gate@clock; \
+                    Last Landing=Serve rows \u{b7} core.nix#1@clock; Context=84k of 200k";
+        let line = asks("Which way?");
+        assert_eq!(
+            facts(&line),
+            format!(
+                "Needs You For=Which way?; {}",
+                rest.replace("@clock; L", "@clock:words; L")
+            ) + ":stroke",
+            "one asking in a line lost a place of its glance"
+        );
+        let length = asks("Left or right?\n\nWhich way?");
+        assert_eq!(
+            facts(&length),
+            "Needs You For=Which way?",
+            "a place of its glance stands between what it needs him for and its ask"
+        );
+        let fold = folded(&length);
+        assert!(
+            fold.starts_with(&format!("{rest}; Last Turn=")),
+            "what gave way to its ask doesn't lead its fold in the glance's order: {fold}"
+        );
+        // What its quest is about is folded too, its ask standing where that did.
+        assert_eq!(
+            fold,
+            format!(
+                "{rest}; {}; Working On=what it's for, at length",
+                folded(&line)
+            ),
+            "its fold after what gave way isn't the fold it had"
         );
     }
 
