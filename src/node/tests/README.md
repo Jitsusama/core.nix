@@ -1008,7 +1008,12 @@ areas sharing one would hide one from a reader:
   until the look lays the newer and takes the older away. A
   judgement that finds no seat anew writes nothing, a session
   that ends among them, so a line a hand took stays away until
-  the look lays it again.
+  the look lays it again. And a line let go as a hold here resumes
+  its session is laid as that hold's line first, naming the line
+  it took over, which each look leaves while no session stands
+  there; two lines of one session where one names the other begin
+  it once, by the newer; and a line let go for another cause lays
+  none.
 - `returning.rs`: what a session's row says of its return after a
   boot. One a line is kept of says it waits, the hold the boot ended
   and why, from the node's first judgement and before any look; one

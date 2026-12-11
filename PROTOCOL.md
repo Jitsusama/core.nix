@@ -28334,10 +28334,13 @@ none and was never begun again. The look still keeps what a
 judgement missed: a line that couldn't be written then, which no
 later judgement tries again, the line of a session found in another
 hold, and what a line says besides its seat, as an address, a quest
-or a fence. KNOWN: a session says nothing until its program has read
-its log, so a hold begun and not yet named by a presence has no
-line, and a boot in those seconds brings back only a session an
-older line still names.
+or a fence. A session says nothing until its program has read its
+log, so a hold begun and not yet named by a presence has no line by
+its seat; the look that begins sessions again lays the line of one
+that resumes a session a line is kept of (below). KNOWN: a hold
+whose command names a session no line names has no line until that
+session stands, and a boot in those seconds brings back nothing of
+it.
 
 A line is taken away, which the log says, at the look that finds its
 hold ended as asked or its session carried from here since that hold
@@ -28553,11 +28556,27 @@ says with why. So does one whose session a hold here resumes
 already, read by that hold's command as a start relayed here reads
 the holds, a hold whose pi moved on to another session aside: a
 session begun by hand since the boot says no presence until its pi
-has read its log, and is begun by nothing beside it.
+has read its log, and is begun by nothing beside it. That hold's
+own line is laid first, where it has none: of this boot, with the
+hold's id, start and folder, the old line's session, address and
+quest, the stricter of the fences the two say, and the model's
+words the hold's command names or else the old line's; it names
+the old hold as `took`. Then the old line is taken away. Where the
+new line can't be kept the old one stands, which the log says once,
+and the look after tries again; nothing is laid from a line another
+account could have written, which goes as before. Until 11 December
+2026 the old line went and none was laid, so until that pi said a
+presence no line named the session, and a second boot in those
+seconds lost it with no word: where a shell begins each session
+before the node looks, every session.
 A carry ordered before the hold began is one the
 session came back from, and takes no line. A session two lines of
 an earlier boot keep is begun by neither until one stands alone,
-which the log says once. Before each start the node reads the
+which the log says once. But where one of the two names the other
+as the line it took over, a boot fell between the laying of the one
+and the taking of the other: the named line is taken away, what its
+hold held kept first, and the session is begun by the one that took
+it. Before each start the node reads the
 machine's memory, and where under a fifth of it is free it begins
 none at that look and says so once (RETRIES.md §14). A session
 begun takes its memory only as its pi reads its log, after its

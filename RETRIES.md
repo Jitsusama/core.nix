@@ -654,7 +654,12 @@ section is here for its one wait.
    (`src/node/line_kept.rs`); one that finds nothing anew reads
    neither. No timer is kept: the wait is
    judged by the times the lines hold, so a node started again inside
-   the two minutes judges it the same.
+   the two minutes judges it the same. The look that begins sessions
+   again lays the line of a hold that resumes a kept session before
+   it lets the old line go. Where that line can't be written the old
+   one stands and the next look tries again, once a minute as the
+   look itself comes and on no timer of its own, for as long as the
+   hold has no line; the log says it once.
 3. WHERE IT ERRS. A session that ended by itself inside the two
    minutes before its machine went down is kept, and is one of those
    the machine is said to have held. One that ended and was outlived
@@ -668,7 +673,9 @@ carried session go at once. And in `src/node/tests/line_kept.rs`: a
 session first found in a hold, and a hold first found naming a
 session no hold seats, each have a line with no look run; a session
 an older line names, found in another hold, keeps that line alone
-until the look; and a session that ends writes none.
+until the look; a session that ends writes none; a line let go as a
+hold resumes its session is laid as that hold's line first; and two
+lines of one session where one took the other over begin it once.
 
 ## 14. Sessions Begun Again After a Boot
 

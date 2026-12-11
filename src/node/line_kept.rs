@@ -43,22 +43,41 @@
 //! takes its own, and two writing one hold's would each find the
 //! other's file there.
 //!
-//! KNOWN: a session says nothing until its program has read its
-//! log, and a hold nobody stands in is seated only by a session
-//! that stands. So a hold begun and not yet named by a presence
-//! has no line, and a boot in those seconds brings back only a
-//! session an older line still names.
+//! A session says nothing until its program has read its log, and
+//! a hold nobody stands in is seated only by a session that
+//! stands. So a hold begun and not yet named by a presence has no
+//! line of its own for those seconds. The look that begins
+//! sessions again once let a line go where a hold here resumed
+//! its session already, a hand's start or a shell's, and for those
+//! seconds no line named the session: a second boot then lost it
+//! with no word, and where a shell begins every session before the
+//! node looks, that was every session. So that look lays the
+//! hold's own line first, of the old line and the hold's record
+//! ([`Shared::taken_over`]), and the new line names the one it took
+//! over. A boot between the laying and the taking leaves both, and
+//! the look after it takes the named one away and begins the
+//! session by the newer ([`Shared::taken_by_newer`]), where two
+//! lines that name no other begin it by neither.
+//!
+//! KNOWN: a hold whose command names a session no line names has
+//! no line until that session stands, and a boot in those seconds
+//! brings back nothing of it.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use super::comes_back::{Kept, Line, flags, hosted};
-use super::{Shared, made_again, ran_in, stands, views};
+use super::{Shared, made_again, moved_on, ran_in, stands, views};
 use crate::carry::easing;
 use crate::declared::Kind;
 use crate::hold;
 use crate::record::Session;
 use crate::store::Store;
+
+/// A line that a hold here was to take over and that couldn't be
+/// kept, so the line it was to take stands.
+#[derive(Debug)]
+pub(super) struct Unkept;
 
 /// What a judgement found that a line is kept by: each session of
 /// this machine that stands and no host runs, with the hold it
@@ -131,6 +150,136 @@ impl<S: Store> Shared<S> {
             named.into_iter().all(|(_, id)| *id == hold.id)
         };
         self.seat_where(&folder, &boot, &sessions, &mut kept, unnamed);
+    }
+
+    /// The hold here that resumes the session of `line` already,
+    /// which an earlier boot ended and which hasn't `left` by a
+    /// carry, once that hold's own line is kept: read by its command
+    /// as a start relayed here reads the holds
+    /// ([`hold::turn::resumes`]), a hand's own start of it since the
+    /// boot, or a shell's, whose pi says no presence until it has
+    /// read its log. A hold whose pi moved on to another session
+    /// among `sessions` holds it no more ([`moved_on`]). The holds
+    /// are read anew for each line, since each start before it took
+    /// a while.
+    ///
+    /// The hold's line is laid of `line` and the hold's record
+    /// ([`Self::line_taking`]), written whole before `line` is
+    /// taken away by whoever asked, and only where none is kept of
+    /// that hold yet. Nothing is laid from a line another account
+    /// could have written ([`Kept::own`]), which is let go as it
+    /// was before this. What it gives: the session is named by a
+    /// line at every instant, so a boot before its pi says a
+    /// presence still brings it back.
+    ///
+    /// # Errors
+    ///
+    /// When the hold's line can't be kept, which the log says once:
+    /// `line` stands, and the look after tries again.
+    pub(super) fn taken_over(
+        &self,
+        kept: &Kept,
+        boot: &str,
+        line: &Line,
+        left: bool,
+        sessions: &[Session],
+    ) -> Result<Option<String>, Unkept> {
+        let resumes = |held: &hold::Held| {
+            hold::turn::resumes(&held.command, &line.session)
+                && !moved_on(held, &line.session, sessions, &self.machine)
+        };
+        let held = (!left).then(|| hold::held(&self.held).into_iter().find(resumes));
+        let Some(held) = held.flatten() else {
+            return Ok(None);
+        };
+        let _keeping = self.kept_seats.keeping();
+        let lines = kept.lines().unwrap_or_default();
+        if !kept.own(&line.id) || lines.iter().any(|one| one.id == held.id) {
+            return Ok(Some(held.id));
+        }
+        match kept.keep(&self.line_taking(boot, &held, line)) {
+            Ok(()) => Ok(Some(held.id)),
+            Err(error) => {
+                let unkept = format!(
+                    "the line of the hold {}, which resumes {} here already, can't be kept: \
+                     {error}; the line of the hold {} stands until it can, so one line names \
+                     that session",
+                    held.id.escape_debug(),
+                    line.session.escape_debug(),
+                    line.id
+                );
+                if self.unreadable.first(&unkept) {
+                    said!("{unkept}");
+                }
+                Err(Unkept)
+            }
+        }
+    }
+
+    /// The line of `hold`, seen in `boot` resuming the session of
+    /// the line `old` an earlier boot left, before that session
+    /// stands there: the hold's own id, start, folder and tree, the
+    /// old line's session, address, quest and the folder it said it
+    /// ran in, the strictest fence either says, the model's words
+    /// the hold's command names or else the old line's, and the
+    /// hold of `old` as the one whose line it took over.
+    fn line_taking(&self, boot: &str, hold: &hold::Held, old: &Line) -> Line {
+        let known = [hold::fenced_in(&self.held, &hold.id), old.ran];
+        let ran = match self.fences.strictest(&old.session) {
+            Ok(seen) => Some(known.into_iter().flatten().fold(seen, Kind::max)),
+            Err(_) => known.into_iter().flatten().max(),
+        };
+        let named = flags(&hold::turn::words(&hold.command));
+        let (tree, treeless) = self.tree_kept_of(hold, None);
+        Line {
+            id: hold.id.clone(),
+            boot: boot.to_owned(),
+            since: hold.since.clone(),
+            folder: hold.folder.clone(),
+            cwd: old.cwd.clone(),
+            parked: hold.parked,
+            session: old.session.clone(),
+            address: old.address.clone(),
+            quest: old.quest.clone(),
+            ran,
+            flags: if named.is_empty() {
+                old.flags.clone()
+            } else {
+                named
+            },
+            ended: None,
+            again: None,
+            stood: made_again::stands(&hold.folder),
+            tree,
+            uncut: None,
+            treeless,
+            took: Some(old.id.clone()),
+        }
+    }
+
+    /// Whether another line among `ended`, those an earlier boot
+    /// left, took the line `line` over ([`Self::taken_over`]) and
+    /// keeps the same session: a boot fell between the laying of
+    /// that one and the taking of this. This one is then taken away
+    /// here, what its hold held kept first, and the log says so.
+    /// Two that each name the other tell nothing, and neither goes.
+    ///
+    /// What it gives: the session is begun once, by the newer
+    /// line, where two lines that name no other begin it by
+    /// neither.
+    pub(super) fn taken_by_newer(&self, kept: &Kept, line: &Line, ended: &[Line]) -> bool {
+        let took = |other: &&Line| {
+            other.session == line.session
+                && other.took.as_deref() == Some(line.id.as_str())
+                && line.took.as_deref() != Some(other.id.as_str())
+        };
+        let Some(newer) = ended.iter().find(took) else {
+            return false;
+        };
+        self.held_here_before(kept, line);
+        let why = format!("the line of the hold {} took it over", newer.id);
+        self.forget(kept, line, &why);
+        true
     }
 
     /// Keeps the line of each hold here one of `sessions` stands in,
@@ -274,6 +423,7 @@ impl<S: Store> Shared<S> {
             tree,
             uncut: None,
             treeless,
+            took: before.and_then(|line| line.took.clone()),
         }
     }
 }

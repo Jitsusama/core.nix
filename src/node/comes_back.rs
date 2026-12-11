@@ -184,6 +184,12 @@ pub(super) struct Line {
     /// ([`hold::stood`]), so its session's log lies where it began.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub treeless: bool,
+    /// The hold whose line this one took over, where it was laid as
+    /// that line was let go for a hold here that resumed its session
+    /// already ([`Shared::taken_over`]): by it a look that finds both
+    /// tells which is the older.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub took: Option<String>,
 }
 
 /// A start the node asked of a line's session after a boot, kept in
