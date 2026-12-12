@@ -735,8 +735,8 @@ fn forget(keeps: &Path, ended: &[String]) {
 /// Whether the hold `id` left neither its record nor its socket in `dir`,
 /// so nothing of it is there for a file kept of it to speak of. Where
 /// either can't be looked for, it isn't known to have left nothing.
-/// What is no id names no hold, so nothing of one is there, and no
-/// path is made of it to look.
+/// What is no id is said to have left nothing, and no path is made
+/// of it to look.
 fn left_nothing(dir: &Path, id: &str) -> bool {
     let gone = |path: PathBuf| matches!(path.try_exists(), Ok(false));
     !is_an_id(id) || gone(dir.join(format!("{id}.json"))) && gone(crate::hold::socket(dir, id))

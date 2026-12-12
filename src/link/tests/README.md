@@ -125,4 +125,7 @@ grow no further:
   ended.
 - `person_ends.rs`: the person's end of a hold held here, asked over
   a link its key proved. Asked under a name that is a path it ends
-  nothing and takes away nothing beside the held sessions.
+  nothing and takes away nothing beside the held sessions. Asked of
+  a hold, the node keeps that it was asked, so what the hold
+  sprouted ends with it; refused over a link no key proved, it
+  keeps nothing.

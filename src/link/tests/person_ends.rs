@@ -9,6 +9,12 @@ use super::*;
 /// held in `held` as `named`, over a link a key pinned to tern's name
 /// let in.
 async fn asked_to_end(dir: &Path, held: &Path, named: &str) -> Reply {
+    asked_over(dir, held, named, true).await
+}
+
+/// As [`asked_to_end`], over a link a key pinned to tern's name let
+/// in where `by_a_key`, and over one nothing proved where not.
+async fn asked_over(dir: &Path, held: &Path, named: &str, by_a_key: bool) -> Reply {
     let starting = Starting {
         node: dir.join("node.sock"),
         held: held.to_owned(),
@@ -28,7 +34,11 @@ async fn asked_to_end(dir: &Path, held: &Path, named: &str) -> Reply {
     let skiff = Memory::default();
     let _skiff_end = tokio::spawn(async move {
         let (tern, starting) = (connection(reading, writing), Some(starting));
-        run(skiff, &keyed(realm("skiff"), "tern"), tern, None, starting).await
+        if by_a_key {
+            run(skiff, &keyed(realm("skiff"), "tern"), tern, None, starting).await
+        } else {
+            run(skiff, &realm("skiff"), tern, None, starting).await
+        }
     });
     let (far_reading, mut far_writing) = tokio::io::split(far);
     says(
@@ -88,6 +98,81 @@ async fn the_persons_end_asked_under_a_path_takes_away_nothing_beside_the_held_s
     );
     assert!(
         asked.join("0dd0dd00").is_file(),
-        "and what was kept of another hold's end went with it"
+        "what was kept of another hold's end is gone, which no end under a path takes"
+    );
+}
+
+/// The hold the person asks skiff to end.
+const HELD: &str = "5e551011";
+
+/// Lays [`HELD`] in `held` as a hold whose end fails and leaves
+/// nothing: its holder is this process and its socket a plain file,
+/// so nothing answers there, and its record and its socket are taken
+/// away as stale.
+fn holds(dir: &Path, held: &Path) {
+    let laid = hold::Held {
+        id: HELD.to_owned(),
+        command: vec!["pi".to_owned()],
+        folder: dir.to_owned(),
+        holder: std::process::id(),
+        pid: 4242,
+        parked: false,
+        since: "2026-11-29T06:00:00Z".to_owned(),
+        joined: None,
+        unjoined_since: None,
+        windows: Vec::new(),
+    };
+    let record = serde_json::to_vec(&laid).expect("a record");
+    std::fs::write(held.join(format!("{HELD}.json")), record).expect("the hold is kept");
+    std::fs::write(held.join(format!("{HELD}.sock")), "").expect("its socket stands");
+}
+
+// The person's end of a hold means what it sprouted too, over a
+// proven link as at the node's own socket: the node keeps that it
+// was asked, beside the held sessions, and its sweep ends the hold's
+// sprouts by that. Until 11 December 2026 a hold gone for any cause
+// ended them, so nothing was kept; since then an end over a link
+// that kept nothing would leave them living.
+#[tokio::test]
+async fn the_persons_end_over_a_proven_link_keeps_that_it_was_asked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let held = dir.path().join("held");
+    std::fs::create_dir(&held).expect("the folder of held sessions");
+    holds(dir.path(), &held);
+
+    let reply = asked_to_end(dir.path(), &held, HELD).await;
+
+    let said = reply.expect_err("an end that fails");
+    assert!(
+        said.contains(&format!("{HELD} didn't end on skiff"))
+            && !held.join(format!("{HELD}.json")).exists(),
+        "the control: the end wasn't tried here, or left the record: {said}"
+    );
+    assert!(
+        held.with_extension("families").join(HELD).is_file(),
+        "nothing keeps that the end of {HELD} was asked, so its sprouts would live"
+    );
+}
+
+// A link no key proved ends nothing for the person, and keeps
+// nothing of the ask: no word there ends a hold's sprouts.
+#[tokio::test]
+async fn an_end_refused_over_a_link_no_key_proved_keeps_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let held = dir.path().join("held");
+    std::fs::create_dir(&held).expect("the folder of held sessions");
+    holds(dir.path(), &held);
+
+    let reply = asked_over(dir.path(), &held, HELD, false).await;
+
+    let said = reply.expect_err("a refusal");
+    assert!(
+        said.contains("only when asked over a link its key proved")
+            && held.join(format!("{HELD}.json")).exists(),
+        "the control: not refused as unproved, or the hold's record went: {said}"
+    );
+    assert!(
+        !held.with_extension("families").exists(),
+        "an end refused kept that it was asked"
     );
 }

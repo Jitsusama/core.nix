@@ -316,13 +316,39 @@ async fn a_lane_here_sprouted_from_another_hold_is_refused_its_end() {
         "this node's book names no lane held as c1c1c1c1, here or on a room beside skiff, \
          that 4UHC5Q sprouted from 5e551011, so nothing is ended: a cell ends a lane it \
          sprouted from the hold it still runs in with `mycelium holds <id> end`, the id \
-         its sprout was answered, and its own hold with `mycelium holds self end`; any \
-         other hold isn't this cell's to end: tell your orchestrator, as a finding",
+         its sprout was answered; any other hold isn't this cell's to end: tell your \
+         orchestrator, as a finding",
         "a lane sprouted from another hold than its asker's: {refused}"
     );
     assert!(
         record(&room, "c1c1c1c1").exists(),
         "and the lane was ended all the same"
+    );
+}
+
+// Our council 000025 (four readers alike), 11 December 2026: a cell
+// learns its own hold's id from `mycelium holds`, and on a room
+// `mycelium holds <that id> end` comes here as the end of a lane. Its
+// own hold is no lane it sprouted, so it was answered as every other
+// hold is, in a refusal that names no ask that ends the asker: right
+// for every hold but this one, which is its own to end. It is
+// answered in words of its own, which name the ask that ends it.
+#[tokio::test]
+async fn a_cell_that_names_its_own_hold_is_told_the_ask_that_ends_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+
+    let refused = asks_socket(&room, &json!({"EndStarted": {"held": "5e551011"}})).await;
+
+    assert_eq!(
+        refused["Err"],
+        "5e551011 is the hold this cell runs in, and no lane it sprouted, so this ask ends \
+         nothing: a cell ends its own hold with `mycelium holds self end`",
+        "its own hold, named by its id: {refused}"
+    );
+    assert!(
+        record(&room, "5e551011").exists(),
+        "its own hold was ended by the ask that ends a lane"
     );
 }
 
@@ -356,7 +382,7 @@ fn an_end_asked_under_a_path_takes_nothing_away_beside_the_held_sessions() {
     );
     assert!(
         held.with_extension("families").join("0dd0dd00").is_file(),
-        "and what was kept of another hold's end went with it"
+        "what was kept of another hold's end is gone, which no end under a path takes"
     );
 }
 
@@ -403,14 +429,24 @@ fn what_is_taken_away_is_one_name_kept_and_never_a_path() {
     fs::create_dir(&beside).expect("a folder beside it");
     fs::write(beside.join("note"), "kept\n").expect("a file in it");
 
-    for path in ["../kept", beside.to_str().expect("a path in words")] {
+    for path in [
+        "../kept",
+        beside.to_str().expect("a path in words"),
+        "",
+        ".",
+        "..",
+    ] {
         assert!(
             !taken(&mut keeping(), &keeps, path.as_ref()),
-            "{path} was said taken away, and it is no name kept there"
+            "{path:?} was said taken away, and it is no name kept there"
         );
         assert!(
             beside.join("note").exists(),
-            "{path} led out of the folder of what is kept"
+            "{path:?} led out of the folder of what is kept"
+        );
+        assert!(
+            keeps.join("0dd0dd00").exists(),
+            "{path:?} took away the folder of what is kept, or what it holds"
         );
     }
     assert!(

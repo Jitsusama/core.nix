@@ -613,7 +613,9 @@ pub(in crate::node::worker) async fn ended<S: Store>(
 /// ([`Asker::Starter`]), and that room's node ends it only where its
 /// own book let the start go ahead as relayed from this machine. One
 /// refusal answers every hold that is no such start, so an asker
-/// learns nothing of another cell's. What that room answers is its
+/// learns nothing of another cell's, but the hold it runs in, which
+/// it knows and is its own to end: named by its id it is told the
+/// ask that ends it. What that room answers is its
 /// own word, so the cell is answered of the room and the hold this
 /// node asked, never in the names that room gave, and an answer of
 /// another hold is refused, since the lane asked may still run:
@@ -633,6 +635,13 @@ async fn end_started<S: Store>(
 ) -> Result<Ended, String> {
     let below = own::asker_hold(&shared.held, client, &shared.processes)?;
     let address = super::asking_in(shared, &below)?.address;
+    if held == below {
+        said!("{address} in {below} asked to end {held:?}, refused: its own hold");
+        return Err(format!(
+            "{held} is the hold this cell runs in, and no lane it sprouted, so this ask \
+             ends nothing: a cell ends its own hold with `mycelium holds self end`"
+        ));
+    }
     // Read once: what it names this cell and what it names alone,
     // below, are of one reading of the book.
     let booked = shared.starts.starters();
@@ -651,9 +660,8 @@ async fn end_started<S: Store>(
             "this node's book names no lane held as {held}, here or on a room beside {}, \
              that {address} sprouted from {below}, so nothing is ended: a cell ends a \
              lane it sprouted from the hold it still runs in with `mycelium holds <id> \
-             end`, the id its sprout was answered, and its own hold with `mycelium holds \
-             self end`; any other hold isn't this cell's to end: tell your orchestrator, \
-             as a finding",
+             end`, the id its sprout was answered; any other hold isn't this cell's to \
+             end: tell your orchestrator, as a finding",
             shared.machine
         ));
     };

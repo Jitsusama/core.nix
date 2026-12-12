@@ -247,6 +247,62 @@ fn a_hold_told_a_worker_socket_asks_its_node_once_and_waits_on_no_answer_for_lon
     );
 }
 
+// KP0L6A c21be50e, 11 December 2026: a room's cell that names its own
+// hold by its id is refused in words that name `holds self end`, so
+// that call is held by a run. Told a worker socket, as a cell on a
+// room is, it asks that socket once to end the hold its asker runs
+// in, naming none, and asks the node's own socket nothing though it
+// is told a hold's id as well. That the ask ends its asker's hold is
+// shown where the worker socket is served
+// (`src/node/worker/sprout/tests/ends_with.rs`).
+#[test]
+fn a_hold_told_a_worker_socket_asks_it_to_end_the_hold_it_runs_in_and_names_none() {
+    let home = tempfile::tempdir().expect("a home");
+    let (socket, of_the_node) = node(home.path());
+    let socket = socket.to_str().expect("a path of text");
+    let worker = home.path().join("worker.sock");
+    let listener = UnixListener::bind(&worker).expect("the worker socket binds");
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let kept = Arc::clone(&asked);
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { return };
+            let mut line = String::new();
+            let read = BufReader::new(&stream).read_line(&mut line);
+            if read.is_ok_and(|read| read > 0) {
+                kept.lock().expect("kept").push(line.trim().to_owned());
+                let _ = stream.write_all(b"{\"Ok\":\"Ending\"}\n");
+            }
+        }
+    });
+
+    let ran = held(
+        home.path(),
+        &["--socket", socket, "holds", "self", "end"],
+        &[
+            ("MYCELIUM_WORKER_SOCKET", worker.as_path()),
+            ("MYCELIUM_HELD", Path::new("5e551011")),
+        ],
+    );
+
+    let why = said(&ran.stderr);
+    assert!(ran.status.success(), "it was refused: {why}");
+    assert_eq!(
+        *asked.lock().expect("kept"),
+        [r#"{"EndOwn":{}}"#],
+        "the worker socket was asked other than once to end its asker's hold, naming none"
+    );
+    assert!(
+        of_the_node.lock().expect("kept").is_empty(),
+        "the node's own socket was asked as well"
+    );
+    assert!(
+        said(&ran.stdout).contains("Ending"),
+        "what the worker socket answered wasn't printed: {}",
+        said(&ran.stdout)
+    );
+}
+
 // KP0L6A 5b10b930, 8 December 2026, on Joel's word of the day before
 // that every machine does every thing: `holds self again` typed in a
 // hold on his own machine answered "no worker socket is named here, so

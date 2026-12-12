@@ -48,10 +48,10 @@ fn meant_by(held: &Path) -> PathBuf {
 /// and taken back where the end failed and left the hold's record or
 /// its socket there, since a hold that didn't end takes nothing with
 /// it. Where it can't be kept the hold ends all the same and what it
-/// sprouted lives, the log saying so. A name that is no id is no
-/// hold's and may be a path, so it is ended as asked and nothing
-/// else: nothing is kept under it and nothing taken back, which would
-/// reach whatever it names beside the held sessions.
+/// sprouted lives, the log saying so. A name that is no id may be
+/// a path, so it is ended as asked and nothing else: nothing is kept
+/// under it and nothing taken back, which would reach whatever it
+/// names beside the held sessions.
 ///
 /// # Errors
 ///

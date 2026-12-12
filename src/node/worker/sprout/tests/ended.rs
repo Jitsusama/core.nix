@@ -258,9 +258,8 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
             "this node's book names no lane held as {held}, here or on a room beside \
              skiff, that {address} sprouted from {below}, so nothing is ended: a cell \
              ends a lane it sprouted from the hold it still runs in with `mycelium holds \
-             <id> end`, the id its sprout was answered, and its own hold with `mycelium \
-             holds self end`; any other hold isn't this cell's to end: tell your \
-             orchestrator, as a finding"
+             <id> end`, the id its sprout was answered; any other hold isn't this cell's \
+             to end: tell your orchestrator, as a finding"
         )})
     };
     let none = |address: &str, held: &str| none_from(address, held, "5e551011");
@@ -286,10 +285,10 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
         "asked of tern for that cell, as its start's starter"
     );
 
-    // Its own hold, one the book never kept and what is no id are no
-    // lanes it sprouted. One it sprouted below its own hold is, and
-    // ends (`ends_with.rs`).
-    for held in ["5e551011", "0a0a0a0a", "../7e7e7e7e"] {
+    // One the book never kept and what is no id are no lanes it
+    // sprouted. One it sprouted below its own hold is, and ends, and
+    // its own hold is answered in words of its own (`ends_with.rs`).
+    for held in ["0a0a0a0a", "../7e7e7e7e"] {
         assert_eq!(
             asks_socket(&room, &end(held)).await,
             none("4UHC5Q", held),
@@ -480,9 +479,8 @@ async fn a_shared_lane_beside_is_said_so_to_no_cell_but_its_starter() {
         "this node's book names no lane held as 7e7e7e7e, here or on a room beside \
          skiff, that 7WRKR9 sprouted from 5e551011, so nothing is ended: a cell ends a \
          lane it sprouted from the hold it still runs in with `mycelium holds <id> end`, \
-         the id its sprout was answered, and its own hold with `mycelium holds self \
-         end`; any other hold isn't this cell's to end: tell your orchestrator, as a \
-         finding",
+         the id its sprout was answered; any other hold isn't this cell's to end: tell \
+         your orchestrator, as a finding",
         "{ended}"
     );
     assert_eq!(ended_for(&ends), vec![], "and tern is asked nothing");
