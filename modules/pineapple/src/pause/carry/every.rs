@@ -153,7 +153,8 @@ use super::node::{self, Act, Answer};
 use super::note::Note;
 use super::unsure;
 use super::{
-    AGAIN_MOST_MS, AGAIN_MS, Carried, Carrier, Failed, Gift, Here, LeftOut, answered_at, stands,
+    AGAIN_MOST_MS, AGAIN_MS, Carried, Carrier, Failed, Gift, Here, LeftOut, answered_at,
+    kept_no_longer, stands,
 };
 
 /// How the ids Joel's stop on everything goes by begin
@@ -436,9 +437,10 @@ impl Carrier {
     /// stop, so it is told aside ([`unsure::told`]), its waits set
     /// as its ask fared and the stop alone waiting the minute for
     /// it, should the records say again within that. A look that then
-    /// finds the stop's own record unread lets go the road's longer
-    /// wait for it, and each machine left out of it, as for a stop
-    /// kept here no longer ([`Carrier::ask_again`]). A look that finds the folder held by
+    /// finds the stop's own record unread keeps the road's longer
+    /// wait for it, and each machine left out of it: only a stop
+    /// kept here no longer lets them go ([`Carrier::ask_again`]). A
+    /// look that finds the folder held by
     /// another asks none it finds so, and is counted as one that left
     /// the stop alone (`passed.rs`). A heard stop has no press, so
     /// nothing is asked for one.
@@ -707,15 +709,20 @@ impl Carrier {
         std::mem::take(&mut self.left_out)
     }
 
-    /// Lets each machine left out be asked again: of a stop kept here
-    /// no longer, `stops` being those that are, and an hour after it
-    /// was left out, read at `at` and no later than that.
-    pub(super) fn ask_again(&mut self, stops: &[(String, Value)], at: u64) {
+    /// Lets each machine left out be asked again: of a stop kept in
+    /// `stops` no longer, and an hour after it was left out, read at
+    /// `at` and no later than that. A record that is there keeps
+    /// what the road holds of its machines, whatever it reads as:
+    /// one that can't be read says nothing of the stop being taken
+    /// away ([`kept_no_longer`]), and a machine let go over it would
+    /// be asked by its node again, and named as one that may lack
+    /// the stop, once the record reads.
+    pub(super) fn ask_again(&mut self, stops: &Path, at: u64) {
         self.unasked.retain(|(_, name), left_at| {
             *left_at = (*left_at).min(at);
-            stops.iter().any(|(kept, _)| kept == name) && at < left_at.saturating_add(AGAIN_MOST_MS)
+            !kept_no_longer(stops, name) && at < left_at.saturating_add(AGAIN_MOST_MS)
         });
         self.slow
-            .retain(|(_, name), _| stops.iter().any(|(kept, _)| kept == name));
+            .retain(|(_, name), _| !kept_no_longer(stops, name));
     }
 }

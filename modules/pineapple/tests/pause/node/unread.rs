@@ -11,10 +11,10 @@ use std::path::Path;
 use pineapple::pause::carry::{AGAIN_MS, Gift};
 
 use super::super::{Machine, resumed, scratch};
-use super::every::ALL;
+use super::every::{ALL, keeps_at};
 use super::later::{holding, pressed_alone};
 use super::meanwhile::{Meanwhile, look_through, shut};
-use super::{naming, runs_on};
+use super::{look, naming, runs_on};
 
 /// How the line the journal is told once of `bare`, asked a stop
 /// whose record here can't be read once it answers, opens where it
@@ -325,6 +325,53 @@ fn a_machine_that_failed_before_and_takes_a_stop_gone_unread_waits_for_that_stop
         "a machine whose run failed waits as a machine; once it takes the stop it \
          waits as one no more, though the record went unread as it answered, and \
          that stop alone waits the minute for it"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_look_that_finds_the_stops_record_unread_keeps_what_the_road_holds_of_its_machines() {
+    let state = scratch("node-unread-road-kept");
+    let record = state.join(format!("stops/{ALL}.json"));
+    let (mut here, mut carrier) = pressed_alone(&state, 1);
+    here.refusing = Some("run --need machine=odd");
+    let named = naming(&["odd"]);
+    let minute = |minute: u64| 1_000 + minute * AGAIN_MS;
+    look(&mut carrier, &named, &state, minute(0), &mut here);
+    look(&mut carrier, &named, &state, minute(1), &mut here);
+    let before = (
+        carrier.again_in("odd", Gift::Stop, ALL),
+        carrier.take_left_out().len(),
+    );
+    let whole = fs::read(&record).expect("the stop's record as pressed");
+    fs::write(&record, "{").expect("the record torn");
+
+    look(&mut carrier, &named, &state, minute(1) + 5_000, &mut here);
+    fs::write(&record, &whole).expect("the record whole again");
+    look(&mut carrier, &named, &state, minute(2), &mut here);
+    let within = (
+        carrier.again_in("odd", Gift::Stop, ALL),
+        runs_on(&here, "odd"),
+    );
+    look(&mut carrier, &named, &state, minute(3), &mut here);
+
+    // The road asks the machine's node ahead of each run, so its
+    // keeps are one for each run and the one that left it out.
+    let runs = runs_on(&here, "odd");
+    assert_eq!(
+        (
+            before,
+            within,
+            runs,
+            keeps_at(&here, "odd") - runs,
+            carrier.take_left_out().len()
+        ),
+        ((Some(2 * AGAIN_MS), 1), (Some(2 * AGAIN_MS), 2), 3, 1, 0),
+        "a record that is there and can't be read says nothing of the stop being \
+         taken away, so a look that finds it so keeps the machine as left out \
+         and its run's longer wait: once it reads again the road asks the \
+         machine when that wait is out, its node is asked the stop no second \
+         time and it is told as left out no second time"
     );
     let _ = fs::remove_dir_all(&state);
 }
