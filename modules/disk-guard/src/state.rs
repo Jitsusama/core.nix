@@ -160,6 +160,18 @@ pub struct Memory {
         skip_serializing_if = "BTreeSet::is_empty"
     )]
     pub ended: BTreeSet<PathBuf>,
+    /// Since when each quest whose README says nothing has, and each
+    /// folder of quests that won't list, by its folder, in wall
+    /// seconds: its last write as the look that first found it so
+    /// saw it, which a later write doesn't move. Kept for the
+    /// account, which says a quest unread for more than a day as a
+    /// failure, and so a guard started again dates none anew.
+    #[serde(
+        default,
+        with = "paths::keys",
+        skip_serializing_if = "std::collections::BTreeMap::is_empty"
+    )]
+    pub quests_unread: std::collections::BTreeMap<PathBuf, f64>,
     /// When what holds the disks was last measured, how full each disk
     /// was then and how long it took. Kept, so a guard started again waits
     /// for the next measure as the last guard would have: on 3 December
@@ -210,6 +222,7 @@ impl Default for Memory {
             emptied_bands: std::collections::BTreeMap::new(),
             spent_due: false,
             ended: BTreeSet::new(),
+            quests_unread: std::collections::BTreeMap::new(),
             holders_measured: None,
             holders_owed: crate::holders::owed::Owed::default(),
             rest: serde_json::Map::new(),

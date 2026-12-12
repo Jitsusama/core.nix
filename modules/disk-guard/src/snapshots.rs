@@ -19,6 +19,22 @@ pub struct Boot {
     pub ticks: f64,
 }
 
+impl Boot {
+    /// Whether `pid` under `processes` runs as the process that started
+    /// at `started`, in wall seconds. One whose stat is there and won't
+    /// say when it started can't be ruled out, so runs for whoever asks:
+    /// taken for gone, it would give up the tree it holds.
+    #[must_use]
+    pub fn runs(&self, processes: &Path, pid: u32, started: f64) -> bool {
+        crate::sys::started(processes, pid).map_or(true, |ticks| {
+            ticks.is_some_and(|ticks| {
+                let since = self.wall + crate::units::float(ticks) / self.ticks;
+                (since - started).abs() <= 2.0
+            })
+        })
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Snapshot {
     pub path: PathBuf,

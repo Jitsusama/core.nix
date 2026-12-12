@@ -7,9 +7,9 @@ use crate::config::{Config, Source};
 use crate::store_holders::{NO_ROOT, OTHER, Shape};
 use crate::store_kept::{Kept, Owned, Said};
 use crate::units::shown as size;
-use crate::workspaces::Quest;
+use crate::workspaces::{Quest, Unread};
 use serde_json::Value;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use terminal_kit::Context;
 use terminal_kit::layout::{self, Align};
@@ -63,12 +63,22 @@ pub(super) struct Ends {
     /// Each quest: whether it's over and the trees it lists, or why
     /// its README says neither.
     read: Vec<Quest>,
+    /// When the quests were read, by the wall clock's seconds.
+    at: f64,
     /// Why the account's config, which names the quests' folders, says
     /// none: it is there and isn't one the guard reads.
     config_unread: Option<String>,
     /// Each folder of quests that is there and couldn't be listed,
     /// with why: the quests in it may be going, and may name any owner.
-    unlisted: Vec<String>,
+    unlisted: Vec<Unread>,
+    /// The quests that did list in a folder that wouldn't list whole:
+    /// they end no owner, and one of them unread is still said once
+    /// it has long been.
+    beside: Vec<Quest>,
+    /// Since when each quest and folder that says nothing has, by its
+    /// folder, as the guard's memory dates it: none where the guard
+    /// has looked at none yet.
+    dated: BTreeMap<PathBuf, f64>,
     /// Each tree someone holds: a process that still runs, or a
     /// session a host holds or a marker parks.
     held: Vec<PathBuf>,
@@ -82,27 +92,25 @@ pub(super) struct Ends {
 }
 
 /// What an account reads of its guard's memory: when the machine was
-/// awake, none yet where the guard has kept no span.
+/// awake, none yet where the guard has kept no span, and since when
+/// each quest that says nothing has.
 #[derive(serde::Deserialize)]
 struct Remembered {
     #[serde(default)]
     awake: crate::clock::Awake,
+    #[serde(default, with = "crate::state::paths::keys")]
+    quests_unread: BTreeMap<PathBuf, f64>,
 }
 
 impl Ends {
-    /// What the account's guard reads of them, where `kept` names an
-    /// owner they could say anything of: a store with no quest and no
-    /// tree among its owners costs no listing of the quests' folders,
-    /// and one with no tree no reading of who holds one.
+    /// What the account's guard reads of them: the quests whoever
+    /// owns the store's roots and whether anything of the store was
+    /// `kept`, since one that won't read stops the guard clearing any
+    /// tree's builds, and who holds a tree only where a tree is among
+    /// the owners.
     pub(super) fn of(env: &Env, kept: Option<&Kept>) -> Ends {
-        let owned = |shape: Shape| {
-            let named = |owner: &Owned| owner.shape == shape;
-            kept.is_some_and(|kept| kept.owners.iter().any(named))
-        };
-        let trees = owned(Shape::Tree);
-        if !trees && !owned(Shape::Quest) {
-            return Ends::default();
-        }
+        let tree = |owner: &Owned| owner.shape == Shape::Tree;
+        let trees = kept.is_some_and(|kept| kept.owners.iter().any(tree));
         let unread = |why: &dyn std::fmt::Display| Ends {
             config_unread: Some(format!("{}: {why}", env.config.display())),
             ..Ends::default()
@@ -119,6 +127,11 @@ impl Ends {
         match Config::parse(&text) {
             Ok(config) => {
                 let mut ends = Ends::named_by(&config);
+                // A memory that won't read dates none: each is then
+                // dated by its own last write, as before a guard looks.
+                if let Ok(Some(memory)) = remembered(env) {
+                    ends.dated = memory.quests_unread;
+                }
                 if trees {
                     ends.hold(&config, env);
                 }
@@ -130,7 +143,10 @@ impl Ends {
 
     /// The quests the guard's `config` names the folders of.
     fn named_by(config: &Config) -> Ends {
-        let mut ends = Ends::default();
+        let mut ends = Ends {
+            at: super::wall(),
+            ..Ends::default()
+        };
         // A folder two sources name is read, and said, once.
         let folders: BTreeSet<_> = config
             .sources
@@ -141,15 +157,23 @@ impl Ends {
             })
             .collect();
         for folder in folders {
-            match crate::workspaces::standing(folder) {
-                Ok(standing) => ends.read.extend(standing),
-                Err(why) => {
-                    let unlisted = format!("{}: {why}", crate::quoted(folder));
-                    ends.unlisted.push(unlisted);
-                }
-            }
+            ends.take(crate::workspaces::standing(folder));
         }
         ends
+    }
+
+    /// Takes in a folder of quests as it `stood`. The quests of one an
+    /// entry of which wouldn't list end no owner, the one that didn't
+    /// list perhaps being the quest at work, and are kept beside it
+    /// for what they say of themselves.
+    fn take(&mut self, stood: crate::workspaces::Stood) {
+        match stood.unlisted {
+            Some(unlisted) => {
+                self.unlisted.push(unlisted);
+                self.beside.extend(stood.quests);
+            }
+            None => self.read.extend(stood.quests),
+        }
     }
 
     /// Reads who holds the trees the broker's records name, for each
@@ -189,12 +213,7 @@ impl Ends {
             // one that runs under its number can't be told.
             Err(error) => return self.holders_unread.push(failed(&stat, &error)),
         };
-        let running = |pid: u32, started: f64| {
-            crate::sys::started(&env.processes, pid).is_some_and(|ticks| {
-                let since = boot.wall + crate::units::float(ticks) / boot.ticks;
-                (since - started).abs() <= 2.0
-            })
-        };
+        let running = |pid: u32, started: f64| boot.runs(&env.processes, pid, started);
         let (awake, memory_unread) = awake(env);
         // Only a marker is aged by when the machine was awake.
         if sources.iter().any(|source| source.3.is_some()) {
@@ -264,15 +283,16 @@ impl Ends {
                  or not: {why}."
             ));
         }
-        for why in &self.unlisted {
+        for folder in &self.unlisted {
             said.push(format!(
                 "A folder of this account's quests couldn't be listed, so no owner is said \
-                 to have ended: {why}."
+                 to have ended: {}.",
+                folder.why
             ));
         }
         let unread = self.read.iter().filter_map(|quest| {
-            let why = quest.said.as_ref().err()?;
-            Some((quest.id.as_str(), why))
+            let unread = quest.said.as_ref().err()?;
+            Some((quest.id.as_str(), &unread.why))
         });
         let unread: Vec<(&str, &String)> = unread.collect();
         // A quest there under both spellings of its folder is one
@@ -297,30 +317,109 @@ impl Ends {
     }
 }
 
+impl Ends {
+    /// What `unread_long` says, as the account's answer says it: a
+    /// list of its sentences, or null where it says none.
+    pub(super) fn long_unread(&self) -> Value {
+        let long = self.unread_long();
+        if long.is_empty() {
+            Value::Null
+        } else {
+            long.into()
+        }
+    }
+
+    /// A sentence for each quest whose README has said nothing for
+    /// more than a day, and each folder of quests that hasn't listed
+    /// for as long: with its path and why, since when, and what the
+    /// guard keeps until it reads. A day leaves out the README a
+    /// session is part way through mending; past it nobody is, and
+    /// every tree's builds stand uncleared for it.
+    fn unread_long(&self) -> Vec<String> {
+        let quests = self.read.iter().chain(&self.beside);
+        let long = quests.filter_map(|quest| {
+            let unread = quest.said.as_ref().err()?;
+            // One quest under both spellings of its folder is said
+            // once, by the least of its ids.
+            let end = quest.id.rsplit('-').next().unwrap_or(&quest.id);
+            Some((
+                end,
+                (quest.id.as_str(), self.long_since(unread)?, &unread.why),
+            ))
+        });
+        let mut least: BTreeMap<&str, (&str, String, &String)> = BTreeMap::new();
+        for (end, quest) in long {
+            if least.get(end).is_none_or(|said| quest.0 < said.0) {
+                least.insert(end, quest);
+            }
+        }
+        let quest = |(_, since, why): &(&str, String, &String)| {
+            format!(
+                "A quest has been unread since {since}, and until it reads no tree's builds \
+                 are cleared as nobody's or as idle: {why}."
+            )
+        };
+        let folder = |unread: &Unread| {
+            let since = self.long_since(unread)?;
+            Some(format!(
+                "A folder of quests hasn't listed since {since}, and until it lists no \
+                 tree's builds are cleared as nobody's or as idle: {}.",
+                unread.why
+            ))
+        };
+        let folders = self.unlisted.iter().filter_map(folder);
+        let mut said: Vec<String> = least.values().map(quest).chain(folders).collect();
+        said.sort();
+        said
+    }
+
+    /// Since when `unread` has said nothing, as a time to say, where
+    /// that is more than a day: by the guard's memory, which keeps
+    /// the date a README written again and still unread began with,
+    /// and by its last write where the guard has dated none yet. One
+    /// nothing dates has no day to be past.
+    fn long_since(&self, unread: &Unread) -> Option<String> {
+        let since = self.dated.get(&unread.at).copied().or(unread.since)?;
+        // A wall clock's seconds fit; one that doesn't names no time.
+        let said = i64::try_from(crate::units::whole(since)).unwrap_or(i64::MAX);
+        (self.at - since > UNREAD_LONG).then(|| terminal_kit::time::rfc3339(said))
+    }
+}
+
+/// How long a quest's README says nothing before the account says so
+/// as a failure, in seconds: a day.
+const UNREAD_LONG: f64 = 86_400.0;
+
 /// When the machine was awake, as the account's guard remembers it,
 /// which says how long a parked session's marker has held, and why
 /// its memory says nothing of that where it is there and won't read.
 fn awake(env: &Env) -> (crate::clock::Awake, Option<String>) {
-    let path = env.state.join(crate::state::MEMORY);
-    // Wall time stands in for a memory unread, and is never less than
-    // the time awake: by it a marker the guard still holds by may
-    // read as aged out, so the memory is said unread.
-    let unread = |why: &dyn std::fmt::Display| {
-        let why = format!("{}: {why}", crate::quoted(&path));
-        (crate::clock::Awake::default(), Some(why))
-    };
-    let memory = match std::fs::read(&path) {
-        Ok(memory) => memory,
+    match remembered(env) {
+        Ok(Some(memory)) => (memory.awake, None),
         // With no memory no guard has run here, and the clock is all
         // there is: a marker then ages by it, asleep or not.
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            return (crate::clock::Awake::default(), None);
-        }
-        Err(error) => return unread(&error),
+        Ok(None) => (crate::clock::Awake::default(), None),
+        // Wall time stands in for a memory unread, and is never less
+        // than the time awake: by it a marker the guard still holds by
+        // may read as aged out, so the memory is said unread.
+        Err(why) => (crate::clock::Awake::default(), Some(why)),
+    }
+}
+
+/// What the account's guard remembers, none where no guard has run
+/// here, or why its memory says nothing where it is there and won't
+/// read.
+fn remembered(env: &Env) -> Result<Option<Remembered>, String> {
+    let path = env.state.join(crate::state::MEMORY);
+    let unread = |why: &dyn std::fmt::Display| format!("{}: {why}", crate::quoted(&path));
+    let memory = match std::fs::read(&path) {
+        Ok(memory) => memory,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(unread(&error)),
     };
     match serde_json::from_slice::<Remembered>(&memory) {
-        Ok(memory) => (memory.awake, None),
-        Err(error) => unread(&error),
+        Ok(memory) => Ok(Some(memory)),
+        Err(error) => Err(unread(&error)),
     }
 }
 
@@ -349,13 +448,14 @@ fn ended(owner: &Owned, ends: &Ends) -> &'static str {
         .iter()
         .filter_map(|quest| match (owner.shape, &quest.said) {
             (Shape::Quest, said) => {
-                short(&quest.id).then_some(said.as_ref().ok().map(|(over, _)| *over))
+                short(&quest.id).then_some(said.as_ref().ok().map(|quest| quest.over))
             }
             (Shape::Tree, Err(_)) => Some(None),
-            (Shape::Tree, Ok((over, trees))) => trees
+            (Shape::Tree, Ok(quest)) => quest
+                .trees
                 .iter()
                 .any(|tree| tree.starts_with(&owner.name))
-                .then_some(Some(*over)),
+                .then_some(Some(quest.over)),
             (Shape::Folder, _) => None,
         })
         .collect();
@@ -495,11 +595,20 @@ fn roots(kept: &Kept) -> Vec<Vec<String>> {
 /// What `kept` holds, as the account's blocks: when the store was read
 /// and what it holds, the kinds that keep it, the roots no kind names,
 /// their owners with whether `ends` say each has ended, and what
-/// the sizes are; none where the machine's guard kept nothing
-/// of the store, as where the machine declares no kinds.
+/// the sizes are; none of those where the machine's guard kept
+/// nothing of the store, as where the machine declares no kinds.
+/// Above the owners, or alone where nothing was kept, a line for each
+/// quest long unread, which wears a failure's mark.
 pub(super) fn blocks(kept: Option<&Kept>, ends: &Ends, context: &Context) -> Vec<Vec<String>> {
+    // A failure's mark opens each, and its words hang under its own.
+    let failed = |words: &String| {
+        let hung = layout::hung(words, context.out.lead(), context.room.for_prose());
+        format!("{}{hung}", context.out.marked("failed", "alert"))
+    };
+    let long = ends.unread_long();
+    let long: Option<Vec<String>> = (!long.is_empty()).then(|| long.iter().map(failed).collect());
     let Some(kept) = kept else {
-        return Vec::new();
+        return long.into_iter().collect();
     };
     // A wall clock's seconds fit; one that doesn't names no time.
     let at = i64::try_from(crate::units::whole(kept.at)).unwrap_or(i64::MAX);
@@ -527,6 +636,7 @@ pub(super) fn blocks(kept: Option<&Kept>, ends: &Ends, context: &Context) -> Vec
         layout::table_in(columns, rows, &context.out, context.room, gives_way)
     };
     let mut blocks = vec![prose(&read), table(&HOLDERS, &kinds(kept), &[4, 3])];
+    blocks.extend(long);
     if !kept.owners.is_empty() {
         let owned = format!(
             "Of the {OTHER}, each owner as its links' paths alone tell it: the quest one \
@@ -557,3 +667,6 @@ pub(super) fn blocks(kept: Option<&Kept>, ends: &Ends, context: &Context) -> Vec
     blocks.push(prose(sizes));
     blocks
 }
+
+#[cfg(test)]
+mod tests;

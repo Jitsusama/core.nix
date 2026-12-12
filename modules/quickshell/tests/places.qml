@@ -1706,12 +1706,39 @@ QtObject {
         expect("a want bell not rung says for whom and why, whole",
             [SessionLines.wantBellUnrung("a/b", "approval", 80, "put off"),
                 SessionLines.wantBellUnrung("a/b", "", 80, "shown"),
+                SessionLines.wantBellUnrung("a/b", "approval", 80, "beneath"),
                 SessionLines.wantBellUnrung(outside, outside, 80, "put off")],
             ["sessions: rang no want bell for \"a/b\" (approval), since he put its ask off",
                 "sessions: rang no want bell for \"a/b\" (a want), since the window with his "
                     + "keys shows it",
+                "sessions: rang no want bell for \"a/b\" (approval), since an ask raised after "
+                    + "it was heard first",
                 `sessions: rang no want bell for ${heldWord} (${heldWord}), since he put its `
                     + "ask off"]);
+        // The newest raising heard of each want is kept under its session's
+        // address in capitals and its want, so one session's pile is never
+        // another's: a lower raising heard after it, one that says no
+        // count and a thing that names no want change nothing. An ask is
+        // from beneath only where one raised after it was heard of that
+        // session's want; at the raising last heard it is none.
+        const piled = (want, raised) => ({ answers: Object.assign({ want: want },
+            raised === null ? {} : { raised: raised }) });
+        const raisings = [piled("approval@pile", 9), piled("approval@pile", 7),
+            piled("question@one", 3), piled("question@one", null), { answers: null }]
+            .reduce((heard, one) => SessionLines.wantHeard(heard, "live01", one), undefined);
+        expect("the newest raising heard of each want is kept, by its session and its want",
+            raisings, { "LIVE01 approval@pile": 9, "LIVE01 question@one": 3 });
+        expect("an ask is from beneath only where one raised after it was heard of its "
+            + "session's want",
+            [["LIVE01", "approval@pile", 8], ["live01", "approval@pile", 8],
+                ["OTHER1", "approval@pile", 8], ["LIVE01", "approval@pile", 9],
+                ["LIVE01", "approval@pile", 10], ["LIVE01", "approval@pile", null],
+                ["LIVE01", "question@one", 2], ["LIVE01", "approval@else", 2]]
+                .map(([address, want, raised]) =>
+                    SessionLines.wantBeneath(raisings, address, piled(want, raised)))
+                .concat([SessionLines.wantBeneath(undefined, "LIVE01",
+                    piled("approval@pile", 8))]),
+            [true, true, false, false, false, false, true, false, false]);
         // He's marked away only by the word "away" on this machine's own
         // record, which the node says as here or the shell knows by name:
         // another machine's mark, a word the node doesn't say, a record
