@@ -20,15 +20,28 @@ fi
 # grep exits 1 where it finds none, which is an answer here.
 grep -a -o -E 'notices: (knocked|held the knock) for [^[:cntrl:]]*' heard > said || true
 held="notices: held the knock for a message to Joel, since"
+knocked="notices: knocked for a message to Joel"
+word="notices: knocked for Joel's safe word"
 if ! diff said - << LINES; then
-notices: knocked for a message to Joel
+$knocked
+$knocked
 $held notices are held
 $held his desktop marks him away
 $held his screen is locked
 $held his desktop's keys have been still
 $held his screen is locked
-notices: knocked for Joel's safe word
-notices: knocked for a message to Joel
+$word
+$held his screen is locked
+$knocked
+$knocked
+$word
+$knocked
+$word
+$word
+$word
+$word
+$knocked
+$knocked
 LINES
   echo "FAIL said the knock lines above marked <, meant those marked >, in that order" >&2
   cat heard

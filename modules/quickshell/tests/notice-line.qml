@@ -111,6 +111,10 @@ QtObject {
             [Knock.begins(10000, 9000), Knock.begins(11000, 9000), Knock.begins(10000, 0),
                 Knock.begins(10000, undefined)],
             [false, true, true, true]);
+        // The clock set back since: held to it, every knock of the kind
+        // made no sound and no line until the clock passed it again.
+        Expect.same("a burst said to begin later than now is none, so a knock begins one",
+            [Knock.begins(9000, 10000), Knock.begins(9999, 10000)], [true, true]);
         // What holds one is the want bell's word for a sound, "rung" where
         // it's free: the knock sounded in an empty room while the bell
         // was held, five times inside five minutes on a morning he was
