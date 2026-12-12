@@ -524,11 +524,13 @@
     "launcher/ReadyRows.js"
     "launcher/WirelessPlate.js"
   ];
+  "pieces/AwayMark.js" = [ "When.js" ];
   "pieces/Disk.qml" = [
     "FileFacts.js"
     "launcher/ReadyRows.js"
     "pieces/Drawers.js"
   ];
   "pieces/Drawers.js" = [ "FileFacts.js" ];
+  "pieces/MarkedAway.qml" = [ "pieces/Drawers.js" ];
   "pieces/Waiting.qml" = [ "pieces/Drawers.js" ];
 }
