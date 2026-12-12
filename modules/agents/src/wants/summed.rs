@@ -2,6 +2,47 @@
 //! the shell can tell an ask raised anew that is the one he put off
 //! from one that only reads like it.
 
+use serde_json::Value;
+
+/// A sum of all `wants`, an ask as its presence says it, says: its
+/// kind, its line and its whole question as its session wrote them,
+/// and everything it offers (the harness's `ask`: each answer with
+/// what follows it, the one recommended, whether his own words are
+/// taken, and a look's kind, target, title and carried text), sixteen
+/// hex digits and none of its letters. "" where it can't be written
+/// out, which no reader takes for a sum.
+///
+/// Not when it was raised: its id, its start and the count of its
+/// raising change each time its session says it again, and the sum is
+/// what tells such an ask from another. The whole of `ask` but that
+/// count is taken as it stands rather than part by part, so a part the
+/// harness adds later is summed without a change here, and the worst a
+/// part that moves between raisings can do is ring once more.
+///
+/// It is written out as JSON, whose strings are quoted and escaped, so
+/// no ask can be worded to run into the next part, and an object's keys
+/// come sorted (`serde_json` keeps them so), so the order a session
+/// wrote them in tells nothing apart. The line and the whole question
+/// are summed as written, held back or not (`weighed`): a held ask's
+/// record says none of its words, and the sum says none either.
+///
+/// The sum guards against two asks read as one by accident, not
+/// against a session that means it: 64 bits can be met by trying, but
+/// an ask made to sum as one he put off is only never shown to him,
+/// which its session could have had by not asking.
+pub(super) fn summed(wants: &Value) -> String {
+    let offered = wants["ask"].as_object().map(|ask| {
+        ask.iter()
+            .filter(|(part, _)| *part != "raised")
+            .collect::<Vec<_>>()
+    });
+    let said = (&wants["kind"], &wants["said"], &wants["asked"], offered);
+    serde_json::to_string(&said).map_or_else(
+        |_| String::new(),
+        |written| format!("{:016x}", super::sum(&written)),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::{PutOff, asks};
@@ -71,8 +112,14 @@ mod tests {
             ("/ask/choices/0/value", json!("read")),
             ("/ask/choices/0/label", json!("Read")),
             ("/ask/choices/0/description", json!("keeps it up")),
-            ("/ask/choices/1", json!({"value": "later", "label": "Later", "description": "x"})),
-            ("/ask/choices", json!([first["ask"]["choices"][1], first["ask"]["choices"][0]])),
+            (
+                "/ask/choices/1",
+                json!({"value": "later", "label": "Later", "description": "x"}),
+            ),
+            (
+                "/ask/choices",
+                json!([first["ask"]["choices"][1], first["ask"]["choices"][0]]),
+            ),
             ("/ask/recommended", json!("later")),
             ("/ask/allowOther", json!(true)),
             ("/ask/look/kind", json!("diff")),
@@ -113,7 +160,10 @@ mod tests {
             "a payload is held back, as the cases over it need"
         );
         assert_eq!(
-            (sum_of(&one) == sum_of(&held("{\"target\": 1}")), sum_of(&one) == sum_of(&other)),
+            (
+                sum_of(&one) == sum_of(&held("{\"target\": 1}")),
+                sum_of(&one) == sum_of(&other)
+            ),
             (true, false),
             "whether two asks held back sum alike: the same payload, then another"
         );
