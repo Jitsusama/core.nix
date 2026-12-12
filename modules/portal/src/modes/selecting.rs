@@ -390,7 +390,7 @@ mod tests {
     fn o_takes_the_cursor_to_the_selection_s_other_end_and_only_while_selecting() {
         for begins in ['v', 'V'] {
             let mut modes = normal();
-            pressed(&mut modes, &[letter(begins), letter('x')]);
+            pressed(&mut modes, &[letter(begins), letter('p')]);
             assert_eq!(
                 pressed(&mut modes, &[letter('o')]),
                 [Does::OtherEnd],
@@ -629,8 +629,8 @@ mod tests {
             [Does::Go(Motion::Down, 1)]
         );
         // A key normal doesn't know says what selecting takes instead.
-        pressed(&mut modes, &[letter('x')]);
-        assert_eq!(noted(&modes), ["x not here", "y yanks", "Esc ends"]);
+        pressed(&mut modes, &[letter('p')]);
+        assert_eq!(noted(&modes), ["p not here", "y yanks", "Esc ends"]);
     }
 
     #[test]
