@@ -388,7 +388,14 @@ feed speaks.
   memory, so the step it waited in and what it waited for are named. The
   megabytes count a page swapped in from the disk as well as a file's, and
   the swap-ins are the whole service's, the only place the kernel splits
-  them. The heartbeat
+  them. The first pass to work after a start says the same in the
+  journal however quick it was, with how long after the start began it
+  ended and, before its own steps, what the start alone did: `turn`, its
+  wait for the history's lock and any time held for a newer daemon;
+  `history`, the opening, with a move to a new shape; `setup`; and `walk`,
+  its walk of every log. A daemon that keeps the history writes no status
+  and no heartbeat until that pass, so the line is the one word of when a
+  start was done and what it cost. The heartbeat
   alone is written every 30 seconds between passes, so the shell can tell
   a stopped daemon from a quiet one; not during one, so a pass longer
   than the shell's two minutes of silence shows the watch as stopped
