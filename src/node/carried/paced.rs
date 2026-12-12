@@ -1,19 +1,22 @@
 //! How often an agent's carries may close one session and have it run
 //! again where it was before the next carry of it waits. The node
-//! notes each failed carry it sees such a session run again after,
-//! and asks the count as it judges an agent's carry; this only counts.
+//! notes each failed carry it brings such a session back from, and
+//! asks the count as it judges an agent's carry; this only counts.
 //!
 //! A carry is counted by when it began, which the node knows of each
 //! one it brings a session back from, a stopped run's among them.
 //! One that took the hour to fail is so counted for nothing, and
-//! could close its session no oftener than that.
+//! could close its session no oftener than that. The node brings
+//! a session back where it saw it run here again inside the wait it
+//! gives it, or started it itself. Where it did neither, as where a
+//! hold still named the session as that wait ended, the carry is
+//! counted for nothing, whenever the session runs after.
 //!
 //! What is counted is kept in the node's memory alone, so a node
 //! started again has counted nothing: an agent then has its most
-//! again within the hour. No agent starts a node by asking it to;
-//! the one start an agent's work leads to is a switch of a machine's
-//! system that starts its node again, and past each such switch
-//! every count there starts from nothing.
+//! again within the hour. Whatever starts a node again, as a switch
+//! of its machine's system may, so starts every count there from
+//! nothing.
 
 use std::collections::BTreeMap;
 use std::sync::{Mutex, PoisonError};
@@ -63,11 +66,11 @@ impl Returns {
     /// began within [`WITHIN`] before `now`: once the earliest of
     /// those began that long ago, said as the whole minute at
     /// or after that, so an asker told a minute asks at it and is
-    /// let. After a fourth such carry, as one already on its way when
-    /// the third was noted, it is the second that the wait is counted
-    /// from. None where it came back from fewer, so the carry goes
-    /// ahead. A carry dated after `now`, as a clock set back leaves
-    /// one, counts until an hour past its date.
+    /// let. After a fourth such carry, as the node's own carry to
+    /// ease its machine may bring one, it is the second that the wait
+    /// is counted from. None where it came back from fewer, so the
+    /// carry goes ahead. A carry dated after `now`, as a clock set
+    /// back leaves one, counts until an hour past its date.
     #[must_use]
     pub(in crate::node) fn again(&self, session: &str, now: Timestamp) -> Option<Timestamp> {
         let returns = self.0.lock().unwrap_or_else(PoisonError::into_inner);

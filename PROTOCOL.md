@@ -11394,7 +11394,11 @@ with nothing started closes its session, and the session comes back
 by a start no limit on new work counts or by its own holder, so
 until this was asked nothing bounded how often an agent could have
 that done to one session. A carry is counted by when it began, on
-either road back, where the node carried it on as an agent's: the
+either road back, where the node carried it on as an agent's and
+brought the session back: it saw the session run here again inside
+the wait it gives it, or started it itself. Where it did neither, as
+where a hold still named the session as that wait ended, the carry
+is counted for nothing, whenever the session runs after. The
 person's carry is counted for nothing, and the node's own carry to
 ease its machine is counted, since it asks as an agent. The wait
 ends an hour after the earliest of the last three such carries
