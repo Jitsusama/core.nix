@@ -77,15 +77,7 @@ impl Draw {
             path: PathBuf::from(format!("/home/u/{n}")),
             class: self.class(),
             // From fresh to a fortnight, often at a window's very edge.
-            idle: [
-                0.0,
-                HOUR,
-                2.0 * HOUR,
-                6.0 * HOUR,
-                DAY,
-                DAY + HOUR,
-                7.0 * DAY,
-            ][self.index(7)]
+            idle: HOUR * EDGES[self.index(7)]
                 + float(self.below(2)) * float(self.below(14 * whole(DAY))),
             size: self.below(4 * GIB),
             occupied: self.below(4) == 0,
@@ -98,6 +90,8 @@ impl Draw {
 
 const HOUR: f64 = 3600.0;
 const DAY: f64 = 86400.0;
+/// The idle hours a draw begins from, most of them a window's very edge.
+const EDGES: [f64; 7] = [0.0, 1.0, 2.0, 6.0, 24.0, 25.0, 168.0];
 const GIB: u64 = 1 << 30;
 
 fn candidate(name: &str, class: Class, idle: f64) -> Candidate {
