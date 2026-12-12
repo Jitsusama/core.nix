@@ -302,6 +302,18 @@ function wantBellHeld(address, kind, shown, bell) {
         + `(${wantSaid(kind, shown)}), ${heldSince(bell)}`;
 }
 
+// The want bell not rung for a session whose want the daemon says rings,
+// said as one rung is, with why: he put its ask off (`why` "put off"),
+// or the window with his keys shows it ("shown"). Without it a want that
+// asked for him and made no sound left no line, and a bell that failed
+// read as one kept quiet on purpose. A want of no kind is "a want".
+function wantBellUnrung(address, kind, shown, why) {
+    const since = why === "shown" ? "since the window with his keys shows it"
+        : "since he put its ask off";
+    return `sessions: rang no want bell for ${Viewers.idSaid(address, shown)} `
+        + `(${wantSaid((kind ?? "") === "" ? null : kind, shown)}), ${since}`;
+}
+
 // Whether a want is an answer Joel didn't wait for: a reply to a line he
 // wrote that landed where no window showed it, which the harness files
 // as a want of its own and marks (`answer`). Read only where it is

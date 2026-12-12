@@ -1700,6 +1700,18 @@ QtObject {
                 `sessions: ${heldWord}'s place not told focused as its wait ended, behind an empty `
                     + "workspace and window 92 and window 93",
                 "sessions: s-1's place not told focused as its wait ended"]);
+        // A want that asked for him and made no sound says so, with why, as
+        // one rung does: by its session and its kind, outside words kept in
+        // the line.
+        expect("a want bell not rung says for whom and why, whole",
+            [SessionLines.wantBellUnrung("a/b", "approval", 80, "put off"),
+                SessionLines.wantBellUnrung("a/b", "", 80, "shown"),
+                SessionLines.wantBellUnrung(outside, outside, 80, "put off")],
+            ["sessions: rang no want bell for \"a/b\" (approval), since he put its ask off",
+                "sessions: rang no want bell for \"a/b\" (a want), since the window with his "
+                    + "keys shows it",
+                `sessions: rang no want bell for ${heldWord} (${heldWord}), since he put its `
+                    + "ask off"]);
         // He's marked away only by the word "away" on this machine's own
         // record, which the node says as here or the shell knows by name:
         // another machine's mark, a word the node doesn't say, a record
