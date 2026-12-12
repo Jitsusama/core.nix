@@ -196,8 +196,11 @@ function recording(length, what, told) {
 // no room for, then how the mark comes off, as its words. What it holds
 // is the row's note, which Now says under these once, so it isn't said
 // here again (a council, 2026-12-12). Where the node that says the mark
-// isn't answering (`state.unheard`) that comes first: the mark is as last
-// read and may have come off since. A mark that bears no time has no fact.
+// hasn't answered this watch whole (`state.unheard`) that comes first: the
+// mark is as last read and may have come off since. Its words say it hasn't
+// answered, true of a node that has said hello too, where "isn't
+// answering" sent him to look at a service that was up (a later council,
+// that day). A mark that bears no time has no fact.
 function away(state, told) {
     const { named, said, tells } = told;
     return {

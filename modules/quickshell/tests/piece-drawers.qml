@@ -348,6 +348,21 @@ QtObject {
                 "since yesterday 22:10 | Friday 11 December, 22:10", "on | ",
                 "from $& 22:10 | Friday 11 December, 22:10"
             ]);
+        // "On" alone had five causes and no trail (a council, 2026-12-12):
+        // why the day can't be said is the journal's, with the time borne.
+        const none = "the mark bears no time the shell takes: none, no number, or one from "
+            + "before 2020";
+        expect("why a mark's day can't be said is none where it can, that it bears no time "
+            + "where it bears none, its time where that is ahead of the clock by more than "
+            + "the allowance, and that the clock gave none where it did",
+            [AwayMark.undated(night, now), AwayMark.undated(now + 60000, now),
+                AwayMark.undated(0, now), AwayMark.undated(NaN, now),
+                AwayMark.undated(now + 60001, now), AwayMark.undated(Infinity, now),
+                AwayMark.undated(night, NaN)], ["", "", none, none,
+                `the mark's time, ${new Date(now + 60001).toISOString()}, is more than a `
+                    + "minute ahead of this clock's",
+                "the mark's time, Infinity, is more than a minute ahead of this clock's",
+                "this shell's clock gave no time to read the mark's against"]);
     }
 
     // A press on the row says he is back (pieces/MarkedAway.qml). What it
@@ -381,6 +396,8 @@ QtObject {
             refused: "refused"
         };
         const note = (press, knocks, said) => AwayMark.note(press, said ?? words, knocks);
+        const unsounded = "no bell rings, and this machine has no knock sound set, so not even "
+            + "your safe word knocks";
         const became = kind => ({ asking: false, kind });
         expect("the row's note says a press being asked, then what it became, and otherwise "
             + "what the mark holds, in the piece's own words where the vocabulary gives none",
@@ -389,10 +406,12 @@ QtObject {
                 note(became("never"), false), note(became("fault"), true),
                 note(became(""), true), note({ asking: true, kind: "" }, true, {}),
                 note(became("back"), true, {}), note(became("fault"), true, { refused: "" }),
-                note(null, true, {})], [
+                note(null, true, {}), note(null, false, { soundless: "" }),
+                AwayMark.note(null, undefined, false)], [
                 "holds", "soundless", "asking", "told", "refused", "refused", "refused", "holds",
                 "saying you're back", "said back, waiting for this machine's node to say so",
-                "still on: the press didn't take it off", ""
+                "still on: the press didn't take it off",
+                "no bell rings and no message knocks, but for your safe word", unsounded, unsounded
             ]);
         awayPressDrawn();
     }

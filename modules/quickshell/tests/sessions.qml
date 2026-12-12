@@ -385,10 +385,13 @@ ShellRoot {
         };
         // Each mark bears a time of its own, a minute after the last, so
         // since when is seen to be the standing mark's and no earlier one's.
-        // They count on from ten minutes back, so each is a time behind
-        // now: ahead of it they were times the Marked Away piece refuses
-        // (a council, 2026-12-12).
-        let stamp = Date.now() - 600000;
+        // They count on from an hour back, and this closure is called
+        // fifteen times, the rows of `answerSoundsSofter` among them, so
+        // each is a time behind now: ahead of it they were times the
+        // Marked Away piece refuses, as the last five still were counted
+        // from ten minutes back (two councils, 2026-12-12). Nothing here
+        // builds that piece, so it is the sentence that is kept true.
+        let stamp = Date.now() - 3600000;
         const marked = (word, told) => {
             stamp += 60000;
             const mark = { mark: word, written: stamp };

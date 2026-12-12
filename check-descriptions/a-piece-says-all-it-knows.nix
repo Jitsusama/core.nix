@@ -6,7 +6,8 @@
   and marked away says the whole day it has stood since, then how the mark comes off, after
   saying its node isn't answering where it isn't; its side says since when by how long ago it
   was, a time up to a minute ahead as now, and only that it is on for a time that is none,
-  further ahead or read against no time; and its own words stand where the vocabulary has none;
+  further ahead or read against no time, and why it can't say the day is said for the journal;
+  and its own words stand where the vocabulary has none, what the mark holds among them;
   and a press that says he is back is read from the door's exit alone, its line the last the
   door said, on one line and cut; the row's note says a press being asked, then what it became,
   before what the mark holds; and the drawer says the press as the way off where it is offered,
