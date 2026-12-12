@@ -256,6 +256,44 @@ fn a_burning_hour_names_its_session() {
     assert_eq!(found[0].note, "a working hour is $6");
 }
 
+// Turns are kept days and the burn is judged on eight weeks, so the
+// minutes of the turns let go are read from what was kept of them as
+// they went: each minute spent what it did, and the burn is found as it
+// was before they went.
+#[test]
+fn a_burn_is_judged_on_minutes_whose_turns_were_let_go() {
+    let history = ordinary();
+    for minute in 0..60 {
+        turn(
+            &history,
+            "hot",
+            NOW - 3600.0 + f64::from(minute) * 60.0,
+            10.0,
+        );
+    }
+    let spent = |history: &History| -> Vec<(i64, f64)> {
+        Minutes::default()
+            .read(history, NOW - 56.0 * DAY, NOW)
+            .unwrap()
+            .into_iter()
+            .map(|(minute, (spent, _))| (minute, spent))
+            .collect()
+    };
+    let (minutes, found) = (spent(&history), burns(&history));
+    assert_eq!(found.len(), 1, "{found:?}");
+    let gone = crate::aged::let_go(&history, NOW).unwrap();
+    assert!(gone > 2000, "only {gone} of seven weeks' turns were let go");
+    assert!(
+        spent(&history) == minutes,
+        "a minute's spend changed as its turns were let go"
+    );
+    assert_eq!(
+        burns(&history),
+        found,
+        "a burn was judged otherwise once its weeks' turns were let go"
+    );
+}
+
 // A burn is something to look at, never to be told: the caps say when
 // spending fast is about to cost access.
 #[test]

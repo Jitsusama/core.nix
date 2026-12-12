@@ -941,6 +941,13 @@ mod tests {
             typed("e5", "[Automated message, no human input: two]"),
             typed("e6", "Thanks"),
             replied("e7", "Welcome."),
+            // Neither of these was kept with its moment, so no row of
+            // when is over its box: what the model wrote and a note of
+            // the page's own are, each on the plain ground as that
+            // row would be.
+            typed("e8", "Again"),
+            json!({"type": "compaction", "id": "e9", "tokensBefore": 1200}),
+            typed("e10", "Once more"),
         ];
         let talk = page(&entries);
         let when = talk.lines()[1].text.clone();
@@ -958,7 +965,15 @@ mod tests {
             said
         };
         let dated = format!("{when}  Run the gate");
-        let parted = ["[Automated…", dated.as_str(), "Thanks"];
+        // A row of nothing stands between a box and what is over it,
+        // so the window takes none of that for the box's own row.
+        let parted = [
+            "[Automated…",
+            dated.as_str(),
+            "Thanks",
+            "Again",
+            "Once more",
+        ];
         assert_eq!(headed(&INKS), parted, "by a ground the terminal numbers");
         let mixed = |r, g, b| Color::Rgb { r, g, b };
         let roles = [

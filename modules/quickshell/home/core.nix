@@ -123,6 +123,8 @@
   "launcher/Drafts.js"
   # Agents' Talk and Now's For You both say what an agent asks with it.
   "launcher/TalkAnswers.js"
+  # Agents lays what a session said came of his answers by it.
+  "launcher/TalkReceipts.js"
   # An answer to an ask and one to a look each read a raising's count by it.
   "launcher/Raised.js"
   # Polkit's prompt, For You and Carry Back each check a quest's id by it.

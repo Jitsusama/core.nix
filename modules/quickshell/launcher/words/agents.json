@@ -754,6 +754,7 @@
         "only": "{choices}",
         "takesOnly": "it takes only {choices}",
         "answered": "answered",
+        "answeredTo": "{words} \u00b7 to: {asked}",
         "working": "working on it",
         "unheard": "not known whether it arrived",
         "unheardWhy": "{name} may not have your answer: nothing said whether it arrived"

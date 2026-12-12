@@ -1,6 +1,6 @@
 //! The history: everything read, kept for good in SQLite, and rebuildable
 //! from its sources, so it needs no backup. One thing is not kept for
-//! good: a turn older than nine weeks is let go, its hour keeping what it
+//! good: a turn older than eight days is let go, its hour keeping what it
 //! cost (`aged`), and where pi's logs of that time have been cleared
 //! away, the hours are the only record of that spend and no source builds
 //! them again. Each feed is told what's kept
@@ -400,7 +400,6 @@ CREATE TABLE turns (
     gap REAL, rebuilt REAL NOT NULL, rebuilt_cost REAL NOT NULL, cause TEXT,
     budget TEXT);
 CREATE INDEX turns_hour ON turns (hour);
-CREATE INDEX turns_session ON turns (session);
 CREATE INDEX turns_at ON turns (at);
 CREATE TABLE refusals (session TEXT NOT NULL, at REAL NOT NULL, model TEXT NOT NULL,
     said TEXT NOT NULL);
