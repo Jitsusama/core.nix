@@ -23,6 +23,11 @@
 //! before the later of the two squares, and a count is spent as
 //! his editor spends one to a mark (jumping.rs). What was copied
 //! is lit a moment, as his editor lights what it yanked.
+//!
+//! An operator that would change what it works on, `d` or `c` or
+//! one that shifts or lays out lines, waits by the same keys, and
+//! once it has what to work on says that nothing here can be
+//! changed and copies nothing (changing.rs).
 
 use std::time::Instant;
 
@@ -81,7 +86,8 @@ impl Modes {
     ) -> Option<Vec<Does>> {
         let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         let (before, way) = match (first, key.code) {
-            (None, KeyCode::Char('y')) if plain => {
+            (None, KeyCode::Char(works)) if plain && self.operates(works) => {
+                self.operator = works;
                 self.waits_to_yank((count, None), None, now);
                 return Some(vec![]);
             }
@@ -97,6 +103,10 @@ impl Modes {
         if let Some(mark @ ('\'' | '`')) = way
             && let Some(to) = Jump::after(mark, key.code).filter(|_| plain)
         {
+            if self.operator != 'y' {
+                self.changes_nothing();
+                return Some(vec![]);
+            }
             self.flash = Some(now + language::yank_flash());
             return Some(vec![Does::YanksTo(to)]);
         }
@@ -127,7 +137,8 @@ impl Modes {
                 self.waits_to_yank((before, Some(way)), count, now);
                 return Some(vec![]);
             }
-            (None, KeyCode::Char('y')) if plain => Some(Taken::Lines),
+            // An operator's own key again works on whole lines.
+            (None, KeyCode::Char(again)) if plain && again == self.operator => Some(Taken::Lines),
             (None, KeyCode::Char('G')) if plain => Some(ends(false)),
             (Some('g'), KeyCode::Char('g')) if plain => Some(ends(true)),
             (Some('g'), KeyCode::Char('e')) if plain => Some(Taken::By(Motion::WordEndBack)),
@@ -160,11 +171,16 @@ impl Modes {
             _ => None,
         };
         let Some(taken) = taken else {
-            let waiting = way.map_or_else(|| "y".to_owned(), |way| format!("y {way}"));
+            let works = self.operator;
+            let waiting = way.map_or_else(|| works.to_string(), |way| format!("{works} {way}"));
             let pressed = named(key);
             self.note = Some(self.not_here(&format!("{waiting} {pressed}")));
             return Some(vec![]);
         };
+        if self.operator != 'y' {
+            self.changes_nothing();
+            return Some(vec![]);
+        }
         self.flash = Some(now + language::yank_flash());
         Some(vec![Does::Yanks(taken, times)])
     }
@@ -175,7 +191,12 @@ impl Modes {
     fn waits_to_yank(&mut self, (before, way): Waiting, count: Option<u32>, now: Instant) {
         let said = |count: Option<u32>| count.map_or_else(String::new, |count| count.to_string());
         let after = way.map_or_else(String::new, String::from);
-        self.note = Some(vec![format!("{}y{}{after}", said(before), said(count))]);
+        let works = self.operator;
+        self.note = Some(vec![format!(
+            "{}{works}{}{after}",
+            said(before),
+            said(count)
+        )]);
         self.yank = (before, way);
         self.count = count;
         self.pair = Some(('y', now));
