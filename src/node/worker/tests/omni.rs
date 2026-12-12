@@ -53,20 +53,24 @@ const ENDS: &str = "A message that says no omni isn't refused so; where its harn
 /// session that could have said less to its orchestrator, and read
 /// beside a bound as leave to send the text without its record
 /// (round 000312 on #2803, F4 and F5).
-const ENDS_PAST: &str = "One within the bound isn't refused so. Where what the session itself \
+const ENDS_LONG: &str = "One within the bound isn't refused so. Where what the session itself \
      said made it so, saying that in less is the session's to do; where its harness made it \
      so, mending that is neither the session's nor the person's: tell your orchestrator, as \
      a finding";
 
 /// How the refusal of one that nests past its bound ends: what isn't
-/// refused so, and whom to tell. How deep a record nests is nothing a
-/// session said, so it is told of nothing to do itself. Ended as one
-/// past its bytes is, it told a session that saying less was its to
-/// do, and one that said less was refused the same (round 000315 on
-/// #2823, F3, F8 and F13).
-const ENDS_DEEP: &str = "One that nests no deeper than the bound isn't refused so; how deep an \
-     omni nests is its harness's making, and mending that is neither the session's nor the \
-     person's: tell your orchestrator, as a finding";
+/// refused so, what the session does where what it gave nests it so,
+/// and whom to tell where its harness does. Ended as one past its
+/// bytes is, it told a session that saying less was its to do, and
+/// one that said less was refused the same (round 000315 on #2823,
+/// F3, F8 and F13). Ended by saying flat that the nesting is its
+/// harness's making, it said what a node can't know, since a harness
+/// may nest what its session gave it (round 000318 on #2846, F2, F7
+/// and F9).
+const ENDS_DEEP: &str = "One that nests no deeper than the bound isn't refused so. Where what \
+     the session itself gave nests it so, giving that flatter is the session's to do; where \
+     its harness nests it so, mending that is neither the session's nor the person's: tell \
+     your orchestrator, as a finding";
 
 /// What a worker is told of `said`, a message its node refuses.
 fn refused(said: &Value) -> String {
@@ -162,7 +166,7 @@ fn an_omni_that_is_no_object_or_past_a_bound_refuses_the_message() {
         refused(&carrying(of_bytes(8 * 1024 + 1))),
         format!(
             "its omni is 8193 bytes as the node writes it, and a worker says one of at most \
-             8192. {ENDS_PAST}"
+             8192. {ENDS_LONG}"
         ),
         "it says what it took and its bound, and nothing of what it held"
     );
