@@ -648,17 +648,8 @@ def recalled(sessions: object) -> dict[str, object]:
     return {"recalled": found, "unread": unread}
 
 
-def told(ask: object) -> dict[str, object] | None:
-    """Take what the walk says of the node itself, by an ask no node has, or nothing."""
-    if ask == BOOTED:
-        HOLDS.clear()
-    elif ask == BEGUN:
-        HOLDS.set()
-    elif ask == WANTS_AGAIN:
-        LOOK_SEEN.clear()
-    else:
-        return None
-    return {str(ask): True}
+# What the walk says of the node itself, by asks no node has, and what each does here.
+TOLD = {BOOTED: HOLDS.clear, BEGUN: HOLDS.set, WANTS_AGAIN: LOOK_SEEN.clear}
 
 
 def besides(asked: dict[str, object]) -> dict[str, object]:
@@ -669,7 +660,10 @@ def besides(asked: dict[str, object]) -> dict[str, object]:
         return {"reopened": len(shut(asked.get("sessions")))}
     if asked.get("ask") == SPROUTED and isinstance(asked.get("work"), str):
         return {"sprouted": {"machine": MACHINE, "held": f"h-{SPROUT}"}}
-    return told(asked.get("ask")) or {"error": "not here"}
+    if (does := TOLD.get(str(asked.get("ask")))) is not None:
+        does()
+        return {str(asked.get("ask")): True}
+    return {"error": "not here"}
 
 
 def answered(asked: dict[str, object], command: list[str], quiet: Path) -> dict[str, object]:
