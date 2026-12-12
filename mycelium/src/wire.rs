@@ -3504,9 +3504,8 @@ mod tests {
         };
         let takes = |proven| {
             Request::Takes(Taking {
-                starts: Vec::new(),
-                ordered: false,
                 proven,
+                ..Taking::of(Vec::new())
             })
         };
         for (kind, said) in [

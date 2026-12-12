@@ -918,9 +918,8 @@ fn takes_still(
         .map(|one| arriving(quest, here, to, &one, None))
         .collect();
     hands.takes(&Taking {
-        starts,
         ordered,
-        proven: false,
+        ..Taking::of(starts)
     })
 }
 
@@ -2342,9 +2341,8 @@ fn find(
         .collect();
     hands
         .takes(&Taking {
-            starts,
             ordered,
-            proven: false,
+            ..Taking::of(starts)
         })
         .map_err(|untaken| match untaken {
             Untaken::Refused(why) => format!("{quest} isn't carried to {to} now: {why}"),
