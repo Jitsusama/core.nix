@@ -11,6 +11,11 @@ use std::io;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
+use super::{Shared, refused};
+use crate::hold::start;
+use crate::store::Store;
+use crate::wire::By;
+
 /// Where the machine keeps its accounts, and its groups with their
 /// members.
 const ACCOUNTS: &str = "/etc/passwd";
@@ -213,6 +218,35 @@ impl Account {
             folder.display(),
             barred.display()
         )
+    }
+}
+
+impl<S: Store> Shared<S> {
+    /// The folder a run `by` asks begins in here, whose home is `home`:
+    /// the one it `named`, else the `temporary` one it is told, else
+    /// home. An agent's run its launcher runs as another account is
+    /// held to the folder it names, refused before anything runs where
+    /// this machine hasn't it, and the log keeps the refusal. The
+    /// node's own home, which stood in for one that is gone, is closed
+    /// to that account and nothing the run asked for: it was refused as
+    /// unable to enter a folder it never named, or run there and
+    /// answered as run (a lead's order of 10 December 2026). Any other
+    /// still begins at home, as a start begun under its asker's own
+    /// home does ([`super::needs_here`]).
+    pub(super) fn run_begins_in(
+        &self,
+        by: By,
+        named: Option<&Path>,
+        temporary: Option<&Path>,
+        home: &Path,
+    ) -> Result<PathBuf, String> {
+        let held = matches!(by, By::Agent(_)) && self.launches_as.is_some();
+        match named {
+            Some(named) if held => {
+                start::runs_in(named, home, &self.machine).inspect_err(|why| refused(why))
+            }
+            _ => Ok(start::begins_in(named.or(temporary), home)),
+        }
     }
 }
 
