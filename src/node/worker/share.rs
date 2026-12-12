@@ -77,9 +77,9 @@ pub(super) async fn answer<S: Store>(
 ///
 /// In one line, with nothing changed: where the process runs in no
 /// hold here or in more than one, or can't be told from one that
-/// took its number ([`own::asker_hold`]); where this machine keeps
-/// none as having made it, so is no room, where the node's own
-/// account shares a quest; and wherever the share is refused, a
+/// took its number ([`own::asker_hold`]); where this node shares no
+/// quests; where this machine keeps none as having made it, where the
+/// node's own account shares a quest; and wherever the share is refused, a
 /// mark of a person's stop that can't be told and a ledger of a
 /// quest above that can't be looked at among those that refuse it
 /// with no line said. Where a file
@@ -105,7 +105,14 @@ async fn judged<S: Store>(
             machine = shared.machine
         )
     };
-    let places = shared.shares.as_ref().ok_or_else(no_room)?;
+    let Some(places) = shared.shares.as_ref() else {
+        return Err(format!(
+            "{machine}'s node shares no quests, so no ask through its worker socket shares \
+             one here: tell your orchestrator, as a finding, that {machine}'s node shares no \
+             quests",
+            machine = shared.machine
+        ));
+    };
     let maker = match places.maker() {
         Ok(maker) => maker.ok_or_else(no_room)?,
         Err(error) => {

@@ -317,6 +317,17 @@ impl<S: Store> Shared<S> {
                 tells = crate::acts::TELLS
             ));
         }
+        // The call is said only of a room a quest can be given by name.
+        if !crate::share::exchange::may_be_machine(to) {
+            return Err(format!(
+                "{quest} isn't given to {to} to write on {here}, whole or as a seat, so what \
+                 a session wrote of it on {to} wouldn't come here, and its carry is asked of \
+                 no room: {tells}, that {to}, a room here, can be given no quest by its name",
+                to = crate::sprout::said_back(to),
+                here = self.machine,
+                tells = crate::acts::TELLS
+            ));
+        }
         Err(format!(
             "{quest} isn't given to {to} to write on {}, whole or as a seat, so what a session \
              wrote of it on {to} wouldn't come here, and its carry is asked of no room: a \
