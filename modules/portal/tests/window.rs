@@ -906,6 +906,58 @@ fn colon_restart_starts_the_portal_installed_in_its_place_on_the_cell_it_showed(
 }
 
 #[test]
+fn a_portal_told_it_began_away_says_so_and_one_he_starts_again_is_told_nothing() {
+    let cells = json!([cell(
+        "GATE01",
+        "\u{3c0} - Gate on a Room - core.nix",
+        "moving"
+    )]);
+    let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true,
+        "attach": ["sh", "-c", "echo joined as $$; cat"]});
+    let (node, home) = at_home(cells, session, None);
+    // What his login finds as `portal`: it keeps whether it was told
+    // that the one before began again away from him, and runs the
+    // one built here told so, as a window that began again of itself
+    // has the next told.
+    let installed = format!(
+        "#!/bin/sh\nprintf '%s\\n' \"${{PORTAL_BEGAN_AWAY-untold}}\" >> \"$HOME/again\"\n\
+        PORTAL_BEGAN_AWAY=1 exec {PORTAL} \"$@\"\n"
+    );
+    stands_in(&home, "portal", &installed);
+    let socket = node.socket.display().to_string();
+    let running = started("xterm-kitty", &["--socket", &socket, "gate"], node, home);
+    let joined = |rows: &[String]| rows[0].starts_with("joined as ");
+    let began = "the portal began again on a newer build";
+    let first = running.until("the cell over the line", joined);
+    assert!(
+        !first[24].contains(began),
+        "said by one he opened: {first:?}"
+    );
+    let restarts = |from: &str| {
+        running.type_in(":restart");
+        running.until("the command typed", |rows| rows[24] == ":restart");
+        running.press(KeyCode::Enter, KeyModifiers::NONE);
+        let anew = running.until("the one that began away", |rows| {
+            joined(rows) && rows[0] != from && rows[24].starts_with(began)
+        });
+        anew[0].clone()
+    };
+    // The one that says it began away is itself told so, and the
+    // one it starts at his word is told nothing by it.
+    let second = restarts(&first[0]);
+    restarts(&second);
+    running.type_in(":q");
+    running.until("the command typed", |rows| rows[24] == ":q");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(running.ended(), Some(0), "closing the one started again");
+    let again = std::fs::read_to_string(running.home.0.join("again")).unwrap_or_default();
+    assert_eq!(
+        again, "untold\nuntold\n",
+        "what each one installed was told"
+    );
+}
+
+#[test]
 fn a_join_s_own_ends_are_each_the_command_s_as_the_help_says() {
     // A released conversation ends its join with 3, which is no failure;
     // a machine that stopped answering ends it with 69, and is said.
