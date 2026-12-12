@@ -22,9 +22,11 @@ use super::stop_let_go::eases;
 use super::*;
 
 // Kept apart as cases of their own: the count on an agent's order
-// and on a maker's program's ask, and on the look ahead of an order.
+// and on a maker's program's ask, on the look ahead of an order, and
+// on a carry asked before a return is noted.
 mod asked;
 mod looked;
+mod unnoted;
 
 /// Skiff as `carried` leaves it, HARBOR's session closed for a
 /// carry, with its record of carries emptied: a node brings a
@@ -83,23 +85,28 @@ fn leaves_for_a_carry(skiff: &Shared<Memory>, minutes: i64) -> jiff::Timestamp {
     began
 }
 
+/// What skiff's node has yet to do of a carry that failed.
+type Failing<'a> = std::pin::Pin<Box<dyn Future<Output = ()> + 'a>>;
+
 /// Has HARBOR's session leave for a carry begun `minutes` ago
 /// ([`leaves_for_a_carry`]), that carry fail at its push, and the
 /// session's own holder take it back once the word stands, as the
-/// harness's join does while a hold of it stands ([`joined`]). The
-/// node asks a session it saw run here again to go on, so one it
-/// didn't see inside its wait, as a loaded machine may leave it,
-/// fails here and not at a count further on: in the person's case
-/// too, where nothing is counted. When that carry began.
-async fn comes_back_from_a_carry(
-    skiff: &Shared<Memory>,
-    session: &Session,
+/// harness's join does while a hold of it stands ([`joined`]): it
+/// runs here again, and the node, which goes no further until what
+/// is answered here is awaited, hasn't seen it yet. When that carry
+/// began, and what the node does of it from there.
+async fn is_taken_back_from_a_carry<'a>(
+    skiff: &'a Shared<Memory>,
+    session: &'a Session,
     minutes: i64,
-) -> jiff::Timestamp {
-    let asked = said_to(skiff, "HARBOR").len();
+) -> (jiff::Timestamp, Failing<'a>) {
     let began = leaves_for_a_carry(skiff, minutes);
-    let failing = carry_fails(skiff, (session, began), "KESTRL", ("push", WHY));
-    tokio::pin!(failing);
+    let mut failing: Failing<'a> = Box::pin(carry_fails(
+        skiff,
+        (session, began),
+        "KESTRL",
+        ("push", WHY),
+    ));
     tokio::time::timeout(PATIENCE, async {
         loop {
             tokio::select! {
@@ -114,6 +121,23 @@ async fn comes_back_from_a_carry(
     .await
     .expect("the word is left");
     present(skiff, "s-harbour", "HARBOR");
+    (began, failing)
+}
+
+/// Has HARBOR's session leave for a carry begun `minutes` ago and
+/// its own holder take it back ([`is_taken_back_from_a_carry`]), and
+/// the node see it run here again. The node asks a session it saw
+/// run here again to go on, so one it didn't see inside its wait, as
+/// a loaded machine may leave it, fails here and not at a count
+/// further on: in the person's case too, where nothing is counted.
+/// When that carry began.
+async fn comes_back_from_a_carry(
+    skiff: &Shared<Memory>,
+    session: &Session,
+    minutes: i64,
+) -> jiff::Timestamp {
+    let asked = said_to(skiff, "HARBOR").len();
+    let (began, failing) = is_taken_back_from_a_carry(skiff, session, minutes).await;
     tokio::time::timeout(PATIENCE, failing)
         .await
         .expect("it ends once the session runs here again");
