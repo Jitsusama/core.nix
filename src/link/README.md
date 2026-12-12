@@ -57,7 +57,8 @@ note names it. What else a move must see to:
 
 - A file that holds a case may move: the proof for moved cases is
   main, where `scripts/red-first.sh` reads a case that only changed
-  file as moved and the gate holds that one of its name passed.
+  file as moved and `scripts/writers-gate.sh` holds that a test of
+  its name passed where the tests ran.
 - A case of `mod.rs` reaches a moved item through its `use super::*`
   only while `mod.rs` itself still names the item: the head greps
   the cases for each name it moves, and gives their own `use` block
