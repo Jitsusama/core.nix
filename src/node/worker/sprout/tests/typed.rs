@@ -407,6 +407,135 @@ async fn a_sprout_at_the_nodes_own_socket_says_in_the_log_what_it_keeps_none_of(
     node.await.expect("the node's task").expect("the node ends");
 }
 
+/// What the node's log says, after naming the asker and before
+/// how many sessions it found, of a sprout asked from a hold that
+/// isn't one session's alone.
+const NOT_ITS_ALONE: &str = "asked a sprout from a hold that isn't one session's alone:";
+
+/// What that line says after how many sessions it found, of one
+/// that said what was typed.
+const WHOSE: &str = "sessions here are owned, as their presences say, by a process on the \
+                     asker's line in that hold, so whose terminals its count tells of can't be \
+                     said, and nothing is kept of how that hold stood, nor of what it said was \
+                     typed";
+
+// A hold's terminals are the one session's it was started for. A
+// pi that session starts runs in the hold too, and so does every
+// session of a pi that hosts several, and each asked as its own
+// cell yet was credited with the hold's terminals and kept what it
+// said was typed beside them (found by a read of the change that
+// brought the reading to this socket, 11 December 2026). Nothing is
+// kept of a hold that more than one session's owner stands in on
+// the asker's line; the log says so, and the sprout starts all the
+// same. Held to Linux, as the cases above are and for their reason.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_sprout_at_the_nodes_own_socket_keeps_nothing_of_a_hold_that_isnt_one_sessions_alone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let (stop, node) = at_its_own_socket(dir.path(), &socket, &store).await;
+    stands(dir.path(), 1, None);
+    let typed = json!({"line": "7e".repeat(32), "at": 1_795_000_000_000_i64,
+                       "changes": ["harbour#12"]});
+    let who = "the asker in 5e551011, at the node's own socket,";
+    let told = format!("{who} {NOT_ITS_ALONE} 2 {WHOSE}");
+    let listed = |_: &Session| true;
+
+    // A pi the hold's pi started, present as a session of its own,
+    // whose tool asks.
+    let below = crate::stand_in::pid(6161);
+    let process = dir.path().join("proc").join(below.to_string());
+    fs::create_dir_all(&process).expect("its folder is made");
+    fs::write(
+        process.join("status"),
+        format!("Name:\tpi\nPPid:\t{P4242}\n"),
+    )
+    .expect("its status is written");
+    let mut said = presence("01c3", "7BELOW");
+    said["owner"] = json!({"pid": below});
+    store.start_here("01c3", said, true);
+    crate::node::tests::listed_as(socket.clone(), "01c3", listed).await;
+    asks_as(
+        dir.path(),
+        &format!("Name:\tmycelium\nPPid:\t{below}\nNoNewPrivs:\t0\n"),
+    );
+    let before = crate::lines::said().len();
+    let line = kept_of(&socket, sprout_here(dir.path(), "harbour#14", &typed)).await;
+    let logged = crate::lines::said().split_off(before);
+    assert_eq!(line["asked"], Value::Null, "a pi its pi started: {line}");
+    let said = logged.iter().filter(|line| **line == told).count();
+    assert_eq!(said, 1, "said once of a pi its pi started: {logged:?}");
+
+    // A second session the hold's own pi says it owns, as a pi that
+    // hosts several does, the asker naming the first as its own;
+    // the pi below stands off the asker's line now, and isn't
+    // counted.
+    let mut said = presence("01d4", "7BESIDE");
+    said["owner"] = json!({"pid": P4242});
+    store.start_here("01d4", said, true);
+    crate::node::tests::listed_as(socket.clone(), "01d4", listed).await;
+    asks_as(dir.path(), &its_harness());
+    let client = dir.path().join("proc").join(std::process::id().to_string());
+    fs::write(client.join("environ"), "PI_SESSION_ID=01b2\0").expect("it is said");
+    let before = crate::lines::said().len();
+    let line = kept_of(&socket, sprout_here(dir.path(), "harbour#15", &typed)).await;
+    let logged = crate::lines::said().split_off(before);
+    assert_eq!(line["asked"], Value::Null, "one of a host's: {line}");
+    let said = logged.iter().filter(|line| **line == told).count();
+    assert_eq!(said, 1, "said once of one of a host's: {logged:?}");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+// A hold a session's command started runs below that session's
+// pi, and is no hold of that session's: its terminals are whoever
+// joined it. A sprout asked from within it counted toward that
+// session's cell, the nearest owned on the asker's line, and was
+// credited with the hold's terminals all the same. Nothing is kept
+// of a hold no session on the asker's line is owned in while one
+// is owned above it, and the log says so with its nought. Held to
+// Linux, as the cases above are and for their reason.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_sprout_at_the_nodes_own_socket_keeps_nothing_of_a_hold_its_cell_is_owned_above() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let (stop, node) = at_its_own_socket(dir.path(), &socket, &store).await;
+    stands(dir.path(), 1, None);
+    let typed = json!({"line": "7e".repeat(32), "at": 1_795_000_000_000_i64,
+                       "changes": ["harbour#12"]});
+    let who = "the asker in 5e551011, at the node's own socket,";
+    let told = format!("{who} {NOT_ITS_ALONE} 0 {WHOSE}");
+
+    // The hold's program is started by a pi above it, which the
+    // session's presence now names its owner.
+    let above = dir.path().join("proc").join(P5353.to_string());
+    fs::create_dir_all(&above).expect("its folder is made");
+    fs::write(above.join("status"), "Name:\tpi\nPPid:\t1\n").expect("its status is written");
+    let program = dir.path().join("proc").join(P4242.to_string());
+    fs::write(
+        program.join("status"),
+        format!("Name:\tpi\nPPid:\t{P5353}\n"),
+    )
+    .expect("its status is written");
+    let mut said = presence("01b2", "7WRKR1");
+    said["owner"] = json!({"pid": P5353});
+    store.start_here("01b2", said, true);
+    let unheld = |one: &Session| one.held.is_none();
+    crate::node::tests::listed_as(socket.clone(), "01b2", unheld).await;
+
+    let before = crate::lines::said().len();
+    let line = kept_of(&socket, sprout_here(dir.path(), "harbour#16", &typed)).await;
+    let logged = crate::lines::said().split_off(before);
+    assert_eq!(line["asked"], Value::Null, "a hold below its pi: {line}");
+    let said = logged.iter().filter(|line| **line == told).count();
+    assert_eq!(said, 1, "said once of a hold below its pi: {logged:?}");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
 // An agent's sprout is judged on the disk as its asker sees it, so
 // where the node can't read the asker's folders it is refused and
 // no start is kept, whatever it said was typed. Off Linux a node
