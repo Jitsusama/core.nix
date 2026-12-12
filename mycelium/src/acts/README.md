@@ -12,3 +12,6 @@ What `../acts.rs` keeps apart from itself:
   says, its seconds apart in no shape or a key no row holds: the line
   the log keeps of it, once for what the row holds, and what whoever
   asks that act is told.
+- `refused.rs`: what refuses an act for what its machine's declaration
+  is, one that isn't taken and one that names no act of the name
+  asked. Its cases are among `../acts.rs`'s.
