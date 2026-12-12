@@ -9,6 +9,7 @@ use serde_json::Value;
 use super::holding::Told;
 use super::{carry, hyphae, lend, own, run, sensed, share, sprout};
 use crate::group::Pattern;
+use crate::node::typed_said;
 use crate::wire::Started;
 
 /// What a worker's session asks, a line each.
@@ -210,6 +211,29 @@ pub(super) enum Said {
     Wanted { units: Vec<String> },
     /// How each session asked of stands here, by its id.
     Stands(BTreeMap<String, crate::wire::Stands>),
+}
+
+/// A worker socket, as a line of the node's log names it.
+const WORKER: &str = "a worker socket";
+
+/// What `line` asks as a connection opens, a sprout's read first
+/// for how it says what was typed ([`typed_said::read`]), so one
+/// that says it twice is read without it and refused for nothing,
+/// and the node's log told what of it that read keeps none of
+/// ([`typed_said::unkept`]).
+///
+/// # Errors
+///
+/// Where the line reads as no ask, in its parser's words.
+pub(super) fn opening(line: String) -> Result<Asked, serde_json::Error> {
+    let (line, typed) = typed_said::read(line);
+    let asked = serde_json::from_str::<Asked>(&line)?;
+    if let Asked::Sprout(sprout) = &asked
+        && let Some(unkept) = typed_said::unkept(typed, sprout.says_typed(), WORKER)
+    {
+        said!("{unkept}");
+    }
+    Ok(asked)
 }
 
 /// The node's answer to one ask.

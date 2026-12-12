@@ -114,8 +114,13 @@ to an area, each a module of `tests.rs` that shares its helpers:
   asking hold stood, read from that hold's own record and kept only
   where it counts its terminals; what the asking session said the
   person typed, kept as said and dropped whole where it could not be
-  so, the lane starting all the same; and a session that says how
-  its own hold stood is refused.
+  so, the lane starting all the same; a line that says it twice, or
+  in no shape the node reads, starting too and said in the log, at a
+  worker socket and the node's own; an agent's sprout at the node's
+  own socket refused, and no start kept, where its asker's folders
+  can't be read, as off Linux they never can; and a session that
+  says how its own hold stood is refused. The cases that read a
+  start kept at the node's own socket are held to Linux.
 - `words.rs`: what a sprout may name beside its words and where it
   begins, below its own hold and beside. A model named ends the
   lane's command, and one that reads as a flag or a path is refused

@@ -16814,7 +16814,10 @@ whose sessions run as its node's account asks, hands its lane a
 seed, so its `asked` says `by`, `at` and `words` as any start's
 does, `words` the hash of that seed; from 11 December 2026 it says
 these keys among them too, on the same terms, read of the one hold
-the asking process runs in. `"typed": {"line": HASH, "at": MILLISECONDS,
+the asking process runs in. There the asker runs as the account
+that keeps that hold's folder, so a count made from marks is that
+account's own to make, and is worth no more than its word.
+`"typed": {"line": HASH, "at": MILLISECONDS,
 "changes": [CHANGE, ...]}` is what the asking session said the
 person typed to it, only where it said so: the SHA-256 of the typed
 line in 64 lowercase hex digits, when it was typed, and one to eight
@@ -16824,7 +16827,7 @@ may say which, and what each is worth:
 | Key | Whose word | Worth | Who is refused it |
 |---|---|---|---|
 | `joined`, `unjoined_since`, and `asked_of`, which answers them to the lane (`StartedOwn`) | the node's own reading of the asking hold | where that hold's terminals stood as its session asked, as far as the node that says so is believed | every session and every client: a worker's `"Sprout"` that says `joined`, `unjoined_since`, `asked_of` or `asked` is refused whole, as one saying any key that socket doesn't take, and of every other ask a node counts itself it drops whatever `asked` was handed, as above |
-| `typed` | the asking session's, handed with its sprout by a process its pi started itself | nothing of a person: no node reads its line, time or changes, and none judges by them | nobody is refused a start for it, and it is dropped, the start begun all the same, where it isn't its shape or says a key of its own twice, and where the node that takes the sprout can't tell its asking process from a command the session fenced, as below (`"Sprout"`); it is never said or answered without the node's `joined` beside it |
+| `typed` | the asking session's, handed with its sprout by a process its pi started itself | nothing of a person: no node reads its line, time or changes, and none judges by them | nobody is refused a start for it, and it is dropped, the start begun all the same, where it isn't its shape, says a key of its own twice or, on the line that opens its connection, is itself said twice, and where the node that takes the sprout can't tell its asking process from a command the session fenced, as below (`"Sprout"`); it is never said or answered without the node's `joined` beside it |
 
 Both are left out, and the start begins as it would with neither:
 where the asking hold's record can't be read or counts no terminals,
@@ -17458,17 +17461,34 @@ the one hold the asking process runs in by the kernel's word, as a
 worker socket does of its own, and says how that hold stood, and
 what was typed, in the `asked` of the start it makes (`"Start"`),
 which says them only of a cell's sprout: of the person's own, and of
-an agent's that counts toward no cell, it keeps none, and says
-nothing of that. What else it drops it says in
-its log, once the sprout is judged one that starts, and the sprout
-starts all the same: `the asker in HOLD, at the node's own socket,`
+an agent's that counts toward no cell, it keeps none, and of that
+keeping none alone it says nothing. What its reading of the asking
+hold drops it says in its log whoever asks, the person's sprout
+too, once the sprout is judged one it may start and before it is
+known to have begun, and the sprout starts all the same:
+`the asker in HOLD, at the node's own socket,`
 and then the words a worker socket's node says after `ADDRESS in
 HOLD` of a hold that counts no terminals, or of a process it can't
 tell is its pi's own; and, where the node took no process for its
 asker, or that process runs in no one hold here or can't be told
 from one that took its number, `a sprout at the node's own socket
 said what was typed, and none of it is kept: WHY; it goes on as one
-that said nothing typed`. A node from before `typed` refuses a
+that said nothing typed`. A line that says `typed` twice is read
+as one that says it not at all, at this socket and where it opens
+a connection at a worker's, every other key held to what it is
+held to, one said twice among them: no sprout is refused for it,
+though a node from before this refuses such a line whole, as this
+one does still of a sprout asked on a worker's connection that
+already holds a presence. Of that,
+and of a `typed` said once in no shape the node reads, though not
+of one said as `null`, the node says in its log as it reads the
+line, where the line then reads as a sprout's, whatever becomes of
+that sprout, `a sprout at SOCKET said what
+was typed, and none of it is kept: WHY; it goes on as one that said
+nothing typed`, `SOCKET` being `the node's own socket` or `a worker
+socket`, and `WHY` `its line said it twice, and two readers would
+keep either` or `what its line said is no shape this node reads`.
+A node from before `typed` refuses a
 sprout that says it, as any field it doesn't know, and begins
 nothing; `mycelium sprout --typed` then asks once more without it,
 at once and on no other refusal, saying on its error stream what it

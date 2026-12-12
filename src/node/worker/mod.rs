@@ -205,7 +205,7 @@ pub(super) async fn serve<S: Store>(
     if let Some(read) = reads::First::of(&line) {
         return reads::keep(read, &shared, client, lines, writing).await;
     }
-    match serde_json::from_str::<Asked>(&line) {
+    match asks::opening(line) {
         Ok(Asked::Presence { presence }) => {
             let present = Present {
                 shared: &shared,
