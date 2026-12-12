@@ -561,6 +561,11 @@ areas sharing one would hide one from a reader:
   agent's order and on a maker's program's ask, each refused in
   words of its own with its session told nothing, the count laid
   there as the node keeps it and come by through no carry.
+  `came_back_paced/looked.rs` holds it on the look ahead of an
+  order: an agent's look of several is refused for the one whose
+  wait ends last, a session's own in its own carry's words, and a
+  look nobody ordered, the person's, or one of sessions below their
+  count is answered as with nothing counted.
 - `carry_failed.rs`: what a node does of a carry it carried on that
   failed. It keeps the failure beside the carry's line. At its push
   or share it leaves the word in the handover, before any start, for

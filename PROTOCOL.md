@@ -11429,13 +11429,25 @@ hour, so a program's carry of its seat waits until HH:MMZ: ask it
 again then. Nothing a program asks lifts that wait: where the seat
 must move sooner, a session that meets this tells its orchestrator,
 as a finding`. An order is asked this of the one session it names:
-those it names `with` were each asked it as they were ordered. So a
-command that orders several sessions of a quest, one at its count
-and those ordered before it below theirs, has told those before it
-by the time the one is refused: they are carried without it, and the
-command fails as one told in part does. Until 12 December 2026 only
-a session's own carry was asked it, and an order or a program's ask
-was paced by nothing. A carry that fails with nothing started closes
+those it names `with` were each asked it as they were ordered. The
+look a command asks before it tells any session (`"Takes"`) is asked
+it too, where an agent asks it of a carry said `ordered`: of every
+session whose arrival it names. It is refused in an order's words,
+for the session whose wait ends last, so a command that orders again
+at the minute it is told is let for every one; or in the words of a
+session's own carry, where the asker's start counts toward that
+session. The command says it as any refused look, `QUEST's sessions
+can't start on tern now: ADDRESS was closed and run again here by 3
+failed carries begun within the hour, ...`. So a command that orders
+several sessions of a quest, one of them at its count, tells none of
+them. Each order is still asked as it is made: a third failed carry
+that comes back between the look and an order is seen by that order
+alone, and those ordered before it are then told and carried without
+it, the command failing as one told in part does. Until 12 December
+2026 only a session's own carry was asked it, and an order or a
+program's ask was paced by nothing; the look was asked nothing, so
+one session at its count left a quest's others carried without it
+whenever it was ordered after them. A carry that fails with nothing started closes
 its session, and the session comes back by a start no limit on new
 work counts or by its own holder, so until this was asked nothing
 bounded how often an agent could have that done to one session. A
@@ -15620,7 +15632,11 @@ would wait longer than a minute from when the one before it would have
 gone. With `ordered`, an agent's start that is word for word a carry's
 arrival is weighed uncounted, as the carry line its order keeps would
 free it; that line is kept only after the ask, and the start itself is
-still held to it. At most 128 starts are weighed in one ask. It weighs
+still held to it. With `ordered`, an agent's look is refused first
+where a session whose arrival it names ran on this node again after
+three failed carries of an agent's begun within the hour, as an order
+of that session would be (Carrying a Quest). At most 128 starts are
+weighed in one ask. It weighs
 the realm's machines alone, never a machine made from an offer. It
 holds no room either: the carry's starts follow it by as long as its
 sessions take to end, up to 15 minutes, and other starts in that time

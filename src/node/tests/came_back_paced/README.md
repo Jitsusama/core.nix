@@ -13,3 +13,13 @@ past a session's own carry, each a module of it:
   node keeps it, with no carry made, so no case here waits on a
   session's return, or holds that the roads back note one: those are
   the cases of the file above.
+- `looked.rs`: the look a command asks before it tells any session,
+  asked the count of every session an ordered carry would bring. An
+  agent's look of three, two at their count, is refused in an
+  order's words for the one whose wait ends last, whichever stands
+  first among those asked; a session's own look is refused in its
+  own carry's words; and a look nobody ordered, the person's look of
+  a carry said ordered, and an agent's of sessions below their count
+  are each answered word for word as with nothing counted. No case
+  here runs the command: that a refused look tells no session is
+  held by `src/carry/mod.rs`'s own cases.
