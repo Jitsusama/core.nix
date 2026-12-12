@@ -163,7 +163,9 @@ fn a_count_before_capital_g_or_g_g_goes_to_the_line_of_that_number_in_its_column
     assert_eq!(stands(&opened), (6, 0), "g g");
     // A number alone on the command line is its line too, and `$`
     // the last, as his editor's: nought is the first, and a number
-    // no line has is the last.
+    // no line has is the last. A sign and a number is that many
+    // lines on or back, in the column `j` and `k` keep, and of
+    // two with a comma between it is the second.
     let lines = [
         ("3", (3, 2)),
         ("4", (8, 3)),
@@ -171,6 +173,11 @@ fn a_count_before_capital_g_or_g_g_goes_to_the_line_of_that_number_in_its_column
         ("0", (6, 0)),
         ("$", (0, 6)),
         ("1", (6, 0)),
+        ("+2", (3, 2)),
+        ("-", (9, 1)),
+        ("2,4", (8, 3)),
+        ("-99", (6, 0)),
+        ("1,$", (0, 6)),
     ];
     for (line, stood) in lines {
         runs(&mut opened, line);
