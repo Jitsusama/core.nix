@@ -167,11 +167,16 @@ every disk each time. A look reads the one figure from it.
   a disk is read, the account itself. None waits on the wall but the one
   proving the loop looks by itself. One
   (`src/serve/tests/real.rs`) has the guard's own code read the disk
-  its folder is on, which every case of the suite writes to: a field
-  of the account that follows the disk's use is named in that case's
-  list and held to the record's other sizes, and any other is held to
-  what the command answers. It writes to its disk and reads again, so
-  a field that moved and isn't in the list fails on every run. One more
+  its folder is on, which every case of the suite writes to. A field
+  at the account's top that follows the disk's use is named in that
+  case's list, held to the command's by shape alone, and its sizes
+  held to each other within the one record; any other field is held
+  to what the command answers. The case writes to its disk and reads
+  again, and a field at the top that moved and isn't in the list
+  fails. That reaches only what the case's account says as something,
+  which is its sizes, its lines and two budgets, and proves nothing on
+  Btrfs, where a write may show only once a transaction commits: add
+  a field that follows the disk's use to the list by hand. One more
   ([`tests/starts.rs`][starts]) starts the program itself, since no
   case inside the crate reaches `serve::run`, and holds that it says
   its ready line on its error stream.

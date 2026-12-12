@@ -81,6 +81,11 @@ const CONFIG: &str = r#"{"version": 1, "scope": "system", "boot": "/boot", "budg
 /// A day's most swap, as the account's guard keeps it.
 const PEAKS: &str = r#"{"2026-12-09":{"used":1,"on_disk":1,"programs":1}}"#;
 
+/// The two days the case's guards kept the disk's least use on. The
+/// account says no day after its own today, which is the wall's and no
+/// case's to set, so they are days no clock comes before.
+const DAYS: [&str; 2] = ["0001-01-01", "0001-01-02"];
+
 /// The least the machine's disk held on `day`, as a guard keeps it.
 fn least(machine: &Machine, day: &str) -> String {
     let disk = disk_guard::pool::pool(&machine.root).unwrap();
@@ -173,9 +178,13 @@ fn store_read() -> String {
 /// those two move at every step whatever the file says, and a file
 /// the account never read would pass by them.
 fn steady(said: &Value, field: &str) -> Value {
+    let unread = &said["budgets_unread"];
     let mut said = said[field].clone();
     if field == "budgets" {
-        for budget in said.as_array_mut().expect("the budgets are a list") {
+        let budgets = said
+            .as_array_mut()
+            .unwrap_or_else(|| panic!("the account says no budgets: {unread}"));
+        for budget in budgets {
             for follows_use in ["bytes", "over_bytes"] {
                 assert!(
                     budget
@@ -201,7 +210,7 @@ fn says_both_guards_days(said: &Value) {
         .expect("the disk's use is held to a budget");
     assert_eq!(
         (&used["oldest_day_kept"], &used["last_within"]),
-        (&Value::from("2026-12-01"), &Value::from("2026-12-02")),
+        (&Value::from(DAYS[0]), &Value::from(DAYS[1])),
         "the budget on the disk's use doesn't say the days its two guards kept: {used}"
     );
 }
@@ -242,7 +251,7 @@ fn each_file_the_account_reads_moves_a_field_of_its_answer() {
         (
             machines(disk_guard::least::FILE),
             "budgets",
-            least(&machine, "2026-12-02"),
+            least(&machine, DAYS[1]),
         ),
         (
             env.state.join(disk_guard::swap::FILE),
@@ -252,7 +261,7 @@ fn each_file_the_account_reads_moves_a_field_of_its_answer() {
         (
             env.state.join(disk_guard::least::FILE),
             "budgets",
-            least(&machine, "2026-12-01"),
+            least(&machine, DAYS[0]),
         ),
         (
             env.state.join(disk_guard::ledger::FILE),
