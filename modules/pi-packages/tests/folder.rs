@@ -289,8 +289,14 @@ fn a_package_whose_repository_moved_keeps_its_place() {
     let mut kept = vec![last, brought];
     kept.sort();
     assert_eq!(fixture.versions(), kept);
-    assert!(!old.current().join(".git").exists());
-    assert!(old.current().join("extension.ts").is_file());
+    assert!(
+        !old.current().join(".git").exists(),
+        "the version it turned to is a checkout of the larger repository"
+    );
+    assert!(
+        old.current().join("extension.ts").is_file(),
+        "the version it turned to holds no extension at its top"
+    );
     let origin = git(&old.mirror(), &["config", "--get", "remote.origin.url"]);
     assert_eq!(origin, larger.url(), "the mirror still fetches the old one");
     assert_eq!(
