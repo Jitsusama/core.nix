@@ -57,8 +57,16 @@ fn leaves_for_a_carry(skiff: &Shared<Memory>, minutes: i64) -> jiff::Timestamp {
                        "address": "HARBOR", "quest": QUEST, "from": "skiff", "to": "tern",
                        "why": "skiff is short of memory", "fence": "none"});
     ordered::keep(&skiff.carries, &carry).expect("the carry is kept");
-    let done = json!({"session": "s-harbour", "at": jiff::Timestamp::now().to_string()});
-    fs::write(handover.join("s-harbour.done.json"), done.to_string()).expect("it left");
+    // A carry dated ahead has its done file dated with it, by when it
+    // changed, which is what is read of one that says a time further
+    // ahead than a clock's drift.
+    let left = began.max(jiff::Timestamp::now());
+    let done = json!({"session": "s-harbour", "at": left.to_string()});
+    let file = handover.join("s-harbour.done.json");
+    fs::write(&file, done.to_string()).expect("it left");
+    (fs::File::options().write(true).open(&file))
+        .and_then(|file| file.set_modified(left.into()))
+        .expect("it is dated");
     let ended = json!({"session": "s-harbour", "addresses": ["HARBOR"], "fence": "none"});
     skiff.store.start_here("s-harbour", ended, false);
     skiff.read_sessions();
@@ -174,5 +182,146 @@ async fn the_persons_carries_closing_a_session_pace_no_agents_carry_of_it() {
         harbor_asks(&skiff, AGENT).await,
         let_past("s-harbour"),
         "an agent's carry of it is let past the count"
+    );
+}
+
+/// What an agent's carry of HARBOR's session is refused with where
+/// the earliest of the three failed carries counted began at
+/// `began`: the wait ends an hour on, said as the whole minute at or
+/// after that in UTC, with its `Z` and no day.
+fn waits_from(began: jiff::Timestamp) -> Result<(), String> {
+    let to_the_minute = jiff::TimestampRound::new()
+        .smallest(jiff::Unit::Minute)
+        .mode(jiff::RoundMode::Ceil);
+    let lifts = (began + jiff::SignedDuration::from_hours(1))
+        .round(to_the_minute)
+        .expect("a minute");
+    let clock = lifts.strftime("%H:%MZ");
+    Err(format!(
+        "HARBOR was closed and run again here by 3 failed carries begun within the hour, so \
+         an agent's carry of it waits until {clock}: ask it again then. Nothing asked from \
+         here lifts that wait: where it must move sooner, tell your orchestrator, as a \
+         finding"
+    ))
+}
+
+#[tokio::test]
+async fn an_agents_carry_of_a_session_its_carries_closed_three_times_this_hour_waits() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session) = keeping_no_carry(carried_on(dir.path(), "KESTRL"));
+    let _join = joined(dir.path(), "5e551011");
+    vouches(&mut skiff, AGENT);
+    let first = comes_back_from_a_carry(&skiff, &session, 50).await;
+    comes_back_from_a_carry(&skiff, &session, 40).await;
+    assert_eq!(
+        harbor_asks(&skiff, AGENT).await,
+        let_past("s-harbour"),
+        "after two it is let past the count"
+    );
+    comes_back_from_a_carry(&skiff, &session, 30).await;
+    assert_eq!(
+        harbor_asks(&skiff, AGENT).await,
+        waits_from(first),
+        "after three it waits out the hour the first began"
+    );
+    assert_eq!(
+        harbor_asks(&skiff, By::Person).await,
+        let_past("s-harbour"),
+        "the person's carry of it is asked nothing"
+    );
+    present(&skiff, "s-jetty", "JETTYS");
+    assert_eq!(
+        asks_its_own(&skiff, ("s-jetty", "JETTYS"), AGENT).await,
+        let_past("s-jetty"),
+        "another session's carry is counted by its own"
+    );
+}
+
+#[tokio::test]
+async fn the_wait_is_counted_from_the_third_last_carry_begun_within_the_hour() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session) = keeping_no_carry(carried_on(dir.path(), "KESTRL"));
+    let _join = joined(dir.path(), "5e551011");
+    vouches(&mut skiff, AGENT);
+    comes_back_from_a_carry(&skiff, &session, 70).await;
+    let first = comes_back_from_a_carry(&skiff, &session, 50).await;
+    let second = comes_back_from_a_carry(&skiff, &session, 40).await;
+    assert_eq!(
+        harbor_asks(&skiff, AGENT).await,
+        let_past("s-harbour"),
+        "a carry begun past the hour ago counts for nothing"
+    );
+    comes_back_from_a_carry(&skiff, &session, 30).await;
+    assert_eq!(
+        harbor_asks(&skiff, AGENT).await,
+        waits_from(first),
+        "it waits out the hour of the earliest of the three"
+    );
+    // As one already on its way when the third was noted.
+    comes_back_from_a_carry(&skiff, &session, 20).await;
+    assert_eq!(
+        harbor_asks(&skiff, AGENT).await,
+        waits_from(second),
+        "after a fourth it waits out the second's hour"
+    );
+}
+
+#[tokio::test]
+async fn a_session_its_node_started_again_is_counted_as_one_its_holder_took_back() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session) = keeping_no_carry(eases(dir.path(), carried_on(dir.path(), "KESTRL")));
+    // No hold names the session, so its node starts it again itself.
+    let earliest = leaves_for_a_carry(&skiff, 50);
+    let failing = carry_fails(&skiff, (&session, earliest), "KESTRL", ("push", WHY));
+    let (_, _let_go) = given_and_held(dir.path(), Box::pin(failing)).await;
+    present(&skiff, "s-harbour", "HARBOR");
+    let _join = joined(dir.path(), "5e551011");
+    comes_back_from_a_carry(&skiff, &session, 40).await;
+    assert_eq!(
+        harbor_asks(&skiff, AGENT).await,
+        let_past("s-harbour"),
+        "after two it is let past the count"
+    );
+    comes_back_from_a_carry(&skiff, &session, 30).await;
+    assert_eq!(
+        harbor_asks(&skiff, AGENT).await,
+        waits_from(earliest),
+        "the carry its node started it again after is counted"
+    );
+}
+
+// The minute is said in UTC and names no day, so a wait that ends
+// past midnight reads as an earlier time than now. These carries are
+// dated so that the hour of the earliest ends about half an hour past
+// the next midnight of UTC, whenever this runs: ahead of now wherever
+// that midnight is more than half an hour off, as a clock set back
+// leaves a carry, which is counted until an hour past its date. Each
+// carry is dated from the clock as it is laid, after the minutes to
+// midnight were read, and a minute may turn between the two reads:
+// so which minute is said is held by the whole refusal alone, and
+// the last assert holds its hour.
+#[tokio::test]
+async fn a_wait_that_ends_past_midnight_is_said_by_its_minute_alone_in_utc() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session) = keeping_no_carry(carried_on(dir.path(), "KESTRL"));
+    let _join = joined(dir.path(), "5e551011");
+    vouches(&mut skiff, AGENT);
+    let day = 24 * 60 * 60;
+    let to_midnight = (day - jiff::Timestamp::now().as_second().rem_euclid(day)) / 60;
+    // Half an hour before that midnight, to within a minute.
+    let ago = 30 - to_midnight;
+    let first = comes_back_from_a_carry(&skiff, &session, ago).await;
+    comes_back_from_a_carry(&skiff, &session, ago - 5).await;
+    comes_back_from_a_carry(&skiff, &session, ago - 10).await;
+    let refused = harbor_asks(&skiff, AGENT).await;
+    assert_eq!(
+        refused,
+        waits_from(first),
+        "it waits out the hour the first began, said whole"
+    );
+    let why = refused.expect_err("it waits");
+    assert!(
+        why.contains(" waits until 00:"),
+        "the hour said is the one past midnight, by UTC's clock: {why}"
     );
 }
