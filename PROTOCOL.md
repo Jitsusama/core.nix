@@ -11405,54 +11405,55 @@ A node refuses an agent's carry of a session that ran on it again
 after three failed carries of an agent's that began within the hour,
 on each of three roads: the session's own carry, where it asks as an
 agent; an orchestrator's order of it; and the carry a program on a
-room's maker asks of its seat. So inside that hour no agent's ask or
-order and no program's ask moves such a session; the node's own look
-is held by a count of its own, below. Each is refused before the
-session is told and with no carry kept, in words of its own. The
-count is read at each judging, and an ask is judged again once the
-room beside was asked what the first judging owed it, so no room is
-asked for a session at its count unless its third such carry came
-back while that room was asked. The session's own carry: `ADDRESS
+room's maker asks of its seat. So inside that hour none of the three
+moves such a session, on a node that has run since those carries
+began; the node's own look is held by a count of its own, below.
+Each is refused before the session is told and with no carry kept,
+in words of its own. The count is read at each judging, and an ask
+is judged again once the room beside was asked what the first
+judging owed it, so no room is asked for a session at its count
+unless its third such carry came back while that room was asked. The
+session's own carry: `ADDRESS was closed and run again here by 3
+failed carries begun within the hour, so an agent's carry of it
+waits until HH:MMZ: ask it again then. Nothing asked from here lifts
+that wait: where it must move sooner, tell your orchestrator, as a
+finding`. An order: `ADDRESS was closed and run again here by 3
+failed carries begun within the hour, so an agent's order to carry
+it waits until HH:MMZ: order it again then. Nothing an agent asks
+lifts that wait: where it must move sooner, a session that meets
+this tells its orchestrator, as a finding`. A program's: `ADDRESS
 was closed and run again here by 3 failed carries begun within the
-hour, so an agent's carry of it waits until HH:MMZ: ask it again
-then. Nothing asked from here lifts that wait: where it must move
-sooner, tell your orchestrator, as a finding`. An order: `ADDRESS
-was closed and run again here by 3 failed carries begun within the
-hour, so an agent's order to carry it waits until HH:MMZ: order it
-again then. Nothing an agent asks lifts that wait: where it must
-move sooner, a session that meets this tells its orchestrator, as a
-finding`. A program's: `ADDRESS was closed and run again here by 3
-failed carries begun within the hour, so a program's carry of its
-seat waits until HH:MMZ: ask it again then. Nothing a program asks
-lifts that wait: where the seat must move sooner, a session that
-meets this tells its orchestrator, as a finding`. An order is asked
-this of the one session it names: those it names `with` were each
-asked it as they were ordered. So a command that orders several
-sessions of a quest, one at its count and those ordered before it
-below theirs, has told those before it by the time the one is
-refused: they are carried without it, and the command fails as one
-told in part does. Until 12 December 2026 only a session's own carry
-was asked it, and an order or a program's ask was paced by nothing.
-A carry that fails with nothing started closes its session, and the
-session comes back by a start no limit on new work counts or by its
-own holder, so until this was asked nothing bounded how often an
-agent could have that done to one session. A carry is counted by
-when it began, on either road back, where the node carried it on as
-an agent's and brought the session back: it saw the session run here
-again inside the wait it gives it, or started it itself. Where it
-did neither, as where a hold still named the session as that wait
-ended, the carry is counted for nothing, whenever the session runs
-after. The person's carry is counted for nothing, and the node's own
-carry to ease its machine is counted, since it asks as an agent. The
-node's look to ease its machine is asked nothing here and is held by
-its own count, which passes over a session it chose within the day
-([A Machine Easing Itself](#a-machine-easing-itself)). The wait ends
-an hour after the earliest of the last three such carries began,
-said as the whole minute at or after that in UTC, with its `Z` and
-no day, so one that ends past midnight reads as an earlier time than
-now. The count is the session's own, by its id, kept in the node's
-memory alone, so a node started again has counted nothing. The
-person's carry of such a session is asked nothing.
+hour, so a program's carry of its seat waits until HH:MMZ: ask it
+again then. Nothing a program asks lifts that wait: where the seat
+must move sooner, a session that meets this tells its orchestrator,
+as a finding`. An order is asked this of the one session it names:
+those it names `with` were each asked it as they were ordered. So a
+command that orders several sessions of a quest, one at its count
+and those ordered before it below theirs, has told those before it
+by the time the one is refused: they are carried without it, and the
+command fails as one told in part does. Until 12 December 2026 only
+a session's own carry was asked it, and an order or a program's ask
+was paced by nothing. A carry that fails with nothing started closes
+its session, and the session comes back by a start no limit on new
+work counts or by its own holder, so until this was asked nothing
+bounded how often an agent could have that done to one session. A
+carry is counted by when it began, on either road back, where the
+node carried it on as an agent's and brought the session back: it
+saw the session run here again inside the wait it gives it, or
+started it itself. Where it did neither, as where a hold still named
+the session as that wait ended, the carry is counted for nothing,
+whenever the session runs after. The person's carry is counted for
+nothing, and the node's own carry to ease its machine is counted,
+since it asks as an agent. The node's look to ease its machine is
+asked nothing here and is held by its own count, which passes over a
+session it chose within the day ([A Machine Easing
+Itself](#a-machine-easing-itself)). The wait ends an hour after the
+earliest of the last three such carries began, said as the whole
+minute at or after that in UTC, with its `Z` and no day, so one that
+ends past midnight reads as an earlier time than now. The count is
+the session's own, by its id, kept in the node's memory alone, so a
+node started again has counted nothing. The person's carry of such a
+session is asked nothing.
 A room's session has no node socket to steer through, so its seat
 asks the same of its node's worker socket (`"CarryOwn"`, [The Worker
 Socket](#the-worker-socket)).
