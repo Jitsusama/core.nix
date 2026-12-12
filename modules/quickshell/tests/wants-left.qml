@@ -327,7 +327,8 @@ QtObject {
         const eighth = call(8, "git push", false);
         const ninth = call(9, "git push", false);
         const off = WantsLeft.left({}, "SKIFF", eighth, putAt);
-        const none = { ask: [], asked: {} };
+        const none = { ask: [], asked: {}, stood: {} };
+        const standsIn = { address: "SKIFF", known: ninth.known, standsFor: eighth.known };
         expect("the same call asked anew under a later raising is the one put off, and the "
             + "daemon is asked to put it off by the name it stands under, once; one the "
             + "daemon says is put off is asked of nothing",
@@ -335,14 +336,14 @@ QtObject {
                 WantsLeft.again(off, { SKIFF: record(ninth) }, {}),
                 WantsLeft.again(off, { SKIFF: record(ninth) }, { [ninth.known]: "SKIFF" }).ask,
                 WantsLeft.again(off, { SKIFF: record(call(9, "git push", true)) }, {})],
-            [true, { ask: [{ address: "SKIFF", known: ninth.known }],
-                asked: { [ninth.known]: "SKIFF" } }, [], none]);
+            [true, { ask: [standsIn], asked: { [ninth.known]: "SKIFF" },
+                stood: { [`SKIFF\n${eighth.known}`]: [ninth.known] } }, [], none]);
         // Two he put off of that call, neither standing now: the one
         // standing is held to be each, and is asked for once.
         const twice = WantsLeft.left(off, "SKIFF", call(7, "git push", false), putAt);
         expect("an ask standing for two he put off is asked for once",
             [twice.SKIFF.length, WantsLeft.again(twice, { SKIFF: record(ninth) }, {}).ask],
-            [2, [{ address: "SKIFF", known: ninth.known }]]);
+            [2, [standsIn]]);
         const forced = call(9, "git push --force", false);
         expect("a call of the same line and answers that asks another thing in whole is a "
             + "new ask: it rings, and the daemon is asked nothing of it",
@@ -372,6 +373,107 @@ QtObject {
             [false, [ninth.known], none]);
     }
 
+    // The daemon is asked to put off an ask under another name only
+    // where that ask is shown to be the one he put off, by what both
+    // ask in whole. Held to be it by its kind alone, as one that offers
+    // no answers is, or one kept before the whole was weighed, or one
+    // whose whole the daemon held back, it stays quiet on the bell and
+    // in For You as it was and Agents' row says it: asked for too, a
+    // new question at a turn's end, or a call that would run another
+    // command, needed him on no surface at all (a council, 2026-12-12).
+    function putOffAsksOnlyOfWhatIsShown(expect) {
+        const choices = [{ value: "yes", label: "Yes" }, { value: "no", label: "No" }];
+        const call = (raised, more) => Object.assign({
+            known: `SKIFF approval@pile raised:${raised}`, wants: "approval",
+            since: "2026-12-12T07:00:00.000Z", said: "Run it", whole: "git push",
+            rings: true, putOff: false,
+            answers: { want: "approval@pile", raised: raised, choices: choices } }, more);
+        const record = (first, also = []) => Object.assign({ key: "want:agents:SKIFF",
+            kind: "want", address: "SKIFF", also: also }, first);
+        const knowns = things => things.map(one => one.known);
+        const putAt = Date.parse("2026-12-12T07:05:00Z");
+        const none = { ask: [], asked: {}, stood: {} };
+        const asked = (was, now) => [WantsLeft.isLeft(was, "SKIFF", now, record(now)),
+            WantsLeft.again(was, { SKIFF: record(now) }, {})];
+        const question = (name, whole) => ({ known: `SKIFF question@${name}`,
+            wants: "question", since: "2026-12-12T07:00:00.000Z", said: "Which?",
+            whole: whole, rings: true, putOff: false });
+        const turn = WantsLeft.left({}, "SKIFF", question("one", "Which tide, of the two?"),
+            putAt);
+        expect("an ask that offers no answers is kept with no mark whatever it says in "
+            + "whole, and one of its kind raised anew in other words is held to be it and "
+            + "asked of nothing at the daemon",
+            [turn.SKIFF.mark, turn.SKIFF.whole,
+                asked(turn, question("two", "Which depth, of the three?"))],
+            ["", "", [true, none]]);
+        const eighth = call(8, {});
+        const ninth = call(9, {});
+        const off = WantsLeft.left({}, "SKIFF", eighth, putAt);
+        const before = { SKIFF: { known: eighth.known, kind: "approval", visited: false,
+            at: putAt, mark: off.SKIFF.mark } };
+        const unmarked = { SKIFF: { known: eighth.known, kind: "approval", visited: false,
+            at: putAt } };
+        expect("one kept before the whole was weighed, or before marks were, holds the call "
+            + "asked anew as it did, and the daemon is asked nothing of it",
+            [asked(before, ninth), asked(unmarked, ninth)], [[true, none], [true, none]]);
+        const held = more => call(8, Object.assign({ whole: "", withheld: true }, more));
+        const long = WantsLeft.left({}, "SKIFF", held({}), putAt);
+        // One that said nothing in whole is kept by a whole that is its
+        // line's own sum, which one held back sums to as well.
+        const bare = WantsLeft.left({}, "SKIFF", call(8, { whole: "" }), putAt);
+        expect("an ask whose whole the daemon held back is kept by its line and answers "
+            + "alone, and one asked anew is held to be it and asked of nothing at the daemon; "
+            + "nor is one held back that stands where a whole was kept, or where one that "
+            + "said nothing in whole was",
+            ["whole" in long.SKIFF, long.SKIFF.mark === off.SKIFF.mark,
+                asked(long, held({ known: ninth.known })),
+                WantsLeft.again(off, { SKIFF: record(held({ known: ninth.known })) }, {}),
+                WantsLeft.again(bare, { SKIFF: record(held({ known: ninth.known })) }, {})],
+            [false, true, [true, none], none, none]);
+        const tenth = call(10, {});
+        const two = WantsLeft.again(off, { SKIFF: record(ninth, [tenth]) }, {});
+        expect("two asks standing that are each shown to be the one he put off are both "
+            + "asked for",
+            [two.ask.map(one => [one.known, one.standsFor]), two.stood],
+            [[[ninth.known, eighth.known], [tenth.known, eighth.known]],
+                { [`SKIFF\n${eighth.known}`]: [ninth.known, tenth.known] }]);
+        const beside = record(call(8, { putOff: true, rings: false }), [ninth]);
+        expect("with the one he put off standing under its own name, the same call beside "
+            + "it is another: it rings, and the daemon is asked nothing of it",
+            [knowns(WantsLeft.ringing(beside, off)),
+                WantsLeft.again(off, { SKIFF: beside }, {})],
+            [[ninth.known], none]);
+        // A session naming its ask anew at each making had the daemon
+        // asked at each, a line in the journal and its file written
+        // whole for every one, with nothing to end it.
+        let stood = {};
+        const each = [];
+        for (let raised = 9; raised <= 17; raised += 1) {
+            const due = WantsLeft.again(off, { SKIFF: record(call(raised, {})) }, {}, stood);
+            stood = due.stood;
+            each.push(due.ask.length);
+        }
+        expect("the daemon is asked of eight names standing for one he put off and of no "
+            + "ninth, and of one of the eight again as its hour ends",
+            [each, WantsLeft.again(off, { SKIFF: record(call(17, {})) }, {}, stood).asked,
+                knowns(WantsLeft.again(off, { SKIFF: record(ninth) }, {}, stood).ask)],
+            [[1, 1, 1, 1, 1, 1, 1, 1, 0], {}, [ninth.known]]);
+        const named = { A: { known: "constructor", kind: "question", visited: false, at: 1 } };
+        expect("an ask whose name is one every object bears is asked for as any is",
+            WantsLeft.again(named, { A: { known: "constructor", wants: "question" } }, {}).ask,
+            [{ address: "A", known: "constructor" }]);
+        // The file is anyone's to write: words where a mark is kept are
+        // read as none, and a time ahead of the clock as no time, which
+        // holds an ask to its name alone.
+        const written = at => JSON.stringify({ SKIFF: Object.assign({}, before.SKIFF,
+            { at: at, whole: "git push --force" }) });
+        expect("of an entry anyone wrote, a whole that is no mark is left out, and a time "
+            + "it was put off at that is ahead of the clock is read as none",
+            [WantsLeft.read(written(putAt), putAt + 1),
+                WantsLeft.read(written(putAt + 2), putAt + 1)],
+            [before, { SKIFF: Object.assign({}, before.SKIFF, { at: 0 }) }]);
+    }
+
     function run() {
         const failures = [];
         const expect = (name, got, want) => {
@@ -383,6 +485,7 @@ QtObject {
         eachThingAskedRings(expect);
         eachThingIsPutOffByItself(expect);
         putOffReachesTheAskRaisedAnew(expect);
+        putOffAsksOnlyOfWhatIsShown(expect);
         for (const failure of failures)
             console.warn(`FAIL ${failure}`);
         Qt.exit(failures.length === 0 ? 0 : 1);

@@ -37,7 +37,9 @@
 // line where an ask says more than its line: two calls of one line and
 // the same answers that would run other commands were one ask held to
 // the line alone (a council, 2026-12-12). One kept before the whole
-// was weighed says the first mark alone and is held by it, as it was.
+// was weighed says the first mark alone and is held by it, as it was,
+// and so is one whose whole the daemon held back (`withheld`): its
+// line and answers are all that can be weighed of it.
 //
 // One kept before marks were says none, and hides every ask of its kind
 // as it did, as does one he has been to, which is held to a name. One
@@ -63,6 +65,15 @@ const KEPT = 500;
 // session asks him at once, so none he put off is forgotten while it
 // stands.
 const KEPT_EACH = 8;
+
+// The most names the daemon is asked to put off as standing for one
+// ask he put off: more raisings anew than a session makes of one call
+// before he goes to it. A session naming its ask anew at each making
+// had the daemon asked at each, a journal line and the daemon's file
+// written whole for every one, with nothing to end it (a council,
+// 2026-12-12). Past it Agents' row says the ask, as it does of one the
+// shell only holds to be his.
+const STOOD_AT_MOST = 8;
 
 // How long after he put an ask off one of its kind raised anew is still
 // that ask, in milliseconds: twelve hours, judged by when the ask was
@@ -163,6 +174,21 @@ function same(entry, ask) {
         && Date.parse(String(ask?.since ?? "")) < entry.at + OUT_FOR && !another(entry, ask);
 }
 
+// Whether `ask` is shown to be the one put off, where `same` may only
+// hold it to be: by its name, or by what both ask in whole, where each
+// offers answers and the daemon held the whole of neither back. An ask
+// that offers none is held by its kind alone, one kept before the
+// whole was weighed by its line, and one kept before marks by nothing:
+// enough to keep the bell quiet, since Agents' row says what is so,
+// and too little to quiet that row as well.
+function shown(entry, ask) {
+    if (entry.known === String(ask?.known ?? "")) {
+        return true;
+    }
+    return isMark(entry.whole) && entry.whole !== "" && ask?.withheld !== true
+        && wholeMarkOf(ask) === entry.whole;
+}
+
 // The same, among everything its session asks now (`all`): with the one
 // he put off standing there under its own name, only that one is it.
 function sameAmong(entry, ask, all) {
@@ -231,9 +257,9 @@ function left(was, address, ask, at) {
         next[each] = was[each];
     }
     const beside = entriesOf(was?.[where]).filter(entry => entry.known !== known);
-    next[where] = keptAs(beside.slice(1 - KEPT_EACH).concat([{ known,
-        kind: String(ask?.wants ?? ""), visited: false, at, mark: markOf(ask),
-        whole: wholeMarkOf(ask) }]));
+    const kept = { known, kind: String(ask?.wants ?? ""), visited: false, at, mark: markOf(ask) };
+    next[where] = keptAs(beside.slice(1 - KEPT_EACH).concat([ask?.withheld === true ? kept
+        : Object.assign(kept, { whole: wholeMarkOf(ask) })]));
     return next;
 }
 
@@ -302,39 +328,80 @@ function unvisited(was) {
 // the row he put off being gone (a review round's finding, 2026-12-07).
 // So once the daemon says the ask he put off is put off no longer, the
 // shell asks it to put that ask off again: his own ask, said again, and
-// no word the daemon doesn't know. Whatever stands for the one he put
-// off is asked for, by the name it stands under: the daemon names an
-// ask by its raising, so the same call asked anew bears another name
-// and the daemon, which knows nothing of the kind that holds it here to
-// be the one put off, served it as needing him, Agents' row in alert
-// once more with For You and the bell quiet (a council, 2026-12-12).
-// And only until he has been to its session: the one standing as he
-// went there and left takes the name kept from then, and what its
-// session raises after shows in Agents, as it rings here.
+// no word the daemon doesn't know. An ask shown to be the one he put
+// off (`shown`) is asked for too, by the name it stands under: the
+// daemon names an ask by its raising, so the same call asked anew
+// bears another name and the daemon served it as needing him, Agents'
+// row in alert once more with For You and the bell quiet (a council,
+// 2026-12-12). One the shell only holds to be his is asked of nothing,
+// and Agents shows it: asked for as well, a new question at a turn's
+// end and a call that would run another command needed him on no
+// surface at all (a later council that day). And only until he has
+// been to its session: the one standing as he went there and left
+// takes the name kept from then, and what its session raises after
+// shows in Agents, as it rings here.
 //
 // `was` the asks he put off; `records` the daemon's want records by
 // address; `renewed` the names asked for and not yet said put off, each
-// with its session's address. Gives `ask`, each { address, known } to
-// ask not-now of, and `asked` as it stands after: one the daemon says is
-// put off, or that its session asks no longer, is forgotten, so its next
-// letting go is asked of anew, and one the daemon refuses is asked once.
-function again(was, records, renewed) {
+// with its session's address; `stood` the names asked for so far as
+// standing for each ask he put off. Gives `ask`, each { address, known }
+// to ask not-now of, one standing for another saying which
+// (`standsFor`); `asked` as it stands after: one the daemon says is put
+// off, or that its session asks no longer, is forgotten, so its next
+// letting go is asked of anew, and one the daemon refuses is asked
+// once; and `stood` as it stands after, of the asks still put off.
+function again(was, records, renewed, stood) {
     const next = {};
+    const stand = {};
     const ask = [];
-    for (const address of Object.keys(was ?? {})) {
-        const all = askedBy(records?.[address]);
-        for (const entry of entriesOf(was[address]).filter(each => !each.visited)) {
-            for (const one of all.filter(each => sameAmong(entry, each, all)
-                && each.putOff !== true)) {
-                const known = String(one.known);
-                if (next[known] === undefined && renewed?.[known] !== address) {
-                    ask.push({ address, known });
-                }
-                next[known] = address;
+    for (const { address, entry } of unvisitedEach(was)) {
+        const key = `${address}\n${entry.known}`;
+        const due = dueFor(entry, askedBy(records?.[address]), stood?.[key]);
+        for (const known of due.names) {
+            // Asked of the list itself and never of `next`, where a
+            // name every object bears read as asked for already.
+            const first = !ask.some(one => one.known === known);
+            if (first && renewed?.[known] !== address) {
+                ask.push(known === entry.known ? { address, known }
+                    : { address, known, standsFor: entry.known });
             }
+            next[known] = address;
+        }
+        if (due.stood.length > 0) {
+            stand[key] = due.stood;
         }
     }
-    return { ask, asked: next };
+    return { ask, asked: next, stood: stand };
+}
+
+// Each ask he put off whose session he hasn't been to since, with its
+// session's address.
+function unvisitedEach(was) {
+    return [].concat(...Object.keys(was ?? {}).map(address => entriesOf(was[address])
+        .filter(entry => !entry.visited).map(entry => ({ address, entry }))));
+}
+
+// The names the daemon is to be asked to put off for `entry`, an ask he
+// put off, among `all` its session asks now: each shown to be it that
+// the daemon doesn't say is put off, and of those under another name
+// only as many as bring the names asked for so far (`before`) to
+// `STOOD_AT_MOST`. Gives them as `names`, and those standing for it,
+// asked for until now, as `stood`.
+function dueFor(entry, all, before) {
+    const stood = Array.isArray(before) ? before.slice() : [];
+    const names = [];
+    for (const one of all.filter(each => sameAmong(entry, each, all)
+        && shown(entry, each) && each.putOff !== true)) {
+        const known = String(one.known);
+        const room = stood.length < STOOD_AT_MOST;
+        if (known === entry.known || stood.includes(known)) {
+            names.push(known);
+        } else if (room) {
+            names.push(known);
+            stood.push(known);
+        }
+    }
+    return { names, stood };
 }
 
 // The names asked for without `known` where it is of `address`:
@@ -356,8 +423,11 @@ function unheard(asked, address, known) {
 }
 
 // The asks put off as their file keeps them; anything else there, or a
-// file that isn't one, is none.
-function read(text) {
+// file that isn't one, is none. One put off at a time ahead of `now`,
+// the clock in milliseconds, is read as saying no time, which holds it
+// to its name alone: the file is anyone's to write, and a time far
+// ahead hid every ask of its kind for good.
+function read(text, now) {
     let parsed = null;
     try {
         parsed = JSON.parse(text);
@@ -368,7 +438,8 @@ function read(text) {
     const held = parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)
         ? parsed : {};
     for (const at of Object.keys(held)) {
-        const entries = entriesOf(held[at]);
+        const entries = entriesOf(held[at])
+            .map(entry => entry.at > now ? Object.assign({}, entry, { at: 0 }) : entry);
         if (entries.length > 0 && at !== "__proto__") {
             next[at] = typeof held[at] === "string" ? held[at] : keptAs(entries);
         }
