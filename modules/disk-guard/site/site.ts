@@ -19,7 +19,7 @@ import { Walk } from "../../local-sites/kit/walk.ts";
 import { caveatOf, outline, placesOf } from "./draw.ts";
 import { escaped } from "./hold.ts";
 import { type Account, accountsOf, wentUnread } from "./model.ts";
-import { RESTS } from "./outline.ts";
+import { behind, RESTS } from "./outline.ts";
 import { element, fitNames, roomIn, rowAt, sapOf, write } from "./page.ts";
 import {
   addressOf,
@@ -225,6 +225,21 @@ function drawRows(): boolean {
   return true;
 }
 
+/**
+ * Opens the folds a reading has put the reader's rows behind: the row they have open and
+ * the one under the cursor stay drawn through a reading that regroups the rows, as when a
+ * class loses its line or the lines go unread. A fold the reader shuts is their own to
+ * shut, so this is asked of a reading alone.
+ */
+function keepInSight(account: Account): void {
+  for (const key of [walk.path[0] ?? null, walk.cursor]) {
+    const folds = key === null ? [] : behind(account, { path: walk.path, unfolded }, key);
+    for (const fold of folds) {
+      unfolded.add(fold);
+    }
+  }
+}
+
 /** The page as it stands: the disks, then the disk shown as its outline, or what stands for none. */
 function draw(): void {
   const account = chosen();
@@ -248,6 +263,7 @@ function draw(): void {
   const warned = caveatOf(account, now());
   caveat.hidden = warned === "";
   write(caveat, warned);
+  keepInSight(account);
   walk.redraw({ arriving: false, scroll: false });
 }
 
@@ -260,8 +276,8 @@ function unfold(id: string): void {
   if (unfolded.has(id)) {
     unfolded.delete(id);
     // The rows past the nine listed go with the fold that holds them. So does a row inside
-    // it that is open, as any row drawn no more does (`drawOutline`), and no other: a row
-    // that stands outside the fold stays as the reader left it.
+    // it that is open, as any row drawn no more does (`Walk.redraw`, the kit's walk.ts),
+    // and no other: a row that stands outside the fold stays as the reader left it.
     if (rest !== undefined) {
       unfolded.delete(rest);
     }

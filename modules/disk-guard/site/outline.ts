@@ -130,6 +130,26 @@ function listedOf(account: Account, shown: Shown): Listed {
   };
 }
 
+/**
+ * The folds the row `key` stands behind in `account` that `shown` hasn't opened, the outer
+ * first: none where it is a row of its own, where its folds are open, or where it is no
+ * row of the disk's. A reading that regroups the rows opens these for the row the reader
+ * has open and the one under the cursor, so neither is folded away unasked.
+ */
+function behind(account: Account, shown: Shown, key: string): readonly string[] {
+  const listed = listedOf(account, shown);
+  for (const [fold, group] of [
+    [WITHIN, listed.within],
+    [UNHELD, listed.unheld],
+  ] as const) {
+    if (group.folds && group.rows.some((row) => row.key === key)) {
+      const rest = group.listed.some((row) => row.key === key) ? [] : [RESTS.get(fold) ?? ""];
+      return [fold, ...rest].filter((id) => !shown.unfolded.has(id));
+    }
+  }
+  return [];
+}
+
 /** The most any row of `account` holds, which every crate is drawn against. */
 function largestOf(account: Account): number {
   return Math.max(0, ...account.cargo.map((row) => row.holds));
@@ -231,6 +251,7 @@ function driveLife(log: Log): number | undefined {
 
 export type { Group, Listed, Phrase, Shown };
 export {
+  behind,
   DRIVE,
   driveLife,
   driveSaid,

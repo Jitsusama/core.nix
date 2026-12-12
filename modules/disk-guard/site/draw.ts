@@ -242,19 +242,22 @@ function driveNode(log: Log, shown: Shown): string {
  * they are or, where more than a few classes are among them, behind their fold, the rows
  * inside their lines behind theirs or, where no class is among them, as they are, what
  * keeps the Nix store where no class opens on it, and the drive where a day of its writes
- * is kept. The rows held to no line come before the fold of those within theirs, so a row
- * of theirs is never read as one that fold has opened to.
+ * is kept. No row is read as one a fold has opened to: the rows held to no line come
+ * before the fold of those within theirs, and where no class is within a line, so that
+ * fold is none, the lines held to one come before the rows or the fold of those held to
+ * none.
  */
 function outline(account: Account, shown: Shown, context: Context): string {
   const listed = listedOf(account, shown);
   const cargo = (row: Cargo): string => cargoNode(row, account, shown, context);
   const log = logOf(account.days, context.now);
   const unheld = account.unjudged ? CALLED.unjudged : CALLED.unheld;
+  const loose = groupNodes(listed.unheld, { id: UNHELD, called: unheld }, shown, cargo);
+  const within = groupNodes(listed.within, { id: WITHIN, called: CALLED.within }, shown, cargo);
   return [
     holdNode(account, shown, context),
     ...listed.past.map(cargo),
-    ...groupNodes(listed.unheld, { id: UNHELD, called: unheld }, shown, cargo),
-    ...groupNodes(listed.within, { id: WITHIN, called: CALLED.within }, shown, cargo),
+    ...(listed.within.folds ? [...loose, ...within] : [...within, ...loose]),
     listed.store ? storeNode(account, shown, context) : "",
     log === undefined ? "" : driveNode(log, shown),
   ].join("");

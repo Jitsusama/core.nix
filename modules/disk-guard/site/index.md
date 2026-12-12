@@ -42,7 +42,9 @@ terminal says the same account.
   listed among those within theirs. Up to three such stand after the rows
   past a line as rows of their own, a size smaller, each its cargo with
   no box round it, saying no line set. More than three stand behind one
-  row, Held to no line, which opens as the next does. Where what the
+  row, Held to no line, which opens as the next does. Where no class is
+  within a line, what classes share and what none has counted stand
+  before these if they are held to one. Where what the
   machine holds the disk to couldn't be read, every class is held to a
   line the page can't see: each says not judged, never that no line is
   set, the row they stand behind is Not judged, and a sentence under the
