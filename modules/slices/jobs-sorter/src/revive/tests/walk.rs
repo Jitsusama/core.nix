@@ -240,6 +240,43 @@ fn a_walk_that_stopped_short_says_neither_that_no_group_may_be_asked_nor_that_ea
 }
 
 #[test]
+fn a_walk_that_runs_out_in_a_group_inside_one_asked_counts_all_of_the_one_asked_as_kept() {
+    let own = service("stopped-inside");
+    let agents = own.0.join("agents.slice");
+    loose(&agents, 100 * MIB);
+    // The one group inside it holds as many again as agents.slice
+    // may spend, which the look at that group itself is one of.
+    holding(&agents.join("work.slice"), 0, SHARE);
+    loose(&own.0.join("background.slice"), 300 * MIB);
+    let (heard, said) = asked_once(&own.0);
+    assert_eq!(
+        heard,
+        [
+            cache("background.slice", 300 * MIB),
+            plain(ASKED - 300 * MIB)
+        ],
+        "a group whose share ran out in a group inside it was asked all the same, for \
+         what it counts as idle less what the groups read inside it keep: what the one \
+         not read to its end keeps isn't known and is in the count of each group over \
+         it, so the group asked counts as kept whole, and the group after it is asked"
+    );
+    assert_eq!(
+        said,
+        [
+            wider("agents.slice"),
+            format!(
+                "kswapd gave up reclaiming, 285 MiB short of its high marks{}, so \
+                 background.slice gave back 300 MiB of idle cache above its floors and the \
+                 jobs slice 270 MiB more off cache and programs alike to bring it back.",
+                stopped_in("agents.slice")
+            ),
+        ],
+        "the group right under the user's service is the one named, once and in the \
+         ask's line, wherever inside it the walk stopped"
+    );
+}
+
+#[test]
 fn more_folders_right_under_the_users_service_than_a_walk_may_weigh_leave_no_group_asked() {
     let own = bare("crowded");
     holds(&own.0.join("jobs.slice"), 400 * MIB);
