@@ -1882,6 +1882,30 @@ mod tests {
             let unknown = format!("E492: Not an editor command: {line}");
             assert_eq!(noted(&modes), [unknown.as_str()], "what :{line} says");
         }
+        // Each his editor gives no count to says so, by any of its
+        // names, read from it as the table's three were.
+        let none = [
+            "noh",
+            "ls",
+            "e",
+            "e!",
+            "e GATE01",
+            "Ex",
+            "buffers",
+            "files",
+            "h",
+            "rest",
+            "Sp",
+            "Sprout words",
+            "Rec",
+            "Lo",
+        ];
+        for named in none {
+            let mut modes = normal();
+            assert_eq!(ran(&mut modes, &format!("2{named}")), [], ":2{named}");
+            let said = ["E481: No range allowed"];
+            assert_eq!(noted(&modes), said, "what :2{named} says");
+        }
         assert_eq!(Counted::Line.none(9), "E16: Invalid range", "of :9b");
         assert_eq!(
             Counted::Key.none(9),
