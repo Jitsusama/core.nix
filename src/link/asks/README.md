@@ -11,9 +11,7 @@ folder for each thing asked.
   node asks of another's is taken for the link, framed, followed a
   piece at a time until it ends, and answered at this end where it
   can't cross or the other end is too old for it; and what the other
-  end answers a start or says of a run is handed to its asker. What
-  an end too old can't be asked stays in the end's file while cases
-  in `carried.rs` in the folder above name it there.
+  end answers a start or says of a run is handed to its asker.
 - `builds.rs`: a build one machine asks another to take, and an
   update asked of it. How a take is framed and when it is answered
   here instead, why an end is passed no build, how an end weighed as
@@ -35,6 +33,9 @@ folder for each thing asked.
   lends and through whom, what it was handed to lend from, the
   answering of a lend asked of this machine, and why an end is asked
   none.
+- `older.rs`: what an end is too old to be asked, by what it said
+  in its hello. The end's file names it still, for the cases there
+  and in `carried.rs` in the folder above.
 - `quests.rs`: a quest the other end asks of this machine's node.
   How an end that asks stands to this one, why one is answered no
   quest, and the end's answer, handed on to what answers by what
@@ -45,6 +46,10 @@ folder for each thing asked.
   link stays in the end's file. Two refusals of an asker stay there
   too, one of an end whose asks are refused and one of a machine
   beside this one that waits on a way to bear its name out.
+- `roads.rs`: what works where an end refuses a worker's start or a
+  run a room beside asked, and where the other end is too old for an
+  ask. The words each such refusal ends by: what to ask in its
+  place, or that no ask of its asker's does it and whom they tell.
 - `running.rs`: the running of what another machine asks. The runs
   and lends an end carries, a run handed to this machine's node,
   what lets a room beside this one run here, what a run says sent

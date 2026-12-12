@@ -4,6 +4,7 @@
 //! what a node's asks are told of a machine that knows no run.
 
 use crate::lend::{BACKLOG, Lent};
+use crate::link::asks::roads::Unrun;
 use crate::link::membership::Hello;
 use crate::link::runs::{RunSaid, RunningHere};
 use crate::link::starts::{Asking, Starting};
@@ -311,8 +312,12 @@ impl<S: Store> End<S> {
         let run = arrived(run, &self.other);
         let (room, here) = (self.other.clone(), self.here.clone());
         let node = self.lets_a_run(&run).and_then(|by| {
-            let node = self.node.clone();
-            let node = node.ok_or_else(|| format!("this link reaches no node of {here}'s"))?;
+            let node = self.node.clone().ok_or_else(|| {
+                Unrun::told(
+                    format!("this link reaches no node of {here}'s"),
+                    &format!("that {room}'s link to {here} reaches no node there"),
+                )
+            })?;
             Ok((by, node))
         });
         match node {
@@ -345,9 +350,12 @@ impl<S: Store> End<S> {
                 };
                 self.runs_on(node, ask, run);
             }
-            Err(why) => {
-                said!("run: refused a run {room}, a sibling room, asked: {why}");
-                let refused = Ran::Failed(format!("{here} runs nothing for {room}: {why}"));
+            Err(unrun) => {
+                said!(
+                    "run: refused a run {room}, a sibling room, asked: {}",
+                    unrun.why
+                );
+                let refused = Ran::Failed(unrun.said(&here, &room));
                 // The link outlives this call, so its loop is there to send it.
                 let _ = self.runs.saying.send(RunSaid::Ran(ask, refused));
             }
@@ -378,37 +386,63 @@ impl<S: Store> End<S> {
     /// that it was given no part. It is let so too where the room
     /// was given the quest and this machine doesn't share it itself
     /// ([`Self::given_or_made_alike`]).
-    fn lets_a_run(&self, run: &Run) -> Result<LetBy, String> {
+    fn lets_a_run(&self, run: &Run) -> Result<LetBy, Unrun> {
         use crate::placement::Need;
         let (room, here) = (&self.other, &self.here);
         if !self.hears_a_proven_sibling() {
-            return Err(self.unproved_beside(format!(
+            let unproved = self.unproved_beside(format!(
                 "nothing proved it is {room}, neither the key this link came in by nor this \
                  node's dial of a line of its SSH file"
-            )));
+            ));
+            let holds = format!("that {here} holds nothing that proves {room}");
+            return Err(Unrun::told(unproved, &holds));
         }
+        // A run that says who asked it is the person's own, which
+        // the node they typed it at sent as an agent's: the person
+        // reads this, and takes the road of one that says it is
+        // theirs.
         if run.by == Some(crate::wire::By::Person) || run.asked_by.is_some() {
             let persons = "it is the person's, or one they asked, and only an agent's runs \
                            for a room beside this one";
-            return Err(persons.to_owned());
+            let from = format!("ask it from the machine that made {here}, whose runs it takes");
+            return Err(Unrun::next(persons, from));
         }
         let named = |need: &Need| matches!(need, Need::Machine(name) if name == here);
         if !run.work.needs.iter().all(named) {
-            return Err(format!("it needs more of a machine than that it is {here}"));
+            return Err(Unrun::again(
+                format!("it needs more of a machine than that it is {here}"),
+                "needing nothing else of one",
+            ));
         }
         if !run.work.prefers.is_empty() || !run.work.tolerates.is_empty() {
-            return Err("it prefers or tolerates something of a machine".to_owned());
+            return Err(Unrun::again(
+                "it prefers or tolerates something of a machine",
+                "preferring and tolerating nothing",
+            ));
         }
         if run.folder.is_some() {
-            return Err("it names a folder to run in".to_owned());
+            return Err(Unrun::again(
+                "it names a folder to run in",
+                "naming none, and it runs where this machine's node puts it",
+            ));
         }
-        let quest = run.quest.as_deref().ok_or("it names no quest")?;
+        let Some(quest) = run.quest.as_deref() else {
+            let unnamed = format!("that {room} asked {here} a run under no quest");
+            return Err(Unrun::told("it names no quest", &unnamed));
+        };
         if !crate::share::ledger::is_quest(quest) {
-            return Err("the quest it names is no quest's id".to_owned());
+            let unnamed = format!("that {room} asked {here} a run under what is no quest's id");
+            return Err(Unrun::told("the quest it names is no quest's id", &unnamed));
         }
         let shares = self.exchange.as_ref().map(Exchange::places);
         let places = shares.ok_or_else(|| {
-            format!("this link shares no quests, so {here} keeps no word of what {room} was given")
+            Unrun::told(
+                format!(
+                    "this link shares no quests, so {here} keeps no word of what {room} was \
+                     given"
+                ),
+                &format!("that {here} shares no quests over its link with {room}"),
+            )
         })?;
         match places.sibling_given(room, quest) {
             Ok(true) => Ok(self.given_or_made_alike(places, quest)),
@@ -417,9 +451,12 @@ impl<S: Store> End<S> {
                     "run: {room}, given no part in {quest}, isn't let on which machine made \
                      it: {why}"
                 );
-                format!(
-                    "{here} keeps no word of the machine that made it that {room} was given \
-                     {quest}"
+                Unrun::told(
+                    format!(
+                        "{here} keeps no word of the machine that made it that {room} was \
+                         given {quest}"
+                    ),
+                    &format!("that {here} keeps no word that {room} was given {quest}"),
                 )
             }),
             Err(error) => {
@@ -427,8 +464,11 @@ impl<S: Store> End<S> {
                     "run: what the machine that made {here} said {room} was given can't be \
                      read: {error}"
                 );
-                Err(format!(
-                    "{here} can't read what the machine that made it said {room} was given"
+                Err(Unrun::told(
+                    format!(
+                        "{here} can't read what the machine that made it said {room} was given"
+                    ),
+                    &format!("that {here} can't read what {room} was given"),
                 ))
             }
         }
