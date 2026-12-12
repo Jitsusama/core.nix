@@ -42,7 +42,7 @@ reader.
 - `calls.md`: each call the sources name in backticks, by its shape,
   with the case that runs it from where its words are said, or
   `unrun` and the keeper who owes that case, held to the sources by
-  `sources.rs`
+  `sources/calls.rs`
 - `claims.rs`: `mycelium claims` reading a folder of the claims a
   harness keeps of the trees it cut and asking the node at the socket
   named how each session they name stands: a tree said free to go only
@@ -331,7 +331,7 @@ reader.
   said with one kept as the address after its number's `@`, and
   refusing a login, an author that is no address, an event and what
   is no owner and name, each ending 64
-- `sources.rs`: what the crate's sources may not hold, read from the
+- `sources/`: what the crate's sources may not hold, read from the
   sources alone, running no command and calling no code of the crate:
   no line reaching stderr but through the log's writer, the link, the
   exchange and its clones printing only through `said!`, no test
@@ -341,7 +341,7 @@ reader.
   sentence that has a sprouted session load a quest written once, in
   the sprout's own source.
   A test that reads the source alone lives here, since the checks a
-  merge waits for run this file and no test of the library's
+  merge waits for run this program and no test of the library's
 - `spellings.rs`: each old spelling of a command, and each silent alias
   such as `network` or `--json`, saying byte for byte what the tree
   that took it in says; each read that prints only JSON lines asked

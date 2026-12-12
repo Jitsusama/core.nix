@@ -60,14 +60,14 @@ note names it. What else a move must see to:
   the link its full path at the doc's end, in a commit of its own. A
   link left behind in `mod.rs` to a name that moved, and that `mod.rs`
   no longer names in a `use`, is given its path the same way.
-- Cases of `tests/sources.rs` open `dial.rs`, `copies.rs`,
+- Cases of `tests/sources/` open `dial.rs`, `copies.rs`,
   `hyphae.rs`, `hyphae/counted.rs` and `mod.rs` by path, and fail
   when one is gone: the head that moves one, or moves out of `mod.rs`
   what a case there reads it for, renames it there. One case reads
   every file under this folder but its tests, so a piece is held to
   `said!` wherever it moves.
 - Comments and notes name files here by path too, in
-  `tests/sources.rs`, `RETRIES.md` and the node's tests, and nothing
+  `tests/sources/`, `RETRIES.md` and the node's tests, and nothing
   fails when one goes stale: the head that moves a file greps the
   tree for its old path and renames each.
 - Nothing the tree runs holds a move to its rule, so the head's
