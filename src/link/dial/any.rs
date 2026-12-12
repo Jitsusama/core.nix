@@ -70,4 +70,11 @@ impl Dial for Way {
             Self::Program(program) => program.names(),
         }
     }
+
+    fn ends_by_age(&self) -> bool {
+        match self {
+            Self::Ssh(ssh) => ssh.ends_by_age(),
+            Self::Program(program) => program.ends_by_age(),
+        }
+    }
 }

@@ -1566,7 +1566,7 @@ pub async fn run(
         membership,
         connection,
         (shares, pace),
-        starting,
+        (starting, None),
     ))
     .await
 }
@@ -1578,12 +1578,12 @@ pub async fn run(
     clippy::too_many_lines,
     reason = "an end's state is built in one literal, each field beside where it comes from"
 )]
-async fn run_paced(
-    store: impl Store,
+async fn run_paced<S: Store>(
+    store: S,
     membership: &impl Membership,
     connection: Connection,
     (shares, pace): (Option<Places>, Option<Arc<share_pace::Pace>>),
-    starting: Option<Starting>,
+    (starting, given): (Option<Starting>, Option<successor::Given<S>>),
 ) -> io::Result<Ending> {
     let Connection {
         reading,
@@ -1768,7 +1768,7 @@ async fn run_paced(
     };
     // Laid as this goes, where the link ends before its end is made
     // and no link holds its machine ([`leaving::Owed`]).
-    let owed = leaving::Owed::to(&store, &other.machine, Housed::of(starting.as_ref()));
+    let (owed, succeeds) = successor::owed(given, &store, &other.machine, starting.as_ref());
     let (claim, mut asked_before) = takeover::claimed_as(&store, &other.machine, name)
         .await
         .map_err(turned_away)?;
@@ -2010,6 +2010,7 @@ async fn run_paced(
         unheld,
         awaited,
         housed: owed.end_made(),
+        succeeds,
         name,
         node: starting.map(|starting| starting.node),
         fared: None,
@@ -2139,6 +2140,7 @@ async fn run_paced(
             // At each turn, so what waited out an act is counted as the
             // act ends and not once the loop has heard it all.
             end.late.waiting(queued.frames.len() + frames.len());
+            end.say_idle();
             let step = tokio::select! {
                 frame = pull(&mut queued, &mut frames, end.homed.unheard()) => match frame {
                     Some(Ok(frame)) => {
@@ -4643,6 +4645,9 @@ struct End<S: Store> {
     awaited_follow: Option<Vec<crate::steer::Talk>>,
     /// Where this end runs, in its node or apart from it.
     housed: Housed,
+    /// What this end and the node that may hand its link on tell
+    /// each other, where its node may ([`successor`]).
+    succeeds: Option<successor::Told>,
     /// How far the other end's name is proved, which says whose asks
     /// for its claim this link heeds.
     name: takeover::Name,
@@ -37500,7 +37505,7 @@ mod tests {
                 &keyed(realm("skiff"), "tern"),
                 connection(reading, writing),
                 (Some(home), Some(Arc::new(pace))),
-                starting,
+                (starting, None),
             ))
             .await
         });

@@ -994,6 +994,11 @@ impl Dial for Program {
         self.named.get().cloned()
     }
 
+    fn ends_by_age(&self) -> bool {
+        // A provider reaches its machine through what it may end.
+        true
+    }
+
     fn lasting(&self) -> Option<String> {
         // Its file name alone, as an update moves the rest of its path.
         let program = std::path::Path::new(&self.program)

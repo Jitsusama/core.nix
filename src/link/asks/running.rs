@@ -82,6 +82,17 @@ pub(in crate::link) struct Runs {
 }
 
 impl Runs {
+    /// Whether nothing of these crosses the link now: no run, lend
+    /// or session's entries asked of either end is under way.
+    pub(in crate::link) fn idle(&self) -> bool {
+        self.asked.is_empty()
+            && self.here.is_empty()
+            && self.borrowed.is_empty()
+            && self.lending.is_empty()
+            && self.entered.is_empty()
+            && self.entering.idle()
+    }
+
     /// None yet, and where what runs tell the link's loop comes out.
     pub(in crate::link) fn new() -> (Self, mpsc::UnboundedReceiver<RunSaid>) {
         let (saying, said) = mpsc::unbounded_channel();

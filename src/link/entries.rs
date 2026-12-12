@@ -55,6 +55,11 @@ pub(super) struct Entering {
 }
 
 impl Entering {
+    /// Whether no entries the other end asked for are being sent.
+    pub(super) fn idle(&self) -> bool {
+        self.here.is_empty()
+    }
+
     /// Lets the entries asked as `ask` send one more piece, where
     /// they are being read, widening their window by one the other
     /// end took, never past [`RUN_WINDOW`]: an end that says it took
