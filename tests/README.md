@@ -242,9 +242,9 @@ reader.
   Return and closed at Ctrl+C or Ctrl+D
 - `room/`: the `mycelium` command run as a room's process, with no
   node's socket of its own and told a worker socket and its realm,
-  that `tray_roomed.rs`, `tray_roomed_ends.rs`, `roomed_health.rs`,
-  `roomed_networks.rs`, `roomed_sensed.rs`, `roomed_words.rs` and
-  `seat_hold.rs` share
+  that `tray_roomed.rs`, `tray_roomed_ends.rs`, `roomed_cells.rs`,
+  `roomed_health.rs`, `roomed_networks.rs`, `roomed_sensed.rs`,
+  `roomed_words.rs` and `seat_hold.rs` share
 - `roomed.rs`: a session with no node socket, as on a room, reading
   the realm's sessions, machines, balance and placement through the
   worker socket its node named to it; its cells of this machine alone
@@ -252,6 +252,10 @@ reader.
   one it was told never asked of that socket; and a run it asks of a
   room beside its own, asked of that socket where it names the room
   and nothing else, ending 255 with why where it never ran
+- `roomed_cells.rs`: `mycelium cells` asked by a session with no node
+  socket, as on a room, of the worker socket its node named to it:
+  each of thirty-one cells listed by its address where `--all` is
+  asked, and folded without it, saying the call that lists them all
 - `roomed_health.rs`: `mycelium health` asked by a session with no
   node socket, as on a room, of the worker socket its node named to
   it, saying only what that node answered and making no store of its
