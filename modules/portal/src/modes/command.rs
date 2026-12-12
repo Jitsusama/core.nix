@@ -642,7 +642,8 @@ impl Modes {
     /// runs as it would alone. `:3b` opens the buffer of that number,
     /// as `:b 3` does, and `:3bd` takes it off the list. `:3bn` and
     /// `:3bp` go that many buffers round, and `:3bf` and `:3bl` go
-    /// where they go with none. The count before `:q` is
+    /// where they go with none. `:3messages` runs as it would alone
+    /// and reads its count where it runs. The count before `:q` is
     /// a window's, and this window is the first and the only one, so
     /// nought and one close it and any other is out of range. A
     /// command that takes no count says so in that editor's words,
@@ -654,10 +655,10 @@ impl Modes {
             Runs::Opens if bare => return Some(vec![Does::Numbered(count, Counted::Line)]),
             Runs::Unlists if bare => return Some(vec![Does::Numbered(count, Counted::Unlists)]),
             Runs::Steps { back } => return Some(self.rounds(back, Some(count), after)),
-            Runs::Ends { .. } => return None,
+            Runs::Ends { .. } | Runs::Messages => return None,
             Runs::Closes if count < 2 => return None,
             Runs::Closes => "E16: Invalid range".to_owned(),
-            Runs::Opens | Runs::Unlists | Runs::Messages => {
+            Runs::Opens | Runs::Unlists => {
                 format!("E492: Not an editor command: {line}")
             }
             _ => "E481: No range allowed".to_owned(),
@@ -770,16 +771,20 @@ impl Modes {
             }
             // Over a list it takes the finder away, since the page
             // takes the place of the cell shown under it; told to
-            // forget them it shows nothing, and the list stays.
-            Some(Runs::Messages) if after.is_empty() => {
-                self.mode = Mode::Normal;
-                vec![Does::Messages { clear: false }]
+            // forget them it shows nothing, and the list stays. A
+            // count before it is the newest so many, nought of them
+            // one, as his editor counts them.
+            Some(Runs::Messages) if after.is_empty() || after == "clear" => {
+                let clear = after == "clear";
+                let newest = count.map(|(newest, _)| newest.max(1));
+                if !clear {
+                    self.mode = Mode::Normal;
+                }
+                vec![Does::Messages { clear, newest }]
             }
-            Some(Runs::Messages) if after == "clear" => vec![Does::Messages { clear: true }],
             Some(Runs::Messages) => {
-                // Vim's own words for it.
-                let takes = ":messages, or :messages clear";
-                self.note = Some(parts(&["E474: Invalid argument", takes]));
+                // Vim's own words for it, and nothing after them.
+                self.note = Some(parts(&["E474: Invalid argument"]));
                 vec![]
             }
             // A number after it names a buffer, as `:b` takes one:
@@ -1089,7 +1094,8 @@ mod tests {
 
     #[test]
     fn messages_asks_for_what_the_line_told_him_or_to_forget_it_as_his_editor_s_does() {
-        let shows = [Does::Messages { clear: false }];
+        let (newest, clear) = (None, false);
+        let shows = [Does::Messages { clear, newest }];
         for line in ["mes", "mess", "messages"] {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), shows, ":{line}");
@@ -1104,18 +1110,45 @@ mod tests {
         // Told to forget them it shows nothing, and says nothing.
         for line in ["messages clear", "mes clear", "messages  clear"] {
             let mut modes = normal();
-            assert_eq!(ran(&mut modes, line), [Does::Messages { clear: true }]);
+            let forgets = [Does::Messages {
+                clear: true,
+                newest,
+            }];
+            assert_eq!(ran(&mut modes, line), forgets, "what :{line} does");
+            assert_eq!(modes.note, None, "what :{line} says");
+        }
+        // Over the list, told to forget them leaves him in the list.
+        let mut modes = listing();
+        ran(&mut modes, "mes clear");
+        assert_eq!(modes.mode, Mode::Listed(String::new()), ":mes clear");
+        // A count before it is the newest so many, to show or to
+        // keep, and nought of them is one, as Neovim 0.12.6 took
+        // each of these.
+        let counted = [
+            ("2mes", false, 2),
+            ("2messages", false, 2),
+            ("2 mes", false, 2),
+            ("0mes", false, 1),
+            ("1mes", false, 1),
+            ("99999999999mes", false, u32::MAX),
+            ("2mes clear", true, 2),
+            ("0mes clear", true, 1),
+        ];
+        for (line, clear, newest) in counted {
+            let mut modes = normal();
+            let newest = Some(newest);
+            let does = [Does::Messages { clear, newest }];
+            assert_eq!(ran(&mut modes, line), does, "what :{line} does");
             assert_eq!(modes.note, None, "what :{line} says");
         }
         // Any other word after it is refused, and so is a `!`, in
         // his editor's words for each.
-        for line in ["messages now", "mes 3", "messages clear all"] {
+        for line in ["messages now", "mes 3", "messages clear all", "2mes x"] {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), [], "what :{line} does");
-            let takes = ":messages, or :messages clear";
-            assert_eq!(noted(&modes), ["E474: Invalid argument", takes], ":{line}");
+            assert_eq!(noted(&modes), ["E474: Invalid argument"], ":{line}");
         }
-        for line in ["messages!", "mes! clear"] {
+        for line in ["messages!", "mes! clear", "2mes!"] {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), [], "what :{line} does");
             assert_eq!(noted(&modes), ["E477: No ! allowed"], "what :{line} says");
@@ -2035,7 +2068,7 @@ mod tests {
         assert_eq!(modes.mode, Mode::Listed(String::new()), ":2b over a list");
         // A name after it, and a command his editor gives a count
         // another meaning, are no command here yet.
-        for line in ["2b 3", "2bd 3", "2mes", "2w"] {
+        for line in ["2b 3", "2bd 3", "2w"] {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), [], "what :{line} does");
             let unknown = format!("E492: Not an editor command: {line}");
