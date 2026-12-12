@@ -1,8 +1,9 @@
-//! The keys a person types at a window that stays on a join that
-//! ended ([`Key`]): each byte read as its terminal hands it over,
-//! plain or spelt out after an escape, until one says anything
-//! ([`typed`]), and what such a key closes the window with
-//! ([`closes`]).
+//! The keys a person types at a window that hears them ([`Key`]):
+//! each byte read as its terminal hands it over, plain or spelt out
+//! after an escape, until one says anything ([`typed`]). Two windows
+//! hear them. One stays on a join that ended, and what a key closes
+//! it with is here ([`closes`]). The other waits on a carry, and
+//! what a key closes that one with is `waited.rs`'s.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 

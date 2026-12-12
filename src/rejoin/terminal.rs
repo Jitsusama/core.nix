@@ -1,8 +1,9 @@
 //! The terminal this process reads, as the command found it: its
 //! modes kept as the command began ([`terminal_kept`]), set to hand
-//! each key over as typed while a window stays
-//! ([`keys_come_as_typed`]), and put back before the command ends
-//! or a signal ends it ([`terminal_put_back`]).
+//! each key over as typed where a hold's own program hears keys and
+//! where a window waits on a carry ([`keys_come_as_typed`]), and put
+//! back as each try begins and as the command ends
+//! ([`terminal_put_back`]). A join that is killed puts nothing back.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
