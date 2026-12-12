@@ -9140,11 +9140,14 @@ names none or several: ask it as `mycelium act NAME --on MACHINE` ``,
 for one needing no machine or more than one; as ``<machine> declares
 no act named <name>; it declares: <names>; ask one of those by its
 name, as `mycelium act NAME --on MACHINE` ``, the names the first 16
-as they sort then `, and <n> more`, and where it declares others in
-rows its node leaves out for a cause it says, below, then `. It
-declares these too, in rows its node doesn't read, so none of them is
-run, and an ask for one says what its row holds: <names>`, counted
-the same; as `<machine> declares an act
+as they sort then `, and <n> more`; where it declares others in rows
+its node leaves out for a cause it says, below, as ``<machine>
+declares no act named <name>; it declares: <names>. It declares these
+too, in rows its node doesn't read, so none of them is run, and an
+ask for one says what its row holds: <names>. Ask one its node reads
+by its name, as `mycelium act NAME --on MACHINE` ``, the rows left
+out said before the call, which the refusal still ends by, and
+counted the same; as `<machine> declares an act
 named <name> that its node doesn't read, so it isn't run: <why>. What
 mends it is <what>, which is for whoever keeps <machine> to bring
 about. No ask runs <name> there until then:` then the telling, where

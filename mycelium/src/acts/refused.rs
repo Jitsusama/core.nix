@@ -52,11 +52,12 @@ fn listed<'a>(names: impl ExactSizeIterator<Item = &'a str>) -> String {
 ///
 /// `unread` are the names it declares in rows its node leaves out for
 /// a cause it says, as they sort. They are no acts to ask, and the
-/// machine declares them: so they are said apart, after the ask that
-/// works, and where no row is read they are said in place of «declares
-/// no acts», which is false of such a machine. Either way it says an
-/// ask for one of them is told what its row holds, which is where the
-/// cause is said.
+/// machine declares them: so they are said apart, after the acts read
+/// and before the ask that works, which a refusal an ask mends ends
+/// by and which is then said of the acts its node reads; and where no
+/// row is read they are said in place of «declares no acts», which is
+/// false of such a machine. Either way it says an ask for one of them
+/// is told what its row holds, which is where the cause is said.
 pub(super) fn undeclared(
     machine: &str,
     name: &str,
@@ -77,20 +78,17 @@ pub(super) fn undeclared(
              bring about; an ask for one of those by its name says what its row holds. \
              No ask runs an act there until then: {TELLS}"
         ),
-        (false, none) => {
-            let too = if none {
-                String::new()
-            } else {
-                format!(
-                    ". It declares these too, in rows its node doesn't read, so none of \
-                     them is run, and an ask for one says what its row holds: {left_out}"
-                )
-            };
-            format!(
-                "{machine} declares no act named {name}; it declares: {}; ask one of \
-                 those by its name, as `mycelium act NAME --on MACHINE`{too}",
-                listed(all.keys().map(String::as_str))
-            )
-        }
+        (false, true) => format!(
+            "{machine} declares no act named {name}; it declares: {}; ask one of those \
+             by its name, as `mycelium act NAME --on MACHINE`",
+            listed(all.keys().map(String::as_str))
+        ),
+        (false, false) => format!(
+            "{machine} declares no act named {name}; it declares: {}. It declares these \
+             too, in rows its node doesn't read, so none of them is run, and an ask for \
+             one says what its row holds: {left_out}. Ask one its node reads by its \
+             name, as `mycelium act NAME --on MACHINE`",
+            listed(all.keys().map(String::as_str))
+        ),
     }
 }
