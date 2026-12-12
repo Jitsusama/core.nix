@@ -1277,4 +1277,25 @@ mod tests {
         }
         assert_eq!((said, CHANGES.lines().count()), (58, 60), "the runs read");
     }
+
+    /// What the runs above leave out. An operator that waits is said
+    /// by its own letter and the count after it. And one to a mark
+    /// changes nothing as any other does: his editor says these
+    /// words of `d'a` and of `d2'a` where the mark is set, and the
+    /// keys alone can't know that one isn't.
+    #[test]
+    fn an_operator_that_waits_says_its_own_letter_and_one_to_a_mark_changes_nothing() {
+        let keys = |run: &str| -> Vec<Event> { run.split(' ').map(one).collect() };
+        let unchanged = vec!["E21: Cannot make changes, 'modifiable' is off".to_owned()];
+        let mut modes = normal();
+        assert_eq!(pressed(&mut modes, &keys("d 2")), [], "what d 2 does");
+        assert_eq!(modes.note, Some(vec!["d2".to_owned()]), "what waits");
+        assert_eq!(pressed(&mut modes, &keys("' a")), [], "what d 2 ' a does");
+        assert_eq!(modes.note, Some(unchanged.clone()), "d 2 ' a");
+        for run in ["d ' a", "c ` a", "> ' b"] {
+            let mut modes = normal();
+            assert_eq!(pressed(&mut modes, &keys(run)), [], "what {run} does");
+            assert_eq!(modes.note, Some(unchanged.clone()), "{run}");
+        }
+    }
 }
