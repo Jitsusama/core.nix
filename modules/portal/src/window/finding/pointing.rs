@@ -203,9 +203,10 @@ impl<Out: Write> Window<Out> {
     fn handed(&self, look: &Look) -> Option<Open> {
         // What is the same on every machine or lies on this one is
         // handed over as it is; a file on another is copied out of
-        // its quest's folder here first, where its look names one.
+        // its quest's folder here first, where its look names one,
+        // or written out from the words its want carried whole.
         let as_it_is = looks::opens(look).map(|target| (target.to_owned(), None));
-        let copied = || Some((look.target.clone(), Some(look.whole.clone()?)));
+        let copied = || Some((look.target.clone(), Some(looks::whole::had(look)?)));
         let open = self.opener.zip(as_it_is.or_else(copied));
         open.map(|(with, (target, whole))| Open {
             with,

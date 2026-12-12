@@ -1,6 +1,7 @@
 //! The SHA-256 of some bytes (FIPS 180-4), written out here since
 //! the portal's lock holds no crate that sums and one sum of each
-//! picture sent is all it is asked for. It is held to NIST's own
+//! picture sent, and of a look's words it writes out to open
+//! (looks/whole.rs), is all it is asked for. It is held to NIST's own
 //! examples below, and to `sha256sum` wherever a picture crosses.
 //!
 //! The standard's 72 constants are worked out as it says they are
@@ -105,7 +106,7 @@ fn mixed(sum: &mut [u32; 8], block: &[u8; 64]) {
 
 /// The SHA-256 of `bytes`, in the small hex letters `sha256sum`
 /// says one in.
-pub(super) fn sha256(bytes: &[u8]) -> String {
+pub(crate) fn sha256(bytes: &[u8]) -> String {
     let mut sum = START;
     let (blocks, rest) = bytes.as_chunks::<64>();
     for block in blocks {
