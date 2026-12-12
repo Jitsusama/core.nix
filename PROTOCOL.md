@@ -15070,10 +15070,12 @@ machine differently; it holds nothing against a machine that
 misreports its kit, reach or room; and whoever may write what a
 machine declares of itself, or the marks its maker's node holds for
 it, turns new work from that machine while others fit, and eased
-sessions from it whether others fit or not. A maker's mark stands
-for as long as the node that holds it runs: nothing lapses it, and
-it is lifted by starting that node again without it or by letting
-the machine go. Until 12 December 2026 a node started with
+sessions from it whether others fit or not. A maker's mark has no
+time of its own to lapse at. One a make's line gives is held while
+its machine is booked: a node started again reads it again from
+its book of makes, and it goes when the machine is let go. One
+`--via-marks` gives stands for as long as the node runs with that
+word. Until 12 December 2026 a node started with
 `--cordon FILE` read the mark from a file that `mycelium pack`
 kept; a build from then on has neither and refuses a line naming
 either at its parser, ending 64, so the flag leaves a unit before
