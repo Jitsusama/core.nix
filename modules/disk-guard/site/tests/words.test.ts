@@ -136,6 +136,31 @@ it("a row's state is a word with by how much", () => {
   assert.equal(caches && standingSaid(caches), "over by 0.4", "a row newly past its line is over");
 });
 
+it("a class with folders past their line says how many, held to a line itself or to none", () => {
+  const budgets = theDay()["budgets"] as { on: string; class: string | null }[];
+  const trees = (held: { on: string; class: string | null }): boolean =>
+    held.class === "the yard's trees";
+  const said = (held: readonly object[]): string | undefined => {
+    const row = day({ budgets: held }).cargo.find((each) => each.name === "the yard's trees");
+    return row && standingSaid(row);
+  };
+  assert.equal(
+    said(budgets.filter((held) => !(trees(held) && held.on === "class"))),
+    "one folder is past its own line",
+    "a folder is held to its line where its class is held to none, and that is said first",
+  );
+  const one = budgets.find((held) => trees(held) && held.on === "item");
+  assert.equal(
+    said([...budgets, { ...one, bytes: 1.2 * GIB }]),
+    "two folders are past their own lines",
+  );
+  assert.equal(
+    said(budgets.filter((held) => !trees(held))),
+    "no line set",
+    "and with no line on it or its folders it says so",
+  );
+});
+
 it("a row nearer its line than a tenth can say is at it, never over or within by under 0.1", () => {
   const holds = holdsOf("caches");
   assert.deepEqual(

@@ -339,6 +339,50 @@ import ./ask-checks.nix args
       )
     );
 
+  # The day the disk's page is tried on
+  # (modules/disk-guard/site/tests/disk-account.json) says each kind of
+  # root for what the machine's module declares a kind for, and holds the
+  # class that module names for the Nix store
+  # (modules/disk-guard/nixos.nix). The page calls six kinds by fewer
+  # words, each matched by that sentence, and opens the class of that
+  # name on what keeps the store, and its tests hold both to the day
+  # (modules/disk-guard/site/tests/inside.test.ts, outline.test.ts). So a
+  # sentence reworded in the module, or the class renamed, fails here
+  # until the day says it after, and then fails the page's tests until
+  # the page does: neither can move and leave the page's words behind
+  # unseen. A kind the day tells with no sentence is the guard's own,
+  # which the module declares nothing for. All of it is evaluated, so it
+  # builds on every system.
+  disk-day-says-what-the-machine-declares =
+    let
+      inherit (workstation.config.jitsusama.disk-guard.settings) account;
+      told = lib.importJSON ../disk-guard/site/tests/disk-account.json;
+      day = lib.head told.kinds.disk-account;
+      declared = lib.mapAttrsToList (_: kind: kind.for or null) (
+        lib.filterAttrs (_: kind: kind != null) account.store.holders
+      );
+      said = lib.filter (what: what != null) (map (kind: kind.for or null) day.store.kinds);
+      store = "Nix store";
+    in
+    saysEach "disk-day-says-what-the-machine-declares" (
+      map (
+        what:
+        "the day's store has a kind for \"${what}\", which modules/disk-guard/nixos.nix "
+        + "declares no kind for: say it in modules/disk-guard/site/tests/disk-account.json as "
+        + "the module does, then in SHORTER of modules/disk-guard/site/inside.ts"
+      ) (lib.subtractLists declared said)
+      ++ lib.optional (said == [ ]) (
+        "the day's store says what no kind is for, so nothing holds the page's shorter names "
+        + "to modules/disk-guard/nixos.nix"
+      )
+      ++
+        lib.optional (!(account.classes ? ${store} && lib.any (class: class.name == store) day.classes))
+          (
+            "the machine's module or the day has no class named ${store}, which the page opens "
+            + "on what keeps the store: NIX_STORE, in modules/disk-guard/site/outline.ts"
+          )
+    );
+
   # The network page typechecks on the kit and builds, its tests passing
   # (modules/net/site/tests), on the same plain theme as the system page's.
   network-site-holds = sites.localSite {

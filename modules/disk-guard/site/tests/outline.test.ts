@@ -1,8 +1,8 @@
 // What the outline lists of a disk and what each row says before it's
 // opened: the hold first, the rows past a line with the furthest first, the
 // rows inside their lines behind their fold, nine listed before the rest
-// fold again, and the drive's phrase, for the day in day.ts and for the
-// ways a disk can stand.
+// fold again, the classes held to no line apart from them, and the drive's
+// phrase, for the day in day.ts and for the ways a disk can stand.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
@@ -10,6 +10,8 @@ import { logOf } from "../drive.ts";
 import {
   driveLife,
   driveSaid,
+  foldedHolds,
+  foldedSaid,
   holdSaid,
   largestOf,
   lineSet,
@@ -17,15 +19,27 @@ import {
   MORE,
   moreSaid,
   NIX_STORE,
-  withinHolds,
-  withinSaid,
+  UNHELD_MORE,
 } from "../outline.ts";
 import { size } from "../words.ts";
-import { GIB, read, theDay, told } from "./day.ts";
-import { NOW, withDrive } from "./drawn.ts";
+import { at, GIB, read, theDay, told } from "./day.ts";
+import { NOW, withDrive, written } from "./drawn.ts";
 
 /** Nothing opened and nothing unfolded, as the page opens. */
 const AT_REST = { path: [], unfolded: new Set<string>() };
+
+/** A budget as the day tells one: what it is on, and the class it names where it names one. */
+interface Held {
+  on: string;
+  class: string | null;
+}
+
+/** The day's budgets, less every one that names a class among `names`. */
+function without(names: readonly string[]): Held[] {
+  return (theDay()["budgets"] as Held[]).filter(
+    (held) => held.class === null || !names.includes(held.class),
+  );
+}
 
 /** The day's disk with `used` bytes in use. */
 function using(used: number) {
@@ -57,8 +71,8 @@ it("the rows inside their lines stand behind one fold, the largest first, nine l
     "the largest first, the lines beside the classes among them",
   );
   assert.deepEqual([within.rows.length, within.listed.length, within.more], [17, 9, 8]);
-  assert.equal(withinSaid(within.rows), "14 classes, the largest swap files");
-  assert.equal(size(withinHolds(within.rows)), "344.7 GiB", "the fold weighs what its rows hold");
+  assert.equal(foldedSaid(within.rows), "14 classes, the largest swap files");
+  assert.equal(size(foldedHolds(within.rows)), "344.7 GiB", "the fold weighs what its rows hold");
   assert.equal(moreSaid(within), "and 8 more, each under 4 GiB", "the largest hidden holds 3.2");
   assert.equal(
     account.cargo.length,
@@ -81,14 +95,107 @@ it("the second fold opened lists every row, and a row on the open path is listed
 
 it("rows with no class among them stand as they are, behind no fold", () => {
   const account = read(told({ classes: [], budgets: [], counted_at: null }));
-  const { past, within } = listedOf(account, AT_REST);
+  const { past, within, unheld } = listedOf(account, AT_REST);
   assert.deepEqual(past, [], "nothing is past a line where none is set");
-  assert.equal(within.folds, false, "a fold of no class would stand for nothing");
   assert.deepEqual(
-    within.rows.map((row) => row.kind),
+    [within.folds, unheld.folds],
+    [false, false],
+    "a fold of no class would stand for nothing",
+  );
+  assert.deepEqual(within.rows, [], "and none of them is within a line, where none is set");
+  assert.deepEqual(
+    unheld.listed.map((row) => row.kind),
     ["own", "between", "uncounted"],
     "the three lines beside the classes, each a row of its own",
   );
+});
+
+it("with no class held to a line, every class stands behind a fold of those held to none", () => {
+  const unset = (theDay()["budgets"] as Held[]).filter((held) => held.on === "healthy");
+  for (const [why, record] of [
+    [
+      "what the machine holds the disk to couldn't be read",
+      { budgets: null, budgets_unread: true },
+    ],
+    ["its machine sets no class a line", { budgets: unset }],
+  ] as const) {
+    const { past, within, unheld } = listedOf(read(told(record)), AT_REST);
+    assert.deepEqual(past, [], `${why}, so no row is past one`);
+    assert.deepEqual(
+      [within.folds, within.rows.length],
+      [false, 0],
+      `${why}, so no row is said as within one`,
+    );
+    assert.equal(unheld.folds, true, "nineteen classes are too many to stand as rows");
+    assert.deepEqual([unheld.rows.length, unheld.listed.length, unheld.more], [22, 9, 13]);
+    assert.equal(foldedSaid(unheld.rows), "19 classes, the largest the yard's git store");
+    assert.equal(size(foldedHolds(unheld.rows)), "659.4 GiB", "all the disk has in use");
+    assert.equal(moreSaid(unheld), "and 13 more, each under 19 GiB");
+    const all = listedOf(read(told(record)), { path: [], unfolded: new Set([UNHELD_MORE]) });
+    assert.deepEqual([all.unheld.listed.length, all.unheld.more], [22, 0], "its own second fold");
+  }
+});
+
+it("a class held to no line is no row of those within theirs: few stand as rows, more fold", () => {
+  const two = listedOf(read(told({ budgets: without(["caches", "checkouts"]) })), AT_REST);
+  assert.equal(
+    foldedSaid(two.within.rows),
+    "12 classes, the largest swap files",
+    "the fold of those within their lines counts only the classes held to one",
+  );
+  assert.deepEqual(
+    [two.unheld.folds, two.unheld.listed.map((row) => row.name)],
+    [false, ["caches", "checkouts"]],
+    "two held to none stand as rows of their own",
+  );
+  assert.ok(
+    two.within.rows.some((row) => row.kind === "own"),
+    "the lines beside the classes stay behind the fold, so its rows still sum",
+  );
+  const four = ["caches", "checkouts", "rest of system", "logs and journal"];
+  const { within, unheld } = listedOf(read(told({ budgets: without(four) })), AT_REST);
+  assert.deepEqual(
+    [unheld.folds, foldedSaid(unheld.rows), size(foldedHolds(unheld.rows))],
+    [true, "4 classes, the largest caches", "46.8 GiB"],
+    "past three they fold, behind a row of their own",
+  );
+  assert.equal(foldedSaid(within.rows), "10 classes, the largest swap files");
+});
+
+it("a fold names the largest class behind it, and never a line beside the classes", () => {
+  // A disk not yet counted: the kernel's list gives its swap files, and nothing else is a class.
+  const classes = (theDay()["classes"] as { name: string }[]).filter(
+    (each) => each.name === "swap files",
+  );
+  const budgets = (theDay()["budgets"] as Held[]).filter(
+    (held) => held.on === "healthy" || held.class === "swap files",
+  );
+  const account = { counted_at: null, uncounted_bytes: 400 * GIB, store: null };
+  const { within, unheld } = listedOf(read(told({ ...account, classes, budgets })), AT_REST);
+  assert.equal(within.rows[0]?.kind, "uncounted", "what none has counted is the largest row");
+  assert.equal(foldedSaid(within.rows), "1 class, the largest swap files");
+  assert.deepEqual(unheld.rows, [], "every row there is rides behind the one fold");
+  // The same disk on a machine that sets no line: nothing is within one, and nothing folds.
+  const unset = listedOf(read(told({ ...account, classes, budgets: [] })), AT_REST);
+  assert.deepEqual(
+    [unset.within.rows.length, unset.unheld.folds, unset.unheld.listed.map((row) => row.kind)],
+    [0, false, ["uncounted", "class", "own", "between"]],
+    "its one class stands with the lines beside it, each a row saying no line is set",
+  );
+});
+
+it("a folder past its line puts its class among the rows past one, held to a line or to none", () => {
+  const budgets = (theDay()["budgets"] as Held[]).filter(
+    (held) => !(held.on === "class" && held.class === "the yard's trees"),
+  );
+  const { past, unheld } = listedOf(read(told({ budgets })), AT_REST);
+  assert.equal(
+    past.at(-1)?.name,
+    "the yard's trees",
+    "its folders are held to a line of their own",
+  );
+  assert.equal(past.at(-1)?.may, null, "though the class is held to none");
+  assert.deepEqual(unheld.rows, [], "so it is no row of those held to no line");
 });
 
 it("the hold says how full the disk is, then how it stands to your line", () => {
@@ -127,6 +234,31 @@ it("the drive says what it was written a day and how much of its rated life is u
   const two = logOf(read(told({ written: withDrive("sda", 10 * GIB) })).days, NOW);
   assert.ok(two, "a second drive on every day is a drive of the log");
   assert.equal(driveSaid(two), "2 drives · 1.7 TiB a day", "several are counted, and summed");
+});
+
+it("a drive whose one day is still being written says that day's writes, and no mean", () => {
+  const today = written().slice(-1);
+  const first = logOf(read(told({ written: today })).days, at("2026-12-10T10:00"));
+  assert.ok(first, "the first day the guard runs is a day of the log");
+  assert.equal(
+    driveSaid(first),
+    "661.2 GiB on 10 Dec, the one day kept · 11 in 100 of its life",
+    "part of a day is said as that day's, never as what the drive is written a day",
+  );
+  const card = logOf(read(told({ written: withDrive("sda", 3 * GIB, ["2026-12-10"]) })).days, NOW);
+  assert.ok(card, "a drive first seen today is a drive of the log");
+  assert.equal(
+    driveSaid(card),
+    "2 drives · 1.7 TiB a day",
+    "the mean is of the drive that has one",
+  );
+  const both = today.map((day) => ({
+    ...day,
+    disks: [...day.disks, { name: "sda", written_bytes: 3 * GIB }],
+  }));
+  const none = logOf(read(told({ written: both })).days, NOW);
+  assert.ok(none, "two drives on the one day kept are drives of the log");
+  assert.equal(driveSaid(none), "2 drives · 664.2 GiB on 10 Dec, the one day kept");
 });
 
 it("what keeps the Nix store is a row of its own only where no class is the store's", () => {

@@ -6,9 +6,13 @@
 // to what it stores; `since` moves it on to the ordinary daytime, when more
 // has been written or cleared than the count knows. The names of the
 // classes and kinds its machine declared are made up, since core names
-// nothing built on it. Beside it is the record the daemon's own suite
-// has it serve (daemons-record.json), which no hand here shapes or adds
-// to: daemon.test.ts draws it and holds the day to its fields.
+// nothing built on it, but for two things the page reads by core's own
+// words: the class named Nix store, and what each kind of root is for,
+// which a check holds to the machine's module
+// (disk-day-says-what-the-machine-declares). Beside it is the record the
+// daemon's own suite has it serve (daemons-record.json), which no hand
+// here shapes or adds to: daemon.test.ts draws it and holds the day to its
+// fields.
 
 import { readFileSync } from "node:fs";
 import { Held } from "../../../local-sites/kit/records.ts";
