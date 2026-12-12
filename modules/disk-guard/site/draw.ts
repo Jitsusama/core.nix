@@ -117,7 +117,7 @@ function holdNode(account: Account, shown: Shown, context: Context): string {
  */
 function cargoNode(row: Cargo, account: Account, shown: Shown, context: Context): string {
   const past = pastALine(row);
-  const said = standingSaid(row);
+  const said = standingSaid(row, account.unjudged);
   return node(
     {
       id: row.key,
@@ -136,23 +136,25 @@ function cargoNode(row: Cargo, account: Account, shown: Shown, context: Context)
 
 /**
  * What each fold of rows is called, by the one thing true of every class behind it: within
- * the line it is held to, or held to none. No row judged against no line stands behind a
- * name that judges it.
+ * the line it is held to, held to none, or, where the lines went unread, not judged, since
+ * its classes are then held to lines the page couldn't read and none is said to have none.
+ * No row judged against no line stands behind a name that judges it.
  */
-const FOLDS: ReadonlyMap<string, string> = new Map([
-  [WITHIN, "Within their lines"],
-  [UNHELD, "Held to no line"],
-]);
+const CALLED = {
+  within: "Within their lines",
+  unheld: "Held to no line",
+  unjudged: "Not judged",
+} as const;
 
-/** The row of the fold named `id`, standing for `rows`. */
-function foldNode(id: string, rows: readonly Cargo[], shown: Shown): string {
+/** The row of the fold named `id`, standing for `rows`, by the name `called`. */
+function foldNode(id: string, called: string, rows: readonly Cargo[], shown: Shown): string {
   return node(
     {
       id,
       classes: "fold group",
       cells: cellsOf({
         mark: STOWED,
-        name: FOLDS.get(id) ?? "",
+        name: called,
         says: { asks: "", rest: foldedSaid(rows) },
         figure: size(foldedHolds(rows)),
       }),
@@ -175,21 +177,22 @@ function moreNode(id: string, said: string, shown: Shown): string {
 
 /**
  * A group of rows past no line: each a row of its own where it doesn't fold, and else the
- * row of the fold named `fold`, with those it lists after it once it is open and the rest
+ * row of the fold `fold` names, with those it lists after it once it is open and the rest
  * behind its second fold.
  */
 function groupNodes(
   group: Group,
-  fold: string,
+  fold: { readonly id: string; readonly called: string },
   shown: Shown,
   cargo: (row: Cargo) => string,
 ): readonly string[] {
   if (!group.folds) {
     return group.listed.map(cargo);
   }
-  const more = group.more > 0 ? moreNode(RESTS.get(fold) ?? "", moreSaid(group), shown) : "";
-  const open = shown.unfolded.has(fold) ? [...group.listed.map(cargo), more] : [];
-  return [foldNode(fold, group.rows, shown), ...open];
+  const rest = RESTS.get(fold.id) ?? "";
+  const more = group.more > 0 ? moreNode(rest, moreSaid(group), shown) : "";
+  const open = shown.unfolded.has(fold.id) ? [...group.listed.map(cargo), more] : [];
+  return [foldNode(fold.id, fold.called, group.rows, shown), ...open];
 }
 
 /** What keeps the Nix store, as a row of its own where no class opens on it. */
@@ -246,11 +249,12 @@ function outline(account: Account, shown: Shown, context: Context): string {
   const listed = listedOf(account, shown);
   const cargo = (row: Cargo): string => cargoNode(row, account, shown, context);
   const log = logOf(account.days, context.now);
+  const unheld = account.unjudged ? CALLED.unjudged : CALLED.unheld;
   return [
     holdNode(account, shown, context),
     ...listed.past.map(cargo),
-    ...groupNodes(listed.unheld, UNHELD, shown, cargo),
-    ...groupNodes(listed.within, WITHIN, shown, cargo),
+    ...groupNodes(listed.unheld, { id: UNHELD, called: unheld }, shown, cargo),
+    ...groupNodes(listed.within, { id: WITHIN, called: CALLED.within }, shown, cargo),
     listed.store ? storeNode(account, shown, context) : "",
     log === undefined ? "" : driveNode(log, shown),
   ].join("");

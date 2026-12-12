@@ -43,11 +43,12 @@ terminal says the same account.
   past a line as rows of their own, a size smaller, each its cargo with
   no box round it, saying no line set. More than three stand behind one
   row, Held to no line, which opens as the next does. Where what the
-  machine holds the disk to couldn't be read that is every class, and a
-  sentence under the outline says so. A class whose name holds a slash
-  is told with no name and no line: it is a row called a class not
-  named, among these, and a sentence under the outline says how many
-  there are.
+  machine holds the disk to couldn't be read, every class is held to a
+  line the page can't see: each says not judged, never that no line is
+  set, the row they stand behind is Not judged, and a sentence under the
+  outline says so. A class whose name holds a slash is told with no name
+  and no line: it is a row called a class not named, among these, and a
+  sentence under the outline says how many there are.
 - **Within their lines** is one row for every class held to a line and
   inside it, with the lines beside the classes: the filesystem's own
   records, what classes share and what none has counted, each saying how
