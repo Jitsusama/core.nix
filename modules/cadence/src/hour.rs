@@ -1181,7 +1181,11 @@ fn gather(
     all.extend(measures::clean(&health));
     all.extend(measures::clean_age(&health, now));
     all.extend(measures::clean_left_out(&health));
-    all.extend(measures::apps::read(state_home));
+    // A look by hand keeps nothing, so it reads his apps' hour whole, as
+    // if no card had read it.
+    let (apps, apps_at) = measures::apps::read(state_home, kept.apps_at.filter(|_| keeps));
+    kept.apps_at = apps_at;
+    all.extend(apps);
     all.extend(measures::apps::timer::read());
     all.extend(measures::load::hour(state_home, now));
     all.extend(measures::wear::hour(folder, now, keeps));
