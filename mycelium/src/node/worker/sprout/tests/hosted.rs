@@ -219,6 +219,63 @@ async fn a_hosted_sessions_sprout_keeps_how_many_joins_of_its_conversation_stood
     node.await.expect("the node's task").expect("the node ends");
 }
 
+// Our finding of 12 December 2026: once the last join here of a
+// hosted conversation had left, its sprout said `joined` 0 and
+// since when. A view of it from another machine comes through its
+// host and says no join to this node, so that 0 was of a
+// conversation the person may have been looking at, and whoever
+// judged by it took the session for one nobody attends. A count of
+// none is no count the node can make: where no join of it stands,
+// the node keeps nothing of how its asker stood, and says what it
+// dropped in the words it says of a conversation no join ever told
+// it of.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_hosted_sessions_sprout_keeps_nothing_once_no_join_of_its_conversation_stands() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let (stop, node) = at_its_own_socket(dir.path(), &socket, &store).await;
+    hosted_here(dir.path(), &socket, &store).await;
+    let typed = json!({"line": "7e".repeat(32), "at": 1_795_000_000_000_i64,
+                       "changes": ["harbour#12"]});
+
+    let join = joins(dir.path(), &socket, "c-01h1").await;
+    asks_as_its_hosts(dir.path());
+    let line = kept_of(&socket, sprout_here(dir.path(), "harbour#12", &typed)).await;
+    assert_eq!(line["asked"]["joined"], 1, "its one join stands: {line}");
+
+    // The join hangs up, and the node lets go of it once it has read
+    // that: each sprout after is read anew, until one counts it no
+    // longer.
+    drop(join);
+    let began = Instant::now();
+    let mut nth = 13;
+    let (line, logged) = loop {
+        let change = format!("harbour#{nth}");
+        let before = crate::lines::said().len();
+        let line = kept_of(&socket, sprout_here(dir.path(), &change, &typed)).await;
+        if line["asked"]["joined"] != 1 {
+            break (line, crate::lines::said().split_off(before));
+        }
+        assert!(
+            began.elapsed() < Duration::from_secs(20),
+            "the join never left: {line}"
+        );
+        nth += 1;
+    };
+    assert_eq!(
+        line["asked"],
+        Value::Null,
+        "no join of it stands here, which tells nothing of a view through its host from \
+         another machine: no count, and no word beside one: {line}"
+    );
+    let told = logged.iter().filter(|line| **line == IN_NO_HOLD).count();
+    assert_eq!(told, 1, "said once, as of one in no hold: {logged:?}");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
 // The node keeps when the last join left of so many conversations
 // and no more, the oldest going first. It kept a leaving of every
 // hosted join that went, those of conversations another machine
