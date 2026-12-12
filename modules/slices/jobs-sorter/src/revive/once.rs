@@ -8,6 +8,15 @@ use super::floors::{DEEPEST, WIDEST};
 use std::collections::BTreeSet;
 use std::io;
 
+/// How a line begins that says where an ask's walk stopped: with
+/// what the walk is held to, the groups it weighs.
+fn weighs() -> String {
+    format!(
+        "The look at the groups under the user's service weighs no more than {WIDEST} at \
+         one ask"
+    )
+}
+
 /// What has been said once already, each by what it is of.
 #[derive(Default)]
 pub(super) struct Once {
@@ -80,17 +89,34 @@ impl Once {
         );
     }
 
-    /// Says once that an ask's walk stopped at the group named
-    /// `name`, having read all it may.
+    /// Says once that an ask's walk read no further into the group
+    /// named `name` than its share of the groups it may weigh.
     pub(super) fn wider(&mut self, name: &str, said: &mut Vec<String>) {
         self.once(
             "wider",
+            name,
+            format!(
+                "{}, and inside each group right under it no more than half of what is \
+                 then left of that: {name} holds more inside it, so at such an ask its idle \
+                 cache counts as kept by a floor and none of it is asked for, which is said \
+                 once.",
+                weighs()
+            ),
+            said,
+        );
+    }
+
+    /// Says once that more folders sit right under the user's
+    /// service than an ask's walk may look at.
+    pub(super) fn crowded(&mut self, said: &mut Vec<String>) {
+        self.once(
+            "crowded",
             "",
             format!(
-                "The look at the groups under the user's service reads no more than \
-                 {WIDEST} at one ask and stopped at {name}, so the idle cache of {name} and \
-                 of each group after it by name counts as kept by a floor at such an ask \
-                 and none of it is asked for, which is said once."
+                "{}, and more folders than that sit right under it, so at such an ask no \
+                 group is asked for idle cache above its floors and the jobs slice is asked \
+                 by its own count, which is said once.",
+                weighs()
             ),
             said,
         );

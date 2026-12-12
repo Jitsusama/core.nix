@@ -7,7 +7,7 @@
 //! keeps a group's time alone, and `src/revive/once.rs` words what is
 //! said of each once.
 
-use super::asked::JOBS;
+use super::asked::{JOBS, joined};
 use super::asks::{Clock, Tell};
 use super::floors::{self, Unread, WIDEST};
 use super::mib;
@@ -66,8 +66,9 @@ pub(super) struct Each {
     /// a group left alone, one that gave less, where the asking
     /// stopped.
     pub(super) leads: Vec<String>,
-    /// Whether any group may be asked, now or once its time alone is
-    /// out: where none may, that is said once.
+    /// Whether any group may be asked, now, once its time alone is
+    /// out or once the walk reads it to its end: where none may,
+    /// every group there is having been read, that is said once.
     pub(super) askable: bool,
     /// What is left of the idle cache the jobs slice's own
     /// `memory.stat` counted as it was weighed, once what it gave as
@@ -118,12 +119,42 @@ impl Each {
             looked,
         }
     }
+
+    /// What an ask made of the groups that looked at none of them,
+    /// which its line says with `lead`, having `looked` so long.
+    fn unasked(lead: String, looked: Duration) -> Each {
+        Each {
+            asked: Vec::new(),
+            leads: vec![lead],
+            askable: true,
+            left: None,
+            looked,
+        }
+    }
 }
 
-/// What an ask's line says where the floors over the groups, in the
-/// words `held`, left nothing to ask any group for.
-fn nothing(held: &str) -> String {
-    format!("{held}, which leaves idle cache to be asked of the jobs slice by its own count")
+/// What an ask's line says where no group was looked at, for `why`:
+/// the floors over the groups left nothing to ask any of them for,
+/// or more folders sit right under the user's service than one
+/// ask's walk may look at.
+fn nothing(why: &str) -> String {
+    format!("{why}, which leaves idle cache to be asked of the jobs slice by its own count")
+}
+
+/// What an ask's line says of the groups it calls `named`, into
+/// which the walk read no further than what each may spend of
+/// [`WIDEST`], begun «and»: so no line reads as if a group not read
+/// to its end had held too little to ask for.
+fn cut_short(named: &[String]) -> String {
+    let (their, each) = match named.len() {
+        1 => ("its", "it"),
+        _ => ("their", "each"),
+    };
+    format!(
+        "and the look at the groups read no further into {} than {their} share of the \
+         {WIDEST} one ask reads, which leaves {each} asked for none above its floors",
+        joined(named, "and")
+    )
 }
 
 /// The kernel as an ask reaches it: what it is told through, the
@@ -180,6 +211,10 @@ struct Weighed {
     groups: Vec<Group>,
     /// What to say of each left alone, begun «and».
     alone: Vec<String>,
+    /// Each the walk read no further into than its share of
+    /// [`WIDEST`], by what a line calls it, in the order of their
+    /// names: asked for none at this ask.
+    cut: Vec<String>,
 }
 
 /// The groups directly under the user's service, as they are asked.
@@ -324,22 +359,25 @@ impl Groups {
         }
     }
 
-    /// Weighs the groups `under` the user's service at `now`: which
-    /// may be asked, the most first, and what to say of those left
-    /// alone. The walk goes in the order of their names and reads
-    /// every group its bound lets it reach, whatever those before
-    /// hold: a group that covers the ask may give none of it, and the
-    /// next is asked then.
+    /// Weighs the groups `under` the user's service at `now`, whose
+    /// walk may weigh so many groups inside them as are in the `pot`:
+    /// which may be asked, the most first, and what to say of those
+    /// left alone. Each group's own files are read first, in the
+    /// order of their names, and then each is walked inside with
+    /// half of what is then left in the pot, what it doesn't spend
+    /// staying there for those after it, so no one group spends it
+    /// all. Every group is read, whatever those before it hold: a
+    /// group that covers the ask may give none of it, and the next
+    /// is asked then.
     fn weighed(
         &mut self,
         under: Vec<(String, PathBuf)>,
+        mut pot: usize,
         now: Instant,
         said: &mut Vec<String>,
     ) -> Weighed {
-        let mut groups = Vec::new();
         let mut alone = Vec::new();
-        // How many groups this ask's walk may still read.
-        let mut still = WIDEST;
+        let mut read = Vec::new();
         for (name, path) in under {
             if self.never.contains(&name) || self.refused.contains(&name) {
                 continue;
@@ -372,10 +410,6 @@ impl Groups {
                     continue;
                 }
             }
-            if still == 0 {
-                self.once.wider(&name, said);
-                continue;
-            }
             // A group that doesn't count how often a floor in it is
             // taken from is asked for none: an ask of it couldn't
             // tell when it took from under one.
@@ -387,11 +421,25 @@ impl Groups {
                     continue;
                 }
             }
-            match floors::weigh(&path, 0, &mut still) {
+            match floors::own(&path) {
+                Ok(own) => read.push((name, path, own)),
+                Err(Unread::Gone) => {}
+                Err(Unread::Why(why)) => self.once.unread(&name, &why, said),
+            }
+        }
+        let mut groups = Vec::new();
+        let mut cut = Vec::new();
+        for (name, path, own) in read {
+            let share = pot / 2;
+            let mut still = share;
+            let weighed = floors::weigh(&path, own, 0, &mut still);
+            pot -= share - still;
+            match weighed {
+                Ok(group) if group.past => {
+                    self.once.wider(&name, said);
+                    cut.push(self.called(&name));
+                }
                 Ok(group) => {
-                    if group.past {
-                        self.once.wider(&name, said);
-                    }
                     if group.deeper {
                         self.once.deeper(&name, said);
                     }
@@ -410,7 +458,7 @@ impl Groups {
             let by_name = || one.name.cmp(&other.name);
             other.figure.cmp(&one.figure).then_with(by_name)
         });
-        Weighed { groups, alone }
+        Weighed { groups, alone, cut }
     }
 
     /// Asks the group named `name`, at `path`, for `bytes` of idle
@@ -538,8 +586,10 @@ impl Groups {
     /// next ask. Where the floors over the groups leave under a
     /// mebibyte as the ask begins, they hold every ask of a group to
     /// nothing whatever the groups hold, so none is looked at, and
-    /// the answer says so alone. Adds each line said once to `said`.
-    /// Or why the groups can't be listed.
+    /// the answer says so alone; as it does where more folders sit
+    /// right under the user's service than the walk may look at.
+    /// Adds each line said once to `said`. Or why the groups can't
+    /// be listed.
     pub(super) fn ask(
         &mut self,
         bytes: u64,
@@ -547,25 +597,30 @@ impl Groups {
         mut through: Through,
         said: &mut Vec<String>,
     ) -> io::Result<Each> {
-        let under = floors::under(&self.service)?;
+        let mut pot = WIDEST;
+        let Some(under) = floors::under(&self.service, &mut pot)? else {
+            self.once.crowded(said);
+            let lead = nothing(&format!(
+                "and more folders sit right under the user's service than the {WIDEST} one \
+                 ask's look reads"
+            ));
+            return Ok(Each::unasked(lead, through.since()));
+        };
         let over = self.headroom(said);
         if mib(over.bytes) == 0 {
-            let leads = vec![nothing(&over.held)];
-            return Ok(Each {
-                asked: Vec::new(),
-                leads,
-                askable: true,
-                left: None,
-                looked: through.since(),
-            });
+            return Ok(Each::unasked(nothing(&over.held), through.since()));
         }
-        let Weighed { groups, alone } = self.weighed(under, now, said);
+        let Weighed { groups, alone, cut } = self.weighed(under, pot, now, said);
         let looked = through.since();
         // How many groups may be asked, now or once left alone no
-        // more, and how many are left unasked for want of a mebibyte.
-        let mut askable = groups.len() + alone.len();
+        // more or read to their end, and how many of those read are
+        // left unasked for want of a mebibyte.
+        let mut askable = groups.len() + alone.len() + cut.len();
         let mut little = groups.len();
         let mut leads = alone;
+        if !cut.is_empty() {
+            leads.push(cut_short(&cut));
+        }
         let mut asked: Vec<Of> = Vec::new();
         let mut given = 0u64;
         let mut left = None;

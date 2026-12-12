@@ -65,7 +65,7 @@ pub(super) fn loose(folder: &Path, idle: u64) {
 /// A folder of the test's own standing for the user's service, which
 /// holds a tebibyte over no floor, with a folder for the jobs slice
 /// in it that counts no memory of its own.
-fn bare(name: &str) -> OwnDir {
+pub(super) fn bare(name: &str) -> OwnDir {
     let own = own_dir(&format!("revive-wide-{name}"));
     group(&own.0, 0, 1 << 40, 0);
     fs::create_dir(own.0.join("jobs.slice")).unwrap();

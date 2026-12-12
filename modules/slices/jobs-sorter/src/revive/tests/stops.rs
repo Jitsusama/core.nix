@@ -560,14 +560,15 @@ fn a_group_whose_files_cannot_be_read_is_said_once_and_asked_for_none() {
     assert_eq!(
         reviver.said[..2],
         [
-            "The idle cache agents.slice holds above its floors can't be read (inner.scope \
-             inside it: its memory.low says \"soft\", no count of bytes), so none of it is \
-             asked for while that is so, which is said once.",
             "extra.slice doesn't say how often a floor in it is taken from (its memory.events \
              counts no low), so none of its idle cache is asked for while that is so, which \
              is said once.",
+            "The idle cache agents.slice holds above its floors can't be read (inner.scope \
+             inside it: its memory.low says \"soft\", no count of bytes), so none of it is \
+             asked for while that is so, which is said once.",
         ],
-        "each group is named in a line of its own, with why"
+        "each group is named in a line of its own, with why: the one found so by its own \
+         files first, which are read of every group before any is walked inside"
     );
     assert_eq!(
         reviver.said.len(),

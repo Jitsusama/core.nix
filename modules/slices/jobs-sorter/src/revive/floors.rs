@@ -17,24 +17,37 @@ use std::path::{Path, PathBuf};
 /// asked for.
 pub(super) const DEEPEST: usize = 8;
 
-/// How many groups one ask's walk reads in all, under every group
-/// asked between them. Each costs four files read, a folder listed
-/// and a look for a file in each folder there, on the thread whose
-/// asks bring kswapd back, as memory is short; and any process of the
-/// account may make groups under its own. The module's own notes
-/// count 83 sessions open on one day and 33 of the account's daemons
-/// on another (modules/slices/nixos.nix), and the sorter gives each
-/// piece of work in the jobs' a scope of its own, so a few hundred
-/// is an ordinary tree and this leaves it whole, where tens of
-/// thousands would hold every ask back. How long a walk of that
-/// many takes on a machine isn't known: each ask's line says how
-/// long its own took, where that was over a tenth of a second. What
-/// the walk doesn't reach counts as kept by a floor, as what lies
-/// past [`DEEPEST`] does: the group it stops in, and each group over
-/// that one, is asked for none of its idle cache at that ask, and a
-/// group it never reaches is not asked. So a group is asked for less
-/// by this, never for more.
-pub(super) const WIDEST: usize = 512;
+/// How many groups one ask's walk weighs in all: each folder right
+/// under the user's service and each folder inside a group asked,
+/// counted as it is looked at, which is a group weighed but where it
+/// counts no memory of its own. A folder's listing stops where the
+/// count does, so a group that holds ten thousand folders costs no
+/// more looks than it may spend. The walk is made on the thread
+/// whose asks bring kswapd back, as memory is short, and any process
+/// of the account may make groups under its own, so this guards
+/// against a tree far wider than any seen. Measured on the machine
+/// this is for on 12 December, by one process reading cgroupfs
+/// alone, three times over: 11 groups right under the user's
+/// service and 353 folders in all, of which the walk as it is made
+/// here (every group but the two never asked, [`DEEPEST`] deep,
+/// four files of each and a fifth of each right under the service)
+/// read 228 folders and 921 files in 0.0184, 0.0171 and 0.0156 s,
+/// about 0.075 ms a folder. `jobs.slice` held 137 folders inside
+/// it, four deep, `agents.slice` 41, `background.slice` 36 and each
+/// other none to two. So this is nine times the tree measured, and
+/// about 0.15 s at that cost a folder.
+///
+/// No group spends it all. The folders right under the service are
+/// looked at first, and then each group there is walked inside, in
+/// the order of their names, with half of what is then left; what
+/// it doesn't spend stays for those after it. Not an even share,
+/// which among the nine groups walked there would be 227, under
+/// twice what the jobs' held inside it. What a group's share
+/// doesn't reach counts as kept by a floor, as what lies past
+/// [`DEEPEST`] does: that group is asked for none of its idle cache
+/// at that ask, and the groups after it are read all the same. So a
+/// group is asked for less by this, never for more.
+pub(super) const WIDEST: usize = 2048;
 
 /// Linux's «no such device», which is taken for a group gone as «no
 /// such file» is. Each read and each write here is one call that
@@ -84,9 +97,26 @@ pub(super) struct Weighed {
     pub(super) figure: u64,
     /// Whether groups past [`DEEPEST`] were left out.
     pub(super) deeper: bool,
-    /// Whether the walk stopped at [`WIDEST`] groups read before it
-    /// had read this one and all inside it.
+    /// Whether the walk had spent all it might before it had looked
+    /// at every group inside this one.
     pub(super) past: bool,
+}
+
+/// What a group's own files say of it, before any group inside it is
+/// looked at.
+#[derive(Clone, Copy)]
+pub(super) struct Own {
+    /// What it holds above the greater of its floors, in bytes.
+    spare: u64,
+    /// What its `memory.stat` counts as surely idle, in bytes.
+    idle: u64,
+}
+
+/// Reads the own files of the group at `folder`.
+pub(super) fn own(folder: &Path) -> Result<Own, Unread> {
+    let spare = spare(folder)?;
+    let idle = idle(&text(folder, "memory.stat")?).map_err(Unread::Why)?;
+    Ok(Own { spare, idle })
 }
 
 /// The text of `file` in the group at `folder`.
@@ -145,24 +175,39 @@ pub(super) fn spare(folder: &Path) -> Result<u64, Unread> {
     })
 }
 
+/// Looks whether the group at `folder` counts its own memory, which
+/// takes one off the groups the walk may `still` weigh; or says it
+/// may look at no more.
+fn look(folder: &Path, still: &mut usize) -> Option<bool> {
+    *still = still.checked_sub(1)?;
+    Some(counts(folder))
+}
+
 /// The groups inside the group at `folder` that count their own
-/// memory, by path, in the order of their names.
-fn listed(folder: &Path) -> io::Result<Vec<PathBuf>> {
+/// memory, by path, in the order of their names; or none where it
+/// holds more folders than the walk may `still` look at, which it
+/// reads no further than.
+fn listed(folder: &Path, still: &mut usize) -> io::Result<Option<Vec<PathBuf>>> {
     let mut inside = Vec::new();
     for entry in fs::read_dir(folder)? {
         let entry = entry?;
         // A cgroup's own files are passed over without a look at each.
-        if entry.file_type().is_ok_and(|kind| kind.is_dir()) && counts(&entry.path()) {
-            inside.push(entry.path());
+        if !entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            continue;
+        }
+        match look(&entry.path(), still) {
+            Some(true) => inside.push(entry.path()),
+            Some(false) => {}
+            None => return Ok(None),
         }
     }
     inside.sort();
-    Ok(inside)
+    Ok(Some(inside))
 }
 
 /// The same, of a group being weighed.
-fn inside(folder: &Path) -> Result<Vec<PathBuf>, Unread> {
-    listed(folder).map_err(|error| {
+fn inside(folder: &Path, still: &mut usize) -> Result<Option<Vec<PathBuf>>, Unread> {
+    listed(folder, still).map_err(|error| {
         if gone(&error) {
             Unread::Gone
         } else {
@@ -172,8 +217,8 @@ fn inside(folder: &Path) -> Result<Vec<PathBuf>, Unread> {
 }
 
 /// Weighs the group at `folder`, `depth` groups under the one asked,
-/// while the ask's walk may `still` read so many groups, this one
-/// among them.
+/// whose `own` files say this of it, while the ask's walk may
+/// `still` look at so many groups inside it.
 ///
 /// A group with none inside may give the lesser of its idle cache and
 /// what it holds above its own floors. A group with groups inside
@@ -191,17 +236,24 @@ fn inside(folder: &Path) -> Result<Vec<PathBuf>, Unread> {
 /// the figure counts as kept what an ask could have had. That errs
 /// one way only: the figure may ask too little there, which leaves
 /// that cache to the plain part sooner, and never too much.
-pub(super) fn weigh(folder: &Path, depth: usize, still: &mut usize) -> Result<Weighed, Unread> {
-    let Some(left) = still.checked_sub(1) else {
-        return Ok(Weighed {
-            past: true,
-            ..Weighed::default()
-        });
+pub(super) fn weigh(
+    folder: &Path,
+    own: Own,
+    depth: usize,
+    still: &mut usize,
+) -> Result<Weighed, Unread> {
+    let Own { spare, idle } = own;
+    // What a group not read to its end keeps isn't known, and is in
+    // this group's count, so all this one counts as idle counts as
+    // kept.
+    let past = Weighed {
+        idle,
+        past: true,
+        ..Weighed::default()
     };
-    *still = left;
-    let spare = spare(folder)?;
-    let idle = idle(&text(folder, "memory.stat")?).map_err(Unread::Why)?;
-    let inside = inside(folder)?;
+    let Some(inside) = inside(folder, still)? else {
+        return Ok(past);
+    };
     if inside.is_empty() {
         return Ok(Weighed {
             idle,
@@ -219,18 +271,9 @@ pub(super) fn weigh(folder: &Path, depth: usize, still: &mut usize) -> Result<We
     let mut kept = 0u64;
     let mut deeper = false;
     for group in inside {
-        let under = match weigh(&group, depth + 1, still) {
-            // What a group not read to its end keeps isn't known, and
-            // is in this group's count, so all this one counts as
-            // idle counts as kept.
-            Ok(under) if under.past => {
-                return Ok(Weighed {
-                    idle,
-                    deeper,
-                    past: true,
-                    ..Weighed::default()
-                });
-            }
+        let under = self::own(&group).and_then(|own| weigh(&group, own, depth + 1, still));
+        let under = match under {
+            Ok(under) if under.past => return Ok(Weighed { deeper, ..past }),
             Ok(under) => under,
             Err(Unread::Gone) => continue,
             Err(Unread::Why(why)) => {
@@ -261,14 +304,19 @@ pub(super) fn taken(folder: &Path) -> Result<u64, Unread> {
 }
 
 /// The groups directly under the group at `service` that count their
-/// own memory, by name and path, in the order of their names; or why
+/// own memory, by name and path, in the order of their names, each
+/// folder there looked at taken off what the ask's walk may `still`
+/// weigh; or none where there are more folders than that; or why
 /// they can't be listed.
-pub(super) fn under(service: &Path) -> io::Result<Vec<(String, PathBuf)>> {
-    let under = listed(service)?;
-    Ok(under
-        .into_iter()
-        .filter_map(|path| Some((path.file_name()?.to_str()?.to_owned(), path)))
-        .collect())
+pub(super) fn under(
+    service: &Path,
+    still: &mut usize,
+) -> io::Result<Option<Vec<(String, PathBuf)>>> {
+    let Some(under) = listed(service, still)? else {
+        return Ok(None);
+    };
+    let named = |path: PathBuf| Some((path.file_name()?.to_str()?.to_owned(), path));
+    Ok(Some(under.into_iter().filter_map(named).collect()))
 }
 
 /// The least any of the group at `service` and the groups over it

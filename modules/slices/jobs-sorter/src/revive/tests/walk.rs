@@ -1,17 +1,28 @@
 //! What the look at the groups under the user's service costs before
 //! an ask's first write, and what bounds it: how many groups one
-//! ask's walk reads, where it stops, and what the ask's line says of
-//! the time it took, with each line the reviver says held word for
-//! word.
+//! ask's walk weighs, what each group may spend of that, what the
+//! ask's line says where it stopped and of the time it took, and
+//! that every group it reaches is weighed, with each line the
+//! reviver says held word for word.
 
-use super::cache::{ASKED, MIB, REST};
+use super::cache::{ASKED, MIB, REST, holds};
 use super::stops::{failing, of_agents};
-use super::wide::{asking, cache, loose, meets, plain, service};
+use super::wide::{asking, bare, cache, loose, meets, plain, service};
 use super::*;
+use crate::revive::floors::{self as walked, Weighed};
 
-/// The most groups one ask's walk reads, which the trees here are
+/// The most groups one ask's walk weighs, which the trees here are
 /// built to.
-const WIDEST: usize = 512;
+const WIDEST: usize = 2048;
+
+/// What the first of three groups right under the user's service
+/// may spend of that inside it: half of what the look at the three
+/// leaves.
+const SHARE: usize = (WIDEST - 3) / 2;
+
+/// What the second may, where the first spent all of its own: half
+/// of what is left then.
+const NEXT: usize = (WIDEST - 3 - SHARE) / 2;
 
 /// Makes `folder` a group with no floor whose own count is `idle`
 /// bytes of idle cache, with so many `scopes` inside it that hold
@@ -23,53 +34,245 @@ fn holding(folder: &Path, idle: u64, scopes: usize) {
     }
 }
 
+/// The line said once of the group named `name`, which holds more
+/// groups inside it than its share of what one ask's walk weighs.
+fn wider(name: &str) -> String {
+    format!(
+        "The look at the groups under the user's service weighs no more than {WIDEST} at \
+         one ask, and inside each group right under it no more than half of what is then \
+         left of that: {name} holds more inside it, so at such an ask its idle cache counts \
+         as kept by a floor and none of it is asked for, which is said once."
+    )
+}
+
+/// What an ask's line says where the walk read no further into the
+/// groups `named` than what each may spend of it, from the comma on.
+fn stopped_in(named: &str) -> String {
+    let (their, each) = if named.contains(" and ") {
+        ("their", "each")
+    } else {
+        ("its", "it")
+    };
+    format!(
+        ", and the look at the groups read no further into {named} than {their} share of \
+         the {WIDEST} one ask reads, which leaves {each} asked for none above its floors"
+    )
+}
+
 #[test]
-fn a_walk_reads_no_more_groups_than_its_bound_and_counts_what_is_past_it_as_kept() {
-    // How many groups agents.slice holds inside it, the group the
-    // walk stops at, and what is asked of agents.slice, in MiB.
-    for (scopes, stopped, asked) in [
-        (WIDEST - 1, "background.slice", Some(100)),
-        (WIDEST, "agents.slice", None),
-    ] {
+fn no_group_spends_all_one_asks_walk_may_read_and_the_asks_line_names_each_it_stopped_in() {
+    // How many groups agents.slice and background.slice hold inside
+    // them, and which of the two the walk reads no further into
+    // than its share.
+    let rows: [(usize, usize, &[&str]); 7] = [
+        (SHARE, 0, &[]),
+        (SHARE + 1, 0, &["agents.slice"]),
+        (WIDEST + 1, 0, &["agents.slice"]),
+        (0, SHARE, &[]),
+        (SHARE, NEXT, &[]),
+        (SHARE, NEXT + 1, &["background.slice"]),
+        (SHARE + 1, NEXT + 1, &["agents.slice", "background.slice"]),
+    ];
+    for (agents, background, cut) in rows {
         let own = service("widest");
-        holding(&own.0.join("agents.slice"), 100 * MIB, scopes);
-        loose(&own.0.join("background.slice"), 300 * MIB);
+        holding(&own.0.join("agents.slice"), 100 * MIB, agents);
+        holding(&own.0.join("background.slice"), 300 * MIB, background);
         let (mut reviver, heard) = asking(&own.0, &[], meets());
         let began = Instant::now();
         assert!(reviver.step(&laptop(23_044, 1), began), "asked at once");
-        let mut wanted: Vec<_> = asked
-            .map(|asked| cache("agents.slice", asked * MIB))
-            .into_iter()
-            .collect();
-        wanted.push(plain(ASKED - asked.unwrap_or(0) * MIB));
+        // What each gives where it is read whole, the most first.
+        let read = [("background.slice", 300), ("agents.slice", 100)];
+        let read = read.iter().filter(|(name, _)| !cut.contains(name));
+        let given: u64 = read.clone().map(|(_, gives)| gives).sum();
+        let mut wanted: Vec<_> = read.map(|(name, gives)| cache(name, gives * MIB)).collect();
+        wanted.push(plain(ASKED - given * MIB));
         assert_eq!(
             *heard.lock().unwrap(),
             wanted,
-            "one ask's walk read more than {WIDEST} groups, or asked for cache it didn't \
-             reach: with {scopes} groups inside agents.slice the walk stops at {stopped}, \
-             and that group and each after it by name is asked for none, what the walk \
-             left unread counting as kept by a floor"
+            "with {agents} groups inside agents.slice and {background} inside \
+             background.slice, of {WIDEST} one ask's walk may weigh, the walk stops in \
+             {cut:?} and nowhere else: a group right under the user's service is walked \
+             inside with half of what is then left, what it leaves unspent staying for \
+             those after it, so one group that holds more than the whole bound costs \
+             itself its ask and no group after it by name"
+        );
+        let (lead, gave) = match cut {
+            [] => (
+                String::new(),
+                "background.slice gave back 300 MiB and agents.slice 100 MiB of idle cache \
+                 above their floors and the jobs slice 170 MiB more off cache and programs \
+                 alike",
+            ),
+            ["agents.slice"] => (
+                stopped_in("agents.slice"),
+                "background.slice gave back 300 MiB of idle cache above its floors and the \
+                 jobs slice 270 MiB more off cache and programs alike",
+            ),
+            ["background.slice"] => (
+                stopped_in("background.slice"),
+                "agents.slice gave back 100 MiB of idle cache above its floors and the jobs \
+                 slice 470 MiB more off cache and programs alike",
+            ),
+            _ => (
+                stopped_in("agents.slice and background.slice")
+                    + ", and under a mebibyte of each other group's cache reads as surely \
+                       idle above its floors, and under a mebibyte of the jobs slice's \
+                       cache reads as surely idle",
+                "the jobs slice gave back 570 MiB off cache and programs alike",
+            ),
+        };
+        let mut lines: Vec<String> = cut.iter().map(|name| wider(name)).collect();
+        lines.push(format!(
+            "kswapd gave up reclaiming, 285 MiB short of its high marks{lead}, so {gave} to \
+             bring it back."
+        ));
+        assert_eq!(
+            reviver.said, lines,
+            "each group the walk stopped in is said once, and the ask's own line names \
+             them and says «under a mebibyte» of the groups it read alone, never of one \
+             it read no further into than its share"
         );
         assert!(
             reviver.step(&laptop(23_044, 1), began + Duration::from_secs(1)),
             "still standing at the next look: asked for the rest"
         );
-        let stops: Vec<&String> = reviver
-            .said
-            .iter()
-            .filter(|line| line.starts_with("The look at the groups"))
-            .collect();
+        let last = reviver.said.last().unwrap();
         assert_eq!(
-            stops,
-            [&format!(
-                "The look at the groups under the user's service reads no more than \
-                 {WIDEST} at one ask and stopped at {stopped}, so the idle cache of \
-                 {stopped} and of each group after it by name counts as kept by a floor at \
-                 such an ask and none of it is asked for, which is said once."
-            )],
-            "where the walk stopped is said once across two asks, naming the group"
+            (
+                reviver.said.len(),
+                last.contains(", and the look at the groups read no")
+            ),
+            (lines.len() + 1, !cut.is_empty()),
+            "where the walk stopped is said once of each group across two asks, and in \
+             the line of each ask it stopped at: {last}"
         );
     }
+}
+
+#[test]
+fn a_group_that_holds_ten_thousand_folders_costs_the_walk_no_more_looks_than_it_may_spend() {
+    let own = service("ten-thousand");
+    let wide = own.0.join("agents.slice");
+    loose(&wide, 100 * MIB);
+    for scope in 0..10_000 {
+        let scope = wide.join(format!("run-{scope}.scope"));
+        fs::create_dir(&scope).unwrap();
+        fs::write(scope.join("memory.current"), "0\n").unwrap();
+    }
+    // What the walk may still look at as it comes to the group.
+    let mut still = 100;
+    let weighed = walked::own(&wide).and_then(|own| walked::weigh(&wide, own, 0, &mut still));
+    assert_eq!(
+        (weighed, still),
+        (
+            Ok(Weighed {
+                idle: 100 * MIB,
+                past: true,
+                ..Weighed::default()
+            }),
+            0
+        ),
+        "a walk that may look at 100 groups more looked at each of the 10,000 folders \
+         inside one, or weighed one it had no look left for: a folder's listing stops \
+         with the count, every folder looked at being one off it, and what the group \
+         counts as idle then counts as kept"
+    );
+    // The same of the folder they are listed in first.
+    for (may, groups) in [(1, None), (2, Some(2))] {
+        let mut still = may;
+        let under = walked::under(&own.0, &mut still).unwrap();
+        assert_eq!(
+            (under.map(|under| under.len()), still),
+            (groups, 0),
+            "two folders sit right under the user's service, and a walk that may look at \
+             {may} lists them where it may look at both and none where it may not, having \
+             looked at {may}"
+        );
+    }
+}
+
+/// What the kernel is told and what the reviver says at a give-up
+/// 285 MiB short under the user's service at `service`, on a kernel
+/// that meets every ask.
+fn asked_once(service: &Path) -> (Vec<(String, String)>, Vec<String>) {
+    let (mut reviver, heard) = asking(service, &[], meets());
+    assert!(
+        reviver.step(&laptop(23_044, 1), Instant::now()),
+        "asked at once"
+    );
+    let heard = heard.lock().unwrap().clone();
+    (heard, reviver.said)
+}
+
+/// What the jobs slice gives where it counts 400 MiB as idle and no
+/// group gives any, as an ask's line ends.
+const OF_JOBS: &str = "so the jobs slice gave back 400 MiB of idle cache and 170 MiB more off \
+                       cache and programs alike to bring it back.";
+
+#[test]
+fn a_walk_that_stopped_short_says_neither_that_no_group_may_be_asked_nor_that_each_has_little() {
+    // The one group there is to ask holds more inside it than the
+    // whole of what one ask's walk may weigh.
+    let own = bare("stopped-short");
+    holds(&own.0.join("jobs.slice"), 400 * MIB);
+    holding(&own.0.join("agents.slice"), 8 * WHOLE, WIDEST);
+    let (heard, said) = asked_once(&own.0);
+    assert_eq!(
+        heard,
+        [cache("jobs.slice", 400 * MIB), plain(ASKED - 400 * MIB)],
+        "the group the walk read no further into than its share is asked for none, and \
+         the jobs slice for its idle cache by its own count before anything plain"
+    );
+    assert_eq!(
+        said,
+        [
+            wider("agents.slice"),
+            format!(
+                "kswapd gave up reclaiming, 285 MiB short of its high marks{}, {OF_JOBS}",
+                stopped_in("agents.slice")
+            ),
+        ],
+        "of a group the walk didn't read whole, a line said that no group under the \
+         user's service may be asked, which is said once and for good, or that each \
+         group's cache reads as under a mebibyte: neither was read"
+    );
+}
+
+#[test]
+fn more_folders_right_under_the_users_service_than_a_walk_may_weigh_leave_no_group_asked() {
+    let own = bare("crowded");
+    holds(&own.0.join("jobs.slice"), 400 * MIB);
+    // With the jobs slice's folder, one more than a walk looks at.
+    for scope in 0..WIDEST {
+        fs::create_dir(own.0.join(format!("run-{scope}.scope"))).unwrap();
+    }
+    loose(&own.0.join("agents.slice"), 8 * WHOLE);
+    let (heard, said) = asked_once(&own.0);
+    assert_eq!(
+        heard,
+        [cache("jobs.slice", 400 * MIB), plain(ASKED - 400 * MIB)],
+        "where more folders sit right under the user's service than one ask's walk may \
+         look at, which of them it would read is the folder's order's to say: no group \
+         is asked, and the jobs slice is, by its own count, before anything plain"
+    );
+    assert_eq!(
+        said,
+        [
+            format!(
+                "The look at the groups under the user's service weighs no more than \
+                 {WIDEST} at one ask, and more folders than that sit right under it, so at \
+                 such an ask no group is asked for idle cache above its floors and the \
+                 jobs slice is asked by its own count, which is said once."
+            ),
+            format!(
+                "kswapd gave up reclaiming, 285 MiB short of its high marks, and more \
+                 folders sit right under the user's service than the {WIDEST} one ask's \
+                 look reads, which leaves idle cache to be asked of the jobs slice by its \
+                 own count, {OF_JOBS}"
+            ),
+        ],
+        "that the walk read no group is said once, and in the line of the ask"
+    );
 }
 
 #[test]
