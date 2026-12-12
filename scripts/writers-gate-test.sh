@@ -558,7 +558,7 @@ check 1 has "${log}" "fetch -q --no-tags 'an address not said'" \
   "as is its trace of the fetch"
 check 1 lacks "${log}" "a=k" "so a traced run lays no part of the key in the log"
 check 1 lacks "${log}" "127.0.0.1:1/main" "nor a host that only one reading of the address names"
-if compgen -G "${work}/out/fetch-*.words" > /dev/null; then
+if ls "${work}"/out/fetch-*.words > /dev/null 2>&1; then
   echo "FAIL git's own words of an asking are left in no file once they are read" >&2
   failed=1
 fi
