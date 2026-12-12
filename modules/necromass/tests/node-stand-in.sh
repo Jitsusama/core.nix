@@ -1,9 +1,13 @@
 #!/bin/sh
 # Stands in for the node's command in gather-test.py: it answers `machines`
 # and `sessions` with the files the test wrote under $STAND_IN, and runs
-# what `run --need machine=<name> --` is given as that machine's login, in
-# the folder the test made for it, $STAND_IN/far/<name>, or ends 75 where
-# the test made none, as the node does for a machine out of reach. A run
+# what `run --need machine=<name> --folder <folder> --` is given as that
+# machine's login, in the folder the test made for it, $STAND_IN/far/<name>,
+# or ends 75 where the test made none, as the node does for a machine out
+# of reach. A run that names no folder, or names `/`, is refused as a
+# machine another made refuses its maker's: its node begins such a run in
+# its own home, which the account it runs as can't enter, and that
+# account's fence takes no run in `/`. A run
 # whose command is past the 8,192 bytes the node carries is refused in the
 # node's words, as its worker socket refuses one asked from a hold. Each
 # other run is written to $STAND_IN/ran, so a test can see what was asked
@@ -37,8 +41,18 @@ case "$1" in
     ;;
   run)
     machine="${3#machine=}"
-    # Past `run --need machine=<name> --` and `sh -c <script> far`.
-    shift 4
+    if [ "$4" != --folder ]; then
+      begins="can't begin this in /home/node, since its launcher runs it as account 1001"
+      echo "mycelium: $machine refused the run: $machine $begins (worker)" >&2
+      exit 255
+    fi
+    if [ "$5" = / ]; then
+      echo "pi-fence: pi-fence --kind fence won't let commands write /, so no command runs." >&2
+      exit 126
+    fi
+    # Past `run --need machine=<name> --folder <folder> --` and
+    # `sh -c <script> far`.
+    shift 6
     asked="$5"
     command="$*"
     if [ "${#command}" -gt 8192 ]; then
