@@ -186,7 +186,7 @@ tool = "quest"
 # The cell the map opens says what it is for under its name, in its quest's
 # own words, and gives each plan it keeps a row, its steps as bars and how
 # many are ticked. The page that drew them apart, at /forage/, folded into
-# it and went on 12 December 2026, so the map hangs no way to one.
+# it, so the map hangs no way to one.
 [act.map.has]
 file = "modules/mycelium/site/opened.ts"
 holds = ["purpose: forage?.purpose", "keptRows(forage?.documents"]
