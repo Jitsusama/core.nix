@@ -15,7 +15,9 @@ where that file's own are of the folder, each a module of it:
   more after its reasons still ends with. A start ends with its
   flags whichever road refuses it: a reopening, which no provider
   is asked for, one relayed to its machine or falling back on it,
-  and one weighed ahead. A refusal no toleration lifts is said as
+  and one weighed ahead. A start told to say it may cost of a
+  machine kept stopped ends on those words. A refusal no
+  toleration lifts is said as
   it was with no flag, and so are a battery too low, a disk
   critically full, a taint whose key isn't one plain word, and
   what a machine's room says a session there would lack, whose

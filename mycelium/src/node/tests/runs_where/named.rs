@@ -194,6 +194,27 @@ async fn a_start_told_more_after_its_reasons_still_ends_with_the_call() {
     );
 }
 
+// A start that never said it may cost, naming a machine kept
+// stopped that costs, is told to say it may cost, which is a flag:
+// nothing after it says that no flag asks past its machine's
+// reasons.
+#[tokio::test]
+async fn a_start_told_to_say_it_may_cost_is_told_after_of_no_flag_that_asks_past() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+    let at = jiff::Timestamp::now().as_millisecond();
+    let refused = skiff
+        .placed((start_of_osprey(false), at), None, Screen::Ground, false)
+        .await
+        .expect_err("a start that never said it may cost starts no machine that costs");
+    assert_eq!(
+        refused,
+        "nowhere: osprey is stopped, since 2026-12-02T02:53:20Z; and osprey, which is stopped, \
+         would take it once started, but costs 0.12 USD an hour, so say it may cost",
+        "a start told to say it may cost ends on that, and on nothing that says no flag would do"
+    );
+}
+
 /// Skiff, a room that takes no work that doesn't tolerate
 /// `stepping`, its declaration kept under `dir`.
 fn skiff_refusing_by_stepping(dir: &Path) -> Shared<Memory> {
