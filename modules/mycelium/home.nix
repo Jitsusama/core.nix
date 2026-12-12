@@ -793,7 +793,9 @@ in
         When the sources this machine's own part of each kit is built
         from were made, in seconds since 1970 began: the newest
         `lastModified` its repository's lock says of the inputs its
-        nixpkgs and the tools it adds to a kit are built from. Not the
+        nixpkgs and the tools it adds to a kit are built from. Its pin
+        of core counts among them on a machine whose switch starts no
+        node, since the kit's command is built from core. Not the
         repository's own date, since a change of it that moves no
         program of a kit should rank no kit over another, and never a
         build's clock. Each kit says the later of this and the date of
