@@ -5,7 +5,8 @@
 # nothing ever beside the cell (src/lib.rs says what the window is, and
 # docs/design.md's Surfaces holds its row).
 # It joins a cell with the account's `mycelium`, which the role that
-# brings this module brings too.
+# brings this module brings too. `ostiole CELL` is the same program by
+# its other name (package.nix), and says that name where it was typed.
 #
 # Its keys go into the key map from the file the portal itself is built
 # with (keys.toml), for the launcher to list over a terminal the portal

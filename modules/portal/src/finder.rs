@@ -23,6 +23,7 @@ use serde_json::Value;
 use terminal_kit::layout::{cut, one_line, width, wrapped};
 use terminal_kit::{Exit, Failure};
 
+use crate::called::called;
 use crate::cells::{self, Cell, Order, Standing, Waits};
 use crate::frame::{Caret, Float, Frame, Looks, Shape, Style};
 use crate::help;
@@ -576,7 +577,10 @@ pub fn opening<Joins>(
     let Some(first) = first else {
         return Err(
             Failure::new(Exit::NotFound, "the node holds no cell to open")
-                .because("with no cell named, portal opens the first that needs you")
+                .because(format!(
+                    "with no cell named, {} opens the first that needs you",
+                    called()
+                ))
                 .try_this("mycelium cells"),
         );
     };
@@ -1739,6 +1743,13 @@ mod tests {
     fn no_cell_to_open_says_so_and_none_that_joins_says_why_of_the_first() {
         let none = opens(&[], |_| true).expect_err("nothing was there to open");
         assert!(none.contains("the node holds no cell to open"), "{none}");
+        // Why is said of the program by the name it was started by.
+        for name in crate::called::NAMES {
+            let none = crate::called::started_by(name, || opens(&[], |_| true));
+            let none = none.expect_err("nothing was there to open");
+            let why = format!("with no cell named, {name} opens the first that needs you");
+            assert!(none.contains(&why), "started as {name}: {none}");
+        }
         let unjoined = opens(&some(), |_| false).expect_err("nothing joined");
         for part in [
             "none of the node's 5 cells can be joined",
