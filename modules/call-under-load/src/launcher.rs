@@ -44,8 +44,8 @@ const KNOWN: [&str; 3] = ["; not usable before ", "; picked ", "; asked again"];
 /// apart where it was written this long in. A second in and never told
 /// usable, it was no quick pick's, though the hour can give it no time.
 /// A viewer's command line is held to this and no shorter bar: this
-/// long until usable it is timed, and written this long in with an
-/// earliest time under it, it is counted apart.
+/// long until usable, or written this long in with an earliest time
+/// under it, it is a hang under a viewer's line.
 const HUNG: f64 = 1000.0;
 
 /// How long a line's longest stall ran, or the one its watch keeps
@@ -195,10 +195,9 @@ pub struct Read {
     /// with no time, rather than passed as a quick pick: the sum the
     /// hour once made timed it by the stall's end.
     pub stalled: usize,
-    /// The first line counted in `hung` or `stalled`, or in the
-    /// `viewer_slow` where it says no time past the bar, cut to one
-    /// short line: only the line shows what ran in its stall and when
-    /// he picked, which is what tells a hang from his own typing.
+    /// The first line counted in `hung` or `stalled`, cut to one short
+    /// line: only the line shows what ran in its stall and when he
+    /// picked, which is what tells a hang from his own typing.
     pub first_slow: Option<String>,
     /// How many lines of an opening not told usable didn't read past
     /// their wait as the launcher writes one, and so could say no least:
@@ -235,12 +234,12 @@ pub struct Read {
     pub viewer_over: usize,
     /// How many of the `viewer_untold` said no earliest time of
     /// [`HUNG`] or more and ran that long, or sat behind a stall no
-    /// pick began: the shell's one thread hung whatever the launcher
-    /// was opened over, so each is a line the hour couldn't time.
+    /// pick began: a hang under a viewer's command line the hour can
+    /// give no time, counted with a viewer's hangs and in no figure of
+    /// his chord's.
     pub viewer_slow: usize,
-    /// The first of the `viewer_slow` whose line says an earliest time
-    /// past the bar, cut to one short line: no line of `first_slow`'s
-    /// kind, since it says a time, and shown so the count has a line.
+    /// The first of the `viewer_slow`, cut to one short line, shown so
+    /// the count has a line.
     pub first_viewer_slow: Option<String>,
     /// How many of the `unshaped` and the `usable_over` were a viewer's
     /// line: its line on screen is kept apart, so it is none of those
@@ -260,14 +259,14 @@ impl Read {
     /// How many of the lines journalctl gave the hour could take no
     /// time from, though each was given as an opening's: those not the
     /// launcher's own, those not reading past their wait, a usable time
-    /// no opening takes, those that say no time past the bar though a
-    /// second long, or behind a stall no pick began, and a viewer's
-    /// that hung so with an earliest time under a second. A quick
-    /// pick's closing and a quick second ask tell nothing on purpose,
-    /// and aren't among them.
+    /// no opening takes, and those that say no time past the bar though
+    /// a second long, or behind a stall no pick began. A quick pick's
+    /// closing and a quick second ask tell nothing on purpose, and
+    /// aren't among them; nor is a viewer's line that hung, which is
+    /// counted with a viewer's hangs.
     #[must_use]
     pub fn untimed(&self) -> usize {
-        let slow = self.hung + self.stalled + self.viewer_slow;
+        let slow = self.hung + self.stalled;
         self.passed_over + self.none_own + self.unshaped + self.usable_over + slow
     }
 
