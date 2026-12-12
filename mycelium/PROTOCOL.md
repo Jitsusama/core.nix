@@ -2630,10 +2630,10 @@ The lines are:
    that what a machine says of its sessions doesn't grow as sessions
    times workers. No worker runs the person's launcher, so none is sent
    `trees`, `usage`, `hosted`, `landings`, `shares`, `questInfo`,
-   `repo`, `paused` or `strip`, and a change of those alone sends
-   none of them: a worker reads `hosted` only of its own sessions,
-   and none reads the lines another machine's session pins above
-   its window. Beyond
+   `repo`, `paused`, `strip` or `footer`, and a change of those alone
+   sends none of them: a worker reads `hosted` only of its own
+   sessions, and none reads the lines another machine's session pins
+   above its window or draws the status line it says. Beyond
    that, a session goes so only where one of the worker's own
    sessions shares its quest (the same `quest`, or a
    `#quest/` group at or under one of the other's, each group read
