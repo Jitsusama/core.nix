@@ -213,7 +213,7 @@ why = "a session steers by running mycelium steer, with no tool of its own"
 [act.map.owed]
 by = "KP0L6A"
 due = "2026-11-25 18:00"
-why = "a cell's drawer offers no pause or resume"
+why = "the ways out of a cell the map opens hold no pause or resume"
 
 [act.launcher.has]
 file = "modules/quickshell/launcher/words/agents.json"
@@ -236,7 +236,7 @@ why = "a session steers by running mycelium steer, with no tool of its own"
 [act.map.owed]
 by = "KP0L6A"
 due = "2026-11-26 18:00"
-why = "a cell's drawer offers no stop"
+why = "the ways out of a cell the map opens hold no stop"
 
 [act.launcher.has]
 file = "modules/quickshell/launcher/words/agents.json"
@@ -259,7 +259,7 @@ why = "a session steers by running mycelium steer, with no tool of its own"
 [act.map.owed]
 by = "KP0L6A"
 due = "2026-11-26 18:00"
-why = "a cell's drawer offers no close"
+why = "the ways out of a cell the map opens hold no close"
 
 [act.launcher.has]
 file = "modules/quickshell/launcher/words/agents.json"
@@ -283,7 +283,7 @@ why = "no tool parks a cell until the harness's steer does"
 [act.map.owed]
 by = "KP0L6A"
 due = "2026-11-26 18:00"
-why = "a cell's drawer offers no park"
+why = "the ways out of a cell the map opens hold no park"
 
 [act.launcher.owed]
 by = "42P0R4"
