@@ -310,7 +310,7 @@
 # reading the harness's list and a shell reading both show a session
 # that ran in a fence left for his press and brought by it inside that
 # fence, and one whose list and node name two fences begun by neither,
-# then raised by 15 on 12 December to the 48579 counted, for a night
+# then raised by 16 on 12 December to the 48580 counted, for a night
 # that packs on the machine installed as a laptop is: only a kernel's
 # own mount table and its count of a block device's sectors show the
 # nightly balance's unit finding the device under its mount and saying
@@ -332,7 +332,7 @@
   held = {
     duplicated-lines = 10682;
     suppressions = 564;
-    vm-test-lines = 48579;
+    vm-test-lines = 48580;
   };
   setOn = {
     duplicated-lines = "2026-12-12";
