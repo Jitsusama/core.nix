@@ -44,7 +44,7 @@ fi
 # A page made here: an opening, a part with a link into The Socket's
 # cut and one to a file beside PROTOCOL.md, The Socket with an opening
 # and two parts of its own, one holding a fence with a heading in it,
-# and a last part.
+# and a last part with a part of its own.
 made=${work}/made
 mkdir "${made}"
 cat > "${made}/one.md" << 'EOF'
@@ -78,6 +78,10 @@ Back to [the opening](#the-socket) and [the retries](RETRIES.md).
 ## Last's Part
 
 Of [nothing](#no-such-heading).
+
+### A Part of Its Own
+
+Which lies on its part's page.
 EOF
 bash "${pages}" cut "${made}/one.md" "${made}/cut"
 laid=$(cd "${made}/cut" && find . -type f | LC_ALL=C sort | tr '\n' ' ')
@@ -116,6 +120,8 @@ holds protocol/the-socket/far-part.md "[the retries](../../RETRIES.md)" \
   "a link from under the-socket/ to a file beside PROTOCOL.md climbs two folders"
 holds protocol/lasts-part.md "[nothing](#no-such-heading)" \
   "a link to an anchor no page holds is left as it was"
+holds protocol/lasts-part.md "### A Part of Its Own" \
+  "a part of a part that isn't cut again stays on its part's page"
 holds PROTOCOL.md "  - [Far Part](protocol/the-socket/far-part.md)" \
   "PROTOCOL.md lists a page of The Socket's under The Socket's own"
 bash "${pages}" join "${made}/cut" > "${made}/joined.md"
