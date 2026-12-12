@@ -420,7 +420,7 @@ impl<S: Store> End<S> {
             }
         }
         self.send_messages(slice.clone(), writing, true).await?;
-        self.day.sent += slice.iter().filter(|id| self.has.contains(*id)).count();
+        self.day.sent += slice.iter().filter(|id| self.has.contains(id)).count();
         self.day.whole = self.day.left.is_empty();
         let until = until.filter(|_| !self.day.whole);
         if self.day.whole || until.is_some() {

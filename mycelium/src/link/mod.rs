@@ -1524,7 +1524,7 @@ async fn run_paced<S: Store>(
         other: other.machine.clone(),
         said: other,
         reach,
-        has: HashSet::new(),
+        has: messages::sent::far_has::FarHas::since(now()),
         held_back,
         routes: HashMap::new(),
         spoken: HashMap::new(),
@@ -3261,7 +3261,7 @@ struct End<S: Store> {
     /// and carries.
     said: Hello,
     reach: i64,
-    has: HashSet<String>,
+    has: messages::sent::far_has::FarHas,
     /// The messages held back from the other end, and those let go or
     /// aged out of it.
     held_back: HeldBack,
@@ -3879,7 +3879,7 @@ impl<S: Store> End<S> {
     /// it, the log counts it ([`Self::say_filed`]), and the name it
     /// was signed with is told ([`Self::tell_filed`]).
     async fn hear_message(&mut self, id: &str, body: &Value) -> bool {
-        self.has.insert(id.to_owned());
+        self.has.heard(id);
         // Noted before it is kept, so the node, which looks a minute
         // after it keeps a line, finds where it came from.
         self.store.note_far_has(&self.other, id, false);
@@ -6371,8 +6371,8 @@ impl<S: Store> End<S> {
         }
     }
 
-    /// Sends every message within reach the other end lacks, and what the
-    /// last link held back that it can use now, and this machine's living
+    /// Sends every message within reach and a week the other end lacks, and
+    /// what the last link held back that it can use now, and this machine's living
     /// sessions, once each unkept presence is put again, as a watch that
     /// missed a session ending here tells no presence change, only a
     /// rescan or the next keep. What the other end can't use is held back
@@ -6387,8 +6387,7 @@ impl<S: Store> End<S> {
     async fn catch_up(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
         self.names_back(writing).await?;
         self.put_unkept().await;
-        let ids = self.reached_or_held();
-        self.send_messages(ids, writing, true).await?;
+        self.send_reached_or_held(writing).await?;
         self.hearing.caught_up.get_or_insert_with(now);
         // What its own sessions said before this link's reach goes
         // behind what is within it, once.

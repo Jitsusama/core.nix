@@ -310,9 +310,25 @@ The lines are:
    left unnamed keep their place until it tells of them.
 3. `{"Message": {"id", "body", "path"}}`: a message the other end
    lacks, first for each the Have didn't list, then each new one as
-   it lands, and each minute any since the link began that it hasn't
-   yet sent or heard, which a watch that missed a write would
-   otherwise leave behind for good. While a node watches its
+   it lands, and each minute any since the link began, sent no more
+   than a week before that minute, that it hasn't yet sent or heard,
+   which a watch that missed a write would otherwise leave behind
+   for good. Each id a link sent, heard or was told the other end
+   has is forgotten once its line was sent over a week before, and
+   one that says no time at the next of those minutes, unless the
+   line is set aside past its hour or was heard in the last ten
+   minutes. The week and the ten minutes are counted on
+   the link's own clock: what the wall clock read as the link began
+   and how long the link has stood. A line whose id is forgotten
+   may come again as its file changes, and an end that let it go by
+   its own week takes it as any line new to it: kept and its readers
+   woken, or, where it hears a worker and the id says the line was
+   sent over 70 minutes before the link's reach, filed in its day's
+   folder with nobody woken for it, its log counting it and the name
+   it was signed with told where a session the worker holds still
+   answers to that name and none elsewhere does; what it refuses of
+   any line it refuses of this one (RETRIES.md, the row of a link's
+   catch-up). While a node watches its
    folders its links share one listing of the messages it holds,
    which names each the watch tells of and each the node writes,
    and is read from the disk again half a minute on: so one a

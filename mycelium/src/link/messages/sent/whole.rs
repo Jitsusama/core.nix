@@ -127,7 +127,7 @@ impl<S: Store> End<S> {
              the {} it held back",
             self.here,
             self.other,
-            held.iter().filter(|id| !self.has.contains(*id)).count()
+            held.iter().filter(|id| !self.has.contains(id)).count()
         );
         self.send_messages(held, writing, true).await
     }
