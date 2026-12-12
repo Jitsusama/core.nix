@@ -157,6 +157,11 @@ reader.
   socket on a machine and of the worker socket a room's session was
   told, each printed as JSON just as the node answered it; and a
   refusal, or a document its node keeps, said and failing
+- `joined.rs`: `mycelium attach CELL`, a cell named by its address or
+  by words of its title: the one session named joined on whichever
+  machine holds it, and a name that joins nothing saying why
+- `joined_rig/`: the stand-in node, pi host and holder that the cases
+  of `joined.rs` share, and the command run against them
 - `judged.rs`: a plain run's path judged by `mycelium kept-path`, its
   words read as the run's shell gives them, an empty `HOME` among them
 - `keyed.rs`: a node given more keys than one to take mycelium by, by
