@@ -35,7 +35,7 @@ use std::time::Instant;
 use alacritty_terminal::index::Point;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::{Does, Jump, Modes, Motion, Object, Of, moving, named};
+use super::{Does, Jump, Modes, Motion, Object, Of, moving, named, not_here};
 use crate::language;
 
 /// What `y` takes from Normal.
@@ -175,7 +175,7 @@ impl Modes {
             let works = self.operator;
             let waiting = way.map_or_else(|| works.to_string(), |way| format!("{works} {way}"));
             let pressed = named(key);
-            self.note = Some(self.not_here(&format!("{waiting} {pressed}")));
+            self.note = Some(not_here(&format!("{waiting} {pressed}")));
             return Some(vec![]);
         };
         if self.operator != 'y' {
