@@ -596,8 +596,9 @@ pub fn typed(frame: &mut Frame, row: u16, mode: Mode, at: usize, theme: &Theme) 
 /// the line. Said at the line's right it took the counts' place, so
 /// what the line says of who needs him came and went by the key
 /// (Joel, 2026-12-11: "i don't like how the needs you part of the
-/// bar changes"). It starts on the row's first square in the text's
-/// own ink, as his editor's messages do. With no room for all of it
+/// bar changes"). It starts on the row's first square, as his
+/// editor's messages do, in the ink his editor gives one of its kind
+/// ([`inked`]). With no room for all of it
 /// the parts after its first go, which say what could be done
 /// instead, the last of them first and one at a time as the line's
 /// menu gives up its commands: a part that says why stays while it
@@ -615,8 +616,32 @@ pub fn noted(frame: &mut Frame, row: u16, note: &[String], whole: bool, theme: &
         (None, [first, ..]) if !whole => cut(first, room),
         _ => return,
     };
-    let text = Style::inked(theme.ink("text"));
-    frame.write(0, row, &said, text, frame.columns);
+    let ink = Style::inked(theme.ink(inked(&said)));
+    frame.write(0, row, &said, ink, frame.columns);
+}
+
+/// The ink a note is said in, by its kind as his editor tells one:
+/// an error in the alert's ink and a search gone round an end in the
+/// warning's, as his editor's `ErrorMsg` and `WarningMsg` are drawn,
+/// and all else in the text's. In one ink a refused command read as
+/// a count typed or a place found does (Joel, 2026-12-12: "various
+/// edge cases of invalid inputs and shit look way different"). The
+/// kind is read from the words themselves: an error opens with his
+/// editor's number for it, "E486: ", and the search's with the words
+/// his editor says, so whoever says a note needn't say its kind too
+/// and a number added to one colours it.
+fn inked(said: &str) -> &'static str {
+    let numbered = said.strip_prefix('E').is_some_and(|after| {
+        let number = after.trim_start_matches(|figure: char| figure.is_ascii_digit());
+        number.len() < after.len() && number.starts_with(": ")
+    });
+    if numbered {
+        "alert"
+    } else if said.starts_with("search hit ") {
+        "warning"
+    } else {
+        "text"
+    }
 }
 
 /// The words the line names a mode by ([`mode_of`]).
@@ -1175,7 +1200,77 @@ mod tests {
         // own ground.
         for column in 0..12 {
             let style = frame.get(column, 1).style;
-            assert_eq!((style.ink, style.ground), (Color::White, Color::Reset));
+            assert_eq!(
+                (style.ink, style.ground),
+                (Color::White, Color::Reset),
+                "square {column} of a plain note"
+            );
+        }
+    }
+
+    #[test]
+    fn an_error_is_in_the_alert_s_ink_and_a_search_gone_round_in_the_warning_s() {
+        let theme = Theme::of(
+            &[
+                ("alert", Color::DarkRed),
+                ("warning", Color::DarkYellow),
+                ("text", Color::White),
+            ],
+            &[("separator", "\u{b7}")],
+        );
+        let ink_of = |note: &[&str], columns: u16| {
+            let note: Vec<String> = note.iter().map(|part| (*part).to_owned()).collect();
+            let mut frame = Frame::new(columns, 2);
+            noted(&mut frame, 1, &note, false, &theme);
+            let said = frame.row_text(1);
+            let inks: Vec<Color> = (0..said.chars().count())
+                .map(|column| {
+                    let column = u16::try_from(column).expect("a row is short");
+                    frame.get(column, 1).style.ink
+                })
+                .collect();
+            assert!(!inks.is_empty(), "nothing was said of {note:?}");
+            let first = inks[0];
+            assert!(
+                inks.iter().all(|ink| *ink == first),
+                "{said:?} is in more inks than one"
+            );
+            first
+        };
+        // His editor's errors, each by its number, and all of the
+        // row with it: what could be done instead is the same message.
+        for error in [
+            &["E486: Pattern not found: zz"][..],
+            &["E20: Mark not set"],
+            &["E86: Buffer 7 does not exist", ":ls lists them"],
+        ] {
+            assert_eq!(ink_of(error, 60), Color::DarkRed, "{error:?}");
+        }
+        // Cut short it's an error still.
+        assert_eq!(
+            ink_of(&["E486: Pattern not found: zz"], 20),
+            Color::DarkRed,
+            "an error cut to its room"
+        );
+        // A search that went round an end, either way.
+        for round in [
+            "search hit BOTTOM, continuing at TOP",
+            "search hit TOP, continuing at BOTTOM",
+        ] {
+            assert_eq!(ink_of(&[round], 60), Color::DarkYellow, "{round:?}");
+        }
+        // Nothing else is either, though it opens as one does.
+        for plain in [
+            "2 lines yanked",
+            "Esc ends",
+            "E: no number",
+            "E486 no colon",
+            "E486:no space",
+            "an E486: within",
+            "search for it",
+            "3d",
+        ] {
+            assert_eq!(ink_of(&[plain], 60), Color::White, "{plain:?}");
         }
     }
 

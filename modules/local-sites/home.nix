@@ -370,16 +370,6 @@ in
         # Its mark, in the hue the theme gives what programs are.
         tint = "program";
       };
-      # What the quests' sessions murmur into their webs, live from the
-      # node's murmur records (modules/mycelium/murmurs). It is served at
-      # web/, where the home has always listed it; the copy once written to
-      # the state folder there stays behind the mount, unread.
-      web = sites.localSite {
-        name = "web";
-        src = ../mycelium/murmurs;
-        inherit webKit;
-        tint = "program";
-      };
     }
     // lib.optionalAttrs (roots != null) {
       # Every repository on the disk as a grove, live from the repos daemon
@@ -455,13 +445,6 @@ in
           }
         ];
       };
-      web = {
-        name = "What your sessions murmur";
-        what = lib.concatStrings [
-          "Small things your sessions notice and tie to what they're about, gathered "
-          "from every machine sharing the quest and the same everywhere within seconds."
-        ];
-      };
     }
     // lib.optionalAttrs (roots != null) {
       code = {
@@ -528,10 +511,9 @@ in
       # strong it stood then, never where it went. Of each feeding, which
       # receptor fed which cell something, when and of what kind, which
       # the node keeps under `source`, never the change itself; `source`
-      # passes whole, holding today only that word. Of each murmur the
-      # murmurs page reads only what it draws, not the machine it was
-      # said on. Of each builder the machine sends its builds to, the map
-      # reads how it stands and what it builds, never its host: its `said`
+      # passes whole, holding today only that word. Of each builder the
+      # machine sends its builds to, the map reads how it stands and what
+      # it builds, never its host: its `said`
       # is the node's reason, which names the way it's reached (a jump
       # host, a proxy) but never an address. Of each network of ties the
       # node weaves from those ties, its name, its cells and which of them
@@ -578,14 +560,6 @@ in
             ];
             latest = 20;
           };
-          murmur.fields = [
-            "writer"
-            "at"
-            "text"
-            "tied_to"
-            "purpose"
-            "settled"
-          ];
           balance = { };
           builder.fields = [
             "name"

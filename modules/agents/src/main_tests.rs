@@ -146,7 +146,7 @@ fn an_ask_is_heard_as_joels_as_it_comes_and_again_once_the_node_took_it() {
         "answers": {"want": "which"}});
     let (routes, wanted) = (Routes::default(), Wants::default());
     routes.hold([Session(&void)].into_iter(), [].iter(), [].iter());
-    wanted.hold([&want].into_iter());
+    let _ = wanted.hold([&want].into_iter(), 0);
     let asked_of = |node: Option<PathBuf>| {
         own(
             told.clone(),
