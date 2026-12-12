@@ -23,6 +23,30 @@
 //! the notes read here lands it again: nothing here looks the change up
 //! in its repository.
 //!
+//! A landing none of whose lines says what it gave him is unsaid, as the
+//! mesh's note is for a merge whose merger gave it no such words. It is
+//! listed, and neither lengthens a run nor ends one, since it tells
+//! nothing of what he can see; whoever landed it can still say. One
+//! session merges core for every other, and most of its notes say
+//! nothing: on 12 December, read as landings that gave him nothing,
+//! they laid 52 in a row to it, of some 75 it merged in the day.
+//! Passed over, a session that never says is held to no rule, so the
+//! hour counts the day's unsaid landings beside the rule, never judged,
+//! and names the sessions with the most, and `cadence landed` lists
+//! each session's.
+//!
+//! Whose a change was that one session merged for another is known only
+//! where the merger says. Nothing read here names who opened a pull
+//! request: each is opened by Joel's account from a branch named for
+//! him, no commit names a session, and the harness keeps who proposed
+//! what on the machine it was proposed on. Taking the first session to
+//! name a change to its merger's own address, as a writer asks a gate,
+//! was tried on two days of the mesh: of 14 landings it moved, 8 went
+//! to a steward, a reviewer or a watcher that had written to the
+//! change's own writer about it, and writers who name a change
+//! `core #N` weren't found at all. So a landing its merger says
+//! something of, and names no writer for, still counts as the merger's.
+//!
 //! A machine passing on a line said on another opens it with where it
 //! was said, in brackets, which is no part of the line (`own_words`): of
 //! 118 landing lines on 6 December, 114 opened so.
@@ -49,6 +73,13 @@ use crate::mesh::{Mesh, stamped_at};
 /// The measure's key.
 pub const KEY: &str = "landings-nothing-to-see";
 
+/// The key of the count of landings that didn't say what they gave him.
+pub const UNSAID: &str = "landings-unsaid";
+
+/// What sets a run's length and session apart from its changes, on its
+/// line. No session's address holds it.
+const ITS_CHANGES: &str = ": ";
+
 /// The most landings in a row that may give him nothing, by his rule.
 pub const IN_A_ROW: usize = 2;
 
@@ -66,6 +97,10 @@ const AHEAD: i64 = 300;
 
 /// How many changes a run names before counting the rest.
 const CHANGES_NAMED: usize = 3;
+
+/// How many sessions the count of landings that didn't say names before
+/// summing the rest.
+const SESSIONS_NAMED: usize = 3;
 
 /// How a line passed on from another machine opens.
 const SAID_ON: &str = "[said on ";
@@ -86,13 +121,13 @@ pub struct Note<'a> {
 }
 
 /// One change landed: when the note that landed it was sent, in
-/// milliseconds, whose it was, and what it gave him to see, if anything.
+/// milliseconds, whose it was, and what its lines say it gave him to see.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Landing {
     pub at: i64,
     pub by: String,
     pub change: String,
-    pub gave: Option<String>,
+    pub gave: Gave,
 }
 
 /// A note's own words, without where another machine says it was said.
@@ -119,7 +154,7 @@ pub(super) fn a_change(change: &str) -> bool {
 
 /// What a landing's line says it gave him.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Gave {
+pub enum Gave {
     /// The line doesn't say.
     Unsaid,
     /// It says it gave him nothing.
@@ -130,7 +165,8 @@ enum Gave {
 
 impl Gave {
     /// Whether the line says what it gave him, nothing or something.
-    fn said(&self) -> bool {
+    #[must_use]
+    pub fn said(&self) -> bool {
         !matches!(self, Gave::Unsaid)
     }
 
@@ -148,7 +184,8 @@ impl Gave {
     }
 
     /// The words, where it gave him something.
-    fn words(self) -> Option<String> {
+    #[must_use]
+    pub fn words(&self) -> Option<&str> {
         match self {
             Gave::Words(words) => Some(words),
             Gave::Unsaid | Gave::Nothing => None,
@@ -302,7 +339,7 @@ impl Lines {
 /// when the first note to land it was sent. It is the session's that the
 /// first line heard of it in a session's own words names, else the one
 /// the mesh says merged it. It gave him what the first of its lines to
-/// say something says.
+/// say something says, and where none does that is kept as unsaid.
 #[must_use]
 pub fn landings<'a>(notes: impl IntoIterator<Item = Note<'a>>, since_ms: i64) -> Vec<Landing> {
     let mut notes: Vec<Note<'a>> = notes.into_iter().collect();
@@ -356,7 +393,7 @@ pub fn landings<'a>(notes: impl IntoIterator<Item = Note<'a>>, since_ms: i64) ->
                 at: lines.at,
                 by: lines.whose.or(lines.merged)?,
                 change,
-                gave: lines.gave.words(),
+                gave: lines.gave,
             })
         })
         .collect();
@@ -385,8 +422,9 @@ pub fn read(mesh: &Mesh, now: i64) -> Result<Vec<Landing>, String> {
     Ok(landings(notes, (now - SINCE) * 1000))
 }
 
-/// What one session landed since the last that gave him something to
-/// see, newest first.
+/// Some of what one session landed, newest first: its run since the last
+/// that gave him something to see, or those that didn't say what they
+/// gave him.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Run {
     pub by: String,
@@ -409,22 +447,23 @@ impl Run {
         }
     }
 
+    /// The run's length and whose it is, without its changes.
+    fn whose(&self) -> String {
+        format!("{} in a row by {}", self.changes.len(), self.by)
+    }
+
     /// The run as the card names it: its length, whose it is, and its
     /// changes.
     fn line(&self) -> String {
-        format!(
-            "{} in a row by {}: {}",
-            self.changes.len(),
-            self.by,
-            self.named()
-        )
+        format!("{}{ITS_CHANGES}{}", self.whose(), self.named())
     }
 }
 
 /// Each session's run of one or more, the longest first, from `landings`
 /// in the order they landed, whatever repository each landed in: his rule
-/// is a session's, not a repository's. A session whose newest landing gave
-/// him something has no run.
+/// is a session's, not a repository's. A landing no line says anything
+/// of is passed over, neither a part of a run nor the end of one, so a
+/// session whose newest landing to say gave him something has no run.
 #[must_use]
 pub fn runs(landings: &[Landing]) -> Vec<Run> {
     let mut streams: BTreeMap<&str, Vec<&Landing>> = BTreeMap::new();
@@ -441,7 +480,8 @@ pub fn runs(landings: &[Landing]) -> Vec<Run> {
             changes: landed
                 .iter()
                 .rev()
-                .take_while(|landing| landing.gave.is_none())
+                .filter(|landing| landing.gave.said())
+                .take_while(|landing| landing.gave.words().is_none())
                 .map(|landing| landing.change.clone())
                 .collect(),
         })
@@ -450,6 +490,50 @@ pub fn runs(landings: &[Landing]) -> Vec<Run> {
     // Sorting is stable, so runs of one length stay by session.
     runs.sort_by_key(|run| std::cmp::Reverse(run.changes.len()));
     runs
+}
+
+/// Each session's landings that didn't say what they gave him, newest
+/// first, the session with the most first. His rule passes each over, so
+/// these are what it can't see.
+#[must_use]
+pub fn unsaid_by(landings: &[Landing]) -> Vec<Run> {
+    let mut by: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for landing in landings.iter().rev().filter(|one| !one.gave.said()) {
+        by.entry(landing.by.as_str())
+            .or_default()
+            .push(landing.change.clone());
+    }
+    let mut unsaid: Vec<Run> = by
+        .into_iter()
+        .map(|(by, changes)| Run {
+            by: by.to_owned(),
+            changes,
+        })
+        .collect();
+    // Sorting is stable, so sessions with as many stay by session.
+    unsaid.sort_by_key(|run| std::cmp::Reverse(run.changes.len()));
+    unsaid
+}
+
+/// The runs past his rule behind the measure `m`, where it is this one:
+/// each as its length and its session, `3 in a row by WHO`, without its
+/// changes, the longest first, for the lines of the card that name the
+/// drag. A measure holds what is behind it only as the lines the card
+/// shows, so each is read back from its run's line, as [`Run::line`]
+/// wrote it.
+#[must_use]
+pub fn runs_past(m: &Measure) -> Vec<String> {
+    if m.key != KEY {
+        return Vec::new();
+    }
+    m.behind
+        .iter()
+        .map(|run| {
+            run.split_once(ITS_CHANGES)
+                .map_or(run.as_str(), |(whose, _)| whose)
+        })
+        .map(str::to_owned)
+        .collect()
 }
 
 /// The longest run of landings that gave him nothing, held to his rule,
@@ -475,14 +559,62 @@ pub fn in_a_row(landings: &[Landing], owner: &str) -> Measure {
     }
 }
 
-/// The measure as the hour reads it from the mesh at `now`, unjudged and
-/// saying why where the mesh couldn't be read, so an hour that read
-/// nothing closes no ask as back in.
+/// How many of the day's landings didn't say what they gave him, never
+/// judged. His rule passes these over, so a session none of whose
+/// landings say is in no run: this is where the hour shows it. Behind
+/// the count are the sessions that landed the most, each with its own,
+/// and the rest summed in one line, all of which the card shows;
+/// `cadence landed` lists every one. A landing is its merger's here as
+/// in a run, so a change merged for its writer counts to the merger.
 #[must_use]
-pub fn measure(mesh: &Mesh, now: i64, owner: &str) -> Measure {
+pub fn didnt_say(landings: &[Landing], owner: &str) -> Measure {
+    let unsaid = unsaid_by(landings);
+    let landed = |runs: &[Run]| runs.iter().map(|run| run.changes.len()).sum::<usize>();
+    let (named, rest) = unsaid.split_at(unsaid.len().min(SESSIONS_NAMED));
+    let mut behind: Vec<String> = named
+        .iter()
+        .map(|run| format!("{} by {}", run.changes.len(), run.by))
+        .collect();
+    match rest.len() {
+        0 => {}
+        1 => behind.push(format!("{} by 1 other", landed(rest))),
+        others => behind.push(format!("{} by {others} others", landed(rest))),
+    }
+    Measure {
+        now: count(landed(&unsaid)),
+        behind,
+        ..Measure::unjudged(
+            UNSAID,
+            Class::Ship,
+            "landings in the last day that didn't say what they gave Joel, which his rule \
+             passes over"
+                .to_owned(),
+            owner,
+        )
+    }
+}
+
+/// Whether `m` is the count of landings that didn't say, gone unread,
+/// which the card says in words alone: never judged, a count read ends
+/// in "unjudged" too, and a nought beside it would read as none passed
+/// over.
+#[must_use]
+pub fn unread_alone(m: &Measure) -> bool {
+    m.key == UNSAID && m.says.contains(" (unread: ")
+}
+
+/// The two measures as the hour reads them from the mesh at `now`: his
+/// rule, and the landings it passed over. Each is unjudged and says why
+/// where the mesh couldn't be read, so an hour that read nothing closes
+/// no ask as back in.
+#[must_use]
+pub fn measures(mesh: &Mesh, now: i64, owner: &str) -> [Measure; 2] {
     match read(mesh, now) {
-        Ok(landed) => in_a_row(&landed, owner),
-        Err(why) => unread(in_a_row(&[], owner), &why),
+        Ok(landed) => [in_a_row(&landed, owner), didnt_say(&landed, owner)],
+        Err(why) => [
+            unread(in_a_row(&[], owner), &why),
+            unread(didnt_say(&[], owner), &why),
+        ],
     }
 }
 
