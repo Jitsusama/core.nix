@@ -23,6 +23,8 @@ pub enum Frame {
     /// The ids of the messages this end holds within reach, the newest
     /// that fit where they are past a most ([`HAVE_LARGEST`]), and of
     /// its machine's living sessions.
+    ///
+    /// [`HAVE_LARGEST`]: crate::link::messages::sent::have::HAVE_LARGEST
     Have {
         /// Their ids.
         messages: Vec<String>,
@@ -43,6 +45,8 @@ pub enum Frame {
         /// and passes one over, and what a later one writes in
         /// another shape is read as no machine's name
         /// ([`path_read`]).
+        ///
+        /// [`End::path_of`]: crate::link::End::path_of
         #[serde(
             default,
             skip_serializing_if = "Vec::is_empty",
@@ -93,6 +97,8 @@ pub enum Frame {
     /// holder, starter, holds before and return as a presence says them.
     /// Sent only to an end that said it takes `patches`, and only of a
     /// session it was said.
+    ///
+    /// [`patch`]: crate::link::patch
     Patch {
         /// Its id.
         session: String,
@@ -149,6 +155,8 @@ pub enum Frame {
         /// node may take to begin it ([`node_away`]). Left out where
         /// the asker says no wait, and by an end built before 10
         /// December 2026; an end that old drops it unread.
+        ///
+        /// [`node_away`]: crate::link::node_away
         #[serde(default, skip_serializing_if = "Option::is_none")]
         within: Option<u64>,
     },
@@ -177,6 +185,8 @@ pub enum Frame {
     /// by this node's own dial of a line, and sends one only to an
     /// end something held to its name before it said one
     /// ([`End::takes_no_word_because`]).
+    ///
+    /// [`End::takes_no_word_because`]: crate::link::End::takes_no_word_because
     Stood {
         /// Which ask, so its answer finds it.
         ask: u64,
@@ -222,6 +232,8 @@ pub enum Frame {
     /// line for each piece. An end hands it to its node only where
     /// its key proved the other end ([`entries`]), and its node
     /// judges whom it answers.
+    ///
+    /// [`entries`]: crate::link::entries
     Entries {
         /// Which ask, so what it says finds it.
         ask: u64,
@@ -430,6 +442,10 @@ pub enum Frame {
     /// is a machine beside this one that the machine that made this
     /// one said was given the quest or reaches it
     /// ([`hyphae::reaches_beside`]).
+    ///
+    /// [`hyphae`]: crate::link::hyphae
+    /// [`hyphae::reaches`]: crate::link::hyphae::reaches
+    /// [`hyphae::reaches_beside`]: crate::link::hyphae::reaches_beside
     Hypha {
         /// Which ask, so what it answers finds it.
         ask: u64,
@@ -447,6 +463,9 @@ pub enum Frame {
     /// to lend its own sessions from, its key with it, in place of all it
     /// handed before ([`hands`]). Sent only to an end that said it
     /// `hands`, as the link comes up and again every [`hands::EVERY`].
+    ///
+    /// [`hands`]: crate::link::hands
+    /// [`hands::EVERY`]: crate::link::hands::EVERY
     Hands(Hands),
     /// The ways this end's machine holds to machines like its own, its
     /// own first, each with when its own machine said it ([`ways`]).
@@ -466,6 +485,8 @@ pub enum Frame {
     /// does, and only where the asking end is a worker of this machine
     /// or a machine its node made, under a name its way in pinned
     /// ([`End::senses_here`]).
+    ///
+    /// [`End::senses_here`]: crate::link::End::senses_here
     Senses(Senses),
     /// The other end's machine's answer to an ask, a start's or a steer's.
     Started {

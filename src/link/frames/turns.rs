@@ -122,6 +122,8 @@ pub(in crate::link) const fn shares_and_facts(frame: &Frame) -> bool {
 /// after a start still waits for the shares before that one, and what
 /// stops a run for the run. A run alone is passed, by what
 /// [`passes_a_run`].
+///
+/// [`outbox`]: crate::link::outbox
 pub(in crate::link) const fn heard_ahead(frame: &Frame) -> bool {
     match frame {
         Frame::Message { .. }
@@ -214,6 +216,8 @@ pub(in crate::link) const fn heard_ahead(frame: &Frame) -> bool {
 /// and whether their asker meant them to follow the run can't be told
 /// here. A lend reads nothing a run leaves and waits all the same:
 /// it is left as it was, its case not weighed.
+///
+/// [`hands`]: crate::link::hands
 pub(in crate::link) const fn passes_a_run(frame: &Frame) -> bool {
     jumps_shares(frame)
         || matches!(
@@ -275,6 +279,8 @@ pub(in crate::link) const fn asks(frame: &Frame) -> bool {
 /// it goes ahead of those before it ([`heard_ahead`]). A message may
 /// land before a quest file said ahead of it, which a reader takes as
 /// written apart in time, as it is.
+///
+/// [`End::say`]: crate::link::End::say
 pub(in crate::link) const fn jumps_shares(frame: &Frame) -> bool {
     matches!(
         frame,

@@ -41,6 +41,8 @@ impl Drop for Reader {
 /// [`SKIPS_SAID`] kinds, and a skipped share is kept in `skipped_shares`,
 /// since it may have named a file this end then never hears of. The first
 /// line is held to a most length and no line after it ([`line`]).
+///
+/// [`SKIPS_SAID`]: crate::link::frames::unread::SKIPS_SAID
 pub(in crate::link) fn read_frames(
     reading: Box<dyn AsyncRead + Unpin + Send>,
     (arrived, came): (Arc<AtomicI64>, Arc<AtomicU64>),
@@ -119,6 +121,8 @@ pub(in crate::link) fn read_frames(
 /// and which quest's ([`tally`]). A frame the far end is never said,
 /// the machine that keeps copies being said few kinds
 /// ([`Counted::holds_back`]), is neither written nor counted.
+///
+/// [`tally`]: crate::link::tally
 pub(in crate::link) async fn send(
     writing: &mut Counted<impl AsyncWrite + Unpin>,
     frame: &Frame,

@@ -16,6 +16,8 @@ impl<S: Store> End<S> {
     /// told its name, let in by a key whose line says so
     /// ([`copies::dials_in_as`]). Every door of such a link asks
     /// here.
+    ///
+    /// [`Homed::keeps_copies`]: crate::link::Homed::keeps_copies
     pub(in crate::link) const fn copies(&self) -> Option<copies::Side> {
         copies::Side::of(self.homed.keeps_copies(), self.record)
     }

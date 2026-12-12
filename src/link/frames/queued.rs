@@ -158,6 +158,8 @@ impl Held {
 /// pull, so it is weighed by the machines they name and not by
 /// those heard before ([`facts_passed`]). No frame's turn moves by
 /// it.
+///
+/// [`Homed::unheard`]: crate::link::Homed::unheard
 pub(in crate::link) async fn pull(
     waiting: &mut Waiting,
     frames: &mut mpsc::UnboundedReceiver<io::Result<Frame>>,
@@ -228,6 +230,8 @@ pub(in crate::link) async fn pull(
 /// word is ([`patch::Heard::whole`]), so it passes facts the same
 /// way: left out, it was weighed by the links heard before and
 /// took off the row the whole word had just listed.
+///
+/// [`patch::Heard::whole`]: crate::link::patch::Heard::whole
 fn facts_passed(queued: &VecDeque<io::Result<Frame>>) -> Option<usize> {
     let at = taken_ahead(queued, shares_and_facts);
     let of_a_session = matches!(
@@ -292,6 +296,8 @@ const HELD_AHEAD_MOST: usize = 128;
 /// breath with them, so a lasting machine that linked a worker it
 /// never made was heard as a worker until they were taken: a session
 /// it relayed was dropped, and a steer was refused.
+///
+/// [`Homed::hears_a_worker`]: crate::link::Homed::hears_a_worker
 pub(in crate::link) fn next_unheard(
     queued: &mut VecDeque<io::Result<Frame>>,
 ) -> Option<io::Result<Frame>> {
