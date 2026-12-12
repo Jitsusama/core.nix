@@ -13,7 +13,7 @@
 
 use crate::config::Config;
 use crate::history::History;
-use crate::logs::{Ancestry, Carry, ancestry, read_after};
+use crate::logs::{Ancestry, Carry, Copies, ancestry, read_after};
 use std::collections::HashMap;
 use std::io::{Read, Seek, SeekFrom};
 use std::os::unix::fs::MetadataExt;
@@ -571,7 +571,7 @@ fn check_copies(
     let name = found.path.to_string_lossy().into_owned();
     let header = header(&found.path);
     let brought = found.brought.as_deref();
-    let held = held_parent(history, header.as_ref()).is_some();
+    let held = counted_under(history, header.as_ref())?.is_some();
     if let Some(header) = header
         .as_ref()
         .filter(|header| crate::logs::copies::carried(header, brought, held))
@@ -596,10 +596,11 @@ fn check_copies(
         history.forget_file(&name)?;
         return Ok(true);
     }
-    if header
+    let waits = header
         .as_ref()
-        .is_some_and(|header| crate::logs::copies::awaits_parent(header, brought, held))
-    {
+        .filter(|header| crate::logs::copies::awaits_parent(header, brought, held));
+    let nothing = waits.is_some_and(|header| copied_nothing(history, header));
+    if waits.is_some() && !nothing {
         // Still waiting: none of its turns is let go (`aged`). Every
         // scan looks again at each log that waits before it ends, so
         // this is said before the pass that read the copy lets any go,
@@ -608,6 +609,10 @@ fn check_copies(
             crate::aged::awaits(history, session)?;
         }
     } else {
+        // One that copied nothing owes nothing it was said to (`aged`).
+        if let Some(session) = carry.session.as_deref().filter(|_| nothing) {
+            crate::aged::parent_landed(history, session)?;
+        }
         carry.copies_known = true;
         let carried = serde_json::to_string(&*carry).map_err(|error| error.to_string())?;
         history.set_file(&name, identity, offset, &carried, carry.session.as_deref())?;
@@ -630,6 +635,158 @@ fn held_parent(history: &History, header: Option<&serde_json::Value>) -> Option<
         .filter(|id| history.holds_turns(id, until) || crate::aged::went(history, id))
 }
 
+/// Whether a fork of a snapshot taken for it copied nothing the history
+/// holds, though it has gone on: it holds a turn of its own, made from
+/// when its header says it began, and none from before. What a fork
+/// copied comes before its own turns in its log, so every copy was read
+/// by then, and none was kept: it was taken before its source's first
+/// turn, or of turns older than any the history takes. No twin can ever
+/// be found for it, and nothing is counted twice, so it waits on
+/// nothing. One with no turn of its own yet may still be being written,
+/// and waits.
+fn copied_nothing(history: &History, header: &serde_json::Value) -> bool {
+    let text = |key: &str| header.get(key).and_then(serde_json::Value::as_str);
+    let began = text("timestamp").and_then(crate::time::parse);
+    let (Some(session), Some(until)) = (text("id"), began) else {
+        return false;
+    };
+    crate::logs::copies::for_itself(header)
+        && history
+            .db
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM turns WHERE session = ?1 AND at >= ?2)
+                     AND NOT EXISTS (SELECT 1 FROM turns WHERE session = ?1 AND at < ?2)",
+                rusqlite::params![session, until],
+                |row| row.get(0),
+            )
+            .unwrap_or(false)
+}
+
+/// What says the turns a log copied are counted already, if anything
+/// does: the parent the history holds, or, for a fork of a snapshot
+/// taken for it, another session that holds what it copied.
+fn counted_under(
+    history: &History,
+    header: Option<&serde_json::Value>,
+) -> Result<Option<String>, String> {
+    match (held_parent(history, header), header) {
+        (None, Some(header)) => counted_elsewhere(history, header),
+        (held, _) => Ok(held),
+    }
+}
+
+/// What marks a session as a fork of a snapshot whose copies are counted
+/// under another session, before its id: kept once that is found, so a
+/// log of the session read again from its start, or brought from
+/// another machine, counts none of them again whatever the history
+/// holds by then.
+const COUNTED: &str = "copies_counted:";
+
+/// The snapshot a header names as its parent, when it was taken for the
+/// fork itself and what the fork copied is counted under another
+/// session: its session is marked so, or a turn it holds from before
+/// its header is held under another session as that one's own
+/// (`twins`), and it is marked then. Nothing on the disk is asked, so no
+/// folder made, gone or moved since changes the answer.
+///
+/// The mark is kept for the session, whichever log of it asked, and is
+/// never taken away: what was found counted stays counted once its
+/// twins are let go. Its value, the time the asking header said, is for
+/// whoever reads the table and is compared with nothing. A log's first
+/// read from its start can find no twin, since none of its turns is
+/// held yet, so a fork not marked is read whole as waiting and found
+/// when it is looked at again as the same scan ends.
+fn counted_elsewhere(
+    history: &History,
+    header: &serde_json::Value,
+) -> Result<Option<String>, String> {
+    let text = |key: &str| header.get(key).and_then(serde_json::Value::as_str);
+    let Some(session) = text("id").filter(|_| crate::logs::copies::for_itself(header)) else {
+        return Ok(None);
+    };
+    let mark = format!("{COUNTED}{session}");
+    let began = text("timestamp").unwrap_or("");
+    let mut counted = history.meta(&mark).is_some();
+    if let Some(until) = crate::time::parse(began).filter(|_| !counted) {
+        counted = crate::twins::held_elsewhere(history, session, until)?;
+        if counted {
+            history.set_meta(&mark, began)?;
+        }
+    }
+    Ok(counted
+        .then(|| text("parentSession").map(str::to_owned))
+        .flatten())
+}
+
+/// What a log read from its start carries: nothing yet, and that its
+/// copies are read by asking the history.
+fn fresh() -> Carry {
+    Carry {
+        copies: Copies::History,
+        ..Carry::default()
+    }
+}
+
+/// Looks again at what a log read before copied, and says whether it's
+/// to be read again from its start: one read under the earlier rule is
+/// settled by it once more (`settle_earlier`), and one that waits is
+/// checked (`check_copies`).
+fn looked_again(
+    history: &History,
+    found: &Found,
+    identity: &str,
+    carry: &mut Carry,
+    offset: u64,
+) -> Result<bool, String> {
+    if carry.copies == Copies::Earlier
+        && (carry.copied_until.is_some() || !carry.copies_known)
+        && !settle_earlier(history, found, identity, carry, offset)?
+    {
+        return Ok(false);
+    }
+    Ok(!carry.copies_known && check_copies(history, found, identity, carry, offset)?)
+}
+
+/// Settles a log read under the rule before this one, which took a
+/// fork of a snapshot as made here where the snapshot's folder was a
+/// folder on this machine. One it took so, its copies dropped already,
+/// is marked as counted elsewhere, so reading it again counts none of
+/// them. One that still waits is asked that rule once more, since the
+/// twins the history would be asked for may have been let go while it
+/// waited, turns being kept fewer days than a fork can wait. Either way the log is
+/// kept as asked of the history from here on, and the disk never again.
+/// A log that can't be opened is left as it was, to be settled once it
+/// can, and says so by `false`: the rule is asked once, so asking it of
+/// no header would spend it.
+fn settle_earlier(
+    history: &History,
+    found: &Found,
+    identity: &str,
+    carry: &mut Carry,
+    offset: u64,
+) -> Result<bool, String> {
+    if std::fs::File::open(&found.path).is_err() {
+        return Ok(false);
+    }
+    let header = header(&found.path).filter(crate::logs::copies::for_itself);
+    let text = |key: &str| {
+        let said = header.as_ref()?.get(key);
+        said.and_then(serde_json::Value::as_str)
+    };
+    if let (Some(header), Some(session)) = (header.as_ref(), text("id")) {
+        let ours = found.brought.is_none() || history.this_machines_start(session).is_some();
+        if carry.copied_until.is_some() || (ours && crate::logs::copies::folder_here(header)) {
+            let began = text("timestamp").unwrap_or("");
+            history.set_meta(&format!("{COUNTED}{session}"), began)?;
+        }
+    }
+    carry.copies = Copies::History;
+    let name = found.path.to_string_lossy();
+    let carried = serde_json::to_string(&*carry).map_err(|error| error.to_string())?;
+    history.set_file(&name, identity, offset, &carried, carry.session.as_deref())?;
+    Ok(true)
+}
+
 fn scan_slice(
     history: &History,
     found: &Found,
@@ -647,19 +804,16 @@ fn scan_slice(
     } else {
         // A new log, or one replaced under the same name: start over.
         history.forget_file(&name)?;
-        (0, Carry::default())
+        (0, fresh())
     };
     if metadata.len() < offset {
         history.forget_file(&name)?;
         offset = 0;
-        carry = Carry::default();
+        carry = fresh();
     }
-    if offset > 0
-        && !carry.copies_known
-        && check_copies(history, found, &identity, &mut carry, offset)?
-    {
+    if offset > 0 && looked_again(history, found, &identity, &mut carry, offset)? {
         offset = 0;
-        carry = Carry::default();
+        carry = fresh();
     }
     if metadata.len() == offset {
         return Ok(Pass {
@@ -680,11 +834,8 @@ fn scan_slice(
     carry.kind.clone_from(&found.kind);
     carry.machine.clone_from(&found.machine);
     // Only a read from its start meets the header.
-    carry.held_parent = if offset == 0 {
-        held_parent(history, header(path).as_ref())
-    } else {
-        None
-    };
+    let first = (offset == 0).then(|| header(path)).flatten();
+    carry.counted_under = counted_under(history, first.as_ref())?;
     carry.brought = found
         .brought
         .as_ref()
@@ -750,16 +901,16 @@ mod tests {
     use super::*;
     use std::io::Write;
 
-    fn turns(history: &History) -> i64 {
+    pub(super) fn turns(history: &History) -> i64 {
         history
             .db
             .query_row("SELECT COUNT(*) FROM turns", [], |row| row.get(0))
             .unwrap()
     }
 
-    const HEADER: &str =
+    pub(super) const HEADER: &str =
         r#"{"type":"session","id":"s1","timestamp":"2026-10-14T10:00:00Z","cwd":"/x"}"#;
-    const TURN: &str = concat!(
+    pub(super) const TURN: &str = concat!(
         r#"{"type":"message","timestamp":"2026-10-14T10:01:00Z","#,
         r#""message":{"role":"assistant","model":"m","#,
         r#""usage":{"input":1,"output":1,"cacheRead":0,"cacheWrite":0,"cost":{"total":0.5}}}}"#
@@ -979,7 +1130,7 @@ mod tests {
 
     /// A fork, s2, of s1 at 10:30, holding s1's turn at 10:01, its own at
     /// 10:31 and whatever `own` adds, written beside and moved over.
-    fn write_fork(project: &Path, parent: &str, own: &[String]) {
+    pub(super) fn write_fork(project: &Path, parent: &str, own: &[String]) {
         let header = serde_json::json!({
             "type": "session", "id": "s2", "timestamp": "2026-10-14T10:30:00Z",
             "cwd": "/y", "parentSession": parent,
@@ -1055,7 +1206,7 @@ mod tests {
         machine_logs(&dir.join("teal"), &[], Some(&teal)).collect()
     }
 
-    fn hours(history: &History) -> f64 {
+    pub(super) fn hours(history: &History) -> f64 {
         history
             .db
             .query_row("SELECT SUM(cost) FROM turn_hours", [], |row| row.get(0))
@@ -1568,7 +1719,7 @@ mod tests {
         );
     }
 
-    fn own(dir: &Path) -> Vec<Found> {
+    pub(super) fn own(dir: &Path) -> Vec<Found> {
         logs(dir)
             .into_iter()
             .map(|path| Found {
@@ -2143,7 +2294,7 @@ mod tests {
     }
 
     /// A turn at `minute` past ten, as `TURN` is at one past.
-    fn turn_at(minute: u32) -> String {
+    pub(super) fn turn_at(minute: u32) -> String {
         TURN.replace("10:01:00", &format!("10:{minute:02}:00"))
     }
 
@@ -2334,3 +2485,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "ingest_snapshot_tests.rs"]
+mod snapshot_tests;

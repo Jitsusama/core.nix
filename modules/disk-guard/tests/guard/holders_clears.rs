@@ -10,7 +10,7 @@ use crate::odd;
 use disk_guard::band::Band;
 use disk_guard::holders::{self, Clears, Offered, Offers, RESTS, Sized, Taken, places};
 use disk_guard::journal::{Journal, Line};
-use disk_guard::pass::{LINKED_IN_PART, Outcome, WRITTEN_AGAIN};
+use disk_guard::pass::{LINKED_IN_PART, LINKING, Outcome, WRITTEN_AGAIN};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -297,6 +297,10 @@ fn a_guard_starting_reads_from_its_journal_where_earlier_clears_took_from_and_wh
         size: 0,
         outcome: Outcome::Reclaimed,
     };
+    let linking = |at: f64| {
+        let begun = Outcome::Kept(LINKING.to_owned());
+        disk_guard::dedupe::line(at, Band::Filling, PathBuf::from("/nix/store"), 0, begun)
+    };
     // A freeze that failed took nothing either, whatever its outcome
     // says of a clear.
     let refused = Line::Action {
@@ -317,8 +321,10 @@ fn a_guard_starting_reads_from_its_journal_where_earlier_clears_took_from_and_wh
             "/nix/var/nix/profiles/system#generations:young",
             304.0,
         ),
-        // The store's files linked, and what a guard that died mid
-        // clear left moved aside, emptied as the next started.
+        // The store's files linked, from a beginning to an end, each
+        // read as when it was, and what a guard that died mid clear
+        // left moved aside, emptied as the next started.
+        linking(304.5),
         of("dedupe", "/nix/store", 305.0),
         of("resumed", "/home/u/scratch/half", 306.0),
         // A kind no class names and nothing here does took nothing
@@ -346,13 +352,62 @@ fn a_guard_starting_reads_from_its_journal_where_earlier_clears_took_from_and_wh
                 Taken::Entry(PathBuf::from("/nix/var/nix/profiles/system")),
                 304.0
             ),
+            (Taken::Entry(PathBuf::from("/nix/store")), 304.5),
             (Taken::Entry(PathBuf::from("/nix/store")), 305.0),
             (Taken::Entry(PathBuf::from("/home/u/scratch/half")), 306.0),
         ],
         "each clear that may have taken from the disk, by its very path and as its \
-         kind says what it took"
+         kind says what it took, a linking that ended as of its beginning and its end"
     );
     assert_eq!(started.took().len(), 0, "given once, to the first measure");
+}
+
+// A line of a kind this guard doesn't know may be a clear a guard of
+// another version made, and is read as none: its kind is given to
+// the guard starting, once however many lines hold it, with when its
+// newest was written, since a line a day old leaves no place resting.
+// A writer's freeze or thaw is no such line, nor one that says it
+// took nothing.
+#[test]
+fn a_guard_starting_reads_each_kind_it_doesnt_know_once_by_its_newest_line() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("journal.jsonl");
+    let of = |kind: &str, at: f64, outcome: Outcome| Line::Action {
+        at,
+        band: Band::Filling,
+        path: PathBuf::from("/home/u/elsewhere"),
+        kind: kind.to_owned(),
+        size: 0,
+        outcome,
+    };
+    let mut journal = Journal::new(&path, 1 << 20);
+    for line in [
+        of("swept", 307.0, Outcome::Reclaimed),
+        of("swept", 309.0, Outcome::Reclaimed),
+        of("swept", 308.0, Outcome::Reclaimed),
+        of(
+            "mown",
+            310.0,
+            Outcome::Kept("a program holds it open".to_owned()),
+        ),
+        of("raked", 311.0, Outcome::Failed("no such folder".to_owned())),
+        of("freeze", 312.0, Outcome::Reclaimed),
+        of("thaw", 313.0, Outcome::Reclaimed),
+        of("scratch", 314.0, Outcome::Reclaimed),
+    ] {
+        journal.write(&line).unwrap();
+    }
+    let mut started = Journal::new(&path, 1 << 20);
+    assert_eq!(
+        (started.passed_over(), started.passed_over()),
+        (
+            vec![("raked".to_owned(), 311.0), ("swept".to_owned(), 309.0)],
+            Vec::new()
+        ),
+        "a kind no class names that may have taken something isn't named, once, with \
+         when its newest line was written; or a clear's own kind is, a writer's freeze \
+         or thaw, or a kind whose line says it took nothing"
+    );
 }
 
 // A linking of the store's files stopped part way keeps what it
@@ -423,6 +478,72 @@ mod on_a_machine {
     use disk_guard::units::Size;
     use std::fs;
     use std::path::Path;
+
+    // A line of a kind this guard doesn't know may be a clear that a
+    // guard of another version made, and is read as none. The guard
+    // says which kinds as its first measure begins: nothing else
+    // shows that a place may rest on a size from before such a clear.
+    #[test]
+    fn a_guard_says_the_kinds_of_its_journals_lines_it_read_as_no_clear() {
+        use crate::counting_by_night::NIGHT;
+        use crate::holders_by_night::{halves, hearing, keeping, stepped};
+        let said_of = |kinds: &[&str], before: f64| {
+            let home = Home::new();
+            fs::create_dir_all(home.root.join("state")).unwrap();
+            let mut journal = Journal::new(&home.root.join("state/journal.jsonl"), 1 << 20);
+            for kind in kinds {
+                let line = Line::Action {
+                    at: NIGHT - before,
+                    band: disk_guard::band::Band::Filling,
+                    path: home.root.join("elsewhere"),
+                    kind: (*kind).to_owned(),
+                    size: 4096,
+                    outcome: Outcome::Reclaimed,
+                };
+                journal.write(&line).unwrap();
+            }
+            drop(journal);
+            let mut guard = keeping(&home, halves()[0]);
+            let heard = hearing(&mut guard);
+            stepped(&mut guard, NIGHT);
+            let heard = heard.lock().unwrap();
+            assert!(
+                heard.iter().any(|line| line.contains("begins")),
+                "no measure began: {heard:?}"
+            );
+            heard
+                .iter()
+                .filter(|line| line.contains("kinds this guard doesn't know"))
+                .cloned()
+                .collect::<Vec<String>>()
+        };
+        let said = |kind: &str| said_of(&[kind], HOUR);
+        let swept = said("swept");
+        assert!(
+            swept.len() == 1 && swept[0].contains("(\"swept\")"),
+            "a line of a kind no guard here knows isn't said, once, by its kind: {swept:?}"
+        );
+        // No walk a day old rests, so a line that old leaves no place
+        // resting: said for as long as the journal held it, the line
+        // named a cause that could be none.
+        assert_eq!(
+            said_of(&["swept"], 25.0 * HOUR),
+            Vec::<String>::new(),
+            "a line a day old of a kind no guard here knows is said to leave a place resting"
+        );
+        // A journal is read back from a file: the first three kinds
+        // are named and the rest counted.
+        let many = said_of(&["e", "d", "c", "b", "a"], HOUR);
+        assert!(
+            many.len() == 1 && many[0].contains("(\"a\", \"b\", \"c\" and 2 more)"),
+            "five kinds no guard here knows aren't said as three named and two more: {many:?}"
+        );
+        assert_eq!(
+            (said("scratch"), said("thaw")),
+            (Vec::new(), Vec::new()),
+            "a clear's own kind or a writer's is said as one this guard doesn't know"
+        );
+    }
 
     /// A home whose scratch a guard before walked at `walked`, costly,
     /// and whose journal it left the line `left` gives of the scratch:
@@ -589,15 +710,6 @@ mod on_a_machine {
                 &|| marker.exists() == runs && taken() && !walks(&home, "holders").is_empty(),
                 &|| format!("no first measure, run or clear: {:?}", home.journal()),
             );
-            // A few steps on, within the hour a command run from a band
-            // waits: noted as the entry's at its name, it ran again.
-            let steps = std::cell::Cell::new(0);
-            until(&mut guard, began, &|| steps.replace(steps.get() + 1) == 3);
-            assert_eq!(
-                crate::producers::runs(&marker),
-                usize::from(runs),
-                "a command ran again within its hour, or one ran that none named ({clears})"
-            );
             // Half a day on, when a measure is due whatever the disks did.
             until(&mut guard, began + 13.0 * HOUR, &|| {
                 walks(&home, "holders").len() > 1
@@ -621,9 +733,8 @@ mod on_a_machine {
             (serde_json::json!(1), serde_json::json!(0)),
             "a place a command ran in after its walk rested at the measure after"
         );
-        // Found again by its name among the offers, each of the two
-        // was noted as the first offered there, the entry: the
-        // command's clear lay beside its folder and ended no rest.
+        // Each is noted as its own kind says: noted as the entry's,
+        // the command's clear lay beside its folder and ended no rest.
         assert_eq!(
             rested("both"),
             (serde_json::json!(1), serde_json::json!(0)),

@@ -1,6 +1,7 @@
 // The words of the rows that stand for many: each part of the cloud and those at hand past the
 // eight drawn whole, how many machines each holds and what asks among them; the one quiet
-// sentence naming those stopped on purpose; what the machines of a row share; the days those
+// sentence naming those stopped on purpose; what a row says of a machine it keeps only while
+// the reader holds it; what the machines of a row share; the days those
 // out of reach were last heard over; and each part across the machines, the mycelium, the
 // network, the code and the builders, with its one figure. What one machine is said in is
 // machine.ts's. Nothing here touches the page, and nothing is said of what wasn't read or told
@@ -177,11 +178,28 @@ function mostAmong(machines: readonly Thing[]): number | undefined {
 
 /**
  * The cells a row's machines hold against the `most` they could, in words: "79 of the 300 they
- * hold at most", as its ground draws them.
+ * hold at most", as its ground draws them. Said of `who` where not every machine of the row
+ * could take a cell, and of `what`, where no label beside the words says cells.
  */
-function againstSaid(held: number, most: number): string {
+function againstSaid(held: number, most: number, who = "they", what = ""): string {
   const count = held === 0 ? "none" : held.toLocaleString("en-CA");
-  return `${count} of the ${most.toLocaleString("en-CA")} they hold at most`;
+  return `${count} of the ${most.toLocaleString("en-CA")} ${what}${who} hold at most`;
+}
+
+/**
+ * What a row for many says where `kept` of the machines it `lists` are there only because
+ * the reader holds them: `own`, what it says of the rest, and nothing of those kept, whose
+ * own rows say how they stand, so no reading lengthens the line above them; where it lists
+ * no other, that it keeps them. What asks is said of all it lists, those out of reach as
+ * `where` places them, so the tab counts no look the row doesn't say.
+ */
+function keptPhrase(own: Phrase, kept: number, lists: readonly Thing[], where: string): Phrase {
+  if (kept === 0) {
+    return own;
+  }
+  const held =
+    kept === 1 ? "one kept here while you have it" : `${few(kept)} kept here while you have them`;
+  return { said: lists.length === kept ? held : own.said, ...leftAndAsks(lists, where) };
 }
 
 /**
@@ -442,6 +460,7 @@ export {
   eachSaid,
   holdingSaid,
   idlePhrase,
+  keptPhrase,
   machinesKept,
   morePhrase,
   mostAmong,

@@ -14,10 +14,15 @@
   to from a climb, or a file the folder lacks, a tag's template taken as written, as does a
   srcset, an import map, an image-set(), a strip whose ends don't pair, share a line or no
   longer read, a way home that no longer reads as a redrawn page writes it or is drawn under
-  another name, quoted or not, a site with no index.html, or a folder laid over one already
-  there, which
+  another name, quoted or not, or as any address that comes to the folder above or its
+  index.html, with or without its last slash, a query or a fragment, through ./ or another
+  folder, a slash doubled, its dots as %2e, a backslash for a slash, in upper case, on an
+  area, its value on the next line, broken over two or spaced, each named as written, a site
+  with no index.html, or a folder laid over one already there, which
   stays as it was; a refused build leaves no folder; and a link to another of the sites
-  stays, as do a data-src, a query, a folder's index, an address built from a start as a
+  stays, as do one whose query alone names the folder above, one to the folder itself, to a
+  place on the page, further up than the sites' home or to a program, a data-src, a
+  data-href, a query, a folder's index, an address built from a start as a
   module runs, by a template or by adding to it, in its file or inline, a page's new URL()
   and another object's fetch method
 ''

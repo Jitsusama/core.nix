@@ -28,7 +28,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/writers-gate-stand-ins.sh"
 real=$(command -v git)
 cat > "${work}/bin/git" << EOF
 #!${BASH}
-if [[ -f \${STUB}/unread-head && \$* == *--format=%ae%n%ce*..* ]]; then
+if [[ -f \${STUB}/unread-head && \$* == *--format=a%ae%nc%ce*..* ]]; then
   echo "fatal: no stand-in reads the head's commits" >&2
   exit 128
 fi
@@ -89,6 +89,11 @@ cut stranger
 stranger=$(by "${theirs}" "${theirs}" "a head under another address both ways")
 cut cased
 cased=$(by "${capital}" "${capital}" "a head under main's address written with a capital")
+cut bare
+bare=$(by "" "" "a head under no address either way")
+cut unwritten
+by "${ours}" "${ours}" "a head's first commit under main's address" > /dev/null
+unwritten=$(by "${ours}" "" "and its second committed under none")
 git checkout -q main
 # A main of nineteen commits that are not merges and one that is.
 git init -q -b main "${work}/few-origin"
@@ -227,6 +232,21 @@ ran "${work}/origin" "${turned}"
 several "${main}" "${turned}"
 refused "${want}" \
   "a head whose two commits bear an address each is refused"
+
+# A commit that bears no address is refused, where every field of
+# the head is empty and where its last one alone is: neither is read
+# as a head that brings no commit, or as one field fewer.
+unaddressed() {
+  named "$1" "$2"
+  want="a commit of ${2:0:12} bears no address, as its author's or as its committer's, and"
+  want+=" main takes a head under one. ${names} ${tells} ${again}"
+}
+ran "${work}/origin" "${bare}"
+unaddressed "${main}" "${bare}"
+refused "${want}" "a head whose one commit bears no address either way is refused"
+ran "${work}/origin" "${unwritten}"
+unaddressed "${main}" "${unwritten}"
+refused "${want}" "a head whose last commit is committed under no address is refused"
 
 # One address that is not main's is refused, and an address is
 # compared as written.

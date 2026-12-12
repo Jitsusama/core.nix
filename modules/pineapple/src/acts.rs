@@ -326,12 +326,13 @@ fn widen(stops: &Path, key: &str, id: &str, now: u64) -> Result<(), Refused> {
         .map_err(failed)?
         .filter(|there| !resume::ended(there))
         .ok_or_else(gone)?;
-    if let Some(fields) = record.as_object_mut() {
-        let was = fields.get("reaches").cloned().unwrap_or(Value::Null);
-        fields.insert("was_reaching".to_owned(), was);
-        fields.insert("reaches".to_owned(), json!(["everything"]));
-        fields.insert("widened".to_owned(), json!({"at": now, "by": BY}));
-    }
+    // What reads there as no object is no record: the stop listed
+    // stands no longer, and what is there is left as it is.
+    let fields = record.as_object_mut().ok_or_else(gone)?;
+    let was = fields.get("reaches").cloned().unwrap_or(Value::Null);
+    fields.insert("was_reaching".to_owned(), was);
+    fields.insert("reaches".to_owned(), json!(["everything"]));
+    fields.insert("widened".to_owned(), json!({"at": now, "by": BY}));
     placed::place(&stop.file, &record, Unsynced::Left).map_err(failed)
 }
 

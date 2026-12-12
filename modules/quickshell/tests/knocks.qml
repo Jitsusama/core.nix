@@ -1,25 +1,47 @@
 // Drives the knock for a message to Joel (modules/quickshell/Knocks.qml)
 // through what holds it, with niri, the shell's options, held notices and
-// what the sessions say of him stood in for: it sounds where nothing
-// holds, asking the calls program first; held notices, his away mark, his
-// locked screen and his keys an hour still each hold it, as they hold the
-// want bell, where held notices alone did and it sounded at his desk with
-// him away (2026-12-12); the safe word knocks at a locked screen, the
-// calls program unasked; a burst knocks once; and a notice that isn't to
-// him, or no sound set, makes none and holds none after it. The
-// `the-knock-is-held-as-the-bell-is` check counts the lines this shell
-// says after it, one for each knock and each one held (knocks-said.sh).
+// what the sessions say of him stood in for. Its first knock is made on
+// the shell's own clock, the one a desktop runs, and the rest at a time
+// the cases say (`time`), so a burst is the cases' two seconds and
+// never the builder's: it sounds where nothing holds, asking the calls
+// program first; held notices, his away mark, his locked screen and his keys an
+// hour still each hold it, as they hold the want bell, where held
+// notices alone did and it sounded at his desk with him away
+// (2026-12-12); the safe word knocks at a locked screen, the calls
+// program unasked; a burst knocks once, two at one moment too, and one
+// two seconds on knocks again, and one held says one line, each kind
+// keeping its own burst, so a knock held takes no sound from the safe
+// word or from a message after the hold lifts, and says its line inside
+// a sound's two seconds, and a message that sounded takes none from the
+// safe word behind it, heard alone or with a message, while a message
+// behind the safe word's sound makes no second; and a notice that isn't
+// to him, or no sound set, makes none and spends no burst. The
+// `the-knock-is-held-as-the-bell-is` check reads the lines this shell
+// says after it, in the order the cases make them (knocks-said.sh).
 import qs
 import Quickshell
 import QtQuick
+import KeyTimes
 import "Expect.js" as Expect
 
 ShellRoot {
-    // What one chime spawned, the last knock forgotten first, so none is
-    // taken for a burst's second however soon it comes.
-    function chimed(chimes, alarms) {
+    id: root
+
+    // The time the cases say it is, which Knocks.qml makes each knock at.
+    property real time: 100000
+
+    readonly property string played: 'exec "$2" --volume=0.4 "$3"'
+    readonly property var knock: ["sh", "-c", `"$1" || ${root.played}`, "chime",
+        "on-a-call", "play", "knock.oga"]
+    readonly property var alarm: ["sh", "-c", root.played, "chime", "on-a-call", "play",
+        "knock.oga"]
+
+    // What one chime spawned, `after` the one before it by that many
+    // milliseconds: two seconds, where a case says no other, so it
+    // begins a burst of its own.
+    function chimed(chimes, alarms, after) {
         const before = Niri.spawns.length;
-        Knocks.last = 0;
+        root.time += after ?? 2000;
         Knocks.chime(chimes, alarms);
         return Niri.spawns.slice(before);
     }
@@ -32,42 +54,121 @@ ShellRoot {
         return spawned;
     }
 
+    // The clock a desktop runs was run by no case, each setting its own
+    // first, so one that answered nothing, or seconds, or the wall's
+    // time, which is set back and held every knock until it came round
+    // again, passed them all (a council, 2026-12-12). This one knock is
+    // made on it: the burst it begins is kept from a moment on the
+    // shell's own clock, which nothing sets.
+    function ownClock() {
+        const before = KeyTimes.now();
+        const spawned = chimed(true, false);
+        const began = Knocks.last.knock;
+        Expect.same("on the clock a desktop runs a message knocks, and its burst is kept "
+            + "from that moment on the shell's own clock, which nothing sets",
+            [spawned, began >= before && began <= KeyTimes.now()], [[root.knock], true]);
+    }
+
     function cases() {
-        const played = 'exec "$2" --volume=0.4 "$3"';
-        const knock = ["sh", "-c", `"$1" || ${played}`, "chime", "on-a-call", "play",
-            "knock.oga"];
-        // When each was made is read against the clock as the cases
-        // began, never against a time gone by since.
-        const began = Date.now();
+        const knock = root.knock;
+        const alarm = root.alarm;
         Expect.same("a message to him knocks, unless the calls program says a call",
             chimed(true, false), [knock]);
-        Expect.same("when it knocked is kept, which is what makes a burst knock once",
-            Knocks.last >= began, true);
+        Expect.same("one at the very moment of it and one inside two seconds of it make no "
+            + "sound, and one two seconds on from the first knocks again, those between "
+            + "having moved no burst",
+            [chimed(true, false, 0), chimed(true, false, 1999), chimed(true, false, 1)],
+            [[], [], [knock]]);
         Expect.same("held notices, his away mark, his locked screen and his keys an hour "
             + "still each hold it",
             [heldBy(on => { Quiet.on = on; }), heldBy(on => { Sessions.markedAway = on; }),
                 heldBy(on => { Sessions.behindTheLock = on; }),
                 heldBy(on => { Sessions.stillAnHour = on; })],
             [[], [], [], []]);
-        Expect.same("when one was held is kept as a knock's is, so a burst held is said once",
-            Knocks.last >= began, true);
+        // A knock held stamped the one time every knock was held to, so
+        // his safe word right behind a message held at a locked screen
+        // made no sound and no line, and so did a message once the
+        // screen was unlocked (a council, 2026-12-12). Each kind keeps
+        // its own burst. The last here is held inside the two seconds
+        // of his safe word's knock, its own burst over: only its line
+        // (knocks-said.sh) tells it from one that waited on the sound's
+        // burst and said nothing.
         Sessions.behindTheLock = true;
-        Expect.same("the safe word knocks at a locked screen, the calls program unasked",
-            chimed(false, true), [["sh", "-c", played, "chime", "on-a-call", "play",
-                "knock.oga"]]);
+        Expect.same("behind a message held at a locked screen, his safe word knocks, the "
+            + "calls program unasked, a burst of either makes one, and a message behind "
+            + "that knock is held as any is",
+            [chimed(true, false), chimed(true, false, 1), chimed(false, true, 1),
+                chimed(false, true, 1), chimed(true, false, 1998)],
+            [[], [], [alarm], [], []]);
+        const held = chimed(true, false);
         Sessions.behindTheLock = false;
-        Expect.same("it knocks again once nothing holds", chimed(true, false), [knock]);
-        // A knock later than now stands for one made a moment ago,
-        // whatever the clock reads by the next line.
-        const before = Niri.spawns.length;
-        Knocks.last = Date.now() + 3600000;
-        Knocks.chime(true, false);
-        Expect.same("a burst knocks once", Niri.spawns.length, before);
-        Expect.same("a notice that isn't to him makes no sound, and holds none after it",
-            [chimed(false, false), Knocks.last], [[], 0]);
-        Options.sounds = { addressed: null, calls: "on-a-call", player: "play" };
-        Expect.same("with no sound set nothing knocks, his safe word's notice neither",
-            [chimed(true, false), chimed(false, true), Knocks.last], [[], [], 0]);
+        const freed = chimed(true, false, 1);
+        // Held inside the two seconds of the message that just knocked,
+        // its own burst over, and said as held all the same.
+        Sessions.behindTheLock = true;
+        const behind = chimed(true, false, 1999);
+        Sessions.behindTheLock = false;
+        Expect.same("a message held spends no sound's burst: a moment on, the lock off, "
+            + "one knocks, and one held behind that knock makes no sound",
+            [held, freed, behind], [[], [knock], []]);
+    }
+
+    // The bursts of two kinds, one against the other, and what spends
+    // none.
+    function bursts() {
+        const knock = root.knock;
+        const alarm = root.alarm;
+        // A message that sounded took the safe word's knock behind it
+        // while the two shared a burst, and nothing ran that order (a
+        // council, 2026-12-12). The other way a message makes no second
+        // sound: the stop's own notice and the line that said it come
+        // together, and the one sound has told him.
+        Expect.same("behind a message that knocked, his safe word knocks too; a message "
+            + "inside the two seconds of his safe word's knock makes no sound, though its "
+            + "own burst is over, and one past them knocks",
+            [chimed(true, false), chimed(false, true, 1), chimed(true, false, 1999),
+                chimed(true, false, 1)],
+            [[knock], [alarm], [], [knock]]);
+        Sessions.behindTheLock = true;
+        const locked = chimed(true, true);
+        Sessions.behindTheLock = false;
+        Expect.same("a message and his safe word heard as one knock once, as his safe word "
+            + "does, at a locked screen too",
+            [chimed(true, true), locked], [[alarm], [alarm]]);
+        // The two heard as one are his safe word's knock, held to its
+        // burst alone: read as a message's, the stop's own notice and
+        // the line that said it, heard together a moment behind another
+        // message's knock, would make no sound.
+        Expect.same("the two heard as one knock behind a message that knocked, and a "
+            + "message behind them makes no sound",
+            [chimed(true, false), chimed(true, true, 1), chimed(true, true),
+                chimed(true, false, 1)],
+            [[knock], [alarm], [alarm], []]);
+        Expect.same("a notice that isn't to him makes no sound and spends no burst: a "
+            + "message a moment on knocks",
+            [chimed(false, false), chimed(true, false, 1)], [[], [knock]]);
+        Expect.same("with no sound set, or none said, nothing knocks, his safe word's "
+            + "notice neither, and neither spends a burst: with one set, a message inside "
+            + "two seconds of both knocks",
+            [soundless(""), soundless(null)], [[[], [], [knock]], [[], [], [knock]]]);
+        // Read as the cases end, and not a turn of the loop later: a
+        // knock kept for a timer would not be seen here.
+        Expect.same("none is knocked as a hold lifts: every sound made is one a case read, "
+            + "in the order the cases made them",
+            Niri.spawns, [knock, knock, knock, alarm, knock, knock, alarm, knock, alarm,
+                alarm, knock, alarm, alarm, knock, knock, knock]);
+    }
+
+    // What a message and his safe word's notice spawn with `sound` as
+    // the sound set, a moment apart, and then a message a moment behind
+    // them with the sound set again: inside two seconds of both, so a
+    // burst either spent would take its knock.
+    function soundless(sound) {
+        const sounds = Options.sounds;
+        Options.sounds = { addressed: sound, calls: "on-a-call", player: "play" };
+        const made = [chimed(true, false), chimed(false, true, 1)];
+        Options.sounds = sounds;
+        return made.concat([chimed(true, false, 1)]);
     }
 
     // Quickshell hears an exit only once its shell is made, so the exit
@@ -75,7 +176,11 @@ ShellRoot {
     // return and never be heard.
     Component.onCompleted: {
         try {
+            ownClock();
+            Knocks.last = ({});
+            Knocks.clock = () => root.time;
             cases();
+            bursts();
             Qt.callLater(Qt.exit, 0);
         } catch (error) {
             Expect.fail(Expect.thrown(error));

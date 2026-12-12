@@ -169,10 +169,10 @@ function figuresOf(said: Fields): Figures {
 }
 
 /**
- * A machine's ties as its record says them, each none that the record doesn't say; `called` is
- * the name its node gave it, which its way into the launcher must name.
+ * A machine's ties as its record says them, each none that the record doesn't say; `name` is
+ * the name its row is drawn with, which its way into the launcher must name.
  */
-function tiesOf(value: unknown, called?: string): Ties {
+function tiesOf(value: unknown, name?: string): Ties {
   const said = isObject(value) ? value : EMPTY;
   const acts = object(said, "acts") ?? EMPTY;
   const kept = object(said, "kept") ?? EMPTY;
@@ -188,7 +188,7 @@ function tiesOf(value: unknown, called?: string): Ties {
     network: placesOf(said["network"]),
     code: codeOf(object(said, "code")),
     figures: figuresOf(object(said, "figures") ?? EMPTY),
-    launcher: launcherLink(text(acts, "link"), called),
+    launcher: launcherLink(text(acts, "link"), name),
     kept: {
       cells: text(kept, "cells"),
       network: text(kept, "network"),
@@ -197,14 +197,20 @@ function tiesOf(value: unknown, called?: string): Ties {
   };
 }
 
+/** A name mycelium-link takes for a machine, the only kind the daemon builds a link for. */
+const LINKED = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;
+
 /**
- * `link`, when it is the launcher's link to the row of the machine its node calls `called`, as
- * the daemon builds one (its ties.rs), the only form a machine's act may take; none otherwise.
- * The scheme answers links that start or wake a session too, and another machine's row is
- * where Return acts on another machine, so a record can't send Joel to either.
+ * `link`, when it is the launcher's link to the row of the machine shown as `name`, as the
+ * daemon builds one (its ties.rs), the only form a machine's act may take; none otherwise.
+ * The daemon links only a name mycelium-link takes, which is shown as its node says it, so the
+ * link is held to the name its row is drawn with and to that shape: no other word of the
+ * record, the name its node is said to call it by among them, can point it elsewhere. The
+ * scheme answers links that start or wake a session too, and another machine's row is where
+ * Return acts on another machine, so a record can't send Joel to either.
  */
-function launcherLink(link: string | undefined, called: string | undefined): string | undefined {
-  return called !== undefined && link === `mycelium:machine/${called}?from=system`
+function launcherLink(link: string | undefined, name: string | undefined): string | undefined {
+  return name !== undefined && LINKED.test(name) && link === `mycelium:machine/${name}?from=system`
     ? link
     : undefined;
 }

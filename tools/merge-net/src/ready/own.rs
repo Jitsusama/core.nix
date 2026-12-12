@@ -4,7 +4,7 @@
 //! `draft.rs`), `needs` asked of
 //! the change, each VM test it named passed at the head, and, of a
 //! head that moves a folder with a gate of its writers' own, that gate
-//! passed at it (`writers.rs`), and each of its commits under the
+//! passed at it (`writers.rs`, `harness.rs`), and each of its commits under the
 //! address main's own bear (`address.rs`). `ready`
 //! asks them before it says a head may merge, and says them beside a
 //! run it starts again (`stale.rs`). They were a function in `main.rs`
@@ -203,14 +203,18 @@ impl Own for At<'_> {
         super::passes::each_passed(self.commit, self.main, heard)
     }
 
-    /// A pass that stands is told, with whether its log named the
-    /// gate's copy.
+    /// A pass that stands is told, with whose word the gate's copy
+    /// is, and each gate is asked whatever the other said.
     fn gated(&self) -> Result<(), String> {
-        let named = std::env::var_os(super::writers::FOLDER);
-        super::writers::here(self.commit, self.main, self.files, named.as_deref())?
-            .iter()
-            .for_each(|passed| self.tell(passed));
-        Ok(())
+        each_gate(
+            gates(
+                std::path::Path::new("."),
+                (self.commit, self.main),
+                self.files,
+                &|word| std::env::var_os(word),
+            ),
+            &|passed| self.tell(passed),
+        )
     }
 
     /// What the commits bear is told where they may merge.
@@ -243,10 +247,139 @@ impl Own for At<'_> {
     }
 }
 
+/// What each gate of a folder's own says of `commit`, whose change
+/// past `main` is `files`: mycelium's writers' gate, then the
+/// harness's, each read from the folder its own word names in
+/// `named`, this ask's environment, then mycelium's counts, asked of
+/// main's copy of their script (`lists.rs`). The last two read main
+/// in the repository at `repo`.
+fn gates(
+    repo: &std::path::Path,
+    (commit, main): (&str, &str),
+    files: &[String],
+    named: &dyn Fn(&str) -> Option<std::ffi::OsString>,
+) -> [Result<Option<String>, String>; 3] {
+    let writers = named(super::writers::FOLDER);
+    let harness = named(super::harness::FOLDER);
+    [
+        super::writers::here(commit, main, files, writers.as_deref()),
+        super::harness::here(repo, commit, main, files, harness.as_deref()),
+        super::lists::here(repo, commit, main, files),
+    ]
+}
+
+/// What a head's `gates` come to together: each pass that stands is
+/// handed to `tell`, and each one owed is said, the head refused if
+/// any is. A head that owes several so hears of each in one ask.
+fn each_gate(
+    gates: impl IntoIterator<Item = Result<Option<String>, String>>,
+    tell: &dyn Fn(&str),
+) -> Result<(), String> {
+    let mut owed = Vec::new();
+    for gate in gates {
+        match gate {
+            Ok(passed) => passed.iter().for_each(|passed| tell(passed)),
+            Err(why) => owed.push(why),
+        }
+    }
+    if owed.is_empty() {
+        Ok(())
+    } else {
+        Err(owed.join("; and "))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::cell::RefCell;
+
+    #[test]
+    fn each_gate_reads_the_folder_its_own_word_names_and_no_other() {
+        let repo = crate::tests::scratch("own-gates");
+        std::fs::write(repo.join("w"), "").unwrap();
+        crate::tests::git_in(&repo, &["add", "w"]);
+        let head = crate::tests::commit(&repo, "a");
+        let at = (head.as_str(), head.as_str());
+        let moves = |file: &str| vec![file.to_owned()];
+        let only = |word: &'static str| {
+            move |asked: &str| (asked == word).then(|| "/no/such/folder".into())
+        };
+        let [writers, harness, _] = gates(
+            &repo,
+            at,
+            &moves("harness/a/b.ts"),
+            &only("HARNESS_GATE_OUT"),
+        );
+        assert!(
+            writers == Ok(None)
+                && harness.as_ref().is_err_and(|why| why
+                    .contains("the folder HARNESS_GATE_OUT names, /no/such/folder, is no pass")),
+            "a harness head with its folder named wasn't asked the harness's gate of that \
+             folder alone: {writers:?} {harness:?}"
+        );
+        let [writers, harness, counts] = gates(
+            &repo,
+            at,
+            &moves("harness/a/b.ts"),
+            &only("WRITERS_GATE_OUT"),
+        );
+        assert_eq!(
+            counts,
+            Ok(None),
+            "a head moving nothing under mycelium/ was asked of its counts"
+        );
+        assert!(
+            writers == Ok(None)
+                && harness
+                    .as_ref()
+                    .is_err_and(|why| why.contains("HARNESS_GATE_OUT names no folder here")),
+            "the writers' folder was read as the harness's: {writers:?} {harness:?}"
+        );
+        let [writers, harness, counts] = gates(
+            &repo,
+            at,
+            &moves("mycelium/src/main.rs"),
+            &only("HARNESS_GATE_OUT"),
+        );
+        std::fs::remove_dir_all(&repo).unwrap();
+        assert!(
+            matches!(&counts, Ok(Some(told)) if told.contains("are unjudged here")),
+            "a head moving mycelium/ over a main with no script wasn't said to be \
+             unjudged by its counts: {counts:?}"
+        );
+        assert!(
+            writers
+                .as_ref()
+                .is_err_and(|why| !why.contains("/no/such/folder"))
+                && harness == Ok(None),
+            "the harness's folder was read as the writers': {writers:?} {harness:?}"
+        );
+    }
+
+    #[test]
+    fn each_gate_is_heard_whatever_the_other_said() {
+        let told = RefCell::new(Vec::new());
+        let tell = |said: &str| told.borrow_mut().push(said.to_owned());
+        let pass = |of: &str| Ok(Some(of.to_owned()));
+        let owed = |of: &str| Err(of.to_owned());
+        let said = [
+            each_gate([pass("a"), Ok(None)], &tell),
+            each_gate([owed("b"), pass("c")], &tell),
+            each_gate([pass("d"), owed("e")], &tell),
+            each_gate([owed("f"), owed("g")], &tell),
+        ];
+        let refused = |why: &str| Err(why.to_owned());
+        assert_eq!(
+            (said, told.borrow().join(" ")),
+            (
+                [Ok(()), refused("b"), refused("e"), refused("f; and g")],
+                "a c d".to_owned(),
+            ),
+            "a gate owed let the head by, hid the other's pass or the other's refusal, or \
+             a gate not asked for was told"
+        );
+    }
 
     /// A head whose pull request is `drafted` or not, where GitHub
     /// could be asked, a draft this ask `lifts` where it is one, of

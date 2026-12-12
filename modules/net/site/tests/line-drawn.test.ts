@@ -6,8 +6,8 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { idOf, LINE_IN } from "../outline.ts";
-import { drawn, held, pairs, plainRows, row, said, UPSTAIRS, words } from "./drawn.ts";
-import { changed, IDS, NOW, silent, uncounted } from "./house.ts";
+import { drawn, held, pairs, plainRows, row, rows, said, UPSTAIRS, words } from "./drawn.ts";
+import { beforeEero, changed, IDS, NOW, records, silent, uncounted } from "./house.ts";
 
 it("the line in says its provider and what is worth a look, and opens to its channels", () => {
   const shut = row(drawn(), LINE_IN);
@@ -172,4 +172,58 @@ it("while the modem's pages don't answer, the line in says so, for how long and 
   );
   assert.ok(kestrel.includes('<span class="what" translate="no">Modem</span>'), kestrel);
   assert.ok(kestrel.includes('<span class="what" translate="no">Example ISP</span>'), kestrel);
+});
+
+it("in the round before eero has written, the house's place says why, over the line in", () => {
+  // net tells the modem and the switch alone then, and no storey to draw either on.
+  const markup = drawn({}, beforeEero());
+  const why =
+    "<p class=\"empty\">eero isn't answering, so no device is drawn: eero hasn't written what it read; see systemctl --user status eero-daemon.</p>";
+  assert.ok(markup.startsWith(why), markup.slice(0, 240));
+  assert.equal(markup.split('class="empty"').length - 1, 1, "it was said more than once");
+  assert.deepEqual([...rows(markup).keys()], [LINE_IN]);
+  assert.equal(
+    said(row(markup, LINE_IN)),
+    "The line in the modem \u00b7 one channel is losing data",
+  );
+  assert.ok(
+    !markup.includes('class="fact more"'),
+    "a house eero never told was said to be as eero last read it",
+  );
+  // A house eero told says nothing in its place, answering or not.
+  assert.ok(!drawn().includes('class="empty"'));
+  assert.ok(!drawn({}, silent("eero", "timed out")).includes('class="empty"'));
+});
+
+it("while the page isn't live no figure is said as now, on a row of the house or one found", () => {
+  // While net is stopped or the sites' server gone the records stand as they last were,
+  // eero's source still saying it answers: what was counted then isn't now's.
+  const stopped = drawn({}, records, false);
+  assert.ok(!words(stopped).includes(" now"), "a figure read before the feed stopped said now");
+  assert.equal(
+    said(row(stopped, UPSTAIRS)),
+    "Upstairs 3 devices \u00b7 its 2.4 GHz radio is busy 42.7 Mb/s",
+  );
+  assert.equal(
+    said(row(stopped, LINE_IN)),
+    "The line in Example ISP \u00b7 one channel is losing data 50.2 Mb/s",
+  );
+  const found = row(drawn({ query: "print" }, records, false), idOf("device", IDS.printer));
+  assert.equal(said(found), "Hall print er Upstairs \u00b7 2.4 GHz \u00b7 faint, \u221278 dBm");
+  // Live, each says now.
+  const live = row(drawn({ query: "print" }), idOf("device", IDS.printer));
+  assert.equal(said(live), "Hall print er Upstairs \u00b7 2.4 GHz \u00b7 faint, \u221278 dBm now");
+});
+
+it("while the modem's pages don't answer, the router's storey still says it reaches the modem", () => {
+  const basement = idOf("storey", IDS.basement);
+  // A storey's facts stand after its devices, and with it alone open they are the only ones.
+  const reaches = (these = records): string[] | undefined =>
+    pairs(drawn({ path: [basement] }, these)).find(([label]) => label === "reaches");
+  assert.deepEqual(reaches(), ["reaches", "the modem , by wire"]);
+  // net tells no modem then, and the router's cable still names it.
+  const unanswered = silent("modem", "its system page didn't answer").filter(
+    (record) => record.key !== "device:modem" && !record.key.startsWith("concern:lost"),
+  );
+  assert.deepEqual(reaches(unanswered), ["reaches", "the modem , by wire"]);
 });

@@ -2,49 +2,40 @@
 
 Programs run beside the repository rather than built into the command:
 
-- `merge-gate.sh`: whether a head may merge into main. It must hold main as
-  it is now, and nix-offload's keeper must have kept every check a merge
-  waits for as passed at that very commit: every Linux check but the
-  tests in a debug build and the release builds with theirs. Those are
-  left for main, a change's writer running the tests it can break
-  before it merges. A tip that changes `src/share` is held to that:
-  it merges only once the tests in a debug build are kept as passed
-  at the head that brings the change, or at the tip. So is one that
-  changes `src/node/hub.rs` or `tests/hubs.rs`, since 9 December
-  2026, when a change to the first held the hub records past the bar
-  the second holds them to, at main and unseen before it. So is one
-  that changes `tests/realm`, where the fixture and the assert that
-  failed are kept. What is said below of `src/share` is said of
-  those two files and that folder with it, and the refusal names
-  which a tip changes and why that one waits. The command's
-  own tests, those in `src/main.rs`, and those of `tests/sources/`,
-  which read the source alone, are not left for main: the
-  check `mycelium-passes-clippy`, which a merge waits for, runs
-  them once clippy has ended, at the tip that was built as every
-  check a merge waits for is. The keeper's record is read where the
-  gate runs. The checks a merge waits for, built on another room,
-  count once the keeper's file for that commit is carried home
-  unchanged, its time kept, into a folder of the writer's own that
-  `MERGE_GATE_PASSED` names, which the gate then reads in place of
-  the keeper's or the account's own, saying first on stderr that
-  one was named, and names in its yes, on the
-  terms AGENTS.md sets: the gate can't tell such a file from one
-  made by hand, so they are the writer's to keep. And
-  `merge-gate.sh --after SHA` says
-  whether main there may be taken, by a lock in core.nix or by a node:
-  every Linux check passed at it, by the lists the gate at SHA itself
-  names where it can say them, so a check main has named since refuses
-  no main from before it. `merge-gate.sh --asks` names each check
-  a merge waits for, and `--asks --after` each one left for main, so a
-  builder asks the gate rather than keep a list; `--asks --around`
+- `merge-gate.sh`: what the crate's checks are, whether a main may be
+  taken, and whether a commit keeps the counts that only fall. It
+  stands before no merge: `AGENTS.md` tells the road a head lands by.
+  `merge-gate.sh --asks` names each check a merge waits for, every
+  Linux check but the tests in a debug build and the release builds
+  with theirs, and `--asks --after` each of those, left for main, so
+  a builder asks the gate rather than keep a list; `--asks --around`
   names, of those a merge waits for, the ones a larger repository
   holds of its own that read the crate's folder, and nothing while
-  the crate is the whole repository. A merge tool runs main's
-  own copy, so a branch can't loosen the gate it's judged by. It also
-  runs main's `nix/counts.sh` over the head, and refuses a head whose
-  lists of what
-  waits hold a line or a count main's don't, each said by main's
-  `nix/counts.sh --name-raised`. It refuses as well a head
+  the crate is the whole repository. The command's own tests, those
+  in `src/main.rs`, and those of `tests/sources/`, which read the
+  source alone, are not left for main: the check
+  `mycelium-passes-clippy`, which a merge waits for, runs them once
+  clippy has ended. `merge-gate.sh --after SHA` says whether main
+  there may be taken, by a lock in core.nix or by a node: every Linux
+  check passed at it, by the lists the gate at SHA itself names where
+  it can say them, so a check main has named since refuses no main
+  from before it. The keeper's record is read where the gate runs.
+  Checks built on another room count once the keeper's file for that
+  commit is carried home unchanged, its time kept, into a folder of
+  the writer's own that `MERGE_GATE_PASSED` names, which the gate
+  then reads in place of the keeper's or the account's own, saying
+  first on stderr that one was named, and names in its yes, on the
+  terms AGENTS.md sets: the gate can't tell such a file from one made
+  by hand, so they are the writer's to keep. A check counts as passed
+  only as built from the flake at the commit's root.
+  `merge-gate.sh --lists SHA` asks of a commit that holds main as it
+  is now whether it keeps the counts that only fall. A head is judged
+  by asking main's own copy, so a branch can't loosen the gate it's
+  judged by, of the commit its merge onto main would make, so what is
+  judged is main as it would be. It runs main's `nix/counts.sh` over
+  that commit, and refuses one whose lists of what waits hold a line
+  or a count main's don't, each said by main's
+  `nix/counts.sh --name-raised`. It refuses as well one
   that lengthens a code file past 800 lines, or brings one, whether
   or not the file says why it is long or waits in a list: it writes
   main's tree out beside the head's, asks main's
@@ -68,294 +59,17 @@ Programs run beside the repository rather than built into the command:
   builds that check from the head's flake with the nix on the machine it
   runs on, sandboxed as that machine's settings sandbox a build, within
   `MERGE_GATE_BUILD_SECONDS`, 1800 seconds unless set, and needs
-  coreutils' `timeout` to bound it. `merge-gate.sh --remade PASSED SHA`
-  asks of a tip made again on a main that moved under a passed one: it
-  merges on the pass kept at `PASSED`, with no second run, where both
-  tips are lines of merges each holding the tree git itself makes,
-  laying the same heads in the same order, `PASSED` onto a main of
-  main's own line, and `PASSED` was made, and its pass kept, no more
-  than thirty minutes ago, as the tip and the keeper's record are
-  dated: fifteen until the change after 10 December 2026's third,
-  which the
-  landing's own type-check of the tip made again, up to five minutes
-  where no build is kept, ran two heads past as main moved under it.
-  Nothing built the join of those heads with what main gained,
-  so it names every check to build at main, and `--after` refuses
-  that main until each passed there. Asked so, the gate ends 3 where
-  all it refuses is that the pass carries, which checks built at `SHA`
-  answer, and 1 where no build would change its answer: the counts
-  are read before the pass, so a count raised under main's own reader
-  ends 1 however old the pass, and one raised under a reader the head
-  brings ends 3, as only checks built at it say what that reader
-  sees. A tip made again whose head owes the tests a change under
-  `src/share` waits for ends 1 too, told to build them at the head and
-  land the passed tip again, which lands where its pass still
-  carries by then. The gate judges nothing in a checkout that holds
-  only part of the history. A head that only takes back one merge of
-  main's own line owes none where it leaves `src/share` as main held
-  it before and as `green` holds it, or as main came to hold it on
-  its own line since the remote's branch `green`, the tests kept as
-  passed on exactly that folder, at a commit of main's that holds it
-  so or at a head one laid that holds the same, and hasn't gone back
-  from since. Tests kept at a tip answer
-  for the merges under it that hold the folder as it does. A check
-  counts as passed only as built from
-  the flake at the commit's root. However it is asked, an end the gate
-  didn't choose is no
-  answer: a command that failed under it, or a copy of it cut short,
-  ends 4 where it would have ended 0, 1 or 3, and says it judged
-  nothing. So does a git that can't say whether one commit holds
-  another, one that fails as a tip's line of merges is read, and one
-  that can write out neither the head's tree nor
-  main's: a tree is the head's to mend only where git wrote main's
-  beside it. An empty copy still ends well, so the yes is the line
-  the gate says of the commit, and `merge-train.sh land` moves main
-  only on that line. `merge-gate.sh --owes SHA` asks of a tip nothing
-  is built at yet only whether a head it lays owes the tests a change
-  under `src/share` waits for: it ends 1 where one does, naming the
-  head and the command that builds them there, and 0 where none
-  does. With them it names each code file past 800 lines the tip
-  lengthens or brings, in the words it says as the tip lands, and
-  ends 5 where that alone refuses the tip, since 1 says tests are
-  owed. It reads no other count and no check, so that 0 is no yes,
-  and it reads the tip against the main it was made on where main
-  has moved since, by the rule main has now.
-- `merge-train.sh`: how a writer merges its own change, the head named
-  by its full sha. `make` lays it onto main as a merge commit and pushes
-  the tip as `train/<sha>`; `land` moves main to that tip once main's own
-  gate lets it. Before it pushes, `make` asks main's gate whether a
-  head owes the tests a change under `src/share` waits for, as
-  `--owes` says, and makes no train where one does, saying the
-  command that builds them at the head: until 9 December 2026 they
-  were first said as the tip landed, once its checks had been built,
-  and no build at a tip answers them. Nor is a train made of a tip
-  that lengthens a code file past 800 lines or brings one, which
-  `--owes` names too: until the change after 12 December 2026 that
-  was first said as the tip landed. Where the gate can't be read,
-  or ends without saying, no train is made either. Where main moved
-  under the tip first, `land` lays its
-  heads again onto main as it is and asks the gate whether the pass
-  kept at the tip carries, as `--remade` says: it lands with no second
-  run of the checks, or says which tip to build them at where a head
-  no longer merges cleanly or the pass grew old. That pass was kept
-  before main gained what the tip made again holds, so before main
-  moves `land` type-checks that tip itself and lints it, laid as a
-  folder in `merge-train-check` in the checkout's git folder with
-  the build kept beside it: `nix develop path:TREE -c cargo-clippy
-  clippy --color never --locked --all-targets -- -D warnings`,
-  clippy asked by its program's own name, since an alias named
-  `clippy` in a cargo config of the tip's or the checkout's would
-  answer `cargo clippy` in its place, and one that ended well
-  would land a tip that doesn't compile. The lander's `RUSTFLAGS`,
-  `CARGO_ENCODED_RUSTFLAGS` and `CARGO_BUILD_RUSTFLAGS` are taken
-  out of what cargo is given, since flags there can quiet every
-  lint, and so is the lander's `CARGO`, which clippy asked by its
-  own name would run in cargo's place. `RUSTC_WRAPPER` is given
-  empty, which names no wrapper for the compiler whatever the
-  lander or a cargo config says, the tip's own among them: one
-  that ended well would land a tip that doesn't compile. A
-  compiler, an alias for another command or compiler flags that
-  a cargo config names are still trusted, as they were when
-  cargo was asked to type-check, and a tip whose own tree holds
-  such a config can quiet a lint so. With a build kept it
-  took 62 to 253 seconds in
-  the measures of 11 December 2026: 230 to 236 where the
-  type-check it replaced took 206 to 221 over the same copy, 62
-  to 67 in the askings after those of a tree that passed, and
-  231 to 253 in those of a tree a lint refused; what
-  parts the long ones from the short was not found. With no build kept it
-  wasn't measured: the type-check took three and a half to five
-  minutes so. A tip that doesn't
-  type-check doesn't land, and `land` says cargo's first error and
-  its place. A tip that a lint or a warning refuses doesn't land
-  either: `land` names the lint and its place, as `the lint
-  clippy::too-many-lines, at src/node/mod.rs:24035:5`, and says
-  that nothing was pushed to main. Until the change after 11
-  December 2026's that asked clippy there, cargo was asked to
-  type-check alone: one landing lengthened a function another had
-  brought to its line bar, each passed clippy at its own tip, and
-  main was red at clippy for five merges and 43 minutes. The counts
-  are not read a second time there: the gate asked `--remade`
-  reads main's counts over the tip made again before cargo is
-  asked, in `merge-gate.sh`. Known wrong: the dev shell's clippy
-  runs in a shell and the check's in a build of nix's, and where
-  the two part, a warning refused here that the check passes reds
-  a landing the gate passed. A writer
-  so refused lands nothing and says `land`'s line raw to the
-  keeper of the gate's files and to whoever runs the checks at
-  main, and doesn't quiet the lint to land. Where cargo can't
-  be asked, as with no nix, nothing lands either and `land` names
-  the tip made again to build the checks at. Until the change after
-  10 December 2026's second such a tip landed with nothing built at
-  it, and
-  the checks at main were the first to say it didn't build. Cargo's
-  words are asked in no colour, since its no is read off them, and
-  `land` says that it asks before cargo, which says nothing until it
-  ends. While cargo checks, `land` reads the remote's main every
-  five seconds, by one reader, and where that main is a commit the
-  tip doesn't hold it stops cargo at once, with all cargo started,
-  and lays the heads once more. Main is read by its own name alone,
-  so a branch whose name ends as main's does is not taken for it,
-  and a main the tip already holds, as a lagging copy of the remote
-  answers, is not taken for moved: until the change after 10
-  December 2026's seventh each was, and stopped a check with main
-  at rest. A landing asked to end ends cargo and its reader with
-  it; one ended outright leaves cargo to run to its own end and its
-  reader to look once more, and what that reader says no other
-  landing acts on. Until the change after 10 December
-  2026's sixth the check ran to its end and its push was lost, a
-  minute to three a round: with a merge every three or four minutes
-  one landing lost four rounds in ten minutes and ended with nothing
-  landed. A read that fails, or never answers, stops nothing: cargo
-  runs to its end and the push says whether main moved. The tip is
-  laid afresh each time, and a file that is byte for byte what the
-  tree laid last held keeps the date it had there, so cargo checks
-  again what main gained and what it had not ended when stopped,
-  and no more; before that change every file was dated as laid.
-  One landing at a time lays and checks there: `held` in that
-  folder links to the process holding it, named by its number and,
-  after a `.`, by when it began, since a number is given again once
-  its process is gone. A second landing waits for one that lives,
-  saying so, and takes over from one that is gone; one that waited
-  reads main again before it asks cargo, and lays its heads once
-  more where main moved meanwhile. A wait of thirty minutes, as long
-  as a pass carries, ends the landing with nothing landed, naming
-  the process that holds the folder, and so do thirty minutes of a
-  folder that can't be taken over from a holder that is gone;
-  `MERGE_TRAIN_WAITS`, a number of seconds below that, shortens
-  both and never lengthens them. The gate is asked before the wait,
-  so a landing that waited can push on a pass older than one
-  carries, by as long as it waited and cargo then took.
-  A holder whose beginning can't be read from here, as from a fence
-  with no `/proc`, is asked after by its number alone, so a number
-  given again to a process of this user is waited for there.
-  A landing lets go of its own hold alone.
-  A checkout's first landing is spared the longest of that by a
-  build kept there beforehand, as its gate runs: by hand, landing
-  nothing, with `d` that `merge-train-check` folder, `mkdir -p
-  "$d"`, `ln -s $$ "$d/held"`, which fails while a landing or
-  another hand holds the folder, and only where it didn't, `rm -rf
-  "$d/tree"`, `mkdir -p "$d/tree" "$d/target"`, `git archive
-  origin/main | tar -xm -C "$d/tree"`, then in `$d/tree`,
-  `CARGO_TARGET_DIR="$d/target" env -u RUSTFLAGS -u
-  CARGO_ENCODED_RUSTFLAGS -u CARGO_BUILD_RUSTFLAGS -u CARGO
-  RUSTC_WRAPPER= nix
-  develop "path:$d/tree" -c cargo-clippy clippy --color never
-  --locked --all-targets -- -D warnings < /dev/null`, as the land
-  asks it, and last
-  `rm "$d/held"`. A hand that leaves its `held` has every landing of
-  the checkout wait for as long as its shell lives.
-  Where
-  the gate refuses
-  the tip made again for more than its pass, as one raising a list
-  that only shrinks, it says no build would change that. A gate that
-  ends neither well nor as a refusal of its own, 1 or 3, judged
-  nothing, since git failed under it or it was stopped: `land` says
-  so, and to land the tip again. A tip made again also lays, after
-  its own heads, those of each other landing that has said on origin
-  it has begun: a landing main moved under says so as origin's branch
-  `landing/TIP`, at its passed tip, once the gate has said yes to its
-  own kept pass, and takes it down as it ends, as one stopped by INT
-  or TERM does. One killed outright leaves it. `merge-train.sh stop
-  TIP`, run as main's copy from any checkout, takes the word down
-  and reads it back gone, and ends 0 only then: a landing reads its
-  own word just before its push and pushes nothing where it is gone
-  or can't be read, so the stop reaches one still running, on any
-  machine, and no train made after carries its heads. It ends 2,
-  with nothing stopped, where no word stands: a landing that has
-  said none yet is stopped by ending its command alone. A landing
-  whose tip still holds main says nothing and is carried by none.
-  Each making reads those branches, oldest tip first, and leaves
-  out, saying why, a tip dated ahead or more than twenty-five
-  minutes back, one some of whose heads main holds, one made on a
-  main that main's line no longer holds (main was set back since,
-  and what was taken out would ride with it), one the gate's
-  `--owes` doesn't answer for here, and one that clashes with a
-  head before it. A tip whose every head main holds is passed over
-  unsaid; a word dated over an hour back by the clock, or thirty
-  minutes ahead, is taken down, and said with what it read; a branch
-  under `landing/` not named by the commit it stands at carries
-  nothing: at a train's tip that old it is taken down and said,
-  and otherwise it is said, with how to take it down where its
-  name holds no more than letters, digits and `.`, `_`, `/`, `-`.
-  A line a landing prints of a branch you didn't push is never
-  pasted and run. A train is dated after its main, so no merge of
-  a train is dated as the main under it: a main dated in the
-  maker's second, or under five ahead, is waited past, a tenth
-  of a second a turn, or a whole one where `sleep` takes no
-  fraction; one further ahead, or one the clock hasn't passed in
-  a hundred turns, dates the train a second past it. The gate is
-  asked with each such tip named
-  (`--remade PASSED SHA RIDING...`), one type-check answers for the
-  join, and the last line says by count and by head what rode on a
-  pass said on origin and not kept here: whoever pushed the tip
-  builds its checks once and tells each rider's writer how they
-  end. Of the mains one landing lays, only the tip it pushed has
-  its checks built, so only that one is named for a machine. Each
-  word a tip carries on is read once more just before the push. A
-  tip that carries and gets no yes, doesn't type-check, can't be
-  type-checked, or finds a word gone at that last read is laid once
-  more with none carried. A landing whose heads
-  another carried ends well, naming the merge that laid each. Until
-  the change after 11 December 2026's sixth each landing laid its
-  own heads alone, every main that landed stopped every other
-  landing's type-check, and two landings were made again six times
-  in a quarter hour each. `MERGE_TRAIN_RIDES_ALONE=1` turns both the
-  saying and the carrying off. Where main
-  moves once more while that tip is judged, type-checked or pushed,
-  or under a tip that held main as `land` read it, it lays the heads
-  again, for as long as a pass carries: thirty minutes from the
-  landing's start, which `MERGE_TRAIN_LASTS`, a number of seconds
-  below that, shortens and never lengthens. Only a push main
-  refused is counted against a landing, each having cost a whole
-  check: the fourth ends it with nothing landed, told to land again.
-  Until the change after 10 December 2026's sixth every round was
-  counted, though it never reached a push. Landed again, it says
-  main holds them. This does not land a checkout whose type-check
-  outlasts every gap between two merges: no push of its is reached,
-  and after thirty minutes `land` says nothing landed. Its writer
-  says so to who keeps the merge rules, raw. A push
-  that fails with main unreadable after it leaves the landing unknown,
-  and `land` says so: land the tip again once the remote answers. The
-  push is held to the main the tip was made on, which the checkout
-  that made it keeps in `merge-trains-on` in its git folder: a main
-  set back since to a commit the tip holds refuses it, and `land`
-  says main was set back and that nothing landed, where until the
-  change after 10 December 2026's seventh the tip put back what had
-  been taken out of main. A main set back and then moved on is
-  refused the same and no head is laid onto it again, where until
-  the change after that day's eighth the riders of each main taken
-  out were laid with the tip's own, and landed. The making reads
-  main again before it lays a head, and asks the same of the main it
-  read, where until the change after 11 December 2026's fourth a
-  main set back and moved on between the landing's read and the
-  making's had the tip's own heads laid onto it and a train of them
-  pushed to be built, with no word that main had been set back.
-  The main a tip was made on is read from the tip itself: every
-  merge of a train carries the tip's one time and the making's own
-  words, so the first commit down its first parents that is no such
-  merge lies under them all.
-  The record picks among the merges above it where it names one;
-  where it names none of them, or says nothing, that commit is
-  taken. Until the change after 11 December 2026's fifth the record
-  alone said it: a tip with no record was held to main as the
-  landing read it, so a main set back before that read was not
-  seen, and a line another hand wrote, naming a commit main held
-  longer ago, made a main set back read as sound. Where main's own
-  tip is a train's merge of the tip's very second, a main set back
-  no further than the commit under them all is still not seen
-  unless the record names the main the tip was made on. A hand
-  merge of main into a branch is no train's merge, and is read by
-  the record alone. A
-  record whose word for the tip is a tag's id, a name, or anything
-  else that is not a commit's own id ends the landing before
-  anything is laid or pushed: make the train again, which records
-  its main. On a main that has not moved that is the same tip, and
-  it lands on its pass; on one that has, it is another tip, and its
-  checks are built there. Run
-  main's copy, as the gate is run. No train waits to fill and nobody's
-  go is asked; heads ready in the same minute may be named together
-  and ride one tip, on one run of the checks.
+  coreutils' `timeout` to bound it. Its yes is no yes to a merge: it
+  reads no pass, and builds no check but that one. The gate judges
+  nothing in a checkout that holds only part of the history. However
+  it is asked, an end the gate didn't choose is no answer: a command
+  that failed under it, or a copy of it cut short, ends 4 where it
+  would have ended 0 or 1, and says it judged nothing. So does a git
+  that can't say whether one commit holds another, and one that can
+  write out neither the commit's tree nor main's: a tree is the
+  head's to mend only where git wrote main's beside it. An empty copy
+  still ends well, so the yes is the line the gate says of the
+  commit.
 - `red-first.sh`: whether each test a change adds fails on main's code
   alone, run as `red-first.sh BASE HEAD` in the dev shell. It reverts
   every commit in the range but the `test` ones in a clone of its own,
@@ -621,45 +335,30 @@ Programs run beside the repository rather than built into the command:
   change that adds no pin never reaches the reader, so
   `merge-gate-fits-the-tree` asks it of the whole tree, under each
   awk.
-- `writers-gate.sh`: a writer's own run of a head before it lands, on
-  a room lent for builds, as `writers-gate.sh HEAD [TIP]`, each a
-  whole sha. Before any step the head's commits must bear one
-  address, author's and committer's alike, and that one the address
-  most of main's last 200 commits that are not merges bear: a head
-  that doesn't, or a main the run can't tell an address by, ends the
-  run in a line that opens `ADDRESS IS RED`, says no address and
-  names the call that does. The quick lints come first, one after
-  another, and a red one ends the run. Then, beside one another: clippy, `red-first.sh`,
-  a type-check for a Mac, the library's tests and the rest of the
-  tests; the checks a merge waits for, as main's gate names them, at
-  the tip, or with no tip those the head's own gate names, but
-  clippy and the Mac's type-check, at the head; and the tests in a
-  debug build at the head where the merge gate owes them. Its log
-  says each step's rc, seconds and end, and its last step counts the
-  test programs that said a result against those cargo lists. It
-  says too when the head's last commit was made and, as `head-age`
-  beside the run's seconds, how long before the run began. With a
-  tip the tests and that count are run in the tip's tree, the head
-  as it lands on main, laid in a checkout of its own kept under
-  `CARGO_TARGET_DIR`, so a test main gained since the head was cut
-  is run against it. That checkout is named for the run's own, and
-  one run with a tip at a time holds the run's own checkout, by
-  `writers-gate.held` in its git folder: a second with a tip in the
-  same checkout, wherever it keeps its targets, lays nothing, runs
-  no step and ends `no-tip`; a run with no tip takes no hold. Its tests
-  are built in folders of that checkout's own, so no other tree's
-  build is run as the tip's; `tip-*` and `tip-*.built` under `gate`
-  may be removed while no run is going, and the next makes them
-  anew. The tip must hold the head: one that doesn't, or that can't
-  be had or laid, ends the run with no test run, and one that ended
-  `no-tip` ran no test, so its writer lays it again. The log says
-  how far the tip holds main and what main as fetched gained since.
-  With
-  no tip the tests are the head's own, the log says what that leaves
-  unrun, and such a run lands nothing. Where
-  the tip's checks hold the Mac's type-check the run's own isn't run;
-  where the room can't fetch the Mac's library the step says `MAC
-  NOT RUN` and is no red. It unsets `RED_FIRST_MAIN`, saying so in
+- `writers-gate.sh`: a writer's own run of a head before it merges,
+  on a room lent for builds, as `writers-gate.sh HEAD`, a whole sha.
+  Before any step the head's commits must bear one address, author's
+  and committer's alike, and that one the address most of main's last
+  200 commits that are not merges bear: a head that doesn't, one
+  with a commit that bears none, or a main the run can't tell an
+  address by, ends the run in a line that opens `ADDRESS IS RED`,
+  says no address and names the call that does. Then, beside one
+  another and each at the head:
+  `red-first.sh`, the library's tests, and the rest of the tests with
+  the doc tests after them. The lints, clippy, the type-check for a
+  Mac and every build in nix are checks of the flake at the
+  checkout's top, and the run asks for none of them. Its log holds
+  a line of the head, its merge base with main and `tip none`, and
+  under it `program` and the id git gives the text that ran, a
+  file's or what a shell was handed, so whatever takes the run as a
+  pass can hold it to main's copy. The log says each step's rc,
+  seconds and end, and its last step counts the test programs that
+  said a result against those cargo lists. It says too
+  when the head's last commit was made and, as `head-age` beside the
+  run's seconds, how long before the run began; and that what main
+  gained since the head was cut is not run against it. A head that
+  can't be had or laid ends the run `no-commit`. It unsets
+  `RED_FIRST_MAIN`, saying so in
   its log where it was set, so red-first reads main as the run
   fetched it, and ends `no-main` where main can't be fetched: a run
   that ended so judged no head, so its writer lays it again, and it
@@ -690,26 +389,31 @@ Programs run beside the repository rather than built into the command:
   that says a test of that name passed. One with no
   such line is a red, `MOVED IS RED`, the first forty named, so a
   case moved under a module the build leaves out, or into a file
-  no `mod` names, doesn't land as moved. One cargo ignored there
+  no `mod` names, doesn't merge as moved. One cargo ignored there
   is a red too, named apart: red-first's readings can miss an
   `#[ignore]` laid over a case as it moves, so a case that ran
   nowhere is taken as one that stopped running. A test of the
   same name in another module stands in for it. A case built for
   another system alone, and one ignored as it stands, can't be
-  moved by a head this run passes: the tree held no ignored test
-  on 11 December 2026. Known wrong: a case that didn't run on
+  moved by a head this run passes. Known wrong: a case that didn't run on
   BASE, under a module the build left out there or inside a
   comment, and arrives running reads as moved and passes here;
-  until every test of the tip's tree is counted, a writer says
-  the count of tests listed at main and at the tip.
+  until every test of the head's tree is counted, a writer says
+  the count of tests listed at main and at the head.
+  A step of tests whose words stop for ten minutes is ended, its
+  process group with it, and is a red, `SILENT IS RED`: the line
+  names each test cargo said ran long that never ended, and what
+  each thread of the step waited in is kept beside the step's words,
+  as `lib.threads`. A process a test started in a group of its own
+  is not ended and stays on the room. It is a fail-safe, and the
+  cure is the test's own.
   It lays the head
   in the checkout it stands in, so it refuses one standing on a
-  branch at another commit. Run main's copy, as the gate is run;
-  its opening comment says the rest, and `writers-gate.md` where the
-  tests run and what the Mac's type-check reads.
+  branch at another commit. Run main's copy; its opening comment
+  says the rest.
 - `writers-gate-test.sh`: its cases, with stand-ins for nix,
-  nix-offload, cargo, rumdl and rustc that keep what they were asked,
-  which `merge-gate-holds` runs
+  nix-offload and cargo that keep what they were asked, which
+  `merge-gate-holds` runs
 - `writers-gate-stand-ins.sh`: those stand-ins, sourced by each suite
   of the writers' gate's cases once the kit has named its folder,
   with what empties a case's orders and a repository whose main holds
@@ -717,8 +421,9 @@ Programs run beside the repository rather than built into the command:
 - `writers-gate-address-test.sh`: its cases of the address a head's
   commits bear, each refusal read whole, in repositories and with a
   stand-in git of their own, run beside them
-- `writers-gate.md`: where the writers' gate runs its tests and what
-  the Mac's type-check reads, moved out of the gate's opening comment
+- `writers-gate-silent-test.sh`: its cases of a step of tests that
+  says nothing, with a stand-in cargo that stays, or says a line a
+  second and then nothing for less than the bound, run beside them
 - `red-first-test.sh`: its cases, with a stand-in cargo and flock, which
   `merge-gate-holds` runs, and runs again under the one true awk
 - `red-first-names-test.sh`: its cases of a test whose function's line
@@ -726,25 +431,6 @@ Programs run beside the repository rather than built into the command:
   own, run beside them under both awks
 - `merge-gate-test.sh`: the gate's cases, each in a repository made for
   it, which `nix/checks.nix` runs as `merge-gate-holds`
-- `merge-train-test.sh`: the train's cases, in a repository of its own,
-  with a stand-in for the dev shell's cargo, run beside them
-- `merge-train-lints-test.sh`: the train's cases of a tip made again
-  that a lint or a warning refuses, in a repository and with a
-  stand-in cargo of their own, run beside them
-- `merge-train-stop.sh`: what `merge-train.sh stop TIP` runs, as
-  main's copy: it takes down origin's branch `landing/TIP`, the word
-  a landing says once it has begun, and reads it back gone, so that
-  landing pushes nothing and no train carries its heads. Its opening
-  comment tells the word's whole life, and what a stop doesn't reach
-- `merge-train-stop-test.sh`: the train's cases of a landing stopped
-  by its word, in a repository and with a stand-in cargo of their
-  own, run beside them
-- `merge-train-address-test.sh`: the train's cases of the address a
-  merge bears, its head's own commits' or none, in a repository and
-  with a stand-in cargo of their own, run beside them
-- `merge-train-held.md`: what a landing's push is held to, and how the
-  main a tip was made on is read from the tip, as the train's opening
-  comment told it until 12 December 2026
 - `merge-gate-rise-test.sh`: the gate's cases for a rise in what waits,
   with a dull stand-in for main's reader and for nix, run beside them
 - `merge-gate-ends-test.sh`: the gate's cases for how it ends, since
@@ -753,15 +439,9 @@ Programs run beside the repository rather than built into the command:
   is judged by, its own gate's where that gate can say them, run
   beside them
 - `merge-gate-grows-test.sh`: the gate's cases for the files it lets
-  no head lengthen, a code file past 800 lines, and the train's for
-  the tip it makes of no such head, run beside them
-- `merge-gate-suites-test.sh`: the gate's cases for the tests a change
-  under `src/share`, or to either file named with it, waits for
-  before it merges, run beside them
-- `merge-gate-back-test.sh`: the gate's cases for a head that takes
-  back one merge of main's, run beside them
+  no head lengthen, a code file past 800 lines, run beside them
 - `gate-test-kit.sh`: what the suites share, sourced by each: their folder,
-  git's settings, the checks kept as passed, `expect` and `owed`; it sets
+  git's settings, the checks kept as passed and `expect`; it sets
   aside what a shell holds of a repository, as `red-first-test.sh`
   does, so neither commits in a repository a hook named
 - `crate-under-kit.sh`: what each suite here needs to ask its cases
@@ -769,28 +449,38 @@ Programs run beside the repository rather than built into the command:
   `GATE_TEST_UNDER` names the folder: a copy of the script it tries
   with that folder as its word and every other word of a repository's
   own as the cases take it, and the way into a repository it makes
+- `protocol-pages.sh`: the protocol by subject. As `cut PAGE FOLDER`
+  it cuts the protocol as one page into a `PROTOCOL.md` that lists its
+  pages and a page for each subject under `protocol/`, each link
+  written to reach what it reached; as `join FOLDER` it says the one
+  page those make again, byte for byte; as `links FOLDER` it says each
+  link of theirs that reaches nothing, and each page laid but not
+  listed or listed but not laid. A writer cuts again, after joining,
+  only to move a part between pages; its opening comment says the rest
+- `protocol-pages-test.sh`: its cases, over the crate's own pages and a
+  page made for them, which `nix/checks.nix` runs as
+  `protocol-reads-as-one` under both awks
 
-The gate, the train, the red-first check and the writers' gate each
-hold, as a word of their own near their top, the folder the crate
-lies in, said from the repository's top: `crate=`, nothing while the
-crate is the whole repository. Each works from that folder, so a
+The gate, the red-first check and the writers' gate each hold, as a
+word of their own near their top, the folder the crate lies in,
+said from the repository's top: `crate=`, nothing while the crate
+is the whole repository. Each works from that folder, so a
 path it says or is given is the crate's own, and a file outside the
 folder is none of the crate's: the gate counts and writes out the
 folder alone, and the red-first check reads a file outside it as
 code where cargo reads it from above, it is Rust, or the crate's
 Rust names it for the compiler by a way up; a `test` commit that
 touches any other is passed over for it, and a pin's own commit
-is not. A word is set in the file, never by a shell: a landing
-runs main's copy, so the word a landing is judged by is main's,
-and the kit refuses to try a script that sets one any other way.
+is not. A word is set in the file, never by a shell: a head is
+judged by main's copy, so the word it is judged by is main's, and
+the kit refuses to try a script that sets one any other way.
 
 Beside it the gate holds `ahead=`, the word a larger repository's
 flake lays ahead of each of the crate's checks, `flake=`, the flake
 a writer is told to build from, and `around=()`, that repository's
 own checks that read the crate's folder, which a merge waits for
-with the crate's. The writers' gate holds `flake=` too, for what
-it builds at a head, and it and the train hold `shell=`, the name
-of the crate's dev shell in that flake. `nix/checks.nix`
+with the crate's. The writers' gate holds `shell=`, the name of
+the crate's dev shell in that flake. `nix/checks.nix`
 runs every suite twice, at the top and under a folder, whatever
 the words here say.
 
@@ -802,8 +492,7 @@ merge waits for. A suite that comes to read a file outside those
 fails in that build until its path is named there. What the gate's
 scripts are asked of the whole tree is `merge-gate-fits-the-tree`,
 which any change builds again: that each file of this folder is in
-the cut, that the tree holds each folder or file the gate names in
-`suites_for`, and `red-first.sh --reads` over the tree's Rust.
+the cut, and `red-first.sh --reads` over the tree's Rust.
 
 A merge waits for the checks that prove the join, and no longer for
 the release builds and their tests: on 5 December 2026 those took 29
@@ -833,10 +522,6 @@ Linux (nix/checks.nix says what lay in main for 66 merges without it);
 cold and beside other runs it took 178 to 189 seconds as a step of the
 writers' own.
 
-A landing may be asked from any folder of the checkout: its tip
-is laid whole, from the checkout's top, and judged as one asked
-from the top is.
-
 A landing line's "files past 800" is one count, said by this
 command in a checkout of the head until a script says it: each
 `.rs` file the tree holds whose `wc -l` is over 800.
@@ -849,8 +534,7 @@ git ls-tree -r --name-only HEAD | grep '\.rs$' |
 What the gate would say of a head's long files is said in a checkout
 of the head by the rule itself, a line for each file that grew, its
 lines on main before and at the head after, and nothing where none
-did; `merge-train.sh make` says the same of the tip it lays, and
-pushes none that lengthens one:
+did:
 
 ```sh
 was=$(mktemp -d) && git archive origin/main | tar -x -C "${was}" &&

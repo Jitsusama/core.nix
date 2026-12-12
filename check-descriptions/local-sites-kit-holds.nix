@@ -3,5 +3,6 @@
   daemon's records held as its watch tells them and each answer said whole or a change, a feed's
   watch saying connecting, live, broken or stale and since when, every line it can't read
   reported, a document's reader stepping from part to part, every step held at its list's ends,
-  and g pressed twice going to the top
+  g pressed twice going to the top, and minus stepping a layer out at a press and, with none
+  left, following the page's way home, which a minus held, Escape and the left arrow never do
 ''

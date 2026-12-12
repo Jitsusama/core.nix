@@ -16,6 +16,17 @@ count, not the lines themselves, so one such line put in a listed file as
 another is taken out passes. Both are wrongs taken with the list, since the
 other way was to hold a tree out of core until its last such line had gone.
 
+Two days were moved later all the same, one wrong against that rule, said
+here so no reader takes it for leave to move another. On 12 December 2026 the
+two rows then standing for files under `mycelium/src` went from 13 to 18
+December, days in UTC as the check reads them, by the word of the crate's
+lead. One file's line stands until every node is started with its networks
+named, and no start names one until two heads of the crate, neither of them
+main that day, have landed and been read; the other's is a test of that line,
+taken out by the head its row names. The other way was a main red over a date
+from the first merge built on 14 December. Neither day moves again: a line
+that still stands on the 19th leaves main red until it goes.
+
 Each entry is a file of its own, named for the path it waits on, each "/" as
 "+", as `tests/rules/waiting.nix` reads them, so two changes lowering or
 taking off different entries never meet in one file:

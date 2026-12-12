@@ -1,4 +1,51 @@
 {
+  "before_eero": {
+    "gone": [
+      "device:eero:1",
+      "device:eero:2",
+      "device:eero:3",
+      "device:mac:00:00:5e:00:53:20",
+      "device:mac:00:00:5e:00:53:10",
+      "device:mac:00:00:5e:00:53:11",
+      "device:mac:00:00:5e:00:53:21",
+      "device:mac:00:00:5e:00:53:30",
+      "device:mac:00:00:5e:00:53:22",
+      "link:eero:1|eero:2",
+      "link:eero:2|eero:3",
+      "link:eero:1|modem",
+      "link:eero:3|mac:00:00:5e:00:53:20",
+      "link:eero:3|mac:00:00:5e:00:53:10",
+      "link:eero:3|mac:00:00:5e:00:53:11",
+      "link:eero:2|mac:00:00:5e:00:53:21",
+      "link:eero:2|mac:00:00:5e:00:53:30",
+      "internet",
+      "concern:busy:eero:3:2.4 GHz",
+      "concern:weak:mac:00:00:5e:00:53:10:2.4 GHz:eero:3",
+      "concern:ceiling:modem:down",
+      "concern:ceiling:modem:up"
+    ],
+    "told": [
+      {
+        "key": "source:eero",
+        "kind": "source",
+        "name": "eero",
+        "read_at": null,
+        "reason": "eero hasn't written what it read; see systemctl --user status eero-daemon",
+        "since": 1700000000,
+        "state": "unreachable",
+        "what": "eero's own account of the network, from its cloud"
+      },
+      {
+        "concern": "lost",
+        "device": "modem",
+        "key": "concern:lost:modem:downstream channel 16",
+        "kind": "concern",
+        "on": "downstream channel 16",
+        "rank": 0,
+        "says": "The modem's downstream channel 16 has lost 878 pieces of data it couldn't repair since the modem started, against at most 12 on any other; if that keeps climbing, the provider can check the line."
+      }
+    ]
+  },
   "domain": "net",
   "kinds": {
     "concern": [
@@ -361,7 +408,7 @@
         "serial": null,
         "source": "eero",
         "up_s": 777600,
-        "vendor": null
+        "vendor": "eero"
       },
       {
         "addresses": ["192.168.4.2"],
@@ -427,7 +474,7 @@
         "serial": null,
         "source": "eero",
         "up_s": 777540,
-        "vendor": null
+        "vendor": "eero"
       },
       {
         "addresses": ["192.168.4.3"],
@@ -493,7 +540,7 @@
         "serial": null,
         "source": "eero",
         "up_s": 777480,
-        "vendor": null
+        "vendor": "eero"
       },
       {
         "addresses": ["192.168.4.61", "fe80::20"],
@@ -597,7 +644,7 @@
           }
         ],
         "read_at": 1700000000,
-        "roles": ["printer"],
+        "roles": ["client"],
         "serial": null,
         "source": "eero",
         "speed": {

@@ -4,7 +4,7 @@
 // last, and a fact it can't say left out, never said as unknown. A piece
 // whose place already holds its row shows that place's drawer instead, so
 // only the pieces with no place of their own are here: Disk, Notices, Lag,
-// Sharing, Recording and Do Not Disturb.
+// Sharing, Recording, Do Not Disturb and Marked Away.
 .pragma library
 .import "../FileFacts.js" as FileFacts
 
@@ -187,6 +187,19 @@ function recording(length, what, told) {
             fact(named, "capture:length", length),
             fact(named, "on:recording:showing", what)
         ])
+    };
+}
+
+// Marked away: since when, then what the mark holds, as its words. What
+// it holds is why it's said at all: the bell and the knock make no
+// sound while it stands, and its line has room only for since when. A
+// mark that bears no time says what it holds alone.
+function away(state, told) {
+    const { named, said, tells } = told;
+    return {
+        eyebrow: said.eyebrow,
+        facts: drawn([fact(named, "on:away:since", state.since)]),
+        body: tells.silent
     };
 }
 

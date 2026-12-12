@@ -358,6 +358,28 @@ fn moving(key: &KeyEvent) -> Option<char> {
 /// a line can say.
 const MOST: u32 = 99_999;
 
+/// How a buffer was asked for by its number: his editor says of a
+/// number no buffer has what is the asking's own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Counted {
+    /// By a count before Ctrl+^.
+    Key,
+    /// By a count before `:b`.
+    Line,
+    /// By a count before `:bd`, which takes it off the list.
+    Unlists,
+}
+
+impl Counted {
+    /// What his editor says where no buffer has `number`.
+    pub fn none(self, number: u32) -> String {
+        match self {
+            Self::Key => format!("E92: Buffer {number} not found"),
+            Self::Line | Self::Unlists => "E16: Invalid range".to_owned(),
+        }
+    }
+}
+
 /// What a key did.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Does {
@@ -492,9 +514,11 @@ pub enum Does {
     Next,
     /// The buffer after the one shown is opened, by their numbers, or
     /// the one before, as an editor goes to its next buffer or its
-    /// previous.
+    /// previous: the one so many on, round either end, where a count
+    /// came with it.
     Along {
         back: bool,
+        times: u32,
     },
     /// The first buffer is opened, or the last.
     Edge {
@@ -503,8 +527,10 @@ pub enum Does {
     /// The buffer a command named is opened: by its number, its
     /// address, its name or a part of its name.
     Named(String),
-    /// The buffer of a number is opened.
-    Numbered(u32),
+    /// The buffer of a number is opened, or taken off the list where
+    /// it was asked for so, or the line says there is none in the
+    /// words of how it was asked for.
+    Numbered(u32, Counted),
     /// The cell a command named is opened, a buffer or not: by its
     /// address, its name or a part of its name.
     Edit(String),
@@ -562,9 +588,11 @@ pub enum Does {
     /// What the row under the bar has told him takes the cell's
     /// place, as a page of every note the oldest first; or, where
     /// `clear` is asked, it is all forgotten, as `:messages clear`
-    /// forgets his editor's.
+    /// forgets his editor's. A count before either makes it the
+    /// `newest` so many that are shown, or that are kept.
     Messages {
         clear: bool,
+        newest: Option<u32>,
     },
 }
 
@@ -1376,14 +1404,15 @@ impl Modes {
     ) -> Option<Does> {
         let held = key.modifiers.difference(KeyModifiers::SHIFT);
         let does = match (first, key.code) {
-            (Some(way @ (']' | '[')), KeyCode::Char('b')) if held.is_empty() => {
-                Does::Along { back: way == '[' }
-            }
+            (Some(way @ (']' | '[')), KeyCode::Char('b')) if held.is_empty() => Does::Along {
+                back: way == '[',
+                times: count.unwrap_or(1),
+            },
             (Some(way @ (']' | '[')), KeyCode::Char('B')) if held.is_empty() => {
                 Does::Edge { last: way == ']' }
             }
             (None, KeyCode::Char('^' | '6')) if held == KeyModifiers::CONTROL => {
-                count.map_or(Does::Back, Does::Numbered)
+                count.map_or(Does::Back, |count| Does::Numbered(count, Counted::Key))
             }
             _ => return None,
         };
@@ -1940,7 +1969,7 @@ const HALF_BACK: Move = Move::Half { back: true };
 /// Ctrl (his journal of 2026-12-11 holds it ten times), which told
 /// nobody what he had pressed; it says so now only of a key no key
 /// map spells.
-fn named(key: &KeyEvent) -> String {
+pub(crate) fn named(key: &KeyEvent) -> String {
     let name = match key.code {
         KeyCode::Char(' ') => "Space".to_owned(),
         KeyCode::Char(letter) => letter.to_string(),
@@ -3237,7 +3266,7 @@ mod tests {
             pressed(&mut modes, &[letter('1'), letter('2')]);
             assert_eq!(
                 pressed(&mut modes, from_ref(&caret)),
-                [Does::Numbered(12)],
+                [Does::Numbered(12, Counted::Key)],
                 "{code} after a count"
             );
             assert_eq!(
@@ -4039,7 +4068,7 @@ mod tests {
             // The bracket waits as long as he likes, as `g` does.
             let late = now + Duration::from_secs(60);
             let did = modes.take(&letter('b'), pi(), late);
-            assert_eq!(did, [Does::Along { back }], "what {first} b does");
+            assert_eq!(did, [Does::Along { back, times: 1 }], "{first} b");
             assert_eq!(modes.mode, Mode::Normal);
             // Held, the b is nobody's: it's no word back on the cell
             // being opened.
@@ -4069,13 +4098,15 @@ mod tests {
                 [Does::Go(Motion::Down, 1)],
                 "a count ran on past the pair that took it"
             );
-            // The pair with b takes none, and leaves none behind it.
+            // The pair with b goes that many buffers along, as his
+            // editor's own pair does, and leaves none behind it.
             let keys = [letter('3'), letter(way), letter('b')];
-            assert_eq!(pressed(&mut modes, &keys), [Does::Along { back }]);
+            let third = [Does::Along { back, times: 3 }];
+            assert_eq!(pressed(&mut modes, &keys), third, "3 {way} b");
             assert_eq!(
                 pressed(&mut modes, &[letter('j')]),
                 [Does::Go(Motion::Down, 1)],
-                "a count ran on past a pair it had no part in"
+                "a count ran on past the pair with b"
             );
             // Held with anything, the second bracket is no pair's.
             let held = key(KeyCode::Char(way), CONTROL);
@@ -4235,7 +4266,7 @@ mod tests {
             let mut modes = normal();
             assert_eq!(
                 pressed(&mut modes, &[letter(first), letter('b')]),
-                [Does::Along { back }]
+                [Does::Along { back, times: 1 }]
             );
             assert_eq!(
                 pressed(&mut modes, &[letter(first), letter('B')]),

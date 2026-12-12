@@ -63,16 +63,15 @@ let
     fileset = pkgs.lib.fileset.unions (map (path: tree + "/${path}") gateReads);
   };
 
-  # The merge gate refuses a head that doesn't hold main or lacks a check
-  # passed there, and asks for every check the flake has on Linux, this one
-  # among them, so a check added is one the gate asks for: of a head as it
-  # merges, or of main once it has landed, each in a list of its own
-  # (scripts/merge-gate.sh). The merge train
-  # lands only as the gate lets its tip. The red-first check's cases run
-  # here too, beside the gate it serves. It is built from the source cut
-  # to what the suites read (`gateSource`), and what the gate's scripts
-  # are asked of the whole tree is a check of its own below,
-  # `merge-gate-fits-the-tree`. Every suite runs a second time
+  # The merge gate names every check the flake has on Linux, this one
+  # among them, so a check added is one it names: those a merge waits
+  # for and those left for main once it has landed, each in a list of its
+  # own. It says whether a main may be taken, and whether a head keeps
+  # the counts that only fall (scripts/merge-gate.sh). The red-first
+  # check's cases run here too, beside the gate it serves. It is built
+  # from the source cut to what the suites read (`gateSource`), and what
+  # the gate's scripts are asked of the whole tree is a check of its own
+  # below, `merge-gate-fits-the-tree`. Every suite runs a second time
   # with the crate laid under a folder of a larger repository, as it lies
   # once it is a part of one (scripts/crate-under-kit.sh), beside the
   # first run rather than after it, so the check takes no longer for it
@@ -95,16 +94,13 @@ let
     inCopy gateSource "merge-gate-holds" gateTools ''
       ${inUtf8}
       shellcheck --enable=all --external-sources scripts/merge-gate.sh scripts/gate-test-kit.sh \
-        scripts/merge-gate-test.sh scripts/merge-gate-rise-test.sh scripts/merge-train.sh \
-        scripts/merge-train-test.sh scripts/red-first.sh scripts/red-first-test.sh \
-        scripts/merge-gate-ends-test.sh scripts/merge-gate-suites-test.sh \
-        scripts/merge-gate-back-test.sh scripts/merge-gate-lists-test.sh \
-        scripts/merge-train-lints-test.sh scripts/crate-under-kit.sh \
-        scripts/merge-train-stop.sh scripts/merge-train-stop-test.sh \
-        scripts/merge-train-address-test.sh \
+        scripts/merge-gate-test.sh scripts/merge-gate-rise-test.sh \
+        scripts/red-first.sh scripts/red-first-test.sh \
+        scripts/merge-gate-ends-test.sh scripts/merge-gate-lists-test.sh \
+        scripts/crate-under-kit.sh \
         scripts/writers-gate.sh scripts/writers-gate-test.sh scripts/red-first-names-test.sh \
         scripts/merge-gate-grows-test.sh scripts/writers-gate-stand-ins.sh \
-        scripts/writers-gate-address-test.sh
+        scripts/writers-gate-address-test.sh scripts/writers-gate-silent-test.sh
       under() {
         echo "GATE_TEST_UNDER='held in/the crate' bash $*"
         GATE_TEST_UNDER='held in/the crate' bash "$@"
@@ -115,21 +111,11 @@ let
           under scripts/merge-gate-test.sh scripts/merge-gate.sh nix/counts.sh &&
           under scripts/merge-gate-ends-test.sh scripts/merge-gate.sh nix/counts.sh &&
           under scripts/merge-gate-lists-test.sh scripts/merge-gate.sh nix/counts.sh &&
-          under scripts/merge-gate-grows-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
-            nix/counts.sh &&
-          under scripts/merge-gate-suites-test.sh scripts/merge-gate.sh nix/counts.sh &&
-          under scripts/merge-gate-back-test.sh scripts/merge-gate.sh nix/counts.sh &&
-          under scripts/merge-train-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
-            nix/counts.sh &&
-          under scripts/merge-train-lints-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
-            nix/counts.sh &&
-          under scripts/merge-train-stop-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
-            nix/counts.sh scripts/merge-train-stop.sh &&
-          under scripts/merge-train-address-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
-            nix/counts.sh &&
+          under scripts/merge-gate-grows-test.sh scripts/merge-gate.sh nix/counts.sh &&
           under scripts/merge-gate-rise-test.sh scripts/merge-gate.sh nix/counts.sh &&
           under scripts/writers-gate-test.sh scripts/writers-gate.sh &&
-          under scripts/writers-gate-address-test.sh scripts/writers-gate.sh
+          under scripts/writers-gate-address-test.sh scripts/writers-gate.sh &&
+          under scripts/writers-gate-silent-test.sh scripts/writers-gate.sh
       ) > "$TMPDIR/under-a-folder" 2>&1 &
       under_a_folder=$!
       bash scripts/red-first-test.sh scripts/red-first.sh
@@ -137,28 +123,18 @@ let
       bash scripts/merge-gate-test.sh scripts/merge-gate.sh nix/counts.sh
       bash scripts/merge-gate-ends-test.sh scripts/merge-gate.sh nix/counts.sh
       bash scripts/merge-gate-lists-test.sh scripts/merge-gate.sh nix/counts.sh
-      bash scripts/merge-gate-grows-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
-        nix/counts.sh
-      bash scripts/merge-gate-suites-test.sh scripts/merge-gate.sh nix/counts.sh
-      bash scripts/merge-gate-back-test.sh scripts/merge-gate.sh nix/counts.sh
-      bash scripts/merge-train-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
-        nix/counts.sh
-      bash scripts/merge-train-lints-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
-        nix/counts.sh
-      bash scripts/merge-train-stop-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
-        nix/counts.sh scripts/merge-train-stop.sh
-      bash scripts/merge-train-address-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
-        nix/counts.sh
+      bash scripts/merge-gate-grows-test.sh scripts/merge-gate.sh nix/counts.sh
       bash scripts/merge-gate-rise-test.sh scripts/merge-gate.sh nix/counts.sh
       bash scripts/writers-gate-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-address-test.sh scripts/writers-gate.sh
+      bash scripts/writers-gate-silent-test.sh scripts/writers-gate.sh
       mkdir "$TMPDIR/bwk"
       ln -s ${pkgs.nawk}/bin/nawk "$TMPDIR/bwk/awk"
       [[ $(PATH="$TMPDIR/bwk:$PATH" awk --version) == "awk version "* ]]
       PATH="$TMPDIR/bwk:$PATH" bash scripts/merge-gate-rise-test.sh scripts/merge-gate.sh \
         nix/counts.sh
       PATH="$TMPDIR/bwk:$PATH" bash scripts/merge-gate-grows-test.sh scripts/merge-gate.sh \
-        scripts/merge-train.sh nix/counts.sh
+        nix/counts.sh
       PATH="$TMPDIR/bwk:$PATH" bash scripts/merge-gate-lists-test.sh scripts/merge-gate.sh \
         nix/counts.sh
       PATH="$TMPDIR/bwk:$PATH" bash scripts/red-first-test.sh scripts/red-first.sh
@@ -304,9 +280,7 @@ let
       if mac then tested.overrideAttrs { __noChroot = true; } else tested;
 
     # The tests pass in a debug build. No merge waits for it since 7
-    # December 2026 but one that changes src/share, or the hubs' code or
-    # their bar (src/node/hub.rs, tests/hubs.rs, tests/realm), which the gate
-    # holds to it at the head that brings the change: it is left for main with the release builds and
+    # December 2026: it is left for main with the release builds and
     # built there right after a merge, so a join that breaks a test is
     # found before a lock or a node takes that main; scripts/merge-gate.sh
     # says why. Left to the release builds are the bars that hold a
@@ -392,7 +366,7 @@ let
     # and building those here took 326 seconds where the check takes
     # 202; as a test of their own they add none. With them, since
     # later that day, run those of tests/written.rs, which read
-    # PROTOCOL.md against what the crate makes public: they were
+    # PROTOCOL.md's pages against what the crate makes public: they were
     # tests of the library's too, so the document and a value it
     # quotes could part at a merge whose checks were green, and they
     # build on the library the command's tests already need. No test
@@ -489,17 +463,29 @@ let
       rumdl check --config ${../../.rumdl.toml} .
     '';
 
+    # PROTOCOL.md and the pages its list names under protocol/ join to
+    # one page that cuts again to them byte for byte, so no word was laid
+    # where the cut wouldn't lay it, and every link of theirs reaches what
+    # it names (scripts/protocol-pages-test.sh): under the host's awk and
+    # under the one true awk, a Mac's own, since a writer cuts or joins
+    # the pages with whichever their machine has.
+    protocol-reads-as-one = inTree "protocol-reads-as-one" [ pkgs.shellcheck ] ''
+      ${inUtf8}
+      shellcheck --enable=all scripts/protocol-pages.sh scripts/protocol-pages-test.sh
+      bash scripts/protocol-pages-test.sh scripts/protocol-pages.sh .
+      mkdir "$TMPDIR/bwk"
+      ln -s ${pkgs.nawk}/bin/nawk "$TMPDIR/bwk/awk"
+      [[ $(PATH="$TMPDIR/bwk:$PATH" awk --version) == "awk version "* ]]
+      PATH="$TMPDIR/bwk:$PATH" bash scripts/protocol-pages-test.sh scripts/protocol-pages.sh .
+    '';
+
     # What the gate's scripts are asked of the whole tree, apart from
     # `merge-gate-holds` so that check is built from the cut source alone
-    # and this one, which any change builds again, takes seconds. Three
+    # and this one, which any change builds again, takes seconds. Two
     # things. Every file under scripts, and nix/counts.sh, is in the cut,
     # whatever `gateReads` has come to say, or a script the suites never
-    # saw would pass as read. Each folder or file
-    # the gate holds to the tests is one the tree has: a change that moves
-    # one leaves the gate judging by a name nothing is under, every later
-    # change there merging untested, so it must name where it went, which
-    # is a change to the gate and read as one. And the tree's own Rust is
-    # asked of the red-first check's reader, under the host's awk and the
+    # saw would pass as read. And the tree's own Rust is asked of
+    # the red-first check's reader, under the host's awk and the
     # one true awk, laid in a repository of its own since the tree built
     # here is none: a line there that names a file for the compiler with no
     # string sets every pin of every change aside, and on 9 December 2026
@@ -518,17 +504,6 @@ let
         echo "$unread"
         exit 1
       fi
-      held=$(sed -n 's/^suites_for=(\(.*\))$/\1/p' scripts/merge-gate.sh)
-      if [[ -z "$held" ]]; then
-        echo "the gate names no folder whose changes wait for the tests (suites_for in scripts/merge-gate.sh)"
-        exit 1
-      fi
-      for path in $held; do
-        if [[ ! -e $path ]]; then
-          echo "the gate holds changes to $path to the tests, and this tree has no such folder or file: name where it went (suites_for in scripts/merge-gate.sh)"
-          exit 1
-        fi
-      done
       mkdir "$TMPDIR/bwk"
       ln -s ${pkgs.nawk}/bin/nawk "$TMPDIR/bwk/awk"
       [[ $(PATH="$TMPDIR/bwk:$PATH" awk --version) == "awk version "* ]]

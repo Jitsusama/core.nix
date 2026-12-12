@@ -31,50 +31,49 @@ onLinux {
         touch $out
       '';
 
-  # The gatherer writes, under its machine's name, the line of each cell
-  # that ended on a machine this one made, from the log, record and
-  # presence it fetches and lets go, asks nothing of a machine another
-  # made, leaves a running, a parked and an unsettled session alone, writes
-  # none where a session moved from, though one carried from this machine
+  # The gatherer keeps, under its machine's name, the line of each cell
+  # that ended on a machine this one made, as that machine's own necromass
+  # answers it of the log read where it lies, which writes it into that
+  # machine's own humus too, a log an ask, at the lowest priority there
+  # and stopped at the seconds given; takes no more of a log than its line, and
+  # says what a pass took of a machine, its asks and its bytes; asks
+  # nothing of a machine another made or of one named as this one is,
+  # leaves a running, a parked and an unsettled session alone, takes none
+  # where a session moved from, though one carried from this machine
   # ended where it went, judging another machine's word of a move each
-  # pass, says a later log's carrying on as a septum, gets past
-  # a machine out of reach and a log one fails to send, fetches only so
-  # many in a pass, counting only logs fetched, passes a log too long over
-  # until its bound moves, reads what a machine answers as a stranger's,
-  # unpacking what it sends a piece at a time, keeping only the end of
-  # what its run complains of and pinning no header on a log it doesn't
-  # follow, passes over a log necromass fails on at no other's cost, for
-  # as long as that necromass is the one run, takes away what a stopped
-  # gatherer left and never what one going on holds, lets go what it
-  # fetched when asked to stop, asks about many sessions in runs the node
-  # carries, gathers from that machine alone, once its log has settled,
+  # pass, says a later log's carrying on beside it as a septum, gets past
+  # a machine out of reach and a log one fails to answer for, has only so
+  # many read in a pass, eight unless told, counting only logs read,
+  # passes a log too long over until its bound moves, reads what a
+  # machine answers as a stranger's, an answer past its bytes or its
+  # lines left unread and only the end kept of what its run complains of,
+  # takes a line only as the line it asked for, by its known fields and
+  # up to its length, under the machine the node's run reached, asks a
+  # machine with no necromass nothing more, saying it once, passes over a
+  # log a machine's necromass fails on at no other's cost, for as long as
+  # that necromass is the one it has, ends as its unit expects when asked
+  # to stop, asks about many sessions a few at a time, asks machines one
+  # at a time and a pause apart, says each machine as it is done where it
+  # watches, gathers from that machine alone, once its log has settled,
   # when the node says a session on it ended, one the node alone vouches
-  # for included, tries an end it couldn't fetch and a machine a pass
-  # wasn't done with so often and says each it gives up, says an end on a machine
-  # since let go, watches on past a pass that fails, soon again and
-  # said once where the node didn't answer, and a node that refuses, lays
-  # each line it writes back once in the humus of the machine its cell
-  # ended on, past no link, saying why and counting the one it couldn't,
-  # and writes every log's line for a machine being let go, naming who let
+  # for included, tries an end it couldn't read and a machine a pass
+  # wasn't done with so often and says each it gives up, says an end on a
+  # machine since let go, watches on past a pass that fails, soon again
+  # and said once where the node didn't answer, and a node that refuses,
+  # and has every log's line for a machine being let go, naming who let
   # it go on what still ran there, and ending as one owed a line wherever
   # it can't tell that none is, whoever reads its answer
   # (tests/gather-test.py), as the commands themselves, built, with
   # tests/node-stand-in.sh for the node. The stand-in runs what a machine
-  # is asked with GNU's stat and util-linux's flock, as such a machine's
-  # login does, so it runs on Linux.
+  # is asked with GNU's stat, nice and timeout, as such a machine's login
+  # does, so it runs on Linux.
   necromass-is-gathered-from-machines-this-one-made =
     let
       package = pkgs.callPackage ./package.nix { };
       node = pkgs.writeShellScript "mycelium" ''exec ${pkgs.runtimeShell} ${./tests/node-stand-in.sh} "$@"'';
     in
     pkgs.runCommandLocal "necromass-is-gathered-from-machines-this-one-made"
-      {
-        nativeBuildInputs = [
-          pkgs.python3
-          pkgs.util-linux
-          pkgs.zstd
-        ];
-      }
+      { nativeBuildInputs = [ pkgs.python3 ]; }
       ''
         python3 ${./tests/gather-test.py} ${package}/bin/necromass-gather ${package}/bin/necromass ${node}
         touch $out
@@ -110,32 +109,47 @@ onLinux {
   # What the gatherer reads by name is still named so by who says it: the
   # machine that made one, in the row core's locked mycelium answers of a
   # machine, without which it would take every machine for another's and
-  # say it made none; and what necromass says first of a humus it couldn't
-  # read or write and of a log it couldn't read, by which a failure that
-  # is this machine's to mend is told from one log's.
+  # say it made none; what necromass says first of a log it couldn't
+  # read, by which a log passed over for good is told from one tried
+  # again; and what necromass takes to write one log's line and answers
+  # of it, by which a machine is asked and its line taken. A machine's
+  # necromass is its image's, so this holds the two only as this
+  # repository has them together.
   necromass-gathers-by-words-still-said =
     let
       saying = file: words: lib.all (some: lib.hasInfix some (builtins.readFile file)) words;
-      ours = [
-        "the humus couldn't be read"
-        "its necromass couldn't be written"
-        "the log couldn't be read"
+      taken = [
+        "\"--machine\""
+        "\"--state\""
+        "\"--humus\""
+        "\"--format\""
+        "\"--ended-by\""
+        "choices=[\"count\", \"sweep\", \"write\"]"
+        "{\"schema\": \"necromass.written/1\", \"into\": str(day), \"line\": line}"
       ];
     in
     holds "necromass-gathers-by-words-still-said"
-      "Core's locked mycelium no longer names the machine that made one `made_by` in what it answers of a machine, or necromass no longer says of a humus or a log it failed on what the gatherer tells that failure by, so the gatherer finds no machine it made, or files a failure of this machine's own as one log's."
+      "Core's locked mycelium no longer names the machine that made one `made_by` in what it answers of a machine, necromass no longer says of a log it couldn't read what the gatherer tells that by, or no longer takes the words a machine is asked to write a line with or answers the line as the gatherer reads it, so the gatherer finds no machine it made, tries for good a log no necromass reads, or takes no line."
       (
         saying "${self.lib.mycelium}/src/facts.rs" [ "    pub made_by: Option<String>," ]
-        && saying ./necromass.py (map (said: "fail(FAILED, \"${said}\"") ours)
-        && saying ./necromass.py [ "NOT_FOUND = 66" ]
-        && saying ./gather.py (map (said: "\"x ${said}\"") ours ++ [ "NOT_FOUND = 66" ])
+        && saying ./necromass.py [ "fail(FAILED, \"the log couldn't be read\"" ]
+        && saying ./necromass.py taken
+        && saying ./gather.py [
+          "\"x the log couldn't be read\""
+          "within(held, \"line\"), Path(words(within(held, \"into\"))"
+        ]
+        && saying ./far.sh [
+          "necromass write \"$log\" --machine \"$machine\""
+          "--state \"$state\" --humus \"$humus\" --format json"
+        ]
+        && saying ./gather.py [ "asked += [\"--ended-by\", by] if by else []" ]
       );
 
   # A machine whose node may make others, by a provider of its realm,
   # watches that node and gathers as cells end on them, in the background
-  # under a bound on its memory, which ends a necromass that overruns it
-  # and never the gatherer, with the node's own command and necromass
-  # by their store paths, started with the account and again where it
+  # under a bound and a ceiling on its memory, what it reads and writes
+  # counted, with the node's own command by its store
+  # path, started with the account and again where it
   # fails, more slowly each time, a stop it was asked for being no
   # failure, and with no fence of its own, which the
   # node would take for an agent's, and one for each further realm it
@@ -174,16 +188,17 @@ onLinux {
       ];
     in
     holds "necromass-is-gathered-as-cells-end-elsewhere"
-      "A machine whose node makes others doesn't watch that node for cells ending on them, or a further realm's node that does, runs its gatherer outside background.slice, with no bound or no ceiling on its memory, ended with a necromass that ceiling ends, unstarted, restarted as fast each time, failed by a stop it was asked for or in a fence of its own, which the node takes for an agent's, gives whatever lets a machine go no gatherer of such a realm with the node's command and necromass in place, or a machine whose node makes none, in a realm or in none, runs or gives one."
+      "A machine whose node makes others doesn't watch that node for cells ending on them, or a further realm's node that does, runs its gatherer outside background.slice, with no bound or no ceiling on its memory, what it reads and writes uncounted or what it writes a second unheld, unstarted, restarted as fast each time, failed by a stop it was asked for or in a fence of its own, which the node takes for an agent's, gives whatever lets a machine go no gatherer of such a realm with the node's command in place, or a machine whose node makes none, in a realm or in none, runs or gives one."
       (
         lib.hasInfix "/bin/necromass-gather watch --node %t/mycelium/harbour.sock" started
         && lib.hasInfix " --mycelium /nix/store/" started
-        && lib.hasInfix " --necromass /nix/store/" started
+        && !lib.hasInfix "--necromass" started
         && gatherer.Service.Environment == [ "MYCELIUM_REALM=harbour" ]
         && gatherer.Service.Slice == "background.slice"
         && gatherer.Service.MemoryHigh == "256M"
         && gatherer.Service.MemoryMax == "1G"
-        && gatherer.Service.OOMPolicy == "continue"
+        && gatherer.Service.IOAccounting
+        && gatherer.Service.IOWriteBandwidthMax == "%h 1M"
         && lib.all (fence: !(gatherer.Service ? ${fence})) fences
         && gatherer.Service.Restart == "on-failure"
         && gatherer.Service.SuccessExitStatus == 143
@@ -202,7 +217,7 @@ onLinux {
           ]
         && lib.hasInfix "export MYCELIUM_REALM=strand\n" gathers.strand.text
         && lib.hasInfix "/bin/necromass-gather --mycelium /nix/store/" gathers.harbour.text
-        && lib.hasInfix " --necromass /nix/store/" gathers.harbour.text
+        && !lib.hasInfix "--necromass" gathers.harbour.text
         && lib.hasInfix " --humus /home/" gathers.harbour.text
         && lib.hasInfix "/humus \\\n" gathers.harbour.text
         && lib.hasInfix "/necromass/gathered \\\n" gathers.harbour.text

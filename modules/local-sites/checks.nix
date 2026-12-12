@@ -97,7 +97,11 @@ let
     cp -r ${../system/site} $out
     chmod -R u+w $out
     sed -i 's|<a class="way-home" href="../">[^<]*</a>||' $out/index.html
-    ! grep -q 'href="../"' $out/index.html
+    # Said so it can fail: a status turned by ! alone never stops a build.
+    if grep -q 'href="../"' $out/index.html; then
+      echo "the page still links home: its way home no longer reads as this takes it off" >&2
+      exit 1
+    fi
     grep -q 'class="way-keys"' $out/index.html
   '';
   stripSite = sites.localSite {
@@ -667,8 +671,9 @@ import ./ask-checks.nix args
   # nothing from outside it and holds no link to the sites' home: as it
   # ships, redrawn, with no way home on its mark's line, and as one not yet
   # redrawn (stripSource), with no strip. A site that still loads something
-  # from outside, or links home under any name, fails its build, saying
-  # which file and address. A link to another of the sites stays, as do the
+  # from outside, or links home under any name and however the address to
+  # the folder above is written, fails its build, saying which file and
+  # address. A link to another of the sites stays, as do the
   # ways out the modules draw, which lead where the host serving the folder
   # says (tests/a-live-site-stands-alone-as-a-folder.sh, and standalone.sh's
   # header for what it doesn't read). Its web kit is the Linux workstation's,

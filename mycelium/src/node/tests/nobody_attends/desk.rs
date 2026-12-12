@@ -107,38 +107,92 @@ async fn a_desks_session_the_person_carries_keeps_no_word_where_somebody_attends
     );
 }
 
-/// Makes the kernel's stand-in beside `socket` never answer what
-/// the environment of s-harbour's pi is, which a look at that
-/// process reads: a pipe laid in that file's place and held open
-/// here, so a read of it waits for as long as what this answers is
-/// kept, and ends once it is let go.
-fn environment_never_told(socket: &Path) -> fs::File {
-    let environ = procs_of(socket).join(P7003.to_string()).join("environ");
-    fs::remove_file(&environ).expect("the file it was told by is taken away");
+/// The environment of a process as the kernel never tells it: the
+/// pipe laid where it was told, and the hold on that pipe that
+/// keeps the look that came to read it waiting.
+struct NeverTold {
+    at: PathBuf,
+    _held: fs::File,
+}
+
+impl Drop for NeverTold {
+    // The pipe's name goes before its hold does. A look that first
+    // reaches the pipe once its hold is gone opens a pipe nobody
+    // holds, and such an open waits for as long as nobody does: its
+    // thread would never end, nor a runtime that waits for it. With
+    // the name gone first, an open that finds the pipe finds it
+    // held, and every later one finds no file.
+    fn drop(&mut self) {
+        let gone = fs::remove_file(&self.at);
+        if !std::thread::panicking() {
+            gone.expect("the pipe's name is taken away before its hold is let go");
+        }
+    }
+}
+
+/// How long a look at a process is given to come to its read: long,
+/// so a machine kept busy fails no look that would come.
+const LOOKS_WITHIN: Duration = Duration::from_secs(30);
+
+/// Lays a pipe, held by nothing, where the kernel's stand-in beside
+/// `socket` tells the environment of s-harbour's pi, which a look at
+/// that process reads, and answers where it lies: a look that comes
+/// to open it waits there until [`held_under_a_look`] finds it.
+fn environment_laid_as_a_pipe(socket: &Path) -> PathBuf {
+    let at = procs_of(socket).join(P7003.to_string()).join("environ");
+    fs::remove_file(&at).expect("the file it was told by is taken away");
     let made = std::process::Command::new("mkfifo")
-        .arg(&environ)
+        .arg(&at)
         .status()
         .expect("mkfifo runs");
     assert!(made.success(), "mkfifo made no pipe: {made}");
-    fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open(&environ)
-        .expect("the pipe opens with no reader waited for")
+    at
+}
+
+/// The hold on the pipe `at` once a look has come to read it: an
+/// open to write that waits on nothing fails for as long as nothing
+/// has the pipe open to read, so the one that opens proves a look is
+/// at its read, which then waits for as long as what this answers
+/// is kept. It is tried, this task giving way between tries so the
+/// carry that begins the look runs, within [`LOOKS_WITHIN`] by the
+/// machine's own clock, the node's being held still. Where no look
+/// came, the pipe's name is taken away with both its ends held, so
+/// one that comes later finds no file, and the case fails saying so.
+async fn held_under_a_look(at: PathBuf) -> NeverTold {
+    use rustix::fs::{Mode, OFlags};
+    let ends = std::time::Instant::now() + LOOKS_WITHIN;
+    loop {
+        let flags = OFlags::WRONLY | OFlags::NONBLOCK | OFlags::CLOEXEC;
+        if let Ok(held) = rustix::fs::open(&at, flags, Mode::empty()) {
+            let held = fs::File::from(held);
+            return NeverTold { at, _held: held };
+        }
+        if std::time::Instant::now() >= ends {
+            let both = fs::OpenOptions::new().read(true).write(true).open(&at);
+            drop(both.map(|held| NeverTold { at, _held: held }));
+            panic!(
+                "no look at the session's process came to read its environment within {} s \
+                 of the carry being asked",
+                LOOKS_WITHIN.as_secs()
+            );
+        }
+        tokio::task::yield_now().await;
+    }
 }
 
 /// The line `desk`, under `dir`, keeps of the person's carry of its
 /// one session, as [`persons_carry_kept`] asks it, where a look at
-/// that session's process would never be answered: the carry is
-/// given longer than any such look is waited for, a round at a
-/// time, until it is done.
+/// that session's process is never answered: once that look is at
+/// its read, the carry is given longer than any such look is waited
+/// for, a round at a time, until it is done.
 async fn carried_past_a_look(dir: &Path, desk: &Shared<Memory>) -> Value {
-    let never = environment_never_told(&dir.join("work.sock"));
+    let at = environment_laid_as_a_pipe(&dir.join("work.sock"));
     tokio::time::pause();
     let carrying = tokio::spawn({
         let (dir, desk) = (dir.to_owned(), desk.clone());
         async move { persons_carry_kept(&dir, &desk).await }
     });
+    let never = held_under_a_look(at).await;
     for _ in 0..8 {
         if carrying.is_finished() {
             break;

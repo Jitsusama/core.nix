@@ -51,7 +51,8 @@
 //!   what main moved that reaches the change (`ready/weighed.rs`).
 //! - `left.jsonl`: a line for each yes `ready` said on a pass that
 //!   main's moves left stale, where git merges the two with no
-//!   conflict, with the main and what it moved (`ready/once.rs`).
+//!   conflict, with the main, what it moved and how many paths the
+//!   change took away (`ready/once.rs`).
 //! - `weighed/`: the main at which `ready` last built the checks a
 //!   head's stale pass named, with their names and the program that
 //!   built them, a file for each head, so they aren't built again

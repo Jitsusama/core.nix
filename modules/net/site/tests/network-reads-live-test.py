@@ -19,31 +19,38 @@ the line in to its channels, the one losing data gold, a wide one wider, one
 switched off undrawn and one with no reading hollow, and offer the modem's
 page where its pages answer; say no figure, and never idle, on a read where
 eero counted none; say once, where the reader looks, that the house is as eero
-last read it and why, and that the modem isn't answering; turn the head's Find
-into what is typed and the outline into the devices that match, Return going
-to the first where it is in the house, a step out letting go of a find held
-over what is open and a find of spaces alone holding nothing; set every mark
-on the first line of its words and end every figure at the page's one far
-edge; answer its keys, and a key tapped in the list of keys, which is one stop
-for Tab; give the cursor to a pointer that moved and never to a still one;
-open a device named in the address, its storey with it, as it loads and as the
-address changes, say once of one that isn't there and never open it later, and
-say what is open in the address; scroll a short window only as far as shows
-what was opened; draw a name anyone on the Wi-Fi chose as words; drop a device
-that goes, follow one carried to another floor, and follow the node's cells;
-write nothing again for a record that changes no row or for a minute passing,
-telling its ages in place, and through a redraw keep the cursor, its sprig
-still, and focus on a way out or a row's own line; keep what is open through
-a net that starts again; move nothing where less motion is asked for, and fold
-a shutting row away where it isn't; say broken when net stops and live again
-when it's back, stale when the server goes, and in the outline's place why it
-draws nothing when net never answers or names no device; show a first visit
-held unseen at a reader's first Tab, key or press, the press only showing it,
-and at its cap when nothing draws or its script never runs; stand to the
-measures of the look at a desk's window and a phone's; keep to its budget; and
-pass the web-design skill's page checks and its pixels probes at a phone's
-width and a desk's in both looks, at rest and with each row open. Anything the page logs
-fails it, but for the browser's own lines once the test takes the server away.
+last read it and why, at the foot while a name is being found, and that the
+modem isn't answering, its router's storey still reaching it; turn the head's
+Find into what is typed and the outline into the devices that match, Return
+going to the first where it is in the house, a step out letting go of a find
+held over what is open, a find emptied by hand putting the cursor back and a
+find of spaces alone holding nothing; set every mark on the first line of its
+words and end every figure at the page's one far edge; answer its keys, and a
+key tapped in the list of keys, which is one stop for Tab; give the cursor to
+a pointer that moved and never to a still one; open a device named in the
+address, its storey with it, as it loads and as the address changes, say of
+one that isn't there that no device has that name, while that is so and never
+by the name asked for, and never open it later; in the round before eero has
+written say in the house's place why no device is drawn, an address then
+waiting for the house; say what is open in the address; scroll a short window
+only as far as shows what was opened; draw a name anyone on the Wi-Fi chose as
+words; drop a device that goes, follow one carried to another floor, and
+follow the node's cells; write nothing again for a record that changes no row,
+for a round of net that moves only when a thing was read, or for a minute
+passing, telling its ages in place, and through a redraw keep the cursor, its
+sprig still, and focus on a way out or a row's own line; keep what is open and
+the cursor through a net that starts again and a round without eero; move
+nothing where less motion is asked for, and fold a shutting row away where it
+isn't; say broken when net stops and live again when it's back, stale when the
+server goes, and no figure as now through either, and in the outline's place,
+at its whole measure, why it draws nothing when net never answers or names no
+device; show a first visit held unseen at a reader's first Tab, key or press,
+the press only showing it, and at its cap when nothing draws or its script
+never runs; stand to the measures of the look at a desk's window and a
+phone's; keep to its budget; and pass the web-design skill's page checks and
+its pixels probes at a phone's width and a desk's in both looks, at rest and
+with each row open. Anything the page logs fails it, but for the browser's own
+lines once the test takes the server away.
 The server, the browser and the tab are modules/local-sites/tests/live_page.py's.
 
 Long because each case is one thing the page does, on the same server, stand-ins
@@ -111,17 +118,17 @@ HOUSE = [("storey", UPSTAIRS), ("storey", MAIN), ("storey", BASEMENT), ("line",)
 DEVICES = 7
 WITH_A_T = 5
 # What a first visit to the network page may cost, drawn from the stand-in's house at rest: three
-# storeys and the line in, as measured on 12 December 2026: 37 files, 476.8 KB (488,250 bytes)
+# storeys and the line in, as measured on 12 December 2026: 37 files, 480.0 KB (491,527 bytes)
 # and 185 elements. Before the page was redrawn as a house it was held to 36 files, 505 KB and
 # 335 elements. Its files sit at what the page asks for now, on purpose, since each module is
 # one more a first visit waits on: the page, three faces, the theme's two sheets, the kit's two
 # and the page's three, the sprig the page's sheet masks its cursor with, eight of the kit's
 # modules, the outline's rows and its walk among them, and the page's seventeen. The kilobytes
-# are those files' bodies, 332 of them the three faces, with a fifth of one of room, so a
-# change to a kit module this page loads may ask for it to be measured again. The elements are 68 in
+# are those files' bodies, 332 of them the three faces, with 1,017 bytes of room, so a change
+# to a kit module this page loads may ask for it to be measured again. The elements are 68 in
 # the list of keys and its switch, 24 in the document's head, 24 in the page's head, 58 in the
 # outline's four rows and their drawings and 11 round them, with two of room.
-BUDGET = Budget(files=37, kilobytes=477, elements=187)
+BUDGET = Budget(files=37, kilobytes=481, elements=187)
 # What stands in the outline's place while it draws no row.
 UNANSWERED = "Net isn't answering, so no device is drawn."
 NAMELESS = "Net is answering, and has named no device yet."
@@ -129,11 +136,15 @@ NAMELESS = "Net is answering, and has named no device yet."
 READ_FROM = re.compile(r"^Live since \d\d:\d\d\. Read from eero, the modem and the switch\.$")
 
 
-def at_now(house: dict[str, object]) -> dict[str, list[dict[str, object]]]:
+def at_now(
+    house: dict[str, object],
+) -> tuple[dict[str, list[dict[str, object]]], list[str], list[dict[str, object]]]:
     """Give `house`'s records by kind, each time in them moved from its made-up now to this one.
 
     The house says its ages against a fixed moment, so the node tests read them
-    whole; the page reads the clock, so here each is carried to the present.
+    whole; the page reads the clock, so here each is carried to the present. What
+    it says the round before eero has written tells otherwise is carried too, and
+    given after them: the keys gone then, and the records told otherwise.
     """
     made_up = house["now"]
     assert isinstance(made_up, int), "the house says the moment its times are told against"
@@ -153,7 +164,9 @@ def at_now(house: dict[str, object]) -> dict[str, list[dict[str, object]]]:
 
     kinds = house["kinds"]
     assert isinstance(kinds, dict), "the house holds its records by kind"
-    for records in kinds.values():
+    before = house["before_eero"]
+    assert isinstance(before, dict), "the house says what the round before eero tells otherwise"
+    for records in [*kinds.values(), before["told"]]:
         for record in records:
             carried(record, ("read_at", "since", "measured_at"))
             carried(record.get("speed") or {}, ("busiest_down_at", "busiest_up_at"))
@@ -161,12 +174,12 @@ def at_now(house: dict[str, object]) -> dict[str, list[dict[str, object]]]:
             for field in ("first_seen", "last_active"):
                 if field in said:
                     said[field] = moved(said[field])
-    return kinds
+    return kinds, before["gone"], before["told"]
 
 
 @pytest.fixture
 def net_daemon(tmp_path: Path) -> Iterator[StandIn]:
-    house = at_now(json.loads((HERE / "net.json").read_text()))
+    house, _, _ = at_now(json.loads((HERE / "net.json").read_text()))
     stand_in = StandIn(tmp_path / "net.sock", "net", house).start()
     yield stand_in
     stand_in.leave()
@@ -746,7 +759,10 @@ def test_while_the_modems_pages_dont_answer_the_line_in_says_so_and_why(
     expect(shut, "the line in didn't say its modem isn't answering").to_have_text(
         re.compile(r"Example ISP · the modem isn't answering"), timeout=PACE_MS
     )
-    # A way out still ends on the modem and the provider, by the router's cable to it.
+    # A way out still ends on the modem and the provider, by the router's cable to it; what
+    # leaves a modem net didn't read isn't called a cable, once its record has gone too.
+    leaves = network_page.locator("#outline .trace .hop").nth(4).locator(".says")
+    expect(leaves, "an unread modem's way out was still a cable").to_have_text("", timeout=PACE_MS)
     stops = network_page.evaluate(TRACE)
     assert [(stop["name"], stop["by"], stop["rate"]) for stop in stops[-2:]] == [
         ("Modem", "", "940 Mb/s"),
@@ -776,6 +792,12 @@ def test_while_the_modems_pages_dont_answer_the_line_in_says_so_and_why(
     assert {"47.2 Mb/s", "3.00 Mb/s"} <= set(said), f"down and up said no figure: {said}"
     ragged = [each for each in figures if abs(each["short"]) > WITHIN]
     assert ragged == [], f"these figures end short of the far edge: {ragged}"
+    # The router's storey still says what it reaches, by the cable net still tells.
+    line(storey(network_page, BASEMENT)).click()
+    reaches = storey(network_page, BASEMENT).locator(":scope > [role=group] > .facts > *")
+    expect(reaches, "the router's storey said nothing of what it reaches").to_have_text(
+        ["reaches", "the modem, by wire", "address", "192.168.4.1"]
+    )
 
 
 def test_while_eero_isnt_answering_the_house_says_once_it_is_as_last_read_and_why(
@@ -812,6 +834,21 @@ def test_while_eero_isnt_answering_the_house_says_once_it_is_as_last_read_and_wh
     )
     wide = house_page.evaluate("() => document.documentElement.scrollWidth - innerWidth")
     assert wide <= 0, f"the line widened the page by {wide} px"
+    # While a name is being found the house isn't drawn to say why, so the foot says it.
+    house_page.keyboard.press("/")
+    house_page.keyboard.type("print")
+    expect(house_page.locator("#outline > .floor.found"), "print found nothing").to_have_count(1)
+    expect(house_page.locator("#outline"), "the found rows said why").not_to_contain_text(why)
+    expect(house_page.locator("#asof"), "eero's reason was said nowhere").to_have_text(
+        re.compile(
+            rf"Read from the modem and the switch\. No answer from eero: {re.escape(why)}\.$"
+        )
+    )
+    house_page.keyboard.press("Escape")
+    expect(said, "the house didn't say it again once the find was let go").to_have_count(1)
+    expect(house_page.locator("#asof"), "the reason was said twice").to_have_text(
+        re.compile(r"Read from the modem and the switch\. No answer from eero\.$")
+    )
     # Answering again, the line goes and the figures are now's.
     net_daemon.tell("source", [{"key": "source:eero", "state": "answering", "reason": None}])
     expect(said, "the line stayed once eero answered").to_have_count(0, timeout=PACE_MS)
@@ -953,6 +990,33 @@ def test_a_find_over_an_open_row_keeps_its_ink_and_lets_go_to_the_house_as_it_st
     expect(storey(network_page, UPSTAIRS), "Escape stepped out two levels").to_have_class(OPEN)
 
 
+@pytest.mark.parametrize("emptied_by", ["Backspace", "Space"])
+def test_a_find_emptied_by_hand_puts_the_cursor_back_on_the_row_it_stood_on(
+    network_page: Page, emptied_by: str
+) -> None:
+    """Letters typed and taken back, or typed over with a space, leave the reader on their row."""
+    opened_to(network_page, "deep")
+    network_page.keyboard.press("/")
+    network_page.keyboard.type("t")
+    expect(cursor(network_page), "typing didn't move to the first found").to_have_attribute(
+        "data-id", named("device", PRINTER)
+    )
+    if emptied_by == "Space":
+        network_page.keyboard.press("ControlOrMeta+a")
+    network_page.keyboard.press(emptied_by)
+    assert drawn_rows(network_page)[0] == named("storey", UPSTAIRS), "the house wasn't drawn again"
+    expect(network_page.locator("#find"), "emptying the find left it").to_be_focused()
+    expect(
+        cursor(network_page), "an emptied find left the cursor on what it found"
+    ).to_have_attribute("data-id", named("device", KESTREL))
+    network_page.keyboard.press("Escape")
+    expect(network_page.locator("#finding"), "Escape left the find shown").to_be_hidden()
+    expect(cursor(network_page), "Escape moved the cursor off its row").to_have_attribute(
+        "data-id", named("device", KESTREL)
+    )
+    expect(device(network_page, KESTREL), "the find shut what was open").to_have_class(OPEN)
+
+
 def test_return_in_the_find_goes_to_the_first_found_whatever_row_the_cursor_was_on(
     network_page: Page,
 ) -> None:
@@ -1025,6 +1089,7 @@ def test_a_find_matches_by_address_and_says_when_none_does(network_page: Page) -
     assert " ".join(found.inner_text().split()) == "kestrel Upstairs · 5 GHz · 192.168.4.61 now"
     network_page.locator("#find").fill("zzz")
     expect(network_page.locator("#outline .empty")).to_have_text("No device is named like zzz.")
+    sentence_runs_the_outlines_width(network_page)
     network_page.keyboard.press("Enter")
     expect(network_page.locator("#find"), "Return on nothing found left the find").to_be_focused()
     # A press on a row found goes to it where it is, as Return does.
@@ -1206,6 +1271,14 @@ def test_the_keys_step_the_cursor_through_every_row_in_reading_order(network_pag
     expect(selected, "more than the cursor's row was said selected").to_have_count(1)
     active = network_page.locator("#outline").get_attribute("aria-activedescendant")
     assert active == cursor(network_page).get_attribute("id"), "the tree named another row active"
+
+
+def test_minus_steps_out_and_with_nothing_open_goes_up_to_your_sites(network_page: Page) -> None:
+    """Minus shuts the open storey and stays; pressed again it follows the way home."""
+    network_page.locator("#outline").focus()
+    network_page.keyboard.press("Enter")
+    expect(storey(network_page, UPSTAIRS), "Return didn't open the storey").to_have_class(OPEN)
+    live_page.goes_up_on_minus(network_page, ['[role="treeitem"][aria-expanded="true"]'])
 
 
 def test_return_opens_and_shuts_and_stepping_out_shuts_one_level_a_press(
@@ -1458,7 +1531,7 @@ def test_an_address_naming_a_device_opens_its_floor_and_the_device_inside_it(
 
 # A laptop that is off, as net tells one once it's heard again: a client on the main floor.
 OSPREY = "mac:00:00:5e:00:53:24"
-NOT_THERE = "No device here now is called osprey."
+NOT_THERE = "No device here now has the name this address gives."
 
 
 def osprey_heard(net: StandIn) -> None:
@@ -1495,7 +1568,7 @@ def osprey_heard(net: StandIn) -> None:
 def test_an_address_naming_a_device_not_there_says_so_once_and_never_opens_it_later(
     browser: Browser, network_served: Served, net_daemon: StandIn
 ) -> None:
-    """A link to a device that is off lands on the house, says why, and stays the reader's."""
+    """A link to a device that is off lands on the house, and says so only while it is off."""
     root, _ = network_served
     opened = Opened(browser, f"{root}network/#device=osprey", SIZES[-1], "dark")
     try:
@@ -1506,22 +1579,35 @@ def test_an_address_naming_a_device_not_there_says_so_once_and_never_opens_it_la
             NOT_THERE, timeout=PACE_MS
         )
         assert drawn_rows(page) == [named(*parts) for parts in HOUSE], "something opened"
-        # The reader walks on, which puts away what the landing said, and keeps the address.
+        # The device is heard again, the reader having touched nothing: it stands on its floor,
+        # nothing opens under them, and the foot stops saying what is no longer so.
+        osprey_heard(net_daemon)
+        expect(storey(page, MAIN).locator(":scope > .line .says")).to_contain_text(
+            "3 devices", timeout=PACE_MS
+        )
+        expect(foot, "the foot still said a device now drawn isn't here").to_have_text(READ_FROM)
+        page.wait_for_timeout(REDRAWN_MS)
+        expect(page.locator("#outline [role=group]"), "it opened unasked").to_have_count(0)
+        expect(cursor(page), "the device turning up moved the cursor").to_have_attribute(
+            "data-id", named("storey", UPSTAIRS)
+        )
+        assert page.url.endswith("#device=osprey"), (
+            f"its turning up rewrote the address: {page.url}"
+        )
+        # Another that isn't there is said so, and the reader walking on puts that away, the
+        # address kept; its record moving after says nothing again.
+        page.evaluate("() => { location.hash = '#device=heron'; }")
+        expect(foot, "the page didn't say the device isn't there").to_contain_text(NOT_THERE)
         page.locator("#outline").focus()
         page.keyboard.press("j")
         expect(foot, "the landing's words stayed past the reader's own move").to_have_text(
             READ_FROM
         )
-        assert page.url.endswith("#device=osprey"), f"a step rewrote the address: {page.url}"
-        # The device is heard again: it stands on its floor, and nothing opens under the reader.
-        osprey_heard(net_daemon)
-        expect(storey(page, MAIN).locator(":scope > .line .says")).to_contain_text(
-            "3 devices", timeout=PACE_MS
-        )
-        page.wait_for_timeout(REDRAWN_MS)
-        expect(page.locator("#outline [role=group]"), "it opened unasked").to_have_count(0)
-        expect(cursor(page), "the device turning up moved the cursor").to_have_attribute(
-            "data-id", named("storey", MAIN)
+        assert page.url.endswith("#device=heron"), f"a step rewrote the address: {page.url}"
+        net_daemon.tell("link", gone=[PRINTER_LINK])
+        net_daemon.tell("device", gone=[f"device:{PRINTER}"])
+        expect(storey(page, UPSTAIRS).locator(":scope > .line .says")).to_contain_text(
+            "2 devices", timeout=PACE_MS
         )
         expect(foot, "the landing was said again").to_have_text(READ_FROM)
         # The skip link's own address is a place on the page, and asks for no device.
@@ -1537,21 +1623,26 @@ def test_an_address_naming_a_device_not_there_says_so_once_and_never_opens_it_la
         opened.close()
 
 
-def test_a_name_no_plain_device_has_is_never_said_back_in_the_pages_voice(
-    browser: Browser, network_served: Served
+@pytest.mark.parametrize(
+    "asked",
+    ["osprey", "Sign%20in%20again%20at%20example.test", "Sign-in-again-at-example.test"],
+    ids=["a-plain-name", "words-with-spaces", "words-with-none"],
+)
+def test_what_a_link_wrote_is_never_said_back_in_the_pages_voice(
+    browser: Browser, network_served: Served, asked: str
 ) -> None:
-    """What a link wrote after the # is said back only where it is a plain name."""
+    """Whatever a link wrote after the #, the page says only that no device has that name."""
     root, _ = network_served
-    address = f"{root}network/#device=Sign%20in%20again%20at%20example.test"
-    opened = Opened(browser, address, SIZES[-1], "dark")
+    opened = Opened(browser, f"{root}network/#device={asked}", SIZES[-1], "dark")
     try:
         foot = opened.page.locator("#asof")
         expect(foot, "the page didn't say the device isn't there").to_contain_text(
-            "No device here now has the name this address gives.", timeout=PACE_MS
+            NOT_THERE, timeout=PACE_MS
         )
-        expect(foot, "a link's own words were said in the page's voice").not_to_contain_text(
-            "example.test"
-        )
+        for words in ("osprey", "example.test", "Sign"):
+            expect(foot, "a link's own words were said in the page's voice").not_to_contain_text(
+                words
+            )
     finally:
         opened.close()
 
@@ -1742,10 +1833,27 @@ FRAMES_COUNTED = """() => {
 QUIET_MS = 300
 
 
+def node_read(page: Page) -> None:
+    """Wait for the node's whole answer where it shows, a machine's cells, then shut the house.
+
+    The house at rest shows nothing of the node, and nothing says its answer is
+    in before net's last: one landing late would draw a frame of its own.
+    """
+    opened_to(page, "deep")
+    facts = device(page, KESTREL).locator(":scope > [role=group] > .facts")
+    expect(facts, "the node's answer never came").to_contain_text("2 cells", timeout=PACE_MS)
+    page.locator("#outline").focus()
+    for shut in (device(page, KESTREL), storey(page, UPSTAIRS)):
+        page.keyboard.press("Escape")
+        expect(shut, "Escape didn't step out").not_to_have_class(OPEN, timeout=PACE_MS)
+    settled(page)
+
+
 def test_a_record_that_changes_nothing_drawn_writes_nothing_again(
     network_page: Page, mycelium_node: StandIn
 ) -> None:
     """The outline is written only where it differs, so what stands is never drawn over."""
+    node_read(network_page)
     # A machine's cells are said only once it's open, so at rest one leaving changes no row.
     kept = "() => document.querySelector('#outline [role=treeitem]').dataset.kept"
     network_page.evaluate(
@@ -1815,8 +1923,27 @@ def test_a_redraw_keeps_focus_on_a_rows_own_line(
 LATER = "00:05:00"
 
 
+# Marks each row's own element, and says whether every row drawn is still one marked: a drawing
+# written again makes new ones.
+ROWS_MARKED = """() => {
+  for (const each of document.querySelectorAll("#outline [role=treeitem]")) {
+    each.kept = true;
+  }
+}"""
+ROWS_KEPT = """() => [...document.querySelectorAll("#outline [role=treeitem]")].every(
+  (each) => each.kept === true,
+)"""
+
+
+def frame_drawn(page: Page) -> None:
+    """Wait for the page to draw on a frame, counted from FRAMES_COUNTED, on a timer."""
+    page.wait_for_function(
+        "() => globalThis.framesDrawn > 0", timeout=PACE_MS, polling=QUIET_MS / 10
+    )
+
+
 def test_a_minute_passing_tells_the_ages_again_in_place_and_writes_nothing(
-    browser: Browser, network_served: Served
+    browser: Browser, network_served: Served, net_daemon: StandIn
 ) -> None:
     """Each minute tells every age again where it stands, the outline never written for it."""
     root, _ = network_served
@@ -1833,33 +1960,87 @@ def test_a_minute_passing_tells_the_ages_again_in_place_and_writes_nothing(
         expect(heard, "a device read now wasn't said so").to_have_text("a moment ago, by eero")
         # Marking the elements themselves shows the minute told the age in place: a drawing
         # would draw new ones.
-        page.evaluate(
-            """() => {
-              for (const each of document.querySelectorAll("#outline [role=treeitem]")) {
-                each.kept = true;
-              }
-            }"""
-        )
+        page.evaluate(ROWS_MARKED)
         page.clock.fast_forward(LATER)
         expect(heard, "an age stood still while nothing was written").to_have_text(
             "5 minutes ago, by eero", timeout=PACE_MS
         )
-        kept = page.evaluate(
-            """() => [...document.querySelectorAll("#outline [role=treeitem]")].every(
-              (each) => each.kept === true,
-            )"""
-        )
-        assert kept, "the minute drew the outline again rather than telling its ages"
+        assert page.evaluate(ROWS_KEPT), "the minute drew the outline again, not its ages"
         expect(cursor(page), "telling the ages again moved the cursor").to_have_attribute(
             "data-id", named("device", KESTREL)
         )
-        # A record that moves nothing drawn, read minutes on, writes nothing either.
-        line(row(page, "line")).click()
-        expect(row(page, "line"), "the line in didn't open").to_have_class(OPEN)
-        tested = row(page, "line").locator(".kid").filter(has_text="Last tested").locator(".says")
-        expect(tested, "the last test's age wasn't told from the clock").to_have_text("2 hours ago")
+        # A record that moves nothing drawn, read these minutes on, writes nothing either,
+        # though every age's words have moved since the outline was written: net tells a
+        # device's firmware, which no row says.
+        page.evaluate(FRAMES_COUNTED)
+        net_daemon.tell("device", [{"key": f"device:{TERN}", "firmware": "7.1.0"}])
+        frame_drawn(page)
+        assert page.evaluate(ROWS_KEPT), "a record that changed no row drew them all again"
+        expect(heard, "the record's drawing put the age back").to_have_text(
+            "5 minutes ago, by eero"
+        )
     finally:
         opened.close()
+
+
+# What each state open says it read, by the record net tells it in and the words after its age.
+READ_SAID = {
+    "line": ("device:modem", ", from the modem's own pages"),
+    "deep": (f"device:{KESTREL}", ", by eero"),
+}
+
+
+@pytest.mark.parametrize("state", ["line", "deep"], ids=["the-line-in-open", "a-device-open"])
+def test_a_round_of_net_that_moves_only_when_a_thing_was_read_writes_nothing(
+    browser: Browser, network_served: Served, net_daemon: StandIn, state: str
+) -> None:
+    """Each round reads the modem anew and tells eero's last read: a moment moves, in place."""
+    read, by = READ_SAID[state]
+    root, _ = network_served
+    opened = Opened(
+        browser, f"{root}network/", SIZES[-1], "dark", before=lambda page: page.clock.install()
+    )
+    try:
+        page = opened.page
+        opened.first(reads_whole)
+        opened_to(page, state)
+        fact = page.locator("#outline .deepest > [role=group] > .facts dd").filter(has_text=by)
+        age = fact.locator(".age")
+        expect(fact, "what was read now wasn't said so").to_have_text(f"a moment ago{by}")
+        was = net_daemon.records["device"][read]["read_at"]
+        assert isinstance(was, int), "the house says when each device was read"
+        assert age.get_attribute("data-at") == str(was), "the age isn't told from that read"
+        page.evaluate(ROWS_MARKED)
+        # Five minutes on, with no round told, the age has grown where it stands.
+        page.clock.fast_forward(LATER)
+        expect(fact, "the age stood still").to_have_text(f"5 minutes ago{by}", timeout=PACE_MS)
+        # Then net's round tells the same record read now, by the page's clock: no word but
+        # the age's own differs, so the row is the one that stood, its moment the new one.
+        later = was + 5 * 60
+        net_daemon.tell("device", [{"key": read, "read_at": later}])
+        expect(age, "the moment a thing was read at didn't move").to_have_attribute(
+            "data-at", str(later), timeout=PACE_MS
+        )
+        expect(fact, "the age wasn't told again from it").to_have_text(f"a moment ago{by}")
+        assert page.evaluate(ROWS_KEPT), "a round that moved only a moment drew every row again"
+        expect(cursor(page), "the round moved the cursor").to_have_attribute(
+            "data-id", named(*("line",) if state == "line" else ("device", KESTREL))
+        )
+    finally:
+        opened.close()
+
+
+# How much narrower than the outline the sentence standing in it is.
+SENTENCE_SHORT = """() => {
+  const wide = (selector) => document.querySelector(selector).getBoundingClientRect().width;
+  return wide("#outline") - wide("#outline > .empty");
+}"""
+
+
+def sentence_runs_the_outlines_width(page: Page) -> None:
+    """Expect the sentence in the outline to take its whole measure, not one column of a row's."""
+    short = page.evaluate(SENTENCE_SHORT)
+    assert short <= WITHIN, f"the sentence is set {short} px narrower than the outline it stands in"
 
 
 def emptied(net: StandIn) -> dict[str, list[dict[str, object]]]:
@@ -1870,31 +2051,132 @@ def emptied(net: StandIn) -> dict[str, list[dict[str, object]]]:
     return held
 
 
-def test_a_net_that_starts_again_keeps_what_the_reader_has_open(
-    network_page: Page, net_daemon: StandIn
-) -> None:
-    """Net tells an empty house until its first reading: what was open is open again after."""
-    opened_to(network_page, "deep")
-    assert network_page.url.endswith("#device=kestrel"), network_page.url
-    held = emptied(net_daemon)
-    expect(network_page.locator("#outline .empty"), "an empty net read otherwise").to_have_text(
-        NAMELESS, timeout=PACE_MS
-    )
-    assert network_page.url.endswith("#device=kestrel"), (
-        f"an empty telling wiped the address: {network_page.url}"
-    )
+# What stands in the house's place in the round before eero's daemon has written its record.
+UNWRITTEN = (
+    "eero isn't answering, so no device is drawn: "
+    "eero hasn't written what it read; see systemctl --user status eero-daemon."
+)
+# The foot in that round: what else answered, and eero only named, its reason said above.
+READ_BEFORE_EERO = re.compile(
+    r"^Live since \d\d:\d\d\. Read from the modem and the switch\. No answer from eero\.$"
+)
+
+
+def before_eero(net: StandIn) -> dict[str, list[dict[str, object]]]:
+    """Tell of `net` what the round before eero has written does, giving the house to tell back.
+
+    The first round after a login can beat eero's daemon to its record: net then
+    tells the modem and the switch alone, and why eero's record wasn't read, as
+    the house says that round does (net.json's `before_eero`, which net's own
+    tests hold to the daemon).
+    """
+    held = {
+        kind: [dict(record) for record in records.values()] for kind, records in net.records.items()
+    }
+    _, gone, told = at_now(json.loads((HERE / "net.json").read_text()))
+    for kind, records in net.records.items():
+        otherwise = [record for record in told if record["kind"] == kind]
+        net.tell(kind, otherwise, [key for key in gone if key in records])
+    return held
+
+
+def told_back(net: StandIn, held: dict[str, list[dict[str, object]]]) -> None:
+    """Tell `net`'s house as `held` again, as net's next whole round does."""
     for kind, records in held.items():
-        net_daemon.tell(kind, records)
-    expect(device(network_page, KESTREL), "what was open shut through the restart").to_have_class(
-        OPEN, timeout=PACE_MS
+        net.tell(kind, records)
+
+
+def test_an_address_tried_before_eero_has_written_waits_and_opens_once_the_house_is_told(
+    browser: Browser, network_served: Served, net_daemon: StandIn
+) -> None:
+    """A link followed in a login's first minute isn't used up on a house of the modem alone."""
+    held = before_eero(net_daemon)
+    root, _ = network_served
+    opened = Opened(browser, f"{root}network/#device=kestrel", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        says_it_stands(page, "live")
+        # The house's place says why no device is drawn, once, over the line in net does tell.
+        expect(page.locator("#outline > .empty"), "the house's place said nothing").to_have_text(
+            UNWRITTEN, timeout=PACE_MS
+        )
+        assert drawn_rows(page) == [named("line")], "more than the line in was drawn"
+        sentence_runs_the_outlines_width(page)
+        shut = " ".join(line(row(page, "line")).inner_text().split())
+        assert shut == "The line in the modem · one channel is losing data", shut
+        foot = page.locator("#asof")
+        expect(foot, "the foot said eero's reason again, or a device not there").to_have_text(
+            READ_BEFORE_EERO
+        )
+        assert page.url.endswith("#device=kestrel"), f"the address went: {page.url}"
+        # eero's daemon writes, and net's next round tells the house: the device asked for opens.
+        told_back(net_daemon, held)
+        expect(
+            device(page, KESTREL), "the address was used up before the house came"
+        ).to_have_class(OPEN, timeout=PACE_MS)
+        expect(storey(page, UPSTAIRS), "its storey didn't open with it").to_have_class(OPEN)
+        expect(cursor(page), "the cursor wasn't put on it").to_have_attribute(
+            "data-id", named("device", KESTREL)
+        )
+        expect(page.locator("#outline > .empty"), "the sentence stayed").to_have_count(0)
+        expect(foot, "a landing that landed said something").to_have_text(READ_FROM)
+    finally:
+        opened.close()
+
+
+@pytest.mark.parametrize(
+    ("goes", "said"),
+    [(emptied, NAMELESS), (before_eero, UNWRITTEN)],
+    ids=["every-kind-empty", "before-eero-has-written"],
+)
+@pytest.mark.parametrize("stood", ["beside-what-is-open", "with-nothing-open"])
+def test_a_net_that_starts_again_keeps_what_the_reader_has_open_and_the_cursor(
+    network_page: Page,
+    net_daemon: StandIn,
+    goes: Callable[[StandIn], dict[str, list[dict[str, object]]]],
+    said: str,
+    stood: str,
+) -> None:
+    """Net tells no house until its first reading of eero: what was open and the cursor wait."""
+    network_page.locator("#outline").focus()
+    if stood == "beside-what-is-open":
+        # The cursor steps off the device open deepest, where a lost cursor would be put.
+        opened_to(network_page, "deep")
+        network_page.locator("#outline").focus()
+        network_page.keyboard.press("j")
+        on, address = named("device", DISPLAY), "#device=kestrel"
+    else:
+        network_page.keyboard.press("j")
+        network_page.keyboard.press("j")
+        on, address = named("storey", BASEMENT), "/network/"
+    expect(cursor(network_page), "the keys didn't put the cursor").to_have_attribute("data-id", on)
+    assert network_page.url.endswith(address), network_page.url
+    held = goes(net_daemon)
+    expect(network_page.locator("#outline .empty"), "a house untold read otherwise").to_have_text(
+        said, timeout=PACE_MS
     )
-    expect(storey(network_page, UPSTAIRS), "its storey shut through the restart").to_have_class(
-        OPEN
+    expect(
+        network_page.locator("#outline .floor:not(.line-in)"), "a storey stayed drawn"
+    ).to_have_count(0)
+    # What is open waits undrawn, so a row still drawn steps back for nothing.
+    stepped_back = {
+        name: drawn for name, drawn in network_page.evaluate(STRENGTHS).items() if drawn != WHOLE
+    }
+    assert stepped_back == {}, f"these stepped back for rows no one sees: {stepped_back}"
+    assert network_page.url.endswith(address), (
+        f"a house untold changed the address: {network_page.url}"
     )
-    expect(cursor(network_page), "the cursor left its row").to_have_attribute(
-        "data-id", named("device", KESTREL)
+    told_back(net_daemon, held)
+    expect(storey(network_page, BASEMENT), "the house didn't come back").to_have_count(
+        1, timeout=PACE_MS
     )
-    assert network_page.url.endswith("#device=kestrel"), f"the address went: {network_page.url}"
+    expect(cursor(network_page), "the cursor left its row").to_have_attribute("data-id", on)
+    if stood == "beside-what-is-open":
+        expect(device(network_page, KESTREL), "what was open shut").to_have_class(OPEN)
+        expect(storey(network_page, UPSTAIRS), "its storey shut").to_have_class(OPEN)
+    else:
+        expect(network_page.locator("#outline [role=group]"), "a row opened").to_have_count(0)
+    assert network_page.url.endswith(address), f"the address changed: {network_page.url}"
 
 
 # Where the row open deepest stands in the window once the page has come to rest, and how far
@@ -2024,13 +2306,24 @@ def test_with_less_motion_asked_for_nothing_travels_or_fades(network_page: Page)
 def test_a_net_that_stops_is_said_broken_then_live(network_page: Page, net_daemon: StandIn) -> None:
     """Broken, the house stays as it stood, said so at the foot; back, it reads net again."""
     opened_to(network_page, "open")
+    # An address naming no device says so while the page is live, which it is about to not be.
+    network_page.evaluate("() => { location.hash = '#device=heron'; }")
+    expect(network_page.locator("#asof"), "the landing said nothing").to_contain_text(NOT_THERE)
     net_daemon.leave()
     says_it_stands(network_page, "broken")
     expect(network_page.locator("#asof")).to_contain_text("This is how it stood then.")
     expect(
+        network_page.locator("#asof"), "a house not read now was said to hold no such device now"
+    ).not_to_contain_text(NOT_THERE)
+    expect(
         network_page.locator("#asof"), "a stopped feed still named its sources"
     ).not_to_contain_text("Read from")
     expect(device(network_page, PRINTER), "the house was dropped with net").to_have_count(1)
+    # What was counted before net stopped is drawn still, and isn't said as now.
+    figures = network_page.locator("#outline > .floor > .line .when")
+    expect(figures, "a figure read before net stopped is still said as now").to_have_text(
+        ["42.7 Mb/s", "6.70 Mb/s", "800 kb/s", "50.2 Mb/s"]
+    )
     # What net holds moves while it's away, so only reading it again shows it.
     net_daemon.tell("link", gone=[PRINTER_LINK])
     net_daemon.tell("device", gone=[f"device:{PRINTER}"])
@@ -2042,7 +2335,11 @@ def test_a_net_that_stops_is_said_broken_then_live(network_page: Page, net_daemo
     expect(storey(network_page, UPSTAIRS), "the open storey shut as net came back").to_have_class(
         OPEN
     )
-    expect(network_page.locator("#asof")).to_have_text(READ_FROM)
+    back = re.compile(rf"Read from eero, the modem and the switch\. {re.escape(NOT_THERE)}$")
+    expect(
+        network_page.locator("#asof"), "read again, the landing's words didn't come back"
+    ).to_have_text(back)
+    expect(figures.first, "read again, the figure wasn't said as now").to_have_text("42.7 Mb/s now")
 
 
 def test_a_sites_server_that_goes_is_said_stale(
@@ -2054,6 +2351,10 @@ def test_a_sites_server_that_goes_is_said_stale(
     _, server = network_served
     network_opened.loses(server)
     says_it_stands(page, "stale")
+    expect(
+        page.locator("#outline > .floor > .line .when"),
+        "a figure read before the server went is still said as now",
+    ).to_have_text(["42.7 Mb/s", "6.70 Mb/s", "800 kb/s", "50.2 Mb/s"], timeout=PACE_MS)
     page.wait_for_timeout(REDRAWN_MS)
     assert drawn_rows(page) == [named(*parts) for parts in HOUSE], "the house went with the server"
     says_it_stands(page, "stale")
@@ -2111,6 +2412,7 @@ def test_a_net_that_names_no_device_is_said_nameless(
                     NAMELESS, timeout=PACE_MS
                 )
                 expect(page.locator("#outline [role=treeitem]")).to_have_count(0)
+                sentence_runs_the_outlines_width(page)
                 empty.leave()
                 says_it_stands(page, "broken")
                 expect(page.locator("#outline .empty")).to_have_text(UNANSWERED)

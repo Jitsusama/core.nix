@@ -44,12 +44,11 @@ to an area, each a module of `tests.rs` that shares its helpers:
   asking session is a conversation a pi host holds, which runs in no
   hold. Nothing, and the log told as before, of a conversation no
   join here ever told the node of; how many joins of it stood, said
-  at the node's own socket by the person's own login, and since when
-  none did once the last has left, with what was said typed, a join
-  of another conversation counting nothing; that time kept still
-  past as many joins of conversations another machine hosts as the
-  node keeps, and past a join gone while others of its conversation
-  stand. Held to Linux.
+  at the node's own socket by the person's own login, with what was
+  said typed, a join of another conversation counting nothing; and
+  nothing again, the log told the same, once no join of it stands,
+  since a view from another machine says no join here. Held to
+  Linux.
 - `named.rs`: which machine a sprout beside may name. A room is one
   whose own node says no person works there, or one the machine that
   made this one names in the record it keeps here of the machines it

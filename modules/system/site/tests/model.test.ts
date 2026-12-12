@@ -197,8 +197,8 @@ it("reads a machine's cores and its system's own name, and its way into the laun
   assert.ok(!("commands" in ties), "the commands a record carries are no longer the page's");
 });
 
-it("takes the launcher's link only to the row of the machine whose record carries it", () => {
-  const way = (link: string, called?: string) => tiesOf({ acts: { link } }, called).launcher;
+it("takes the launcher's link only to the row of the machine its own row is drawn as", () => {
+  const way = (link: string, name?: string) => tiesOf({ acts: { link } }, name).launcher;
   for (const [link, what] of [
     ["mycelium:machine/osprey?from=system", "another machine's row"],
     ["mycelium:machine/kestrel/update?from=system", "a step past its row"],
@@ -218,25 +218,54 @@ it("takes the launcher's link only to the row of the machine whose record carrie
     name: "kestrel",
     ties: { acts: { link: "mycelium:machine/osprey?from=system" } },
   };
-  const shown = {
+  // The same swap with one more word forged: the name its node is said to call it by.
+  const forged = {
+    key: "machine:wren",
+    name: "wren",
+    called: "osprey",
+    ties: { acts: { link: "mycelium:machine/osprey?from=system" } },
+  };
+  // The daemon builds a link only for a name mycelium-link takes, which is shown as it is.
+  const unshaped = {
     key: "machine:kite%E2%80%8B",
     name: "kite",
     called: "kite\u200b",
     ties: { acts: { link: "mycelium:machine/kite\u200b?from=system" } },
   };
-  held.took({ records: [swapped, shown] });
+  const shaped = {
+    key: "machine:kite-2.local_x",
+    name: "kite-2.local_x",
+    ties: { acts: { link: "mycelium:machine/kite-2.local_x?from=system" } },
+  };
+  const sent = [swapped, forged, unshaped, shaped];
+  held.took({ records: sent });
   const part = new Held();
   part.took({
-    records: [{ key: "part:machines", part: "machines", things: [swapped.key, shown.key] }],
+    records: [{ key: "part:machines", part: "machines", things: sent.map((each) => each.key) }],
   });
   const summary = new Held();
   summary.took({ records: [{ key: "summary", machine: "kestrel", parts: ["machines"] }] });
   const things = systemOf(summary, part, thingsHeld(held, new Held()))?.parts[0]?.things ?? [];
   assert.deepEqual(
     things.map((each) => each.ties.launcher),
-    [undefined, "mycelium:machine/kite\u200b?from=system"],
-    "a record's link wasn't held to the name its own node gave it",
+    [undefined, undefined, undefined, "mycelium:machine/kite-2.local_x?from=system"],
+    "a record's link wasn't held to the name its row is drawn with, in the shape the daemon links",
   );
+  for (const name of ["-h", ".hidden", "lap top", "lap;rm", "a".repeat(65)]) {
+    assert.equal(
+      way(`mycelium:machine/${name}?from=system`, name),
+      undefined,
+      `${name} names no machine mycelium-link would take, and its row led to the launcher`,
+    );
+  }
+  // The longest name the daemon links is 64 letters (its ties.rs), so one that long is led.
+  for (const name of ["a".repeat(63), "a".repeat(64)]) {
+    assert.equal(
+      way(`mycelium:machine/${name}?from=system`, name),
+      `mycelium:machine/${name}?from=system`,
+      `a name of ${name.length} letters, which the daemon links, lost its way to the launcher`,
+    );
+  }
 });
 
 it("a machine is counted once: in reach unless its record says otherwise, stopped only out of it", () => {

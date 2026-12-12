@@ -12,23 +12,35 @@ kit's walk (`walk.ts` and `outline.ts` there), as on Code, so the two
 behave alike: the page hands it its drawing, whether rows may be hidden
 and what the address follows. What the kit has none of is the page's own,
 in `site.ts` and `page.ts`: the outline written only where a drawing
-differs and its ages told again in place, a press and the pointer on a
-row, the list of keys as one stop for Tab, and the find, whose rows the
-walk can't open or shut, so a press on one goes to where it is and a step
-out lets go of the name.
+differs by more than its ages, which are told again in place, so neither
+a minute passing nor a round of net that read the same things again
+writes it; a press and the pointer on a row, the list of keys as one stop
+for Tab, and the find, whose rows the walk can't open or shut, so a press
+on one goes to where it is and a step out lets go of the name.
 
 It draws only what net tells. net reads eero's list of the devices on now
 and never the ones that are off, so every device drawn is heard now and
 none is drawn as at rest: one that goes off leaves the house, and an
-address naming it says once that it isn't there. A source that stops
+address naming it says at the foot that no device has that name, for as
+long as that is so, and never says the name back. A source that stops
 answering is said where the reader is looking, with net's own reason:
-eero's under the house it last read, the modem's on the line in, and
-any other's at the foot.
+eero's under the house it last read, or in the house's place where it has
+told none, the modem's on the line in, and any other's at the foot, as
+each is while a name is being found. No figure is said as now unless it
+was read now: not while eero is silent, net is stopped or the sites'
+server is gone.
+
+The house is what eero tells, so until it has told a Wi-Fi point the
+house isn't known. net can tell a round without it: every kind empty as
+it starts again, and the modem and the switch alone in a round where
+eero's record isn't read, as the first after a login can be. Through
+both, what is open, the cursor and an address not yet landed on wait for
+the house.
 
 | File          | What it holds                                                   |
 | ------------- | --------------------------------------------------------------- |
 | `site.ts`     | the page: its watches, its walk, its presses, keys and find     |
-| `page.ts`     | its parts: the outline written where it differs, ages, the keys |
+| `page.ts`     | its parts: the outline written where it differs, presses, keys  |
 | `model.ts`    | net's records read back as the network they describe            |
 | `storeys.ts`  | the house: a storey a Wi-Fi point, what it carries, the joins   |
 | `worth.ts`    | what is worth a look, and the row each thing is said on         |

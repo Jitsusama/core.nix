@@ -5,8 +5,10 @@
 //!
 //! Each asker speaks the node's socket in JSON as written, and each
 //! time that passes does so on a clock the case holds
-//! ([`passes`]), so no case waits a beat out or turns on how busy
-//! its machine is.
+//! ([`passes`]), so no case waits a beat out. Until a case holds
+//! it the node's beat runs on the room's own, so a follow's end is
+//! read past each beat a busy room had the node say first
+//! ([`followed_to_its_end`]).
 
 use super::entries_said::{
     Said, as_far_as, asks, entering, entries_of, entry, handed, next, passes, reader_saying, rest,
@@ -41,6 +43,25 @@ async fn ended_at_its_time(said: &mut Said, already: Duration) -> Value {
     passes(entries::LONGEST.saturating_sub(already)).await;
     let (more, ended) = rest(said).await;
     assert_eq!(more, "", "nothing more is said first");
+    ended
+}
+
+/// What `said`, the answer to an ask that follows, ends with once
+/// its time has passed ([`ended_at_its_time`]), each `Quiet` said
+/// first passed over, however many. Until a case holds the clock
+/// the node's beat runs on the room's own: where fifteen seconds
+/// pass there between an answer's last line and here, the node has
+/// said so, truly, and a case that took that line for the answer's
+/// end fails on a busy room. It ends as the answer does, which the
+/// node cuts at its time, each line waited for no longer than
+/// [`next`] waits.
+async fn followed_to_its_end(said: &mut Said, already: Duration) -> Value {
+    let mut ended = ended_at_its_time(said, already).await;
+    while ended == json!("Quiet") {
+        let (more, after) = rest(said).await;
+        assert_eq!(more, "", "nothing more is said first");
+        ended = after;
+    }
     ended
 }
 
@@ -117,7 +138,7 @@ async fn a_follow_that_is_sent_nothing_is_said_quiet_each_fifteen_seconds() {
     assert_eq!(next(&mut said).await, json!("Quiet"), "the first beat");
     passes(QUIET_EVERY).await;
     assert_eq!(next(&mut said).await, json!("Quiet"), "the second");
-    let ended = ended_at_its_time(&mut said, QUIET_EVERY * 2).await;
+    let ended = followed_to_its_end(&mut said, QUIET_EVERY * 2).await;
     assert_eq!(ended["Cut"]["after"], json!("e1"), "and its end: {ended}");
 }
 
@@ -136,7 +157,7 @@ async fn a_follow_past_its_time_that_sent_no_entry_is_cut_after_the_entry_it_nam
     let ask = json!({"Entries": {"session": "s-a", "after": "e7", "follow": true}});
     let mut said = entering(dir.path(), &ask).await;
     assert_eq!(as_far_as(&mut said, header).await, header, "the header");
-    let ended = ended_at_its_time(&mut said, Duration::ZERO).await;
+    let ended = followed_to_its_end(&mut said, Duration::ZERO).await;
     assert_eq!(
         ended,
         json!({"Cut": {"after": "e7", "why": "an ask for entries is answered for 300 seconds \
@@ -157,7 +178,7 @@ async fn a_follow_past_its_time_that_named_no_entry_and_sent_none_is_cut_naming_
 
     let mut said = entering(dir.path(), &follows("s-a")).await;
     assert_eq!(as_far_as(&mut said, header).await, header, "the header");
-    let ended = ended_at_its_time(&mut said, Duration::ZERO).await;
+    let ended = followed_to_its_end(&mut said, Duration::ZERO).await;
     assert_eq!(
         ended,
         json!({"Cut": {"why": "an ask for entries is answered for 300 seconds at most: ask \
@@ -165,6 +186,34 @@ async fn a_follow_past_its_time_that_named_no_entry_and_sent_none_is_cut_naming_
         "cut with no entry named"
     );
     assert!(!said_its_reader_failed(), "and the log says no failure");
+}
+
+// A beat said before a follow's time is up is no end of it: an asker
+// that has read `Quiet` reads the cut after it all the same, with
+// the entry to ask again after. So a room slow enough for the node
+// to say a beat before a case holds the clock changes nothing of
+// how the answer ends.
+#[tokio::test]
+async fn a_follow_said_quiet_and_then_past_its_time_is_cut_after_the_beat() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let lines = entry("e1", 5);
+    reader_saying(dir.path(), &lines, "sleep 30");
+    let _node = skiff(dir.path());
+
+    let mut said = entering(dir.path(), &follows("s-a")).await;
+    assert_eq!(as_far_as(&mut said, &lines).await, lines, "the entry");
+    passes(QUIET_EVERY).await;
+    // Read here, the beat is said before the clock is set on to the
+    // answer's end: set on with the beat unread, this case read the
+    // end and no beat before it.
+    assert_eq!(next(&mut said).await, json!("Quiet"), "the beat");
+    let ended = followed_to_its_end(&mut said, QUIET_EVERY).await;
+    assert_eq!(
+        ended,
+        json!({"Cut": {"after": "e1", "why": "an ask for entries is answered for 300 seconds \
+                                             at most: ask again after this entry"}}),
+        "the beat passed over, and the cut after it"
+    );
 }
 
 // A follow holds its turn for as long as an ask is answered, so

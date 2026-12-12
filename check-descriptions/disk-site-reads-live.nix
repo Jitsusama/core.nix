@@ -16,7 +16,9 @@
   an open row inside it with the cursor left on the fold, and leaving the store's own row
   open; the keys stepping the cursor through every
   row, a going to the next row past a line, Return opening and shutting, the right arrow
-  only opening, the minus, the left arrow and Escape stepping out, m following the hold's
+  only opening, the minus, the left arrow and Escape stepping out, the minus with
+  nothing open, or no disk drawn, going up to the sites' home by the way home that says its
+  key, m following the hold's
   way out, Tab reaching the outline once, ? and the head's Keys opening the list and ? and
   Escape closing it, a tap on j, k, a, g or G in that list doing what typing it does with
   no digit offered to a tap; a pointer giving the cursor as a key does, painting nothing

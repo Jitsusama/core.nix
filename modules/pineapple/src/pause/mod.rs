@@ -254,7 +254,8 @@ pub fn id(at: u64) -> String {
 /// whatever stop it names, undoes it unread ([`settle`]), and ends
 /// nothing by that: its pause is never marked undone while its
 /// record can't be read, so once that reads as standing it holds
-/// again. A record that is gone, torn or no text was read: it stands
+/// again. A record that is gone, torn, no text or JSON that is no
+/// object was read: it stands
 /// for no stop, and is undone on this machine, each machine it
 /// reached asked nothing. What a stop paused here whose record
 /// couldn't be read, or wasn't listed, is another matter

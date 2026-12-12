@@ -1,6 +1,7 @@
 //! A machine's declaring is read from a plain file alone, and what
 //! stands in its place otherwise is never waited on. A file that
-//! isn't there says nothing, and one a link leads to is read.
+//! isn't there says nothing, as a link that leads nowhere does, and
+//! one a link leads to is read.
 
 use std::fs;
 use std::process::Command;
@@ -41,9 +42,14 @@ fn a_pipe_where_a_machines_declaring_is_read_declares_nothing_and_is_never_waite
     let came = heard.recv_timeout(PATIENCE);
     // A reader that did wait is let go, the case failed or not: both
     // ends opened at once wait on nobody, and let go they end its
-    // read.
+    // read. The pipe's name is taken away before they are, so a
+    // reader that comes to its open later than this finds no file
+    // where it would find a pipe nobody holds, and wait on it for
+    // good with the join below waiting on it.
     let both = OFlags::RDWR | OFlags::NONBLOCK | OFlags::CLOEXEC;
-    drop(rustix::fs::open(&file, both, Mode::empty()).expect("both of the pipe's ends open"));
+    let held = rustix::fs::open(&file, both, Mode::empty()).expect("both of the pipe's ends open");
+    fs::remove_file(&file).expect("the pipe's name is taken away");
+    drop(held);
     let sent = reading.join().expect("the reading's run");
     sent.expect("the case hears the reading");
 
@@ -89,4 +95,26 @@ fn a_declaring_a_link_leads_to_is_read_as_the_file_it_leads_to() {
     std::os::unix::fs::symlink(&kept, &file).expect("a link leads to it");
     let declared = read(&file).expect("a link to a plain file is read");
     assert_eq!(declared.reach, ["internet"], "as the file it leads to says");
+}
+
+// A link that leads nowhere, as a machine's configuration leaves
+// one when what it led to is taken away, opens as a file that
+// isn't there does. So this read declares nothing of it and says
+// no line, as of no file, each time it is read; the node's own
+// read of the same name for a take is what tells a name that
+// stands from none.
+#[test]
+fn a_declaring_whose_link_leads_nowhere_declares_nothing_and_says_no_line() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let file = folder.path().join("declared.json");
+    std::os::unix::fs::symlink(folder.path().join("kept.json"), &file)
+        .expect("a link leads nowhere");
+    let before = crate::lines::said().len();
+    let declared = read(&file);
+    assert!(declared.is_none(), "a link to nothing declares nothing");
+    assert_eq!(
+        crate::lines::said()[before..],
+        [] as [String; 0],
+        "and the log says nothing of it"
+    );
 }

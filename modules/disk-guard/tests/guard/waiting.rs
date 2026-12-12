@@ -20,11 +20,26 @@
 //! such turns was a plain two minutes.
 //!
 //! What it doesn't measure: a wait held up by the disk and not the
-//! processor is given two minutes of a quiet processor's work, and
+//! processor is given two minutes of a quiet processor's work, which
+//! the scenarios' check, run on a disk in memory, never meets; and
 //! on a Mac, where nothing here is lowered, the thread works at the
-//! suite's own priority.
+//! suite's own priority. A wait is judged at a look, so one that is
+//! hung fails up to a pause past its two minutes.
+//!
+//! What it costs where a wait is truly hung: beside work at ordinary
+//! priority the working thread is given nearly nothing, so there a
+//! hung wait is never failed by this file. It says in the build's log
+//! what it still waits for, at gaps that double, and once a gap has
+//! passed the hour this repository's checks let a build be silent,
+//! the build is ended, the wait's last word in its log; a build run
+//! by hand with no such limit goes on. On a host that gives the
+//! thread its share, the first wait taken as hung costs its two
+//! minutes and every other a tenth of that from its next look, one
+//! under way then as one begun after: a fault that hangs one wait
+//! most often hangs each case that waits on the same.
 
 use std::io::Write;
+use std::panic::Location;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
@@ -34,6 +49,11 @@ use std::time::Duration;
 /// began with it is taken as hung: eight times what the whole suite
 /// takes on a quiet host.
 const HUNG: Duration = Duration::from_mins(2);
+
+/// How many times sooner a wait is taken as hung once another of its
+/// run has been: a run that is red already is not kept two minutes
+/// more by each case that waits on what the first found hung.
+const SOONER: u32 = 10;
 
 /// The pause before a wait's second look, where it names no other.
 const FIRST: Duration = Duration::from_millis(1);
@@ -57,15 +77,39 @@ const SAID: Duration = Duration::from_secs(10);
 /// was given: a few tens of microseconds' worth.
 const PIECE: u32 = 10_000;
 
-/// The processor time the working thread has been given, in
-/// nanoseconds, as it last read it.
-static GIVEN: AtomicU64 = AtomicU64::new(0);
+/// A thread that works while a wait is under way, and what it says
+/// of itself: the suite's, and one of its own for a case that holds
+/// what such a thread does.
+struct Working {
+    /// The processor time its thread has been given, as `kept` keeps
+    /// it, when the thread last read it; where it `stands_in`, what a
+    /// case says was given.
+    given: AtomicU64,
+    /// How many waits are under way: the thread works only while one is.
+    under_way: AtomicUsize,
+    /// How many times its thread went to sleep for want of a wait.
+    slept: AtomicU64,
+    /// Whether a wait it judged was taken as hung.
+    hung: AtomicBool,
+    /// Its thread, and whether that runs at idle priority.
+    thread: OnceLock<(std::thread::JoinHandle<()>, bool)>,
+    /// Whether no thread works for it: a case that holds the rule
+    /// itself says what was given.
+    stands_in: bool,
+}
 
-/// How many waits are under way: the thread works only while one is.
-static UNDER_WAY: AtomicUsize = AtomicUsize::new(0);
+/// The suite's working thread, which every wait of a case is judged by.
+static SUITE: Working = Working::new(false);
 
-/// The working thread, and whether it runs at idle priority.
-static WORKING: OnceLock<(std::thread::Thread, bool)> = OnceLock::new();
+/// What `Working::given` keeps of the processor time `given`.
+fn kept(given: Duration) -> u64 {
+    u64::try_from(given.as_nanos()).unwrap_or(u64::MAX)
+}
+
+/// The processor time that `kept` stands for.
+fn read(kept: u64) -> Duration {
+    Duration::from_nanos(kept)
+}
 
 /// The processor time the calling thread has been given.
 fn had() -> Duration {
@@ -76,6 +120,11 @@ fn had() -> Duration {
     // SAFETY: time is a valid timespec, which the call fills.
     let read = unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &raw mut time) };
     assert_eq!(read, 0, "a thread's own processor time is always told");
+    told(&time)
+}
+
+/// The processor time `time` tells of, as the clock fills one.
+fn told(time: &libc::timespec) -> Duration {
     let seconds = u64::try_from(time.tv_sec).unwrap_or(0);
     let nanoseconds = u32::try_from(time.tv_nsec).unwrap_or(0);
     Duration::new(seconds, nanoseconds)
@@ -94,57 +143,79 @@ fn lowered() -> bool {
     false
 }
 
-/// Works while a wait is under way, saying in `GIVEN` the processor
-/// time it has had, and sleeps while none is. It first says through
-/// `ready` whether it runs at idle priority.
-fn works(ready: &std::sync::mpsc::Sender<bool>) {
-    // At idle priority, as the count and the measure are: it is given
-    // a core as often as they are.
-    let lowered = lowered();
-    // The thread that started this one waits on the word, so it is
-    // there to take it.
-    ready.send(lowered).unwrap();
-    loop {
-        while UNDER_WAY.load(Ordering::Acquire) == 0 {
-            std::thread::park();
+impl Working {
+    /// One no wait is under way for yet, whose thread is started by
+    /// its first wait, or never where it `stands_in`.
+    const fn new(stands_in: bool) -> Self {
+        Self {
+            given: AtomicU64::new(0),
+            under_way: AtomicUsize::new(0),
+            slept: AtomicU64::new(0),
+            hung: AtomicBool::new(false),
+            thread: OnceLock::new(),
+            stands_in,
         }
-        for piece in 0..PIECE {
-            std::hint::black_box(piece);
+    }
+
+    /// Works while a wait is under way, saying in `given` the
+    /// processor time it has had, and sleeps while none is. It first
+    /// says through `ready` whether it runs at idle priority.
+    fn works(&self, ready: &std::sync::mpsc::Sender<bool>) {
+        // At idle priority, as the count and the measure are: it is given
+        // a core as often as they are.
+        let lowered = lowered();
+        // The thread that started this one waits on the word, so it is
+        // there to take it.
+        ready.send(lowered).unwrap();
+        loop {
+            while self.under_way.load(Ordering::Acquire) == 0 {
+                self.slept.fetch_add(1, Ordering::Relaxed);
+                std::thread::park();
+            }
+            for piece in 0..PIECE {
+                std::hint::black_box(piece);
+            }
+            self.given.store(kept(had()), Ordering::Relaxed);
         }
-        let given = u64::try_from(had().as_nanos()).unwrap_or(u64::MAX);
-        GIVEN.store(given, Ordering::Relaxed);
+    }
+
+    /// Its thread and whether that runs at idle priority, starting it
+    /// where none works yet; none where a case's word stands in.
+    fn thread(&'static self) -> Option<&'static (std::thread::JoinHandle<()>, bool)> {
+        if self.stands_in {
+            return None;
+        }
+        Some(self.thread.get_or_init(|| {
+            let (ready, readied) = std::sync::mpsc::channel();
+            let thread = std::thread::spawn(move || self.works(&ready));
+            let lowered = readied
+                .recv()
+                .unwrap_or_else(|_| panic!("the working thread ended before it began"));
+            (thread, lowered)
+        }))
+    }
+
+    /// The processor time its thread has been given since its first
+    /// wait began, or what a case said was.
+    fn given(&self) -> Duration {
+        read(self.given.load(Ordering::Relaxed))
     }
 }
 
-/// The working thread and whether it runs at idle priority, starting
-/// it where none works yet.
-fn working() -> &'static (std::thread::Thread, bool) {
-    WORKING.get_or_init(|| {
-        let (ready, readied) = std::sync::mpsc::channel();
-        let thread = std::thread::spawn(move || works(&ready));
-        let lowered = readied
-            .recv()
-            .unwrap_or_else(|_| panic!("the working thread ended before it began"));
-        (thread.thread().clone(), lowered)
-    })
-}
-
-/// The processor time the working thread has been given since the
-/// first wait of this run began.
-fn given() -> Duration {
-    working();
-    Duration::from_nanos(GIVEN.load(Ordering::Relaxed))
-}
-
-/// A wait under way: what the working thread had been given as it
-/// began, how much more it goes on for, how long it pauses next, and
-/// what says how much was given, the working thread but for a case
-/// that holds the rule itself.
+/// A wait under way: what judges it, the suite's working thread but
+/// for a case that holds the rule itself; what that had been given
+/// as the wait began; how much more it goes on for; how long it
+/// pauses next; the pause from which it says what it still waits
+/// for; and how many looks since its last word, of how many its
+/// next word waits for.
 pub(crate) struct Waited {
+    working: &'static Working,
     began: Duration,
     patience: Duration,
     pause: Duration,
-    given: fn() -> Duration,
+    says_from: Duration,
+    unsaid: u32,
+    quiet: u32,
 }
 
 impl Waited {
@@ -157,30 +228,29 @@ impl Waited {
     /// whose every look moves a guard's clock far, which so looks the
     /// fewer times.
     pub(crate) fn pausing(first: Duration) -> Self {
-        Self::judged_by(first, given)
+        Self::judged_by(first, &SUITE)
     }
 
-    /// As `pausing`, what `given` says standing for what the working
-    /// thread was given.
-    fn judged_by(first: Duration, given: fn() -> Duration) -> Self {
+    /// As `pausing`, judged by what `working` says it was given.
+    fn judged_by(first: Duration, working: &'static Working) -> Self {
+        // The thread before the count: one that can't be started
+        // fails here, with no wait counted that nothing takes back.
+        let thread = working.thread();
         // Under way before it reads where it began, so the thread
         // works from then.
-        UNDER_WAY.fetch_add(1, Ordering::Release);
-        working().0.unpark();
+        working.under_way.fetch_add(1, Ordering::Release);
+        if let Some((thread, _)) = thread {
+            thread.thread().unpark();
+        }
         Self {
-            began: given(),
+            working,
+            began: working.given(),
             patience: HUNG,
             pause: first,
-            given,
+            says_from: SAID,
+            unsaid: 0,
+            quiet: 0,
         }
-    }
-
-    /// The same wait, taken as hung only once the working thread has
-    /// been given `patience`: for what a quiet host's disk can hold up
-    /// past `HUNG`, which no processor time measures.
-    pub(crate) fn outlasting(mut self, patience: Duration) -> Self {
-        self.patience = patience;
-        self
     }
 
     /// Lets go of the core before another look, for a quarter longer
@@ -189,21 +259,49 @@ impl Waited {
     /// to run than cores. Fails only where the wait is taken as hung,
     /// at the line of the case that waits, with what `unmet` says was
     /// still missing; from a pause of `SAID` on it says the same in
-    /// the build's log, hung or not.
+    /// the build's log, hung or not, as `word` spaces it.
     #[track_caller]
     pub(crate) fn pauses(&mut self, unmet: impl Fn() -> String) {
-        let had = self.goes_on(&unmet);
-        if self.pause >= SAID {
-            // Straight to the stream, which the harness doesn't keep
-            // back as it does what a case prints. One that can't be
-            // written is nothing the wait turns on.
-            let said = still(had, self.patience, &unmet());
-            let _ = writeln!(std::io::stderr(), "{said}");
-        }
+        // Straight to the stream, which the harness doesn't keep back
+        // as it does what a case prints.
+        self.looked(unmet, &mut std::io::stderr());
         // What is waited on has the core while this sleeps, and the
         // look that follows is the caller's.
         std::thread::sleep(self.pause);
         self.lengthens();
+    }
+
+    /// What a look that found nothing does before its pause, however
+    /// the wait pauses: fails where the wait is taken as hung, and
+    /// says in `log` what it still waits for where a word is due.
+    #[track_caller]
+    fn looked(&mut self, unmet: impl Fn() -> String, log: &mut dyn Write) {
+        let had = self.goes_on(&unmet);
+        if let Some(said) = self.word(had, unmet, Location::caller()) {
+            // One that can't be written is nothing the wait turns on.
+            let _ = writeln!(log, "{said}");
+        }
+    }
+
+    /// The word due at this look, if one is: none before a pause of
+    /// `says_from`, one at the first look from then, and from then
+    /// one after twice as many silent looks as before the last. A
+    /// hung wait that spoke at every pause kept its build from ever
+    /// going silent, which is what a builder ends a hung build by
+    /// where the working thread is given too little to fail it; at
+    /// thirty seconds a look the gap passes an hour once the wait is
+    /// some seventy minutes old.
+    fn word(&mut self, had: Duration, unmet: impl Fn() -> String, at: &Location) -> Option<String> {
+        if self.pause < self.says_from {
+            return None;
+        }
+        if self.unsaid < self.quiet {
+            self.unsaid += 1;
+            return None;
+        }
+        self.unsaid = 0;
+        self.quiet = (self.quiet * 2).max(1);
+        Some(still(had, self.patience().0, &unmet(), at))
     }
 
     /// Makes the next pause a quarter longer, up to the longest.
@@ -211,40 +309,75 @@ impl Waited {
         self.pause = (self.pause + self.pause / 4).min(LONGEST);
     }
 
+    /// How much the working thread may be given before the wait is
+    /// taken as hung, and whether that is sooner than it began with,
+    /// another wait judged by the same thread having been.
+    fn patience(&self) -> (Duration, bool) {
+        if self.working.hung.load(Ordering::Relaxed) {
+            (self.patience / SOONER, true)
+        } else {
+            (self.patience, false)
+        }
+    }
+
     /// Fails where the wait is taken as hung, with what `unmet` says
-    /// was still missing; otherwise says what the working thread was
-    /// given since the wait began.
+    /// was still missing, and where the working thread has ended,
+    /// which leaves nothing to take a wait as hung by; otherwise says
+    /// what the working thread was given since the wait began.
     #[track_caller]
     fn goes_on(&self, unmet: impl Fn() -> String) -> Duration {
-        let had = (self.given)().saturating_sub(self.began);
-        assert!(had < self.patience, "{}", hung(had, &unmet()));
+        if let Some((thread, _)) = self.working.thread.get() {
+            assert!(
+                !thread.is_finished(),
+                "the suite's working thread ended, so no wait is taken as hung by it: there \
+                 still wasn't {}",
+                unmet()
+            );
+        }
+        let had = self.working.given().saturating_sub(self.began);
+        let (patience, sooner) = self.patience();
+        if had >= patience {
+            self.working.hung.store(true, Ordering::Relaxed);
+            panic!("{}", hung(had, sooner, &unmet()));
+        }
         had
     }
 }
 
 impl Drop for Waited {
     fn drop(&mut self) {
-        UNDER_WAY.fetch_sub(1, Ordering::Release);
+        self.working.under_way.fetch_sub(1, Ordering::Release);
     }
 }
 
-/// What a wait taken as hung says, a thread at idle priority having
-/// been given `had` of processor time since it began with `unmet`
-/// still missing.
-fn hung(had: Duration, unmet: &str) -> String {
+/// What a wait taken as hung says, the working thread having been
+/// given `had` of processor time since it began with `unmet` still
+/// missing; `sooner` where another wait's verdict shortened its own.
+fn hung(had: Duration, sooner: bool, unmet: &str) -> String {
+    let sooner = if sooner {
+        " sooner, another wait of this run having been"
+    } else {
+        ""
+    };
     format!(
-        "taken as hung: a thread at idle priority has been given {:.1} s of processor time \
-         since the wait began, and there still wasn't {unmet}",
+        "taken as hung{sooner}: the suite's working thread has been given {:.1} s of \
+         processor time since the wait began, and there still wasn't {unmet}",
         had.as_secs_f64()
     )
 }
 
-/// What a long wait says in the build's log before each pause.
-fn still(had: Duration, patience: Duration, unmet: &str) -> String {
+/// What a long wait says in the build's log: what it waits for, and
+/// which case waits where, since several waits share their words and
+/// cases side by side say theirs between each other's.
+fn still(had: Duration, patience: Duration, unmet: &str, at: &Location) -> String {
+    let thread = std::thread::current();
+    let case = thread.name().unwrap_or("a thread with no name");
     format!(
-        "disk-guard's suite still waits for {unmet}: a thread at idle priority has been \
-         given {:.1} s of processor time since the wait began, of the {:.0} s it is \
-         taken as hung at",
+        "disk-guard's suite still waits for {unmet}, in {case} at {}:{}: its working thread \
+         has been given {:.1} s of processor time since the wait began, of the {:.0} s it \
+         is taken as hung at",
+        at.file(),
+        at.line(),
         had.as_secs_f64(),
         patience.as_secs_f64()
     )
@@ -265,12 +398,13 @@ pub(crate) fn until(what: &str, mut done: impl FnMut() -> bool) {
 /// `what` is taken as hung.
 #[track_caller]
 pub(crate) fn heard<T>(what: &str, heard: &Receiver<T>) -> T {
-    heard_through(Waited::begun(), what, heard)
+    heard_through(Waited::begun(), what, heard, &mut std::io::stderr())
 }
 
-/// As `heard`, through the wait `waited`.
+/// As `heard`, through the wait `waited`, which says in `log` what
+/// it still waits for as a wait that pauses does.
 #[track_caller]
-fn heard_through<T>(mut waited: Waited, what: &str, heard: &Receiver<T>) -> T {
+fn heard_through<T>(mut waited: Waited, what: &str, heard: &Receiver<T>, log: &mut dyn Write) -> T {
     loop {
         match heard.recv_timeout(waited.pause) {
             Ok(sent) => return sent,
@@ -278,7 +412,7 @@ fn heard_through<T>(mut waited: Waited, what: &str, heard: &Receiver<T>) -> T {
                 panic!("its sender ended with no word of {what}")
             }
             Err(RecvTimeoutError::Timeout) => {
-                waited.goes_on(|| what.to_owned());
+                waited.looked(|| what.to_owned(), log);
                 waited.lengthens();
             }
         }
@@ -297,121 +431,32 @@ impl Drop for SetOnLeaving<'_> {
     }
 }
 
-thread_local! {
-    /// What a case that holds the rule itself says was given, on its
-    /// own thread alone.
-    static SAID_GIVEN: std::cell::Cell<Duration> = const { std::cell::Cell::new(Duration::ZERO) };
+/// Runs `works` while `waits` waits beside it on a thread of its
+/// own, and gives what `works` did. Each is handed the flag that
+/// says the other has left, by returning or by a failure: a waiter
+/// taken as hung so stands down the work it was to stop, and work
+/// that failed frees the waiter that waits on it.
+pub(crate) fn beside<T>(
+    waits: impl FnOnce(&AtomicBool) + Send,
+    works: impl FnOnce(&AtomicBool) -> T,
+) -> T {
+    let (waited, worked) = (AtomicBool::new(false), AtomicBool::new(false));
+    // Under the case's name, which a wait's word says: a waiter on a
+    // thread with none said nothing of which case it waited for.
+    let named = std::thread::Builder::new();
+    let named = match std::thread::current().name() {
+        Some(case) => named.name(case.to_owned()),
+        None => named,
+    };
+    std::thread::scope(|scope| {
+        let started = named.spawn_scoped(scope, || {
+            let _waited = SetOnLeaving(&waited);
+            waits(&worked);
+        });
+        started.expect("a thread for the waiter to wait on");
+        let _worked = SetOnLeaving(&worked);
+        works(&waited)
+    })
 }
 
-/// What the calling case said was given.
-fn said_given() -> Duration {
-    SAID_GIVEN.get()
-}
-
-#[test]
-fn a_wait_ends_at_the_look_that_finds_what_it_waits_for() {
-    let mut looks = 0;
-    until("a fourth look", || {
-        looks += 1;
-        looks == 4
-    });
-    assert_eq!(looks, 4, "it looked on until it was so and no further");
-    let (says, hears) = std::sync::mpsc::channel();
-    let sender = std::thread::spawn(move || says.send(7));
-    assert_eq!(heard("a seven", &hears), 7, "what was sent");
-    sender.join().unwrap().unwrap();
-}
-
-#[test]
-fn a_wait_pauses_a_quarter_longer_each_look_up_to_its_longest() {
-    let mut waited = Waited::pausing(LONGEST * 16 / 25);
-    let mut pauses = Vec::new();
-    for _ in 0..4 {
-        pauses.push(waited.pause);
-        waited.lengthens();
-    }
-    assert_eq!(
-        pauses,
-        [LONGEST * 16 / 25, LONGEST * 4 / 5, LONGEST, LONGEST],
-        "a quarter longer each time, to the longest"
-    );
-    let mut quick = Waited::pausing(FIRST * 4);
-    quick.pauses(|| "nothing: the wait has only begun".to_owned());
-    assert_eq!(quick.pause, FIRST * 5, "a pause taken lengthens the next");
-}
-
-#[test]
-fn a_wait_goes_on_until_as_much_was_given_since_it_began_as_it_has_patience_for() {
-    // Begun with an hour given already, which is none of its own.
-    let (hour, nearly) = (Duration::from_hours(1), HUNG.saturating_sub(FIRST));
-    SAID_GIVEN.set(hour);
-    let mut waited = Waited::judged_by(FIRST, said_given);
-    assert_eq!(waited.patience, HUNG, "a wait has the patience all have");
-    let unmet = || "a word that never comes".to_owned();
-    assert_eq!(waited.goes_on(unmet), Duration::ZERO, "none given yet");
-    SAID_GIVEN.set(hour + nearly);
-    waited.pauses(unmet);
-    assert_eq!(waited.goes_on(unmet), nearly, "short of its patience");
-    SAID_GIVEN.set(hour + HUNG);
-    let failed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| waited.goes_on(unmet)));
-    let said = failed.expect_err("it went on with its patience spent");
-    let said = said.downcast_ref::<String>().map(String::as_str);
-    assert_eq!(
-        said,
-        Some(hung(HUNG, "a word that never comes").as_str()),
-        "what a hung wait says"
-    );
-    // One given more patience goes on past where the others end.
-    let patient = Waited::judged_by(FIRST, said_given).outlasting(HUNG * 2);
-    SAID_GIVEN.set(hour + HUNG * 2 + nearly);
-    assert_eq!(patient.goes_on(unmet), HUNG + nearly, "within its own");
-}
-
-#[test]
-#[should_panic(expected = "and there still wasn't an answer")]
-fn a_wait_on_a_sender_that_says_nothing_is_taken_as_hung_as_any_other() {
-    let (says, hears) = std::sync::mpsc::channel::<u8>();
-    // As one whose patience is all spent as it begins.
-    let spent = Waited::judged_by(FIRST, said_given).outlasting(Duration::ZERO);
-    heard_through(spent, "an answer", &hears);
-    drop(says);
-}
-
-#[test]
-#[should_panic(expected = "its sender ended with no word of an answer")]
-fn a_wait_on_a_sender_that_ended_without_a_word_fails_at_once() {
-    let (says, hears) = std::sync::mpsc::channel::<u8>();
-    drop(says);
-    heard("an answer", &hears);
-}
-
-/// The one case here that can only pass or never end: nothing but
-/// the working thread says it was given a core, and a host that
-/// gives it none is the host no wait is hung on.
-#[test]
-fn the_working_thread_is_given_processor_while_a_wait_is_under_way() {
-    let waited = Waited::begun();
-    let first = given();
-    while given() == first {
-        std::thread::yield_now();
-    }
-    drop(waited);
-    assert_eq!(
-        working().1,
-        cfg!(target_os = "linux"),
-        "it works at idle priority wherever what is waited on does"
-    );
-}
-
-#[test]
-fn a_flag_is_set_as_its_holder_leaves_by_a_failure_too() {
-    let (left, failed) = (AtomicBool::new(false), AtomicBool::new(false));
-    drop(SetOnLeaving(&left));
-    assert!(left.load(Ordering::Relaxed), "set as its holder returned");
-    let unwound = std::panic::catch_unwind(|| {
-        let _set = SetOnLeaving(&failed);
-        panic!("a waiter taken as hung");
-    });
-    assert!(unwound.is_err(), "the holder failed");
-    assert!(failed.load(Ordering::Relaxed), "set as its holder failed");
-}
+mod tests;

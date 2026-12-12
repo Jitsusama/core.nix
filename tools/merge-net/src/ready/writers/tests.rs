@@ -21,7 +21,6 @@ fn line(head: &str, tip: &str) -> String {
 /// by that end, as the gate closes it.
 fn left(rc: &str, log: &str) -> Left {
     Left {
-        rc: Some(format!("{rc}\n")),
         log: Some(format!(
             "2026-12-12T13:00:00Z\n{log}the tests passed\nseconds=612\n{rc}\n"
         )),
@@ -71,65 +70,29 @@ fn a_run_at_the_head_that_ended_zero_with_no_tip_is_its_pass() {
 }
 
 #[test]
-fn a_folder_whose_run_has_not_ended_zero_is_no_pass() {
-    let unended = Left {
-        rc: None,
-        ..left("rc=0", &line(HEAD, "none"))
+fn a_log_whose_run_has_not_ended_zero_is_no_pass() {
+    let log = |end: &str| Left {
+        log: Some(format!("{}the tests ran\n{end}", line(HEAD, "none"))),
     };
     assert_eq!(
-        passed(HEAD, &unended, &[]),
+        passed(HEAD, &log("seconds=40\nrc=1\n"), &[]),
+        Err("its log ends this head's own run with rc=1, not rc=0".to_owned()),
+        "a run that ended 1 read as a pass"
+    );
+    assert_eq!(
+        passed(HEAD, &log(""), &[]),
         Err(
-            "it holds no rc.txt, which a run still going or stopped before its end \
-             leaves it without"
+            "its log holds no line `rc=N`, which the gate writes last, so this head's \
+             own run is still going or was stopped"
                 .to_owned()
         ),
         "a run with no end written read as a pass"
-    );
-    assert_eq!(
-        passed(HEAD, &left("rc=1", &line(HEAD, "none")), &[]),
-        Err("its rc.txt says rc=1, not rc=0".to_owned()),
-        "a run that ended 1 read as a pass"
-    );
-}
-
-#[test]
-fn a_folder_another_heads_run_ended_in_is_no_pass_of_this_ones() {
-    let log = |end: &str| format!("{}the tests ran\n{end}", line(HEAD, "none"));
-    let red = Left {
-        rc: Some("rc=0\n".to_owned()),
-        log: Some(log("seconds=40\nrc=1\n")),
-    };
-    assert_eq!(
-        passed(HEAD, &red, &[]),
-        Err(
-            "its log ends this head's own run with rc=1, not rc=0, so its rc.txt is \
-             another head's run's"
-                .to_owned()
-        ),
-        "a head whose own run ended 1 passed on the end another head's run left in \
-         the same folder"
-    );
-    let going = Left {
-        log: Some(log("")),
-        ..red
-    };
-    assert_eq!(
-        passed(HEAD, &going, &[]),
-        Err(
-            "its log holds no line `rc=N`, which the gate writes last, so this head's \
-             own run is still going or was stopped, and its rc.txt is another head's \
-             run's"
-                .to_owned()
-        ),
-        "a head whose own run wrote no end passed on the end another head's run left \
-         in the same folder"
     );
 }
 
 #[test]
 fn a_runs_end_is_the_last_line_of_its_log_that_says_one() {
     let log = |end: &str| Left {
-        rc: Some("rc=0\n".to_owned()),
         log: Some(format!("{}a case printed\nrc=1\n{end}", line(HEAD, "none"))),
     };
     assert_eq!(
@@ -170,12 +133,8 @@ fn a_log_of_another_head_or_of_none_is_no_pass() {
         ),
         "a log that names no head read as a pass"
     );
-    let unlogged = Left {
-        log: None,
-        ..left("rc=0", "")
-    };
     assert_eq!(
-        passed(HEAD, &unlogged, &[]),
+        passed(HEAD, &Left::default(), &[]),
         Err("it holds no gate-19d3faf7.log".to_owned()),
         "a folder with no log for the head read as a pass"
     );
@@ -196,6 +155,22 @@ fn a_run_with_a_tip_laid_over_the_head_is_no_pass_of_the_head() {
 }
 
 #[test]
+fn a_log_the_harnesss_gate_left_is_no_pass_of_the_writers() {
+    let harnesss = Left {
+        log: Some(format!(
+            "head {HEAD} base 414af48a954e7b837326d3226147aac810f8873b tip none\nthe folder \
+             harness, judged as 9c1e against 9c1e\nrc=0\n"
+        )),
+    };
+    let said = passed(HEAD, &harnesss, &no_copies());
+    assert!(
+        said.as_ref()
+            .is_err_and(|why| why.contains("so it is that gate's run and not the writers'")),
+        "the harness's gate's log read as the writers' gate's pass: {said:?}"
+    );
+}
+
+#[test]
 fn a_log_that_names_the_gates_copy_is_held_to_mains() {
     let named = format!("{}program abc123\n", line(HEAD, "none"));
     let mains = ["0ld".to_owned(), "abc123".to_owned()];
@@ -206,14 +181,64 @@ fn a_log_that_names_the_gates_copy_is_held_to_mains() {
     );
     assert_eq!(
         passed(HEAD, &left("rc=0", &named), &mains[..1]),
-        Err(
-            "its log says the gate ran as abc123, which is main's copy of \
-             mycelium/scripts/writers-gate.sh neither at the head's merge base nor as \
-             main is now"
-                .to_owned()
-        ),
+        Err("its log says the gate ran as abc123, which is no copy of \
+             mycelium/scripts/writers-gate.sh that main has held from the head's merge \
+             base on"
+            .to_owned()),
         "a run as a copy of the gate main never held read as a pass"
     );
+}
+
+#[test]
+fn mains_copies_are_each_its_own_line_held_from_the_heads_merge_base_on() {
+    use crate::tests::{commit, git_in, scratch};
+    let repo = scratch("writers-copies");
+    let script = repo.join(PROGRAM);
+    fs::create_dir_all(script.parent().unwrap()).unwrap();
+    // Main's line holds four copies in turn, and the head leaves it at
+    // the second: the first is from before it, and a branch merged in
+    // after brings one more that main's own line never held.
+    let copy = |words: &str| {
+        fs::write(&script, words).unwrap();
+        git_in(&repo, &["add", "mycelium"]);
+        let at = commit(&repo, words);
+        crate::git_at(&repo, &["rev-parse", &format!("{at}:{PROGRAM}")]).unwrap()
+    };
+    let before = copy("one");
+    let base = copy("two");
+    git_in(&repo, &["checkout", "-q", "-b", "head"]);
+    fs::write(repo.join("w"), "").unwrap();
+    git_in(&repo, &["add", "w"]);
+    let head = commit(&repo, "head");
+    git_in(&repo, &["checkout", "-q", "-"]);
+    let between = copy("three");
+    git_in(&repo, &["checkout", "-q", "-b", "side"]);
+    let side = copy("side");
+    let last = copy("four");
+    git_in(&repo, &["checkout", "-q", "-"]);
+    git_in(&repo, &["merge", "-q", "--no-ff", "-m", "m", "side"]);
+    let main = crate::git_at(&repo, &["rev-parse", "HEAD"]).unwrap();
+    let taken = copies(&repo, &head, &main);
+    fs::remove_dir_all(&repo).unwrap();
+    for (copy, of) in [
+        (&base, "at the merge base"),
+        (&between, "between"),
+        (&last, "now"),
+    ] {
+        assert!(
+            taken.contains(copy),
+            "main's copy {of} wasn't among those a pass may have run as: {taken:?}"
+        );
+    }
+    for (copy, of) in [
+        (&before, "from before the merge base"),
+        (&side, "a branch's own"),
+    ] {
+        assert!(
+            !taken.contains(copy),
+            "a copy {of}, which main's line never held since, was taken: {taken:?}"
+        );
+    }
 }
 
 #[test]
@@ -244,13 +269,40 @@ fn a_head_with_no_folder_named_is_told_how_a_pass_comes_here() {
     );
 }
 
-/// Write `left`'s two files into `folder`, as a gate at `HEAD` names
-/// them.
+/// Write `left`'s log into `folder`, as a gate at `HEAD` names it.
 fn keep(folder: &Path, left: &Left) {
-    let rc = left.rc.as_deref().expect("the case keeps an end");
     let log = left.log.as_deref().expect("the case keeps a log");
-    fs::write(folder.join("rc.txt"), rc).expect("the end wasn't written");
     fs::write(folder.join("gate-19d3faf7.log"), log).expect("the log wasn't written");
+}
+
+#[test]
+fn a_head_passes_on_its_own_logs_end_whatever_end_the_folder_keeps() {
+    for (case, folders) in [("another", Some("rc=1\n")), ("none", None)] {
+        let folder = folder(&format!("folders-end-{case}"));
+        keep(&folder, &left("rc=0", &line(HEAD, "none")));
+        let shown = folder.display().to_string();
+        if let Some(end) = folders {
+            // What a later run of another head, ended 1, leaves in the
+            // folder this head's run passed in.
+            fs::write(folder.join("rc.txt"), end).expect("the folder's end wasn't written");
+        }
+        let said = judged(
+            HEAD,
+            &change(&["mycelium/src/main.rs"]),
+            Some(&folder),
+            &no_copies,
+        );
+        assert_eq!(
+            said,
+            Ok(Some(format!(
+                "the writers' gate passed at 19d3faf73563 ({shown}); its log doesn't say \
+                 which copy of the gate ran, so that it was main's is its writer's word"
+            ))),
+            "a head whose own log ended 0 wasn't told as passed where the folder's rc.txt \
+             held {folders:?}"
+        );
+        let _ = fs::remove_dir_all(&folder);
+    }
 }
 
 #[test]
@@ -302,12 +354,40 @@ fn a_folder_named_that_holds_no_pass_is_refused_with_what_is_wrong_in_it() {
     assert!(
         said.contains(&format!(
             "and the folder WRITERS_GATE_OUT names, {shown}, is no pass of it: it holds \
-             no rc.txt, which a run still going or stopped before its end leaves it \
-             without; run main's copy"
+             no gate-19d3faf7.log; the folder is there, and its rc.txt says no run's \
+             end; run main's copy"
         )),
         "an empty folder's refusal didn't name the folder and what it lacks: {said}"
     );
     let _ = fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_folder_with_no_log_of_the_heads_is_told_from_one_that_is_not_there() {
+    let folder = folder("no-log");
+    let files = change(&["mycelium/Cargo.toml"]);
+    // What a run of another head that ended 1 leaves beside no log of
+    // this head's.
+    fs::write(folder.join("rc.txt"), "rc=1\n").expect("the folder's end wasn't written");
+    let ended = judged(HEAD, &files, Some(&folder), &no_copies)
+        .expect_err("a folder with no log of the head's read as a pass");
+    assert!(
+        ended.contains(
+            "is no pass of it: it holds no gate-19d3faf7.log; the last run into that \
+             folder, whichever head's it was, ended rc=1; run main's copy"
+        ),
+        "a folder whose last run ended 1 wasn't told so beside the log it lacks: {ended}"
+    );
+    fs::remove_dir_all(&folder).expect("the case's folder wasn't removed");
+    let gone = judged(HEAD, &files, Some(&folder), &no_copies)
+        .expect_err("a folder that isn't there read as a pass");
+    assert!(
+        gone.contains(
+            "is no pass of it: it holds no gate-19d3faf7.log, and no folder is there; run \
+             main's copy"
+        ),
+        "a folder that isn't there wasn't told apart from one with no log: {gone}"
+    );
 }
 
 #[test]

@@ -9,7 +9,10 @@
   kind anew within twelve hours of his putting it off, one of no kind held to its name, is
   let go once it asks something of another kind or one raised later, is from his being at its
   session the one standing then alone, an ask begun after he left being none he saw, one
-  kept as a name alone is held to that name, each is read back from its file as written,
+  kept as a name alone is held to that name, one under the very name of an ask he put off is
+  shown to be it only where the daemon's sums of the two agree or either says none, a
+  question there that sums otherwise being held and asked of nothing at the daemon and a
+  call there a new ask, each is read back from its file as written,
   and an entry saying less than a whole one is read the way that hides least;
   and a want whose machine is marked out of reach rides it out for a minute from the node's
   mark, said in tens of seconds, still at 59 s and no longer at 61 s, the clock given, only

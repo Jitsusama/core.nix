@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import type { Walk } from "../walk.ts";
+import { minus, type Walk } from "../walk.ts";
 import { Drawn, THEME, waysOf, windowed } from "./outlined.ts";
 import { walked } from "./walked.ts";
 
@@ -258,6 +258,99 @@ it("starting over leaves nothing open and the cursor no hand's", () => {
   told.length = 0;
   walk.startOver();
   assert.deepEqual([walk.path, walk.cursor, walk.put, told], [[], null, false, []]);
+});
+
+/**
+ * Stands a way home in the document, as a redrawn page's head draws one, or none where
+ * `there` is false, as in a folder carried off alone; `followed` counts each time it is.
+ */
+function homed(there = true): { followed: number } {
+  const way = {
+    followed: 0,
+    click(): void {
+      way.followed += 1;
+    },
+  };
+  const querySelector = (asked: string): unknown =>
+    there && asked === ".page-head a.way-home" ? way : null;
+  Object.assign(globalThis.document, { querySelector });
+  return way;
+}
+
+it("minus steps a layer out at a press and, with none left, goes up by the page's way home", () => {
+  windowed(THEME, true);
+  const way = homed();
+  const names = ["sails"];
+  let letGo = 0;
+  const { walk } = walked(["a", "a/x"], {
+    letGo: () => {
+      letGo += 1;
+      return names.pop() !== undefined;
+    },
+  });
+  assert.deepEqual(pressed(walk, "Enter", "j", "Enter"), ["a/x", ["a", "a/x"]]);
+  assert.deepEqual(pressed(walk, "-"), ["a/x", ["a"]], "minus didn't step out a level");
+  assert.deepEqual(pressed(walk, "-"), ["a", []], "minus didn't step out of the last level");
+  assert.deepEqual([letGo, way.followed], [0, 0], "minus left the page with a row still open");
+  pressed(walk, "-");
+  assert.deepEqual([letGo, way.followed], [1, 0], "minus went up past a name the page held");
+  pressed(walk, "-");
+  assert.deepEqual([letGo, way.followed], [2, 1], "minus, nothing left to step out of, stayed");
+  assert.deepEqual([walk.cursor, walk.path], ["a", []], "going up moved the reader on the page");
+});
+
+it("Escape and the left arrow step out and never leave the page", () => {
+  windowed(THEME, true);
+  const way = homed();
+  const { walk } = walked(["a"]);
+  assert.deepEqual(pressed(walk, "Enter", "Escape", "Escape", "ArrowLeft"), ["a", []]);
+  assert.equal(way.followed, 0, "a key that only steps out followed the way home");
+});
+
+it("minus goes nowhere on a page with no way home, and where there is no page", () => {
+  windowed(THEME, true);
+  homed(false);
+  const { walk } = walked(["a"]);
+  assert.doesNotThrow(() => pressed(walk, "-", "-"), "minus threw where no way home is");
+  Reflect.deleteProperty(globalThis, "document");
+  assert.doesNotThrow(() => minus()(), "minus threw where there is no page");
+});
+
+it("a minus held steps out of every layer and stops: going up takes a press of its own", () => {
+  windowed(THEME, true);
+  const way = homed();
+  const { walk } = walked(["a", "a/x"]);
+  assert.deepEqual(pressed(walk, "Enter", "j", "Enter")[1], ["a", "a/x"]);
+  const minusKey = walk.keys()["-"];
+  assert.ok(minusKey, "the walk answers no minus");
+  for (let held = 0; held < 4; held += 1) {
+    minusKey({ repeat: true });
+  }
+  assert.deepEqual([walk.path, way.followed], [[], 0], "a key held went up past the last layer");
+  minus()({ repeat: true });
+  assert.equal(way.followed, 0, "a page's own minus, held, went up");
+  minusKey({ repeat: false });
+  assert.equal(way.followed, 1, "a press of its own, nothing open, didn't go up");
+});
+
+it("a page's own minus steps out of the first of its layers that is there, in the order said", () => {
+  windowed(THEME, true);
+  const way = homed();
+  const there = new Set(["cell", "name"]);
+  const told: string[] = [];
+  const layer = (name: string): [() => boolean, () => void] => [
+    () => there.has(name),
+    () => {
+      told.push(name);
+      there.delete(name);
+    },
+  ];
+  const press = minus(layer("cell"), layer("name"));
+  press();
+  press();
+  assert.deepEqual([told, way.followed], [["cell", "name"], 0], "a layer was passed over");
+  press();
+  assert.deepEqual([told, way.followed], [["cell", "name"], 1], "no layer there, and no way up");
 });
 
 it("the keys every outline answers alike step, open and shut on the walk they're made from", () => {

@@ -47,6 +47,7 @@ use crate::node::document::{
 use crate::record::Intent;
 use crate::wire::Draft;
 
+mod ended_here;
 mod seat_shared;
 
 pub use seat_shared::SeatShared;
@@ -92,52 +93,6 @@ impl Places {
             return quest;
         }
         quest.sharing(self.scratch.join(id), ledger.scratch.clone())
-    }
-
-    /// Whether quest `id` has ended on this machine: its README says it
-    /// concluded or was retired. A record waiting to move aside for the
-    /// other end's copy isn't the shared quest's, so its README says
-    /// nothing of whether the quest ended.
-    #[must_use]
-    pub fn ended(&self, id: &str) -> bool {
-        self.says_ended(id) && !self.waits_aside(id)
-    }
-
-    /// Whether quest `id`'s README says it has ended, read each time
-    /// this is asked; one that isn't there, or can't be read, says
-    /// nothing. A README is a session's to lay and this is asked at
-    /// every look, some with the quest's ledger held, so it is read
-    /// by one open that waits on no pipe, judged by what was opened
-    /// and no further than its first [`README_MOST`] bytes
-    /// ([`readme_at`]): one that is no plain file, or that holds
-    /// more than was read with its front matter not whole in what
-    /// was read, can't be read.
-    fn says_ended(&self, id: &str) -> bool {
-        self.ended_by_readme(id).0
-    }
-
-    /// Whether quest `id`'s README says it has ended
-    /// ([`Self::says_ended`]), and whether that word lasts while
-    /// nothing is heard of the quest's record: only that of a README
-    /// that was read, a plain file of one name. One that couldn't be
-    /// read may be read at the next ask with nothing heard between,
-    /// as one shut and opened is; and a link, or a file of another
-    /// name too, is written where no watch of the record hears.
-    fn ended_by_readme(&self, id: &str) -> (bool, bool) {
-        use std::os::unix::fs::MetadataExt;
-        #[cfg(test)]
-        ENDED_READ.with_borrow_mut(|read| read.push(id.to_owned()));
-        let readme = self.record(id).join("README.md");
-        let says = readme_at(&readme).map(|readme| readme.is_some_and(|readme| has_ended(&readme)));
-        let plain = |at: fs::Metadata| at.is_file() && at.nlink() == 1;
-        let lasts = says.is_ok() && fs::symlink_metadata(&readme).is_ok_and(plain);
-        (says.unwrap_or(false), lasts)
-    }
-
-    /// Whether quest `id`'s record waits to move aside for the other
-    /// end's copy, so its README says nothing of the shared quest.
-    fn waits_aside(&self, id: &str) -> bool {
-        self.ledgers().read(id).is_ok_and(|ledger| ledger.aside)
     }
 
     /// Whether file `shared` of quest `id` is within a git clone: a
@@ -3152,12 +3107,12 @@ impl Places {
     /// README of a `shared` quest that hasn't arrived yet may name it, as
     /// a quest's README may land before its parent's.
     fn may_name_above(&self, quest: &str, id: &str, shared: &BTreeSet<String>) -> bool {
-        let ledgers = self.ledgers();
         let mut at = quest.to_owned();
         for _ in 0..MOST_NESTED {
             // A record waiting for another machine's copy is none of the
-            // shared quest's, so it counts as not arrived.
-            let waiting = ledgers.read(&at).is_ok_and(|ledger| ledger.aside);
+            // shared quest's, so it counts as not arrived, as does one
+            // whose ledger can't be read ([`Self::waits_aside`]).
+            let waiting = self.waits_aside(&at);
             let readme = self.record(&at).join("README.md");
             let read = (!waiting)
                 .then(|| readme_at(&readme).ok().flatten())
@@ -16557,6 +16512,7 @@ mod tests {
     use super::super::watch::HEARD_WITHIN;
     use rustix::io::Errno;
 
+    mod ended_unread;
     mod readme_refused;
     mod refused_once;
     mod watcher_asked;

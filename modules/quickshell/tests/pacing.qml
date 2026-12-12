@@ -51,6 +51,7 @@ import "Presented.js" as Presented
 import "Spots.js" as Spots
 import "Thrown.js" as Thrown
 import "Thread.js" as Thread
+import "WakeTurns.js" as WakeTurns
 import "Wanted.js" as Wanted
 
 QtObject {
@@ -1358,6 +1359,39 @@ QtObject {
             read({ viewing: true }), false);
     }
 
+    // What each turn of a kept opening's waking does (WakeTurns.js): a
+    // refresh due while its sources wake has a turn of its own, never two
+    // running while sources wait, and the waking ends a wait after its
+    // last slice. One turn of Joel's ran a slice and a refresh together,
+    // 22 ms, and its stall held his keys 35 ms (2026-12-11).
+    function wakeTurns(failures) {
+        const said = turn => ["finds", "refreshes", "wakes", "ends"]
+            .filter(one => turn[one]).join(" ");
+        const does = fields => said(WakeTurns.does(Object.assign({ finding: false,
+            held: false, queued: 3, typed: false, refreshedLast: false }, fields)));
+        check(failures, "home still to be found, the turn finds it and does no more",
+            does({ finding: true, held: true }), "finds");
+        check(failures, "with nothing held, a turn wakes sources", does({}), "wakes");
+        check(failures, "a held refresh has a turn of its own, waking none",
+            does({ held: true }), "refreshes");
+        check(failures, "the turn after wakes sources whatever is held",
+            does({ held: true, refreshedLast: true }), "wakes");
+        check(failures, "typed into, a held refresh shares its turn with the rest",
+            does({ held: true, typed: true }), "refreshes wakes");
+        check(failures, "every source woken, the waking ends in a turn that wakes none",
+            does({ queued: 0 }), "ends");
+        check(failures, "and a refresh held then is made in it, whatever the turn before did",
+            does({ queued: 0, held: true, refreshedLast: true }), "refreshes ends");
+        const waits = fields => WakeTurns.refreshWaits(Object.assign({ waking: true,
+            pending: true, typed: false, atOnce: false, sliced: false }, fields));
+        check(failures, "a refresh due while sources wake waits for a turn", waits({}), true);
+        check(failures, "one due with no waking doesn't", waits({ waking: false }), false);
+        check(failures, "nor one with no turn coming", waits({ pending: false }), false);
+        check(failures, "nor one once he has typed", waits({ typed: true }), false);
+        check(failures, "nor a key's or an act's own", waits({ atOnce: true }), false);
+        check(failures, "nor the one a turn is making", waits({ sliced: true }), false);
+    }
+
     // A kept opening's sources wake in the order home's rows read them,
     // a place's own first and then those it holds, then the rest.
     function waking(failures) {
@@ -2056,12 +2090,12 @@ QtObject {
             { place: "machine", from: 0, heard: 5, held: 10, refreshed: 40, begun: 48, at: 70 },
             { place: "machine", from: 200, heard: 204, refreshed: 214, begun: 220, at: 250 }
         ]);
-        check(failures, "a change held for home's find says the hold apart from the pace",
+        check(failures, "a change held for a slice of its own says the hold apart from the pace",
             heldApart.join("\n"),
             "launcher: 3 changes in machine presented a median 70 ms from the line, "
             + "the slowest 90 ms, the p99 90 ms, 1 within 50 ms: a median 4 ms before the "
             + "shell heard it, 8 waiting on the pace, 8 in the shell and 30 from its frame's "
-            + "start; 2 held while home was found, the longest 30 ms\n"
+            + "start; 2 held for a slice of its own, the longest 30 ms\n"
             + "launcher: 1 change in windows presented a median 70 ms from the line, "
             + "the slowest 70 ms, the p99 70 ms, 0 within 50 ms: a median 5 ms before the "
             + "shell heard it, 35 waiting on the pace, 8 in the shell and 22 from its frame's "
@@ -2090,7 +2124,7 @@ QtObject {
             "launcher: 1 change in machine presented a median 70 ms from the line, "
             + "the slowest 70 ms, the p99 70 ms, 0 within 50 ms: a median 20 ms before the "
             + "shell heard it, 0 waiting on the pace, 8 in the shell and 22 from its frame's "
-            + "start; 1 held while home was found, the longest 20 ms");
+            + "start; 1 held for a slice of its own, the longest 20 ms");
         // Joel's changes in Now missed 50 ms on both sides of the shell, and
         // nothing said which daemons' lines they came from, Now being made
         // from many (2026-11-11, 20:10). Each daemon is said with how many
@@ -3354,6 +3388,7 @@ QtObject {
         presenting(failures);
         wanting(failures);
         waking(failures);
+        wakeTurns(failures);
         naming(failures);
         opening(failures);
         lapping(failures);

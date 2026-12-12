@@ -97,6 +97,10 @@ pub fn help() -> Help {
         )
         .exit(Exit::Usage, "asked wrongly, or the base shares no history")
         .exit(
+            Exit::Unavailable,
+            "a build of it never began, so no check passed or failed; ask again later",
+        )
+        .exit(
             Exit::TryAgain,
             "nowhere took the run, so nothing ran; ask again later",
         )

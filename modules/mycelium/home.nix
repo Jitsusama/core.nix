@@ -844,7 +844,8 @@ in
         default, as pi's module would tell it one: the machine says `recallsWith` and `entriesWith`
         itself. A Linux node takes it at its next start, since no
         switch restarts it, and one a take pointed at a build starts as
-        that build whichever this is.
+        that build whichever this is, for as long as it is given a key
+        (`takeKey`).
       '';
     };
     takeKey = lib.mkOption {
@@ -856,16 +857,16 @@ in
       description = ''
         The one key a take of mycelium must be signed by, as nix writes a
         key it trusts (NAME:KEY), or null for none, so every take of
-        mycelium is refused before nix runs. A Linux node starts as the
-        build its own link names whichever this is, and is given it at
-        its next start, since no switch restarts it. To go back from a
-        take by hand and stay back, set this to null and switch, then
-        stop the node, remove links/mycelium and the trial's files beside
-        it in the node's state folder (mycelium.was, mycelium.started,
-        mycelium.onward and mycelium.pointed-back), start it, which then
-        starts as its own build with no key, and only then remove
-        mycelium.taken and mycelium.before, the roots of the taken build
-        and the one before it, as the script's help says. A Mac's node
+        mycelium is refused before nix runs. A Linux node given a key
+        starts as the build its own link names, and one given none
+        starts as its unit's own build whatever its link names; it is
+        given the key at its next start, since no switch restarts it.
+        To go back from a take, set this to null, switch and start the
+        node again: it starts as its own build while it is given no
+        key. Its link stays, and a start given a key again goes by it,
+        so to stay back remove first the files its journal then names
+        in the node's state folder, the roots of the taken build and
+        the one before it last, as the script's help says. A Mac's node
         reads none of this yet, so it is left unset there. A node
         judges each take by the revision its own build says and lets a
         taken build go for a newer own one, and the build core holds
@@ -1144,7 +1145,7 @@ in
           assertion =
             (isLinux && serving && cfg.takeKey != null)
             -> cfg.nodeFrom != null && counts (cfg.nodeFrom.lastModified or null);
-          message = "jitsusama.mycelium.takeKey is set where jitsusama.mycelium.nodeFrom names no build that says its commit: such a node takes any signed build however old and keeps starting it over what a switch brings, so set jitsusama.mycelium.nodeFrom to a core pinned for the nodes at a commit (inputs.core-for-nodes.lib.myceliumNamed).";
+          message = "jitsusama.mycelium.takeKey is set where jitsusama.mycelium.nodeFrom names no build that says its commit: such a node takes any signed build however old and keeps starting it over what a switch brings, so set jitsusama.mycelium.nodeFrom to a core pinned for the nodes at a commit (inputs.core-for-nodes.lib.myceliumNamed). A Linux node is given either at its next start, since no switch restarts it.";
         }
         {
           assertion = linking -> cfg.realm != null;

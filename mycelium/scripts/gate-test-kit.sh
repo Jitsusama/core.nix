@@ -1,9 +1,9 @@
 # shellcheck shell=bash
 # What the merge gate's tests share, sourced once each has named ${gate}:
 # a folder of their own for the repositories they make, a git that reads
-# no one's settings, the checks kept as passed at a head or at main,
-# whether the gate merged or refused one, saying what, and an end saying
-# if any case failed.
+# no one's settings, the checks kept as passed at a commit, whether
+# the gate said yes of one or refused it, saying what, and an end
+# saying if any case failed.
 
 : "${gate:?Name the gate before sourcing gate-test-kit.sh}"
 # What a shell may hold of where a repository lies, as git gives a
@@ -27,7 +27,8 @@ export GIT_COMMITTER_NAME=gate GIT_COMMITTER_EMAIL=gate@example.org
 export MERGE_GATE_PASSED="${work}/kept here" kept_said="${work}/kept\\ here"
 mkdir "${MERGE_GATE_PASSED}"
 failed=0
-# What a case puts ahead of the commit it asks the gate about, as `--after`.
+# What a case puts ahead of the commit it asks the gate about, as
+# `--after`; `--lists` where it names none.
 gate_flag=${gate_flag:-}
 
 # Where GATE_TEST_UNDER names a folder, every case is asked of a crate
@@ -55,7 +56,8 @@ commit() {
 waited_for=(agents-cargo-goes-through-nix-offload counts-name-their-lines
   counts-only-fall markdown-is-clean merge-gate-fits-the-tree merge-gate-holds
   mycelium-passes-clippy mycelium-type-checks-for-a-mac names-stay-out
-  nix-is-clean rust-is-formatted toml-is-clean tree-keeps-its-rules)
+  nix-is-clean protocol-reads-as-one rust-is-formatted toml-is-clean
+  tree-keeps-its-rules)
 left_for_main=(mycelium mycelium-as-shipped mycelium-needs-no-libraries
   mycelium-tests-pass-in-dev)
 
@@ -79,9 +81,8 @@ keep() {
   done > "${MERGE_GATE_PASSED}/${sha}"
 }
 
-# A head as one arrives to merge: every check a merge waits for kept as
-# passed at a commit, but the ones named, and none of those left for
-# main, which nothing builds before it lands.
+# Every check a merge waits for kept as passed at a commit, but the
+# ones named, and none of those left for main.
 pass() {
   local sha=$1
   shift
@@ -96,32 +97,18 @@ pass_as_main() {
   keep "${sha}" "$*" "${waited_for[@]}" "${left_for_main[@]}"
 }
 
-# Whether the gate let `sha` merge (`merges`) or refused it (`refuses`),
-# and said `words`. Where gate_flag is set, as `--after`, the gate is asked
-# that of `sha` instead: whether main there may be taken.
+# Whether the gate said yes of `sha` (`merges`, the cases' word for a
+# yes) or refused it (`refuses`), and said `words`: asked whether it
+# keeps the counts that only fall or, where gate_flag is set, as
+# `--after`, whether main there may be taken.
 expect() {
   local meant=$1 sha=$2 words=$3 why=$4 said code=0
-  said=$(bash "${gate}" ${gate_flag:+"${gate_flag}"} "${sha}" 2>&1) || code=$?
+  said=$(bash "${gate}" "${gate_flag:---lists}" "${sha}" 2>&1) || code=$?
   local did=merges
   ((code == 0)) || did=refuses
-  # A refusal is the gate's own only where it ends 1 or 3: any other
+  # A refusal is the gate's own only where it ends 1: any other
   # end is of something that failed under it, which judged nothing.
-  ((code == 0 || code == 1 || code == 3)) || did="ends ${code}"
-  if [[ ${did} != "${meant}" || ${said} != *"${words}"* ]]; then
-    echo "FAIL ${why}: it ${did}, saying: ${said}" >&2
-    failed=1
-  fi
-}
-
-# What the gate says of `sha` asked only what tests it owes, as making
-# a train asks of the tip it has laid: `owes none` where it ends 0 and
-# how it ended where it doesn't, with `words` among what it said, which
-# is left in `said`.
-owed() {
-  local meant=$1 sha=$2 words=$3 why=$4 code=0
-  said=$(bash "${gate}" --owes "${sha}" 2>&1) || code=$?
-  local did="owes none"
-  ((code == 0)) || did="ends ${code}"
+  ((code == 0 || code == 1)) || did="ends ${code}"
   if [[ ${did} != "${meant}" || ${said} != *"${words}"* ]]; then
     echo "FAIL ${why}: it ${did}, saying: ${said}" >&2
     failed=1

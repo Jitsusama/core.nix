@@ -146,6 +146,9 @@ fn names_the_kind(body: &str, kind: &str) -> bool {
 // kind is laid where it would cross. The arms that answer anything
 // but no are held here letter for letter and line for line, every
 // kind the link has is named, and none is answered for unnamed.
+// The function is found by its name and what it takes, not by who
+// may call it, so a head that only widens or narrows that word
+// leaves this green while what crosses holds.
 #[test]
 fn every_kind_of_frame_is_named_where_a_link_of_copies_asks_what_crosses_it() {
     let link = std::fs::read_to_string(src().join("link/frames/kinds.rs")).expect("the link");
@@ -167,12 +170,17 @@ fn every_kind_of_frame_is_named_where_a_link_of_copies_asks_what_crosses_it() {
     );
     let copies = std::fs::read_to_string(src().join("link/frames/copies.rs")).expect("the rule");
     let code = before_its_tests(&copies);
-    let opening =
-        "pub(in crate::link) const fn crosses(frame: &Frame, side: Side, way: Way) -> bool {";
-    let asked = code.find(opening).map(|from| &code[from..]);
-    let body = asked
-        .and_then(|rest| rest.find("\n}\n").map(|to| &rest[..to]))
-        .unwrap_or_default();
+    let opening = "fn crosses(frame: &Frame, side: Side, way: Way) -> bool {";
+    let found: Vec<usize> = code.match_indices(opening).map(|(at, _)| at).collect();
+    let [from] = found[..] else {
+        panic!(
+            "what crosses is opened once in the rule's code before its tests, by \
+             `{opening}`; it is opened there {} times",
+            found.len()
+        );
+    };
+    let rest = &code[from..];
+    let body = rest.find("\n}\n").map_or("", |to| &rest[..to]);
     assert!(
         !body.is_empty(),
         "what crosses is asked by which end this is and which way a frame goes"

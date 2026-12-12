@@ -1,5 +1,5 @@
 //! No test under `src` reads the source, or what is written beside
-//! it, such as `PROTOCOL.md`.
+//! it, such as `PROTOCOL.md` and its pages under `protocol/`.
 
 use super::{src, walk};
 
@@ -66,8 +66,8 @@ fn a_line_that_reads_the_source_is_told_from_one_that_reads_what_is_written() {
     assert!(!reads_the_source("let source = read(\"clones.rs\");"));
 }
 
-/// Each line under src that takes PROTOCOL.md in as text: the file
-/// under src, then the line. The spellings [`reads_the_source`] sees
+/// Each line under src that takes PROTOCOL.md, or a page of it under
+/// protocol/, in as text: the file under src, then the line. The spellings [`reads_the_source`] sees
 /// of a taking-in, each on one line, and no other.
 fn takings_in_of_what_is_written() -> Vec<String> {
     let src = src();
@@ -83,7 +83,7 @@ fn takings_in_of_what_is_written() -> Vec<String> {
                 .map(str::trim)
                 .filter(|line| !line.starts_with("//"))
                 .filter(|line| TAKES_IN.iter().any(|taking| line.contains(taking)))
-                .filter(|line| line.contains("PROTOCOL.md\""))
+                .filter(|line| line.contains("PROTOCOL.md\"") || line.contains("protocol/"))
                 .map(|line| format!("{}: {line}", file.display()))
                 .collect::<Vec<_>>()
         })

@@ -68,7 +68,9 @@
   answers riding by the words that joined it before the mark alone, and one that only
   seems to ride by an instant read long ago having the clock read again and riding none;
   each thing a session asks rides that minute by the answers served of it or the words
-  that joined its session, standing through it and no longer;
+  that joined its session, standing through it and no longer, the lists weighed each ten
+  seconds while one beside a first that rides nothing does, and the journal told as it
+  begins to and as it no longer does;
   and all a session asks that he hasn't put off is told, what rings for nothing with it,
   but one the daemon alone says is put off, and out of his reach only what it serves
   answers of

@@ -8,6 +8,7 @@
 //! account itself.
 
 use std::collections::BTreeSet;
+use std::sync::Weak;
 use std::sync::mpsc::RecvTimeoutError;
 
 use daemon_client::Client;
@@ -59,6 +60,10 @@ struct Set {
     writes: Option<PathBuf>,
     /// How many disks were read whole.
     reads: usize,
+    /// The daemon the case serves, once it does, and how often it read
+    /// the time with its last whole read's lock free.
+    holder: Weak<Holder>,
+    unheld: usize,
 }
 
 impl Set {
@@ -73,6 +78,8 @@ impl Set {
             fails: false,
             writes: None,
             reads: 0,
+            holder: Weak::new(),
+            unheld: 0,
         }))
     }
 }
@@ -117,6 +124,13 @@ fn reads(set: &Arc<Mutex<Set>>) -> Reads {
         }),
         clock: Box::new(move || {
             let mut set = locked(&clock);
+            // Whoever reads the time holds the last whole read's lock,
+            // so it can't be taken here: where it can, the reading was
+            // taken before the lock was.
+            let free = |holder: Arc<Holder>| holder.last.try_lock().is_ok();
+            if set.holder.upgrade().is_some_and(free) {
+                set.unheld += 1;
+            }
             let now = set.now;
             set.now += set.step;
             now
@@ -139,6 +153,7 @@ impl Served {
         let socket = root.path().join("daemons/disk-account.sock");
         let mut said = Vec::new();
         let (shared, holder, wakes) = serving(env.clone(), disks, reads(&set));
+        locked(&set).holder = Arc::downgrade(&holder);
         listening(shared, &socket, || TOOK, &mut said)
             .unwrap_or_else(|failure| panic!("the socket is bound: {failure:?}"));
         Served {
@@ -386,11 +401,12 @@ fn asks_in_a_burst_read_the_disk_once_a_second() {
     );
 }
 
-// A read that takes seconds has asks wait on it. Each is timed once it
-// holds what the read left, and by when the read ended, so the asks
-// that waited are answered from it and not each by a read of its own.
+// A read that takes seconds is timed by when it ended, so an ask
+// within a second of that end is answered from it and not by a read
+// of its own. No ask waits on the read here: that one which did is
+// timed only once it holds what the read left is the case below's.
 #[test]
-fn asks_that_waited_on_a_slow_read_are_answered_from_it() {
+fn asks_soon_after_a_slow_read_ended_are_answered_from_it() {
     let served = Served::saying(&[], &json!({"used_bytes": 1}));
     // The read begins at 100 and ends at 103.
     served.set(|set| set.step = 3.0);
@@ -408,6 +424,28 @@ fn asks_that_waited_on_a_slow_read_are_answered_from_it() {
         served.reads(),
         2,
         "an ask a second after the read ended was answered from it"
+    );
+}
+
+// Read before the lock was held, the time of an ask that waited on a
+// read of seconds was from before that read, so the ask read the disk
+// again, one read for each that waited. The case's clock tries the
+// lock at every reading: taken, the reading came before it was held.
+#[test]
+fn the_time_is_read_only_once_the_last_whole_read_is_held() {
+    let served = Served::saying(&[], &json!({"used_bytes": 1}));
+    served.listed();
+    served.set(|set| set.used = Some(HELD + MOVED));
+    assert!(
+        served.looked(160.0),
+        "a disk that moved wasn't read at the look"
+    );
+    served.at(200.0);
+    served.listed();
+    assert_eq!(
+        (served.reads(), locked(&served.set).unheld),
+        (3, 0),
+        "of two asks' reads and a look's, some read the time with the lock free"
     );
 }
 
@@ -500,6 +538,41 @@ fn health_answers_while_a_disk_is_being_read() {
     );
 }
 
+// Health says the kind of a failure and the kernel's number for it,
+// whole: words after either would be the guard's, which may name a
+// kept file or a folder.
+#[test]
+fn why_a_disk_gave_nothing_is_said_by_its_kind_and_the_kernels_number_alone() {
+    let hidden = "/hidden/kept.json: expected a value";
+    let said = [
+        (io::Error::from_raw_os_error(2), "isn't there (os error 2)"),
+        (
+            io::Error::from_raw_os_error(13),
+            "may not be read (os error 13)",
+        ),
+        (
+            io::Error::from_raw_os_error(5),
+            "couldn't be read (os error 5)",
+        ),
+        (
+            io::Error::new(io::ErrorKind::InvalidData, hidden),
+            "says no account",
+        ),
+        (
+            io::Error::new(io::ErrorKind::NotFound, hidden),
+            "isn't there",
+        ),
+        (
+            io::Error::new(io::ErrorKind::PermissionDenied, hidden),
+            "may not be read",
+        ),
+        (io::Error::other(hidden), "couldn't be read"),
+    ];
+    for (why, reason) in said {
+        assert_eq!(unread(&why), reason, "of {why:?}");
+    }
+}
+
 #[test]
 fn a_disk_that_isnt_there_has_no_record_and_health_says_why() {
     let served = Served::disks(&["gone"]);
@@ -521,10 +594,12 @@ fn a_disk_that_isnt_there_has_no_record_and_health_says_why() {
         (&json!("answering"), &json!("not answering")),
         "health doesn't say which disk answers and which doesn't: {health}"
     );
-    let reason = health["sources"][&gone]["reason"].as_str().unwrap_or("");
-    assert!(
-        reason.starts_with("isn't there"),
-        "the reason doesn't say the disk isn't there: {reason:?}"
+    // Whole, the kernel's number having come through the guard's own
+    // read: words after it would be the guard's.
+    assert_eq!(
+        health["sources"][&gone]["reason"],
+        json!("isn't there (os error 2)"),
+        "the reason doesn't say the disk isn't there, by its kind and the kernel's number"
     );
     std::fs::create_dir(served.root.path().join("gone")).expect("the disk comes");
     assert!(
@@ -684,6 +759,22 @@ fn it_is_watched_only_while_a_watch_of_a_disk_it_serves_is_open() {
         woken(),
         Ok(()),
         "the watch by place ending didn't wake the loop"
+    );
+    // A key is of the kind whatever disk it names, and one of a disk
+    // it doesn't serve has no record to tell: a disk beneath the one
+    // served, whose key begins with the served one's, nor the root,
+    // whose key the served one's begins with.
+    let beneath = format!("{}/else", served.key());
+    let mut of_another = served.client();
+    of_another.ask(&json!({"id": 9, "ask": "watch", "keys": [beneath, "disk-account:/"]}));
+    assert_eq!(
+        woken(),
+        Ok(()),
+        "a watch of another disk's key didn't wake the loop"
+    );
+    assert!(
+        !served.holder.watched(),
+        "a watch of the key of a disk it doesn't serve has it look"
     );
     let mut by_key = served.client();
     by_key.ask(&json!({"id": 9, "ask": "watch", "keys": [served.key()]}));

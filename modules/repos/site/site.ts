@@ -230,14 +230,16 @@ function showFinding(): void {
   finding.hidden = query === "" && document.activeElement !== find;
 }
 
-/** Lets go of a name being found, so the outline lists what it did. */
-function letGo(): void {
-  if (query !== "") {
+/** Lets go of a name being found, so the outline lists what it did; whether one was. */
+function letGo(): boolean {
+  const named = query !== "";
+  if (named) {
     query = "";
     find.value = "";
     walk.redraw({ arriving: false, scroll: true });
   }
   showFinding();
+  return named;
 }
 
 // The keys that walk the outline are every outline's, the kit's; the rest are Code's own.

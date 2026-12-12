@@ -9,7 +9,7 @@ fn come_to_the_rooms(size: (u16, u16)) -> (Opened, Instant) {
     opened.until("ready");
     node_says(&mut opened, &all_turned(10));
     assert_eq!(
-        opened.window.wakes(),
+        opened.window.counts_on(),
         None,
         "a name stands with no cell come to"
     );
@@ -75,7 +75,7 @@ fn another_cell_s_name_stands_large_over_its_screen_a_moment_whatever_is_typed()
     // Its time takes it down, and the window asks to be woken no more.
     opened.window.hear(Told::Woke(until)).expect("it hears");
     assert_eq!(rows_named(&opened), [0u16; 0], "it stands past its moment");
-    assert_eq!(opened.window.wakes(), None);
+    assert_eq!(opened.window.counts_on(), None, "woken for it still");
     // The moment is a second and a half, from when it's named.
     let at = Instant::now();
     opened.window.names_the_cell(at);
@@ -462,6 +462,45 @@ fn each_note_its_line_shows_him_is_in_the_journal_once_its_frame_is_drawn() {
         "the line's note was said as {said:?}"
     );
     assert_eq!(journal::tests::next(&heard), None, "a note said twice");
+    // That note came at Return on a line he typed, which is his
+    // words and named by no key. One a key of the window's own
+    // drew is said with the key: his editor's words for a change
+    // that can't be made name none.
+    assert!(!said.contains("PORTAL_KEY"), "a typed line's key: {said:?}");
+    opened.type_in("x");
+    // What the window hears before its next frame that leaves the
+    // note as it stands leaves the note its key.
+    let took = opened.window.hear(Told::Took(Ok(()))).expect("it hears");
+    assert_eq!(took, None, "a frame taken ended the window");
+    opened.window.draw().expect("it draws");
+    let unchanged = "E21: Cannot make changes, 'modifiable' is off";
+    let said = journal::tests::next(&heard).expect("the note");
+    let keyed =
+        format!("MESSAGE=over GATE01 (Gate on a Room) at the key x the line said: {unchanged}\n");
+    assert!(
+        said.starts_with(&keyed),
+        "the key's note was said as {said:?}"
+    );
+    assert!(
+        said.ends_with("\nPORTAL_KEY=x\n"),
+        "its key was said as {said:?}"
+    );
+    // A key that goes to the cell is his words there, and the
+    // note it clears is no news: the journal says the keys are
+    // the cell's now, and names none of them.
+    opened.type_in("i");
+    opened.type_in("s");
+    opened.window.draw().expect("it draws");
+    let typed = journal::tests::next(&heard).expect("whose the keys are");
+    assert!(
+        typed.ends_with("\nPORTAL_TYPES_TO=the cell\nPORTAL_BY=a key\n"),
+        "a key typed to the cell was said as {typed:?}"
+    );
+    assert_eq!(
+        journal::tests::next(&heard),
+        None,
+        "a key typed to the cell"
+    );
     journal::tests::gone(&folder);
 }
 

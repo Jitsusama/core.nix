@@ -912,16 +912,20 @@ or launchd, and [`home.nix`][2] the account's.
   next, five minutes on at most while saves land, since a guard that
   read the folder as still watched would take a build nothing heard as
   unopened. A line that says such a change, as a guard from before that
-  rule could leave, owes the whole as it is read. A whole is numbered,
-  and the lines name the whole they were
+  rule could leave, owes the whole as it is read, and that is said. A
+  whole is numbered, and the lines name the whole they were
   made since: lines beside another whole are left unread, and a line
   torn as it was written, or a file that doesn't end with a line's end,
   is read as far as it's sound, with one line said in the log and the
-  whole written at the next save, never a reason not to start. The
+  whole written at the next save, never a reason not to start. Lines
+  that name a whole before the one kept are said nowhere: that whole
+  holds them, as where it landed between a command's two reads. The
   lines' file is begun beside itself and moved into place, so none ever
   stands without its first line; where it can't be begun that is said
-  once, each change is written whole until it can, and that it could
-  again is said once. It marks each
+  once, and again where the reason changes, each change is written
+  whole until it can, and that it could again is said once. Both are
+  said in one guard's life: one started while it can't be begun says
+  so again, and one started after says nothing of it. It marks each
   quest's `tmp/` and the
   folders right in it too, then each quest's own folder and the folders
   right in it, filing what opens there under the entry a survey offers, so
@@ -2450,7 +2454,13 @@ or launchd, and [`home.nix`][2] the account's.
     may hold the mark a command's candidate is named with: read by
     the name, a folder full of such names crowded nothing and the
     root came to stand for them. A writer frozen or let go on took
-    nothing, so its line notes none. A guard starting reads them from its
+    nothing, so its line notes none. A linking of the store's files
+    journals a line as it begins, so a guard stopped while it goes
+    leaves the next a clear of the store, taken as twelve hours on
+    or as that guard starts, whichever is sooner. A line within the
+    day of a kind the guard starting doesn't know, as a guard of
+    another version writes, notes no place: its kind is said once, as
+    the first measure begins. A guard starting reads them from its
     journal's end, so one started between a clear and the next measure
     sizes the place all the same, taking none a day old or more. Past
     4,096 paths the folders holding the most of them stand for those,
@@ -2465,7 +2475,8 @@ or launchd, and [`home.nix`][2] the account's.
     that came to stand and the rounds the fold took, and naming the
     first three: crowded folders lying in one another give way a
     level a round, each round a reading of every kept path's
-    folders. A path alone in
+    folders, and a fold that went all 32 and left folders crowded
+    says the root stands for those. A path alone in
     its folder stays as it is, and two clears beside one another stay
     where the fuller folders already brought the count to half:
     carried up, either would stand over
@@ -2501,6 +2512,10 @@ or launchd, and [`home.nix`][2] the account's.
   - A guard starting reads its clears from the last mebibyte of each
     journal file, thousands of lines: a clear written before those
     within the day isn't read, and its place may rest.
+  - A linking that outlives its guard is known by the line of its
+    beginning, and taken as going until the next guard starts: the
+    store walked after that, with the linking still going, rests on
+    that walk for what was linked since.
   - A disk that hands a freed inode's number to the next folder made,
     as ext4 does and Btrfs seldom does, can have a folder made again
     taken for the one walked, until its day ends.
@@ -2932,21 +2947,33 @@ else.
   time sized to the machine: a thread at idle priority has waited past
   thirty seconds for a turn on a busy builder. A wait is taken as hung by
   the processor an idle thread was given: while any wait is under way a
-  thread of the suite's own works without rest, at idle priority too, and
-  a wait fails once that thread has been given two minutes of processor
-  time since the wait began, saying what never came. That is two minutes
-  on a quiet machine, up to a look's pause more, and as long as the same
-  work takes on a busy one. The thread has to work: one that slept
-  between its turns kept its pace while working threads starved, and
-  failed a healthy wait on a loaded builder on 2026-12-11. A wait the
-  disk holds up is measured by none of that and names a longer patience
-  through `Waited::outlasting`. From a ten-second pause a wait says in
-  the build's log what it still waits for, so a build ended from outside
-  leaves word of it. A wait that tells a kill from a child ending by
-  itself keeps its time, since there the time is what is told, and where
-  a signal can tell the two apart the case reads the signal: what a
-  stopped shell's trap wrote says it was let end, and a ten-minute grace
-  half unused says the guard didn't wait it out. Still giving up by a
+  thread of the suite's own works without rest, at idle priority on
+  Linux, and a wait fails once that thread has been given two minutes of
+  processor time since the wait began, saying what never came. That is
+  two minutes on a quiet machine, up to a look's pause more, and as long
+  as the same work takes on a busy one. Once one wait of a run is taken
+  as hung, every other is at a tenth of that from its next look, one
+  under way then as one begun after: a fault that hangs one wait most
+  often hangs every case that waits on the same. The thread
+  has to work: one that slept between its turns kept its pace while
+  working threads starved, and failed a healthy wait on a loaded builder
+  on 2026-12-11. Beside work at ordinary priority the thread is given
+  nearly nothing, so there the suite never fails a hung wait: from a
+  ten-second pause a wait says in the build's log what it still waits
+  for, which case waits and where, at gaps that double, and once a gap
+  passes the hour that `changed-checks` and `nix-offload` let a build
+  be silent, the build is ended with that word in its log; a build
+  run by hand with no such limit goes on. A wait the disk holds up is
+  measured by
+  none of that; the scenarios' check runs on a disk in memory. A wait
+  that tells a kill from a child ending by itself keeps its time, since
+  there the time is what is told, and where a signal can tell the two
+  apart the case reads the signal: what a stopped shell's trap wrote
+  says it was let end, and the guard that stopped it runs on a thread no
+  case joins and is waited for through `heard`, so one that waits its
+  grace out is a wait taken as hung. Two sides that wait on each other
+  run through `beside`, which tells each that the other left, by a
+  failure too. Still giving up by a
   time, each to become a wait on its event: the waits of
   `tests/guard/collecting.rs`, each `recv_timeout` of the suite, `seen`
   of `tests/guard/opens.rs` and `status_until` of `tests/guard/serve.rs`.

@@ -27,7 +27,9 @@ pub(super) const UNREAD: &str = "cadence can't read the build a service it reach
 /// its node took in place of its unit's: the take may not hold the change.
 /// A restart wouldn't mend it, since the node runs the take on purpose, so
 /// the miss stays open and counted, as the change isn't live, until the
-/// take ends.
+/// take ends. A node whose unit gives it no key takes none, and starts
+/// its unit's own build at its next start, so one still running a build
+/// its link names is `STALE`.
 pub(super) const TAKEN: &str = "a build the node took runs in its place";
 
 /// The file, in cadence's folder, naming each take the journal was told
@@ -292,6 +294,8 @@ pub(super) fn judged(
             .and_then(fragment_named)
             .or_else(|| field(block, "ExecStart").and_then(named))
             .and_then(|path| resolved(&path));
+        // A unit file that gives its starter no key is read on to what
+        // systemd shows, since a drop-in that gives one is what starts.
         let state = text
             .as_deref()
             .and_then(fragment_state)
@@ -368,8 +372,9 @@ fn fragment_words(text: &str) -> Option<Vec<&str>> {
     )
 }
 
-/// The state folder a unit file's build starter is given, its first
-/// argument, as `%S/mycelium`; `None` for any other program.
+/// The state folder a unit file's build starter goes by the link in,
+/// its first argument, as `%S/mycelium`; `None` for any other program,
+/// and for a starter given no key.
 fn fragment_state(text: &str) -> Option<String> {
     let words = fragment_words(text)?;
     starter_state(words.first()?, words.into_iter().skip(1))
@@ -387,12 +392,23 @@ fn named_state(exec: &str) -> Option<String> {
     starter_state(path, args.split_whitespace().skip(1))
 }
 
-/// Where `path` is a build starter, the state folder it's given first.
+/// Where `path` is a build starter given a key, the state folder it's
+/// given first, before its unit's own build and its keys. One given no
+/// key starts its unit's own build whatever its link names, as
+/// mycelium's `starts-its-link.sh` says, so it goes by no link: a node
+/// of its that still runs the link's build is one a restart mends, and
+/// no take. No key is `''` in a unit file, nothing at all as systemd
+/// shows an empty word, so the `--` after it, and no word there. Keys
+/// beside no first key aren't read for: the module that lays the unit
+/// refuses them.
 fn starter_state<'a>(path: &str, mut args: impl Iterator<Item = &'a str>) -> Option<String> {
-    BUILD_STARTERS
-        .contains(&path.rsplit('/').next().unwrap_or(path))
-        .then(|| args.next().map(str::to_owned))
-        .flatten()
+    if !BUILD_STARTERS.contains(&path.rsplit('/').next().unwrap_or(path)) {
+        return None;
+    }
+    let state = args.next()?;
+    let _own = args.next()?;
+    let key = args.next()?.trim_matches(['"', '\'']);
+    (!matches!(key, "" | "--")).then(|| state.to_owned())
 }
 
 /// The program an `ExecStart` as `systemctl show` gives it names, as

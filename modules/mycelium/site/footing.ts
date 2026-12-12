@@ -5,7 +5,7 @@
 // change and never a repeat.
 
 import { type Shown, tell } from "../../local-sites/kit/status.ts";
-import { type Foot, footWords, needsWords } from "./foot.ts";
+import { type Foot, footWords, needsWords, troubleWords } from "./foot.ts";
 import { escaped } from "./rows.ts";
 
 /** Where a machine's or a builder's row is home on this page, by its row's key. */
@@ -43,8 +43,8 @@ function markup(foot: Foot): string {
   if (foot.read !== "") {
     parts.push(part(escaped(foot.read), true));
   }
-  for (const each of foot.troubles) {
-    const words = escaped(`${each.name}: ${each.why}`);
+  for (const each of troubleWords(foot.troubles)) {
+    const words = escaped(each.words);
     parts.push(part(`<a class="trouble" href="${escaped(troubleAddress(each.key))}">${words}</a>`));
   }
   if (foot.unbalanced) {

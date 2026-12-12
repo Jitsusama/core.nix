@@ -1400,7 +1400,7 @@ fn io_full_minute(declared: Option<&Declared>, sources: &Sources) -> Option<f64>
 pub fn measure(name: &str, sources: &Sources) -> Machine {
     let read = here::read();
     let now = jiff::Timestamp::now();
-    let declared = sources.declared.as_deref().and_then(declared::read);
+    let declared = sources.declared.as_deref().and_then(declared::kept);
     // A machine given a share of its host lists the host's processors, so
     // what it declares it is given comes first.
     let cpu = Cpu {
@@ -1515,7 +1515,7 @@ pub fn power(sources: &Sources) -> Option<Power> {
     let host = sources
         .declared
         .as_deref()
-        .and_then(declared::read)
+        .and_then(declared::kept)
         .and_then(|declared| declared.within)
         .and_then(|within| within::told(&within.file, jiff::Timestamp::now()));
     match host {

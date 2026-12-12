@@ -1861,11 +1861,13 @@ QtObject {
             [["LIVE01 a", "LIVE01 approval@pile raised:9", "LIVE01 approval@pile"],
                 ["LIVE01 q", `LIVE01 question@${stamp}`], []]);
         // The line for an ask he put off is said once by its name and
-        // its raising, and never for one that rang. One that counts no
-        // raising and is held to be an ask he put off under another
-        // name says it for a few names of that ask and no more: a
-        // session naming its ask anew at each making left a line for
-        // every one, with nothing to end it (a council, 2026-12-12).
+        // its raising, and never for one that rang. One held to be an
+        // ask he put off under another name says it for a few names of
+        // that ask and no more, the last of them saying it is the
+        // last: a session naming its ask anew at each making left a
+        // line for every one, with nothing to end it, and the lines
+        // stopping read as the asks stopping (two councils,
+        // 2026-12-12).
         const hushedAsk = (known, raised) => Object.assign({ address: "live01", known: known },
             raised === null ? { answers: null } : piled("approval@pile", raised));
         const hushedOnce = WantRaisings.wantHushed(undefined, hushedAsk("LIVE01 a", 9),
@@ -1877,47 +1879,60 @@ QtObject {
                 WantRaisings.wantHushed(hushedOnce.kept, hushedAsk("LIVE01 a", 10), "LIVE01 a",
                     false).says,
                 WantRaisings.wantHushed(undefined, hushedAsk("LIVE01 a", 9), "LIVE01 a", true)],
-            [{ kept: { "LIVE01 a": true, "LIVE01 approval@pile raised:9": true }, says: true },
+            [{ kept: { "LIVE01 a": true, "LIVE01 approval@pile raised:9": true }, says: true,
+                last: false },
                 false, false,
                 { kept: { "LIVE01 a": true, "LIVE01 approval@pile raised:9": true },
-                    says: false }]);
-        const hushedAnew = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].reduce((was, at) => {
-            const next = WantRaisings.wantHushed(was.kept, hushedAsk(`LIVE01 q-${at}`, null),
-                "LIVE01 q-0", false);
-            return { kept: next.kept, said: was.said.concat([next.says]) };
-        }, { kept: {}, said: [] });
+                    says: false, last: false }]);
+        // The names one ask he put off comes back under, each said in
+        // its turn: what each said, which said it was the last, and
+        // what was kept at the end. `asked` makes the ask of each turn.
+        const heldAs = (turns, asked) => turns.reduce((was, at) => {
+            const next = WantRaisings.wantHushed(was.kept, asked(at), "LIVE01 q-0", false);
+            return { kept: next.kept, said: was.said.concat([next.says]),
+                last: was.last.concat([next.last]) };
+        }, { kept: {}, said: [], last: [] });
+        const hushedAnew = heldAs([1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+            at => hushedAsk(`LIVE01 q-${at}`, null));
         expect("one that counts no raising, held to be an ask he put off under another "
-            + "name, says the line for eight names of that ask and no more; under its own "
-            + "name, or held to be none, it says it once",
-            [hushedAnew.said, hushedAnew.kept["\nLIVE01 q-0"],
+            + "name, says the line for eight names of that ask and no more, the eighth "
+            + "alone saying it is the last; under its own name, or held to be none, it "
+            + "says it once",
+            [hushedAnew.said, hushedAnew.last.indexOf(true), hushedAnew.last.lastIndexOf(true),
+                hushedAnew.kept["\nLIVE01 q-0"],
                 WantRaisings.wantHushed({}, hushedAsk("LIVE01 q-0", null), "LIVE01 q-0",
                     false).says,
                 WantRaisings.wantHushed({ "LIVE01 q-0": true }, hushedAsk("LIVE01 q-0", null),
                     "LIVE01 q-0", false).says,
                 WantRaisings.wantHushed(hushedAnew.kept, hushedAsk("LIVE01 q-11", null), "",
                     false).says],
-            [[true, true, true, true, true, true, true, true, false, false], 8, true, false,
-                true]);
+            [[true, true, true, true, true, true, true, true, false, false], 7, 7, 8, true,
+                false, true]);
         // Held under another name, a name said says nothing again and
-        // spends none of the few, nor does one that rang; and the few
-        // are for asks that count no raising: one that counts says its
-        // line by its raising, each a new ask (a council, 2026-12-12).
+        // spends none of the few, nor does one that rang. And the few
+        // are for asks that count a raising too: one raised anew with
+        // a higher count at each making, which the daemon sums as the
+        // ask it was, said its line every time with nothing to end it
+        // (a council, 2026-12-12). The same raising under a new name
+        // is the ask already said, and spends none.
         const saidTwice = WantRaisings.wantHushed(WantRaisings.wantHushed({},
             hushedAsk("LIVE01 q-3", null), "LIVE01 q-0", false).kept,
             hushedAsk("LIVE01 q-3", null), "LIVE01 q-0", false);
-        const counted = [1, 2, 3, 4, 5, 6, 7, 8, 9].reduce((was, at) => {
-            const next = WantRaisings.wantHushed(was.kept, hushedAsk(`LIVE01 c-${at}`, at),
-                "LIVE01 q-0", false);
-            return { kept: next.kept, said: was.said.concat([next.says]) };
-        }, { kept: {}, said: [] });
+        const counted = heldAs([1, 2, 3, 4, 5, 6, 7, 8, 9],
+            at => hushedAsk(`LIVE01 c-${at}`, at));
+        const renamedRaising = heldAs([1, 2], at => hushedAsk(`LIVE01 c-${at}`, 1));
         expect("held under another name, a name said twice says its line once and counts "
-            + "once, one that rang says none and counts nothing, and asks that count a "
-            + "raising each say theirs, past eight, with no count kept",
+            + "once, one that rang says none and counts nothing, asks that count a raising "
+            + "say theirs for eight raisings and no more, the eighth saying it is the last, "
+            + "and one raising under two names says it once and counts once",
             [saidTwice.says, saidTwice.kept[WantRaisings.wantCount("LIVE01 q-0")],
                 WantRaisings.wantHushed({}, hushedAsk("LIVE01 q-3", null), "LIVE01 q-0", true),
-                counted.said.filter(says => says).length,
-                WantRaisings.wantCount("LIVE01 q-0") in counted.kept],
-            [false, 1, { kept: { "LIVE01 q-3": true }, says: false }, 9, false]);
+                counted.said, counted.last.indexOf(true),
+                counted.kept[WantRaisings.wantCount("LIVE01 q-0")],
+                renamedRaising.said, renamedRaising.kept[WantRaisings.wantCount("LIVE01 q-0")]],
+            [false, 1, { kept: { "LIVE01 q-3": true }, says: false, last: false },
+                [true, true, true, true, true, true, true, true, false], 7, 8,
+                [true, false], 1]);
         // The count stands as long as its ask is put off: no record
         // names it, so it read as gone from its making and was let go
         // under the very names it counted, and the line began again
@@ -1989,6 +2004,23 @@ QtObject {
                 marked([], "dory")],
             [true, true, true, false, false, false, false, false, false, false, false, false,
                 false, false, false]);
+        // Since when is when that mark's word was said, as the node carries
+        // it, and nothing where no mark says him away or its time is none:
+        // the margin says it, and never a day in 1970. A time that's no
+        // number is none, though it compares as one: digits in a string
+        // and a truth are both past nought.
+        const since = (records, machine) => SessionLines.markedSince(records, machine);
+        const dory = written => ({ name: "dory", here: true,
+            here_mark: { mark: "away", written } });
+        expect("he's marked away since the mark that says so was written, or since nothing",
+            [since([{ name: "dory", here: true, here_mark: mark("away") }], ""),
+                since([{ name: "reef", here_mark: mark("away") }, dory(7)], "dory"),
+                since([{ name: "dory", here: true, here_mark: mark("here") }], "dory"),
+                since([{ name: "reef", here_mark: mark("away") }], "dory"),
+                since([dory(undefined)], "dory"), since([dory("soon")], "dory"),
+                since([dory(-1)], "dory"), since([dory(0)], "dory"), since([], "dory"),
+                since([dory("7")], "dory"), since([dory(true)], "dory")],
+            [1796879175938, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
         // The bell rings unless he's marked away, his screen is locked or
         // the shell itself says his keys an hour still: the mark's word
         // first where several do, then the lock's, which is certain where

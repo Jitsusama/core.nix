@@ -5,12 +5,14 @@ use super::*;
 
 /// The kernel's list of mounts on a machine with a disk at `/srv`, a
 /// subvolume of it at `/home`, a folder of it bound at `/srv/bound`,
-/// and another disk at a mount with a space in its name.
+/// another disk at a mount with a space in its name, and one at a
+/// mount with a colon in its.
 const MOUNTS: &str = "\
 36 25 0:32 / /srv rw,relatime shared:1 - btrfs /dev/sda1 rw
 37 25 0:32 /@home /home rw,relatime shared:2 - btrfs /dev/sda1 rw
 38 25 0:34 / /mnt/with\\040space rw,relatime - ext4 /dev/sdb1 rw
 39 36 0:32 /kept /srv/bound rw,relatime shared:3 - btrfs /dev/sda1 rw
+40 25 0:35 / /mnt/a:b rw,relatime - ext4 /dev/sdc1 rw
 ";
 
 fn words(line: &[&str]) -> Vec<String> {
@@ -82,6 +84,14 @@ fn it_serves_a_disk_by_where_it_is_mounted_and_no_folder_within_one() {
             "{line:?} should be refused as usage"
         );
     }
+    // A mount the kernel lists, and one no watch by place is told of:
+    // whoever reads keys ends a key's place at its second colon.
+    let colon = asked(&words(&["--socket", "/run/x.sock", "/mnt/a:b"]), MOUNTS).err();
+    let said = colon.map(|failure| (failure.exit, failure.what));
+    assert!(
+        matches!(&said, Some((Exit::Usage, what)) if what.starts_with("/mnt/a:b holds a `:`")),
+        "a mount with a colon in its name should be refused as one: {said:?}"
+    );
     let unknown = asked(&words(&["--socket", "/run/x.sock", "--every"]), MOUNTS).err();
     assert_eq!(
         unknown.map(|failure| (failure.exit, failure.what)),

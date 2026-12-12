@@ -5,9 +5,14 @@
 # and the strip left out, since the home it leads to isn't in the folder,
 # as is the way home a redrawn page draws on its mark's line in its place.
 # A page that still links to the sites' home after that, under any name,
-# fails the build too: what leads home leads out of the folder. A link to
-# another of the sites stays, and leads where the host serving the folder
-# says.
+# fails the build too: what leads home leads out of the folder. A link
+# leads home where its address, as the page writes it, comes to the folder
+# above or to its index.html, however it is written of dots, slashes, a
+# query or a fragment: with or without its last slash, through ./ or
+# another folder, a slash doubled, its dots as %2e, a backslash for a
+# slash, quoted either way or not at all, in any case, on one line or over
+# several. A link to another of the sites stays, and leads where the host
+# serving the folder says.
 #
 # The folder's pages, styles and modules, the kit's and web kit's whole
 # copies among them, are read for the addresses written into them, and each
@@ -28,7 +33,9 @@
 # guessed at.
 #
 # What this doesn't read it can't judge: the .svg files the folder serves,
-# a link's own ping, an address handed to anything but import and fetch (a
+# a link's own ping, a link home written in character references, by a
+# whole address naming a host, or under a <base>, a link a module draws,
+# an address handed to anything but import and fetch (a
 # socket, an event source, a request, a worker, new URL, markup a module
 # draws), and one handed to fetch by a name, as Code reads its rows. A site
 # that loads one so fails on another host as any lost read does; the feed's
@@ -50,10 +57,10 @@ if [[ -e ${out} ]] || ! mkdir -- "${out}"; then
 fi
 # A refused folder is half rewritten, so it goes with the refusal, and
 # the lists the reading keeps go however it ends.
-listing='' addresses=''
+listing='' addresses='' links=''
 tidy() {
   local status=$?
-  rm -f "${listing}" "${addresses}"
+  rm -f "${listing}" "${addresses}" "${links}"
   if ((status != 0)); then
     rm -rf "${out}"
   fi
@@ -67,6 +74,41 @@ chmod -R u+w "${out}"
 cp -rL "${kit}" "${out}/kit"
 cp -rL "${web}" "${out}/web"
 chmod -R u+w "${out}/kit" "${out}/web"
+
+quote="[\"'\`]"
+# A string, closed by the quote that opened it.
+quoted="(\"[^\"]*\"|'[^']*'|\`[^\`]*\`)"
+# An attribute's value, quoted any way or not at all.
+value="(${quoted}|[^\"'\`[:space:]>]+)"
+# A tag, running past a > inside a quoted value.
+tag="<[a-zA-Z]([^>\"']|\"[^\"]*\"|'[^']*')*>"
+
+# The addresses the links of the page $1 lead to, one a line, as written:
+# each href of an <a> or an <area>, the page read whole, since a tag may
+# run over lines. The white space in one is left out, as a browser leaves
+# out what stands round an address and each line's end inside it.
+followed() {
+  local text
+  text=$(tr '\n' ' ' <"$1")
+  grep -oE "${tag}" <<<"${text}" | grep -iE '^<(a|area)[[:space:]]' |
+    grep -oiE "[[:space:]]href[[:space:]]*=[[:space:]]*${value}" |
+    sed -E "s/^[[:space:]][a-zA-Z]+[[:space:]]*=[[:space:]]*//; s/^${quote}//; s/${quote}\$//" |
+    tr -d '[:blank:]' || true
+}
+# Where the address $1 comes to, as a page at the folder's root writes it,
+# from the folder: `..` is the folder above, the sites' home. A query and a
+# fragment name nothing of where it leads, a browser reads %2e as a dot and
+# a backslash as a slash, and an address at a root, of another scheme or of
+# the page itself comes nowhere a way up could.
+comes_to() {
+  local address=${1%%[?#]*}
+  address=${address//%2[eE]/.}
+  address=${address//\\//}
+  case ${address} in
+  '' | /* | *:*) ;;
+  *) realpath -m --relative-to="${out}" "${out}/${address}" ;;
+  esac
+}
 
 # The markers site.sh writes round the strip, each on its own line. Deleting
 # from an opening that never closes on a later line would take the rest of
@@ -101,11 +143,10 @@ if ((${#strips[@]} == 0)); then
       sed -i -e "\\|${strip_opens}|,\\|${strip_closes}|d" -e "s|${way_home}||g" "${file}"
     fi
   done
+  links=$(mktemp)
   still="the strip is still here, so its markers no longer read as site.sh writes them"
   home_still="the way home is still here, so it no longer reads as a redrawn page writes it"
   home_left="a link to the sites' home is still here, which leads out of the folder"
-  # A link one folder up and no further, quoted either way or not at all.
-  to_home="href[[:space:]]*=[[:space:]]*[\"']?\.\./[\"'[:space:]>]"
   for file in "${out}"/*.html; do
     [[ -f ${file} ]] || continue
     if grep -qF 'sites-strip' "${file}"; then
@@ -113,9 +154,17 @@ if ((${#strips[@]} == 0)); then
     fi
     if grep -qF 'way-home' "${file}"; then
       strips+=("${file#"${out}/"}: ${home_still}")
-    elif grep -qiE "${to_home}" "${file}"; then
-      strips+=("${file#"${out}/"}: ${home_left}")
+      continue
     fi
+    # Each link home left, named as the page writes it, so it can be found.
+    followed "${file}" >"${links}"
+    while IFS= read -r address; do
+      to=$(comes_to "${address}")
+      case ${to} in
+      .. | ../index.html) strips+=("${file#"${out}/"}: ${home_left}: ${address}") ;;
+      *) ;;
+      esac
+    done <"${links}"
   done
 fi
 if ((${#strips[@]} > 0)); then
@@ -123,15 +172,8 @@ if ((${#strips[@]} > 0)); then
   exit 1
 fi
 
-quote="[\"'\`]"
-# A string, closed by the quote that opened it.
-quoted="(\"[^\"]*\"|'[^']*'|\`[^\`]*\`)"
-# An attribute's value, quoted any way or not at all.
-value="(${quoted}|[^\"'\`[:space:]>]+)"
 # The attributes a tag loads from.
 loading="(src|href|xlink:href|poster|data|background)"
-# A tag, running past a > inside a quoted value.
-tag="<[a-zA-Z]([^>\"']|\"[^\"]*\"|'[^']*')*>"
 # The addresses a style loads, in the text $1, each after `style`. A
 # module's new URL() in a page reads the same in any case, and isn't a
 # style's.

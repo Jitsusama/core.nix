@@ -5797,14 +5797,14 @@ fn lasting(work: &Work, offer: &Offer) -> Result<Duration, String> {
 }
 
 /// Why nothing was made for work no machine of the realm takes, as
-/// `misses` say: each offer's reasons, as `offered` says, and each
+/// `nowhere` says: each offer's reasons, as `offered` says, and each
 /// provider that couldn't say what it offers.
 fn nothing_offered(
-    misses: &[Miss],
+    nowhere: &str,
     offered: &[Miss],
     unanswered: &BTreeMap<String, String>,
 ) -> String {
-    let mut why = format!("nowhere: {}", placement::said(misses));
+    let mut why = format!("nowhere: {nowhere}");
     if offered.is_empty() && unanswered.is_empty() {
         why.push_str("; and no provider offers a machine");
     }
@@ -15286,7 +15286,7 @@ impl<S: Store> Shared<S> {
         });
         let mut refused = fence
             .map(|kind| {
-                let here = crate::declared::read(&self.declared);
+                let here = crate::declared::kept(&self.declared);
                 let mut refused = ground::looser(kind, here.as_ref(), &self.machine, &machines);
                 if screen != Screen::Ground {
                     refused.extend(ground::runs_nothing(
@@ -20356,7 +20356,7 @@ impl<S: Store> Shared<S> {
                 (kind, asks)
             }
         };
-        let here = crate::declared::read(&self.declared);
+        let here = crate::declared::kept(&self.declared);
         ground::firm(kind, here.as_ref(), to, there.as_ref(), &self.guarded)?;
         // The start that brings it back there is an agent's, so it is
         // refused unless its fence runs a command there, and on a Mac
@@ -20862,7 +20862,7 @@ impl<S: Store> Shared<S> {
         // sessions standing here claim it for one alone.
         let judged = tokio::task::spawn_blocking(move || {
             // Read as it starts, so a switch's new word counts from then.
-            let declared = crate::declared::read(&declared_at);
+            let declared = crate::declared::kept(&declared_at);
             let connected = client.zip(started);
             let declared = (declared.as_ref(), &*guarded);
             let judged = sprouted(&asked, by, connected, &processes, &home, &here, declared);
@@ -21302,7 +21302,7 @@ impl<S: Store> Shared<S> {
             .to_str()
             .ok_or("its copy's path isn't text")?
             .to_owned();
-        let agent = crate::declared::read(&self.declared)
+        let agent = crate::declared::kept(&self.declared)
             .and_then(|declared| declared.agents.get(&self.realm).cloned())
             .unwrap_or_else(|| "pi".to_owned());
         let mut command = Vec::new();
@@ -22107,7 +22107,7 @@ impl<S: Store> Shared<S> {
     /// and one resuming waits for its turn, parked, and starts by
     /// itself ([`hold::turn`]).
     fn shows_a_session(&self, command: &[String]) -> bool {
-        let agent = crate::declared::read(&self.declared)
+        let agent = crate::declared::kept(&self.declared)
             .and_then(|declared| declared.agents.get(&self.realm).cloned())
             .unwrap_or_else(|| "pi".to_owned());
         starts_the_agent(command, &agent)
@@ -22282,7 +22282,7 @@ impl<S: Store> Shared<S> {
     /// here's for an agent fenced as `kind`, so its start would be held
     /// off it.
     fn looser_for(&self, kind: crate::declared::Kind, machine: &str) -> bool {
-        let here = crate::declared::read(&self.declared);
+        let here = crate::declared::kept(&self.declared);
         ground::looser(kind, here.as_ref(), &self.machine, &self.machines())
             .iter()
             .any(|miss| miss.machine == machine)
@@ -23740,7 +23740,7 @@ impl<S: Store> Shared<S> {
     /// may.
     fn opens_nothing(&self) -> bool {
         type Names = std::collections::BTreeSet<String>;
-        let declared = crate::declared::read(&self.declared);
+        let declared = crate::declared::kept(&self.declared);
         let fence = declared
             .as_ref()
             .and_then(|declared| declared.fence.as_ref())
@@ -24208,7 +24208,7 @@ impl<S: Store> Shared<S> {
     fn keeps_a_maker(&self) -> bool {
         let kept = self.shares.as_deref().map(Places::maker);
         kept.is_some_and(|maker| !matches!(maker, Ok(None)))
-            && crate::declared::read(&self.declared)
+            && crate::declared::kept(&self.declared)
                 .is_none_or(|said| said.is_worker(&self.guarded))
     }
 
@@ -24335,7 +24335,7 @@ impl<S: Store> Shared<S> {
             Ok(false) => {}
         }
         let a_workers =
-            crate::declared::read(&self.declared).is_some_and(|said| said.is_worker(&self.guarded));
+            crate::declared::kept(&self.declared).is_some_and(|said| said.is_worker(&self.guarded));
         (!a_workers).then(|| "what this machine declares wasn't read as a worker's".to_owned())
     }
 
@@ -24833,33 +24833,6 @@ impl<S: Store> Shared<S> {
         Ok((held, holder))
     }
 
-    /// The folder a run `by` asks begins in here, whose home is `home`:
-    /// the one it `named`, else the `temporary` one it is told, else
-    /// home. An agent's run its launcher runs as another account is
-    /// held to the folder it names, refused before anything runs where
-    /// this machine hasn't it, and the log keeps the refusal. The
-    /// node's own home, which stood in for one that is gone, is closed
-    /// to that account and nothing the run asked for: it was refused as
-    /// unable to enter a folder it never named, or run there and
-    /// answered as run (a lead's order of 10 December 2026). Any other
-    /// still begins at home, as a start begun under its asker's own
-    /// home does ([`needs_here`]).
-    fn run_begins_in(
-        &self,
-        by: By,
-        named: Option<&Path>,
-        temporary: Option<&Path>,
-        home: &Path,
-    ) -> Result<PathBuf, String> {
-        let held = matches!(by, By::Agent(_)) && self.launches_as.is_some();
-        match named {
-            Some(named) if held => {
-                start::runs_in(named, home, &self.machine).inspect_err(|why| refused(why))
-            }
-            _ => Ok(start::begins_in(named.or(temporary), home)),
-        }
-    }
-
     /// Where a run `by` asks, from machine `far` where another asked it,
     /// starts in `folder`, and where it was judged to stand, if it was. A
     /// run an agent asked from another machine stands in a work tree here
@@ -24939,7 +24912,7 @@ impl<S: Store> Shared<S> {
         (asked, by): (&Run, By),
     ) -> String {
         let why = if nowhere.away {
-            nowhere_now(&nowhere.misses)
+            nowhere_now(&asked.work, &nowhere.misses)
         } else {
             self.run_refused(asked, by, &nowhere.misses)
         };
@@ -24985,7 +24958,7 @@ impl<S: Store> Shared<S> {
                 "this asks as {by}, so it runs only where that fence runs a command: {why}"
             );
         }
-        format!("nowhere: {}", placement::said(misses))
+        format!("nowhere: {}", placement::said_to(&asked.work, misses))
     }
 
     /// This machine, as a refusal names it to the machine `from` that asked:
@@ -25209,7 +25182,7 @@ impl<S: Store> Shared<S> {
         if let Some(person) = asked.asked_by {
             started["asked_by"] = serde_json::json!(person);
         }
-        let (input, taken) = run_asked::noted(fed, (&machine, &self.machine), &mut started)?;
+        let (input, taken) = run_asked::noted(fed, &mut started);
         // An agent's fence grants the work trees its session holds, and
         // the scratch of the quest it works, so the run is told the
         // session the kernel and pi's records prove asks, never one its
@@ -25237,7 +25210,7 @@ impl<S: Store> Shared<S> {
                 return Err(begins_nowhere(&from, started["untemporary"].as_str()));
             }
             let named = asked.folder.as_deref();
-            let folder = self.run_begins_in(by, named, temporary.as_deref(), &home)?;
+            let folder = self.run_begins_in(by, named, temporary.as_deref(), &home, bounds)?;
             let (folder, ground) = self.ground(folder, by, asked.from.as_deref()).await?;
             if bounds && !run_beside::stands_in(ground.as_ref(), temporary.as_deref()) {
                 // One let on which machine made both rooms has no
@@ -25275,7 +25248,7 @@ impl<S: Store> Shared<S> {
             // was counted; this stands behind that.
             return Err(begins_nowhere(&from, Some("it runs here or nowhere")));
         } else {
-            self.asks.run(&machine, asked).await?
+            run_asked::afar(&self.asks, (&machine, &self.machine), asked, input).await?
         };
         run::journal(&self.runs.journal, &started);
         let said = if bounds {
@@ -26908,10 +26881,10 @@ fn said_first(first: &str, recast: Option<Recast>, why: String) -> String {
 
 /// Why work that `misses` say only a machine out of reach would take
 /// starts nowhere now.
-fn nowhere_now(misses: &[Miss]) -> String {
+fn nowhere_now(work: &Work, misses: &[Miss]) -> String {
     format!(
         "nowhere now, though a machine out of reach would do: {}",
-        placement::said(misses)
+        placement::reasons_to(work, misses)
     )
 }
 
@@ -26931,8 +26904,8 @@ fn asked_by(recast: bool, judged: By, run: &Run) -> Option<By> {
 
 /// The shell a run here goes through: for the person's run sent here as
 /// an agent's ([`asked_by`]), one that reads no profile of `home`, the
-/// home it runs in, which the agent may have written, and finds no tool
-/// in it, whatever `HOME` its launcher gives it; the login shell for
+/// node's own, nor of the `HOME` its launcher gives it, which the agent
+/// may have written, and finds no tool in either; the login shell for
 /// every other.
 fn shell_for(asked_by: Option<By>, home: &Path) -> run::Shell<'_> {
     if asked_by == Some(By::Person) {
@@ -27937,7 +27910,7 @@ async fn be_joined<S: Store>(
         // process's is.
         let _ = tokio::io::copy(&mut lines.into_inner(), &mut tokio::io::sink()).await;
     }
-    (shared.lock().joins).leaves(key, &shared.machine, jiff::Timestamp::now());
+    (shared.lock().joins).leaves(key);
     shared.judge_sessions_apart();
 }
 
@@ -58764,8 +58737,9 @@ esac
             .expect("the node answers in time")
             .expect("the client asks");
         assert_eq!(
-            refused,
-            Err("nowhere: skiff isn't kestrel".to_owned()),
+            refused.expect_err("no machine takes it"),
+            "nowhere: the realm knows no machine \"kestrel\"; `mycelium machines` lists each one \
+             it knows",
             "a start nowhere can take says why, as the launcher shows it"
         );
         let Ok(Response::Started(started)) = started else {
@@ -61169,16 +61143,14 @@ exec sleep 30 >/dev/null 2>&1
         };
         let why = refused(7).await;
         let rest = why.strip_prefix(CORES_TAKEN_NOW).unwrap_or_default();
-        assert!(
-            rest.starts_with("nowhere: tern isn't osprey")
-                && rest.ends_with("; osprey lacks 7 cores free"),
+        assert_eq!(
+            rest, "nowhere: osprey lacks 7 cores free",
             "the words first, then the refusal as it was: {why}"
         );
         let why = refused(9).await;
-        assert!(
-            why.starts_with("nowhere: tern isn't osprey")
-                && why.ends_with("; osprey lacks 9 cores free"),
-            "a run osprey never has the cores for is refused as it was: {why}"
+        assert_eq!(
+            why, "nowhere: osprey lacks 9 cores free",
+            "a run osprey never has the cores for is refused as it was"
         );
     }
 
@@ -63209,7 +63181,10 @@ exec sleep 30 >/dev/null 2>&1
                 enters::CANT_BEGIN_IN,
                 closed.display()
             )) && why.contains(&format!("can't enter {};", resolved.display()))
-                && why.ends_with("ask for `--folder /` or a folder that account owns"),
+                && why.ends_with(
+                    "ask again naming a folder that account can enter: --folder /tmp names one \
+                     on every machine"
+                ),
             "naming the folder, the account and what stops it: {why}"
         );
         assert!(
@@ -63263,7 +63238,10 @@ exec sleep 30 >/dev/null 2>&1
                 enters::CANT_BEGIN_IN,
                 closed.display()
             )) && why.contains(&format!("can't enter {};", closed.display()))
-                && why.ends_with("ask for `--folder /` or a folder that account can enter too"),
+                && why.ends_with(
+                    "ask again naming a folder that account can enter too: --folder /tmp names \
+                     one on every machine"
+                ),
             "naming the folder, the account and what stops it: {why}"
         );
         assert!(
@@ -70752,7 +70730,8 @@ esac
             (
                 said(format!(
                     "wren{}{}, since its launcher runs it as account 1001, which can't enter \
-                     /home/kestrel; ask for `--folder /` or a folder that account owns",
+                     /home/kestrel; ask again naming a folder that account can enter: --folder \
+                     /tmp names one on every machine",
                     enters::CANT_BEGIN_IN,
                     folder.display()
                 )),

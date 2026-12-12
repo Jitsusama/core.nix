@@ -422,6 +422,16 @@ fn messages_reads_back_what_the_line_told_him_and_goes_back_to_the_cell() {
     assert!(!rows.iter().any(|row| row.contains("--notes")), "{rows:?}");
     assert_eq!(opened.window.record_says(), None, ":q kept the page");
     assert_eq!(opened.window.named, None, "its messages named the cell");
+    // A count before it shows the newest so many of the four, and
+    // told to forget them with one it keeps that many, as his
+    // editor does with each.
+    runs(&mut opened, "1mes");
+    opened.until("--notes of 3");
+    runs(&mut opened, "2mes clear");
+    runs(&mut opened, "mes");
+    opened.until("--notes of 6");
+    runs(&mut opened, "q");
+    opened.until("the gate");
     // Told to forget them it shows nothing, and they are gone.
     runs(&mut opened, "messages clear");
     assert_eq!(opened.window.record_says(), None, "clear showed a page");
@@ -478,7 +488,7 @@ fn a_note_he_types_past_in_a_cell_leaves_the_line_and_is_kept_to_read_back() {
     opened.pressed_at(KeyCode::Char('y'), read);
     assert_eq!(opened.window.modes.note, None, "it stood past his key");
     assert_eq!(opened.window.modes.mode, Mode::Cell, "the key was taken");
-    let kept: Vec<String> = opened.window.recorded.told.words().collect();
+    let kept: Vec<String> = opened.window.recorded.told.words(None).collect();
     assert!(kept.iter().any(|said| said == late), "lost: {kept:?}");
 }
 

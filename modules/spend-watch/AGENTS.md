@@ -119,7 +119,44 @@ feed speaks.
   this machine's own: its refusals, budgets and workspaces count here,
   and its headers can drop what another brought machine's logs were
   counted for; only this machine's counts are guarded. A copy cleared
-  away while it still waits on its parent keeps the parent's turns.
+  away while it still waits on its parent keeps the parent's turns. A
+  fork whose header names as its parent a snapshot taken for it
+  (`.fork-` and its own id, a file gone once the fork was made) names
+  no session to wait on, so the history is asked instead
+  (`src/twins.rs`): where one of the newest 32 turns it copied is held
+  under another session too, as that session's own, the log the
+  snapshot was taken of was read here, and the fork counts its own
+  turns alone. So it does where its newest copy is, to the instant,
+  the latest turn another session let go: a fork of a session left
+  longer than turns are kept finds no twin, and the hours keep what
+  that turn cost. That it did is kept by the session, so a log of it read
+  again, or brought back from another machine, counts none of them
+  once its twins are let go. Until a twin is held the fork waits,
+  counted for what it copied, and gives it back when the log it was
+  taken of is read. One that copied nothing the history holds, taken
+  before its source's first turn, can have no twin: once it holds a
+  turn of its own it waits on nothing. A history that can't be asked
+  is said for that log, which is read again next pass, and never taken
+  as no twin. No folder is asked of: one made later, cleared away or
+  moved changes nothing. Only the path the snapshot is named by is
+  looked at while a fork waits, where no file ever is. A twin another
+  fork copied proves
+  nothing, so a fork carried in and a fork of it, carried in too, count
+  each turn once between them.
+  Known wrong: a fork whose every twin of those 32 was let go, and
+  whose newest copy is older than the latest turn its source let go,
+  waits for good, counted beside the hours that keep what its twins
+  cost: one first read more days after it was made than turns are
+  kept, its source having gone on meanwhile, or one taken of a session
+  whose turns went before cut-offs were kept by session. One twin
+  drops all a fork copied, though the log it was taken of may be part
+  read or cut short; a twin under a session whose start
+  isn't kept proves nothing; and a brought header's time is trusted
+  for the ask, as a brought log is for the turns it holds: one written
+  to hold another session's turn as its own would drop what that
+  session's fork copied. A log read under the rule before this one, which asked
+  whether the snapshot's folder was on this machine, is settled by
+  that rule once more and by the history from then on.
 - **Budgets.** pi's logs name one provider for everything a proxy
   carries, whether it spends Joel's own key or a team's token, so each
   turn's budget is worked out: the budget claiming its provider, since

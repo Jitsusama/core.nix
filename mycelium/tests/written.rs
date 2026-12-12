@@ -10,6 +10,8 @@
 //! that changed the document or the value alone merged green and
 //! stood red at main.
 
+use std::path::Path;
+
 use mycelium::feed::{Desked, Fed, Item, Named, Reason};
 use mycelium::link::too_old;
 use mycelium::node::CORES_TAKEN_NOW;
@@ -25,13 +27,38 @@ use mycelium::share::exchange::{
 };
 use mycelium::stop_kept::{CARRIED_FROM, Ended, MAKES_ROOM_AT, MOST_RECORDS, NO_ID, Record};
 
-/// PROTOCOL.md as it reads: the document wraps its lines, so a run of
-/// spaces of any kind counts as one.
+/// The line of PROTOCOL.md that its list of pages follows.
+const PAGES_FOLLOW: &str = "Its pages, one for each subject, read in this order:";
+
+/// PROTOCOL.md as it reads: its opening, then each page under
+/// protocol/ in the order its list names them, read when the test runs
+/// so a page added to the list is read without a word here. The
+/// document wraps its lines, so a run of spaces of any kind counts as
+/// one.
 fn protocol() -> String {
-    include_str!("../PROTOCOL.md")
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let read = |name: &str| {
+        std::fs::read_to_string(folder.join(name))
+            .unwrap_or_else(|error| panic!("{name} can't be read: {error}"))
+    };
+    let head = read("PROTOCOL.md");
+    let (opening, list) = head
+        .split_once(PAGES_FOLLOW)
+        .unwrap_or_else(|| panic!("PROTOCOL.md has no line «{PAGES_FOLLOW}»"));
+    let pages: Vec<&str> = list
+        .lines()
+        .filter_map(|line| line.trim_start().strip_prefix("- [")?.split_once("]("))
+        .filter_map(|(_, rest)| rest.strip_suffix(')'))
+        .collect();
+    assert!(
+        pages.len() > 1,
+        "PROTOCOL.md's list names its pages, each `- [Title](protocol/PAGE.md)`: {list}"
+    );
+    let mut written = opening.to_owned();
+    for page in pages {
+        written.push_str(&read(page));
+    }
+    written.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// A change a receptor says asks its person's review.
@@ -465,7 +492,7 @@ fn what_is_written_of_a_room_says_the_flag_would_tell_one_and_what_weighs_a_rela
     let protocol = protocol();
     for written in [
         "This flag is the first of them, and tells no room while none is started with it;",
-        "every relay but its maker's is taken as an agent's ([A Link](#a-link)).",
+        "every relay but its maker's is taken as an agent's ([A Link](a-link.md#a-link)).",
         "on a room as it runs that end is believed no more than a session.",
         "A node that does hold them so writes each hand it takes whole to",
         "where another machine than its maker relays it.",

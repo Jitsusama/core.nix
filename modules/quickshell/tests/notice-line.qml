@@ -88,19 +88,61 @@ QtObject {
 
         // Whether a knock is due is asked apart from what holds one, so
         // what holds it is read only for one that is.
-        // [what, chimes, alarms, the sound, now, the last knock, due]
+        // [what, chimes, alarms, the sound, due]
         const knocking = [
-            ["a message to Joel is due a knock", true, false, "knock.oga", 10000, 0, true],
-            ["any other notice comes without a sound", false, false, "knock.oga", 10000, 0,
-                false],
-            ["no sound set knocks nothing", true, false, "", 10000, 0, false],
-            ["a burst knocks once", true, false, "knock.oga", 10000, 9000, false],
-            ["two seconds on, it knocks again", true, false, "knock.oga", 11000, 9000, true],
-            ["the safe word is due one", false, true, "knock.oga", 10000, 0, true],
-            ["the safe word with no sound set knocks nothing", false, true, "", 10000, 0, false]
+            ["a message to Joel is due a knock", true, false, "knock.oga", true],
+            ["any other notice comes without a sound", false, false, "knock.oga", false],
+            ["no sound set knocks nothing", true, false, "", false],
+            ["the safe word is due one", false, true, "knock.oga", true],
+            ["the safe word with no sound set knocks nothing", false, true, "", false]
         ];
-        for (const [what, chimes, alarms, sound, now, last, want] of knocking)
-            Expect.same(what, Knock.due({ chimes, alarms, sound }, now, last), want);
+        for (const [what, chimes, alarms, sound, want] of knocking)
+            Expect.same(what, Knock.due({ chimes, alarms, sound }), want);
+        // A burst is of one kind: a knock held stamped the time every
+        // knock was held to, and his safe word behind it made no sound
+        // (a council, 2026-12-12).
+        Expect.same("a knock is of the kind its burst is kept by: his safe word's, one that "
+            + "sounds, or one held, whatever held it",
+            [Knock.kind(true, "knocked"), Knock.kind(false, "knocked"),
+                Knock.kind(false, "locked"), Knock.kind(false, "held")],
+            ["alarm", "knock", "held", "held"]);
+        Expect.same("a burst knocks once, at the very moment it began too, and two seconds "
+            + "on it knocks again",
+            [Knock.begins(10000, 9000), Knock.begins(10000, 10000), Knock.begins(11000, 9000)],
+            [false, false, true]);
+        // The clock counts from when the machine came up, so nought is a
+        // time like any other: read as never, a first knock inside the
+        // clock's first two seconds made no sound.
+        Expect.same("the first of a kind begins a burst, on a clock under two seconds old "
+            + "too, where one that began at nought is a burst as any is",
+            [Knock.begins(1500, undefined), Knock.begins(1500, null), Knock.begins(1500, 0),
+                Knock.begins(2000, 0)],
+            [true, true, false, true]);
+        // The clock can't go back, so a time before the burst's, or one
+        // that's no number, is a fault somewhere, and a fault knocks:
+        // held to a burst said to begin later, every knock of the kind
+        // made no sound and no line until the clock passed it again.
+        Expect.same("a time before the burst's own, or one that is no number, begins a "
+            + "burst, the knock being the side to fail on",
+            [Knock.begins(9000, 10000), Knock.begins(9999, 10000), Knock.begins(NaN, 10000),
+                Knock.begins(10000, NaN), Knock.begins(undefined, 10000)],
+            [true, true, true, true, true]);
+        // [what, now, the kind, when each kind's burst began, free]
+        const freed = [
+            ["a message that sounds waits on its own burst", 10001, "knock", { knock: 10000 },
+                false],
+            ["and on his safe word's", 10001, "knock", { alarm: 10000 }, false],
+            ["but on no held knock's", 10001, "knock", { held: 10000 }, true],
+            ["his safe word waits on its own burst", 10001, "alarm", { alarm: 10000 }, false],
+            ["and on no message's, sounded or held", 10001, "alarm",
+                { knock: 10000, held: 10000 }, true],
+            ["a knock held waits on its own burst", 10001, "held", { held: 10000 }, false],
+            ["and on no sound's, so its line is said", 10001, "held",
+                { knock: 10000, alarm: 10000 }, true],
+            ["the first knock there ever was is free", 1500, "knock", {}, true]
+        ];
+        for (const [what, now, sort, last, want] of freed)
+            Expect.same(what, Knock.free(now, sort, last), want);
         // What holds one is the want bell's word for a sound, "rung" where
         // it's free: the knock sounded in an empty room while the bell
         // was held, five times inside five minutes on a morning he was

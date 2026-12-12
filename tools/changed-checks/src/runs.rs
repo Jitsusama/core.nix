@@ -26,6 +26,7 @@ pub struct Run {
     recorded: Option<Value>,
     named: Option<usize>,
     built: Option<Value>,
+    unbegun: Option<Value>,
     beside: Option<u64>,
     waited: Duration,
     aged: Option<u64>,
@@ -100,6 +101,7 @@ impl Run {
             recorded: None,
             named: None,
             built: None,
+            unbegun: None,
             beside: None,
             waited: Duration::ZERO,
             aged: None,
@@ -183,6 +185,10 @@ impl Run {
         if let Some(built) = built.and_then(Value::as_f64) {
             phases.push(format!("the build {built:.1} s"));
         }
+        let unbegun = self.unbegun.as_ref().and_then(|build| build.get("seconds"));
+        if let Some(waited) = unbegun.and_then(Value::as_f64) {
+            phases.push(format!("a build that never began {waited:.1} s"));
+        }
         let took = seconds(self.began.elapsed());
         let beside = self.beside.map_or_else(String::new, |held| {
             format!(
@@ -218,6 +224,14 @@ impl Run {
         }));
     }
 
+    /// Note that a build of this many checks waited this long and never
+    /// began (`building/nix.rs`). It is kept apart from a build's own
+    /// note, which says how checks that ran came out, and from what a
+    /// build took, which a reader of the log sums as time spent building.
+    pub fn unbegun(&mut self, checks: usize, waited: Duration) {
+        self.unbegun = Some(json!({ "checks": checks, "seconds": seconds(waited) }));
+    }
+
     /// Note that the build ran on the lent builder, sending it this many
     /// bytes, where ssh said.
     pub fn lent(&mut self, sent: Option<u64>) {
@@ -244,6 +258,7 @@ impl Run {
             "recorded": self.recorded,
             "named": self.named,
             "built": self.built,
+            "unbegun": self.unbegun,
             "beside": self
                 .beside
                 .map(|held| json!({ "peak": held, "waited": seconds(self.waited) })),
@@ -322,6 +337,25 @@ mod tests {
         assert_eq!(
             run.line()["phases"],
             json!([{ "of": "base", "seconds": 517.7 }, { "of": "tree", "seconds": 714.4 }])
+        );
+    }
+
+    #[test]
+    fn a_build_that_never_began_is_logged_apart_from_one_that_ran() {
+        let mut run = Run::new("abc", "x86_64-linux");
+        run.phase("tree", Duration::from_millis(714_400));
+        run.unbegun(85, Duration::from_millis(3_600_200));
+        let said = run.said();
+        assert!(
+            said.ends_with(": the tree 714.4 s, a build that never began 3600.2 s"),
+            "{said}"
+        );
+        let line = run.line();
+        assert_eq!(line["unbegun"], json!({ "checks": 85, "seconds": 3600.2 }));
+        assert_eq!(
+            line["built"],
+            Value::Null,
+            "no build's end is logged: {line}"
         );
     }
 

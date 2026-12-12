@@ -1,7 +1,9 @@
 use crate::waiting::SetOnLeaving;
 use disk_guard::commands::{Job, Ran, fed, run, stoppable, streamed};
 use std::ffi::OsString;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
 /// The scheduling policy the guard runs under here, which a command not
@@ -80,45 +82,79 @@ fn finished(ran: Ran) -> disk_guard::commands::Output {
     }
 }
 
-/// Runs `job` until `stop` is asked after `after`, with `grace` to end.
-fn stopped_after(job: &Job, after: Duration, grace: Duration) -> (Ran, Duration) {
-    stopped_when(job, |_| std::thread::sleep(after), grace)
+/// A command a guard runs on a thread of its own until it is asked
+/// to stop: the ask, whether the guard is back, and what it says the
+/// command ran as once it is.
+struct Started {
+    stop: Arc<AtomicBool>,
+    over: Arc<AtomicBool>,
+    ran: Receiver<std::io::Result<Ran>>,
 }
 
-/// Runs `job` and asks it to stop once `ready` returns, as
-/// `stopped_after` does after a while, and how long it took from then.
-/// `ready` is handed whether the job is over, so one that waits on the
-/// job needn't wait on once it has ended by itself.
-fn stopped_when(
-    job: &Job,
-    ready: impl FnOnce(&AtomicBool) + Send,
-    grace: Duration,
-) -> (Ran, Duration) {
-    let stop = AtomicBool::new(false);
-    let over = AtomicBool::new(false);
-    let asked = std::sync::OnceLock::new();
-    std::thread::scope(|scope| {
-        scope.spawn(|| {
-            // Each side says it is done however it leaves, so neither
-            // waits out one that failed.
-            let _stop = SetOnLeaving(&stop);
-            ready(&over);
-            asked.get_or_init(Instant::now);
-        });
-        let _over = SetOnLeaving(&over);
-        let ran = stoppable(job, &stop, grace);
-        let took = asked.get().map_or(Duration::ZERO, Instant::elapsed);
-        (ran.unwrap(), took)
-    })
+/// Runs `job` on a thread of its own, with `grace` to end once it is
+/// asked to stop. On a thread no case joins, so a guard that never
+/// comes back fails the wait for it and not the case's whole time.
+fn started(job: Job, grace: Duration) -> Started {
+    let (stop, over) = (Arc::default(), Arc::default());
+    let (says, ran) = std::sync::mpsc::channel();
+    let (asked, left): (Arc<AtomicBool>, Arc<AtomicBool>) = (Arc::clone(&stop), Arc::clone(&over));
+    std::thread::spawn(move || {
+        // Over however the guard leaves, so one that waits on the
+        // command doesn't wait out a guard that failed.
+        let _over = SetOnLeaving(&left);
+        // A case that failed hears nothing more, and needn't.
+        let _ = says.send(stoppable(&job, &asked, grace));
+    });
+    Started { stop, over, ran }
+}
+
+impl Started {
+    /// Asks the command to stop once `ready` returns, which is handed
+    /// whether the guard is back, so one that waits on the command
+    /// needn't wait on once it has ended by itself; and when it asked.
+    /// It asks however `ready` leaves: a waiter taken as hung leaves
+    /// no command running on to its own end.
+    fn asked_once(&self, ready: impl FnOnce(&AtomicBool)) -> Instant {
+        let _stop = SetOnLeaving(&self.stop);
+        ready(&self.over);
+        Instant::now()
+    }
+
+    /// What the guard says the command ran as, waited for as `back`.
+    #[track_caller]
+    fn ran(&self, back: &str) -> Ran {
+        crate::waiting::heard(back, &self.ran).unwrap()
+    }
 }
 
 #[test]
 fn a_command_that_ends_by_itself_frees_the_one_waiting_to_stop_it() {
-    let waits = |over: &AtomicBool| {
+    // No time of the job's own ends it, where ten seconds have killed
+    // a shell a busy builder was slow to start.
+    let mut job = job(&["true"]);
+    job.timeout = Duration::from_hours(1);
+    let started = started(job, Duration::from_secs(1));
+    started.asked_once(|over| {
         crate::waiting::until("the job to be over", || over.load(Ordering::Relaxed));
-    };
-    let (ran, _) = stopped_when(&job(&["true"]), waits, Duration::from_secs(1));
+    });
+    let ran = started.ran("the guard to come back from a command that ended");
     assert_eq!(finished(ran).status, Some(0), "it ended unasked");
+}
+
+// A waiter that failed before it asked left the command to run to
+// its own end, the case held with it: a minute here, and an hour
+// where the command is a shell that waits to be stopped.
+#[test]
+fn a_waiter_that_fails_still_asks_the_command_it_waited_on_to_stop() {
+    let mut job = job(&["sleep", "60"]);
+    job.timeout = Duration::from_hours(1);
+    let started = started(job, Duration::from_hours(1));
+    let failed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        started.asked_once(|_| panic!("a waiter taken as hung"));
+    }));
+    assert!(failed.is_err(), "the waiter failed");
+    let ran = started.ran("the guard to stop the command its waiter failed on");
+    assert!(matches!(ran, Ran::Stopped), "{ran:?}");
 }
 
 #[test]
@@ -138,35 +174,71 @@ fn a_stopped_command_is_asked_to_end_and_given_its_grace() {
     // killed it first, and the stop is what ends it.
     let mut job = job(&["sh", "-c", &script]);
     job.timeout = Duration::from_hours(1);
-    // A grace no builder's pace reaches, so what the trap wrote says
-    // the shell was let end, and half of it unused says the guard
-    // came back as the shell ended and didn't wait the grace out.
-    let grace = Duration::from_mins(10);
-    let (ran, took) = stopped_when(
-        &job,
-        |over| {
-            // Or the shell to have ended with none set, which the
-            // asserts below then say.
-            crate::waiting::until("the shell to have set its trap", || {
-                trapped.exists() || over.load(Ordering::Relaxed)
-            });
-        },
-        grace,
-    );
+    // A grace no builder's pace reaches. What the trap wrote says the
+    // shell was asked and let end. A guard that waits its grace out,
+    // or never asks, isn't back as the shell ends, and the wait for
+    // it is taken as hung: no time told the two apart on every
+    // builder, and by half a ten-minute grace a guard that did
+    // nothing wrong failed where the shell took five minutes over
+    // its few turns.
+    let started = started(job, Duration::from_hours(1));
+    started.asked_once(|over| {
+        // Or the shell to have ended with none set, which the
+        // asserts below then say.
+        crate::waiting::until("the shell to have set its trap", || {
+            trapped.exists() || over.load(Ordering::Relaxed)
+        });
+    });
+    let ran = started.ran("the guard to come back as the shell it asked to end ends");
     assert!(matches!(ran, Ran::Stopped), "{ran:?}");
-    assert!(took < grace / 2, "it waited its grace out: {took:?}");
     assert_eq!(std::fs::read_to_string(&said).unwrap(), "ended\n");
 }
 
 #[test]
 fn a_stopped_command_that_wont_end_is_killed_after_its_grace() {
-    let (ran, took) = stopped_after(
-        &job(&["sh", "-c", "trap '' TERM; sleep 30 & wait; sleep 30"]),
-        Duration::from_millis(100),
-        Duration::from_millis(300),
+    let dir = tempfile::tempdir().unwrap();
+    let trapped = dir.path().join("trapped");
+    // Asked once it ignores the ask: asked a tenth of a second after
+    // its start, a shell a loaded builder had not yet run died of the
+    // ask, and the case passed with no kill. It outlasts the job's
+    // hour, so only the grace's end brings the guard back as stopped,
+    // and it is gone an hour after that where a run was ended with it
+    // left: in a group of its own and deaf to the ask, one that
+    // looped for ever stayed until someone killed it by hand. It says
+    // its number, whole as the name appears, and becomes the sleep,
+    // so the number is the sleep's as well.
+    let script = "trap '' TERM; echo $$ > \"$1.new\"; mv \"$1.new\" \"$1\"; exec sleep 7200";
+    let mut job = job(&["sh", "-c", script, "sh", trapped.to_str().unwrap()]);
+    job.timeout = Duration::from_hours(1);
+    let grace = Duration::from_millis(300);
+    let started = started(job, grace);
+    let asked = started.asked_once(|over| {
+        crate::waiting::until("the shell to ignore being asked to end", || {
+            trapped.exists() || over.load(Ordering::Relaxed)
+        });
+    });
+    let ran = started.ran("the guard to kill the shell that won't end");
+    let took = asked.elapsed();
+    assert!(
+        trapped.exists(),
+        "the shell ended before it ignored the ask"
     );
     assert!(matches!(ran, Ran::Stopped), "{ran:?}");
-    assert!(took < Duration::from_secs(3), "{took:?}");
+    // Killed, and waited for before the guard is back: a guard that
+    // said stopped at its grace's end and killed nothing passed, and
+    // left the shell its two hours.
+    let shell = std::fs::read_to_string(&trapped).unwrap();
+    let shell = shell.trim();
+    assert!(
+        !shell.is_empty() && !std::path::Path::new("/proc").join(shell).exists(),
+        "the shell that ignored the ask, {shell:?}, is there still: nothing killed it"
+    );
+    // No less on any builder, the guard counting the grace from its
+    // ask, which it sends after it saw this one, timed before it.
+    // That makes the bound sound and is not held by it: counted from
+    // before the ask was seen, the grace is short by a window two
+    // system calls wide, which no case opens.
+    assert!(took >= grace, "killed {took:?} on, before its grace");
 }
 
 #[test]

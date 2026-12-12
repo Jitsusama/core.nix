@@ -1,7 +1,8 @@
-//! What a refusal ends by where this end starts nothing for a worker
-//! and where the other end is too old for an ask: how the same ask is
-//! asked so that it is answered, or that no ask of its asker's does
-//! it and whom its asker tells.
+//! What a refusal ends by where this end starts nothing for a worker,
+//! where the other end is too old for an ask and where the person's
+//! run comes over a link nothing proved: how the same ask is asked so
+//! that it is answered, or that no ask of its asker's does it and
+//! whom its asker tells.
 //!
 //! The owner's seat's order, 11 December 2026 (ce089263): a refusal
 //! that says only what was wrong leaves whoever asked to guess what
@@ -401,4 +402,64 @@ async fn an_ask_a_node_reads_the_refusal_of_is_refused_in_the_words_it_reads() {
              read: {cannot}"
         );
     }
+}
+
+// Proof is weighed first, so a run the person asked over a link
+// nothing proved was told only what a session does, and the person
+// reading it was left no road. It reads both, the person's first.
+#[tokio::test]
+async fn a_persons_run_over_a_link_nothing_proved_reads_the_persons_road_first() {
+    const UNPROVED: &str = "skiff runs nothing for tern: nothing proved it is tern, neither the \
+                            key this link came in by nor this node's dial of a line of its SSH \
+                            file: ";
+    let tells = crate::acts::TELLS;
+    let asked = Run {
+        asked_by: Some(By::Person),
+        ..packed(Some(GIVEN))
+    };
+    let persons = Run {
+        by: Some(By::Person),
+        ..packed(Some(GIVEN))
+    };
+    let runs = vec![asked, persons, packed(Some(GIVEN))];
+
+    let (failed, handed) = runs_asked_of_skiff(Word::Given, Reached::Unproven, runs).await;
+
+    let both = format!(
+        "{UNPROVED}ask it from the machine that made skiff, if one did, whose runs it takes; no \
+         ask of a room's lifts that nothing proved tern, and that isn't the person's to do by \
+         hand: {tells}, that skiff holds nothing that proves tern"
+    );
+    let a_sessions = format!(
+        "{UNPROVED}no ask of a room's lifts that, and that isn't the person's to do by hand: \
+         {tells}, that skiff holds nothing that proves tern"
+    );
+    assert_eq!(
+        failed,
+        [both.clone(), both, a_sessions],
+        "one the person asked, one that says it is theirs, and one that says no person, \
+         which reads as it did"
+    );
+    assert!(
+        handed.is_empty(),
+        "and its node is asked nothing: {handed:?}"
+    );
+
+    // An end nothing proved is told nothing of what skiff keeps, so
+    // the person's road reads the same where no machine made skiff.
+    let persons = Run {
+        by: Some(By::Person),
+        ..packed(Some(GIVEN))
+    };
+    let (unmade, _) = runs_asked_of_skiff(Word::Unmade, Reached::Unproven, vec![persons]).await;
+    assert_eq!(
+        unmade,
+        [format!(
+            "{UNPROVED}ask it from the machine that made skiff, if one did, whose runs it \
+             takes; no ask of a room's lifts that nothing proved tern, and that isn't the \
+             person's to do by hand: {tells}, that skiff holds nothing that proves tern"
+        )],
+        "the person's run where skiff keeps no machine that made it, which reads as where \
+         it keeps one, word for word"
+    );
 }

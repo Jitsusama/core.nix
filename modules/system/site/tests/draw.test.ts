@@ -1,13 +1,14 @@
 // The outline's markup: a row for each machine at hand, the cloud's three rows and the parts
 // across them, each row's children drawn only once it's opened, what each opens to, the ways
-// out on the row open deepest, what stands where no machine can be drawn, where a landing's
+// out on the row open deepest, a room the reader holds kept in its part and said so, what
+// stands where no machine can be drawn, where a landing's
 // note stands, and nothing said of what wasn't read but that it wasn't. What is worth a look
 // is worth.test.ts's, the fold at hand fold.test.ts's and a record's words text.test.ts's.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { outline } from "../draw.ts";
-import { ACROSS, AWAY, IDLE, STOPPED, WORK } from "../outline.ts";
+import { ACROSS, AWAY, IDLE, listedOf, STOPPED, staysOf, WORK } from "../outline.ts";
 import {
   all,
   CLOUD,
@@ -19,6 +20,7 @@ import {
   pattern,
   read,
   systemTold,
+  type Told,
 } from "./told.ts";
 
 const NOW = new Date(2026, 11, 12, 2, 47).getTime();
@@ -45,9 +47,17 @@ it("draws a hundred machines as five rows until one is opened", () => {
   assert.ok(drawn.length < 20_000, `107 machines at rest drew ${drawn.length} letters of markup`);
   assert.match(
     read(drawn),
-    pattern(String.raw`At work in the cloud 15 machines · one disk nearly full 79 cells`),
+    pattern(
+      String.raw`At work in the cloud 15 machines · one disk nearly full 79 of the 300 cells ` +
+        String.raw`they hold at most 79 cells`,
+    ),
   );
-  assert.match(read(drawn), pattern(String.raw`Idle in the cloud 32 ready, holding nothing`));
+  assert.match(
+    read(drawn),
+    pattern(
+      String.raw`Idle in the cloud 32 ready, holding nothing none of the 640 cells they hold at most`,
+    ),
+  );
   assert.match(
     read(drawn),
     pattern(String.raw`Out of reach 59 machines · 6 still hold cells 11 cells`),
@@ -72,8 +82,8 @@ it("opens the cloud at work to a row a machine under one line of heads", () => {
   );
   assert.deepEqual(
     all(drawn, String.raw`class="what tail cut" translate="no">(\d+)<`).slice(0, 3),
-    ["417287", "531904", "602118"],
-    "a cloud machine goes by its last six digits",
+    ["417287", "498213", "531904"],
+    "a cloud machine goes by its last six digits, the rows by name",
   );
   assert.equal(
     all(drawn, String.raw`(class="trouble(?: near)?")`).length,
@@ -156,7 +166,83 @@ it("opens out of reach to those that still hold cells, and when the rest were he
   );
   assert.match(
     read(inside),
-    pattern(String.raw`whole name nest-cloud-k4t9wq-1796900000 last heard 9 Dec, 12:00`),
+    pattern(
+      String.raw`whole name nest-cloud-k4t9wq-1796900000 system NixOS 26\.11 last heard 9 Dec, 12:00`,
+    ),
+  );
+});
+
+it("keeps a room the reader holds in its part, and says so of the part it would have left", () => {
+  const key = `machine:${CLOUD}000002`;
+  const told = (room: Told) =>
+    systemTold([machineTold("kestrel"), cloudTold("000001"), cloudTold("000002", room)]);
+  const stays = staysOf(listedOf(told({})), [IDLE, key]);
+  const busy = outline(told({ cells: [1, 0] }), [IDLE, key], NOW, { stays });
+  assert.deepEqual(rows(busy), ["machine:kestrel", IDLE, `machine:${CLOUD}000001`, key, ACROSS]);
+  assert.match(
+    read(busy),
+    pattern(String.raw`Idle in the cloud 1 ready, holding nothing 1 of the 40 cells they hold`),
+    "a room at work was counted among the idle, said to hold nothing",
+  );
+  assert.doesNotMatch(busy, pattern(String.raw`data-id="work"`), "and drawn a second time");
+  const lost = told({ reached: false, health: "bad", side: ["out of reach"], cells: [0, 2] });
+  const out = outline(lost, [IDLE], NOW, { stays: staysOf(listedOf(told({})), [IDLE, null, key]) });
+  assert.match(
+    read(out),
+    pattern(
+      String.raw`Idle in the cloud 1 ready, holding nothing · one out of reach still holds cells`,
+    ),
+    "the tab counts the cells left on a room kept in its part, and the part's row didn't say them",
+  );
+  assert.match(
+    read(out),
+    pattern(String.raw`000002 not heard here yet 2 cells`),
+    "a room out of reach kept in its part wasn't said out of reach on its own row",
+  );
+  assert.doesNotMatch(out, pattern(String.raw`data-id="away"`));
+  const alone = outline(
+    systemTold([machineTold("kestrel"), cloudTold("000002", { cells: [1, 0] })]),
+    [IDLE],
+    NOW,
+    { stays: new Map([[key, IDLE]]) },
+  );
+  assert.match(
+    read(alone),
+    pattern(
+      String.raw`Idle in the cloud one kept here while you have it 1 of the 20 cells they hold ` +
+        String.raw`at most 1 cell`,
+    ),
+    "a part holding only what the reader keeps in it counted none ready",
+  );
+  const back = outline(told({}), [AWAY, key], NOW, { stays: new Map([[key, AWAY]]) });
+  assert.match(
+    read(back),
+    pattern(String.raw`Out of reach one kept here while you have it`),
+    "a room back in reach kept among those out of reach was counted out of reach",
+  );
+  assert.doesNotMatch(read(back), pattern(String.raw`never heard here|Last heard`));
+  assert.deepEqual(rows(back).slice(0, 4), ["machine:kestrel", IDLE, AWAY, key]);
+});
+
+it("says how many rooms a part keeps where it lists only those the reader holds", () => {
+  const keys = ["000001", "000002"].map((digits) => `machine:${CLOUD}${digits}`);
+  const told = (cells: readonly [number, number]) =>
+    systemTold([
+      machineTold("kestrel"),
+      cloudTold("000001", { cells }),
+      cloudTold("000002", { cells }),
+    ]);
+  // One room open and the cursor on the other, both idle, and then each takes a cell.
+  const stays = staysOf(listedOf(told([0, 0])), [IDLE, ...keys]);
+  const kept = outline(told([1, 0]), [IDLE, keys[0] ?? ""], NOW, { stays });
+  assert.deepEqual(rows(kept).slice(0, 4), ["machine:kestrel", IDLE, ...keys]);
+  assert.match(
+    read(kept),
+    pattern(
+      String.raw`Idle in the cloud 2 kept here while you have them 2 of the 40 cells they hold ` +
+        String.raw`at most 2 cells`,
+    ),
+    "a part holding only the two rooms the reader keeps in it didn't say it keeps them",
   );
 });
 

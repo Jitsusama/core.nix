@@ -313,23 +313,26 @@ const REPLIED: &str = "\
     ZCI6ImUxIiwibWVzc2FnZSI6eyJyb2xlIjoiYXNzaXN0YW50IiwiY29udGVudCI6W3sidHlwZSI6InRl\
     eHQiLCJ0ZXh0IjoiSXQgcGFzc2VkLiJ9XX19fQo=";
 
+/// A node's answer that says `pieces` of a record and that it
+/// ended, which one whose last piece is [`HOLD`] never comes to.
+fn saying(pieces: &[&str]) -> Vec<String> {
+    let entering = json!({"Ok": {"Entering": {"machine": "kestrel"}}}).to_string();
+    let said = pieces.iter().map(|piece| match *piece {
+        HOLD => HOLD.to_owned(),
+        piece => json!({ "Out": piece }).to_string(),
+    });
+    let mut answer: Vec<String> = std::iter::once(entering).chain(said).collect();
+    answer.push("\"Ended\"".to_owned());
+    answer
+}
+
 /// The program asked for `s1`, which has no log in a folder of the
 /// test's own, with a node standing in that answers each ask in
-/// turn with the pieces given for it, and ends each answer but one
-/// whose last piece is [`HOLD`].
+/// turn with the pieces given for it.
 fn asked_afar(test: &str, pieces: &[&[&str]]) -> (Running, Folder) {
     let folder = Folder::of(test);
-    let answer = |pieces: &&[&str]| {
-        let entering = json!({"Ok": {"Entering": {"machine": "kestrel"}}}).to_string();
-        let said = pieces.iter().map(|piece| match *piece {
-            HOLD => HOLD.to_owned(),
-            piece => json!({ "Out": piece }).to_string(),
-        });
-        let mut answer: Vec<String> = std::iter::once(entering).chain(said).collect();
-        answer.push("\"Ended\"".to_owned());
-        answer
-    };
-    let socket = node(&folder, pieces.iter().map(answer).collect());
+    let answers = pieces.iter().map(|pieces| saying(pieces)).collect();
+    let socket = node(&folder, answers);
     let mut asked = asked(&folder, "s1");
     asked.arg("--socket").arg(&socket);
     (Running::start(asked), folder)
@@ -403,6 +406,35 @@ fn a_record_the_node_refuses_stays_on_a_terminal_as_a_page_that_says_why_whole()
     thread::sleep(Duration::from_millis(300));
     let ended = running.program.try_wait().expect("it is asked after");
     assert_eq!(ended, None, "the page went from under him");
+}
+
+#[test]
+fn a_record_the_node_refused_is_asked_for_again_and_written_once_the_node_says_it() {
+    let folder = Folder::of("refused-again");
+    // A link that is down as he opens the record, twice over, and
+    // then up.
+    let refusal = "that session runs on kestrel: no link reaches kestrel now";
+    let refused = vec![json!({"Err": refusal}).to_string()];
+    let answers = vec![refused.clone(), refused, saying(&[TYPED])];
+    let socket = node(&folder, answers);
+    let mut asked = asked(&folder, "s1");
+    asked.arg("--socket").arg(&socket);
+    let mut running = Running::on_a_terminal(asked, 139);
+    running.until("no link reaches kestrel now");
+    running.until("The node is asked again");
+    running.until("Run the gate");
+    // The same refusal a second time is what he reads already, and
+    // a screen written again at each would be cleared under him.
+    let said = |words: &str| {
+        let rows = running.written.iter();
+        rows.filter(|row| row.contains(words)).count()
+    };
+    assert_eq!(
+        said("no link reaches kestrel now"),
+        1,
+        "the refusal, once: {:?}",
+        running.written
+    );
 }
 
 #[test]
