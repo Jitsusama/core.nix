@@ -12414,6 +12414,27 @@ mod tests {
             !excused,
             "an owed check's failure was told as one in quarantine"
         );
+        assert_eq!(
+            blamed(&state),
+            names("h"),
+            "no merge was searched for a quarantined check that failed owed"
+        );
+    }
+
+    #[test]
+    fn a_check_owed_that_fails_only_in_listed_subtests_fails_its_main() {
+        let state = state("gate-listed-subtest");
+        let world = Stand {
+            fails_in: Some("test_b".into()),
+            listed_by_subtest: vec![("gate-a".into(), names("test_b"))],
+            ..folded_at("h")
+        }
+        .exits("h", "gate-a", &[1, 1]);
+        assert_eq!(
+            round(&world, &state, "s"),
+            Ok(Round::Failed("h".into())),
+            "an owed check failing in a subtest main lists counted as passed"
+        );
     }
 
     #[test]
