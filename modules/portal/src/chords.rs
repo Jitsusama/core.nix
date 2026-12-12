@@ -200,6 +200,10 @@ mod tests {
     /// The one chord the file lists that the cell hears, as Escape.
     const ITS_ESCAPE: &str = "Shift+Escape";
 
+    /// The chord the file lists that pastes into the cell: the
+    /// keys stay the cell's, and the window says which key it was.
+    const ITS_PASTE: &str = "Ctrl+V";
+
     /// A chord the file lists, as the tests press and judge it.
     #[derive(Debug)]
     struct Listed {
@@ -408,6 +412,13 @@ mod tests {
                     let before = place.mode.clone();
                     outcome(place, keys) == (sent(&[one("Escape")]), before)
                 }),
+                // The key that pastes leaves the keys the cell's, and
+                // is said apart from every other with what it sends.
+                (CELL, ITS_PASTE) => {
+                    let (sent, pressed) = (vec![0x16], true);
+                    let pastes = vec![Does::Pastes { sent, pressed }];
+                    outcome(Modes::default(), keys) == (pastes, Mode::Cell)
+                }
                 // Taken from the cell, a chord reaches it as nothing,
                 // and asks of the window only the verb it says it does.
                 (CELL, _) => outcome(Modes::default(), keys) == (listed.asks(), Mode::Normal),
@@ -832,12 +843,17 @@ mod tests {
 
     /// Keys as a cell that asked its terminal for nothing hears them,
     /// each as that terminal sends it; a key it sends as nothing, as a
-    /// mark held with Ctrl, is heard as nothing.
+    /// mark held with Ctrl, is heard as nothing. The key that pastes
+    /// is said as that, with what it sends.
     fn sent(keys: &[Event]) -> Vec<Does> {
-        keys.iter()
-            .filter_map(|key| crate::keys::typed(key, TermMode::empty()))
-            .map(Does::Send)
-            .collect()
+        let said = |key: &Event| {
+            let sent = crate::keys::typed(key, TermMode::empty())?;
+            Some(match crate::keys::pastes(key) {
+                Some(pressed) => Does::Pastes { sent, pressed },
+                None => Does::Send(sent),
+            })
+        };
+        keys.iter().filter_map(said).collect()
     }
 
     /// A key as the file lists it, where a terminal sends two keys as
@@ -1087,7 +1103,8 @@ mod tests {
     #[test]
     fn the_cell_hears_every_key_but_those_the_key_map_lists_as_taken_from_it() {
         let chords = chords();
-        let leaves = |listed: &&Listed| listed.when == CELL && listed.chord != ITS_ESCAPE;
+        let stays = [ITS_ESCAPE, ITS_PASTE];
+        let leaves = |listed: &&Listed| listed.when == CELL && !stays.contains(&&*listed.chord);
         let leaving: Vec<&Listed> = chords.iter().filter(leaves).collect();
         let ways_out: Vec<&Vec<Event>> = leaving.iter().map(|listed| &listed.keys).collect();
         assert!(!ways_out.is_empty(), "the file lists no way out of a cell");

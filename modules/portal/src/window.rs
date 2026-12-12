@@ -50,6 +50,7 @@ use crate::buffers::Buffers;
 use crate::cell::{Joined, Size};
 use crate::cells::{self, Cell, Order, Standing, Waits};
 use crate::chords;
+use crate::clipboard;
 use crate::far::{self, Far};
 use crate::frame::{Caret, Frame, Shape};
 use crate::handed::Handed;
@@ -76,6 +77,7 @@ mod finding;
 mod focus;
 mod messages;
 mod named;
+mod pasting;
 mod recording;
 mod seeking;
 mod selecting;
@@ -125,6 +127,9 @@ pub enum Told {
     /// How opening a page a look points at went, or how telling
     /// its session he saw it did.
     Opened(Pointed),
+    /// What the clipboard here held when he pressed Ctrl+V over a
+    /// cell on another machine.
+    Pasted(clipboard::Read),
 }
 
 /// What a window opens on.
@@ -381,6 +386,13 @@ pub struct Window<Out: Write> {
     /// Where a page to open is sent, on a thread that waits on the
     /// opener in the window's place.
     browses: Sender<Open>,
+    /// The program that reads the clipboard of the desktop this
+    /// portal runs on, or none where it runs on none it can read
+    /// (clipboard.rs).
+    clipboard: Option<&'static str>,
+    /// Where a read of that clipboard is asked, on a thread that
+    /// waits on it in the window's place.
+    copied: Sender<clipboard::Ask>,
     /// Where what tells a session he saw its look is sent, on a
     /// thread that waits on the node in the window's place.
     lowers: Sender<Tell>,
@@ -442,6 +454,18 @@ fn hears(tell: &Sender<Told>, join: u64) -> impl Fn(Said) + Send + Sync + 'stati
     }
 }
 
+/// How the window ends at what ends it whatever else stands: a
+/// signal, a terminal it can no longer read, or a thread of its
+/// own that broke. Nothing for anything else it hears.
+fn ends_it(told: &Told) -> Option<Ended> {
+    match told {
+        Told::Stop => Some(Ended::Stopped),
+        Told::Deaf => Some(Ended::Lost),
+        Told::Broke => Some(Ended::Broke),
+        _ => None,
+    }
+}
+
 /// Has the window told what came back of a look he opened, as `of`
 /// names it. A window that has closed hears nothing more.
 fn pointed<Went: 'static>(
@@ -495,6 +519,7 @@ impl<Out: Write> Window<Out> {
         let closing = reach::closing(opens.reach.clone(), answers(&tell));
         let reopening = reach::reopening(answers(&tell));
         let browses = opener::opening(pointed(&tell, Pointed::Page));
+        let copied = clipboard::reading(pasting::pasted(&tell));
         let lowers = answer::telling(opens.reach.node.clone(), pointed(&tell, Pointed::Seen));
         let sprouting = reach::sprouting(opens.reach, answers(&tell));
         let order = Order::of(&opens.held, opens.waits.clone());
@@ -557,6 +582,8 @@ impl<Out: Write> Window<Out> {
             recorded,
             opener: opener::here(|name| std::env::var(name).ok()),
             browses,
+            clipboard: clipboard::here(|name| std::env::var(name).ok()),
+            copied,
             lowers,
             lowering: Vec::new(),
         };
@@ -720,9 +747,7 @@ impl<Out: Write> Window<Out> {
 
     fn heard(&mut self, told: Told) -> io::Result<Option<Ended>> {
         match told {
-            Told::Stop => return Ok(Some(Ended::Stopped)),
-            Told::Deaf => return Ok(Some(Ended::Lost)),
-            Told::Broke => return Ok(Some(Ended::Broke)),
+            Told::Stop | Told::Deaf | Told::Broke => return Ok(ends_it(&told)),
             Told::Terminal(Event::Resize(columns, rows), _) => {
                 (self.columns, self.rows) = (columns, rows);
                 // A new size of letter comes as a new size of window,
@@ -803,6 +828,7 @@ impl<Out: Write> Window<Out> {
             Told::Cell(..) | Told::Node(Heard::Ends(_)) => {}
             Told::Reach(answered) => self.answered(answered)?,
             Told::Opened(went) => self.opened(went),
+            Told::Pasted(read) => self.pasted(read),
             Told::Woke(at) => self.woke(at),
             Told::Took(wrote) => wrote?,
             Told::Node(Heard::Answer(answer)) => {
@@ -1660,6 +1686,8 @@ mod tests {
         sprouted: Receiver<Sprouting>,
         /// Each page it has had opened, which a test opens none of.
         browsed: Receiver<Open>,
+        /// Each read of the clipboard it has asked, likewise.
+        copied: Receiver<clipboard::Ask>,
         /// Each session it has had told he saw its look, likewise.
         lowered: Receiver<Tell>,
     }
@@ -1751,6 +1779,11 @@ mod tests {
         let (hands, browsed) = mpsc::channel();
         window.browses = hands;
         window.opener = None;
+        // Nor does one read a clipboard: what a window would ask of
+        // it is read here, once a test says it runs on a desk.
+        let (copies, copied) = mpsc::channel();
+        window.copied = copies;
+        window.clipboard = None;
         let (lowers, lowered) = mpsc::channel();
         window.lowers = lowers;
         window.clock = || NOW;
@@ -1768,6 +1801,7 @@ mod tests {
             reopened,
             sprouted,
             browsed,
+            copied,
             lowered,
         }
     }
@@ -4251,7 +4285,7 @@ mod tests {
             assert!(titled.ends_with(&whole), "{by} lists {titled:?}");
             let place = opened.rested_on();
             assert!(
-                place.starts_with("While the cell has the keys  ") && place.ends_with("  4"),
+                place.starts_with("While the cell has the keys  ") && place.ends_with("  5"),
                 "{by} rests on {place:?}"
             );
         };
@@ -13797,5 +13831,149 @@ mod tests {
             .to_vec();
         runs(&mut opened, "Record");
         opened.until("all of s2");
+    }
+
+    /// Has the node say the gate's session runs on another machine,
+    /// and this window run on a desk whose clipboard it can read.
+    fn runs_afar_from_a_desk(opened: &mut Opened) {
+        let session = json!({"key": "session:s1", "kind": "session", "here": false,
+            "machine": "kes\u{1b}trel\n"});
+        let heard = Told::Node(Heard::Answer(json!({"changed": [session]})));
+        opened.window.hear(heard).expect("it hears");
+        opened.window.clipboard = Some("reads-it");
+    }
+
+    /// Ctrl+V as the window's terminal says it, pressed, held on
+    /// or let go.
+    fn ctrl_v(opened: &mut Opened, kind: KeyEventKind) {
+        let mut key = KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL);
+        key.kind = kind;
+        let heard = Told::Terminal(Event::Key(key), Instant::now());
+        opened.window.hear(heard).expect("it hears");
+    }
+
+    /// What the clipboard's thread says it held for a cell.
+    fn held_for(opened: &mut Opened, address: &str, held: Result<clipboard::Held, String>) {
+        let address = address.to_owned();
+        let read = clipboard::Read { address, held };
+        opened.window.hear(Told::Pasted(read)).expect("it hears");
+    }
+
+    /// A cell that says the first `count` bytes it is sent, each by
+    /// its number: Ctrl+V is 026 and x is 170.
+    fn says_its_bytes(count: u8) -> String {
+        let says = format!("dd bs=1 count={count} 2>/dev/null | od -An -to1");
+        format!("stty raw -echo; echo ready; {says}; sleep 30")
+    }
+
+    #[test]
+    fn ctrl_v_is_the_cell_s_own_key_but_over_a_cell_afar_where_a_clipboard_is_read() {
+        let mut opened = opened(&says_its_bytes(2));
+        opened.until("ready");
+        opened.gives();
+        runs_afar_from_a_desk(&mut opened);
+        // Over a cell on another machine it is the window's, pressed
+        // once however long it is held, and the clipboard here is
+        // asked for by the cell he pressed it over.
+        for kind in [
+            KeyEventKind::Press,
+            KeyEventKind::Repeat,
+            KeyEventKind::Release,
+        ] {
+            ctrl_v(&mut opened, kind);
+        }
+        let asked: Vec<clipboard::Ask> = opened.copied.try_iter().collect();
+        let (with, address) = ("reads-it", "GATE01".to_owned());
+        assert_eq!(asked, [clipboard::Ask { with, address }]);
+        assert_eq!(opened.window.modes.note, None, "a key taken said something");
+        // Through ssh, or on no desk, there is none to read and the
+        // key is the cell's, as it is over a cell on this machine.
+        opened.window.clipboard = None;
+        ctrl_v(&mut opened, KeyEventKind::Press);
+        opened.type_in("x");
+        let (rows, _) = opened.until("170");
+        let heard = rows.iter().any(|row| row.trim() == "026 170");
+        assert!(
+            heard,
+            "the cell heard more than the one it was sent: {rows:?}"
+        );
+        assert_eq!(opened.copied.try_iter().count(), 0, "a clipboard was read");
+    }
+
+    #[test]
+    fn ctrl_v_over_a_cell_on_this_machine_reads_no_clipboard_and_reaches_the_cell() {
+        let mut opened = opened(&says_its_bytes(1));
+        opened.until("ready");
+        opened.gives();
+        // A desk with a clipboard, and a session the node says
+        // runs here.
+        opened.window.clipboard = Some("reads-it");
+        let session = json!({"key": "session:s1", "kind": "session", "here": true});
+        let heard = Told::Node(Heard::Answer(json!({"changed": [session]})));
+        opened.window.hear(heard).expect("it hears");
+        ctrl_v(&mut opened, KeyEventKind::Press);
+        opened.until("026");
+        assert_eq!(opened.copied.try_iter().count(), 0, "a clipboard was read");
+    }
+
+    #[test]
+    fn words_the_clipboard_held_are_pasted_into_the_cell_he_pressed_ctrl_v_over() {
+        let mut opened = opened("echo ready; read -r a; echo got [$a]; sleep 30");
+        opened.until("ready");
+        opened.gives();
+        runs_afar_from_a_desk(&mut opened);
+        ctrl_v(&mut opened, KeyEventKind::Press);
+        let words = clipboard::Held::Words("one \u{1b}two\n".to_owned());
+        held_for(&mut opened, "GATE01", Ok(words));
+        opened.until("got [one two]");
+        assert_eq!(
+            opened.window.modes.note, None,
+            "a paste that went said something"
+        );
+    }
+
+    #[test]
+    fn a_paste_that_puts_nothing_in_the_cell_says_why_under_the_bar() {
+        let mut opened = opened("echo ready; read -r a; echo got [$a]; sleep 30");
+        opened.until("ready");
+        opened.gives();
+        runs_afar_from_a_desk(&mut opened);
+        // A picture is not carried to the cell's machine yet, which
+        // is named as the node names it, on one line.
+        let (ends, bytes) = ("png", b"\x89PNG\r\n\x1a\n".to_vec());
+        let picture = clipboard::Held::Picture { ends, bytes };
+        held_for(&mut opened, "GATE01", Ok(picture));
+        let afar = "a picture doesn't cross to kestrel yet";
+        notes(&opened, &["nothing pasted", afar]);
+        assert_eq!(
+            under(&opened).trim(),
+            format!("nothing pasted \u{b7} {afar}"),
+            "the row under the bar"
+        );
+        // Nothing copied is said as his editor says it.
+        held_for(&mut opened, "GATE01", Ok(clipboard::Held::Nothing));
+        notes(&opened, &["E353: Nothing in register +"]);
+        // A clipboard that couldn't be read says why.
+        let why = "the clipboard hadn't answered in 5 s";
+        held_for(&mut opened, "GATE01", Err(why.to_owned()));
+        notes(&opened, &["nothing pasted", why]);
+        // Words read for a cell he has since left are pasted into no
+        // other: the cell shown never hears them.
+        let words = || Ok(clipboard::Held::Words("stray\n".to_owned()));
+        held_for(&mut opened, "MIRROR", words());
+        notes(
+            &opened,
+            &["nothing pasted", "MIRROR is no longer the cell shown"],
+        );
+        // A thread that has gone is said, since it reads nothing.
+        let (gone, _) = mpsc::channel();
+        opened.window.copied = gone;
+        ctrl_v(&mut opened, KeyEventKind::Press);
+        let gone = "the thread that reads the clipboard has gone";
+        notes(&opened, &["nothing pasted", gone]);
+        // None of it reached the cell, which still waits on a line.
+        opened.type_in("kept");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        opened.until("got [kept]");
     }
 }

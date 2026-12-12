@@ -255,6 +255,10 @@ impl<Out: Write> Window<Out> {
     pub(super) fn recording(&mut self, does: Vec<Does>) -> Vec<Does> {
         let mut rest = Vec::with_capacity(does.len());
         for does in does {
+            // Ctrl+V is sent on like any key, or taken (`pasting`).
+            let Some(does) = self.pasting(does) else {
+                continue;
+            };
             match does {
                 Does::Record(of) => self.records(of),
                 Does::Messages { clear } => self.messages(clear),
@@ -498,6 +502,12 @@ impl<Out: Write> Window<Out> {
     pub(super) fn reads_a_record(&self) -> bool {
         let shown = self.recorded.shown.as_ref();
         shown.is_some_and(|shown| shown.cell == self.join) && self.modes.mode != Mode::Cell
+    }
+
+    /// Whether a record stands in a cell's place now, whoever has
+    /// the keys: what is pasted then is for no cell he can see.
+    pub(super) fn shows_a_record(&self) -> bool {
+        self.recorded.shown.is_some()
     }
 
     /// What the line says of the record shown, while it says nothing
