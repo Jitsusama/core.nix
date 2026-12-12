@@ -14393,10 +14393,10 @@ mod tests {
         opened.window.clipboard.with = Some("reads-it");
         opened.type_in("p");
         assert_eq!(put(&opened), [1], "p asked the clipboard");
-        // A count before it, and his clipboard named as a register.
+        // A count before it puts that often.
         opened.type_in("3p");
-        opened.type_in("2\"+2P");
-        assert_eq!(put(&opened), [3, 4], "a count's puts");
+        opened.type_in("2P");
+        assert_eq!(put(&opened), [3, 2], "a count's puts");
         assert_eq!(opened.window.modes.note, None, "a put said something");
         // Over a selection it is a change, which is said and puts
         // nothing.

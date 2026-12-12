@@ -1335,10 +1335,12 @@ mod tests {
     /// Neovim's own word on its put in a terminal's buffer, the
     /// unnamed register holding a word: a line is the run of keys,
     /// the message it then held, and how often the word reached
-    /// what ran there. Left out are its puts over a selection:
-    /// there Neovim says the selection can't be changed, puts all
-    /// the same and leaves it standing, and the portal says it,
-    /// puts nothing and ends it (`CHANGES`' way, held below).
+    /// what ran there. Left out are its puts from a register
+    /// named first, which the portal says aren't here, and over
+    /// a selection: there Neovim says the selection can't be
+    /// changed, puts all the same and leaves it standing, and the
+    /// portal says it, puts nothing and ends it (`CHANGES`' way,
+    /// held below).
     const PUTS: &str = include_str!("modes/puts.neovim.txt");
 
     #[test]
@@ -1361,9 +1363,9 @@ mod tests {
             assert_eq!(noted, neovim, "{run}");
             assert_eq!(modes.mode, Mode::Normal, "{run}");
         }
-        assert_eq!(PUTS.lines().count(), 6, "the runs read");
+        assert_eq!(PUTS.lines().count(), 3, "the runs read");
         // Over a selection it is a change as any other is.
-        for run in ["v p", "V P", "v 3 p", "v \" + p", "v w P"] {
+        for run in ["v p", "V P", "v 3 p", "v w P"] {
             let mut modes = normal();
             let keys: Vec<Event> = run.split(' ').map(one).collect();
             let did = pressed(&mut modes, &keys);
