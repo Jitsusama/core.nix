@@ -3611,30 +3611,48 @@ at, since its record says parked while it waits for its turn, and it
 starts by itself. A start that
 isn't placed, or doesn't start, is an error saying why. One that
 names its machine is told that machine's reasons and no other
-machine's, such as `nowhere: kestrel is out of reach`. Where each of
-them is a taint the work could tolerate, they end with the flags
-that ask again, as `: ask again with --tolerate stepping` of a
-machine that declares a taint keyed `stepping`. A taint beside any other
-reason follows it in the same words with no flag, since asked again
-with one the work is refused again. What a machine's room says a
-session there would lack is one of those other reasons, said as it
-was: no flag is told for it, since a start that tolerates the lack
-fails in its first minute, and the refusal ends
+machine's, and its refusal ends on what its asker does next. Where
+each reason is a taint the work could tolerate, it ends with the
+flags that ask again, as `: ask again with --tolerate stepping` of a
+machine that declares a taint keyed `stepping`; a taint a machine
+declares under a key that opens `lacks-` is told the same way. A
+taint beside any other reason follows it in the same words with no
+flag, since asked again with one the work is refused again. Where a
+reason is one no flag lifts, as a machine out of reach, full or
+without what the work needs, or a taint no toleration lifts, the
+refusal ends by saying so and what is taken meanwhile, as
+`nowhere: kestrel is out of reach; no flag asks past that, and work
+that names no machine goes wherever one takes it`. What a machine
+says a session there would lack is said as it was: no flag is told
+for it, since a start that tolerates the lack fails in its first
+minute, and the refusal ends
 `; what its room lacks is for whoever keeps kestrel to mend, and a
 start that names no machine goes wherever one takes it: a session
 that meets this tells its orchestrator, as a finding`. No flag is
 told either for a battery so low its machine is let sleep, or a
 disk critically full, since a session told one would land where its
-work is put to sleep or fails to write, nor for a taint whose key
-is more than letters, digits and hyphens or opens with a hyphen,
-which after the flag would read as more of the call than a key:
-each is said as it was. Where no
+work is put to sleep or fails to write; a toleration does lift
+those, so where they alone refuse the refusal says nothing of flags
+and ends `; work that names no machine goes wherever one takes it`.
+Nor is one told for a taint whose key is more than letters, digits
+and hyphens or opens with a hyphen, which after the flag would read
+as more of the call than a key: its refusal ends
+`; the key it refuses by isn't one plain word, which is for whoever
+keeps kestrel to mend, and work that names no machine goes wherever
+one takes it: a session that meets this tells its orchestrator, as a
+finding`. Where no
 machine is the one named it is told ``nowhere: the realm knows no machine "kestrel";
 `mycelium machines` lists each one it knows``. One that names no
 machine, or two, is told every machine's reasons, such as
-`nowhere: skiff lacks system macos; tern is out of reach`. Where a
-start's refusal says more after its machines' reasons, as that no
-provider offers a machine, the flags or the call still end it. A run
+`nowhere: skiff lacks system macos; tern is out of reach`, with no
+ending. A start that names its machine asks no provider what it
+offers, since no offer is of a machine by its name, so its refusal
+says nothing of providers; a machine of that name kept stopped is
+still started again, and a start told to say it may cost for that
+ends there, with nothing after of flags. One that may wait for its
+machine while it is out of reach is refused in the same reasons and
+ending after `nowhere now, though a machine out of reach would do:`.
+A run
 refused for its machines' reasons is told them the same way, and so
 is a start a machine it was sent to doesn't take. An agent's start is
 held to its own
