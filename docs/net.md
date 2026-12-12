@@ -162,7 +162,9 @@ id moved is read once more with no lines around its change, since a row
 main laid beside the head's own moves the first id with no conflict:
 the same both ways then, the head keeps its road. That is tried only
 where main took no line out of the note and no Rust under `mycelium/`
-holds both an `include` macro and the name `README.md`. A note no Rust
+holds both an `include` macro and the name `README.md`; a note either
+holds back, or a read git couldn't make, keeps the id it had, and the
+head is told which it was. A note no Rust
 so takes in asks for no test, whichever way its id was read: where main
 moved such notes alone of the head's files, rumdl and `nix/tree.sh` are
 still to run on the merge's tree and nothing more, and where it moved
