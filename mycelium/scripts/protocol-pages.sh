@@ -15,7 +15,9 @@
 #   protocol-pages.sh cut PAGE FOLDER
 #
 # Cuts PAGE, the protocol as one page, into FOLDER/PROTOCOL.md and
-# FOLDER/protocol/, refusing a FOLDER that holds either. The README.md
+# FOLDER/protocol/, refusing a FOLDER that holds either, and a PAGE two
+# of whose headings name one page, which one file can't hold apart.
+# The README.md
 # of each folder under protocol/ is written by hand, and no page. Each page is
 # named by its heading as its anchor is, so a page laid between two
 # others renames neither. The blank line before each page's heading is
@@ -181,6 +183,14 @@ cut() {
       count = split(split_parts, names, "|")
       for (n = 1; n <= count; n++) split_again[names[n]] = 1
     }
+    # Notes the line that first opens `page`, and the last line to open
+    # a page an earlier line opened: a page is named by its heading as
+    # `slug` writes it, so two headings that differ in what it drops
+    # name one.
+    function opens(page) {
+      if (page in opened) twice = NR
+      else opened[page] = NR
+    }
     {
       line[NR] = $0
       if (fence($0)) shut_now = !shut_now
@@ -188,11 +198,13 @@ cut() {
         part = slug(words($0))
         page = "protocol/" part ".md"
         cutting = (words($0) in split_again)
+        opens(page)
         order[++pages] = page
         title[page] = words($0)
         under[page] = 0
       } else if (!shut_now && cutting && $0 ~ /^### /) {
         page = "protocol/" part "/" slug(words($0)) ".md"
+        opens(page)
         order[++pages] = page
         title[page] = words($0)
         under[page] = 1
@@ -201,6 +213,12 @@ cut() {
       if (page != "") anchors_of(page, $0)
     }
     END {
+      if (twice) {
+        print "protocol-pages.sh: line " twice " opens " page_at[twice] ", which line " \
+          opened[page_at[twice]] " opened: one file cannot hold both, so name one otherwise" \
+          > "/dev/stderr"
+        exit 2
+      }
       list = folder "/PROTOCOL.md"
       written = ""
       for (n = 1; n <= NR; n++) {
