@@ -1241,9 +1241,9 @@ areas sharing one would hide one from a reader:
   look. A machine marked to take no new seat begins it all the same;
   one whose room says a session would lack a thing begins none,
   marks no line, says so once, and begins them all at the look
-  after the room lacks nothing; and one no machine takes now keeps
-  the opening
-  of its refusal and a count on its line, is asked again when its
+  after the room lacks nothing, thirty of them each once the one
+  before says it is here; and one no machine takes now keeps the
+  opening of its refusal and a count on its line, is asked again when its
   doubling wait is over, and at once when what the machine declares
   changes.
 - `no_repository.rs`: a sprout asked for no repository, as the node
