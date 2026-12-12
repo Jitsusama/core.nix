@@ -1,7 +1,8 @@
 //! One look of the carrier as the daemon runs it every few seconds, and
 //! the journal lines it makes: each stop given or not, told as [`Told`]
 //! says, each machine left out of a stop on everything, each stop on
-//! everything left alone a minute under a held lock, why the
+//! everything left alone a minute under a held lock, each line the
+//! carrier tells aside from its gives ([`Carrier::take_aside`]), why the
 //! machines couldn't all be listed, told as [`Unlisted`] says, and why
 //! the waits couldn't be kept when that changes. It hands
 //! its lines to the caller rather than printing them, and takes its clock

@@ -34,7 +34,11 @@
 //! a stop pressed and a resume typed hold the lock for longer, and
 //! the ask is then told as not noted, but where the stop reads by
 //! then as standing no longer, which is left to its resume and told
-//! of no more.
+//! of no more. A record that can't be read by then says nothing of
+//! that, so the machine is told once, aside from the look's gives,
+//! as asked with nothing noted of how it took it, and the stop waits
+//! the minute for it as after a give that failed
+//! (src/pause/carry/every.rs).
 //!
 //! A machine once named as asked stays so while the stop stands,
 //! whatever a later ask comes to: an ask that can't have landed says
@@ -82,12 +86,28 @@ pub(super) enum Unasked {
     /// The machine couldn't be noted as asked, so nothing was sent,
     /// and why.
     Unsent(String),
-    /// The machine was asked, and once it answered the stop's record,
-    /// or what its press paused, was there and couldn't be read: that
-    /// says nothing of whether the stop was resumed, so nothing is
-    /// noted of how the machine took it. With how the ask itself
-    /// failed, where it did.
-    Unread(String),
+}
+
+/// How a machine that was asked the stop took it.
+pub(super) struct Asked {
+    /// How it took it, with each step it couldn't take.
+    pub took: Took,
+    /// How the ask fell, where it did.
+    pub fell: Option<Fell>,
+    /// Whether the stop's record, or what its press paused, was
+    /// there and couldn't be read once the machine had answered:
+    /// that says nothing of whether the stop was resumed, so nothing
+    /// is noted of how the machine took it.
+    pub unread: bool,
+}
+
+/// Why how a machine took the stop wasn't noted once it answered.
+enum Unnoted {
+    /// The stop's record, or what its press paused, is there and
+    /// can't be read.
+    Unread,
+    /// What the machine's line says of it ([`UNNOTED`]).
+    Told(String),
 }
 
 /// What an ask goes by, read and noted under the lock before it.
@@ -106,7 +126,8 @@ struct Begun {
 
 /// Asks `machine` to take the stop on everything kept under `name`
 /// beneath `state`, as its press would have, and answers how it took
-/// it, with how it failed where it did.
+/// it, with how it failed where it did, and whether that went unnoted
+/// over a record that couldn't be read by then ([`Asked`]).
 ///
 /// # Errors
 ///
@@ -117,7 +138,7 @@ pub(super) fn asked(
     name: &str,
     machine: &Reached,
     runs: &mut dyn Runs,
-) -> Result<(Took, Option<Fell>), Unasked> {
+) -> Result<Asked, Unasked> {
     let begun = begin(state, name, machine, &*runs)?;
     let (mut one, fell) = beyond::elsewhere_how(
         plan,
@@ -128,13 +149,20 @@ pub(super) fn asked(
         begun.since,
         begun.sent,
     );
-    match end(state, name, (machine, &one), &begun, runs) {
-        Ok(true) => {}
+    let unread = match end(state, name, (machine, &one), &begun, runs) {
+        Ok(true) => false,
         Ok(false) => return Err(Unasked::Nothing),
-        Err(None) => return Err(Unasked::Unread(one.failed.join("; "))),
-        Err(Some(why)) => one.failed.push(why),
-    }
-    Ok((one, fell))
+        Err(Unnoted::Unread) => true,
+        Err(Unnoted::Told(why)) => {
+            one.failed.push(why);
+            false
+        }
+    };
+    Ok(Asked {
+        took: one,
+        fell,
+        unread,
+    })
 }
 
 /// The stop kept under `name` beneath `state` and what its press
@@ -241,30 +269,29 @@ const UNNOTED: &str = "couldn't note how it took the stop, so it stays named as 
 ///
 /// # Errors
 ///
-/// Nothing where the record can't be read, which its caller tells
-/// apart ([`Unasked::Unread`]); else what the machine's line says
-/// of why it couldn't be noted ([`UNNOTED`]), the lock being still
-/// held by another or not to be asked for, or the record not to be
-/// written.
+/// That the record can't be read, which its caller tells apart
+/// ([`Asked`]); else what the machine's line says of why it couldn't
+/// be noted ([`UNNOTED`]), the lock being still held by another or
+/// not to be asked for, or the record not to be written.
 fn end(
     state: &Path,
     name: &str,
     (machine, one): (&Reached, &Took),
     begun: &Begun,
     runs: &mut dyn Runs,
-) -> Result<bool, Option<String>> {
+) -> Result<bool, Unnoted> {
     let retaken = retake(&mut || try_lock(state), &mut || runs.rest(RETAKE_EVERY));
     // Read before the lock is told: a stop resumed meanwhile has
     // nothing more noted of it, whatever became of the lock. One
     // whose record can't be read isn't known to be, so that is told.
     let Some((_, mut paused)) = standing(state, name) else {
         return if unread(state, name) {
-            Err(None)
+            Err(Unnoted::Unread)
         } else {
             Ok(false)
         };
     };
-    let unnoted = |why: String| Some(format!("{UNNOTED}: {why}"));
+    let unnoted = |why: String| Unnoted::Told(format!("{UNNOTED}: {why}"));
     let _held = match retaken {
         Ok(Some(held)) => held,
         Ok(None) => return Err(unnoted("the pause's folder is held by another".to_owned())),

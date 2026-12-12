@@ -528,10 +528,18 @@ fn a_stop_whose_pause_is_undone_is_none_a_held_lock_keeps_its_road_from() {
 const UNNOTED: &str = "couldn't note how it took the stop, so it stays named as asked";
 
 /// What the journal is told once of `bare`, asked a stop whose record
-/// here can't be read once it answers.
+/// here can't be read once it answers, ahead of how its ask fared.
 const UNREAD: &str = "<4>asked bare the stop stop-all-1, and couldn't note how it took it: the \
                       stop's record here, or what its press paused, can't be read now, and \
                       the press's road asks no machine of it while that is so";
+
+/// What that line closes with of a machine that took the stop.
+const HELD_THERE: &str = "; the machine answered that it holds the stop";
+
+/// What it closes with of a machine no link reached.
+const AWAY: &str = "; the ask itself failed: couldn't stop there: mycelium: mac's mycelium is too \
+                    old to run commands (exit status: 255); its node, asked first, said \
+                    mycelium: no-folder: bare's node keeps no stops folder (exit status: 78)";
 
 /// One look at a stop on everything the press's road asks of `bare`,
 /// the pause folder's lock swapped while `bare` is asked for one that
@@ -609,15 +617,18 @@ fn a_lock_that_shuts_while_a_machine_is_asked_a_standing_stop_is_told_of() {
 #[test]
 fn a_record_that_cant_be_read_once_a_machine_answers_is_told_once_and_as_no_failed_give() {
     let rows = [
-        ("paused", "pause", true, true),
-        ("stops", "stop", true, true),
-        ("paused", "pause-unopened", false, true),
-        ("stops", "stop-lock-had", true, false),
+        ("paused", "pause", true, true, false),
+        ("stops", "stop", true, true, false),
+        ("paused", "pause-unopened", false, true, false),
+        ("stops", "stop-lock-had", true, false, false),
+        ("paused", "pause-lock-had", true, false, false),
+        ("stops", "stop-out-of-reach", true, false, true),
     ];
-    for (folder, case, torn, shuts) in rows {
+    for (folder, case, torn, shuts, away) in rows {
         let state = scratch(&format!("node-meanwhile-unread-{case}"));
         let record = state.join(format!("{folder}/{ALL}.json"));
-        let (fake, mut carrier) = pressed_alone(&state, 1);
+        let (mut fake, mut carrier) = pressed_alone(&state, 1);
+        fake.unreached = away.then_some("machine=bare");
         let mut here = Meanwhile {
             machine: fake,
             then: Some(Box::new(|| {
@@ -636,28 +647,61 @@ fn a_record_that_cant_be_read_once_a_machine_answers_is_told_once_and_as_no_fail
             rested: None,
         };
         let named = naming(&["bare"]);
+        let fared = if away { AWAY } else { HELD_THERE };
 
         let gives = look_through(&mut carrier, &named, &state, 1_000, &mut here);
         let told = carrier.take_aside();
-        look_through(
-            &mut carrier,
-            &named,
-            &state,
-            1_000 + 2 * AGAIN_MS,
-            &mut here,
-        );
+        let on = 1_000 + 2 * AGAIN_MS;
+        look_through(&mut carrier, &named, &state, on, &mut here);
 
-        let failed = gives.iter().filter(|one| one.failed.is_some()).count();
         assert_eq!(
-            (failed, told, runs_on(&here.machine, "bare")),
-            (0, vec![UNREAD.to_owned()], 1),
+            (
+                gives,
+                told,
+                carrier.take_aside(),
+                runs_on(&here.machine, "bare")
+            ),
+            (vec![], vec![format!("{UNREAD}{fared}")], vec![], 1),
             "{case}: a record that is torn, or there and not to be opened, says \
              nothing of whether the stop was resumed, so it is told once, with the \
-             lock had or not, and as no failed give, which would say it is tried \
-             again: the press's road asks the machine no more while it reads so"
+             lock had or not and with how the ask fared, and as no give, failed or \
+             not: a failed one would say it is tried again, and the press's road \
+             asks the machine no more while the record reads so"
         );
         let _ = fs::remove_dir_all(&state);
     }
+}
+
+#[test]
+fn a_record_that_reads_again_within_the_minute_has_its_machine_asked_no_sooner() {
+    let state = scratch("node-meanwhile-unread-reads-again");
+    let record = state.join(format!("stops/{ALL}.json"));
+    let (fake, mut carrier) = pressed_alone(&state, 1);
+    let whole = fs::read(&record).expect("the stop's record as pressed");
+    let mut here = Meanwhile {
+        machine: fake,
+        then: Some(Box::new(|| {
+            fs::write(&record, "{").expect("the record torn");
+        })),
+        rested: None,
+    };
+    let named = naming(&["bare"]);
+    look_through(&mut carrier, &named, &state, 1_000, &mut here);
+    fs::write(&record, &whole).expect("the record whole again");
+
+    let soon = 1_000 + AGAIN_MS / 2;
+    look_through(&mut carrier, &named, &state, soon, &mut here);
+    let within = runs_on(&here.machine, "bare");
+    let on = 1_000 + 2 * AGAIN_MS;
+    look_through(&mut carrier, &named, &state, on, &mut here);
+
+    assert_eq!(
+        (within, runs_on(&here.machine, "bare")),
+        (1, 2),
+        "a record that comes and goes has its machine asked, and told of, each \
+         minute at most, as after a give that failed: the stop alone waits it out"
+    );
+    let _ = fs::remove_dir_all(&state);
 }
 
 #[test]

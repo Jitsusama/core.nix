@@ -269,7 +269,7 @@ fn a_typed_resume_names_what_went_unread_of_a_stop_a_machine_may_hold() {
         ("read-gone", None, Some(holds.as_str()), None),
         ("record-torn", Some("{"), Some(holds.as_str()), Some(&kept)),
         (
-            "record-no-fields",
+            "record-no-object",
             Some("[]"),
             Some(holds.as_str()),
             Some(&kept),
@@ -303,7 +303,7 @@ fn a_typed_resume_names_what_went_unread_of_a_stop_a_machine_may_hold() {
             unread.map(|path| state.join(path).display().to_string()),
             "{case}: a note that is torn, or is no note, names no machine though one \
              may hold the stop, whatever its record, as notes that can't be listed \
-             name none, and a record that is torn, or holds no fields, leaves a machine \
+             name none, and a record that is torn, or is no object, leaves a machine \
              noted as holding \
              it neither resumed nor ended: a resume typed names each by its path; \
              not a note that reads beside a record resumed or gone, nor a torn \

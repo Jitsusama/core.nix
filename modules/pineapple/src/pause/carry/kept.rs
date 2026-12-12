@@ -51,9 +51,9 @@ pub(super) fn live(stops: &Path) -> Vec<(String, Value)> {
 /// stop's record, since the daemon finds in it no machine to give a
 /// resume or an end; the notes' folder where it can't be listed
 /// whole; and the record of a stop that is there and reads as none,
-/// being no JSON or none with fields, beside a note of a machine
-/// holding it, which is given neither while the record reads so
-/// (src/placed.rs).
+/// being not to be opened, no JSON, or JSON that is no object,
+/// beside a note of a machine holding it, which is given neither
+/// while the record reads so (src/placed.rs).
 #[must_use]
 pub fn resume_owed(state: &Path) -> (Vec<String>, Option<String>) {
     let stops = state.join("stops");
