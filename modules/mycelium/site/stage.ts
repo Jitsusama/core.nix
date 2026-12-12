@@ -155,7 +155,12 @@ class Stage {
       panel.dataset["drawn"] = markup;
       panel.innerHTML = markup;
     }
-    panel.setAttribute("aria-label", `${opened.name}, opened`);
+    // Measuring lifts the cap, which throws a scrolled outline back to its top: the same
+    // cell drawn again is put back where its reader had scrolled to.
+    const named = `${opened.name}, opened`;
+    const again = !panel.hidden && panel.getAttribute("aria-label") === named;
+    const scrolled = again ? panel.scrollTop : 0;
+    panel.setAttribute("aria-label", named);
     panel.hidden = false;
     panel.style.maxBlockSize = "";
     const hang = hangOf(scene.frame, panel.offsetHeight);
@@ -163,6 +168,7 @@ class Stage {
     panel.style.top = `${hang.y}px`;
     // One taller than the window has room for scrolls inside itself.
     panel.style.maxBlockSize = `${scene.frame.height - 56 - hang.y}px`;
+    panel.scrollTop = scrolled;
     return hang;
   }
 

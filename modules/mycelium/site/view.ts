@@ -67,6 +67,9 @@ const ROOM_PAST = 30;
  */
 const UNDER_CELL = 80;
 
+/** The least room under a cell an outline is hung in there, in px; with less it rises over it. */
+const LEAST_UNDER = 160;
+
 /** Where an opened cell's outline hangs, its top left corner, and how tall its words stand. */
 interface Hung extends Place {
   readonly tall: number;
@@ -77,8 +80,8 @@ interface Hung extends Place {
  * beside the cell in a wide window and under it in a narrow one, and, where
  * the outline is `tall` enough to run under the foot's line there, as much
  * higher as keeps it clear, though never up under the head's words, nor,
- * under the cell, over the cell itself: an outline taller than the room
- * that leaves scrolls inside itself.
+ * under the cell, over the cell itself while that leaves it room to be
+ * read: an outline taller than the room that leaves scrolls inside itself.
  */
 function hangOf(frame: Frame, tall = 0): Hung {
   const seat = seatOf(frame);
@@ -86,7 +89,9 @@ function hangOf(frame: Frame, tall = 0): Hung {
   const held = (y: number, least: number): number =>
     Math.max(least, Math.min(y, frame.height - FOOT - tall));
   if (stacked(frame)) {
-    return { x: frame.words.left, y: held(keep + 250 + 24, seat.y + UNDER_CELL), tall };
+    const under = seat.y + UNDER_CELL;
+    const least = frame.height - FOOT - under < LEAST_UNDER ? keep + 8 : under;
+    return { x: frame.words.left, y: held(keep + 250 + 24, least), tall };
   }
   // Beside the cell, and no further right than leaves the outline its width.
   const inset = frame.words.left;
