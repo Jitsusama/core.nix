@@ -83,13 +83,14 @@ pub fn left_in(folder: &Path, commit: &str) -> Left {
     }
 }
 
-/// The head and the tip the log's line of them names, where it reads
-/// as the gate writes it: `head SHA base SHA tip TIP`, and more after.
-fn head_and_tip(log: &str) -> Option<(&str, &str)> {
+/// The head, the base and the tip the log's line of them names, where
+/// it reads as a gate writes it: `head SHA base SHA tip TIP`, and more
+/// after.
+fn laid(log: &str) -> Option<(&str, &str, &str)> {
     let line = log.lines().find(|line| line.starts_with("head "))?;
     let words: Vec<&str> = line.split(' ').collect();
     match words.as_slice() {
-        ["head", head, "base", _, "tip", tip, ..] => Some((head, tip)),
+        ["head", head, "base", base, "tip", tip, ..] => Some((head, base, tip)),
         _ => None,
     }
 }
@@ -103,10 +104,11 @@ fn ended(log: &str) -> Option<&str> {
         .find(|line| line.starts_with("rc="))
 }
 
-/// Whether `left` is a pass of `commit`'s own: what is wrong with it
-/// where it isn't, and where it is, whether its log said the gate ran
-/// as one of `copies`, main's.
-pub fn passed(commit: &str, left: &Left, copies: &[String]) -> Result<bool, String> {
+/// The log of `left` and the base its run named, where `left` is a
+/// run of `commit`'s own that ended 0 with no tip laid over the head:
+/// what is wrong with it where it isn't. The harness's gate leaves
+/// the same two files and is read by this too (`harness.rs`).
+pub(super) fn own_run<'a>(commit: &str, left: &'a Left) -> Result<(&'a str, &'a str), String> {
     let rc = left.rc.as_deref().map(str::trim).ok_or(
         "it holds no rc.txt, which a run still going or stopped before its end leaves \
          it without",
@@ -118,7 +120,7 @@ pub fn passed(commit: &str, left: &Left, copies: &[String]) -> Result<bool, Stri
         .log
         .as_deref()
         .ok_or_else(|| format!("it holds no gate-{}.log", eight(commit)))?;
-    let (head, tip) = head_and_tip(log).ok_or(
+    let (head, base, tip) = laid(log).ok_or(
         "its log holds no line that reads `head SHA base SHA tip none`, as the gate \
          writes once its head is laid",
     )?;
@@ -152,6 +154,23 @@ pub fn passed(commit: &str, left: &Left, copies: &[String]) -> Result<bool, Stri
                     .to_owned(),
             );
         }
+    }
+    Ok((log, base))
+}
+
+/// Whether `left` is a pass of `commit`'s own: what is wrong with it
+/// where it isn't, and where it is, whether its log said the gate ran
+/// as one of `copies`, main's. The harness's gate leaves files of the
+/// same names, and a log holding the line that gate alone writes is
+/// its run and none of this one's (`harness.rs`).
+pub fn passed(commit: &str, left: &Left, copies: &[String]) -> Result<bool, String> {
+    let (log, _) = own_run(commit, left)?;
+    let harnesss = super::harness::JUDGES;
+    if log.lines().any(|line| line.starts_with(harnesss)) {
+        return Err(format!(
+            "its log holds a line opening «{harnesss}», which the harness's gate writes, \
+             so it is that gate's run and not the writers'"
+        ));
     }
     let Some(program) = log.lines().find_map(|line| line.strip_prefix("program ")) else {
         return Ok(false);
