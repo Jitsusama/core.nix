@@ -134,8 +134,11 @@ trap '
 # times running, each refused for tests no build at a tip answers.
 # Asked so, the gate ends 1 where they are owed, naming each head and
 # the command that builds them there, and 0 where none is, saying so.
-# It reads no count and no check kept at the tip, so its 0 is no yes
-# to a merge: the tip is asked of whole as it lands. Main may have
+# It names with them each code file past 800 lines the tip lengthens
+# or brings, in the words it says as the tip lands, and ends 5 where
+# that alone refuses the tip. It reads no other count and no check
+# kept at the tip, so its 0 is no yes to a merge: the tip is asked of
+# whole as it lands. Main may have
 # moved since the tip was made, so where the tip no longer holds main
 # it is read against the main it was made on, the first of its own
 # first parents that main's line holds.
@@ -232,8 +235,8 @@ usage+=" merge-gate.sh --asks --after, or merge-gate.sh --asks --around;"
 usage+=" or name a passed tip made again on a main that"
 usage+=" moved, both whole, and after them each passed tip that rides with it,"
 usage+=" whole: merge-gate.sh --remade PASSED SHA [RIDING...]; or ask only"
-usage+=" whether a"
-usage+=" tip owes tests, before anything is built at it: merge-gate.sh --owes SHA"
+usage+=" whether a tip owes tests or lengthens a long file, before anything"
+usage+=" is built at it: merge-gate.sh --owes SHA"
 asks=0
 if [[ ${1:-} == --asks ]]; then
   asks=1
@@ -594,6 +597,8 @@ if ((after_landing)); then
   end_as 0
 fi
 holds "${main}" "${sha}"
+# Main as it is now, whose rule judges whatever main a tip is read against.
+judging=${main}
 # Asked only what tests a tip owes, a main that moved since the tip
 # was made refuses nothing: what the tip changes is read against the
 # main it was made on, as the landing reads a tip made again, and
@@ -665,127 +670,115 @@ write_out() {
       unwritten=$?
   fi
 }
-# Asked only what tests a tip owes, none of the counts is read: they
-# are read of the tip as it lands, as they are of any head.
+# Asked only what tests a tip owes, one count is read with them, the
+# long files it lengthens, which no build at a tip answers either:
+# until the change after 12 December 2026 none was, and such a tip's
+# checks were built before its landing said so. A count that refuses
+# a tip asked of so ends the gate 5, since 1 there says tests are
+# owed; its lists are read as it lands, as they are of any head.
 rises=""
+lengthens=0
+count_end=$((owes ? 5 : 1))
+# A tree git can't write out is the head's to mend, and no asking
+# again would change it, only where git writes main's own out beside
+# it: a disk that is full or a scratch folder gone fails for both and
+# says nothing of the head, nor does a git a signal stopped. Until
+# the change after 7 December 2026 the gate ended there as git did,
+# and until the one after that it refused the head whatever had
+# failed.
+write_out "${sha}" index tree
+head_unwritten=${unwritten}
+if ((head_unwritten > 128)); then
+  echo "merge-gate: git was stopped writing ${sha:0:12}'s tree out, ending" \
+    "${head_unwritten}, so the gate judged nothing. Ask once more." >&2
+  exit 4
+fi
+write_out "${main}" main-index main-tree
+if ((unwritten && head_unwritten)); then
+  echo "merge-gate: git can't write ${sha:0:12}'s tree out, nor main's own," \
+    "${main:0:12}, beside it, as it says above: that is this machine's to" \
+    "mend, the folder its scratch is made in first, and says nothing of" \
+    "the head, so the gate judged nothing." >&2
+  exit 4
+fi
+if ((unwritten)); then
+  echo "merge-gate: git can't write main's tree, ${main:0:12}, out beside" \
+    "${sha:0:12}'s, as it says above, so the gate judged nothing. Ask once more." >&2
+  exit 4
+fi
+if ((head_unwritten)); then
+  echo "merge-gate: git can't write ${sha:0:12}'s tree out, as it says above," \
+    "where it wrote main's own, so main's rule can't read its counts and it" \
+    "doesn't merge: mend the path git names." >&2
+  end_as "${count_end}"
+fi
+rule=nix/counts.sh
+# Each commit's entry for the rule, read outside any condition so a commit
+# git can't read stops the gate with git's own words. Only a file's mode
+# holds it as a file, rather than as a link or not at all.
+main_rule=$(git ls-tree "${judging}" -- "${rule}")
+head_rule=$(git ls-tree "${sha}" -- "${rule}")
+as_file='^100(644|755) blob '
+if [[ ! ${main_rule} =~ ${as_file} ]]; then
+  echo "merge-gate: main has no ${rule}, so nothing of main's can judge" \
+    "${sha:0:12}'s counts: put the rule back on main first." >&2
+  end_as "${count_end}"
+fi
+git show "${judging}:./${rule}" > "${scratch}/counts.sh"
+# What main's rule says of the head's tree against main's, asked by one
+# of its words, left in `said`; where it can't say, the head is refused
+# for what went unsaid.
+ask_rule() {
+  local unsaid=0
+  said=$(cd "${scratch}/tree" && GIT_DIR="${scratch}/none" bash "${scratch}/counts.sh" \
+    "$1" "${scratch}/main-tree" 2>&1 < /dev/null) || unsaid=$?
+  if ((unsaid)); then
+    echo "${said}" >&2
+    echo "merge-gate: main's ${rule} can't say $2," \
+      "ending ${unsaid} as it says above, so it doesn't merge." >&2
+    end_as "${count_end}"
+  fi
+}
 if ((!owes)); then
-  # A tree git can't write out is the head's to mend, and no asking
-  # again would change it, only where git writes main's own out beside
-  # it: a disk that is full or a scratch folder gone fails for both and
-  # says nothing of the head, nor does a git a signal stopped. Until
-  # the change after 7 December 2026 the gate ended there as git did,
-  # and until the one after that it refused the head whatever had
-  # failed.
-  write_out "${sha}" index tree
-  if ((unwritten > 128)); then
-    echo "merge-gate: git was stopped writing ${sha:0:12}'s tree out, ending" \
-      "${unwritten}, so the gate judged nothing. Ask once more." >&2
-    exit 4
-  fi
-  if ((unwritten)); then
-    write_out "${main}" main-index main-tree
-    if ((unwritten)); then
-      echo "merge-gate: git can't write ${sha:0:12}'s tree out, nor main's own," \
-        "${main:0:12}, beside it, as it says above: that is this machine's to" \
-        "mend, the folder its scratch is made in first, and says nothing of" \
-        "the head, so the gate judged nothing." >&2
-      exit 4
-    fi
-    echo "merge-gate: git can't write ${sha:0:12}'s tree out, as it says above," \
-      "where it wrote main's own, so main's rule can't read its counts and it" \
-      "doesn't merge: mend the path git names." >&2
-    end_as 1
-  fi
-  rule=nix/counts.sh
-  # Each commit's entry for the rule, read outside any condition so a commit
-  # git can't read stops the gate with git's own words. Only a file's mode
-  # holds it as a file, rather than as a link or not at all.
-  main_rule=$(git ls-tree "${main}" -- "${rule}")
-  head_rule=$(git ls-tree "${sha}" -- "${rule}")
-  as_file='^100(644|755) blob '
-  if [[ ! ${main_rule} =~ ${as_file} ]]; then
-    echo "merge-gate: main has no ${rule}, so nothing of main's can judge" \
-      "${sha:0:12}'s counts: put the rule back on main first." >&2
-    end_as 1
-  fi
   if [[ ! ${head_rule} =~ ${as_file} ]]; then
     echo "merge-gate: ${sha:0:12} doesn't keep ${rule} as a file, so main would" \
       "have nothing to judge the next head by: keep the rule." >&2
     end_as 1
   fi
-  git show "${main}:./${rule}" > "${scratch}/counts.sh"
-  raised=""
+  # Each of the head's lists against main's, by main's rule, which reads
+  # them so of any tree: a line main lacks or counts lower raises the
+  # list, and one the rule would misread is refused as it stands. Until
+  # the change after 12 December 2026 a program of the gate's own did,
+  # kept like the rule's reading by hand. Main's entry is read outside any
+  # condition, as the rule's is; one that isn't a file is no list.
   for list in nix/long-files-waiting.txt nix/suppressions-waiting.txt; do
-    # Main's entry read outside any condition, as the rule's is; one that
-    # isn't a file is no list, the strictest reading.
     main_entry=$(git ls-tree "${main}" -- "${list}")
-    main_list=""
-    if [[ ${main_entry} =~ ${as_file} ]]; then
-      main_list=$(git show "${main}:./${list}")
+    if [[ ! ${main_entry} =~ ${as_file} && -f ${scratch}/main-tree/${list} ]]; then
+      rm "${scratch}/main-tree/${list}"
     fi
-    head_list=""
-    if [[ -f "${scratch}/tree/${list}" ]]; then
-      head_list=$(< "${scratch}/tree/${list}")
-    fi
-    # Each line against main's, read as counts.sh reads it: the long list's
-    # whole, as one path, and the suppressions' as "path count". One main
-    # lacks, or a count above main's, raises the list, and a suppression line
-    # that isn't a path and a count above 0 is refused as it stands, as is a
-    # line with a space at either end, which counts.sh would read as another
-    # path than the one it's keyed by here.
-    whole=0
-    if [[ ${list} == nix/long-files-waiting.txt ]]; then whole=1; fi
-    # Under LC_ALL=C, as counts.sh reads the lists, so a space outside ASCII
-    # is no space to either.
-    raised+=$(LC_ALL=C awk -v list="${list}" -v whole="${whole}" '
-      { line = $0; sub(/^[[:space:]]+/, ""); sub(/[[:space:]]+$/, "") }
-      /^#/ || $0 == "" { next }
-      whole { key = $0; n = 1 }
-      !whole { key = $1; n = NF > 1 ? $2 : 1 }
-      FNR == NR { main[key] = n; next }
-      $0 != line { print list ": \"" line "\" begins or ends with a space"; next }
-      !whole && (NF != 2 || $2 !~ /^[1-9][0-9]*$/) {
-        print list ": \"" $0 "\" is not a path and a count above 0"
-        next
-      }
-      n + 0 > main[key] + 0 && whole { print list ": " key " " n ", main has " main[key] + 0 }
-      n + 0 > main[key] + 0 && !whole { print "rise " key " " main[key] + 0 " " n }
-    ' <(printf '%s\n' "${main_list}") <(printf '%s\n' "${head_list}"))$'\n'
   done
-  rises=$(sed -n 's/^rise //p' <<< "${raised}")
-  raised=$(sed '/^$/d; /^rise /d' <<< "${raised}")
+  ask_rule --name-raised "what ${sha:0:12} adds to a list"
+  rises=$(sed -n 's/^rise //p' <<< "${said}")
+  raised=$(sed '/^$/d; /^rise /d' <<< "${said}")
   if [[ -n ${raised} ]]; then
     echo "${raised}" >&2
     echo "merge-gate: ${sha:0:12} raises a list that only shrinks, above main's:" \
       "fix the code the line names rather than listing it." >&2
     end_as 1
   fi
-  # No code file past 800 lines grows and none arrives, whatever it says
-  # of its length: main's rule names each the head holds longer than
-  # main's tree does, written out here, so a head moves out what it adds.
-  write_out "${main}" main-index main-tree
-  if ((unwritten)); then
-    echo "merge-gate: git can't write main's tree, ${main:0:12}, out beside" \
-      "${sha:0:12}'s, as it says above, so the gate judged nothing. Ask once more." >&2
-    exit 4
-  fi
-  unsaid=0
-  grown=$(cd "${scratch}/tree" && GIT_DIR="${scratch}/none" bash "${scratch}/counts.sh" \
-    --name-grown "${scratch}/main-tree" 2>&1 < /dev/null) || unsaid=$?
-  if ((unsaid)); then
-    echo "${grown}" >&2
-    echo "merge-gate: main's ${rule} can't say which long files ${sha:0:12} lengthens," \
-      "ending ${unsaid} as it says above, so it doesn't merge." >&2
-    end_as 1
-  fi
-  if [[ -n ${grown} ]]; then
-    echo "${grown}" >&2
-    echo "merge-gate: ${sha:0:12} lengthens a code file past 800 lines, or brings one:" \
-      "above, each with its lines on main before and at ${sha:0:12} after. Move at least" \
-      "after less before lines out of each, into a file of its own, in a refactor" \
-      "commit of this head: none grows, whatever it says of why it is long." >&2
-    end_as 1
-  fi
+fi
+# No code file past 800 lines grows and none arrives, whatever it says
+# of its length: main's rule names each the head holds longer than
+# main's tree does, so a head moves out what it adds.
+ask_rule --name-grown "which long files ${sha:0:12} lengthens"
+if [[ -n ${said} ]]; then
+  echo "${said}" >&2
+  echo "merge-gate: ${sha:0:12} lengthens a code file past 800 lines, or brings one:" \
+    "above, each with its lines on main before and at ${sha:0:12} after. Move at least" \
+    "after less before lines out of each, into a file of its own, in a refactor" \
+    "commit of this head: none grows, whatever it says of why it is long." >&2
+  ((owes)) || end_as 1
+  lengthens=1
 fi
 # The one list a count in may rise, as said below.
 suppression_list=nix/suppressions-waiting.txt
@@ -1926,12 +1919,17 @@ fi
 # Asked only that, the gate ends here, and says what its end is not:
 # the words `holds main`, which open every yes to a merge, are never
 # said of a tip asked of so.
+if ((owes && lengthens)); then
+  echo "merge-gate: ${sha:0:12} owes no tests ${kept_in} lacks, and it lengthens the long" \
+    "files said above, so nothing is built at it: the gate ends 5, since 1 says tests are owed." >&2
+  end_as 5
+fi
 if ((owes)); then
   echo "merge-gate: ${sha:0:12} owes no tests ${kept_in} lacks, read against" \
     "main at ${main:0:12}: it changes nothing under ${suites_for[*]} there, or" \
     "the tests are kept as passed wherever it does. That is no yes to a" \
-    "merge: no count and no check was read, and it is asked of whole as" \
-    "it lands."
+    "merge: of its counts only its long files were read, and no check, and" \
+    "it is asked of whole as it lands."
   end_as 0
 fi
 if [[ -n ${passed_at} ]]; then
