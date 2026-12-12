@@ -317,7 +317,7 @@ impl<S: Store> Shared<S> {
         // A node that can't read what it declares runs `pi` within the
         // launcher, so a fence is never loosened for a word it lacks.
         let (fence, raised) = self.raised_apart(fence);
-        let declared = crate::declared::read(&self.declared);
+        let declared = crate::declared::kept(&self.declared);
         let agent = declared
             .as_ref()
             .and_then(|declared| declared.agents.get(&self.realm).cloned())

@@ -372,7 +372,7 @@ impl<S: Store> Shared<S> {
     pub(in crate::node) fn as_declared(&self, command: &[String]) -> Vec<String> {
         let own = (self.brings_back.as_deref()).is_some_and(|back| back.command == command);
         let agent = (own && command.first().is_some_and(|program| program == "pi"))
-            .then(|| crate::declared::read(&self.declared))
+            .then(|| crate::declared::kept(&self.declared))
             .flatten()
             .and_then(|declared| declared.agents.get(&self.realm).cloned());
         match (agent, command) {

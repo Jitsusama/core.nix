@@ -23,9 +23,10 @@ use crate::guarded::Guarded;
 use crate::hold::start::Kit;
 use crate::placement::Need;
 
-#[cfg(test)]
 mod keeper;
 mod raw;
+
+pub use keeper::kept;
 
 /// Whether a machine is kept: never software's to drain or stop. Said
 /// as `true`; nothing is said of one that isn't.

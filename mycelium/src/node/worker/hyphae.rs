@@ -356,7 +356,7 @@ enum Hung {
 /// for each ask that comes to that and no other.
 async fn is_a_room<S: Store>(shared: &Shared<S>) -> bool {
     let file = shared.declared.clone();
-    let read = tokio::task::spawn_blocking(move || crate::declared::read(&file));
+    let read = tokio::task::spawn_blocking(move || crate::declared::kept(&file));
     (read.await.ok().flatten()).is_some_and(|declared| declared.is_worker(&shared.guarded))
 }
 

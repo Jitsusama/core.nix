@@ -213,7 +213,7 @@ impl<S: Store> Shared<S> {
         let Some(kind) = fence else {
             return Ok(offers);
         };
-        let here = crate::declared::read(&self.declared);
+        let here = crate::declared::kept(&self.declared);
         let mut firm = Vec::new();
         let mut why = Vec::new();
         for offer in offers {

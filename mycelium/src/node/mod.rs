@@ -15286,7 +15286,7 @@ impl<S: Store> Shared<S> {
         });
         let mut refused = fence
             .map(|kind| {
-                let here = crate::declared::read(&self.declared);
+                let here = crate::declared::kept(&self.declared);
                 let mut refused = ground::looser(kind, here.as_ref(), &self.machine, &machines);
                 if screen != Screen::Ground {
                     refused.extend(ground::runs_nothing(
@@ -20356,7 +20356,7 @@ impl<S: Store> Shared<S> {
                 (kind, asks)
             }
         };
-        let here = crate::declared::read(&self.declared);
+        let here = crate::declared::kept(&self.declared);
         ground::firm(kind, here.as_ref(), to, there.as_ref(), &self.guarded)?;
         // The start that brings it back there is an agent's, so it is
         // refused unless its fence runs a command there, and on a Mac
@@ -20862,7 +20862,7 @@ impl<S: Store> Shared<S> {
         // sessions standing here claim it for one alone.
         let judged = tokio::task::spawn_blocking(move || {
             // Read as it starts, so a switch's new word counts from then.
-            let declared = crate::declared::read(&declared_at);
+            let declared = crate::declared::kept(&declared_at);
             let connected = client.zip(started);
             let declared = (declared.as_ref(), &*guarded);
             let judged = sprouted(&asked, by, connected, &processes, &home, &here, declared);
@@ -21302,7 +21302,7 @@ impl<S: Store> Shared<S> {
             .to_str()
             .ok_or("its copy's path isn't text")?
             .to_owned();
-        let agent = crate::declared::read(&self.declared)
+        let agent = crate::declared::kept(&self.declared)
             .and_then(|declared| declared.agents.get(&self.realm).cloned())
             .unwrap_or_else(|| "pi".to_owned());
         let mut command = Vec::new();
@@ -22107,7 +22107,7 @@ impl<S: Store> Shared<S> {
     /// and one resuming waits for its turn, parked, and starts by
     /// itself ([`hold::turn`]).
     fn shows_a_session(&self, command: &[String]) -> bool {
-        let agent = crate::declared::read(&self.declared)
+        let agent = crate::declared::kept(&self.declared)
             .and_then(|declared| declared.agents.get(&self.realm).cloned())
             .unwrap_or_else(|| "pi".to_owned());
         starts_the_agent(command, &agent)
@@ -22282,7 +22282,7 @@ impl<S: Store> Shared<S> {
     /// here's for an agent fenced as `kind`, so its start would be held
     /// off it.
     fn looser_for(&self, kind: crate::declared::Kind, machine: &str) -> bool {
-        let here = crate::declared::read(&self.declared);
+        let here = crate::declared::kept(&self.declared);
         ground::looser(kind, here.as_ref(), &self.machine, &self.machines())
             .iter()
             .any(|miss| miss.machine == machine)
@@ -23740,7 +23740,7 @@ impl<S: Store> Shared<S> {
     /// may.
     fn opens_nothing(&self) -> bool {
         type Names = std::collections::BTreeSet<String>;
-        let declared = crate::declared::read(&self.declared);
+        let declared = crate::declared::kept(&self.declared);
         let fence = declared
             .as_ref()
             .and_then(|declared| declared.fence.as_ref())
@@ -24208,7 +24208,7 @@ impl<S: Store> Shared<S> {
     fn keeps_a_maker(&self) -> bool {
         let kept = self.shares.as_deref().map(Places::maker);
         kept.is_some_and(|maker| !matches!(maker, Ok(None)))
-            && crate::declared::read(&self.declared)
+            && crate::declared::kept(&self.declared)
                 .is_none_or(|said| said.is_worker(&self.guarded))
     }
 
@@ -24335,7 +24335,7 @@ impl<S: Store> Shared<S> {
             Ok(false) => {}
         }
         let a_workers =
-            crate::declared::read(&self.declared).is_some_and(|said| said.is_worker(&self.guarded));
+            crate::declared::kept(&self.declared).is_some_and(|said| said.is_worker(&self.guarded));
         (!a_workers).then(|| "what this machine declares wasn't read as a worker's".to_owned())
     }
 
