@@ -1,7 +1,8 @@
 // The page's own parts, acted on with only what each is given: finding an
-// element the markup holds, writing into one, marking where the cursor is
-// and copying a folder. What the cursor is, and what is open, stays with
-// site.ts, and what the page does through time with timing.ts.
+// element the markup holds, writing into one, making the list of keys
+// pressable and copying a folder. What the page does through time stays
+// with timing.ts. What any outline does with its rows, and where the cursor
+// is and what is open, are the kit's: its outline.ts and its walk.ts.
 
 import { closing, pressable } from "../../local-sites/kit/steps.ts";
 /** The element `selector` finds, which the page's markup always holds. */
@@ -116,61 +117,6 @@ function pressListed(
   roving([...help.querySelectorAll<HTMLElement>("dt [role=button]")]);
 }
 
-/** Every row the outline draws, in the order the keys step through them. */
-function rowsOf(outline: HTMLElement): HTMLElement[] {
-  return [...outline.querySelectorAll<HTMLElement>("[role=treeitem]")];
-}
-
-/** The row named `id` in `outline`, when it's drawn. */
-function rowOf(outline: HTMLElement, id: string | null): HTMLElement | undefined {
-  return id === null ? undefined : rowsOf(outline).find((each) => each.dataset["id"] === id);
-}
-
-/** The rows holding `row`, the outermost first, by the ids they're named by. */
-function holdersOf(row: HTMLElement): string[] {
-  const held: string[] = [];
-  for (
-    let at = row.parentElement?.closest<HTMLElement>("[role=treeitem]");
-    at !== null && at !== undefined;
-    at = at.parentElement?.closest<HTMLElement>("[role=treeitem]")
-  ) {
-    held.unshift(at.dataset["id"] ?? "");
-  }
-  return held;
-}
-
-/**
- * Marks the row named `cursor` in `outline` as the one the reader is on, its name in the
- * page's colour and the sprig in its margin, and tells a screen reader so; `arriving` lets the
- * sprig come in, as it does when a key or the pointer moved it, and `scroll` brings the row
- * into the window, only as far as it must. The cursor is never in the markup the outline is
- * written from, so moving it draws nothing.
- */
-function markRows(
-  outline: HTMLElement,
-  cursor: string | null,
-  { arriving, scroll }: { readonly arriving: boolean; readonly scroll: boolean },
-): void {
-  rowsOf(outline).forEach((each, at) => {
-    const on = each.dataset["id"] === cursor;
-    const was = each.classList.contains("here");
-    each.id = `row-${at}`;
-    each.setAttribute("aria-selected", String(on));
-    each.classList.toggle("here", on);
-    // A row already under the cursor keeps its sprig still, however it came.
-    each.classList.toggle("still", on && (was ? each.classList.contains("still") : !arriving));
-    if (on) {
-      outline.setAttribute("aria-activedescendant", each.id);
-      if (scroll) {
-        each.firstElementChild?.scrollIntoView({ block: "nearest", inline: "nearest" });
-      }
-    }
-  });
-  if (rowOf(outline, cursor) === undefined) {
-    outline.removeAttribute("aria-activedescendant");
-  }
-}
-
 /** Copies `path` and says so on `note`, or says it whole when it can't be copied. */
 function copyFolder(path: string, note: HTMLElement): void {
   navigator.clipboard.writeText(path).then(
@@ -183,4 +129,4 @@ function copyFolder(path: string, note: HTMLElement): void {
   );
 }
 
-export { copyFolder, element, holdersOf, markRows, pressListed, rowOf, rowsOf, write };
+export { copyFolder, element, pressListed, write };

@@ -323,7 +323,7 @@ const UNRUNG = {
 // The want bell not rung for a session whose want the daemon says rings,
 // said as one rung is, with why: he put its ask off (`why` "put off"),
 // the window with his keys shows it ("shown"), or it came up from
-// beneath an ask heard before it ("beneath", wantBeneath). Without it a
+// beneath an ask heard before it ("beneath", WantRaisings.js). Without it a
 // want that asked for him and made no sound left no line, and a bell
 // that failed read as one kept quiet on purpose. A want of no kind is
 // "a want".
@@ -331,41 +331,6 @@ function wantBellUnrung(address, kind, shown, why) {
     return `sessions: rang no want bell for ${Viewers.idSaid(address, shown)} `
         + `(${wantSaid((kind ?? "") === "" ? null : kind, shown)}), `
         + (UNRUNG[why] ?? UNRUNG["put off"]);
-}
-
-// The want a thing a session asks is one ask of, as the harness names
-// one (`answers.want`, its kind and when it began, served with what the
-// ask offers), under its session's address in capitals: "" where it
-// offers nothing and so names none.
-function wantOf(address, thing) {
-    const want = String(thing?.answers?.want ?? "");
-    return want === "" ? "" : `${String(address).toUpperCase()} ${want}`;
-}
-
-// Whether a thing asked came up from beneath an ask heard before it;
-// `heard` is the newest raising heard of each want (wantHeard). The
-// harness keeps every ask of a kind under one want and says the topmost,
-// so an ask answered gives the want back to the one beneath it, which
-// the daemon serves under that ask's own name (modules/agents's
-// wants.rs). He has just answered there, and a pile of held calls he
-// works through would ring once for each as it came up, where it rang
-// once while they shared a name. The harness counts each raising on
-// across its session's every want and from the clock at each start
-// (`answers.raised`), so a later raising always counts higher; one that
-// says no count, as an older harness's, is none from beneath.
-function wantBeneath(heard, address, thing) {
-    const raised = thing?.answers?.raised;
-    return Number.isFinite(raised) && heard?.[wantOf(address, thing)] > raised;
-}
-
-// The newest raising heard of each want, once this thing is heard too.
-function wantHeard(heard, address, thing) {
-    const raised = thing?.answers?.raised;
-    const want = wantOf(address, thing);
-    if (want === "" || !Number.isFinite(raised) || heard?.[want] >= raised) {
-        return heard ?? {};
-    }
-    return Object.assign({}, heard, { [want]: raised });
 }
 
 // Whether a want is an answer Joel didn't wait for: a reply to a line he
@@ -395,18 +360,26 @@ function wantRung(wants, since) {
 }
 
 // What a session's presence says of one thing it asks him, as the bell
-// takes them (WantsLeft.js's everyAsked): of what it leads with, its `wants`,
-// as ever; of one standing beside that, the one it lists with that
-// thing's stamp and kind (`wanting`), and where it lists none such, as
-// when the daemon's record is a pace ahead of the presence read here,
-// the kind and stamp alone, which sounds as an ask does.
+// takes them (WantsLeft.js's everyAsked): of what it leads with, its
+// `wants` where that bears the thing's stamp; of one standing beside
+// that, the one it lists as his with that thing's stamp and kind
+// (`wanting`); and where it says no such, as when the daemon's record is
+// a pace ahead of the presence read here, the thing's own kind and stamp
+// alone, which sounds as an ask does. The record rang and the presence
+// read here still said no want, or the one before, so the bell's line
+// named no kind, "(a want)", or another's (his desktop, 18 of 443 ring
+// lines from 4 to 12 December). A thing that says no kind is left to the
+// presence, as ever.
 function wantStood(presence, thing) {
+    const asked = { kind: thing?.wants, since: thing?.since };
     if (thing?.beside !== true) {
-        return presence?.wants;
+        const leads = presence?.wants ?? null;
+        const behind = leads === null || leads.since !== asked.since;
+        return behind && typeof asked.kind === "string" ? asked : presence?.wants;
     }
     const standing = Array.isArray(presence?.wanting) ? presence.wanting : [];
-    return standing.find(one => one?.since === thing.since && one?.kind === thing.wants)
-        ?? { kind: thing.wants, since: thing.since };
+    return standing.find(one => one?.forPerson === true && one.since === asked.since
+        && one.kind === asked.kind) ?? asked;
 }
 
 // The sound a new want makes, of those the machine sets (`sounds`): the
