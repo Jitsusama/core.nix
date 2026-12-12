@@ -16,7 +16,9 @@
 # still open it in the session's reader, which a stand-in for it notes.
 # The next meeting is stopped
 # from that notice, chosen on the stand-in as a click would, and joined
-# again, which mustn't be recorded. The voices are
+# again, which mustn't be recorded. Last, a process that only waits is
+# run as the service runs the model's and the daemon started again,
+# which must end it. The voices are
 # espeak-ng's, made as the test builds. The tests are
 # call-transcripts-vm-test.py, which pytest runs inside the driver.
 { self, pkgs }:
@@ -42,10 +44,17 @@ let
       }/bin/python3 ${../../stand-ins/stand-in-notices.py} "$@"
     '';
   };
+  barred = pkgs.callPackage ../../../modules/call-transcripts/barred.nix { };
   summarizer = pkgs.writeShellApplication {
     name = "stand-in-summarizer";
     text = ''exec ${pkgs.python3}/bin/python3 ${./stand-in-summarizer.py} "$HOME"'';
   };
+  # A process that says who it is in the file of Joel's it's named, then
+  # only waits, as a model does that is still loading.
+  waits = pkgs.writeShellScript "waits" ''
+    echo $$ > "$HOME/$1"
+    exec ${pkgs.coreutils}/bin/sleep infinity
+  '';
   # Joel's side, the others', and a program that isn't the call, each a
   # 16 kHz mono WAV from the call's start.
   clips =
@@ -107,7 +116,12 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
     pkgs.writeText "call-transcripts-values.json" (
       builtins.toJSON {
         inherit model;
-        summarizer = "${summarizer}/bin/stand-in-summarizer";
+        # Run as the service runs the model's own program: in a group
+        # of its own, held to a soft bar.
+        summarizer = "${barred "${summarizer}/bin/stand-in-summarizer"}";
+        # The same, around a command of two words that never ends by
+        # itself.
+        held = "${barred "${waits} held-pid"}";
         # The library the service names, given as it gives it.
         tokenizers = "${dictation.openvino-tokenizers}/lib/libopenvino_tokenizers.so";
       }

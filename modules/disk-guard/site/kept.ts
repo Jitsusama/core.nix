@@ -47,8 +47,6 @@ interface Keeper {
   readonly name: string;
   readonly roots: number;
   readonly alone: number;
-  readonly shared: number;
-  readonly madeBy: string;
   readonly whatFor: string;
 }
 
@@ -134,8 +132,6 @@ function storeOf(record: Fields): Store | null {
     name: text(kind, "name") ?? "",
     roots: count(kind, "roots") ?? 0,
     alone: count(kind, "alone_bytes") ?? 0,
-    shared: count(kind, "shared_bytes") ?? 0,
-    madeBy: text(kind, "made_by") ?? "",
     whatFor: text(kind, "for") ?? "",
   }));
   keepers.sort((one, other) => other.alone - one.alone);

@@ -1,6 +1,7 @@
 //! A guard's steps: what each saves of its memory, and when.
 
 use crate::daemon::{CALM, Home, wall};
+use crate::waiting::Waited;
 use disk_guard::clock::Tick;
 use disk_guard::daemon::Senses;
 use disk_guard::moments::Power;
@@ -13,11 +14,67 @@ use std::sync::{Mutex, PoisonError};
 /// since another's writes of the same size would move its free space too.
 static WRITES_A_SHARE: Mutex<()> = Mutex::new(());
 
+/// A scenario's hold on the disk it moves between bands by writing,
+/// from this suite's other scenarios and from any other run of the
+/// suite on the machine.
+pub(crate) struct Share {
+    _among_runs: std::fs::File,
+    _in_this_run: std::sync::MutexGuard<'static, ()>,
+}
+
 /// Holds the disk for a scenario that moves it between bands by writing.
-pub(crate) fn writes_a_share() -> std::sync::MutexGuard<'static, ()> {
-    WRITES_A_SHARE
+/// The lock among this run's scenarios isn't enough: on 12 December two
+/// runs of the suite on one machine each moved the other's free space,
+/// and two scenarios failed that passed alone. So it also waits for a
+/// lock on a file on the disk, which the kernel lets go with a run that
+/// died. The file is opened to read where it is there, since another
+/// account's run may have made it, and made where it isn't, for every
+/// account to read. Its folder is any account's to write, so it is
+/// opened as the guard opens a lock of its own, through no link at its
+/// name and never waited on, and what is there is held only where it
+/// is a file. The wait for another run names the file and fails once
+/// hung, as the suite's other waits do.
+pub(crate) fn writes_a_share() -> Share {
+    use rustix::fs::FlockOperation::NonBlockingLockExclusive;
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+    let in_this_run = WRITES_A_SHARE
         .lock()
-        .unwrap_or_else(PoisonError::into_inner)
+        .unwrap_or_else(PoisonError::into_inner);
+    let lock = "/dev/shm/disk-guard-scenarios-write-a-share.lock";
+    let unwaited = libc::O_NOFOLLOW | libc::O_NONBLOCK;
+    let read = || {
+        let mut there = std::fs::File::options();
+        there.read(true).custom_flags(unwaited).open(lock)
+    };
+    let made = || {
+        let mut new = std::fs::File::options();
+        let made = new
+            .create_new(true)
+            .write(true)
+            .custom_flags(unwaited)
+            .open(lock)?;
+        // Whatever this account's mask, since another's run reads it.
+        made.set_permissions(std::fs::Permissions::from_mode(0o644))?;
+        Ok(made)
+    };
+    let among_runs = read()
+        .or_else(|error| match error.kind() {
+            // Another run may make it in this instant: read then.
+            std::io::ErrorKind::NotFound => made().or_else(|_: std::io::Error| read()),
+            _ => Err(error),
+        })
+        .unwrap_or_else(|error| panic!("{lock}, which every run of the suite locks: {error}"));
+    let found = among_runs.metadata().unwrap();
+    assert!(found.is_file(), "{lock} is no file, so no run can lock it");
+    let mut waited = Waited::begun();
+    while let Err(error) = rustix::fs::flock(&among_runs, NonBlockingLockExclusive) {
+        assert_eq!(error, rustix::io::Errno::WOULDBLOCK, "locking {lock}");
+        waited.pauses(|| format!("another run of the suite to let go of {lock}"));
+    }
+    Share {
+        _among_runs: among_runs,
+        _in_this_run: in_this_run,
+    }
 }
 
 /// A place for a scenario whose free space it moves by writing: a tmpfs,

@@ -82,6 +82,7 @@
 
 mod apart;
 mod ask;
+mod bar;
 mod book;
 mod filed;
 mod follow;

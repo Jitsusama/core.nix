@@ -202,6 +202,11 @@ pub(crate) fn staying_at(home: &Home, guard: &mut Guard, wall: f64) {
         stepped.is_ok(),
         "a step that couldn't let go of an ask's file failed: {stepped:?}"
     );
+    assert!(
+        asks_standing(home),
+        "no ask's file stood after a step that could let go of none: the case staged \
+         nothing that stays"
+    );
 }
 
 /// Steps `guard` once at `wall` with the asks' folder at `mode`. Root
@@ -221,6 +226,50 @@ fn step_with_asks_at(home: &Home, guard: &mut Guard, wall: f64, mode: u32) -> st
     fs::set_permissions(&asks, fs::Permissions::from_mode(mode)).unwrap();
     let stepped = step_at(guard, wall);
     fs::set_permissions(&asks, fs::Permissions::from_mode(0o755)).unwrap();
+    stepped
+}
+
+/// Whether the file of any ask stands, readable as an ask or not.
+fn asks_standing(home: &Home) -> bool {
+    let asks = home.root.join("state").join(disk_guard::clears::DIR);
+    let mut files = fs::read_dir(asks)
+        .unwrap()
+        .map(|entry| entry.unwrap().path());
+    files.any(|file| {
+        file.extension()
+            .is_some_and(|extension| extension == "json")
+    })
+}
+
+/// Steps `guard` at `wall` until `done`, the asks' folder unwritable
+/// throughout, as `staying_at` has it for one step.
+#[track_caller]
+pub(crate) fn staying_until(home: &Home, guard: &mut Guard, wall: f64, done: &dyn Fn() -> bool) {
+    use std::os::unix::fs::PermissionsExt;
+    let asks = home.root.join("state").join(disk_guard::clears::DIR);
+    fs::set_permissions(&asks, fs::Permissions::from_mode(0o555)).unwrap();
+    // Opened again whatever the wait does: a folder left shut is one
+    // the case's home can't be removed with.
+    let opened = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        crate::counting_by_night::until(guard, wall, done);
+    }));
+    fs::set_permissions(&asks, fs::Permissions::from_mode(0o755)).unwrap();
+    if let Err(hung) = opened {
+        std::panic::resume_unwind(hung);
+    }
+}
+
+/// Steps `guard` once at `wall` with the whole state folder shut to
+/// making, renaming and removing, the asks' folder in it too: no
+/// ask's file is let go and the memory takes no save, as on a
+/// filesystem remounted read-only, though a journal that stands
+/// still takes its lines, which a folder's mode can't refuse.
+pub(crate) fn read_only_at(home: &Home, guard: &mut Guard, wall: f64) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    let state = home.root.join("state");
+    fs::set_permissions(&state, fs::Permissions::from_mode(0o555)).unwrap();
+    let stepped = step_with_asks_at(home, guard, wall, 0o555);
+    fs::set_permissions(&state, fs::Permissions::from_mode(0o755)).unwrap();
     stepped
 }
 
@@ -713,30 +762,6 @@ fn a_measure_owed_since_before_the_last_whole_one_is_let_go_at_a_guards_first_st
         !heard.lock().unwrap().iter().any(warned),
         "a guard that let go of a stale measure warned of it: {:?}",
         heard.lock().unwrap()
-    );
-}
-
-// A clear's ask is kept in the memory before its file is let go, not
-// at the step's end, which `holders_owed_kept.rs` holds by reading the
-// memory as the file goes. Here the file can't be let go: the clear
-// is kept all the same, asking for its measure as any does, and the
-// step goes on.
-#[test]
-fn a_clears_ask_is_kept_though_its_file_cant_be_let_go() {
-    let home = Home::new();
-    let [_, day] = halves();
-    let mut guard = keeping(&home, day);
-    clear_asked(&home, NIGHT);
-    staying_at(&home, &mut guard, NIGHT);
-    let owed = &home.memory()["holders_owed"];
-    assert_eq!(
-        (
-            owed["cleared"].as_array().map(Vec::len),
-            owed["asked"].as_bool()
-        ),
-        (Some(1), Some(true)),
-        "a step that couldn't let go of its clear's ask kept no word of the clear, or \
-         none that it asks for a measure"
     );
 }
 

@@ -671,7 +671,10 @@ mod tests {
             // What pi tells the model alone is on no screen of his.
             told("e4", false, json!("[Quest workflow context] Now: loaded")),
             told("e5", true, json!("  \n")),
-            typed("e6", &report.replace("\n`", "\nFailed. `")),
+            typed(
+                "e6",
+                &report.replace("\n`", "\nFailed. `").replace(" 0 ", " 1 "),
+            ),
         ];
         let read = page(&entries);
         let short = [
@@ -685,7 +688,7 @@ mod tests {
             long.ends_with('\u{2026}'),
             "a cut wall says it goes on: {long}"
         );
-        let failed = "Failed e6: j1 Failed. `cargo test` exited 0 after 2 seconds. (no output)";
+        let failed = "Failed e6: j1 Failed. `cargo test` exited 1 after 2 seconds. (no output)";
         assert_eq!(read[3], failed, "a job the harness says failed");
         assert_eq!(read.len(), 4, "what pi doesn't show, and what says nothing");
     }

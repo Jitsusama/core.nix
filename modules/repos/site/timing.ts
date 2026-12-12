@@ -1,8 +1,8 @@
 // The page through time: the ages are told again each minute, a burst of
 // records is drawn at a pace the reader can bear, and the last visit's room
 // is held until this one's repositories draw. Nothing here knows what the
-// cursor is or what is open, which stay with site.ts; a row arriving as it
-// opens and leaving as it shuts is the kit's outline.ts.
+// cursor is or what is open, which are the kit's walk.ts's; a row arriving
+// as it opens and leaving as it shuts is the kit's outline.ts.
 //
 // A paced draw waits its turn. The grove is drawn whole from every record, which costs more
 // the more trees there are, and records come faster than that while a reload reads them all and

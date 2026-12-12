@@ -58,6 +58,9 @@ pub(super) struct Left {
     /// step settles what it owes by it: a guard starting knows no
     /// clock to hold that time to.
     pub(super) settles: Option<f64>,
+    /// Whether the guard's first step has yet to settle what the
+    /// last guard left owed, a whole measure in the ledger or none.
+    pub(super) unsettled: bool,
     /// The one it left with no end noted that the ledger holds whole,
     /// kept as made, until the guard's first step says so: the log
     /// said that it began and nothing after.
@@ -368,15 +371,23 @@ impl Guard {
     /// guard starts, where no clock is known: a whole measure the
     /// ledger dates ahead of now, made while the clock ran ahead, let
     /// go of all that was owed at every start until the clock passed
-    /// it. A measure kept as made is said here, once: what its end
+    /// it. A folder left cleared with nothing owed or asked is asked
+    /// for whatever the ledger gave (`Owed::asks_for_kept`). A
+    /// measure kept as made is said here, once: what its end
     /// would have journalled, how long it took and what it read, went
     /// with the guard that stopped.
     fn settle_left(&mut self, now: f64) -> bool {
         if let Some(made) = self.left.made.take() {
             self.remeasure.says("", &says::made(made));
         }
-        let settles = self.left.settles.take();
-        settles.is_some_and(|whole| whole <= now && self.memory.holders_owed.settles(whole))
+        if !std::mem::take(&mut self.left.unsettled) {
+            return false;
+        }
+        let (whole, owed) = (self.left.settles.take(), &mut self.memory.holders_owed);
+        let settled = whole.is_some_and(|whole| whole <= now && owed.settles(whole));
+        // Whatever the ledger gave: a folder left cleared with no
+        // measure to come needs no whole one to be seen.
+        owed.asks_for_kept() || settled
     }
 
     /// Takes what the thread of `measuring`, which has ended, gave,

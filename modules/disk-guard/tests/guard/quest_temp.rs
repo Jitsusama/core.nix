@@ -372,7 +372,12 @@ fn quest_scratch_found_young_is_dated_again_only_once_it_could_be_old_enough() {
 
 /// The wall seconds of a local time as a Mac's `ps -o lstart` and the
 /// harness's `startToken` give it, `Sun Nov 15 17:43:08 2026`.
-fn lstart_wall(year: i32, month: i32, day: i32, [hour, minute, second]: [i32; 3]) -> u64 {
+pub(crate) fn lstart_wall(
+    year: i32,
+    month: i32,
+    day: i32,
+    [hour, minute, second]: [i32; 3],
+) -> u64 {
     // SAFETY: tm is plain data, zeroed is a valid value, and mktime reads
     // only the struct it's given.
     let mut tm: libc::tm = unsafe { std::mem::zeroed() };

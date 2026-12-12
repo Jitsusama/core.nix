@@ -1,116 +1,95 @@
-// The disk's page: every gigabyte on a disk, said in one sentence under the
-// title, drawn under the head as a ship's hold in section, each class a
-// crate stowed to scale under Joel's load line, then listed as a manifest,
-// the class holding most first, each against what it may hold; then what
-// the drives were written and how worn they are, and what keeps the Nix
-// store. It watches the disk-account daemon's records over the sites'
-// server, so the disk's own figures move as the daemon reads them, and its
-// standing line says whether what it shows is live, when the disk was read
-// and when its classes were counted. Those moments are said against the
-// clock, so they are said again each minute, whether or not the feed
-// speaks. Nothing on it changes anything: nothing is cleared for being over
-// a line.
+// The disk's page: every gigabyte on a disk as one outline under a short
+// head, the hold first, then each class past its line, the classes inside
+// theirs folded into one row, and the drive, each row opened in place
+// (draw.ts). It watches the disk-account daemon's records over the sites'
+// server, so the disk's own figures move as the daemon reads them, and the
+// line at its foot says whether what it shows is live. Moments are said
+// against the clock, so they are said again each minute. Nothing under the
+// reader moves unless they moved it: what's open, what's unfolded and the
+// cursor stay put through every drawing. Nothing on it changes anything.
 
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
-import { keyed } from "../../local-sites/kit/keyed.ts";
-import { type Actions, listen } from "../../local-sites/kit/keys.ts";
+import { type Action, type Actions, listen } from "../../local-sites/kit/keys.ts";
+import { rowsOf } from "../../local-sites/kit/outline.ts";
 import type { Held, Moved } from "../../local-sites/kit/records.ts";
-import { show, tell } from "../../local-sites/kit/status.ts";
-import { closing, pressable, stepped } from "../../local-sites/kit/steps.ts";
+import { tell } from "../../local-sites/kit/status.ts";
+import { closing, pressable } from "../../local-sites/kit/steps.ts";
 import { themeSwitch } from "../../local-sites/kit/theme.ts";
-import { caveatOf, linesOf, logOf, notesOf, rowOf, storesOf, sumOf } from "./draw.ts";
-import { escaped, holdOf } from "./hold.ts";
-import { type Account, accountsOf, type Cargo, overOf, pastALine, wentUnread } from "./model.ts";
+import { Walk } from "../../local-sites/kit/walk.ts";
+import { caveatOf, outline, placesOf } from "./draw.ts";
+import { escaped } from "./hold.ts";
+import { type Account, accountsOf, wentUnread } from "./model.ts";
+import { behind, RESTS } from "./outline.ts";
+import { element, fitNames, roomIn, rowAt, sapOf, write } from "./page.ts";
 import {
   addressOf,
-  headline,
-  lede,
+  footSaid,
   listed,
   mountSaid,
   NONE_HERE,
   namedBy,
   runsNone,
-  SERVER_AWAY,
-  share,
-  stamps,
-  standingOf,
   unheardSaid,
-  unheardStands,
-  unreached,
   wantedAt,
 } from "./words.ts";
 
-/** The element `selector` finds, which the page's markup always holds. */
-function found<T extends Element>(selector: string, kind: new () => T): T {
-  const one = document.querySelector(selector);
-  if (!(one instanceof kind)) {
-    throw new Error(`the page has no ${selector}, which the disk's page draws into`);
-  }
-  return one;
-}
-
-/**
- * What the page says of a daemon it hears no account from, in as many lines as it opens on:
- * that it isn't hearing the account, then why, from the server's `reason` for it.
- */
-function unheard(reason: string): string {
-  return `<span id="said">Not hearing the disk's account.</span> ${escaped(unheardSaid(reason))}`;
-}
 /** Where the disk the page is of by default is mounted: the one it needn't name. */
 const ROOT = "/";
 /** A minute, in milliseconds: how often what's said against the clock is said again. */
 const MINUTE = 60_000;
+/** What the foot says after how live the page is, while it is: what the page never does. */
+const CLEARS = "This page reads the guard's account and clears nothing.";
+/**
+ * What stands for no disk where the daemon tells of one and the page could read none it
+ * tells: that it couldn't, as it says of a disk asked for and unread, and what will fill
+ * the page, which is no first account, since one has been told. The foot names the record.
+ */
+const UNREAD = {
+  lede: `<span id="said">Couldn't read the disk's account.</span> Its daemon tells one, in a record this page couldn't read.`,
+  waiting:
+    "The disk's account shows here once its daemon tells one this page can read. Until then, <code>disk-guard account</code> says it in a terminal.",
+};
 
-const hull = found("#hull", HTMLDivElement);
-const ledeLine = found("#lede", HTMLParagraphElement);
-const standingLine = found("#standing", HTMLSpanElement);
-const stampsLine = found("#stamps", HTMLSpanElement);
-const disks = found("#disks", HTMLElement);
-const waiting = found("#waiting", HTMLParagraphElement);
-/** What the page's middle says while no disk is drawn, as it opened: one will show here. */
-const WAITING = waiting.innerHTML;
-const parts = found("#parts", HTMLDivElement);
-const caveat = found("#caveat", HTMLParagraphElement);
-const manifest = found("#manifest", HTMLUListElement);
-const sum = found("#sum", HTMLParagraphElement);
-const lines = found("#lines", HTMLDivElement);
-const notes = found("#notes", HTMLParagraphElement);
-const log = found("#log", HTMLDivElement);
-const stores = found("#stores", HTMLDivElement);
-const keys = found("#keys", HTMLDialogElement);
-// What the page opens on, kept to stand again once the daemon tells no disk: the crest in
-// the hold's room, the words under the title and the stamps beside its standing.
-const opening = { crest: hull.innerHTML, lede: ledeLine.innerHTML, stamps: stampsLine.textContent };
+const tree = element("#outline", HTMLDivElement);
+const asof = element("#asof", HTMLSpanElement);
+const disks = element("#disks", HTMLElement);
+const ledeLine = element("#lede", HTMLParagraphElement);
+const waiting = element("#waiting", HTMLParagraphElement);
+const caveat = element("#caveat", HTMLParagraphElement);
+const keys = element("#keys", HTMLDialogElement);
+/** What stands where the outline would while no disk is drawn, as the page opened. */
+const OPENING = { lede: ledeLine.innerHTML, waiting: waiting.innerHTML };
 
 let accounts: readonly Account[] = [];
 let unread: readonly string[] = [];
 let standing: Standing | undefined;
 // Why the watch last broke with no disk drawn, kept while the sites' server is away and
 // while its daemon is reached again, so what the page said of its daemon stands through
-// both: it is no less true for the server's going. A disk drawn or a daemon that answers
-// ends it, and the next reason the watch breaks for takes its place.
+// both. A disk drawn or a daemon that answers ends it.
 let unheardFor: string | undefined;
 // The last thing the watch couldn't read, said until the daemon's records come whole again:
 // a line the page couldn't take may have been a change nothing tells again.
 let heard: string | undefined;
 let heardNow = false;
-// The row the keys are on, by its key, once the reader has stepped to one.
-let cursor: string | null = null;
 // The disk whose place the disks' row last brought into its view, by its mount.
 let placedAt: string | undefined;
-// What each row was last drawn from, so a reading redraws only the rows it moved.
-const drawn = new Map<string, string>();
-// What each other part was last drawn from, so a reading that moved none of it writes nothing.
-const written = new WeakMap<Element, string>();
+// The disk the outline was last drawn of, by its mount: another's rows are another outline.
+let drawnOf: string | undefined;
+// The folds opened: the rows inside their lines, those held to no line, and the rest of
+// either past the nine listed.
+const unfolded = new Set<string>();
+// The row the reader is on and the row opened in place are the walk's, the kit's, as every
+// outline's are: the disk's hands it its folds, and the drawing on a row's line as the part
+// that steps back. Until a hand puts the cursor anywhere it stands on the first row.
+const walk = new Walk(tree, { draw: drawRows, unfold, part: sapOf });
 
 /** Now, in seconds since 1970, as the records count time. */
 function now(): number {
   return Math.floor(Date.now() / 1000);
 }
 
-// The disk the reader last asked for by the page's address. It is kept apart from the
-// address, which goes on to name other things, as the skip link's #main does, and those
-// leave the disk on screen as it is.
+// The disk the reader last asked for by the page's address, kept apart from the address,
+// which goes on to name other things, as the skip link's #main does.
 let wanted = namedBy(location.hash);
 
 /**
@@ -127,11 +106,18 @@ function missing(): boolean {
 }
 
 /**
+ * Whether the daemon answers and tells of a disk while the page holds no account at all:
+ * every record it told read into none.
+ */
+function readNone(): boolean {
+  return unheardFor === undefined && accounts.length === 0 && unread.length > 0;
+}
+
+/**
  * Whether the disks are shown as places, which is where the page says which disk its
  * figures are of: where the daemon tells more than one, where the one shown isn't `/`,
  * where any record went unread, so another may stand where the reader expects `/`, and
- * where the one asked for isn't told. With `/` alone told, and whole, the page is of `/`
- * and needn't say so.
+ * where the one asked for isn't told. With `/` alone told, and whole, it needn't say so.
  */
 function placed(): boolean {
   const other = (chosen()?.mount ?? ROOT) !== ROOT;
@@ -139,19 +125,28 @@ function placed(): boolean {
 }
 
 /**
- * What the page says of a disk asked for that it holds no account of, in the sentence's
- * place, then the disks it does hold, each a place to go. Where the daemon tells nothing
- * of the disk, it says so. Where the daemon's record of it came and read into no account,
- * it says the page couldn't read it, and points at no other line: the standing line says
- * what couldn't be read on its own. The mount is the address's words, a link's to choose
- * within what `namedBy` bounds, so it is said back cut and isolated, as the sibling pages
- * isolate words from outside: whatever direction its letters set ends where the name
- * ends, short of the sentence's own full stop.
+ * What the page says of a daemon it hears no account from, where the outline would stand:
+ * that it isn't hearing the account, then why, from the server's `reason` for it.
+ */
+function unheard(reason: string): string {
+  return `<span id="said">Not hearing the disk's account.</span> ${escaped(unheardSaid(reason))}`;
+}
+
+/**
+ * What the page says of a disk asked for that it holds no account of, where the outline
+ * would stand, then the disks it does hold, each a place to go. Where the daemon tells
+ * nothing of the disk, it says so. Where the daemon's record of it came and read into no
+ * account, it says the page couldn't read it: the foot says what couldn't be read. The
+ * mount asked for is the address's words, a link's to choose within what `namedBy`
+ * bounds, so it is said back cut and isolated: whatever direction its letters set ends
+ * where the name ends, short of the sentence's own full stop. Each mount the daemon tells
+ * is isolated the same way, since a volume's label is its owner's to choose too.
  */
 function unheardOf(mount: string): string {
   const told = listed(
     accounts.map(
-      (each) => `<a href="${addressOf(each.mount)}"><code>${escaped(each.mount)}</code></a>`,
+      (each) =>
+        `<bdi><a href="${addressOf(each.mount)}"><code>${escaped(each.mount)}</code></a></bdi>`,
     ),
   );
   const asked = `<bdi><code>${escaped(mountSaid(mount))}</code></bdi>`;
@@ -160,106 +155,38 @@ function unheardOf(mount: string): string {
     : `<span id="said">No account of ${asked}.</span> Its daemon tells nothing of the disk this address names, which may be unmounted. It tells of ${told}.`;
 }
 
-/** Writes `markup` into `element` only when it differs from what was last written there. */
-function settle(element: Element, markup: string): void {
-  if (written.get(element) !== markup) {
-    written.set(element, markup);
-    element.innerHTML = markup;
-  }
-}
-
-/** Says whether what's drawn is live, what couldn't be read, and when its figures are from. */
+/** Says at the foot whether what's drawn is live and what couldn't be read. */
 function sayWhen(): void {
   const problems = [...unread, ...(heard === undefined ? [] : [heard])];
   const trouble = problems.length > 0 ? ` Couldn't read: ${problems.join("; ")}.` : "";
-  const account = chosen();
   const state = standing?.state;
-  // A disk asked for and not told still shows the others' figures as places to go, so
-  // only a page holding no account at all has nothing that stood.
-  const none = accounts.length === 0;
-  if (!none || state === "live") {
+  if (accounts.length > 0 || state === "live") {
     unheardFor = undefined;
   } else if (state === "broken") {
     unheardFor = standing?.reason;
   }
-  // With no account held, nothing stood to say "how it stood then" of, so the page says a
-  // watch that broke and a server that went in its own words, and the kit's stay wherever
-  // a figure is on the page. The server's reason for a socket it couldn't reach reaches
-  // neither whole: its socket's path first takes lines the head keeps no room for.
-  const why = unreached(standing?.reason);
-  if (standing === undefined) {
-    tell(standingLine, `Reaching its daemon.${trouble}`, "connecting");
-  } else if (none && state === "broken") {
-    tell(standingLine, `${unheardStands(standing.reason)}${trouble}`, state);
-  } else if (none && state === "stale") {
-    tell(standingLine, `${SERVER_AWAY}${trouble}`, state);
-  } else {
-    show(standingLine, why === undefined ? standing : { ...standing, reason: why }, trouble);
-  }
-  settle(waiting, runsNone(unheardFor) ? NONE_HERE : WAITING);
-  if (account === undefined) {
+  const clears = state === "live" ? ` ${CLEARS}` : "";
+  const stands = footSaid(standing, accounts.length === 0);
+  tell(asof, `${stands}${trouble}${clears}`, state ?? "connecting");
+  if (chosen() === undefined) {
     sayNone();
-  } else {
-    stamp(stamps(account, now()));
   }
 }
 
 /**
- * The words under the title and the stamps of a page with no disk drawn: of a disk asked
- * for that it holds no account of, of a daemon the watch broke on, or as the page opened.
- * Both the watch's states and each drawing come here, so neither says another thing.
+ * What stands where the outline would with no disk drawn, and the line after it: of a disk
+ * asked for that the page holds no account of, of a daemon the watch broke on, of a daemon
+ * whose every record went unread, or as the page opened. Both the watch's states and each
+ * drawing come here, so neither says another thing.
  */
 function sayNone(): void {
+  const opening = readNone() ? UNREAD : OPENING;
+  write(waiting, runsNone(unheardFor) ? NONE_HERE : opening.waiting);
   if (wanted !== undefined && missing()) {
-    settle(ledeLine, unheardOf(wanted));
+    write(ledeLine, unheardOf(wanted));
   } else {
-    settle(ledeLine, unheardFor === undefined ? opening.lede : unheard(unheardFor));
+    write(ledeLine, unheardFor === undefined ? opening.lede : unheard(unheardFor));
   }
-  // No figure is shown of a disk not told, so there is no moment to say one is from, and on
-  // a machine that runs no daemon no reading will come to say "not yet" of.
-  stamp(missing() || runsNone(unheardFor) ? "" : opening.stamps);
-}
-
-/** Writes the stamps' words, only when they differ from what's there. */
-function stamp(said: string | null): void {
-  if (stampsLine.textContent !== said) {
-    stampsLine.textContent = said;
-  }
-}
-
-/** The hold, drawn for the room it has, the crate of the row the keys are on marked. */
-function drawHold(account: Account): void {
-  const width = Math.round(hull.getBoundingClientRect().width);
-  if (width > 0) {
-    settle(hull, holdOf(account, width, cursor));
-  }
-}
-
-/** One row of the manifest, drawn afresh, its fold kept as its last drawing had it. */
-function rowDrawn(row: Cargo, account: Account, was?: Element): Element {
-  const item = document.createElement("li");
-  item.className = "row";
-  item.setAttribute("data-key", row.key);
-  item.setAttribute("data-standing", pastALine(row) ? "over" : standingOf(row));
-  item.innerHTML = rowOf(row, account, was?.querySelector("details")?.open ?? false);
-  return item;
-}
-
-function drawManifest(account: Account): void {
-  const moved: string[] = [];
-  for (const row of account.cargo) {
-    const markup = rowOf(row, account, false);
-    if (drawn.get(row.key) !== markup) {
-      drawn.set(row.key, markup);
-      moved.push(row.key);
-    }
-  }
-  keyed<Cargo, Element>(manifest, {
-    rows: account.cargo,
-    key: (row) => row.key,
-    draw: (row, was) => rowDrawn(row, account, was),
-    moved,
-  });
 }
 
 /**
@@ -268,19 +195,12 @@ function drawManifest(account: Account): void {
  */
 function drawDisks(account: Account | undefined): void {
   disks.hidden = !placed();
-  const places = accounts.map((each, at) => {
-    const here = each === account ? ' aria-current="page"' : "";
-    const full = share(each.used, each.size);
-    return `<a href="${addressOf(each.mount)}"${here}><kbd>${at + 1}</kbd> <code>${escaped(each.mount)}</code> <span class="figure">${full}</span></a>`;
-  });
-  settle(disks, places.join(""));
-  // The row is one line that scrolls within itself where its places outrun it, so the
-  // place of a disk newly shown is brought to its middle, the places each side of it in
-  // view, or to the row's start where the place is wider than the row, so its digit and
-  // its mount's opening show and never its middle with both ends cut. Only then: a
-  // reading that shows the same disk leaves the row where the reader left it. While no
-  // place is the disk shown's none is remembered, so a disk that went and is told again
-  // is brought in again. A window narrowed and a disk told later bring nothing in.
+  write(disks, placesOf(accounts, account));
+  // The row scrolls within itself where its places outrun it, so the place of a disk newly
+  // shown is brought to its middle, or to the row's start where the place is wider than the
+  // row, so its mount's opening shows. Only then: a reading that shows the same disk leaves
+  // the row where the reader left it. While no place is the disk shown's none is remembered,
+  // so a disk that went and is told again is brought in again.
   const place = disks.querySelector<HTMLElement>("[aria-current]");
   if (place === null) {
     placedAt = undefined;
@@ -292,96 +212,101 @@ function drawDisks(account: Account | undefined): void {
 }
 
 /**
- * The page with no disk to show: as it opened while the daemon tells none, as once its
- * last has gone, and saying so in words where the reader asked for one it doesn't tell,
- * rather than showing another as if it were the one asked for.
+ * Writes the rows of the disk shown as they stand, for the walk, which shuts what a row
+ * that's gone held open and marks the cursor. False where no disk is shown.
  */
-function drawNone(): void {
-  drawDisks(undefined);
-  settle(hull, opening.crest);
-  sayNone();
-}
-
-function draw(): void {
+function drawRows(): boolean {
   const account = chosen();
-  waiting.hidden = account !== undefined;
-  parts.hidden = account === undefined;
   if (account === undefined) {
-    drawNone();
-    return;
+    return false;
   }
-  const said = headline(account);
-  // What's over leads to the first row that is, as `a` does.
-  const turn =
-    overOf(account).length > 0
-      ? `<a href="#main" data-go="over">${escaped(said.turn)}</a>`
-      : escaped(said.turn);
-  settle(
-    ledeLine,
-    `<span id="said">${escaped(said.lead)} <em>${turn}</em></span> ${escaped(lede(account, now()))}`,
-  );
-  drawDisks(account);
-  drawHold(account);
-  const warned = caveatOf(account);
-  caveat.hidden = warned === "";
-  settle(caveat, warned);
-  drawManifest(account);
-  settle(sum, sumOf(account, now()));
-  settle(lines, linesOf(account));
-  const noted = notesOf(account);
-  notes.hidden = noted === "";
-  settle(notes, noted);
-  settle(log, logOf(account, now()));
-  settle(stores, storesOf(account.store, now()));
-  markCursor();
-}
-
-/** The rows' summaries, in the order they're drawn: what the keys step through. */
-function rows(): readonly HTMLElement[] {
-  return [...manifest.querySelectorAll<HTMLElement>(":scope > li > details > summary")];
+  write(tree, outline(account, { path: walk.path, unfolded }, { now: now(), room: roomIn(tree) }));
+  fitNames(tree);
+  return true;
 }
 
 /**
- * Marks the crate of the row the keys are on, in the hold, and leaves that row alone in the
- * Tab order, or the first while the keys are on none: Tab reaches the manifest once, and j
- * and k move in it.
+ * Opens the folds a reading has put the reader's rows behind: the row they have open and
+ * the one under the cursor stay drawn through a reading that regroups the rows, as when a
+ * class loses its line or the lines go unread. A fold the reader shuts is their own to
+ * shut, so this is asked of a reading alone.
  */
-function markCursor(): void {
-  for (const crate of hull.querySelectorAll(".crate")) {
-    crate.classList.toggle("on", crate.getAttribute("data-key") === cursor);
-  }
-  const all = rows();
-  const held = all.find((row) => row.closest("li")?.getAttribute("data-key") === cursor) ?? all[0];
-  for (const row of all) {
-    row.tabIndex = row === held ? 0 : -1;
+function keepInSight(account: Account): void {
+  for (const key of [walk.path[0] ?? null, walk.cursor]) {
+    const folds = key === null ? [] : behind(account, { path: walk.path, unfolded }, key);
+    for (const fold of folds) {
+      unfolded.add(fold);
+    }
   }
 }
 
-/** Puts the keys on the row `key` names, bringing it into view. */
-function go(key: string | undefined): void {
-  const row = rows().find((each) => each.closest("li")?.getAttribute("data-key") === key);
-  if (row !== undefined) {
-    row.focus();
-    row.scrollIntoView({ block: "nearest" });
+/** The page as it stands: the disks, then the disk shown as its outline, or what stands for none. */
+function draw(): void {
+  const account = chosen();
+  ledeLine.hidden = account !== undefined;
+  waiting.hidden = account !== undefined;
+  tree.hidden = account === undefined;
+  drawDisks(account);
+  if (account === undefined) {
+    caveat.hidden = true;
+    sayNone();
+    return;
+  }
+  // What stood for no disk goes with it, so no name a link chose stays in the page.
+  write(ledeLine, OPENING.lede);
+  // Another disk's rows are another outline: nothing open on the last is open on this.
+  if (account.mount !== drawnOf) {
+    drawnOf = account.mount;
+    walk.startOver();
+    unfolded.clear();
+  }
+  const warned = caveatOf(account, now());
+  caveat.hidden = warned === "";
+  write(caveat, warned);
+  keepInSight(account);
+  walk.redraw({ arriving: false, scroll: false });
+}
+
+// ---- Folds, and the keys that are the disk's own. ----
+
+/** Opens or shuts the fold named `id`, the rows it stands for drawn after it at its level. */
+function unfold(id: string): void {
+  const at = rowsOf(tree).findIndex((each) => each.dataset["id"] === id);
+  const rest = RESTS.get(id);
+  if (unfolded.has(id)) {
+    unfolded.delete(id);
+    // The rows past the nine listed go with the fold that holds them. So does a row inside
+    // it that is open, as any row drawn no more does (`Walk.redraw`, the kit's walk.ts),
+    // and no other: a row that stands outside the fold stays as the reader left it.
+    if (rest !== undefined) {
+      unfolded.delete(rest);
+    }
+  } else {
+    unfolded.add(id);
+  }
+  walk.redraw({ arriving: false, scroll: true });
+  // A second fold gives way to the rows it stood for, and the cursor to the first of them.
+  if (rest === undefined) {
+    const first = rowsOf(tree)[at]?.dataset["id"];
+    if (first !== undefined) {
+      walk.putOn(first);
+      walk.mark({ arriving: false, scroll: true });
+    }
   }
 }
 
-function move(by: number): void {
-  const all = rows();
-  const at = all.findIndex((row) => row.closest("li")?.getAttribute("data-key") === cursor);
-  // With no row stepped to, the keys start from just outside the list: a step down lands
-  // on the first row and a step up on the last, and a jump goes to its own end as ever.
-  const outside = by > 0 ? -1 : all.length;
-  const next = stepped(at < 0 ? outside : at, by, all.length);
-  go(all[next]?.closest("li")?.getAttribute("data-key") ?? undefined);
-}
-
-/** Goes to the next row past its line under the cursor, the first again after the last. */
+/** Goes to the next row past a line under the cursor, the first again after the last. */
 function toOver(): void {
-  const cargo = chosen()?.cargo ?? [];
-  const from = cargo.findIndex((row) => row.key === cursor);
-  const next = [...cargo.slice(from + 1), ...cargo.slice(0, from + 1)].find(pastALine);
-  go(next?.key);
+  const rows = rowsOf(tree);
+  const from = rows.findIndex((each) => each.dataset["id"] === walk.cursor);
+  const next = [...rows.slice(from + 1), ...rows.slice(0, from + 1)].find((each) =>
+    each.matches(".cargo:not(.resting)"),
+  );
+  const id = next?.dataset["id"];
+  if (id !== undefined) {
+    walk.putOn(id);
+    walk.mark({ arriving: true, scroll: true });
+  }
 }
 
 /** Shows the `nth` disk the daemon tells, counted from one, where the disks are places to go. */
@@ -421,59 +346,67 @@ follow(
   },
 );
 
-/** How far each motion's keys step the cursor: vi's letter, then the keyboard's own. */
-const STEPS: readonly (readonly [number, readonly string[]])[] = [
-  [1, ["j", "ArrowDown"]],
-  [-1, ["k", "ArrowUp"]],
-  [Number.NEGATIVE_INFINITY, ["g", "Home"]],
-  [Number.POSITIVE_INFINITY, ["G", "End"]],
-];
 /** The digits that show a disk, the first by 1. */
 const DISKS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
-/** What each key does. */
+/**
+ * `acts` on the outline, each declining while no disk is drawn. The outline is then hidden
+ * as it last stood, and a key that stepped through it, opened a row of it or followed its
+ * way out would do so unseen.
+ */
+function seen(acts: Actions): Actions {
+  return Object.fromEntries(
+    Object.entries(acts).map(([key, act]): [string, Action] => [
+      key,
+      () => (tree.hidden ? false : act()),
+    ]),
+  );
+}
+
+// The keys that walk the outline are every outline's, the kit's; the rest are the disk's own.
 const ACTIONS: Actions = {
-  ...Object.fromEntries(
-    STEPS.flatMap(([by, pressed]) => pressed.map((key) => [key, () => move(by)])),
-  ),
+  ...seen({ ...walk.keys(), a: toOver, m: () => walk.way("m") }),
   ...Object.fromEntries(DISKS.map((nth) => [String(nth), () => toDisk(nth)])),
-  a: toOver,
 };
 
-// The keys are the page's wherever focus is, a row's summary included, since the cursor is
-// the row that holds focus and a summary's own keys are only Return and Space.
 listen({
   help: keys,
   actions: ACTIONS,
-  answersAt: (target) => target.closest("a, button, select, input") === null,
+  // A row's line is the cursor's, not a control of its own; a way out or a disk's place is.
+  answersAt: (target) => {
+    const control = target.closest("a, button, select, summary, input");
+    return control === null || control.matches("#outline .line");
+  },
 });
 
-// The cursor is the row holding focus, however it came by it: a key, a Tab or a press.
-manifest.addEventListener("focusin", (event) => {
-  const row = event.target instanceof Element ? event.target.closest("li[data-key]") : null;
-  cursor = row?.getAttribute("data-key") ?? cursor;
-  markCursor();
+tree.addEventListener("click", (event) => {
+  const row = rowAt(event.target);
+  if (row === undefined) {
+    return;
+  }
+  // The line pressed is drawn again, so the outline keeps focus for the keys.
+  tree.focus({ preventScroll: true });
+  walk.toggle(row.dataset["id"] ?? "");
 });
 
-// A press on a crate goes to its row, which says it in words.
-hull.addEventListener("click", (event) => {
-  const crate = event.target instanceof Element ? event.target.closest("[data-key]") : null;
-  go(crate?.getAttribute("data-key") ?? undefined);
-});
-
-ledeLine.addEventListener("click", (event) => {
-  const link = event.target instanceof Element ? event.target.closest("a[data-go]") : null;
-  if (link !== null) {
-    event.preventDefault();
-    toOver();
+// The pointer gives the cursor as a key does, once it has moved: a page scrolling under a
+// still pointer moves no cursor.
+let pointedAt = { x: Number.NaN, y: Number.NaN };
+tree.addEventListener("pointermove", (event) => {
+  const moved = event.clientX !== pointedAt.x || event.clientY !== pointedAt.y;
+  pointedAt = { x: event.clientX, y: event.clientY };
+  const id = rowAt(event.target)?.dataset["id"];
+  // A pointer moved onto the row the cursor already stands on makes it the reader's too.
+  if (moved && id !== undefined && !(walk.put && id === walk.cursor)) {
+    walk.putOn(id);
+    walk.mark({ arriving: true, scroll: false });
   }
 });
 
-// A place the keyboard's focus reaches is brought wholly into the row. A browser brings in
-// one that stood wholly out of it, and leaves one that stood partly in it cut, its ring
-// with it. One wider than the row is brought to its start, as `drawDisks` brings it: by
-// the nearer edge, a place reached backwards would show its end and no digit. A press
-// brings nothing in: the row would move under the pointer before its click.
+// A place the keyboard's focus reaches is brought wholly into the row: a browser leaves one
+// that stood partly in it cut, its ring with it. One wider than the row is brought to its
+// start, as `drawDisks` brings it. A press brings nothing in: the row would move under the
+// pointer before its click.
 disks.addEventListener("focusin", (event) => {
   const place = event.target instanceof Element ? event.target.closest("a:focus-visible") : null;
   place?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -491,44 +424,48 @@ addEventListener("hashchange", () => {
     return;
   }
   wanted = mount;
-  drawn.clear();
   sayWhen();
   draw();
 });
 
-// The stamps, the lede, the sum and the stores say moments against the clock: "at 14:04",
-// "the count is three nights old". So they are said again each minute, whether or not the
-// feed speaks: a reading from before midnight is yesterday's by morning, and a count
-// turns old with no new record. Nothing is asked of the feed for it, and a part whose
-// words didn't change isn't written.
+// The moments an opened row says are said against the clock, so they are said again each
+// minute, whether or not the feed speaks: a reading from before midnight is yesterday's by
+// morning. A part whose words didn't change isn't written.
 setInterval(() => {
   sayWhen();
   draw();
 }, MINUTE);
 
-// The hold is drawn for the room it has, so it's drawn again when that changes, which only
-// the reader's own window does.
-new ResizeObserver(() => {
-  const account = chosen();
-  if (account !== undefined) {
-    drawHold(account);
+// Which crates the hull names depends on the room it has, so it's drawn again when that
+// changes, which only the reader's own window does, and fitted again once the faces are in.
+// The room is the outline's width alone. Its height moves with every row opened or shut,
+// on each frame of its travel, and a drawing then would take a shutting row away before it
+// had folded.
+let wide = Number.NaN;
+new ResizeObserver(([sized]) => {
+  const across = sized?.contentRect.width;
+  if (across !== undefined && across !== wide) {
+    wide = across;
+    walk.redraw({ arriving: false, scroll: false });
   }
-}).observe(hull);
+}).observe(tree);
+document.fonts.ready.then(() => fitNames(tree));
 
 themeSwitch();
 
-// A tap on j, k, a, g or G in the list of keys does what typing it does, for a reader with
-// no keyboard: that list closes first, and the row stepped to holds the keys after, as
-// after a key typed. The digits take no tap: a digit answers only where the disks are
-// places to go, and a key that may do nothing is no target to offer a finger (steps.ts).
-// Return and the keys that open the list only name a key.
+// A tap on j, k, a, g or G in the list of keys does what typing it does: that list closes
+// first, and the outline takes the keys after. A digit may do nothing, so takes no tap.
 pressable(
   "#keys dt kbd",
-  closing(keys, {
-    j: () => move(1),
-    k: () => move(-1),
-    a: toOver,
-    g: () => move(Number.NEGATIVE_INFINITY),
-    G: () => move(Number.POSITIVE_INFINITY),
-  }),
+  closing(
+    keys,
+    seen({
+      j: () => walk.step(1),
+      k: () => walk.step(-1),
+      a: toOver,
+      g: () => walk.step(Number.NEGATIVE_INFINITY),
+      G: () => walk.step(Number.POSITIVE_INFINITY),
+    }),
+  ),
+  () => tree.focus({ preventScroll: true }),
 );

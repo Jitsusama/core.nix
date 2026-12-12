@@ -9,6 +9,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::PathBuf;
 
+mod sessions;
+pub use sessions::session_kept_none_line;
+pub use sessions::{SessionKept, left_for_sessions, session_kept, session_kept_line};
+
 /// How long a batch may go before its frees are settled and measured.
 /// Settling asks the filesystem to commit, so it's done no more often.
 const BATCH_SECONDS: f64 = 5.0;

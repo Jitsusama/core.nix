@@ -38,8 +38,22 @@
 // the same answers that would run other commands were one ask held to
 // the line alone (a council, 2026-12-12). One kept before the whole
 // was weighed says the first mark alone and is held by it, as it was,
-// and so is one whose whole the daemon held back (`withheld`): its
-// line and answers are all that can be weighed of it.
+// and so is one whose whole the daemon held back (`withheld`, and no
+// whole served): its line and answers are all that can be weighed of
+// it. The daemon says `withheld` of a held line beside a whole it
+// serves as well (its wants.rs's weighed), and that whole is kept:
+// dropped, another ask of the kind with a held line and the same
+// answers was the one put off whatever it asked in whole, and rang
+// for nothing (a council, 2026-12-12).
+//
+// Those marks are of what the daemon serves, which is less than an ask
+// says: a look whose file was revised and raised again, and a call
+// whose answers were described to do another thing, were one ask by
+// them (a later council that day). The daemon serves a sum of all an
+// ask says (`sum`, its wants/summed.rs), kept beside the marks, and
+// where the one put off and the one standing both say one it alone
+// tells them apart. One kept before sums were, or standing beside an
+// ask a daemon from before them serves, is held by its marks as it was.
 //
 // One kept before marks were says none, and hides every ask of its kind
 // as it did, as does one he has been to, which is held to a name. One
@@ -116,6 +130,12 @@ function isMark(kept) {
     return kept === "" || (typeof kept === "string" && MARK.test(kept));
 }
 
+// Whether `said` is a sum as the daemon serves one of an ask: sixteen
+// hex digits. Anything else, or nothing, is none.
+function isSum(said) {
+    return typeof said === "string" && MARK.test(said);
+}
+
 // One as it's kept, read: null where it's none.
 function entryOf(kept) {
     if (typeof kept === "string") {
@@ -128,7 +148,8 @@ function entryOf(kept) {
     const at = Number.isFinite(kept.at) ? kept.at : 0;
     const entry = { known, kind: String(kept.kind ?? ""), visited: kept.visited !== false, at };
     const marked = isMark(kept.mark) ? Object.assign(entry, { mark: kept.mark }) : entry;
-    return isMark(kept.whole) ? Object.assign(marked, { whole: kept.whole }) : marked;
+    const whole = isMark(kept.whole) ? Object.assign(marked, { whole: kept.whole }) : marked;
+    return isSum(kept.sum) ? Object.assign(whole, { sum: kept.sum }) : whole;
 }
 
 // Those kept for one session, read: one, a list of them, or none.
@@ -148,10 +169,14 @@ function askedBy(record) {
     return record === undefined || record === null ? [] : everyAsked(record);
 }
 
-// Whether `ask` offers answers and is marked otherwise than the one put
-// off was: a new ask, whatever its kind. Weighed with what each asks in
-// whole where the one put off was kept with that.
+// Whether `ask` offers answers and is another than the one put off was:
+// a new ask, whatever its kind. By the daemon's sum of each where both
+// say one; else by their marks, weighed with what each asks in whole
+// where the one put off was kept with that.
 function another(entry, ask) {
+    if (isSum(entry.sum) && isSum(ask?.sum) && markOf(ask) !== "") {
+        return entry.sum !== ask.sum;
+    }
     if (isMark(entry.whole)) {
         const whole = wholeMarkOf(ask);
         return whole !== "" && whole !== entry.whole;
@@ -175,18 +200,14 @@ function same(entry, ask) {
 }
 
 // Whether `ask` is shown to be the one put off, where `same` may only
-// hold it to be: by its name, or by what both ask in whole, where each
-// offers answers and the daemon held the whole of neither back. An ask
-// that offers none is held by its kind alone, one kept before the
-// whole was weighed by its line, and one kept before marks by nothing:
-// enough to keep the bell quiet, since Agents' row says what is so,
-// and too little to quiet that row as well.
+// hold it to be: by its name, or by the daemon's sum of all each says.
+// One that says no sum, or stands for one kept before sums were, is
+// held by its kind or its marks alone: enough to keep the bell quiet,
+// since Agents' row says what is so, and too little to quiet that row
+// as well.
 function shown(entry, ask) {
-    if (entry.known === String(ask?.known ?? "")) {
-        return true;
-    }
-    return isMark(entry.whole) && entry.whole !== "" && ask?.withheld !== true
-        && wholeMarkOf(ask) === entry.whole;
+    return entry.known === String(ask?.known ?? "")
+        || (isSum(entry.sum) && entry.sum === ask?.sum);
 }
 
 // The same, among everything its session asks now (`all`): with the one
@@ -203,9 +224,15 @@ function sameAmong(entry, ask, all) {
 // `record` is the daemon's want record of that session, for what else it
 // asks, where the caller has it.
 function isLeft(was, address, ask, record) {
+    return leftAs(was, address, ask, record) !== "";
+}
+
+// Which ask he put off `ask` is held to be, by that one's name: ""
+// where it is held to be none.
+function leftAs(was, address, ask, record) {
     const all = askedBy(record);
     return entriesOf(was?.[String(address).toUpperCase()])
-        .some(entry => sameAmong(entry, ask, all));
+        .find(entry => sameAmong(entry, ask, all))?.known ?? "";
 }
 
 // Each thing a session asks him, as the daemon's want record says them:
@@ -258,8 +285,10 @@ function left(was, address, ask, at) {
     }
     const beside = entriesOf(was?.[where]).filter(entry => entry.known !== known);
     const kept = { known, kind: String(ask?.wants ?? ""), visited: false, at, mark: markOf(ask) };
-    next[where] = keptAs(beside.slice(1 - KEPT_EACH).concat([ask?.withheld === true ? kept
-        : Object.assign(kept, { whole: wholeMarkOf(ask) })]));
+    const unweighed = ask?.withheld === true && String(ask?.whole ?? "") === "";
+    const weighed = unweighed ? kept : Object.assign(kept, { whole: wholeMarkOf(ask) });
+    next[where] = keptAs(beside.slice(1 - KEPT_EACH).concat([
+        isSum(ask?.sum) ? Object.assign(weighed, { sum: ask.sum }) : weighed]));
     return next;
 }
 
@@ -269,6 +298,8 @@ function left(was, address, ask, at) {
 // Any thing asked that is it by name or by kind keeps it: where its
 // name stands there the name keeps it, so what else is asked needn't
 // be weighed as it is for which ask is the one put off (sameAmong).
+// One kept with no sum takes the sum of the ask standing under its
+// own name (summedBy).
 function standing(was, records) {
     const next = {};
     for (const at of Object.keys(was ?? {})) {
@@ -276,14 +307,27 @@ function standing(was, records) {
         const all = askedBy(now);
         const entries = entriesOf(was[at]);
         const stand = entries.filter(entry => now === undefined
-            || all.some(one => same(entry, one)));
-        if (stand.length === entries.length && stand.length > 0) {
+            || all.some(one => same(entry, one))).map(entry => summedBy(entry, all));
+        const asWas = stand.length === entries.length
+            && stand.every((entry, index) => entry === entries[index]);
+        if (asWas && stand.length > 0) {
             next[at] = was[at];
         } else if (stand.length > 0) {
             next[at] = keptAs(stand);
         }
     }
     return next;
+}
+
+// `entry` with the sum of the ask standing under its own name among
+// `all`, where it was kept with none and he hasn't been there since:
+// put off before the daemon served sums, the ask raised anew was only
+// held to be it, and Agents' row stood in alert with For You quiet (a
+// council, 2026-12-12). The name is the very ask he put off.
+function summedBy(entry, all) {
+    const stood = entry.visited || isSum(entry.sum) ? undefined
+        : all.find(one => String(one?.known ?? "") === entry.known);
+    return isSum(stood?.sum) ? Object.assign({}, entry, { sum: stood.sum }) : entry;
 }
 
 // The same once Joel has been to the session at `address`, `record` what

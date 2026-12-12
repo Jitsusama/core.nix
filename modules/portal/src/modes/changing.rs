@@ -7,13 +7,25 @@
 //! its place, which his editor says of no key.
 //!
 //! A key that changes by itself says it at once: `x`, `D`, `J`,
-//! `u` and their like. `r` waits for its letter first, and an
+//! `u` and their like, and Delete, alone or with Ctrl, which is
+//! his editor's `x` (after a count it's the count's: modes.rs).
+//! `r` waits for its letter first, and an
 //! operator, `d`, `c`, `<`, `>` or `=`, for what it would work on,
 //! by the keys `y` waits for (yanking.rs), so `dw` moves no cursor
 //! and `cc` types nothing. Over a selection an operator has what
 //! to work on already: it says it at once and the selection ends,
 //! as his editor's does. Escape lets a key that waits go and says
 //! nothing.
+//!
+//! `p` and `P` are apart: over a terminal his editor's put changes
+//! no text, it types the register into what runs there, a count
+//! before it that often. Here the register is the clipboard where
+//! he is, as his editor is set, so what he copied goes into the
+//! cell and Normal is never left (puts.neovim.txt, read by
+//! chords.rs). Over a selection his editor says it can't change
+//! what is selected, and so does this, which then puts nothing
+//! and ends the selection as every other change asked over one
+//! does; his editor puts all the same and leaves it standing.
 //!
 //! The words and the keys are held to Neovim's own
 //! (changes.neovim.txt, read by chords.rs): a terminal buffer of
@@ -38,7 +50,7 @@ impl Modes {
     /// Says that the change asked for can't be made, in his
     /// editor's words, and ends a selection, as asking one of his
     /// editor ends it.
-    pub(super) fn changes_nothing(&mut self) {
+    pub(crate) fn changes_nothing(&mut self) {
         self.selects = None;
         self.note = Some(vec![UNCHANGED.to_owned()]);
     }
@@ -51,12 +63,15 @@ impl Modes {
     }
 
     /// What a key that would change the text does, which is
-    /// nothing: it's said, once the key has all it waits for. None
-    /// where the key is none of them.
+    /// nothing: it's said, once the key has all it waits for. A
+    /// put is asked of the window, `count` times over, but over a
+    /// selection, where it's said as any change is. None where
+    /// the key is none of them.
     pub(super) fn changing(
         &mut self,
         first: Option<char>,
         key: &KeyEvent,
+        count: Option<u32>,
         now: Instant,
     ) -> Option<Vec<Does>> {
         let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
@@ -70,6 +85,13 @@ impl Modes {
                 self.changes_nothing();
             }
             (None, KeyCode::Char('r' | 'a' | 'x')) if control => self.changes_nothing(),
+            (None, KeyCode::Char('p' | 'P')) if plain && self.selects.is_none() => {
+                return Some(vec![Does::Puts(count.unwrap_or(1))]);
+            }
+            (None, KeyCode::Char('p' | 'P')) if plain => self.changes_nothing(),
+            (None, KeyCode::Delete) if control || key.modifiers.is_empty() => {
+                self.changes_nothing();
+            }
             // Only over a selection: with none an operator waits,
             // and is `y`'s to hear before it comes here.
             (None, KeyCode::Char(works)) if plain && OPERATORS.contains(works) => {

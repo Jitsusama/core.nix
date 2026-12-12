@@ -2,7 +2,7 @@
 
 Every machine Joel has, as one outline: what each carries and what room
 it has left. A machine at hand is a row of its own; the cloud's
-machines, the ones that say they cost money, are three rows between
+machines, the ones lent or paid for, are three rows between
 them; and the mycelium, the network, the code and the builders are the
 last row, across them. Each row opens in place, under itself. The page
 watches the system daemon's records live over the sites' server, and
@@ -15,12 +15,21 @@ anything; what can be done goes through the launcher.
   busy its processor is and how full its memory and its disk are; then
   its name, that it is this machine or what it is, how it is powered,
   and at the far edge the cells it carries. The machine the page is read
-  on is always at hand, and so is any machine that doesn't say it costs
-  money. Opened, it has a line for its processor, memory, disk and
+  on is always at hand, and so is any machine its node's entry doesn't
+  say is lent: one the node reached as a worker, or one that declares a
+  cost or a time it leaves, is the cloud's, as the launcher and cadence
+  read it. Opened, it has a line for its processor, memory, disk and
   battery, each a meter with what is free at the far edge; its cells as
   dots, filled for busy and hollow for idle; where it meets the network;
   its code; then its model, system and last update, and its ways out.
-  One out of reach keeps its row, saying when it was last heard.
+  One out of reach keeps its row, saying when it was last heard and
+  what it still carries, a low battery or a disk nearly full.
+- **More at hand:** eight machines at hand are drawn whole, this one
+  and then those in reach; the rest are folded into one row, a square a
+  machine. Opened, each in reach and each out of reach that asks is a
+  row, and the rest are counted. Against a system daemon that doesn't
+  tell the cloud's machines apart yet, every machine is at hand until
+  it does, and the row says so.
 - **At work in the cloud:** the cloud's machines holding cells, drawn as
   a heap of squares, a square a machine, brighter when its processor is
   busy. Opened, each is a row under one line of heads: its processor,
@@ -33,20 +42,26 @@ anything; what can be done goes through the launcher.
 - **Idle in the cloud:** those ready and holding nothing. Opened, nine
   are named, in the same three columns, and the rest counted.
 - **Out of reach:** the cloud's machines the mycelium can't reach,
-  drawn hollow. Opened, only those that still hold cells are named,
-  each with when it was last heard; then when all of them were last
-  heard, a bar a day, how many hold nothing, and the one longest
+  drawn hollow. Opened, only those that still hold cells or carry a
+  look of their own are named, each with when it was last heard; then
+  when all of them were last heard, a bar a day, how many hold nothing,
+  said only of those whose cells were read, and the one longest
   unheard. The map has every one.
 - **Stopped:** the machines the mycelium says were stopped on purpose,
   named in one quiet line, nine at most and then how many more, which
   opens to the way to the map. Being stopped is nothing wrong, so they
-  have no row and are never out of reach.
+  have no row and are never out of reach; what one of them still
+  carries is said on the line and, opened, by its name.
+- **Not read:** nothing is said of what wasn't read but that it wasn't.
+  Cells the mycelium's health didn't give are said not read, never as
+  none held, and a part whose record hasn't come is said not read yet.
 - **Across them:** the mycelium, the network, the code and the builders
   the machines send Nix builds to, each a mark, what it says, one
   figure, and a way to its own page.
 - **What is worth a look is said on the row it belongs to,** behind a
   diamond: in gold for what is worth a look, and in the alert's colour
-  for what is in trouble. A square, a bar or a meter takes the same
+  for what is in trouble. The tab counts each, and never one the page
+  doesn't say. A square, a bar or a meter takes the same
   colour where a look names its reading. A reading that wasn't read is
   drawn hollow and said not read, never drawn as none in use.
 - **One line at the foot:** whether what the page shows is live and
@@ -93,9 +108,12 @@ here. Its address for one is `#machine=` and its name, as in
 the cursor on it, a cloud machine's inside its part of the cloud. A
 machine that is only counted, out of reach and holding nothing, or one
 stopped, lands on the row that counts or names it, saying so, and a
-name the page doesn't have is said. While a machine's record may still
-be coming, the page waits for it up to five seconds, or until you move.
-The address follows what is open, so a reload opens it again.
+name the page doesn't have is said. What a landing has to say stands
+under the row the cursor is on, and stays through a scroll until your
+next key or press. While a machine's record may still be coming, the
+page waits for it up to five seconds, or until you move. The address
+follows what is open, so a reload opens it again, and it never names a
+machine that isn't open.
 
 ## What the Data Holds
 
@@ -109,8 +127,9 @@ keys of its things) and `deeper`: `command`, `site` (from the sites'
 root) and `launcher` (its path there). Each `machine:<name>` has
 `name`, `health`, `says`, `side`, where its home publishes one,
 `address`, and `ties`: its cells, network, code, figures and acts, as
-the system skill says them. Among its figures, `costs_money` is true for
-a machine that says it costs money, which the page draws in the cloud.
+the system skill says them. Among its figures, `lent` is true for a
+machine its node's entry says is lent or paid for, which the page draws
+in the cloud.
 A tie that is null wasn't read. Each
 `builder:<name>`, a builder the machines send Nix builds to, is in
 the machines part after them and has `name`, `health`, `says` and

@@ -8,6 +8,7 @@ use super::Ended;
 use crate::disk_reads::Walked;
 use crate::holders::RESTS;
 use crate::hours::Hours;
+use std::path::Path;
 
 /// As a measure of `places` places begins at `at`, in wall seconds,
 /// for `why`: what it reads for, and what its places may `rest` on.
@@ -157,12 +158,71 @@ pub(super) fn unbegun(error: &std::io::Error, wait: f64) -> String {
     )
 }
 
+/// As the file of a clear's ask stays once its clear of `folder` is
+/// made, for `error`, with its level: a warning, since only a person
+/// ends it, and the one line `journalctl -p warning` finds a standing
+/// ask by now that the step goes on past it. Both are quoted to keep
+/// the line whole, any process of the account naming either, and the
+/// file is said once more as a word to type: quoted for a log alone,
+/// a name holding `$(…)` ran as a command when pasted after `rm`, and
+/// one not UTF-8 named no file.
+pub(in crate::daemon) fn stays(
+    folder: &Path,
+    file: &Path,
+    error: &std::io::Error,
+) -> (&'static str, String) {
+    let line = format!(
+        "the clear asked of {} is made, and its ask's file {} can't be removed \
+         ({error}): this guard clears it no more and tries the file at each step, \
+         the status says the folder clears no longer, and a guard started while \
+         the file stands makes the clear again, and asks for its measure again, \
+         so where it stays remove it to end the ask: rm -- {}",
+        crate::quoted(folder),
+        crate::quoted(file),
+        crate::cli::shell_path(file)
+    );
+    (crate::WARNING_LEVEL, line)
+}
+
+/// As the file of the ask whose clear of `folder` is made stays
+/// still a day on from when it was last said, for the `error` it
+/// gives now, with its level, a warning. Said the once, as its clear
+/// was made, the one line left the journal in weeks while the file
+/// stood, and the guard started next made the clear again of a
+/// folder nothing had named since: so it names the folder too.
+pub(in crate::daemon) fn stays_still(
+    folder: &Path,
+    file: &Path,
+    error: &std::io::Error,
+) -> (&'static str, String) {
+    let line = format!(
+        "the file {} of the ask whose clear of {} is made stands still \
+         ({error}): a guard started while it stands makes the clear again, and asks \
+         for its measure again, so remove it to end the ask: rm -- {}",
+        crate::quoted(file),
+        crate::quoted(folder),
+        crate::cli::shell_path(file)
+    );
+    (crate::WARNING_LEVEL, line)
+}
+
+/// As the file of a clear's ask that stayed is gone, with its level:
+/// plain, since nothing is left for a person to do.
+pub(in crate::daemon) fn gone(file: &Path) -> (&'static str, String) {
+    let gone = crate::quoted(file);
+    let line = format!("the file {gone} of a clear's ask, which stayed, is gone");
+    ("", line)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Ended, begins, ended, goes_on, resting, stood_down, unheard};
+    use super::{
+        Ended, begins, ended, goes_on, gone, resting, stays, stays_still, stood_down, unheard,
+    };
     use crate::disk_reads::Walked;
     use crate::holders::RESTS;
     use crate::hours::Hours;
+    use std::path::Path;
 
     /// When the measure the cases speak of began, in wall seconds.
     const BEGAN: f64 = 1_796_934_056.0;
@@ -287,6 +347,55 @@ mod tests {
                 ),
             ],
             "a thread that failed doesn't say when the next measure begins"
+        );
+    }
+
+    // The step goes on past an ask's file that stays, so its one line
+    // is what a person finds it by, and what they paste to end it.
+    #[test]
+    fn an_asks_file_that_stays_is_a_warning_with_a_word_to_type_and_its_going_is_plain() {
+        let refused = std::io::Error::from(std::io::ErrorKind::ReadOnlyFilesystem);
+        let file = Path::new("/state/clears/$(reboot).json");
+        let (level, line) = stays(Path::new("/home/a b/target"), file, &refused);
+        assert_eq!(
+            level,
+            crate::WARNING_LEVEL,
+            "an ask only a person can end isn't said as a warning"
+        );
+        assert_eq!(
+            line,
+            format!(
+                "the clear asked of \"/home/a b/target\" is made, and its ask's file \
+                 \"/state/clears/$(reboot).json\" can't be removed ({refused}): this guard \
+                 clears it no more and tries the file at each step, the status says the \
+                 folder clears no longer, and a guard started while the file stands makes \
+                 the clear again, and asks for its measure again, so where it stays remove \
+                 it to end the ask: rm -- '/state/clears/$(reboot).json'"
+            ),
+            "the line doesn't name the folder, the file, why it stays and a word to type"
+        );
+        assert_eq!(
+            stays_still(Path::new("/home/a b/target"), file, &refused),
+            (
+                crate::WARNING_LEVEL,
+                format!(
+                    "the file \"/state/clears/$(reboot).json\" of the ask whose clear of \
+                     \"/home/a b/target\" is made stands still ({refused}): a guard started \
+                     while it stands makes the clear again, and asks for its measure again, \
+                     so remove it to end the ask: rm -- '/state/clears/$(reboot).json'"
+                )
+            ),
+            "a file that stays a day on isn't said as a warning with its folder, why and \
+             a word to type"
+        );
+        assert_eq!(
+            gone(file),
+            (
+                "",
+                "the file \"/state/clears/$(reboot).json\" of a clear's ask, which stayed, is gone"
+                    .to_owned()
+            ),
+            "a file gone, which asks nothing of anybody, isn't said plainly"
         );
     }
 

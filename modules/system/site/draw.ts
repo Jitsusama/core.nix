@@ -1,18 +1,35 @@
-// The machines drawn as one outline: a row for each machine at hand, the cloud as three rows
-// (at work, idle, out of reach), those stopped on purpose as one quiet line, and the parts
-// across them as the last row. Each opens in place, under itself: a machine at hand to its
-// readings, a part of the cloud to a row for each machine in it under one line of heads, and a
-// cloud machine inside that to its own readings. A row's children are drawn when it opens, not
-// before, so a hundred machines draw as five rows. Which row a machine falls in is outline.ts's,
-// what each says machine.ts's, each drawing marks.ts's and an opened machine opened.ts's. The
-// cursor is never in the markup: page.ts marks it on the rows drawn, so moving it draws nothing.
-// Every word read from a record is escaped before it reaches the page.
+// The machines drawn as one outline: a row for each machine at hand, eight at most and the rest
+// folded into one, the cloud as three rows (at work, idle, out of reach), those stopped on
+// purpose as one quiet line, and the parts across them as the last row. Each opens in place,
+// under itself: a machine at hand to its readings, a row of many to a row for each machine it
+// names under one line of heads, and a machine inside that to its own readings. A row's
+// children are drawn when it opens, not before, so a hundred machines draw as five rows. Which
+// row a machine falls in is outline.ts's, what each says machine.ts's and rows.ts's, each
+// drawing marks.ts's, and a row's own markup and an opened machine opened.ts's. The cursor is
+// never in the markup: the kit marks it on the rows drawn, so moving it draws nothing. Every
+// word read from a record is escaped before it reaches the page.
 
-import { HERE, ownAddress } from "./address.ts";
+import { ownAddress } from "./address.ts";
 import { cellsSaid, type Fact, handPhrase, type Phrase, whenSaid } from "./machine.ts";
-import { across, bars, heap, laptop, MARK, meter, standing } from "./marks.ts";
-import { capital, mapName, numbered, type System, type Thing, thingsOf } from "./model.ts";
-import { cloudOpened, escaped, facts, handOpened, line, quiet, ways } from "./opened.ts";
+import { across, bars, heap, laptop, MARK, standing } from "./marks.ts";
+import { capital, ended, mapName, numbered, type System, type Thing, thingsOf } from "./model.ts";
+import {
+  carried,
+  cloudOpened,
+  type Drawing,
+  escaped,
+  facts,
+  HEADS,
+  handOpened,
+  line,
+  looksOf,
+  machineRow,
+  type Noted,
+  node,
+  type Path,
+  underNote,
+  ways,
+} from "./opened.ts";
 import {
   ACROSS,
   AWAY,
@@ -20,18 +37,17 @@ import {
   goldOf,
   heardOf,
   IDLE,
-  type InRow,
   idleNamed,
   type Listed,
   listedOf,
+  MORE,
+  namedAway,
+  type Readings,
   readingsOf,
   rowsOf,
   STOPPED,
   sharedOf,
   squaresOf,
-  strandedOf,
-  tailOf,
-  toneOf,
   WORK,
 } from "./outline.ts";
 import {
@@ -43,50 +59,14 @@ import {
   daysSaid,
   eachSaid,
   idlePhrase,
+  morePhrase,
+  nameSaid,
+  restSaid,
+  stoppedAsks,
   stoppedSaid,
   workPhrase,
 } from "./rows.ts";
 import { lost } from "./ties.ts";
-
-/** What the reader has made of the outline: the rows opened in place, the outermost first. */
-type Path = readonly string[];
-
-/** What a drawing reads all the way down. */
-interface Drawing {
-  readonly system: System;
-  readonly listed: Listed;
-  readonly path: Path;
-  /** The time it's drawn at, which every time said is told against. */
-  readonly now: number;
-}
-
-/** What a row is, for `node` to draw: its name among the rows, its line and what it opens to. */
-interface Row {
-  readonly id: string;
-  readonly level: 1 | 2;
-  readonly classes: string;
-  /** Where it's home, when it has an address a link can carry; else it's pressed, not followed. */
-  readonly href?: string | undefined;
-  /** What names it to the page besides its id, as attributes. */
-  readonly naming?: string;
-  readonly cells: string;
-  /** What it holds once open, told whether it's the row open deepest. */
-  readonly inside: (deepest: boolean) => string;
-}
-
-/** One row of the outline, and under it what it holds when it's on the open path. */
-function node(row: Row, path: Path): string {
-  const open = path.includes(row.id);
-  const deepest = path.at(-1) === row.id;
-  const [pressed, held] = row.level === 1 ? ["line", "in"] : ["kid", "deep"];
-  const lineOf =
-    row.href === undefined
-      ? `<button type="button" class="${pressed}" tabindex="-1">${row.cells}</button>`
-      : `<a class="${pressed}" href="${escaped(row.href)}" tabindex="-1">${row.cells}</a>`;
-  const group = open ? `<div class="${held}" role="group">${row.inside(deepest)}</div>` : "";
-  const marks = `${open ? " open" : ""}${deepest ? " deepest" : ""}`;
-  return `<div class="node ${row.classes}${marks}" role="treeitem" data-id="${escaped(row.id)}" aria-level="${row.level}" aria-expanded="${open}" aria-selected="false"${row.naming ?? ""}>${lineOf}${group}</div>`;
-}
 
 /** What a row says after its name: the rest, then what asks, in its tone behind its mark. */
 function said({ said: rest, asks, tone }: Phrase): string {
@@ -100,26 +80,19 @@ function cells(drawing: string, name: string, phrase: Phrase, figure: string): s
   return `<span class="sap">${drawing}</span>${name}<span class="says">${said(phrase)}</span><span class="when">${escaped(figure)}</span>`;
 }
 
-/**
- * The row's `data-home`, when the sites say this page is the machine's home: its address as
- * the daemon read it from the rows. A machine homed elsewhere, or nowhere, claims none.
- */
-function homeHere(thing: Thing): string {
-  return thing.address?.startsWith(HERE) === true ? ` data-home="${escaped(thing.address)}"` : "";
-}
-
-/** The cells a row carries, as its far edge says them, or nothing where none was read. */
-function carried(count: number | undefined): string {
-  return count === undefined ? "" : cellsSaid(count);
-}
+/** The readings of a machine the node can't reach: none of them read. */
+const UNREAD: Readings = {
+  processor: undefined,
+  memory: undefined,
+  disk: undefined,
+  battery: undefined,
+};
 
 /** A machine at hand: its screen, its name, its phrase and the cells it carries. */
-function handNode(thing: Thing, { system, path, now }: Drawing): string {
+function handNode(thing: Thing, drawing: Drawing): string {
+  const { system, now } = drawing;
   const away = lost(thing.ties);
-  const drawing = laptop(
-    away ? { processor: undefined, memory: undefined, disk: undefined } : readingsOf(thing),
-    goldOf(thing),
-  );
+  const screen = laptop(away ? UNREAD : readingsOf(thing), goldOf(thing));
   const name = `<span class="name" translate="no">${escaped(thing.name)}</span>`;
   return node(
     {
@@ -127,76 +100,11 @@ function handNode(thing: Thing, { system, path, now }: Drawing): string {
       level: 1,
       classes: `hand${away ? " lost" : ""}`,
       href: ownAddress(thing),
-      naming: homeHere(thing),
-      cells: cells(drawing, name, handPhrase(thing, system.machine, now), carried(cellsOn(thing))),
+      home: thing,
+      cells: cells(screen, name, handPhrase(thing, system.machine, now), carried(cellsOn(thing))),
       inside: (deepest) => handOpened(thing, { here: system.machine, now, deepest }),
     },
-    path,
-  );
-}
-
-/** What a cloud machine goes by in its row: the end of its name, in the mono face. */
-function tail(thing: Thing): string {
-  const { said: digits, cut } = tailOf(thing.name);
-  return `<span class="what tail${cut ? " cut" : ""}" translate="no">${escaped(digits)}</span>`;
-}
-
-/** A share as a screen reader hears it, or that it wasn't read. */
-function heard(share: number | undefined, of: string): string {
-  return share === undefined ? `${of} not read` : `${of} ${Math.round(share * 100)}%`;
-}
-
-/** A cloud machine's three readings in three columns, each on the one scale, and said in words. */
-function columns(thing: Thing): string {
-  const shares = readingsOf(thing);
-  const tones = goldOf(thing);
-  const spoken = [
-    heard(shares.processor, "processor busy"),
-    heard(shares.memory, "memory in use"),
-    heard(shares.disk, "disk full"),
-  ].join(", ");
-  return `<span class="tri">${meter(shares.processor, tones.get("processor"))}${meter(shares.memory, tones.get("memory"))}${meter(shares.disk, tones.get("disk"))}</span><span class="sr">${spoken}</span>`;
-}
-
-/** The one line of heads over the three columns. */
-const HEADS =
-  '<p class="kid heads" aria-hidden="true"><span class="g"></span><span class="what"></span><span class="says"><span class="tri"><i>processor</i><i>memory</i><i>disk</i></span></span><span class="num"></span></p>';
-
-/** A cloud machine in reach, a row inside its part of the cloud: its columns and its cells. */
-function cloudNode(thing: Thing, { path, now }: Drawing): string {
-  const tone = toneOf(thing.health);
-  const asks = tone === "look" || tone === "trouble";
-  const held = cellsOn(thing) ?? 0;
-  return node(
-    {
-      id: thing.key,
-      level: 2,
-      classes: `cloud${asks ? ` ${tone}` : ""}`,
-      href: ownAddress(thing),
-      naming: homeHere(thing),
-      cells: `<span class="g">${asks ? standing(tone) : MARK.machine}</span>${tail(thing)}<span class="says">${columns(thing)}</span><span class="num">${held === 0 ? "" : cellsSaid(held)}</span>`,
-      inside: (deepest) => cloudOpened(thing, now, deepest),
-    },
-    path,
-  );
-}
-
-/** A cloud machine out of reach that still holds cells: when it was last heard, and the cells. */
-function strandedNode(thing: Thing, { path, now }: Drawing): string {
-  const { heardAt } = thing.ties;
-  const last =
-    heardAt === undefined ? "not heard here yet" : `last heard ${whenSaid(heardAt, now)}`;
-  return node(
-    {
-      id: thing.key,
-      level: 2,
-      classes: "cloud stranded",
-      href: ownAddress(thing),
-      naming: homeHere(thing),
-      cells: `<span class="g">${standing("look")}</span>${tail(thing)}<span class="says">${quiet(last)}</span><span class="num">${carried(cellsOn(thing))}</span>`,
-      inside: (deepest) => cloudOpened(thing, now, deepest),
-    },
-    path,
+    drawing,
   );
 }
 
@@ -227,17 +135,17 @@ function sharedFacts(machines: readonly Thing[]): string {
 /** The way to the mycelium map, which holds every machine a row only counts. */
 const THE_MAP = { href: "../mycelium/", words: "the mycelium map", key: "m" };
 
-/** A part of the cloud as a row: its heap, its name, its phrase and the cells it carries. */
+/** A row that stands for many machines: its heap, its name, its phrase and what it opens to. */
 interface Group {
-  readonly id: InRow;
+  readonly id: string;
   readonly name: string;
   readonly machines: readonly Thing[];
   readonly phrase: Phrase;
   readonly inside: (deepest: boolean) => string;
 }
 
-/** One part of the cloud, drawn where it holds a machine. */
-function groupNode({ id, name, machines, phrase, inside }: Group, path: Path): string {
+/** One row that stands for many machines, drawn where it holds one. */
+function groupNode({ id, name, machines, phrase, inside }: Group, drawing: Drawing): string {
   const held = cellsAmong(machines);
   return node(
     {
@@ -245,46 +153,75 @@ function groupNode({ id, name, machines, phrase, inside }: Group, path: Path): s
       level: 1,
       classes: "group",
       cells: cells(
-        heap(squaresOf(machines, id)),
+        heap(squaresOf(machines)),
         `<span class="name">${name}</span>`,
         phrase,
         held === 0 ? "" : cellsSaid(held),
       ),
       inside,
     },
-    path,
+    drawing,
   );
+}
+
+/** A quiet line under a row's machines, counting those it doesn't name; nothing for none. */
+function counted(words: string): string {
+  return words === "" ? "" : `<p class="fact more">${escaped(words)}</p>`;
+}
+
+/** A cloud machine as a row inside its part of the cloud, opening to its own readings. */
+function cloudRow(thing: Thing, drawing: Drawing): string {
+  return machineRow(thing, drawing, (each, deepest) => cloudOpened(each, drawing.now, deepest));
+}
+
+/**
+ * The machines at hand past the eight drawn whole, opened: a row for each in reach under the
+ * heads and for each out of reach that asks, the rest out of reach counted, then what they
+ * share and the way to the map, which has every one. Each opens to what a machine at hand holds.
+ */
+function moreInside(machines: readonly Thing[], drawing: Drawing, deepest: boolean): string {
+  const { system, now } = drawing;
+  const reached = machines.filter((each) => !lost(each.ties));
+  const named = [...reached, ...namedAway(machines.filter((each) => lost(each.ties)))];
+  const rest = machines.filter((each) => !named.includes(each));
+  const rows = named.map((each) =>
+    machineRow(each, drawing, (thing, deep) =>
+      handOpened(thing, { here: system.machine, now, deepest: deep, tailed: true }),
+    ),
+  );
+  const foot = deepest ? `${sharedFacts(machines)}${rest.length === 0 ? "" : ways([THE_MAP])}` : "";
+  return `${reached.length === 0 ? "" : HEADS}${rows.join("")}${counted(restSaid(rest, "more"))}${foot}`;
 }
 
 /** The cloud's machines at work, opened: a row each under the heads, then what they share. */
 function workInside(machines: readonly Thing[], drawing: Drawing, deepest: boolean): string {
-  const rows = machines.map((each) => cloudNode(each, drawing)).join("");
+  const rows = machines.map((each) => cloudRow(each, drawing)).join("");
   return `${HEADS}${rows}${deepest ? sharedFacts(machines) : ""}`;
 }
 
-/** The cloud's idle machines, opened: nine named under the heads, and the rest counted. */
+/**
+ * The cloud's idle machines, opened: nine named under the heads, and the rest counted, said to
+ * hold nothing only where their cells were read.
+ */
 function idleInside(machines: readonly Thing[], drawing: Drawing, deepest: boolean): string {
   const named = idleNamed(machines, new Set(drawing.path));
-  const past = machines.length - named.length;
-  const more =
-    past === 0
-      ? ""
-      : `<p class="fact more">and ${past.toLocaleString("en-CA")} more, each ready and holding nothing</p>`;
-  const rows = named.map((each) => cloudNode(each, drawing)).join("");
-  const foot = deepest ? `${sharedFacts(machines)}${past === 0 ? "" : ways([THE_MAP])}` : "";
-  return `${HEADS}${rows}${more}${foot}`;
+  const rest = machines.filter((each) => !named.includes(each));
+  const rows = named.map((each) => cloudRow(each, drawing)).join("");
+  const foot = deepest ? `${sharedFacts(machines)}${rest.length === 0 ? "" : ways([THE_MAP])}` : "";
+  return `${HEADS}${rows}${counted(restSaid(rest, "idle"))}${foot}`;
 }
 
 /**
- * The cloud's machines out of reach, opened: only those that still hold cells are named, each
- * with when it was last heard; then when all of them were last heard, a bar a day, how many
- * hold nothing, the one longest unheard, and the way to the map, which has every one.
+ * The cloud's machines out of reach, opened: only those that still hold cells or carry a look
+ * of their own are named, each with when it was last heard; then when all of them were last
+ * heard, a bar a day, what the rest hold, the one longest unheard, and the way to the map,
+ * which has every one.
  */
 function awayInside(machines: readonly Thing[], drawing: Drawing, deepest: boolean): string {
   const { now } = drawing;
-  const stranded = strandedOf(machines);
+  const named = namedAway(machines);
   const heardAt = heardOf(machines, now);
-  const quietOnes = machines.length - stranded.length;
+  const rest = machines.filter((each) => !named.includes(each));
   const last =
     heardAt.days.length === 0
       ? ""
@@ -297,10 +234,6 @@ function awayInside(machines: readonly Thing[], drawing: Drawing, deepest: boole
             figure: (machines.length - heardAt.never).toLocaleString("en-CA"),
           },
         });
-  const nothing =
-    quietOnes === 0
-      ? ""
-      : `<p class="fact more">${escaped(`${quietOnes.toLocaleString("en-CA")} of them hold nothing`)}</p>`;
   const pairs: Fact[] = [];
   if (heardAt.oldest !== undefined) {
     pairs.push({
@@ -311,22 +244,28 @@ function awayInside(machines: readonly Thing[], drawing: Drawing, deepest: boole
   if (heardAt.never > 0) {
     pairs.push({ label: "never heard here", value: heardAt.never.toLocaleString("en-CA") });
   }
-  const rows = stranded.map((each) => strandedNode(each, drawing)).join("");
+  const rows = named.map((each) => cloudRow(each, drawing)).join("");
+  const nothing = counted(restSaid(rest, "away"));
   return `${rows}${last}${nothing}${deepest ? `${facts(pairs)}${ways([THE_MAP])}` : ""}`;
 }
 
-/** The machines stopped on purpose: one quiet line naming them, opened to the way to the map. */
-function stoppedNode(stopped: readonly Thing[], path: Path): string {
+/**
+ * The machines stopped on purpose: one quiet line naming them and saying what asks among them,
+ * opened to each look one of them still carries, by its name, and the way to the map.
+ */
+function stoppedNode(stopped: readonly Thing[], drawing: Drawing): string {
   const { count, names } = stoppedSaid(stopped);
+  const asks = said({ said: "", ...stoppedAsks(stopped) });
+  const looks = stopped.map((each) => looksOf(each, nameSaid(each))).join("");
   return node(
     {
       id: STOPPED,
       level: 1,
       classes: "stopped",
-      cells: `<span class="sap"></span><span class="says wide">${escaped(count)}: <span translate="no">${escaped(names)}</span>.</span>`,
-      inside: (deepest) => (deepest ? ways([THE_MAP]) : ""),
+      cells: `<span class="sap"></span><span class="says wide">${escaped(count)}: <span translate="no">${escaped(names)}</span>.${asks === "" ? "" : ` ${asks}`}</span>`,
+      inside: (deepest) => `${looks}${deepest ? ways([THE_MAP]) : ""}`,
     },
-    path,
+    drawing,
   );
 }
 
@@ -344,7 +283,7 @@ function buildersWay(system: System): { href: string; words: string; key: string
 
 /** The ways out of the parts across the machines, each where its part was told. */
 function acrossWays(system: System, rows: readonly Across[]): string {
-  const told = (part: string): boolean => rows.some((row) => row.part === part);
+  const told = (part: string): boolean => rows.some((row) => row.part === part && !row.untold);
   const site = (part: string): string =>
     `../${system.parts.find((each) => each.part === part)?.site ?? ""}`;
   return ways([
@@ -356,7 +295,8 @@ function acrossWays(system: System, rows: readonly Across[]): string {
 }
 
 /** The parts across the machines: a mark each at rest, and opened, a line for each part. */
-function acrossNode({ system, path }: Drawing): string {
+function acrossNode(drawing: Drawing): string {
+  const { system } = drawing;
   const rows = acrossOf(system);
   const lines = rows
     .map((row) =>
@@ -381,14 +321,15 @@ function acrossNode({ system, path }: Drawing): string {
       ),
       inside: (deepest) => `${lines}${deepest ? acrossWays(system, rows) : ""}`,
     },
-    path,
+    drawing,
   );
 }
 
 /**
  * What is said of the machines that no row draws: that those the part names haven't been read
  * yet, a record being one push behind its part's, and, where no machine can be drawn at all,
- * that they weren't told or the part's own words for why it holds none.
+ * that they weren't told or the part's own words for why it holds none, ended once whatever
+ * they end on.
  */
 function bareOf(system: System, listed: Listed): string {
   const part = system.parts.find((one) => one.part === "machines");
@@ -400,17 +341,28 @@ function bareOf(system: System, listed: Listed): string {
     words = `${named}, ${drawn || untold === 1 ? "not" : "none"} read yet.`;
   } else if (part === undefined) {
     words = "Your machines haven't been told yet; they show once the system daemon reads them.";
-  } else if (!drawn) {
-    words = `${capital(part.says)}.`;
+  } else if (!drawn && part.says !== "") {
+    words = ended(capital(part.says));
   }
   return words === "" ? "" : `<p class="empty">${escaped(words)}</p>`;
 }
 
-/** The outline: each machine at hand, the cloud's three rows, those stopped and the parts. */
-function outline(system: System, path: Path, now: number): string {
+/**
+ * The outline: each machine at hand, those past the eight drawn whole, the cloud's three rows,
+ * those stopped and the parts. What the last landing had to say stands under the line of the
+ * row `noted` names, or first of all where that row isn't drawn.
+ */
+function outline(system: System, path: Path, now: number, noted?: Noted): string {
   const listed = listedOf(system);
-  const drawing: Drawing = { system, listed, path, now };
+  const drawing: Drawing = { system, listed, path, now, noted };
   const groups: readonly Group[] = [
+    {
+      id: MORE,
+      name: "More at hand",
+      machines: listed.more,
+      phrase: morePhrase(listed.more),
+      inside: (deepest) => moreInside(listed.more, drawing, deepest),
+    },
     {
       id: WORK,
       name: "At work in the cloud",
@@ -433,13 +385,14 @@ function outline(system: System, path: Path, now: number): string {
       inside: (deepest) => awayInside(listed.away, drawing, deepest),
     },
   ];
-  return [
+  const rows = [
     ...listed.hand.map((each) => handNode(each, drawing)),
-    ...groups.filter((each) => each.machines.length > 0).map((each) => groupNode(each, path)),
-    listed.stopped.length === 0 ? "" : stoppedNode(listed.stopped, path),
+    ...groups.filter((each) => each.machines.length > 0).map((each) => groupNode(each, drawing)),
+    listed.stopped.length === 0 ? "" : stoppedNode(listed.stopped, drawing),
     bareOf(system, listed),
     acrossNode(drawing),
   ].join("");
+  return underNote(rows, noted);
 }
 
-export { outline, type Path };
+export { outline };

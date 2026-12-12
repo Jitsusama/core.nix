@@ -618,16 +618,42 @@ pub fn holders(
         .collect()
 }
 
+/// Whether a clear asked of `asked` is one of the holder at `path`, or
+/// of part of it.
+fn asked_of(asked: &Path, path: &Path) -> bool {
+    asked.starts_with(path) || path.starts_with(asked)
+}
+
 /// Marks each holder with the keep that covers it, or none, and with
 /// whether a clear of it, or of part of it, is asked, and says it again.
-/// Marking is the same however often it's done, so each writer of the
-/// status file marks what it writes with the keeps and asks as they are.
+/// Marking is the same however often it's done, so the guard marks each
+/// status it writes, and each heartbeat, with the keeps as they are and
+/// the folders still `clearing`: those asked, less each whose clear it
+/// made and whose ask's file it couldn't let go of.
 pub fn mark(holders: &mut [Holder], keeps: &Keeps, clearing: &[PathBuf], home: Option<&Path>) {
+    mark_beside(holders, keeps, (clearing, &[]), home);
+}
+
+/// Marks as `mark` does for a command run beside the guard, which
+/// knows the asks by their files alone: `since` are the folders asked
+/// after the status was written, and `before` those asked before it.
+/// A holder clears where a folder asked since touches it, and stays as
+/// the file says it where only one asked before does, which the guard
+/// had in hand as it wrote: marked by the files alone, a made clear
+/// whose file stood was written back as clearing by every keep,
+/// unkeep and clear until the guard's next write.
+pub fn mark_beside(
+    holders: &mut [Holder],
+    keeps: &Keeps,
+    (since, before): (&[PathBuf], &[PathBuf]),
+    home: Option<&Path>,
+) {
     for holder in holders {
+        let of = |asked: &PathBuf| asked_of(asked, &holder.path);
+        let stands = holder.clearing && before.iter().any(of);
+        let clearing = stands || since.iter().any(of);
         holder.kept = covering(keeps, &holder.path).cloned();
-        holder.clearing = clearing
-            .iter()
-            .any(|asked| asked.starts_with(&holder.path) || holder.path.starts_with(asked));
+        holder.clearing = clearing;
         holder.says = says(holder, home);
     }
 }

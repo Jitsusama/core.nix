@@ -51,6 +51,12 @@ STARTS = 2
 HOW_MADE = "These are the lines a language model on this laptop picked"
 # Who holds a delay on sleep while a call is summed up, as systemd-inhibit lists it.
 HOLDER = "Summing up a call"
+# The soft bar the group the model's process runs in is held to, in bytes, and the unit
+# whose stops are that group's too.
+BAR = 2 << 30
+DAEMON = "call-transcripts.service"
+# Where a process run as the model's is, that only waits, says its id.
+HELD_PID = "/home/joel/held-pid"
 
 
 class Joel:
@@ -120,6 +126,14 @@ class Joel:
     def sleep_held(self) -> bool:
         """Say whether the summarizer holds a delay on sleep."""
         return HOLDER in self.run("systemd-inhibit --list --no-pager")
+
+    def summarizers_group(self) -> dict[str, str]:
+        """Give the group the model's process runs in and its soft bar."""
+        group = self.run(f"cut -d: -f3 /proc/$(cat {SUMMARIZER_PID})/cgroup").strip()
+        return {
+            "group": group,
+            "bar": self.machine.succeed(f"cat /sys/fs/cgroup{group}/memory.high").strip(),
+        }
 
     def starts(self) -> int:
         """Give how many times the stand-in for the summarizer's model has started."""
@@ -203,11 +217,25 @@ def call(joel: Joel) -> dict[str, Any]:
 
 
 @pytest.fixture(scope="module")
-def interrupted(joel: Joel, call: dict[str, Any]) -> dict[str, bool]:
-    """Wait for the call to be summed up, then start another call, which stops it."""
-    seen = {}
+def summing(joel: Joel, call: dict[str, Any]) -> dict[str, str]:
+    """Wait for the call to be summed up, giving the group the model's process runs in."""
+    # Asked for only so the call is written down, which is what starts its summary.
+    del call
     try:
         joel.wait_for(f"test -s {SUMMARIZER_LOG}", ANSWERS_WITHIN)
+        return joel.summarizers_group()
+    except Exception:
+        joel.explain()
+        raise
+
+
+@pytest.fixture(scope="module")
+def interrupted(joel: Joel, call: dict[str, Any], summing: dict[str, str]) -> dict[str, bool]:
+    """Start another call while the first is summed up, which stops its summary."""
+    # Asked for only so the model's group is read before the other call ends its process.
+    del summing
+    seen = {}
+    try:
         seen["held while summing"] = joel.sleep_held()
         joel.meeting_on("e3", INTERRUPTION)
         joel.run(
@@ -268,6 +296,39 @@ def stopped(joel: Joel, written: dict[str, Any]) -> dict[str, Any]:
         raise
     assert written["key"] == "call:e1"
     return joel.record("call:e2")
+
+
+@pytest.fixture(scope="module")
+def restarted(joel: Joel, stopped: dict[str, Any], values: dict[str, Any]) -> dict[str, Any]:
+    """Run a process that only waits as the model's is run, then start the daemon again."""
+    # Asked for only so every call is over before the daemon is started again.
+    del stopped
+    try:
+        joel.run(f"setsid -f {values['held']} > /dev/null 2>&1")
+        joel.wait_for(f"test -s {HELD_PID}", ANSWERS_WITHIN)
+        pid = joel.run(f"cat {HELD_PID}").strip()
+        group = joel.run(f"cut -d: -f3 /proc/{pid}/cgroup").strip()
+        high = f"/sys/fs/cgroup{group}/memory.high"
+        said = f"tr '\\0' '\\n' < /proc/{pid}/environ | grep -c '^SUMMARIZER_BARRED='"
+        told = joel.run(f"{said} || true")
+        bar = joel.run(f"cat {high}").strip()
+        # As the model's process lifts it: by a write of its account's, to the kernel's file.
+        lifted = joel.run(f"echo max > {high} && cat {high}").strip()
+        joel.run(f"systemctl --user restart {DAEMON}")
+        # The daemon answering again is the daemon started again.
+        joel.wait_for(f"{joel.listing()} | grep -qF records", ANSWERS_WITHIN)
+        gone = f"while test -e /sys/fs/cgroup{group}; do sleep 0.2; done"
+        return {
+            "group": group,
+            "told": told.strip(),
+            "bar": bar,
+            "lifted": lifted,
+            "group left": joel.machine.execute(f"timeout 30 sh -c {shlex.quote(gone)}")[0] != 0,
+            "process left": joel.machine.execute(f"test -e /proc/{pid}")[0] == 0,
+        }
+    except Exception:
+        joel.explain()
+        raise
 
 
 def transcript(joel: Joel, call: dict[str, Any]) -> str:
@@ -334,6 +395,16 @@ def test_an_ended_call_lets_the_machine_go_idle(joel: Joel, call: dict[str, Any]
     joel.wait_for(
         "! systemd-inhibit --list --no-legend | grep -qF call-transcripts", ANSWERS_WITHIN
     )
+
+
+def test_the_model_runs_in_a_group_of_its_own_held_to_a_soft_bar(
+    summing: dict[str, str],
+) -> None:
+    """The model's process runs in a scope of its own in background.slice, held to its bar."""
+    group = summing["group"]
+    assert "/background.slice/" in group, f"the model's process runs in {group}"
+    assert group.endswith(".scope"), f"the model's process runs in {group}, no scope of its own"
+    assert summing["bar"] == str(BAR), f"its group's soft bar is {summing['bar']}"
 
 
 def test_a_summary_holds_off_sleep_while_it_runs(interrupted: dict[str, bool]) -> None:
@@ -464,3 +535,20 @@ def test_a_call_stopped_isnt_transcribed_again_once_rejoined(
         raise
     finally:
         joel.run("systemctl --user stop call || true")
+
+
+def test_the_models_process_is_told_its_bar_is_its_own_and_may_lift_it(
+    restarted: dict[str, Any],
+) -> None:
+    """A process run as the model's is told it's barred, and its account's write lifts the bar."""
+    assert restarted["told"] == "1", "the process isn't told the bar is its own"
+    assert restarted["bar"] == str(BAR), f"its group's soft bar is {restarted['bar']}"
+    assert restarted["lifted"] == "max", f"its bar after a lift is {restarted['lifted']}"
+
+
+def test_the_daemon_started_again_ends_the_models_group(restarted: dict[str, Any]) -> None:
+    """A process run as the model's is, still going, ends with its group at the daemon's restart."""
+    group = restarted["group"]
+    assert group.endswith(".scope"), f"the process that waits runs in {group}, no scope of its own"
+    assert not restarted["group left"], f"{group} outlasted the daemon's restart"
+    assert not restarted["process left"], "the process in it outlasted the daemon's restart"

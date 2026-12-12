@@ -96,10 +96,16 @@ fn steps_beside_a_quest_cut_short(look: bool) {
 /// named `case`, of this file, runs again there, going as far as
 /// `far` says.
 fn said_by(case: &str, far: &str) -> String {
-    let case = format!("quests_unread::{case}");
+    said_in(&format!("quests_unread::{case}"), SAYING, far)
+}
+
+/// What a guard's process says on its standard error as the case at
+/// `case`, its module named, runs again there with `saying` set to
+/// `far`.
+pub(crate) fn said_in(case: &str, saying: &str, far: &str) -> String {
     let ran = Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", "--test-threads=1", &case])
-        .env(SAYING, far)
+        .args(["--exact", "--test-threads=1", case])
+        .env(saying, far)
         .stdin(Stdio::null())
         .output()
         .unwrap();

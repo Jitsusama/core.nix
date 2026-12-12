@@ -142,6 +142,7 @@ pub fn candidate(found: &Found, seen: &Seen, awake: &Awake, now: f64) -> Option<
         idle,
         size: seen.size,
         occupied,
+        session_keeps: None,
         spent: seen.finished || gone || snapshot_spent,
         checkout: checkout(found).map(Path::to_owned),
     })

@@ -65,11 +65,34 @@ pub(crate) fn counting(guard: &mut Guard, asked: &Arc<AtomicUsize>, held: bool) 
 }
 
 /// Has `guard` hand each line it says of a count to the list given
-/// back, in the order said.
+/// back, in the order said, but that a pass begins and that it ended:
+/// those are said or not by the kind of disk the case runs on, and
+/// `counting_says` holds them with that kind given.
 pub(crate) fn hearing(guard: &mut Guard) -> Arc<Mutex<Vec<String>>> {
+    let of_a_pass = [" begins at ", " goes on at ", " reading since "];
+    hearing_but(guard, move |line| {
+        of_a_pass.iter().any(|words| line.contains(words))
+    })
+}
+
+/// As `hearing`, every line.
+pub(crate) fn hearing_all(guard: &mut Guard) -> Arc<Mutex<Vec<String>>> {
+    hearing_but(guard, |_| false)
+}
+
+/// Has `guard` hand each line it says of a count that isn't `left_out`
+/// to the list given back, in the order said.
+fn hearing_but(
+    guard: &mut Guard,
+    left_out: impl Fn(&str) -> bool + Send + Sync + 'static,
+) -> Arc<Mutex<Vec<String>>> {
     let lines = Arc::new(Mutex::new(Vec::new()));
     let into = Arc::clone(&lines);
-    let listener: Hears = Arc::new(move |line| into.lock().unwrap().push(line.to_owned()));
+    let listener: Hears = Arc::new(move |line| {
+        if !left_out(line) {
+            into.lock().unwrap().push(line.to_owned());
+        }
+    });
     guard.count_heard_by(listener);
     lines
 }
@@ -92,8 +115,9 @@ pub(crate) fn still(guard: &mut Guard) {
 }
 
 /// The `step`th tick of a guard, five seconds after the one before,
-/// at the wall time `wall`.
-fn tick(wall: f64, step: u32) -> Tick {
+/// at the wall time `wall`, so a case turns on the time it gives and
+/// never on the machine's.
+pub(crate) fn tick(wall: f64, step: u32) -> Tick {
     Tick {
         wall,
         ..tick_at(f64::from(step) * 5.0)
@@ -549,7 +573,7 @@ fn a_count_whose_thread_ends_without_a_word_costs_this_guard_the_night_and_no_ot
 
 /// The two halves of the day, as a count's hours. Whatever the test's
 /// own time, `NIGHT` there falls in one and twelve hours on in the other.
-fn halves() -> [Hours; 2] {
+pub(crate) fn halves() -> [Hours; 2] {
     ["00:00-12:00", "12:00-00:00"].map(|half| Hours::parse(half).unwrap())
 }
 

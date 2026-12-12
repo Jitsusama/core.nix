@@ -2,7 +2,7 @@
 //! once there is room.
 
 use super::put_off::{Silences, Turn, forget, owed_since, turn_for};
-use super::quest_trees::{held_trees, pinned_trees, spent_trees};
+use super::quest_trees::{Trees, held_trees, pinned_trees, spent_trees};
 use super::steps::save_memory;
 use super::{Guard, WRITING_WINDOW, Watched};
 use crate::band::Band;
@@ -553,7 +553,8 @@ impl Guard {
         let parks = self.parks(&boot, tick);
         let processes = &self.processes;
         let running = |pid: u32, started: f64| boot.runs(processes, pid, started);
-        let (spent, unread) = spent_trees(&self.config, running, (&tick.boot, &boot), &parks);
+        let Trees { spent, unread, .. } =
+            spent_trees(&self.config, running, (&tick.boot, &boot), &parks);
         // What a record's holder keeps now, read by the same processes
         // where a quest says nothing, for what is carried below.
         let held = match unread.as_slice() {

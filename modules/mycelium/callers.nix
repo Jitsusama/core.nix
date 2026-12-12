@@ -375,6 +375,43 @@ in
       ]
     )
   )
+  # The gatherer of made machines' necromass: the machines and the
+  # sessions the node lists, and a run of `sh` on a machine it made, in
+  # a folder every machine has. It names its realm by MYCELIUM_REALM, so
+  # no word of these does, and its script follows a `--`, which help
+  # doesn't read.
+  (holds ../necromass/gather.py
+    [ "[ask.mycelium, *asked, \"-o\", \"json\"]" "ran(ask, \"machines\")" ]
+    "machines"
+    [
+      "machines"
+      "-o"
+      "json"
+    ]
+  )
+  (holds ../necromass/gather.py
+    [ "[ask.mycelium, *asked, \"-o\", \"json\"]" "ran(ask, \"sessions\")" ]
+    "sessions"
+    [
+      "sessions"
+      "-o"
+      "json"
+    ]
+  )
+  (holds ../necromass/gather.py
+    [
+      "BEGINS_IN = \"/tmp\""
+      "[ask.mycelium, \"run\", \"--need\", f\"machine={machine}\", \"--folder\", BEGINS_IN, \"--\"]"
+    ]
+    "run"
+    [
+      "run"
+      "--need"
+      "machine=somewhere"
+      "--folder"
+      "/tmp"
+    ]
+  )
   # The shell's sessions: a hold, a join, a placing and a start.
   (holds ../quickshell/Sessions.qml [ "\"holds\", \"add\", \"--\"" ] "holds" (
     realm

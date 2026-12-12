@@ -49,6 +49,7 @@
 //! - `words`: where Vim's word keys take a cursor on a cell's screen.
 
 pub mod again;
+mod ascii;
 mod band;
 mod brackets;
 pub mod buffers;

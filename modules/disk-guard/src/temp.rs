@@ -240,6 +240,7 @@ pub fn candidate(entry: &Entry, awake: &Awake, now: f64, boot: f64) -> Candidate
         idle: awake.since(entry.newest.min(now), now).max(0.0),
         size: entry.size,
         occupied: false,
+        session_keeps: None,
         spent: entry.newest < boot,
         checkout: None,
     }

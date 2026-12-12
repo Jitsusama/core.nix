@@ -16,7 +16,7 @@ use super::falling::Hour;
 use super::lines::{figure, shown_lines};
 use super::measures::asked::{self, Seen};
 use super::measures::{
-    Class, FINDINGS, FIRST_WORK, HELD, Measure, UNRUN, UNSEEN, apps, drag, worst,
+    Class, FINDINGS, FIRST_WORK, HELD, Measure, UNRUN, UNSEEN, apps, drag, to_see, worst,
 };
 use super::owing::{by_owner, of_changes};
 use super::stuck::{Out, THREE_DAYS};
@@ -255,12 +255,38 @@ fn drag_line(measures: &[Measure]) -> String {
         };
     };
     format!(
-        "Drag: {}, {} against at most {}, to {}.",
+        "Drag: {}, {} against at most {}, to {}{}.",
         m.says,
         figure(m.now),
         figure(m.target.unwrap_or_default()),
         to_whom(m),
+        whose_runs(m),
     )
+}
+
+/// The sessions whose runs are behind the figure of `m`, to say after
+/// whom its line goes to, or nothing where its measure names none: the
+/// first few, longest first, and the rest counted, as the measure's own
+/// line counts them; its ask names every one. His rule on landings
+/// goes to the orchestrator, who steers the sessions past it: on 12
+/// December the drag's line read 52 against at most 2 for ten hours, and
+/// neither it nor the line asking the orchestrator to steer it said
+/// whose the 52 were; only the measure's own line, further down, did.
+/// They are this hour's, read from this hour's measure, as the figure
+/// beside them is.
+fn whose_runs(m: &Measure) -> String {
+    let runs = to_see::runs_past(m);
+    let named = runs
+        .iter()
+        .take(super::lines::NAMED)
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join(", ");
+    match runs.len().saturating_sub(super::lines::NAMED) {
+        _ if runs.is_empty() => String::new(),
+        0 => format!(": {named}"),
+        rest => format!(": {named} and {rest} more"),
+    }
 }
 
 /// Whom the line `m` goes to, as the card says it.
@@ -544,9 +570,10 @@ fn follow(last: Option<&Held>, measures: &[Measure]) -> (Option<String>, u32) {
             };
             (
                 Some(format!(
-                    "{FOLLOWED}{}, {how}, with {}.{steer}",
+                    "{FOLLOWED}{}, {how}, with {}{}.{steer}",
                     last.says,
-                    owner_or_none(&last.owner)
+                    owner_or_none(&last.owner),
+                    whose_runs(m)
                 )),
                 unmoved,
             )
@@ -750,6 +777,88 @@ mod tests {
         assert!(card.contains("hasn't moved in 2 hours"), "{card}");
         assert!(card.contains("Orchestrator: please steer it."), "{card}");
         assert_eq!(next.drag.map(|d| d.unmoved), Some(2), "it counts on");
+    }
+
+    // On 12 December the drag was his rule on landings, 52 against at most
+    // 2, for ten hours, and neither the drag's line nor the one asking
+    // the orchestrator to steer it said whose the 52 were.
+    #[test]
+    fn a_drag_on_his_rule_of_landings_names_each_session_it_is_laid_to() {
+        use crate::hour::measures::to_see::{self, tests::landing};
+        let landed: Vec<_> = (1..=7)
+            .map(|n| {
+                let by = if n % 2 == 0 { "WRITER1" } else { "OTHER01" };
+                landing(n, by, &format!("core.nix#{n}"), None)
+            })
+            .collect();
+        let measures = [to_see::in_a_row(&landed, "ORCH01")];
+        let laid = "4 in a row by OTHER01, 3 in a row by WRITER1";
+        let (card, next) = compose("18:10", &measures, &Kept::default(), &none());
+        assert!(
+            card.contains(&format!(
+                "Drag: landings in a row that gave Joel nothing to see, the most by one \
+                 session in the last day, 4 against at most 2, to ORCH01: {laid}.\n"
+            )),
+            "the drag's line didn't name each session whose run is past his rule: {card}"
+        );
+        let drag = next
+            .drag
+            .clone()
+            .expect("a measure past its target is the drag");
+        let (hour_on, _) = compose("19:10", &measures, &next, &none());
+        let (two_on, _) = compose(
+            "20:10",
+            &measures,
+            &Kept {
+                drag: Some(Held { unmoved: 1, ..drag }),
+                ..Kept::default()
+            },
+            &none(),
+        );
+        let steered = format!(
+            "{FOLLOWED}landings in a row that gave Joel nothing to see, the most by one \
+             session in the last day, hasn't moved in 2 hours: still 4, with ORCH01: \
+             {laid}.{STEER}"
+        );
+        assert!(
+            hour_on.contains(&format!(
+                "hasn't moved in 1 hour: still 4, with ORCH01: {laid}.\n"
+            )),
+            "a drag that hasn't moved didn't name whom it is laid to: {hour_on}"
+        );
+        assert_eq!(
+            own_lines(&two_on).0,
+            [steered.as_str()],
+            "the line the orchestrator is asked to steer by didn't name whom the drag is \
+             laid to, or wasn't sent to it as the card's own: {two_on}"
+        );
+        // Five sessions past it: the three longest are named, the rest
+        // counted, as the measure's own line counts them; the ask names all.
+        let many: Vec<_> = (0..15)
+            .map(|n| {
+                landing(
+                    n,
+                    &format!("SEAT0{}", n % 5),
+                    &format!("core.nix#{n}"),
+                    None,
+                )
+            })
+            .collect();
+        let crowd = [to_see::in_a_row(&many, "ORCH01")];
+        let (crowded, _) = compose("18:10", &crowd, &Kept::default(), &none());
+        assert!(
+            crowded.contains(
+                "3 against at most 2, to ORCH01: 3 in a row by SEAT00, 3 in a row by SEAT01, \
+                 3 in a row by SEAT02 and 2 more.\n"
+            ),
+            "a drag laid to many sessions named more than the first few: {crowded}"
+        );
+        let other = [measure("drift", Class::Slip, 3.0, Some(0.0))];
+        let (plain, _) = compose("18:10", &other, &Kept::default(), &none());
+        assert!(
+            plain.contains("Drag: drift said, 3 against at most 0, to OWNER.\n"),
+            "a drag whose measure names no one was laid to someone: {plain}"
+        );
     }
 
     // On 11 December the 22:12Z card read his apps' 20:35Z hour a second

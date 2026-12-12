@@ -9,6 +9,7 @@ import {
   codeLine,
   factsOf,
   handPhrase,
+  many,
   networkLine,
   processorSaid,
   roomSaid,
@@ -16,7 +17,16 @@ import {
 } from "../machine.ts";
 import type { Thing } from "../model.ts";
 import { listedOf } from "../outline.ts";
-import { CLOUD, cloudTold, GB, machineTold, NEARLY_FULL, systemTold, type Told } from "./told.ts";
+import {
+  CLOUD,
+  cloudTold,
+  GB,
+  inZone,
+  machineTold,
+  NEARLY_FULL,
+  systemTold,
+  type Told,
+} from "./told.ts";
 
 const NOW = new Date(2026, 11, 12, 2, 47).getTime();
 
@@ -45,6 +55,13 @@ it("says a machine at hand is this one and how it's powered", () => {
     "macOS",
     "a machine with no model says its system",
   );
+  const odd = hand({ figures: { system: "constructor" } }, "osprey");
+  assert.equal(
+    handPhrase(odd, "kestrel", NOW).said,
+    "constructor",
+    "a system named as an object's own key wasn't said as itself",
+  );
+  assert.equal(many(1234, "machine"), "1,234 machines", "thousands aren't grouped");
 });
 
 it("says what asks on the row it belongs to, in its tone, in place of its power", () => {
@@ -83,6 +100,46 @@ it("says a machine at hand out of reach, when it was heard and the cells left on
   assert.equal(
     handPhrase(heard, "kestrel", NOW).said,
     "out of reach · last heard yesterday, 23:05",
+  );
+  const unread = hand({ reached: false, cells: null }, "wren");
+  assert.deepEqual(
+    [handPhrase(unread, "kestrel", NOW).asks, handPhrase(unread, "kestrel", NOW).tone],
+    ["", "well"],
+    "cells that weren't read were said of one out of reach",
+  );
+});
+
+it("anything else one out of reach says stays a look of its own, on its row", () => {
+  const battery = { side: "on battery at 9%", matters: "It stops.", health: "watch" };
+  const gone = { side: "out of reach", matters: "Nothing there can be steered.", health: "bad" };
+  const dead = hand(
+    {
+      health: "bad",
+      side: ["out of reach", battery.side],
+      looks: [gone, battery],
+      reached: false,
+    },
+    "wren",
+  );
+  assert.deepEqual(
+    handPhrase(dead, "kestrel", NOW),
+    { said: "out of reach · not heard here yet", asks: "on battery at 9%", tone: "look" },
+    "a laptop that died on battery said only that it is out of reach",
+  );
+  const full = hand(
+    {
+      health: "bad",
+      side: ["out of reach", NEARLY_FULL.side],
+      looks: [gone, NEARLY_FULL],
+      reached: false,
+      cells: [2, 0],
+    },
+    "wren",
+  );
+  assert.deepEqual(
+    [handPhrase(full, "kestrel", NOW).asks, handPhrase(full, "kestrel", NOW).tone],
+    ["2 cells still on it · nearly full disk, 20 GB free", "trouble"],
+    "the cells left on it and its disk weren't both said, the worse setting the tone",
   );
 });
 
@@ -137,6 +194,12 @@ it("says where a machine meets the network, a figure for one place and each its 
     networkLine(hand({ ties: { network: null } }).ties).quiet,
     "not read: the network's answer couldn't be had",
   );
+  const kept = { network: "as read at 00:20" };
+  assert.equal(
+    networkLine(hand({ ties: { network: [wired], kept } }).ties).quiet,
+    "wired to the Den point · as read at 00:20",
+    "a place read from the network's kept answer didn't say so",
+  );
   const weak = { by: "2.4 GHz", bars: 1 };
   assert.equal(
     networkLine(hand({ ties: { network: [weak] } }).ties).quiet,
@@ -157,6 +220,11 @@ it("counts a machine's code where it was read, and says where it's read from ano
     read: false,
   });
   assert.equal(codeLine(hand().ties, "kestrel", true).quiet, "not read: repos couldn't be had");
+  assert.equal(
+    codeLine(hand({ ties: { kept: { code: "as read at 00:21" } } }).ties, "kestrel", true).quiet,
+    "not read: repos couldn't be had · as read at 00:21",
+    "code read from a kept answer didn't say so",
+  );
 });
 
 it("says a time by its day: today, yesterday, or a date, with its year when it's another", () => {
@@ -167,6 +235,24 @@ it("says a time by its day: today, yesterday, or a date, with its year when it's
   assert.equal(whenSaid(at(2026, 11, 5, 8, 32), NOW), "5 Dec, 08:32");
   assert.equal(whenSaid(at(2025, 11, 5, 8, 32), NOW), "5 Dec 2025, 08:32");
   assert.equal(whenSaid("soon", NOW), "an unknown time");
+});
+
+it("says today and yesterday true across days of 25 and 23 hours", () => {
+  inZone("America/Toronto", () => {
+    // 1 Nov 2026 runs 25 hours there, and 8 Mar 2026 runs 23.
+    const late = "2026-11-02T04:30:00Z";
+    assert.equal(whenSaid(late, Date.parse("2026-11-01T14:00:00Z")), "today, 23:30");
+    assert.equal(whenSaid(late, Date.parse("2026-11-02T17:00:00Z")), "yesterday, 23:30");
+    assert.equal(
+      whenSaid("2026-03-08T04:30:00Z", Date.parse("2026-03-09T16:00:00Z")),
+      "7 Mar, 23:30",
+    );
+    assert.equal(
+      whenSaid("2026-03-09T03:30:00Z", Date.parse("2026-03-09T16:00:00Z")),
+      "yesterday, 23:30",
+      "the last half hour of a day of 23 hours wasn't yesterday's",
+    );
+  });
 });
 
 it("pairs a machine's model, system and update, and a cloud machine's whole name", () => {
@@ -193,7 +279,12 @@ it("pairs a machine's model, system and update, and a cloud machine's whole name
   ]);
   const [cloud] = listedOf(systemTold([cloudTold("417287", { reached: false })])).away;
   assert.ok(cloud, "the record made no cloud machine");
-  assert.deepEqual(factsOf(cloud, NOW), [
+  assert.deepEqual(
+    factsOf(cloud, NOW).map((each) => each.label),
+    ["system", "last heard"],
+    "a machine whose row shows its whole name said it again",
+  );
+  assert.deepEqual(factsOf(cloud, NOW, true), [
     { label: "whole name", value: `${CLOUD}417287`, code: true },
     { label: "system", value: "NixOS 26.11" },
     { label: "last heard", value: "not here yet" },

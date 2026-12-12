@@ -750,10 +750,13 @@
         "answerUntaken": "{name} took nothing of your answer",
         "answerUntakenWhy": "its session took nothing of it",
         "asks": "{name} asks you",
+        "alsoAsks": "{name} also asks, each on its row in For You",
+        "alsoMore": "and {more} more",
         "choices": "{choices}, or your own words",
         "only": "{choices}",
         "takesOnly": "it takes only {choices}",
         "answered": "answered",
+        "answeredTo": "{words} \u00b7 to: {asked}",
         "working": "working on it",
         "unheard": "not known whether it arrived",
         "unheardWhy": "{name} may not have your answer: nothing said whether it arrived"

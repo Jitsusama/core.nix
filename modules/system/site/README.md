@@ -16,7 +16,7 @@ behind.
 | `rows.ts`     | the words of the rows for many, and of the parts across them    |
 | `marks.ts`    | the drawings: a screen, a heap of squares, meters, dots, bars   |
 | `draw.ts`     | the outline drawn, each row opened in place under itself        |
-| `opened.ts`   | a machine opened: a line a reading, its pairs and its ways out  |
+| `opened.ts`   | a row's own markup, a machine inside a row of many, one opened  |
 | `address.ts`  | the page's address for a machine, and where it lands            |
 | `index.html`  | the page; `site.css` its styles and `marks.css` its drawings'   |
 | `index.md`    | its Markdown twin, with `llms.txt` for a model                  |

@@ -14,17 +14,16 @@
 // opened later doesn't lead with an answer long done; and how many are kept for a session.
 const SHOWN_AFTER_MS = 900000;
 const KEPT = 3;
+// How much of a thing's line an answer to it keeps: a session's words, of any length.
+const BESIDE_KEPT = 80;
+// How many lines say what a session asks beside its first: as many as TalkSpoken.qml draws
+// of an exchange after a talk's first.
+const ALSO_SHOWN = 3;
 // How long an answer may stand sent, or not known to have arrived, before a second Return is
 // let go again: the agents daemon gives the node 5 seconds (acts.rs's PATIENCE), each answer
 // on a thread of its own (main.rs's slow), so one still sent after this never heard back, and
 // shouldn't hold every later answer; one not known may have gone, so it holds as long.
 const SENT_STANDS_MS = 30000;
-// How much of a session's own why the journal keeps: its words, of any length.
-const WHY_KEPT = 120;
-// What the journal says the node had said of an answer, by the stage it stood at.
-const NODE_SAID = { sent: "hadn't yet said it put", unheard: "never said it put",
-    failed: "said it hadn't put", answered: "said it put" };
-
 // What a session asks that Joel's words to it answer: its want's answers as the agents
 // daemon serves them (modules/agents/src/wants.rs), while it runs `asking` him. Null for a
 // want he can't answer here, one with no choices or no id, or a session not asking, parked
@@ -177,6 +176,31 @@ function question(now, name, words, dayOf) {
         side: sideOf(want?.since, dayOf) };
 }
 
+// What the session asks beside its first (the agents daemon's `also`, wants.rs), as one
+// exchange in TalkLine.js's shape, to stand after his answers to the first: its Talk said
+// nothing of a thing asked beside until he had answered it. Who asks and where each is
+// (`words.alsoAsks`), muted, then each thing's line, its first line cut short, ALSO_SHOWN
+// lines at most, the last saying how many more where there are more (`words.alsoMore`): the
+// launcher's Talk is clipped and doesn't scroll, so it's one short exchange however many
+// stand. No choices are drawn, since his Return here answers the first alone and each is
+// answered on its row in For You; so one he put off, which For You holds no row of, and
+// one saying nothing of what it asks aren't said. Null where none is, or it asks nothing.
+function alsoAsked(now, name, words) {
+    const things = now?.asking === true && Array.isArray(now.want?.also) ? now.want.also : [];
+    const lines = things.filter(one => one?.putOff !== true)
+        .map(one => (String(one?.said ?? "").trim() || whole(one)).split("\n")[0].trim()
+            .slice(0, BESIDE_KEPT))
+        .filter(line => line !== "");
+    if (lines.length === 0) {
+        return null;
+    }
+    const more = { more: String(lines.length - ALSO_SHOWN + 1) };
+    const told = lines.length > ALSO_SHOWN
+        ? lines.slice(0, ALSO_SHOWN - 1).concat([filled(words.alsoMore, more)]) : lines;
+    return { line: filled(words.alsoAsks, { name: String(name ?? "") }), answers: told,
+        waiting: "", stands: "", by: "", takes: "", side: "" };
+}
+
 // An answer said in this shell to the want `want`: his words, when, and how it stands:
 // "sent" until the node says whether it put it in the session's inbox, then "answered", or
 // "failed" with why, or "unheard" where nothing said whether it went. `typed`, what he typed
@@ -187,9 +211,22 @@ function said(text, at, want, typed) {
         typed: typed === undefined ? words : String(typed).trim(), stage: "sent", why: "" };
 }
 
+// His answer `chose` (its label, what he typed and the answers it was drawn from) said at
+// `at`, kept as answering what `held` (ForYouAsks.js's heldTo) says its ask says, and, where
+// its row says it's to a thing asked beside its session's first (`chose.beside`, the line
+// the row drew, so what he was shown and never what the session asks by his press), with
+// that line's first line, cut to BESIDE_KEPT: given on its row in For You, its Talk showed
+// nothing of it while it went, and showed it as not delivered under the first's question
+// where it didn't. A row that drew no line says none.
+function saidTo(chose, held, at) {
+    const line = String(chose.beside ?? "").split("\n")[0].trim().slice(0, BESIDE_KEPT);
+    return Object.assign(said(chose.label, at, chose.answers.want, chose.typed),
+        { says: held.says }, line === "" ? {} : { beside: line });
+}
+
 // The answer `now` laid in the place of `was`, with what its session said came of `was`
-// (receipted) standing: one it took nothing of stays as that left it, and one it took reads
-// answered, whatever `now` says of the node's putting it.
+// (TalkReceipts.js's receipted) standing: one it took nothing of stays as that left it, and
+// one it took reads answered, whatever `now` says of the node's putting it.
 function carrying(was, now) {
     if (was.untaken === true) {
         return was;
@@ -248,13 +285,16 @@ function sameAsk(one, want, says) {
 // can't answer here) among them, since the node refuses an answer to an ask since replaced,
 // and the refusal is shown under the ask that replaced it. One refused before it went
 // (refusedKept's) shows in that time alone, the ask it names standing again or not: it says
-// what its session asked as he pressed, which stops being news (#9178's round).
+// what its session asked as he pressed, which stops being news (#9178's round). One to a
+// thing asked beside its first (saidTo's `beside`) shows in that time under any ask too,
+// saying what it was to (shown), since the Talk draws only the first's question whole.
 function standing(list, want, nowMs, says) {
     const recent = one => nowMs - Date.parse(one.at) < SHOWN_AFTER_MS;
-    const unput = one => one.stage === "failed" || one.stage === "unheard";
+    const apart = one => one.stage === "failed" || one.stage === "unheard"
+        || one.beside !== undefined;
     const toIt = one => sameAsk(one, want, says) && one.refused !== true;
     return (list ?? []).filter(one => (want === "" ? recent(one)
-        : toIt(one) || (unput(one) && recent(one))));
+        : toIt(one) || (apart(one) && recent(one))));
 }
 
 // The `want` standing takes for a Talk drawing `answers` (asked's) of what a session asks
@@ -323,10 +363,12 @@ function keepsWords(went, now, answers) {
 // it asks, `want` as standing takes it and `says` what it asks: those not delivered, or not
 // known to be, to another ask, and not let go already (letGo's). A refusal can come before
 // the want that replaced its ask, so they're let go once that want is drawn, or given back
-// they'd answer it. Each is the words he typed, as his field keeps them.
+// they'd answer it. Each is the words he typed, as his field keeps them. Never one to a
+// thing asked beside its first (saidTo's `beside`): it was given on a row, so his field
+// kept nothing of it, and let go it took from his field the same words kept for the first.
 function stale(list, want, says) {
     const isStale = one => (one.stage === "failed" || one.stage === "unheard")
-        && !sameAsk(one, want, says) && one.letGo !== true;
+        && !sameAsk(one, want, says) && one.letGo !== true && one.beside === undefined;
     return (list ?? []).filter(isStale).map(one => String(one.typed ?? one.words));
 }
 
@@ -334,7 +376,7 @@ function stale(list, want, says) {
 // settles none of them again and a later talk in the same words is kept.
 function letGo(list, want, says) {
     const isStale = one => (one.stage === "failed" || one.stage === "unheard")
-        && !sameAsk(one, want, says);
+        && !sameAsk(one, want, says) && one.beside === undefined;
     return (list ?? []).map(one => (isStale(one) ? Object.assign({}, one, { letGo: true }) : one));
 }
 
@@ -422,67 +464,17 @@ function put(one, went, why, unsaid) {
         : { stage: "failed", why: String(why ?? "") });
 }
 
-// A session's answers (`list`) once it has said what came of them (`receipts`, the agents
-// daemon's `{ id, stage, why }`, by the talk each answer named): one it took nothing of is
-// not delivered, `why`, whatever the node said of putting it, since the node says an answer
-// is put as its steer is written and its session reads it after, taking nothing of one to
-// an ask it has raised again or lowered by then. Let go already, so its words are never
-// given back to answer what it asks since. One it took reads answered, whatever the node
-// said of putting it, sent still, unheard or not put, since its session has it: left not
-// known to have arrived, it let a second Return go to an ask already answered once
-// SENT_STANDS_MS passed, and read by which word came first, one the node said it hadn't
-// put stayed not delivered (#9277's round). `list` itself where none of them turns.
-function receipted(list, receipts, why) {
-    const stageOf = one => (one.talk === undefined ? undefined
-        : (receipts ?? []).find(each => each?.id === one.talk)?.stage);
-    const untaken = one => stageOf(one) === "failed" && one.untaken !== true;
-    const taken = one => stageOf(one) === "taken" && one.untaken !== true
-        && one.stage !== "answered";
-    if (!(list ?? []).some(one => untaken(one) || taken(one))) {
-        return list;
-    }
-    return list.map(one => {
-        if (untaken(one)) {
-            return Object.assign({}, one, { stage: "failed", why: String(why ?? ""),
-                letGo: true, untaken: true });
-        }
-        return taken(one) ? Object.assign({}, one, { stage: "answered", why: "", taken: true })
-            : one;
-    });
-}
-
-// The answers receipted turned, `now` against `before`, of the session at `to`: the talk
-// each named, the journal's `line` for it, and the words to take `back` from his field.
-// The line says what the node had said of it by then and, of one it took nothing of, the
-// session's own why, by that talk's receipt among `receipts`, cut to WHY_KEPT letters.
-// The words are those of one the node said it hadn't put, given back to his field then,
-// which its session took: left there, they'd answer what it asks next (#9285's round).
-function turned(before, now, receipts, to) {
-    const lineOf = (one, was) => {
-        const node = NODE_SAID[was];
-        if (one.untaken !== true) {
-            return `launcher: ${to} took the answer ${one.talk}, which the node ${node}: its`
-                + " Talk says answered";
-        }
-        const gave = String((receipts ?? []).find(heard => heard?.id === one.talk)?.why ?? "");
-        return `launcher: ${to} took nothing of the answer ${one.talk}, which the node ${node}`
-            + `, saying ${JSON.stringify(gave.slice(0, WHY_KEPT))}: its Talk says it wasn't`
-            + " delivered";
-    };
-    const backOf = (one, was) => (one.untaken !== true && was === "failed"
-        ? String(one.typed ?? one.words) : "");
-    return (now ?? []).map((one, at) => ({ one, was: (before ?? [])[at] }))
-        .filter(each => each.one !== each.was)
-        .map(each => ({ one: each.one, was: each.was?.stage ?? "" }))
-        .map(each => ({ talk: each.one.talk, line: lineOf(each.one, each.was),
-            back: backOf(each.one, each.was) }));
-}
-
 // How an answer of his reads under the field: his words, with when at their right; sent
 // until the node puts it; then, breathing, working while the session `working` works on, else
-// answered; or not delivered, and why; or not known to have arrived.
+// answered; or not delivered, and why; or not known to have arrived. One to a thing asked
+// beside its session's first says what it was to after his words (`words.answeredTo`),
+// each laid where the words name it and nowhere in the other.
 function shown(one, working, words, dayOf) {
-    const told = { line: one.words, answers: [], waiting: "", stands: "", by: "",
+    const line = one.beside && words.answeredTo
+        ? String(words.answeredTo).split("{asked}")
+            .map(part => part.split("{words}").join(one.words)).join(one.beside)
+        : one.words;
+    const told = { line, answers: [], waiting: "", stands: "", by: "",
         side: sideOf(one.at, dayOf) };
     if (one.stage === "failed") {
         const why = String(one.why ?? "");

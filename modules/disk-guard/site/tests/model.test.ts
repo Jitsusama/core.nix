@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { accountsOf, foldersPast, judged, overOf, wentUnread } from "../model.ts";
+import { accountsOf, overOf, pastALine, wentUnread } from "../model.ts";
 import { addressOf, namedBy } from "../words.ts";
 import { GIB, holding, laced, nameless, read, STRAY, since, theDay, told } from "./day.ts";
 
@@ -132,8 +132,8 @@ it("classes told with no name are told apart, and a folder's budget with no clas
   );
   const trees = account.cargo.find((row) => row.key === "class:#2");
   assert.deepEqual(
-    [trees?.folders.length, trees?.each, foldersPast(account)],
-    [11, null, 0],
+    [trees?.folders.length, trees?.each, account.cargo.filter(pastALine).length],
+    [11, null, 3],
     "its folders keep their sizes, and none is judged against a line that names no class",
   );
 });
@@ -236,7 +236,11 @@ it("a folder past what each of its class may hold is counted by its size, never 
     [4, [], 3.1],
     "none of the quests' folders is past the 4 GiB each may hold, the largest holding 3.1",
   );
-  assert.equal(foldersPast(account), 1, "one folder in all is past its own line");
+  assert.deepEqual(
+    account.cargo.filter((row) => row.over === 0 && pastALine(row)).map((row) => row.name),
+    ["the yard's trees"],
+    "one class within its own line holds a folder past the line its folders are held to",
+  );
 });
 
 it("Joel's line and the guard's budget are read from what the disk's use is held to", () => {
@@ -321,7 +325,10 @@ it("a disk not yet counted keeps its swap files and says the rest as not yet cou
     480.1,
     "all the data stored but the swap files is not yet counted",
   );
-  assert.ok(!judged(account), "with no class held to a line, none is judged");
+  assert.ok(
+    account.cargo.every((row) => row.may === null),
+    "with no class held to a line, none is judged",
+  );
 });
 
 it("budgets that couldn't be read are known as unread, and nothing is judged", () => {

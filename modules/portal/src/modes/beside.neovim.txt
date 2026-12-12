@@ -18,3 +18,11 @@ v Ctrl+Home	v g g	same
 Ctrl+End	G $	same
 2 Ctrl+End	2 G $	same
 v Ctrl+End	v G $	same
+Insert	i	same
+3 Insert	3 i	same
+3 4 Delete j	3 j	same
+3 Delete j	j	same
+2 0 Delete k	2 k	same
+1 0 0 Delete Delete l	l	same
+3 Delete 2 j	2 j	same
+v 2 3 Delete j	v 2 j	same

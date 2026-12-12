@@ -214,6 +214,7 @@ pub(super) fn trees_under(
                         .max(0.0),
                     size: size(&variant.path, world),
                     occupied: false,
+                    session_keeps: None,
                     spent: snapshot_idle,
                     checkout: checkout.map(Path::to_owned),
                 };
@@ -280,6 +281,7 @@ fn replaced_in(
             idle,
             size: build.size,
             occupied: false,
+            session_keeps: None,
             // A gate snapshot builds one commit after another, and on 17
             // November one kept 89 builds of a single test crate, 55 GiB in
             // all: an older build an hour unused there is an earlier

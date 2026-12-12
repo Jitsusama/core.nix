@@ -108,6 +108,15 @@
   white-space: nowrap;
 }
 
+/* A title holds one line wherever a phone gives it room. On a window
+   narrower than any phone's it takes a second, since a line that can't break
+   would push the whole page wider than its window. */
+@media (width < 22.5rem) {
+  .page-head:is(:has(> .crest-line)) > h1 {
+    white-space: normal;
+  }
+}
+
 /* What the page is for and how it's used, in the voice: it never moves, so
    nothing reads it again. */
 .page-head > .purpose {

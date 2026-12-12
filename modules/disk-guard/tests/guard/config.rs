@@ -454,6 +454,34 @@ fn the_folder_calls_are_heard_in_is_read_and_one_not_plain_is_refused() {
     );
 }
 
+// The machine's guard opens the lock a count reads under as root: one
+// spelled under nothing would be opened wherever the guard started.
+#[test]
+fn a_lock_a_count_reads_under_is_read_and_one_under_nothing_refused() {
+    let locked = |path: &str| {
+        let account = format!(r#""notify": true, "account": {{ "reads_lock": "{path}" }}"#);
+        Config::parse(&with(USER, r#""notify": true"#, &account))
+    };
+    assert_eq!(
+        locked("/run/user/1000/walk.lock")
+            .unwrap()
+            .account
+            .reads_lock,
+        Some(PathBuf::from("/run/user/1000/walk.lock")),
+        "the lock a count reads under wasn't read"
+    );
+    assert_eq!(
+        Config::parse(USER).unwrap().account.reads_lock,
+        None,
+        "a config naming no lock reads under one"
+    );
+    let error = locked("run/walk.lock").expect_err("a lock under nothing was taken");
+    assert!(
+        error.contains("run/walk.lock is not a plain absolute path"),
+        "{error:?}"
+    );
+}
+
 #[test]
 fn refusals_say_why() {
     let refused = [

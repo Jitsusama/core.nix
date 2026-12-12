@@ -14,9 +14,14 @@
 # takes as none read, so it says the host unread rather than an old head
 # as a new one, and the next read waits twice the last wait, the first a
 # round's minute, so two minutes, then four and eight, and ten at most,
-# kept in `$STATE_DIRECTORY/waits`, so a repository that can't be read is
-# not asked each minute by every machine at once. A read that comes
-# before its wait is over ends 75 the same way, asking nothing.
+# kept in `$STATE_DIRECTORY` under a name made of the URL, so a repository
+# that can't be read is not asked each minute by every machine at once.
+# The reader hands each of its hosts a folder of its own (sense-reader's
+# round.rs) and refs.nix makes each word a host, so a word's wait is
+# already its own; the URL in its name keeps it so where one folder is
+# handed more than one repository, as a host of two programs would be.
+# A read that comes before its wait is over ends 75 the same way,
+# asking nothing.
 #
 # A unit of the word alone, `refs/WORD`, names every branch beneath it,
 # which the reader's table holds as `main` alone, so it is read as that.
@@ -25,6 +30,9 @@
 # git asks no one for a sign-in it lacks: a round runs with no terminal
 # and no person to answer, and a prompt on the desktop from a timer would
 # be a stranger's, so a repository that wants one is a read that fails.
+# That holds of ssh too, which runs in batch mode and is handed no agent,
+# since an agent may ask for a PIN or a touch on the desktop itself: an
+# ssh repository is read by a key that needs neither, or not at all.
 #
 # Usage: refs-git read URL
 #
@@ -33,6 +41,8 @@
 set -Eeuo pipefail
 trap 'exit 75' ERR
 export GIT_TERMINAL_PROMPT=0 GIT_ASKPASS='' SSH_ASKPASS='' SSH_ASKPASS_REQUIRE=never
+export GIT_SSH_COMMAND='ssh -o BatchMode=yes'
+unset SSH_AUTH_SOCK
 
 case "${1:-}" in
 -h | --help)
@@ -43,8 +53,9 @@ mycelium-refs-git  read the heads of branches cells sense
   JSON line a unit as refs/WORD/BRANCH, from the
   repository at URL with one git ls-remote, and says
   each as a JSON line. After a read that fails it waits
-  twice as long as before, two minutes to ten. The
-  refs reader runs it.
+  twice as long as before, two minutes to ten, before
+  it asks that repository again. The refs reader runs
+  it.
 
 USAGE
   mycelium-refs-git read URL
@@ -67,7 +78,9 @@ if [[ $# -ne 2 || $1 != read || -z $2 ]]; then
 	exit 64
 fi
 url=$2
-waits="${STATE_DIRECTORY:?refs-git keeps its waits in STATE_DIRECTORY}/waits"
+waits="${STATE_DIRECTORY:?refs-git keeps its waits in STATE_DIRECTORY}/waits-$(
+	printf '%s' "$url" | sha256sum | cut -c1-16
+)"
 now=$(date +%s)
 
 # The wait kept by the last failed read, as its seconds and the time it

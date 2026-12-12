@@ -19,7 +19,9 @@
 //! a load begun with too little beside it: that one fails, and a third
 //! failure is the summary's last, where this one waits and finds the
 //! room it made still free at its next try unless other programs took
-//! it.
+//! it. The load itself runs under the bar its group is held to, which
+//! is lifted if the load outlasts what the bar was measured over
+//! (bar.rs).
 
 use std::io::{BufRead, Write};
 use std::path::Path;
@@ -30,6 +32,7 @@ use dictation::openvino::Priority;
 use serde_json::{Value, json};
 use terminal_kit::{Exit, Failure};
 
+use crate::bar;
 use crate::freed::{self, Made, Memory, Reclaimed};
 
 /// What this ends with when there's too little memory to load the model,
@@ -109,8 +112,9 @@ pub enum Unloaded {
 
 /// The model in `dir`, on `SUMMARIZER_DEVICE` (the GPU unless it's set),
 /// its compiled model kept in `SUMMARIZER_CACHE`, once the model's size
-/// and a margin are available, and with what can be of the model's size
-/// made free first.
+/// and a margin are available, with what can be of the model's size
+/// made free first, and under its group's bar only as long as bar.rs
+/// holds a load to one.
 ///
 /// # Errors
 ///
@@ -120,7 +124,9 @@ pub fn load(dir: &Path) -> Result<LanguageModel, Unloaded> {
     let device = std::env::var("SUMMARIZER_DEVICE").unwrap_or_else(|_| "GPU".to_owned());
     let cache = std::env::var_os("SUMMARIZER_CACHE").map(std::path::PathBuf::from);
     load_into(size, &mut freed::Kernel::here(), |_| {
-        LanguageModel::load(dir, &device, cache.as_deref(), Priority::Background)
+        bar::within(bar::HELD_FOR, bar::lift_here, || {
+            LanguageModel::load(dir, &device, cache.as_deref(), Priority::Background)
+        })
     })
 }
 

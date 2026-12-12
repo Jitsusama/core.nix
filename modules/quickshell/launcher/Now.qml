@@ -2342,7 +2342,7 @@ Provider {
             provider.lookAnswers = left;
         };
         if (told.steer === null)
-            wantAnswered(told, choice, heard);
+            wantAnswered(told, choice, heard, one);
         else
             Sessions.steer(told.address, told.steer, heard);
     }
@@ -2360,8 +2360,10 @@ Provider {
     // with its why, and one answerKept refused before it went, or whose session took nothing
     // of it first, with the shell's own, `put` saying which: true of one that went. A
     // session's refusal heard after the node's word reaches no look here: it stays held as
-    // taken until its session lowers the want or raises another under its id.
-    function wantAnswered(told, choice, heard) {
+    // taken until its session lowers the want or raises another under its id. One to a
+    // look its session raised beside what it leads with (`look.besides`) says the look's
+    // title as what it was to, so its session's Talk says so (TalkAnswers.js's saidTo).
+    function wantAnswered(told, choice, heard, look) {
         const agents = provider.source("agents");
         if (!agents) {
             heard(false, null, false);
@@ -2369,7 +2371,8 @@ Provider {
         }
         const drawn = TalkAnswers.drawnAt(told.asks, told.raised);
         const fields = Object.assign(TalkAnswers.naming(drawn), { value: choice.value });
-        const chose = { label: choice.label, typed: choice.label, answers: drawn };
+        const chose = Object.assign({ label: choice.label, typed: choice.label, answers: drawn },
+            look?.besides === true ? { beside: String(look.title ?? "") } : {});
         agents.answerKept(told.address, fields, chose, (put, why, unheard, refused) => {
             if (refused === true)
                 heard(put === true, null, true, String(why ?? ""));
@@ -2617,8 +2620,8 @@ Provider {
             run: () => provider.settleLook(one, "cleared", waitingSaid("clearedHow", {}))
         }, Words.ending("verb:on:look:clear")))] : [],
             waits && one.want !== undefined && (one.asks || one.whole && one.text === "")
-                ? [putOffWant(one.want.address,
-                `on:look:${one.id}`, Sessions.wantKnown(one.want.address))] : []);
+                ? [putOffWant(one.want.address, `on:look:${one.id}`, one.besides
+                    ? ForYouHolds.knownBeside(one) : Sessions.wantKnown(one.want.address))] : []);
         const row = member(Object.assign({
             thing: true,
             key: `on:look:${one.id}`,
@@ -3119,7 +3122,12 @@ Provider {
     // session's machine is out of reach (Sessions.qml's shownBeyondReach), each said so, so
     // a link that drops takes no look to read from his list.
     // One of those he read while its machine was away is listed no longer (looksSeenAway).
-    readonly property var wantLooksHeard: LookWants.looks(wantingHeard.concat(beyondHeard))
+    // A look a session raised beside what it leads with is one too, its session as led by
+    // it (ForYouHolds.qml's ledBeside), the same list while none of them moved.
+    readonly property var wantLooksHeard: LookWants.looks(
+        wantingHeard.concat(beyondHeard, ledHeard))
+    readonly property var ledKept: ({ said: null, held: [] })
+    readonly property var ledHeard: toldAlike(ledKept, ForYouHolds.ledBeside)
     readonly property var wantLooks: LookWants.unseen(wantLooksHeard, looksSeenAway)
     readonly property var beyondKept: ({ said: null, held: [] })
     readonly property var beyondHeard: toldAlike(beyondKept, Sessions.shownBeyondReach)
@@ -3147,21 +3155,19 @@ Provider {
         return Sessions.wanting.find(one => one.address === session.address) ?? session;
     }
     // Each thing a session asks him beside what it leads with that he can act on from
-    // here and hasn't put off (Sessions.things), but a look (ForYouAsks.js's beside), with
+    // here and hasn't put off (Sessions.standingHere), but a look (ForYouAsks.js's beside), with
     // its session: a row of its own in For You, under its session's first where that
     // stands there too. The same list while none says another thing, as wantingHeard is,
     // since the sessions move every few seconds. Read from every session that runs or is
     // parked, not from those wanting him: one whose first ask he put off, or only shows
-    // him something, is in neither list and may still ask this. Not while its machine
-    // is out of reach, when nothing of it rings: the row goes and comes back with its
-    // link.
+    // him something, is in neither list and may still ask this, whether it rings or not.
+    // Not while its machine is out of reach: the row goes and comes back with its link.
     readonly property var besideKept: ({ said: null, held: [] })
     readonly property var besideAsks: besideAlike(besideKept,
         Sessions.running.concat(Sessions.parked))
     function besideAlike(kept, sessions) {
         const all = sessions.reduce((rows, session) => rows.concat(
-            ForYouAsks.beside(Sessions.things(session), session.presence)
-                .map(one => ({ session, one }))), []);
+            ForYouHolds.besideOf(session).map(one => ({ session, one }))), []);
         const said = all.map(each => [each.session.address, each.session.title, each.one.known,
             each.one.since, each.one.said, each.one.whole,
             JSON.stringify(each.one.answers ?? null)].join(" ")).join("\n");
@@ -3645,7 +3651,8 @@ Provider {
         // row was made from (a changed one makes it anew), so the node refuses it once the
         // session asks something else (wants.rs's answer_of), as a Talk's answer is. It's kept
         // among the session's answers as a Talk's is (Agents.qml's answerKept), so its Talk
-        // shows it, and a Return there right after doesn't send a second.
+        // shows it, and a Return there right after doesn't send a second; one to a thing
+        // beside the first is kept with the line this row drew (TalkAnswers.js's saidTo).
         const answer = (fields, label) => {
             const agents = provider.source("agents");
             // One nothing said of may have arrived, so the foot says so rather than nothing;
@@ -3662,7 +3669,8 @@ Provider {
             };
             if (agents)
                 agents.answerKept(address, Object.assign(TalkAnswers.naming(answers), fields),
-                    { label, typed: label, answers }, answered);
+                    Object.assign({ label, typed: label, answers },
+                        beside ? { beside: beside.note } : {}), answered);
         };
         const named = id => ({
             verb: Words.verb(`verb:on:waiting:${id}`),

@@ -74,11 +74,13 @@ pub enum Held {
 }
 
 /// One read of the clipboard asked for, for the cell at `address`,
-/// by the program that reads it.
+/// by the program that reads it: its words `times` over, as a
+/// count before his editor's `p` puts a register in that often.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Ask {
     pub with: &'static str,
     pub address: String,
+    pub times: u32,
 }
 
 /// What a read gave for the cell at `address`: why not, where it
@@ -92,10 +94,25 @@ pub struct Read {
 /// Starts the thread that reads the clipboard at each ask sent it,
 /// in the order sent, and says what each read held.
 pub fn reading(heard: impl Fn(Read) + Send + 'static) -> Sender<Ask> {
+    reading_by(Command::new, heard)
+}
+
+/// As [`reading`] starts it, the program each ask names made by
+/// `reader`.
+fn reading_by(
+    reader: impl Fn(&'static str) -> Command + Send + 'static,
+    heard: impl Fn(Read) + Send + 'static,
+) -> Sender<Ask> {
     let (said, all) = mpsc::channel::<Ask>();
     thread::spawn(move || {
-        for Ask { with, address } in all {
-            let held = read(|| Command::new(with), PATIENCE);
+        for Ask {
+            with,
+            address,
+            times,
+        } in all
+        {
+            let held = read(|| reader(with), PATIENCE);
+            let held = held.and_then(|held| over(held, times));
             heard(Read { address, held });
         }
     });
@@ -124,6 +141,28 @@ fn opens_as(bytes: &[u8], (start, later): Mark) -> bool {
 fn past_the_most() -> String {
     let most = MOST >> 20;
     format!("what is copied is past {most} MiB, the most that is pasted")
+}
+
+/// What was held with its words `times` over, as one run of words;
+/// a picture, or nothing, is what it was.
+///
+/// # Errors
+///
+/// Why not, where the words that often are past [`MOST`].
+fn over(held: Held, times: u32) -> Result<Held, String> {
+    let Held::Words(words) = held else {
+        return Ok(held);
+    };
+    let often = usize::try_from(times.max(1)).unwrap_or(usize::MAX);
+    match words.len().checked_mul(often) {
+        Some(all) if all <= MOST => Ok(Held::Words(words.repeat(often))),
+        _ => {
+            let most = MOST >> 20;
+            Err(format!(
+                "what is copied {times} times over is past {most} MiB, the most that is pasted"
+            ))
+        }
+    }
 }
 
 /// What `reader` gives when asked with `words`, where it ended well
@@ -380,6 +419,60 @@ mod tests {
     }
 
     #[test]
+    fn words_are_held_as_often_as_a_count_asks_and_no_further_than_the_most() {
+        let words = || Held::Words("ab".to_owned());
+        assert_eq!(over(words(), 1), Ok(words()), "once changed them");
+        let thrice = Held::Words("ababab".to_owned());
+        assert_eq!(over(words(), 3), Ok(thrice), "three times over");
+        // A count of none is once, as no count is.
+        assert_eq!(over(words(), 0), Ok(words()), "no times put nothing");
+        // To the most and no byte past it, however great the count.
+        let half = || Held::Words("a".repeat(MOST / 2));
+        let whole = over(half(), 2).expect("the most to the byte is held");
+        assert_eq!(whole, Held::Words("a".repeat(MOST)), "the most was cut");
+        let why = "what is copied 3 times over is past 16 MiB, the most that is pasted";
+        assert_eq!(over(half(), 3), Err(why.to_owned()), "a byte past the most");
+        let why = over(words(), u32::MAX).expect_err("a count past any size was held");
+        assert!(
+            why.starts_with("what is copied 4294967295 times over"),
+            "{why}"
+        );
+        // A picture and nothing are put once whatever the count.
+        let picture = || Held::Picture {
+            ends: "png",
+            bytes: vec![1, 2],
+        };
+        assert_eq!(over(picture(), 3), Ok(picture()), "a picture was changed");
+        assert_eq!(
+            over(Held::Nothing, 3),
+            Ok(Held::Nothing),
+            "nothing became something"
+        );
+    }
+
+    #[test]
+    fn a_read_asked_some_times_over_says_its_words_that_often() {
+        let (says, said) = channel();
+        let heard = move |read| {
+            // The test has gone where nothing reads it.
+            let _ = says.send(read);
+        };
+        let reads = reading_by(|_| holding("text/plain\\n", "ab")(), heard);
+        for times in [1, 3] {
+            let sent = reads.send(Ask {
+                with: "read-by-the-test",
+                address: "GATE01".to_owned(),
+                times,
+            });
+            assert!(sent.is_ok(), "the thread had gone");
+        }
+        drop(reads);
+        let held: Vec<Result<Held, String>> = said.iter().map(|read| read.held).collect();
+        let words = |words: &str| Ok(Held::Words(words.to_owned()));
+        assert_eq!(held, [words("ab"), words("ababab")], "what each read held");
+    }
+
+    #[test]
     fn each_read_asked_is_answered_in_turn_for_its_own_cell() {
         let (says, said) = channel();
         let reads = reading(move |read| {
@@ -390,6 +483,7 @@ mod tests {
             let sent = reads.send(Ask {
                 with: "no-such-program-as-this",
                 address: address.to_owned(),
+                times: 1,
             });
             assert!(sent.is_ok(), "the thread had gone");
         }

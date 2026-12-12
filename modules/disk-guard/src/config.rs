@@ -253,6 +253,14 @@ pub enum Source {
     /// the machine joins, each holding a JSON file per shared quest naming
     /// the folders of its scratch it shares: none of those is offered, nor
     /// a whole workspace sharing any.
+    /// `session_keeps` is how long unused a build or a store root in a
+    /// tree a live session works in is kept on a disk that fills, where
+    /// a tree nobody works in keeps one two hours or six: a first
+    /// figure, to lengthen where a build goes and is made again inside
+    /// it, and to shorten where a pass that kept builds only for
+    /// sessions left its disk as full (`plan::windows`). A span
+    /// shorter than a band's own clock, `0s` too, leaves that clock,
+    /// and none keeps longer than a healthy disk does.
     Workspaces {
         path: PathBuf,
         quests: PathBuf,
@@ -266,6 +274,8 @@ pub enum Source {
         parked: Option<PathBuf>,
         #[serde(default)]
         shared: Vec<PathBuf>,
+        #[serde(default = "a_day")]
+        session_keeps: Span,
     },
     /// A temporary directory's per-run leftovers: the one named, or the
     /// account's own, which on a Mac is a folder of its own under
@@ -344,6 +354,10 @@ fn nearly_full() -> Band {
 
 fn middle_rank() -> u8 {
     50
+}
+
+fn a_day() -> Span {
+    Span(Duration::from_hours(24))
 }
 
 /// The running account's own temporary folder: on a Mac the one the system
@@ -432,6 +446,7 @@ impl Source {
                 rosters,
                 parked,
                 shared,
+                session_keeps: _,
             } => [path, quests]
                 .into_iter()
                 .chain(trees)
@@ -842,6 +857,18 @@ pub struct Counting {
     /// the account says what keeps the store.
     #[serde(default)]
     pub store: crate::store_holders::Declared,
+    /// A file a count holds a `flock` on while it reads, where the
+    /// machine names one: whatever else reads the disk hard by night
+    /// locks it too, and neither reads beside the other. A count
+    /// waits while another holds it, and reads with no lock where no
+    /// file is there, as while its account is signed out; the guard
+    /// never makes the file, and opens it through no link anywhere
+    /// along its path. A pass asks once, as it begins: whoever names
+    /// a lock makes the file before the night's first reader, as its
+    /// account signs in, and never puts another in its place, or a
+    /// reader that makes it later locks a file no count holds.
+    #[serde(default)]
+    pub reads_lock: Option<PathBuf>,
 }
 
 /// What a disk's account is held to. A share is of the disk's size.
@@ -883,6 +910,7 @@ impl Default for Counting {
             hours: Counting::hours(),
             budgets: Budgets::default(),
             store: crate::store_holders::Declared::default(),
+            reads_lock: None,
         }
     }
 }
@@ -1072,7 +1100,8 @@ impl Config {
             nix.profiles = Some(PathBuf::from("/nix/var/nix/profiles"));
         }
         let roots = &rendered.holders.roots;
-        // A writers' mark the guard can't find never holds it, so a
+        // A writers' mark the guard can't find never holds it, and a
+        // lock a count can't find is one it reads without, so a
         // mistyped one would pass unseen; it is refused here instead.
         for path in [&nix.bin, &nix.store]
             .into_iter()
@@ -1080,6 +1109,7 @@ impl Config {
             .chain(roots)
             .chain(&rendered.writer_holds)
             .chain(&rendered.calls_heard)
+            .chain(&rendered.account.reads_lock)
         {
             if !plain_absolute(path) {
                 return Err(format!("{} is not a plain absolute path", path.display()));

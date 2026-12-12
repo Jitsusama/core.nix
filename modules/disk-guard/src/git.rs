@@ -161,6 +161,7 @@ pub fn candidate(path: PathBuf, size: u64) -> Candidate {
         idle: 0.0,
         size,
         occupied: false,
+        session_keeps: None,
         spent: false,
         checkout: None,
     }

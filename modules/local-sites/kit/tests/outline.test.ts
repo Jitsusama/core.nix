@@ -5,7 +5,17 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { arrive, holdersOf, leave, markRows, strengths } from "../outline.ts";
-import { Drawn, nth, outlineOf, type Row, scrolled, THEME, TIMING, windowed } from "./outlined.ts";
+import {
+  Drawn,
+  nth,
+  outlineOf,
+  type Row,
+  scrolled,
+  THEME,
+  TIMING,
+  waysOf,
+  windowed,
+} from "./outlined.ts";
 
 it("marks the cursor's row alone, names it to a screen reader and scrolls to it only when asked", () => {
   const { rows, said, outline } = outlineOf("a", "b", "c");
@@ -19,11 +29,11 @@ it("marks the cursor's row alone, names it to a screen reader and scrolls to it 
     ],
   );
   assert.equal(said.get("aria-activedescendant"), "row-1", "a screen reader wasn't told the row");
-  assert.equal(nth(rows, 1).firstElementChild.scrolled, 0, "a row was scrolled to unasked");
+  assert.equal(nth(rows, 1).line.scrolled, 0, "a row was scrolled to unasked");
   markRows(outline, "c", { arriving: true, scroll: true });
   assert.equal(nth(rows, 1).marks.has("here"), false, "the row the cursor left kept its mark");
   assert.equal(said.get("aria-activedescendant"), "row-2", "the row told wasn't the cursor's");
-  assert.equal(nth(rows, 2).firstElementChild.scrolled, 1, "the cursor's row wasn't scrolled to");
+  assert.equal(nth(rows, 2).line.scrolled, 1, "the cursor's row wasn't scrolled to");
 });
 
 it("the sprig comes in on a row the cursor arrives at, and a row it stays on keeps its own", () => {
@@ -76,11 +86,11 @@ it("the rows drawn fainter than before step back from where they stood, and the 
   windowed(THEME, false);
   const { rows, outline } = outlineOf("a", "b");
   const before = strengths(outline);
-  nth(rows, 1).firstElementChild.opacity = "0.45";
+  nth(rows, 1).line.opacity = "0.45";
   arrive(outline, "a", before);
-  assert.deepEqual(nth(rows, 0).firstElementChild.moved, [], "a row as strong as before faded");
+  assert.deepEqual(nth(rows, 0).line.moved, [], "a row as strong as before faded");
   assert.deepEqual(
-    nth(rows, 1).firstElementChild.moved,
+    nth(rows, 1).line.moved,
     [{ frames: [{ opacity: "1" }, { opacity: "0.45" }], timing: TIMING }],
     "the row off the way didn't step back from where it stood",
   );
@@ -92,7 +102,7 @@ it("an opened row's block grows from nothing, the window scrolled no further tha
   const row = nth(rows, 0);
   const block = new Drawn();
   Object.assign(block, { top: 860, bottom: 900 });
-  row.firstElementChild.top = 60;
+  row.line.top = 60;
   row.block = block;
   arrive(outline, "a", new Map());
   assert.deepEqual(scrolled, [{ top: 60, behavior: "smooth" }], "100 under, its line 60 down");
@@ -101,6 +111,32 @@ it("an opened row's block grows from nothing, the window scrolled no further tha
     grew?.frames.map((each) => each.blockSize),
     ["0px", "40px"],
   );
+});
+
+it("an opened row's own ways out, where it has them, are what the window is scrolled to show", () => {
+  windowed(THEME, false);
+  const { rows, outline } = outlineOf("a", "a/x");
+  const [row, inside] = [nth(rows, 0), nth(rows, 1)];
+  Object.assign(row.block ?? {}, { top: 700, bottom: 990 });
+  row.line.top = 300;
+  // A row it holds stands open too, its ways out lower still: they aren't the opened row's.
+  inside.block = new Drawn();
+  Object.assign(waysOf(inside, "o")[0]?.parent ?? {}, { top: 900, bottom: 980 });
+  Object.assign(waysOf(row, "o")[0]?.parent ?? {}, { top: 820, bottom: 850 });
+  arrive(outline, "a", new Map());
+  assert.deepEqual(scrolled, [{ top: 50, behavior: "smooth" }], "its ways end 50 under");
+});
+
+it("an opened row whose block ends inside the window asks for no scroll", () => {
+  windowed(THEME, false);
+  const { rows, outline } = outlineOf("a");
+  const block = new Drawn();
+  Object.assign(block, { top: 100, bottom: 800 });
+  nth(rows, 0).line.top = 60;
+  nth(rows, 0).block = block;
+  arrive(outline, "a", new Map());
+  assert.deepEqual(scrolled, [], "a block ending at the window's foot was scrolled to");
+  assert.equal(block.moved.length, 1, "the block didn't grow all the same");
 });
 
 it("a shutting row's block folds away before what follows, which is done once however it ends", () => {
@@ -126,13 +162,39 @@ it("a shutting row's block folds away before what follows, which is done once ho
   assert.equal(followed, 1, "what follows was done other than once");
 });
 
-it("a row with no block under it is left at once", () => {
+it("a row with no block under it is left at once, with no folding to give", () => {
   windowed(THEME, false);
   let followed = 0;
-  leave(nth(outlineOf("a").rows, 0) as unknown as HTMLElement, () => {
+  const folding = leave(nth(outlineOf("a").rows, 0) as unknown as HTMLElement, () => {
     followed += 1;
   });
-  assert.equal(followed, 1);
+  assert.deepEqual([followed, folding], [1, null]);
+});
+
+it("a folding forgotten folds on and does nothing at its end, and one undone stands whole", () => {
+  windowed(THEME, false);
+  const { rows } = outlineOf("a", "b");
+  const blocks = rows.map((row) => {
+    row.block = new Drawn();
+    return row.block;
+  });
+  let followed = 0;
+  const [forgotten, undone] = rows.map((row) =>
+    leave(row as unknown as HTMLElement, () => {
+      followed += 1;
+    }),
+  );
+  forgotten?.forget();
+  undone?.undo();
+  for (const block of blocks) {
+    block.heard.get("finish")?.();
+  }
+  assert.equal(followed, 0, "what was to follow a folding forgotten or undone was done");
+  assert.deepEqual(
+    blocks.map((block) => block.held),
+    [{ blockSize: "0px", opacity: 0, overflow: "clip" }, undefined],
+    "a forgotten block sprang back, or an undone one stayed folded away",
+  );
 });
 
 it("with less motion asked for nothing fades, grows or folds, and a scroll that's needed jumps", () => {
@@ -141,10 +203,10 @@ it("with less motion asked for nothing fades, grows or folds, and a scroll that'
   const row = nth(rows, 0);
   const block = new Drawn();
   Object.assign(block, { top: 860, bottom: 900 });
-  row.firstElementChild.top = 60;
+  row.line.top = 60;
   row.block = block;
   const before = strengths(outline);
-  nth(rows, 1).firstElementChild.opacity = "0.45";
+  nth(rows, 1).line.opacity = "0.45";
   arrive(outline, "a", before);
   assert.deepEqual(scrolled, [{ top: 60, behavior: "instant" }], "a scroll needed didn't jump");
   let followed = 0;
@@ -152,7 +214,7 @@ it("with less motion asked for nothing fades, grows or folds, and a scroll that'
     followed += 1;
   });
   assert.equal(followed, 1, "a row didn't shut at once");
-  assert.deepEqual([...block.moved, ...nth(rows, 1).firstElementChild.moved], []);
+  assert.deepEqual([...block.moved, ...nth(rows, 1).line.moved], []);
 });
 
 it("the part of a row a page says steps back is the one that does", () => {
@@ -171,8 +233,21 @@ it("the part of a row a page says steps back is the one that does", () => {
   );
   nth(rows, 1).drawing.opacity = "0.3";
   arrive(outline, "a", before, part);
-  assert.deepEqual(nth(rows, 1).firstElementChild.moved, [], "the row's line faded instead");
+  assert.deepEqual(nth(rows, 1).line.moved, [], "the row's line faded instead");
   assert.deepEqual(nth(rows, 1).drawing.moved, [
     { frames: [{ opacity: "0.6" }, { opacity: "0.3" }], timing: TIMING },
   ]);
+});
+
+it("the rows standing in refuse a selector a browser would, and take each form the kit asks in", () => {
+  const { rows, outline } = outlineOf("a", "a/x");
+  const asked = (selector: string): unknown => outline.querySelectorAll(selector);
+  const refused = ["[data-id=1]", "[data-way=-]", ".1x", "[1x]", "a:hover", "> a", 'a[x="""]'];
+  for (const selector of refused) {
+    assert.throws(() => asked(selector), SyntaxError, `'${selector}' was answered`);
+  }
+  for (const selector of ["[data-id=_1]", "[data-way=-o]", ".-x", '[data-id="1"]']) {
+    assert.deepEqual(asked(selector), [], `'${selector}' was refused, or found something`);
+  }
+  assert.deepEqual(asked("[role=treeitem] > [role=group] div[data-id]"), [nth(rows, 1)]);
 });

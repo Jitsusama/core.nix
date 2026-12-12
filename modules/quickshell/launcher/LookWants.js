@@ -241,20 +241,22 @@ function look(session) {
     // Whether its session's machine is out of reach (PiSource.js's `reachable`), which its
     // row says, and where what he gives it is kept until it's back (Now.qml's answerLook).
     one.unreached = session.reachable === false;
+    // One raised beside what its session leads with (ForYouAsks.js's ledByLook) says so.
+    one.besides = session.besides === true;
     return one;
 }
 
 // The looks among `sessions`' wants, as Looks.js's looks splits a folder's: `waiting`, those
 // that ask something, and `reading`, those that ask nothing, each the oldest first; and
-// `addresses`, the sessions they're of, whose want For You lists as a look rather than again
-// as what the session asks.
+// `addresses`, the sessions led by one, whose want For You lists as a look rather than again
+// as what the session asks: never one that raised it beside what it leads with (besides).
 function looks(sessions) {
     const found = (sessions ?? []).map(look).filter(one => one !== null)
         .sort((a, b) => (a.since ?? 0) - (b.since ?? 0));
     return {
         waiting: found.filter(one => one.asks),
         reading: found.filter(one => !one.asks),
-        addresses: found.map(one => one.want.address)
+        addresses: found.filter(one => !one.besides).map(one => one.want.address)
     };
 }
 

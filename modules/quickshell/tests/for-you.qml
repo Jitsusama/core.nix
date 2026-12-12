@@ -1449,6 +1449,30 @@ QtObject {
                 Asks.answersTo({ answers: { want: "w-first" } }, "w-beside")?.answers.want,
                 Asks.answersTo(null, "w-first")],
             [true, true, true, true, "w-first", null]);
+        // A look a session raised beside what it leads with is read as its want is: its
+        // session as led by that look, saying so, which LookWants.js reads a look from.
+        const asksTwo = { address: "A", presence: { wants: { kind: "question", since: "s1" },
+            wanting: [{ kind: "question", since: "s1" }, { kind: "approval", since: "s2" }] } };
+        const ledNow = Asks.ledByLook(asksTwo);
+        expect("a session that raised a look beside what it leads with reads as led by that "
+            + "look, and says so; one leading with it, or with none standing, does not",
+            [ledNow?.presence.wants.since, ledNow?.besides, ledNow?.address,
+                asksTwo.presence.wants.since, Asks.ledByLook({ address: "A", presence: {
+                    wants: asksTwo.presence.wanting[1], wanting: asksTwo.presence.wanting } }),
+                Asks.ledByLook({ address: "A", presence: { wants: { kind: "question" } } }),
+                Asks.ledByLook(null)],
+            ["s2", true, "A", "s1", null, null, null]);
+        // A thing the daemon still serves that its session's presence, listing everything
+        // standing, lists no more is no row: the record trails the presence for a moment.
+        const servedYet = [{ beside: true, known: "A approval@2", wants: "approval",
+            since: "s2" }];
+        expect("a thing beside that its presence lists as standing no more makes no row, one "
+            + "it lists does, and so does one of a presence that lists nothing standing",
+            [Asks.beside(servedYet, { wants: asksTwo.presence.wants,
+                wanting: [asksTwo.presence.wanting[0]] }).length,
+                Asks.beside(servedYet, asksTwo.presence).length,
+                Asks.beside(servedYet, { wants: asksTwo.presence.wants }).length],
+            [0, 1, 1]);
         expect("a since read whole: each later spell stays out, and been to at one, only it",
             [stays(stamped, spells),
                 stays(Gone.visited(stamped, agents, "A", [spells[0]]), spells)],

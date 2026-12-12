@@ -1,0 +1,80 @@
+//! Where the roots a machine declares for its classes are, as a
+//! night's count finds them at each look: on which disk, passed over
+//! as a link, or on none.
+
+use super::{Lost, Placing};
+use crate::config::Class;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+/// The `classes`' roots as a count finds them now.
+pub(super) struct Roots<'a> {
+    /// Each that is on a disk, in the classes' order, with the disk.
+    pub(super) placed: Vec<(&'a PathBuf, u64)>,
+    /// Those passed over as links.
+    pub(super) linked: Vec<&'a PathBuf>,
+    /// Those on no disk: one that isn't there, as on a disk not
+    /// mounted yet.
+    absent: Vec<&'a PathBuf>,
+}
+
+impl<'a> Roots<'a> {
+    /// The first root on each disk.
+    pub(super) fn first(&self) -> Vec<(&'a PathBuf, u64)> {
+        let mut seen = BTreeSet::new();
+        let placed = self.placed.iter().copied();
+        placed.filter(|(_, disk)| seen.insert(*disk)).collect()
+    }
+
+    /// How many roots are on no disk, or are links, where a count
+    /// reads, as `lost` has it: each may be all there is of a disk
+    /// to count. On a disk of another kind neither is, as the roots
+    /// a machine declares for folders it never made are.
+    pub(super) fn lost(&self, lost: &Lost) -> usize {
+        let unplaced = self.linked.iter().chain(&self.absent);
+        unplaced.filter(|root| lost(root)).count()
+    }
+
+    /// Whether any root is declared at all.
+    pub(super) fn declared(&self) -> bool {
+        !(self.placed.is_empty() && self.linked.is_empty() && self.absent.is_empty())
+    }
+}
+
+/// Where each of the `classes`' roots is, as `placing` has it. One
+/// that stands as a link, or is reached through one, is no root, so
+/// a disk no other root is on isn't counted by night: a count marks
+/// nothing for a link (`crate::counting`), and a path whoever owns a
+/// folder on the way aims elsewhere names no disk the machine
+/// declared. Each is placed by one look, so none is taken as no
+/// link at one and followed as one at the next. A mount point left
+/// as an empty folder names the disk under it, which this can't
+/// tell from a root there.
+pub(super) fn roots<'a>(classes: &'a BTreeMap<String, Class>, placing: &Placing) -> Roots<'a> {
+    let mut found = Roots {
+        placed: Vec::new(),
+        linked: Vec::new(),
+        absent: Vec::new(),
+    };
+    for root in classes.values().flat_map(|class| &class.roots) {
+        match placing(root) {
+            Ok(Some(disk)) => found.placed.push((root, disk)),
+            Ok(None) => found.linked.push(root),
+            Err(_) => found.absent.push(root),
+        }
+    }
+    found
+}
+
+/// The first of the roots `placed` to count a disk through next:
+/// one that isn't `passed` over with its disk, as one whose disk
+/// is done or that was asked through this night is, so a root that
+/// names another disk at each look is asked through once, and a
+/// disk it comes to name is counted through the next root on it.
+pub(super) fn untried<'a>(
+    placed: &[(&'a PathBuf, u64)],
+    passed: &dyn Fn(&Path, u64) -> bool,
+) -> Option<(&'a PathBuf, u64)> {
+    let mut left = placed.iter().copied();
+    left.find(|(root, disk)| !passed(root, *disk))
+}

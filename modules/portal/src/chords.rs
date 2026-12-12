@@ -185,6 +185,7 @@ mod tests {
             ("Home", ..) => key(KeyCode::Home, held),
             ("End", ..) => key(KeyCode::End, held),
             ("Delete", ..) => key(KeyCode::Delete, held),
+            ("Insert", ..) => key(KeyCode::Insert, held),
             ("F1", ..) => key(KeyCode::F(1), held),
             (_, Some(letter), None) if held.contains(CONTROL) => {
                 key(KeyCode::Char(letter.to_ascii_lowercase()), held)
@@ -938,9 +939,11 @@ mod tests {
     fn selecting_takes_normal_s_keys_and_its_own_but_the_ones_that_give_the_cell_the_keys() {
         // `viw` is in his hand: there i and a begin an object and
         // type nothing, and Return, which would give the cell the
-        // keys as normal's, is refused. I and A give them, as his
-        // editor's end a selection and type.
-        let not = ["Return"].map(one);
+        // keys as normal's, is refused, and so is Insert, which
+        // begins nothing over his editor's selection. I and A give
+        // them, as his editor's end a selection and type. A put
+        // over a selection is a change, and said to be none.
+        let not = ["Return", "Insert", "p", "P"].map(one);
         says_not_here_but_where_listed(selecting, &["", SELECTING], &not);
     }
 
@@ -1284,16 +1287,18 @@ mod tests {
 
     /// Neovim's own word on the keys beside the arrows, as `ARROWS`
     /// has it of the arrows: a line is the run with Backspace, Home
-    /// or End, alone or with Ctrl, the run with the letters it
-    /// stands for, and `same`. Left out are the runs Neovim takes
-    /// as one and the portal doesn't: a Backspace that goes on to
-    /// the line before, and `y` before Ctrl+Home or Ctrl+End.
+    /// or End, alone or with Ctrl, with Insert, or with a Delete
+    /// that takes a count's figure back, the run with the letters
+    /// it stands for, and `same`. Left out are the runs Neovim
+    /// takes as one and the portal doesn't: a Backspace that goes
+    /// on to the line before, `y` before Ctrl+Home or Ctrl+End,
+    /// and a Delete in a count typed after `y`.
     const BESIDE: &str = include_str!("modes/beside.neovim.txt");
 
     #[test]
     fn a_key_beside_the_arrows_is_the_letters_neovim_takes_it_as() {
         let as_one = taken_as_neovim_takes_them(BESIDE, |_| false);
-        assert_eq!(as_one, 20, "the runs Neovim takes as one");
+        assert_eq!(as_one, 28, "the runs Neovim takes as one");
     }
 
     /// Neovim's own word on a key that would change a buffer it
@@ -1324,7 +1329,62 @@ mod tests {
             assert_eq!(modes.mode, Mode::Normal, "{run}");
             said += usize::from(!message.is_empty());
         }
-        assert_eq!((said, CHANGES.lines().count()), (58, 60), "the runs read");
+        assert_eq!((said, CHANGES.lines().count()), (63, 66), "the runs read");
+    }
+
+    /// Neovim's own word on its put in a terminal's buffer, the
+    /// unnamed register holding a word: a line is the run of keys,
+    /// the message it then held, and how often the word reached
+    /// what ran there. Left out are its puts from a register
+    /// named first, which the portal says aren't here, and over
+    /// a selection: there Neovim says the selection can't be
+    /// changed, puts all the same and leaves it standing, and the
+    /// portal says it, puts nothing and ends it (`CHANGES`' way,
+    /// held below).
+    const PUTS: &str = include_str!("modes/puts.neovim.txt");
+
+    #[test]
+    fn a_put_asks_for_what_is_copied_as_often_as_neovim_puts_its_register() {
+        for line in PUTS.lines() {
+            let said: Vec<&str> = line.split('\t').collect();
+            let [run, message, times] = said[..] else {
+                panic!("a line says a run, a message and a count: {line}");
+            };
+            let mut modes = normal();
+            let keys: Vec<Event> = run.split(' ').map(one).collect();
+            let did = pressed(&mut modes, &keys);
+            let put: Vec<String> = did.iter().filter_map(put_times).collect();
+            assert_eq!(put, [times], "how often {run} puts");
+            let noted: Vec<&str> = modes.note.iter().flatten().map(String::as_str).collect();
+            let neovim: Vec<&str> = Some(message)
+                .into_iter()
+                .filter(|m| !m.is_empty())
+                .collect();
+            assert_eq!(noted, neovim, "{run}");
+            assert_eq!(modes.mode, Mode::Normal, "{run}");
+        }
+        assert_eq!(PUTS.lines().count(), 3, "the runs read");
+        // Over a selection it is a change as any other is.
+        for run in ["v p", "V P", "v 3 p", "v w P"] {
+            let mut modes = normal();
+            let keys: Vec<Event> = run.split(' ').map(one).collect();
+            let did = pressed(&mut modes, &keys);
+            let put: Vec<String> = did.iter().filter_map(put_times).collect();
+            assert_eq!(put, [""; 0], "{run} put");
+            let noted: Vec<&str> = modes.note.iter().flatten().map(String::as_str).collect();
+            let unchanged = "E21: Cannot make changes, 'modifiable' is off";
+            assert_eq!(noted, [unchanged], "{run}");
+            assert_eq!(modes.selects(), None, "{run} left a selection");
+        }
+    }
+
+    /// How often a put asks for what is copied, as the table
+    /// writes a count; nothing of what is no put.
+    fn put_times(did: &Does) -> Option<String> {
+        match did {
+            Does::Puts(times) => Some(times.to_string()),
+            _ => None,
+        }
     }
 
     /// What the runs above leave out. An operator that waits says

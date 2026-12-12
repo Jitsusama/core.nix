@@ -560,6 +560,7 @@ impl Guard {
             idle,
             size,
             occupied: false,
+            session_keeps: None,
             spent: false,
             checkout: None,
         };
@@ -695,6 +696,7 @@ impl Guard {
                 idle: ran,
                 size: 0,
                 occupied: false,
+                session_keeps: None,
                 spent: false,
                 checkout: None,
             },
@@ -766,6 +768,7 @@ impl Guard {
                         idle: 0.0,
                         size: 0,
                         occupied: false,
+                        session_keeps: None,
                         spent: false,
                         checkout: None,
                     },

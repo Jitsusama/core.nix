@@ -25,14 +25,23 @@ impl Guard {
 }
 
 #[cfg(target_os = "linux")]
+mod lock;
+#[cfg(target_os = "linux")]
 mod night;
+#[cfg(target_os = "linux")]
+mod roots;
+#[cfg(target_os = "linux")]
+mod says;
 #[cfg(target_os = "linux")]
 mod store;
 
 #[cfg(target_os = "linux")]
 mod by_night {
     use super::Guard;
+    use super::lock::{self, Under};
     use super::night::{Ended, Night};
+    use super::roots::{roots, untried};
+    use super::says;
     use crate::accounting::Counted;
     use crate::band::Band;
     use crate::config::{Class, Scope};
@@ -68,9 +77,11 @@ mod by_night {
     /// being said.
     pub type Hears = Arc<dyn Fn(&str) + Send + Sync>;
 
-    /// What says whether a root on no disk, or a link in a root's place,
-    /// is lost to a count: lies where one reads, as
-    /// `crate::linux::lies_on_btrfs` has it.
+    /// What says whether a root lies where a count reads, as
+    /// `crate::linux::lies_on_btrfs` has it: asked of a root on no
+    /// disk, or a link in a root's place, to learn whether it is lost
+    /// to a count, and of a root a pass comes to, to learn whether the
+    /// pass reads there and so says that it begins.
     pub type Lost = Arc<dyn Fn(&Path) -> bool + Send + Sync>;
 
     /// What says which disk a root is on where a count may go through
@@ -128,6 +139,9 @@ mod by_night {
         /// it was last said, in wall seconds.
         moved: Option<f64>,
         waited: Option<f64>,
+        /// When the wait for the lock a count reads under was last
+        /// said, in wall seconds, while another holds it.
+        locked_out: Option<f64>,
         /// The roots passed over as links, each said once.
         linked: BTreeSet<PathBuf>,
         /// The reads of what keeps the store, one owed as a night ends.
@@ -142,78 +156,6 @@ mod by_night {
         /// a root is on, where a case gave its own.
         lost: Option<Lost>,
         placing: Option<Placing>,
-    }
-
-    /// The `classes`' roots as a count finds them now.
-    struct Roots<'a> {
-        /// Each that is on a disk, in the classes' order, with the disk.
-        placed: Vec<(&'a PathBuf, u64)>,
-        /// Those passed over as links.
-        linked: Vec<&'a PathBuf>,
-        /// Those on no disk: one that isn't there, as on a disk not
-        /// mounted yet.
-        absent: Vec<&'a PathBuf>,
-    }
-
-    impl<'a> Roots<'a> {
-        /// The first root on each disk.
-        fn first(&self) -> Vec<(&'a PathBuf, u64)> {
-            let mut seen = BTreeSet::new();
-            let placed = self.placed.iter().copied();
-            placed.filter(|(_, disk)| seen.insert(*disk)).collect()
-        }
-
-        /// How many roots are on no disk, or are links, where a count
-        /// reads, as `lost` has it: each may be all there is of a disk
-        /// to count. On a disk of another kind neither is, as the roots
-        /// a machine declares for folders it never made are.
-        fn lost(&self, lost: &Lost) -> usize {
-            let unplaced = self.linked.iter().chain(&self.absent);
-            unplaced.filter(|root| lost(root)).count()
-        }
-
-        /// Whether any root is declared at all.
-        fn declared(&self) -> bool {
-            !(self.placed.is_empty() && self.linked.is_empty() && self.absent.is_empty())
-        }
-    }
-
-    /// Where each of the `classes`' roots is, as `placing` has it. One
-    /// that stands as a link, or is reached through one, is no root, so
-    /// a disk no other root is on isn't counted by night: a count marks
-    /// nothing for a link (`crate::counting`), and a path whoever owns a
-    /// folder on the way aims elsewhere names no disk the machine
-    /// declared. Each is placed by one look, so none is taken as no
-    /// link at one and followed as one at the next. A mount point left
-    /// as an empty folder names the disk under it, which this can't
-    /// tell from a root there.
-    fn roots<'a>(classes: &'a BTreeMap<String, Class>, placing: &Placing) -> Roots<'a> {
-        let mut found = Roots {
-            placed: Vec::new(),
-            linked: Vec::new(),
-            absent: Vec::new(),
-        };
-        for root in classes.values().flat_map(|class| &class.roots) {
-            match placing(root) {
-                Ok(Some(disk)) => found.placed.push((root, disk)),
-                Ok(None) => found.linked.push(root),
-                Err(_) => found.absent.push(root),
-            }
-        }
-        found
-    }
-
-    /// The first of the roots `placed` to count a disk through next:
-    /// one that isn't `passed` over with its disk, as one whose disk
-    /// is done or that was asked through this night is, so a root that
-    /// names another disk at each look is asked through once, and a
-    /// disk it comes to name is counted through the next root on it.
-    fn untried<'a>(
-        placed: &[(&'a PathBuf, u64)],
-        passed: &dyn Fn(&Path, u64) -> bool,
-    ) -> Option<(&'a PathBuf, u64)> {
-        let mut left = placed.iter().copied();
-        left.find(|(root, disk)| !passed(root, *disk))
     }
 
     /// How the count of one disk ended.
@@ -236,14 +178,18 @@ mod by_night {
     }
 
     /// What a night's count is made with: what counts a disk, what says
-    /// whether a root on no disk is lost, what says which disk a root
-    /// is on, whether to stop, and what hears each line said.
+    /// whether a root lies where a count reads, what says which disk a
+    /// root is on, whether to stop, what hears each line said, the lock it
+    /// reads under where its machine names one, and whether it has
+    /// said that it began.
     struct With<'a> {
         by: &'a Counter,
         lost: &'a Lost,
         placing: &'a Placing,
         stop: &'a dyn Fn() -> bool,
         hears: Option<&'a Hears>,
+        under: Option<(&'a Path, &'a Under)>,
+        began: &'a std::cell::Cell<bool>,
     }
 
     /// Says what a count through `root` failed with, and gives how it
@@ -350,6 +296,10 @@ mod by_night {
     /// Whether a root is lost is read at the last look, the one that
     /// found no further disk, so a root removed during the night isn't
     /// taken as there.
+    ///
+    /// The pass says that it begins, at `now`, as it comes to the
+    /// first root that lies where a count reads, before the count
+    /// through it reads anything.
     fn count_each(
         classes: &BTreeMap<String, Class>,
         swaps: &Path,
@@ -379,6 +329,13 @@ mod by_night {
                 break (found.lost(with.lost), found.declared());
             };
             night.asked.insert(root.clone());
+            // Said at the first root that lies where a count reads:
+            // a machine with no such disk has a pass each night that
+            // reads nothing, and says nothing night after night.
+            if !with.began.get() && (with.lost)(root) {
+                with.began.set(true);
+                said(with.hears, &says::begins(now, night.began, with.under));
+            }
             let walk = Walk::start();
             let one = count_one(root, classes, &swaps, state, with);
             let walked = walk.end();
@@ -432,6 +389,56 @@ mod by_night {
         };
         let ended = night.ended(lost, declared);
         (lines, ended, night)
+    }
+
+    impl Counts {
+        /// Starts the thread a pass of `night` reads on from `now`: the
+        /// `classes`' disks, with the kernel's list of swap files and
+        /// the state folder at `places`, `under` the lock the machine
+        /// names where it does. The lock is the thread's own, let go as
+        /// its pass ends, and the pass says what it read as it ends
+        /// where it said that it began.
+        fn starts(
+            &mut self,
+            classes: BTreeMap<String, Class>,
+            (swaps, state): (PathBuf, PathBuf),
+            now: f64,
+            night: Night,
+            under: Option<(PathBuf, Under)>,
+        ) -> io::Result<JoinHandle<Pass>> {
+            let stop = Arc::new(AtomicBool::new(false));
+            self.stop = Arc::clone(&stop);
+            let counter = self.counter.clone();
+            let hears = self.hears.clone();
+            let lost = self.lost.clone();
+            let placing = self.placing.clone();
+            std::thread::Builder::new()
+                .name("account".to_owned())
+                .spawn(move || {
+                    // At idle priority, as the measure of the holders is.
+                    crate::commands::idle();
+                    let counter = counter.unwrap_or_else(|| Arc::new(crate::counting::disk));
+                    let lost = lost.unwrap_or_else(|| Arc::new(crate::linux::lies_on_btrfs));
+                    let placing = placing.unwrap_or_else(|| Arc::new(crate::linux::placed));
+                    let began = std::cell::Cell::new(false);
+                    let with = With {
+                        by: &counter,
+                        lost: &lost,
+                        placing: &placing,
+                        stop: &|| stop.load(Ordering::Relaxed),
+                        hears: hears.as_ref(),
+                        under: under.as_ref().map(|(path, under)| (path.as_path(), under)),
+                        began: &began,
+                    };
+                    let (lines, ended, night) =
+                        count_each(&classes, &swaps, &state, &with, now, night);
+                    if began.get() {
+                        let over = ended.over(&night);
+                        said(with.hears, &says::ended(now, &lines, ended, over));
+                    }
+                    (lines, ended, night)
+                })
+        }
     }
 
     impl Guard {
@@ -579,12 +586,13 @@ mod by_night {
             }
             let may = crate::counting::may_go(asked.hours.as_ref(), now, self.writers_held);
             let classes = asked.classes.clone();
+            self.lost_to_its_lock(now);
             if let Some(thread) = &self.counts.thread
                 && !thread.is_finished()
             {
                 let roomy = self.worst_band() < Band::NearlyFull;
                 let goes_on = may && powered && roomy;
-                if !goes_on && !self.counts.stop.swap(true, Ordering::Relaxed) {
+                if !goes_on && !self.counts.stop.load(Ordering::Relaxed) {
                     let why =
                         crate::counting::said::stands_down_for(self.writers_held, may, powered);
                     let stands_down = format!(
@@ -592,6 +600,10 @@ mod by_night {
                          for {why}, keeping what it read"
                     );
                     said(self.counts.hears.as_ref(), &stands_down);
+                    // Told to stop only once that is said: the count's
+                    // own thread says its end as it stops, and the log
+                    // reads in the order things came about.
+                    self.counts.stop.store(true, Ordering::Relaxed);
                 }
                 return;
             }
@@ -619,43 +631,77 @@ mod by_night {
                 return;
             }
             self.counts.waited = None;
-            let state = self.state().to_owned();
-            let swaps = self.processes.join("swaps");
-            let stop = Arc::new(AtomicBool::new(false));
-            self.counts.stop = Arc::clone(&stop);
+            let Ok(under) = self.reads_under(now) else {
+                return;
+            };
+            // Looked for once more with the lock in hand: a night's job
+            // that only asks the lock lays its mark and then asks, so
+            // one that came between this step's look and the lock found
+            // the lock free, and only a look made under the lock finds
+            // its mark. The lock goes with this, and the next step says
+            // the hold.
+            if crate::daemon::holds::standing(&self.config.writer_holds).is_some() {
+                return;
+            }
+            let places = (self.processes.join("swaps"), self.state().to_owned());
             // The night a pass left goes on, but one begun most of a
             // day ago or after now, by a clock since set back.
             let left = self.counts.night.take().filter(|night| !night.stale(now));
             let night = left.unwrap_or_else(|| Night::beginning(now));
             self.counts.began = night.began;
             let unstarted = night.clone();
-            let counter = self.counts.counter.clone();
-            let hears = self.counts.hears.clone();
-            let lost = self.counts.lost.clone();
-            let placing = self.counts.placing.clone();
-            let started = std::thread::Builder::new()
-                .name("account".to_owned())
-                .spawn(move || {
-                    // At idle priority, as the measure of the holders is.
-                    crate::commands::idle();
-                    let counter = counter.unwrap_or_else(|| Arc::new(crate::counting::disk));
-                    let lost = lost.unwrap_or_else(|| Arc::new(crate::linux::lies_on_btrfs));
-                    let placing = placing.unwrap_or_else(|| Arc::new(crate::linux::placed));
-                    let with = With {
-                        by: &counter,
-                        lost: &lost,
-                        placing: &placing,
-                        stop: &|| stop.load(Ordering::Relaxed),
-                        hears: hears.as_ref(),
-                    };
-                    count_each(&classes, &swaps, &state, &with, now, night)
-                });
-            match started {
+            match self.counts.starts(classes, places, now, night, under) {
                 Ok(thread) => self.counts.thread = Some(thread),
                 Err(error) => {
                     self.counts.night = Some(unstarted);
                     let failed = format!("disk-guard: counting the disks: {error}");
                     said(self.counts.hears.as_ref(), &failed);
+                }
+            }
+        }
+
+        /// Says, as the count's hours end at `now` with it waiting
+        /// for its lock still, that the night's count wasn't made for
+        /// that: the wait's own lines come an hour apart and say
+        /// nothing of a night lost, and what never lets the lock go
+        /// would cost every night so with no other word.
+        fn lost_to_its_lock(&mut self, now: f64) {
+            let asked = &self.config.account;
+            let over = asked
+                .hours
+                .as_ref()
+                .is_some_and(|hours| !hours.hold_at(now));
+            let (Some(path), true) = (&asked.reads_lock, over) else {
+                return;
+            };
+            if self.counts.locked_out.take().is_some() {
+                said(self.counts.hears.as_ref(), &says::lost_to(path));
+            }
+        }
+
+        /// The lock a pass that would begin at `now` reads under, where
+        /// the machine names one, or that another holds it: the pass
+        /// then waits, which is said as the wait begins and each hour
+        /// it goes on, with no end but its hours'. Whoever may read
+        /// the file can hold a count off so, since a lock needs the
+        /// file open and no more: a wider set than a writers' hold's,
+        /// where the file lies outside a folder closed to others.
+        fn reads_under(&mut self, now: f64) -> Result<Option<(PathBuf, Under)>, lock::Busy> {
+            let Some(path) = &self.config.account.reads_lock else {
+                return Ok(None);
+            };
+            match lock::ask(path) {
+                Ok(under) => {
+                    self.counts.locked_out = None;
+                    Ok(Some((path.clone(), under)))
+                }
+                Err(busy) => {
+                    let last = self.counts.locked_out;
+                    if !last.is_some_and(|last| (0.0..SAID_EVERY).contains(&(now - last))) {
+                        self.counts.locked_out = Some(now);
+                        said(self.counts.hears.as_ref(), &says::waits(path));
+                    }
+                    Err(busy)
                 }
             }
         }
