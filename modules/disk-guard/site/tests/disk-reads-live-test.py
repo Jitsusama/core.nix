@@ -300,12 +300,14 @@ PRESSED_AT = """(nth) => {
 # rows and their drawings are most of its elements, and its two sheets, twelve modules
 # and the kit's nine most of its files, with the sprig the head and the cursor mask with.
 # Two of the nine are the kit's outline.ts and walk.ts, every outline's rows and walk, which
-# the page read from its own page.ts and site.ts before they were the kit's. Three of its
+# the page read from its own page.ts and site.ts before they were the kit's. Four of its
 # kilobytes are what the page says and does where a disk is not as the day's: classes held
-# to no line apart from those within theirs, the store past its line, a class's folders
-# past the thirty drawn, a drive's first day, and a daemon whose only record went unread.
-# As measured on 12 December 2026: 32 files, 468.6 KB (479,851 bytes) and 242 elements.
-BUDGET = Budget(files=32, kilobytes=469, elements=250)
+# to no line apart from those within theirs, or not judged where the lines went unread, the
+# reader's row kept through a reading that regroups them, the store past its line, a
+# class's folders past the thirty drawn, a drive's first day, and a daemon whose only
+# record went unread.
+# As measured on 12 December 2026: 32 files, 469.8 KB (481,048 bytes) and 242 elements.
+BUDGET = Budget(files=32, kilobytes=470, elements=250)
 # The narrowest window held, narrower than any phone the suite names, where the title
 # takes a second line and never pushes the page wider than the window.
 NARROWEST = (320, 844)
@@ -1342,6 +1344,38 @@ def test_a_count_that_missed_a_night_is_said_under_the_outline_at_rest_until_a_f
     expect(caveat, "a fresh count was still said as old").to_be_hidden(timeout=PACE_MS)
 
 
+def test_a_reading_that_regroups_the_rows_keeps_the_readers_row_open_and_under_the_cursor(
+    disk_opened: Opened, accounting_daemon: StandIn, day: Record
+) -> None:
+    page = disk_opened.page
+    the_hold_says(page, SAID, "the page missaid the day's disk")
+    budgets = listed(day, "budgets")
+    # The reader unfolds the rows inside their lines and opens one of them.
+    unfolded(page)
+    caches = opened_to(page, CACHES)
+    the_cursor_is_on(page, CACHES, "a press didn't take the cursor to its row")
+    # What the machine holds the disk to won't read for a moment, as while it switches:
+    # every class goes behind another fold, which the reader never opened.
+    accounting_daemon.tell(
+        "disk-account", changed=[{"key": day["key"], "budgets": None, "budgets_unread": True}]
+    )
+    the_hold_says(page, "69.2% full · held to no line", "unread budgets weren't heard")
+    expect(caches, "a reading folded the reader's open row away").to_be_visible()
+    expect(the_row(page, UNHELD), "the fold the row went behind stayed shut").to_have_attribute(
+        "aria-expanded", "true"
+    )
+    the_cursor_is_on(page, CACHES, "a reading took the cursor off the reader's row")
+    # The lines read again: the row is back behind the fold the reader opened, still open.
+    accounting_daemon.tell(
+        "disk-account", changed=[{"key": day["key"], "budgets": budgets, "budgets_unread": False}]
+    )
+    the_hold_says(page, SAID, "the budgets read again weren't heard")
+    expect(caches, "the lines read again shut the reader's row").to_be_visible()
+    the_cursor_is_on(page, CACHES, "the lines read again took the cursor off the reader's row")
+    wrong = page.evaluate(LAID)
+    assert wrong == [], f"after the rows regrouped twice: {wrong}"
+
+
 def test_classes_held_to_no_line_are_never_said_as_within_one(
     disk_opened: Opened, accounting_daemon: StandIn, day: Record
 ) -> None:
@@ -1525,6 +1559,10 @@ def test_a_name_the_hull_cut_is_named_again_once_the_room_is_back(
             hold.locator(".hull b.cut", has_text=name),
             "the reckoning didn't name the crate in the tight hull",
         ).to_have_count(1)
+        # A name cut is a name not painted: the class alone would say so of one drawn clipped.
+        expect(
+            hold.locator(".hull b.cut", has_text=name), "the hull painted a name it cut"
+        ).to_be_hidden()
     finally:
         opened.close()
 

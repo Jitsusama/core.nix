@@ -8,10 +8,12 @@ import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { logOf } from "../drive.ts";
 import {
+  behind,
   driveLife,
   driveSaid,
   foldedHolds,
   foldedSaid,
+  HOLD,
   holdSaid,
   largestOf,
   lineSet,
@@ -19,7 +21,9 @@ import {
   MORE,
   moreSaid,
   NIX_STORE,
+  UNHELD,
   UNHELD_MORE,
+  WITHIN,
 } from "../outline.ts";
 import { size } from "../words.ts";
 import { at, GIB, read, theDay, told } from "./day.ts";
@@ -153,6 +157,12 @@ it("a class held to no line is no row of those within theirs: few stand as rows,
     "the lines beside the classes stay behind the fold, so its rows still sum",
   );
   const four = ["caches", "checkouts", "rest of system", "logs and journal"];
+  const three = listedOf(read(told({ budgets: without(four.slice(0, 3)) })), AT_REST);
+  assert.deepEqual(
+    [three.unheld.folds, three.unheld.listed.length],
+    [false, 3],
+    "three are as many as stand as rows of their own",
+  );
   const { within, unheld } = listedOf(read(told({ budgets: without(four) })), AT_REST);
   assert.deepEqual(
     [unheld.folds, foldedSaid(unheld.rows), size(foldedHolds(unheld.rows))],
@@ -160,6 +170,32 @@ it("a class held to no line is no row of those within theirs: few stand as rows,
     "past three they fold, behind a row of their own",
   );
   assert.equal(foldedSaid(within.rows), "10 classes, the largest swap files");
+});
+
+it("a row a reading puts behind a fold not opened names that fold, and its second where it is past nine", () => {
+  const moved = read(told({ budgets: null, budgets_unread: true }));
+  const open = { path: ["class:caches"], unfolded: new Set([WITHIN]) };
+  assert.deepEqual(behind(read(), open, "class:caches"), [], "its fold is open as the day stands");
+  assert.deepEqual(
+    behind(moved, open, "class:caches"),
+    [UNHELD],
+    "open, it is kept listed, so only the fold it now stands behind is in its way",
+  );
+  const last = moved.cargo.filter((row) => row.kind === "class").at(-1)?.key ?? "";
+  assert.deepEqual(
+    behind(moved, AT_REST, last),
+    [UNHELD, UNHELD_MORE],
+    "the smallest class is past the nine listed, behind both",
+  );
+  assert.deepEqual(
+    behind(moved, { path: [], unfolded: new Set([UNHELD, UNHELD_MORE]) }, last),
+    [],
+    "and behind neither once both are open",
+  );
+  const loose = read(told({ budgets: without(["caches", "checkouts"]) }));
+  assert.deepEqual(behind(loose, AT_REST, "class:caches"), [], "a row of its own is behind none");
+  assert.deepEqual(behind(moved, AT_REST, HOLD), [], "and so is a row that is no cargo");
+  assert.deepEqual(behind(moved, AT_REST, "class:no such"), [], "or one the disk doesn't hold");
 });
 
 it("a fold names the largest class behind it, and never a line beside the classes", () => {

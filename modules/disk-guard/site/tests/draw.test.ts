@@ -135,6 +135,28 @@ it("the fold opens to rows at the same level, nine listed and the rest behind a 
   assert.ok(!all.some(([id]) => id === MORE));
 });
 
+it("lines beside the classes held to a line stand before the fold of classes held to none", () => {
+  // No class is held to a line, so no fold of those within theirs is drawn; what classes
+  // share and what none has counted still are, and are no rows of the fold of those that aren't.
+  const beside = (theDay()["budgets"] as { on: string }[]).filter((held) => held.on !== "class");
+  const open = drawn(read(told({ budgets: beside })), [], [UNHELD]);
+  const ids = rows(open).map(([id]) => id);
+  const fold = ids.indexOf(UNHELD);
+  assert.ok(lineOf(open, UNHELD).startsWith("Held to no line 18 classes"), "lines that read");
+  for (const id of ["between", "uncounted"]) {
+    const at = ids.indexOf(id);
+    assert.ok(
+      at > 0 && at < fold,
+      `${id}, held to a line, stood after the open fold as if the fold had opened to it`,
+    );
+  }
+  assert.deepEqual(
+    ids.slice(-2),
+    [UNHELD_MORE, DRIVE],
+    "nothing but the drive follows the fold's own rows",
+  );
+});
+
 it("classes whose lines couldn't be read stand behind a fold that says not judged, and no row says within", () => {
   const account = read(told({ budgets: null, budgets_unread: true }));
   const shut = drawn(account);
