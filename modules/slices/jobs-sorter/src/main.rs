@@ -3195,6 +3195,28 @@ fn paired(settings: Settings) -> Result<Settings, Failure> {
             "--revive-never names a slice beside the --revive cgroup, and none is given",
         ));
     }
+    if let (Some(revive), false) = (&settings.revive, settings.revive_never.is_empty()) {
+        // The groups asked are those beside the cgroup that revives,
+        // so beside one a level down a slice's name matches none of
+        // them, and the line that says it is never asked would be
+        // said of a name that took no effect.
+        if revive.contains('/') {
+            return Err(wrongly(&format!(
+                "--revive-never names a slice beside the --revive cgroup, directly under \
+                 the account's, and {revive} is not there"
+            )));
+        }
+        // Named never asked, the cgroup that revives would be left
+        // out of the groups asked for idle cache and still be asked
+        // for the rest, with a line that says its share is left to
+        // the kernel.
+        if settings.revive_never.contains(revive) {
+            return Err(wrongly(&format!(
+                "--revive-never names a slice beside the --revive cgroup, and {revive} is \
+                 that cgroup"
+            )));
+        }
+    }
     // A ceiling that nothing's wait could bring down would only ever rise.
     if settings.ceiling.is_some() == settings.spare.is_empty() {
         return Err(wrongly(
@@ -3335,6 +3357,31 @@ mod settings_tests {
                  would match no group that is asked and leave the slice meant asked, unseen"
             );
         }
+        let refused = |words: &str| parsed(words).err().map(|refused| refused.what);
+        assert_eq!(
+            refused("--revive jobs.slice --revive-never app.slice --revive-never jobs.slice")
+                .as_deref(),
+            Some(
+                "--revive-never names a slice beside the --revive cgroup, and jobs.slice is \
+                 that cgroup"
+            ),
+            "the cgroup that revives was taken for a slice never asked, which would leave \
+             its idle cache unasked as a group while all the rest comes off it"
+        );
+        assert_eq!(
+            refused("--revive jobs.slice/jobs-work.slice --revive-never app.slice").as_deref(),
+            Some(
+                "--revive-never names a slice beside the --revive cgroup, directly under \
+                 the account's, and jobs.slice/jobs-work.slice is not there"
+            ),
+            "a slice never asked was taken beside a cgroup that revives a level down, \
+             where the groups asked are those inside jobs.slice and the name matches none: \
+             the line would say app.slice is never asked while nothing took effect"
+        );
+        assert!(
+            parsed("--revive jobs.slice/jobs-work.slice").is_ok(),
+            "a cgroup that revives a level down is taken where no slice is named never asked"
+        );
     }
 
     #[test]
