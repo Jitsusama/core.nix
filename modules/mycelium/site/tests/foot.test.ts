@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import type { Standing } from "../../../local-sites/kit/feed.ts";
 import { clockTime } from "../../../local-sites/kit/status.ts";
-import { footOf, footWords, needsWords, type Told, troublesOf } from "../foot.ts";
+import { footOf, footWords, needsWords, type Told, troublesOf, troubleWords } from "../foot.ts";
 import type { Now } from "../model.ts";
 import { webOf } from "../web.ts";
 import { realm } from "./realm.ts";
@@ -121,18 +121,21 @@ it("says nothing of machines and builders while none is in trouble", () => {
   assert.deepEqual(footOf(told({ now: well })).troubles, []);
 });
 
+/** A builder that didn't answer when last reached. */
+const tern = {
+  name: "tern",
+  state: "not answering",
+  systems: [],
+  jobs: 16,
+  lent: true,
+  said: "timed out",
+};
+
 it("names a machine that wants tending and a builder that didn't answer, each with why", () => {
   const troubled = with_({
     machines: [
       { name: "kestrel", state: "ready" },
       { name: "osprey", state: "ready", over: ["cpu"], pressure: { cpu: 97, memory: 40, io: 2 } },
-      { name: "skiff", state: "unreachable" },
-      {
-        name: "wren",
-        state: "ready",
-        disk_band: "nearly-full",
-        power: { on_battery: true, charge: 12 },
-      },
       {
         name: "gull",
         state: "ready",
@@ -140,31 +143,68 @@ it("names a machine that wants tending and a builder that didn't answer, each wi
         power: { on_battery: true, charge: 64 },
       },
     ],
-    builders: [
-      {
-        name: "tern",
-        state: "not answering",
-        systems: [],
-        jobs: 16,
-        lent: true,
-        said: "timed out",
-      },
-    ],
+    builders: [tern],
   });
   assert.deepEqual(troublesOf(troubled), [
     { key: "m:osprey", name: "osprey", why: "cpu short" },
-    { key: "m:skiff", name: "skiff", why: "unreachable" },
+    { key: "b:tern", name: "tern", why: "a builder, not answering" },
+  ]);
+  const foot = footOf(told({ now: troubled }));
+  assert.deepEqual(troubleWords(foot.troubles), [
+    { key: "m:osprey", words: "osprey: cpu short" },
+    { key: "b:tern", words: "tern: a builder, not answering" },
+  ]);
+  const words = footWords(foot);
+  assert.ok(words.endsWith(`${READ} · osprey: cpu short · tern: a builder, not answering`), words);
+});
+
+it("counts what wants tending in one phrase once more than two do, leading to the first", () => {
+  const troubled = with_({
+    machines: [
+      { name: "osprey", state: "ready", over: ["cpu"], pressure: { cpu: 97, memory: 40, io: 2 } },
+      {
+        name: "wren",
+        state: "ready",
+        disk_band: "nearly-full",
+        power: { on_battery: true, charge: 12 },
+      },
+    ],
+    builders: [tern],
+  });
+  assert.deepEqual(troublesOf(troubled), [
+    { key: "m:osprey", name: "osprey", why: "cpu short" },
     { key: "m:wren", name: "wren", why: "battery at 12%; disk nearly full" },
     { key: "b:tern", name: "tern", why: "a builder, not answering" },
   ]);
-  const words = footWords(footOf(told({ now: troubled })));
-  assert.ok(
-    words.endsWith(
-      `${READ} · osprey: cpu short · skiff: unreachable · ` +
-        "wren: battery at 12%; disk nearly full · tern: a builder, not answering",
-    ),
-    words,
+  const foot = footOf(told({ now: troubled }));
+  assert.deepEqual(
+    troubleWords(foot.troubles),
+    [{ key: "m:osprey", words: "3 want tending" }],
+    "three in trouble weren't said in one phrase that leads to the first of them",
   );
+  const words = footWords(foot);
+  assert.ok(words.endsWith(`${READ} · 3 want tending`), words);
+});
+
+it("says nothing of a machine that isn't answering and holds no cell, however many there are", () => {
+  const gone = Array.from({ length: 60 }, (_, at) => ({
+    name: `skiff-${at}`,
+    state: "unreachable",
+  }));
+  const troubled = with_({
+    machines: [
+      { name: "kestrel", state: "unreachable" },
+      { name: "osprey", state: "ready" },
+      ...gone,
+    ],
+  });
+  assert.deepEqual(
+    troublesOf(troubled),
+    [{ key: "m:kestrel", name: "kestrel", why: "unreachable" }],
+    "a machine holding his cells that isn't answering is trouble, and one holding none is not",
+  );
+  const words = footWords(footOf(told({ now: troubled })));
+  assert.ok(words.endsWith(`${READ} · kestrel: unreachable`), words);
 });
 
 it("says the realm is out of balance in one word, only while the balance holds a flag", () => {

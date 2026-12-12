@@ -2401,6 +2401,8 @@ def test_a_records_words_are_drawn_as_words_and_never_as_markup(page: Page, node
         "window": None,
         "asks": MARKUP_ASKS,
         "cwd": "/home/tester/<u>src</u>",
+        # On the machine told down below: one that holds no cell is no trouble at the foot.
+        "machine": MARKUP_MACHINE,
     }
     node.tell("cell", changed=[named])
     kept: Record = {"id": "PLAN-1", "kind": "<u>plan</u>", "title": MARKUP_TITLE, "ticked": 1}
