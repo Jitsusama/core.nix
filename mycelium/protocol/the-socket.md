@@ -5981,12 +5981,28 @@ node knows nothing of it. Where a node of now is asked, `mycelium
 sprout` says none of it, since its own id isn't the one sent, so its
 asker finds it only in that node's log, by the held session its
 attach line names; a node from before the id says it nowhere.
-Nothing is said for a start refused, nor for one whose answer was lost
-on its way back from another machine, though it may have started there;
-one that started is said even where its guard then ends it for
-beginning in home. That address and that length are what the node
-sends, never a guarantee: any agent starting pi can set the variable
-itself, so a harness checks every field again and treats it as a seed.
+Nothing of what was left out is said for a start refused, nor for one
+whose answer was lost on its way back from another machine, though it
+may have started there; one that started is said even where its guard
+then ends it for beginning in home. That address and that length are
+what the node sends, never a guarantee: any agent starting pi can set
+the variable itself, so a harness checks every field again and treats
+it as a seed.
+The log of the node asked says more of every sprout asked at its own
+socket whose start it asks, by the sprout's id, so a search of the
+log by the id finds where it went, what its seed left out and how
+the proof of its session ended; one refused as it is judged, before
+any start is asked, is said by no line. As its start
+answers it says where it went,
+`sprout ID on MACHINE, held as HELD`, the words each later line of it
+begins with and before any line of what was left out, or
+`sprout ID began nowhere: WHY`, in the refusal's own words, of one
+refused or one whose answer was lost. As the proof of its session
+ends it says the first line's words, a colon, and
+`a session of it is present` or why none is, in the words its asker
+is answered. Of a session present the line names none and no address
+one is present as; a refusal's words are said as they are. A sprout
+asked at a worker's socket is said by none of them.
 Where a harness reads it, the seed wins over the first words. It's a
 seed, as the words are, never a command. A start made again of the
 same hold runs the command its program named, or one named for it, in
