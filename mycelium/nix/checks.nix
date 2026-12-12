@@ -103,7 +103,8 @@ let
         scripts/merge-train-stop.sh scripts/merge-train-stop-test.sh \
         scripts/merge-train-address-test.sh \
         scripts/writers-gate.sh scripts/writers-gate-test.sh scripts/red-first-names-test.sh \
-        scripts/merge-gate-grows-test.sh scripts/writers-gate-stand-ins.sh
+        scripts/merge-gate-grows-test.sh scripts/writers-gate-stand-ins.sh \
+        scripts/writers-gate-address-test.sh
       under() {
         echo "GATE_TEST_UNDER='held in/the crate' bash $*"
         GATE_TEST_UNDER='held in/the crate' bash "$@"
@@ -127,7 +128,8 @@ let
           under scripts/merge-train-address-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
             nix/counts.sh &&
           under scripts/merge-gate-rise-test.sh scripts/merge-gate.sh nix/counts.sh &&
-          under scripts/writers-gate-test.sh scripts/writers-gate.sh
+          under scripts/writers-gate-test.sh scripts/writers-gate.sh &&
+          under scripts/writers-gate-address-test.sh scripts/writers-gate.sh
       ) > "$TMPDIR/under-a-folder" 2>&1 &
       under_a_folder=$!
       bash scripts/red-first-test.sh scripts/red-first.sh
@@ -149,6 +151,7 @@ let
         nix/counts.sh
       bash scripts/merge-gate-rise-test.sh scripts/merge-gate.sh nix/counts.sh
       bash scripts/writers-gate-test.sh scripts/writers-gate.sh
+      bash scripts/writers-gate-address-test.sh scripts/writers-gate.sh
       mkdir "$TMPDIR/bwk"
       ln -s ${pkgs.nawk}/bin/nawk "$TMPDIR/bwk/awk"
       [[ $(PATH="$TMPDIR/bwk:$PATH" awk --version) == "awk version "* ]]
