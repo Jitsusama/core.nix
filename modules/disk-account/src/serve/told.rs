@@ -33,7 +33,8 @@ pub(super) enum Told {
     /// A list, as how many it holds.
     Count,
     /// As whether the answer says it at all, and so as no where it
-    /// leaves the field out, says nothing, says no or says no words.
+    /// leaves the field out, says nothing, says no, says no words or
+    /// lists none.
     Whether,
 }
 
@@ -121,6 +122,7 @@ const STORE: Told = Fields(&[
         ])),
     ),
     ("quests_unread", Whether),
+    ("trees_unread", Whether),
     ("unrooted_paths", Figure),
     ("unrooted_bytes", Figure),
     ("shared_bytes", Figure),
@@ -215,6 +217,7 @@ pub(super) fn told(answer: &Value, how: &Told) -> Value {
         (Count, Value::Array(members)) => members.len().into(),
         (Whether, Value::Null | Value::Bool(false)) => false.into(),
         (Whether, Value::String(why)) => (!why.is_empty()).into(),
+        (Whether, Value::Array(whys)) => (!whys.is_empty()).into(),
         (Whether, _) => true.into(),
         (Figure | Word | Fields(_) | Each(_) | Count, _) => Value::Null,
     }
