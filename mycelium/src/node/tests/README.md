@@ -534,7 +534,9 @@ areas sharing one would hide one from a reader:
   it begins there naming no folder and told no scratch, and a folder
   it names from home is found under it. An agent's run or the person's
   that would begin in a folder the node's own account can't enter, or
-  in what is no folder, is refused before it runs.
+  in what is no folder, is refused before it runs. A run a machine
+  beside hands on, refused the scratch its launcher's account can't
+  enter, is told what mends it and no folder to ask with.
 - `nowhere.rs`: a line that reached nobody. Its sender is told a minute
   after the node kept it, and which it is; one that reached a session
   here or a far end, a group's and the node's own are never told; a

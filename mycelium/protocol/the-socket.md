@@ -3647,7 +3647,15 @@ begin this in /home/worker, which is no folder there; ask again
 naming a folder that is: --folder /tmp names one on every machine ``.
 A room beside's run, which may name no folder, is told neither: it
 begins in the scratch of its quest or is refused as beginning
-nowhere.
+nowhere. Where the account its launcher runs it as can't enter that
+scratch, a run a machine beside hands on is refused before anything
+runs, in words that name no folder to ask with: `` tern can't begin
+this in /srv/scratch/QEST-20261206-TIDING/tmp, since its launcher
+runs it as account 1001 (worker), which can't enter /srv/scratch; a
+run handed on from a machine beside names no folder, so asking again
+mends nothing: what does is /srv/scratch opened to that account on
+tern, which is for whoever keeps tern to bring about: a session that
+meets this tells its orchestrator, as a finding ``.
 A start's holder runs as the node's own account and stands in the
 start's folder before any launcher runs. So a start is refused the
 same way, launcher or none, where the node's own account can't enter
