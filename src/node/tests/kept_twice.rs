@@ -195,3 +195,23 @@ async fn a_line_that_says_no_time_its_hold_began_makes_the_row_of_neither_pair()
         );
     }
 }
+
+// Where both holds began at once the row is made of the line whose
+// id sorts last, whichever of the two was kept first: the order
+// the lines were laid in their folder chooses nothing.
+#[tokio::test]
+async fn where_both_holds_began_at_once_the_row_is_the_later_ids_whichever_was_kept_first() {
+    for order in [["g1", "g2"], ["g2", "g1"]] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        for id in order {
+            kept_before(dir.path(), id, "s-twin");
+        }
+        let skiff = booted(dir.path());
+        ended_here(&skiff, "s-twin", "LANE01");
+        let says = row(&skiff, "s-twin")["returning"].clone();
+        assert_eq!(
+            says["was"], "g2",
+            "its row is made of the line whose id sorts last, kept in the order {order:?}: {says}"
+        );
+    }
+}
