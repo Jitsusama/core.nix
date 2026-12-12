@@ -1,0 +1,132 @@
+/* The machines' marks: a machine at hand as its screen on its base, holding a
+   bar for what it has in use; a part of the cloud as a heap of squares, a
+   square a machine, brighter when busier, hollow when out of reach, gold when
+   worth a look; and inside an opened row, a reading as a meter, cells as dots
+   and days as bars. Each is drawn by class, in the roles site.css names, which
+   is loaded after this. */
+
+.storey {
+  display: block;
+  inline-size: var(--wide);
+  block-size: calc(var(--wide) * 0.55);
+  overflow: visible;
+}
+
+.storey .wall {
+  fill: none;
+  stroke: color-mix(in oklab, var(--muted) 75%, transparent);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.storey .dim {
+  fill: var(--faint);
+}
+
+.storey .lit {
+  fill: color-mix(in oklab, var(--lit) 48%, transparent);
+}
+
+.storey .busy {
+  fill: var(--lit);
+}
+
+/* Out of reach, or not read: there, and nothing known of it. */
+:is(.storey, .meter, .chan) :is(.hollow, .unread) {
+  fill: none;
+  stroke: color-mix(in oklab, var(--muted) 60%, transparent);
+  stroke-width: 0.9;
+}
+
+:is(.storey, .meter, .dia) .look {
+  fill: var(--look);
+}
+
+:is(.storey, .meter, .dia) .trouble {
+  fill: var(--trouble);
+}
+
+/* The mark of how a thing stands: a diamond for what asks, a dot for what is well. */
+.dia {
+  display: inline-block;
+  inline-size: 0.6em;
+  block-size: 0.6em;
+  margin-inline-end: 0.45em;
+  fill: var(--look);
+}
+
+.dia.trouble {
+  fill: var(--trouble);
+}
+
+.dia.well {
+  fill: var(--success);
+}
+
+.dia.unread {
+  fill: none;
+  stroke: var(--muted);
+}
+
+/* A small mark drawn in lines, for a reading or a kind of row. */
+.mk {
+  inline-size: 1.05rem;
+  block-size: 1.05rem;
+  overflow: visible;
+  fill: none;
+  stroke: var(--lit);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* How much of a thing is in use: a rail, filled as far as it is. */
+.meter {
+  display: inline-block;
+  inline-size: 4.5rem;
+  block-size: 0.6rem;
+  margin-inline-end: 0.5em;
+}
+
+.meter .rail {
+  fill: color-mix(in oklab, var(--muted) 35%, transparent);
+}
+
+.meter .lit {
+  fill: color-mix(in oklab, var(--lit) 70%, transparent);
+}
+
+/* A machine's cells as dots: a filled one busy, a hollow one idle. */
+.dots {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-inline-end: 0.5em;
+  vertical-align: -0.05em;
+}
+
+.dots i {
+  box-sizing: border-box;
+  inline-size: 6px;
+  block-size: 6px;
+  border: 1.2px solid color-mix(in oklab, var(--lit) 70%, transparent);
+  border-radius: 50%;
+}
+
+.dots .on {
+  background: color-mix(in oklab, var(--lit) 85%, transparent);
+}
+
+/* When machines were last heard, a bar a day. */
+.chan {
+  display: inline-block;
+  inline-size: calc(var(--days) * 0.45rem);
+  block-size: 1.7rem;
+  margin-inline-end: 0.5em;
+  vertical-align: -0.2em;
+}
+
+.chan .lit {
+  fill: color-mix(in oklab, var(--lit) 55%, transparent);
+}

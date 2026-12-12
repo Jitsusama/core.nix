@@ -112,7 +112,7 @@ onLinux {
         name = "system";
         src = ../system/site;
         inherit webKit;
-        tint = "action";
+        tint = "person";
       };
     in
     readsLive "system-site-reads-live" {
