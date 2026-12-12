@@ -194,10 +194,11 @@ impl<S: Store> Shared<S> {
 
     /// Whether the carry this node carries on, or does again what a
     /// failed one left undone of, was an agent's, as the node judged
-    /// who asked it ([`Self::back_stopped`] judges it again for a
-    /// carry a stopped run left): one it judged nobody for is no
-    /// agent's, and one it made itself to ease its machine is, since
-    /// it asks as one.
+    /// who asked it ([`Self::stopped_here`] judges it again for a
+    /// carry a stopped run left, and for one answered as begun
+    /// nowhere after it was kept as failed): one it judged nobody for
+    /// is no agent's, and one it made itself to ease its machine is,
+    /// since it asks as one.
     fn carries_as_an_agent(&self) -> bool {
         (self.vouched.as_deref()).is_some_and(|vouched| matches!(vouched.by, By::Agent(_)))
     }

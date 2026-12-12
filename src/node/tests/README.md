@@ -536,10 +536,11 @@ areas sharing one would hide one from a reader:
   here again after its most failed carries this hour. Three failed
   carries of an agent's begun within the hour, by either road back,
   make an agent's carry of that session wait, said to the minute and
-  counted from the earliest of the three; a node started again has
-  counted nothing; and the person's carries are counted for nothing
-  and asked nothing. Only a session's own carry is held here: no case
-  asks by an order or by a maker's program.
+  counted from the earliest of the three; and the person's carries
+  are counted for nothing and asked nothing. Only a session's own
+  carry is held here: no case asks by an order or by a maker's
+  program, starts a node again, or comes back from a stopped run's
+  carry.
 - `carry_failed.rs`: what a node does of a carry it carried on that
   failed. It keeps the failure beside the carry's line. At its push
   or share it leaves the word in the handover, before any start, for
