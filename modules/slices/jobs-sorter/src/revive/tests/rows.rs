@@ -291,3 +291,68 @@ fn a_groups_short_answer_after_a_floor_in_it_was_taken_from_is_the_first_of_its_
         lines[6]
     );
 }
+
+#[test]
+fn a_floor_taken_from_doubles_a_groups_time_alone_whatever_began_the_row_up_to_the_longest() {
+    // Whether the group's first ask is answered short, or met from
+    // under a floor in it as each ask of it after is.
+    for short_first in [false, true] {
+        let own = service("floors-in-a-row");
+        loose(&own.0.join("agents.slice"), 8 * WHOLE);
+        // The kernel counts a floor taken from at each ask of the
+        // group it meets.
+        let mut low = 0;
+        let answer = of_cache(move |agents, _, asks| {
+            if short_first && asks == 1 {
+                return short();
+            }
+            low += 1;
+            fs::write(agents.join("memory.events"), events(low))
+        });
+        let (mut reviver, heard) = asking(&own.0, &[], answer);
+        let looks = [0, 1, 6, 16, 36, 76, 156, 316, 616, 916, 1216];
+        let lines = asked_at(&mut reviver, Instant::now(), &looks);
+        let of_group = cache("agents.slice", WHOLE);
+        let mut wanted = vec![cache("agents.slice", ASKED)];
+        wanted.extend(short_first.then(|| plain(ASKED)));
+        wanted.extend([plain(REST), plain(WHOLE), plain(WHOLE), plain(WHOLE)]);
+        wanted.extend([of_group.clone(), plain(WHOLE), of_group.clone()]);
+        wanted.extend([of_group.clone(), plain(WHOLE), of_group]);
+        assert_eq!(
+            *heard.lock().unwrap(),
+            wanted,
+            "a group whose asks are met from under a floor in it, the first at 0 s (or \
+             answered short: {short_first}) and the next at 76 s, was asked again at \
+             156 s, a minute on: each in a row doubles its time alone, whatever began \
+             the row before, so it is asked at 76 s, at 316 s, at 616 s and at 1216 s, \
+             after one, two, four and eight minutes alone, and at no look between"
+        );
+        let alone = |line: &String, seconds| {
+            line.contains(&format!(
+                ", and a floor in agents.slice was taken from as it gave, which leaves its \
+                 idle cache alone for {seconds} s, so agents.slice gave back 1024 MiB of \
+                 idle cache to bring it back."
+            ))
+        };
+        assert!(
+            alone(&lines[5], 120),
+            "the line of the second in a row says two minutes alone: {}",
+            lines[5]
+        );
+        assert!(
+            lines[6].contains(
+                ", and a floor in agents.slice was taken from 80 s ago and its idle cache \
+                 is left alone for 120 s from then, and under a mebibyte of"
+            ),
+            "the line of the look 80 s on says the group is left alone still: {}",
+            lines[6]
+        );
+        assert!(
+            alone(&lines[10], ALONE.as_secs()),
+            "the fifth in a row, after one, two, four and eight minutes, leaves the \
+             group alone for the longest a group is left, fourteen minutes, not \
+             sixteen: {}",
+            lines[10]
+        );
+    }
+}
