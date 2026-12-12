@@ -4,6 +4,11 @@ The lines one end of a link says to the other: their kinds, reading
 and writing them, the order waiting ones are heard in, which cross
 to the machine that keeps copies, and what is counted of them.
 
+- `copies.rs`: what crosses a link with the machine that keeps
+  copies of the quests this machine shares. Which name and key let
+  that machine in, what of its record is let go, which kinds of
+  frame cross by the side and the way, and the words it and those
+  that ask it are answered in.
 - `kinds.rs`: every kind of frame one end sends the other, with what
   it carries. The words a frame carries that have a file of their
   own, such as a hello or a start, stay where they are.
@@ -29,5 +34,4 @@ to the machine that keeps copies, and what is counted of them.
 - `with_copies.rs`: the frames an end lets cross its link with the
   machine that keeps copies. Which end of such a link this is, what
   that machine said that is let go, and why it is asked nothing.
-  The rule itself, what crosses by kind, is in `copies.rs` in the
-  folder above until it moves in.
+  The rule itself, what crosses by kind, is in `copies.rs`.

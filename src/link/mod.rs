@@ -61,7 +61,6 @@ mod build_said;
 #[cfg(test)]
 mod built;
 pub mod carried;
-pub mod copies;
 mod declared_heard;
 pub mod dial;
 pub mod discovery;
@@ -167,6 +166,7 @@ use before::Before;
 use before_it_stood::{ClosedUnheard, Unanswered, turned_away, unheard_write};
 pub use before_it_stood::{closed_unheard, failure_said, never_stood, never_up, taken_over_by};
 use dial::Connection;
+pub use frames::copies;
 pub use frames::kinds::Frame;
 use frames::queued::{Waiting, pull};
 use frames::read_and_sent::{read_frames, send};

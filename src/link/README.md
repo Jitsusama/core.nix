@@ -19,7 +19,7 @@ largest pieces.
 | Folder | What it holds | Files that move in | Out of `mod.rs` |
 | --- | --- | --- | --- |
 | `end/` | An end's state, the loop that runs it and its beats: a look, a keep, a catch-up, leaving; and the taking of a frame heard | `leaving.rs` | `End`, `run_paced`, `keep`, `look`, `catch_up`, `take_as_weighed`, `refused_of_worker` |
-| `frames/` | The frames a link says: their kinds, reading and writing them, the order waiting ones are heard in, which cross to the machine that keeps copies, and what is counted of them | `copies.rs` | `Frame`, `read_frames`, `send`, `pull`, `heard_ahead` |
+| `frames/` | The frames a link says: their kinds, reading and writing them, the order waiting ones are heard in, which cross to the machine that keeps copies, and what is counted of them | none | `Frame`, `read_frames`, `send`, `pull`, `heard_ahead` |
 | `opening/` | A link's first lines: the hello, who is let in, and a newer link taking an older one's place | `membership.rs`, `line.rs`, `takeover.rs`, `before_it_stood.rs` | `greet`, `hello`, `let_in` |
 | `named/` | What holds the other end to its name, and which machine made which | `reached.rs` | `pinned`, `known_as`, `bear_out`, `judge_again`, `weighed` |
 | `ways/` | What a link does with the ways a node keeps to machines like its own | `ways_passed.rs` | `ways_of`, `say_ways`, `hear_ways` |
@@ -60,7 +60,7 @@ note names it. What else a move must see to:
   the link its full path at the doc's end, in a commit of its own. A
   link left behind in `mod.rs` to a name that moved, and that `mod.rs`
   no longer names in a `use`, is given its path the same way.
-- Cases of `tests/sources/` open `dial.rs`, `copies.rs`,
+- Cases of `tests/sources/` open `dial.rs`, `frames/copies.rs`,
   `frames/kinds.rs`, `hyphae.rs`, `hyphae/counted.rs` and `mod.rs` by
   path, and fail when one is gone: the head that moves one, or moves
   out of `mod.rs` what a case there reads it for, renames it there.
