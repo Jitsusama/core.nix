@@ -51144,27 +51144,21 @@ exec sleep 30 >/dev/null 2>&1
 
     /// A run of `script` through `/bin/sh` on `machine`.
     fn run_of(machine: &str, script: &str) -> Run {
-        Run {
-            work: Work {
-                needs: vec![Need::Machine(machine.to_owned())],
-                prefers: Vec::new(),
-                tolerates: Vec::new(),
-                may_wait: false,
-                lasts: None,
-                fence: None,
-            },
-            // A full path, since a build's home is no folder at all.
-            folder: Some(std::env::temp_dir()),
-            command: ["/bin/sh", "-c", script].map(str::to_owned).to_vec(),
-            by: None,
-            from: None,
-            asked_by: None,
-            quest: None,
-            proven: false,
-            made: false,
-            made_alike: false,
-            act: None,
-        }
+        let work = Work {
+            needs: vec![Need::Machine(machine.to_owned())],
+            prefers: Vec::new(),
+            tolerates: Vec::new(),
+            may_wait: false,
+            lasts: None,
+            fence: None,
+        };
+        // A full path, since a build's home is no folder at all.
+        let folder = Some(std::env::temp_dir());
+        run::asked(
+            work,
+            folder,
+            ["/bin/sh", "-c", script].map(str::to_owned).to_vec(),
+        )
     }
 
     /// Asks the node at `socket` for `run` and reads all it says, or why

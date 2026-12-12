@@ -183,25 +183,17 @@ fn asking<S: Store>(
         "{} in {hold} asks a run on {room} for {quest}",
         session.address
     );
+    let work = Work {
+        needs: vec![Need::Machine(room)],
+        prefers: Vec::new(),
+        tolerates: Vec::new(),
+        may_wait: false,
+        lasts: None,
+        fence: None,
+    };
     let run = Run {
-        work: Work {
-            needs: vec![Need::Machine(room)],
-            prefers: Vec::new(),
-            tolerates: Vec::new(),
-            may_wait: false,
-            lasts: None,
-            fence: None,
-        },
-        folder: None,
-        command,
-        by: None,
-        from: None,
-        asked_by: None,
         quest: Some(quest),
-        proven: false,
-        made: false,
-        made_alike: false,
-        act: None,
+        ..crate::run::asked(work, None, command)
     };
     // Asked as the node, vouched for as the session the kernel named,
     // as a sprout is, since no client of the node's own socket asks.

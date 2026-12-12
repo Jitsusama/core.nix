@@ -23,7 +23,8 @@ use serde_json::{Value, json};
 use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::sync::mpsc;
 
-use crate::wire::{By, Ran};
+use crate::placement::Work;
+use crate::wire::{By, Ran, Run};
 
 /// How long what a run started has to end once asked to stop, before it
 /// is killed.
@@ -300,6 +301,26 @@ pub fn words(
     });
     words.extend(command);
     words
+}
+
+/// A run of `command` for `work`, in `folder` where one is named, as
+/// it is asked of a node, which judges who asks, where from and for
+/// which quest: it says none of them.
+#[must_use]
+pub fn asked(work: Work, folder: Option<PathBuf>, command: Vec<String>) -> Run {
+    Run {
+        work,
+        folder,
+        command,
+        by: None,
+        from: None,
+        asked_by: None,
+        quest: None,
+        proven: false,
+        made: false,
+        made_alike: false,
+        act: None,
+    }
 }
 
 /// Where a run starts.

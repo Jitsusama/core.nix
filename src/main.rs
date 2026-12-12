@@ -9837,20 +9837,7 @@ fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<
     let folder = said_within_home(asked.folder)?;
     let command = asked.command;
     let ask = |work: &Work| {
-        let run = Run {
-            work: work.clone(),
-            folder: folder.clone(),
-            command: command.clone(),
-            // The node judges who asks, where from, and for which quest.
-            by: None,
-            from: None,
-            asked_by: None,
-            quest: None,
-            proven: false,
-            made: false,
-            made_alike: false,
-            act: None,
-        };
+        let run = mycelium::run::asked(work.clone(), folder.clone(), command.clone());
         run_once(socket, &run)
     };
     let code = run_where_taken(asked.work.into(), ask, |said| tell!("mycelium: {said}"))?;
@@ -14635,22 +14622,9 @@ mod tests {
     #[test]
     fn an_asking_no_node_could_be_sent_is_said_unanswered() {
         use super::run_once;
-        use mycelium::wire::Run;
 
         let nowhere = Path::new("/no-such-folder/of-mycelium/node.sock");
-        let run = Run {
-            work: working(&["cores=12"]),
-            folder: None,
-            command: vec!["true".to_owned()],
-            by: None,
-            from: None,
-            asked_by: None,
-            quest: None,
-            proven: false,
-            made: false,
-            made_alike: false,
-            act: None,
-        };
+        let run = mycelium::run::asked(working(&["cores=12"]), None, vec!["true".to_owned()]);
         let went = run_once(nowhere, &run).expect("no node to ask is no failure of a run");
         let Went::Unanswered { kind, why } = went else {
             panic!("{went:?} has a machine or a refusal, with no node asked");

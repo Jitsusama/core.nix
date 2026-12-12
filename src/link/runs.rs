@@ -148,25 +148,17 @@ mod tests {
                 .expect("the node answers");
             asked
         });
+        let work = Work {
+            needs: Vec::new(),
+            prefers: Vec::new(),
+            tolerates: Vec::new(),
+            may_wait: false,
+            lasts: None,
+            fence: None,
+        };
         let asked_of_osprey = Run {
-            work: Work {
-                needs: Vec::new(),
-                prefers: Vec::new(),
-                tolerates: Vec::new(),
-                may_wait: false,
-                lasts: None,
-                fence: None,
-            },
-            folder: None,
-            command: vec!["true".to_owned()],
-            by: None,
             from: Some("kestrel".to_owned()),
-            asked_by: None,
-            quest: None,
-            proven: false,
-            made: false,
-            made_alike: false,
-            act: None,
+            ..crate::run::asked(work, None, vec!["true".to_owned()])
         };
         let (back, mut said) = mpsc::unbounded_channel();
         let (_stop, stop) = oneshot::channel();

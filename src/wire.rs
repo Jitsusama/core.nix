@@ -2181,28 +2181,20 @@ impl Act {
     /// folder and nobody, since the node asked judges who asks.
     #[must_use]
     pub fn run(self) -> Run {
+        let work = Work {
+            needs: vec![Need::Machine(self.on)],
+            prefers: Vec::new(),
+            tolerates: Vec::new(),
+            may_wait: false,
+            lasts: None,
+            fence: None,
+        };
         Run {
-            work: Work {
-                needs: vec![Need::Machine(self.on)],
-                prefers: Vec::new(),
-                tolerates: Vec::new(),
-                may_wait: false,
-                lasts: None,
-                fence: None,
-            },
-            folder: None,
-            command: Vec::new(),
-            by: None,
-            from: None,
-            asked_by: None,
-            quest: None,
-            proven: false,
-            made: false,
-            made_alike: false,
             act: Some(Acting {
                 name: self.name,
                 asker: None,
             }),
+            ..crate::run::asked(work, None, Vec::new())
         }
     }
 }

@@ -2390,19 +2390,7 @@ mod tests {
             command: vec!["true".to_owned()],
             ..bare_start()
         };
-        let run = Run {
-            work: wanting_gcloud(),
-            folder: None,
-            command: vec!["true".to_owned()],
-            by: None,
-            from: None,
-            asked_by: None,
-            quest: None,
-            proven: false,
-            made: false,
-            made_alike: false,
-            act: None,
-        };
+        let run = crate::run::asked(wanting_gcloud(), None, vec!["true".to_owned()]);
         let started = asked_of_kestrel(async |asks: Asks| {
             let _ = asks.ask("kestrel", start).await;
         })
