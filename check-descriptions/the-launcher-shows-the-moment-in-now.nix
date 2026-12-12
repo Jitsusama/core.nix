@@ -115,16 +115,18 @@
   or answered until it ends, then opened and answered as seen, the words its want carried
   opening in its place where the file isn't here or can't be opened, which he's told at
   his next opening, a picture then opening nothing, answered nothing and said so on the
-  foot with which it was, its next Open leading to its session and answering it as seen,
-  a second Open while a copy runs asking no second, one lowered while its copy ran
+  foot with which it was, its next Open asking the copy again and, none here still,
+  leading to its session and answering it as seen, and the one after opening the file
+  that has come, a second Open while a copy runs asking no second, one lowered while its copy ran
   answered nothing, and a walk's opening of one answering nothing, telling his foot
   nothing and told itself that the file is being copied out, its
   drawer saying which opens and how its words begin; a file a session's presence says,
   naming its whole copy under that session's quest, has the copy copied out and opened the
   same way, its session told he saw it only once it has opened and only by his own Open,
   a walk's telling it nothing and its failed copy holding back no Open of his, his own
-  that finds no file opening nothing and his next asking no copy and leading to its
-  session, its drawer saying its file opens; a look that asks nothing, or that takes no
+  that finds no file opening nothing, his next asking again and leading to its session
+  where none is here still, and the one after opening the file that has come, its drawer
+  saying its file opens; a look that asks nothing, or that takes no
   choice and no words of his, blocks no session and its side says none, read from a
   presence or the looks folder, where one that takes a choice or his words blocks the
   session that left it while that session wants Joel; a session's ask listed
@@ -145,7 +147,13 @@
   after them, landed on before it is stepped into so that Return doubled answers nothing,
   a walk ending on its row stepping into nothing and told why, the row an act with its own
   mark still, where a look asking nothing, or one whose every choice is held back, still
-  opens at Return; and a session's ask whose machine isn't reached keeps its row under its
+  opens at Return; and a look a session left stands loose at For You's own top by its
+  title, under no cell's heading whatever else its session asks, Agents holding and
+  counting that session's ask alone and a link to the look stopping at its row; and a look
+  raised as a want and said in its presence too is the want's one row, which answered
+  stays off his list while its presence says it as it stood, one said anew being listed
+  and one whose answer was refused, or that its session took nothing of, kept off
+  nothing; and a session's ask whose machine isn't reached keeps its row under its
   own key, saying for how long, held still with why said and no run, its answers though
   served offered by none, Put It Off alone to act by, the list heard anew as the count
   turns ten and at no other move; and its look says the count at its side, a choice

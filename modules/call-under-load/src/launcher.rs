@@ -43,7 +43,10 @@ const KNOWN: [&str; 3] = ["; not usable before ", "; picked ", "; asked again"];
 /// A second, in ms: a line that says no time past the bar is counted
 /// apart where it was written this long in. A second in and never told
 /// usable, it was no quick pick's, though the hour can give it no time.
-pub const HUNG: f64 = 1000.0;
+/// A viewer's command line is held to this and no shorter bar: this
+/// long until usable, or written this long in with an earliest time
+/// under it, it is a hang under a viewer's line.
+const HUNG: f64 = 1000.0;
 
 /// How long a line's longest stall ran, or the one its watch keeps
 /// apart as the opening's own, in ms, for a line under a
@@ -229,11 +232,15 @@ pub struct Read {
     pub viewer_late: Vec<f64>,
     /// How many of those times were past [`LONGEST`], each read as that.
     pub viewer_over: usize,
-    /// How many of the `viewer_untold` said no earliest time past the
-    /// bar and ran [`HUNG`] or more, or sat behind a stall no pick
-    /// began: the shell's one thread hung whatever the launcher was
-    /// opened over, so each is a line the hour couldn't time.
+    /// How many of the `viewer_untold` said no earliest time of
+    /// [`HUNG`] or more and ran that long, or sat behind a stall no
+    /// pick began: a hang under a viewer's command line the hour can
+    /// give no time, counted with a viewer's hangs and in no figure of
+    /// his chord's.
     pub viewer_slow: usize,
+    /// The first of the `viewer_slow`, cut to one short line, shown so
+    /// the count has a line.
+    pub first_viewer_slow: Option<String>,
     /// How many of the `unshaped` and the `usable_over` were a viewer's
     /// line: its line on screen is kept apart, so it is none of those
     /// that said whether one of his chord's could be used.
@@ -255,10 +262,11 @@ impl Read {
     /// no opening takes, and those that say no time past the bar though
     /// a second long, or behind a stall no pick began. A quick pick's
     /// closing and a quick second ask tell nothing on purpose, and
-    /// aren't among them.
+    /// aren't among them; nor is a viewer's line that hung, which is
+    /// counted with a viewer's hangs.
     #[must_use]
     pub fn untimed(&self) -> usize {
-        let slow = self.hung + self.stalled + self.viewer_slow;
+        let slow = self.hung + self.stalled;
         self.passed_over + self.none_own + self.unshaped + self.usable_over + slow
     }
 

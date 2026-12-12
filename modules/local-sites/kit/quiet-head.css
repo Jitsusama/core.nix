@@ -11,12 +11,6 @@
    head only fills it. A page links this sheet in place of head.css, so no
    page is sent the rules of a head it doesn't wear, and once every page
    is redrawn the first goes. */
-:root {
-  /* The sprig, as the home draws it: a mask over a fill, for a way home
-     here and for a page's cursor. */
-  --sprig: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 14'%3E%3Cpath d='M1 7h12' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3Cpath d='M13 7c2-4 5-6 8-6-1 4-4 6-8 6zM13 7c2 4 5 6 8 6-1-4-4-6-8-6z'/%3E%3C/svg%3E");
-}
-
 :root .page-head:is(:has(> .crest-line)) {
   align-items: stretch;
   gap: 0;
@@ -73,13 +67,19 @@
   color: var(--strong);
 }
 
+/* The sprig, as the home draws it: a mask over a fill. It is a file beside
+   this sheet and no data: address, so a site carried off as a folder loads
+   nothing the folder doesn't hold. A page that draws its cursor with it
+   names the file from its own sheet (../local-sites/kit/sprig.svg): an
+   address kept in a custom property is read from the sheet that uses it,
+   and a page's folder holds no such file. */
 @supports (mask: none) {
   .page-head .way-home::before {
     content: "";
     inline-size: 1.1rem;
     block-size: 0.7rem;
     background: var(--accent);
-    mask: var(--sprig) center / contain no-repeat;
+    mask: url("sprig.svg") center / contain no-repeat;
     scale: -1 1;
   }
 }

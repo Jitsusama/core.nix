@@ -69,10 +69,12 @@ impl Read {
     /// hour doesn't take one for a chord's opening that said whether
     /// it could be used. One never told usable keeps the earliest its
     /// line says where that is past the bar: it was at least that
-    /// late. One that says no such time and ran a second or more, or
-    /// sat behind a stall, is counted as slow, its `text` kept where
-    /// it is the first: held to no bar, it would otherwise hide a hang
-    /// of the shell's.
+    /// late, and a second or more late it is a hang with its time
+    /// (`viewer_hangs`). One whose earliest time is under a second, or
+    /// that says none, and that ran a second or more, or sat behind a
+    /// stall, is counted as slow, a hang with no time: held to no bar,
+    /// it would otherwise hide a hang under a viewer's line. Its
+    /// `text` is kept where it is the first counted so.
     pub(super) fn of_a_viewer(&mut self, said: Said, text: &str) -> bool {
         match said {
             Said::OnScreen(ms) => {
@@ -89,9 +91,11 @@ impl Read {
                 if least > USABLE_WITHIN {
                     self.viewer_over += usize::from(least > LONGEST);
                     self.viewer_late.push(least.min(LONGEST));
-                } else if waited >= HUNG || matches!(how, Ended::Stalled(_)) {
+                }
+                let hung = waited >= HUNG || matches!(how, Ended::Stalled(_));
+                if hung && least < HUNG {
                     self.viewer_slow += 1;
-                    self.first_slow.get_or_insert_with(|| cut(text));
+                    self.first_viewer_slow.get_or_insert_with(|| cut(text));
                 }
             }
             _ => {
@@ -104,7 +108,7 @@ impl Read {
 
     /// The ms until each opening over a viewer could be used that ran a
     /// second or more, told usable or by the earliest its line says: a
-    /// hang of the shell's whoever opened the launcher.
+    /// hang under a viewer's line, counted apart from his chord's.
     #[must_use]
     pub fn viewer_hangs(&self) -> Vec<f64> {
         let took = self.viewer.iter().chain(&self.viewer_late);

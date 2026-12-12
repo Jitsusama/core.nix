@@ -390,7 +390,7 @@ mod tests {
     fn o_takes_the_cursor_to_the_selection_s_other_end_and_only_while_selecting() {
         for begins in ['v', 'V'] {
             let mut modes = normal();
-            pressed(&mut modes, &[letter(begins), letter('x')]);
+            pressed(&mut modes, &[letter(begins), letter('p')]);
             assert_eq!(
                 pressed(&mut modes, &[letter('o')]),
                 [Does::OtherEnd],
@@ -480,9 +480,10 @@ mod tests {
                 let mut modes = normal();
                 pressed(&mut modes, &[letter('v')]);
                 assert_eq!(pressed(&mut modes, &[letter(way)]), [], "{way} alone");
-                // The key waiting is said as his editor says one, and
-                // the keys are the window's still: it types nothing.
-                assert_eq!(noted(&modes), [way.to_string()], "{way} waiting");
+                // Nothing is said of the key waiting, as his editor
+                // says nothing of one, and the keys are the window's
+                // still: it types nothing.
+                assert_eq!(noted(&modes), [""; 0], "{way} was said while it waits");
                 assert_eq!(modes.mode, Mode::Normal, "{way} gave the keys up");
                 assert_eq!(
                     pressed(&mut modes, &[letter(names)]),
@@ -500,7 +501,7 @@ mod tests {
         let mut modes = normal();
         pressed(&mut modes, &[letter('V')]);
         assert_eq!(pressed(&mut modes, &[letter('3'), letter('a')]), []);
-        assert_eq!(noted(&modes), ["3a"], "the count is said with its key");
+        assert_eq!(noted(&modes), [""; 0], "3 a was said while it waits");
         assert_eq!(
             pressed(&mut modes, &[letter('w')]),
             [took(true, Word::Small, 3)]
@@ -629,8 +630,8 @@ mod tests {
             [Does::Go(Motion::Down, 1)]
         );
         // A key normal doesn't know says what selecting takes instead.
-        pressed(&mut modes, &[letter('x')]);
-        assert_eq!(noted(&modes), ["x not here", "y yanks", "Esc ends"]);
+        pressed(&mut modes, &[letter('p')]);
+        assert_eq!(noted(&modes), ["p not here", "y yanks", "Esc ends"]);
     }
 
     #[test]
