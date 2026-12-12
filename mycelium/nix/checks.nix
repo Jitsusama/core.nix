@@ -366,7 +366,7 @@ let
     # and building those here took 326 seconds where the check takes
     # 202; as a test of their own they add none. With them, since
     # later that day, run those of tests/written.rs, which read
-    # PROTOCOL.md against what the crate makes public: they were
+    # PROTOCOL.md's pages against what the crate makes public: they were
     # tests of the library's too, so the document and a value it
     # quotes could part at a merge whose checks were green, and they
     # build on the library the command's tests already need. No test
@@ -461,6 +461,22 @@ let
     # Markdown keeps markdownlint's rules, as .rumdl.toml sets them.
     markdown-is-clean = inTree "markdown-is-clean" [ pkgs.rumdl ] ''
       rumdl check --config ${../../.rumdl.toml} .
+    '';
+
+    # PROTOCOL.md and the pages its list names under protocol/ join to
+    # one page that cuts again to them byte for byte, so no word was laid
+    # where the cut wouldn't lay it, and every link of theirs reaches what
+    # it names (scripts/protocol-pages-test.sh): under the host's awk and
+    # under the one true awk, a Mac's own, since a writer cuts or joins
+    # the pages with whichever their machine has.
+    protocol-reads-as-one = inTree "protocol-reads-as-one" [ pkgs.shellcheck ] ''
+      ${inUtf8}
+      shellcheck --enable=all scripts/protocol-pages.sh scripts/protocol-pages-test.sh
+      bash scripts/protocol-pages-test.sh scripts/protocol-pages.sh .
+      mkdir "$TMPDIR/bwk"
+      ln -s ${pkgs.nawk}/bin/nawk "$TMPDIR/bwk/awk"
+      [[ $(PATH="$TMPDIR/bwk:$PATH" awk --version) == "awk version "* ]]
+      PATH="$TMPDIR/bwk:$PATH" bash scripts/protocol-pages-test.sh scripts/protocol-pages.sh .
     '';
 
     # What the gate's scripts are asked of the whole tree, apart from

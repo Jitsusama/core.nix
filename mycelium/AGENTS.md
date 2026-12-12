@@ -11,6 +11,9 @@ says what crosses between machines and how clients speak to a node.
 - `src/store/`: where a node keeps messages and presence
 - `src/link/`: two machines' stores kept as one, with its seams for
   dialling, discovery and membership
+- `protocol/`: the protocol, a page for each subject, in the order
+  PROTOCOL.md's list gives; a change to what it says is a change to
+  the page of its subject
 - `benches/`: how fast the node is, each bench a program printing what
   it measured
 - `tests/`: the `mycelium` command tested as its own process
