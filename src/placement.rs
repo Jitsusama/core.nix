@@ -47,7 +47,6 @@ use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::hash::{BuildHasher, RandomState};
-use std::sync::{Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
@@ -59,6 +58,9 @@ use crate::facts::{AcceleratorKind, HeldFor, Machine, Readiness};
 use crate::guarded::Guarded;
 use crate::offer::Offer;
 use crate::room::{Limit, Room};
+
+mod saturation;
+pub use saturation::Saturation;
 
 /// The key a worker's refusal carries: a machine lent or paid for takes
 /// only work that names it.
@@ -219,8 +221,16 @@ impl Need {
             // room said of its runs in hand: its own node may be too old
             // to read them, and its queue takes the run or turns it away
             // whatever was read here. Another machine than one named is
-            // met here as well, by the name of the machine chosen.
-            Self::Cloud | Self::Trees | Self::Cores(_) | Self::Memory(_) | Self::Other(_) => false,
+            // met here as well, by the name of the machine chosen, and
+            // so is a node that keeps a start as one nobody attends,
+            // by its machine's own word, which one from before the
+            // need never says.
+            Self::Cloud
+            | Self::Trees
+            | Self::Cores(_)
+            | Self::Memory(_)
+            | Self::Other(_)
+            | Self::KeepsUnattended => false,
         }
     }
 }
@@ -273,6 +283,14 @@ pub enum Need {
     /// made for it: it passes over a machine standing, and is no lever
     /// to rent a new one beside it.
     Other(String),
+    /// A machine that has said its node keeps a start as one nobody
+    /// attends ([`Machine::keeps_unattended`]): what the node placing
+    /// a start that says so adds to its work, and no asker says.
+    /// Unknown of a machine that hasn't said it, so such a start
+    /// passes it over. An offer to make a machine is read as meeting
+    /// it, since the link to a machine made refuses the start where
+    /// its node proves too old.
+    KeepsUnattended,
 }
 
 /// Where work goes.
@@ -353,6 +371,9 @@ impl fmt::Display for Need {
             Need::Cores(asked) => write!(f, "{asked} cores free"),
             Need::Memory(asked) => write!(f, "{asked} GiB of memory free"),
             Need::Other(name) => write!(f, "a machine other than {name}"),
+            Need::KeepsUnattended => {
+                write!(f, "its node keeps a start as one nobody attends")
+            }
         }
     }
 }
@@ -443,47 +464,6 @@ pub const SATURATES_AT: f64 = 85.0;
 /// swings about the line, as it does under bursty work, isn't judged
 /// saturated and then not with each reading, sending each ask elsewhere.
 pub const UNSATURATES_UNDER: f64 = 75.0;
-
-/// Whether a machine's processors are saturated, as its own node judges
-/// them across its measures: saturated from [`SATURATES_AT`] until under
-/// [`UNSATURATES_UNDER`], and between the two as it was last judged. Its
-/// node says the verdict in its room, so every node places by the same
-/// one and a replay reads what was decided.
-#[derive(Debug, Default)]
-pub struct Saturation(Mutex<bool>);
-
-impl Saturation {
-    /// Whether processors at `cpu` pressure are saturated, given what this
-    /// judged last. A pressure that is no number changes nothing.
-    pub fn judge(&self, cpu: f64) -> bool {
-        let mut held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if cpu >= SATURATES_AT {
-            *held = true;
-        } else if cpu < UNSATURATES_UNDER {
-            *held = false;
-        }
-        *held
-    }
-
-    /// Says this machine's verdict in `room`, its room as just measured.
-    /// A host's room told to a machine within it keeps the host's verdict,
-    /// where the host said one. No room, or a host's verdict, forgets this
-    /// one's, so a reading of its own after either is never judged by one
-    /// from before it.
-    pub fn say(&self, room: Option<&mut Room>) {
-        match room {
-            Some(room) if room.saturated.is_none() => {
-                room.saturated = Some(self.judge(room.pressure.cpu));
-            }
-            Some(_) | None => self.forget(),
-        }
-    }
-
-    /// Forgets the verdict, so the next is judged afresh.
-    fn forget(&self) {
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = false;
-    }
-}
 
 /// Whether `room` is saturated: as its node judged it, or by the line
 /// where a node too old to judge said none.
@@ -1986,8 +1966,9 @@ fn judge_offer(work: &Work, offer: &Offer) -> Judged {
         | Need::Cores(_)
         | Need::Memory(_)
         | Need::Other(_) => None,
-        // Whatever a provider makes is in the cloud.
-        Need::Cloud => Some(true),
+        // Whatever a provider makes is in the cloud, and what its node
+        // keeps is its link's to refuse by once it stands.
+        Need::Cloud | Need::KeepsUnattended => Some(true),
         Need::Trees => shape
             .declared
             .as_ref()
@@ -2577,6 +2558,7 @@ fn is(machine: &Machine, need: &Need, now: jiff::Timestamp) -> Option<bool> {
         Need::Cores(asked) => cores_free(machine, asked.get(), 0, now),
         Need::Memory(asked) => memory_free(machine, asked.get(), 0, now),
         Need::Other(name) => Some(&machine.name != name),
+        Need::KeepsUnattended => (!machine.keeps_unattended.is_untold()).then_some(true),
     }
 }
 

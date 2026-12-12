@@ -29,7 +29,9 @@ fn marks_of_copies() -> Vec<String> {
             before_its_tests(&text)
                 .lines()
                 .map(str::trim)
-                .filter(|line| line.starts_with("keeps_copies:") || line.starts_with("pub keeps_"))
+                .filter(|line| {
+                    line.starts_with("keeps_copies:") || line.starts_with("pub keeps_copies")
+                })
                 .filter(|line| !plain.contains(line))
                 .map(|line| format!("{}: {line}", file.display()))
                 .collect::<Vec<_>>()

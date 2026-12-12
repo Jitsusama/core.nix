@@ -15,12 +15,20 @@
 //! - `fed.rs`: the wait for a machine's room to be handed what a
 //!   session there would lack, what a refusal says of it, and a start
 //!   had wait beside the one a room linked for.
+//! - `asked_as.rs`: the work of a start as this node places it,
+//!   beyond what the start asks itself.
+//! - `word_alone.rs`: what a start that says nobody attends its
+//!   session is told where only that word kept it from a machine.
 //! - `begun.rs`: the start itself, by this machine's own starter or
 //!   asked of another through the link reaching it.
 
+mod asked_as;
 mod begun;
 mod chosen;
 mod fed;
 mod made;
 mod stopped;
 mod there;
+mod word_alone;
+
+pub(super) use asked_as::{placed_as, rather_a_cutter};

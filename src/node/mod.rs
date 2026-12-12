@@ -88,6 +88,7 @@ mod line_kept;
 pub use kept_told::AfterBoot;
 mod made_again;
 mod placed;
+use placed::{placed_as, rather_a_cutter};
 mod returning;
 mod tree_again;
 #[cfg(target_os = "linux")]
@@ -2093,30 +2094,6 @@ fn fenced_for_the_cloud(by: By, mut start: Start) -> Start {
         });
     }
     start
-}
-
-/// `asked`'s work as this node places it: where it carries a zone a cut
-/// may be given ([`cut::is_a_zone`]), rather a machine that cuts trees
-/// ([`Need::Trees`]), after all it prefers itself, so a start never goes
-/// to one it didn't choose for that alone, and still goes where none
-/// cuts one. Only this node weighs that; none it asks hears it.
-fn placed_as(asked: &Start) -> std::borrow::Cow<'_, Work> {
-    if !rather_a_cutter(asked) {
-        return std::borrow::Cow::Borrowed(&asked.work);
-    }
-    let mut work = asked.work.clone();
-    work.prefers.push(Need::Trees);
-    std::borrow::Cow::Owned(work)
-}
-
-/// Whether this node would rather `asked` went to a machine cutting
-/// trees, beyond what `asked` prefers itself: where `asked` carries a
-/// zone a cut may be given and doesn't prefer such a machine already,
-/// which this node weighs where `asked` names it. Among offers to make,
-/// what this node would rather is weighed after the price
-/// ([`placement::to_make`]).
-fn rather_a_cutter(asked: &Start) -> bool {
-    asked.zone.as_deref().is_some_and(cut::is_a_zone) && !asked.work.prefers.contains(&Need::Trees)
 }
 
 /// Who asked the start of `command`, for the machine it may be relayed
@@ -28285,6 +28262,8 @@ mod tests {
     mod unbegun;
     // And a start that says nobody attends its session, down each road.
     mod nobody_attends;
+    // And such a start placed only where a node said it keeps the word.
+    mod keeps_the_word;
     // And a sprout asked for no repository, begun in a folder it makes.
     mod no_repository;
     // And a secret's value handed to a node.

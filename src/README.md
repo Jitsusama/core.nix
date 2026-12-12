@@ -38,7 +38,7 @@ reader finds the file before reading any.
 
 ## Where Work Goes
 
-- `placement.rs`: which machine work should go to.
+- `placement.rs`, `placement/`: which machine work should go to.
 - `placements.rs`, `hindsight.rs`, `hindsight/`, `replay.rs`: the log
   of placements, and how well they chose.
 - `balance/`: how evenly the machines carry the work.

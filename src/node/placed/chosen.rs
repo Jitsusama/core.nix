@@ -12,6 +12,7 @@ use super::super::{
     placed_as, relayed_within, start_names_a_runs_need, start_unfit, starts, told_unfenced_held,
     weighed_strict_alone,
 };
+use super::word_alone;
 use crate::carry::ground;
 use crate::placement::{Need, Placement};
 use crate::store::Store;
@@ -601,9 +602,12 @@ impl<S: Store> Shared<S> {
         } else {
             self.start_on_free(asked, nowhere, fence, who).await
         };
-        match stopped {
+        let made = match stopped {
             Some(stopped) => made.map_err(|why| format!("{why}; and {stopped}")),
             None => made,
-        }
+        };
+        // Whatever road refused it, the machines only the word kept
+        // it from are named last, with what mends that.
+        made.map_err(|why| word_alone::ended(why, &misses, &self.machine))
     }
 }

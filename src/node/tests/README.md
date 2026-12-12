@@ -986,6 +986,13 @@ areas sharing one would hide one from a reader:
   is asked after again. Each ask goes by the link of the machine its
   carry went to, and by no other machine's. The failure kept on
   that yes says it arose where the carry went.
+- `keeps_the_word.rs`: a start that says nobody attends its session,
+  as this node places it. It passes over a machine that hasn't said
+  its node keeps that word; the need it is so placed by goes with it
+  to no machine, and an offer to make one is read as meeting it; and
+  where the word alone kept it from a machine its refusal names each
+  such machine, what mends that and who is told, and names none that
+  lacks more than the word.
 - `nobody_attends.rs`: a start that says nobody attends its session.
   The book keeps the word of any relay; the node says it itself of a
   sprout or a start asked from a hold it keeps so, a gate's start and
