@@ -205,6 +205,29 @@ fn sprouts_help_says_where_the_words_that_join_it_are() {
     }
 }
 
+/// Work that may wait is refused all the same where it is run or
+/// started, so the flag's help says what it does do under each of the
+/// three that take it, where it said that the work waits.
+#[test]
+fn may_waits_help_says_what_it_does_for_a_placing_a_run_and_a_start() {
+    for words in [["place", "--help"], ["run", "--help"], ["start", "--help"]] {
+        let ran = mycelium(&words, None);
+        assert_eq!(ran.status.code(), Some(0), "{words:?} ends done");
+        let help = said(&ran.stdout)
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(
+            help.contains(
+                "Says a machine out of reach for now would do. A placing then \
+                 answers `pending` rather than refused; a run or a start is \
+                 refused all the same, and told that such a machine would do"
+            ),
+            "{words:?} says what --may-wait does, and no wait: {help}"
+        );
+    }
+}
+
 #[test]
 fn bare_says_what_it_is_and_where_its_help_is() {
     for realm in REALMS {
