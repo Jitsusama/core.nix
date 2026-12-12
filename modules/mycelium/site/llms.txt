@@ -1,17 +1,18 @@
 # mycelium
 
 > A live, read-only map of Joel's mycelium as it stands: every session a
-> cell, standing by the cell that made it or the one it talks with most,
-> with a line for each making and an arc between cells that talk, redrawn
-> as the node says it changes.
+> cell, set where its talk puts it, with a green line for each pair that
+> talks and a gold one for each making, redrawn as the node says it
+> changes.
 
-- [The page](index.html): the map, walked by keyboard or pointer, with
-  each thing's details and the cells as a tree beside it. New
-  work typed there is handed to the Launcher's Start New Work as a
-  `mycelium:sprout` link, and starts only on Joel's Return there.
+- [The page](index.html): the map, walked by keyboard or pointer, each
+  cell opened where it lies to who made it, whom it talks with and its
+  ways out, and the same cells as an outline. New work typed there is
+  handed to the launcher's Start New Work as a `mycelium:sprout` link,
+  and starts only on Joel's Return there.
 - [The page as text](index.md): how to read the map, its keys, and what
   the data holds.
 - The data: the machine's mycelium node, watched live through the sites'
   server from core.nix's local-sites module; `mycelium networks -o json`
-  prints the same records in a terminal.
+  prints the same cells in a terminal.
 - [All his sites](../llms.txt): the home this page sits in.

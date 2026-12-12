@@ -19,7 +19,7 @@
 # acts in a file of its own, an offered entry at the end reads that list, and
 # an act in it the table doesn't name fails, so a gained act can't go unseen.
 # Two are read: the launcher's session row, its verb:agent: ids, and the
-# map's cell drawer, its acts' words in site/acts.ts.
+# ways out of a cell the map opens, their words in site/opened.ts.
 # The pi tools aren't read, since the harness that holds them isn't an input
 # of core.nix; each session has says where its tool does the act.
 #
@@ -43,8 +43,8 @@ due = "2026-11-24 18:30"
 why = "person_needs reads them, and /needs lists and picks, still unmerged"
 
 [act.map.has]
-file = "modules/mycelium/site/keys.ts"
-holds = 'a: "needs-you"'
+file = "modules/mycelium/site/site.ts"
+holds = "n: nextNeeding"
 
 [act.launcher.has]
 file = "modules/quickshell/launcher/words/on.json"
@@ -66,8 +66,8 @@ due = "2026-11-24 20:00"
 why = "show_person only points at a terminal"
 
 [act.map.has]
-file = "modules/mycelium/site/acts.ts"
-holds = 'go: "Go to It"'
+file = "modules/mycelium/site/opened.ts"
+holds = 'go: "its window"'
 
 [act.launcher.has]
 file = "modules/quickshell/launcher/words/agents.json"
@@ -112,9 +112,11 @@ by = "85PKB2"
 due = "2026-11-25 12:00"
 why = "mesh_read gives a peer's question, not a want's whole text and choices"
 
-[act.map.has]
-file = "modules/mycelium/site/view.js"
-holds = "It Asks You"
+# The map by talk, redrawn on 12 December 2026 to a drawing Joel said yes
+# to, says of a cell that asks only its one line, beside its name. The
+# whole question is the launcher's alone, on purpose.
+[act.map]
+waived = "a want's whole text and choices are the launcher's alone: an opened cell leads there"
 
 [act.launcher.owed]
 by = "42P0R4"
@@ -181,9 +183,13 @@ holds = "what each cell is for"
 [act.session.has]
 tool = "quest"
 
-[act.map.has]
-file = "modules/mycelium/site/acts.ts"
-holds = 'forage: "See What It Is For, and Its Plans"'
+# The drawing hangs three ways out of a cell: the launcher, its window and
+# Code. A cell's purpose and its plan come to the cell it opens, in place of
+# a way to the forage page.
+[act.map.owed]
+by = "1HE06W"
+due = "2026-12-13 18:00"
+why = "the opened cell says its purpose and its plan once the forage page folds into it"
 
 [act.launcher.owed]
 by = "42P0R4"
@@ -322,9 +328,9 @@ by = "XL4N3E"
 due = "2026-12-10 18:00"
 why = "a session carries by running mycelium carry, with no tool of its own"
 
-[act.map.has]
-file = "modules/mycelium/site/acts.ts"
-holds = 'carry: "Carry It Home"'
+# The carry home is the launcher's alone, on purpose.
+[act.map]
+waived = "the carry home is the launcher's alone: an opened cell leads there"
 
 [act.launcher.has]
 file = "modules/quickshell/launcher/words/agents.json"
@@ -354,16 +360,17 @@ carry = "carry"
 take-back = "it undoes what the talk line's void did, an act on his own words, not on a cell"
 map = "it steps from the launcher to the cell's place on the map, and does nothing to the cell"
 
-# The map's are the acts a cell's drawer offers, by their words' keys; its
-# keys, a for the next that needs him among them, aren't read.
+# The map's are the ways out of a cell it opens, by their words' keys; its
+# keys, n for the next that needs him and s for new work among them,
+# aren't read.
 [[offered]]
 surface = "map"
-file = "modules/mycelium/site/acts.ts"
+file = "modules/mycelium/site/opened.ts"
 pattern = '^  ([a-z]+): "'
 
 [offered.acts]
 go = "go"
 talk = "talk"
-carry = "carry"
-sprout = "sprout"
-forage = "forage"
+
+[offered.apart]
+code = "it steps from the map to the cell's repository on Code, and does nothing to the cell"

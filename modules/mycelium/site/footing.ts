@@ -1,0 +1,78 @@
+// The foot's line as it is written into the page: its words, with what
+// leads somewhere set as a link among them, each wearing its key where it
+// has one. The line is the page's one live region, so it is written only
+// when its words move (the kit's status.ts), and a screen reader hears a
+// change and never a repeat.
+
+import { type Shown, tell } from "../../local-sites/kit/status.ts";
+import { type Foot, footWords, needsWords } from "./foot.ts";
+import { escaped } from "./rows.ts";
+
+/** Where a machine's or a builder's row is home on this page, by its row's key. */
+function troubleAddress(key: string): string {
+  const [kind, name] = [key.slice(0, 1), key.slice(2)];
+  return `#${kind === "b" ? "builder" : "machine"}=${encodeURIComponent(name)}`;
+}
+
+/**
+ * One part of the foot after its first, a dot before it; `wide` where a
+ * phone leaves it out. A line may break before a part and never between its
+ * dot and a word that is pressed, so a narrow window's second line starts
+ * on a whole part.
+ */
+function part(inside: string, wide = false): string {
+  const dot = '<span aria-hidden="true"> · </span>';
+  return `<wbr><span class="part${wide ? " wide" : ""}">${dot}${inside}</span>`;
+}
+
+/**
+ * The foot's parts as markup, a dot between each, all in one run of words,
+ * which a narrow window cuts at the end of its third line.
+ */
+function markup(foot: Foot): string {
+  const parts = [escaped(foot.lead)];
+  if (foot.pairs !== "") {
+    parts.push(part(escaped(foot.pairs), true));
+  }
+  if (foot.needs > 0) {
+    const words = escaped(needsWords(foot.needs));
+    parts.push(
+      part(`<button type="button" class="needs" data-act="needs">${words} <kbd>n</kbd></button>`),
+    );
+  }
+  if (foot.read !== "") {
+    parts.push(part(escaped(foot.read), true));
+  }
+  for (const each of foot.troubles) {
+    const words = escaped(`${each.name}: ${each.why}`);
+    parts.push(part(`<a class="trouble" href="${escaped(troubleAddress(each.key))}">${words}</a>`));
+  }
+  if (foot.unbalanced) {
+    parts.push(part('<a class="trouble" href="#balance">unbalanced</a>'));
+  }
+  if (foot.note !== "") {
+    parts.push(part(escaped(foot.note)));
+  }
+  return `<span class="words">${parts.join("")}</span>`;
+}
+
+/**
+ * Writes `foot` into `line`, the page's status, through the kit's `tell`,
+ * which writes only when the words differ: what it compares is the line's
+ * words as one sentence, and what it writes is their markup.
+ */
+function writeFoot(line: HTMLElement, foot: Foot): void {
+  const shown: Shown = {
+    get textContent() {
+      return line.dataset["said"] ?? null;
+    },
+    set textContent(words: string | null) {
+      line.dataset["said"] = words ?? "";
+      line.innerHTML = markup(foot);
+    },
+    dataset: line.dataset,
+  };
+  tell(shown, footWords(foot), foot.state);
+}
+
+export { writeFoot };

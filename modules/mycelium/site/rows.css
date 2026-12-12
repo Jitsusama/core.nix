@@ -1,0 +1,347 @@
+/* The rows a cell opens to, hung from its mark on the map and under its row
+   in the outline alike, and the outline itself: the same cells as rows, for
+   the keys, a screen reader and a phone. Loaded after site.css, whose inks
+   and roles it draws in. */
+
+.says {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: var(--step-body);
+  color: var(--text);
+}
+
+/* What asks something of him, and what tells of trouble, each in its own words' ink. */
+.says.asks {
+  color: var(--asks-words);
+}
+
+.says.alert {
+  color: var(--alert-words);
+}
+
+.says.code {
+  font-family: var(--mono);
+  font-style: normal;
+  font-size: var(--step-small);
+}
+
+.when {
+  font-size: var(--step-small);
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* What a thing open holds: a column for each row's mark, what it names, what
+   it says of it, and its age where it has one. */
+.in,
+.deep {
+  display: grid;
+  grid-template-columns: 1.75rem fit-content(14rem) minmax(0, 1fr) auto;
+}
+
+.opened .in {
+  margin-block-start: var(--mark);
+}
+
+/* A row inside takes its holder's columns: the grid's own tracks where a
+   browser draws subgrids, and otherwise a copy of them. */
+.kid {
+  position: relative;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: inherit;
+  align-content: center;
+  align-items: baseline;
+  min-block-size: 2.25rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+}
+
+@supports (grid-template-columns: subgrid) {
+  .kid {
+    grid-template-columns: subgrid;
+  }
+}
+
+:is(a, button).kid {
+  cursor: pointer;
+}
+
+.kid .g,
+.line .g {
+  align-self: center;
+  display: grid;
+}
+
+.mk {
+  inline-size: 16px;
+  block-size: 16px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mk .dot {
+  fill: var(--strong);
+  stroke: none;
+}
+
+.mk .v {
+  stroke: var(--talk);
+  stroke-width: 2.5;
+}
+
+.mk .m {
+  stroke: var(--gold);
+}
+
+.mk .ring.asks {
+  stroke: var(--person);
+}
+
+.mk .ring.alert {
+  stroke: var(--alert);
+}
+
+.kid .what {
+  padding-inline-end: var(--items);
+  overflow-wrap: anywhere;
+  font-size: var(--step-body);
+  color: var(--strong);
+}
+
+.kid .says {
+  color: var(--muted);
+}
+
+/* The quiet line of facts of a thing open, and under it the ways out of it:
+   words, each wearing its key. */
+.fact {
+  grid-column: 2 / -1;
+  margin: var(--tie) 0;
+  font: var(--step-small) / 1.5 var(--mono);
+  font-feature-settings: var(--mono-features);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.ways {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tie) var(--items);
+  margin: var(--mark) 0 var(--tie);
+  font-family: var(--serif);
+  font-size: var(--step-body);
+}
+
+.ways a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mark);
+  min-block-size: var(--target);
+  color: var(--strong);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--tint) 70%, transparent);
+  text-underline-offset: 0.2em;
+}
+
+.ways i {
+  color: var(--muted);
+}
+
+/* ---- The same cells as an outline: one grid, a column for the marks, the
+   names, what each says and its age. ---- */
+
+.ol {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2rem fit-content(18rem) minmax(0, 1fr) auto;
+  max-inline-size: 46rem;
+  padding-block: var(--mark) var(--groups);
+}
+
+
+.ol:focus-visible {
+  outline: none;
+}
+
+.node,
+.ol .line {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: inherit;
+}
+
+@supports (grid-template-columns: subgrid) {
+  .node,
+  .ol .line {
+    grid-template-columns: subgrid;
+  }
+}
+
+/* A row's line is pressed whole, and draws no box. */
+.ol .line {
+  position: relative;
+  align-content: center;
+  align-items: baseline;
+  min-block-size: var(--target);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ol .name {
+  padding-inline-end: var(--items);
+  overflow-wrap: anywhere;
+  font-family: var(--serif);
+  font-weight: 480;
+  font-size: var(--step-large);
+  font-variation-settings:
+    "SOFT" 100,
+    "WONK" 0;
+  color: var(--strong);
+}
+
+.ol .name.code {
+  font-family: var(--mono);
+  font-size: var(--step-body);
+  font-weight: 400;
+}
+
+/* Where the reader is: the row's name in the page's colour and the sprig in the margin. */
+.here > :is(.line, .kid) .name {
+  color: var(--tint);
+}
+
+/* A fold, and the two closed rows at the outline's end, are said aside. */
+.ol :is(.fold, .balance, .spend) > .line .name {
+  font-style: italic;
+  font-weight: 400;
+}
+
+/* A fold's rows stand at its own level, a size smaller. */
+.ol .small > .line {
+  min-block-size: 2.25rem;
+}
+
+.ol .small > .line .name {
+  font-size: var(--step-body);
+}
+
+.ol .in {
+  grid-column: 2 / -1;
+  padding-block-end: var(--items);
+}
+
+.ol .deep {
+  grid-column: 2 / -1;
+  padding-block: 0 var(--mark);
+}
+
+.ol :is(.in, .deep) > .node {
+  grid-column: 1 / -1;
+  grid-template-columns: inherit;
+}
+
+.ol :is(.in, .deep) > .node > .kid .name {
+  font-size: var(--step-body);
+}
+
+/* The sprig is the kit's drawing, a file beside its sheets, cut out of the
+   tint by a mask. The kit's walk marks the row once it's drawn, so a drawing
+   replays nothing: the sprig comes in only when a key or the pointer moved
+   it, and stays still (.still) under a reading. */
+@supports (mask: none) {
+  .here > :is(.line, .kid)::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: -1.5rem;
+    inset-block-start: 50%;
+    inline-size: 1.1rem;
+    block-size: 0.7rem;
+    translate: 0 -50%;
+    background: var(--tint);
+    mask: url("../local-sites/kit/sprig.svg") center / contain no-repeat;
+  }
+
+  .here:not(.still) > :is(.line, .kid)::before {
+    animation: sprig-in var(--arrive) var(--ease);
+  }
+}
+
+@keyframes sprig-in {
+  from {
+    opacity: 0;
+    translate: -0.4rem -50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .here > :is(.line, .kid)::before {
+    animation: none;
+  }
+}
+
+/* Once something is open, what isn't on the way to it steps back: its words
+   into the quiet role, which still reads, and its mark to 45%, since a word
+   faded by opacity falls under the contrast every word here keeps. A fold
+   holds nothing, so an opened one is never on the way: it steps back with
+   the rows it stands for. */
+.ol.has-open > .node:is(.fold, :not(.open)) > .line :is(.says, .when),
+.ol.has-open > .node:is(.fold, :not(.open)):not(.here) > .line .name {
+  color: var(--muted);
+}
+
+.ol.has-open > .node:is(.fold, :not(.open)) > .line .g {
+  opacity: 0.45;
+}
+
+/* ---- A phone: what a row says goes under its name. ---- */
+
+@media (max-width: 40rem) {
+  .in,
+  .deep {
+    grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+  }
+
+  .kid {
+    padding-block: var(--tie);
+  }
+
+  .kid .says {
+    grid-column: 2 / span 2;
+    grid-row: 2;
+  }
+
+  .ol {
+    grid-template-columns: 2rem minmax(0, 1fr) auto;
+  }
+
+  .ol .line .says {
+    grid-column: 2 / span 2;
+    grid-row: 2;
+  }
+
+  .here > :is(.line, .kid)::before {
+    inset-inline-start: -1.25rem;
+    inline-size: 1rem;
+  }
+}

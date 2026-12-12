@@ -6,8 +6,6 @@
 const MINUTE_MS = 60_000;
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
-// Words that open with a digit are a clock or a date, which take a verb's word.
-const OPENS_WITH_DIGIT = /^\d/u;
 
 // One formatter for each clock, made once: toLocaleString makes a new one
 // on every call, which at 10k cells was most of what a tree row cost.
@@ -51,27 +49,21 @@ export const dayClock = (t: string, at: string): string => {
   return `${DAY[year].format(day)} at ${hm}`;
 };
 
-/** A time to follow a verb: "at 06:49", "on 3 Nov at 06:49" or "yesterday at 06:49". */
-export const atWords = (t: string, at: string): string => {
-  const said = dayClock(t, at);
-  if (!OPENS_WITH_DIGIT.test(said)) {
-    return said;
+/**
+ * How long ago a time was, as an age said short beside a name: "12m", "3h"
+ * or "2d", a minute at the least, and nothing for a time that is no time or
+ * lies ahead of the reading.
+ */
+export const age = (iso: string | null | undefined, at: string): string => {
+  const ms = Date.parse(at) - Date.parse(iso ?? "");
+  if (!(ms >= 0)) {
+    return "";
   }
-  return said.includes(" ") ? `on ${said}` : `at ${said}`;
-};
-
-/** How long ago a time was, by the minute within the hour and by the clock past it. */
-export const agoWords = (iso: string, at: string): string => {
-  const ms = Date.parse(at) - Date.parse(iso);
-  if (!(ms >= 0) || ms >= HOUR_MS) {
-    return atWords(iso, at);
+  if (ms < HOUR_MS) {
+    return `${Math.max(1, Math.round(ms / MINUTE_MS))}m`;
   }
-  return ms < MINUTE_MS ? "under a minute ago" : `${Math.round(ms / MINUTE_MS)} min ago`;
+  return ms < DAY_MS ? `${Math.round(ms / HOUR_MS)}h` : `${Math.round(ms / DAY_MS)}d`;
 };
-
-/** How long a wait has run, as "under a minute" or so many minutes. */
-export const minutesWord = (ms: number): string =>
-  ms < MINUTE_MS ? "under a minute" : `${Math.round(ms / MINUTE_MS)} min`;
 
 /**
  * How long is left until a time, and when it is, or that it has passed:
