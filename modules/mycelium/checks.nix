@@ -4602,7 +4602,18 @@ onLinux {
         && readEnum derived "    #[serde(skip)]\n    Cloud," == null
         && readEnum derived "    Cloud { at: String }," == null
         && readEnum derived "    Cloud(String, String)," == null
-        && readEnum derived "    CloudRoom," == null
+        && readEnum derived "    cloudRoom," == null
+        &&
+          (readEnum derived "    CloudRoom,").variants or null == [
+            {
+              name = "reach";
+              holds = "String";
+            }
+            {
+              name = "cloud_room";
+              holds = null;
+            }
+          ]
         &&
           (readEnum derived "    Cores(std::num::NonZeroU32),").variants or null == [
             {
