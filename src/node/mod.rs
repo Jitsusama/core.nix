@@ -28295,6 +28295,8 @@ mod tests {
     mod unbegun;
     // And a start that says nobody attends its session, down each road.
     mod nobody_attends;
+    // And such a start placed only where a node said it keeps the word.
+    mod keeps_the_word;
     // And a sprout asked for no repository, begun in a folder it makes.
     mod no_repository;
     // And a secret's value handed to a node.
