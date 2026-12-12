@@ -566,6 +566,14 @@ in
         ExecStart = "${lib.getExe package} --config ${configFile} run";
         # Whatever the account runs comes first; this only watches.
         Slice = "background.slice";
+        # What it reads and writes through the cache is charged to it: the
+        # logs it reads again after a start, the history's pages it writes.
+        # Past this line the kernel takes that cache back first and slows
+        # only this unit, in the slice a machine short of memory asks
+        # first. The daemon's own memory peaked at 672 MiB on 12 December
+        # and its cache rests at 511 MiB, and this is a quarter over the
+        # two. No line kills it: a watch slowed still counts.
+        MemoryHigh = "1536M";
         RuntimeDirectory = "spend-watch";
         # Kept when the watch stops, so the shell finds its last status and
         # says nothing watches rather than showing nothing at all.

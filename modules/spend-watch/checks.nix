@@ -28,6 +28,19 @@
         && service ? RestartMaxDelaySec
         && service.RuntimeDirectoryPreserve == "yes"
       );
+
+  # What spend-watch reads and writes through the cache is charged to its
+  # unit: 2.1 GiB of it on 12 December, in the eight minutes after a start,
+  # where the daemon itself never held 700 MiB. Past this line the kernel
+  # takes the unit's own cache back first and slows only the unit, and
+  # nothing ever kills it for its memory.
+  spend-watch-holds-its-cache-back =
+    let
+      service = (account workstation).systemd.user.services.spend-watch.Service;
+    in
+    holds "spend-watch-holds-its-cache-back"
+      "spend-watch's unit names no line past which its cache is taken back, or another than 1536M, or names one past which it is killed, so a start may again charge gigabytes of cache to the slice the machine asks first for memory, or the watch may die of its own reading."
+      ((service.MemoryHigh or null) == "1536M" && !(service ? MemoryMax));
 }
 // onLinux {
   # spend-watch reads the config an account gets: it's refused at build by

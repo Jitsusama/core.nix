@@ -407,6 +407,21 @@ feed speaks.
   for it in `collection.json` and exiting 75. On 28 November a whole
   read of a 2.3 GB history on a disk 60% pressured ran past 170
   seconds and printed nothing.
+- **Memory.** The unit names `MemoryHigh=1536M` and no `MemoryMax`
+  (`home.nix`, held by the check `spend-watch-holds-its-cache-back`). What
+  the daemon reads and writes through the cache is charged to its unit:
+  on 2026-12-12, in the eight minutes after a start, the unit peaked at
+  2,855 MiB where the daemon itself never held more than 672 MiB, in the
+  slice a machine short of memory asks first. Past the line the kernel
+  takes the unit's cache back first and slows only the unit; nothing
+  kills it. The figure is the daemon's own peak plus the 511 MiB of cache
+  it rested at, and a quarter. The sign it is too low is a pass past its
+  two minutes that wasn't before the line, or `high` counting up in the
+  unit's `memory.events` between starts; `systemctl --user set-property
+  --runtime spend-watch.service MemoryHigh=infinity` lifts it until the
+  next switch. It comes down once the history is smaller and the daemon
+  holds less of its own, which was 497 MB resident at rest that day over
+  263,634 hour rows.
 
 ## Working on It
 
