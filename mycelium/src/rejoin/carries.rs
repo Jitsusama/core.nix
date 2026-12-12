@@ -695,4 +695,38 @@ mod tests {
             assert_eq!(to.as_deref(), Some(leads), "{name}: where they lead");
         }
     }
+
+    // A window is moved at once only on the word of the join's own
+    // account, and nothing failed with that taken out (KP0L6A and our
+    // council 000139 of 10 December 2026). No test can answer as
+    // another account, so what is read of an answer is held here.
+    #[test]
+    fn carries_lead_a_window_only_where_its_own_account_said_them() {
+        let taken = |to: Option<&str>, by| Carried::Taken {
+            to: to.map(str::to_owned),
+            by,
+        };
+        assert!(
+            taken(Some("kestrel"), Some(7)).leads_to("kestrel", 7),
+            "its own account's word of where they lead"
+        );
+        assert!(
+            !taken(Some("kestrel"), Some(8)).leads_to("kestrel", 7),
+            "another account's word"
+        );
+        assert!(
+            !taken(Some("kestrel"), None).leads_to("kestrel", 7),
+            "no account said"
+        );
+        assert!(
+            !taken(Some("tern"), Some(7)).leads_to("kestrel", 7),
+            "they lead elsewhere"
+        );
+        assert!(
+            !taken(None, Some(7)).leads_to("kestrel", 7),
+            "they lead nowhere"
+        );
+        assert!(!Carried::Nowhere.leads_to("kestrel", 7), "none takes it");
+        assert!(!Carried::Unheard.leads_to("kestrel", 7), "none was heard");
+    }
 }
