@@ -11445,9 +11445,10 @@ failed carries begun within the hour, ...`. So the command that
 carries a quest, which asks the look before it orders, tells none of
 the quest's sessions where one of them is at its count. The node
 holds nothing between the look and the orders, and each order is
-still asked as it is made. Where a third failed carry comes back
-between the two, or the machine's clock is set back across the
-minute a wait ends, an order is refused that the look let by: those
+still asked as it is made. Where a third failed carry comes back,
+or is noted, between the two, or the machine's clock is set back
+across the minute a wait ends, an order is refused that the look let
+by: those
 ordered before it are told and carried without it, and the command
 fails as one told in part does. It then asks the look again, of
 those it told that the node doesn't carry on, and that look is asked
@@ -11471,8 +11472,17 @@ node carried it on as an agent's and brought the session back: it
 saw the session run here again inside the wait it gives it, or
 started it itself. Where it did neither, as where a hold still named
 the session as that wait ended, the carry is counted for nothing,
-whenever the session runs after. The person's carry is counted for
-nothing, and the node's own carry to ease its machine is counted,
+whenever the session runs after. The return of a session its own
+holder took back is noted only once the node has seen that session
+run: it looks for it every half second, judges the sessions anew
+before it believes what it saw, and brings back the sessions of one
+failed carry one after another. One the node starts itself is noted
+once that start is answered. So an agent's carry of a session, asked
+after its own holder took it back from a third failed carry and
+before the node noted that return, is let past the count, and where
+the node never notes that return the failed carry is counted for
+nothing. The person's carry is counted
+for nothing, and the node's own carry to ease its machine is counted,
 since it asks as an agent. The node's look to ease its machine is
 asked nothing here and is held by its own count, which passes over a
 session it chose within the day ([A Machine Easing
