@@ -2749,8 +2749,8 @@ across unquoted $'        let it = "\\\n\\";' $'    let it = "\\\\\\\n";' \
   "a quote nothing shuts is not the string its words would make"
 along tailed $'        let it = m!("a"r"b \\\n            c");' $'    let it = m!("a"r"b \\\n      c");' \
   "a string after a name that ends a string is no raw one, and set in less is the same string"
-along noted '        let it = (/* " */ 1,   2 /* " */);' '    let it = (/* " */ 1, 2 /* " */);' \
-  "code between two comments that hold a quote is code, its blanks laid again"
+along noted '        let it = (/* /* */ " */ 1,   2 /* " */);' '    let it = (/* /* */ " */ 1, 2 /* " */);' \
+  "code between two comments that hold a quote, one holding a comment, is code, its blanks laid again"
 # A name is moved as often as it arrives in its own words, and no
 # oftener: one more test of that name, added in a file that held
 # the name already and so tells nothing of it, is a test added.
