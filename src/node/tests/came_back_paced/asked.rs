@@ -15,7 +15,7 @@ use super::super::weighed::{asks_tern, refused, skiff_seated, untold};
 use super::*;
 
 /// The quest of the session that orders.
-const ORDERERS: &str = "QEST-20261118-OSPREY";
+pub(super) const ORDERERS: &str = "QEST-20261118-OSPREY";
 
 /// The sessions that stand on skiff: the one that orders, and three
 /// of HARBOR's quest, each by its id, its address and its pi.
@@ -42,7 +42,7 @@ fn quests() -> Value {
 /// OSPREY's session has said it orchestrates HARBOR's quest, as the
 /// quests' record holds it: asked from here on as that session's
 /// own command. With it, its socket's place.
-async fn skiff_orchestrated(dir: &Path) -> (Shared<Memory>, PathBuf) {
+pub(super) async fn skiff_orchestrated(dir: &Path) -> (Shared<Memory>, PathBuf) {
     let socket = dir.join("skiff").join("work.sock");
     fs::create_dir_all(socket.parent().expect("its folder")).expect("made");
     let store = Memory::default();
@@ -118,14 +118,14 @@ async fn orders(skiff: &Shared<Memory>, address: &str, to: &str) -> Answer {
 }
 
 /// When `minutes` before `now` was.
-fn ago(now: jiff::Timestamp, minutes: i64) -> jiff::Timestamp {
+pub(super) fn ago(now: jiff::Timestamp, minutes: i64) -> jiff::Timestamp {
     now - jiff::SignedDuration::from_mins(minutes)
 }
 
 /// Has `skiff` hold that the session `id` ran here again after a
 /// failed carry of an agent's begun at each of `began`, as it notes
 /// each such carry it brought a session back from.
-fn came_back_from(skiff: &Shared<Memory>, id: &str, began: &[jiff::Timestamp]) {
+pub(super) fn came_back_from(skiff: &Shared<Memory>, id: &str, began: &[jiff::Timestamp]) {
     for began in began {
         skiff.carry_returns.note(id, *began);
     }
@@ -134,7 +134,7 @@ fn came_back_from(skiff: &Shared<Memory>, id: &str, began: &[jiff::Timestamp]) {
 /// The minute a wait counted from a carry begun at `began` ends, as
 /// a refusal says it: the whole minute at or after an hour on, in
 /// UTC, with its `Z` and no day.
-fn lifts(began: jiff::Timestamp) -> String {
+pub(super) fn lifts(began: jiff::Timestamp) -> String {
     let to_the_minute = jiff::TimestampRound::new()
         .smallest(jiff::Unit::Minute)
         .mode(jiff::RoundMode::Ceil);

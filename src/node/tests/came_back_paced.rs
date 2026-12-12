@@ -22,8 +22,9 @@ use super::stop_let_go::eases;
 use super::*;
 
 // Kept apart as cases of their own: the count on an agent's order
-// and on a maker's program's ask.
+// and on a maker's program's ask, and on the look ahead of an order.
 mod asked;
+mod looked;
 
 /// Skiff as `carried` leaves it, HARBOR's session closed for a
 /// carry, with its record of carries emptied: a node brings a
