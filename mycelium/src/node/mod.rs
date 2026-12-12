@@ -28021,6 +28021,7 @@ mod tests {
     // And a room's mark, laid and lifted at its maker's word.
     mod braked;
     pub(in crate::node) mod carried;
+    mod held_open;
     // And a carry a room's seat asks of itself.
     mod carries_itself;
     // And a share of a quest made there that a seat asks of its node.
@@ -33620,8 +33621,7 @@ esac
         )
         .expect("written");
         let fds = procs_of(socket).join(pid.to_string()).join("fd");
-        fs::create_dir_all(&fds).expect("made");
-        std::os::unix::fs::symlink(&log, fds.join("3")).expect("linked");
+        crate::stand_in::holds_open(&fds, "3", &log);
     }
 
     /// Writes the record the pi host `pid` keeps, beside `socket`, of the
@@ -41140,7 +41140,7 @@ esac
             .join("fd")
             .join("3");
         fs::remove_file(&held).expect("the old log is let go");
-        std::os::unix::fs::symlink(&log, &held).expect("linked");
+        crate::stand_in::holds_open(held.parent().expect("its folder"), "3", &log);
         let at = jiff::Timestamp::now().to_string();
         let presence = |session: &str| {
             json!({"session": session, "addresses": ["WCJQSG"],

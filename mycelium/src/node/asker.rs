@@ -5547,7 +5547,7 @@ mod tests {
         let fds = procs.join(pid.to_string()).join("fd");
         fs::create_dir_all(&fds).expect("made");
         let next = fs::read_dir(&fds).expect("read").count() + 3;
-        std::os::unix::fs::symlink(&log, fds.join(next.to_string())).expect("linked");
+        crate::stand_in::holds_open(&fds, &next.to_string(), &log);
     }
 
     fn owned(owners: &[(&str, i32)]) -> Vec<(String, i32)> {
