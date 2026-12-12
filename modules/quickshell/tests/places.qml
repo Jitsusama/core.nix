@@ -1817,16 +1817,24 @@ QtObject {
         // age and put last: an ask whose record leaves for a moment,
         // as a presence replaced by rename does, is then the newest
         // of what is gone and the last let go, however long it stood.
+        // With nothing asked at all nothing is let go: the daemon
+        // serves no record while it doesn't answer, as at each time
+        // it starts again, and every ask standing read as gone at
+        // once, the oldest of many let go and rung for again as the
+        // records came back (HBZALA's reading, 2026-12-12).
         const fiveKept = { a: 1, b: 2, c: 3, d: 4, e: 5 };
+        const noneAsked = WantRaisings.wantsKept(fiveKept, [], 2);
         expect("of what is kept of asks gone the newest few stay, with whatever stands now, "
-            + "and what stood last is the newest of them",
+            + "what stood last is the newest of them, and nothing goes while nothing is asked",
             [WantRaisings.wantsKept(fiveKept, ["a", "x"], 2),
                 Object.keys(WantRaisings.wantsKept(
-                    WantRaisings.wantsKept(fiveKept, ["a"], 4), [], 4)),
-                Object.keys(WantRaisings.wantsKept(fiveKept, [], 4)),
+                    WantRaisings.wantsKept(fiveKept, ["a"], 4), ["x"], 4)),
+                Object.keys(WantRaisings.wantsKept(fiveKept, ["x"], 4)),
                 WantRaisings.wantsKept(undefined, ["a"], 2),
-                WantRaisings.wantsKept(fiveKept, ["constructor", "e"], 0)],
-            [{ d: 4, e: 5, a: 1 }, ["c", "d", "e", "a"], ["b", "c", "d", "e"], {}, { e: 5 }]);
+                WantRaisings.wantsKept(fiveKept, ["constructor", "e"], 0),
+                noneAsked, noneAsked === fiveKept, WantRaisings.wantsKept(undefined, [], 2)],
+            [{ d: 4, e: 5, a: 1 }, ["c", "d", "e", "a"], ["b", "c", "d", "e"], {}, { e: 5 },
+                fiveKept, false, {}]);
         expect("what stands now is each thing's name, its raising and its want, counted "
             + "or not",
             [WantRaisings.wantNames("live01", Object.assign({ known: "LIVE01 a" },
