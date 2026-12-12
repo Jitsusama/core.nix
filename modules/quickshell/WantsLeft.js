@@ -3,11 +3,10 @@
 // The asks Joel put off with Not Now, as Sessions.qml keeps them through
 // the shell's restarts, by their session's address in capitals: one
 // there as itself, and where he put off more than one thing a session
-// asks, a list of them, the last put off last.
-// Each says the name of the ask he put off, as the agents daemon names one
-// (who asks, and its own id or its kind and when it began: its `known`),
-// its kind, when he put it off, and whether he has been to that session
-// since.
+// asks, a list of them, the last put off last. Each says the name of the
+// ask he put off, as the agents daemon names one (who asks, and its own
+// id or its kind and when it began: its `known`), its kind, when he put
+// it off, and whether he has been to that session since.
 //
 // pi's harness stamps a new beginning each time a session takes a turn
 // and ends wanting him again, so held to the name alone an ask he put off
@@ -77,9 +76,8 @@
 // How many are remembered at most, the newest kept, so the file they are
 // kept in never grows without end as sessions come and go.
 const KEPT = 500;
-// And how many of one session's, the newest kept: more things than a
-// session asks him at once, so none he put off is forgotten while it
-// stands.
+// And how many of one session's, the newest kept: more than a session
+// asks him at once, so none he put off is forgotten while it stands.
 const KEPT_EACH = 8;
 
 // The most names the daemon is asked to put off as standing for one
@@ -188,28 +186,30 @@ function another(entry, ask) {
 }
 
 // Whether `ask` there, the daemon's want record (its `known` and, as
-// `wants`, its kind), is the one put off.
+// `wants`, its kind), is the one put off. One under its very name is,
+// but one that offers answers and that the daemon sums otherwise.
 function same(entry, ask) {
     const known = String(ask?.known ?? "");
     if (entry === null || known === "") {
         return false;
     }
     if (entry.known === known) {
-        return true;
+        return !isSum(entry.sum) || !isSum(ask?.sum) || entry.sum === ask.sum
+            || markOf(ask) === "";
     }
     return !entry.visited && entry.kind !== "" && entry.kind === String(ask?.wants ?? "")
         && Date.parse(String(ask?.since ?? "")) < entry.at + OUT_FOR && !another(entry, ask);
 }
 
 // Whether `ask` is shown to be the one put off, where `same` may only
-// hold it to be: by its name, or by the daemon's sum of all each says.
-// One that says no sum, or stands for one kept with none (summedBy), is
-// held by its kind or its marks alone: enough to keep the bell quiet,
-// since Agents' row says what is so, and too little to quiet that row
-// as well.
+// hold it to be: by the daemon's sum of all each says, or by its name
+// where either says none. A question keeps its name through each one
+// raised over it, and by the name a new one was shown to be his, quiet
+// in Agents' row too (a council, 2026-12-12). One only held keeps the
+// bell quiet, since Agents' row says what is so.
 function shown(entry, ask) {
-    return entry.known === String(ask?.known ?? "")
-        || (isSum(entry.sum) && entry.sum === ask?.sum);
+    return isSum(entry.sum) && isSum(ask?.sum) ? entry.sum === ask.sum
+        : entry.known === String(ask?.known ?? "");
 }
 
 // The same, among everything its session asks now (`all`): with the one
@@ -300,8 +300,8 @@ function left(was, address, ask, at) {
 // Any thing asked that is it by name or by kind keeps it: where its
 // name stands there the name keeps it, so what else is asked needn't
 // be weighed as it is for which ask is the one put off (sameAmong).
-// One kept with no sum takes the sum of the ask standing under its
-// own name (summedBy).
+// One kept with no sum takes that of the ask under its own name where
+// that ask offers answers and the marks kept vouch for it (summedBy).
 function standing(was, records) {
     const next = {};
     for (const at of Object.keys(was ?? {})) {
