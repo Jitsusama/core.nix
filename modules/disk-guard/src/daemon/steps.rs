@@ -598,7 +598,8 @@ fn kept(path: &Path, state: &Path, config: &Config) -> io::Result<Kept> {
     memory.holders_owed.asked |= unfinished.as_ref().is_some_and(|left| left.asked);
     let left = super::measuring::Left {
         unfinished: unfinished.map(|left| left.at),
-        settles: Some(whole.map(|(began, ..)| *began)),
+        settles: whole.map(|(began, ..)| *began),
+        unsettled: true,
         made,
     };
     Ok(Kept {

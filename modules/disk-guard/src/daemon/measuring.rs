@@ -54,10 +54,13 @@ pub(super) struct Left {
     /// so `plan` and `explain`, which build a guard on the daemon's
     /// state and never measure, don't say it.
     pub(super) unfinished: Option<f64>,
-    /// The last whole one the ledger holds, where it holds one, until
-    /// the guard's first step settles what it owes by it: a guard
-    /// starting knows no clock to hold that time to.
-    pub(super) settles: Option<Option<f64>>,
+    /// The last whole one the ledger holds, until the guard's first
+    /// step settles what it owes by it: a guard starting knows no
+    /// clock to hold that time to.
+    pub(super) settles: Option<f64>,
+    /// Whether the guard's first step has yet to settle what the
+    /// last guard left owed, a whole measure in the ledger or none.
+    pub(super) unsettled: bool,
     /// The one it left with no end noted that the ledger holds whole,
     /// kept as made, until the guard's first step says so: the log
     /// said that it began and nothing after.
@@ -377,10 +380,10 @@ impl Guard {
         if let Some(made) = self.left.made.take() {
             self.remeasure.says("", &says::made(made));
         }
-        let Some(whole) = self.left.settles.take() else {
+        if !std::mem::take(&mut self.left.unsettled) {
             return false;
-        };
-        let owed = &mut self.memory.holders_owed;
+        }
+        let (whole, owed) = (self.left.settles.take(), &mut self.memory.holders_owed);
         let settled = whole.is_some_and(|whole| whole <= now && owed.settles(whole));
         // Whatever the ledger gave: a folder left cleared with no
         // measure to come needs no whole one to be seen.
