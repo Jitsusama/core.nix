@@ -18,8 +18,9 @@ const TENTHS: f64 = 10.0;
 
 /// The most steps a processor's share is said in, more than any room has
 /// cores: the count is the machine's own word, and one that says more is
-/// said no finer, so how often a watch is told a machine stays the
-/// daemon's to say.
+/// said no finer. It bounds how fine a machine's word makes its share,
+/// not how often a machine is told again: a share in steps this fine
+/// moves at most readings of a machine at work, as its other figures do.
 const STEPS_AT_MOST: f64 = 1024.0;
 
 /// The longest name mycelium-link takes for a machine.
@@ -266,7 +267,7 @@ fn figures(said: &Value) -> Value {
 /// and seven busy read as none or as ten. A machine of ten cores or fewer,
 /// or one that says no cores, keeps the tenth, so none is said coarser than
 /// it was, and one that says more cores than any room has is said in
-/// `STEPS_AT_MOST`, so none is told again at every reading.
+/// `STEPS_AT_MOST`, so no machine's word makes its share finer than that.
 fn busy(said: &Value) -> Value {
     let steps = said
         .pointer("/cpu/cores")
