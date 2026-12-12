@@ -15,6 +15,7 @@ from __future__ import annotations
 import base64
 import contextlib
 import fcntl
+import hashlib
 import json
 import os
 import resource
@@ -38,6 +39,8 @@ if TYPE_CHECKING:
     from typing import Any
 
 USAGE = 64
+# How a pass that lets a machine go ends where it would take a line with it.
+OWED = 75
 # How wide a help's lines may run, in cells, for a program that isn't on the terminal kit.
 WIDEST = 60
 # The machine that made the others, and gathers from them.
@@ -71,6 +74,15 @@ SMALL = 256 << 10
 TRIES = 3
 # A wait short enough to sit out, for the watch's own paces.
 SOON = 0.05
+# The most bytes the node carries as one run's command, its words joined by spaces, and how
+# hard the gatherer packs a line it lays back.
+RUN_AT_MOST = 8192
+PACKED = 19
+# A line as it is laid back, packed: the smallest there is, `{}`.
+BARE = "KLUv/SACEQAAe30="
+# What has a shell run a command with no room to write a file in, and told so rather than
+# ended by it, as a full disk tells a write.
+FULL = 'trap "" XFSZ; ulimit -f 0; exec "$@"'
 
 
 def session(number: int) -> str:
@@ -220,6 +232,10 @@ class Far:
         answer = self.home / f"{what}.{'once' if once else 'says'}"
         answer.write_text("".join(line + "\n" for line in lines))
 
+    def humus(self) -> dict[str, str]:
+        """Give each file of this machine's own humus as it reads, by its place there."""
+        return days_of(self.home / ".local/state/humus")
+
 
 @dataclass
 class Answered:
@@ -344,6 +360,23 @@ class Realm:
         days = days_of(self.root / "humus" / machine)
         return [json.loads(line) for day in days.values() for line in day.splitlines()]
 
+    def stands_in(self, line: Mapping[str, object], day: str) -> None:
+        """Have a stand-in write this line for every log, in place of necromass.
+
+        It files the line under the machine it names, as necromass does, and answers as it
+        does, so a case can hold a line to a length the real one would never write.
+        """
+        into = self.root / "humus" / str(line["machine"]) / day
+        written = {"schema": "necromass.written/1", "into": str(into), "line": line}
+        (self.root / "line").write_text(json.dumps(line, ensure_ascii=True) + "\n")
+        (self.root / "written").write_text(json.dumps(written, ensure_ascii=True) + "\n")
+        script = self.root / "necromass-stand-in"
+        files = [f"mkdir -p {into.parent}", f"cat {self.root}/line >> {into}"]
+        files += [f"cat {self.root}/written"]
+        script.write_text("".join(f"{said}\n" for said in [f"#!{shutil.which('sh')}", *files]))
+        script.chmod(0o755)
+        self.necromass = str(script)
+
     def asked_of(self, machine: str) -> list[str]:
         """Give what was asked of a machine, in order."""
         ran = self.root / "ran"
@@ -398,7 +431,8 @@ def an_ended_cell_leaves_its_line_under_its_machines_name(realm: Realm) -> None:
     assert realm.humus(MAKER) == []
     # Asked again, it fetches nothing: the humus has both lines.
     assert set(realm.became().values()) == {"held"}
-    assert realm.asked_of("far-one") == ["lists", "about", "bytes", "bytes", "lists"]
+    asked = ["lists", "about", "bytes", "lay", "bytes", "lay", "lists"]
+    assert realm.asked_of("far-one") == asked, realm.asked_of("far-one")
     assert len(realm.humus("far-one")) == len(lines)
 
 
@@ -580,7 +614,7 @@ def what_is_asked_about_many_sessions_goes_in_runs_that_fit(realm: Realm) -> Non
         far.log(number, turns=0, written=ENDED + number)
     far.closed(1, at=ENDED + 5)
     became = {name[1]: did for name, did in realm.became("--at-most=0").items()}
-    assert realm.asked_of("far-one") == ["lists", "about", "about", "bytes"]
+    assert realm.asked_of("far-one") == ["lists", "about", "about", "bytes", "lay"]
     assert became == {session(number): "unsettled" for number in many} | {session(1): "wrote"}
     # The script goes as a word of every run, so it carries nothing a machine needn't read.
     sent = (realm.root / "sent").read_text().splitlines()
@@ -699,8 +733,13 @@ def a_machine_that_lacks_what_sends_a_log_says_so(realm: Realm) -> None:
         (bare / program).symlink_to(found)
     realm.path = str(bare)
     [one] = realm.gather()["far-one"].logs
-    lacks = "the machine didn't send it: it has no zstd to send a log with"
+    lacks = "the machine didn't send it: it has no zstd to send a log or take a line with"
     assert (one["did"], one["why"]) == ("unsent", lacks), one
+    # And one with that and no flock sends its log, and says why it takes no line.
+    (bare / "zstd").symlink_to(str(shutil.which("zstd")))
+    [one] = realm.gather()["far-one"].logs
+    assert (one["did"], one["laid"]) == ("wrote", "unlaid"), one
+    assert one["why"].endswith(", it has no flock to take a line under"), one
 
 
 def a_header_after_a_file_that_is_no_log_is_of_no_log(realm: Realm) -> None:
@@ -971,11 +1010,307 @@ def it_gathers_when_the_node_says_a_session_elsewhere_ended(realm: Realm) -> Non
             assert fates(third) == again, third
         opened = watching.said.line_with("the node is watched")
         assert opened == "the node is watched, and lists 5 sessions with a machine", opened
-    asked = ["lists", "about", "lists", "about", "bytes", "bytes", "lists", "about", "bytes"]
+    asked = ["lists", "about", "lists", "about", "bytes", "bytes", "lay"]
+    asked += ["lists", "about", "bytes", "lay"]
     assert realm.asked_of("far-one") == asked, realm.asked_of("far-one")
     # One that stood ended as the watch opened, with its line in the humus, brought no ask.
-    assert realm.asked_of("far-two") == ["lists", "about", "bytes"]
+    assert realm.asked_of("far-two") == ["lists", "about", "bytes", "lay"]
     assert {line["session"] for line in realm.humus("far-one")} == {session(1), session(4)}
+
+
+def asking_as_a_machine_is(
+    realm: Realm, far: Far, *asked: str, around: Mapping[str, str] | None = None, full: bool = False
+) -> subprocess.Popen[str]:
+    """Start asking a machine as the gatherer last did, with the script it sent.
+
+    With what is `around` it added to what its login finds, and with no room to write a
+    file in where its disk is `full`.
+    """
+    sent, sh = (realm.root / "sent").read_text(), str(shutil.which("sh"))
+    return subprocess.Popen(
+        [*([sh, "-c", FULL, "full"] if full else []), sh, "-c", sent, "far", *asked],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=realm.around | {"HOME": str(far.home)} | dict(around or {}),
+    )
+
+
+def asked_as_a_machine_is(
+    realm: Realm, far: Far, *asked: str, around: Mapping[str, str] | None = None, full: bool = False
+) -> subprocess.CompletedProcess[str]:
+    """Ask a machine as the gatherer last did, with the script it sent, whoever asks."""
+    asking = asking_as_a_machine_is(realm, far, *asked, around=around, full=full)
+    said, complained = asking.communicate(timeout=LONG)
+    return subprocess.CompletedProcess(asking.args, asking.returncode, said, complained)
+
+
+def laid_in(realm: Realm) -> tuple[Far, Path]:
+    """Gather one ended cell's line from far-one, and give that machine and the day it lies in."""
+    far = realm.machine("far-one")
+    far.log(1, written=LONG_QUIET)
+    [one] = realm.gather()["far-one"].logs
+    assert one["laid"] == "laid", one
+    [day] = far.humus()
+    return far, far.home / ".local/state/humus" / day
+
+
+def a_line_written_is_laid_back_where_its_cell_ended(realm: Realm) -> None:
+    far = realm.machine("far-one")
+    log = far.log(1, turns=2)
+    far.closed(1)
+    other = realm.machine("far-two")
+    other.log(2, written=LONG_QUIET)
+    machines = realm.gather()
+    laid = {name: [log["laid"] for log in one.logs] for name, one in machines.items()}
+    assert laid == {"far-one": ["laid"], "far-two": ["laid"]}
+    # Each machine holds its own cell's line as this one's humus has it, and no other's.
+    kept = days_of(realm.root / "humus")
+    assert len(kept) == len(laid), kept
+    for one in (far, other):
+        own = {day: text for day, text in kept.items() if day.startswith(f"{one.name}/")}
+        assert one.humus() == own
+    # This machine's humus lost, the line is written again, and where it lies it isn't laid.
+    shutil.rmtree(realm.root / "humus")
+    [again] = realm.gather("far-one")["far-one"].logs
+    assert (again["did"], again["laid"]) == ("wrote", "held"), again
+    assert far.humus() == days_of(realm.root / "humus")
+    # It is held there however the line that names its log at that size is spelt, and one
+    # of that log at another size isn't it.
+    day = far.home / ".local/state/humus" / next(iter(far.humus()))
+    size = log.stat().st_size
+    day.write_text(json.dumps({"log_bytes": size, "log": str(log)}) + "\n")
+    lay = ["lay", "far-one", day.name, named(1)]
+    held = asked_as_a_machine_is(realm, far, *lay, str(size), BARE)
+    assert (held.returncode, held.stdout) == (0, "held\nend\n"), held
+    shorter = asked_as_a_machine_is(realm, far, *lay, str(size)[:-1], BARE)
+    assert (shorter.returncode, shorter.stdout) == (0, "laid\nend\n"), shorter
+    # Whether it is held and its append are one step: a line waits on whoever lays one in
+    # that folder, and is held where they laid it meanwhile.
+    folder = os.open(day.parent, os.O_RDONLY)
+    try:
+        fcntl.flock(folder, fcntl.LOCK_EX)
+        waits = asking_as_a_machine_is(realm, far, *lay, "7", BARE)
+        # A second is long for a line that waits on nobody, and one slow to start has
+        # waited too, so a busy host fails nothing here.
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            waits.wait(timeout=1)
+        assert waits.returncode is None, "a line was laid while another held its folder"
+        with day.open("a") as laying:
+            laying.write(json.dumps({"log": str(log), "log_bytes": 7}) + "\n")
+    finally:
+        os.close(folder)
+    assert waits.communicate(timeout=LONG)[0] == "held\nend\n"
+    assert day.read_text().count('"log_bytes": 7') == 1, day.read_text()
+
+
+def what_is_laid_goes_only_into_a_day_of_the_machines_own_humus(realm: Realm) -> None:
+    far, day = laid_in(realm)
+    aside = far.home / "aside"
+    aside.mkdir()
+    before = days_of(far.home)
+    # What a machine is sent lays nothing under a name that reaches past its own folder,
+    # or that a command would take for a flag, whichever of its words the name is, in a
+    # file that is no day's, or at a size that is no number, whoever asks it.
+    whole = ["far-one", day.name, named(1), "1"]
+    wrong = [(at, name) for at in range(3) for name in ("../elsewhere", "..", ".", "-n", "")]
+    wrong += [(1, "notes.jsonl"), (1, day.name.removesuffix("l")), (3, "1.5"), (3, "")]
+    for at, name in wrong:
+        words = [*whole[:at], name, *whole[at + 1 :]]
+        past = asked_as_a_machine_is(realm, far, "lay", *words, BARE)
+        assert (past.returncode, past.stdout) == (USAGE, ""), past
+    # A line that doesn't unpack lays nothing, and makes no day for itself.
+    torn = asked_as_a_machine_is(
+        realm, far, "lay", "far-one", "2000-01-01.jsonl", *whole[2:], "e30K"
+    )
+    assert (torn.returncode, torn.stdout) == (1, ""), torn
+    assert days_of(far.home) == before
+    # Nor does one go where a link leads, in place of the day or of the folder.
+    linked = day.with_name("2000-01-02.jsonl")
+    linked.symlink_to(aside / "a-day")
+    led = asked_as_a_machine_is(realm, far, "lay", "far-one", linked.name, *whole[2:], BARE)
+    assert (led.returncode, led.stdout) == (1, ""), led
+    linked.unlink()
+    day.parent.with_name("far-led").symlink_to(aside)
+    led = asked_as_a_machine_is(realm, far, "lay", "far-led", *whole[1:], BARE)
+    assert (led.returncode, led.stdout) == (1, ""), led
+    assert list(aside.iterdir()) == []
+
+
+def a_line_is_laid_whole_or_not_said_to_be(realm: Realm) -> None:
+    far, day = laid_in(realm)
+    lay = ["lay", "far-one", day.name, named(1)]
+    # One laid after a line a crash cut short starts on a line of its own.
+    with day.open("a") as cut:
+        cut.write('{"cut')
+    after = asked_as_a_machine_is(realm, far, *lay, "2", BARE)
+    assert (after.returncode, after.stdout) == (0, "laid\nend\n"), after
+    assert day.read_text().endswith('{"cut\n{}\n'), day.read_text()
+    # One the disk has no room for isn't said to be laid.
+    before = day.read_text()
+    full = asked_as_a_machine_is(realm, far, *lay, "3", BARE, full=True)
+    assert (full.returncode, full.stdout) == (1, ""), full
+    assert day.read_text() == before
+    # It lies where the machine's login keeps its state, where that says.
+    kept = far.home / "kept"
+    elsewhere = asked_as_a_machine_is(
+        realm, far, *lay, "4", BARE, around={"XDG_STATE_HOME": str(kept)}
+    )
+    assert (elsewhere.returncode, elsewhere.stdout) == (0, "laid\nend\n"), elsewhere
+    assert days_of(kept) == {f"humus/far-one/{day.name}": "{}\n"}
+
+
+def a_line_that_cant_be_laid_back_is_said_once(realm: Realm) -> None:
+    # A machine that drops as its line is laid gets none, then or after, and neither does
+    # one that answers anything but the one word that it took it.
+    gone = realm.machine("far-gone")
+    gone.log(3, written=LONG_QUIET)
+    gone.says("lay", "laid")
+    [wrote, count] = realm.run("once", "far-gone").stdout.splitlines()
+    assert f"not laid back there: the machine didn't take the line of {named(3)}, " in wrote, wrote
+    assert count == "far-gone  1 logs, 1 lines written, 1 not laid back there"
+    assert realm.run("once", "far-gone").stdout == "far-gone  1 logs, 0 lines written\n"
+    assert realm.asked_of("far-gone") == ["lists", "about", "bytes", "lay", "lists"]
+    assert gone.humus() == {}
+    glib = realm.machine("far-glib")
+    glib.log(4, written=LONG_QUIET)
+    glib.says("lay", "laid", "laid", "end")
+    [said] = realm.gather("far-glib")["far-glib"].logs
+    assert said["laid"] == "unlaid", said
+    assert said["why"].endswith(f": the machine didn't say it took the line of {named(4)}"), said
+    # A line goes back packed, as one word of one run, and has what that run's other words
+    # leave of what the node carries.
+    script, day = (realm.root / "sent").read_text(), "2026-11-29.jsonl"
+    far = realm.machine("far-one")
+    noise = "".join(hashlib.sha256(bytes([salt])).hexdigest() for salt in range(250))
+
+    def lays(line: Mapping[str, object]) -> int:
+        packed = zstd.compress(json.dumps(line, ensure_ascii=True).encode(), PACKED)
+        log, size = Path(str(line["log"])).name, str(line["log_bytes"])
+        words = ["sh", "-c", script, "far", "lay", "far-one", day, log, size]
+        return len(" ".join([*words, base64.b64encode(packed).decode()]))
+
+    def filling(number: int) -> tuple[dict[str, object], dict[str, object]]:
+        """Give a session's line that just fits a run, and one a character longer."""
+        log = far.log(number, written=LONG_QUIET)
+        line: dict[str, object] = {"session": session(number), "machine": "far-one"}
+        line |= {"log": str(log), "log_bytes": log.stat().st_size}
+        fits, over = 0, len(noise)
+        while over - fits > 1:
+            middle = (fits + over) // 2
+            if lays(line | {"title": noise[:middle]}) > RUN_AT_MOST:
+                over = middle
+            else:
+                fits = middle
+        return line | {"title": noise[:fits]}, line | {"title": noise[:over]}
+
+    # One a character past what its run has room for: written here, said, and not laid.
+    _, long = filling(1)
+    assert lays(long) > RUN_AT_MOST, lays(long)
+    realm.stands_in(long, day)
+    [wrote, count] = realm.run("once", "far-one").stdout.splitlines()
+    assert wrote.startswith(f"wrote  {session(1)}  far-one  "), wrote
+    past = f"makes a run {lays(long) - RUN_AT_MOST} bytes past the {RUN_AT_MOST} one carries"
+    assert f"not laid back there: the line of {named(1)} {past}" in wrote, wrote
+    assert count == "far-one  1 logs, 1 lines written, 1 not laid back there"
+    assert far.humus() == {}
+    # One that just fits makes a run the node carries, and is laid whole; the one before is
+    # never tried again.
+    whole, _ = filling(2)
+    assert lays(whole) <= RUN_AT_MOST, lays(whole)
+    realm.stands_in(whole, day)
+    answered = realm.gather("far-one")["far-one"].logs
+    logs = {log["session"]: (log["did"], log["laid"]) for log in answered}
+    assert logs == {session(1): ("held", None), session(2): ("wrote", "laid")}
+    assert far.humus() == {f"far-one/{day}": json.dumps(whole, ensure_ascii=True) + "\n"}
+
+
+def a_line_necromass_doesnt_say_it_wrote_is_said_not_laid(realm: Realm) -> None:
+    # What necromass answers of a line it wrote is what is laid back, so one it answers
+    # nothing of, or names no day's file for, is written, said and not laid.
+    for name, number, into in (("far-mute", 1, None), ("far-astray", 2, "/a/humus/notes.jsonl")):
+        log = realm.machine(name).log(number, written=LONG_QUIET)
+        line: dict[str, object] = {"session": session(number), "machine": name}
+        line |= {"log": str(log), "log_bytes": log.stat().st_size}
+        realm.stands_in(line, "2026-11-29.jsonl")
+        answer = {"into": into, "line": line} if into else {}
+        (realm.root / "written").write_text(json.dumps(answer) + "\n")
+        [wrote, count] = realm.run("once", name).stdout.splitlines()
+        unsaid = f"not laid back there: necromass didn't say what it wrote of {named(number)}"
+        assert wrote.endswith(unsaid), wrote
+        assert count == f"{name}  1 logs, 1 lines written, 1 not laid back there"
+        assert "lay" not in realm.asked_of(name), realm.asked_of(name)
+
+
+def a_machine_being_let_go_leaves_every_line(realm: Realm) -> None:
+    far = realm.machine("far-one")
+    # One that ended as any does, one a park marked, and one nothing says has ended.
+    far.log(1)
+    far.closed(1, "signalled")
+    far.log(2)
+    far.closed(2, "parked")
+    far.keep("park-workflow/parked", 2)
+    far.log(3)
+    # One still running there, written since the machine read its clock, and one the node
+    # lists on a machine that stays.
+    running = far.log(4, written=time.time() + 30)
+    far.log(5, written=time.time() - 60)
+    realm.machine("far-two")
+    realm.running((4, "far-one"), (5, "far-two"))
+    # Every one is read in the one pass, whatever a pass is told to stop at.
+    leaving = realm.became("--leaving", "--by=a-tender", "--at-most=1", "far-one")
+    became = {name[1]: did for name, did in leaving.items()}
+    assert became == {
+        session(1): "wrote",
+        session(2): "wrote",
+        session(3): "wrote",
+        session(4): "wrote",
+        session(5): "lives",
+    }
+    # Nothing is laid back on a machine that takes its humus with it.
+    assert "lay" not in realm.asked_of("far-one"), realm.asked_of("far-one")
+    assert far.humus() == {}
+    # Who lets it go ended what still ran there, and nothing else.
+    lines = {line["session"]: line for line in realm.humus("far-one")}
+    ended = {number: lines[session(number)]["ended_by"] for number in (1, 2, 3, 4)}
+    assert ended == {1: None, 2: None, 3: None, 4: "a-tender"}, ended
+    assert lines[session(4)]["how"] == "ended by tending", lines[session(4)]
+    # A log grown since it was listed, as one still running writes, is taken as listed.
+    shutil.rmtree(realm.root / "humus")
+    grown = base64.b64encode(zstd.compress(running.read_bytes())).decode()
+    far.says("bytes", f"log {running.stat().st_size + 10} {int(time.time())}", grown, "end")
+    for number in (1, 2, 3, 5):
+        (far.sessions / named(number)).unlink()
+    again = realm.became("--leaving", "--by=a-tender", "far-one")
+    assert again == {("far-one", session(4)): "wrote"}
+    # And one grown on a machine that stays is left for the pass after.
+    shutil.rmtree(realm.root / "humus")
+    realm.running()
+    os.utime(running, (LONG_QUIET, LONG_QUIET))
+    assert realm.became("far-one") == {("far-one", session(4)): "unsent"}
+
+
+def a_machine_let_go_owing_a_line_is_said_by_how_it_ends(realm: Realm) -> None:
+    # Whoever lets a machine go reads how this ends: a machine that isn't this one's, one
+    # out of reach and one a log's line couldn't be written for each still owe a line.
+    far = realm.machine("far-one")
+    far.log(1)
+    far.log(2)
+    realm.machine("far-dark", reached=False)
+    realm.machine("far-others", made_by="another-maker")
+    realm.fails_on({2: "killed"})
+    leaving = ("once", "--leaving", "--by=a-tender")
+    left = realm.run(*leaving, "far-one", "far-dark", "far-others")
+    owed = ["far-dark wasn't reached", "far-one holds 1 logs with no line here"]
+    owed.append("far-others is no machine this one made")
+    said = "x a machine being let go would take a line with it\n  " + "\n  ".join(owed) + "\n"
+    assert (left.returncode, left.stderr) == (OWED, said), left
+    # What could be written was, and said first.
+    assert left.stdout.endswith("far-one  2 logs, 1 lines written\n"), left.stdout
+    assert [line["session"] for line in realm.humus("far-one")] == [session(1)]
+    # With nothing owed it ends as any pass does.
+    (far.sessions / named(2)).unlink()
+    assert realm.run(*leaving, "far-one").returncode == 0
 
 
 def the_gatherer_answers_as_a_command_does(realm: Realm) -> None:
@@ -990,6 +1325,11 @@ def the_gatherer_answers_as_a_command_does(realm: Realm) -> None:
         realm.run("watch"),
         realm.run("watch", "far-one", "--node=/nowhere"),
         realm.run("--at-most=-1"),
+        realm.run("--leaving"),
+        realm.run("once", "far-one", "--leaving"),
+        realm.run("watch", "--leaving", "--by=a-tender", "--node=/nowhere"),
+        realm.run("once", "far-one", "--by=a-tender"),
+        realm.run("once", "far-one", "--leaving", "--by=-x"),
     ):
         assert wrong.returncode == USAGE, wrong
         assert wrong.stderr.startswith("x necromass-gather was asked wrongly\n"), wrong.stderr
@@ -1020,6 +1360,13 @@ def main() -> None:
         what_the_watch_cant_finish_is_tried_so_often_and_said,
         a_gatherer_asked_to_stop_lets_go_what_it_fetched,
         it_gathers_when_the_node_says_a_session_elsewhere_ended,
+        a_line_written_is_laid_back_where_its_cell_ended,
+        what_is_laid_goes_only_into_a_day_of_the_machines_own_humus,
+        a_line_is_laid_whole_or_not_said_to_be,
+        a_line_that_cant_be_laid_back_is_said_once,
+        a_line_necromass_doesnt_say_it_wrote_is_said_not_laid,
+        a_machine_being_let_go_leaves_every_line,
+        a_machine_let_go_owing_a_line_is_said_by_how_it_ends,
         the_gatherer_answers_as_a_command_does,
     ]
     for case in cases:

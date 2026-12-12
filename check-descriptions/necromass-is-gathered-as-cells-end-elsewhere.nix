@@ -3,5 +3,7 @@
   ending on them, and so for each further realm it joins whose node may, in background.slice
   under a bound and a ceiling on its memory that ends a necromass overrunning it and never
   the gatherer, restarted more slowly each time, unfailed by a stop it was asked for and in
-  no fence of its own, and one whose node makes none, in a realm or in none, runs no gatherer
+  no fence of its own, and gives whatever lets one of those machines go each such realm's
+  gatherer as a program; one whose node makes none, in a realm or in none, runs no gatherer
+  and gives none
 ''
