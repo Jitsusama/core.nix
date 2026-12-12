@@ -206,7 +206,7 @@ type Mangled = fn(&Path);
 // a line torn as it was written has no newline.
 #[test]
 fn what_a_start_leaves_unread_is_said_a_line_each() {
-    let cases: [(&[&str], Mangled); 5] = [
+    let cases: [(&[&str], Mangled); 6] = [
         (
             &[
                 "which starts afresh",
@@ -225,6 +225,11 @@ fn what_a_start_leaves_unread_is_said_a_line_each() {
         }),
         (&["names whole 7 and the whole kept is 1"], |state| {
             fs::write(state.join(CHANGED), "{\"of\":7}\n").unwrap();
+        }),
+        // A first line that won't read names none, which is said
+        // though it is less than the whole kept.
+        (&["names whole 0 and the whole kept is 1"], |state| {
+            fs::write(state.join(CHANGED), "{\"of\":\n").unwrap();
         }),
         (&["stops a folder counting as watched"], |state| {
             let mut text = fs::read(state.join(CHANGED)).unwrap();
