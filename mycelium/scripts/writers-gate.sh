@@ -42,7 +42,9 @@
 # tests; and the command's tests with every file under tests/ and the
 # doc tests after them. Its last step counts the test programs that
 # said a result against the ones cargo lists, so a program dropped is
-# a red.
+# a red. A step of tests whose words stop for ten minutes is ended,
+# its process group with it, and is red by a line that opens `SILENT
+# IS RED`; WRITERS_GATE_QUIET names a shorter bound, in seconds.
 #
 # WHAT IT LEAVES. The lints, clippy, the type-check for a Mac and
 # every build in nix's sandbox are checks of the flake at the
@@ -477,18 +479,97 @@ step() {
   echo "${name}-rc=${code} seconds=$((SECONDS - began)) ended ${ended}" >> "${L}"
   return "${code}"
 }
+# Each thread of each program in the group named, as it stands: the
+# program's number, the thread's name, its state and what the kernel
+# says it waits in, `0` where it waits in nothing. A machine with no
+# /proc, as a Mac, has that said in their place.
+threads() {
+  local stat held task state
+  [[ -d /proc/self/task ]] || {
+    echo "this machine has no /proc, so no thread's state was read"
+    return 0
+  }
+  for stat in /proc/[0-9]*/stat; do
+    held=$(< "${stat}") || continue
+    read -r _ _ held _ <<< "${held##*) }"
+    [[ ${held} == "$1" ]] || continue
+    for task in "${stat%/stat}"/task/*; do
+      state=$(sed -n 's/^State:[[:space:]]*//p' "${task}/status") || continue
+      echo "${stat:6:-5} $(< "${task}/comm") ${state} $(< "${task}/wchan")"
+    done
+  done
+}
+# The watch of one step of tests: once the step's words have not
+# grown for the bound, it keeps what each thread of the step's group
+# waits in beside those words, and ends the group.
+watch() {
+  local name=$1 group=$2 size=-1 now since=${SECONDS}
+  while sleep "$((quiet < 60 ? 1 : 15))"; do
+    now=$(wc -c < "${out}/${name}.out")
+    if [[ ${now} != "${size}" ]]; then
+      size=${now} since=${SECONDS}
+      continue
+    fi
+    ((SECONDS - since >= quiet)) || continue
+    echo "$((SECONDS - since))" > "${out}/${name}.silent"
+    threads "${group}" > "${out}/${name}.threads" 2> /dev/null
+    kill -TERM -- "-${group}" 2> /dev/null
+    sleep 2
+    kill -KILL -- "-${group}" 2> /dev/null
+    return 0
+  done
+}
+# One step of tests, watched, in a group of its own. A test asleep
+# for good says nothing and would hold the room until its log was
+# read, so a step whose words stop for the bound is ended with its
+# group and is red, its log naming each test cargo said ran long that
+# never ended. A process a test started in a group of its own stays.
+tests() {
+  local name=$1 target=$2 code=0 began=${SECONDS} ended run eye slow
+  shift 2
+  rm -f "${out}/${name}.silent" "${out}/${name}.threads"
+  set -m
+  CARGO_TARGET_DIR=${target} "$@" > "${out}/${name}.out" 2>&1 < /dev/null &
+  run=$!
+  watch "${name}" "${run}" > /dev/null 2>&1 &
+  eye=$!
+  set +m
+  wait "${run}" 2> /dev/null || code=$?
+  if [[ -e ${out}/${name}.silent ]]; then
+    wait "${eye}"
+    code=1
+    slow=$(awk '
+      /^test .* has been running for over 60 seconds$/ { slow[$2] = 1 }
+      /^test .* \.\.\. / { delete slow[$2] }
+      END { for (name in slow) print name }
+    ' "${out}/${name}.out" | sort | paste -sd ' ' -)
+    echo "SILENT IS RED: the step ${name} said nothing for $(< "${out}/${name}.silent") seconds," \
+      "so it and its process group were ended and the run is red. A process a test started in" \
+      "a group of its own was not ended and stays on this room. Tests cargo said had run for" \
+      "over 60 seconds and never said ended: ${slow:-none}. What each thread of the step" \
+      "waited in as it stood is kept in ${out}/${name}.threads. A test named here that hangs" \
+      "when it is run alone at main is main's fault and not this head's: say it, with that" \
+      "file, to whoever keeps main's merge rules, and ask this run again." >> "${L}"
+  else
+    kill -- "-${eye}" 2> /dev/null
+    wait "${eye}" 2> /dev/null
+  fi
+  ended=$(date -u +%T)
+  echo "${name}-rc=${code} seconds=$((SECONDS - began)) ended ${ended}" >> "${L}"
+  return "${code}"
+}
 # One half of the tests, built and then run.
 half() {
   local name=$1 target=$2 code=0
   shift 2
   step "${name}-build" "${target}" "${dev[@]}" -c cargo test --locked --no-run "$@" || code=1
-  step "${name}" "${target}" "${dev[@]}" -c cargo test --locked --no-fail-fast "$@" || code=1
+  tests "${name}" "${target}" "${dev[@]}" -c cargo test --locked --no-fail-fast "$@" || code=1
   return "${code}"
 }
 rest() {
   local code=0
   half rest "${K}/rest" --bins --test '*' || code=1
-  step doc "${K}/rest" "${dev[@]}" -c cargo test --locked --no-fail-fast --doc || code=1
+  tests doc "${K}/rest" "${dev[@]}" -c cargo test --locked --no-fail-fast --doc || code=1
   return "${code}"
 }
 lay "${H}" || {
@@ -506,6 +587,12 @@ base=$(git merge-base refs/remotes/origin/main HEAD) || {
 # run names a tip.
 echo "head ${H} base ${base} tip none targets under ${K}" >> "${L}"
 echo "program ${program}" >> "${L}"
+# The bound a shell names is taken where it is shorter, never longer.
+quiet=600
+if [[ ${WRITERS_GATE_QUIET-} =~ ^[1-9][0-9]{0,2}$ ]] && ((WRITERS_GATE_QUIET < quiet)); then
+  quiet=${WRITERS_GATE_QUIET}
+fi
+echo "a step of tests that says nothing for ${quiet} seconds is ended and is red" >> "${L}"
 # The head's age as this run began, by its last commit's own date: a
 # date a writer set by hand, or a clock that is wrong, says what it
 # says, and a date git can't read says nothing. A date after the
