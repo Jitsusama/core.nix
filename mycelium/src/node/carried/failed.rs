@@ -134,6 +134,17 @@ impl<S: Store> Shared<S> {
                 }
             }
         }
+        // Each is noted ahead of its word: once the word stands its
+        // own holder may have it run again, where a carry may be
+        // asked of it before this node has turned to it. By either
+        // road back, a start of this node's or its own holder's, it
+        // was closed and runs again, which an agent's next carry of
+        // it is paced by. The person's carry is noted by nothing.
+        if self.carries_as_an_agent() {
+            for (id, _) in &back {
+                self.carry_returns.note(id, began);
+            }
+        }
         // Before any start is asked, so the log it opens isn't refused.
         // The hold each word was written under is kept for a session
         // brought back, and let go here for one only at rest.
@@ -168,21 +179,22 @@ impl<S: Store> Shared<S> {
                     if let Err(error) = self.tell_asked(&address, asked) {
                         said!("{shown} can't be asked to go on here: {error}");
                     }
-                    // By either road, a start of this node's or its
-                    // own holder's taking it back: it was closed and
-                    // runs again, which an agent's next carry of it
-                    // is paced by. The person's carry is noted by
-                    // nothing.
-                    if self.carries_as_an_agent() {
-                        self.carry_returns.note(id, began);
-                    }
                     here.again.push(address);
                 }
-                Err(Unbrought { why, room }) => {
+                Err(Unbrought { why, room, asked }) => {
                     said!(
                         "{shown}, whose carry to {to} failed at its {step} step with \
                          nothing started there, doesn't run again here: {why}"
                     );
+                    // Its note stays only where a word that answers
+                    // its done file is left to its own holder, which
+                    // may yet have it run here on that word. A start
+                    // this node asked and was refused is its own to
+                    // ask again, and is noted as it does. Else this
+                    // carry is counted for nothing.
+                    if asked || !through::failed_answers(&handover, id) {
+                        self.carry_returns.forget(id, began);
+                    }
                     // Owed the start once the stop is let go or the
                     // limits have room, and said so to whoever is
                     // told it rests closed.

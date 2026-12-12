@@ -30,11 +30,18 @@ pub(in crate::node) struct Unbrought {
     /// When the limits pacing agents' starts let its start, in
     /// milliseconds since 1970, where it was they that refused it.
     pub(in crate::node) room: Option<i64>,
+    /// Whether the node asked its start, which was refused: the node
+    /// may ask it again, and nothing else is left to bring it back.
+    pub(in crate::node) asked: bool,
 }
 
 impl From<String> for Unbrought {
     fn from(why: String) -> Self {
-        Self { why, room: None }
+        Self {
+            why,
+            room: None,
+            asked: false,
+        }
     }
 }
 
@@ -252,7 +259,11 @@ impl<S: Store> Shared<S> {
             Answer::Refused(refused) => refused.why,
         };
         let room = back.paced.get().copied();
-        Err(Unbrought { why, room })
+        Err(Unbrought {
+            why,
+            room,
+            asked: true,
+        })
     }
 
     /// Takes back the word [`Self::say_failed`] left in `handover` for
