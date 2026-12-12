@@ -83,10 +83,10 @@ impl<Out: Write> Window<Out> {
             Does::Along { back } => self.along(back),
             Does::Edge { last } => self.edge(last),
             Does::Named(said) => self.named(&said),
-            Does::Numbered(number) if self.buffers.numbered(number).is_none() => {
-                self.opens_none(&[&format!("E92: Buffer {number} not found")]);
+            Does::Numbered(number, by) if self.buffers.numbered(number).is_none() => {
+                self.opens_none(&[&by.none(number)]);
             }
-            Does::Numbered(number) => self.numbered(number),
+            Does::Numbered(number, _) => self.numbered(number),
             Does::Edit(said) => self.edits(&said),
             Does::Delete(said) => self.deletes(&said),
             Does::Buffers => self.lists_buffers(),
