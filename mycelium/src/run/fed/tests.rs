@@ -228,9 +228,10 @@ fn a_fed_run_for_a_link_from_before_its_input_is_refused_naming_both_machines() 
     assert_eq!(
         afar(FROM_AN_OLDER_LINK.to_owned(), ("kestrel", "skiff")),
         format!(
-            "the link kestrel dialled to skiff was made by a build older than --input, so \
-             nothing was started and none of its input was sent: no call of mycelium's feeds \
-             a run on kestrel until that link is made again by a newer build: {}",
+            "the link kestrel dialled to skiff was made before skiff's build fed a run over a \
+             link another machine dialled, so nothing was started and none of its input was \
+             sent: kestrel dialling skiff again mends it, which is for whoever keeps kestrel \
+             to bring about; no call of mycelium's does: {}",
             crate::acts::TELLS
         ),
         "the words of a link from before the word"
