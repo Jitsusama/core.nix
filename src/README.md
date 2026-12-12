@@ -70,7 +70,7 @@ reader finds the file before reading any.
 ## What Is Kept and Shared
 
 - `store/`: messages, presence and leases on a machine.
-- `mesh.rs`: the harness mesh's records read as the node's.
+- `mesh.rs`, `mesh/`: the harness mesh's records read as the node's.
 - `share/`: a quest's record and scratch, the same on every machine.
 - `hyphae.rs`, `forage.rs`: quests, and each cell's purpose, as read.
 - `web.rs`, `murmur/`: a quest's web, and what cells murmured into it.
