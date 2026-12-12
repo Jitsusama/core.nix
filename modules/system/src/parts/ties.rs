@@ -399,7 +399,7 @@ mod tests {
                    "memory": 67_000_000_000_u64, "memory_available": 30_000_000_000_u64,
                    "charge": 79, "on_battery": false,
                    "updated_at": "2026-11-17T22:45:18Z", "update_step": "done",
-                   "update_why": null})
+                   "update_why": null, "costs_money": null})
         );
         let mut odd = laptop();
         odd["model_name"] = json!("\u{1b}[2JExample\u{202e} 14");
@@ -437,6 +437,45 @@ mod tests {
             bare["figures"]["disk"],
             Value::Null,
             "what the node didn't say is said as unknown"
+        );
+    }
+
+    #[test]
+    fn a_machine_says_whether_it_costs_money_only_where_its_node_does() {
+        let costs = |declared: Value| {
+            let mut machine = laptop();
+            machine["declared"] = declared;
+            super::ties(&machine, None, None, None)["figures"]["costs_money"].clone()
+        };
+        assert_eq!(
+            costs(json!({"costs_money": true, "reach": "public", "outlives": false})),
+            json!(true),
+            "a machine its node says costs money is the cloud's"
+        );
+        assert_eq!(
+            costs(json!({"costs_money": false, "reach": "home"})),
+            json!(false),
+            "a machine its node says costs nothing is one at hand"
+        );
+        for (declared, what) in [
+            (Value::Null, "a machine that declares nothing of itself"),
+            (json!({"reach": "home"}), "one that declares no cost"),
+            (json!({"costs_money": "yes"}), "a cost that is no yes or no"),
+            (json!({"costs_money": 1}), "a cost said as a number"),
+        ] {
+            assert_eq!(costs(declared), Value::Null, "{what} says neither");
+        }
+        assert_eq!(
+            super::ties(&laptop(), None, None, None)["figures"]["costs_money"],
+            Value::Null,
+            "a node too old to declare anything says neither"
+        );
+        let mut worker = laptop();
+        worker["worker"] = json!(true);
+        assert_eq!(
+            super::ties(&worker, None, None, None)["figures"]["costs_money"],
+            Value::Null,
+            "a machine made to hold cells isn't said to cost money for it"
         );
     }
 
