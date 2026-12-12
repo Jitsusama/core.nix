@@ -179,7 +179,8 @@ impl Timed {
 impl Launcher {
     /// Take one of the shell's lines, saying whether it was one of these.
     ///
-    /// An opening over a viewer isn't counted as one taking keys: the
+    /// An opening over a viewer isn't counted as one taking keys, though
+    /// its line on screen is counted as an opening shown, as before: the
     /// command line of a picture or video viewer isn't his chord for the
     /// launcher, which is what that bar is for. Its frame's line comes
     /// before the line that tells the same opening usable or not and
@@ -551,6 +552,7 @@ mod tests {
              then 2 settling, 30 waiting for a frame and 11 drawing it, 32 rows made \
              (Applications 12, Windows 9), into programs, over swayimg; 60 ms from the chord, \
              heard 3 ms after it",
+            "  INFO qml: launcher: opening presented 60 ms from the chord",
             "  INFO qml: launcher: opening usable 107 ms from the chord, its longest stall 40 ms",
             "  INFO qml: launcher: opening usable 22 ms from the chord",
             "  INFO qml: launcher: opening took 9 ms to its frame, 1 ms working (x), then 0 \
@@ -562,6 +564,11 @@ mod tests {
             "  INFO qml: launcher: opening usable 25 ms from the chord",
             "  INFO qml: launcher: opening took 40 ms to its frame",
             "  INFO qml: launcher: opening usable 28 ms from the chord",
+            // A viewer's opening whose own line was lost, then his chord's.
+            "  INFO qml: launcher: opening took 41 ms to its frame, 0 rows made (), over mpv",
+            "  INFO qml: launcher: opening took 8 ms to its frame, 2 rows made (a 2); 19 ms from \
+             the chord",
+            "  INFO qml: launcher: opening usable 27 ms from the chord",
         ];
         for line in said {
             assert!(
@@ -575,11 +582,32 @@ mod tests {
                 launcher.usable.late,
                 launcher.usable.slowest_ms
             ),
-            (4, 0, 28),
+            (5, 0, 28),
             "an opening over a viewer was counted as one taking keys, a row's name or a \
              span's past the `;` was read as a viewer, or a viewer's mark outlived the line \
-             that told its opening usable or not"
+             that told its opening usable or not, or the next frame's line that names none"
         );
+        assert_eq!(
+            launcher.shown.count, 1,
+            "a viewer's opening on screen wasn't counted as an opening shown, as it was before"
+        );
+    }
+
+    // The daemon hears only what its journal pattern lets through, so a
+    // head `took` reads that the pattern leaves out is never read at all.
+    #[test]
+    fn the_journal_is_followed_for_each_head_an_opening_is_read_by() {
+        let heads: Vec<&str> = FOLLOWED
+            .split_once("opening (")
+            .and_then(|(_, rest)| rest.split_once(") "))
+            .map(|(heads, _)| heads.split('|').collect())
+            .unwrap_or_default();
+        for head in ["presented", "usable", "not usable", "took"] {
+            assert!(
+                heads.contains(&head),
+                "the journal isn't followed for `opening {head} `, which `took` reads: {FOLLOWED}"
+            );
+        }
     }
 
     #[test]
