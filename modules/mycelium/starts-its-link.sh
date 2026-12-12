@@ -314,8 +314,13 @@ export MYCELIUM_OWN_BUILD="$own" MYCELIUM_TAKE_KEY="$key" MYCELIUM_TAKE_KEY_ALSO
 
 # The words a build from before them would end on, each given with one
 # value. A word the node gains later joins them, for as long as a link
-# may name a build from before it.
-late=(--here-mark)
+# may name a build from before it. --guards is said once for each
+# network, each time with its one value, and each pair is judged by
+# itself: a build from before the word guards the one network it names
+# itself whatever it is told and no other, and telling it the word
+# would end the node at every start, so the word goes unsaid and the
+# journal says the network is guarded only if the build holds it.
+late=(--here-mark --guards)
 holds_late=0
 for word in "$@"; do
 	for one in "${late[@]}"; do
@@ -347,6 +352,9 @@ if [ "$program" != "$own/bin/mycelium" ] && [ "$holds_late" = 1 ]; then
 			done
 			if [ "$unknown" = 1 ]; then
 				say "$program takes no $1, so it isn't told $1 $2"
+				if [ "$1" = --guards ]; then
+					say "the network $2 is guarded here only if that build holds it by itself"
+				fi
 				shift 2
 			else
 				kept+=("$1")

@@ -1,4 +1,4 @@
-# The file the home realm's node reads taints from (home.nix's
+# The file the home realm's node reads taints from (../home.nix's
 # `viasTaints`), and the arguments that tell it so. A line there keeps
 # work off one machine the node links with, so a room being proven can
 # be held out of placement by writing a line, with no switch and no

@@ -2038,7 +2038,7 @@ onLinux {
       );
 
   # The home realm's node reads taints only from a file a machine names
-  # (taints.nix), so a line written there holds a machine out of
+  # (placement/taints.nix), so a line written there holds a machine out of
   # placement with no switch: it alone is handed the file, on Linux and
   # on a Mac, and no further realm's node is. A machine that names none
   # hands none, since a file in a folder others may write would keep
@@ -2094,6 +2094,161 @@ onLinux {
           "/a//taints"
           "/"
           ""
+        ])
+      );
+
+  # A machine names the networks its home realm's node guards
+  # (placement/guards.nix), and core names none: that node alone is
+  # told each once as `--guards NAME`, in the order named and a network
+  # named twice told once, on Linux and on a Mac, and no further
+  # realm's node is. A machine that names none says the word nowhere,
+  # never with an empty name after it. The node told is built from a
+  # stand-in whose source names the word as mycelium's own is to
+  # (tests/stale-mycelium/reads-entries), so what is told is held
+  # whatever the lock's mycelium names; a node built from a source that
+  # names it only in a comment and by a longer name isn't told, and the
+  # switch warns once, naming the networks and the source. A node built
+  # from the locked mycelium is told exactly where that source's
+  # main.rs holds the line, so the lock taking the word changes what a
+  # machine's node hears and not whether this passes; that the locked
+  # node takes the word once told is mycelium-node-takes-its-flags'. A
+  # machine that names the mycelium its nodes start as is judged by that
+  # source and not core's. The warning says such a source guards one
+  # network by itself and no other; where the source says which, by a
+  # line of code and never a comment, naming that one alone is warned
+  # and naming another is refused by its name; a source that holds none
+  # by itself and lacks the word, or that can't be read, is refused,
+  # since its node would guard nothing; and a machine in no realm,
+  # which runs no node, is warned of that alone. A name that is no plain word throughout, or that opens with
+  # a dash, is refused. Six machines are evaluated and no more: the
+  # twice-named network, the machine naming none, the one in no realm,
+  # the refused source and the refused names are asked of the module
+  # alone, since each machine evaluated costs the check seconds. It
+  # proves what a node is told, not what a node does for a network it
+  # guards.
+  mycelium-says-what-it-guards =
+    holds "mycelium-says-what-it-guards"
+      "A machine naming the networks its node guards doesn't tell its home realm's node alone each once as --guards NAME, in order, on Linux and on a Mac; or one naming none says the word; or a node built from a source without the word is told it or the switch doesn't warn that such a source guards one network alone; or a source that lacks the word isn't refused for each network it doesn't guard by itself, or is for one it does; or a machine in no realm isn't warned; or a node named apart is judged by core's source; or the locked node is told otherwise than its main.rs holds the line; or a name that is no plain word throughout is taken."
+      (
+        let
+          naming = networks: both // { guards = networks; };
+          # A node's words, by its unit on Linux and its agent on a Mac.
+          byUnit = home: unit: toString home.systemd.user.services.${unit}.Service.ExecStart;
+          byAgent = home: agent: toString home.launchd.agents.${agent}.config.ProgramArguments;
+          # An account whose node is built from the stand-in `name`, on
+          # either system.
+          from =
+            name: bare: role: settings:
+            account (machineFrom bare role (standIn name) settings);
+          two = [
+            "moor"
+            "a.net_2"
+          ];
+          told = from "reads-entries" bareNixos self.nixosModules.workstation (naming two);
+          toldMac = from "reads-entries" bareDarwin self.darwinModules.workstation (naming two);
+          lacking = from "flagless" bareNixos self.nixosModules.workstation (naming two);
+          unheld = from "holds-no-network" bareNixos self.nixosModules.workstation (naming two);
+          # Whether an account's switch is refused for the networks it
+          # names.
+          refused =
+            home:
+            lib.any (
+              one: !one.assertion && lib.hasPrefix "jitsusama.mycelium.guards names" one.message
+            ) home.assertions;
+          locked = linux (naming two);
+          lockedKnows = lib.elem "    guards: Vec<String>," (lockedLines "main.rs");
+          # A machine whose nodes start as a source that parts from
+          # core's on the word, whichever way core's lock stands.
+          apart = linux (
+            naming two // { nodeFrom = standIn (if lockedKnows then "flagless" else "reads-entries"); }
+          );
+          says = lib.hasInfix "--guards";
+          # Whether `words` tell both networks, each once and in order,
+          # and say the word no third time.
+          toldTwo =
+            words:
+            lib.hasInfix " --guards moor --guards a.net_2 " " ${words} "
+            && lib.length (lib.splitString "--guards" words) == 3;
+          warns = home: lib.filter (lib.hasInfix "jitsusama.mycelium.guards") home.warnings;
+          # What the module alone gives a machine in `realm`, or in none,
+          # naming `networks`, whose node is built from the stand-in
+          # `name`, with no machine evaluated around it.
+          aloneOf =
+            realm: mycelium: networks:
+            import ./placement/guards.nix {
+              inherit lib mycelium;
+              config.jitsusama.mycelium = {
+                inherit realm;
+                guards = networks;
+              };
+            };
+          aloneIn = realm: name: aloneOf realm (standIn name);
+          alone = aloneIn "here";
+          # What a switch is refused with, each refusal's words.
+          refusals = given: map (one: one.message) (lib.filter (one: !one.assertion) given.assertions);
+          taken = (alone "reads-entries" [ ]).options.guards.type.nestedTypes.elemType.check;
+          # Whether the module refuses no switch of what it was given.
+          allowed = given: lib.all (one: one.assertion) given.assertions;
+        in
+        toldTwo (byUnit told "mycelium")
+        && toldTwo (byAgent toldMac "mycelium")
+        && !(says (byUnit told "mycelium-other"))
+        && !(says (byAgent toldMac "mycelium-other"))
+        && warns told == [ ]
+        &&
+          (alone "reads-entries" (two ++ [ "moor" ])).args == [
+            "--guards"
+            "moor"
+            "--guards"
+            "a.net_2"
+          ]
+        && (alone "reads-entries" [ ]).args == [ ]
+        && (alone "reads-entries" [ ]).warnings == [ ]
+        && (alone "flagless" [ ]).warnings == [ ]
+        && !(says (byUnit lacking "mycelium"))
+        && map (lib.hasInfix "moor, a.net_2") (warns lacking) == [ true ]
+        && map (lib.hasInfix "(stand-in-flagless)") (warns lacking) == [ true ]
+        && map (lib.hasInfix "and no other") (warns lacking) == [ true ]
+        && says (byUnit locked "mycelium") == lockedKnows
+        && (warns locked == [ ]) == lockedKnows
+        && says (byUnit apart "mycelium") == !lockedKnows
+        && allowed (alone "flagless" two)
+        && allowed (alone "reads-entries" two)
+        && !(allowed (alone "holds-no-network" two))
+        && !(allowed (alone "holds-no-network" [ "a-network" ]))
+        && !(allowed (aloneOf "here" { } two))
+        && allowed (alone "holds-one-network" [ "moor" ])
+        &&
+          map (lib.hasInfix "guards moor by itself") (alone "holds-one-network" [ "moor" ]).warnings
+          == [ true ]
+        &&
+          map (lib.hasInfix "guards none of a.net_2 by itself") (refusals (alone "holds-one-network" two))
+          == [ true ]
+        && refused unheld
+        && !(refused told)
+        && !(refused lacking)
+        && allowed (alone "holds-no-network" [ ])
+        && allowed (aloneIn null "holds-no-network" two)
+        && (alone "holds-no-network" two).warnings == [ ]
+        && map (lib.hasInfix "in no realm") (aloneIn null "reads-entries" two).warnings == [ true ]
+        && map (lib.hasInfix "in no realm") (aloneIn null "flagless" two).warnings == [ true ]
+        && (aloneIn null "flagless" [ ]).warnings == [ ]
+        && taken "moor"
+        && !(lib.any taken [
+          ""
+          "-moor"
+          "--guards"
+          "a net"
+          "%h"
+          "moor%h"
+          "a/net"
+          "a$net"
+          "a'net"
+          "a\"net"
+          "a,net"
+          "a;net"
+          "a\nnet"
+          "moor\n"
         ])
       );
 
@@ -2988,6 +3143,13 @@ onLinux {
           (toString
             (linux (links // { easesOntoFile = "/a/eases-onto"; }))
             .systemd.user.services.mycelium.Service.ExecStart
+          )
+          # The node of a machine that names a network it guards, whose
+          # line names the flag once the lock's mycelium does
+          # (placement/guards.nix), so the lock that takes the word is
+          # held to a node that takes it, with a value.
+          (toString
+            (linux (links // { guards = [ "a-network" ]; })).systemd.user.services.mycelium.Service.ExecStart
           )
         ]
       );
