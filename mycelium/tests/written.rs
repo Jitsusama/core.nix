@@ -32,9 +32,11 @@ const PAGES_FOLLOW: &str = "Its pages, one for each subject, read in this order:
 
 /// PROTOCOL.md as it reads: its opening, then each page under
 /// protocol/ in the order its list names them, read when the test runs
-/// so a page added to the list is read without a word here. The
-/// document wraps its lines, so a run of spaces of any kind counts as
-/// one.
+/// so a page added to the list is read without a word here. A line of
+/// the list that names no page would leave its page unread and every
+/// case that looks for its words red for another reason, so it fails
+/// here, naming the line. The document wraps its lines, so a run of
+/// spaces of any kind counts as one.
 fn protocol() -> String {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR"));
     let read = |name: &str| {
@@ -47,8 +49,14 @@ fn protocol() -> String {
         .unwrap_or_else(|| panic!("PROTOCOL.md has no line «{PAGES_FOLLOW}»"));
     let pages: Vec<&str> = list
         .lines()
-        .filter_map(|line| line.trim_start().strip_prefix("- [")?.split_once("]("))
-        .filter_map(|(_, rest)| rest.strip_suffix(')'))
+        .filter_map(|line| Some((line, line.trim_start().strip_prefix("- [")?)))
+        .map(|(line, named)| {
+            (named.split_once("]("))
+                .and_then(|(_, rest)| rest.trim_end().strip_suffix(')'))
+                .unwrap_or_else(|| {
+                    panic!("PROTOCOL.md's list names a page, `- [Title](PAGE)`, on: {line}")
+                })
+        })
         .collect();
     assert!(
         pages.len() > 1,

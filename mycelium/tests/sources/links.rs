@@ -1,7 +1,8 @@
 //! What a link, a dial and a node's start hold to: the machine that
 //! keeps copies marked by the held dial alone, the one list of words a
 //! dial over ssh runs, the file of keys asked first, a device's numbers
-//! read off the system's own stat, and every kind of frame named.
+//! read off the system's own stat, every kind of frame named, and each
+//! named by its own name where a link tallies it.
 
 use super::{before_its_tests, body_of, src, uncommented, walk};
 
@@ -512,5 +513,46 @@ fn each_bound_on_a_held_ends_waits_is_written_where_its_case_or_its_line_is_list
     for (file, bound) in BOUNDS {
         let text = std::fs::read_to_string(src().join(file)).expect("a source");
         assert!(text.contains(bound), "{file} no longer writes {bound}");
+    }
+}
+
+// What a link's tally counts a frame under is the name of its own
+// kind, written out arm by arm, and the library's case of it makes
+// a handful of frames. This reads every arm: each answers the name
+// of the kind it matches, which is the tag a frame's line bears, so
+// a kind added or mistyped there is caught with no frame of it made.
+// A kind with no arm of its own builds only where an arm answers
+// for kinds it doesn't name, and such an arm fails here.
+#[test]
+fn every_arm_of_a_tallys_kind_answers_the_name_of_the_kind_it_matches() {
+    let tally = std::fs::read_to_string(src().join("link/frames/tally.rs")).expect("the tally");
+    let opening = "pub const fn kind(frame: &Frame) -> &'static str {";
+    let body = tally.split(opening).nth(1).expect("`kind` is there");
+    let body = body.split("\n}\n").next().expect("`kind` ends");
+    let arms: Vec<(&str, &str)> = body
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("Frame::")?.split_once(" => "))
+        .collect();
+    assert_eq!(
+        arms.len(),
+        body.matches("Frame::").count(),
+        "each kind `kind` matches is an arm of one line: {body}"
+    );
+    assert!(arms.len() > 30, "the link's kinds are read: {arms:?}");
+    assert_eq!(
+        body.matches(" => ").count(),
+        arms.len(),
+        "and no arm answers for a kind it does not name: {body}"
+    );
+    for (matched, named) in arms {
+        let name = matched
+            .split(|letter: char| !letter.is_alphanumeric())
+            .next()
+            .unwrap_or(matched);
+        assert_eq!(
+            named.trim_end_matches(','),
+            format!("{name:?}"),
+            "the arm of {matched} answers its kind's own name"
+        );
     }
 }
