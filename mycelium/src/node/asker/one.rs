@@ -17,25 +17,21 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::{
     Claim, PI, PS, Processes, holds_log, hosts_session, lists_log, named_pi, ran, started, starts,
     tool,
 };
 
-/// Stands in, for the case below alone, for the most names of a
-/// process a look reads, which only the look for a machine's claim
-/// keeps yet.
-#[cfg(test)]
-const FDS_MOST: usize = 4096;
+/// The most descriptors of a process that are read for its claim.
+pub(in crate::node) const FDS_MOST: usize = 4096;
 
-/// Stands in, for the case below alone, for the reader of the names
-/// a process holds, which the proof of a claim has no function for
-/// yet: it reads each name of the `fd` folder as that proof does
-/// in line, every one.
-#[cfg(test)]
-fn names_held(procs: &Path, pid: i32) -> impl Iterator<Item = std::path::PathBuf> {
+/// What process `pid` in `procs` names each file it holds open, as
+/// the kernel tells it in that process's `fd` folder: none where
+/// the folder can't be read, and no name for a descriptor whose
+/// link can't be.
+pub(super) fn names_held(procs: &Path, pid: i32) -> impl Iterator<Item = PathBuf> {
     let open = fs::read_dir(procs.join(pid.to_string()).join("fd"));
     let open = open.into_iter().flatten().flatten();
     open.filter_map(|file| fs::read_link(file.path()).ok())

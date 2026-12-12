@@ -24,19 +24,25 @@ fn runs(file: &str, opening: &str) -> String {
 // owner's process held open, so one file held open under a silent
 // mount, a log or any other, stilled the node's look at every
 // session's fence. Each entry of the folder is read as a name, once,
-// and the one look left is at a name already shaped as the session's
-// log, which lies under the logs' own folder.
+// in the one place that reads them, and the one look left is at a
+// name already shaped as the session's log, which lies under the
+// logs' own folder.
 #[test]
 fn the_files_a_process_holds_open_are_read_by_name_and_only_a_logs_name_is_looked_at() {
-    let body = runs("node/asker.rs", "\nfn holds_log(");
+    let names = runs("node/asker/one.rs", "\npub(super) fn names_held(");
     assert!(
-        body.contains("fs::read_link(file.path())"),
+        names.contains("fs::read_link(file.path())"),
         "each open file is read as the name the kernel gives it"
     );
     assert_eq!(
-        body.matches("file.path()").count(),
+        names.matches("file.path()").count(),
         1,
         "and is asked nothing else, so no open file's mount is waited on"
+    );
+    let body = runs("node/asker.rs", "\nfn holds_log(");
+    assert!(
+        body.contains("one::names_held(procs, pid).any(held)"),
+        "the proof reads what a process holds as those names and no other way"
     );
     assert!(
         body.contains("is_log(&log, logs, &named) && lies(&log)"),

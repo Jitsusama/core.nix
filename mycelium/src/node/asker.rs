@@ -2541,13 +2541,10 @@ fn told_children(path: &Path, read: &mut [u8]) -> std::io::Result<String> {
 /// other file's mount is asked, and it must lie where it is named as the
 /// node sees it: a process names a file from its own mount namespace.
 fn holds_log(procs: &Path, pid: i32, logs: &Path, session: &str) -> bool {
-    let Ok(open) = fs::read_dir(procs.join(pid.to_string()).join("fd")) else {
-        return false;
-    };
     let named = format!("_{session}.jsonl");
     let lies = |log: &PathBuf| fs::canonicalize(log).is_ok_and(|real| real == *log);
     let held = |log: PathBuf| is_log(&log, logs, &named) && lies(&log);
-    (open.flatten()).any(|file| fs::read_link(file.path()).is_ok_and(held))
+    one::names_held(procs, pid).any(held)
 }
 
 /// Whether `log` is a file in a folder of `logs` whose name ends as
