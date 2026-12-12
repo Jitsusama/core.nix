@@ -130,13 +130,14 @@ in
     root, the kit and the web kit it was built on copied in as kit/ and
     web/, and every address its page and modules load relative and within
     the folder, or the build fails (standalone.sh says how). The strip
-    goes, since the home it leads to stays here. Its feed is still asked of
-    /feed/<name>, so on a host that bridges none the page says the sites'
-    server can't be reached and keeps trying, rather than drawing nothing;
-    on a host that answers there, what answers is what it draws, as text,
-    the commands it offers to copy among them, so a folder belongs only on
-    a host whose /feed/ the reader trusts. How a folder reaches a host
-    stays outside core.
+    goes, since the home it leads to stays here, and so does the way home
+    a redrawn page draws on its mark's line in the strip's place. Its feed
+    is still asked of /feed/<name>, so on a host that bridges none the page
+    says the sites' server can't be reached and keeps trying, rather than
+    drawing nothing; on a host that answers there, what answers is what it
+    draws, as text, and where its ways out lead, a record's own link among
+    them, so a folder belongs only on a host whose /feed/ the reader
+    trusts. How a folder reaches a host stays outside core.
   */
   standalone =
     { name, site }:
