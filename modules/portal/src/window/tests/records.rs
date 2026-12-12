@@ -36,6 +36,11 @@ fn record_shows_the_session_s_record_in_its_cell_s_place_and_goes_back_to_the_ce
     opened.press(KeyCode::Char('^'), KeyModifiers::CONTROL);
     back_at_the_gate(&mut opened, "Ctrl+^");
     assert_eq!(opened.asked(), [""; 0], "another cell was asked for");
+    // And so does `#` after `:e`, his editor's name for the same.
+    records(&mut opened);
+    runs(&mut opened, "e#");
+    back_at_the_gate(&mut opened, ":e#");
+    assert_eq!(opened.asked(), [""; 0], ":e# asked for another cell");
     // Keys given back are the cell's, which is shown to take them.
     records(&mut opened);
     opened.type_in("i");

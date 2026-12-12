@@ -18,8 +18,10 @@ rustPlatform.buildRustPackage rec {
       # The record every view's tests draw from, and what it's collected
       # from: a real modem's pages and eero's golden record.
       ./tests/network.json
-      # The rates the page says, which net is held to saying alike.
+      # The rates the page says, which net is held to saying alike, and
+      # the made-up house the page is tried on, held to what net serves.
       ./site/tests/rates.json
+      ./site/tests/net.json
       ./contract
       ../eero/home-network.json
       ../daemon-serve/Cargo.toml

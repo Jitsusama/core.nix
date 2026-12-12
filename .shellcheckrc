@@ -3,3 +3,8 @@
 # a run over the script alone reads it too, not only a run that also names
 # the sourced file. shellcheck refuses this as a directive in a script.
 external-sources=true
+
+# mycelium's gate tests name the kit they source by its path from
+# mycelium's own top, where its own check runs them, so that folder is
+# searched too.
+source-path=mycelium

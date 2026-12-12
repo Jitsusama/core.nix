@@ -1,78 +1,130 @@
-// What the page says aloud as the keys land on a device, and how an address
-// names one: by the name the page shows, since the address bar is on
-// Joel's screen too, and by net's id only where two devices share a name.
+// How an address names a device, both ways: by the name the page shows,
+// since the address bar is on Joel's screen too, and by net's id only
+// where two devices share a name; what landing on one opens, what is said
+// of one that isn't there, where an open device is followed to, and what
+// the address says once something is opened or shut. Nothing here touches
+// the page, so each case is proven in node.
 
-import { type Network, worthALook } from "./model.ts";
-import { endAt, linkBetween, type Shape } from "./shape.ts";
-import { dbm, plural, possessive, roleWords, slug } from "./words.ts";
+import type { Device, Network } from "./model.ts";
+import { deviceOf, idOf, LINE_IN } from "./outline.ts";
+import type { House } from "./storeys.ts";
+import { slug } from "./words.ts";
 
 /** The forms a link once named a device by, all still landing. */
 const ASKED = /^(?<form>device|host)=/u;
-
-/** A device in a sentence: what it is, what it's on, and what's worth a look. */
-function whereWords(network: Network, shape: Shape, id: string): string | undefined {
-  const device = shape.byId.get(id);
-  if (device === undefined) {
-    return undefined;
-  }
-  const upId = shape.via(device);
-  const up = upId === undefined ? undefined : shape.byId.get(upId);
-  const link = up === undefined ? undefined : linkBetween(network, device.id, up.id);
-  let words = `${device.name}, ${roleWords(device)}`;
-  if (device.roles.includes("access-point")) {
-    const on = network.links.filter(
-      (each) => each.b.device === device.id && !each.a.device.startsWith("eero:"),
-    );
-    words += `, ${plural(on.length, "device")} on it`;
-  } else if (link !== undefined && up !== undefined) {
-    const end = endAt(link, up.id);
-    const at = end.radio ?? (end.port === undefined ? "network" : `port ${end.port}`);
-    words += `, on ${possessive(up.name)} ${at}`;
-    if (link.signalDbm !== undefined) {
-      words += ` at ${dbm(link.signalDbm)} dBm`;
-    }
-  }
-  const worth = worthALook(network, id).length;
-  if (worth > 0) {
-    words += `; ${plural(worth, "thing")} worth a look`;
-  }
-  return words;
-}
 
 /** The devices a slug of a name picks out. */
 const named = (network: Network, name: string): readonly string[] =>
   network.devices.filter((device) => slug(device.name) === name).map((device) => device.id);
 
-/** What an address names `id` by. */
-function fragment(network: Network, shape: Shape, id: string): string {
-  const device = shape.byId.get(id);
-  const name = device === undefined ? "" : slug(device.name);
-  return name !== "" && named(network, name).length === 1 ? name : id;
+/** What an address names `device` by. */
+function fragment(network: Network, device: Device): string {
+  const name = slug(device.name);
+  return name !== "" && named(network, name).length === 1 ? name : device.id;
+}
+
+/** `device`'s own address on this page, as the sites' homes write one. */
+function addressOf(network: Network, device: Device): string {
+  return `#device=${encodeURIComponent(fragment(network, device))}`;
+}
+
+/**
+ * What an address's fragment says, decoded. One that doesn't decode, typed
+ * or cut short, says nothing, so the page opens as it would with none
+ * rather than stopping.
+ */
+function saidBy(hash: string): string {
+  try {
+    return decodeURIComponent(hash.slice(1));
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * The name an address asks for a device by, where it asks in a form that
+ * names one, #device= or #host=. A bare fragment asks for none: it may be
+ * a place on the page, as the skip link's is, and is only tried.
+ */
+function askedOf(hash: string): string | undefined {
+  const said = saidBy(hash);
+  return ASKED.test(said) ? said.replace(ASKED, "") || undefined : undefined;
 }
 
 /**
  * The device an address's fragment names. The sites' shared form is
  * #device=<name>; a bare name or id, and #host=<name> from mycelium, still
- * land, since an address that was once a home never breaks. One that
- * doesn't decode, typed or cut short, names nothing, so the page opens as
- * it would with none rather than stopping.
+ * land, since an address that was once a home never breaks.
  */
-function linkedTo(network: Network, shape: Shape, hash: string): string | null {
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(hash.slice(1));
-  } catch {
-    return null;
-  }
-  const asked = decoded.replace(ASKED, "");
+function linkedTo(network: Network, hash: string): string | null {
+  const asked = saidBy(hash).replace(ASKED, "");
   if (asked === "") {
     return null;
   }
-  if (shape.byId.has(asked)) {
+  if (network.devices.some((device) => device.id === asked)) {
     return asked;
   }
   const ids = named(network, slug(asked));
   return ids.length === 1 ? (ids[0] ?? null) : null;
 }
 
-export { fragment, linkedTo, whereWords };
+/**
+ * What a device's name may be to be said back: letters, digits and the few marks a host's
+ * name or net's id holds. Anything else a link put there is never said in the page's voice.
+ */
+const SAYABLE = /^[\w.:-]{1,63}$/u;
+
+/**
+ * What the page says, once, of an address asking for `name` where it lands on no device: that
+ * none answers to it, or that more than one does, as when a device names itself after another,
+ * so its name opens neither.
+ */
+function notThere(name: string, network: Network): string {
+  if (!SAYABLE.test(name)) {
+    return "No device here now has the name this address gives.";
+  }
+  return named(network, slug(name)).length > 1
+    ? `More than one device here now is called ${name}.`
+    : `No device here now is called ${name}.`;
+}
+
+/**
+ * The rows opening the device `id` opens, the outermost first: its storey
+ * and the device inside it, its storey alone for a Wi-Fi point, the line
+ * in for the modem. Nothing for a device the house holds nowhere.
+ */
+function opening(id: string, house: House): readonly string[] | undefined {
+  const row = house.rowOf(id);
+  const storey = row === undefined ? undefined : house.storeys[row];
+  if (storey !== undefined) {
+    return storey.point.id === id
+      ? [idOf("storey", id)]
+      : [idOf("storey", storey.point.id), idOf("device", id)];
+  }
+  return id === house.modem?.id ? [LINE_IN] : undefined;
+}
+
+/**
+ * The way down `path` as the house stands now: where a device is open and
+ * is heard on another storey than the one it was opened on, as one carried
+ * from room to room is, the way to it there, so what the reader opened
+ * stays open. `path` itself where nothing moved, or the device is gone,
+ * which is the walk's to shut.
+ */
+function following(path: readonly string[], house: House): readonly string[] {
+  const id = deviceOf(path.at(-1));
+  const now = id === undefined ? undefined : opening(id, house);
+  return now === undefined || now.join() === path.join() ? path : now;
+}
+
+/**
+ * The address of what's open along `path`: the device open deepest, since a
+ * device is what an address can name; bare when none is.
+ */
+function addressed(path: readonly string[], network: Network): string {
+  const id = deviceOf(path.at(-1));
+  const device = id === undefined ? undefined : network.devices.find((each) => each.id === id);
+  return device === undefined ? "" : addressOf(network, device);
+}
+
+export { addressed, addressOf, askedOf, following, fragment, linkedTo, notThere, opening };

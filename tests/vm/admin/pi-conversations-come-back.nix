@@ -56,7 +56,7 @@ let
   node = lib.getExe pkgs.nodejs;
   ask = ./pi-conversations-come-back-ask.mjs;
   # The viewer that attaches to a hosted conversation.
-  viewer = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  viewer = self.lib.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
 in
 import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
   name = "pi-conversations-come-back";

@@ -12,8 +12,9 @@
   # device with both its roles and its cable to the modem, a real Sony
   # receiver's answers as eero's device for it with its volume and what
   # it's doing, a real HP printer's pages as eero's device for it with its
-  # ink and what it's doing, and a source that doesn't answer said so while the rest
-  # are kept.
+  # ink and what it's doing, a source that doesn't answer said so while the
+  # rest are kept, and the made-up house the network page's tests read
+  # (site/tests/net.json) held to what net would serve, record for record.
   net-reads-the-home-network = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in net, its tests included.
   net-passes-clippy = passesClippy "net-passes-clippy" (pkgs.callPackage ./package.nix { });

@@ -879,7 +879,11 @@ ShellRoot {
     // the last two only held to be it, still out of the bell and For
     // You. Told under its own name again, it is asked for once more,
     // as any name its session left and came back to is (forgetting
-    // reads what the daemon was asked).
+    // reads what the daemon was asked). Each hushed is kept with the
+    // name of the ask he put off it is held to be, which the put-off
+    // line counts its names under: worked out where the line is said,
+    // it could be weighed against the record before (a council,
+    // 2026-12-12).
     function putOffStandsForFew(served) {
         const names = [11, 12, 13, 14, 15, 16, 17, 18, 19].map(at => `OUTRCH approval-${at}`);
         for (const known of names) {
@@ -887,12 +891,15 @@ ShellRoot {
                 changed: [Object.assign({}, served, { known: known })] }));
         }
         const stood = [Sessions.wantsStood["OUTRCH\nOUTRCH approval-0"] ?? [],
-            Sessions.putOff.OUTRCH === true, "OUTRCH" in Sessions.rings];
+            Sessions.putOff.OUTRCH === true, "OUTRCH" in Sessions.rings,
+            Sessions.hushed[names[8]]?.held, Sessions.unrung["\nOUTRCH approval-0"]];
         Sessions.wantsKind.said(JSON.stringify({ id: "all", changed: [served] }));
         expect("an ask named anew at each making is asked for under eight names and no "
-            + "more, and stays put off under the ninth",
+            + "more, and stays put off under the ninth, held to be the one he put off, "
+            + "whose line is counted for eight names",
             JSON.stringify(stood) === JSON.stringify([
-                [served.known].concat(names.slice(0, 7)), true, false]),
+                [served.known].concat(names.slice(0, 7)), true, false, "OUTRCH approval-0",
+                8]),
             JSON.stringify(stood));
     }
 
@@ -1226,10 +1233,17 @@ ShellRoot {
     // ask let go with its record would ring again as it came back. What
     // a record asks now is kept whatever its age: an ask standing, told
     // before three hundred that came and went, rings no second time and
-    // is from beneath what it was.
+    // is from beneath what it was. The count of the put-off lines said
+    // for an ask still put off stands too, though no record names it:
+    // let go, the line began again. And an ask is told by its raising
+    // having gone by the bell where its names were let go: one raised
+    // over it that rings for nothing here takes the record, the names
+    // age past three hundred more, and come up again it rang a second
+    // time (a council, 2026-12-12).
     function bellLetsGoOfTheGone(bells) {
         const first = Sessions.wants.LIVE01;
         const rungWas = Sessions.rung;
+        const leftWas = Sessions.wantsLeft;
         const stands = { known: "LIVE01 approval@held asks:held", wants: "approval",
             since: new Date().toISOString(), rings: true, putOff: false, said: "Allow held?",
             answers: { want: "approval@held", raised: 3, own: false, choices: [
@@ -1238,13 +1252,15 @@ ShellRoot {
             rings: false, answers: null });
         const told = also => Sessions.wantsKind.said(JSON.stringify({ id: "all",
             changed: [also === null ? first : Object.assign({}, first, { also: also })] }));
-        const gone = of => Array.from({ length: 300 }, (_, at) => at).reduce((all, at) =>
-            Object.assign(all, { [`GONE${at} approval@then${of === true ? ` raised:${at}` : ""}`]:
-                of }), {});
+        const gone = (of, as) => Array.from({ length: 300 }, (_, at) => at).reduce((all, at) =>
+            Object.assign(all, { [`${as ?? "GONE"}${at} approval@then${
+                of === true ? ` raised:${at}` : ""}`]: of }), {});
         told([stands]);
         const before = bells();
+        Sessions.wantsLeft = Object.assign({}, leftWas, { PUTOFF: { known: "PUTOFF q-0",
+            kind: "question", visited: false, at: Date.now() } });
         Sessions.told = Object.assign({}, Sessions.told, gone(true));
-        Sessions.unrung = Object.assign({}, Sessions.unrung, gone(true));
+        Sessions.unrung = Object.assign({ "\nPUTOFF q-0": 8 }, Sessions.unrung, gone(true));
         Sessions.raisings = Object.assign({}, Sessions.raisings,
             gone({ first: 1, newest: 1 }));
         told([stands, beside]);
@@ -1253,15 +1269,36 @@ ShellRoot {
             [Sessions.told, Sessions.unrung, Sessions.raisings].map(kept =>
                 [left(kept).length, left(kept)[0].split(" ")[0]]),
             Sessions.told[stands.known], Sessions.told["LIVE01 approval@held raised:3"],
-            Sessions.raisings["LIVE01 approval@held"]];
+            Sessions.raisings["LIVE01 approval@held"], Sessions.unrung["\nPUTOFF q-0"]];
+        told([stands]);
+        const after = bells() - before;
+        const over = Object.assign({}, stands, { known: "LIVE01 approval@held asks:over",
+            rings: false, answers: Object.assign({}, stands.answers, { raised: 5 }) });
+        told([over]);
+        Sessions.told = Object.assign({}, Sessions.told, gone(true, "LATER"));
+        told([over, beside]);
+        const flushed = [stands.known, "LIVE01 approval@held raised:3"]
+            .map(name => name in Sessions.told);
+        told([stands]);
+        const again = bells() - before;
         told(null);
         Sessions.rung = rungWas;
+        Sessions.wantsLeft = leftWas;
+        const cleared = kept => Object.keys(kept)
+            .filter(name => !/^(GONE|LATER|\nPUTOFF)/u.test(name))
+            .reduce((all, name) => Object.assign(all, { [name]: kept[name] }), {});
+        Sessions.told = cleared(Sessions.told);
+        Sessions.unrung = cleared(Sessions.unrung);
+        Sessions.raisings = cleared(Sessions.raisings);
         expect("of what the bell keeps of asks no record asks now the newest stay and the "
             + "oldest go, and an ask standing, told before them all, is kept and rings no "
-            + "second time",
-            JSON.stringify(got) === JSON.stringify([0, [[256, "GONE44"], [256, "GONE44"],
-                [256, "GONE44"]], true, true, { first: 3, newest: 3, belled: 3 }]),
-            JSON.stringify(got));
+            + "second time, told again after; the count of an ask still put off stands; "
+            + "and an ask whose names were let go beneath another rings no second time "
+            + "as it comes up",
+            JSON.stringify(got.concat([after, flushed, again])) === JSON.stringify([0,
+                [[256, "GONE44"], [256, "GONE44"], [256, "GONE44"]], true, true,
+                { first: 3, newest: 3, belled: 3 }, 8, 0, [false, false], 0]),
+            JSON.stringify(got.concat([after, flushed, again])));
     }
 
     function bellAsksTheFocus(live, bells, heardAnew) {
