@@ -6,7 +6,9 @@
 
 use crate::daemon::{CALM, Home, held_tree, owned_trees, tick, tick_at, touch};
 use disk_guard::band::Band;
+use disk_guard::daemon::Guard;
 use std::fs;
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 /// Set where a case runs again as a process of its own, to how far it
@@ -453,26 +455,34 @@ fn a_tree_spent_in_another_boot_and_ended_while_a_quest_is_unread_is_walked() {
 fn a_tree_held_again_and_ended_while_a_quest_is_unread_is_walked_once_all_read() {
     let home = Home::new();
     held_tree(&home, 400);
+    let guard = home.guard(owned_trees(&home));
+    ends_again_around_a_stop(&home, guard, &|| held_tree(&home, 400));
+}
+
+/// Steps `guard` through the end of the tree's holder, process 400,
+/// a quest going unread, the tree taken up `again` and left, and
+/// every quest reading: it is walked as ended the once before the
+/// stop, at no step of it, and once more as all read again.
+fn ends_again_around_a_stop(home: &Home, mut guard: Guard, again: &dyn Fn() -> PathBuf) {
     let holder = home.root.join("proc/400");
     let readme = home.root.join("quests/DEF456/README.md");
     fs::create_dir_all(readme.parent().unwrap()).unwrap();
     fs::write(&readme, WHOLE).unwrap();
-    let mut guard = home.guard(owned_trees(&home));
     guard.step(&tick(), &CALM).unwrap();
     fs::remove_dir_all(&holder).unwrap();
     guard.step(&tick_at(3661.0), &CALM).unwrap();
-    assert_eq!(begun(&home, Some("ended")), 1, "as its holder ended");
+    assert_eq!(begun(home, Some("ended")), 1, "as its holder ended");
     fs::write(&readme, CUT_SHORT).unwrap();
     guard.step(&tick_at(3722.0), &CALM).unwrap();
-    let built = held_tree(&home, 400);
+    let built = again();
     guard.step(&tick_at(3783.0), &CALM).unwrap();
     fs::remove_dir_all(&holder).unwrap();
     guard.step(&tick_at(3844.0), &CALM).unwrap();
-    assert_eq!(begun(&home, Some("ended")), 1, "with a quest unread");
+    assert_eq!(begun(home, Some("ended")), 1, "with a quest unread");
     assert!(built.exists(), "taken with a quest unread");
     fs::write(&readme, WHOLE).unwrap();
     guard.step(&tick_at(3905.0), &CALM).unwrap();
-    assert_eq!(begun(&home, Some("ended")), 2, "once all read again");
+    assert_eq!(begun(home, Some("ended")), 2, "once all read again");
     assert!(
         !built.exists(),
         "kept, its holder gone and every quest read"
@@ -499,37 +509,19 @@ fn lists_the_tree(home: &Home, id: &str, status: &str) {
 #[test]
 fn a_quests_tree_lived_in_again_and_left_while_a_quest_is_unread_is_walked_once_all_read() {
     let home = Home::new();
-    held_tree(&home, 400);
-    let (record, holder) = (home.root.join("cut/app.json"), home.root.join("proc/400"));
-    fs::remove_file(&record).unwrap();
+    // Held by a session's process and by no record of a broker's.
+    let unrecorded = || {
+        let built = held_tree(&home, 400);
+        fs::remove_file(home.root.join("cut/app.json")).unwrap();
+        built
+    };
+    unrecorded();
     lists_the_tree(&home, "ABC123", "active");
     let on_it = r#"{"quest":"ABC123","process":{"pid":400,"bootToken":"test","startTicks":9000}}"#;
     fs::create_dir_all(home.root.join("sessions")).unwrap();
     fs::write(home.root.join("sessions/a.json"), on_it).unwrap();
-    let readme = home.root.join("quests/DEF456/README.md");
-    fs::create_dir_all(readme.parent().unwrap()).unwrap();
-    fs::write(&readme, WHOLE).unwrap();
-    let mut guard = home.guard(crate::parked::parking(&home));
-    guard.step(&tick(), &CALM).unwrap();
-    fs::remove_dir_all(&holder).unwrap();
-    guard.step(&tick_at(3661.0), &CALM).unwrap();
-    assert_eq!(begun(&home, Some("ended")), 1, "as its session ended");
-    fs::write(&readme, CUT_SHORT).unwrap();
-    guard.step(&tick_at(3722.0), &CALM).unwrap();
-    let built = held_tree(&home, 400);
-    fs::remove_file(&record).unwrap();
-    guard.step(&tick_at(3783.0), &CALM).unwrap();
-    fs::remove_dir_all(&holder).unwrap();
-    guard.step(&tick_at(3844.0), &CALM).unwrap();
-    assert_eq!(begun(&home, Some("ended")), 1, "with a quest unread");
-    assert!(built.exists(), "taken with a quest unread");
-    fs::write(&readme, WHOLE).unwrap();
-    guard.step(&tick_at(3905.0), &CALM).unwrap();
-    assert_eq!(begun(&home, Some("ended")), 2, "once all read again");
-    assert!(
-        !built.exists(),
-        "kept, its session gone and every quest read"
-    );
+    let guard = home.guard(crate::parked::parking(&home));
+    ends_again_around_a_stop(&home, guard, &unrecorded);
 }
 
 // A finished quest's tree is spent whoever else is unread, and a
