@@ -13,6 +13,10 @@
 //! says, and so does an end saying its node answered declaring nothing,
 //! as one whose declaration was taken away does: only a silence is kept
 //! through.
+//!
+//! With it stands what each end's machine is taken for by what it
+//! declares, as the link's own end ([`Here`]) and as the other's
+//! ([`There`]).
 
 use std::time::Duration;
 
@@ -24,6 +28,100 @@ use crate::guarded::Guarded;
 /// How long what the other end last declared stands while it declares
 /// nothing: a node's restart, or a few slow answers, and not much more.
 pub(super) const KEPT_FOR: Duration = Duration::from_secs(10 * 60);
+
+/// What this end's own machine is, as this end last said it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Here {
+    /// No node stands behind this end, as behind none a node or
+    /// `mycelium link` runs, only a test's: it isn't judged, and carries
+    /// what it was given with every end.
+    Unjudged,
+    /// Its node has yet to answer, no keep has gone by since the link
+    /// opened and the other end has said nothing of a quest: it says
+    /// nothing of one until either does.
+    Asking,
+    /// It has yet to say, as while its node is too slow to answer, and is
+    /// taken for a worker until it does.
+    Unsaid,
+    /// It declares itself a worker ([`crate::declared::Declared::is_worker`]),
+    /// or did when it last declared anything: a declaration that can't be
+    /// read makes no worker a lasting machine.
+    Worker,
+    /// It declares itself no worker, or has declared nothing at all.
+    Lasting,
+}
+
+impl Here {
+    /// What an end is as its link opens, with a node `behind` it or
+    /// not, linked with the end that `made` its machine or with
+    /// another. A made machine's end waits on no keep: one that says it
+    /// is a worker shares with its maker whatever either declares, and
+    /// until its node says what it is, with a maker that declares no
+    /// worker, or nothing.
+    pub(super) const fn opening(behind: bool, made: bool) -> Self {
+        match (behind, made) {
+            (false, _) => Self::Unjudged,
+            (true, true) => Self::Unsaid,
+            (true, false) => Self::Asking,
+        }
+    }
+
+    /// What the log calls it.
+    pub(super) const fn word(self) -> &'static str {
+        match self {
+            Self::Unjudged => "not judged",
+            Self::Asking => "waiting on its node",
+            Self::Unsaid => "undeclared",
+            Self::Worker => "a worker",
+            Self::Lasting => "no worker",
+        }
+    }
+}
+
+/// What the other end's machine is taken for, by its own word.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum There {
+    /// It has yet to say its machine, which an end that takes facts does
+    /// as the link opens.
+    Unheard,
+    /// It said its machine and never what that declares, as an end whose
+    /// node is too slow to answer does, and nothing of a quest: it is
+    /// waited on.
+    Awaited,
+    /// It went on to speak of a quest, still declaring nothing, and is
+    /// served as a worker until it declares itself.
+    Unsaid,
+    /// It declared itself a worker when it last declared anything: a
+    /// declaration that reads as nothing after that makes it no more.
+    Worker,
+    /// It declares itself no worker, and that stands
+    /// ([`DeclaredHeard`]).
+    Lasting,
+    /// It declares nothing that stands and was no worker by its last
+    /// word: its node answered so, what it declared lapsed, or it takes
+    /// no facts and so can say nothing.
+    Nothing,
+}
+
+impl There {
+    /// What the other end is as the link opens: one that takes `facts`
+    /// has yet to say its machine, and one that takes none never will.
+    pub(super) const fn opening(facts: bool) -> Self {
+        if facts { Self::Unheard } else { Self::Nothing }
+    }
+
+    /// What the log calls it.
+    pub(super) const fn word(self) -> &'static str {
+        match self {
+            Self::Unheard => "unheard",
+            Self::Awaited => "waited on",
+            Self::Unsaid => "undeclared",
+            Self::Worker => "a worker",
+            Self::Lasting => "no worker",
+            Self::Nothing => "declaring nothing",
+        }
+    }
+}
 
 /// What the other end last declared, and when, as one link heard it.
 #[derive(Debug, Default)]
