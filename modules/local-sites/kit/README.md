@@ -21,7 +21,9 @@ a site's compiled imports land.
 | `steps.ts`    | stepping a cursor, gg's two presses and keys pressed by tap   |
 | `theme.ts`    | the theme switch, on real radios, and the look it keeps       |
 | `switch.css`  | the switch's styles                                           |
-| `head.css`    | the head every page opens with, and an empty place's sentence |
+| `head.css`    | the first head a page opens with                              |
+| `quiet-head.css` | the head a redrawn page opens with, and its foot           |
+| `panel.css`   | what both end with: the keys' list and an empty place's words |
 | `ask.css`     | the ask row's styles                                          |
 | `tests/`      | each of them tried against a stand-in socket and clock        |
 

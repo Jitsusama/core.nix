@@ -5,9 +5,9 @@
 > cells at work in each, the processor and memory each takes, and what's
 > worth a look.
 
-- [The page](index.html): the grove, the repositories as a list walked by
-  keyboard or pointer, the one the cursor is on beside them, and under
-  them the map of which repositories cells' work joins.
+- [The page](index.html): one outline, a row for each active repository
+  and one for those at rest, each opened in place by keyboard or pointer
+  to its changes, its trees and the cells at work in them.
 - [The page as text](index.md): how to read it, the keys, and what the
   data holds.
 - The data: the repos daemon's records, which the page watches live over

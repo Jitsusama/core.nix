@@ -44,11 +44,14 @@ it("head.css draws no line of keys, and makes a key in the list a whole target o
   assert.equal(sheet.includes(".page-head .keys"), false, "head.css still draws a line of keys");
   assert.equal(sheet.includes(".page-head .quiet"), false, "head.css still draws a quiet row");
   assert.ok(sheet.includes(".page-head > .help {"), 'head.css draws no "?" in the head');
-  const touch = sheet.indexOf("@media (hover: none) and (pointer: coarse)");
+  // The list of keys is drawn the same under either head, so its rules are
+  // the sheet both heads' sheets end with (site.nix).
+  const panel = readFileSync(new URL("../panel.css", import.meta.url), "utf8");
+  const touch = panel.indexOf("@media (hover: none) and (pointer: coarse)");
   // The query ends at the first brace back at the start of a line after it.
-  const ends = sheet.indexOf("\n}", touch);
-  assert.ok(touch >= 0, "head.css has no touch query");
-  const whole = sheet.indexOf('.keypanel kbd:is([data-tap], [role="button"])');
+  const ends = panel.indexOf("\n}", touch);
+  assert.ok(touch >= 0, "panel.css has no touch query");
+  const whole = panel.indexOf('.keypanel kbd:is([data-tap], [role="button"])');
   assert.ok(
     whole > touch && whole < ends,
     "a key that acts in the list of keys isn't a whole target on touch",

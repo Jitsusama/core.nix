@@ -1,0 +1,106 @@
+/* The marks, alike wherever they're drawn: the head's crest, each row's
+   crown, a repository as a tree whose leaves are its trees and whose buds
+   are its changes, with the mycelium's threads under its ground, and the
+   16px marks of what a repository holds, on one scale, a unit a pixel.
+   Their pigments are site.css's, which is loaded after this. */
+
+.canopy {
+  fill: color-mix(in oklab, var(--lichen) 9%, transparent);
+  stroke: color-mix(in oklab, var(--lichen) 55%, transparent);
+  stroke-width: 0.8;
+}
+
+/* A repository written today stands in leaf. */
+.crown.grows .canopy {
+  fill: color-mix(in oklab, var(--leaf) 20%, transparent);
+  stroke: color-mix(in oklab, var(--leaf) 70%, transparent);
+}
+
+.trunk {
+  stroke: var(--lichen);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.ground {
+  stroke: var(--edge);
+  stroke-width: 1;
+}
+
+.leaf.today {
+  fill: var(--leaf);
+}
+
+.leaf.week {
+  fill: none;
+  stroke: var(--leaf);
+  stroke-width: 0.9;
+}
+
+.vein {
+  stroke: var(--background);
+  stroke-width: 1;
+}
+
+.twig {
+  fill: none;
+  stroke: var(--lichen);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+
+.stump,
+.rings {
+  fill: none;
+  stroke: var(--rust);
+  stroke-width: 1.2;
+}
+
+.bud {
+  stroke-width: 1.4;
+}
+
+.bud.passing {
+  fill: var(--leaf);
+  stroke: var(--leaf);
+}
+
+.bud.pending {
+  fill: none;
+  stroke: var(--sap);
+  stroke-dasharray: 2 1.6;
+}
+
+.bud.failing {
+  fill: none;
+  stroke: var(--rust);
+  stroke-width: 1.8;
+}
+
+.bud.none {
+  fill: none;
+  stroke: var(--lichen);
+}
+
+.heart {
+  fill: var(--background);
+}
+
+.asked {
+  fill: none;
+  stroke: var(--person);
+  stroke-width: 1;
+}
+
+.thread {
+  fill: none;
+  stroke: var(--hyphae);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+}
+
+.mk {
+  inline-size: 16px;
+  block-size: 16px;
+  overflow: visible;
+}

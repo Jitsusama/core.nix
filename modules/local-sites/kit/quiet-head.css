@@ -1,0 +1,168 @@
+/* The head a redrawn page opens with, in place of the kit's first
+   (head.css), which Joel found "a shit header, way too much chrome" (2026-12-11,
+   rulings.md): three things on the page's one left edge and nothing else.
+   The page's mark on a line of its own, with the two ways out of the page
+   as words at that line's far end, home with the sprig turned back and the
+   list of keys with a drawn "?"; the title; and one sentence saying what
+   the page is for and how it's used. No bar across the top, no line above
+   the title, no standing line: when the page was read is one small line at
+   its foot (.foot, below). A page wearing it draws its own way home, so
+   site.sh writes no strip over it. The page's sheet sets its column; the
+   head only fills it. A page links this sheet in place of head.css, so no
+   page is sent the rules of a head it doesn't wear, and once every page
+   is redrawn the first goes. */
+:root {
+  /* The sprig, as the home draws it: a mask over a fill, for a way home
+     here and for a page's cursor. */
+  --sprig: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 14'%3E%3Cpath d='M1 7h12' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3Cpath d='M13 7c2-4 5-6 8-6-1 4-4 6-8 6zM13 7c2 4 5 6 8 6-1-4-4-6-8-6z'/%3E%3C/svg%3E");
+}
+
+:root .page-head:is(:has(> .crest-line)) {
+  align-items: stretch;
+  gap: 0;
+  margin: 0 0 var(--groups);
+  text-align: start;
+}
+
+.page-head > .crest-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  block-size: var(--target);
+}
+
+/* The mark's ink starts three of its units in, so it's drawn that far out
+   and its ink stands on the edge. */
+.page-head .crest-mark svg {
+  display: block;
+  inline-size: 56px;
+  block-size: 40px;
+  margin-inline-start: -3px;
+}
+
+.page-head .out {
+  display: flex;
+  gap: var(--groups);
+}
+
+/* Each way out is words a target tall, with no box, fill or rule round it;
+   the list of keys opens by the browser's own command, as the "?" did, so
+   it works where no script runs. */
+.page-head .out > :is(a, button) {
+  --soft: var(--voice-soft);
+  --wonk: var(--voice-wonk);
+
+  -webkit-tap-highlight-color: transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mark);
+  min-block-size: var(--target);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-family: var(--voice-face);
+  font-size: var(--step-body);
+  font-style: italic;
+  font-weight: var(--voice-weight);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.page-head .out > :is(a, button):hover {
+  color: var(--strong);
+}
+
+@supports (mask: none) {
+  .page-head .way-home::before {
+    content: "";
+    inline-size: 1.1rem;
+    block-size: 0.7rem;
+    background: var(--accent);
+    mask: var(--sprig) center / contain no-repeat;
+    scale: -1 1;
+  }
+}
+
+/* A key drawn on the way it follows: in the head, and on each way out of a
+   thing a page opens. The key is inside its way, never beside it, so it
+   reads as that way's and a press on it follows the way. */
+:is(.page-head .way-keys, .ways) kbd {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-inline-size: 1.5em;
+  block-size: 1.5em;
+  padding-inline: 0.35em;
+  border: 1px solid color-mix(in oklab, var(--muted) 55%, transparent);
+  border-radius: 0.4em;
+  color: var(--muted);
+  font: normal var(--step-small) / 1 var(--mono);
+}
+
+.page-head:is(:has(> .crest-line)) > h1 {
+  margin-block-start: var(--tie);
+  font-size: clamp(2rem, 1.6rem + 1.6vw, 2.75rem);
+  font-weight: 520;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+/* What the page is for and how it's used, in the voice: it never moves, so
+   nothing reads it again. */
+.page-head > .purpose {
+  --soft: var(--voice-soft);
+  --wonk: var(--voice-wonk);
+
+  max-inline-size: 36rem;
+  margin-block-start: var(--mark);
+  color: var(--text);
+  font-family: var(--voice-face);
+  font-size: var(--step-body);
+  font-style: italic;
+  font-weight: var(--voice-weight);
+  line-height: 1.45;
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 40rem) {
+  .page-head .out {
+    gap: var(--items);
+  }
+}
+
+/* The foot of a redrawn page: where it was read and how live it is
+   (status.ts writes the words), after a dot lit by half while it's
+   reaching its daemon, whole while live, and an empty ring in the alert's
+   colour once it has stopped, so the state is said by its shape and its
+   words, never by colour alone. The page's one live region. */
+.foot {
+  display: flex;
+  align-items: baseline;
+  gap: var(--tie);
+  margin: var(--groups) 0 0;
+  color: var(--muted);
+  font: var(--step-small) / 1.5 var(--mono);
+}
+
+.foot .dot {
+  flex: none;
+  inline-size: 0.45em;
+  block-size: 0.45em;
+  border: 1px solid var(--tint);
+  border-radius: 50%;
+  background: linear-gradient(to top, var(--tint) 50%, transparent 50%);
+}
+
+.foot:is(:has([data-state="live"])) .dot {
+  background: var(--tint);
+}
+
+.foot:is(:has([data-state="stale"], [data-state="broken"])) {
+  color: var(--strong);
+}
+
+.foot:is(:has([data-state="stale"], [data-state="broken"])) .dot {
+  border-color: var(--alert);
+  background: transparent;
+}
