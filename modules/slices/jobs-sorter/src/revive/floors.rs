@@ -152,6 +152,15 @@ fn inside(folder: &Path) -> Result<Vec<PathBuf>, Unread> {
 /// group inside, its idle cache less its own figure, worked out the
 /// same way. That is capped by what the group holds above its own
 /// floors, which an ask of it doesn't see.
+///
+/// Every floor inside counts at its face value, on purpose, however
+/// little the groups between it and the group asked back it. The
+/// kernel protects a slice only as far as each slice above it is
+/// protected (modules/slices/nixos.nix), so under a group that
+/// backs none of a floor it may keep less than the floor says, and
+/// the figure counts as kept what an ask could have had. That errs
+/// one way only: the figure may ask too little there, which leaves
+/// that cache to the plain part sooner, and never too much.
 pub(super) fn weigh(folder: &Path, depth: usize) -> Result<Weighed, Unread> {
     let spare = spare(folder)?;
     let idle = idle(&text(folder, "memory.stat")?).map_err(Unread::Why)?;

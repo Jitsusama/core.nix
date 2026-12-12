@@ -155,7 +155,7 @@ fn cache_a_floor_inside_a_group_keeps_is_left_out_of_what_the_group_is_asked_for
     // A unit with no floor.
     loose(&agents.join("loose.scope"), 150 * MIB);
     // A slice with no floor, 250 MiB of whose 300 a unit inside it
-    // keeps under a hard floor.
+    // keeps under a hard floor, which the slice backs none of.
     let work = agents.join("work.slice");
     loose(&work, 300 * MIB);
     let deep = work.join("deep.scope");
@@ -170,8 +170,10 @@ fn cache_a_floor_inside_a_group_keeps_is_left_out_of_what_the_group_is_asked_for
         *heard.lock().unwrap(),
         [cache("agents.slice", 350 * MIB), plain(ASKED - 350 * MIB)],
         "of the 1000 MiB the group counts as idle, the 400 MiB a unit's floor keeps and \
-         the 250 MiB a floor two groups down keeps are asked for none of, since an ask \
-         sized by them would fall on what is no idle cache"
+         the 250 MiB a floor two groups down keeps are asked for none of. Each floor \
+         inside counts at its face value on purpose, that one too, though the slice over \
+         it backs none of it and the kernel may keep less of it than it says: the figure \
+         may ask too little there, and never for what a floor keeps"
     );
 }
 
