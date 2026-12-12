@@ -40,7 +40,10 @@ changes no token of any. New in such a head are only these: a `mod`
 line; `use` lines; a word of visibility on what the file a piece left
 still names; the new file's opening comment; the `impl` block an
 end's methods stand in; a folder's note; and what rustfmt lays anew
-of a line a word of visibility made too long.
+of a line a word of visibility made too long. A file its tests keep
+past the bar leaves them in a file of their own, in a folder of its
+name: each case as it stood less the module's indent, and what
+rustfmt lays anew of a line the lesser indent lets fit.
 
 A folder's module is the file of its name beside it, as `ways.rs` is
 for `ways/`, and a file that has a folder of its own, as `hands.rs`
@@ -72,8 +75,8 @@ note names it. What else a move must see to:
   tree for its old path and renames each.
 - Nothing the tree runs holds a move to its rule, so the head's
   description carries the proof: the added and the removed lines of
-  its Rust diff, each sorted, and of them every line that is new,
-  said by its kind.
+  its Rust diff, each sorted with its leading blanks out, and of
+  them every line that is new, said by its kind.
 - A file on `nix/long-files-waiting.txt`, or one with a count in
   `nix/suppressions-waiting.txt`, can't move as it is: each list is
   keyed by path and only shrinks. It is brought under the bar first.

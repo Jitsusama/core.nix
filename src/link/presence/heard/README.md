@@ -52,4 +52,4 @@ and of a worker's as it is refused, what a session says it is
 reached by, and whether a presence stands or says its session
 ended, which more than this folder reads. The
 files the map in the folder above the one above names for this
-folder move in once a file that holds a case may move.
+folder have not moved in yet.

@@ -9,7 +9,8 @@ its own machine, a file for each part of it.
   a room beside works with, which go whole; the stub every other
   goes as; and what is kept from a worker of a session on a quest
   kept home. Its tests are in `interest/`, as that folder's note
-  says.
+  says, and are of the cut alone: which fields a quest kept home
+  keeps is proved by a case of the end's file.
 
 The rest of what is told has not moved in: the telling itself is in
 the end's file, and its pace, its patches, its stubs and what is left

@@ -1,6 +1,7 @@
 //! The tests of `../interest.rs`, its `tests` module, kept beside it so
-//! the file that says what a worker reads stays short. Each says a
-//! session's whole body and what a reading cuts of it.
+//! the file that says what a worker reads stays short. Most say a
+//! session's body and what a reading cuts of it; two ask which
+//! sessions a worker works with.
 
 use serde_json::json;
 
