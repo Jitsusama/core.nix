@@ -21581,7 +21581,47 @@ they did until it says its own; another session presenting there ends
 them, whether or not its own presence is then taken; and the hold's
 end or its park, which the node looks for as what it holds changes
 and each minute, lets them go, though a look that can't read what is
-held ends nothing. No timer does. What became of a presence that
+held ends nothing. No timer does. A presence that says its session
+`ended` is answered `{"Ok": "Present"}` and not written where the
+connection holds that session already and the hold its process
+runs below lives so and keeps a command that names that session
+by its whole id: a holder that starts its program again starts it as
+that session, so the presence stands as it was last said, this
+machine's link says the session as living through the start, and
+the node keeps the end. It writes that end, as it was said, once
+nothing vouches for a start: at the look that finds the hold
+ended, parked, asked to end or its holder gone, or its command
+naming that session no more, or five minutes gone since the end
+was first said; as the connection closes and the presence stands
+for no hold; and as another session presents in the hold where it
+stands. The same session presenting there again, or saying on
+that connection a presence that says no end, drops the end
+unwritten, as does the node's ending that connection's hold of
+the session. An end said of a session the connection doesn't hold,
+or below a hold that starts no such session again, one whose
+holder is gone among them, is written as it is said. So is the
+end of a session that left for a carry: a session told to carry
+writes its done file and ends, and whoever carries it waits on
+that end before anything is started where it goes. So no end is
+held of a session whose done file, in this machine's handover of
+the quest that end names, or where it names none the presence
+kept before it, says it left within the last fifteen minutes,
+the wait a carry gives its sessions to carry and to end. No done
+file is read where the node keeps no scratch for quests, or the
+quest or the session is named by other than letters, digits, `-`
+and `_`. The log says an end held, `a worker's presence of
+SESSION said it ended, and that end is held and not written: the
+hold it ran in lives, and starts that session again`, and one
+written, `the end a worker's presence of SESSION said, held while
+its hold was to start that session again, is written now: WHY`,
+where the store refused it `couldn't be written: ERROR` in place of `is written
+now: WHY`, each once a minute by its words. Of a carry's end let
+through where the hold would have started the session again it
+says `a worker's presence of SESSION said it ended, and that end
+is not held, though the hold it ran in lives and starts that
+session again: its done file says it left for a carry within the
+last 15 min`, once a
+minute by its words too. What became of a presence that
 stood so is told once a close to whoever leads its session, as a
 finding the node speaks to `peer.<address>`: at the look that finds
 it has stood five minutes with its hold living and nothing
