@@ -16,10 +16,12 @@
 # round's minute, so two minutes, then four and eight, and ten at most,
 # kept in `$STATE_DIRECTORY` under a name made of the URL, so a repository
 # that can't be read is not asked each minute by every machine at once.
-# A machine's words share that folder, and each keeps a wait of its own:
-# a repository that fails holds back no other, and one read well ends
-# no other's wait. A read that comes
-# before its wait is over ends 75 the same way, asking nothing.
+# The reader hands each of its hosts a folder of its own (sense-reader's
+# round.rs) and refs.nix makes each word a host, so a word's wait is
+# already its own; the URL in its name keeps it so where one folder is
+# handed more than one repository, as a host of two programs would be.
+# A read that comes before its wait is over ends 75 the same way,
+# asking nothing.
 #
 # A unit of the word alone, `refs/WORD`, names every branch beneath it,
 # which the reader's table holds as `main` alone, so it is read as that.
