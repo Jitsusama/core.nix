@@ -48,9 +48,10 @@ thread_local! {
 }
 
 /// `answer`, given back as it is, of a weighing that says no yes and
-/// learnt nothing of its head: its build was stopped, its main
-/// couldn't be read, no run of it is kept on this machine, or the ask
-/// was handed to another merge-net, which tells its own no. Such a no
+/// learnt nothing of its head: its build was stopped, nix said
+/// nothing of its VM tests, its main or its draft couldn't be read
+/// again, no run of it is kept on this machine, or the ask was
+/// handed to another merge-net, which tells its own no. Such a no
 /// is written over no yes (`stamped.rs`): the head's next ask, which
 /// may learn of it, answers for it.
 pub fn unjudged<T>(answer: T) -> T {
@@ -76,9 +77,11 @@ pub fn forewarn(commit: &str) {
 
 /// What is said after a no said of the head at `head`, where the yes
 /// GitHub held on it, as `yes` says it did, was left standing all
-/// the same, and why: nothing where none stood, where origin's main, read by `now`,
-/// `holds` the head, whose yes was true, or where `write` wrote the
-/// no over it, which the ask said it would before it weighed.
+/// the same as far as the ask knows, and why; a write that gave no
+/// answer in time is one GitHub may have taken. Nothing is said
+/// where none stood, where origin's main, read by `now`, `holds` the
+/// head, whose yes was true, or where `write` wrote the no over it,
+/// which the ask said it would before it weighed.
 fn left_standing(
     head: &str,
     yes: bool,
@@ -91,9 +94,9 @@ fn left_standing(
     }
     let left = |why: &str| {
         format!(
-            "the yes GitHub holds on {} still stands there, though this ask refused the \
-             head, since {why}; a rule on main that asks for that status would let the \
-             merge by",
+            "the yes GitHub held on {} is left there as far as this ask knows, though \
+             it refused the head, since {why}; where it stands, a rule on main that asks \
+             for that status would let the merge by",
             short(head)
         )
     };
@@ -782,9 +785,10 @@ mod tests {
         assert!(
             (reads, writes) == (1, 0)
                 && said.as_deref().is_some_and(|said| {
-                    said.starts_with("the yes GitHub holds on 0123456789ab still stands there")
+                    said.starts_with("the yes GitHub held on 0123456789ab is left there")
+                        && said.contains("as far as this ask knows")
                         && said.contains("couldn't be read again")
-                        && said.contains(": origin doesn't answer; a rule on main")
+                        && said.contains(": origin doesn't answer; where it stands, a rule")
                 }),
             "a no was written with main unread, which may hold the head, or the yes \
              left wasn't said with why: {said:?}"

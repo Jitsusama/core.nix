@@ -582,7 +582,11 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
             };
             let unweighed = match ready::overlap::weighs_here(&here) {
                 Ok(built) => return Ok(ready::weighed::merges(&here, &stands, &files, built)),
-                Err(why) if why.ends_the_ask() => return Ok(ExitCode::FAILURE),
+                // nix said nothing of the VM tests, so nothing was
+                // learnt of the head: its yes at GitHub is left.
+                Err(why) if why.ends_the_ask() => {
+                    return Ok(ready::stands::unjudged(ExitCode::FAILURE));
+                }
                 Err(why) => why.cause.name(),
             };
             ready::stale::settle(
