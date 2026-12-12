@@ -29,8 +29,14 @@
 //! A fork whose newest copy is older than the latest turn its source
 //! let go, as one first read long after it was made, finds neither,
 //! and waits for good, counted for what it copied beside those hours.
+//!
+//! A log is trusted for the turns it holds, from whichever machine's
+//! folders it was read: a fork carried in, whose source's log is only
+//! ever brought from the machine that made it, is counted once by that.
+//! So a brought log holding a turn that twins what a fork of this
+//! machine's copied takes what the fork copied, true or not.
 
-use crate::history::History;
+use crate::history::{History, sql};
 
 /// How many of the newest turns a fork copied are asked for a twin.
 const ASKED: u32 = 32;
@@ -61,20 +67,32 @@ const WENT: &str = "SELECT EXISTS (
 /// Whether a turn `session` holds from before `until`, which is when
 /// its header says it began, is counted under another session as that
 /// session's own: held there still, or the latest that session let go.
-/// A history that can't be asked says none is, and one that has let
-/// nothing go has no table of what went, which says the same.
-pub fn held_elsewhere(history: &History, session: &str, until: f64) -> bool {
+/// A history that has let nothing go has no table of what went, and
+/// is asked for what is held alone.
+///
+/// # Errors
+///
+/// A history that can't be asked says so, since "none is" would leave a
+/// fork waiting, counted for what it copied, with no word of why.
+pub fn held_elsewhere(history: &History, session: &str, until: f64) -> Result<bool, String> {
     let held = history
         .db
         .query_row(TWIN, rusqlite::params![session, until, ASKED], |row| {
             row.get(0)
         })
-        .unwrap_or(false);
-    held || history
+        .map_err(sql)?;
+    if held || !crate::aged::holds(history, "table", "aged_sessions")? {
+        return Ok(held);
+    }
+    history
         .db
         .query_row(WENT, rusqlite::params![session, until], |row| row.get(0))
-        .unwrap_or(false)
+        .map_err(sql)
 }
+
+#[cfg(test)]
+#[path = "twins_pinned_tests.rs"]
+mod pinned;
 
 #[cfg(test)]
 mod tests {
@@ -82,7 +100,7 @@ mod tests {
 
     /// A history holding `sessions`, each an id and when it began, and
     /// `turns`, each a session and the minute it was made at.
-    fn holding(sessions: &[(&str, f64)], turns: &[(&str, u32)]) -> History {
+    pub(super) fn holding(sessions: &[(&str, f64)], turns: &[(&str, u32)]) -> History {
         let history = History::memory();
         for (id, started) in sessions {
             history
@@ -100,25 +118,43 @@ mod tests {
     }
 
     /// Puts a turn of `session`, made at `minute`, in the history.
-    fn put(history: &History, session: &str, minute: u32) {
+    pub(super) fn put(history: &History, session: &str, minute: u32) {
+        put_as(history, session, minute, ("m", "person", 1, 1));
+    }
+
+    /// Puts a turn of `session`, made at `minute`, in the history, as
+    /// `said`: its model, its kind and the tokens it took in and gave.
+    pub(super) fn put_as(history: &History, session: &str, minute: u32, said: Said) {
+        let (model, kind, input, output) = said;
         history
             .db
             .execute(
                 "INSERT INTO turns (session, at, hour, model, provider, kind, input,
                      output, cache_read, cache_write, cache_write_long, cost,
                      cost_cache_write, cost_output, rebuilt, rebuilt_cost)
-                 VALUES (?1, ?2, 0, 'm', 'p', 'person', 1, 1, 0, 0, 0, 0.5, 0, 0, 0, 0)",
-                rusqlite::params![session, f64::from(minute) * 60.0],
+                 VALUES (?1, ?2, 0, ?3, 'p', ?4, ?5, ?6, 0, 0, 0, 0.5, 0, 0, 0, 0)",
+                rusqlite::params![
+                    session,
+                    f64::from(minute) * 60.0,
+                    model,
+                    kind,
+                    input,
+                    output
+                ],
             )
             .unwrap();
     }
+
+    /// What tells one turn of a minute from another: its model, its kind
+    /// and the tokens it took in and gave.
+    pub(super) type Said = (&'static str, &'static str, u32, u32);
 
     /// Thirty days on from the cases' first minute, as minutes.
     const LATER: u32 = 30 * 24 * 60;
 
     /// Lets every turn held go but one of a new session's, made thirty
     /// days on, which the days kept are counted back from.
-    fn all_let_go(history: &History) {
+    pub(super) fn all_let_go(history: &History) {
         history
             .db
             .execute(
@@ -143,13 +179,13 @@ mod tests {
         all_let_go(&history);
         put(&history, "s2", 1);
         assert!(
-            !held_elsewhere(&history, "s2", FORKED),
+            !counted(&history, "s2", FORKED),
             "a copy older than the latest turn another session let go, which that \
              session's span alone covers, was taken as counted under it"
         );
         put(&history, "s2", 5);
         assert!(
-            held_elsewhere(&history, "s2", FORKED),
+            counted(&history, "s2", FORKED),
             "a fork's newest copy, the latest turn the session it was taken of let go, \
              isn't found counted in that session's hours"
         );
@@ -164,14 +200,19 @@ mod tests {
         all_let_go(&history);
         put(&history, "s2", 1);
         assert!(
-            !held_elsewhere(&history, "s2", FORKED),
+            !counted(&history, "s2", FORKED),
             "a turn another fork let go, from before that fork began, is taken as that \
              fork's own"
         );
     }
 
     /// The fork's start in every case: half an hour in.
-    const FORKED: f64 = 30.0 * 60.0;
+    pub(super) const FORKED: f64 = 30.0 * 60.0;
+
+    /// What `held_elsewhere` says of a history that can be asked.
+    pub(super) fn counted(history: &History, session: &str, until: f64) -> bool {
+        held_elsewhere(history, session, until).expect("the history is asked")
+    }
 
     #[test]
     fn a_turn_copied_is_held_elsewhere_where_another_session_holds_it_as_its_own() {
@@ -180,11 +221,11 @@ mod tests {
             &[("s1", 1), ("s2", 1), ("s2", 31)],
         );
         assert!(
-            held_elsewhere(&history, "s2", FORKED),
+            counted(&history, "s2", FORKED),
             "a turn a fork copied, held under the session it was made in, isn't found there"
         );
         assert!(
-            !held_elsewhere(&history, "s1", FORKED),
+            !counted(&history, "s1", FORKED),
             "a session's own turn is taken as counted under the fork that copied it"
         );
     }
@@ -196,7 +237,7 @@ mod tests {
             &[("s2", 1), ("s3", 1), ("s3", 41)],
         );
         assert!(
-            !held_elsewhere(&history, "s2", FORKED),
+            !counted(&history, "s2", FORKED),
             "a twin held as another fork's copy, from before that fork began, is taken as \
              that fork's own"
         );
@@ -206,7 +247,7 @@ mod tests {
     fn a_twin_under_no_session_the_history_knows_proves_nothing() {
         let history = holding(&[("s2", FORKED)], &[("unknown", 1), ("s2", 1)]);
         assert!(
-            !held_elsewhere(&history, "s2", FORKED),
+            !counted(&history, "s2", FORKED),
             "a twin under a session with no start kept is taken as that session's own"
         );
     }
@@ -219,14 +260,14 @@ mod tests {
         turns.extend((1..=32).map(|minute| ("s2", minute)));
         let history = holding(&[("s1", 0.0), ("s2", 40.0 * 60.0)], &turns);
         assert!(
-            !held_elsewhere(&history, "s2", 40.0 * 60.0),
+            !counted(&history, "s2", 40.0 * 60.0),
             "a twin of a copy older than the newest thirty-two was asked for"
         );
         // The reader takes a turn as copied only where it was made before
         // the fork began, so one made at that very second is the fork's.
         let own = holding(&[("s1", 0.0), ("s2", FORKED)], &[("s1", 30), ("s2", 30)]);
         assert!(
-            !held_elsewhere(&own, "s2", FORKED),
+            !counted(&own, "s2", FORKED),
             "a turn from the fork's start on, which it didn't copy, was asked for a twin"
         );
     }
