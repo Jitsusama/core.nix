@@ -4,7 +4,7 @@
 # the humus is kept (gather.py says when, and reads every line this prints
 # as a stranger's). It is sent as `sh -c`'s script over the node's run,
 # so it lives nowhere on the machine it runs on, and asks only what any
-# login has: stat, head, tail, grep, base64, zstd, date and flock. Only
+# login has: ls, stat, head, tail, grep, base64, zstd, date and flock. Only
 # `lay` writes, and only the one day's file it names in the machine's own
 # humus, which it reaches through no link. A run
 # carries only so many bytes, so it goes without its comments and blank
@@ -36,6 +36,12 @@ opening=65536
 record=65536
 
 lists() {
+  # A fence that hides the logs shows their folder and lets nothing list
+  # it, which no test of the folder says: only listing it does.
+  if [ -d "$sessions" ] && ! ls "$sessions" > /dev/null 2>&1; then
+    echo 'it lets this run read none of its session logs' >&2
+    exit 69
+  fi
   printf 'home %s\n' "$sessions"
   now=$(date +%s) || return
   printf 'now %s\n' "$now"

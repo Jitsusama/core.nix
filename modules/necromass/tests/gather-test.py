@@ -55,7 +55,7 @@ LONG_QUIET = ENDED - 2 * 86400
 LONG = 300.0
 # The most logs the gatherer takes of one machine's listing, and of its words on one line.
 LISTED_AT_MOST = 20_000
-SAID_AT_MOST = 200
+SAID_AT_MOST = 400
 # What the gatherer is given to run in while a machine sends it a line that would swell,
 # and what that line would swell to: twice it.
 ROOM = 1 << 30
@@ -78,6 +78,8 @@ SOON = 0.05
 # hard the gatherer packs a line it lays back.
 RUN_AT_MOST = 8192
 PACKED = 19
+# What a machine says whose fence lets a run read none of its session logs.
+HIDDEN = "it lets this run read none of its session logs"
 # A line as it is laid back, packed: the smallest there is, `{}`.
 BARE = "KLUv/SACEQAAe30="
 # What has a shell run a command with no room to write a file in, and told so rather than
@@ -580,6 +582,16 @@ def a_machine_out_of_reach_costs_no_other_its_lines(realm: Realm) -> None:
     said = realm.run().stdout.splitlines()
     assert said[0] == "unreached  far-gone  mycelium: no machine far-gone is in reach", said
     assert said[-1] == "far-one  1 logs, 0 lines written", said
+    # One whose fence lets its maker's run list none of its logs says so, and is no machine
+    # with none.
+    fenced = realm.machine("far-fenced")
+    fenced.log(6, written=LONG_QUIET)
+    fenced.sessions.chmod(0)
+    hidden = Answered(reached=False, why=HIDDEN, logs=[])
+    try:
+        assert realm.gather("far-fenced")["far-fenced"] == hidden
+    finally:
+        fenced.sessions.chmod(0o700)
     # One log a machine fails to send costs the log after it nothing.
     slow = realm.machine("far-slow")
     sizes = {slow.log(number, written=LONG_QUIET + number).stat().st_size for number in (4, 5)}
@@ -727,7 +739,7 @@ def a_machine_that_lacks_what_sends_a_log_says_so(realm: Realm) -> None:
     # A login with all a machine is asked with but zstd.
     bare = realm.root / "bare"
     bare.mkdir()
-    for program in ("sh", "cat", "rm", "stat", "head", "grep", "base64", "date"):
+    for program in ("sh", "cat", "rm", "ls", "stat", "head", "grep", "base64", "date"):
         found = shutil.which(program)
         assert found, f"the test itself has no {program}"
         (bare / program).symlink_to(found)
@@ -893,6 +905,26 @@ def the_watch_goes_on_past_a_pass_that_fails_and_a_node_that_refuses(realm: Real
         realm.fails_on({})
         [whole] = watching.passed()
         assert fates(whole) == {session(1): "wrote"}, whole
+
+
+def a_pass_of_every_machine_that_reaches_none_is_said_once(realm: Realm) -> None:
+    for name in ("far-one", "far-two"):
+        realm.machine(name, reached=False)
+    none = "x none of the 2 machines this one made was reached"
+    with watched(realm, "--json", f"--daily-after={SOON}") as watching:
+        # Said as a failure is, with the first machine's own why, and the watch goes on.
+        assert watching.said.line_with(none) == none
+        why = watching.said.line_with("far-one")
+        assert why == "  far-one: mycelium: no machine far-one is in reach", why
+        for _ in ("as it starts", "a day on", "and another"):
+            assert [one["reached"] for one in watching.passed()] == [False, False]
+        # Once one is reached it stands no longer, and is said anew when it does again.
+        (realm.root / "far/far-two/.pi/agent/sessions").mkdir(parents=True)
+        while [one["reached"] for one in watching.passed()] != [False, True]:
+            pass
+        shutil.rmtree(realm.root / "far/far-two")
+        assert watching.said.line_with(none) == none
+    assert none not in watching.said.rest(), "a pass that reached none was said while it stood"
 
 
 def a_start_before_the_node_answers_gathers_once_it_does(realm: Realm) -> None:
@@ -1356,6 +1388,7 @@ def main() -> None:
         a_header_after_a_file_that_is_no_log_is_of_no_log,
         a_log_necromass_fails_on_is_passed_over_and_costs_no_other,
         the_watch_goes_on_past_a_pass_that_fails_and_a_node_that_refuses,
+        a_pass_of_every_machine_that_reaches_none_is_said_once,
         a_start_before_the_node_answers_gathers_once_it_does,
         what_the_watch_cant_finish_is_tried_so_often_and_said,
         a_gatherer_asked_to_stop_lets_go_what_it_fetched,

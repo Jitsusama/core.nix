@@ -11,7 +11,13 @@ a pass holds what it fetches into under a lock, which whoever sees its folder ca
 
 Everything is asked over the node's run, `mycelium run --need machine=<name>`, of the
 machine's own login, with the one script beside this, far.sh. So no program is laid on the
-machine, and one made before this was written is read like any other. A run asked from a
+machine, and one made before this was written is read like any other. A machine another
+made runs what its maker asks as the account its sessions run as, in a fence of its own
+choosing, and begins a run that names no folder in the node's home there, which that
+account can't enter: so each run is asked to begin in `/tmp`, which any account may, and
+the script names each place it reads or writes whole. A fence that lets a run read none of
+that account's logs is said by the machine as one, and it is a machine out of reach, never
+one with no logs. A run asked from a
 hold is held by the node to 8,192 bytes, its whole command, that script among its words; one
 a unit of the account's asks isn't, and this holds itself to the same wherever it runs. So
 the script goes without its comments and what is asked about many sessions goes in as many
@@ -243,7 +249,7 @@ COMPLAINED_WITHIN = 5.0
 # The most logs a machine's listing may name, far past what one has held.
 LISTED_AT_MOST = 20_000
 # The most of a machine's own words said on one line here.
-SAID_AT_MOST = 200
+SAID_AT_MOST = 400
 # The most bytes the node carries as one run's command at its worker socket, where a session
 # in a hold asks, its words joined by spaces; a run past it is refused before it leaves. A
 # unit of the account's asks at the node's own socket, which refuses nothing at that size,
@@ -554,6 +560,10 @@ def spare(script: str) -> str:
     return "".join(f"{line}\n" for line in lines if not line.lstrip().startswith("#"))
 
 
+# Where each run is asked to begin: a folder any account may enter and no fence refuses.
+BEGINS_IN = "/tmp"  # noqa: S108 where a run on another machine begins, and no file made here
+
+
 def far(ask: Ask, machine: str, within_seconds: float, *asked: str) -> Generator[str]:
     """Ask a machine one thing of far.sh, and give each line it answers before its `end`.
 
@@ -561,7 +571,7 @@ def far(ask: Ask, machine: str, within_seconds: float, *asked: str) -> Generator
     What the run complains of is read as it comes and only the last of it kept, so one that
     complains at length is never held waiting to be read, and fills nothing here.
     """
-    words_sent = [ask.mycelium, "run", "--need", f"machine={machine}", "--"]
+    words_sent = [ask.mycelium, "run", "--need", f"machine={machine}", "--folder", BEGINS_IN, "--"]
     words_sent += ["sh", "-c", ask.script, "far", *asked]
     try:
         run = subprocess.Popen(  # noqa: S603 the node's own command, with words checked here
@@ -1450,6 +1460,8 @@ class Watch:
     # What a pass the node didn't answer for failed on, as last said, so one that stands
     # while the node is gone is said once.
     unanswered: tuple[str, str] | None = None
+    # Whether the last pass of every machine reached none of several, which is said once.
+    dark: bool = False
 
     def step(self) -> None:
         """Make the pass that is due, or wait for the node to tell of an end."""
@@ -1487,7 +1499,24 @@ class Watch:
         if machines or not ask.machines:
             tell(ask, machines)
         self.made |= {one.machine for one in machines}
+        if not ask.machines:
+            self.reaches(machines)
         return machines, ask.paces.daily
+
+    def reaches(self, machines: list[From]) -> None:
+        """Say, once while it stands, that a pass of every machine reached none of several.
+
+        One machine out of reach is its own, and said in its pass. Every one of several is
+        this machine's to mend, or the node's, so it is said as a failure is, and the watch
+        goes on: its restart would ask them all again at once.
+        """
+        dark = len(machines) > 1 and not any(one.reached for one in machines)
+        if dark and not self.dark:
+            none = f"x none of the {len(machines)} machines this one made was reached"
+            print(
+                f"{none}\n  {machines[0].machine}: {machines[0].why}", file=sys.stderr, flush=True
+            )
+        self.dark = dark
 
     def settles(self) -> float:
         """Give when a log written now has settled, and a little past for the two clocks."""
