@@ -85,6 +85,12 @@ fn steer_of_a_cell() -> steer::Steer {
     }
 }
 
+/// A start its node counted as asked by `by`: `"person"`, or a cell.
+fn start_asked_by(by: Value) -> Start {
+    let words = "0".repeat(64);
+    gate_saying(json!({"asked": {"by": by, "at": 1, "words": words}}))
+}
+
 /// What an ask tern is too old for hears first.
 fn too_old_to(cannot: &str) -> String {
     format!("tern's mycelium is too old to {cannot}")
@@ -97,6 +103,7 @@ async fn an_ask_of_an_end_too_old_for_it_says_that_no_ask_does_it_and_whom_its_a
                  your orchestrator, as a finding, naming tern";
     let dir = tempfile::tempdir().expect("a temporary folder");
     let older = Hello {
+        starts: false,
         steers: false,
         carries: false,
         ends: false,
@@ -105,6 +112,11 @@ async fn an_ask_of_an_end_too_old_for_it_says_that_no_ask_does_it_and_whom_its_a
     let (_lines, _far_writing, asks) = skiff_asking_tern(dir.path(), older).await;
     let starter = Asker::Starter("20KSI7".to_owned());
     let said = [
+        (
+            asks.ask("tern", start_asked_by(json!({"cell": "20KSI7"})))
+                .await,
+            "start sessions",
+        ),
         (
             Ok(asks.steer("tern", steer_of_a_cell()).await),
             "carry steers",
@@ -174,6 +186,70 @@ async fn an_ask_no_cell_makes_of_an_end_too_old_for_it_is_told_why_alone() {
              word meant for a cell"
         );
     }
+}
+
+// The owner's seat, 12 December 2026 (e71010c4): the person steers
+// sessions on a room whose node is old every day, and was told to
+// tell an orchestrator they don't have. An ask that says it is the
+// person's is told why alone, as before the ending; so is one that
+// can't say whose it is, which the person may be the asker of.
+#[tokio::test]
+async fn a_persons_ask_of_an_end_too_old_for_it_is_told_why_alone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let older = Hello {
+        starts: false,
+        steers: false,
+        carries: false,
+        runs: false,
+        entries: false,
+        ..realm("tern").hello()
+    };
+    let (_lines, _far_writing, asks) = skiff_asking_tern(dir.path(), older).await;
+    let checked = steer::Steer {
+        checked: true,
+        ..steer_of_a_cell()
+    };
+    let said = [
+        (
+            asks.ask("tern", start_asked_by(json!("person"))).await,
+            "start sessions",
+        ),
+        (
+            asks.ask("tern", gate_saying(json!({}))).await,
+            "start sessions",
+        ),
+        (
+            asks.reopen("tern", start_asked_by(json!("person"))).await,
+            "judge a reopening",
+        ),
+        (Ok(asks.steer("tern", checked).await), "carry steers"),
+        (
+            asks.carry("tern", "QEST-20261124-SKIFF1", "wren", true)
+                .await,
+            "carry sessions",
+        ),
+    ];
+    for (reply, cannot) in said {
+        assert_eq!(
+            reply,
+            Ok(Err(too_old_to(cannot))),
+            "the person, told that tern is too old to {cannot}, is told to tell an \
+             orchestrator as well"
+        );
+    }
+    let persons = json!({"work": {}, "command": ["true"], "by": "Person"});
+    let persons: Run = serde_json::from_value(persons).expect("a run the person asks");
+    assert_eq!(
+        asks.run("tern", persons).await.map(|_| ()),
+        Err(too_old_to("run commands")),
+        "the person's own run is told why tern can't run it, and no word meant for a cell"
+    );
+    let entries = serde_json::from_value(json!({"session": "s1"})).expect("entries asked");
+    assert_eq!(
+        asks.entries("tern", entries).await.map(|_| ()),
+        Err(too_old_to("say a session's entries")),
+        "entries, which don't say who asks them, are told why alone"
+    );
 }
 
 // What this machine's node reads whole, or by its last words, stays
