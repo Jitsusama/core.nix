@@ -6553,8 +6553,10 @@ Singleton {
     // daemon says it (`known`), never by its words, so one rewording itself
     // doesn't sound again. It's kept known: a presence file replaced by
     // rename leaves its folder for a moment, which would otherwise make a
-    // want that never ended look new. Each ring is said in the journal,
-    // so the sounds can be counted by where they came from.
+    // want that never ended look new: what is kept of an ask outlasts
+    // its record, and not for the shell's life (WantRaisings.js's
+    // wantsKept). Each ring is said in the journal, so the sounds can be
+    // counted by where they came from.
     //
     // It rings for each thing a session asks him, not once for the
     // session: the daemon serves what stands beside the want a session
@@ -6577,7 +6579,7 @@ Singleton {
     // The newest want the bell rang for, while it stands and Joel hasn't
     // gone to its window: by its raising, which it keeps whatever the
     // daemon names it next, and by the daemon's name where it counts
-    // none (WantRaisings.js's wantRung).
+    // none (WantRaisings.js's wantKeptBy).
     property string rung: ""
     // The wants that ring, as the daemon serves them, by their session's
     // address, each session's oldest first: none while it doesn't answer,
@@ -6629,7 +6631,7 @@ Singleton {
     function rang(session) {
         const all = things(session);
         const kept = rung === "" ? undefined
-            : all.find(one => WantRaisings.wantRung(session?.address, one) === rung);
+            : all.find(one => WantRaisings.wantKeptBy(session?.address, one) === rung);
         return kept ?? all[0] ?? null;
     }
     // The wants the daemon says ring that ring for nothing here, their ask
@@ -6638,7 +6640,10 @@ Singleton {
     // a want that asked for him and made no sound left no line at all, so
     // a bell that failed read the same as one held on purpose (K205V7's
     // reading of his journal, 2026-12-11). One that rang, or stood before
-    // the shell began, and was put off after says nothing.
+    // the shell began, and was put off after says nothing. The line
+    // says he put the ask off, in reach or out of it: one out of reach
+    // would have rung for nothing either way, which the line for what
+    // is left off what waits on him says by itself.
     readonly property var hushed: {
         void reopenKind.revision;
         const by = {};
@@ -6653,17 +6658,22 @@ Singleton {
         for (const known of Object.keys(hushed)) {
             // By its raising too: named anew by the daemon, one that
             // rang and was put off after said this line, and one said
-            // already said it again (a council, 2026-12-12).
+            // already said it again (a council, 2026-12-12). And for
+            // a few names of the ask he put off, where it counts no
+            // raising (WantRaisings.js's wantHushed).
             const one = hushed[known];
             const raising = WantRaisings.wantTold(one.address, one);
-            const was = told[known] || unrung[known]
-                || (raising !== "" && (told[raising] || unrung[raising]));
-            unrung[known] = true;
-            if (raising !== "")
-                unrung[raising] = true;
-            if (was)
-                continue;
-            if (!(Date.parse(one.since ?? "") < began))
+            const rang = told[known] === true || (raising !== "" && told[raising] === true);
+            const held = WantsLeft.leftAs(wantsLeft, one.address, one,
+                wants[String(one.address).toUpperCase()]);
+            const line = WantRaisings.wantHushed(unrung, one, held, rang);
+            unrung = line.kept;
+            // One that stood before the shell began would have rung for
+            // nothing, but not one raised over an ask heard here, as
+            // the bell has it (below): asked of its want's stamp
+            // alone, that one made no sound and left no line.
+            if (line.says && (!(Date.parse(one.since ?? "") < began)
+                || WantRaisings.wantOver(raisings, one.address, one)))
                 console.info(SessionLines.wantBellUnrung(one.address, one.wants, wordsShown,
                     "put off"));
         }
@@ -6680,11 +6690,18 @@ Singleton {
     }
     onWantsChanged: {
         let heard = raisings;
+        let standing = [];
         for (const record of Object.values(wants)) {
-            for (const thing of WantsLeft.everyAsked(record))
+            for (const thing of WantsLeft.everyAsked(record)) {
                 heard = WantRaisings.wantHeard(heard, record.address, thing);
+                standing = standing.concat(WantRaisings.wantNames(record.address, thing));
+            }
         }
-        raisings = heard;
+        // What is kept of asks no record asks now is let go, the oldest
+        // first, past the newest few; what one asks now is kept.
+        raisings = WantRaisings.wantsKept(heard, standing);
+        told = WantRaisings.wantsKept(told, standing);
+        unrung = WantRaisings.wantsKept(unrung, standing);
     }
     // Whether Joel can act on a session's want from here (Waiting.js's reachable): one he
     // can't neither waits on him nor rings.
@@ -6716,7 +6733,7 @@ Singleton {
     readonly property var ringing: stopped.find(session => key(session) === rung) ?? null
     function key(session) {
         const one = rang(session);
-        return one === null ? "" : WantRaisings.wantRung(session?.address, one);
+        return one === null ? "" : WantRaisings.wantKeptBy(session?.address, one);
     }
     onStoppedChanged: {
         // What the window with the keys shows, read once a pass and only
@@ -6761,7 +6778,7 @@ Singleton {
                         wordsShown, "shown"));
                     continue;
                 }
-                rung = WantRaisings.wantRung(session.address, thing);
+                rung = WantRaisings.wantKeptBy(session.address, thing);
                 root.sounds(session, thing);
             }
         }

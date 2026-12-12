@@ -50,6 +50,15 @@ QtObject {
                 WantsLeft.isLeft(leftOff, "SKIFF", raisedAt("")),
                 WantsLeft.standing(leftOff, { SKIFF: raisedAt("2026-12-07T09:10:00Z") })],
             [true, true, true, false, false, {}]);
+        // Which ask he put off one is held to be, by that ask's name:
+        // the bell's line for an ask put off is counted by it, a few
+        // names an ask (WantRaisings.js's wantHushed).
+        expect("an ask held to be one he put off says which, by that one's name, and one "
+            + "held to be none says none",
+            [WantsLeft.leftAs(leftOff, "Skiff", first), WantsLeft.leftAs(leftOff, "SKIFF", again),
+                WantsLeft.leftAs(leftOff, "SKIFF", raisedAt("2026-12-07T09:10:00Z")),
+                WantsLeft.leftAs({}, "SKIFF", first), WantsLeft.leftAs(undefined, "SKIFF", first)],
+            [first.known, first.known, "", "", ""]);
         const kindless = WantsLeft.left({}, "REEF", ask("REEF 1", "", first.since), putAt);
         expect("an ask of no kind is held to its name alone",
             [WantsLeft.isLeft(kindless, "REEF", ask("REEF 1", "", first.since)),
