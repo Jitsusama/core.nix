@@ -27,6 +27,8 @@ What a session does with the hold it runs in:
   or take that naming back, mark it parked, and read who started it
   and the record its holder keeps of it.
 - `stands.rs`: a session standing through its program's start-again.
+- `restarts.rs`: the end such a session says, held and not written
+  while its hold starts it again, unless it left for a carry.
 - `unsaid.rs`, `unsaid/`: a seat whose program hung up and that
   nothing said again, told once to whoever leads it.
 - `rouse.rs`, `rouse/`: a room's parked seat woken for a line that
