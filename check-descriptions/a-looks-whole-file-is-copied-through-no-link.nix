@@ -6,8 +6,10 @@
   folder, so no part of it is a link, the quest's folder among them, it is a plain file of at
   most 5 MiB, and the bytes copied are the ones the look named by their sum, a name with a
   space or led by a dash copied as any other; the copy is his alone to read, and one not here
-  yet, linked, linked to nothing, too big, of other bytes, a folder, under a quest that steps
-  out of the quests' folder, asked by a sum of no sum's shape or with a wrong count of words,
+  yet, linked, linked to nothing, too big, of other bytes, a folder, not the account's to read,
+  under a quest that steps out of the quests' folder or whose folder is a link to nothing, at a
+  path with a step that is empty, itself or a step up, asked by a sum of no sum's shape or with
+  a wrong count of words,
   bound for a folder standing there or one that can't be written ends by its code in the
   table every command of ours shares, says why and under it what works from where its asker
   stands, the call that does or that no call here does and who is told, lays nothing of its

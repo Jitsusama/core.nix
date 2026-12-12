@@ -53,7 +53,8 @@ USAGE
 
   QUESTS  the folder holding each quest's folder
   QUEST   the quest's id, one folder's name
-  PATH    the file's place within the quest's folder
+  PATH    the file's place within the quest's folder, each
+          step a name: none empty, none . or ..
   SUM     the sha256 of its bytes, 64 small hex letters
   DEST    the file the copy is put at
 
@@ -97,6 +98,18 @@ later="no call here brings it: the machine that made the quest shares it, and"
 later="$later this same call works once it has; if it never comes, $tell"
 never="that is refused on purpose, and no call copies through it: $tell"
 again="this same call may work asked again; if it fails again, $tell"
+chosen="where a program chose DEST, $tell"
+
+# PATH is spelt in names alone, so a path refused below as a link is one:
+# a step up, an empty step or a slash at either end is asked wrongly, and
+# the plain spelling of the same file copies it.
+case "/$path/" in
+*//* | */./* | */../*)
+    said "PATH isn't spelt in names alone: a step is empty, . or .." "$help"
+    exit 64
+    ;;
+*) ;;
+esac
 
 # The quest is one name within the quests' folder, never a way out of
 # it: LookCopies.js holds it to an id's shape, and this stands alone.
@@ -125,11 +138,17 @@ trap '[ -z "$part" ] || rm -f -- "$part"' EXIT
 trap 'exit 130' INT
 trap 'exit 1' HUP TERM
 
+# A link at the quest's name is refused before it is followed, one that
+# points nowhere too: no share mends that.
+if [ -L "$quests/$quest" ]; then
+    said "the quest's folder is a link, or no folder" "$never"
+    exit 77
+fi
 folder=$(realpath -e -- "$quests/$quest" 2> /dev/null) || {
     said "the quest's folder isn't here yet" "$later"
     exit 66
 }
-if [ -L "$quests/$quest" ] || [ ! -d "$folder" ]; then
+if [ ! -d "$folder" ]; then
     said "the quest's folder is a link, or no folder" "$never"
     exit 77
 fi
@@ -142,21 +161,28 @@ if [ "$real" != "$folder/$path" ] || [ -L "$real" ] || [ ! -f "$real" ]; then
     said "a part of the file's path is a link, or it is no plain file" "$never"
     exit 77
 fi
+# One this account can't read is said so, since asking again reads no more.
+[ -r "$real" ] || {
+    said "the file isn't this account's to read" "no call here copies it: $tell"
+    exit 1
+}
 
 # A file of this run's own, his alone as mktemp makes one.
 part=$(mktemp -- "$dest.XXXXXX" 2> /dev/null) || {
     part=
     said "the copy couldn't be begun beside DEST" \
-        "this same call works with a DEST whose folder is there and the asker's to write"
+        "this same call works with a DEST in a folder its asker can write; $chosen"
     exit 1
 }
 # One byte past the most, so a file that grew past it is seen as too big
-# rather than opened short.
-head -c "$((most + 1))" -- "$real" > "$part" || {
+# rather than opened short. What a tool says of its own failing is left
+# unsaid, here and below: the two lines say why and what works, and a
+# tool's words would carry a path into a journal.
+head -c "$((most + 1))" -- "$real" > "$part" 2> /dev/null || {
     said "the file couldn't be copied" "$again"
     exit 1
 }
-size=$(stat -c %s -- "$part") || {
+size=$(stat -c %s -- "$part" 2> /dev/null) || {
     said "the copy couldn't be measured" "$again"
     exit 1
 }
@@ -165,19 +191,23 @@ if [ "$size" -gt "$most" ]; then
         "no call copies one that big: its session lays a look of a smaller file; $tell"
     exit 65
 fi
-found=$(sha256sum -- "$part") || {
+found=$(sha256sum -- "$part" 2> /dev/null) || {
     said "the copy couldn't be summed" "$again"
     exit 1
 }
 if [ "${found%% *}" != "$sum" ]; then
     said "the file's bytes aren't the ones its look named" \
-        "it changed after its look was laid, so no call here copies it: $tell"
+        "this same call works once its quest's share brings those bytes; if it never does, $tell"
     exit 65
 fi
-# Named DEST itself, never laid inside a folder standing there. What mv
-# says of it is left unsaid: the two lines below say why and what works.
+# Named DEST itself, never laid inside a folder standing there, which is
+# said as that; any other way the rename fails may pass, asked again.
 mv -fT -- "$part" "$dest" 2> /dev/null || {
-    said "the copy couldn't be put in place" \
-        "this same call works with a DEST that is a file's name and no folder"
+    if [ -d "$dest" ]; then
+        said "the copy couldn't be put in place: a folder stands at DEST" \
+            "this same call works with a DEST that is a file's name; $chosen"
+    else
+        said "the copy couldn't be put in place" "$again"
+    fi
     exit 1
 }
