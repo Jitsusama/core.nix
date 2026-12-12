@@ -5,8 +5,17 @@ import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { idOf, LINE_IN } from "../outline.ts";
 import { houseOf } from "../storeys.ts";
-import { addressed, addressOf, askedOf, following, linkedTo, notThere, opening } from "../where.ts";
-import { IDS, networkFrom, records, type Told } from "./house.ts";
+import {
+  addressed,
+  addressOf,
+  askedOf,
+  following,
+  landingOn,
+  linkedTo,
+  notThere,
+  opening,
+} from "../where.ts";
+import { beforeEero, IDS, networkFrom, records, type Told } from "./house.ts";
 
 it("a device's On the Map row lands on it, its mac's colons encoded as eero writes them", () => {
   // modules/eero's rows.rs writes each colon of `device=mac:<mac>` as %3A.
@@ -111,7 +120,7 @@ it("a device open on one storey that is heard on another next is opened there", 
   assert.equal(following(gone, house), gone);
 });
 
-it("an address names its device back in words only where the name is a plain one", () => {
+it("an address asks for a device only in a form that names one", () => {
   assert.equal(askedOf("#device=kestrel"), "kestrel");
   assert.equal(askedOf("#host=hall-printer"), "hall-printer");
   assert.equal(askedOf("#device=mac%3A00%3A00%3A5e%3A00%3A53%3A10"), "mac:00:00:5e:00:53:10");
@@ -125,17 +134,51 @@ it("an address names its device back in words only where the name is a plain one
     undefined,
     "an address that doesn't decode asked for a device",
   );
+});
+
+it("what a link wrote after the # is never said back in the page's voice", () => {
+  // The address bar shows the name asked for; the page says only that none answers to it,
+  // whatever the name is: a plain one, words with spaces, words with none, or markup.
   const network = networkFrom();
-  assert.equal(notThere("osprey", network), "No device here now is called osprey.");
-  // Anything else a link put there is never said in the page's voice.
-  assert.equal(
-    notThere("Sign in again at example.test", network),
-    "No device here now has the name this address gives.",
-  );
-  assert.equal(
-    notThere("<b>x</b>", network),
-    "No device here now has the name this address gives.",
-  );
+  const none = "No device here now has the name this address gives.";
+  for (const name of [
+    "osprey",
+    "Sign in again at example.test",
+    "Sign-in-again-at-example.test",
+    "sign_in:at.example.test",
+    "<b>x</b>",
+  ]) {
+    assert.equal(notThere(name, network), none);
+  }
+});
+
+it("an address is landed on once the mesh has told a storey, and one naming no device says so", () => {
+  const network = networkFrom();
+  const house = houseOf(network);
+  assert.deepEqual(landingOn("#device=kestrel", network, house), {
+    opens: [idOf("storey", IDS.upstairs), idOf("device", IDS.kestrel)],
+    says: "",
+  });
+  assert.deepEqual(landingOn("#device=osprey", network, house), {
+    opens: undefined,
+    says: "No device here now has the name this address gives.",
+  });
+  // A place on the page, as the skip link's, asks for no device, so nothing is said of it.
+  assert.deepEqual(landingOn("#outline", network, house), { opens: undefined, says: "" });
+});
+
+it("in the round before eero has written, an address waits for the house and isn't used up", () => {
+  // net tells the modem and the switch alone then, so no device of the house is known to be
+  // there or not: nothing is said, and the address is tried again once a storey is told.
+  const network = networkFrom(beforeEero());
+  const house = houseOf(network);
+  assert.ok(network.devices.length > 0, "that round tells the modem");
+  assert.equal(landingOn("#device=kestrel", network, house), undefined);
+  assert.equal(landingOn("#device=osprey", network, house), undefined);
+  // The switch stands on the router's storey, which isn't told yet, so it waits too.
+  assert.equal(landingOn("#device=closet-switch", network, house), undefined);
+  // What is there to open is opened: the modem's line in.
+  assert.deepEqual(landingOn("#device=modem", network, house), { opens: [LINE_IN], says: "" });
 });
 
 it("a name two devices share opens neither, and the page says so", () => {
@@ -147,8 +190,12 @@ it("a name two devices share opens neither, and the page says so", () => {
   assert.equal(linkedTo(network, "#device=hall-printer"), null);
   assert.equal(
     notThere("hall-printer", network),
-    "More than one device here now is called hall-printer.",
+    "More than one device here now has the name this address gives.",
   );
+  assert.deepEqual(landingOn("#device=hall-printer", network, houseOf(network)), {
+    opens: undefined,
+    says: "More than one device here now has the name this address gives.",
+  });
 });
 
 it("the address says the device open deepest, and is bare while none is", () => {

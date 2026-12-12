@@ -92,15 +92,24 @@ function everyState(these: readonly Told[]): string[] {
   ];
 }
 
-/** What `markup` holds of the hostile words that isn't made safe: a tag of theirs, or a quote. */
+/** What stands of the hostile words wherever they are drawn, made safe or not. */
+const DRAWN = /img src=x|onerror=1/u;
+
+/**
+ * What `markup` holds of the hostile words that isn't made safe: a tag of theirs, or any of
+ * them left once each whole safe drawing is taken out, as where a quote, which ends an
+ * attribute, was left as it came.
+ */
 function unsafe(markup: string): string[] {
   const without = markup.replaceAll(SAFE, "");
   // A find marks what it matched inside the words, each side of the mark made safe by itself.
   const pieces = without.replaceAll(/<\/?mark>/gu, "");
+  const left = markup.replaceAll(/<\/?mark>/gu, "").replaceAll(SAFE, "");
   return [
     ...(pieces.includes("<img") ? ["an element of the record's own"] : []),
     ...(pieces.includes("<b>") ? ["a tag of the record's own"] : []),
     ...(pieces.includes("onerror=1>") ? ["the record's words, cut short of safe"] : []),
+    ...(DRAWN.test(left) ? ["the record's words, made safe only in part"] : []),
   ];
 }
 
@@ -114,6 +123,16 @@ it("with every word of every record hostile, each state of the outline draws the
   }
   const whole = states.join("");
   assert.ok(whole.split(SAFE).length > 100, "the hostile words were hardly drawn, proving little");
+});
+
+it("words safe but for their quote, which ends an attribute, are caught", () => {
+  // The brackets made safe and the quote left is the one way out of an attribute, and holds
+  // no tag for the other checks to see.
+  const quoted = SAFE.replace("&quot;", '"');
+  assert.deepEqual(unsafe(`<p class="kid worth" title="${quoted}">x</p>`), [
+    "the record's words, made safe only in part",
+  ]);
+  assert.deepEqual(unsafe(`<p class="kid worth" title="${SAFE}">x</p>`), []);
 });
 
 it("a sentence of net's that a pointer rests on is safe in its attribute", () => {
