@@ -2292,9 +2292,9 @@ mod tests {
                 "whole": "", "withheld": false, "since": "2026-11-13T04:00:00Z",
                 "parked": true, "answers": null, "rings": true, "putOff": false,
                 "known": "BUOY approval 2026-11-13T04:00:00Z", "also": [],
-                "sum": "126b51aef3f6f809"}),
-            "one asking nothing in words is named by its session, and offers no answers; \
-             its sum is the same at every making, on every machine"
+                "sum": ""}),
+            "one asking nothing in words is named by its session, offers no answers and \
+             says no sum"
         );
         assert_eq!(
             wants[1]["answers"],
