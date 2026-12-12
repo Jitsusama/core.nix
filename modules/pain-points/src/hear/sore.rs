@@ -277,6 +277,15 @@ fn whatever_then(words: &[&str]) -> bool {
     }
 }
 
+/// How a sentence opens that says he loves how a thing is, as "i also
+/// love how the mode and the needs me shit looks way more like vim now"
+/// did on 12 December: the swear there is his word for the stuff he
+/// likes the look of.
+const LIKING: [&[&str]; 2] = [&["i", "love", "how"], &["i", "also", "love", "how"]];
+
+/// What the stuff he loves does, the word straight after its swear.
+const LIKED_AS: [&str; 2] = ["looks", "look"];
+
 /// The marks that end a sentence, full-width question and exclamation
 /// marks among them.
 const ENDS: [char; 6] = ['.', '!', '?', '\u{ff1f}', ';', '\u{ff01}'];
@@ -641,8 +650,11 @@ fn carries_on(words: &[&str]) -> bool {
 /// work read ("the review bot reviewed some of our shit in"). A "pain in
 /// the ass" a design may be (`DESIGNS`) weighs it. A swear opening the
 /// message, after interjections alone, and running into thanks for a
-/// doing of `THANKED_FOR` swears at his own slip. Each is narrow, as a
-/// pain sent is cheaper than one lost.
+/// doing of `THANKED_FOR` swears at his own slip. A "shit" or "crap" in
+/// the first clause of a sentence that opens with his liking (`LIKING`),
+/// running on into a word of `LIKED_AS` with no "but" before it, is the
+/// stuff he loves the look of. Each is narrow, as a pain sent is cheaper
+/// than one lost.
 fn at_nothing(sentence: &Sentence, at: usize, opens: bool) -> bool {
     let words = &sentence.words;
     let w = words[at];
@@ -687,7 +699,12 @@ fn at_nothing(sentence: &Sentence, at: usize, opens: bool) -> bool {
                 .get(at + skip + 1)
                 .is_some_and(|d| THANKED_FOR.contains(d))
     };
-    !sentence.blamed && (sharpening || stuff || owned || may_be || thanked)
+    let liked = FILLERS.contains(&w)
+        && words.get(at + 1).is_some_and(|n| LIKED_AS.contains(n))
+        && LIKING.iter().any(|opening| words.starts_with(opening))
+        && !sentence.closes[..at].contains(&true)
+        && !words[..at].contains(&"but");
+    !sentence.blamed && (sharpening || stuff || owned || may_be || thanked || liked)
 }
 
 /// Each swear a message says at what it's about, as whether it's said in
@@ -895,6 +912,10 @@ pub fn kinds(words: &str, at: i64, earlier: &[(i64, String)]) -> Vec<&'static st
     }
     kinds
 }
+
+#[cfg(test)]
+#[path = "sore_liked_tests.rs"]
+mod liked_tests;
 
 #[cfg(test)]
 mod tests {
