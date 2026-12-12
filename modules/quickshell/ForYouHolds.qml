@@ -80,8 +80,12 @@ Singleton {
     }
     // For how many seconds the look `led` is led by rides its machine's redial, or 0: one
     // that asks him something, weighed on the thing the daemon serves for it. One that
-    // only shows him something rides nothing, as one a session leads with doesn't.
+    // only shows him something rides nothing, as one a session leads with doesn't. One
+    // in reach rides nothing either, and its look isn't read to say so: this is asked of
+    // every such session at each move of any.
     function ridesBeside(led) {
+        if (led?.reachable !== false)
+            return 0;
         const look = LookWants.look(led);
         const asked = look === null || look.shows ? undefined : askedBeside(led, false);
         return asked === undefined ? 0 : Sessions.besideNotReached(led, asked);

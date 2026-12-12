@@ -2054,11 +2054,15 @@ Provider {
         const heardNow = LookWants.heardAs(wantLooksHeard, one);
         if (one.want !== undefined && heardNow.unreached === true) {
             if (heardNow.shows !== true || !LookWants.saysSeen(choice)) {
-                // One whose want rides out its machine's redial (Sessions.notReached) keeps
-                // its row, his to press, so its press is answered on the foot as its ask's
-                // own row answers a Return; one gone longer says nothing here, as before.
-                const from = lookRaisedBy(one);
-                if (from && lookRides(one) > 0) {
+                // One whose want rides out its machine's redial (lookRides) keeps its row,
+                // his to press, so its press is answered on the foot as its ask's own row
+                // answers a Return. Its session is found as the look is heard now, which
+                // may lead where the row was drawn beside a first, and it's said while
+                // that session is heard at all: its minute just over and the lists not
+                // yet weighed again, a press did nothing and said nothing. One whose
+                // session is heard no longer says nothing here, as before.
+                const from = lookRaisedBy(heardNow);
+                if (from) {
                     provider.launcher?.say([[waitingSaid("notReachedYet",
                         { name: from.title ?? one.want.address }), ""]], true);
                 }
