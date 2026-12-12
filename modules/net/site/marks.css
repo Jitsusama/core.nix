@@ -113,8 +113,8 @@
   border-inline-start-color: var(--tint);
 }
 
-/* A device's own mark: three arcs lit as far as it is heard, a plug on a
-   wire, two unlit arcs at rest; and the line in's arrows and clock. */
+/* A device's own mark: three arcs lit as far as it is heard, or a plug on
+   a wire; and the line in's arrows and clock. */
 .mk {
   inline-size: 1.05rem;
   block-size: 1.05rem;
@@ -147,7 +147,7 @@
   stroke: var(--lit);
 }
 
-.napping .mk {
+.found > .line .mk {
   inline-size: 1.4rem;
   block-size: 1.4rem;
 }
@@ -174,8 +174,9 @@
   fill: var(--look);
 }
 
-/* The modem's channels, a bar each: the one losing data whole and gold,
-   one with no reading hollow, as a faint window is. */
+/* The modem's channels, a bar each, a wide channel's twice as wide: the
+   one losing data whole and gold, one with no reading hollow, as a faint
+   window is. */
 .chan {
   display: inline-block;
   inline-size: calc(var(--bars) * 0.25rem);

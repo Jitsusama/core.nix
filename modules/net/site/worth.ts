@@ -5,15 +5,22 @@
 // so nothing here decides what is a concern, only where one stands and
 // how briefly it reads. Nothing here touches the page.
 
-import type { Concern, Device, Network } from "./model.ts";
+import type { Channel, Concern, Device, Network } from "./model.ts";
 import { endAt, type House, linkBetween, via } from "./storeys.ts";
 import { dbm, lasted, linkSpeed } from "./words.ts";
 
 /** A sentence's own stop, which a phrase joined to others drops. */
 const STOP = /\.$/u;
-/** The channel a concern about the modem's line names, by its number. */
-const CHANNEL = /channel (?<number>\d+)/u;
+/**
+ * The channel a concern about the modem's line names, as net words one
+ * (modules/net/src/room.rs): by its number, or, for a wide one, which has
+ * none, by where it sits, in megahertz to a tenth.
+ */
+const CHANNEL = /channel (?:(?<number>\d+)|at (?<megahertz>[\d.]+) MHz)/u;
 const PERCENT = 100;
+const MEGA = 1e6;
+/** How far a channel may sit from the megahertz net says and be the one: a tenth's rounding. */
+const NEAR_MHZ = 0.051;
 
 /** The row a concern is said on: a storey, by its point, or the line in. */
 type Place = { readonly storey: string } | "line";
@@ -65,10 +72,21 @@ function about(network: Network, id: string): readonly Concern[] {
   return looksOf(network).filter((concern) => concern.device === id);
 }
 
-/** The channel of the modem's line `concern` names, when it names one. */
-function channelOf(concern: Concern): number | undefined {
-  const named = CHANNEL.exec(concern.on ?? "")?.groups?.["number"];
-  return named === undefined ? undefined : Number(named);
+/** The channel down that `concern` names among the modem's, when it names one of them. */
+function channelOf(concern: Concern, house: House): Channel | undefined {
+  const named = CHANNEL.exec(concern.on ?? "")?.groups;
+  const down = house.modem?.modem?.downstream ?? [];
+  if (named?.["number"] !== undefined) {
+    const number = Number(named["number"]);
+    return down.find((each) => each.channel === number);
+  }
+  const megahertz = Number(named?.["megahertz"]);
+  return down.find(
+    (each) =>
+      each.channel === undefined &&
+      each.frequencyHz !== undefined &&
+      Math.abs(each.frequencyHz / MEGA - megahertz) < NEAR_MHZ,
+  );
 }
 
 /** The signal `device` is heard at by what it hangs from, where net gives one. */
@@ -178,11 +196,14 @@ function storeyLooks(network: Network, house: House, id: string): readonly Look[
   );
 }
 
-/** A concern on the line in as a row: a channel losing data by its number, else net's words. */
+/**
+ * A concern on the line in as a row: a channel losing data by its number, or by where it sits
+ * as net says it for a wide one, else net's words.
+ */
 function lineLook(concern: Concern, house: House): Look {
-  const channel = channelOf(concern);
+  const channel = channelOf(concern, house);
   const { modem } = house;
-  const lost = modem?.modem?.downstream.find((each) => each.channel === channel)?.uncorrectable;
+  const lost = channel?.uncorrectable;
   if (concern.kind !== "lost" || channel === undefined) {
     return {
       name: "The modem",
@@ -193,8 +214,9 @@ function lineLook(concern: Concern, house: House): Look {
     };
   }
   const since = modem?.upS === undefined ? "" : `, in ${lasted(modem.upS)}`;
+  const sits = CHANNEL.exec(concern.on ?? "")?.groups?.["megahertz"];
   return {
-    name: `Channel ${channel}, down`,
+    name: `Channel ${channel.channel ?? `at ${sits} MHz`}, down`,
     says: `data lost past mending${since}`,
     share: undefined,
     figure: lost === undefined ? "" : lost.toLocaleString("en-CA"),
@@ -208,11 +230,11 @@ function lineLooks(network: Network, house: House): readonly Look[] {
 }
 
 /** The channels down that net names as losing data. */
-function losing(network: Network, house: House): ReadonlySet<number> {
+function losing(network: Network, house: House): ReadonlySet<Channel> {
   return new Set(
     onLine(network, house)
       .filter((concern) => concern.kind === "lost")
-      .flatMap((concern) => channelOf(concern) ?? []),
+      .flatMap((concern) => channelOf(concern, house) ?? []),
   );
 }
 

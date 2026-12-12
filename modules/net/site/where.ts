@@ -1,11 +1,12 @@
 // How an address names a device, both ways: by the name the page shows,
 // since the address bar is on Joel's screen too, and by net's id only
-// where two devices share a name; what landing on one opens, and what the
-// address says once something is opened or shut. Nothing here touches the
-// page, so each case is proven in node.
+// where two devices share a name; what landing on one opens, what is said
+// of one that isn't there, where an open device is followed to, and what
+// the address says once something is opened or shut. Nothing here touches
+// the page, so each case is proven in node.
 
 import type { Device, Network } from "./model.ts";
-import { AT_REST, deviceOf, idOf, LINE_IN, MORE_AT_REST, RESTING_LISTED } from "./outline.ts";
+import { deviceOf, idOf, LINE_IN } from "./outline.ts";
 import type { House } from "./storeys.ts";
 import { slug } from "./words.ts";
 
@@ -28,20 +29,35 @@ function addressOf(network: Network, device: Device): string {
 }
 
 /**
+ * What an address's fragment says, decoded. One that doesn't decode, typed
+ * or cut short, says nothing, so the page opens as it would with none
+ * rather than stopping.
+ */
+function saidBy(hash: string): string {
+  try {
+    return decodeURIComponent(hash.slice(1));
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * The name an address asks for a device by, where it asks in a form that
+ * names one, #device= or #host=. A bare fragment asks for none: it may be
+ * a place on the page, as the skip link's is, and is only tried.
+ */
+function askedOf(hash: string): string | undefined {
+  const said = saidBy(hash);
+  return ASKED.test(said) ? said.replace(ASKED, "") || undefined : undefined;
+}
+
+/**
  * The device an address's fragment names. The sites' shared form is
  * #device=<name>; a bare name or id, and #host=<name> from mycelium, still
- * land, since an address that was once a home never breaks. One that
- * doesn't decode, typed or cut short, names nothing, so the page opens as
- * it would with none rather than stopping.
+ * land, since an address that was once a home never breaks.
  */
 function linkedTo(network: Network, hash: string): string | null {
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(hash.slice(1));
-  } catch {
-    return null;
-  }
-  const asked = decoded.replace(ASKED, "");
+  const asked = saidBy(hash).replace(ASKED, "");
   if (asked === "") {
     return null;
   }
@@ -52,39 +68,53 @@ function linkedTo(network: Network, hash: string): string | null {
   return ids.length === 1 ? (ids[0] ?? null) : null;
 }
 
-/** What the outline holds open: the rows opened in place, and the folds opened. */
-interface Opened {
-  /** The rows opened, the outermost first, each holding the next. */
-  readonly path: readonly string[];
-  readonly unfolds: readonly string[];
+/**
+ * What a device's name may be to be said back: letters, digits and the few marks a host's
+ * name or net's id holds. Anything else a link put there is never said in the page's voice.
+ */
+const SAYABLE = /^[\w.:-]{1,63}$/u;
+
+/**
+ * What the page says, once, of an address asking for `name` where it lands on no device: that
+ * none answers to it, or that more than one does, as when a device names itself after another,
+ * so its name opens neither.
+ */
+function notThere(name: string, network: Network): string {
+  if (!SAYABLE.test(name)) {
+    return "No device here now has the name this address gives.";
+  }
+  return named(network, slug(name)).length > 1
+    ? `More than one device here now is called ${name}.`
+    : `No device here now is called ${name}.`;
 }
 
 /**
- * What opening the device `id` opens: its storey and the device inside it,
- * or, for one at rest, the fold of those at rest, and of the rest of them
- * where it is listed past the first few, and the device at their level.
- * Nothing for a device the house holds nowhere, as a Wi-Fi point or the
- * modem, whose row is opened by itself.
+ * The rows opening the device `id` opens, the outermost first: its storey
+ * and the device inside it, its storey alone for a Wi-Fi point, the line
+ * in for the modem. Nothing for a device the house holds nowhere.
  */
-function opening(id: string, house: House): Opened | undefined {
+function opening(id: string, house: House): readonly string[] | undefined {
   const row = house.rowOf(id);
   const storey = row === undefined ? undefined : house.storeys[row];
   if (storey !== undefined) {
     return storey.point.id === id
-      ? { path: [idOf("storey", id)], unfolds: [] }
-      : { path: [idOf("storey", storey.point.id), idOf("device", id)], unfolds: [] };
+      ? [idOf("storey", id)]
+      : [idOf("storey", storey.point.id), idOf("device", id)];
   }
-  if (id === house.modem?.id) {
-    return { path: [LINE_IN], unfolds: [] };
-  }
-  const at = house.resting.findIndex((device) => device.id === id);
-  if (at === -1) {
-    return undefined;
-  }
-  return {
-    path: [idOf("device", id)],
-    unfolds: at < RESTING_LISTED ? [AT_REST] : [AT_REST, MORE_AT_REST],
-  };
+  return id === house.modem?.id ? [LINE_IN] : undefined;
+}
+
+/**
+ * The way down `path` as the house stands now: where a device is open and
+ * is heard on another storey than the one it was opened on, as one carried
+ * from room to room is, the way to it there, so what the reader opened
+ * stays open. `path` itself where nothing moved, or the device is gone,
+ * which is the walk's to shut.
+ */
+function following(path: readonly string[], house: House): readonly string[] {
+  const id = deviceOf(path.at(-1));
+  const now = id === undefined ? undefined : opening(id, house);
+  return now === undefined || now.join() === path.join() ? path : now;
 }
 
 /**
@@ -97,5 +127,4 @@ function addressed(path: readonly string[], network: Network): string {
   return device === undefined ? "" : addressOf(network, device);
 }
 
-export type { Opened };
-export { addressed, addressOf, fragment, linkedTo, opening };
+export { addressed, addressOf, askedOf, following, fragment, linkedTo, notThere, opening };

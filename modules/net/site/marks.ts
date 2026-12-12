@@ -1,7 +1,7 @@
 // The marks, drawn as the house itself: a storey with a window for each
-// device on it, the modem on its line, the windows asleep; a device's own
-// signal, a plug or its rest; the small stops of a trace; a meter, and a
-// strip of the modem's channels. Each is markup for site.css and marks.css
+// device on it, the modem on its line; a device's own signal or a plug;
+// the small stops of a trace; a meter, and a strip of the modem's
+// channels. Each is markup for site.css and marks.css
 // to ink, hidden from a screen reader since the row's words say it, but
 // for the strip, which says its channels itself. Nothing here touches the
 // page, so each case is proven in node.
@@ -91,10 +91,6 @@ function lineIn(worth: boolean): string {
   ].join("");
 }
 
-/** Those at rest: windows gone dark, scattered, with no walls round them. */
-const ASLEEP =
-  '<svg class="storey" viewBox="0 0 80 44" aria-hidden="true"><path class="dim" d="M12 12h5.6v7.5H12zM28 20h5.6v7.5H28zM46 10h5.6v7.5H46zM62 22h5.6v7.5H62zM20 32h5.6v7.5H20zM40 30h5.6v7.5H40zM58 36h5.6v7.5H58z"/></svg>';
-
 /** The three arcs of a signal, the nearest first. */
 const ARCS = [
   "M5.2 10.4a4 4 0 0 1 5.6 0",
@@ -104,15 +100,11 @@ const ARCS = [
 
 const PLUG =
   '<svg class="mk" viewBox="0 0 16 16" aria-hidden="true"><path class="sig lit" d="M8 15V10.5M4.5 6.5h7v2a3.5 3.5 0 0 1-7 0zM6.2 6.5V2.5M9.8 6.5V2.5"/></svg>';
-const NAP = `<svg class="mk" viewBox="0 0 16 16" aria-hidden="true"><path class="sig" d="${ARCS[0]}${ARCS[1]}"/><circle class="sig" cx="8" cy="13" r="1.3"/></svg>`;
 
-/** A device's own mark: how well it is heard, three arcs at most, a plug on a wire, or asleep. */
+/** A device's own mark: how well it is heard, three arcs at most, or a plug on a wire. */
 function signal(heard: Signal): string {
   if (heard === "wired") {
     return PLUG;
-  }
-  if (heard === "resting") {
-    return NAP;
   }
   const arcs = ARCS.map(
     (arc, at) => `<path class="sig${at < heard ? " lit" : ""}" d="${arc}"/>`,
@@ -157,27 +149,33 @@ function stop(mark: Mark): string {
   return `<svg class="stop" viewBox="0 0 30 28" aria-hidden="true">${STOPS[mark]}</svg>`;
 }
 
-/** A strip's units: each bar's pitch and width, and the strip's height. */
-const STRIP = { pitch: 4, wide: 2.6, tall: 16, hollow: 2, edge: 0.3 } as const;
+/** A strip's units: each bar's pitch and the gap after it, the strip's height, a hollow's edge. */
+const STRIP = { pitch: 4, gap: 1.4, tall: 16, edge: 0.3 } as const;
+/** How many narrow bars' room a wide channel's bar takes. */
+const WIDE_ROOM = 2;
 
 /**
  * A strip of the modem's channels, a bar each: by its reading, whole where
- * it loses data, hollow where the modem gave none. It says its channels
- * in words too, since the row's own words say only how fast.
+ * it loses data, hollow where the modem gave none, and twice as wide for a
+ * wide channel, which carries far more than a narrow one. It says its
+ * channels in words too, since the row's own words say only how fast.
  */
 function strip(bars: readonly Bar[], said: string): string {
+  const fixed = (n: number): number => Number(n.toFixed(1));
+  const rooms = bars.map((bar) => (bar.wide ? WIDE_ROOM : 1));
   const drawn = bars
     .map((bar, at) => {
-      const tall = Number((STRIP.tall * bar.share).toFixed(1));
-      const y = Number((STRIP.tall - tall).toFixed(1));
-      const x = at * STRIP.pitch;
+      const tall = fixed(STRIP.tall * bar.share);
+      const y = fixed(STRIP.tall - tall);
+      const x = rooms.slice(0, at).reduce((sum, each) => sum + each, 0) * STRIP.pitch;
+      const wide = fixed((rooms[at] ?? 1) * STRIP.pitch - STRIP.gap);
       return bar.state === "unread"
-        ? `<rect class="none" x="${x + STRIP.edge}" y="${y + STRIP.edge}" width="${STRIP.hollow}" height="${tall - STRIP.edge}" rx="0.5"/>`
-        : `<rect class="${bar.state === "losing" ? "bad" : "ok"}" x="${x}" y="${y}" width="${STRIP.wide}" height="${tall}" rx="0.6"/>`;
+        ? `<rect class="none" x="${x + STRIP.edge}" y="${y + STRIP.edge}" width="${fixed(wide - 2 * STRIP.edge)}" height="${tall - STRIP.edge}" rx="0.5"/>`
+        : `<rect class="${bar.state === "losing" ? "bad" : "ok"}" x="${x}" y="${y}" width="${wide}" height="${tall}" rx="0.6"/>`;
     })
     .join("");
-  const wide = bars.length * STRIP.pitch;
-  return `<svg class="chan" style="--bars: ${bars.length}" viewBox="0 0 ${wide} ${STRIP.tall}" role="img" aria-label="${escaped(said)}">${drawn}</svg>`;
+  const room = rooms.reduce((sum, each) => sum + each, 0);
+  return `<svg class="chan" style="--bars: ${room}" viewBox="0 0 ${room * STRIP.pitch} ${STRIP.tall}" role="img" aria-label="${escaped(said)}">${drawn}</svg>`;
 }
 
-export { ASLEEP, CLOCK, DOWN, LOOK, lineIn, meter, signal, stop, storey, strip, UP };
+export { CLOCK, DOWN, LOOK, lineIn, meter, signal, stop, storey, strip, UP };

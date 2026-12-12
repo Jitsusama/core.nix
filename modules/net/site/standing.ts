@@ -1,12 +1,14 @@
 // How the page says it stands: the one small line at its foot, which says
 // whether what it shows is live, which of net's sources it was read from
-// and which didn't answer; and the sentence that stands where the outline
-// would be while it draws nothing. Nothing here touches the page, so each
-// case is proven in node.
+// and which didn't answer; what the outline says of a source that stopped
+// answering, where the reader is looking; and the sentence that stands
+// where the outline would be while it draws nothing. Nothing here touches
+// the page, so each case is proven in node.
 
 import type { Standing } from "../../local-sites/kit/feed.ts";
 import { said } from "../../local-sites/kit/status.ts";
 import type { Network, Source } from "./model.ts";
+import type { House } from "./storeys.ts";
 import { listed } from "./words.ts";
 
 /** The worst standing first, the one the page says. */
@@ -30,20 +32,72 @@ class Standings {
 }
 
 /** What each source is called in a sentence. */
-const CALLED: { readonly [source: string]: string } = {
-  modem: "the modem",
-  switch: "the switch",
-  sony: "Sony's receivers",
-  hp: "HP's printers",
-  airplay: "the Apple TVs",
-  samsung: "the Samsung TVs",
-};
+const CALLED: ReadonlyMap<string, string> = new Map([
+  ["modem", "the modem"],
+  ["switch", "the switch"],
+  ["sony", "Sony's receivers"],
+  ["hp", "HP's printers"],
+  ["airplay", "the Apple TVs"],
+  ["samsung", "the Samsung TVs"],
+]);
 
 const called = (sources: readonly Source[]): string =>
-  listed(sources.map((source) => CALLED[source.name] ?? source.name));
+  listed(sources.map((source) => CALLED.get(source.name) ?? source.name));
 
-/** Which of net's sources the house was read from, and which gave nothing, in sentences. */
-function sourcesSaid(network: Network): string {
+/** The source `name`, where net tells it and it isn't answering. */
+function quiet(network: Network, name: string): Source | undefined {
+  return network.sources.find((source) => source.name === name && source.state !== "answering");
+}
+
+/** A sentence's own stop, which net ends some of its reasons with. */
+const STOP = /\.$/u;
+
+/** Why `source` isn't answering, in net's own words after a colon, or nothing with none given. */
+function whyOf(source: Source): string {
+  return source.reason === undefined ? "" : `: ${source.reason.replace(STOP, "")}`;
+}
+
+/**
+ * The sources of `network` whose reason the outline says while it draws
+ * what they feed: eero's under the house it read, and the modem's on the
+ * line in. The foot only names those, so each reason is said once, where
+ * the reader is looking.
+ */
+function saidInside(network: Network, house: House): ReadonlySet<string> {
+  const inside = new Set<string>();
+  if (house.storeys.length > 0) {
+    inside.add("eero");
+  }
+  if (house.modem !== undefined || network.internet !== undefined) {
+    inside.add("modem");
+  }
+  return inside;
+}
+
+/**
+ * `sources`, none of them answering, said after `lead`: those the outline
+ * says the reason of, or net gave none for, named together, and each of
+ * the rest in a sentence of its own with net's reason.
+ */
+function unheard(
+  lead: string,
+  sources: readonly Source[],
+  inside: ReadonlySet<string>,
+): readonly string[] {
+  const named = sources.filter((source) => inside.has(source.name) || whyOf(source) === "");
+  const reasoned = sources.filter((source) => !named.includes(source));
+  return [
+    named.length === 0 ? "" : `${lead} ${called(named)}.`,
+    ...reasoned.map((source) => `${lead} ${called([source])}${whyOf(source)}.`),
+  ];
+}
+
+/**
+ * Which of net's sources the house was read from, and which gave nothing
+ * and why, in sentences; `inside` names those whose reason the outline
+ * says.
+ */
+function sourcesSaid(network: Network, inside: ReadonlySet<string>): string {
   const answering = network.sources.filter((source) => source.state === "answering");
   const signedOut = network.sources.filter((source) => source.state === "signed-out");
   const silent = network.sources.filter(
@@ -51,8 +105,8 @@ function sourcesSaid(network: Network): string {
   );
   return [
     answering.length === 0 ? "" : `Read from ${called(answering)}.`,
-    silent.length === 0 ? "" : `No answer from ${called(silent)}.`,
-    signedOut.length === 0 ? "" : `Not signed in to ${called(signedOut)}.`,
+    ...unheard("No answer from", silent, inside),
+    ...unheard("Not signed in to", signedOut, inside),
   ]
     .filter(Boolean)
     .join(" ");
@@ -60,23 +114,58 @@ function sourcesSaid(network: Network): string {
 
 /**
  * The foot's line: how live the page is and since when, then, while it is
- * live, where the house was read from and what didn't answer, and last
- * what the page couldn't read. A feed that has stopped says only that,
- * since its sources are as they last stood.
+ * live, where the house was read from, what didn't answer and why, and
+ * last what the page couldn't read. A feed that has stopped says only
+ * that, since its sources are as they last stood. `inside` names the
+ * sources whose reason the outline says, which the foot then only names.
  */
 function footOf(
   stands: Standing | undefined,
   network: Network | undefined,
   problems: readonly string[],
+  inside: ReadonlySet<string> = new Set(),
 ): string {
   const unread = [...(network?.unread ?? []), ...problems];
   return [
     stands === undefined ? "Reaching its daemon." : said(stands),
-    stands?.state === "live" && network !== undefined ? sourcesSaid(network) : "",
+    stands?.state === "live" && network !== undefined ? sourcesSaid(network, inside) : "",
     unread.length === 0 ? "" : `Couldn't read ${unread.join("; ")}.`,
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+/** What the outline says under the house while eero isn't answering. */
+interface Stale {
+  readonly lead: string;
+  /** When eero last answered, in seconds since the epoch, where net says. */
+  readonly at: number | undefined;
+  /** Net's reason after a colon, and the sentence's stop. */
+  readonly why: string;
+}
+
+/**
+ * What stands under the house while eero isn't answering: net keeps the
+ * devices eero last told, so the house is drawn still, and this says, once
+ * and where the reader is looking, that it is from then, and why.
+ */
+function staleOf(network: Network): Stale | undefined {
+  const eero = quiet(network, "eero");
+  return eero === undefined
+    ? undefined
+    : { lead: "The house is as eero last read it", at: eero.readAt, why: `${whyOf(eero)}.` };
+}
+
+/**
+ * Since when the source `name` hasn't answered, and why, where it isn't:
+ * what the line in says of the modem in place of what its pages would.
+ */
+function unansweredOf(
+  network: Network,
+  name: string,
+): { readonly since: number | undefined; readonly why: string } | undefined {
+  const source = quiet(network, name);
+  return source === undefined ? undefined : { since: source.since, why: whyOf(source) };
 }
 
 /** What stands where the outline would be while net isn't answering and nothing is drawn. */
@@ -89,8 +178,10 @@ const NAMELESS = "Net is answering, and has named no device yet.";
 /**
  * What the outline says in place of its rows while it draws none: why,
  * from the worst of net's feeds, or nothing while they're still being
- * reached, which the foot says. A network that holds a device is drawn,
- * however its feeds stand, so this says nothing of one.
+ * reached, which the foot says. A net that answers and names no device
+ * because eero isn't answering says that, with net's reason. A network
+ * that holds a device is drawn, however its feeds stand, so this says
+ * nothing of one.
  */
 function emptyOf(state: Standing["state"] | undefined, network: Network | undefined): string {
   if (network !== undefined && network.devices.length > 0) {
@@ -102,7 +193,25 @@ function emptyOf(state: Standing["state"] | undefined, network: Network | undefi
   if (state === "stale") {
     return UNREACHED;
   }
-  return state === "live" && network !== undefined ? NAMELESS : "";
+  if (state !== "live" || network === undefined) {
+    return "";
+  }
+  const eero = quiet(network, "eero");
+  return eero === undefined
+    ? NAMELESS
+    : `eero isn't answering, so no device is drawn${whyOf(eero)}.`;
 }
 
-export { emptyOf, footOf, NAMELESS, Standings, UNANSWERED, UNREACHED };
+export type { Stale };
+export {
+  emptyOf,
+  footOf,
+  NAMELESS,
+  quiet,
+  saidInside,
+  Standings,
+  staleOf,
+  UNANSWERED,
+  UNREACHED,
+  unansweredOf,
+};

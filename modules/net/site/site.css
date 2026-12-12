@@ -1,14 +1,13 @@
 /* The house at night: every device a window on the floor whose Wi-Fi
-   point it hangs from, lit while it's heard, the line in under the
-   basement and the windows gone dark set to one side.
+   point it hangs from, lit while it's heard, and the line in under the
+   basement.
 
    The house is the outline, under a short head (the kit's quiet-head.css):
    a storey a row, its drawing on the page's one left edge and its name a
-   column in; then the line in; then those at rest folded into one row; and
-   each row opened in place, under itself, a storey to its devices and a
-   device to its trace. No bar, no pane, no rule, no band: rows are set
-   apart by their space, and where the reader is by ink and a sprig in the
-   margin. The serif names and is read; the mono face counts, and every
+   column in; then the line in; and each row opened in place, under itself,
+   a storey to its devices and a device to its trace. No bar, no pane, no
+   rule, no band: rows are set apart by their space, and where the reader
+   is by ink and a sprig in the margin. The serif names and is read; the mono face counts, and every
    figure ends at the page's far edge. The marks are in marks.css, loaded
    before this, and what an opened row holds in inside.css, after it. */
 
@@ -240,38 +239,28 @@ kbd {
   white-space: nowrap;
 }
 
-/* Those at rest: one row, its name said aside, and opened, rows at the
-   same level a size smaller, each under its own small mark. */
-.group .name {
-  font-style: italic;
-  font-weight: 400;
-}
-
-.resting > .line {
+/* A device found: a row at the storeys' own level a size smaller, under
+   its own small mark. */
+.found > .line {
   --pad: 9px;
 }
 
-.resting > .line .name {
+.found > .line .name {
   font-size: var(--step-large);
 }
 
-.napping {
-  display: grid;
+.found > .line .sap {
   place-items: center start;
-  inline-size: var(--wide);
 }
 
-/* The rest of those at rest, behind a row of words alone. */
-.more > .line .rest,
+/* A quiet line of words alone, under the rows it speaks of: how many a
+   find shows, and that the house is as eero last read it. */
 .fact.more {
   grid-column: 2 / -1;
   font-family: var(--serif);
   font-style: italic;
   font-size: var(--step-small);
   color: var(--muted);
-}
-
-.fact.more {
   margin: var(--tie) 0;
 }
 
@@ -294,7 +283,6 @@ mark {
    custom property is read from the sheet that uses it. ---- */
 
 .here > .line .name,
-.here > .line .rest,
 .here > .kid .what {
   color: var(--tint);
 }
@@ -338,12 +326,11 @@ mark {
    steps back: its words into the quiet role, which still reads, and its
    drawing to 45%, since a word faded by opacity falls under the contrast
    every word here keeps. The row the reader is on keeps its name's ink. A
-   fold holds nothing, so an opened one is never on the way. A device found
-   stands in front of whatever is open under the find, so it steps back
-   for nothing. ---- */
+   device found stands in front of whatever is open under the find, so it
+   steps back for nothing. ---- */
 
-.ol.has-open > .node:is(.fold, :not(.open, .found)) > .line :is(.says, .asks, .when),
-.ol.has-open > .node:is(.fold, :not(.open, .found)):not(.here) > .line .name,
+.ol.has-open > .node:not(.open, .found) > .line :is(.says, .asks, .when),
+.ol.has-open > .node:not(.open, .found, .here) > .line .name,
 .in:has(> .node.open) > .node:not(.open) > .kid :is(.says, .asks, .num),
 .in:has(> .node.open) > .node:not(.open, .here) > .kid .what,
 .in:has(> .node.open) > .kid :is(.what, .says, .num),
@@ -351,7 +338,7 @@ mark {
   color: var(--muted);
 }
 
-.ol.has-open > .node:is(.fold, :not(.open, .found)) > .line :is(.sap, .dia),
+.ol.has-open > .node:not(.open, .found) > .line :is(.sap, .dia),
 .in:has(> .node.open) > .node:not(.open) > .kid .g,
 .in:has(> .node.open) > .kid :is(.g, .meter, .chan) {
   opacity: 0.45;
