@@ -98,8 +98,8 @@ trap '
 #   git fetch -q --no-tags origin +refs/heads/main:refs/remotes/origin/main &&
 #     gate=$(git show refs/remotes/origin/main:scripts/merge-gate.sh) &&
 #     asks=$(bash -c "${gate}" merge-gate.sh --asks) &&
-#     printf '%s\n' "${asks}" |
-#       xargs nix-offload there github:Jitsusama/mycelium/TIP
+#     flake=$(sed -n 's/^flake=//p' <<< "${gate}") &&
+#     printf '%s\n' "${asks}" | xargs nix-offload there "${flake}/TIP"
 #
 # Its end is no yes: only a line the gate says of a commit is one.
 #
