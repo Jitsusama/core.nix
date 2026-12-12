@@ -212,6 +212,7 @@ let
     "Code"
     "Machines"
     "Disk"
+    "Network"
   ];
 in
 pkgs.runCommandLocal "heads-are-the-kits"

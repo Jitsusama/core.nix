@@ -38,12 +38,11 @@ in
       unless pi's module or the machine sets it, gives the node no reader,
       and it answers each session it is asked of as unread. pi's module
       sets the store's own reader on a Linux machine in a realm whose
-      node is built from the mycelium core's own lock names, and a
-      machine's word here wins over it. A machine whose repository puts
-      another mycelium in the lock's place is told none by default, and
-      says this option itself. A further realm's node is
+      node is built from the mycelium core holds, and a machine's word
+      here wins over it. A machine that names another for its nodes
+      (`nodeFrom`) is told none by default, and says this option itself. A further realm's node is
       given none either way, since the reader reads the home realm's logs.
-      It needs a mycelium that knows the flag, as core's lock does: where
+      It needs a mycelium that knows the flag, as the one core holds does: where
       the source the node is built from names no such flag the node isn't
       told and the switch warns, rather than the node ending as it starts.
       Name each path by its store path, the harness package's own reader
@@ -63,10 +62,10 @@ in
     readOnly = true;
     description = ''
       Whether a module may tell this machine's node a reader by default,
-      as pi's does: only where the node is built from the mycelium core's
-      own lock names, whose source reads the flag. A node from before the
-      flag would end as it starts if told, and one a machine's repository
-      put in the lock's place is one core's checks never read, so that
+      as pi's does: only where the node is built from the mycelium core
+      holds, whose source reads the flag. A node from before the
+      flag would end as it starts if told, and one a machine names for
+      its nodes is one core's checks never read, so that
       machine is told no reader by default and says `recallsWith` itself.
     '';
   };

@@ -172,7 +172,7 @@ in
             # account's units do.
             given = given ++ [
               "QMLPROFILER=${lib.getExe' graphical.pkgs.qt6.qtdeclarative "qmlprofiler"}"
-              "MYCELIUM=${lib.getExe self.inputs.mycelium.packages.x86_64-linux.default}"
+              "MYCELIUM=${lib.getExe self.lib.mycelium.packages.x86_64-linux.default}"
               "AGENTS=${lib.getExe (pkgs.callPackage ../../agents/package.nix { })}"
               "WORDS=${(import ../launcher/words.nix).file}"
             ];

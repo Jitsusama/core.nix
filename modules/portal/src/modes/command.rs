@@ -603,9 +603,17 @@ impl Modes {
             Some(Runs::Opens | Runs::Edits) if after.is_empty() => vec![],
             // `:e .` lists the folder he's in, as `:Explore` does.
             Some(Runs::Edits) if after == "." => self.floated(Does::Browse),
+            // A buffer's number begins at one, so nought names none:
+            // Vim's own words for it, of `:b` and of `:bd` alike.
+            Some(Runs::Opens | Runs::Unlists) if numbered(after) == Some(0) => {
+                self.note = Some(parts(&["E939: Positive count required"]));
+                vec![]
+            }
             Some(open @ (Runs::Opens | Runs::Edits)) => {
                 vec![match after {
-                    // `#` is the buffer he was in before this one.
+                    // `#` is the buffer he was in before this one, and
+                    // with none his editor says of each what is its own.
+                    "#" if open == Runs::Edits => Does::Alternate,
                     "#" => Does::Back,
                     _ if open == Runs::Edits => Does::Edit(after.to_owned()),
                     _ => Does::Named(after.to_owned()),
@@ -1015,6 +1023,23 @@ mod tests {
     }
 
     #[test]
+    fn a_buffer_numbered_nought_is_said_to_be_none_and_a_cell_named_nought_is_edited() {
+        for line in ["b 0", "b 00", "buffer 0", "bd 0", "bdelete 0"] {
+            let mut modes = normal();
+            assert_eq!(ran(&mut modes, line), [], "what :{line} does");
+            let none = ["E939: Positive count required"];
+            assert_eq!(noted(&modes), none, "what :{line} says");
+        }
+        // `:e` takes a name, which nought may be, and a number past
+        // nought is the window's to look for.
+        let mut modes = normal();
+        let named = [Does::Edit("0".to_owned())];
+        assert_eq!(ran(&mut modes, "e 0"), named, "what :e 0 does");
+        let tenth = [Does::Named("10".to_owned())];
+        assert_eq!(ran(&mut modes, "b 10"), tenth, "what :b 10 does");
+    }
+
+    #[test]
     fn e_goes_to_any_cell_named_after_it_and_bd_takes_a_buffer_off_the_list() {
         let mut modes = normal();
         let named = Does::Edit("the gate, on a room".to_owned());
@@ -1022,8 +1047,8 @@ mod tests {
         assert_eq!(modes.mode, Mode::Normal);
         // Vim's name for the file he was in before, and `!`, which
         // has nothing to force here.
-        assert_eq!(ran(&mut modes, "e#"), [Does::Back]);
-        assert_eq!(ran(&mut modes, "e #"), [Does::Back]);
+        assert_eq!(ran(&mut modes, "e#"), [Does::Alternate]);
+        assert_eq!(ran(&mut modes, "e #"), [Does::Alternate]);
         let forced = Does::Edit("GATE01".to_owned());
         assert_eq!(ran(&mut modes, "e! GATE01"), [forced]);
         // Alone it reads the file again there, and does nothing here.
@@ -1658,7 +1683,8 @@ mod tests {
             let (keys, message) = said.split_once('\t').expect("keys, a tab, a message");
             // What is said of a buffer, a mark or a search is the
             // window's to say (window.rs), with the cells it holds.
-            let line = keys.strip_prefix(':').filter(|line| !line.starts_with('b'));
+            let theirs = |line: &&str| !line.starts_with('b') && !line.starts_with("e#");
+            let line = keys.strip_prefix(':').filter(theirs);
             let Some(line) = line.and_then(|line| line.strip_suffix("<CR>")) else {
                 continue;
             };

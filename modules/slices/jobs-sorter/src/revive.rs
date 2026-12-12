@@ -13,7 +13,10 @@
 //!
 //! So while the node has given up, this asks the jobs slice, agents' work,
 //! to give memory back through its `memory.reclaim`: reclaim that makes
-//! progress clears the give-up once the node is balanced.
+//! progress clears the give-up once the node is balanced. What follows
+//! says «the slice» of every ask, as each was of the jobs slice at
+//! first; whose idle cache is asked for now is said further down, and
+//! what comes off programs is the jobs slice's still.
 //!
 //! A give-up's first ask is sized to what the node is short of. Until 10
 //! December every ask was [`WHOLE`], and that day the jobs slice gave a
@@ -34,7 +37,8 @@
 //! standing at the next look is asked for the rest of [`WHOLE`], a look
 //! late. One that begins within [`AGAIN`] of the last coming back is
 //! asked for [`WHOLE`] from the first, and its line says how soon it
-//! came. Where the zones' room can't be read, the first ask is
+//! came. How much of either may come off programs is said further
+//! down. Where the zones' room can't be read, the first ask is
 //! [`WHOLE`]. A sized ask the slice fell short of is followed by no
 //! rest: a slice that couldn't give the less has no more to give, and
 //! the give-up waits [`SPACED`] as it did before sizing.
@@ -76,9 +80,10 @@
 //! the slice as it is read, every program reclaims for itself during
 //! a give-up, the giver of ended work's cache (`src/leftovers.rs`)
 //! asks the same cgroups for the same pages on a thread of its own,
-//! and a cgroup under the slice with a floor of its own keeps what
-//! the slice's figure counts. Where the kernel gives less, or takes
-//! no such ask, the whole ask is made the plain way, so no give-up is
+//! and, where the jobs slice's own count sizes the ask, a cgroup
+//! under it with a floor of its own keeps what that count takes in.
+//! Where the kernel gives less, or takes no such ask, the whole ask
+//! is made the plain way, held as said further down, so no give-up is
 //! left with less than the plain ask gave it, only later: the plain
 //! ask waits for the kernel to answer the one for cache, and the line
 //! says how long that took. For [`AGAIN`] after the kernel says idle
@@ -87,10 +92,10 @@
 //! [`AGAIN`] of its end. So a give-up asked every few seconds, or
 //! come straight back, pays that wait once, and one that lasts for
 //! hours is asked for its cache again, since what made an answer
-//! short (running work, the giver's own ask) may pass. Where it
-//! never does, each short answer in a row doubles how long the cache
-//! is left alone, up to [`ALONE`], so a give-up of six hours waits on
-//! a short answer under thirty times, not at each of its eighty or so
+//! short (running work, the giver's own ask) may pass. Where it never
+//! does, each short answer in a row doubles how long the cache is
+//! left alone, up to [`ALONE`], so a give-up of six hours waits on a
+//! short answer under thirty times, not at each of its eighty or so
 //! asks; one whose cache meets an ask now and then waits more often,
 //! since a met ask ends the row. A row lasts as long as the trouble,
 //! however far apart its asks fall and whatever each was for. It
@@ -98,20 +103,276 @@
 //! meets and at the first ask of a give-up that begins [`AGAIN`] or
 //! more after the last ended: that one is asked for its cache first,
 //! as every give-up was before, and a short answer to it is the first
-//! of a row. Left alone, an ask
-//! gets what the plain ask gave before 11 December and no more: the
-//! part a short cache ask would have given besides is gone. Its line
-//! says how long ago the kernel's short answer came, counted from
-//! that answer, and how long from then the cache is left alone.
+//! of a row. Left alone, an ask gets what the plain way gives and no
+//! more: the part a short cache ask would have given besides is gone.
+//! Its line says how long ago the kernel's short answer came, counted
+//! from that answer, and how long from then the cache is left alone.
+//!
+//! The idle cache is asked of each group right under the user's
+//! service, the group that holds the jobs slice and every slice
+//! beside it, but the two the unit names as never asked: of the
+//! agents', the background's and each other that `AT_ONCE`'s note in
+//! `src/revive/each.rs` names, whose `memory.reclaim` the user may
+//! write as the jobs slice's. At first it was asked of the jobs slice
+//! alone. On 11 December, between 14:45 and 14:57 UTC, kswapd gave up
+//! nine times on one machine, with about 30 GB of idle file cache on
+//! it each time. Each slice's idle cache, in MiB, as read before the
+//! first of the nine and before the last:
+//!
+//! | slice      | first | last  |
+//! | ---------- | ----- | ----- |
+//! | jobs       | 3,176 | 81    |
+//! | agents     | 6,827 | 6,971 |
+//! | background | 3,815 | 4,133 |
+//! | app        | 2,291 | 2,339 |
+//!
+//! The asks took what they were sized to from the one slice that had
+//! least and left the rest, and once its idle cache was spent they
+//! went on to its programs: 4.1 GB was swapped out on the machine.
+//! kswapd itself had stopped scanning, not failed at what it scanned:
+//! in twenty-second steps it scanned 108,495 pages and stole 103,179,
+//! then 200 and 81, then none, while programs reclaiming for
+//! themselves took 12 GB of the same idle cache in 17 s; why isn't
+//! known. That day, by hand and as the user, an ask for 256 MiB of
+//! cache alone of the user's service itself was answered in 0.111 s,
+//! raised the Normal zone's free memory by 257 MiB, and took its
+//! pages from jobs and background. And as read on the machine this
+//! is for at 19:13 UTC, while the jobs slice's idle cache fell from
+//! 6,532 MiB to 39 in twenty minutes of give-ups, background held
+//! 6,378 MiB of idle cache, agents 2,541, app 2,019 and the session
+//! 540, and three of the last five give-ups took 741, 859 and 700 MiB
+//! off cache and programs alike: the jobs slice's programs in memory
+//! went from 2,327 MiB to 733, with 3,134 MiB of it in swap.
+//!
+//! So the ask for cache alone reaches the groups beside the jobs
+//! slice. It is not one write to the user's service, sized by that
+//! group's own count, for four reasons that are the kernel's shape.
+//! None was measured on a machine. Three shapes this stands on are
+//! asked of a real kernel, of the series modules/kernel builds, by
+//! tests/vm/admin/slices/asked-cache-vm-test.py, whose tests are
+//! named beside each here. An ask made of a group doesn't see that
+//! group's own `memory.min` and `memory.low`, which guard it only
+//! from reclaim that begins above it
+//! (`test_a_slices_own_floors_keep_nothing_from_an_ask_of_it`): the
+//! service and the slices over it keep floors, so such an ask can
+//! take what the machine's own reclaim would have left. A group's
+//! `memory.stat` sums all under it, the cache under floors nested
+//! inside it too, which is counted and can't be given, so an ask
+//! sized by it falls on mapped and active pages elsewhere: where
+//! such an ask falls, no test asks. A soft floor right under the
+//! group asked is taken from once nothing unkept is left, and the
+//! kernel answers that as an ask met, not a short one
+//! (`test_a_floor_inside_a_slice_keeps_its_cache_until_no_other_is_left`,
+//! which has the floor keep its cache until then). And the kernel
+//! takes from whichever group under the one asked it likes, so no
+//! line could say which gave: that one stays unmeasured.
+//!
+//! Each group is asked through its own `memory.reclaim`
+//! (`src/revive/each.rs`), for no more than its figure
+//! (`src/revive/floors.rs`): for a group with none inside, the lesser
+//! of its idle cache and what it holds above the greater of its own
+//! floors; for one with groups inside, its own idle cache less what
+//! the floors inside it keep, each group inside worked out the same
+//! way, `DEEPEST` groups deep at the most, and no more than it holds
+//! above its own floors. A group's own count is used, not the sum of
+//! the groups inside, because cache that ended units left stays in it
+//! under no floor, the third shape that test asks
+//! (`test_cache_an_ended_unit_left_stays_in_its_slices_count_and_is_given`).
+//! A floor of `max` keeps all. Every group the
+//! walk reaches is weighed at each ask, and the group with the most
+//! is asked first, each for what is still wanted or its figure,
+//! until the ask is met, no group has a mebibyte left, or `AT_ONCE`
+//! groups have been asked. Each write is held besides to what its
+//! group holds above its own floors and to the least that the user's
+//! service and each group over it holds above its own, all read just
+//! before that write: a figure is as old as the walk and the writes
+//! since, and the asks between them are to take nothing those floors
+//! keep, with a group out of the asking taking none of that from the
+//! next. Where the floors of the service or of a group over it can't
+//! be read, what the asks may take without reaching under them isn't
+//! known, so the asks are held to nothing while that is so, as a
+//! group's are whose own floors can't be read. The groups the unit
+//! names as never asked, the apps' and the session's, which hold what
+//! the person touches, are asked for none: above a floor is what
+//! reclaim may take, not what it would, and the machine's own reclaim
+//! spreads over every group by size where these asks reach the
+//! account alone, so their share is left to it.
+//!
+//! Weighing the groups is a walk of every group under each that may
+//! be asked, four files read of each before the ask's first write,
+//! where at first an ask read one file. It is made on the thread
+//! whose asks bring kswapd back, as memory is short, and how many
+//! groups there are is the account's to choose. For a day the walk
+//! stopped at the first groups by name that covered the ask. That
+//! left a group that covered it and then answered short, failed its
+//! write or had fallen to its floor with no group behind it at that
+//! ask, and the rest went to the jobs slice as on 11 December, so
+//! the walk doesn't stop there. One ask's walk weighs no more than
+//! `WIDEST` groups in all, a guard against a tree far wider than
+//! any seen: its note in `src/revive/floors.rs` has the tree
+//! measured and what a walk of it cost. No one group spends that:
+//! each group right under the service is walked inside with half of
+//! what is then left. What lies past a group's share counts as kept
+//! by a floor, as what lies past `DEEPEST` does, so that group is
+//! asked for none at that ask, and the groups after it by name are
+//! read all the same. That is said once of the group, and in the
+//! line of each ask it happens at, so no ask's line reads as if a
+//! group not read to its end had held too little. An ask's line
+//! says how long the look at the groups took before its first
+//! write, and how long its writes after that, the plain one among
+//! them, each where it was over a tenth of a second: a walk that
+//! takes seconds is seen in the journal, where the lines timed only
+//! a short answer.
+//!
+//! The kernel's own count is the test of the floors inside a group:
+//! its `memory.events` counts each time a soft floor in it is taken
+//! from, and is read straight before and straight after the write.
+//! A group whose count rose across its ask, or whose answer was
+//! short, is left alone as is said above of the jobs slice's idle
+//! cache, by itself: the row, the time alone and its doubling are
+//! each group's own, and the groups beside it are asked on. The jobs
+//! slice keeps one row for its short answers, whichever way its
+//! cache was asked for, as a group or by its own count: both are
+//! writes to its one file, so a short answer to either leaves it
+//! alone for both, and doubles the time alone the other began. That
+//! row ends at an ask it meets by its own count, and at an ask it
+//! meets as a group that leaves nothing to ask by its own count,
+//! all that was wanted given or under a mebibyte left of what it
+//! counted: where no floor holds its ask as a group that is every
+//! ask it meets, and a row only its own count ended would double
+//! across any number of them. It ends at no other ask it meets as
+//! a group: held by the floors, that one is for what it holds
+//! above them, often little and met, and ended there each short
+//! answer by its own count would be the first of a row, so a
+//! give-up that lasts would wait on it at every ask. A floor in it
+//! taken from keeps a row apart, which leaves it unasked as a group
+//! alone and doubles no time its short answers began; of any group,
+//! a short answer doubles only a short answer's row. A count that
+//! can't be read after the write leaves the group alone as a rise
+//! does, the test not having passed, unless the group is gone by
+//! then, which keeps no floor.
+//!
+//! That count is of any reclaim, not of this ask alone. While
+//! kswapd has given up every program reclaims for itself, and the
+//! giver of ended work's cache asks the same cgroups on its own
+//! thread, so a rise across an ask may be another reclaimer's, and
+//! the group is then left alone for what its own ask didn't do.
+//! That errs toward asking less, never more: the floors are safe,
+//! and the rest of the ask goes the plain way sooner. How often it
+//! happens on a machine isn't known. The journal counts it: each
+//! line that says «a floor in X was taken from as it gave» is one
+//! rise, whoever's it was. Such a line, and one that says the count
+//! couldn't be read, says X «gave back» so much «of idle cache» and
+//! not «above its floors»: the ask was sized to what X held above
+//! them, and the one thing read after it says some of what it took
+//! may have come from under one.
+//!
+//! Only a refusal that can't pass takes a group out for as long as
+//! the sorter runs: a write refused for want of leave, or of words
+//! the kernel takes, since neither changes under a running sorter. A
+//! group gone by its write, its file there no more or answering «no
+//! such device», is passed over at that ask without a word, as one
+//! that ends mid-read is, and a group of its name is looked at again
+//! at the next: a slice's cgroup is there only while something runs
+//! in it, as tests/vm/admin/slices/asked-cache-vm-test.py has it. A
+//! write that fails any other way is that ask's failure, and the
+//! group is asked again at the next. One whose files can't be read,
+//! or that doesn't count its floors taken from, is asked for none
+//! while that is so. Each of these but the group gone is said once,
+//! in a line of its own, however often it clears and comes back while
+//! the sorter runs: the line of one that may says it is said once.
+//! Said of the jobs slice's own folder, such a line says it is not
+//! asked as a group above its floors and is asked by its own count
+//! all the same, as it is at that very ask.
+//! A write that failed is said in the line of each ask it failed at
+//! too, so no ask's line reads as if that group had held too little
+//! to ask for, long after the line said once. A group out for as
+//! long as the sorter runs, and one whose files can't be read, is
+//! named in the line of each ask that leaves it out, for the same
+//! reason (`src/revive/out.rs`).
+//! What is asked the plain way is asked of the jobs slice and of no
+//! other group, so no ask of this takes a page of a program's own
+//! memory, which no file backs and which goes to swap, outside the
+//! jobs slice. It promises no more than that. An ask for cache alone
+//! keeps the kernel off that memory only: which pages of cache it
+//! takes is the kernel's to choose, the figure bounding how much is
+//! asked and not which, so in a group beside the jobs slice as in
+//! the jobs slice it may take file pages a program has mapped, its
+//! own code among them. Whether any go at these asks wasn't measured.
+//!
+//! The user's service is the jobs slice's parent, read off the
+//! slice's path ([`Reviver::wide`] says why). Groups that can't be
+//! listed for want of leave are looked for no more while the sorter
+//! runs; for any other reason, they are looked for again at the next
+//! ask.
+//!
+//! No ask is less for cache first than one made of the jobs slice
+//! alone, as every ask was at first: that one asked for all the jobs
+//! slice's own `memory.stat` counts as idle, whatever its floors,
+//! before anything came off its programs. So once the groups have
+//! been asked, whatever came of it, what is still wanted is asked of
+//! the jobs slice's own idle cache by that count, and only what that
+//! leaves is asked the plain way. That is so where the groups gave a
+//! part, where the floors over them cut their asks or left nothing to
+//! ask them for, where one answered short, where each had under a
+//! mebibyte above its floors, where the jobs slice was no group to
+//! ask, and where no group may be asked or they can't be listed,
+//! which is said once. What the jobs slice gave as a group at that
+//! ask comes off its own count first, so the same cache is not asked
+//! for twice. Twice it was not so over a part of that, and there an
+//! ask took programs where one made before any group was asked took
+//! cache. Declining the ask for cache alone kept nothing a floor
+//! keeps: the plain ask is made of the jobs slice too, inside the
+//! user's service, and sees none of them. Where the floors over the
+//! groups leave under a mebibyte as an ask begins, no group is looked
+//! at, and the ask's own line says so, and whose floors. A floor in
+//! the jobs slice taken from across an ask of it as a group leaves it
+//! unasked for what it holds above its floors, and asked by its own
+//! count all the same.
+//!
+//! Each ask's line names each group that gave and what was asked of
+//! it, in the order asked, then what the jobs slice gave by its own
+//! count, and the jobs slice for the rest: by the one name every line
+//! has for it where it gave as a group too, being one cgroup. Cache
+//! charged to no group under the root, 11.7 GiB of it idle on that
+//! machine at 19:13 UTC, is out of the reach of any group's ask, and
+//! so of this.
+//!
+//! What comes off cache and programs alike is held to the need at a
+//! give-up's first two asks: no more than the shortfall read at that
+//! look is sized to, less what idle cache gave at that ask, and
+//! nothing where the cache gave that much. Until it was, the rest of
+//! a gibibyte, and the gibibyte of a give-up come straight back, went
+//! the plain way wherever idle cache ran out, on the thought that
+//! more reclaimed keeps kswapd back longer. On that 11 December
+//! every give-up idle cache alone met, at 64, 524, 602, 619 and
+//! 1,024 MiB given, came back within a second or two, and a gibibyte
+//! held it back no longer than less did: it gave up again 1 s, 4 s,
+//! 7 s and 32 s after asks of 1,024 MiB. One that began 4 s after
+//! the last came back, 90 MiB short, took 602 MiB of idle cache and
+//! 421 MiB more off cache and programs alike, and the jobs slice's
+//! swap rose 253 MiB in those ten seconds; its programs in memory
+//! fell from 2,198 MiB to 76 in 24 minutes. So the gibibyte, and the
+//! rest of one, are
+//! what idle cache may be asked for, and programs are asked only for
+//! the shortfall. A give-up that outlasts two asks is asked from its
+//! third as it was before, so none is left with less than it had,
+//! only later, and where the shortfall can't be read no ask is held.
+//! The line of an ask so held says what the shortfall was and what
+//! it is sized to.
 //!
 //! An ask counts once in what a give-up was asked in all, however it
-//! was split. The line that ends a give-up says how much of that the
+//! was split, at what was asked: what idle cache gave and what was
+//! asked the plain way, which a held ask makes less than it was
+//! sized to. The line that ends a give-up says how much of that the
 //! idle cache alone gave, and «besides» how much was asked of idle
-//! cache that gave less before the whole ask was made the plain way:
+//! cache that gave less before the ask was made the plain way:
 //! such a give-up was asked for more than it was sized to, so it is
 //! left out of the count of sized asks that were enough. Each ask's
 //! own line says which way it went and, where it wasn't for cache
-//! first, why.
+//! first, why. The ending says where groups under the user's
+//! service were asked, and how much of the idle cache the jobs slice
+//! gave by its own count.
 //!
 //! After that a give-up is asked at most once every [`SPACED`],
 //! so one that lasts doesn't empty the jobs slice, and each ask the
@@ -120,19 +381,31 @@
 //! 5 s, 599 in six hours, kept the sorter reclaiming at a whole core and
 //! pushed agents' work into swap without clearing anything.
 
-use crate::leftovers;
-use std::ffi::{c_int, c_long};
+mod asked;
+mod asks;
+mod each;
+mod floors;
+mod once;
+mod out;
+mod rows;
+mod zones;
+
+use asked::{Asked, unasked};
+pub use asks::Tell;
+use asks::{Gave, Held, Slice};
 use std::fs;
-use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::io::Write;
+use std::path::Path;
 use std::thread;
 use std::time::{Duration, Instant};
+pub use zones::{hopeless, page, short};
 
-/// The most the jobs slice is asked to give back at once, in bytes: a
+/// The most that is asked back at once, of the groups under the
+/// user's service and the jobs slice between them, in bytes: a
 /// gibibyte, more than the high watermark of about 375 MB.
 pub const WHOLE: u64 = 1 << 30;
 
-/// The least it is asked for at once, in bytes: where free memory is
+/// The least that is asked back at once, in bytes: where free memory is
 /// already over every high watermark, reclaim only has to make progress.
 pub const LEAST: u64 = 64 << 20;
 
@@ -140,15 +413,15 @@ pub const LEAST: u64 = 64 << 20;
 /// since programs go on taking pages while the slice gives them back.
 pub const MARGIN: u64 = 2;
 
-/// The time between a give-up's first two asks once it has been asked
-/// for [`WHOLE`] in all, or has fallen short of a sized ask.
+/// The time between a give-up's first two asks once its asks have
+/// been sized to [`WHOLE`] in all, or it has fallen short of one.
 pub const SPACED: Duration = Duration::from_secs(5);
 
 /// How soon after the last give-up ended a new one is taken for the
 /// same trouble come back, which what was asked then didn't keep away.
 /// It is counted on a clock that stops while the machine sleeps, so a
 /// give-up soon after a wake can be taken for one come back: it is
-/// asked the gibibyte, as every give-up was before sizing, and goes
+/// asked the gibibyte, of idle cache as one come back is, and goes
 /// on with the last one's row, its cache left alone for what was left
 /// of that time as the machine slept.
 pub const AGAIN: Duration = Duration::from_mins(1);
@@ -156,8 +429,8 @@ pub const AGAIN: Duration = Duration::from_mins(1);
 /// The most time between two asks while a give-up lasts.
 pub const LONGEST: Duration = Duration::from_mins(5);
 
-/// The longest the slice's idle cache is left alone after it gave
-/// less: fourteen minutes, a minute under three asks of a give-up
+/// The longest idle cache is left alone after it gave less:
+/// fourteen minutes, a minute under three asks of a give-up
 /// that lasts, so its third ask finds the time run out whenever the
 /// kernel's short answer took under that minute. A quarter of an hour
 /// would run out as that ask is made, and the look's grain and the
@@ -170,101 +443,33 @@ pub const ALONE: Duration = Duration::from_mins(14);
 /// How often the give-up is looked for.
 pub const EVERY: Duration = Duration::from_secs(1);
 
-unsafe extern "C" {
-    fn sysconf(name: c_int) -> c_long;
-}
-
-/// `sysconf`'s name for the bytes in a page, on Linux.
-const SC_PAGESIZE: c_int = 30;
-
-/// The bytes in a page of memory on the running kernel, which is what
-/// /proc/zoneinfo counts in: 4 KiB on most machines and 16 KiB on some,
-/// and none where the kernel won't say.
-pub fn page() -> Option<u64> {
-    // SAFETY: sysconf only reads a constant of the running system.
-    let bytes = unsafe { sysconf(SC_PAGESIZE) };
-    u64::try_from(bytes).ok().filter(|bytes| *bytes > 0)
-}
-
-/// Whether any node in `zoneinfo`, the text of /proc/zoneinfo, has given
-/// up reclaiming.
-pub fn hopeless(zoneinfo: &str) -> bool {
-    zoneinfo.lines().any(|line| {
-        line.trim()
-            .strip_prefix("node_unreclaimable:")
-            .is_some_and(|flag| flag.trim() != "0")
-    })
-}
-
-/// What one zone of /proc/zoneinfo says of its room.
-#[derive(Default)]
-struct Zone {
-    free: Option<u64>,
-    high: Option<u64>,
-    managed: Option<u64>,
-    /// Its free pages kept for contiguous allocations, which the kernel
-    /// leaves out when it holds a zone's free pages to a watermark for
-    /// kswapd.
-    free_cma: Option<u64>,
-    /// Whether its node gave up, where the zone says.
-    gave_up: Option<bool>,
-}
-
-impl Zone {
-    /// The pages this zone lacks of its high watermark: nought where it
-    /// manages no page, as an empty Movable zone does with a high
-    /// watermark of 32 all the same, nought where it says its node
-    /// hasn't given up, and none where either figure is missing.
-    fn short(&self) -> Option<u64> {
-        if self.managed == Some(0) || self.gave_up == Some(false) {
-            return Some(0);
-        }
-        let free = self.free?.saturating_sub(self.free_cma.unwrap_or(0));
-        Some(self.high?.saturating_sub(free))
-    }
-}
-
-/// The pages the zones in `zoneinfo` lack of their high watermarks, all
-/// told, over the nodes that gave up: none where it names no zone, or
-/// one whose free pages or high watermark can't be read, so that a text
-/// this can't read is never taken for a node with room to spare.
-pub fn short(zoneinfo: &str) -> Option<u64> {
-    // A zone's own figures are a name, spaces and a number. The lines of
-    // its per-processor lists, `high:` and `high_min:` among them, go on
-    // after the name with what is no number, and are passed over.
-    let figure =
-        |line: &str, name: &str| -> Option<u64> { line.strip_prefix(name)?.trim().parse().ok() };
-    let mut pages = 0u64;
-    let mut zone: Option<Zone> = None;
-    for line in zoneinfo.lines() {
-        let line = line.trim();
-        if line.starts_with("Node ") {
-            if let Some(zone) = zone.replace(Zone::default()) {
-                pages = pages.saturating_add(zone.short()?);
-            }
-        } else if let Some(zone) = &mut zone {
-            if let Some(free) = figure(line, "pages free") {
-                zone.free = Some(free);
-            } else if let Some(high) = figure(line, "high") {
-                zone.high = Some(high);
-            } else if let Some(managed) = figure(line, "managed") {
-                zone.managed = Some(managed);
-            } else if let Some(free_cma) = figure(line, "nr_free_cma") {
-                zone.free_cma = Some(free_cma);
-            } else if let Some(flag) = line.strip_prefix("node_unreclaimable:") {
-                zone.gave_up = Some(flag.trim() != "0");
-            }
-        }
-    }
-    Some(pages.saturating_add(zone?.short()?))
-}
-
 /// The bytes a give-up's first ask is for, given the bytes the node is
 /// `short` of its high watermarks: [`WHOLE`] where less would leave under
 /// [`LEAST`] of it to ask for after.
 pub fn sized(short: u64) -> u64 {
     let ask = short.saturating_mul(MARGIN).clamp(LEAST, WHOLE);
     if WHOLE - ask < LEAST { WHOLE } else { ask }
+}
+
+/// What a shortfall of `short` bytes holds the plain part of an ask
+/// to: no more than a first ask for it would be.
+fn held(short: u64) -> Held {
+    Held {
+        to: sized(short),
+        short,
+    }
+}
+
+/// The bytes the nodes that gave up in `zoneinfo` are short of their
+/// high watermarks, on pages of `page` bytes, or why that can't be
+/// said, in a line's words.
+fn shortfall(zoneinfo: &str, page: Option<u64>) -> Result<u64, &'static str> {
+    match page {
+        Some(page) => short(zoneinfo)
+            .map(|pages| pages.saturating_mul(page))
+            .ok_or("how far short of its high marks can't be read"),
+        None => Err("how far short of its high marks can't be said of pages of no known size"),
+    }
 }
 
 /// `bytes` in whole mebibytes, rounded down, for a line.
@@ -279,24 +484,35 @@ struct GaveUp {
     /// The bytes the node was short of its high watermarks then, or
     /// why that can't be said, in a line's words.
     short: Result<u64, &'static str>,
-    /// When the jobs slice was last asked.
+    /// When it was last asked of.
     asked: Instant,
-    /// What it was last asked for, in bytes.
-    asked_for: u64,
+    /// What each group was last asked for.
+    last: Asked,
+    /// What its first ask was sized to, in bytes, whatever the
+    /// shortfall then held that ask to: the look after is asked for
+    /// what this leaves of [`WHOLE`].
+    sized: u64,
     /// How many times it has been asked.
     asks: u32,
-    /// How many of those asks the slice fell short of, or refused.
+    /// How many of those asks the jobs slice fell short of, or
+    /// refused.
     fell_short: u32,
-    /// What it has been asked for in all, in bytes.
-    in_all: u64,
-    /// How much of that its idle cache alone gave, in bytes.
+    /// What each group has been asked for in all: what idle cache
+    /// gave and what was asked the plain way, which is less than its
+    /// asks were sized to where a shortfall held one.
+    in_all: Asked,
+    /// How much of that idle cache alone gave, in bytes, whichever
+    /// group's.
     of_cache: u64,
-    /// What was asked of its idle cache that gave less, before the
-    /// whole ask was made the plain way, in bytes: asked besides what
-    /// it was asked in all.
+    /// What was asked of idle cache that gave less, before the ask
+    /// was made the plain way, in bytes: asked besides what was
+    /// asked in all.
     besides: u64,
-    /// The wait before the next ask, once it has been asked for
-    /// [`WHOLE`] in all or has fallen short of a sized ask.
+    /// Whether a group under the user's service was asked for idle
+    /// cache.
+    wide: bool,
+    /// The wait before the next ask, once its asks have been sized
+    /// to [`WHOLE`] in all or it has fallen short of a sized ask.
     spacing: Duration,
 }
 
@@ -317,9 +533,31 @@ impl GaveUp {
             (asks, 0) => format!("{asks} times"),
             (asks, fell_short) => format!("{asks} times, {fell_short} of them falling short"),
         };
+        // Each ask's own line says which group gave what, so this
+        // names the two once, and only those that were asked.
+        let who = match (self.wide, self.in_all.jobs) {
+            (false, _) => "the jobs slice was asked",
+            (true, 0) => "the groups under the user's service were asked for idle cache",
+            (true, _) => {
+                "the groups under the user's service were asked for idle cache and the jobs \
+                 slice for the rest"
+            }
+        };
         let of_cache = match self.of_cache {
             0 => String::new(),
             bytes => format!(", {} MiB of it of idle cache alone", mib(bytes)),
+        };
+        // What the jobs slice gave of that by its own count, after
+        // the groups or where none could be asked: apart from what it
+        // gave as a group, above its floors.
+        let own = match self.of_cache.saturating_sub(self.in_all.of_groups()) {
+            bytes if self.wide && bytes > 0 => {
+                format!(
+                    ", {} MiB of that the jobs slice's by its own count",
+                    mib(bytes)
+                )
+            }
+            _ => String::new(),
         };
         let besides = match self.besides {
             0 => String::new(),
@@ -329,282 +567,38 @@ impl GaveUp {
             ),
         };
         format!(
-            "kswapd came back {} s after giving up, {}: the jobs slice was asked {asks}, \
-             for {} MiB in all{of_cache}{besides}, last {} s before.",
+            "kswapd came back {} s after giving up, {}: {who} {asks}, \
+             for {} MiB in all{of_cache}{own}{besides}, last {} s before.",
             now.duration_since(self.began).as_secs(),
             self.was_short(),
-            mib(self.in_all),
+            mib(self.in_all.of_groups().saturating_add(self.in_all.jobs)),
             now.duration_since(self.asked).as_secs()
         )
     }
 
-    /// Counts `gave`, what the slice made of an ask for `bytes`.
-    fn count(&mut self, bytes: u64, gave: &Gave) {
-        self.in_all = self.in_all.saturating_add(bytes);
+    /// Counts `gave`, what the groups made of an ask.
+    fn count(&mut self, gave: &Gave) {
+        self.last = Asked::at(gave);
+        self.in_all.add(&self.last);
         self.of_cache = self.of_cache.saturating_add(gave.of_cache);
         self.besides = self.besides.saturating_add(gave.short_cache);
+        self.wide |= !gave.groups.is_empty();
         if !gave.met {
             self.fell_short = self.fell_short.saturating_add(1);
         }
     }
 }
 
-/// What the kernel is told through a cgroup's `memory.reclaim`: the
-/// file and the words written to it.
-pub type Tell = Box<dyn FnMut(&Path, &str) -> io::Result<()> + Send>;
-
-/// The moment, as the slice reads it around an ask for cache to say
-/// how long the kernel took: the machine's clock, but for a case that
-/// hands in its own.
-type Clock = Box<dyn FnMut() -> Instant + Send>;
-
-/// The bytes of cache `stat`, a cgroup's `memory.stat`, counts that
-/// nothing maps and no write holds: its inactive cache less all that
-/// is mapped, dirty or being written back. Those may be the same
-/// pages or others, so this is a floor under its idle cache, never
-/// more than it, though which pages an ask that size takes is the
-/// kernel's to choose. Or why it can't be said.
-pub fn idle(stat: &str) -> Result<u64, String> {
-    let figure = |key| leftovers::stat_of(stat, key);
-    Ok(figure("inactive_file")?
-        .saturating_sub(figure("file_mapped")?)
-        .saturating_sub(figure("file_dirty")?)
-        .saturating_sub(figure("file_writeback")?))
-}
-
-/// What the slice made of one ask.
-struct Gave {
-    /// Whether it gave all that was asked.
-    met: bool,
-    /// The bytes of that its idle cache alone gave.
-    of_cache: u64,
-    /// The bytes asked of its idle cache that gave less, before the
-    /// whole ask was made the plain way.
-    short_cache: u64,
-}
-
-/// What a plain ask follows, which its line says first.
-enum After {
-    /// Nothing to say: the slice has no `memory.stat`, as a cgroup
-    /// with no memory controller of its own hasn't.
-    Nothing,
-    /// A slice whose floor under idle cache is under a mebibyte, which
-    /// says how little is surely idle and not how little there is.
-    Little,
-    /// An ask for idle cache that the slice gave less of, this many
-    /// seconds ago, its cache left alone for this many from then.
-    GaveLess(u64, u64),
-    /// A read of its idle cache that failed, and why.
-    Unread(String),
-    /// A kernel that takes no ask for cache alone.
-    Refused,
-    /// These bytes of idle cache, given.
-    Cache(u64),
-    /// An ask for these bytes of idle cache that the slice gave less
-    /// of, and how long the kernel took to say so.
-    Short(u64, Duration),
-    /// An ask for these bytes of idle cache that wasn't taken, and
-    /// why.
-    Failed(u64, String),
-}
-
-/// The jobs slice as it is asked.
-struct Slice {
-    /// Its cgroup.
-    cgroup: PathBuf,
-    tell: Tell,
-    /// Whether the kernel takes an ask for cache alone, as far as is
-    /// known: it is until the kernel refuses one as no ask at all.
-    cache_alone: bool,
-    /// When the kernel last said its idle cache gave less than was
-    /// asked of it, and how long from then the cache is left alone:
-    /// [`AGAIN`], doubled by each short answer in a row, up to
-    /// [`ALONE`]. Counted on a clock that stops while the machine
-    /// sleeps, so a sleep is no part of it.
-    left_alone: Option<(Instant, Duration)>,
-    clock: Clock,
-}
-
-impl Slice {
-    /// Asks for `bytes` back: of its idle cache alone as far as that
-    /// goes, and the plain way for what is left, or for it all where
-    /// the cache gave less than was read, can't be read, or no such
-    /// ask is taken, or its cache is left alone at `now` for having
-    /// given less to the `same` trouble the ask before was of: the
-    /// same give-up, or the one this is come back from. Adds the line
-    /// that says so, after `why`, to `said`.
-    fn ask(
-        &mut self,
-        bytes: u64,
-        now: Instant,
-        same: bool,
-        why: &str,
-        said: &mut Vec<String>,
-    ) -> Gave {
-        // Other trouble begins no ask in the row of the last, and is
-        // asked for its cache first, as every give-up was before.
-        if !same {
-            self.left_alone = None;
-        }
-        if !self.cache_alone {
-            return self.plainly(bytes, &After::Refused, why, said);
-        }
-        // An ask this soon after the cache gave less would wait on the
-        // kernel for the same answer.
-        if let Some((then, alone)) = self.left_alone {
-            let since = now.saturating_duration_since(then);
-            if since < alone {
-                let before = After::GaveLess(since.as_secs(), alone.as_secs());
-                return self.plainly(bytes, &before, why, said);
-            }
-        }
-        let stat = match fs::read_to_string(self.cgroup.join("memory.stat")) {
-            Ok(stat) => stat,
-            // A cgroup with no memory.stat has no memory.reclaim either,
-            // which the plain ask's own line says.
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                return self.plainly(bytes, &After::Nothing, why, said);
-            }
-            Err(error) => {
-                return self.plainly(bytes, &After::Unread(error.to_string()), why, said);
-            }
-        };
-        let cache = match idle(&stat) {
-            Ok(idle) => idle.min(bytes),
-            Err(unread) => return self.plainly(bytes, &After::Unread(unread), why, said),
-        };
-        if mib(cache) == 0 {
-            return self.plainly(bytes, &After::Little, why, said);
-        }
-        let reclaim = self.cgroup.join("memory.reclaim");
-        let asked = (self.clock)();
-        match (self.tell)(&reclaim, &format!("{cache} swappiness=0")) {
-            Ok(()) => {
-                self.left_alone = None;
-                let rest = bytes - cache;
-                if mib(rest) > 0 {
-                    return self.plainly(rest, &After::Cache(cache), why, said);
-                }
-                // Under a mebibyte is left of the ask, which no line
-                // could count, so the cache gave it all.
-                said.push(format!(
-                    "{why}, so the jobs slice gave back {} MiB of idle cache to bring it back.",
-                    mib(bytes)
-                ));
-                Gave {
-                    met: true,
-                    of_cache: bytes,
-                    short_cache: 0,
-                }
-            }
-            // The kernel's answer to an ask it met in part: what could
-            // be taken is given, and how much it doesn't say.
-            Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
-                let took = (self.clock)().duration_since(asked);
-                // From the answer, not the look that asked, so a slow
-                // answer takes nothing off the time it buys.
-                // The next of a row where the cache was left alone as
-                // this ask was made, however long ago that ran out: an
-                // ask of other trouble has ended it by here, and one of
-                // the same that made no ask for cache has not.
-                let alone = self
-                    .left_alone
-                    .map_or(AGAIN, |(_, alone)| (alone * 2).min(ALONE));
-                self.left_alone = Some((now + took, alone));
-                self.plainly(bytes, &After::Short(cache, took), why, said)
-            }
-            // Its answer to words it doesn't know.
-            Err(error) if error.kind() == io::ErrorKind::InvalidInput => {
-                self.cache_alone = false;
-                self.plainly(bytes, &After::Refused, why, said)
-            }
-            // Anything else the plain ask is likely to meet too, and
-            // says for itself if it does.
-            Err(error) => self.plainly(bytes, &After::Failed(cache, error.to_string()), why, said),
-        }
-    }
-
-    /// Asks for `bytes` back the plain way, which the kernel shares
-    /// between cache and programs, and adds the line that says so,
-    /// after `why` and what went `before`, to `said`.
-    fn plainly(&mut self, bytes: u64, before: &After, why: &str, said: &mut Vec<String>) -> Gave {
-        // A reclaim that falls short of the ask says so, having still
-        // given back what it could, which is what clears the give-up.
-        let told = (self.tell)(&self.cgroup.join("memory.reclaim"), &bytes.to_string());
-        let size = mib(bytes);
-        // Why the ask wasn't for cache first, or what the cache gave.
-        let lead = match before {
-            After::Nothing | After::Cache(_) => None,
-            After::Unread(unread) => Some(format!(
-                "and the idle cache the jobs slice holds can't be read ({unread})"
-            )),
-            After::Refused => Some("and the kernel takes no ask for cache alone".to_owned()),
-            After::Little => Some(
-                "and under a mebibyte of the jobs slice's cache reads as surely idle".to_owned(),
-            ),
-            After::GaveLess(since, alone) => Some(format!(
-                "and the jobs slice's idle cache gave less {since} s ago and is left alone for \
-                 {alone} s from then"
-            )),
-            After::Short(cache, took) => Some(format!(
-                "and the jobs slice gave back less than {} MiB of idle cache in {:.1} s",
-                mib(*cache),
-                took.as_secs_f64()
-            )),
-            After::Failed(cache, failed) => Some(format!(
-                "and the jobs slice took no ask for {} MiB of idle cache ({failed})",
-                mib(*cache)
-            )),
-        };
-        said.push(match (before, lead, &told) {
-            (After::Cache(cache), _, Ok(())) => format!(
-                "{why}, so the jobs slice gave back {} MiB of idle cache and {size} MiB more \
-                 off cache and programs alike to bring it back.",
-                mib(*cache)
-            ),
-            (After::Cache(cache), _, Err(error)) => format!(
-                "{why}, so the jobs slice gave back {} MiB of idle cache, and less than \
-                 {size} MiB more off cache and programs alike: {error}",
-                mib(*cache)
-            ),
-            (_, None, Ok(())) => {
-                format!("{why}, so the jobs slice gave back {size} MiB to bring it back.")
-            }
-            (_, None, Err(error)) => {
-                format!("{why}, and the jobs slice gave back less than {size} MiB: {error}")
-            }
-            (_, Some(lead), Ok(())) => format!(
-                "{why}, {lead}, so the jobs slice gave back {size} MiB off cache and programs \
-                 alike to bring it back."
-            ),
-            (_, Some(lead), Err(error)) => format!(
-                "{why}, {lead}, and the jobs slice gave back less than {size} MiB off cache and \
-                 programs alike: {error}"
-            ),
-        });
-        Gave {
-            met: told.is_ok(),
-            of_cache: match before {
-                After::Cache(cache) => *cache,
-                _ => 0,
-            },
-            short_cache: match before {
-                After::Short(cache, _) => *cache,
-                _ => 0,
-            },
-        }
-    }
-}
-
-/// Asks of the jobs slice while a node has given up.
+/// Asks of the jobs slice, and of the groups beside it, while a node
+/// has given up.
 pub struct Reviver {
     slice: Slice,
     /// The bytes in a page of /proc/zoneinfo's counts, where known.
     page: Option<u64>,
     gave_up: Option<GaveUp>,
-    /// When the last give-up ended, and what it had been asked for in
-    /// all, in bytes.
-    came_back: Option<(Instant, u64)>,
+    /// When the last give-up ended, and what each group had been
+    /// asked for in all.
+    came_back: Option<(Instant, Asked)>,
     /// Each line to say in the journal, oldest first, until
     /// [`Reviver::turn`] says it.
     said: Vec<String>,
@@ -627,24 +621,46 @@ impl Reviver {
         let mut said = Vec::new();
         if page.is_none() {
             said.push(
-                "The kernel won't say how many bytes a page is, so each time kswapd gives up \
-                 the jobs slice is asked for 1024 MiB, sized to nothing."
+                "The kernel won't say how many bytes a page is, so each ask made when kswapd \
+                 gives up is for 1024 MiB, sized to nothing."
                     .to_owned(),
             );
         }
         Reviver {
-            slice: Slice {
-                cgroup: jobs.to_path_buf(),
-                tell,
-                cache_alone: true,
-                left_alone: None,
-                clock: Box::new(Instant::now),
-            },
+            slice: Slice::new(jobs, tell),
             page,
             gave_up: None,
             came_back: None,
             said,
         }
+    }
+
+    /// The same, asking the groups under the group that holds the
+    /// jobs slice, the user's service, for idle cache: the groups
+    /// under the jobs slice's parent, the jobs slice among them.
+    ///
+    /// That group is learnt from the slice's own path and not told on
+    /// the command line. The unit names cgroups under its manager's
+    /// own, which is that group, and can't name the manager's: its
+    /// path holds the account's number, read from /proc as the sorter
+    /// starts. So a flag could only say «the one above the jobs
+    /// slice», which the slice's path says already, and a second word
+    /// that must agree with the first can be wrong, or missing from a
+    /// unit written before it, with nothing to say so.
+    pub fn wide(mut self) -> Reviver {
+        let unasked = unasked(self.slice.wide());
+        self.said.extend(unasked);
+        self
+    }
+
+    /// The same, never asking the groups named `never` for their
+    /// idle cache, whether this is said before [`Reviver::wide`] or
+    /// after it. That is said once, and only where it took effect:
+    /// a reviver that asks no group leaves none unasked by a name.
+    pub fn never(mut self, never: &[String]) -> Reviver {
+        let unasked = unasked(self.slice.never(never));
+        self.said.extend(unasked);
+        self
     }
 
     /// One look: reads the text at `zoneinfo`, takes a [`Reviver::step`]
@@ -660,36 +676,33 @@ impl Reviver {
         }
     }
 
-    /// Looks at `zoneinfo` at `now` and asks the jobs slice for memory
-    /// back if a node has given up and the last ask is long enough ago.
+    /// Looks at `zoneinfo` at `now` and asks for memory back if a
+    /// node has given up and the last ask is long enough ago.
     /// A give-up's first ask is [`sized`] to what the node is short of,
     /// or [`WHOLE`] where that can't be read or the last give-up ended
     /// within [`AGAIN`]; one still standing at the next look, its sized
     /// ask met, is asked for what is left of [`WHOLE`]; then [`WHOLE`]
     /// again [`SPACED`] later, then after twice the wait before, up to
-    /// [`LONGEST`]. Says whether it asked.
+    /// [`LONGEST`]. The plain part of each of its first two asks is
+    /// held to what the shortfall at that look is sized to. Says
+    /// whether it asked.
     pub fn step(&mut self, zoneinfo: &str, now: Instant) -> bool {
         if !hopeless(zoneinfo) {
             if let Some(gave_up) = self.gave_up.take() {
                 self.said.push(gave_up.ended(now));
-                self.came_back = Some((now, gave_up.in_all));
+                self.came_back = Some((now, gave_up.in_all.clone()));
             }
             return false;
         }
         let Some(gave_up) = &mut self.gave_up else {
-            let short = match self.page {
-                Some(page) => short(zoneinfo)
-                    .map(|pages| pages.saturating_mul(page))
-                    .ok_or("how far short of its high marks can't be read"),
-                None => {
-                    Err("how far short of its high marks can't be said of pages of no known size")
-                }
-            };
+            let short = shortfall(zoneinfo, self.page);
             // A give-up this soon after the last is the same trouble, which
-            // what was asked then didn't keep away: it gets the gibibyte.
+            // what was asked then didn't keep away: it gets the gibibyte,
+            // of idle cache.
             let again = self
                 .came_back
-                .map(|(came_back, in_all)| (now.duration_since(came_back), in_all))
+                .as_ref()
+                .map(|(came_back, in_all)| (now.duration_since(*came_back), in_all))
                 .filter(|(since, _)| *since < AGAIN);
             let ask = match again {
                 Some(_) => WHOLE,
@@ -699,62 +712,75 @@ impl Reviver {
                 began: now,
                 short,
                 asked: now,
-                asked_for: ask,
+                last: Asked::default(),
+                sized: ask,
                 asks: 1,
                 fell_short: 0,
-                in_all: 0,
+                in_all: Asked::default(),
                 of_cache: 0,
                 besides: 0,
+                wide: false,
                 spacing: SPACED,
             };
             let why = match again {
                 Some((since, in_all)) => format!(
-                    "kswapd gave up reclaiming again {} s after it came back with the jobs slice \
-                     asked for {} MiB in all, {}",
+                    "kswapd gave up reclaiming again {} s after it came back with {} in all, {}",
                     since.as_secs(),
-                    mib(in_all),
+                    in_all.said(""),
                     gave_up.was_short()
                 ),
                 None => format!("kswapd gave up reclaiming, {}", gave_up.was_short()),
             };
             let same = again.is_some();
-            gave_up.count(ask, &self.slice.ask(ask, now, same, &why, &mut self.said));
+            let held = short.ok().map(held);
+            gave_up.count(&self.slice.ask(ask, held, now, same, &why, &mut self.said));
             self.gave_up = Some(gave_up);
             return true;
         };
         let waited = now.duration_since(gave_up.asked);
-        let ask = if gave_up.in_all < WHOLE && gave_up.fell_short == 0 {
+        let ask = if gave_up.asks == 1 && gave_up.sized < WHOLE && gave_up.fell_short == 0 {
             // The sized ask was met and didn't bring kswapd back by this
             // look, so the give-up gets the rest of the gibibyte it had
             // before.
-            WHOLE - gave_up.in_all
+            WHOLE - gave_up.sized
         } else {
             if waited < gave_up.spacing {
                 return false;
             }
-            // The give-up outlasted a whole gibibyte, or a sized ask the
-            // slice fell short of, so this ask waits longer for the next.
+            // The give-up outlasted asks sized to a whole gibibyte, or one
+            // the slice fell short of, so this ask waits longer for the next.
             gave_up.spacing = (gave_up.spacing * 2).min(LONGEST);
             WHOLE
         };
         let why = format!(
-            "kswapd gave up reclaiming and stayed so {} s after the jobs slice was asked for \
-             {} MiB",
+            "kswapd gave up reclaiming and stayed so {} s after {}",
             waited.as_secs(),
-            mib(gave_up.asked_for)
+            gave_up.last.said(" was")
         );
+        // Its second ask is held as its first was, by what the node is
+        // short of now; one that outlasts both is asked as it was before
+        // any ask was held, so it is left with no less, only later.
+        let held = match gave_up.asks {
+            1 => shortfall(zoneinfo, self.page).ok().map(held),
+            _ => None,
+        };
         gave_up.asked = now;
-        gave_up.asked_for = ask;
         gave_up.asks = gave_up.asks.saturating_add(1);
-        gave_up.count(ask, &self.slice.ask(ask, now, true, &why, &mut self.said));
+        gave_up.count(&self.slice.ask(ask, held, now, true, &why, &mut self.said));
         true
     }
 }
 
-/// Revives kswapd for as long as the program runs, on a thread of its own,
-/// since an ask can take a second.
-pub fn watch(jobs: &Path) {
-    let mut reviver = Reviver::new(jobs, page());
+/// The reviver the sorter runs for the cgroup at `jobs`: one that asks
+/// the groups beside it for idle cache, but those named `never`, on
+/// the running kernel's pages.
+pub fn watching(jobs: &Path, never: &[String]) -> Reviver {
+    Reviver::new(jobs, page()).wide().never(never)
+}
+
+/// Has `reviver` revive kswapd for as long as the program runs, on a
+/// thread of its own, since an ask can take a second.
+pub fn watch(mut reviver: Reviver) {
     thread::spawn(move || {
         loop {
             reviver.turn(
