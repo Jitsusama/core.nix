@@ -654,13 +654,27 @@ no commit. So where a merge since the last main the net called good moved
 a path under `mycelium/`, the net calls the new main good only once it
 holds, at that main, a pass of each check
 `tools/merge-net/mycelium-gate.txt` names, moved or not. It reads the list
-from the base the folder first moved from, so a change can't thin the list
-that judges it. A listed check the main doesn't have, or can't evaluate,
-is a refusal said with its name, as a `gate-unpassed` finding; none goes
-on behind the round, and no quarantine entry excuses one. What is owed is
-kept in `gate-owed.json` until a main passes it all. A base that holds no
-list owes nothing, which the net says. It reads nothing of what else that
-gate asks, its red-first cases and its keepers' yeses.
+from that last good main, the round's base, so a change can't thin the list
+that judges it; a merge that changes the list alone is judged by the old
+one and, once good, is the base whose list judges the next.
+
+A listed check the main doesn't have, or can't evaluate, one that failed
+or stalled, and one that passed only because main's quarantine list names
+the subtests it failed in, each is a `gate-unpassed` finding with the
+check's name and why. None goes on behind the round, and no quarantine
+entry excuses one. A main refused so is told as a failed round, and is not
+the next round's base as a main that failed a test is: `passed` in
+`state.json` stays the last good main, so the next main is compared with
+it and held to the same list. A main that puts the folder back as that
+main held it, as a revert does, owes nothing, which is the way out of a
+refusal no fix forward can pass: a listed check renamed or dropped lands
+as a change to the list first, and the rename after it.
+
+Only a check that failed is searched for its merge and held. A main
+refused for a check it lacks holds no switch: nothing but `passed` and the
+finding say it. A base whose list is absent, or names no check, owes
+nothing, which the net says. It reads nothing of what else that gate asks,
+its red-first cases and its keepers' yeses.
 
 ## What Holds Nothing
 
