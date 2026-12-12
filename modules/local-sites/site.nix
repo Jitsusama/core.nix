@@ -24,24 +24,11 @@ let
   # What fails a compiled script still holding a comment marked to stay.
   keptComments = ./kept-comments.sh;
 
-  # The kit, typechecked and tested, as the browser's modules and the
-  # switch's styles, without their comments as a site's are.
+  # The kit, typechecked and tested, as the browser's modules and its
+  # sheets, without their comments as a site's are (kit.sh builds it).
   kit = pkgs.runCommandLocal "local-sites-kit" { } ''
-    cp -r ${./kit} kit
-    chmod -R u+w kit
-    cd kit
-    ${tsc} -p tsconfig.json
-    ${node} --test --test-reporter=spec tests/*.test.ts
-    ${tsc} -p tsconfig.json --noEmit false --outDir $out/kit
-    ${lib.getExe pkgs.bash} ${bareSheet} ${esbuild} switch.css $out/kit/switch.css
-    # A page links the sheet of the one head it wears, and each ends with
-    # what every page's list of keys and empty places draw (panel.css).
-    cat head.css panel.css > first-head.css
-    cat quiet-head.css panel.css > redrawn-head.css
-    ${lib.getExe pkgs.bash} ${bareSheet} ${esbuild} first-head.css $out/kit/head.css
-    ${lib.getExe pkgs.bash} ${bareSheet} ${esbuild} redrawn-head.css $out/kit/quiet-head.css
-    ${lib.getExe pkgs.bash} ${bareSheet} ${esbuild} ask.css $out/kit/ask.css
-    ${lib.getExe pkgs.bash} ${keptComments} $(find $out/kit -name '*.js')
+    ${lib.getExe pkgs.bash} ${./kit.sh} ${tsc} ${node} ${esbuild} ${bareSheet} ${keptComments} \
+      ${./kit} $out
   '';
 in
 {

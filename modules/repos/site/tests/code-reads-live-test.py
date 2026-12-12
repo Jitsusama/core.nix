@@ -94,7 +94,7 @@ HERE = Path(__file__).parent
 # Code draws on the frame after a record moves, then at most twice a second while records keep
 # coming, so a change must show well inside this.
 PACE_MS = 6000
-# Longer than any paced draw waits once asked for, at most 2 s after the last (pace.ts), with
+# Longer than any paced draw waits once asked for, at most 2 s after the last (timing.ts), with
 # room for the frames it measures across.
 SETTLED_MS = 5000
 # Long enough for Code to ask three times again for a cell with no home, 14 s, with room.
@@ -102,12 +102,12 @@ ASKED_AGAIN_MS = 20_000
 # How far the page may shift unasked: a tenth of the web's "good" bound, which a font
 # swapping in stays under, and a row or a sentence arriving doesn't.
 STILL = 0.01
-# How long page.ts holds the last visit's room before letting it go anyway.
+# How long timing.ts holds the last visit's room before letting it go anyway.
 ROOM_HELD_MS = 3000
 # What site.css makes of the body's opacity while a first visit is held, and once it is shown.
 UNSEEN = "0"
 SEEN = "1"
-# The mark index.html sets on a first visit and page.ts clears once the repositories draw.
+# The mark index.html sets on a first visit and timing.ts clears once the repositories draw.
 WAITS = re.compile(r"\bwaits\b")
 # The marks draw.ts and page.ts set on a row: opened in place, the innermost one opened, and
 # under the cursor, with the mark of a cursor that was there before the outline was drawn again.
@@ -138,7 +138,7 @@ RESTING_TREES = ("fold", CORE, "resting")
 # strength, and whether its words stand in the quiet role.
 RECEDED = {"drawing": "0.45", "words": "quiet"}
 WHOLE = {"drawing": "1", "words": "said"}
-# The property index.html holds the outline's room in, and where page.ts keeps it between visits.
+# The property index.html holds the outline's room in, and where timing.ts keeps it between visits.
 ROOM = "--room-outline"
 ROOM_KEPT = "code-outline"
 # Code draws a burst of records at most twice a second, so each second of one may draw this
@@ -150,14 +150,15 @@ BACK_MS = 15000
 KINDS = ["reading", "repository", "checkout", "tree", "change", "using"]
 # What a first visit to Code may cost, drawn from the stand-in's repositories at rest, one
 # active repository's row and the fold of the one at rest, as measured on 12 December 2026:
-# 37 files, 467.0 KB (478,191 bytes) and 165 elements. Its files sit at what the page asks for
-# now, on purpose, since each module is one more file a first visit waits on: the page, three
-# faces, the theme's two sheets, the kit's two and the page's two, seven of the kit's modules
-# and Code's eighteen, and the two records the cells' homes are read from. The kilobytes are
-# those files' bodies, 332 of them the three faces, with one of room. The elements are 80 in
-# the list of keys and its switch, 24 in the document's head, 19 in the page's head, 28 in the
-# outline's two rows and their drawings and 14 round them, with two of room.
-BUDGET = Budget(files=37, kilobytes=468, elements=167)
+# 38 files, 465.0 KB (476,113 bytes) and 165 elements. Its files sit at what the page asks for now,
+# on purpose, since each module is one more file a first visit waits on: the page, three faces, the
+# theme's two sheets, the kit's two and the sprig its head masks with (a file since a site carried
+# off as a folder may hold no data: address), the page's two, seven of the kit's modules and Code's
+# eighteen, and the two records the cells' homes are read from. The kilobytes are those files'
+# bodies, 332 of them the three faces. The elements are 80 in the list of keys and its switch, 24
+# in the document's head, 19 in the page's head, 28 in the outline's two rows and their drawings
+# and 14 round them, with two of room.
+BUDGET = Budget(files=38, kilobytes=468, elements=167)
 CELLS_SITE = "cells/"
 
 
@@ -454,22 +455,34 @@ def test_code_draws_its_outline_live(code_page: Page) -> None:
     )
 
 
+def both_at_rest(browser: Browser, served: Served, feeds: tuple[StandIn, StandIn]) -> Opened:
+    """Code opened with no change and no cell heard, the fold its only row.
+
+    Nothing keeps core active then, so both repositories rest, as when those feeds answer
+    last. `feeds` are the repos daemon and the node; the caller closes what this opens.
+    """
+    repos_daemon, mycelium_node = feeds
+    repos_daemon.withhold("change")
+    mycelium_node.withhold("cell")
+    root, _ = served
+    opened = Opened(browser, f"{root}code/", SIZES[-1], "dark")
+    try:
+        expect(
+            line(row(opened.page, *AT_REST)), "the fold didn't hold both repositories"
+        ).to_contain_text("2 repositories", timeout=PACE_MS)
+    except BaseException:
+        opened.close()
+        raise
+    return opened
+
+
 def test_the_cursor_opens_on_the_first_row_whichever_feed_answers_first(
     browser: Browser, code_served: Served, repos_daemon: StandIn, mycelium_node: StandIn
 ) -> None:
     """A row drawn above the cursor before the reader moves it takes the cursor, as the first."""
-    # With no change and no cell heard nothing keeps core active, so both repositories rest
-    # and the fold is the only row, as when those feeds answer last.
-    repos_daemon.withhold("change")
-    mycelium_node.withhold("cell")
-    root, _ = code_served
-    opened = Opened(browser, f"{root}code/", SIZES[-1], "dark")
+    opened = both_at_rest(browser, code_served, (repos_daemon, mycelium_node))
     try:
         page = opened.page
-        fold = row(page, *AT_REST)
-        expect(line(fold), "the fold didn't hold both repositories").to_contain_text(
-            "2 repositories", timeout=PACE_MS
-        )
         expect(cursor(page), "the cursor wasn't on the only row").to_have_attribute(
             "data-id", named(*AT_REST)
         )
@@ -488,16 +501,9 @@ def test_a_cursor_the_reader_put_stays_on_its_row_when_one_is_drawn_above_it(
     browser: Browser, code_served: Served, repos_daemon: StandIn, mycelium_node: StandIn
 ) -> None:
     """Once a key has put the cursor on a row, a row drawn above it leaves the cursor there."""
-    repos_daemon.withhold("change")
-    mycelium_node.withhold("cell")
-    root, _ = code_served
-    opened = Opened(browser, f"{root}code/", SIZES[-1], "dark")
+    opened = both_at_rest(browser, code_served, (repos_daemon, mycelium_node))
     try:
         page = opened.page
-        fold = row(page, *AT_REST)
-        expect(line(fold), "the fold didn't hold both repositories").to_contain_text(
-            "2 repositories", timeout=PACE_MS
-        )
         # A step with nowhere to go is the reader's all the same: the cursor is where they put it.
         page.keyboard.press("j")
         repos_daemon.answer("change")
@@ -870,8 +876,15 @@ FIND_BOXED = """() => {
     under: Number.parseFloat(style.borderBottomWidth),
   };
 }"""
-# A colour that paints nothing, as the browser computes one.
-CLEAR = "rgba(0, 0, 0, 0)"
+# What a colour that paints nothing computes to, asked of the page that computes it.
+CLEAR = """() => {
+  const probe = document.createElement("span");
+  probe.style.backgroundColor = "transparent";
+  document.body.append(probe);
+  const clear = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  return clear;
+}"""
 
 
 def test_the_find_is_one_line_with_no_box_round_it(code_page: Page) -> None:
@@ -879,7 +892,7 @@ def test_the_find_is_one_line_with_no_box_round_it(code_page: Page) -> None:
     code_page.keyboard.press("/")
     expect(code_page.locator("#find"), "/ didn't show the find").to_be_visible()
     said = code_page.evaluate(FIND_BOXED)
-    assert said["fill"] == CLEAR, f"the find paints a fill: {said}"
+    assert said["fill"] == code_page.evaluate(CLEAR), f"the find paints a fill: {said}"
     assert said["image"] == "none", f"the find paints a ground: {said}"
     assert said["shadow"] == "none", f"the find paints a shadow: {said}"
     assert said["edged"] == [], f"the find draws an edge beside the one under it: {said}"
@@ -1610,7 +1623,7 @@ SHIFTED = """async () => {
 }"""
 
 
-# How a first visit is held, read the way the page sets it: the mark index.html sets and page.ts
+# How a first visit is held, read the way the page sets it: the mark index.html sets and timing.ts
 # clears, what site.css makes of the body's opacity under it, whether a row is drawn, and when.
 # It's read once as the page loads, before a feed can draw, and once as the mark goes, since a
 # row can draw before every kind has come, and by the time a test looks the cap may have shown
@@ -2616,8 +2629,12 @@ CURSOR_PAINTS = """() => {
       wide: Number.parseFloat(sprig.width), across: line.getBoundingClientRect().width },
   };
 }"""
-# What an element that paints nothing of its own computes to.
-UNPAINTED = {"fill": CLEAR, "ground": "none", "shadow": "none", "edges": [], "ring": "none"}
+
+
+def unpainted(page: Page) -> dict[str, object]:
+    """Say what an element of `page` that paints nothing of its own computes to."""
+    clear = page.evaluate(CLEAR)
+    return {"fill": clear, "ground": "none", "shadow": "none", "edges": [], "ring": "none"}
 
 
 @pytest.mark.parametrize("size", SIZES)
@@ -2637,8 +2654,9 @@ def test_the_cursor_is_ink_and_a_sprig_and_never_a_band(
             "data-id", named(*AT_REST)
         )
         said = page.evaluate(CURSOR_PAINTS)
-        assert said["row"] == UNPAINTED, f"the cursor's row paints {said['row']}"
-        assert said["line"] == UNPAINTED, f"the cursor's line paints {said['line']}"
+        bare = unpainted(opened.page)
+        assert said["row"] == bare, f"the cursor's row paints {said['row']}"
+        assert said["line"] == bare, f"the cursor's line paints {said['line']}"
         assert said["name"] == said["tint"], f"the cursor's name isn't in the tint: {said}"
         assert said["other"] != said["tint"], f"a row without the cursor wears the tint: {said}"
         sprig = said["sprig"]

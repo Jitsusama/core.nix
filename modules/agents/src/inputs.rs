@@ -254,6 +254,9 @@ pub struct Inputs {
     pub unsent: HashMap<String, Vec<Talk>>,
     /// The wants Joel put off, each for an hour (wants.rs).
     pub put_off: wants::PutOff,
+    /// The sessions elsewhere that could be joined from here as their
+    /// machines were last in reach, by address (`joels::joined_still`).
+    pub joined: HashSet<String>,
     /// The starts Joel gave Start New Work, kept until the shell says it
     /// told him how each ended, shared with the asks that change them
     /// (starts.rs).
@@ -778,7 +781,26 @@ impl Inputs {
         clock::date_of(ms) != self.made_on
             || self.landed_due(ms) == Some(Duration::ZERO)
             || self.put_off.ended_between(wall(self.made_at), wall(ms))
+            || self.ride_ended(ms)
             || ms.saturating_sub(self.made_at) >= REMADE_WITHIN_MS
+    }
+
+    /// How long from `now` until the first want riding out its machine's
+    /// redial rides no longer (`Session::rides`), so the rows are made again
+    /// then though nothing else moved; none while none rides.
+    pub fn rides_end(&self, now: i64) -> Option<Duration> {
+        self.sessions
+            .records()
+            .filter_map(|(_, one)| Session(one).rides_for(now))
+            .min()
+    }
+
+    /// Whether a want that rode as the rows were made rides no longer at `ms`.
+    fn ride_ended(&self, ms: i64) -> bool {
+        self.sessions
+            .records()
+            .map(|(_, one)| Session(one))
+            .any(|one| one.rides(self.made_at) && !one.rides(ms))
     }
 
     /// How long from `now` until a landing made into Landed's records
@@ -901,7 +923,14 @@ impl Inputs {
 
     /// Every record served, made from what each source last said.
     pub fn made(&self) -> served::Made {
-        let joel_can = JoelCan::from_to_dos(self.to_dos.records().map(|(_, record)| record));
+        self.made_as(clock::now_ms())
+    }
+
+    /// The same, judged at `now_ms`, which the cases pass in.
+    pub fn made_as(&self, now_ms: u128) -> served::Made {
+        let joel_can = JoelCan::from_to_dos(self.to_dos.records().map(|(_, record)| record))
+            .at(i64::try_from(now_ms).unwrap_or(i64::MAX))
+            .joining(&self.joined);
         let jobs: Vec<Value> = self.jobs.records().map(|(_, job)| job.clone()).collect();
         let spent = |id: &str| self.spent(id);
         let family = |quest: &str| self.family(quest);
@@ -910,7 +939,6 @@ impl Inputs {
         let to_dos = |quest: &str| self.needs(quest).len();
         let by_lead = shape::by_lead(self.teams.records().map(|(_, team)| team));
         let shaped = |id: &str| by_lead.get(id).copied();
-        let now_ms = clock::now_ms();
         let put_off = |one: Session| self.put_off.holds_for(one, now_ms);
         let known = Known {
             joel_can: &joel_can,
@@ -1418,6 +1446,74 @@ mod tests {
         assert!(
             inputs.came_due(NOON + 30_000),
             "a want's hour over, though no wait for it ended"
+        );
+    }
+
+    #[test]
+    fn a_want_riding_a_redial_comes_due_as_its_minute_ends() {
+        let mut inputs = inputs();
+        let out = |since: Value| {
+            json!({"records": [{"key": "session:out", "state": "unreachable",
+                "standing": "running", "here": false,
+                "presence": {"addresses": ["OUT"], "session": "s-out",
+                    "unreachableSince": since}}]})
+        };
+        // Marked twenty seconds before the rows were made, at noon.
+        inputs.sessions.took(&out(json!(NOON - 20_000)));
+        (inputs.made_on, inputs.made_at) = (clock::date_of(NOON), NOON);
+        assert_eq!(
+            inputs.rides_end(NOON),
+            Some(Duration::from_secs(40)),
+            "its ride ends a minute from its mark"
+        );
+        assert!(!inputs.came_due(NOON + 39_999), "riding still");
+        assert!(
+            inputs.came_due(NOON + 40_000),
+            "its minute over, though nothing else moved"
+        );
+        for (since, why) in [
+            (Value::Null, "marked at no instant"),
+            (json!(NOON - 60_000), "marked a minute ago"),
+            (json!(NOON + 60_000), "marked a minute ahead of the clock"),
+        ] {
+            inputs.sessions.took(&out(since));
+            assert_eq!(inputs.rides_end(NOON), None, "{why}, it rides nothing");
+            assert!(!inputs.came_due(NOON + 59_999), "{why}, nothing comes due");
+        }
+    }
+
+    #[test]
+    fn a_want_rides_a_redial_in_the_rows_made_where_its_session_was_joined_before() {
+        let mut inputs = inputs();
+        inputs
+            .sessions
+            .took(&json!({"changed": [{"key": "session:far",
+            "state": "unreachable", "standing": "running", "here": false,
+            "machine": "skiff",
+            "presence": {"addresses": ["FAR"], "session": "s-far",
+                "unreachableSince": NOON,
+                "wants": {"kind": "approval", "said": "May I push?"}}}]}));
+        // Its row's note as the rows are made `on` ms after the node's mark.
+        let noted = |inputs: &Inputs, on: i64| {
+            let mut served = served::Served::default();
+            served.take(inputs.made_as(u128::try_from(NOON + on).unwrap_or(0)));
+            served.get("row:agents:FAR").expect("its row")["row"]["held"]["note"].clone()
+        };
+        assert_eq!(
+            noted(&inputs, 59_000),
+            "skiff, out of reach",
+            "never joined from here, it rides nothing"
+        );
+        inputs.joined.insert("FAR".to_owned());
+        assert_eq!(
+            noted(&inputs, 59_000),
+            "skiff, out of reach \u{b7} May I push?",
+            "joined before the mark, it keeps its ask 59 s after"
+        );
+        assert_eq!(
+            noted(&inputs, 61_000),
+            "skiff, out of reach",
+            "and has left 61 s after"
         );
     }
 
