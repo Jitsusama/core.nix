@@ -1,8 +1,9 @@
 # pi
 
 pi, the coding agent, as a machine runs it: `home.nix` for the account,
-with its theme, keys, settings and fence, and the standard every session
-of the account reads for how to write for Joel (`speaking-to-joel.txt`);
+with its theme, keys, settings and fence, and the standard a session of
+the account reads for how to write for Joel unless it is started with no
+context files (`speaking-to-joel.txt`);
 `host.nix` and `darwin.nix` for the shared hosts each realm runs, built by
 `hosted-pi.nix` with the patches in `host-patches`; the launcher's
 `ask.nix` and Claude's `claude.nix`, each beside its program; and

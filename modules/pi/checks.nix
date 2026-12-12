@@ -102,25 +102,34 @@ import ./host-checks.nix args
         && !(mac.systemd.user.sockets ? pi-verbs)
       );
 
-  # Every pi reads how to write for Joel from the account's own notes, on
-  # a Linux machine and a Mac alike: the declared text is the file beside
-  # the module, whole, and that file is the standard as it was handed
-  # over, by its hash, so neither moves alone. It proves the file is
-  # declared with those bytes, not that a pi reads it or heeds it. The
-  # file is written over one a hand laid there, so no switch stops on it.
-  pi-reads-how-to-speak-to-joel =
+  # The account's own notes for pi are the standard for writing to Joel,
+  # on a Linux machine and a Mac alike: the declared text is the file
+  # beside the module, whole, and that file is the standard as it was
+  # handed over, by its hash, so an edit to either fails here until the
+  # pin moves with it. The file is written over what stands there, and
+  # notes a hand wrote that differ are kept beside it first. It proves
+  # what a switch lays, not that a pi reads the file or heeds it.
+  pi-s-own-notes-are-the-speaking-standard =
     let
       notes = home: home.home.file.".pi/agent/AGENTS.md";
-      declared = home: (notes home).text;
+      keeps = home: home.home.activation.piKeepsNotesLaidByHand;
       kept = builtins.readFile ./speaking-to-joel.txt;
+      # A switch that lays the standard whole, over what stands there,
+      # having first kept a hand's differing notes, before the links
+      # are checked.
+      lays =
+        home:
+        (notes home).text == kept
+        && (notes home).force
+        && lib.hasInfix ''mv --backup=numbered -- "$notes" "$notes.laid-by-hand"'' (keeps home).data
+        && lib.hasInfix "! cmp -s" (keeps home).data
+        && lib.elem "checkLinkTargets" (keeps home).before;
     in
-    holds "pi-reads-how-to-speak-to-joel"
-      "The notes pi reads in the account's own folder, on a Linux machine or a Mac, aren't the standard for speaking to Joel as speaking-to-joel.txt keeps it, or aren't written over a file a hand laid there, or that file is no longer the standard by its hash."
+    holds "pi-s-own-notes-are-the-speaking-standard"
+      "The account's own notes for pi, on a Linux machine or a Mac, aren't the standard for writing to Joel as speaking-to-joel.txt keeps it, aren't written over a file a hand laid there with that file kept first, or the standard's file is no longer the one handed over, by its hash."
       (
-        declared (account workstation) == kept
-        && declared (account macWorkstation) == kept
-        && (notes (account workstation)).force
-        && (notes (account macWorkstation)).force
+        lays (account workstation)
+        && lays (account macWorkstation)
         && lib.hasPrefix "## Speaking to Joel\n" kept
         &&
           builtins.hashString "sha256" kept

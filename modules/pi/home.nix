@@ -362,18 +362,28 @@ in
 
     home.file.".pi/agent/themes/jitsusama.json".text = builtins.toJSON theme;
 
-    # What every pi of the account reads before any project's own notes:
-    # how to write for Joel. The text is the standard's, byte for byte,
-    # kept whole in a file of its own so a change to it is one diff, and
-    # pi-reads-how-to-speak-to-joel pins its hash, so it moves only with
-    # the pin. It is declared so that no hand lays it, and it is written
-    # over whatever stands there: a file a hand laid before this would
-    # otherwise stop the first switch that carries it, on every machine
-    # that hand reached, and the account's notes are this text alone.
+    # What a pi of the account reads before any project's own notes,
+    # unless it is started with no context files, as the launcher's Ask
+    # is: how to write for Joel. The text is the standard's, byte for
+    # byte, kept whole in a file of its own so a change to it is one
+    # diff, and a .txt since its long lines are the standard's own, which
+    # the Markdown rules would have wrapped.
+    # pi-s-own-notes-are-the-speaking-standard pins its hash, so it moves
+    # only with the pin. It is declared so that no hand lays it, and
+    # written over whatever stands there, since a file a hand laid would
+    # otherwise stop the first switch that carries this. Notes a hand
+    # wrote that are not this text are first kept beside it, under a
+    # name that says so, numbered where one is there already.
     home.file.".pi/agent/AGENTS.md" = {
       text = builtins.readFile ./speaking-to-joel.txt;
       force = true;
     };
+    home.activation.piKeepsNotesLaidByHand = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
+      notes=${lib.escapeShellArg "${config.home.homeDirectory}/.pi/agent/AGENTS.md"}
+      if [ -f "$notes" ] && [ ! -L "$notes" ] && ! cmp -s "$notes" ${./speaking-to-joel.txt}; then
+        run mv --backup=numbered -- "$notes" "$notes.laid-by-hand"
+      fi
+    '';
 
     # What pi compiles its TypeScript into, shared by every pi here. Each
     # install of a package compiles its changed files afresh and nothing
