@@ -11,8 +11,10 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 use serde_json::Value;
 
 /// The most letters an address has: a harness mints six or eight, and a
-/// case's stand-ins are shorter.
-const ADDRESS_MOST: usize = 12;
+/// case's stand-ins are shorter. The crate's to read, since the longest
+/// name a want is put off under is counted from it (wants.rs's
+/// `NAME_AT_MOST`).
+pub(crate) const ADDRESS_MOST: usize = 12;
 
 /// Whether `address` has an address's shape: ASCII letters and digits,
 /// twelve at most (`ADDRESS_MOST`). What a session goes by goes out as

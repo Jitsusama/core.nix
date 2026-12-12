@@ -406,15 +406,18 @@ fn entry(kept: &Value, now_ms: u128) -> Option<(u128, String)> {
 
 /// How many characters of a name from the put-off file a line takes,
 /// each then said as Rust escapes it, ten letters for one at the most.
-/// Past the longest name the daemon makes (`known`) of a session's
-/// usual id: an address of twelve letters, an id of a kind and its
-/// start, thirty-five at the longest kind, and a `raised:` mark of
-/// twenty-three at the greatest count, seventy-two with their spaces
-/// (a case builds it). At forty-eight the daemon's own names were
-/// cut, and in the mark that tells one raising from the next (a
-/// council, 2026-12-12). The id is the session's own word, held to
-/// no length, so a longer one, like a name made from a want's own
-/// line, may still pass it, and is cut before its mark.
+/// Past the longest name the daemon puts in the file (`known`) of a
+/// session's usual id: an address of twelve letters (`ADDRESS_MOST`),
+/// an id of a kind and its start, thirty-three for an approval or a
+/// question, and a `raised:` mark of twenty-three at the greatest
+/// count, seventy with their spaces (a case builds it). A secret's
+/// ask would make seventy-two, and is never put off, no record being
+/// served for one (`joels::asks_joel`). At forty-eight the daemon's
+/// own names were cut, and in the mark that tells one raising from
+/// the next (a council, 2026-12-12). The kind and the id are the
+/// session's own words, held to no length here, so a longer one,
+/// like a name made from a want's own line, may still pass it, and
+/// is cut before its mark.
 const NAME_AT_MOST: usize = 96;
 
 /// A name from the put-off file as a journal line says it: as Rust
@@ -454,9 +457,22 @@ fn spent_said(spent: usize) -> String {
     format!("and left out {spent} more whose hour was already over")
 }
 
+/// What a line says of the `others` it counts among those left out
+/// and doesn't name. They were "more" too, so one line said the word
+/// of two counts, these inside the count it opens with and those of
+/// `spent_said` beside it, and its sum was the reader's to work out (a
+/// council, 2026-12-12).
+fn others_said(others: usize) -> String {
+    match others {
+        1 => "1 other".to_owned(),
+        others => format!("{others} others"),
+    }
+}
+
 /// The journal's one line for the entries named `names` that a reading
 /// of `path` left out, none where it left none. It names three at
-/// most, each as `named` says it, and counts after them the `spent`
+/// most, each as `named` says it, counts the rest of them as others
+/// (`others_said`), and counts after them the `spent`
 /// it left out whose hour was already over (`over`): unsaid, the line
 /// read as the whole account and counted one where the file held
 /// three that are no entry (a council, 2026-12-12). They are said as
@@ -467,8 +483,8 @@ fn left_out(path: &Path, names: &[&str], spent: usize) -> Option<String> {
     let more = match (names.len().saturating_sub(first.len()), spent) {
         (0, 0) => String::new(),
         (0, spent) => format!(", {}", spent_said(spent)),
-        (more, 0) => format!(" and {more} more"),
-        (more, spent) => format!(" and {more} more, {}", spent_said(spent)),
+        (more, 0) => format!(" and {}", others_said(more)),
+        (more, spent) => format!(" and {}, {}", others_said(more), spent_said(spent)),
     };
     (!names.is_empty()).then(|| {
         format!(
@@ -518,10 +534,11 @@ impl PutOff {
     /// stood again after a switch explained itself to nobody (a
     /// council, 2026-12-12). An entry left out whose own time is over
     /// is not among those named (`over`), only counted after them. The
-    /// attribute stops a call whose whole answer is dropped and no
-    /// more: what keeps the daemon's start from the silent reader is
-    /// `read` being the cases' alone, and a start that takes these
-    /// lines and says none is stopped by nothing, no case running it.
+    /// attribute stops a call written as a statement with its answer
+    /// unbound, and no more: `let _ =` passes it. What keeps the
+    /// daemon's start from the silent reader is `read` being the
+    /// cases' alone, and a start that takes these lines and says none
+    /// is stopped by nothing, no case running it.
     #[must_use = "its lines are the journal's"]
     pub fn read_noting(path: &Path, now_ms: u128) -> (Self, Vec<String>) {
         let by = match tabled(path) {
@@ -583,10 +600,11 @@ impl PutOff {
     /// refuses for the same sum, and taken in silence the day a sum is
     /// shaped otherwise than `is_sum` takes, every Not Now would quiet
     /// a name with nothing to show it (a council, 2026-12-12). The
-    /// attribute stops a call whose whole answer is dropped and no
-    /// more, and only at the lint check: a press that takes the line
-    /// and says nothing passes everything, no case reading what the
-    /// press prints.
+    /// attribute stops a call written as a statement with its answer
+    /// unbound, and no more, and only at the lint check: `let _ =`
+    /// passes it, as the cases here do, and a press that takes the
+    /// line and says nothing passes everything, no case reading what
+    /// the press prints.
     #[must_use = "its line is the journal's"]
     pub fn put(&mut self, known: &str, sum: &str, now_ms: u128) -> Option<String> {
         self.0.retain(|_, (until, _)| *until > now_ms);
@@ -2039,37 +2057,49 @@ mod tests {
     /// cut is made before the escape, so no escape is cut in two, and
     /// it says how many characters it took of how many, since escaped
     /// a cut name can show as many letters as the whole had. The
-    /// longest is made by `known` itself, of the longest kind and the
-    /// greatest count: typed out here, a mark grown past the cut moved
-    /// no case (a later council, that day).
+    /// longest is made by `known` itself from the bounds the daemon
+    /// holds, the address's and the count's: typed out here, a mark
+    /// grown past the cut moved no case, nor did an address (later
+    /// councils, that day). The kind is typed, being the harness's
+    /// word, of which the daemon holds no list: an approval, as long
+    /// as a question and the longest that is put off, a secret's ask
+    /// never being. The same ask from a session that counts no raising
+    /// is read beside it, its mark a sum, shorter by two.
     #[test]
     fn a_name_is_cut_between_characters_past_the_longest_the_daemon_makes() {
-        let id = "secret-ask@2026-12-12T01:26:11.000Z";
-        let longest = known(
-            "ABCDEFGHIJKL",
-            &json!({"id": id, "kind": "secret-ask", "said": "Allow it?",
-                "since": "2026-12-12T01:26:11.000Z",
-                "ask": {"choices": [{"value": "yes"}], "raised": RAISED_MOST}}),
-        );
+        let address = "A".repeat(crate::address::ADDRESS_MOST);
+        let id = "approval@2026-12-12T01:26:11.000Z";
+        let asked = |ask: Value| {
+            known(
+                &address,
+                &json!({"id": id, "kind": "approval", "said": "Allow it?",
+                    "since": "2026-12-12T01:26:11.000Z", "ask": ask}),
+            )
+        };
+        let longest = asked(json!({"choices": [{"value": "yes"}], "raised": RAISED_MOST}));
+        let uncounted = asked(json!({"choices": [{"value": "yes"}]}));
         let whole = "é".repeat(96);
         let past = format!("\n{whole}");
         assert_eq!(
             (
-                longest.chars().count(),
+                [longest.chars().count(), uncounted.chars().count()],
+                uncounted.starts_with(&format!("{address} {id} asks:")),
                 [named(&longest), named(&whole), named(&past)]
             ),
             (
-                72,
+                [70, 68],
+                true,
                 [
-                    format!("\"ABCDEFGHIJKL {id} raised:{RAISED_MOST}\""),
+                    format!("\"{address} {id} raised:{RAISED_MOST}\""),
                     format!("\"{whole}\""),
                     format!("\"\\n{}\" (the first 96 of 97 characters)", "é".repeat(95))
                 ]
             ),
-            "how long the longest name the daemon makes of a session's usual id is, an \
-             address of twelve letters with the longest kind's id and the greatest \
-             count's mark, and how a line says it, one of ninety-six two-byte letters, \
-             and one of ninety-seven characters, its first a line's end"
+            "how long the longest name the daemon puts off of a session's usual id is, \
+             an address of the most letters with an approval's id and the greatest \
+             count's mark, and the same ask's with no count, whether that one bears a \
+             sum's mark, and how a line says the longest, one of ninety-six two-byte \
+             letters, and one of ninety-seven characters, its first a line's end"
         );
     }
 
@@ -2094,7 +2124,10 @@ mod tests {
     /// line. No reading held a kept one that was over, more than three
     /// named with some over, or over ones alone, so a count keyed on
     /// the hour alone, a tail that dropped its count and a line of
-    /// nothing named each passed.
+    /// nothing named each passed. The readings' counts differ from one
+    /// another and from one: with one unnamed and two over in each, a
+    /// count of the unnamed that was one whenever any were passed too
+    /// (a later council, that day).
     #[test]
     fn what_a_reading_left_out_whose_hour_was_over_is_counted_after_the_names() {
         let path = std::env::temp_dir()
@@ -2106,7 +2139,7 @@ mod tests {
                 "C q": {"until": 6, "sum": "its words"},
                 "D q": {"until": 4, "sum": "00000000000000a1"}}),
             json!({"A q": "soon", "B q": "soon", "C q": "soon", "D q": "soon",
-                "E q": {"until": 5}, "F q": {"until": 1, "sum": "its words"}}),
+                "E q": "soon", "F q": {"until": 5}}),
             json!({"A q": {"until": 4}, "B q": {"until": 5, "sum": "its words"}}),
         ]
         .map(|text| {
@@ -2115,17 +2148,17 @@ mod tests {
             (read.0.len(), said)
         });
         let _ = fs::remove_dir_all(path.parent().expect("its folder"));
-        let over = "and left out 2 more whose hour was already over";
+        let over = |spent: u8| format!("and left out {spent} more whose hour was already over");
         assert_eq!(
             reads,
             [
-                (1, left_said(&path, "1", &format!("\"C q\", {over}"))),
+                (1, left_said(&path, "1", &format!("\"C q\", {}", over(2)))),
                 (
                     0,
                     left_said(
                         &path,
-                        "4",
-                        &format!("\"A q\", \"B q\", \"C q\" and 1 more, {over}")
+                        "5",
+                        &format!("\"A q\", \"B q\", \"C q\" and 2 others, {}", over(1))
                     )
                 ),
                 (0, Vec::new())
@@ -2133,7 +2166,7 @@ mod tests {
             "how many each reading kept and what it said, read at five: a file with one \
              left out whose hour is long over, one whose hour ends as it is read, one \
              whose is not, which alone is named, and one kept whole whose hour is over, \
-             which is not counted; one with four left out that say no time and two whose \
+             which is not counted; one with five left out that say no time and one whose \
              hour is over; and one whose two are both over, which says nothing"
         );
     }
@@ -2145,7 +2178,9 @@ mod tests {
     /// however many were left out, the file being one anyone may
     /// write, each name as Rust escapes it and cut where it is long: a
     /// name said whole was a line as long as its writer chose, at every
-    /// start.
+    /// start. A file of no bytes is what a rename that reaches the
+    /// disk before its data leaves where power is lost, `write` asking
+    /// neither to be made safe first (read, not tried).
     #[test]
     fn what_a_reading_leaves_out_is_said_in_one_line() {
         let path = std::env::temp_dir()
@@ -2155,19 +2190,16 @@ mod tests {
         let until = u64::try_from(PUT_OFF_FOR_MS).unwrap_or(0);
         let long: Value = [("L".repeat(1_000), json!("soon"))].into_iter().collect();
         let reads = [
-            (
-                json!({"A q": until, "B\nq": {"until": until}, "C\"\r\u{1b}q": [until],
-                    "D q": "soon", "E q": {"sum": "00000000000000a1"}}),
-                0,
-            ),
-            (json!({"A q": until, "B q": "soon"}), 0),
-            (json!({"A q": until}), 0),
-            (long, 0),
-            (json!([until]), 0),
+            json!({"A q": until, "B\nq": {"until": until}, "C\"\r\u{1b}q": [until],
+                "D q": "soon", "E q": {"sum": "00000000000000a1"}}),
+            json!({"A q": until, "B q": "soon"}),
+            json!({"A q": until}),
+            long,
+            json!([until]),
         ]
-        .map(|(text, now_ms)| {
+        .map(|text| {
             fs::write(&path, text.to_string()).expect("written");
-            let (read, said) = PutOff::read_noting(&path, now_ms);
+            let (read, said) = PutOff::read_noting(&path, 0);
             (read.0.len(), said)
         });
         let mut unread = Vec::from(["{", ""].map(|text| {
@@ -2189,7 +2221,7 @@ mod tests {
                 &[
                     (
                         1,
-                        left("4", "\"B\\nq\", \"C\\\"\\r\\u{1b}q\", \"D q\" and 1 more")
+                        left("4", "\"B\\nq\", \"C\\\"\\r\\u{1b}q\", \"D q\" and 1 other")
                     ),
                     (1, left("1", "\"B q\"")),
                     (1, Vec::new()),
@@ -2218,8 +2250,8 @@ mod tests {
             said,
             [true, true, true],
             "whether each keeps none and says so in one line with why: a file that is no \
-             JSON, one of no bytes, and a folder where the \
-             file should be, which can't be opened: {unread:?}"
+             JSON, one of no bytes, as power lost after the rename may leave, and a \
+             folder where the file should be, which can't be opened: {unread:?}"
         );
     }
 
