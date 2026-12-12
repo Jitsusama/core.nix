@@ -420,24 +420,28 @@ mod tests {
         // The node names the last entry it said of the block, which
         // is older than every entry the page shows.
         let cut = json!({"Cut": {"after": "e2", "why": "32 MiB an answer: ask again"}});
-        let answers = vec![
-            answer(&[three, four, caught("e3", true)]),
-            vec![entering(), out(&two), cut.to_string()],
-            answer(&[]),
-        ];
-        let node = Node::of("record-far-block-cut", answers);
-        let mut far = read(&node.socket()).expect("the node says the record's newest");
-        let why = far.more().expect_err("no whole block was read").to_string();
-        assert_eq!(why, "the node said none of the entries before those read");
-        let coming = format!("Missing : {COMING}");
-        let newest = [&coming, "Model e3: Three", "Person e4: Four"];
-        assert_eq!(said(far.page()), newest, "the page stands");
-        let asked = [
-            json!({"lean": true, "last": NEWEST}),
-            json!({"lean": true, "last": BLOCK, "before": "e3"}),
-            json!({"lean": true, "after": "e4"}),
-        ];
-        assert_eq!(node.asked(), asked, "its gain is asked after its newest");
+        // It is cut after a piece of the block, or before any.
+        for (at, piece) in [Some(out(&two)), None].into_iter().enumerate() {
+            let mut block = vec![entering()];
+            block.extend(piece);
+            block.push(cut.to_string());
+            let newest = [three.clone(), four.clone(), caught("e3", true)];
+            let answers = vec![answer(&newest), block, answer(&[])];
+            let node = Node::of(&format!("record-far-block-cut-{at}"), answers);
+            let mut far = read(&node.socket()).expect("the node says the record's newest");
+            let why = far.more().expect_err("no whole block was read").to_string();
+            let none = "the node said none of the entries before those read";
+            assert_eq!(why, none, "cut {at}: the block is none");
+            let coming = format!("Missing : {COMING}");
+            let newest = [&coming, "Model e3: Three", "Person e4: Four"];
+            assert_eq!(said(far.page()), newest, "cut {at}: the page stands");
+            let asked = [
+                json!({"lean": true, "last": NEWEST}),
+                json!({"lean": true, "last": BLOCK, "before": "e3"}),
+                json!({"lean": true, "after": "e4"}),
+            ];
+            assert_eq!(node.asked(), asked, "cut {at}: its gain, after its newest");
+        }
     }
 
     #[test]
