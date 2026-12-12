@@ -70,3 +70,68 @@ fn a_walk_reads_no_more_groups_than_its_bound_and_counts_what_is_past_it_as_kept
         );
     }
 }
+
+#[test]
+fn the_walk_stops_once_the_groups_weighed_cover_the_ask() {
+    // What each group counts as idle, in MiB, in the order of their
+    // names, the last of them one whose floors can't be read, and
+    // which are asked, in the order asked.
+    let rows: [(&[u64], &[&str]); 3] = [
+        (&[600, 8192], &["a.slice"]),
+        (&[200, 400, 8192], &["b.slice", "a.slice"]),
+        (
+            &[150, 150, 150, 150, 8192],
+            &["a.slice", "b.slice", "c.slice", "d.slice"],
+        ),
+    ];
+    for (idle, asked) in rows {
+        let own = service("covered");
+        let names = ["a.slice", "b.slice", "c.slice", "d.slice", "e.slice"];
+        for (name, idle) in names.iter().zip(idle) {
+            loose(&own.0.join(name), idle * MIB);
+        }
+        let last = own.0.join(names[idle.len() - 1]);
+        fs::write(last.join("memory.low"), "soft\n").unwrap();
+        let (mut reviver, heard) = asking(&own.0, &[], meets());
+        assert!(
+            reviver.step(&laptop(23_044, 1), Instant::now()),
+            "asked at once"
+        );
+        assert_eq!(
+            reviver.said.len(),
+            1,
+            "the walk went on to a group past those that cover the ask, and read that its \
+             floors can't be read: once the groups weighed so far, in the order of their \
+             names, cover the 570 MiB wanted at four groups or fewer, no group after them \
+             is read, whatever it holds: {:?}",
+            reviver.said
+        );
+        let heard = heard.lock().unwrap();
+        let told: Vec<&str> = heard.iter().map(|(name, _)| name.as_str()).collect();
+        assert_eq!(
+            told, asked,
+            "the groups asked are the first by name that cover the ask, the most first \
+             among those, and nothing the plain way: {heard:?}"
+        );
+    }
+}
+
+#[test]
+fn a_group_past_those_that_cover_the_ask_is_left_though_it_holds_the_most() {
+    let own = service("covered-first");
+    loose(&own.0.join("agents.slice"), 600 * MIB);
+    loose(&own.0.join("background.slice"), 8 * WHOLE);
+    let (mut reviver, heard) = asking(&own.0, &[], meets());
+    assert!(
+        reviver.step(&laptop(23_044, 1), Instant::now()),
+        "asked at once"
+    );
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [cache("agents.slice", ASKED)],
+        "the group that covers the ask, first by name, is asked for it, and the group \
+         after it is not weighed, though it holds more: the first that cover the ask are \
+         asked, which trades asking the most of all first for a walk that reads fewer \
+         groups before the first write"
+    );
+}
