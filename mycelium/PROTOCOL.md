@@ -11471,8 +11471,16 @@ node carried it on as an agent's and brought the session back: it
 saw the session run here again inside the wait it gives it, or
 started it itself. Where it did neither, as where a hold still named
 the session as that wait ended, the carry is counted for nothing,
-whenever the session runs after. The person's carry is counted for
-nothing, and the node's own carry to ease its machine is counted,
+whenever the session runs after. A return is noted only once the
+node has seen its session run, and it looks for one every half
+second, judges the sessions anew before it believes what it saw, and
+brings back the sessions of one failed carry one after another. So
+an agent's carry of a session, asked after its own holder took it
+back from a third failed carry and before the node noted that
+return, is let past the count: once for that return where the node
+then notes it, and where it never does that carry is counted for
+nothing, as the sentence before says. The person's carry is counted
+for nothing, and the node's own carry to ease its machine is counted,
 since it asks as an agent. The node's look to ease its machine is
 asked nothing here and is held by its own count, which passes over a
 session it chose within the day ([A Machine Easing
