@@ -3,14 +3,17 @@
 //! through, the code it holds, its own figures, and what Joel can do with
 //! it. The machine is the bridge between the others (Joel, 2026-11-17),
 //! and its own module because each tie changes for its owner's reasons
-//! and none of them changes what makes a machine worth a look.
+//! and none of them changes what makes a machine worth a look. Long
+//! because its tests, which hold each tie to an entry as the node says
+//! one, are more than half of it; the code they judge stays one part.
 
 use serde_json::{Value, json};
 
 /// A gigabyte, the finest a machine's bytes are said in.
 const GIGABYTE: f64 = 1e9;
 
-/// The finest a share of a processor is said in: a tenth.
+/// The fewest steps a processor's share is said in: tenths, or a step a
+/// core where it has more than ten.
 const TENTHS: f64 = 10.0;
 
 /// The longest name mycelium-link takes for a machine.
@@ -200,13 +203,15 @@ fn listed<'a>(said: &'a Value, key: &str) -> &'a [Value] {
 }
 
 /// A machine's own figures, as the node says them, its bytes in whole
-/// gigabytes and its processor's share in tenths, and its names plain, as
-/// they reach a terminal; what it didn't say, or a name with nothing plain
-/// left in it, is said as unknown. Whether it costs money is what the
-/// machine declares of itself, a yes or a no: a page sets the cloud's
-/// machines apart by it, and one that declares neither is unknown, never
-/// guessed from what it was made for. Whether it is lent is the page's
-/// word for which machines are the cloud's, a yes or a no always.
+/// gigabytes and its processor's share to the core, and its names plain,
+/// as they reach a terminal; what it didn't say, or a name with nothing
+/// plain left in it, is said as unknown. Whether it costs money is what
+/// the machine declares of itself, a yes or a no, and one that declares
+/// neither is unknown, never guessed from what it was made for. Whether it
+/// is lent is the page's word for which machines are the cloud's, unknown
+/// where the entry can't say. The cells it holds at most are its own
+/// declared `sessions_at_most`, unknown where it declares none, since it
+/// then takes any number.
 fn figures(said: &Value) -> Value {
     let at = |pointer: &str| said.pointer(pointer).cloned().unwrap_or(Value::Null);
     let named = |pointer: &str| match said.pointer(pointer) {
@@ -228,7 +233,7 @@ fn figures(said: &Value) -> Value {
         "disk": bytes("/disk"),
         "disk_free": bytes("/disk_free"),
         "cores": at("/cpu/cores"),
-        "cpu_busy": coarse(said.pointer("/cpu/busy"), 1.0 / TENTHS),
+        "cpu_busy": busy(said),
         "memory": bytes("/memory"),
         "memory_available": bytes("/room/memory_available"),
         "charge": at("/power/charge"),
@@ -242,7 +247,28 @@ fn figures(said: &Value) -> Value {
             .cloned()
             .unwrap_or(Value::Null),
         "lent": lent(said),
+        "cells_at_most": said
+            .pointer("/declared/sessions_at_most")
+            .filter(|most| most.is_u64())
+            .cloned()
+            .unwrap_or(Value::Null),
     })
+}
+
+/// How busy a machine's processor is, as a share said to the core: a room
+/// of 96 cores in steps of one of them, where a tenth is nearly ten cores
+/// and seven busy read as none or as ten. A machine of ten cores or fewer,
+/// or one that says no cores, keeps the tenth, so none is said coarser than
+/// it was.
+fn busy(said: &Value) -> Value {
+    let steps = said
+        .pointer("/cpu/cores")
+        .and_then(Value::as_f64)
+        .map_or(TENTHS, |cores| cores.max(TENTHS));
+    match said.pointer("/cpu/busy").and_then(Value::as_f64) {
+        Some(share) => json!((share * steps).round() / steps),
+        None => said.pointer("/cpu/busy").cloned().unwrap_or(Value::Null),
+    }
 }
 
 /// Whether the node's entry makes a machine lent or paid for, and none of
@@ -251,13 +277,32 @@ fn figures(said: &Value) -> Value {
 /// cost or a time it leaves. The three signs the launcher's `lent`
 /// (modules/quickshell/launcher/RealmMachines.js) and cadence's `worker`
 /// (modules/cadence/src/hour/measures/carried.rs) read the same entry by,
-/// so the page, the launcher and cadence say one thing of a machine: read
-/// by its cost alone, a room whose node predates the declaration, or whose
-/// entry lost what it declared with its link, was one of his own here and
-/// a worker there.
-fn lent(said: &Value) -> bool {
+/// so the page, the launcher and cadence say one thing of a machine.
+///
+/// With none of the three it is his own only where the entry can say so.
+/// What a machine declared is kept with its record through its link's
+/// loss, but the node's mark of a worker is in its memory alone
+/// (mycelium's store), laid on each entry as it answers: one in reach is
+/// read over a link that stands, and one out of reach or stopped has the
+/// mark only where a link has spoken of it since the node began, which
+/// `heard_this_run` says. Without that, as after the node's restart, no
+/// mark is no word either way, and it is said as unknown: such a room
+/// was told as one of his own.
+fn lent(said: &Value) -> Value {
     let declared = &said["declared"];
-    said["worker"] == true || declared["costs_money"] == true || !declared["leaves_at"].is_null()
+    if said["worker"] == true || declared["costs_money"] == true || !declared["leaves_at"].is_null()
+    {
+        return json!(true);
+    }
+    let away = matches!(
+        said.get("state").and_then(Value::as_str),
+        Some("unreachable" | "stopped")
+    );
+    if away && said["heard_this_run"] != true {
+        Value::Null
+    } else {
+        json!(false)
+    }
 }
 
 /// The step a machine's last update reached, when it reads as one: a short
