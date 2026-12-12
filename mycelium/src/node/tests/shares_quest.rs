@@ -697,10 +697,15 @@ async fn a_readme_a_seat_lays_as_a_pipe_is_read_by_nothing_and_holds_no_ask() {
 
     let wait = Duration::from_secs(10);
     let asked = tokio::time::timeout(wait, asks(&room, share_of(piped))).await;
-    // A reader still waiting on the pipe is let go: a writer's open
-    // finds it, and closes at once.
-    let flags = rustix::fs::OFlags::WRONLY | rustix::fs::OFlags::NONBLOCK;
-    let _ = rustix::fs::open(&readme, flags, rustix::fs::Mode::empty());
+    // A reader still waiting on the pipe is let go: both its ends
+    // opened at once wait on nobody, and closed they end its read.
+    // The pipe's name is taken away before they close, so a reader
+    // come to its open later than this finds no file, where a pipe
+    // nobody holds would keep it, and the runtime's end, for good.
+    let flags = rustix::fs::OFlags::RDWR | rustix::fs::OFlags::NONBLOCK;
+    let held = rustix::fs::open(&readme, flags, rustix::fs::Mode::empty());
+    fs::remove_file(&readme).expect("the pipe taken away");
+    drop(held.expect("both of the pipe's ends open"));
     let asked = asked.expect("the ask is answered with no writer on the pipe");
     assert_eq!(
         said_of(&asked),
@@ -716,7 +721,6 @@ async fn a_readme_a_seat_lays_as_a_pipe_is_read_by_nothing_and_holds_no_ask() {
     );
 
     // The control: a plain README in its place, and the quest is shared.
-    fs::remove_file(&readme).expect("the pipe taken away");
     fs::write(&readme, "# Made on a room\n").expect("a plain README");
     let shared = asks(&room, share_of(piped)).await;
     assert!(said_of(&shared).is_ok(), "a plain README is read: {shared}");
