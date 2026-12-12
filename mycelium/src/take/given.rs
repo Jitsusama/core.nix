@@ -19,6 +19,9 @@ pub type Linked = Arc<dyn Fn(i64) -> bool + Send + Sync>;
 /// What a node takes builds with.
 #[derive(Clone)]
 pub struct Given {
+    /// The name the node's machine goes by, which a refusal that is the
+    /// node's own to say names it by.
+    pub machine: String,
     /// The store a build's path must be an entry of.
     pub store: PathBuf,
     /// The program that fetches a path, `nix-store`.
@@ -76,6 +79,8 @@ impl Given {
     #[must_use]
     pub fn here(state: &Path, restart: Restart) -> Self {
         Self {
+            // Until the node says the name it goes by.
+            machine: String::new(),
             store: "/nix/store".into(),
             realise: "nix-store".into(),
             verify: "nix".into(),

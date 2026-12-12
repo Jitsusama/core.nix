@@ -29164,6 +29164,7 @@ mod tests {
         let beside = |name: &str| socket.with_file_name(name);
         let restarted = beside("restarted");
         crate::take::Given {
+            machine: "skiff".to_owned(),
             store: beside("store"),
             realise: beside("nix-store"),
             verify: beside("nix"),

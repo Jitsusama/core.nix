@@ -7200,9 +7200,17 @@ its revision, its commit's time in whole seconds, as the file
 times are signed by nothing; a build from a tree with no commit to
 time says 0, which is none. One that says none, or a revision older
 than the one the build the node runs says, is refused; one as new is
-taken, whichever commit either came of. Where the node runs no build
-that says one, as an image's own mycelium from before the floor may,
-any that says one is taken. One that says a revision more than a day
+taken, whichever commit either came of. A node that can't say the
+revision it runs, since the program it is lies in no build of its
+store or its build says none, takes no build of mycelium and fetches
+none: it can't tell a take forward from one back. It refuses by its
+machine's name, saying what it runs and that a switch which names a
+build for its nodes that says its commit mends it, as does making a
+cloud machine anew from an image that holds one, and that no call of
+mycelium's does. A take of the build it runs by its link already is
+still answered. Until 12 December 2026 such a node took any build
+that said a revision, as an image's own mycelium from before the
+floor did. One that says a revision more than a day
 past the machine's own clock is refused too: once taken it would be
 the floor, and no build made before then could be taken after it.
 Then, and only of a build the floor passed, the node runs the build's
@@ -7419,7 +7427,12 @@ there names a build to go back to; it says so as `let go`, and ends
 badly, to be started as its unit's own. Once the link is gone it
 says so whatever else couldn't be removed, which it logs. Where the
 two say the same
-revision, or either says none, the link stays. A node told no build
+revision, or either says none, the link stays, and where the unit's
+own is another build than the one the link names the node says so in
+its log at each start: that it runs the build a take pointed its
+link at and not its unit's own, naming both, and which it was, that
+its unit's own says no revision, that the taken build says none, or
+the two revisions. A node told no build
 of its unit's keeps its link until a hand removes it.
 
 `taken` is `{"kind", "path", "ended", "why"?, "at"}`: `ended` is

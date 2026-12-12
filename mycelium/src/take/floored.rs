@@ -13,8 +13,10 @@
 //! against the build the node runs, a harness against the harness its
 //! profile names, and pi against the pi its own profile names. Pi is
 //! held as a harness is, saying none taken after none: the pi a room
-//! takes says no revision yet. A build of mycelium that says no revision is never
-//! taken. A harness that says none is refused only where the one the
+//! takes says no revision yet. A build of mycelium that says no
+//! revision is never taken, and a node that can't say the revision it
+//! runs takes none at all, since it can't tell a take forward from one
+//! back. A harness that says none is refused only where the one the
 //! profile names says one, since machines ran harnesses that said none
 //! when theirs began to: such a machine takes another that says none,
 //! as it did before, and from the first that says one never one that
@@ -131,6 +133,38 @@ pub(super) fn build_of(store: &Path, runs: &Path) -> Option<PathBuf> {
 /// The revision the build of mycelium at `path` says, if it says one.
 pub(super) fn revision_of(path: &Path) -> Option<u64> {
     MYCELIUM.said_by(path)
+}
+
+/// Why the node of `machine`, which runs the build `ran` of its store or
+/// a program of none, takes no build of mycelium at `path`, if it
+/// takes none: it can't say which revision it runs, so it can't tell a
+/// take forward from one back.
+///
+/// What it gives: a refusal that names the machine and says what its
+/// node runs and why that floors nothing, then what mends it, which is
+/// no take and nothing its asker does: a switch, or a cloud machine
+/// made anew, so it ends as a refusal no call mends does
+/// ([`crate::acts::TELLS`]).
+pub(super) fn unsaid(machine: &str, ran: Option<&Path>, path: &Path) -> Option<String> {
+    let runs = match ran {
+        Some(ran) if MYCELIUM.said_by(ran).is_some() => return None,
+        Some(ran) => format!(
+            "runs {}, which says no revision in {}, so nothing says which builds would take \
+             it back and",
+            ran.display(),
+            MYCELIUM.file
+        ),
+        None => "runs a program that lies in no build of its store, so it says no revision \
+                 and"
+        .to_owned(),
+    };
+    Some(format!(
+        "{machine}'s node {runs} {} isn't taken: a switch that names a build for its nodes \
+         that says its commit mends it, as does making a cloud machine anew from an image \
+         that holds one; no call of mycelium's does: {}",
+        path.display(),
+        crate::acts::TELLS
+    ))
 }
 
 /// This machine's clock, in the whole seconds a revision counts.

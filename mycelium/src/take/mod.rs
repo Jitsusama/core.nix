@@ -44,9 +44,12 @@
 //! nothing, so the age comes from inside the build, its commit's time
 //! as it says it ([`floored`]), and a build older than the one the node
 //! runs, or saying none, is refused, before its own program is run to
-//! ask what it knows. A harness is held to the same floor against the
-//! harness its profile names, and pi against the pi its own profile
-//! names, before their unit is asked anything.
+//! ask what it knows. A node that can't say the revision it runs, as
+//! one that is no build of its store, takes no build of mycelium and
+//! fetches none: a switch mends that, or a cloud machine made anew. A
+//! harness is held to the same floor against the harness its profile
+//! names, and pi against the pi its own profile names, before their
+//! unit is asked anything.
 //!
 //! How a take ended is kept in a file the machine says as its `taken`
 //! fact, as its `updated` fact is kept: that, not what an asker heard, is
@@ -89,7 +92,7 @@ mod vouched;
 pub mod word;
 
 pub use floored::{AHEAD, revision_run_by};
-use floored::{build_of, revision_of};
+use floored::{build_of, revision_of, unsaid};
 pub use given::{Given, Linked, Restart};
 pub use kept::{keep, last};
 pub use keys::{KEY_GIVEN, KEYS_ALSO, key, signers};
@@ -454,6 +457,11 @@ async fn mycelium(given: &Given, take: &Take, by: Option<Passed>) -> Result<Valu
         // Answered and not kept: nothing here changed, and the fact
         // may be another take's ending its asker has yet to read.
         return Ok(Taken::now(take, TOOK, None).value());
+    }
+    // Before anything is fetched: a node that can't say which revision
+    // it runs can't tell a take forward from one back, so it takes none.
+    if let Some(refused) = unsaid(&given.machine, ran.as_deref(), &take.path) {
+        return Err(refused);
     }
     // Before anything is fetched: a room that stays looks at no build
     // passed to it, and the room that passed it goes on to the next.

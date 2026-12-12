@@ -172,6 +172,7 @@ pub(super) fn stood() -> Stood {
     let restarts = Arc::new(AtomicUsize::new(0));
     let counted = Arc::clone(&restarts);
     let given = Given {
+        machine: "tern".to_owned(),
         store: at("store"),
         realise: at("nix-store"),
         verify: at("nix"),

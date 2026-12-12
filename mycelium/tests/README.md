@@ -162,8 +162,9 @@ reader.
 - `keyed.rs`: a node given more keys than one to take mycelium by, by
   its flag given again or by its unit's words in its environment, the
   keys beside the first in a variable of their own; it says which
-  names it takes builds by, asks nix of a build with each trusted and
-  no other, and takes none where any word is no key
+  names it takes builds by, and takes none where any word is no key;
+  and such a node, cargo built and so no build of its store, refusing
+  a take by its machine's name and asking nix nothing
 - `kept.rs`: a node given `--mesh`, `--state`, `--steer` and `--waiting`
   from where it stands saying each from the root when asked where it
   keeps its folders, and the rest as its own environment places them;
