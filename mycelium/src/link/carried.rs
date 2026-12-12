@@ -37,7 +37,7 @@ use serde_json::{Map, Value};
 use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWrite, AsyncWriteExt, BufReader, Lines};
 use tokio::net::UnixStream;
 use tokio::sync::{mpsc, oneshot, watch};
-use tokio::task::{AbortHandle, JoinSet};
+use tokio::task::JoinSet;
 
 pub(super) use self::again::Left;
 use self::again::{ASKED_AGAIN_AFTER, Refused, asked_again_after, refused};
@@ -48,8 +48,10 @@ use crate::steer::Steer;
 use crate::wire::{Entered, Entries, Ran, Reply, Request, Response, Run, Start};
 
 mod again;
+mod readers;
 mod says;
 
+use readers::Readers;
 use says::carries;
 
 /// What a link answers its node for an ask the other machine never
@@ -1350,133 +1352,6 @@ async fn carry(
             }
         }
     }
-}
-
-/// A link's reading, for its node, of what each lend, each run and
-/// each ask for a session's entries its node handed it answers: each
-/// ends as the node hangs up.
-struct Readers {
-    reading: JoinSet<()>,
-    lends: HashMap<u64, AbortHandle>,
-    /// The reading of each run, and of each ask for a session's
-    /// entries, with where the node's word that its asker took a
-    /// piece goes.
-    runs: HashMap<u64, (AbortHandle, mpsc::Sender<()>)>,
-    lending: mpsc::Sender<(u64, Option<Lent>)>,
-    running: mpsc::Sender<(u64, Option<Ran>)>,
-    entering: mpsc::Sender<(u64, Option<Entered>)>,
-}
-
-impl Readers {
-    /// The ask the node handed as `said`, or none where it said of a
-    /// lend, a run or a session's entries handed before that it is
-    /// let go, which dropping its reader does there, or that the
-    /// asker of a run or of entries took a piece, so one more is
-    /// said.
-    fn told(&mut self, said: ToLink) -> Option<Handed> {
-        match said {
-            ToLink::Handed(handed) => return Some(*handed),
-            ToLink::Unlend { unlend } => {
-                if let Some(reader) = self.lends.remove(&unlend) {
-                    reader.abort();
-                }
-            }
-            ToLink::Unrun { unrun } => {
-                if let Some((reader, _)) = self.runs.remove(&unrun) {
-                    reader.abort();
-                }
-            }
-            ToLink::Took { took } => {
-                // More taken than were said counts for nothing.
-                if let Some((_, taken)) = self.runs.get(&took) {
-                    let _ = taken.try_send(());
-                }
-            }
-            ToLink::Feed { .. } => {}
-        }
-        None
-    }
-
-    /// Reads what the lend, the run or the ask for a session's
-    /// entries handed as `ask` answers, for the node. The reading of
-    /// a run or of entries may say [`RUN_AHEAD`] pieces before the
-    /// node says any was taken.
-    fn read(&mut self, ask: u64, pieces: Option<Pieces>) {
-        match pieces {
-            Some(Pieces::Lent(answers)) => {
-                let reading = read_lend(ask, answers, self.lending.clone());
-                self.lends.insert(ask, self.reading.spawn(reading));
-            }
-            Some(Pieces::Ran(said)) => self.read_paced(ask, said, self.running.clone()),
-            Some(Pieces::Entered(said)) => self.read_paced(ask, said, self.entering.clone()),
-            None => {}
-        }
-    }
-
-    /// Reads what the run handed as `ask` says, or what is said of
-    /// the entries it asked, for the node through `saying`, no more
-    /// than [`RUN_AHEAD`] pieces ahead of those the node says were
-    /// taken. The two are kept as one, since an ask is one or the
-    /// other and the node's words of it are the same.
-    fn read_paced<T: super::Piece>(
-        &mut self,
-        ask: u64,
-        said: mpsc::Receiver<T>,
-        saying: mpsc::Sender<(u64, Option<T>)>,
-    ) {
-        let (taken, took) = mpsc::channel(RUN_AHEAD);
-        for _ in 0..RUN_AHEAD {
-            // It holds that many, so each goes in.
-            let _ = taken.try_send(());
-        }
-        let reading = read_run(ask, said, saying, took);
-        self.runs.insert(ask, (self.reading.spawn(reading), taken));
-    }
-}
-
-/// Hands each piece the link lends for `ask` to `lending`, a line each
-/// for the node, waiting while the node's connection is behind, then that
-/// the lend ended.
-async fn read_lend(
-    ask: u64,
-    mut answers: mpsc::Receiver<Lent>,
-    lending: mpsc::Sender<(u64, Option<Lent>)>,
-) {
-    while let Some(piece) = answers.recv().await {
-        if lending.send((ask, Some(piece))).await.is_err() {
-            return;
-        }
-    }
-    // The connection may have closed; then nobody needs telling.
-    let _ = lending.send((ask, None)).await;
-}
-
-/// Hands each piece the link's end says of the run `ask`, or of the
-/// entries it asked, to `running`, a line each for the node, waiting
-/// while the node's connection is behind, and no more than
-/// [`RUN_AHEAD`] ahead of those the node said its asker `took`; then
-/// that it ended.
-async fn read_run<T: super::Piece>(
-    ask: u64,
-    mut said: mpsc::Receiver<T>,
-    running: mpsc::Sender<(u64, Option<T>)>,
-    mut took: mpsc::Receiver<()>,
-) {
-    // None once the run is let go, and this reading with it.
-    while took.recv().await.is_some() {
-        let Some(piece) = said.recv().await else {
-            break;
-        };
-        let ends = piece.last();
-        if running.send((ask, Some(piece))).await.is_err() {
-            return;
-        }
-        if ends {
-            break;
-        }
-    }
-    // The connection may have closed; then nobody needs telling.
-    let _ = running.send((ask, None)).await;
 }
 
 /// Writes `said` as one JSON line, in a single write so no reader sees part
