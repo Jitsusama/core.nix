@@ -704,4 +704,57 @@ mod tests {
         assert_eq!(fenced.after(Some(&sent)), Going::AtOnce);
         assert_eq!(moved.after(Some(&sent)), Going::AtOnce);
     }
+
+    #[test]
+    fn what_the_person_waits_on_goes_at_once_where_a_step_waits_on_the_pace() {
+        // Proves a session that asks the person, lays a look on his
+        // list or hears that he left, a second after its last send,
+        // goes at once, and so does the answer that ends it, since a
+        // person waits on both; and that a step alone still goes on
+        // the pace.
+        let mut pacing = Pacing::default();
+        let mut said = |body: Value| {
+            let body = Arc::new(body);
+            let read = pacing.read("16V6F4", &body, false);
+            Said::of(body, read, vec![], None, None)
+        };
+        let sent = said(json!({"session": "16V6F4", "at": "18:00:00", "step": "a"}));
+        for (field, says) in [
+            ("wants", json!({"kind": "question", "said": "Which tide?"})),
+            (
+                "wanting",
+                json!([{"kind": "question", "said": "Which tide?"}]),
+            ),
+            ("looks", json!([{"title": "The tide table"}])),
+            ("person", json!("away")),
+        ] {
+            let mut body = json!({"session": "16V6F4", "at": "18:00:01", "step": "a"});
+            body[field] = says;
+            let asking = said(body);
+            let answered = said(json!({"session": "16V6F4", "at": "18:00:02", "step": "a"}));
+
+            assert_eq!(
+                asking.after(Some(&sent)),
+                Going::AtOnce,
+                "a presence that newly says `{field}` waits behind its last send"
+            );
+            assert_eq!(
+                answered.after(Some(&asking)),
+                Going::AtOnce,
+                "a presence whose `{field}` ended waits behind its last send"
+            );
+        }
+        let stepped = said(json!({"session": "16V6F4", "at": "18:00:01", "step": "b"}));
+
+        assert_eq!(
+            stepped.after(Some(&sent)),
+            Going::Paced,
+            "a presence whose step alone moved skips the pace"
+        );
+        assert_eq!(
+            Going::AtOnce.after(false),
+            Duration::ZERO,
+            "a presence going at once is held back"
+        );
+    }
 }
