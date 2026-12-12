@@ -87,8 +87,9 @@ fn steer_of_a_cell() -> steer::Steer {
 
 /// A start its node counted as asked by `by`: `"person"`, or a cell.
 fn start_asked_by(by: Value) -> Start {
-    let words = "0".repeat(64);
-    gate_saying(json!({"asked": {"by": by, "at": 1, "words": words}}))
+    let mut asked = json!({"at": 1, "words": "0".repeat(64)});
+    asked["by"] = by;
+    gate_saying(json!({"asked": asked}))
 }
 
 /// A run of `true`, with `more` said of it beside its command.
@@ -114,13 +115,13 @@ async fn an_ask_of_an_end_too_old_for_it_says_that_no_ask_does_it_and_whom_its_a
     let dir = tempfile::tempdir().expect("a temporary folder");
     let older = Hello {
         starts: false,
-        steers: false,
-        carries: false,
+        runs: false,
         ends: false,
         ..realm("tern").hello()
     };
     let (_lines, _far_writing, asks) = skiff_asking_tern(dir.path(), older).await;
     let starter = Asker::Starter("20KSI7".to_owned());
+    let session = Asker::Session("20KSI7".to_owned());
     let said = [
         (
             asks.ask("tern", start_asked_by(json!({"cell": "20KSI7"})))
@@ -128,17 +129,17 @@ async fn an_ask_of_an_end_too_old_for_it_says_that_no_ask_does_it_and_whom_its_a
             "start sessions",
         ),
         (
-            Ok(asks.steer("tern", steer_of_a_cell()).await),
-            "carry steers",
-        ),
-        (
-            asks.carry("tern", "QEST-20261124-SKIFF1", "wren", false)
+            asks.reopen("tern", start_asked_by(json!({"cell": "20KSI7"})))
                 .await,
-            "carry sessions",
+            "judge a reopening",
         ),
         (
             Ok(asks.end("tern", "held", starter).await),
             "end a start for its starter",
+        ),
+        (
+            Ok(asks.end("tern", "held", session).await),
+            "end held sessions",
         ),
     ];
     for (reply, cannot) in said {
@@ -148,6 +149,15 @@ async fn an_ask_of_an_end_too_old_for_it_says_that_no_ask_does_it_and_whom_its_a
             "a cell told only that tern is too old to {cannot} is left to ask it again"
         );
     }
+    let agents = Run {
+        by: Some(By::Agent(Kind::Strict)),
+        ..run_said(json!({}))
+    };
+    assert_eq!(
+        asks.run("tern", agents).await.map(|_| ()),
+        Err(format!("{}: {tells}", too_old_to("run commands"))),
+        "an agent told only that tern is too old to run its command is left to ask it again"
+    );
 }
 
 // Council 000179 (F1, F2, F9, F17, F24), 12 December 2026: the
