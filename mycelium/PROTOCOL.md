@@ -15873,8 +15873,29 @@ nothing, and one that parks after those looks is said nowhere: both
 read it from `mycelium holds`. One resuming a session is never looked
 at, since its record says parked while it waits for its turn, and it
 starts by itself. A start that
-isn't placed, or doesn't start, is an error saying why, such as
-`nowhere: skiff isn't kestrel`. An agent's start is held to its own
+isn't placed, or doesn't start, is an error saying why. One that
+names its machine is told that machine's reasons and no other
+machine's, such as `nowhere: kestrel is out of reach`. Where each of
+them is a taint the work could tolerate, they end with the flags
+that ask again, as
+`: ask again with --tolerate on-battery`. A taint beside any other
+reason follows it in the same words with no flag, since asked again
+with one the work is refused again. What a machine's room says a
+session there would lack is one of those other reasons, said as it
+was: no flag is told for it, since a start that tolerates the lack
+fails in its first minute, and the refusal ends
+`; what its room lacks is for whoever keeps kestrel to mend, and a
+start that names no machine goes wherever one takes it: a session
+that meets this tells its orchestrator, as a finding`. Where no
+machine is the one named it is told ``nowhere: the realm knows no machine "kestrel";
+`mycelium machines` lists each one it knows``. One that names no
+machine, or two, is told every machine's reasons, such as
+`nowhere: skiff lacks system macos; tern is out of reach`. Where a
+start's refusal says more after its machines' reasons, as that no
+provider offers a machine, the flags or the call still end it. A run
+refused for its machines' reasons is told them the same way, and so
+is a start a machine it was sent to doesn't take. An agent's start is
+held to its own
 ground as its run is (`"Run"`): every machine looser than this one,
 beyond the doors this machine's fence `accepts` for it, is missed as
 `looser-ground`, `never`, naming the machine and the fence it lacks,
