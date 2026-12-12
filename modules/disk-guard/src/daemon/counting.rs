@@ -634,6 +634,15 @@ mod by_night {
             let Ok(under) = self.reads_under(now) else {
                 return;
             };
+            // Looked for once more with the lock in hand: a night's job
+            // that only asks the lock lays its mark and then asks, so
+            // one that came between this step's look and the lock found
+            // the lock free, and only a look made under the lock finds
+            // its mark. The lock goes with this, and the next step says
+            // the hold.
+            if crate::daemon::holds::standing(&self.config.writer_holds).is_some() {
+                return;
+            }
             let places = (self.processes.join("swaps"), self.state().to_owned());
             // The night a pass left goes on, but one begun most of a
             // day ago or after now, by a clock since set back.

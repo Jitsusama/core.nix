@@ -7,7 +7,7 @@ use crate::counting_by_night::{
     tick, until,
 };
 use crate::daemon::{CALM, Home, walks};
-use disk_guard::daemon::{Counter, Guard, Lost};
+use disk_guard::daemon::{Counter, Guard, Lost, Moving};
 use rustix::fs::{FlockOperation, flock};
 use std::fs;
 use std::sync::Arc;
@@ -344,6 +344,56 @@ fn a_count_holds_its_lock_while_it_reads_and_lets_it_go_as_its_pass_ends() {
     until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
     let asked_after = flock(&other, FlockOperation::NonBlockingLockExclusive);
     assert_eq!(asked_after, Ok(()), "its pass over, the lock is still held");
+}
+
+// A night's job lays its mark and then asks the lock, standing down
+// where it is held. A step looks for the marks as it opens and the
+// count asks its lock last, so a mark laid between the two met a
+// lock still free and a count that had seen no mark: both read. With
+// the lock in hand the count looks once more, so one of the two
+// always sees the other.
+#[test]
+fn a_mark_laid_after_a_steps_look_stands_the_count_down_with_its_lock_in_hand() {
+    let home = Home::new();
+    let mark = home.root.join("hold");
+    let asked = Arc::new(AtomicUsize::new(0));
+    let lock = lock_in(&home);
+    let mut config = declaring(&home);
+    config.account.reads_lock = Some(lock.clone());
+    config.writer_holds = vec![mark.clone()];
+    let mut guard = home.guard(config);
+    counting(&mut guard, &asked, false);
+    lying(&mut guard, true);
+    fs::write(&lock, "").unwrap();
+    // Laid as the count asks whether its disk is still, which it does
+    // after the step's look and just before it asks its lock.
+    let laid = mark.clone();
+    let laying: Moving = Arc::new(move |_| {
+        fs::write(&laid, "").unwrap();
+        None
+    });
+    guard.moving_with(laying);
+    let heard = hearing_all(&mut guard);
+    guard.step(&tick(NIGHT, 1), &CALM).unwrap();
+    assert!(mark.exists(), "the case laid no mark in the step");
+    assert!(!guard.counting(), "a count began beside a mark laid");
+    let other = fs::File::open(&lock).unwrap();
+    let asked_beside = flock(&other, FlockOperation::NonBlockingLockExclusive);
+    assert_eq!(asked_beside, Ok(()), "it stood down and kept its lock");
+    flock(&other, FlockOperation::Unlock).unwrap();
+    guard.step(&tick(NIGHT, 2), &CALM).unwrap();
+    assert!(!guard.counting(), "a count began in the hold");
+    heard_only(&heard, &[]);
+    assert_eq!(asked.load(Ordering::Relaxed), 0, "something was counted");
+    // The mark gone, the night's count is made.
+    still(&mut guard);
+    fs::remove_file(&mark).unwrap();
+    until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
+    assert_eq!(
+        asked.load(Ordering::Relaxed),
+        1,
+        "counted once the mark went"
+    );
 }
 
 // The lock's folder is its account's runtime one, which is gone while

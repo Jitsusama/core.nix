@@ -1608,11 +1608,18 @@ or launchd, and [`home.nix`][2] the account's.
   pass asks once, as it begins, so the lock holds the two apart only
   where the file stands before either reads and is never replaced:
   whoever names one makes the file as its account signs in, not as
-  its first job runs, and never unlinks it. The pass reads at idle
-  priority and holds the lock to its end, minutes on a busy machine,
-  so the other side waits for it with a bound it can afford and says
-  when it gave up. The store's read after the night holds no lock,
-  and neither does a count by hand, which is its asker's to time.
+  its first job runs, and never unlinks it. A job may also only ask
+  the lock and let it go, kept off by a writers' mark while it reads:
+  it lays its mark and then asks the lock, and the pass, its lock in
+  hand, looks for the marks once more and lets the lock go, counting
+  nothing, where one stands. A step looks for the marks as it opens
+  and asks the lock last, so without that look a mark laid between
+  the two met a lock still free and a count that saw no mark. The
+  pass reads at idle priority and holds the lock to its end, minutes
+  on a busy machine, so a side that waits for it does so with a
+  bound it can afford and says when it gave up. The store's read
+  after the night holds no lock, and neither does a count by hand,
+  which is its asker's to time.
   When it last ran a
   count to its end is the guard's own note, `account/last.json`, so a count
   by hand or one that stood down costs no night. A count that counted
