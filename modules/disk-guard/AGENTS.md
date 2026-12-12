@@ -2642,6 +2642,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/host.rs`, `linux.rs`, `macos.rs` | the machine the guard runs on, through `crate::sys` |
 | `src/collected.rs`        | what a pass's Nix deletes came to, kept past the pass    |
 | `src/linux/pool.rs`       | the Btrfs pool and subvolume a file lies in              |
+| `src/linux/procs.rs`      | what `/proc` says of each process and what it holds      |
 | `src/procargs.rs`, `pmset.rs`, `memorystatus.rs` | what macOS says, parsed for Linux's tests |
 | `src/daemon.rs`, `serve.rs` | a daemon's step and its loop                           |
 | `src/daemon/asked.rs`     | the clears asked for, and the collects run for them      |

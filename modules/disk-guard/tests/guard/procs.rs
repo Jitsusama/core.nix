@@ -1,4 +1,4 @@
-use disk_guard::linux::{lock_waiters, processes};
+use disk_guard::linux::{lock_waiters, processes, started};
 use std::ffi::OsString;
 use std::fs;
 use std::os::unix::fs::{PermissionsExt, symlink};
@@ -169,6 +169,41 @@ fn kernel_threads_and_other_entries_are_left_out() {
         .collect();
     pids.sort_unstable();
     assert_eq!(pids, [100, 200]);
+}
+
+/// A name is any bytes the process chose, cut at fifteen wherever that
+/// falls, and a process named outside text holds its files as any does.
+#[test]
+fn a_process_whose_name_is_not_text_is_read_and_runs() {
+    let root = FakeProc::new();
+    let named = |before: &str, after: &str| {
+        let mut line = before.as_bytes().to_vec();
+        line.extend_from_slice(b"caf\xc3");
+        line.extend_from_slice(after.as_bytes());
+        line
+    };
+    let whole = stat(300, "", 0, 9);
+    let (before, after) = whole.split_once("()").expect("a stat without its name");
+    fs::create_dir_all(root.path().join("300")).unwrap();
+    fs::write(
+        root.path().join("300/stat"),
+        named(&format!("{before}("), &format!("){after}")),
+    )
+    .unwrap();
+    let status = named("Name:\t", "\nUid:\t1000\t1000\t1000\t1000\n");
+    fs::write(root.path().join("300/status"), status).unwrap();
+    assert_eq!(
+        started(root.path(), 300),
+        Some(9),
+        "a running process named outside text read as gone"
+    );
+    let all = processes(root.path()).unwrap();
+    let read = all.iter().find(|process| process.pid == 300);
+    assert_eq!(
+        read.map(|process| (process.uid, process.start_ticks)),
+        Some((1000, 9)),
+        "a process named outside text was left out of what runs"
+    );
 }
 
 /// `/proc/locks` as Linux writes it. The guard (pid 42) holds cargo's
