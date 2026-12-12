@@ -2994,8 +2994,9 @@ mod tests {
     /// something else, and the bell rang for a thing nothing here could
     /// answer (a council, 2026-12-12). An answer naming a want served
     /// beside the first is steered to it, held to the raising that
-    /// thing says; one naming no want is the first's, as it was, and
-    /// one naming a want the session doesn't ask is refused.
+    /// thing says, which it goes with where it names none; one naming
+    /// no want, where more than one thing can be answered, is refused,
+    /// as is one naming a want the session doesn't ask.
     #[test]
     fn an_answer_reaches_a_thing_asked_beside_the_first() {
         let question = json!({"id": "question@2026-12-12T01:06:10.000Z", "kind": "question",
@@ -3025,6 +3026,13 @@ mod tests {
             Ok(steer)
         };
         let other = || Err("SKIFF asks something else now".to_owned());
+        let which = || {
+            Err(
+                "SKIFF asks more than one thing and the answer didn't say which it's \
+                 for, so it wasn't sent: answer it in its session"
+                    .to_owned(),
+            )
+        };
         assert_eq!(
             [
                 answer(json!("approval@2026-12-12T01:26:11.000Z"), "yes", json!(6)),
@@ -3036,7 +3044,8 @@ mod tests {
                 answer(json!("approval@2026-12-12T01:26:11.000Z"), "yes", json!(4)),
                 answer(json!("question@2026-12-12T01:06:10.000Z"), "high", json!(4)),
                 answer(json!(null), "high", json!(4)),
-                answer(json!(null), "high", json!(6)),
+                answer(json!(""), "high", json!(6)),
+                answer(json!(3), "high", json!(null)),
                 answer(
                     json!("blocked@2026-12-12T01:30:00.000Z"),
                     "yes",
@@ -3045,16 +3054,17 @@ mod tests {
             ],
             [
                 steer("approval@2026-12-12T01:26:11.000Z", "yes", json!(6)),
-                steer("approval@2026-12-12T01:26:11.000Z", "no", json!(null)),
+                steer("approval@2026-12-12T01:26:11.000Z", "no", json!(6)),
                 other(),
                 steer("question@2026-12-12T01:06:10.000Z", "high", json!(4)),
-                steer("question@2026-12-12T01:06:10.000Z", "high", json!(4)),
-                other(),
+                which(),
+                which(),
+                which(),
                 other(),
             ],
             "what is steered for an answer naming the thing beside at its raising, at \
-             none, and at the first's; naming the first; naming no want at the first's \
-             raising and at the other's; and naming a want the session doesn't ask"
+             none, and at the first's; naming the first; naming no want, an empty one \
+             and one that's no words; and naming a want the session doesn't ask"
         );
         let stuck = json!({"id": "blocked@2026-12-12T01:30:00.000Z", "kind": "blocked",
             "said": "no road on", "since": "2026-12-12T01:30:00.000Z"});
@@ -3118,6 +3128,145 @@ mod tests {
                 .map(|at| format!("SKIFF approval-{at}"))
                 .collect::<Vec<_>>(),
             "who is served beside the first of eleven listed: the first eight"
+        );
+    }
+
+    /// What SKIFF is served beside its first, by who each is, and what
+    /// an answer to it naming `want` at `raised` comes to, where its
+    /// presence leads with `lead` and lists `listed` as standing.
+    fn beside_and_answered(
+        lead: &Value,
+        listed: &[Value],
+        (want, raised): (&str, u64),
+    ) -> (Vec<String>, Option<Value>) {
+        let wants = served(&[asking_all("SKIFF", lead, listed)]);
+        let beside = wants[0]["also"].as_array().expect("a list").iter();
+        let said = json!({"ask": "answer", "address": "SKIFF", "value": "yes",
+            "want": want, "raised": raised});
+        (
+            beside
+                .map(|one| one["known"].as_str().unwrap_or("").to_owned())
+                .collect(),
+            answer_of(&said, &wants, 0)
+                .and_then(Result::ok)
+                .map(|ask| ask["steer"]["raised"].clone()),
+        )
+    }
+
+    /// A thing beside the first is told from the first by who it is,
+    /// its session's address and the id its presence says, but an
+    /// answer finds a thing by its want, its kind and when it began.
+    /// So an entry listed under another id with the first's kind and
+    /// start was served beside the first and took the answers meant for
+    /// it: an answer to the first was held to the other's raising and
+    /// refused for as long as that entry stood (a council, 2026-12-12).
+    /// A session holds one want of a kind, so one want is served once:
+    /// the first, or the first the list says.
+    #[test]
+    fn one_want_is_served_once_and_answered_as_itself() {
+        let lead = json!({"id": "question@2026-12-12T01:06:10.000Z", "kind": "question",
+            "said": "which tide?", "since": "2026-12-12T01:06:10.000Z",
+            "ask": {"choices": [{"value": "yes"}], "raised": 4}});
+        let twin = |id: Value, since: &str, said: &str| {
+            standing(
+                &json!({"id": id, "kind": "question", "said": said, "since": since,
+                    "ask": {"choices": [{"value": "yes"}], "raised": 9}}),
+                true,
+            )
+        };
+        let first = ("question@2026-12-12T01:06:10.000Z", 4);
+        for (what, other) in [
+            (
+                "another id",
+                twin(json!("q2"), "2026-12-12T01:06:10.000Z", "which tide?"),
+            ),
+            (
+                "no id and its start spelt otherwise",
+                twin(json!(null), "2026-12-12T01:06:10Z", "which tide?"),
+            ),
+            (
+                "its own id and other words",
+                twin(json!(lead["id"]), "2026-12-12T01:06:10.000Z", "which?"),
+            ),
+        ] {
+            assert_eq!(
+                beside_and_answered(&lead, &[standing(&lead, true), other], first),
+                (Vec::new(), Some(json!(4))),
+                "who is served beside the first, and the raising an answer to the first \
+                 is steered with, where its want is listed again under {what}"
+            );
+        }
+        let look = |raised: u64| {
+            standing(
+                &json!({"id": "approval@2026-12-12T01:26:11.000Z", "kind": "approval",
+                    "said": format!("Look {raised}"), "since": "2026-12-12T01:26:11.000Z",
+                    "ask": {"choices": [{"value": "yes"}], "raised": raised}}),
+                true,
+            )
+        };
+        let looks = [standing(&lead, true), look(6), look(7)];
+        let named = "approval@2026-12-12T01:26:11.000Z";
+        assert_eq!(
+            [
+                beside_and_answered(&lead, &looks, (named, 6)),
+                beside_and_answered(&lead, &looks, (named, 7)),
+            ],
+            [Some(json!(6)), None].map(|steered| (
+                vec!["SKIFF approval@2026-12-12T01:26:11.000Z raised:6".to_owned()],
+                steered
+            )),
+            "who is served beside the first of two raisings listed under one want, and \
+             what an answer naming each is steered with: the first listed alone"
+        );
+    }
+
+    /// The answer path's other roads (a council, 2026-12-12): a first
+    /// that offers nothing with a thing beside that does, the shape
+    /// the path was written for; and a thing only another session
+    /// serves beside its first.
+    #[test]
+    fn an_answer_finds_its_thing_in_its_own_session_alone() {
+        let stuck = json!({"id": "blocked@2026-12-12T01:00:00.000Z", "kind": "blocked",
+            "said": "no road on", "since": "2026-12-12T01:00:00.000Z"});
+        let held = json!({"id": "approval@2026-12-12T01:26:11.000Z", "kind": "approval",
+            "said": "Allow bash?", "since": "2026-12-12T01:26:11.000Z",
+            "ask": {"choices": [{"value": "yes"}], "raised": 6}});
+        let asks = json!({"id": "question@2026-12-12T02:00:00.000Z", "kind": "question",
+            "said": "which tide?", "since": "2026-12-12T02:00:00.000Z",
+            "ask": {"choices": [{"value": "yes"}]}});
+        let wants = served(&[
+            asking_all(
+                "SKIFF",
+                &stuck,
+                &[standing(&stuck, true), standing(&held, true)],
+            ),
+            asking("KELP", "running", &asks),
+        ]);
+        let answer = |address: &str, want: Value| {
+            let said = json!({"ask": "answer", "address": address, "value": "yes",
+                "want": want, "raised": 6});
+            answer_of(&said, &wants, 0)
+                .expect("an answer")
+                .map(|ask| ask["steer"]["want"].clone())
+        };
+        assert_eq!(
+            [
+                answer("SKIFF", json!("approval@2026-12-12T01:26:11.000Z")),
+                answer("SKIFF", json!(null)),
+                answer("KELP", json!("approval@2026-12-12T01:26:11.000Z")),
+            ],
+            [
+                Ok(json!("approval@2026-12-12T01:26:11.000Z")),
+                Err(
+                    "SKIFF asks more than one thing and the answer didn't say which it's \
+                     for, so it wasn't sent: answer it in its session"
+                        .to_owned()
+                ),
+                Err("KELP asks something else now".to_owned()),
+            ],
+            "what an answer comes to where the first offers nothing and it names the \
+             thing beside, and names none; and where it names a thing another session \
+             serves beside its first"
         );
     }
 
@@ -3315,8 +3464,15 @@ mod tests {
             answer_of(&named(json!(null)), &counted, 0)
                 .and_then(Result::ok)
                 .map(|ask| ask["steer"].get("raised").cloned()),
+            Some(Some(json!(1_796_800_000_007_u64))),
+            "an answer naming no raising is steered with the one its ask says here"
+        );
+        assert_eq!(
+            answer_of(&named(json!(null)), &skiff_asks(), 0)
+                .and_then(Result::ok)
+                .map(|ask| ask["steer"].get("raised").cloned()),
             Some(None),
-            "an answer naming no raising is steered with none, as before"
+            "and with none where its ask says none"
         );
         assert_eq!(
             answer_of(&named(json!(1_796_800_000_007_u64)), &counted, 0)
