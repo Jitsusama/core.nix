@@ -8,7 +8,6 @@ mod running;
 mod tree;
 
 use std::fs::{self, File};
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant, SystemTime};
@@ -42,6 +41,15 @@ fn saying(place: &Place, root: &Path, pi: &Value) -> Running {
 
 /// A pi that writes down what it was given into `seen`, and when it ran,
 /// where `current` led, then runs `then` and ends with `code`.
+///
+/// Its node is the shell itself and its `cli.js` the script the shell
+/// reads, so nothing a test writes is ever run as a program. A program
+/// written here could still be open for writing when the warm ran it:
+/// each test is a thread of one process, and a child another thread
+/// forks holds every file this process has open until it execs its own
+/// program, which the kernel refuses the run for as a text file busy.
+/// It failed so once, on a machine of 88 cores under a whole zone's
+/// checks. A script the shell only reads can't.
 struct FakePi {
     _scratch: tempfile::TempDir,
     seen: PathBuf,
@@ -57,25 +65,23 @@ impl FakePi {
         for folder in [&seen, &bundle, &tmp] {
             fs::create_dir_all(folder).expect("a folder");
         }
-        fs::write(bundle.join("cli.js"), "").expect("pi's entry");
-        let shell = program("sh");
-        let node = scratch.path().join("node");
+        let node = program("sh");
+        // The shell names the script it reads as `$0`, where a program
+        // would find it first among what it was given.
         let script = format!(
-            "#!{shell}\n\
-             echo \"$@\" > {seen}/args\n\
+            "echo \"$0\" \"$@\" > {seen}/args\n\
              {cp} \"$PI_CODING_AGENT_DIR/settings.json\" {seen}/settings.json\n\
              echo \"$TMPDIR\" > {seen}/tmp\n\
              {readlink} {current} > {seen}/current\n\
              {then}\n\
              exit {code}\n",
-            shell = shell.display(),
             // The warm's PATH is the installer's, with no coreutils.
             cp = program("cp").display(),
             readlink = program("readlink").display(),
             seen = seen.display(),
             current = place.current().display(),
         );
-        runnable(&node, &script, scratch.path());
+        fs::write(bundle.join("cli.js"), script).expect("pi's entry");
         let said = json!({ "node": node, "bundle": bundle, "tmp": tmp });
         Self {
             _scratch: scratch,
@@ -103,27 +109,6 @@ impl FakePi {
             tmp: path("tmp"),
         }
     }
-}
-
-/// Lays `script` at `file` as a program to run, written there by a child.
-///
-/// This process never holds the program open for writing. Each test runs
-/// on a thread of one process, and a child another thread forks holds
-/// every file this process has open until it execs its own program, so a
-/// program written here could still be open for writing, in a sibling's
-/// child, when the warm runs it, which the kernel refuses as a text file
-/// busy. It failed so once, on a machine of 88 cores under a whole
-/// zone's checks. A child's own copy is open in that child alone.
-fn runnable(file: &Path, script: &str, scratch: &Path) {
-    let words = scratch.join("node.words");
-    fs::write(&words, script).expect("the fake's words");
-    let copied = Command::new(program("cp"))
-        .arg(&words)
-        .arg(file)
-        .status()
-        .expect("cp runs");
-    assert!(copied.success(), "the fake was not copied into place");
-    fs::set_permissions(file, fs::Permissions::from_mode(0o755)).expect("runnable");
 }
 
 /// Warm `pi` alone for the version `current` leads to, as an update would.
