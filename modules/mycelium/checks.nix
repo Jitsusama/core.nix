@@ -1775,7 +1775,7 @@ onLinux {
             in
             lib.optional (lib.length parts > 2) (builtins.unsafeDiscardStringContext (lib.elemAt parts 1))
           ) alwaysLines;
-          ofLocked = aloneOf "here" self.inputs.mycelium;
+          ofLocked = aloneOf "here" self.lib.mycelium;
           # A machine whose nodes start as a source that parts from
           # core's on the word, whichever way core's lock stands.
           apart = linux (
