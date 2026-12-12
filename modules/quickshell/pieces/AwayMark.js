@@ -14,7 +14,8 @@ const AHEAD = 60000;
 // The piece's own words, said where the vocabulary gives none: what the
 // mark holds among them, since a vocabulary a machine sets whole, written
 // before a word was, left the row saying nothing of it (a council,
-// 2026-12-12).
+// 2026-12-12). `outside` is what a walk from outside is told of the
+// press it may not make (the mark's `tells`).
 const OWN = {
     on: "on",
     since: "since {when}",
@@ -24,7 +25,10 @@ const OWN = {
         + "safe word knocks",
     asking: "saying you're back",
     told: "said back, waiting for this machine's node to say so",
-    refused: "still on: the press didn't take it off"
+    refused: "still on: the press didn't take it off",
+    outside: "the launcher says you're back only at your own Return on Say You're Back \u00b7 "
+        + "no call from outside does: a session takes the mark off when you tell it you're "
+        + "back"
 };
 
 // What a press became, by what the door exited with (the harness's
