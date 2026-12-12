@@ -40,16 +40,16 @@ fn stood(folder: Folder) -> io::Result<Vec<Quest>> {
     if let Some(error) = folder.unlisted {
         return Err(error);
     }
-    let said = |readme: Readme| match readme.frontmatter {
-        Ok(frontmatter) if readme.whole => Ok((ended(&frontmatter), listed(&frontmatter))),
+    let said = |readme: Readme| match (readme.frontmatter, readme.whole) {
+        (Err(why), _) => Err(why),
+        (Ok(_), Some(whole)) => Ok((ended(&whole), listed(&whole))),
         // One cut short as it was written says nothing yet: read as
         // far as it goes, a going quest would list fewer trees than
         // it has.
-        Ok(_) => Err(format!(
+        (Ok(_), None) => Err(format!(
             "{} has a frontmatter that never closes",
             crate::quoted(&readme.path)
         )),
-        Err(why) => Err(why),
     };
     let quests = folder.quests.into_iter();
     Ok(quests
@@ -120,11 +120,13 @@ struct Readme {
     /// Where it is, or where the quest's folder is where that
     /// wouldn't read.
     path: PathBuf,
-    /// Its frontmatter as far as it goes, or why it has none: its
-    /// path, quoted, and what reading it said.
+    /// Its frontmatter as far as it goes, which is what the guard
+    /// clears by, or why it has none: its path, quoted, and what
+    /// reading it said.
     frontmatter: Result<String, String>,
-    /// Whether the frontmatter is whole, between its two fences.
-    whole: bool,
+    /// Its frontmatter between its two fences, which is what an
+    /// account reads, and none where the second never comes.
+    whole: Option<String>,
 }
 
 impl Readme {
@@ -134,7 +136,7 @@ impl Readme {
         Readme {
             path,
             frontmatter,
-            whole: false,
+            whole: None,
         }
     }
 
@@ -148,16 +150,18 @@ impl Readme {
         let Some(rest) = text.strip_prefix("---\n") else {
             return Readme::unread(path, &" opens with no frontmatter");
         };
-        // A frontmatter of no lines closes where it opens.
-        let (frontmatter, whole) = match rest.split_once("\n---") {
-            _ if rest.starts_with("---") => ("", true),
-            Some((frontmatter, _)) => (frontmatter, true),
-            None => (rest, false),
-        };
+        let closed = rest.split_once("\n---").map(|(frontmatter, _)| frontmatter);
+        // A frontmatter of no lines closes where it opens, and its
+        // body says nothing of the quest. Only an account takes it
+        // so: what the guard clears by goes on past that fence as far
+        // as the next, as it does where none closes, since the trees
+        // a going quest lists there are kept by being read.
+        let empty = rest == "---" || rest.starts_with("---\n");
+        let whole = if empty { Some("") } else { closed };
         Readme {
             path,
-            frontmatter: Ok(frontmatter.to_owned()),
-            whole,
+            frontmatter: Ok(closed.unwrap_or(rest).to_owned()),
+            whole: whole.map(str::to_owned),
         }
     }
 }

@@ -285,15 +285,21 @@ pub(crate) mod said {
     }
 
     /// Writes `machine`'s account a config whose guard reads quests
-    /// from each of these `folders` under its root, a source each.
+    /// from each of these `folders` under its root, a source each,
+    /// and the broker's records of its trees, of which there are
+    /// none, on a machine whose kernel says when it booted.
     fn reading(machine: &Machine, folders: &[&str]) {
         let source = |(nth, folder): (usize, &&str)| {
             format!(
-                r#""source-{nth}": {{ "kind": "workspaces", "path": "{}", "quests": "{}" }}"#,
+                r#""source-{nth}": {{ "kind": "workspaces", "path": "{}", "quests": "{}",
+                    "trees": "{}" }}"#,
                 machine.root.join("workspaces").display(),
-                machine.root.join(folder).display()
+                machine.root.join(folder).display(),
+                machine.root.join("cut").display()
             )
         };
+        let stat = "cpu  1 2 3\nbtime 1760000000\n";
+        write_file(&machine.env.processes.join("stat"), stat);
         let sources: Vec<String> = folders.iter().enumerate().map(source).collect();
         let config = format!(
             r#"{{ "version": 1, "scope": "user", "sources": {{ {} }} }}"#,
@@ -534,6 +540,15 @@ pub(crate) mod said {
             assert_eq!(told(&machine)[0].1, "no", "with {body:?} under it");
             assert_eq!(unread(&machine), Value::Null, "with {body:?} under it");
         }
+        // The fence that closes it may end the file.
+        write_file(&machine.root.join("quests/AAAAAA/README.md"), "---\n---");
+        assert_eq!(told(&machine)[0].1, "no", "with nothing under it");
+        assert_eq!(unread(&machine), Value::Null, "with nothing under it");
+        // Only a fence alone on its line closes it there: a line that
+        // goes on is the frontmatter's first.
+        let titled = "---\n--- a title\nstatus: retired\n---\n";
+        write_file(&machine.root.join("quests/AAAAAA/README.md"), titled);
+        assert_eq!(told(&machine)[0].1, "yes", "with a line that opens alike");
     }
 
     // A quest is one owner under both spellings, so what its folders

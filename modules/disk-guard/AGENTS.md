@@ -1920,9 +1920,10 @@ or launchd, and [`home.nix`][2] the account's.
   where the account has no config and where no owner is a quest or a
   tree, so nothing was asked of the quests; `budgets_unread` beside it
   is one sentence, left out where the budgets were read.
-  The guard, which clears by the same READMEs, reads them as it did:
-  one cut short as far as it goes, so a going quest keeps the trees
-  it lists above the cut.
+  The guard, which clears by the same READMEs, reads each as far as
+  it goes: one cut short up to the cut, and one whose frontmatter
+  holds no line on into its body, as it reads a workspace's quest, so
+  a going quest keeps the trees it lists there.
   A tree someone holds reads `no` whatever its quests say, since a
   session goes on in the tree of a quest it concluded: one the
   broker's records name a holder of, as the guard reads them before
@@ -1930,15 +1931,21 @@ or launchd, and [`home.nix`][2] the account's.
   or a session a host's roster holds or a marker parks), and one that
   lies in or around such a tree. The account reads who holds a tree
   whole or says so: a folder of records, of rosters or of markers that
-  is there and won't list, a record or a roster that won't read as
-  one, and the kernel's word of when the machine booted where that
-  won't read, each leave every tree short of `yes`. They are said in
-  one sentence under the owners, by their count with the least of
-  their paths and why, a list of that sentence as `store.trees_unread`
-  in the JSON: null where all read, where no source names records and
-  where no owner is a tree. Only a file named `.json` is a record or a
-  roster, as the harness reads its own: it stages each write beside
-  them under another name. What a marker held until a moment ago isn't
+  is there and won't list, a link to one that is gone among them, a
+  record or a roster that won't read as one, the guard's memory where
+  it is there and won't read, which says how long a marker has held,
+  and the kernel's word of when the machine booted where that won't
+  read, each leave every tree short of `yes`. They are said in one
+  sentence under the owners, by their count with the least of their
+  paths and why, a list of that sentence as `store.trees_unread` in
+  the JSON: null where all read and where no owner is a tree. Where no
+  source names records nothing says who holds a tree, so every tree
+  is short of `yes` and the sentence says that. Only a file named
+  `.json` is a record or a roster, as the harness reads its own: it
+  stages each write beside them under another name. Each is opened
+  once, never through a link and never waited on, and read no further
+  than 4 MiB, so a pipe or a link left there is said unread and holds
+  no account. What a marker held until a moment ago isn't
   held, as the guard holds it five minutes more, since an account
   remembers no reading before. Of a quest, `ended` says the quests are
   over, not that nobody works there. An owner is told

@@ -84,6 +84,17 @@ fn with_held(held: &[&str]) -> Vec<(String, String)> {
 /// makes it unreadable, and what reading it then finds.
 type Place = (&'static str, fn(&Machine), &'static str);
 
+/// The guard's memory, under the machine's root.
+const MEMORY: &str = "state/disk-guard/memory.json";
+
+/// Makes `at`, under `machine`'s root, a link to a folder that is
+/// gone.
+fn gone_link(machine: &Machine, at: &str) {
+    let at = machine.root.join(at);
+    std::fs::create_dir_all(at.parent().expect("a place under the root")).unwrap();
+    std::os::unix::fs::symlink(machine.root.join("gone"), at).unwrap();
+}
+
 /// The sentence of one place unread for `why`, and of `many`.
 fn one_unread(why: &str) -> String {
     format!(
@@ -165,9 +176,35 @@ fn a_tree_inside_one_someone_holds_hasnt_ended_and_no_quest_or_folder_is_held() 
 // holder, so a tree someone worked in read as ended by its quests.
 #[test]
 fn what_says_who_holds_a_tree_and_wont_read_leaves_no_tree_ended() {
-    let folder = "Is a directory (os error 21)";
+    let folder = "it is no file";
     // Each place, made unreadable, and what reading it found.
-    let places: [Place; 6] = [
+    let places: [Place; 12] = [
+        // A folder that is a link to one that is gone, as where what
+        // it was kept on isn't mounted, and a record that is one.
+        ("cut", |machine| gone_link(machine, "cut"), NOT_THERE),
+        (
+            "rosters",
+            |machine| gone_link(machine, "rosters"),
+            NOT_THERE,
+        ),
+        ("parked", |machine| gone_link(machine, "parked"), NOT_THERE),
+        (
+            "cut/one.json",
+            |machine| gone_link(machine, "cut/one.json"),
+            "Too many levels of symbolic links (os error 40)",
+        ),
+        // The guard's memory, which says how long a marker has held,
+        // where it is there and is none.
+        (
+            MEMORY,
+            |machine| write_file(&machine.root.join(MEMORY), r#"{"awake":"#),
+            "EOF while parsing a value at line 1 column 9",
+        ),
+        (
+            MEMORY,
+            |machine| std::fs::create_dir_all(machine.root.join(MEMORY)).unwrap(),
+            "Is a directory (os error 21)",
+        ),
         // A record that is no file.
         (
             "cut/one.json",
@@ -240,10 +277,7 @@ fn records_that_wont_read_are_counted_and_the_first_said_and_a_held_tree_stays_n
     // which is neither the first made nor the last.
     std::fs::create_dir_all(machine.root.join("cut/one.json")).unwrap();
     std::fs::create_dir_all(machine.root.join("cut/zero.json")).unwrap();
-    let first = format!(
-        "{}: Is a directory (os error 21)",
-        quoted(&machine, "cut/one.json")
-    );
+    let first = format!("{}: it is no file", quoted(&machine, "cut/one.json"));
     assert_eq!(
         unread(&machine),
         json!([many_unread(3, &first)]),
@@ -349,8 +383,123 @@ fn a_session_parked_before_a_sleep_holds_its_tree_by_the_guards_awake() {
     slept.observe(&moment(at - 9.0 * DAY, 0.0, 0.0));
     slept.observe(&moment(at - 8.5 * DAY, 0.5 * DAY, 0.0));
     slept.observe(&moment(at, DAY, 8.0 * DAY));
+    // A guard that has kept no span yet remembers none.
+    write_file(&machine.root.join(MEMORY), r#"{"version":1}"#);
+    assert_eq!(told(&machine), with_held(&[]), "with no span remembered");
+    assert_eq!(unread(&machine), Value::Null, "with no span remembered");
     let memory = json!({ "awake": slept }).to_string();
-    write_file(&machine.env.state.join("memory.json"), &memory);
+    write_file(&machine.root.join(MEMORY), &memory);
     let stray = ["/home/u/trees/stray"];
     assert_eq!(told(&machine), with_held(&stray), "by the guard's awake");
+}
+
+// A pipe left where a record goes would hold a plain read for good,
+// and with it the daemon that answers every account's watchers.
+#[test]
+fn a_record_that_is_a_pipe_is_said_unread_and_never_waited_on() {
+    use rustix::fs::{CWD, Mode, mkfifoat};
+    let machine = keeping(&kept(&owners()));
+    holding(&machine);
+    std::fs::create_dir_all(machine.root.join("cut")).unwrap();
+    let pipe = machine.root.join("cut/pipe.json");
+    mkfifoat(CWD, &pipe, Mode::RUSR | Mode::WUSR).unwrap();
+    let one = one_unread(&format!(
+        "{}: it is no file",
+        quoted(&machine, "cut/pipe.json")
+    ));
+    assert_eq!(unread(&machine), json!([one]), "with a pipe for a record");
+}
+
+// A config whose guard reads quests and no record of its trees says
+// nothing of who holds one: by its quests alone a tree a session goes
+// on in read as ended.
+#[test]
+fn where_nothing_read_says_who_holds_a_tree_no_tree_is_said_to_have_ended() {
+    let machine = keeping(&kept(&owners()));
+    let config = format!(
+        r#"{{ "version": 1, "scope": "user", "sources": {{ "work": {{ "kind": "workspaces",
+            "path": "{}", "quests": "{}", "parked": "{}" }} }} }}"#,
+        machine.root.join("workspaces").display(),
+        machine.root.join("quests").display(),
+        machine.root.join("parked").display()
+    );
+    write_file(&machine.env.config, &config);
+    assert_eq!(told(&machine), with_one_unread(), "with no records named");
+    let one = "Nothing this account's guard reads says who holds a tree, so no tree is said \
+               to have ended.";
+    assert_eq!(unread(&machine), json!([one]), "with no records named");
+    let said = account(&machine);
+    assert!(said.contains(one), "{one:?} isn't in: {said}");
+}
+
+// A marker holds only from the boot it was written in, and a process
+// is the one a record names only where it started within two seconds
+// of when the record says.
+#[test]
+fn a_marker_from_before_the_boot_and_a_holder_started_too_far_off_hold_nothing() {
+    let machine = keeping(&kept(&owners()));
+    holding(&machine);
+    record(&machine, "stray", "/home/u/trees/stray", (9, 100), "s-3");
+    write_file(&machine.root.join("parked/s-3.json"), "{}");
+    let stray = ["/home/u/trees/stray"];
+    assert_eq!(told(&machine), with_held(&stray), "parked since the boot");
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let later = format!("cpu  1 2 3\nbtime {}\n", now + 60);
+    write_file(&machine.env.processes.join("stat"), &later);
+    assert_eq!(told(&machine), with_held(&[]), "parked before the boot");
+    let stat = format!("cpu  1 2 3\nbtime {BOOTED}\n");
+    write_file(&machine.env.processes.join("stat"), &stat);
+    std::fs::remove_file(machine.root.join("parked/s-3.json")).unwrap();
+    for (started, held) in [(97, false), (98, true), (102, true), (103, false)] {
+        runs(&machine, 9, started);
+        let holds: &[&str] = if held { &stray } else { &[] };
+        assert_eq!(told(&machine), with_held(holds), "started at {started}");
+    }
+}
+
+// A link to what never ends, left where a record goes, would be read
+// until memory ran out: a record is read no further than 4 MiB.
+#[test]
+fn a_record_longer_than_is_read_is_said_unread() {
+    const READ: usize = 4 << 20;
+    let machine = keeping(&kept(&owners()));
+    holding(&machine);
+    let padded = |length: usize| {
+        let open = r#"{"path":"/home/u/trees/stray","owners":[{"pid":9,"startedAt":"#;
+        let close = format!("{}}}]}}", (BOOTED + 100) * 1000);
+        let pad = " ".repeat(length - open.len() - close.len());
+        format!("{open}{pad}{close}")
+    };
+    runs(&machine, 9, 100);
+    write_file(&machine.root.join("cut/long.json"), &padded(READ));
+    let stray = ["/home/u/trees/stray"];
+    assert_eq!(told(&machine), with_held(&stray), "at the most read");
+    assert_eq!(unread(&machine), Value::Null, "at the most read");
+    write_file(&machine.root.join("cut/long.json"), &padded(READ + 1));
+    let one = one_unread(&format!(
+        "{}: it holds more than 4194304 bytes",
+        quoted(&machine, "cut/long.json")
+    ));
+    assert_eq!(unread(&machine), json!([one]), "a byte past it");
+}
+
+// Only a marker is aged by the guard's memory, so where no source
+// names markers a memory that won't read leaves nothing unsaid.
+#[test]
+fn a_memory_that_wont_read_is_nothing_unread_where_no_source_names_markers() {
+    let machine = keeping(&kept(&owners()));
+    let config = format!(
+        r#"{{ "version": 1, "scope": "user", "sources": {{ "work": {{ "kind": "workspaces",
+            "path": "{}", "quests": "{}", "trees": "{}" }} }} }}"#,
+        machine.root.join("workspaces").display(),
+        machine.root.join("quests").display(),
+        machine.root.join("cut").display()
+    );
+    write_file(&machine.env.config, &config);
+    write_file(&machine.root.join(MEMORY), r#"{"awake":"#);
+    assert_eq!(unread(&machine), Value::Null, "with no markers named");
+    assert_eq!(told(&machine), with_held(&[]), "with no markers named");
 }

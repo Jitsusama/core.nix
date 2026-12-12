@@ -21,9 +21,9 @@ fn entries(quests: &Path) -> impl Iterator<Item = io::Result<(OsString, PathBuf)
     .into_iter()
 }
 
-// Main skipped an entry that wouldn't list, and the account read the
-// rest as every quest there was: a tree the lost one listed read as
-// ended by the others.
+// An account that read the entries that did list as every quest there
+// is would say a tree the lost one lists had ended by the others,
+// while the guard, clearing by what listed, keeps what those list.
 #[test]
 fn an_entry_that_wont_list_ends_the_accounts_read_with_the_first_why_and_loses_the_guard_none() {
     let root = tempfile::tempdir().unwrap();

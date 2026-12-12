@@ -305,6 +305,52 @@ fn a_going_quest_whose_readme_is_cut_short_still_keeps_the_trees_it_lists() {
     assert_eq!(unheld(&quests), [PathBuf::from("/t/kept")], "with no quest");
 }
 
+// A frontmatter of no lines is whole to an account, which reads no
+// body as one. What the guard clears by goes on past that fence as far
+// as the body goes, as it reads a workspace's quest: stopped at the
+// fence, a going quest would keep none of the trees its body lists.
+#[test]
+fn a_going_quest_whose_frontmatter_is_empty_still_keeps_the_trees_its_body_lists() {
+    let root = tempfile::tempdir().unwrap();
+    let (records, quests) = (root.path().join("cut"), root.path().join("quests"));
+    fs::create_dir_all(&records).unwrap();
+    let body = r#"{"identity":{"key":"kept"},"path":"/t/kept","owners":[]}"#;
+    fs::write(records.join("kept.json"), body).unwrap();
+    let readme = |id: &str, status: &str, tree: &str| {
+        fs::create_dir_all(quests.join(id)).unwrap();
+        let text =
+            format!("---\n---\nstatus: {status}\nupdated: 2026-10-03\ntrees:\n  - path: {tree}\n");
+        fs::write(quests.join(id).join("README.md"), text).unwrap();
+    };
+    readme("DEF456", "active", "/t/kept");
+    readme("GHI789", "concluded", "/t/spent");
+    let nobody = |_: u32, _: f64| false;
+    let rests = (None, &Parks::default());
+    let unheld = disk_guard::workspaces::unheld_trees(&records, &quests, rests, nobody);
+    assert_eq!(
+        unheld,
+        Vec::<PathBuf>::new(),
+        "a going quest's tree is kept"
+    );
+    let spent = disk_guard::workspaces::finished_trees(&quests);
+    assert_eq!(spent, [PathBuf::from("/t/spent")], "a quest over's tree");
+    // A workspace's quest is read the same way, so the two agree on
+    // which quest is over.
+    let workspaces = root.path().join("workspaces");
+    fs::create_dir_all(workspaces.join("DEF456")).unwrap();
+    fs::create_dir_all(workspaces.join("GHI789")).unwrap();
+    let mut over: Vec<(PathBuf, bool)> = find(&workspaces, &quests)
+        .iter()
+        .map(|found| (found.path.clone(), disk_guard::workspaces::over(found)))
+        .collect();
+    over.sort();
+    let both = [
+        (workspaces.join("DEF456"), false),
+        (workspaces.join("GHI789"), true),
+    ];
+    assert_eq!(over, both, "as a workspace's quest reads");
+}
+
 #[test]
 fn a_tree_is_held_while_a_hosts_roster_holds_its_session() {
     // On 17 November a pi host restarted at 11:06 and resumed the
