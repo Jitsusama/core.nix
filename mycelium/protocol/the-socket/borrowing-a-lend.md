@@ -513,7 +513,8 @@ be why; `refused` so said of a key alone is of a file that lends
 what its last sayings hold; and `answering`
 otherwise. The lend file, its cuts, the day's tally and spend-watch's
 word are each read only as a plain file, opened without waiting, so
-a pipe or a device at one's name never holds the lender. A key that
+a pipe or a device at one's name never holds the lender, and of 16
+MiB at most: a longer file is refused as what is no plain file is. A key that
 can't be had is 502. An interim head the upstream sends, 1xx but 101,
 is passed over for the one after it, and a 204 or 304 has no body.
 An upstream that answers 421, its connection misdirected, is asked

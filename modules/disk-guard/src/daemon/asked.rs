@@ -106,14 +106,11 @@ impl Guard {
             .inspect_err(|_| self.stop_telling(tick))?;
         let mut ended = Ok(());
         for (file, ask) in asks {
-            // A source's root may be named through a link, and an ask's
-            // folder never is.
             let inside: Vec<Offer> = offers
                 .iter()
                 .filter(|offer| {
-                    let path = &offer.candidate.path;
-                    let resolved = fs::canonicalize(path).unwrap_or_else(|_| path.clone());
-                    resolved.starts_with(&ask.path) && crate::plan::clears(&offer.candidate)
+                    lies(&offer.candidate).starts_with(&ask.path)
+                        && crate::plan::clears(&offer.candidate)
                 })
                 .cloned()
                 .collect();
@@ -553,6 +550,29 @@ impl Guard {
             &mut scan,
         ))
     }
+}
+
+/// Where `candidate` lies for a clear asked of a folder, which is
+/// never named through a link: an entry where its path leads, a
+/// source's root being named through one at times, and a command
+/// under its mark in the folder it runs in, where that leads. The
+/// name a command goes by is no file, so nothing at that very name
+/// is followed: an entry there may be a link, and followed it put
+/// the command where the link leads.
+fn lies(candidate: &Candidate) -> PathBuf {
+    use std::os::unix::ffi::{OsStrExt, OsStringExt};
+    let path = &candidate.path;
+    if !candidate.class.command() {
+        return fs::canonicalize(path).unwrap_or_else(|_| path.clone());
+    }
+    // A folder that can't be resolved leaves the name as spelled.
+    let real = crate::holders::unnamed(path).and_then(|folder| {
+        let mark = &path.as_os_str().as_bytes()[folder.as_os_str().len()..];
+        let mut real = fs::canonicalize(&folder).ok()?.into_os_string().into_vec();
+        real.extend_from_slice(mark);
+        Some(PathBuf::from(std::ffi::OsString::from_vec(real)))
+    });
+    real.unwrap_or_else(|| path.clone())
 }
 
 /// Whether `path` lies in `tree`, with the folder holding it resolved but

@@ -147,8 +147,11 @@ taken only where no account but root could change it, walked link by
 link as `--declared` is, or within the Nix store. A table unnamed,
 refused or naming anything but those seven sources, `changes` and a
 source a table of senses says among them, leaves every source
-silent. The node reads it once, as it starts, so a changed table takes
-its restart.
+silent. The node reads it as it starts, so a changed table takes its
+restart. It is read as a plain file alone, of 16 MiB at most: a
+folder, a pipe or a device in its place is refused as `it isn't a
+plain file`, a pipe never waited on, and a longer file as `it holds
+more than 16777216 bytes`.
 
 The table may also name the person's desks, `"desks": [{"quest": ID,
 "reason": "review-asked", "by": [AUTHOR, ...], "in": ["OWNER/NAME",
@@ -1189,7 +1192,9 @@ and so shuts every unit, those of `changes` among them, as any other
 fault of the table does; the node says why once, as it starts. The
 table is read once and taken whole or not at all, so no earlier table
 stands in its place. The bounds are on what is kept of it: the file is
-read whole before it is judged, as it was before it said a source.
+read whole before it is judged, as it was before it said a source,
+where it is a plain file of 16 MiB at most, and is refused as the
+table of what speaks is where it is none or is longer.
 
 `sources` opens nothing: a unit of a said source is shut until `open`,
 `fenced` or `unfenced` names it or one above it.

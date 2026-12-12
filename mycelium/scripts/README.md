@@ -2,49 +2,40 @@
 
 Programs run beside the repository rather than built into the command:
 
-- `merge-gate.sh`: whether a head may merge into main. It must hold main as
-  it is now, and nix-offload's keeper must have kept every check a merge
-  waits for as passed at that very commit: every Linux check but the
-  tests in a debug build and the release builds with theirs. Those are
-  left for main, a change's writer running the tests it can break
-  before it merges. A tip that changes `src/share` is held to that:
-  it merges only once the tests in a debug build are kept as passed
-  at the head that brings the change, or at the tip. So is one that
-  changes `src/node/hub.rs` or `tests/hubs.rs`, since 9 December
-  2026, when a change to the first held the hub records past the bar
-  the second holds them to, at main and unseen before it. So is one
-  that changes `tests/realm`, where the fixture and the assert that
-  failed are kept. What is said below of `src/share` is said of
-  those two files and that folder with it, and the refusal names
-  which a tip changes and why that one waits. The command's
-  own tests, those in `src/main.rs`, and those of `tests/sources/`,
-  which read the source alone, are not left for main: the
-  check `mycelium-passes-clippy`, which a merge waits for, runs
-  them once clippy has ended, at the tip that was built as every
-  check a merge waits for is. The keeper's record is read where the
-  gate runs. The checks a merge waits for, built on another room,
-  count once the keeper's file for that commit is carried home
-  unchanged, its time kept, into a folder of the writer's own that
-  `MERGE_GATE_PASSED` names, which the gate then reads in place of
-  the keeper's or the account's own, saying first on stderr that
-  one was named, and names in its yes, on the
-  terms AGENTS.md sets: the gate can't tell such a file from one
-  made by hand, so they are the writer's to keep. And
-  `merge-gate.sh --after SHA` says
-  whether main there may be taken, by a lock in core.nix or by a node:
-  every Linux check passed at it, by the lists the gate at SHA itself
-  names where it can say them, so a check main has named since refuses
-  no main from before it. `merge-gate.sh --asks` names each check
-  a merge waits for, and `--asks --after` each one left for main, so a
-  builder asks the gate rather than keep a list; `--asks --around`
+- `merge-gate.sh`: what the crate's checks are, whether a main may be
+  taken, and whether a commit keeps the counts that only fall. It
+  stands before no merge: `AGENTS.md` tells the road a head lands by.
+  `merge-gate.sh --asks` names each check a merge waits for, every
+  Linux check but the tests in a debug build and the release builds
+  with theirs, and `--asks --after` each of those, left for main, so
+  a builder asks the gate rather than keep a list; `--asks --around`
   names, of those a merge waits for, the ones a larger repository
   holds of its own that read the crate's folder, and nothing while
-  the crate is the whole repository. A merge tool runs main's
-  own copy, so a branch can't loosen the gate it's judged by. It also
-  runs main's `nix/counts.sh` over the head, and refuses a head whose
-  lists of what
-  waits hold a line or a count main's don't, each said by main's
-  `nix/counts.sh --name-raised`. It refuses as well a head
+  the crate is the whole repository. The command's own tests, those
+  in `src/main.rs`, and those of `tests/sources/`, which read the
+  source alone, are not left for main: the check
+  `mycelium-passes-clippy`, which a merge waits for, runs them once
+  clippy has ended. `merge-gate.sh --after SHA` says whether main
+  there may be taken, by a lock in core.nix or by a node: every Linux
+  check passed at it, by the lists the gate at SHA itself names where
+  it can say them, so a check main has named since refuses no main
+  from before it. The keeper's record is read where the gate runs.
+  Checks built on another room count once the keeper's file for that
+  commit is carried home unchanged, its time kept, into a folder of
+  the writer's own that `MERGE_GATE_PASSED` names, which the gate
+  then reads in place of the keeper's or the account's own, saying
+  first on stderr that one was named, and names in its yes, on the
+  terms AGENTS.md sets: the gate can't tell such a file from one made
+  by hand, so they are the writer's to keep. A check counts as passed
+  only as built from the flake at the commit's root.
+  `merge-gate.sh --lists SHA` asks of a commit that holds main as it
+  is now whether it keeps the counts that only fall. A head is judged
+  by asking main's own copy, so a branch can't loosen the gate it's
+  judged by, of the commit its merge onto main would make, so what is
+  judged is main as it would be. It runs main's `nix/counts.sh` over
+  that commit, and refuses one whose lists of what waits hold a line
+  or a count main's don't, each said by main's
+  `nix/counts.sh --name-raised`. It refuses as well one
   that lengthens a code file past 800 lines, or brings one, whether
   or not the file says why it is long or waits in a list: it writes
   main's tree out beside the head's, asks main's
@@ -68,61 +59,17 @@ Programs run beside the repository rather than built into the command:
   builds that check from the head's flake with the nix on the machine it
   runs on, sandboxed as that machine's settings sandbox a build, within
   `MERGE_GATE_BUILD_SECONDS`, 1800 seconds unless set, and needs
-  coreutils' `timeout` to bound it. `merge-gate.sh --remade PASSED SHA`
-  asks of a tip made again on a main that moved under a passed one: it
-  merges on the pass kept at `PASSED`, with no second run, where both
-  tips are lines of merges each holding the tree git itself makes,
-  laying the same heads in the same order, `PASSED` onto a main of
-  main's own line, and `PASSED` was made, and its pass kept, no more
-  than thirty minutes ago, as the tip and the keeper's record are
-  dated: fifteen until the change after 10 December 2026's third,
-  which the
-  landing's own type-check of the tip made again, up to five minutes
-  where no build is kept, ran two heads past as main moved under it.
-  Nothing built the join of those heads with what main gained,
-  so it names every check to build at main, and `--after` refuses
-  that main until each passed there. Asked so, the gate ends 3 where
-  all it refuses is that the pass carries, which checks built at `SHA`
-  answer, and 1 where no build would change its answer: the counts
-  are read before the pass, so a count raised under main's own reader
-  ends 1 however old the pass, and one raised under a reader the head
-  brings ends 3, as only checks built at it say what that reader
-  sees. A tip made again whose head owes the tests a change under
-  `src/share` waits for ends 1 too, told to build them at the head and
-  land the passed tip again, which lands where its pass still
-  carries by then. The gate judges nothing in a checkout that holds
-  only part of the history. A head that only takes back one merge of
-  main's own line owes none where it leaves `src/share` as main held
-  it before and as `green` holds it, or as main came to hold it on
-  its own line since the remote's branch `green`, the tests kept as
-  passed on exactly that folder, at a commit of main's that holds it
-  so or at a head one laid that holds the same, and hasn't gone back
-  from since. Tests kept at a tip answer
-  for the merges under it that hold the folder as it does. A check
-  counts as passed only as built from
-  the flake at the commit's root. However it is asked, an end the gate
-  didn't choose is no
-  answer: a command that failed under it, or a copy of it cut short,
-  ends 4 where it would have ended 0, 1 or 3, and says it judged
-  nothing. So does a git that can't say whether one commit holds
-  another, one that fails as a tip's line of merges is read, and one
-  that can write out neither the head's tree nor
-  main's: a tree is the head's to mend only where git wrote main's
-  beside it. An empty copy still ends well, so the yes is the line
-  the gate says of the commit. `merge-gate.sh --owes SHA` asks of a tip nothing
-  is built at yet only whether a head it lays owes the tests a change
-  under `src/share` waits for: it ends 1 where one does, naming the
-  head and the command that builds them there, and 0 where none
-  does. With them it names each code file past 800 lines the tip
-  lengthens or brings, in the words it says as the tip lands, and
-  ends 5 where that alone refuses the tip, since 1 says tests are
-  owed. It reads no other count and no check, so that 0 is no yes,
-  and it reads the tip against the main it was made on where main
-  has moved since, by the rule main has now.
-- `merge-train.sh`: no train lands a head for this crate. Whatever it
-  is asked it makes, lands and stops nothing, says in one line how a
-  head lands, by its writer's own runs as `AGENTS.md`'s Gate binding
-  tells them, and ends 2
+  coreutils' `timeout` to bound it. Its yes is no yes to a merge: it
+  reads no pass, and builds no check but that one. The gate judges
+  nothing in a checkout that holds only part of the history. However
+  it is asked, an end the gate didn't choose is no answer: a command
+  that failed under it, or a copy of it cut short, ends 4 where it
+  would have ended 0 or 1, and says it judged nothing. So does a git
+  that can't say whether one commit holds another, and one that can
+  write out neither the commit's tree nor main's: a tree is the
+  head's to mend only where git wrote main's beside it. An empty copy
+  still ends well, so the yes is the line the gate says of the
+  commit.
 - `red-first.sh`: whether each test a change adds fails on main's code
   alone, run as `red-first.sh BASE HEAD` in the dev shell. It reverts
   every commit in the range but the `test` ones in a clone of its own,
@@ -484,8 +431,6 @@ Programs run beside the repository rather than built into the command:
   own, run beside them under both awks
 - `merge-gate-test.sh`: the gate's cases, each in a repository made for
   it, which `nix/checks.nix` runs as `merge-gate-holds`
-- `merge-train-test.sh`: its cases, what it ends by and each word of
-  its one line, run beside them
 - `merge-gate-rise-test.sh`: the gate's cases for a rise in what waits,
   with a dull stand-in for main's reader and for nix, run beside them
 - `merge-gate-ends-test.sh`: the gate's cases for how it ends, since
@@ -495,13 +440,8 @@ Programs run beside the repository rather than built into the command:
   beside them
 - `merge-gate-grows-test.sh`: the gate's cases for the files it lets
   no head lengthen, a code file past 800 lines, run beside them
-- `merge-gate-suites-test.sh`: the gate's cases for the tests a change
-  under `src/share`, or to either file named with it, waits for
-  before it merges, run beside them
-- `merge-gate-back-test.sh`: the gate's cases for a head that takes
-  back one merge of main's, run beside them
 - `gate-test-kit.sh`: what the suites share, sourced by each: their folder,
-  git's settings, the checks kept as passed, `expect` and `owed`; it sets
+  git's settings, the checks kept as passed and `expect`; it sets
   aside what a shell holds of a repository, as `red-first-test.sh`
   does, so neither commits in a repository a hook named
 - `crate-under-kit.sh`: what each suite here needs to ask its cases
@@ -552,8 +492,7 @@ merge waits for. A suite that comes to read a file outside those
 fails in that build until its path is named there. What the gate's
 scripts are asked of the whole tree is `merge-gate-fits-the-tree`,
 which any change builds again: that each file of this folder is in
-the cut, that the tree holds each folder or file the gate names in
-`suites_for`, and `red-first.sh --reads` over the tree's Rust.
+the cut, and `red-first.sh --reads` over the tree's Rust.
 
 A merge waits for the checks that prove the join, and no longer for
 the release builds and their tests: on 5 December 2026 those took 29

@@ -124,8 +124,8 @@ chmod +x "${work}/fake-nix/timeout"
 ran_outside="${work}/ran-outside"
 sharper_reader="if [[ \${1:-} == --name-lines ]]; then touch '${ran_outside}'; fi"$'\n'
 sharper_reader+="$(cat "${work}/dull-counts.sh")"
-# A head off this main holding each `path=text` named, with every check
-# a merge waits for passed, its reader named as `named` says.
+# A head off this main holding each `path=text` named, its reader
+# named as `named` says.
 sharpened() {
   git checkout -q -B sharpened "${sharp_main}"
   local pair
@@ -134,10 +134,7 @@ sharpened() {
     git add "${pair%%=*}"
   done
   git commit -q -m sharpened
-  local sha
-  sha=$(git rev-parse HEAD)
-  pass "${sha}"
-  echo "${sha}"
+  git rev-parse HEAD
 }
 # Whether the gate let `sha` merge or refused it, saying `words`, with
 # the head's reader naming `named`.
@@ -194,20 +191,6 @@ PATH="${work}/without-timeout" expect refuses "${sha}" \
   "a machine with no timeout to bound the build says so, and builds nothing"
 PATH="${work}/without-nix" expect refuses "${sha}" "no nix command is on this machine's path" \
   "nor does one with no nix to build it"
-pass "${sha}" mycelium-passes-clippy
-printf '%s\n' "${split_named}" > "${named_file}"
-rm -f "${asked_file}"
-said=$(PATH="${work}/fake-nix:${PATH}" bash "${gate}" "${sha}" 2>&1 || true)
-if [[ ${said} != *"${sha:0:12}: checks.x86_64-linux.mycelium-passes-clippy. Build"* ||
-  ${said} == *"lets src/split.rs"* ]]; then
-  echo "FAIL a rise on a head lacking a check isn't said as let through: ${said}" >&2
-  failed=1
-fi
-if [[ -e ${asked_file} ]]; then
-  echo "FAIL a head lacking any kept check builds nothing: asked $(< "${asked_file}")" >&2
-  failed=1
-fi
-pass "${sha}"
 NIX_LINKS=1 sharp "src/split.rs 1" refuses "${sha}" "counts-name-their-lines wrote no file" \
   "the head's lines are read only from a file its build wrote, never through a link"
 NIX_FOLDER=1 sharp "src/split.rs 1" refuses "${sha}" "counts-name-their-lines wrote no file" \
@@ -238,14 +221,6 @@ NIX_EXITS=127 sharp "${split_named}" refuses "${sha}" "(status 127), so its rise
 MERGE_GATE_BUILD_SECONDS=0 sharp "${split_named}" refuses "${sha}" \
   "MERGE_GATE_BUILD_SECONDS is 0, not a count of seconds above 0" \
   "a limit that bounds nothing is refused"
-pass "${sha}" counts-name-their-lines
-sharp "src/split.rs 1" refuses "${sha}" \
-  "passed at ${sha:0:12}: checks.x86_64-linux.counts-name-their-lines. Build them" \
-  "the head's reader is built only once the keeper kept every check as passed there"
-if [[ -e ${asked_file} ]]; then
-  echo "FAIL a head whose reader's check wasn't kept builds nothing: asked $(< "${asked_file}")" >&2
-  failed=1
-fi
 sha=$(sharpened "nix/counts.sh=${sharper_reader}" \
   "nix/suppressions-waiting.txt=# Waiting."$'\nsrc/old.rs 2')
 sharp $'src/old.rs 1\nsrc/old.rs 2' merges "${sha}" \
@@ -305,7 +280,7 @@ if [[ -e ${asked_file} ]]; then
   failed=1
 fi
 printf '%s\n' "${split_named}" "src/new.rs 1" > "${named_file}"
-said=$(PATH="${work}/fake-nix:${PATH}" bash "${gate}" "${sha}" 2>&1 || true)
+said=$(PATH="${work}/fake-nix:${PATH}" bash "${gate}" --lists "${sha}" 2>&1 || true)
 if [[ ${said} != *"src/new.rs: 1, listed 0"* || ${said} == *"lets src/split.rs rise"* ]]; then
   echo "FAIL a rise main's reader then refuses isn't said as let through: ${said}" >&2
   failed=1
@@ -330,7 +305,7 @@ sharp "${both_named}" merges "${sha}" $'lets src/\303\251.rs rise from 0 to 1' \
 # said no rise as let through.
 none_let() {
   printf '%s\n' "$1" > "${named_file}"
-  said=$(PATH="${work}/fake-nix:${PATH}" bash "${gate}" "$2" 2>&1 || true)
+  said=$(PATH="${work}/fake-nix:${PATH}" bash "${gate}" --lists "$2" 2>&1 || true)
   if [[ ${said} == *"lets "* ]]; then
     echo "FAIL a rise beside one refused isn't said as let through: ${said}" >&2
     failed=1
@@ -360,7 +335,7 @@ sharp "src/split.rs one" refuses "${sha}" "as other than PATH LINE" \
 NIX_FAILS=1 sharp "src/split.rs 1" refuses "${sha}" "error: the build failed" \
   "a build of the head's lines that fails stops the gate in nix's words"
 NIX_FAILS=1 sharp "src/split.rs 1" refuses "${sha}" \
-  "fix the head if its reader or flake fails, or land it from a machine that builds" \
+  "fix the head if its reader or flake fails, or ask from a machine that builds" \
   "and says what may be at fault"
 if [[ -e ${ran_outside} ]]; then
   echo "FAIL the head's reader runs only in its build, never where the gate runs" >&2

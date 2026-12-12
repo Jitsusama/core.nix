@@ -46,8 +46,7 @@ first=$(commit first)
 git push -q origin HEAD:main
 
 # A head off main holding each `path=count` named as a file of that
-# many lines, one that said why saying it still, with every check a
-# merge waits for passed there, so only the counts can refuse it.
+# many lines, one that said why saying it still.
 headed() {
   local pair path said
   git checkout -q --detach "${first}"
@@ -58,10 +57,7 @@ headed() {
     lines "${path}" "${pair#*=}" "${said}"
     git add "${path}"
   done
-  local sha
-  sha=$(commit "a head holding $*")
-  pass "${sha}"
-  echo "${sha}"
+  commit "a head holding $*"
 }
 
 sha=$(headed src/short.rs=750)
@@ -85,13 +81,11 @@ lines src/brim.rs 801
 printf '%s\n' "# Waiting." "src/long.rs" "src/brim.rs" > nix/long-files-waiting.txt
 git add nix src
 sha=$(commit "a head that lists the file it lengthens")
-pass "${sha}"
 expect refuses "${sha}" "src/brim.rs 1, main has 0" "listing it is refused as it was"
 git checkout -q --detach "${first}"
 lines src/brim.rs 801 "${why}"
 git add src
 sha=$(commit "a head that says why of the file it lengthens")
-pass "${sha}"
 expect refuses "${sha}" "src/brim.rs: 800 before, 801 after" \
   "and saying why of it, which main's counts let by until 12 December 2026, is refused"
 sha=$(headed src/new.rs=801)
@@ -108,7 +102,7 @@ expect merges "${sha}" "holds main" \
 sha=$(headed src/long.rs=899 src/said.rs=901)
 expect refuses "${sha}" "src/said.rs: 900 before, 901 after" \
   "a line out of one long file pays for none into another"
-said=$(bash "${gate}" "${sha}" 2>&1) || true
+said=$(bash "${gate}" --lists "${sha}" 2>&1) || true
 if [[ ${said} == *"src/long.rs:"* ]]; then
   echo "FAIL the file that shrank isn't named with the one that grew: ${said}" >&2
   failed=1
@@ -123,66 +117,11 @@ expect merges "${sha}" "holds main" "a page is no code file, so a long one may g
 git checkout -q --detach "${first}"
 git mv src/long.rs src/elsewhere.rs
 sha=$(commit "a head that moves a long file whole")
-pass "${sha}"
 expect refuses "${sha}" "src/elsewhere.rs: 0 before, 900 after" \
   "a long file moved whole to another path is refused"
 # Main as it landed is asked nothing of this: what it holds, it holds.
 pass_as_main "${first}"
 gate_flag=--after expect merges "${first}" "may take it" \
   "main as it landed, long files and all, may be taken"
-
-# Asked only what tests a tip owes, as making a train asks of the tip
-# it has laid, the gate names the long files it lengthens too, in the
-# words it says as the tip lands and by an end of its own, 5: until
-# the change after 12 December 2026 such a tip was pushed, every check
-# a merge waits for was built at it, and its landing first said so.
-sha=$(headed src/short.rs=750)
-owed "owes none" "${sha}" "of its counts only its long files were read, and no check" \
-  "a tip that lengthens no long file owes none, and is told what was read of it"
-sha=$(headed src/long.rs=901)
-owed "ends 5" "${sha}" "src/long.rs: 900 before, 901 after" \
-  "a tip that lengthens a long file is told so before anything is built at it, ending 5"
-if [[ ${said} != *"in a refactor commit of this head"*"ends 5, since 1 says tests are owed"* ||
-  ${said} == *"make the train again"* ]]; then
-  echo "FAIL and it is told what mends it, why it ends 5 and of no tests to build: ${said}" >&2
-  failed=1
-fi
-sha=$(headed src/long.rs=901 src/share/ledger.rs=10)
-owed "ends 1" "${sha}" "src/long.rs: 900 before, 901 after" \
-  "a tip that lengthens a long file and owes tests is told of the file, ending 1"
-if [[ ${said} != *"checks.x86_64-linux.mycelium-tests-pass-in-dev"*"make the train again"* ]]; then
-  echo "FAIL and of the tests it owes, as any tip that owes them: ${said}" >&2
-  failed=1
-fi
-git checkout -q --detach "${first}"
-lines src/brim.rs 801
-printf '%s\n' "# Waiting." "src/long.rs" "src/brim.rs" > nix/long-files-waiting.txt
-git add nix src
-sha=$(commit "a tip that lists the file it lengthens")
-owed "ends 5" "${sha}" "src/brim.rs: 800 before, 801 after" \
-  "a tip that lists the file it lengthens is told of the file"
-if [[ ${said} == *"main has 0"* ]]; then
-  echo "FAIL and its lists stay unread until it lands: ${said}" >&2
-  failed=1
-fi
-# A main that moved since the tip was made refuses nothing here: the
-# tip is read against the main it was made on, so what main moved out
-# of a long file since isn't read as the tip's to move out.
-sha=$(headed src/short.rs=750)
-git checkout -q --detach "${first}"
-lines src/long.rs 850
-git add src
-moved=$(commit "main moves lines out of a long file")
-git push -q origin "${moved}:main"
-owed "owes none" "${sha}" "read against main at ${first:0:12}" \
-  "a tip made before main shortened a long file lengthens none, read against its own main"
-# The rule that reads it is main's as it is now, whichever main it
-# is read against.
-echo 'echo "src/short.rs: 1 before, 2 after, by the rule main has now"' > nix/counts.sh
-git add nix
-ruled=$(commit "main changes its rule")
-git push -q origin "${ruled}:main"
-owed "ends 5" "${sha}" "by the rule main has now" \
-  "and the rule that reads it is main's as it is now"
 
 finish

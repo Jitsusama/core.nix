@@ -601,3 +601,35 @@ pub fn plan(
     }
     steps
 }
+
+#[cfg(test)]
+mod tests {
+    use super::KINDS;
+
+    // Which kinds are a command's is said once, in the table of
+    // classes, and read from there by a pass, a journal's line and a
+    // clear's note. The table itself is read here: a list of classes
+    // kept beside it by hand passed for a class added as a command's
+    // and left off the list.
+    #[test]
+    fn the_kinds_a_command_runs_are_garbage_generations_producers_and_podmans_alone() {
+        let run: Vec<&str> = KINDS
+            .iter()
+            .filter(|(_, command)| *command)
+            .map(|(name, _)| *name)
+            .collect();
+        assert_eq!(
+            run,
+            ["garbage", "generations", "producer", "podman"],
+            "the kinds a command runs"
+        );
+        let mut names: Vec<&str> = KINDS.iter().map(|(name, _)| *name).collect();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(
+            names.len(),
+            KINDS.len(),
+            "two classes share a kind's name, so a journal's line can't say which it was"
+        );
+    }
+}

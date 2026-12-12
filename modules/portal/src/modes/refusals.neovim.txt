@@ -13,6 +13,12 @@
 :bd<Space>0<CR>	E939: Positive count required
 :9b<CR>	E16: Invalid range
 :0b<CR>	E16: Invalid range
+:9bd<CR>	E16: Invalid range
+:0bd<CR>	E16: Invalid range
+:2q<CR>	E16: Invalid range
+:bn<Space>0<CR>	E939: Positive count required
+:bn<Space>x<CR>	E488: Trailing characters: x
+:bn<Space>2<Space>3<CR>	E488: Trailing characters: 3
 :2ls<CR>	E481: No range allowed
 :2e<CR>	E481: No range allowed
 :2Rec<CR>	E481: No range allowed

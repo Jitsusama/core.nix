@@ -643,6 +643,22 @@ impl Buffers {
             .collect()
     }
 
+    /// The buffers gone to from the cell at `shown` by a count before
+    /// `:bn` or `:bp`: the one that many on first, then those past
+    /// it, round either end as his editor counts them, the one shown
+    /// a place of the round where it is a buffer. None where that
+    /// many come round to the one shown, which stays.
+    pub fn stepped(&self, shown: &str, back: bool, times: u32) -> Option<Vec<&str>> {
+        let mut round = self.round(shown, back);
+        let places = round.len() + usize::from(self.number(shown).is_some());
+        let on = usize::try_from(times.max(1) - 1).unwrap_or(usize::MAX) % places.max(1);
+        if on < round.len() {
+            round.rotate_left(on);
+            return Some(round);
+        }
+        round.is_empty().then_some(round)
+    }
+
     /// What `:ls` says before a buffer's name, as his editor does: its
     /// number, then `%a` on the one the window shows, `#` on the one
     /// shown before it, and `h` on each that isn't shown, a cell that
@@ -1173,6 +1189,56 @@ mod tests {
         );
         assert_eq!(of(&["GATE01"]).round("GATE01", false), [""; 0], "alone");
         assert_eq!(Buffers::default().round("GATE01", true), [""; 0], "none");
+    }
+
+    #[test]
+    fn a_count_of_steps_goes_that_many_buffers_round_and_may_come_back_to_the_one_shown() {
+        let buffers = of(&["GATE01", "MIRROR", "ROOMS1", "NEARBY"]);
+        let first = |back, times| {
+            let stepped = buffers.stepped("MIRROR", back, times);
+            stepped.map(|round| round.first().copied())
+        };
+        // From the second of four, as Neovim 0.12.6 went from the
+        // second of five: one and none are one step, the round's own
+        // count comes back to the one shown, and more goes on round.
+        let on = [
+            (0, Some(Some("ROOMS1"))),
+            (1, Some(Some("ROOMS1"))),
+            (2, Some(Some("NEARBY"))),
+            (3, Some(Some("GATE01"))),
+            (4, None),
+            (5, Some(Some("ROOMS1"))),
+            (9, Some(Some("ROOMS1"))),
+        ];
+        for (times, goes) in on {
+            assert_eq!(first(false, times), goes, "{times} on");
+        }
+        let back = [
+            (1, Some(Some("GATE01"))),
+            (2, Some(Some("NEARBY"))),
+            (4, None),
+            (7, Some(Some("ROOMS1"))),
+        ];
+        for (times, goes) in back {
+            assert_eq!(first(true, times), goes, "{times} back");
+        }
+        // Those past the one gone to follow it, for where it can't
+        // be opened.
+        assert_eq!(
+            buffers.stepped("MIRROR", false, 2),
+            Some(vec!["NEARBY", "GATE01", "ROOMS1"]),
+            "two on, and what follows"
+        );
+        // From a cell that is no buffer every step lands on one.
+        let stepped = buffers.stepped("DRAWER", false, 5);
+        let lands = stepped.map(|round| round.first().copied());
+        assert_eq!(lands, Some(Some("GATE01")), "five on from no buffer");
+        // Alone, or with none, there is nowhere to go and it says so.
+        let alone = of(&["GATE01"]);
+        assert_eq!(alone.stepped("GATE01", false, 1), Some(vec![]), "alone");
+        assert_eq!(alone.stepped("GATE01", false, 3), Some(vec![]), "alone, 3");
+        let none = Buffers::default();
+        assert_eq!(none.stepped("GATE01", true, 2), Some(vec![]), "none");
     }
 
     #[test]
