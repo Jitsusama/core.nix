@@ -139,6 +139,24 @@ so. Where a head brings its own `nix/counts.sh` the script may build the
 head's reader, for ten minutes unless `MERGE_GATE_BUILD_SECONDS` says
 otherwise (`tools/merge-net/src/ready/lists.rs`).
 
+Such a head is also told which of three roads it is on where main moved
+under it since their base, as `mycelium/AGENTS.md` sets them. Main moved
+none of the files it moves under `mycelium/`: its gate and second step
+stand and nothing is run again. Main moved pages alone, `PROTOCOL.md`, a
+page under `protocol/` or `RETRIES.md`: the three programs that read the
+pages, and rumdl, are still to run on the merge's tree. Main moved any
+other of its files: the library's tests whole and each test program the
+head adds or changes are. The last two hold only where git merges the two
+with no conflict and each shared file's change has one id at the head and
+over that merge, by `git patch-id --stable` of its diff taken from the
+folder; `ready` makes each id both ways and says it, with the main it
+read, the base and the merge's tree, so a landing line can quote them. A
+conflict, or an id that moved, is told as a head to remake on main and
+gate again. The line refuses nothing and reads no run: the runs it names
+are the writer's, on a machine lent for builds, and a head that holds a
+merge of main's is read from its base with main as any other
+(`tools/merge-net/src/ready/which.rs`).
+
 A head that moves a path under `harness/` merges on the harness's gate the
 same way: main's copy of `harness/scripts/merge-gate.sh`, called from a tree
 at origin's main and run inside the `harness` folder of a tree at the head
