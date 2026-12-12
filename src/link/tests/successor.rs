@@ -190,6 +190,16 @@ async fn kept(way: &Arc<Piped>, dir: &std::path::Path) -> (Memory, Memory, Keepi
 /// Skiff's keeping of a way, as [`kept`] began it.
 type Keeping = JoinHandle<io::Result<()>>;
 
+/// How skiff's keeping of a way ended, waited on no longer than
+/// [`PATIENCE`] of the machine's own clock, which a keeping that
+/// never ends would otherwise hold its run for.
+async fn ended(keeping: Keeping) -> io::Result<()> {
+    let Some(ended) = within_patience(keeping).await else {
+        panic!("skiff's keeping of the way didn't end within {PATIENCE:?} of the machine's clock");
+    };
+    ended.expect("skiff's keeping of the way")
+}
+
 /// Holds that skiff still keeps its way, `when` saying what has
 /// happened to its link.
 fn still_kept(keeping: &Keeping, when: &str) {
@@ -417,7 +427,7 @@ async fn a_successor_that_never_stands_leaves_its_node_the_end_of_the_link_befor
     // The older link's tunnel dies under it as the newer is made,
     // and the newer's far end never says hello.
     way.first_far().abort();
-    let ended = keeping.await.expect("skiff's keeping of the way");
+    let ended = ended(keeping).await;
 
     assert!(
         !matches!(&ended, Err(error) if never_stood(error)),
@@ -431,15 +441,17 @@ async fn a_successor_that_never_stands_leaves_its_node_the_end_of_the_link_befor
     );
 }
 
+// A node says only the end it is told, which here is the older
+// link's: why the newer one never came up was in no line.
 #[tokio::test(start_paused = true)]
-async fn a_successor_that_never_stands_is_said_in_the_log_with_why_before_its_node_hears() {
+async fn a_successor_that_never_stands_is_said_in_the_log_with_why() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let way = Piped::to(&Memory::default(), &[Goes::Answered, Goes::Silent]);
     let (_skiff, _kestrel, keeping) = kept(&way, dir.path()).await;
 
     way.dialled(2).await;
     way.first_far().abort();
-    let _ended = keeping.await.expect("skiff's keeping of the way");
+    let _ended = ended(keeping).await;
 
     let said: Vec<String> = crate::lines::said()
         .into_iter()
@@ -452,10 +464,14 @@ async fn a_successor_that_never_stands_is_said_in_the_log_with_why_before_its_no
              {:?}): its node is told how the link before it ended",
             dial::HELLO_WITHIN
         )],
-        "what skiff's log says of a successor that never stood, whose end its node isn't told"
+        "skiff's log says other than once, whole, why its link's successor never stood"
     );
 }
 
+// A link taken over as its successor was being made was read as
+// handed on to that successor, whichever link took it: where it
+// was another and the successor never stood, the node heard the
+// end of a link that never came up.
 #[tokio::test(start_paused = true)]
 async fn a_link_another_took_over_as_its_successor_was_made_is_heard_as_taken_over() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -466,7 +482,7 @@ async fn a_link_another_took_over_as_its_successor_was_made_is_heard_as_taken_ov
     // Another link of the two machines asks for the claim the older
     // holds, while the successor's far end has said nothing.
     let _other = linked(&skiff, &kestrel, 1 << 16);
-    let ended = keeping.await.expect("skiff's keeping of the way");
+    let ended = ended(keeping).await;
 
     let taker = (ended.as_ref().err()).and_then(|error| taken_over_by(error).map(str::to_owned));
     assert_eq!(
@@ -474,6 +490,12 @@ async fn a_link_another_took_over_as_its_successor_was_made_is_heard_as_taken_ov
         Some("kestrel"),
         "skiff's keeping of a way whose link another link took over, its successor never \
          standing, didn't end as that takeover: {ended:?}"
+    );
+    assert_eq!(
+        skiff.endings("kestrel", 0),
+        0,
+        "skiff counted a drop of a link another link took over, which carries kestrel in \
+         its place"
     );
 }
 
