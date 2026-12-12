@@ -4923,6 +4923,33 @@ ShellRoot {
         Sessions.shownBeyondReach = [];
         now.looksSeenAway = {};
         now.lookAnswers = {};
+        // A room's ask with choices rides out its machine's redial as its look: its side
+        // says for how long it hasn't been reached, and a choice pressed is sent nowhere,
+        // kept nowhere and answered on the foot, the look staying his to answer.
+        Sessions.wanting = posted({ choices: [{ value: "yes", label: "Yes" },
+            { value: "no", label: "No" }] }).map(one => Object.assign({ reachable: false }, one));
+        Sessions.ridesFor = { ROOMC1: 20 };
+        const ridingLook = now.looks.waiting.find(one => one.want !== undefined) ?? null;
+        const ridingSide = String(sideOf(ridingLook));
+        const answeredRiding = agents.answered.length;
+        theLauncher.say([], false);
+        if (ridingLook !== null)
+            now.answerLook(ridingLook, { value: "yes", label: "Yes" });
+        const ridingPressed = JSON.stringify([ridingSide.split(" \u00b7 ")[0],
+            agents.answered.length - answeredRiding, now.looksSeenAway,
+            ridingLook?.id in now.lookAnswers, theLauncher.said, theLauncher.saidLoose,
+            now.looks.waiting.some(one => one.id === ridingLook?.id)]);
+        expect("a room's ask riding a redial says for how long, and a choice pressed says to wait",
+            ridingPressed === JSON.stringify(["not reached 20 s", 0, {}, false,
+                [["Room C isn't reached just now \u00b7 try again in a moment", ""]], true, true]),
+            ridingPressed);
+        Sessions.ridesFor = {};
+        const goneSide = String(sideOf(now.looks.waiting.find(one => one.want !== undefined)
+            ?? null));
+        expect("the same out of reach past its minute says only that it is out of reach",
+            goneSide.startsWith("out of reach"), goneSide);
+        Sessions.wanting = [];
+        theLauncher.say([], false);
         // The cases after count the answers from their own, so these go.
         agents.answered = agents.answered.slice(0, answeredFrom);
         // An answer the node is slow to say it took: shown as given, its
@@ -5183,6 +5210,53 @@ ShellRoot {
         expect("asking again, it offers no Talk once more",
             !actsOf(askedAgain).includes("verb:agent:talk"), JSON.stringify(actsOf(askedAgain)));
         Sessions.wentTo = null;
+        // Its machine's link being made again, its row stays under its own key and says for
+        // how long, with nothing to step into: a Return says why on the foot and reaches for
+        // nothing, d still puts it off, and the row with its acts is back once its machine is.
+        // Held still as the launcher holds a row with nothing to do yet (Arming.js): no run,
+        // nothing to step into, and why said, which a Return says on the foot and a walk
+        // from outside is refused with. Its answers served, it offers none of them, and the
+        // run Agents' own row for it has, as the real one does, is none of its own.
+        agents.rows.WANTB.run = () => Sessions.goTo(movedB);
+        agents.wants = { WANTB: { answers: { want: "question@2026-11-12T07:00:00.000Z",
+            own: true, choices: [{ value: "push", label: "Yes", description: "",
+                recommended: true },
+            { value: "wait", label: "Not yet", description: "", recommended: false }] } } };
+        const servedSide = forYou().find(row => row.key === "on:waiting:want:WANTB")?.side;
+        Sessions.ridesFor = { WANTB: 20 };
+        const riding = forYou().find(row => row.key === "on:waiting:want:WANTB");
+        const ridingSaid = JSON.stringify([servedSide, riding?.note, riding?.gone, riding?.still,
+            riding?.stillWhy, typeof riding?.run, riding?.verbs, riding?.targets, riding?.returns,
+            riding?.operands().map(act => act.key.replace(/:on:waiting:want:.*$/u, ""))]);
+        expect("a session whose machine isn't reached keeps its row, held still and saying so",
+            ridingSaid === JSON.stringify(["needs your answer \u00b7 2 choices",
+                "not reached 20 s", false, true,
+                "Session B isn't reached just now \u00b7 try again in a moment", "undefined",
+                null, null, null, ["verb:on:waiting:notNow"]]) && riding !== askedAgain,
+            ridingSaid);
+        // The list is said anew as the count turns ten, the sessions the same in every word
+        // For You reads, so what's made from the list is made again; said anew with the
+        // count the same, as a session's every move says it, it is the list kept.
+        Sessions.wanting = [movedB];
+        const heardAt20 = now.wantingHeard;
+        Sessions.wanting = [movedB];
+        const keptAt20 = now.wantingHeard === heardAt20;
+        Sessions.ridesFor = { WANTB: 30 };
+        Sessions.wanting = [movedB];
+        expect("the sessions wanting him are heard anew as a count turns ten, and at no other move",
+            keptAt20 && now.wantingHeard !== heardAt20,
+            JSON.stringify([keptAt20, now.wantingHeard === heardAt20]));
+        const ridingOn = forYou().find(row => row.key === "on:waiting:want:WANTB");
+        expect("ten seconds on, its row says the longer count",
+            ridingOn?.note === "not reached 30 s" && ridingOn !== riding, ridingOn?.note);
+        Sessions.ridesFor = {};
+        agents.wants = {};
+        delete agents.rows.WANTB.run;
+        const reachedAgain = forYou().find(row => row.key === "on:waiting:want:WANTB");
+        expect("its machine reached again, its row offers its acts once more",
+            JSON.stringify(actsOf(reachedAgain).slice(0, 2))
+                === JSON.stringify(["verb:on:waiting:deal", "verb:on:waiting:go"])
+                && reachedAgain !== ridingOn, JSON.stringify(actsOf(reachedAgain)));
         // Joel's own report: a plain ask's Put It Off names the ask the
         // row shows, and one asked anew makes the row again with it.
         Sessions.knowns = { WANTB: "WANTB question@1" };

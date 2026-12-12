@@ -98,6 +98,9 @@ done
 # straight after the skip link, so the skip link stays the first thing a Tab
 # reaches. A site is served one folder deep (site.nix says why), so home is
 # one folder up.
+# A page that draws its own way home on its mark's line (kit/quiet-head.css), the
+# head a redrawn page opens with, gets no strip: it says where home is in its
+# own words, and a bar across its top is what that head was drawn to end.
 strip="${work}/strip.html"
 # A page or its styles naming a kit/ that doesn't go through local-sites/,
 # however it's spelled: quoted either way or not at all, in a url(), from
@@ -165,6 +168,9 @@ for page in "${out}"/*.html; do
   if [[ ${skips} != 1 ]]; then
     echo "${page##*/} has ${skips} skip links, and the strip goes after its one" >&2
     exit 1
+  fi
+  if grep -qF '<a class="way-home" href="../">' "${page}"; then
+    continue
   fi
   sed -i -e "/<a class=\"skip\"/r ${strip}" "${page}"
 done

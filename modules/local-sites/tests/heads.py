@@ -35,13 +35,22 @@ its own before the head, since site.sh puts the strip after that line.
 Long because it holds each of the head's rules and what a browser draws and
 hears of a parsed page, read together: a rule moves when what's drawn does.
 
+A page redrawn opens with the head that replaces it (`REDRAWN_PARTS`, the kit's
+quiet-head.css says why, and is the sheet such a page links): its mark's line
+holding the two ways out of the page as words, home and the list of keys, then
+the title and one sentence saying what
+the page is for, with nothing in the head live; when it was read is its foot's,
+the one polite status, after the head. Such a page is named in `--redrawn`: one
+named there that keeps the first head fails, and so does one not named that
+wears the new, so the list says what each page is held to.
+
 A page not yet moved to the head is named as waiting, and passes. A waiting
 page that keeps to the head fails until it is taken off the list, and a name
 that wasn't waiting when the gate began fails, so no page joins it later.
 Putting a moved page back, or a name into `FIRST_WAITING`, is the way past
 the gate, which review alone holds. Run as
-`heads.py [--waiting=Name,Name] Name=path ...`; it prints what each page must
-change and fails when any must.
+`heads.py [--waiting=Name,Name] [--redrawn=Name,Name] Name=path ...`; it prints
+what each page must change and fails when any must.
 """
 
 import argparse
@@ -54,6 +63,10 @@ from selectolax.lexbor import LexborHTMLParser, LexborNode
 # The head's parts, in the order sites.md writes them, as the tag and class
 # each is drawn with.
 PARTS = [("button", "help"), ("p", "eyebrow"), ("h1", None), ("p", "lede"), ("p", "standing")]
+
+# The parts of the head a redrawn page opens with, in their order: its mark's
+# line, which holds the ways out of the page, the title and its one sentence.
+REDRAWN_PARTS = [("p", "crest-line"), ("h1", None), ("p", "purpose")]
 
 # The pages that waited for the head when the gate began. A page that joins
 # the sites opens with the head, so it never waits. This only shrinks, as the
@@ -296,6 +309,8 @@ def opaque(value: str) -> bool:
 # The sheet that draws the head, as a mounted page links it and as Home does
 # from the root.
 SHEETS = {"../local-sites/kit/head.css", "/local-sites/kit/head.css"}
+# The sheet that draws the head a redrawn page opens with, linked in the first's place.
+REDRAWN_SHEETS = {"../local-sites/kit/quiet-head.css", "/local-sites/kit/quiet-head.css"}
 
 # What a link's media may say for every screen to apply it.
 EVERY_SCREEN = {"", "all", "screen"}
@@ -524,8 +539,8 @@ def named(element: Element) -> str:
     return said((element.tag, next(iter(element.classes()), None)))
 
 
-def head_faults(markup: str) -> list[str]:
-    """Say what `markup`'s head must change to be the kit's, or nothing."""
+def head_faults(markup: str, *, redrawn: bool = False) -> list[str]:
+    """Say what `markup`'s head must change to be the kit's, or a `redrawn` page's, or nothing."""
     document = read(markup)
     everything = document.within()
     heads = [element for element in everything if "page-head" in element.classes()]
@@ -553,7 +568,9 @@ def head_faults(markup: str) -> list[str]:
     faults.extend(title_faults(head, everything))
     if any(isinstance(each, str) and each.strip(SPACE) for each in head.content):
         faults.append("its head writes words outside its parts: keep every word in a part")
-    return faults + parts_faults(head) + speaking_faults(head)
+    parts = REDRAWN_PARTS if redrawn else PARTS
+    foot = foot_faults(head, everything) if redrawn else []
+    return faults + parts_faults(head, parts) + speaking_faults(head) + foot
 
 
 def banner_faults(head: Element, everything: list[Element], written: list[Element]) -> list[str]:
@@ -602,16 +619,16 @@ def title_faults(head: Element, everything: list[Element]) -> list[str]:
     return [f"its first heading, {first}, sits outside its head: make the head's title first"]
 
 
-def parts_faults(head: Element) -> list[str]:
+def parts_faults(head: Element, wanted_parts: list[tuple[str, str | None]]) -> list[str]:
     """Say what the head's parts must change: their order, their showing, what's in each."""
     faults = []
     parts = [
-        next((part for part in PARTS if child.is_part(*part)), (child.tag, None))
+        next((part for part in wanted_parts if child.is_part(*part)), (child.tag, None))
         for child in head.children
     ]
-    if parts != PARTS:
+    if parts != wanted_parts:
         held = ", ".join(named(child) for child in head.children) or "nothing"
-        wanted = ", ".join(said(part) for part in PARTS)
+        wanted = ", ".join(said(part) for part in wanted_parts)
         faults.append(f"its head holds {held}: hold {wanted}, in that order and nothing else")
     shown = head.shown()
     hidden = [child for child in head.children if child not in shown]
@@ -708,6 +725,62 @@ def part_faults(part: Element) -> list[str]:
             ]
     if part.is_part("button", "help"):
         return help_faults(part)
+    if part.is_part("p", "crest-line"):
+        return ways_faults(part)
+    return []
+
+
+# What a redrawn head's ways out are, for a person to write them so.
+WAYS = (
+    "its mark's line must hold the two ways out of the page and no other control: one"
+    ' <a class="way-home" href="../"> saying where home is, then one <button class="way-keys">'
+    ' showing "Keys ?", its "?" a <kbd>, that opens the list of keys itself, by commandfor'
+    ' and command="show-modal"'
+)
+
+
+def ways_faults(line: Element) -> list[str]:
+    """Say what a redrawn head's line of ways out must change: home, then the list of keys."""
+    controls = [
+        element
+        for element in line.within()
+        if element.tag in {"a", "button", "input", "select", "summary"} and element.heard()
+    ]
+    if [named(control) for control in controls] != [
+        said(("a", "way-home")),
+        said(("button", "way-keys")),
+    ]:
+        return [WAYS]
+    home, keys = controls
+    opens = keys.attributes.get("commandfor", "").strip(SPACE)
+    command = keys.attributes.get("command", "").strip(SPACE).lower()
+    by_itself = opens and command == "show-modal"
+    caps = [element.words().strip(SPACE) for element in keys.within() if element.tag == "kbd"]
+    shows = keys.words().split() == ["Keys", "?"] and caps == ["?"]
+    goes_home = home.attributes.get("href") == "../" and home.words().strip(SPACE)
+    if not (goes_home and shows and by_itself):
+        return [WAYS]
+    return []
+
+
+# What a redrawn page's foot is, for a person to write it so.
+FOOT = (
+    'it needs one <p class="foot"> after its head, outside it, holding one polite'
+    ' role="status" for when the page was read and how live it is, heard, and nothing else live'
+)
+
+
+def foot_faults(head: Element, everything: list[Element]) -> list[str]:
+    """Say what a redrawn page's foot must change to be its one line of how live it is."""
+    feet = [element for element in everything if element.is_part("p", "foot")]
+    if len(feet) != 1:
+        return [FOOT]
+    foot = feet[0]
+    live = [element for element in foot.within() if element.live()]
+    after = everything.index(foot) > everything.index(head) and not foot.inside(head)
+    polite = len(live) == 1 and live[0].role() == "status" and not live[0].interrupts()
+    if not (after and polite) or foot.live():
+        return [FOOT]
     return []
 
 
@@ -740,8 +813,8 @@ def speaking_faults(head: Element) -> list[str]:
     return faults
 
 
-def links_the_sheet(element: Element, document: list[Element]) -> bool:
-    """Say whether `element` links the kit's head.css, in the page's `<head>`, for every screen."""
+def links_the_sheet(element: Element, document: list[Element], sheets: set[str]) -> bool:
+    """Say whether `element` links one of `sheets`, in the page's `<head>`, for every screen."""
     rel = element.attributes.get("rel", "").lower().split()
     href = element.attributes.get("href", "").split("?")[0].split("#")[0]
     media = element.attributes.get("media", "").strip().lower()
@@ -759,7 +832,7 @@ def links_the_sheet(element: Element, document: list[Element]) -> bool:
         and "integrity" not in element.attributes
         and kind in {"", "text/css"}
         and media in EVERY_SCREEN
-        and href in SHEETS
+        and href in sheets
         and head is not None
         and element.inside(head)
     )
@@ -803,35 +876,42 @@ def skip_line_faults(markup: str) -> list[str]:
     return []
 
 
-def page_faults(markup: str) -> list[str]:
-    """Say what a whole page must change to open with the kit's head."""
+def page_faults(markup: str, *, redrawn: bool = False) -> list[str]:
+    """Say what a whole page must change to open with the kit's head, or a `redrawn` page's."""
     parsed = read(markup)
     document = parsed.within()
+    sheets = REDRAWN_SHEETS if redrawn else SHEETS
     # A browser reads links from the first base wherever it's parsed, drawn or not.
     if any(element.tag == "base" and "href" in element.attributes for element in parsed.written()):
         sheet = [BASED]
-    elif any(links_the_sheet(element, document) for element in document):
+    elif any(links_the_sheet(element, document, sheets) for element in document):
         sheet = []
     else:
-        sheet = [NO_SHEET]
-    return sheet + skip_line_faults(markup) + head_faults(markup)
+        sheet = [NO_SHEET.replace("head.css", "quiet-head.css") if redrawn else NO_SHEET]
+    return sheet + skip_line_faults(markup) + head_faults(markup, redrawn=redrawn)
 
 
 def main() -> int:
     """Judge each page named, saying what any must change."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--waiting", default="", help="pages not yet moved, comma-separated")
+    parser.add_argument("--redrawn", default="", help="pages redrawn, comma-separated")
     parser.add_argument("pages", nargs="+", help="Name=path of each live page's markup")
     arguments = parser.parse_args()
     waiting = {name for name in arguments.waiting.split(",") if name}
+    redrawn = {name for name in arguments.redrawn.split(",") if name}
     named = dict(page.split("=", 1) for page in arguments.pages)
     lines = [f"{name} waits, but isn't a live page here" for name in sorted(waiting - named.keys())]
     lines.extend(
         f"{name} joined the waiting list: a page that joins the sites opens with the head"
         for name in sorted((waiting & named.keys()) - FIRST_WAITING)
     )
+    lines.extend(
+        f"{name} is said to be redrawn, but isn't a live page here"
+        for name in sorted(redrawn - named.keys())
+    )
     for name, path in named.items():
-        faults = page_faults(Path(path).read_text())
+        faults = page_faults(Path(path).read_text(), redrawn=name in redrawn)
         if name in waiting and not faults:
             lines.append(f"{name} opens with the kit's head now: take it off the waiting list")
         elif name not in waiting:

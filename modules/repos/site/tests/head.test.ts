@@ -1,9 +1,10 @@
-// What the page's foot says of where the grove was read and what couldn't be.
+// What the page's foot says of where the grove was read and what couldn't be, and what the
+// tab's title counts.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { Held } from "../../../local-sites/kit/records.ts";
-import { footOf } from "../head.ts";
+import { footOf, tabOf } from "../head.ts";
 import { type Feed, groveOf } from "../model.ts";
 
 const NOW = Date.parse("2026-11-16T15:00:00Z");
@@ -44,4 +45,15 @@ it("says what couldn't be read in one sentence, the feeds unheard after the sour
     "Read on kestrel. Couldn't read owl/a and owl/b on github, gone; the map.",
     "the foot didn't join the reasons into one sentence",
   );
+});
+
+it("names the tab for the page, and counts what's worth a look when anything is", () => {
+  const grove = groveOf(readingWith([]), [], NOW);
+  assert.ok(grove !== undefined, "the reading drew no grove");
+  assert.equal(tabOf(grove), "Code", "a quiet grove's tab said more than the page's name");
+  const [repository] = grove.repositories;
+  const worth = [1, 2].map((weight) => ({ weight, repository, says: "waits" }));
+  // The count is all the tab reads, so what's worth a look needn't name a repository here.
+  const busy = { ...grove, worth } as unknown as typeof grove;
+  assert.equal(tabOf(busy), "Code: 2 things worth a look", "the tab didn't count them");
 });

@@ -1,12 +1,13 @@
-// What Code draws of the record as markup: every word the daemon or the mycelium says
-// is put in as words, never as markup, since a repository's, a branch's or a cell's
-// name is whatever someone typed.
+// What Code draws of the record as markup: the outline's rows and what each opens to, every
+// word the daemon or the mycelium says put in as words, never as markup, since a
+// repository's, a branch's or a cell's name is whatever someone typed.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { Held } from "../../../local-sites/kit/records.ts";
-import { drawer, groveOfTrees, rows } from "../draw.ts";
-import { cellsOf, type Feed, type Grove, groveOf, type Season } from "../model.ts";
+import { outline, type Shown } from "../draw.ts";
+import { cellsOf, type Feed, type Grove, groveOf } from "../model.ts";
+import { AT_REST, idOf } from "../outline.ts";
 
 process.env.TZ = "UTC";
 const NOW = Date.parse("2026-11-16T15:00:00Z");
@@ -84,9 +85,9 @@ const cells = cellsOf({
 
 /** The grove drawn from the hostile records, or `these`, which must hold its one repository. */
 function grove(these: Parameters<typeof told>[0] = records): Grove {
-  const drawn = groveOf(told(these), cells, NOW);
-  assert.ok(drawn?.repositories[0] !== undefined, "the records drew no repository");
-  return drawn;
+  const whole = groveOf(told(these), cells, NOW);
+  assert.ok(whole?.repositories[0] !== undefined, "the records drew no repository");
+  return whole;
 }
 
 /** Whether `markup` holds `HOSTILE` as words, never as markup. */
@@ -96,30 +97,138 @@ function asWords(markup: string): boolean {
   );
 }
 
-it("puts a repository's name in its row as words", () => {
-  const markup = rows(grove().repositories, NOW, "");
+const REPOSITORY = idOf("repository", repository);
+const TREE = idOf("tree", tree);
+const CHANGE = idOf("change", repository, change);
+const CONTEXT = { now: NOW, home: "/home/ada", homes: (): string | undefined => "cells/#c=1" };
+
+/** The outline of `whole` with `shown` opened, found or unfolded, and nothing else. */
+function drawn(whole: Grove = grove(), shown: Partial<Shown> = {}): string {
+  return outline(whole, { path: [], unfolded: new Set(), query: "", ...shown }, CONTEXT);
+}
+
+/** How many times `markup` holds `part`. */
+const count = (markup: string, part: string): number => markup.split(part).length - 1;
+
+it("draws a repository at rest as one row, shut, its name as words and nothing inside it", () => {
+  const markup = drawn();
   assert.ok(asWords(markup), `a row put a name in as markup: ${markup}`);
+  assert.equal(count(markup, 'role="treeitem"'), 1, `it drew more than the row: ${markup}`);
+  assert.ok(markup.includes('aria-expanded="false"'), `the row wasn't shut: ${markup}`);
+  assert.ok(!markup.includes('role="group"'), `a shut row held something: ${markup}`);
 });
 
-it("holds each number in a row to the word it counts, so a row never wraps between them", () => {
-  const markup = rows(grove().repositories, NOW, "");
-  for (const count of ["1\u00a0tree", "1\u00a0cell"]) {
-    assert.ok(markup.includes(count), `a row could wrap ${count} from its word: ${markup}`);
-  }
+it("never draws the cursor, which the page marks on the rows once drawn", () => {
+  const markup = drawn(grove(), { path: [REPOSITORY, TREE] });
+  assert.ok(!markup.includes('aria-selected="true"'), `a drawing chose a row: ${markup}`);
+  assert.ok(!markup.includes("here"), `a drawing marked the cursor: ${markup}`);
+});
+
+it("says after a name what asks first, apart, each number held to its word", () => {
+  const markup = drawn();
+  const asks = '<span class="asks">a check fails, a change waits on a\u00a0review</span>';
+  assert.ok(
+    markup.includes('<span class="asks">a check fails, a change waits on a review</span>') ||
+      markup.includes(asks),
+    `the row didn't say what asks: ${markup}`,
+  );
+  const two = cellsOf({
+    cells: ["E2ZIAQ", "Q3NEWS"].map((name) => ({
+      name,
+      title: "at work",
+      standing: "needs-you",
+      cwd: `${tree}/src`,
+    })),
+  });
+  const waiting = groveOf(told(records), two, NOW);
+  assert.ok(waiting !== undefined, "the records drew no repository");
+  assert.ok(
+    drawn(waiting).includes("2\u00a0cells wait on you"),
+    `a count could wrap from its word: ${drawn(waiting)}`,
+  );
+});
+
+it("opens a repository in place to its change, its tree and its facts, each name as words", () => {
+  const markup = drawn(grove(), { path: [REPOSITORY] });
+  assert.ok(asWords(markup), `an open repository put a name in as markup: ${markup}`);
+  assert.ok(markup.includes('class="node repo open deepest"'), `it wasn't open: ${markup}`);
+  assert.ok(markup.includes('class="node change failing"'), `it drew no change: ${markup}`);
+  assert.ok(markup.includes('class="node tree today"'), `it drew no tree: ${markup}`);
+  assert.ok(markup.includes('<p class="fact">'), `it said no facts: ${markup}`);
+  // Its one checkout, which no cell works in, is said among its facts rather than as a row.
+  assert.ok(!markup.includes('class="node checkout"'), `a lone checkout was a row: ${markup}`);
 });
 
 it("holds a count to its own word only, never a part ending in a digit to the next", () => {
   const head = { branch: "v2", commit: "a1", upstream: { count: { behind: 3, ahead: 0 } } };
   const told2 = records.map((each) => (each.kind === "checkout" ? { ...each, head } : each));
-  const whole = groveOf(told(told2), cells, NOW);
-  const [opened] = whole?.repositories ?? [];
-  assert.ok(whole !== undefined && opened !== undefined, "the records drew no repository");
-  const context = { now: NOW, home: "/home/ada", homes: () => HOSTILE };
-  const markup = drawer(opened, whole, context, new Set());
-  assert.ok(markup.includes("v2 · 3\u00a0behind"), `a branch was held to the separator: ${markup}`);
+  const markup = drawn(grove(told2), { path: [REPOSITORY] });
+  assert.ok(
+    markup.includes('on <span class="code" translate="no">v2</span>, 3 behind · '),
+    `a branch was held to the separator, or its count wasn't said: ${markup}`,
+  );
 });
 
-it("names each cell's link to one home apart, so a redraw finds the cell's own again", () => {
+it("puts a change's title, address and failed checks in as words", () => {
+  const markup = drawn(grove(), { path: [REPOSITORY, CHANGE] });
+  assert.ok(
+    markup.includes("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;</span>, <span"),
+    `an open change didn't put its failed checks in as words: ${markup}`,
+  );
+  assert.ok(
+    markup.includes('href="https://github.com/owl/&lt;img src=x onerror=&quot;'),
+    `a change's address was put in as markup: ${markup}`,
+  );
+  assert.ok(asWords(markup), `a change was put in as markup: ${markup}`);
+});
+
+it("says the ways out on the row open deepest only, each a link wearing its own key", () => {
+  const key = "github:owl/notes";
+  const whole = grove(keyedAs(key));
+  const repo = idOf("repository", key);
+  const alone = drawn(whole, { path: [repo] });
+  const launcher = `<a href="mycelium:repository/${key}" data-way="o">the launcher <kbd>o</kbd></a>`;
+  const remote = '<a href="https://github.com/owl/notes" data-way="r">GitHub <kbd>r</kbd></a>';
+  assert.ok(
+    alone.includes(`<p class="ways"><i>open in</i> ${launcher} ${remote}</p>`),
+    `an open repository didn't say its ways out: ${alone}`,
+  );
+  const deeper = drawn(whole, {
+    path: [repo, idOf("change", key, change.replace(repository, key))],
+  });
+  assert.equal(count(deeper, 'class="ways"'), 1, `two rows said their ways out: ${deeper}`);
+  assert.ok(!deeper.includes("mycelium:repository/"), `the repository kept its ways: ${deeper}`);
+  assert.ok(deeper.includes('data-way="r">GitHub <kbd>r</kbd>'), `the change said none: ${deeper}`);
+});
+
+/** The hostile records with their repository keyed `key` instead. */
+function keyedAs(key: string): Parameters<typeof told>[0] {
+  return records.map((each) => {
+    const entries = Object.entries(each).map(([name, value]) => [
+      name,
+      typeof value === "string" ? value.replace(repository, key) : value,
+    ]);
+    return Object.fromEntries(entries) as (typeof records)[number];
+  });
+}
+
+it("leads to the launcher by a key mycelium-link takes whole, and by no other", () => {
+  for (const key of ["github:owl/notes", "local:~/src/notes", "gitlab:group/sub/notes"]) {
+    const markup = drawn(grove(keyedAs(key)), { path: [idOf("repository", key)] });
+    assert.ok(
+      markup.includes(`<a href="mycelium:repository/${key}" data-way="o">`),
+      `${key} led nowhere: ${markup}`,
+    );
+  }
+  // The hostile key, one with a space, and one past 200 letters lead nowhere rather than
+  // to a link the launcher would refuse.
+  for (const key of [repository, "local:~/src/my notes", `github:owl/${"n".repeat(190)}`]) {
+    const markup = drawn(grove(keyedAs(key)), { path: [idOf("repository", key)] });
+    assert.ok(!markup.includes("mycelium:repository/"), `${key} led on: ${markup}`);
+  }
+});
+
+it("names each cell's row apart, so a drawing finds the cell's own again", () => {
   const two = cellsOf({
     cells: ["E2ZIAQ", "Q3NEWS"].map((name) => ({
       name,
@@ -129,20 +238,19 @@ it("names each cell's link to one home apart, so a redraw finds the cell's own a
     })),
   });
   const whole = groveOf(told(records), two, NOW);
-  const [opened] = whole?.repositories ?? [];
-  assert.ok(whole !== undefined && opened !== undefined, "the records drew no repository");
-  const context = { now: NOW, home: "/home/ada", homes: () => "cells/#c=1" };
-  const markup = drawer(opened, whole, context, new Set(["today"]));
+  assert.ok(whole !== undefined, "the records drew no repository");
+  const markup = drawn(whole, { path: [REPOSITORY, TREE] });
   for (const name of ["E2ZIAQ", "Q3NEWS"]) {
-    assert.ok(markup.includes(`data-key="cell:${name}"`), `${name}'s link wasn't named: ${markup}`);
+    assert.ok(markup.includes(`data-key="cell:${name}"`), `${name}'s row wasn't named: ${markup}`);
   }
+  assert.equal(count(markup, 'aria-level="3"'), 2, `the tree didn't hold its cells: ${markup}`);
 });
 
 /**
- * The drawer of a repository with cell `cell` at work in a tree of it, across a repository
- * named `name` in the network `network`, as the mesh spells its name.
+ * The outline with cell `cell` open in a tree of the hostile repository, at work across a
+ * repository named `name` in the network `network`, as the mesh spells its name.
  */
-function leadingDrawer(cell: string, name: string, network: string): string {
+function leading(cell: string, name: string, network: string): string {
   const notes = "github:owl/notes";
   const both = [
     ...records,
@@ -158,96 +266,43 @@ function leadingDrawer(cell: string, name: string, network: string): string {
   ];
   const working = { name: cell, title: "Join the notes", standing: "moving", networks: [network] };
   const whole = groveOf(told(both), cellsOf({ cells: [{ ...working, cwd: `${tree}/src` }] }), NOW);
-  const opened = whole?.repositories.find((each) => each.key === repository);
-  assert.ok(whole !== undefined && opened !== undefined, "the records drew no repository");
-  const context = { now: NOW, home: "/home/ada", homes: () => undefined };
-  return drawer(opened, whole, context, new Set(["today"]));
+  assert.ok(whole !== undefined, "the records drew no repository");
+  return drawn(whole, { path: [REPOSITORY, TREE, idOf("cell", TREE, cell)] });
 }
 
-it("leads a tree's cell on to each other repository it works across, where Code shows it", () => {
-  const markup = leadingDrawer("W9TIES", "notes", "repo.notes");
-  const link = '<a href="#repo=owl%2Fnotes" data-key="across:W9TIES:github:owl/notes">notes</a>';
-  const lead = `<span class="cell-across">also in ${link}</span>`;
+it("leads an open cell on to each other repository it works across, where Code shows it", () => {
+  const markup = leading("W9TIES", "notes", "repo.notes");
+  const lead = 'also at work in <a href="#repo=owl%2Fnotes">notes</a>';
   assert.ok(markup.includes(lead), `W9TIES didn't lead on to notes: ${markup}`);
+  // The machine these records name is no name a link may carry, so the cell's link says none.
+  for (const way of [
+    '<a href="mycelium:cell/W9TIES" data-way="o">the launcher <kbd>o</kbd></a>',
+    '<a href="mycelium:cell/W9TIES/go" data-way="w">its window <kbd>w</kbd></a>',
+    '<a href="../cells/#c=1" data-way="m">the map <kbd>m</kbd></a>',
+  ]) {
+    assert.ok(markup.includes(way), `an open cell had no way ${way}: ${markup}`);
+  }
 });
 
 it("puts a cell's name and the repositories it leads on to as words", () => {
   // The opened repository is named HOSTILE already, so the other is named apart from it, as a
   // name two repositories share joins neither.
-  const markup = leadingDrawer(HOSTILE, "<i>notes</i>", "repo.i-notes-i");
-  const lead = markup.slice(markup.indexOf('class="cell-across"'));
-  assert.ok(markup.includes('class="cell-across"'), `the cell led nowhere: ${markup}`);
-  assert.ok(asWords(lead), `the lead put the cell's name in as markup: ${lead}`);
+  const markup = leading(HOSTILE, "<i>notes</i>", "repo.i-notes-i");
+  const lead = markup.slice(markup.indexOf("also at work in"));
+  assert.ok(markup.includes("also at work in"), `the cell led nowhere: ${markup}`);
+  assert.ok(asWords(markup), `a cell's name was put in as markup: ${markup}`);
   assert.ok(
-    lead.includes("&lt;i&gt;notes&lt;/i&gt;") && !lead.includes("<i>"),
+    lead.includes("&lt;i&gt;notes&lt;/i&gt;") && !lead.includes("<i>notes"),
     `the lead put the repository's name in as markup: ${lead}`,
   );
 });
 
 it("puts what was searched for as words when nothing is named like it", () => {
-  const markup = rows([], NOW, HOSTILE);
-  assert.ok(asWords(markup), `the list put what was searched for in as markup: ${markup}`);
-});
-
-it("puts a repository's name in the grove as words", () => {
-  const markup = groveOfTrees(grove());
-  assert.ok(asWords(markup), `the grove put a name in as markup: ${markup}`);
-});
-
-/** The drawer of the hostile grove's one repository, with every season open. */
-function openDrawer(these: Parameters<typeof told>[0] = records): string {
-  const whole = grove(these);
-  const [opened] = whole.repositories;
-  assert.ok(opened !== undefined, "the records drew no repository");
-  const context = { now: NOW, home: "/home/ada", homes: () => HOSTILE };
-  const open = new Set(["today", "week", "resting", "gone"] as const);
-  return drawer(opened, whole, context, open);
-}
-
-it("puts every name in the drawer as words: checkouts, trees, branches and cells", () => {
-  const markup = openDrawer();
-  assert.ok(asWords(markup), `the drawer put a name in as markup: ${markup}`);
-});
-
-it("puts a change's title, address and failed checks in the drawer as words", () => {
-  const markup = openDrawer();
-  // The change is drawn, by its number, so the words above were put somewhere.
-  assert.ok(markup.includes('class="change failing"'), `the drawer drew no change: ${markup}`);
+  const markup = drawn(grove(), { query: HOSTILE.replace("img", "nothing") });
   assert.ok(
-    markup.includes("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;, &lt;img"),
-    `the drawer didn't put the failed checks in as words: ${markup}`,
+    !markup.includes("<nothing") && markup.includes("&lt;nothing src=x"),
+    `the outline put what was searched for in as markup: ${markup}`,
   );
-  assert.ok(
-    markup.includes('href="https://github.com/owl/&lt;img src=x onerror=&quot;'),
-    `the drawer put a change's address in as markup: ${markup}`,
-  );
-  assert.ok(asWords(markup), `the drawer put a change in as markup: ${markup}`);
-});
-
-/** The hostile records with their repository keyed `key` instead. */
-function keyedAs(key: string): Parameters<typeof told>[0] {
-  return records.map((each) => {
-    const entries = Object.entries(each).map(([name, value]) => [
-      name,
-      typeof value === "string" ? value.replace(repository, key) : value,
-    ]);
-    return Object.fromEntries(entries) as (typeof records)[number];
-  });
-}
-
-it("leads to the launcher by a key mycelium-link takes whole, and by no other", () => {
-  const link = (key: string): string =>
-    `<a href="mycelium:repository/${key}" data-key="launcher:${key}">Open it in the launcher</a>`;
-  for (const key of ["github:owl/notes", "local:~/src/notes", "gitlab:group/sub/notes"]) {
-    const markup = openDrawer(keyedAs(key));
-    assert.ok(markup.includes(link(key)), `${key} led nowhere: ${markup}`);
-  }
-  // The hostile key, one with a space, and one past 200 letters lead nowhere rather than
-  // to a link the launcher would refuse.
-  for (const key of [repository, "local:~/src/my notes", `github:owl/${"n".repeat(190)}`]) {
-    const markup = openDrawer(keyedAs(key));
-    assert.ok(!markup.includes("mycelium:repository/"), `${key} led on: ${markup}`);
-  }
 });
 
 // What works in the hostile repository: two processes in its checkout, one in its tree.
@@ -264,40 +319,31 @@ const using = {
   ],
 };
 
-it("says in a row what works in its repository, its numbers held to their words", () => {
-  const markup = rows(grove([...records, using]).repositories, NOW, "");
-  const said = "40% of a core, 1.3\u00a0GB of memory";
-  assert.ok(markup.includes(said), `the row didn't say what works in it: ${markup}`);
+it("says among an open repository's facts what works in it, and in a tree's what works there", () => {
+  const whole = grove([...records, using]);
+  const open = drawn(whole, { path: [REPOSITORY] });
   assert.ok(
-    !rows(grove().repositories, NOW, "").includes("of memory"),
-    "an unmeasured row said a use",
+    open.includes("40% of a core, 1.3\u00a0GB of memory"),
+    `the repository didn't say what works in it: ${open}`,
   );
-});
-
-it("says in the drawer what works in each checkout and tree, and what isn't counted", () => {
-  const markup = openDrawer([...records, using]);
-  for (const said of [
-    "Its processes take 40% of a core, 1.3\u00a0GB of memory, not counting builds the Nix daemon",
-    "2\u00a0processes: 10% of a core, 300\u00a0MB of memory",
-    "1\u00a0process: 30% of a core, 1.0\u00a0GB of memory",
-  ]) {
-    assert.ok(markup.includes(said), `the drawer didn't say "${said}": ${markup}`);
-  }
-  assert.ok(!openDrawer().includes("Its processes"), "an unmeasured drawer said a use");
+  const inside = drawn(whole, { path: [REPOSITORY, TREE] });
+  assert.ok(
+    inside.includes("1\u00a0process: 30% of a core, 1.0\u00a0GB of memory"),
+    `the tree didn't say what works in it: ${inside}`,
+  );
+  assert.ok(
+    !drawn(grove(), { path: [REPOSITORY, TREE] }).includes("of memory"),
+    "an unmeasured repository said a use",
+  );
 });
 
 it("says what works unread where the daemon's reading stopped, never as nothing working", () => {
   const unread = { ...using, processes: null, memory: null, cpu: null, folders: [] };
-  const drawn = openDrawer([...records, unread]);
-  // Said at a start as well as once stuck, so it claims no length of time.
-  const lede = "What its processes take isn't known just now: the reading of them hasn't answered.";
-  assert.ok(drawn.includes(lede), `the drawer didn't say it's unread: ${drawn}`);
-  assert.ok(!drawn.includes("Its processes take"), `the drawer said a use it hasn't: ${drawn}`);
-  const row = rows(grove([...records, unread]).repositories, NOW, "");
-  assert.ok(row.includes("processes unread"), `the row didn't say it's unread: ${row}`);
+  const markup = drawn(grove([...records, unread]), { path: [REPOSITORY] });
+  assert.ok(markup.includes("processes unread"), `it didn't say it's unread: ${markup}`);
 });
 
-const TREE_ROW = /<li class="tree /gu;
+const TREE_ROW = /class="node tree /gu;
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
@@ -318,87 +364,93 @@ function treeNamed(name: string, ago: number, snapshot = false, named: string | 
   };
 }
 
-// Fourteen trees written today, the oldest naming a change, and three snapshots among them.
+// Fourteen trees written today, the oldest naming a change, three snapshots among them, and
+// three more that rest, past a week unwritten.
 const crowded = [
   ...records.filter((each) => each.kind !== "tree"),
   ...Array.from({ length: 13 }, (_, index) => treeNamed(`t${index}`, (index + 1) * MINUTE)),
   treeNamed("named", 50 * MINUTE, false, change),
   ...["s0", "s1", "s2"].map((name) => treeNamed(name, MINUTE / 2, true)),
+  ...["r0", "r1", "r2"].map((name, index) => treeNamed(name, 8 * DAY + index * MINUTE)),
 ];
-
-/** How the crowded drawer is asked for: its seasons open, the cursor's trees, and the cells. */
-interface Crowding {
-  readonly open?: ReadonlySet<Season>;
-  readonly keep?: readonly string[];
-  readonly whole?: boolean;
-  readonly workingIn?: readonly string[];
-  /** How many trees, past a week unwritten, rest besides those written today. */
-  readonly resting?: number;
-}
-
-/** The crowded repository's drawer, asked for as `crowding` says. */
-function crowdedDrawer(crowding: Crowding = {}): string {
-  const working = (crowding.workingIn ?? []).map((name) => ({
-    name: `wren-${name}`,
-    title: name,
-    standing: "moving",
-    cwd: `/home/ada/trees/${name}`,
-  }));
-  const resting = Array.from({ length: crowding.resting ?? 0 }, (_, index) =>
-    treeNamed(`r${index}`, 8 * DAY + index * MINUTE),
-  );
-  const drawn = groveOf(told([...crowded, ...resting]), cellsOf({ cells: working }), NOW);
-  const opened = drawn?.repositories[0];
-  assert.ok(drawn !== undefined && opened !== undefined, "the records drew no repository");
-  const keep = new Set((crowding.keep ?? []).map((name) => `/home/ada/trees/${name}`));
-  const whole = crowding.whole === true;
-  const context = { now: NOW, home: "/home/ada", homes: () => undefined, keep, whole };
-  return drawer(opened, drawn, context, crowding.open ?? new Set());
-}
+const TODAY = idOf("fold", repository, "today");
+const RESTING = idOf("fold", repository, "resting");
 
 /** Whether `markup` lists the tree named `name`. */
 const lists = (markup: string, name: string): boolean =>
   markup.includes(`data-path="/home/ada/trees/${name}"`);
 
-it("lists twelve of a season's trees, those a change names first, and counts the rest", () => {
-  const markup = crowdedDrawer();
-  assert.equal(markup.match(TREE_ROW)?.length, 12, `the season didn't list twelve: ${markup}`);
-  assert.ok(lists(markup, "named"), "the named tree wasn't listed");
+it("lists twelve of a season's trees, the rest behind a fold, and the resting behind theirs", () => {
+  const markup = drawn(grove(crowded), { path: [REPOSITORY] });
+  assert.equal(markup.match(TREE_ROW)?.length, 12, `today didn't list twelve: ${markup}`);
+  assert.ok(lists(markup, "named"), "the tree a change names wasn't listed");
   assert.ok(lists(markup, "t0") && !lists(markup, "t12"), "the newest weren't listed first");
-  assert.ok(!lists(markup, "s0"), "a snapshot was listed");
+  assert.ok(!(lists(markup, "s0") || lists(markup, "r0")), "a snapshot or a resting tree was");
+  assert.ok(markup.includes("5\u00a0more written today"), `today didn't count its rest: ${markup}`);
+  assert.ok(markup.includes("3\u00a0trees resting"), `the resting weren't counted: ${markup}`);
+  assert.equal(count(markup, 'class="node fold quiet"'), 2, `it drew other folds: ${markup}`);
+});
+
+it("opens a fold to the rows it stands for, after it and at its own level", () => {
+  const today = drawn(grove(crowded), { path: [REPOSITORY], unfolded: new Set([TODAY]) });
+  assert.equal(today.match(TREE_ROW)?.length, 17, `today's fold left trees out: ${today}`);
+  assert.ok(today.includes('class="node fold quiet open"'), `the fold wasn't open: ${today}`);
   assert.ok(
-    markup.includes(
-      'And 5 more, 3\u00a0snapshots among them. <button type="button" class="unfold">',
-    ),
-    `the season didn't count what it left out: ${markup}`,
+    today.indexOf("5\u00a0more written today") < today.indexOf('data-path="/home/ada/trees/t12"'),
+    "the rows a fold stands for came before it",
+  );
+  const resting = drawn(grove(crowded), { path: [REPOSITORY], unfolded: new Set([RESTING]) });
+  assert.equal(resting.match(TREE_ROW)?.length, 15, `the resting didn't open: ${resting}`);
+  assert.ok(
+    !resting.slice(resting.indexOf('data-path="/home/ada/trees/r0"')).includes('aria-level="3"'),
+    "a resting tree opened a level in",
   );
 });
 
-it("lists a tree a cell works in, a snapshot among them, ahead of the newest", () => {
-  const markup = crowdedDrawer({ workingIn: ["t12", "s2"] });
-  assert.equal(markup.match(TREE_ROW)?.length, 12, `the season didn't list twelve: ${markup}`);
-  assert.ok(lists(markup, "t12"), "the oldest tree, a cell working in it, wasn't listed");
-  assert.ok(lists(markup, "s2"), "a snapshot a cell works in wasn't listed");
+it("keeps a tree that is open listed, whatever its season folds", () => {
+  const kept = idOf("tree", "/home/ada/trees/r1");
+  const markup = drawn(grove(crowded), { path: [REPOSITORY, kept] });
+  assert.ok(lists(markup, "r1"), `the open tree wasn't listed: ${markup}`);
+  assert.ok(markup.includes("2\u00a0trees resting"), `its fold still counted it: ${markup}`);
+  const snapshot = idOf("tree", "/home/ada/trees/s1");
+  const both = drawn(grove(crowded), { path: [REPOSITORY, snapshot] });
+  assert.equal(both.match(TREE_ROW)?.length, 13, `the open snapshot wasn't added: ${both}`);
+  assert.ok(both.includes("4\u00a0more written today"), `today still counted it: ${both}`);
 });
 
-it("lists the trees the cursor stood on, even those the season leaves out", () => {
-  const snapshot = crowdedDrawer({ keep: ["s1"] });
-  assert.equal(snapshot.match(TREE_ROW)?.length, 13, `the cursor's tree wasn't added: ${snapshot}`);
-  assert.ok(lists(snapshot, "s1"), "the snapshot the cursor is on wasn't listed");
-  assert.ok(snapshot.includes("And 4 more"), `the count still held the cursor's: ${snapshot}`);
-  const both = crowdedDrawer({ keep: ["s1", "t12"] });
-  assert.equal(both.match(TREE_ROW)?.length, 14, `a tree the cursor left went: ${both}`);
-  assert.ok(lists(both, "t12"), "the oldest tree the cursor stood on wasn't listed");
+/** A repository named `name` with one checkout, nothing written in it this week. */
+function quiet(name: string): Parameters<typeof told>[0] {
+  const key = `github:owl/${name}`;
+  return [
+    { key: `repository:${key}`, kind: "repository", name, owner: "owl", written_at: at(30 * DAY) },
+    {
+      key: `checkout:/home/ada/src/${name}`,
+      kind: "checkout",
+      repository: key,
+      path: `/home/ada/src/${name}`,
+      bare: false,
+      head: { branch: "main", commit: "c3" },
+    },
+  ];
+}
+
+it("folds the repositories at rest into one row, and opens it to rows at the same level", () => {
+  const whole = grove([...records, ...quiet("notes"), ...quiet("nest")]);
+  const shut = drawn(whole);
+  assert.equal(count(shut, 'role="treeitem"'), 2, `it drew more than two rows: ${shut}`);
+  assert.ok(
+    shut.includes("2\u00a0repositories, the last written ") && shut.includes(">30 days</span> ago"),
+    `the fold didn't say how many rest and since when: ${shut}`,
+  );
+  assert.ok(!shut.includes('data-key="github:owl/notes"'), `one at rest was a row: ${shut}`);
+  const opened = drawn(whole, { unfolded: new Set([AT_REST]) });
+  assert.equal(count(opened, 'aria-level="1"'), 4, `the fold didn't open to rows: ${opened}`);
+  assert.ok(opened.includes('class="node repo resting"'), `those at rest weren't: ${opened}`);
 });
 
-it("lists every tree once asked to, and counts none", () => {
-  const markup = crowdedDrawer({ whole: true });
-  assert.equal(markup.match(TREE_ROW)?.length, 17, `an opened season left trees out: ${markup}`);
-  assert.ok(!markup.includes('class="unfold"'), `an opened season offered to list more: ${markup}`);
-});
-
-it("keeps the twelve in every season when an address opens only its tree's season", () => {
-  const markup = crowdedDrawer({ open: new Set(["resting", "gone"]), resting: 14 });
-  assert.equal(markup.match(TREE_ROW)?.length, 24, `opening a season lifted the cap: ${markup}`);
-  assert.ok(lists(markup, "r0") && !lists(markup, "r13"), "resting didn't list its newest");
+it("lists every repository named like what's found, those at rest among them, and no fold", () => {
+  const whole = grove([...records, ...quiet("notes"), ...quiet("nest")]);
+  const markup = drawn(whole, { query: "NO" });
+  assert.ok(markup.includes('data-key="github:owl/notes"'), `notes wasn't found: ${markup}`);
+  assert.equal(count(markup, 'role="treeitem"'), 1, `it drew more than what's found: ${markup}`);
 });

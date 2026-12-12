@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Code</title>
-<meta name="description" content="Every repository on the machine as a grove: which trees are being written, which changes wait and on what, the cells at work in each, and what's worth a look, live from git's own files.">
+<meta name="description" content="Every repository on the machine as one outline: which are active and what asks, each opened in place to its changes, its trees and the cells at work in them, live from git's own files.">
 <meta property="og:title" content="Code">
-<meta property="og:description" content="Every repository on the machine as a grove: which trees are being written, which changes wait and on what, the cells at work in each, and what's worth a look, live from git's own files.">
+<meta property="og:description" content="Every repository on the machine as one outline: which are active and what asks, each opened in place to its changes, its trees and the cells at work in them, live from git's own files.">
 <meta property="og:type" content="website">
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="@dark-ground@">
@@ -95,25 +95,17 @@
       addEventListener(act, seen, { capture: true });
     }
   }
-  // The room each part the feeds draw took when the page was last left at this width, held
-  // until they draw again (page.ts), so the page doesn't shift as they arrive. Only a visit
-  // that kept every part's room is seen at once: a part kept none of, as one it forgets,
-  // draws from nothing, so its visit waits as if it kept no room.
+  // The room the outline took when the page was last left at this width, held until the
+  // feeds draw again (page.ts), so the page doesn't shift as they arrive. Only a visit that
+  // kept its room is seen at once: one that kept none, as when a reload won't draw the
+  // outline as it stood, draws from nothing, so it waits.
   try {
-    const room = JSON.parse(localStorage.getItem("code-rooms") ?? "null");
-    if (room?.width === innerWidth) {
-      let whole = true;
-      for (const id of ["lede", "standing", "grove", "list", "open"]) {
-        const px = room.heights?.[id];
-        if (typeof px !== "number") {
-          whole = false;
-        } else if (px > 0) {
-          document.documentElement.style.setProperty(`--room-${id}`, `${px}px`);
-        }
+    const room = JSON.parse(localStorage.getItem("code-outline") ?? "null");
+    if (room?.width === innerWidth && typeof room.height === "number") {
+      if (room.height > 0) {
+        document.documentElement.style.setProperty("--room-outline", `${room.height}px`);
       }
-      if (whole) {
-        document.documentElement.classList.remove("waits");
-      }
+      document.documentElement.classList.remove("waits");
     }
   } catch (_error) {
     // Nothing kept, or kept unreadably, holds no room: the page draws as the feeds arrive.
@@ -126,107 +118,68 @@
 <link rel="stylesheet" href="../local-sites/web/theme.css">
 <link rel="stylesheet" href="../local-sites/web/base.css">
 <link rel="stylesheet" href="../local-sites/kit/switch.css">
-<link rel="stylesheet" href="../local-sites/kit/head.css">
-<link rel="stylesheet" href="grove.css">
-<link rel="stylesheet" href="drawer.css">
+<link rel="stylesheet" href="../local-sites/kit/quiet-head.css">
+<link rel="stylesheet" href="marks.css">
 <link rel="stylesheet" href="site.css">
 <link rel="alternate" type="text/markdown" href="index.md">
 <link rel="describedby" type="text/plain" href="llms.txt">
 </head>
 <body>
 
-<a class="skip" href="#list">Skip to the repositories</a>
+<a class="skip" href="#outline">Skip to the repositories</a>
 
-
-<div class="over">
-<div class="head">
-  <p class="masthead">
-    <svg class="crest" viewBox="0 0 56 40" aria-hidden="true">
-      <circle class="canopy" cx="15" cy="13" r="10"/>
-      <circle class="canopy" cx="41" cy="15" r="8"/>
-      <path class="trunk" d="M15 23v7M41 23v7"/>
-      <path class="ground" d="M3 30h50"/>
-      <path class="thread" d="M15 30c2 6 8 7 13 7s11-1 13-7"/>
-      <ellipse class="leaf today" cx="12" cy="11" rx="3" ry="1.6" transform="rotate(-30 12 11)"/>
-      <ellipse class="leaf week" cx="19" cy="15" rx="3" ry="1.6" transform="rotate(25 19 15)"/>
-      <ellipse class="leaf today" cx="41" cy="13" rx="3" ry="1.6" transform="rotate(-20 41 13)"/>
-    </svg>
-    <span class="wordmark">Code</span>
+<div class="page">
+<header class="page-head">
+  <p class="crest-line">
+    <span class="crest-mark">
+      <svg class="crest" viewBox="0 0 56 40" aria-hidden="true">
+        <circle class="canopy" cx="15" cy="13" r="10"/>
+        <circle class="canopy" cx="41" cy="15" r="8"/>
+        <path class="trunk" d="M15 23v7M41 23v7"/>
+        <path class="ground" d="M3 30h50"/>
+        <path class="thread" d="M15 30c2 6 8 7 13 7s11-1 13-7"/>
+        <ellipse class="leaf today" cx="12" cy="11" rx="3" ry="1.6" transform="rotate(-30 12 11)"/>
+        <ellipse class="leaf week" cx="19" cy="15" rx="3" ry="1.6" transform="rotate(25 19 15)"/>
+        <ellipse class="leaf today" cx="41" cy="13" rx="3" ry="1.6" transform="rotate(-20 41 13)"/>
+      </svg>
+    </span>
+    <span class="out">
+      <a class="way-home" href="../">Your Sites</a>
+      <button type="button" class="way-keys" aria-haspopup="dialog" commandfor="keys" command="show-modal">Keys <kbd>?</kbd></button>
+    </span>
   </p>
-  <header class="page-head">
-  <button type="button" class="help" aria-label="? Keys and look" aria-haspopup="dialog" commandfor="keys" command="show-modal">?</button>
-  <p class="eyebrow">the grove<span class="sep">·</span>every repository on this machine</p>
-  <h1 id="title" class="title" tabindex="-1">Your Code, <em>Growing</em></h1>
-  <!-- Not a live region: it is written again each time a check or a tree moves, and a screen
-       reader would say it whole every time; the standing line's status speaks for the feeds. -->
-  <p id="lede" class="lede">Reading every repository from git's own files, for what waits on you and what grew.</p>
-  <p id="standing" class="standing"><span class="glyph" aria-hidden="true"></span>
-    <span id="asof" class="asof" role="status" data-state="connecting">Reaching the repos daemon.</span></p>
-  </header>
-</div>
+  <h1 id="title" tabindex="-1">Your Code, <em>Growing</em></h1>
+  <p class="purpose">Every repository on this machine, by what is growing in it. Open one for its changes, its trees and the cells at work in them, and step from any of those into the launcher.</p>
+</header>
 
-<section class="grove-place" aria-label="The grove">
-<figure class="grove-figure">
-  <div id="grove" class="grove" role="listbox" aria-orientation="horizontal" aria-label="The grove, a tree for each repository" tabindex="0"></div>
-  <figcaption class="caption">Each tree is a repository. Its crown grows with the trees cut from it; its leaves are those written today, filled, and this week, outlined; its buds are its changes; and each thread under the ground is a cell at work in it.</figcaption>
-</figure>
-</section>
-</div>
-
-<main class="work" id="main">
-  <section class="repositories" aria-labelledby="list-title">
-    <div class="list-head">
-      <h2 id="list-title" class="sr">The Repositories</h2>
-      <nav class="places" aria-label="Places">
-        <a href="#every" data-place="every" aria-current="true"><span class="nm">Every repository</span> <span class="n" id="n-every"></span></a>
-        <a href="#growing" data-place="growing" aria-current="false"><span class="nm">Growing</span> <span class="n" id="n-growing"></span></a>
-      </nav>
-      <label class="find"><span class="sr">Find a repository by its name</span><input id="find" type="search" placeholder="Find by name" autocomplete="off" spellcheck="false"></label>
-    </div>
-    <div id="list" class="list" role="listbox" aria-labelledby="list-title" tabindex="0"></div>
-    <noscript><p class="quiet">The grove is drawn in the browser, live from the repos daemon; without scripts, read <a href="index.md">the page as text</a>, or type <code>repos</code> in a terminal.</p></noscript>
-  </section>
-  <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: the drawer scrolls on its own, and a repository with no changes holds nothing else Tab reaches, so without it the keys couldn't scroll it (WCAG 2.1.1). -->
-  <aside class="drawer" aria-label="The repository open" tabindex="0">
-    <div id="open" class="drawer-body"></div>
-    <p class="drawer-keys" aria-hidden="true"><kbd>j</kbd> <kbd>k</kbd> step · <kbd>y</kbd> copy its folder · <kbd>o</kbd> open its change or remote · <kbd>-</kbd> step out</p>
-  </aside>
+<main id="main">
+  <p id="finding" class="finding" hidden><label><span class="sr">Find a repository by its name</span><input id="find" type="search" placeholder="Find by name" autocomplete="off" spellcheck="false"></label></p>
+  <div id="outline" class="ol" role="tree" aria-label="Your repositories" tabindex="0"></div>
+  <noscript><p class="empty">The outline is drawn in the browser, live from the repos daemon; without scripts, read <a href="index.md">the page as text</a>, or type <code>repos</code> in a terminal.</p></noscript>
 </main>
 
-<section class="ties" id="ties" aria-labelledby="ties-title" hidden>
-  <h2 id="ties-title" class="ties-title">How They Join</h2>
-  <p class="ties-lede">Each thread is a cell whose work spans two repositories. Those of the repository the keys rest on are drawn brighter.</p>
-  <figure class="ties-figure">
-    <div id="ties-map" class="ties-map" role="listbox" aria-labelledby="ties-title" aria-describedby="ties-here" tabindex="0" data-map data-level="repository"></div>
-    <figcaption id="ties-here" class="ties-here"></figcaption>
-  </figure>
-</section>
-<!-- Outside the map's section, so what the map says as it hides is still heard. -->
-<p id="ties-said" class="sr" role="status"></p>
+<p class="foot"><span class="dot" aria-hidden="true"></span><span id="asof" role="status" data-state="connecting">Reaching the repos daemon.</span></p>
+</div>
 
 <dialog class="keypanel" id="keys" aria-labelledby="keys-title">
   <h2 id="keys-title">Keys</h2>
   <h3>Getting Around</h3>
   <dl>
-    <div><dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>Step to the next or the last repository in the list, or tree once stepped in</dd></div>
-    <div><dt><kbd>h</kbd> <kbd>l</kbd></dt><dd>Walk the grove to the repository beside this one</dd></div>
+    <div><dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>Step to the next or the last row, whatever it is</dd></div>
     <div><dt><kbd>g</kbd> <kbd>G</kbd></dt><dd>Go to the first or the last</dd></div>
-    <div><dt><kbd>Return</kbd></dt><dd>Step into the repository open beside the list, to walk its trees</dd></div>
-    <div><dt><kbd>-</kbd></dt><dd>Step back out to the repositories</dd></div>
+    <div><dt><kbd>Return</kbd></dt><dd>Open the row in place, under itself, or shut it; a folded row opens to the rows it stands for</dd></div>
+    <div><dt><kbd>-</kbd></dt><dd>Step out: shut what is open deepest</dd></div>
     <div><dt><kbd>/</kbd></dt><dd>Find a repository by its name; Return goes to the first found</dd></div>
-    <div><dt><kbd>Esc</kbd></dt><dd>Let go of what was found, to see every repository again</dd></div>
+    <div><dt><kbd>Esc</kbd></dt><dd>Step out, then let go of what was found</dd></div>
   </dl>
-  <h3>Doing</h3>
+  <h3>On What Is Open</h3>
   <dl>
-    <div><dt><kbd>o</kbd></dt><dd>Open the tree's change, or the repository where its remote keeps it</dd></div>
-    <div><dt><kbd>z</kbd></dt><dd>Open or fold every tree, resting and gone too</dd></div>
-    <div><dt><kbd>y</kbd></dt><dd>Copy the tree's folder, or the repository's checkout</dd></div>
+    <div><dt><kbd>o</kbd></dt><dd>Take it up in the launcher</dd></div>
+    <div><dt><kbd>r</kbd></dt><dd>Open it where its remote keeps it</dd></div>
+    <div><dt><kbd>w</kbd></dt><dd>Go to a cell's own window</dd></div>
+    <div><dt><kbd>m</kbd></dt><dd>Open a cell on the map</dd></div>
+    <div><dt><kbd>y</kbd></dt><dd>Copy the folder of the row you are on</dd></div>
     <div><dt><kbd>?</kbd> <kbd>F1</kbd></dt><dd>This list, and again to close it; <kbd>Esc</kbd> closes it too</dd></div>
-  </dl>
-  <h3>On the Map</h3>
-  <dl class="on-map">
-    <div><dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>Step through the repositories the cells join, at the page's foot</dd></div>
-    <div><dt><kbd>Return</kbd></dt><dd>Open the one the keys rest on, taking the keys to it in the list</dd></div>
   </dl>
   <div class="look">
   <h3>Look</h3>

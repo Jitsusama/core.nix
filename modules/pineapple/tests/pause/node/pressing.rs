@@ -18,7 +18,7 @@ use serde_json::json;
 use super::super::ahead::Peeking;
 use super::super::carry::{gave, heard, keep};
 use super::super::locked::held;
-use super::super::realms::NO_LINKS;
+use super::super::realms::{LINK_DOWN, NO_LINKS};
 use super::super::{FORKS, Machine, json as read, machine, resumed, scratch};
 use super::every::{ALL, at_room, keeps_at};
 use super::{NAME, look, naming};
@@ -374,6 +374,29 @@ fn a_stop_on_everything_no_look_finds_free_for_a_minute_is_told_of_once() {
         "a stop whose press noted no machine as holding it, left alone at every \
          look while the pause folder is held and the room lacks it, is kept for the \
          journal once a minute of looks has left it, and not again at the look after"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_stop_on_everything_no_link_carries_leaves_a_room_noted_as_one_that_may_hold_it() {
+    let state = scratch("node-pressing-never-lacking");
+    let named = naming(&["room"]);
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    look(&mut carrier, &named, &state, 0, &mut here);
+    keep(&state, ALL, &pause::record(ALL, "mac", 1));
+    here.unreached = Some(LINK_DOWN);
+
+    look(&mut carrier, &named, &state, 1_000, &mut here);
+
+    let noted = read(&state.join(format!("carried/{ALL}.json")));
+    assert_eq!(
+        noted["machines"][0]["holds"],
+        json!(null),
+        "a stop on everything is put by its press as well as from here, so the \
+         daemon that saw it begin still can't say nothing of it was put to a room \
+         no link carried its own copy to, which is owed the resume: {noted}"
     );
     let _ = fs::remove_dir_all(&state);
 }
