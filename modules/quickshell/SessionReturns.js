@@ -9,18 +9,25 @@
 // shell walked every session the boot ended and asked each one's start,
 // whoever else was beginning it.
 
-const WHO = ["node", "shell", "press", "none"];
+const WHO = ["node", "hold", "shell", "press", "none"];
 
 // The verdict on `one`, an entry to reopen: `node`, its node begins it;
-// `shell`, the shell does, by itself after a boot and at his press;
-// `press`, only his press, since it ran in a fence; `none`, nothing
-// here, since its node and the harness's list don't agree on a fence
-// it ran in. "" where its record says none it knows: its node says
-// nobody begins it, as one let go or a node from before the word does,
-// and the shell does then as it did before the word.
+// `hold`, its row names a hold that resumes it already, which a window
+// joins; `shell`, the shell does, by itself after a boot and at his
+// press; `press`, only his press, since it ran in a fence or its node
+// says no word the daemon knows of who begins it; `none`, nothing here,
+// since its node and the harness's list don't agree on a fence it ran
+// in. "" where its record says no return at all, as under a node from
+// before the word: the shell does then as it did before the word. A
+// return with no verdict the shell knows is nothing's to begin: the
+// daemon lays one on every return, and until #9897's round one it
+// couldn't read was begun by the shell by itself.
 function by(one) {
-    const said = one?.returning?.by;
-    return WHO.includes(said) ? said : "";
+    if (one?.returning === undefined) {
+        return "";
+    }
+    const said = one.returning?.by;
+    return WHO.includes(said) ? said : "none";
 }
 
 // Whether `one` comes back in a walk, `pressed` where his press began
@@ -35,16 +42,21 @@ function comes(one, pressed) {
 // Why one that doesn't come in a walk is left, as the journal says it
 // after "not reopened, since".
 function left(one) {
-    return by(one) === "none" ? "nothing here may begin it, its node and its record not "
-        + "saying one fence it ran in, as its row says"
-        : "it ran in a fence, which only his press begins it in again";
+    if (by(one) === "none") {
+        return "nothing here may begin it, its node and its record not "
+            + "saying one fence it ran in, as its row says";
+    }
+    return ["fence", "strict"].includes(one.returning?.ran)
+        ? "it ran in a fence, which only his press begins it in again"
+        : "only his press begins it again, as its row says";
 }
 
 // Whether the shell asks no start of `one` and begins no holder of it,
 // however long its node takes: its node begins it, and a window joins
-// the hold its node comes to list.
+// the hold its node comes to list; or its row names a hold already,
+// which a window joins whoever began it (Q6MSGA and KP0L6A, 2026-12-11).
 function nodes(one) {
-    return by(one) === "node";
+    return ["node", "hold"].includes(by(one));
 }
 
 // This machine's node's word on its first look of this boot at the

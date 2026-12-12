@@ -19,8 +19,23 @@
 // OUT_FOR): he may have been to it by a way the shell can't see, so an
 // ask raised twelve hours or more after he put one off needs him.
 //
-// One kept before kinds were is a bare name, held to that name alone, and
-// so is whatever else says no plain "not been to" or no time: what the
+// But for an ask that offers him answers and isn't the one he put off.
+// What a session says as its turn ends is new words each time, so words
+// alone tell nothing. An ask with answers is one its session raised on
+// purpose, a look it points at or a call it holds or a question with
+// choices, and the harness says such a one again letter for letter. So
+// one of the kind whose words and answers are others is a new ask, and
+// needs him: he put off a session's look, the session did what he asked
+// and raised another with three answers four minutes on, and it rang for
+// nothing and was listed nowhere until he went there by himself (Joel's
+// desktop, 2026-12-11, 23:03 to 23:12 UTC). Each is kept with a mark
+// of what the one put off said and offered (`mark`), a sum and never
+// the words, "" where it offered none.
+//
+// One kept before marks were says none, and hides every ask of its kind
+// as it did, as does one he has been to, which is held to a name. One
+// kept before kinds were is a bare name, held to that name alone, and so
+// is whatever else says no plain "not been to" or no time: what the
 // file holds is anyone's to write, and the narrow reading hides least. A
 // shell from before this reads none of the new shape, so a switch back
 // shows each ask put off again, and its next put-off writes the file
@@ -36,6 +51,31 @@ const KEPT = 500;
 // its session behind it.
 const OUT_FOR = 43_200_000;
 
+// How much of a digest a mark keeps: sixteen hex digits tell any two asks
+// of one session apart.
+const MARK_LENGTH = 16;
+const MARK = /^[0-9a-f]{16}$/u;
+
+// The mark of what `ask`, the daemon's want record, says and offers:
+// its line as the daemon serves it and each answer's value and label, in
+// the order offered. "" where it offers none.
+function markOf(ask) {
+    const offered = Array.isArray(ask?.answers?.choices) ? ask.answers.choices : [];
+    if (offered.length === 0) {
+        return "";
+    }
+    const said = [String(ask.said ?? "")]
+        .concat(offered.map(one => `${String(one?.value ?? "")}\n${String(one?.label ?? "")}`));
+    return Qt.md5(JSON.stringify(said)).slice(0, MARK_LENGTH);
+}
+
+// Whether `kept` is a mark as one is kept: "" for an ask that offered no
+// answers, or a sum. Anything else there, or nothing, as in one kept
+// before marks were, is none, and the entry says none.
+function isMark(kept) {
+    return kept === "" || (typeof kept === "string" && MARK.test(kept));
+}
+
 // One as it's kept, read: null where it's none.
 function entryOf(kept) {
     if (typeof kept === "string") {
@@ -46,7 +86,15 @@ function entryOf(kept) {
         return null;
     }
     const at = Number.isFinite(kept.at) ? kept.at : 0;
-    return { known, kind: String(kept.kind ?? ""), visited: kept.visited !== false, at };
+    const entry = { known, kind: String(kept.kind ?? ""), visited: kept.visited !== false, at };
+    return isMark(kept.mark) ? Object.assign(entry, { mark: kept.mark }) : entry;
+}
+
+// Whether `ask` offers answers and is marked otherwise than the one put
+// off was: a new ask, whatever its kind.
+function another(entry, ask) {
+    const mark = markOf(ask);
+    return isMark(entry.mark) && mark !== "" && mark !== entry.mark;
 }
 
 // Whether `ask` there, the daemon's want record (its `known` and, as
@@ -60,7 +108,7 @@ function same(entry, ask) {
         return true;
     }
     return !entry.visited && entry.kind !== "" && entry.kind === String(ask?.wants ?? "")
-        && Date.parse(String(ask?.since ?? "")) < entry.at + OUT_FOR;
+        && Date.parse(String(ask?.since ?? "")) < entry.at + OUT_FOR && !another(entry, ask);
 }
 
 // Whether Joel put off the ask the session at `address` stands on.
@@ -81,7 +129,8 @@ function left(was, address, ask, at) {
     for (const each of others.slice(-KEPT)) {
         next[each] = was[each];
     }
-    next[where] = { known, kind: String(ask?.wants ?? ""), visited: false, at };
+    next[where] = { known, kind: String(ask?.wants ?? ""), visited: false, at,
+        mark: markOf(ask) };
     return next;
 }
 

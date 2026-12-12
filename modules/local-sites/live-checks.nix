@@ -279,7 +279,7 @@ onLinux {
   # do and refuses it nothing, and forgotten once its address holds no
   # fragment, a told disk kept through Back to that address and
   # said by name once it goes under it,
-  # a disk asked for and unread said as that,
+  # a disk asked for and unread said as that and forgotten through Back,
   # one no longer told
   # said so, within its budget, and the web-design skill's page checks passing
   # at two widths in both looks with nothing logged. The feed is the one

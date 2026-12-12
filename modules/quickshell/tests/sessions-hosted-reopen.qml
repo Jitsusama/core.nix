@@ -2165,6 +2165,93 @@ ShellRoot {
                 [root.unhostedSaid, root.nodeAsks, spawned], [["s-odd unbegun"], [], []]);
             return true;
         }
+    }, {
+        // Who brings one back is asked where it is begun, not only where
+        // a walk gathers them: one that reaches the begin by another road
+        // whose record says nothing here may begin it, or says a return
+        // with no verdict the shell knows, is asked no start (#9897's
+        // round: until then such a one was begun under the list's fence).
+        // Its record is read as it is listed now: the second came as
+        // the shell's to begin and its record says no verdict since.
+        asks() {
+            root.entries = { "s-sunk": root.returns("s-sunk", { state: "waits", by: "none" }),
+                "s-bare": root.returns("s-bare", { state: "waits" }) };
+            root.startSaid = beganIn("h-sunk");
+            root.unhostedSaid = [];
+            Sessions.reopened(root.entries["s-sunk"], "/tmp", "", null);
+            Sessions.reopened(root.returns("s-bare", { state: "waits", by: "shell" }), "/tmp",
+                "", null);
+        },
+        holds(spawned) {
+            if (root.nodeAsks.length < 2)
+                return false;
+            Expect.same("one nothing here may begin, and one whose return says no verdict, "
+                + "are asked no start where they are begun, no window joins either, "
+                + "neither is left marked as begun, and the foot says each",
+                [root.nodeAsks, spawned, root.since(),
+                    ["s-sunk", "s-bare"].filter(id => Sessions.begunAt[id] !== undefined),
+                    root.unhostedSaid],
+                [["mycelium --realm harbour holds", "mycelium --realm harbour holds"], [], [],
+                    [], ["s-sunk unbegun", "s-bare unbegun"]]);
+            return true;
+        }
+    }, {
+        // One only his press begins, reaching the begin in the boot's own
+        // walk, which tells none: asked no start, and the foot is told
+        // nothing. His press begins it, through the node, under the fence
+        // its entry was started with, though the road that reached the
+        // begin brought none, as a resume does (#9926's round).
+        asks() {
+            const pressed = { state: "waits", begins: "hand", ran: "fence", by: "press" };
+            const fenced = id => Object.assign(root.returns(id, pressed),
+                { env: { PI_SANDBOX: "fence" } });
+            root.entries = { "s-walked": fenced("s-walked"), "s-pressed": fenced("s-pressed") };
+            root.startSaid = beganIn("h-pressed");
+            root.unhostedSaid = [];
+            Sessions.reopened(Object.assign({ untold: true, quiet: true },
+                root.entries["s-walked"]), "/tmp", "", null);
+            root.classed = Sessions.reopened({ id: "s-pressed", env: null }, "/tmp", "", null);
+        },
+        holds() {
+            if (root.nodeAsks.length < 3)
+                return false;
+            const begun = root.since();
+            Expect.expect("one only his press begins is asked no start by a boot's own walk, "
+                + "and is begun through the node at his press",
+                root.nodeAsks.length === 3 && begun.length === 1
+                && root.nodeAsks.filter(ask => ask.endsWith("pi --session s-walked")).length === 0
+                && root.nodeAsks[2]
+                    === `${root.startAsked}env PI_SANDBOX=fence pi --session s-pressed`
+                && begun[0].endsWith(joins(root.classed, "h-pressed"))
+                && root.unhostedSaid.length === 0,
+                `${root.nodeAsks.join("; ")}\n${begun.join("\n")}\n${root.unhostedSaid}`);
+            return true;
+        }
+    }, {
+        // One whose row names a hold that resumes it, whoever began that
+        // and whatever else its row says (Q6MSGA and KP0L6A, 2026-12-11):
+        // asked no start, and its window joins that hold by the place its
+        // walk asked, as one its node named does.
+        asks() {
+            root.entries = { "s-joined": root.returns("s-joined",
+                { state: "failed", begins: "hand", hold: "h-hand", by: "hold" }) };
+            root.later = [];
+            root.placing = Sessions.placedLater;
+            Sessions.placedLater = one => {
+                root.later = root.later.concat([one]);
+            };
+            root.classed = Sessions.reopened(root.entries["s-joined"], "/tmp", "", null);
+        },
+        holds() {
+            Sessions.placedLater = root.placing;
+            const joined = root.since();
+            Expect.expect("one whose row names a hold is asked no start and joins that hold",
+                joined.length === 1 && joined[0].endsWith(joins(root.classed, "h-hand"))
+                && root.nodeAsks.length === 1 && root.later.length === 0
+                && Sessions.nodeBegins.length === 0,
+                `${root.later.length}; ${root.nodeAsks.join("; ")}\n${joined.join("\n")}`);
+            return true;
+        }
     }]
     // What the agents daemon lists of each session to reopen, by its id, as
     // the steps above say it (Sessions.qml's reopenEntry).

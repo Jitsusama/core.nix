@@ -7,7 +7,9 @@
 //! root-owned folders, is refused unseen; a yes on the row's own key, one
 //! before the line could be read, or one for what changed since it was
 //! drawn releases nothing; and the value never reaches an answer, the
-//! journal or a command line.
+//! journal or a command line. Each refusal is read whole, to its end:
+//! what the asker can do next, or that no ask of its own mends it and
+//! who to tell.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -25,6 +27,21 @@ mod watch;
 /// The one reference listed, and one that isn't.
 const LISTED: &str = "op://Test/Throwaway/password";
 const UNLISTED: &str = "op://Private/Something Real/password";
+
+/// Why an ask for a reference that isn't listed is refused, to its end:
+/// no ask lists one, so it names who hears of it.
+const NOT_LISTED: &str = "not listed: passwords releases only the references its settings \
+     name, and no ask adds one; tell your orchestrator, as a finding, which one you need";
+
+/// Why a yes is refused where no ask is answered at all.
+const ASKS_OFF: &str = "no secret ask is answered here: none is listed to release, or \
+     passwords' journal says what it lacks, and no ask changes either; tell your \
+     orchestrator, as a finding";
+
+/// Why an ask naming a program by a path root didn't choose is refused,
+/// to its end: the two ways to name one root did.
+const NOT_ROOTS: &str = "not a root-owned program; name one a profile holds by its bare \
+     name, or ask for direnv exec . <cmd> to use the project's own tools";
 
 /// The shell's own bash, in the store, so it's a root-owned program.
 fn stored_bash() -> PathBuf {
@@ -190,7 +207,7 @@ fn with_nothing_listed_an_ask_draws_no_row_and_a_yes_releases_nothing() {
                                      "digest": "0", "shown": 812, "opening": 1}),
     );
     assert_eq!(
-        refused["error"]["message"], "not listed",
+        refused["error"]["message"], ASKS_OFF,
         "a yes with nothing listed: {refused}"
     );
     assert!(
@@ -293,7 +310,7 @@ fn an_ask_for_an_item_not_listed_is_refused_unseen() {
     );
     let answer = answer(&running, id);
     assert_eq!(answer["state"], "refused", "the answer: {answer}");
-    assert_eq!(answer["why"], "not listed", "the answer: {answer}");
+    assert_eq!(answer["why"], NOT_LISTED, "the answer: {answer}");
     let mut client = running.client();
     let keys = row_keys(&mut client);
     assert!(
@@ -317,10 +334,7 @@ fn an_ask_to_run_a_program_outside_the_root_owned_folders_is_refused() {
     put_up(&running, id, LISTED, &[program.to_str().unwrap()]);
     let answer = answer(&running, id);
     assert_eq!(answer["state"], "refused", "the answer: {answer}");
-    assert_eq!(
-        answer["why"], "not a root-owned program",
-        "the answer: {answer}"
-    );
+    assert_eq!(answer["why"], NOT_ROOTS, "the answer: {answer}");
     assert!(!released(&running), "the manager was asked to release");
 }
 
@@ -364,10 +378,7 @@ fn a_program_whose_path_goes_through_a_link_the_account_owns_is_refused() {
     put_up(&running, id, LISTED, &[planted.to_str().unwrap()]);
     let answer = answer(&running, id);
     assert_eq!(answer["state"], "refused", "the answer: {answer}");
-    assert_eq!(
-        answer["why"], "not a root-owned program",
-        "the answer: {answer}"
-    );
+    assert_eq!(answer["why"], NOT_ROOTS, "the answer: {answer}");
     assert!(!released(&running), "the manager was asked to release");
 }
 

@@ -654,6 +654,9 @@ impl<Out: Write> Window<Out> {
                     None => self.lapsed.retain(|ended| *ended != self.cell.address),
                 }
                 self.says_its_ask();
+                if self.by == By::Next {
+                    self.comes_for_its_look();
+                }
                 if matches!(self.by, By::Return | By::Made) {
                     // A cell he chose from a list is where he is,
                     // and so is one of work he started.

@@ -93,7 +93,20 @@ it("a name from the root is a link's to choose, so it is bound and not refused",
   }
 });
 
-it("a name no told disk has goes with its address, and a told disk stays through any", () => {
+it("a name ending on a variation selector or a space is named as written, by every letter", () => {
+  // What is refused is four categories and not every character a reader can't see, and a
+  // name's end is never trimmed (namedBy, words.ts): each of these names a disk of its
+  // own, which reads as /home and is none's where the daemon tells only /home.
+  for (const [name, what] of [
+    ["/home\uFE0F", "a variation selector"],
+    ["/home ", "a space"],
+  ] as const) {
+    assert.equal(namedBy(addressOf(name)), name, `a name ending on ${what} wasn't named whole`);
+    assert.equal(namedBy(`#disk=${name}`), name, `one written plain, ending on ${what}, wasn't`);
+  }
+});
+
+it("a name of no disk held goes with its address, and a disk held stays through any", () => {
   // The page says such a name back as the disk its address names, so an address that
   // has come to hold no fragment forgets it. The skip link's keeps it, as it keeps a disk.
   const words = "/Hull breached; type this in a terminal";
