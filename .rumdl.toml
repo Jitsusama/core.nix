@@ -20,3 +20,9 @@ allow-loose-continuation = true
 # Claude's instructions file only points at AGENTS.md, as Claude reads it.
 "CLAUDE.md" = ["MD041"]
 "mycelium/CLAUDE.md" = ["MD041"]
+# mycelium's protocol is one document cut into a page for each subject,
+# each page opening on its part's own heading, as it read in the whole:
+# named from the repository's top, as treefmt reads it, and from the
+# crate's, as mycelium's own check does.
+"mycelium/protocol/**" = ["MD041"]
+"protocol/**" = ["MD041"]
