@@ -23,8 +23,8 @@ note behind.
 | `mycelium.ts` | the cells at work, live from the node, and their homes         |
 | `homes.ts`    | where another site is home to a thing, by the sites' rows      |
 | `asking.ts`   | when the sites are asked again where the cells are home        |
-| `pace.ts`     | when a paced draw may run again                                |
 | `page.ts`     | the page's parts marked and copied from, given what to act on  |
+| `timing.ts`   | the page through time: arriving, ages, paced draws, the room   |
 | `index.html`  | the page, and `site.css` its styles                            |
 | `marks.css`   | the marks, alike wherever they're drawn                        |
 | `index.md`    | its Markdown twin, with `llms.txt` for a model                 |

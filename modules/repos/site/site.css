@@ -334,7 +334,7 @@ code,
     inline-size: 1.1rem;
     block-size: 0.7rem;
     background: var(--tint);
-    mask: var(--sprig) center / contain no-repeat;
+    mask: url("../local-sites/kit/sprig.svg") center / contain no-repeat;
   }
 
   .here > .kid::before {
