@@ -411,6 +411,7 @@ ShellRoot {
         bellAsksTheFocus(live, bells, heardAnew);
         answerSoundsSofter(live, bells, marked);
         bellRingsForEachThing(live, bells);
+        bellLeavesWhatCameUpFromBeneath(bells);
         // Away again, as the check's Away began, for what waits for him to go, and his
         // keys still as they began, so nothing after rings.
         Away.now = true;
@@ -891,6 +892,45 @@ ShellRoot {
                 [before + 1, "LIVE01 question-1", false, "Which tide?", 1],
                 [before + 1, look.known, true, look.said, 1]]),
             JSON.stringify([before, laid, far, putOff, again]));
+    }
+
+    // The harness keeps every ask of a kind under one want and says the
+    // topmost, so an ask answered gives the want back to the one beneath
+    // it, which the daemon serves under that ask's own name. The bell
+    // rings for an ask raised after every one it has heard of that want,
+    // and for nothing as one comes up from beneath: he has just answered
+    // there, and a pile of held calls he works through rang once, as it
+    // did while they shared a name. Each is told by the count of its
+    // raising (`answers.raised`), which the harness counts on across
+    // its session's every want and from the clock at each start, so a
+    // later raising always counts higher. One that says or offers
+    // otherwise at the raising last heard is another ask and no ask from
+    // beneath, so it rings. One that says no count rings as any new ask
+    // does, and one told again rings no second time. What rang for
+    // nothing says so in the journal (sessions-heard.sh).
+    function bellLeavesWhatCameUpFromBeneath(bells) {
+        const first = Sessions.wants.LIVE01;
+        const rungWas = Sessions.rung;
+        const now = new Date().toISOString();
+        const ask = (mark, raised) => ({ known: `LIVE01 approval@pile asks:${mark}`,
+            wants: "approval", since: now, rings: true, putOff: false, said: `Allow ${mark}?`,
+            answers: Object.assign({ want: "approval@pile", own: false, choices: [
+                { value: "yes", label: "Yes", description: "", recommended: false }] },
+                raised === null ? {} : { raised: raised }) });
+        const told = also => Sessions.wantsKind.said(JSON.stringify({ id: "all",
+            changed: [also === null ? first : Object.assign({}, first, { also: also })] }));
+        const before = bells();
+        const heard = [ask("second", 8), ask("first", 7), ask("third", 9),
+            ask("reworded", 9), ask("uncounted", null), ask("second", 8)].map(one => {
+            told([one]);
+            return bells() - before;
+        });
+        told(null);
+        Sessions.rung = rungWas;
+        expect("the bell rings for an ask raised after those heard of its want, for one said "
+            + "otherwise at the raising last heard and for one that says no count, and for "
+            + "nothing as one comes up from beneath or is told again",
+            JSON.stringify(heard) === "[1,1,2,3,4,4]", JSON.stringify(heard));
     }
 
     function bellAsksTheFocus(live, bells, heardAnew) {

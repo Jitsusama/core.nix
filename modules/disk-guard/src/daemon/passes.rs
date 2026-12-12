@@ -431,6 +431,10 @@ impl Guard {
         // held these passes off until now, if one did.
         let spaced_until = spacing_ended(self.memory.surveyed, tick);
         let (mut scan, offers, surveyed) = self.offers_due(tick, due)?;
+        // The last a step surveys, after those for an ask, a producer
+        // and a tree ended, a part as much as the whole: each survey
+        // reads every quest.
+        self.say_quests();
         for &(device, decision, thresholds) in due {
             if !self.watched.contains_key(&device) {
                 continue;

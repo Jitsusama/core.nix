@@ -6521,6 +6521,10 @@ Singleton {
     // the day).
     readonly property real began: Date.now()
     property var told: ({})
+    // The newest raising heard of each want, so an ask that comes up from
+    // beneath one heard before it rings for nothing (SessionLines'
+    // wantBeneath).
+    property var raisings: ({})
     // The newest want the bell rang for, by its key, while it stands and
     // Joel hasn't gone to its window.
     property string rung: ""
@@ -6630,8 +6634,15 @@ Singleton {
                 if (told[known])
                     continue;
                 told[known] = true;
+                const beneath = SessionLines.wantBeneath(raisings, session.address, thing);
+                raisings = SessionLines.wantHeard(raisings, session.address, thing);
                 if (Date.parse(thing.since ?? "") < began)
                     continue;
+                if (beneath) {
+                    console.info(SessionLines.wantBellUnrung(session.address, thing.wants,
+                        wordsShown, "beneath"));
+                    continue;
+                }
                 // He's looking at it: in its own window, or in a portal that
                 // shows its cell, which a session of a room has no other way
                 // to be looked at here (Joel, 2026-12-10: "cloud machines and

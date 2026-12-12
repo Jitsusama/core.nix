@@ -345,6 +345,7 @@ impl Read {
         if let Some(kept) = &self.store {
             super::store::say_ended(&mut answer["store"], kept, &self.ends);
         }
+        answer["quests_unread_long"] = self.ends.long_unread();
         answer["holders_measured_at"] = self.measured.into();
         answer["holders_owed_since"] = self.owed.into();
         super::budgets::json(env, &self.account, &mut answer);

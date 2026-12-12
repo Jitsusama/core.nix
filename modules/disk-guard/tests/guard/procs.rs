@@ -1,4 +1,4 @@
-use disk_guard::linux::{lock_waiters, processes};
+use disk_guard::linux::{lock_waiters, processes, started};
 use std::ffi::OsString;
 use std::fs;
 use std::os::unix::fs::{PermissionsExt, symlink};
@@ -169,6 +169,126 @@ fn kernel_threads_and_other_entries_are_left_out() {
         .collect();
     pids.sort_unstable();
     assert_eq!(pids, [100, 200]);
+}
+
+/// A name is any bytes the process chose, cut at fifteen wherever that
+/// falls, and a process named outside text holds its files as any does.
+#[test]
+fn a_process_whose_name_is_not_text_is_read_and_runs() {
+    let root = FakeProc::new();
+    let named = |before: &str, after: &str| {
+        let mut line = before.as_bytes().to_vec();
+        line.extend_from_slice(b"caf\xc3");
+        line.extend_from_slice(after.as_bytes());
+        line
+    };
+    let whole = stat(300, "", 0, 9);
+    let (before, after) = whole.split_once("()").expect("a stat without its name");
+    fs::create_dir_all(root.path().join("300")).unwrap();
+    fs::write(
+        root.path().join("300/stat"),
+        named(&format!("{before}("), &format!("){after}")),
+    )
+    .unwrap();
+    let status = named("Name:\t", "\nUid:\t1000\t1000\t1000\t1000\n");
+    fs::write(root.path().join("300/status"), status).unwrap();
+    assert_eq!(
+        started(root.path(), 300).ok(),
+        Some(Some(9)),
+        "a running process named outside text read as gone"
+    );
+    let all = processes(root.path()).unwrap();
+    let read = all.iter().find(|process| process.pid == 300);
+    assert_eq!(
+        read.map(|process| (process.uid, process.start_ticks)),
+        Some((1000, 9)),
+        "a process named outside text was left out of what runs"
+    );
+}
+
+/// A mapped file's name is any bytes too: read as text, a process that
+/// maps one named outside it read as hiding its files, which keeps
+/// every candidate, and had none of its mappings in hand.
+#[test]
+fn a_process_that_maps_a_file_named_outside_text_is_read_whole() {
+    use std::os::unix::ffi::OsStrExt;
+    let root = FakeProc::new();
+    let mut maps = b"55d0-55d1 r-xp 00000000 00:23 10 /home/u/lib/caf\xe9.so\n".to_vec();
+    maps.extend_from_slice(
+        b"7f02-7f03 r-xp 00000000 00:23 11 /nix/store/abc-glibc/lib/libc.so.6\n",
+    );
+    fs::write(root.path().join("100/maps"), maps).unwrap();
+    let named = PathBuf::from(std::ffi::OsStr::from_bytes(b"/home/u/lib/caf\xe9.so"));
+    let all = processes(root.path()).unwrap();
+    let cargo = all.iter().find(|process| process.pid == 100);
+    let cargo = cargo.expect("cargo wasn't read");
+    assert!(cargo.readable, "it read as hiding its files");
+    assert!(cargo.maps.contains(&named), "{:?}", cargo.maps);
+    let hands = disk_guard::linux::hands(root.path());
+    let in_hand = hands.iter().any(|hand| hand.files.contains(&named));
+    assert!(in_hand, "the file it maps isn't in its hand");
+}
+
+/// A stat that is there and won't read says nothing of its process
+/// having gone: descriptors run out part way through a scan, or a
+/// `/proc` mounted to hide it. Taken for gone it held nothing, and its
+/// tree's builds went while it worked there. A folder where the file
+/// should be reads as neither text nor absent.
+#[test]
+fn a_process_whose_stat_or_status_wont_read_is_there_and_cant_be_judged() {
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir_all(root.path().join("300/stat")).unwrap();
+    text(root.path(), "301/stat", &stat(301, "pi", 0, 9));
+    fs::create_dir_all(root.path().join("301/status")).unwrap();
+    fs::create_dir_all(root.path().join("302")).unwrap();
+    assert!(started(root.path(), 300).is_err(), "read as gone");
+    assert_eq!(started(root.path(), 301).ok(), Some(Some(9)), "read");
+    assert_eq!(started(root.path(), 302).ok(), Some(None), "with no stat");
+    let mut all = processes(root.path()).unwrap();
+    all.sort_by_key(|process| process.pid);
+    let read: Vec<(u32, u64, bool)> = all
+        .iter()
+        .map(|process| (process.pid, process.start_ticks, process.readable))
+        .collect();
+    let unjudged = [(300, 0, false), (301, 9, false)];
+    assert_eq!(read, unjudged, "each is there and unreadable, and no other");
+}
+
+// A scan drops a process it couldn't read once that process has gone.
+// One whose stat won't say whether it has is still there to be kept
+// for: dropped, nothing would hold what it might use.
+#[test]
+fn a_scan_keeps_a_process_whose_stat_wont_read() {
+    use disk_guard::host::Scan;
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir_all(root.path().join("300/stat")).unwrap();
+    crate::host::hidden(root.path(), 301, 9);
+    let locks = root.path().join("locks");
+    let mut scan = Scan::new(root.path(), &locks, 42, std::time::Duration::ZERO);
+    let mut kept: Vec<u32> = scan.processes().unwrap().iter().map(|p| p.pid).collect();
+    kept.sort_unstable();
+    assert_eq!(kept, [300, 301], "each is there still");
+    fs::remove_dir_all(root.path().join("301")).unwrap();
+    let kept: Vec<u32> = scan.processes().unwrap().iter().map(|p| p.pid).collect();
+    assert_eq!(kept, [300], "the one gone is dropped, and no other");
+}
+
+// The guard's look asks the same of a tree's holder as its survey does.
+#[test]
+fn a_build_whose_holders_stat_wont_read_is_kept_until_the_holder_is_gone() {
+    use crate::daemon::{CALM, Home, held_tree, owned_trees, tick, tick_at};
+    let home = Home::new();
+    let built = held_tree(&home, 400);
+    let mut guard = home.guard(owned_trees(&home));
+    guard.step(&tick(), &CALM).unwrap();
+    let stat = home.root.join("proc/400/stat");
+    fs::remove_file(&stat).unwrap();
+    fs::create_dir(&stat).unwrap();
+    guard.step(&tick_at(3661.0), &CALM).unwrap();
+    assert!(built.exists(), "taken with its holder's stat unread");
+    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
+    guard.step(&tick_at(3722.0), &CALM).unwrap();
+    assert!(!built.exists(), "kept with its holder gone");
 }
 
 /// `/proc/locks` as Linux writes it. The guard (pid 42) holds cargo's

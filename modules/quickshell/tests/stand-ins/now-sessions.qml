@@ -94,6 +94,15 @@ Singleton {
                 : puts ? { steered: { machine: "here" } } : { error: { message: "no" } }, reaches);
     }
 
+    // What the shell says to a session of its own, no going there of his: kept as sent,
+    // and its caller told whether it was put, as steer's is (`puts`, `reaches`).
+    property var steeredUnasked: []
+    function steerUnasked(address, fields, then) {
+        steeredUnasked = steeredUnasked.concat([{ address: address, fields: fields }]);
+        if (then)
+            then(puts && reaches, null, reaches);
+    }
+
     // What a kind of ask is said as, where a case says one; "needs you" otherwise.
     property var wantedAs: ({})
     function wanted(wants) {
