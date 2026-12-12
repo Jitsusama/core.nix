@@ -625,7 +625,7 @@ fn reclaimed_in(vmstat: &str) -> Option<Reclaimed> {
 }
 
 /// Where the kernel keeps its tree of groups.
-const GROUPS: &str = "/sys/fs/cgroup";
+pub const GROUPS: &str = "/sys/fs/cgroup";
 
 /// The folder of the group everything a user runs is under, from
 /// `cgroup`, a process's `/proc/PID/cgroup`: its path down to
