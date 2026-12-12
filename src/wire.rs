@@ -22,6 +22,11 @@ use crate::offer::Offer;
 use crate::placement::{Need, Placement, Work};
 use crate::record::{Begins, Cause, Intent, Message, Returning, Session, Window};
 
+mod none_joined;
+pub use none_joined::NoneJoined;
+mod unattended;
+pub use unattended::Unattended;
+
 /// How a session stands on the machine asked, as its node can say
 /// it of an id: exactly one of these. Whoever reads it purges what
 /// was held in a session's name, so everything the node can't know
@@ -920,55 +925,6 @@ pub enum Request {
     },
 }
 
-/// What a [`Start`] says of the terminals that ever joined the
-/// session it brings in (`none_joined`): on the wire `true` where it
-/// says none did, and left out where it says nothing.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-#[serde(into = "bool")]
-pub enum NoneJoined {
-    /// Nothing is said of them, so the session is read as one a
-    /// terminal may have joined.
-    #[default]
-    Unsaid,
-    /// None ever joined it.
-    Said,
-}
-
-impl NoneJoined {
-    /// Whether it says none ever joined.
-    #[must_use]
-    pub fn said(&self) -> bool {
-        matches!(self, Self::Said)
-    }
-
-    /// Whether it says nothing, so is left off the wire.
-    fn unsaid(&self) -> bool {
-        !self.said()
-    }
-}
-
-impl From<bool> for NoneJoined {
-    fn from(said: bool) -> Self {
-        if said { Self::Said } else { Self::Unsaid }
-    }
-}
-
-impl<'de> Deserialize<'de> for NoneJoined {
-    /// Reads `true` as said and anything else as unsaid, so a word
-    /// of a shape this build doesn't know costs the start that word
-    /// alone, as what it says of who asked it does.
-    fn deserialize<D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
-        let said = serde_json::Value::deserialize(said)?;
-        Ok(matches!(said, serde_json::Value::Bool(true)).into())
-    }
-}
-
-impl From<NoneJoined> for bool {
-    fn from(word: NoneJoined) -> Self {
-        word.said()
-    }
-}
-
 /// A program to start held, and where.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Start {
@@ -1097,6 +1053,20 @@ pub struct Start {
         deserialize_with = "Maker::a_cell_or_none"
     )]
     pub starter: Option<Maker>,
+    /// Asked of the node that keeps the session, not of the machine
+    /// it starts on: that nobody attends the session this starts, so
+    /// whatever it would put to the person it holds back. The node
+    /// that starts it keeps the word on its book's line, and that
+    /// line alone answers a session that asks who started its hold.
+    /// It only makes a start stricter, so it is kept on any asker's
+    /// word and any relay's, with no proof of who said it, and a
+    /// node says it itself of every start asked from a hold its book
+    /// keeps so, whatever that ask said or left out. Left out where
+    /// false. A node from before it passes over the word, so a start
+    /// that says it crosses a link only to an end whose hello says
+    /// `unattended`, and is refused of any other.
+    #[serde(default, skip_serializing_if = "Unattended::unsaid")]
+    pub unattended: Unattended,
 }
 
 /// Who asked a [`Start`], as the node that counted it at its own socket

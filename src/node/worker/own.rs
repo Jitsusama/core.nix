@@ -17,6 +17,9 @@ use crate::declared::Kind;
 use crate::hold::Held;
 use crate::store::Store;
 
+mod started;
+pub(super) use started::{Started, started, tell_started};
+
 /// The most a command named for a hold may be, in bytes, as a sprout's
 /// words.
 const COMMAND_MOST: usize = 8192;
@@ -559,116 +562,6 @@ pub(super) fn stood<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) ->
     Ok(Said::Stood)
 }
 
-/// Who started a hold, as its node's book of starts keeps it
-/// ([`started`]).
-#[derive(Debug, serde::Serialize)]
-pub(super) struct Started {
-    /// The hold its asker runs in.
-    held: String,
-    /// Who asked its start.
-    by: Starter,
-    /// When it was asked, in milliseconds since the epoch: none where
-    /// the book holds no start of it.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    at: Option<i64>,
-    /// The machine whose node relayed it here, where one did.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    relayed_from: Option<String>,
-    /// Who the node that relayed it says asked it, where the book
-    /// keeps that of it.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    asked: Option<SaidAsked>,
-    /// What the book keeps of its asking ([`super::sprout::told`]).
-    #[serde(flatten)]
-    asking: super::sprout::Told,
-}
-
-/// Who asked a start at the socket of the node that counted it, as
-/// that node said relaying it here and this node's book keeps
-/// ([`crate::node::starts::Kept::asked`]): only of a start this node
-/// took as its maker's, so on the word of the machine that made this
-/// one, over a link whose key proved it.
-#[derive(Debug, serde::Serialize)]
-struct SaidAsked {
-    /// Who asked: `"person"`, or `{"cell": ADDRESS}`.
-    by: crate::wire::Maker,
-    /// When that node counted it, in milliseconds since the epoch.
-    at: i64,
-    /// The SHA-256 of its seed's words and link as that node received
-    /// them ([`crate::sprout::seed_hash`]), in lowercase hex.
-    words: String,
-    /// The machine whose node said so, the one that made this one.
-    from: String,
-}
-
-/// Who asked a start, as far as this node may say.
-#[derive(Debug, serde::Serialize)]
-#[serde(rename_all = "lowercase")]
-enum Starter {
-    /// A session of this cell, by its address: the one the book counted
-    /// the start toward, by a claim that proves nothing.
-    Cell(String),
-    /// Nobody this node may name.
-    Unknown,
-}
-
-/// What a connection that asks who started its own hold is answered:
-/// the newest start this node's book keeps of the hold the process
-/// `client` runs in on this machine, while it is still the one that
-/// connected ([`asker_hold`]). A session reads it to tell an agent's
-/// start from another's, so nothing it is handed as it starts, which
-/// its starter chose, is asked. An agent's start names the cell the
-/// book counted it toward. Every other is unknown: one the book holds
-/// none of, an agent's no session claimed, and any it keeps as the
-/// person's, relayed or asked here. The book's word for the person is
-/// what a node read of its asker's process, taken where nothing said
-/// otherwise: enough to count a start by, too little to tell a session
-/// the person asked it, which only a node on a machine of the person's
-/// own may say, on proof (the desk's ruling of 7 December); and the node
-/// that relays a start says who asked it at its own socket, which this
-/// one keeps only of its maker's relay and answers as `asked`, until
-/// the node marks the hold for a process below its program that
-/// asked to name what it starts next, other than its own session
-/// again ([`Shared::is_marked`], [`resumes_its_own`]), beside
-/// a `by` that says of such a start what it always did. It writes
-/// nothing, and the log says nothing of a read.
-pub(super) fn started<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> Reply {
-    let held = asker_hold(&shared.held, client, &shared.processes)?;
-    let kept = shared.starts.started(&held, &shared.machine);
-    let by = kept
-        .as_ref()
-        .filter(|one| matches!(one.by, crate::wire::By::Agent(_)))
-        .and_then(|one| one.started_by.clone())
-        .map_or(Starter::Unknown, Starter::Cell);
-    // A hold's line is of its first start. A program named for it to
-    // start next is a held process's own word, any session's, and
-    // the book writes no line for it, so nobody vouched who asked
-    // that one. The hold is marked once it and its agent fence are
-    // found for a naming, before the command is judged as pi's or
-    // anything is written, and no ask unmarks it: which naming
-    // began another program is not this node's to tell. Only a
-    // naming of the hold's own session again, and nothing more,
-    // marks none ([`resumes_its_own`]).
-    let marked = shared.is_marked(&held);
-    let asked = kept.as_ref().filter(|_| !marked).and_then(|one| {
-        let said = one.asked.clone()?;
-        Some(SaidAsked {
-            by: said.by,
-            at: said.at,
-            words: said.words,
-            from: one.relayed_from.clone()?,
-        })
-    });
-    Ok(Said::StartedOwn(Started {
-        held,
-        by,
-        at: kept.as_ref().map(|one| one.at),
-        asking: super::sprout::told(kept.as_ref().filter(|_| !marked)),
-        relayed_from: kept.and_then(|one| one.relayed_from),
-        asked,
-    }))
-}
-
 /// What a connection that asks for its own hold's record is answered:
 /// the record its holder keeps of the hold the process `client` runs
 /// in on this machine, as `mycelium holds` lists one to an account
@@ -687,16 +580,6 @@ pub(super) fn held<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> 
     let own = kept.into_iter().find(|one| one.id == id);
     own.map(Said::HeldOwn)
         .ok_or_else(|| format!("{id} is held here no longer"))
-}
-
-/// Answers `writing`, a connection whose first and only ask is who
-/// started its own hold, what [`started`] says of `client`.
-pub(super) async fn tell_started<S: Store>(
-    shared: &Shared<S>,
-    client: (i32, Option<u64>),
-    mut writing: OwnedWriteHalf,
-) {
-    let _ = write(&mut writing, &started(shared, client)).await;
 }
 
 /// Answers `writing`, a connection whose first and only ask is an

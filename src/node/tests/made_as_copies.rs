@@ -185,20 +185,9 @@ esac
 /// A start of work only a made machine reaching `basin` would take.
 fn start_reaching_basin() -> Request {
     Request::Start(Start {
-        title: None,
-        owner: None,
         work: work(vec![Need::Reach("basin".to_owned())]),
-        folder: None,
-        strict: false,
         command: vec!["pi".to_owned()],
-        may_cost: false,
-        carries: false,
-        none_joined: false.into(),
-        once: None,
-        zone: None,
-        made_by: None,
-        asked: None,
-        starter: None,
+        ..bare_start()
     })
 }
 

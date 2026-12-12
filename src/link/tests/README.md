@@ -48,6 +48,15 @@ grow no further:
   presence. What it answers to and what its presence lists are the
   ones it is judged by: of more than 64 the first, its own and the
   newest, as a worker's refusal and a cell's finder read them.
+- `makers.rs`: what these tests make over and over, kept once: a
+  start that says nothing, which a case writes over, in this file's
+  tests and in those of the files beside `../mod.rs`.
+- `nobody_attends.rs`: a start that says nobody attends its session,
+  asked over a link. It crosses, saying so, only to an end whose
+  hello says its node keeps the word; the asker of any other is
+  refused in words that say what mends it and end on who is told, a
+  reopening too, and a cell's start is told who is told once; a
+  start that says nothing is asked of an older end as before.
 - `node_away.rs`: a start asked while this machine's node is away, as
   it is while a take restarts it. It is held until the node is back,
   no longer than its asker waits, eight at once, and handed on once.

@@ -275,10 +275,14 @@ impl<S: Store> Shared<S> {
     /// 10 December 2026 it tolerated none, so a machine so marked,
     /// as a room about to be swapped is, refused it, and a carry
     /// from there that failed before any start left its session
-    /// closed and running nowhere.
+    /// closed and running nowhere. It says nobody attends the session
+    /// where its carry's line says so
+    /// ([`Self::back_unattended`]): its hold here is gone, and the
+    /// book's line of it may be.
     pub(in crate::node) fn back_start(&self, id: &str) -> Start {
         let mut start = self.reopening(id, self.back_in(id), self.back_folder(id));
         start.work.tolerates = begins_again::marks(&self.measure());
+        start.unattended = self.back_unattended(id).into();
         start
     }
 
@@ -296,7 +300,10 @@ impl<S: Store> Shared<S> {
     /// least the fence `ran`, in `folder` where that names one
     /// ([`names_a_folder`]). It is what brings a session back after
     /// a failed carry ([`Self::back_start`]) and what begins one
-    /// again after a boot ([`Self::begin_kept_again`]).
+    /// again after a boot ([`Self::begin_kept_again`]). It says
+    /// nothing of whether anybody attends the session: each of those
+    /// two says that of the record it reads the session's last hold
+    /// from, a carry's line or the line kept of what comes back.
     pub(in crate::node) fn reopening(
         &self,
         id: &str,
@@ -325,6 +332,7 @@ impl<S: Store> Shared<S> {
             made_by: None,
             asked: None,
             starter: None,
+            unattended: crate::wire::Unattended::Unsaid,
         }
     }
 

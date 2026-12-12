@@ -197,6 +197,15 @@ pub(super) struct Line {
     /// presence's own, since the starter may end the hold.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub starter: Option<String>,
+    /// Whether this node's book of starts kept the hold's start as
+    /// one nobody attends as the line was kept
+    /// ([`super::starts::Kept::unattended`]), or the line before
+    /// said so of the same session: the session is begun again
+    /// saying so, since the book may keep its hold's line no more
+    /// by then. A line without it, as each kept by an older node,
+    /// reads as a session somebody attends.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unattended: bool,
 }
 
 /// A start the node asked of a line's session after a boot, kept in

@@ -332,20 +332,9 @@ async fn begun_by_hand(
         sprouted_from: None,
     }));
     let start = Start {
-        title: None,
-        owner: None,
         work: work(vec![Need::Machine("skiff".to_owned())]),
-        folder: None,
-        strict: false,
         command: ["pi", "--session", session].map(str::to_owned).to_vec(),
-        may_cost: false,
-        carries: false,
-        none_joined: false.into(),
-        once: None,
-        zone: None,
-        made_by: None,
-        asked: None,
-        starter: None,
+        ..bare_start()
     };
     let (answer, (mut given, held)) =
         tokio::join!(answered(&hand, Ok(Request::Start(start))), begun(dir, 1));

@@ -177,6 +177,7 @@ pub use tie::{
 };
 mod turns;
 mod typed_said;
+mod unattended;
 mod unbegun;
 mod weighed;
 use weighed::{Ask, Owing};
@@ -1867,11 +1868,12 @@ fn own_hold(session: &Session) -> Option<&str> {
 }
 
 /// The words of a carry's kept line that are this node's own and
-/// there only where it has one to say: its hold and who started it,
-/// written as the carry is judged, and how the carry settled, laid
-/// on the line as it is read. No caller's word stands for one
+/// there only where it has one to say: its hold, who started it
+/// and that nobody attends it, written as the carry is judged, and
+/// how the carry settled, laid on the line as it is read. No
+/// caller's word stands for one
 /// ([`Shared::carry_judged_from_here`]).
-const OWN_WORDS: [&str; 3] = ["held", "starter", "settle"];
+const OWN_WORDS: [&str; 4] = ["held", "starter", unattended::UNATTENDED, "settle"];
 
 /// Those of `sessions` whose presence says parked in no host, which
 /// only a holder here keeps.
@@ -20498,7 +20500,7 @@ impl<S: Store> Shared<S> {
             extra.retain(|word, _| !own(word));
             kept.extend(extra);
             kept.extend(held.map(|held| ("held".to_owned(), held.as_str().into())));
-            kept.extend(self.starter_kept(&told, owned.as_ref()));
+            kept.extend(self.left_kept(&told, owned.as_ref()));
         }
         Ok((steer, told, kept))
     }
@@ -21327,9 +21329,11 @@ impl<S: Store> Shared<S> {
     /// The start that forks `source` into the session `id` from `copied`:
     /// pi as the realm names it, forking the copy under that id, loading
     /// the source's quest where it names a plain one, with `words` its
-    /// first prompt, in `folder`, here alone, declaring `kind`; and the
-    /// command that resumes that session, as each start after its first
-    /// must, its copy gone by then.
+    /// first prompt, in `folder`, here alone, declaring `kind`, with
+    /// nobody attending it where nobody attends the source
+    /// ([`Self::runs_unattended`]); and the command that resumes that
+    /// session, as each start after its first must, its copy gone by
+    /// then.
     fn forking(
         &self,
         source: &Session,
@@ -21385,6 +21389,7 @@ impl<S: Store> Shared<S> {
             made_by: None,
             asked: None,
             starter: None,
+            unattended: self.runs_unattended(source).into(),
         };
         Ok((start, resumes))
     }
@@ -22010,6 +22015,11 @@ impl<S: Store> Shared<S> {
         let (left_started_by, unstarted, unmatched) = self.starter_carried(by, &mut asked, relayed);
         // Apart from this future, which every start's holds.
         asked.none_joined = Box::pin(self.none_joined_carried(&asked, relayed)).await;
+        if relayed.is_none() {
+            // Before its line is made and before it is placed, so
+            // the book and whichever machine takes it both hold it.
+            Box::pin(self.says_unattended(by, &mut asked)).await;
+        }
         let dropped = self.drops_fence(by, reopening.as_ref(), within.as_ref(), whither);
         let run = run_held_as(&asked.command);
         asked.may_cost &= !dropped;
@@ -22510,6 +22520,18 @@ impl<S: Store> Shared<S> {
     /// for the quest's own trees, which no session is.
     fn started_what_it_carries(&self, by: By, asked: &Start) -> Option<(String, Option<String>)> {
         let arrives = crate::carry::arrives(&asked.command)?;
+        let kept = self.arrival_kept(by, asked)?;
+        let starter = kept.said("starter");
+        let starter = (!starter.is_empty()).then(|| starter.to_owned());
+        Some((arrives.session.to_owned(), starter))
+    }
+
+    /// The newest carry this node kept that `asked`, a start asked
+    /// by one judged `by`, is the arrival of, held to that carry as
+    /// [`Self::started_what_it_carries`] says; none where it is no
+    /// arrival or this node kept no such carry.
+    fn arrival_kept(&self, by: By, asked: &Start) -> Option<kept::Kept> {
+        let arrives = crate::carry::arrives(&asked.command)?;
         let [Need::Machine(to)] = asked.work.needs.as_slice() else {
             return None;
         };
@@ -22520,9 +22542,7 @@ impl<S: Store> Shared<S> {
         };
         let within = ARRIVES_PLACED_WITHIN;
         let kept = self.carries_arriving(&arrives, asked_by, to, within);
-        let starter = kept.first()?.said("starter");
-        let starter = (!starter.is_empty()).then(|| starter.to_owned());
-        Some((arrives.session.to_owned(), starter))
+        kept.into_iter().next()
     }
 
     /// The carries this node kept that `arrives` is the arrival of, as
@@ -26147,6 +26167,9 @@ impl<S: Store> Shared<S> {
         bare.asked.clone_from(&asked.asked);
         bare.starter.clone_from(&asked.starter);
         bare.none_joined.clone_from(&asked.none_joined);
+        // Nor does its saying nobody attends the session, which only
+        // makes the start stricter.
+        bare.unattended = asked.unattended;
         if bare != *asked || self.is_home(to) != Some(true) {
             return false;
         }
@@ -28293,6 +28316,8 @@ mod tests {
     mod woken_claims;
     // And an arrival that began no session, asked after and answered.
     mod unbegun;
+    // And a start that says nobody attends its session, down each road.
+    mod nobody_attends;
     // And a sprout asked for no repository, begun in a folder it makes.
     mod no_repository;
     // And a secret's value handed to a node.
@@ -28727,6 +28752,29 @@ mod tests {
             may_wait: false,
             lasts: None,
             fence: None,
+        }
+    }
+
+    /// A start that says nothing: no need, folder, command or word of
+    /// its own. A case writes over it only what it is about
+    /// (`..bare_start()`), so a word a start gains is said here once.
+    fn bare_start() -> Start {
+        Start {
+            work: work(Vec::new()),
+            folder: None,
+            strict: false,
+            command: Vec::new(),
+            may_cost: false,
+            carries: false,
+            none_joined: false.into(),
+            once: None,
+            title: None,
+            owner: None,
+            zone: None,
+            made_by: None,
+            asked: None,
+            starter: None,
+            unattended: crate::wire::Unattended::Unsaid,
         }
     }
 
@@ -29375,20 +29423,11 @@ mod tests {
         let refused = ask(
             near_socket.to_owned(),
             Request::Start(Start {
-                title: None,
-                owner: None,
                 work: work(vec![Need::Machine("kestrel".to_owned())]),
                 folder: Some(missing.clone()),
                 strict: true,
                 command: vec!["pi".to_owned()],
-                may_cost: false,
-                carries: false,
-                none_joined: false.into(),
-                once: None,
-                zone: None,
-                made_by: None,
-                asked: None,
-                starter: None,
+                ..bare_start()
             }),
         )
         .await;
@@ -32286,20 +32325,9 @@ esac
     /// asks, as written to `told`.
     async fn told_asker(socket: &Path, told: &Path) -> String {
         let asked = Request::Start(Start {
-            title: None,
-            owner: None,
             work: work(vec![Need::Reach("basin".to_owned())]),
-            folder: None,
-            strict: false,
             command: vec!["pi".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         });
         let started = ask(socket.to_owned(), asked).await;
         assert!(
@@ -34352,20 +34380,9 @@ esac
             proven,
             made: false,
             start: Start {
-                title: None,
-                owner: None,
                 work: work(Vec::new()),
-                folder: None,
                 command: vec!["pi".to_owned()],
-                may_cost: false,
-                carries: false,
-                none_joined: false.into(),
-                strict: false,
-                once: None,
-                zone: None,
-                made_by: None,
-                asked: None,
-                starter: None,
+                ..bare_start()
             },
         };
         let end = |held: &str, from: &str| Request::EndStart {
@@ -34428,20 +34445,9 @@ esac
         let (stop, node) = node(&store, "skiff", Vec::<Piped>::new(), Some(holds), &socket);
         fs::write(socket.with_file_name("starts.stopped"), "").expect("the person's stop");
         let start = Start {
-            title: None,
-            owner: None,
             work: work(Vec::new()),
-            folder: None,
             command: vec!["pi".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            strict: false,
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         let asked_here = ask(socket.clone(), Request::Start(start.clone())).await;
         assert!(
@@ -41892,20 +41898,9 @@ esac
         asks_below(socket, pi);
         for _ in 0..starts::CELL_AN_HOUR {
             let plain = Start {
-                title: None,
-                owner: None,
                 work: work(vec![Need::Machine("skiff".to_owned())]),
-                folder: None,
                 command: vec!["pi".to_owned()],
-                may_cost: false,
-                carries: false,
-                none_joined: false.into(),
-                once: None,
-                strict: false,
-                zone: None,
-                made_by: None,
-                asked: None,
-                starter: None,
+                ..bare_start()
             };
             let _ = ask(socket.to_path_buf(), Request::Start(plain)).await;
         }
@@ -47694,19 +47689,9 @@ exec sleep 30 >/dev/null 2>&1
         asks_as_person(&socket);
         let asked = Request::Start(Start {
             work: work(Vec::new()),
-            folder: None,
-            strict: false,
             command: vec!["true".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
             title: Some("two\nlines".to_owned()),
-            owner: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         });
         let refused = ask(socket.clone(), asked)
             .await
@@ -47772,19 +47757,10 @@ exec sleep 30 >/dev/null 2>&1
     fn owned_by(owner: &str, title: &str) -> Request {
         Request::Start(Start {
             work: work(Vec::new()),
-            folder: None,
-            strict: false,
             command: vec!["true".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
             title: Some(title.to_owned()),
             owner: Some(owner.to_owned()),
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         })
     }
 
@@ -48150,20 +48126,10 @@ exec sleep 30 >/dev/null 2>&1
 
         let there = Need::Machine("kestrel".to_owned());
         let asked = Request::Start(Start {
-            title: None,
-            owner: None,
             work: work(vec![there]),
             folder: Some(dir.path().to_owned()),
-            strict: false,
             command: vec!["pi".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         });
         // The person starts it, since kestrel declares no fence, so an
         // agent's start would be refused its looser ground.
@@ -48546,20 +48512,9 @@ exec sleep 30 >/dev/null 2>&1
         known_to(&near_store, "kestrel").await;
         asks_below(&near_socket, P7001);
         let asked = Request::Start(Start {
-            title: None,
-            owner: None,
             work: work(vec![Need::Machine("kestrel".to_owned())]),
-            folder: None,
-            strict: false,
             command: vec!["pi".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         });
         let started = ask(near_socket.clone(), asked).await;
         let Ok(Response::Started(started)) = started else {
@@ -48652,20 +48607,9 @@ exec sleep 30 >/dev/null 2>&1
         asks_below(&near_socket, P7001);
         holds_log(&near_socket, P7001, "s-asker");
         let asked = Request::Start(Start {
-            title: None,
-            owner: None,
             work: work(vec![Need::Machine("kestrel".to_owned())]),
-            folder: None,
-            strict: false,
             command: vec!["pi".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         });
         let started = ask(near_socket.clone(), asked).await;
         let Ok(Response::Started(started)) = started else {
@@ -49101,20 +49045,10 @@ exec sleep 30 >/dev/null 2>&1
         // through.
         let there = Need::Machine("skiff".to_owned());
         let asked = Request::Start(Start {
-            title: None,
-            owner: None,
             work: work(vec![there]),
             folder: Some(dir.path().to_owned()),
-            strict: false,
             command: vec!["pi".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         });
         let started = tokio::time::timeout(PATIENCE, async {
             loop {
@@ -51394,20 +51328,11 @@ exec sleep 30 >/dev/null 2>&1
         let refused = ask(
             socket,
             Request::Start(Start {
-                title: None,
-                owner: None,
                 work: work(vec![Need::Machine("skiff".to_owned())]),
                 folder: Some(missing.clone()),
                 strict: true,
                 command: vec!["pi".to_owned()],
-                may_cost: false,
-                carries: false,
-                none_joined: false.into(),
-                once: None,
-                zone: None,
-                made_by: None,
-                asked: None,
-                starter: None,
+                ..bare_start()
             }),
         )
         .await;
@@ -53079,20 +53004,9 @@ exec sleep 30 >/dev/null 2>&1
             placement::said(&misses)
         );
         let held = Start {
-            title: None,
-            owner: None,
             work: on_tern,
-            folder: None,
             command: vec!["pi".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            strict: false,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         assert_eq!(
             ask(socket.clone(), Request::Start(held.clone())).await,
@@ -53265,20 +53179,9 @@ exec sleep 30 >/dev/null 2>&1
         declares_runs(&socket, true);
         asks_below(&socket, P7001);
         let held = Start {
-            title: None,
-            owner: None,
             work: work(vec![Need::Machine("osprey".to_owned())]),
-            folder: None,
             command: vec!["pi".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            strict: false,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         let asking = || {
             Request::Takes(Taking {
@@ -53338,20 +53241,9 @@ exec sleep 30 >/dev/null 2>&1
         declares_runs(&socket, true);
         asks_below(&socket, P7001);
         let new_work = || Start {
-            title: None,
-            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
-            folder: None,
-            strict: false,
             command: vec!["pi".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         let unstarted = Err("skiff's node starts no sessions".to_owned());
         let at_most = format!("a cell starts at most {} an hour", starts::CELL_AN_HOUR);
@@ -53686,23 +53578,12 @@ exec sleep 30 >/dev/null 2>&1
         // Here runs a command in its fence, so only tern's ground is judged.
         declares_runs(&socket, true);
         let start = |needs: Vec<Need>, prefers: Vec<Need>| Start {
-            title: None,
-            owner: None,
             work: Work {
                 prefers,
                 ..work(needs)
             },
-            folder: None,
-            strict: false,
             command: vec!["pi".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         let tern = || vec![Need::Machine("tern".to_owned())];
         asks_below(&socket, P7001);
@@ -53744,20 +53625,10 @@ exec sleep 30 >/dev/null 2>&1
             .expect("what it said is kept");
         let start = |command: &[&str], needs: Vec<Need>| {
             Request::Start(Start {
-                title: None,
-                owner: None,
                 work: work(needs),
-                folder: None,
-                strict: false,
                 command: command.iter().map(|&word| word.to_owned()).collect(),
                 may_cost: true,
-                carries: false,
-                none_joined: false.into(),
-                once: None,
-                zone: None,
-                made_by: None,
-                asked: None,
-                starter: None,
+                ..bare_start()
             })
         };
         let tern = || vec![Need::Machine("tern".to_owned())];
@@ -53850,20 +53721,10 @@ exec sleep 30 >/dev/null 2>&1
             .expect("what it said is kept");
         let reopen = |session: &str| {
             Request::Start(Start {
-                title: None,
-                owner: None,
                 work: work(vec![Need::Machine("tern".to_owned())]),
-                folder: None,
-                strict: false,
                 command: vec!["pi".to_owned(), "--session".to_owned(), session.to_owned()],
                 may_cost: true,
-                carries: false,
-                none_joined: false.into(),
-                once: None,
-                zone: None,
-                made_by: None,
-                asked: None,
-                starter: None,
+                ..bare_start()
             })
         };
         for (session, address, quest) in [
@@ -53922,20 +53783,10 @@ exec sleep 30 >/dev/null 2>&1
         listed(socket.clone(), "s-near").await;
         asks_below(&socket, P7001);
         let reopen = Request::Start(Start {
-            title: None,
-            owner: None,
             work: work(vec![Need::Machine("osprey".to_owned())]),
-            folder: None,
-            strict: false,
             command: ["pi", "--session", "s-near"].map(str::to_owned).to_vec(),
             may_cost: true,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         });
         assert_eq!(
             ask(socket, reopen).await,
@@ -53967,23 +53818,12 @@ exec sleep 30 >/dev/null 2>&1
         // build's sandbox may send an unpinned one to tern.
         let start = |from| {
             Request::Start(Start {
-                title: None,
-                owner: None,
                 work: Work {
                     fence: Some(declared(from)),
                     ..work(vec![Need::Machine("skiff".to_owned())])
                 },
-                folder: None,
                 command: vec!["pi".to_owned()],
-                may_cost: false,
-                carries: false,
-                none_joined: false.into(),
-                once: None,
-                strict: false,
-                zone: None,
-                made_by: None,
-                asked: None,
-                starter: None,
+                ..bare_start()
             })
         };
         // Every claim above the asker says the strict fence, and each reads.
@@ -54085,23 +53925,12 @@ exec sleep 30 >/dev/null 2>&1
                 // The start itself, pinned here, is judged and booked
                 // raised, not only placed so.
                 let pinned = Start {
-                    title: None,
-                    owner: None,
                     work: Work {
                         needs: vec![Need::Machine("skiff".to_owned())],
                         ..toward_tern(FenceKind::Strict)
                     },
-                    folder: None,
                     command: vec!["pi".to_owned()],
-                    may_cost: false,
-                    carries: false,
-                    none_joined: false.into(),
-                    once: None,
-                    strict: false,
-                    zone: None,
-                    made_by: None,
-                    asked: None,
-                    starter: None,
+                    ..bare_start()
                 };
                 assert_eq!(
                     ask(socket.clone(), Request::Start(pinned)).await,
@@ -54158,8 +53987,6 @@ esac
         );
         asks_below(&socket, P7001);
         let start = Start {
-            title: None,
-            owner: None,
             work: Work {
                 fence: Some(DeclaredFence {
                     kind: FenceKind::Fence,
@@ -54167,17 +53994,9 @@ esac
                 }),
                 ..work(vec![Need::Reach("basin".to_owned())])
             },
-            folder: None,
             command: vec!["pi".to_owned()],
             may_cost: true,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            strict: false,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         let refused = ask(socket.clone(), Request::Start(start))
             .await
@@ -54377,20 +54196,9 @@ esac
         declares_runs(&socket, true);
         let start = |command: &[&str], needs: Vec<Need>| {
             Request::Start(Start {
-                title: None,
-                owner: None,
                 work: work(needs),
-                folder: None,
-                strict: false,
                 command: command.iter().map(|&word| word.to_owned()).collect(),
-                may_cost: false,
-                carries: false,
-                none_joined: false.into(),
-                once: None,
-                zone: None,
-                made_by: None,
-                asked: None,
-                starter: None,
+                ..bare_start()
             })
         };
         asks_below(&socket, P7001);
@@ -54478,20 +54286,10 @@ esac
     #[test]
     fn a_counted_start_bringing_a_session_back_goes_to_its_machine_in_its_folder() {
         let mut asked = Start {
-            title: None,
-            owner: None,
             work: work(Vec::new()),
             folder: Some(PathBuf::from("/elsewhere")),
             command: ["pi", "--session", "s-other"].map(str::to_owned).to_vec(),
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            strict: false,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         let resumes = Shared::<Memory>::brought_there(
             None,
@@ -54686,20 +54484,9 @@ esac
         // another machine, out of reach here.
         let start = |session: &str| {
             Request::Start(Start {
-                title: None,
-                owner: None,
                 work: work(vec![Need::Machine("skiff".to_owned())]),
-                folder: None,
                 command: ["pi", "--session", session].map(str::to_owned).to_vec(),
-                may_cost: false,
-                carries: false,
-                none_joined: false.into(),
-                once: None,
-                strict: false,
-                zone: None,
-                made_by: None,
-                asked: None,
-                starter: None,
+                ..bare_start()
             })
         };
         let left = async |session: &str| {
@@ -54777,20 +54564,9 @@ esac
         asks_below(&socket, P7001);
         let start = |session: &str| {
             Request::Start(Start {
-                title: None,
-                owner: None,
                 work: work(vec![Need::Machine("skiff".to_owned())]),
-                folder: None,
                 command: ["pi", "--session", session].map(str::to_owned).to_vec(),
-                may_cost: false,
-                carries: false,
-                none_joined: false.into(),
-                once: None,
-                strict: false,
-                zone: None,
-                made_by: None,
-                asked: None,
-                starter: None,
+                ..bare_start()
             })
         };
         let refused = ask(socket.clone(), start("s-turn-0"))
@@ -55097,20 +54873,9 @@ esac
             .expect("what it said is kept");
         let start = || {
             Request::Start(Start {
-                title: None,
-                owner: None,
                 work: work(Vec::new()),
-                folder: None,
-                strict: false,
                 command: vec!["pi".to_owned()],
-                may_cost: false,
-                carries: false,
-                none_joined: false.into(),
-                once: None,
-                zone: None,
-                made_by: None,
-                asked: None,
-                starter: None,
+                ..bare_start()
             })
         };
         asks_below(&socket, P7001);
@@ -55146,20 +54911,9 @@ esac
             .put_machine(&fenced("tern", &["remote", "cloud"]))
             .expect("what it said is kept");
         let start = Start {
-            title: None,
-            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
-            folder: None,
-            strict: false,
             command: vec!["pi".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         let relayed = || Request::Relayed {
             from: "tern".to_owned(),
@@ -55296,20 +55050,9 @@ esac
         }
         let reopen = |session: &str| {
             Request::Start(Start {
-                title: None,
-                owner: None,
                 work: work(vec![Need::Machine("tern".to_owned())]),
-                folder: None,
-                strict: false,
                 command: vec!["pi".to_owned(), "--session".to_owned(), session.to_owned()],
-                may_cost: false,
-                carries: false,
-                none_joined: false.into(),
-                once: None,
-                zone: None,
-                made_by: None,
-                asked: None,
-                starter: None,
+                ..bare_start()
             })
         };
         // HARBOR's session, which WCJQSG orchestrates.
@@ -55407,20 +55150,10 @@ esac
             proven: false,
             made: false,
             start: Start {
-                title: None,
-                owner: None,
                 work: work(vec![Need::Machine("skiff".to_owned())]),
-                folder: None,
-                strict: false,
                 command: command.iter().map(|word| (*word).to_owned()).collect(),
-                may_cost: false,
                 carries,
-                none_joined: false.into(),
-                once: None,
-                zone: None,
-                made_by: None,
-                asked: None,
-                starter: None,
+                ..bare_start()
             },
         }
     }
@@ -56471,20 +56204,9 @@ esac
         asks_below(&socket, P7001);
         let start = || {
             Request::Start(Start {
-                title: None,
-                owner: None,
                 work: work(vec![Need::Machine("skiff".to_owned())]),
-                folder: None,
                 command: ["pi", "--session", "s-closed"].map(str::to_owned).to_vec(),
-                may_cost: false,
-                carries: false,
-                none_joined: false.into(),
-                once: None,
-                strict: false,
-                zone: None,
-                made_by: None,
-                asked: None,
-                starter: None,
+                ..bare_start()
             })
         };
         assert_eq!(
@@ -58959,19 +58681,8 @@ esac
     fn started_needing(needs: Vec<Need>) -> Request {
         Request::Start(Start {
             work: work(needs),
-            folder: None,
-            strict: false,
             command: vec!["true".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            title: None,
-            owner: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         })
     }
 
@@ -59103,20 +58814,10 @@ esac
             let mut start = |needs, folder| {
                 let command = vec!["pi".to_owned(), "--continue".to_owned()];
                 let asked = Request::Start(Start {
-                    title: None,
-                    owner: None,
                     work: work(needs),
                     folder,
-                    strict: false,
                     command,
-                    may_cost: false,
-                    carries: false,
-                    none_joined: false.into(),
-                    once: None,
-                    zone: None,
-                    made_by: None,
-                    asked: None,
-                    starter: None,
+                    ..bare_start()
                 });
                 client.ask(&asked).expect("the node answers")
             };
@@ -59225,24 +58926,14 @@ esac
             let mut client = Client::connect(&socket).expect("the client connects");
             client
                 .ask(&Request::Start(Start {
-                    title: None,
-                    owner: None,
                     work: work(Vec::new()),
                     // A folder every account may search, since a node
                     // whose sessions run as another account starts a
                     // strict one within its launcher, which won't begin
                     // at home.
                     folder: Some(PathBuf::from("/")),
-                    strict: false,
                     command: vec!["pi".to_owned()],
-                    may_cost: false,
-                    carries: false,
-                    none_joined: false.into(),
-                    once: None,
-                    zone: None,
-                    made_by: None,
-                    asked: None,
-                    starter: None,
+                    ..bare_start()
                 }))
                 .expect("the node answers")
         });
@@ -59358,20 +59049,10 @@ esac
     /// A start of pi here, under the asker's name `once` for it.
     fn once_here(once: Option<&str>) -> Request {
         Request::Start(Start {
-            title: None,
-            owner: None,
             work: work(Vec::new()),
-            folder: None,
             command: vec!["pi".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            strict: false,
             once: once.map(str::to_owned),
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         })
     }
 
@@ -59586,20 +59267,10 @@ exec sleep 30 >/dev/null 2>&1
             proven: false,
             made: false,
             start: Start {
-                title: None,
-                owner: None,
                 work: work(Vec::new()),
-                folder: None,
                 command: vec!["pi".to_owned()],
-                may_cost: false,
-                carries: false,
-                none_joined: false.into(),
-                strict: false,
                 once: Some(once.to_owned()),
-                zone: None,
-                made_by: None,
-                asked: None,
-                starter: None,
+                ..bare_start()
             },
         };
 
@@ -63454,20 +63125,10 @@ exec sleep 30 >/dev/null 2>&1
         );
         let resumed = |session: &str| {
             let asked = Start {
-                title: None,
-                owner: None,
                 work: work(vec![Need::Machine("skiff".to_owned())]),
                 folder: Some("/nowhere/quest".into()),
                 command: vec!["pi".to_owned(), "--session".to_owned(), session.to_owned()],
-                may_cost: false,
-                carries: false,
-                none_joined: false.into(),
-                once: None,
-                strict: false,
-                zone: None,
-                made_by: None,
-                asked: None,
-                starter: None,
+                ..bare_start()
             };
             shared
                 .brought_back_declaring(asked)
@@ -63505,8 +63166,6 @@ exec sleep 30 >/dev/null 2>&1
         // The node's own process relays, as a linked node's does.
         link.client = i32::try_from(std::process::id()).ok();
         let strict = Start {
-            title: None,
-            owner: None,
             work: Work {
                 fence: Some(DeclaredFence {
                     kind: FenceKind::Strict,
@@ -63517,16 +63176,8 @@ exec sleep 30 >/dev/null 2>&1
             // Its work's folder, never home, since a start within the
             // strict fence's launcher can't begin where it can't write.
             folder: Some(dir.path().to_owned()),
-            strict: false,
             command: vec!["pi".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         let given = dir.path().join("given");
         let launched = |words: &str| {
@@ -63605,8 +63256,6 @@ exec sleep 30 >/dev/null 2>&1
         fs::create_dir(&closed).expect("made");
         fs::set_permissions(&closed, fs::Permissions::from_mode(0o600)).expect("closed");
         let asked = |folder: &Path| Start {
-            title: None,
-            owner: None,
             work: Work {
                 fence: Some(DeclaredFence {
                     kind: FenceKind::Strict,
@@ -63615,16 +63264,8 @@ exec sleep 30 >/dev/null 2>&1
                 ..work(vec![Need::Machine("skiff".to_owned())])
             },
             folder: Some(folder.to_owned()),
-            strict: false,
             command: vec!["pi".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         let Err(why) = link.relayed("tern", asked(&closed)).await else {
             panic!("a start where its launcher's account can't enter is refused");
@@ -63670,8 +63311,6 @@ exec sleep 30 >/dev/null 2>&1
         fs::create_dir(&closed).expect("made");
         fs::set_permissions(&closed, fs::Permissions::from_mode(0o600)).expect("closed");
         let asked = |folder: &Path| Start {
-            title: None,
-            owner: None,
             work: Work {
                 fence: Some(DeclaredFence {
                     kind: FenceKind::Strict,
@@ -63680,16 +63319,8 @@ exec sleep 30 >/dev/null 2>&1
                 ..work(vec![Need::Machine("skiff".to_owned())])
             },
             folder: Some(folder.to_owned()),
-            strict: false,
             command: vec!["pi".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         let Err(why) = link.relayed("tern", asked(&closed)).await else {
             panic!("a start where the node's own account can't enter is refused");
@@ -63730,8 +63361,6 @@ exec sleep 30 >/dev/null 2>&1
         fs::create_dir_all(theirs.join("src").join("reef")).expect("made");
         link.launches_home = Some(theirs.clone());
         let asked = Start {
-            title: None,
-            owner: None,
             work: Work {
                 fence: Some(DeclaredFence {
                     kind: FenceKind::Strict,
@@ -63740,16 +63369,8 @@ exec sleep 30 >/dev/null 2>&1
                 ..work(vec![Need::Machine("skiff".to_owned())])
             },
             folder: Some(PathBuf::from("src/reef")),
-            strict: false,
             command: vec!["pi".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         let started = match link.relayed("tern", asked).await {
             Ok(Response::Started(started)) => started,
@@ -63850,20 +63471,10 @@ exec sleep 30 >/dev/null 2>&1
     /// The person's unfenced start of pi, needing `needs`, in `folder`.
     fn unfenced_pi(needs: Vec<Need>, folder: Option<&str>) -> Start {
         Start {
-            title: None,
-            owner: None,
             work: work(needs),
             folder: folder.map(PathBuf::from),
-            strict: false,
             command: vec!["pi".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         }
     }
 
@@ -64209,8 +63820,6 @@ exec sleep 30 >/dev/null 2>&1
         });
         fs::write(&link.declared, serde_json::to_vec(&said).expect("JSON")).expect("written");
         let zoned = Start {
-            title: None,
-            owner: None,
             work: Work {
                 fence: Some(DeclaredFence {
                     kind: FenceKind::Strict,
@@ -64219,16 +63828,9 @@ exec sleep 30 >/dev/null 2>&1
                 ..work(vec![Need::Machine("skiff".to_owned())])
             },
             folder: Some(dir.path().to_owned()),
-            strict: false,
             command: vec!["pi".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
             zone: Some(PathBuf::from("areas/rows")),
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         link.relayed("tern", zoned.clone())
             .await
@@ -65042,22 +64644,12 @@ exec sleep 30 >/dev/null 2>&1
         // A `mycelium link` SSH started, never the node's own process.
         link.client = Some(1);
         let start = Start {
-            title: None,
-            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             // An agent's start runs strictly here, so it names its work's
             // folder, as the strict fence's launcher needs.
             folder: Some(dir.path().to_owned()),
-            strict: false,
             command: vec!["pi".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         // The person's carry is such a start too: it starts, counted, and
         // is never read for a carry.
@@ -66421,18 +66013,8 @@ exec sleep 30 >/dev/null 2>&1
                 ..work(vec![Need::Machine("skiff".to_owned())])
             },
             folder: Some(dir.to_owned()),
-            strict: false,
             command: vec![PERSONS_PI.to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            title: None,
-            owner: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         (link, fenced)
     }
@@ -66478,20 +66060,9 @@ exec sleep 30 >/dev/null 2>&1
         link.runs = Arc::new(runs_of(&socket));
         link.client = Some(1);
         let start = Start {
-            title: None,
-            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
-            folder: None,
-            strict: false,
             command: vec!["pi".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         let carrying = Start {
             command: carried_in("QEST-20261112-HARBOR"),
@@ -66546,20 +66117,9 @@ exec sleep 30 >/dev/null 2>&1
             let mut link = holding_skiff(dir.path(), Memory::default(), None, processes);
             link.client = Some(1);
             let start = Start {
-                title: None,
-                owner: None,
                 work: work(vec![Need::Machine("skiff".to_owned())]),
-                folder: None,
                 command: vec!["pi".to_owned()],
-                may_cost: false,
-                carries: false,
-                none_joined: false.into(),
-                strict: false,
-                once: None,
-                zone: None,
-                made_by: None,
-                asked: None,
-                starter: None,
+                ..bare_start()
             };
             let refused = link
                 .relayed("tern", start)
@@ -66660,20 +66220,9 @@ exec sleep 30 >/dev/null 2>&1
     /// start is unbooked ask it, each naming its own session or machine.
     fn start_of_skiff() -> Start {
         Start {
-            title: None,
-            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
-            folder: None,
-            strict: false,
             command: ["pi"].map(str::to_owned).to_vec(),
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         }
     }
 
@@ -67196,20 +66745,10 @@ exec sleep 30 >/dev/null 2>&1
             ),
         );
         let asked = Start {
-            title: None,
-            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: Some(dir.path().to_owned()),
-            strict: false,
             command: ["pi", "--session", "s-gone"].map(str::to_owned).to_vec(),
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         let starting = skiff.start(asked.clone());
         tokio::pin!(starting);
@@ -67259,20 +66798,9 @@ exec sleep 30 >/dev/null 2>&1
         runs_commands(&mut link, dir.path());
         link.client = Some(1);
         let start = Start {
-            title: None,
-            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
-            folder: None,
-            strict: false,
             command: vec!["pi".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         // Elsewhere, or on a machine made for it, as its own start may
         // be, it never starts: here alone, or nowhere, asking no provider.
@@ -67332,20 +66860,9 @@ exec sleep 30 >/dev/null 2>&1
         link.runs = Arc::new(runs_of(&socket));
         link.client = Some(1);
         let start = Start {
-            title: None,
-            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
-            folder: None,
             command: vec!["pi".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            strict: false,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         let refused = link
             .relayed("tern", start)
@@ -67386,20 +66903,10 @@ exec sleep 30 >/dev/null 2>&1
         };
         lead.ends(now, &Ok(landed.clone()));
         let again = Start {
-            title: None,
-            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
-            folder: None,
             command: vec!["pi".to_owned(), "--session".to_owned(), "s-back".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            strict: false,
             once: Some("01J-reopened".to_owned()),
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         let answered = link
             .relayed("tern", again)
@@ -67434,20 +66941,10 @@ exec sleep 30 >/dev/null 2>&1
             .unanswered(&name.there("skiff"), "tern", true, false);
         lead.ends(now, &Err("tern didn't answer within 30s".to_owned()));
         let start = Start {
-            title: None,
-            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
-            folder: None,
             command: vec!["pi".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            strict: false,
             once: Some("01J-retry".to_owned()),
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         let refused = link
             .relayed("tern", start)
@@ -67485,20 +66982,10 @@ exec sleep 30 >/dev/null 2>&1
             ),
         );
         let asked = Start {
-            title: None,
-            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: Some(dir.path().to_owned()),
-            strict: false,
             command: ["pi", "--session", "s-gone"].map(str::to_owned).to_vec(),
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         let starting = link.start_on("skiff".to_owned(), asked, (None, START_ANSWERED_WITHIN));
         tokio::pin!(starting);
@@ -67550,20 +67037,10 @@ exec sleep 30 >/dev/null 2>&1
             ),
         );
         let asked = Start {
-            title: None,
-            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: Some(dir.path().to_owned()),
-            strict: false,
             command: ["pi", "--session", "s-gone"].map(str::to_owned).to_vec(),
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         let starting = link.start_on("skiff".to_owned(), asked, (None, START_ANSWERED_WITHIN));
         let stopped = tokio::time::timeout(PATIENCE, async {
@@ -67603,20 +67080,9 @@ exec sleep 30 >/dev/null 2>&1
         // Asked as a start is, so a start losing its hold fails here
         // (followup 470).
         let asked = Start {
-            title: None,
-            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
-            folder: None,
-            strict: false,
             command: command.to_vec(),
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         assert_eq!(
             link.start_on("skiff".to_owned(), asked, (None, START_ANSWERED_WITHIN))
@@ -67681,20 +67147,9 @@ exec sleep 30 >/dev/null 2>&1
             .hold_reopenings(&["s-gone".to_owned()], None, &[])
             .expect("a relayed start holds the session");
         let asked = Start {
-            title: None,
-            owner: None,
             work: work(vec![Need::Machine("tern".to_owned())]),
-            folder: None,
-            strict: false,
             command: ["pi", "--session", "s-gone"].map(str::to_owned).to_vec(),
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         let answered = link
             .start_on("tern".to_owned(), asked, (None, START_ANSWERED_WITHIN))
@@ -67723,20 +67178,10 @@ exec sleep 30 >/dev/null 2>&1
             .state
             .set_sessions(vec![on_quest("s-x", "KESTRL1", "skiff", "ended", quest)]);
         let asked = Start {
-            title: None,
-            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: Some(dir.path().to_owned()),
-            strict: false,
             command: ["pi", "--session", "s-x"].map(str::to_owned).to_vec(),
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         let relayed = link
             .hold_reopenings(&["s-x".to_owned()], None, &[])
@@ -67779,20 +67224,10 @@ exec sleep 30 >/dev/null 2>&1
         };
         for naming in [needed, preferred] {
             let asked = Start {
-                title: None,
-                owner: None,
                 work: naming,
                 folder: Some(dir.path().to_owned()),
-                strict: false,
                 command: vec!["true".to_owned()],
-                may_cost: false,
-                carries: false,
-                none_joined: false.into(),
-                once: None,
-                zone: None,
-                made_by: None,
-                asked: None,
-                starter: None,
+                ..bare_start()
             };
             let refused = link.started(asked, 0).await.expect_err("it is refused");
             assert!(
@@ -67822,20 +67257,10 @@ exec sleep 30 >/dev/null 2>&1
         };
         for naming in [work(vec![four]), preferred] {
             let asked = Start {
-                title: None,
-                owner: None,
                 work: naming.clone(),
                 folder: Some(dir.path().to_owned()),
-                strict: false,
                 command: vec!["true".to_owned()],
-                may_cost: false,
-                carries: false,
-                none_joined: false.into(),
-                once: None,
-                zone: None,
-                made_by: None,
-                asked: None,
-                starter: None,
+                ..bare_start()
             };
             let taking = Taking {
                 starts: vec![asked.clone()],
@@ -67878,20 +67303,10 @@ exec sleep 30 >/dev/null 2>&1
         };
         for naming in [work(vec![four]), preferred] {
             let asked = Start {
-                title: None,
-                owner: None,
                 work: naming.clone(),
                 folder: Some(dir.path().to_owned()),
-                strict: false,
                 command: vec!["true".to_owned()],
-                may_cost: false,
-                carries: false,
-                none_joined: false.into(),
-                once: None,
-                zone: None,
-                made_by: None,
-                asked: None,
-                starter: None,
+                ..bare_start()
             };
             let taking = Taking {
                 starts: vec![asked.clone()],
@@ -67944,20 +67359,10 @@ exec sleep 30 >/dev/null 2>&1
         lead.ends(now, &Err("tern didn't answer within 30s".to_owned()));
         for command in [&["pi"][..], &["pi", "--session", "s-gone"]] {
             let start = Start {
-                title: None,
-                owner: None,
                 work: work(vec![Need::Machine("tern".to_owned())]),
-                folder: None,
-                strict: false,
                 command: command.iter().map(|&word| word.to_owned()).collect(),
-                may_cost: false,
-                carries: false,
-                none_joined: false.into(),
                 once: Some("01J-reopen".to_owned()),
-                zone: None,
-                made_by: None,
-                asked: None,
-                starter: None,
+                ..bare_start()
             };
             let refused = link.started(start, 0).await.expect_err("it goes nowhere");
             assert!(
@@ -69277,25 +68682,15 @@ esac
             );
             skiff.providers = Arc::from(vec![provider.display().to_string()]);
             let start = Start {
-                title: None,
-                owner: None,
                 work: work(
                     [Need::Reach("basin".to_owned())]
                         .into_iter()
                         .chain(also)
                         .collect(),
                 ),
-                folder: None,
-                strict: false,
                 command: vec!["pi".to_owned()],
                 may_cost,
-                carries: false,
-                none_joined: false.into(),
-                once: None,
-                zone: None,
-                made_by: None,
-                asked: None,
-                starter: None,
+                ..bare_start()
             };
             let at = jiff::Timestamp::now().as_millisecond();
             let asked = skiff.placed((start, at), None, Screen::Ground, false).await;
@@ -71275,23 +70670,13 @@ esac
     /// `prefers`.
     fn zoned(zone: Option<&str>, prefers: Vec<Need>) -> Start {
         Start {
-            title: None,
-            owner: None,
             work: Work {
                 prefers,
                 ..work(vec![Need::Reach("basin".to_owned())])
             },
-            folder: None,
-            strict: false,
             command: vec!["pi".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
             zone: zone.map(PathBuf::from),
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         }
     }
 
@@ -71327,20 +70712,10 @@ esac
     #[test]
     fn the_cloud_is_asked_strictly_for_a_folder_and_judged_for_an_hour() {
         let mut asked = Start {
-            title: None,
-            owner: None,
             work: work(Vec::new()),
-            folder: None,
-            strict: false,
             command: vec!["pi".to_owned()],
             may_cost: true,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         let (cloud, judged) = asked_of_the_cloud(&asked);
         assert_eq!(cloud.work.needs, [Need::Cloud], "needing the cloud");
@@ -72058,20 +71433,11 @@ esac
         let processes = Processes::Folder("/nowhere/proc".into());
         let skiff = holding_skiff(dir.path(), Memory::default(), None, processes);
         let pinned = Start {
-            title: None,
-            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: Some(dir.path().to_owned()),
             strict: true,
             command: vec!["pi".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         let at = jiff::Timestamp::now().as_millisecond();
         let admits = skiff.admits().await;
@@ -72186,20 +71552,11 @@ esac
     fn a_placed_sprout_whose_machine_hasnt_its_folder_begins_here_instead() {
         let folder = Path::new("src/rows");
         let asked = |needs: Vec<Need>| Start {
-            title: None,
-            owner: None,
             work: work(needs),
             folder: Some(folder.to_owned()),
             strict: true,
             command: vec!["pi".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         let lacks = |machine: &str| start::no_folder(machine, folder);
         let instead = |chosen: &str, one: Start, reply: Reply| {

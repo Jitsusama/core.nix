@@ -8,6 +8,34 @@ use crate::link::starts::Asked;
 use crate::link::{stands, weigh};
 use crate::wire::Maker;
 
+/// What an end that never said it keeps a start as one nobody
+/// attends ([`Hello::unattended`]) can't do, as the asker of such a
+/// start is told after that end's name: what it would do with the
+/// word, what mends it and whose that is, and where such a start is
+/// kept so meanwhile, which [`too_old_for`] ends with the name of
+/// the machine whose link refused and with who is told.
+pub(in crate::link) const KEEPS_NONE_UNATTENDED: &str = "\
+    keep a start as one nobody attends: its node would read the start without the word and \
+    start a session that asks as an attended one does, so it was asked nothing. What mends it \
+    is a build of mycelium there that keeps the word, this one or a later, which is for \
+    whoever keeps that machine to bring about; until then such a start is kept so where it \
+    names";
+
+/// What the asker of something the end of `other` is too old for
+/// ([`cannot_carry`], which says what it `cannot`) is told by the
+/// link of the machine `here`. A start nobody attends is refused for
+/// the far node's age, which no asker mends: its refusal goes on to
+/// name `here`, where such a start is kept so, and ends on who is
+/// told ([`crate::acts::TELLS`]).
+pub(in crate::link) fn too_old_for(other: &str, here: &str, cannot: &str) -> String {
+    let why = format!("{other}'s mycelium is too old to {cannot}");
+    if cannot != KEEPS_NONE_UNATTENDED {
+        return why;
+    }
+    let tells = crate::acts::TELLS;
+    format!("{why} {here}, or another machine whose mycelium is such a build: {tells}")
+}
+
 /// What an end that said `said` in its hello is too old to do of what is
 /// `asked`, if it is: it carries only what it said it carries, a take
 /// of pi only where it says it takes one, since an older end would end
@@ -15,11 +43,18 @@ use crate::wire::Maker;
 /// a run saying who
 /// asked it (`asked_by`) only where its node runs that through a shell
 /// reading no profile, since an older one drops who asked and runs it as
-/// any agent's, through the login shell.
+/// any agent's, through the login shell, and a start or a reopening
+/// that says nobody attends its session only where it says its node
+/// keeps that word, since an older one starts the session as one
+/// somebody attends ([`KEEPS_NONE_UNATTENDED`]).
 pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'static str> {
     let (carries, cannot) = match asked {
-        Asked::Start(_) => (said.starts, "start sessions"),
-        Asked::Reopen(_) => (said.starts && said.reopens, "judge a reopening"),
+        Asked::Start(_) if !said.starts => (false, "start sessions"),
+        Asked::Reopen(_) if !(said.starts && said.reopens) => (false, "judge a reopening"),
+        Asked::Start(start) | Asked::Reopen(start) => (
+            start.unattended.unsaid() || said.unattended,
+            KEEPS_NONE_UNATTENDED,
+        ),
         Asked::Steer(_) => (said.steers, "carry steers"),
         Asked::Update => (said.updates, "be asked to update"),
         Asked::Stood => (said.stood, "say how its take went"),
@@ -78,9 +113,12 @@ pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'sta
 /// kept and a quest by no view's name. The rest this machine's node
 /// or the person asks, or may: a node's own goes into its log, and
 /// the person has no orchestrator to tell, so the ending would tell
-/// neither what to do ([`a_cells`]).
+/// neither what to do ([`a_cells`]). A `why` that ends on who is
+/// told already, as that of a start nobody attends does
+/// ([`too_old_for`]), is answered alone too, a cell's as any
+/// other's, so nobody is told whom to tell twice.
 pub(in crate::link) fn refusal(asked: &Asked, why: &str, other: &str) -> String {
-    if !a_cells(asked) {
+    if !a_cells(asked) || why.ends_with(crate::acts::TELLS) {
         return why.to_owned();
     }
     format!("{why}: {}", roads::of_an_older_end(other))

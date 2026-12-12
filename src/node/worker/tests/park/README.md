@@ -12,4 +12,9 @@ The tests of a hold that named its next program, past those in
   again leaves the hold told who asked its start. The one the hold's
   command names, seated or not; and where that command names none,
   the seat the node took first there, alone at its look and no
-  conversation a host runs. A naming of any other marks the hold.
+  conversation a host runs. A naming of any other marks the hold,
+  which is told that nobody attends it still, where the book says so.
+- `unattended.rs`: whether nobody attends a hold's session, told
+  beside who started it as the book's line of the newest start of
+  that hold keeps it, an agent's or the person's, and left out where
+  that line says nothing.

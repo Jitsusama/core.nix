@@ -229,7 +229,7 @@ impl<S: Store> End<S> {
         // hears is none of that machine's to choose.
         let copies = self.asks_nothing_of_copies(&ask.asked);
         if let (None, Some(cannot)) = (&copies, cannot_carry(&ask.asked, &self.said)) {
-            let why = format!("{}'s mycelium is too old to {cannot}", self.other);
+            let why = older::too_old_for(&self.other, &self.here, cannot);
             self.too_old(&ask.asked, &why, ask.answer);
             return Ok(());
         }
