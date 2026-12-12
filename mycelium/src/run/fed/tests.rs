@@ -119,7 +119,7 @@ async fn input_that_stops_coming_before_its_end_is_said_stops_the_command_which_
 // stop, `cat` would have read its end meanwhile and left the file
 // that says so.
 #[tokio::test]
-async fn a_command_that_outlasts_its_stop_reads_no_end_before_it_is_killed() {
+async fn a_command_that_stands_a_grace_past_its_stop_reads_no_end_before_it_is_killed() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let read_its_end = dir.path().join("read-its-end");
     let mut words = sh(r#"trap "" TERM; echo ready; cat > /dev/null; : > "$0""#);
@@ -150,12 +150,18 @@ async fn a_command_that_outlasts_its_stop_reads_no_end_before_it_is_killed() {
         Some(&b"ready\n"[..]),
         "it says it ignores the signal that stops it: {first:?}"
     );
+    let stopped = tokio::time::Instant::now();
     drop(feeder);
     let ended = tokio::time::timeout(GRACE + PATIENCE, said.recv()).await;
     assert_eq!(
         ended,
         Ok(Some(Ran::Failed(UNSAID.to_owned()))),
         "it is said stopped, and why, once it is killed"
+    );
+    let stood = stopped.elapsed();
+    assert!(
+        stood >= GRACE.saturating_sub(Duration::from_secs(1)),
+        "its stop alone didn't end it, so it stood a grace with its input open: {stood:?}"
     );
     assert!(
         !read_its_end.exists(),
