@@ -70,8 +70,7 @@ cut_at() {
 
 # The repository: a main whose gate named eleven, then the main after
 # it, whose gate names the Mac's type-check as a twelfth.
-git init -q -b main "${work}/origin"
-into "${work}/origin"
+seasoned_at "${work}/origin"
 mkdir -p nix scripts src/share tests
 printf '%s\n' 'exit 0' > nix/counts.sh
 printf '%s\n' 'exit 0' > nix/tree.sh
@@ -250,19 +249,6 @@ git clone -q "${work}/origin" "${work}/older-origin" 2> /dev/null
 git -C "${work}/older-origin" checkout -q -B main "${before}"
 git -C "${work}/older-origin" branch -q old-main "${old_tip}"
 
-# A case's orders, emptied; and the Mac's library and the dev shell's
-# laid where the stand-ins say they are.
-orders() {
-  rm -rf "${STUB}" "${XDG_STATE_HOME}"
-  mkdir -p "${STUB}"
-}
-mac_fetched() {
-  mkdir -p "${STUB}/mac/lib/rustlib/aarch64-apple-darwin/lib"
-  printf '%s' "${STUB}/mac" > "${STUB}/mac-path"
-}
-shell_says() {
-  mkdir -p "${STUB}/host/lib/rustlib/x86_64-unknown-linux-gnu"
-}
 # The run, in a checkout cloned of `from` and standing on no branch,
 # asked of the shas after it: `code` is how it ended, `log` its log,
 # `asked` what nix-offload was asked for and `cargos` what cargo was.

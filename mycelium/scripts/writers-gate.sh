@@ -36,10 +36,15 @@
 # unchanged, with its sum; and `rc`, with `rc.txt` saying the same.
 # It ends 0 where every step did, 1 where one didn't, where main
 # couldn't be fetched, where the head, its base or main's gate
-# couldn't be read, or where the tip couldn't be had or laid or
-# doesn't hold the head, 2 where it was asked for nothing it could
-# run, or where git's list of its own names is empty or holds a
-# line that is no name of git's.
+# couldn't be read, where the head's address is red, or where the
+# tip couldn't be had or laid or doesn't hold the head, 2 where it
+# was asked for nothing it could run, or where git's list of its own
+# names is empty or holds a line that is no name of git's.
+#
+# THE ADDRESS. Before any step, the head's commits bear one address,
+# author's and committer's alike, and that one is the address most
+# of main's last commits bear, or the run ends in a line that opens
+# `ADDRESS IS RED`, says no address and names the call that does.
 #
 # THE STEPS. The quick lints come first, one after another: rustfmt,
 # `nix/counts.sh`, `nix/tree.sh` and rumdl. Where one is red nothing
@@ -904,6 +909,68 @@ if made=$(git log -1 --no-show-signature --format=%ct "${H}" 2>> "${L}") &&
   else
     echo "the head's last commit is dated ${dated}, ${aged} seconds before this run began" >> "${L}"
   fi
+fi
+# The one address the head's commits bear is main's own, or nothing
+# is run: main's host merges a head's commits as they are written,
+# and nothing after this run reads them. Main's own stands in most
+# of the author's and committer's fields of the last 200 commits
+# under origin's main that are not merges, read each run and written
+# nowhere, so no address stands in this file and none in a line
+# that judges one. An address is compared as written. Fewer than 20
+# such commits, or no address in more than half of their fields, is
+# said as unable to tell and passed on no guess. What git says where
+# it can't read either stands in the log above the line that ends
+# the run.
+count_call="git log --no-merges -200 --format='%ae%n%ce' refs/remotes/origin/main"
+count_call+=" | sort | uniq -c | sort -rn"
+names_call="git log --format='%h %ae %ce' ${base}..${H}"
+address_red() {
+  echo "ADDRESS IS RED: $*" >> "${L}"
+  end 1
+  exit 1
+}
+bears=$(git log --no-show-signature --format='%ae%n%ce' "${base}..${H}" 2>> "${L}") ||
+  address_red "git could not read the commits of ${H:0:12} over main, so nothing reads what" \
+    "address they bear and nothing was run; what git said stands above this line." \
+    "\`${names_call}\` in this checkout says it again: mend what it names, then run this again."
+if [[ -z ${bears} ]]; then
+  echo "the head brings no commit over main, so it bears no address to judge" >> "${L}"
+else
+  brought=$(($(grep -c '' <<< "${bears}") / 2))
+  bears=$(sort -u <<< "${bears}")
+  [[ ${bears} != *$'\n'* ]] ||
+    address_red "the commits of ${H:0:12} bear more than one address, author's and committer's" \
+      "together, and main takes a head under one. \`${names_call}\` names each commit's, and" \
+      "\`${count_call}\` counts main's, its first line the one main bears. Nothing was run:" \
+      "write the head's commits again under that one, then run this again."
+  mains=$(git log --no-show-signature --no-merges -200 --format='%ae%n%ce' \
+    refs/remotes/origin/main 2>> "${L}") ||
+    address_red "git could not read the last commits under origin's main, so nothing reads" \
+      "what address they bear and nothing was run; what git said stands above this line." \
+      "\`${count_call}\` in this checkout says it again: mend what it names, then run this again."
+  fields=$(grep -c . <<< "${mains}") || fields=0
+  ((fields >= 40)) ||
+    address_red "this run can't tell which address main bears: $((fields / 2)) commits that are" \
+      "not merges stand under origin's main, and it takes 20 to tell. Nothing is passed on a" \
+      "guess and nothing was run: \`${count_call}\` counts what stands, and whoever keeps" \
+      "main's merge rules says which address a head is written under."
+  most=$(sort <<< "${mains}" | uniq -c | sort -rn | sed -n '1p')
+  read -r most_in mains_own <<< "${most}"
+  ((most_in * 2 > fields)) ||
+    address_red "this run can't tell which address main bears: of the last $((fields / 2))" \
+      "commits under origin's main that are not merges, no one address stands in more than" \
+      "half of the author's and committer's fields. Nothing is passed on a guess and nothing" \
+      "was run: \`${count_call}\` counts them, and whoever keeps main's merge rules says which" \
+      "address a head is written under."
+  [[ ${bears} == "${mains_own}" ]] ||
+    address_red "the commits of ${H:0:12} bear another address than main's own, which is the" \
+      "one most of the last 200 commits under origin's main that are not merges bear, author's" \
+      "and committer's each counted. \`${names_call}\` names each commit's, and" \
+      "\`${count_call}\` counts main's, its first line the one main bears. Nothing was run:" \
+      "write the head's commits again under that one, then run this again."
+  brings="${brought} commits bear"
+  ((brought != 1)) || brings="one commit bears"
+  echo "the head's ${brings} the one address main does" >> "${L}"
 fi
 # A tip is the head as it lands, so it holds the head: the tests run
 # at any other would say nothing of this head, and its checks are
