@@ -50,12 +50,14 @@
 //! The script fetches main itself, so a main that moved since `ready`
 //! read it is one the head's landing doesn't hold, and the script ends
 //! 1 on a line saying so, of the landing and of the older main alike.
-//! Until the change after 12 December 2026 that read as main's own
-//! line, and a head went on unjudged each time main moved under the
-//! ask. So where no yes was said of the head and main, as the script
-//! fetched it, is past the main asked over, the landing is made again
-//! over that main and all of it asked again, three times at most;
-//! past that the head gets a no that learnt nothing of it.
+//! Until the change after 12 December 2026 that was told as main's
+//! own line, which it isn't: main is not red, it moved. No yes is said
+//! over a main that moved (`stands.rs`), and the weighing made again
+//! asks the counts over the newer, so nothing went by unjudged; but
+//! the line a writer read, and quoted where the head landed, named a
+//! red main that there never was. So where no yes was said of the
+//! head, nothing refuses it, and main as the script fetched it is
+//! past the main asked over, that is what is told.
 //!
 //! Asking main is no control for a build: main raises nothing, so the
 //! script builds no reader for it. A machine that builds none of the
@@ -113,10 +115,6 @@ const ENDS_IT: (&str, u64) = ("timeout", 300);
 
 /// The name the script fetches main into, and reads it by.
 const FETCHED: &str = "refs/remotes/origin/main";
-
-/// How many mains, each moved from under the one before, the counts
-/// are asked over before the head is told nothing was judged of it.
-const MAINS: usize = 3;
 
 /// How many of the lines the script said are repeated with its last:
 /// its closing line points at those above it.
@@ -350,64 +348,53 @@ pub fn judged(
     }
 }
 
-/// [`judged`], of a main that may move while it is asked: `lands`
-/// says what `commit` lands as over a main, `ask` what the script, as
-/// a main holds it, answers of a commit, and `moved` the main the
-/// script fetched where that is past the one it is given. A yes of
-/// the head stands, since the script says it only of a commit that
-/// holds main as it fetched it. Anything else said over a main that
-/// has since moved is said of an older main, so it is asked again
-/// over the newer, `MAINS` mains at most (see the header).
+/// [`judged`], of a main that may move while it is asked, `moved`
+/// saying the main the script fetched where that is past `main`. A
+/// yes of the head stands as told, since the script says it only of a
+/// commit that holds main as it fetched it, and so does every
+/// refusal. What else is told, that nothing is held, is told as said
+/// of a main that moved where it did, and never as main's own red
+/// (see the header).
 pub fn over(
     commit: &str,
     main: &str,
     files: &[String],
-    lands: &dyn Fn(&str) -> Result<String, String>,
-    ask: &dyn Fn(&str, &str) -> Said,
-    moved: &dyn Fn(&str) -> Option<String>,
+    lands: &dyn Fn() -> Result<String, String>,
+    ask: &dyn Fn(&str) -> Said,
+    moved: &dyn Fn() -> Option<String>,
     builds: bool,
 ) -> Result<Option<String>, No> {
-    if !asked_of(files) {
-        return Ok(None);
+    let kept = Cell::new(false);
+    let told = judged(
+        commit,
+        main,
+        files,
+        lands,
+        &|sha| {
+            let said = ask(sha);
+            // A yes of main alone tells nothing: beside it the head
+            // is refused or was judged of nothing, and neither is
+            // an `Ok` here.
+            kept.set(kept.get() || matches!(said, Said::Yes(_)));
+            said
+        },
+        builds,
+    );
+    if kept.get() || !matches!(told, Ok(Some(_))) {
+        return told;
     }
-    let mut main = main.to_owned();
-    let mut mains = 1;
-    loop {
-        let kept = Cell::new(false);
-        let told = judged(
-            commit,
-            &main,
-            files,
-            &|| lands(&main),
-            &|sha| {
-                let said = ask(&main, sha);
-                kept.set(kept.get() || (sha != main && matches!(said, Said::Yes(_))));
-                said
-            },
-            builds,
-        );
-        if kept.get() {
-            return told;
-        }
-        let Some(newer) = moved(&main) else {
-            return told;
-        };
-        if mains == MAINS {
-            return Err(No {
-                why: format!(
-                    "{} moves {JUDGED}, whose counts only fall, and main moved under the \
-                     asks of main's copy of {PROGRAM} over each of {MAINS} mains, last from \
-                     {} to {}, so nothing is judged of the head: ask once more",
-                    short(commit),
-                    short(&main),
-                    short(&newer)
-                ),
-                judged: false,
-            });
-        }
-        mains += 1;
-        main = newer;
-    }
+    let Some(newer) = moved() else {
+        return told;
+    };
+    Ok(Some(format!(
+        "main's copy of {PROGRAM} was asked of what {} lands as on main as it was, {}, and \
+         main has since moved to {}, which the script judges by, so what it said is of a \
+         main that is gone and holds nothing: the counts are asked again where the head is \
+         weighed at the newer main",
+        short(commit),
+        short(main),
+        short(&newer)
+    )))
 }
 
 /// Whether `set`, what the bound's word holds, bounds the build: a
@@ -418,10 +405,13 @@ fn bounded(set: Option<&OsStr>) -> bool {
 
 /// The seconds one ask is given where the bound's word holds `set`:
 /// `ENDS_IT`'s past the bound its caller named, or past `ready`'s own
-/// where it named none. A word that is no count is one the script
-/// refuses before it builds, so `ready`'s own stands there too.
+/// where it named none. A word that isn't digits alone is no count to
+/// the script, which refuses it before it builds, so `ready`'s own
+/// stands there too. An ask of main itself is given `ready`'s own
+/// whatever is set, since the script builds nothing for main.
 fn limit(set: Option<&OsStr>) -> u64 {
     set.and_then(OsStr::to_str)
+        .filter(|seconds| seconds.bytes().all(|digit| digit.is_ascii_digit()))
         .and_then(|seconds| seconds.parse().ok())
         .unwrap_or(BOUND.1)
         .saturating_add(ENDS_IT.1)
@@ -470,7 +460,8 @@ fn asked(repo: &Path, main: &str, sha: &str, whose: &str) -> Said {
         ));
     }
     let set = std::env::var_os(BOUND.0);
-    let (bounded, limit) = (bounded(set.as_deref()), limit(set.as_deref()));
+    let bounded = bounded(set.as_deref());
+    let limit = limit(set.as_deref().filter(|_| sha != main));
     eprintln!(
         "merge-net: asking main's copy of {PROGRAM} whether {whose} keeps the counts, \
          stopped where it isn't done within {limit} seconds"
@@ -500,35 +491,16 @@ fn asked(repo: &Path, main: &str, sha: &str, whose: &str) -> Said {
 }
 
 /// The main the script fetched in the repository at `repo`, where that
-/// holds `main` and is past it, said as it is found. A repository that
-/// holds no such name, or one whose main there doesn't hold `main`,
-/// was asked over a main of its own, which nothing moved.
+/// holds `main` and is past it. A repository that holds no such name,
+/// or one whose main there doesn't hold `main`, was asked over a main
+/// of its own, which nothing moved. This words what is told and
+/// judges nothing: whether a yes may be said over `main` is read from
+/// origin itself (`stands.rs`).
 fn moved(repo: &Path, main: &str) -> Option<String> {
     let fetched = format!("{FETCHED}^{{commit}}");
     let now = crate::git_at(repo, &["rev-parse", "--verify", "--quiet", &fetched]).ok()?;
-    if now == main {
-        return None;
-    }
-    match crate::git_at(repo, &["merge-base", main, &now]) {
-        Ok(shared) if shared == main => {
-            eprintln!(
-                "merge-net: main moved from {} to {} while the counts were asked over it",
-                short(main),
-                short(&now)
-            );
-            Some(now)
-        }
-        Ok(_) => None,
-        Err(why) => {
-            eprintln!(
-                "merge-net: whether {} holds {} couldn't be told, so main is read as \
-                 unmoved: {why}",
-                short(&now),
-                short(main)
-            );
-            None
-        }
-    }
+    let holds = || crate::git_at(repo, &["merge-base", "--is-ancestor", main, &now]).is_ok();
+    (now != main && holds()).then_some(now)
 }
 
 /// [`over`], by what git and main's copy of the script say in the
@@ -553,16 +525,16 @@ pub fn here(
         commit,
         &whole,
         files,
-        &|main| super::merged::lands_as(repo, main, commit),
-        &|main, sha| {
-            let judged = if sha == main {
+        &|| super::merged::lands_as(repo, main, commit),
+        &|sha| {
+            let judged = if sha == whole {
                 "main itself".to_owned()
             } else {
                 format!("what {head} lands as")
             };
-            asked(repo, main, sha, &judged)
+            asked(repo, &whole, sha, &judged)
         },
-        &|main| moved(repo, main),
+        &|| moved(repo, &whole),
         super::merged::builds_here(),
     )
     .map_err(|no| {

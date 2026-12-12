@@ -392,152 +392,85 @@ fn the_ask_that_judged_nothing_beside_one_that_judged_is_made_once_more() {
     assert_eq!(asks, (1, 2), "main wasn't asked of exactly twice");
 }
 
-/// A main that moved from under `MAIN`, and what the head lands as
-/// over it.
-const NEWER: (&str, &str) = (
-    "7a1b2c3d4e5f60718293a4b5c6d7e8f901234567",
-    "9c8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b",
-);
+/// A main that moved from under `MAIN`.
+const NEWER: &str = "7a1b2c3d4e5f60718293a4b5c6d7e8f901234567";
 
-/// Two mains more, each moved from under the one before.
-const LATER: [&str; 2] = [
-    "0f1e2d3c4b5a69788796a5b4c3d2e1f001234567",
-    "5d6c7b8a9f0e1d2c3b4a5f6e7d8c9b0a1f2e3d4c",
-];
-
-/// What a head is told where origin's main is `NEWER` while `ready`
-/// read `MAIN`, the script answering `of_head` of what the head lands
-/// as over the newer main and yes of that main itself, and of any
-/// commit asked over the older, that it doesn't hold main as it is;
-/// and the mains each ask was made over.
-fn moved_once(of_head: &Said) -> (Result<Option<String>, No>, Vec<String>) {
-    let over_which = RefCell::new(Vec::new());
-    let told = over(
+/// What a head is told where the script answers `of_head` of what it
+/// lands as and `of_main` of main itself, and main as the script
+/// fetched it has `moved` since or hasn't.
+fn told_over(of_head: &Said, of_main: &Said, moved: bool) -> Result<Option<String>, No> {
+    over(
         HEAD,
         MAIN,
         &change(&["mycelium/src/main.rs"]),
-        &|main| Ok(if main == MAIN { LANDS } else { NEWER.1 }.to_owned()),
-        &|main, sha| {
-            over_which.borrow_mut().push(main.to_owned());
-            if main == MAIN {
-                not(&format!(
-                    "merge-gate: {} doesn't hold main as it is now, {}",
-                    short(sha),
-                    short(NEWER.0)
-                ))
-            } else if sha == main {
-                Said::Yes(KEEPS.to_owned())
+        &|| Ok(LANDS.to_owned()),
+        &|sha| {
+            if sha == MAIN {
+                of_main.clone()
             } else {
                 of_head.clone()
             }
         },
-        &|main| (main == MAIN).then(|| NEWER.0.to_owned()),
+        &|| moved.then(|| NEWER.to_owned()),
         true,
-    );
-    (told, over_which.into_inner())
+    )
 }
 
 #[test]
-fn a_main_that_moved_under_the_ask_is_asked_over_again_and_isnt_read_as_mains_own() {
-    let rose = not("merge-gate: a.txt lets b rise from 1 to 2");
-    let (refused, over_which) = moved_once(&rose);
-    assert!(
-        refused.as_ref().is_err_and(|no| no.judged
-            && no.why.contains("lets b rise from 1 to 2")
-            && no.why.contains("where it says yes of main itself")),
-        "a rise over the main that main moved to wasn't refused as the head's: {refused:?}"
-    );
-    assert_eq!(
-        over_which,
-        [MAIN, MAIN, NEWER.0, NEWER.0],
-        "the asks weren't the head and main over the older main, then both over the newer"
-    );
-    let (kept, over_which) = moved_once(&Said::Yes(KEEPS.to_owned()));
-    assert!(
-        matches!(&kept, Ok(Some(told)) if told.ends_with("lands as: merge-gate: it keeps the counts")),
-        "a yes over the main that main moved to wasn't told: {kept:?}"
-    );
-    assert_eq!(
-        over_which,
-        [MAIN, MAIN, NEWER.0],
-        "a yes over the newer main was followed by another ask"
-    );
-}
-
-#[test]
-fn a_main_that_moves_under_every_ask_ends_in_a_no_that_learnt_nothing_of_the_head() {
-    let made = RefCell::new(0_usize);
-    let behind = not("merge-gate: it doesn't hold main as it is now");
-    let told = over(
-        HEAD,
-        MAIN,
-        &change(&["mycelium/src/main.rs"]),
-        &|_| {
-            *made.borrow_mut() += 1;
-            Ok(LANDS.to_owned())
-        },
-        &|_, _| behind.clone(),
-        // Each main asked over has a newer one past it.
-        &|main| {
-            let line = [MAIN, NEWER.0, LATER[0], LATER[1]];
-            let at = line.iter().position(|&one| one == main)?;
-            line.get(at + 1).map(|&next| next.to_owned())
-        },
-        true,
-    );
-    let last = format!("last from {} to {}, so", short(LATER[0]), short(LATER[1]));
-    assert!(
-        told.as_ref().is_err_and(|no| !no.judged
-            && no.why.contains("over each of 3 mains")
-            && no.why.contains(&last)
-            && no
-                .why
-                .ends_with("so nothing is judged of the head: ask once more")),
-        "a main that moved under every ask didn't end in a no that learnt nothing: {told:?}"
-    );
-    assert_eq!(
-        made.into_inner(),
-        MAINS,
-        "the head's landing wasn't made over each main in turn and no more"
-    );
-}
-
-#[test]
-fn a_main_that_didnt_move_and_a_yes_of_the_head_are_told_as_they_were_said() {
-    let same = not("merge-gate: the tree rule fails");
-    let stood = over(
-        HEAD,
-        MAIN,
-        &change(&["mycelium/src/main.rs"]),
-        &|_| Ok(LANDS.to_owned()),
-        &|_, _| same.clone(),
-        &|_| None,
-        true,
-    );
+fn what_is_said_over_a_main_that_moved_is_told_as_that_and_never_as_mains_own_red() {
+    // The script's line of a commit that doesn't hold main as it
+    // fetched it, which it says of the landing and of the older main.
+    let behind = |sha: &str| {
+        not(&format!(
+            "merge-gate: {} doesn't hold main as it is now, {}",
+            short(sha),
+            short(NEWER)
+        ))
+    };
+    let nothing = Said::Nothing("it ended 128".to_owned());
+    for (of_head, of_main) in [(behind(LANDS), behind(MAIN)), (nothing.clone(), nothing)] {
+        let gone = told_over(&of_head, &of_main, true);
+        assert!(
+            matches!(&gone, Ok(Some(told)) if told.contains("main has since moved to 7a1b2c3d4e5f")
+                && told.contains("is of a main that is gone and holds nothing")
+                && !told.contains("main's own")),
+            "what was said over a main that moved wasn't told as that: {gone:?}"
+        );
+    }
+    // The same two lines over a main that stands are main's own.
+    let stood = told_over(&behind(LANDS), &behind(MAIN), false);
     assert!(
         matches!(&stood, Ok(Some(told)) if told.contains("so that is main's own")),
-        "a line main itself ends on, over a main that didn't move, held the head: {stood:?}"
+        "a line main itself ends on, over a main that didn't move, wasn't told as its own: \
+         {stood:?}"
     );
-    let kept = over(
-        HEAD,
-        MAIN,
-        &change(&["mycelium/src/main.rs"]),
-        &|_| Ok(LANDS.to_owned()),
-        &|_, _| Said::Yes(KEEPS.to_owned()),
-        &|_| panic!("a yes of the head was weighed against where main is now"),
-        true,
-    );
-    assert!(
-        matches!(&kept, Ok(Some(told)) if told.ends_with(KEEPS)),
-        "a yes of the head wasn't told: {kept:?}"
-    );
+}
+
+#[test]
+fn a_yes_of_the_head_and_a_refusal_stand_as_said_whether_main_moved_or_not() {
+    let yes = Said::Yes(KEEPS.to_owned());
+    let rose = not("merge-gate: a.txt lets b rise from 1 to 2");
+    for moved in [false, true] {
+        let kept = told_over(&yes, &yes, moved);
+        assert!(
+            matches!(&kept, Ok(Some(told)) if told.ends_with(KEEPS)),
+            "a yes of the head wasn't told as said, main having moved {moved}: {kept:?}"
+        );
+        let refused = told_over(&rose, &yes, moved);
+        assert!(
+            refused
+                .as_ref()
+                .is_err_and(|no| no.judged && no.why.contains("lets b rise from 1 to 2")),
+            "a rise wasn't refused as the head's, main having moved {moved}: {refused:?}"
+        );
+    }
     let unasked = over(
         HEAD,
         MAIN,
         &change(&["tools/merge-net/src/main.rs"]),
-        &|_| panic!("a landing was made for a head that moves nothing of the crate's"),
-        &|_, _| panic!("the script was asked of a head that moves nothing of the crate's"),
-        &|_| panic!("main was read for a head that moves nothing of the crate's"),
+        &|| panic!("a landing was made for a head that moves nothing of the crate's"),
+        &|_| panic!("the script was asked of a head that moves nothing of the crate's"),
+        &|| panic!("main was read for a head that moves nothing of the crate's"),
         true,
     );
     assert_eq!(
@@ -584,7 +517,10 @@ fn the_script_is_called_with_no_word_of_passes_and_a_bound_its_caller_may_set() 
         (Some(""), 900),
         (Some("60"), 360),
         (Some("1800"), 2100),
+        // No count to the script, which takes digits alone.
         (Some("soon"), 900),
+        (Some("+60"), 900),
+        (Some(" 60"), 900),
     ] {
         assert_eq!(
             limit(set.map(OsStr::new)),
@@ -745,7 +681,7 @@ fn a_head_behind_main_is_asked_of_the_merge_it_lands_as() {
 }
 
 #[test]
-fn a_head_is_judged_over_main_as_the_script_fetched_it_where_main_moved_since_it_was_read() {
+fn a_head_asked_over_a_main_that_moved_is_told_so_and_judged_over_the_main_it_moved_to() {
     let (repo, read) = stood("lists-moved");
     // Main moves a file beside the crate's after `ready` read it, and
     // the script's fetch, stood in for here, names where it moved to.
@@ -764,24 +700,52 @@ fn a_head_is_judged_over_main_as_the_script_fetched_it_where_main_moved_since_it
     git_in(&repo, &["checkout", "-q", &main]);
     let files = change(&["mycelium/verdict"]);
     // Asked over the main read, each ends on the script's line of a
-    // commit that doesn't hold main, as that main itself does.
-    let said = [
+    // commit that doesn't hold main, as that main itself does; asked
+    // over the main it moved to, as the weighing made again asks, each
+    // is judged.
+    let gone = [
         here(&repo, &rose, &read, &files),
         here(&repo, &kept, &read, &files),
     ];
+    let judged = [
+        here(&repo, &rose, &main, &files),
+        here(&repo, &kept, &main, &files),
+    ];
+    // Main moved only from a main that the one fetched holds and is
+    // past: not from itself, and not from one the fetched lies behind.
+    let from_read = moved(&repo, &read);
+    let from_itself = moved(&repo, &main);
+    git_in(&repo, &["update-ref", "refs/remotes/origin/main", &read]);
+    let from_ahead = moved(&repo, &main);
     fs::remove_dir_all(&repo).unwrap();
+    assert_eq!(
+        (from_read, from_itself, from_ahead),
+        (Some(main.clone()), None, None),
+        "main wasn't read as moved from the main before it alone"
+    );
+    let moved = format!(
+        "on main as it was, {}, and main has since moved to {}, which the script judges by",
+        short(&read),
+        short(&main)
+    );
+    for gone in &gone {
+        assert!(
+            matches!(gone, Ok(Some(told)) if told.contains(&moved)
+                && !told.contains("main's own")),
+            "a head asked over a main that moved wasn't told that main moved: {gone:?}"
+        );
+    }
     assert!(
-        said[0]
+        judged[0]
             .as_ref()
             .is_err_and(|why| why.contains("a count rose at ")
                 && why.contains("where it says yes of main itself")),
-        "a head that raises a count was let by where main moved under the ask: {:?}",
-        said[0]
+        "a head that raises a count wasn't refused over the main that main moved to: {:?}",
+        judged[0]
     );
     assert!(
-        matches!(&said[1], Ok(Some(told)) if told.contains(" keeps the counts")
-            && !told.contains("main's own")),
+        matches!(&judged[1], Ok(Some(told)) if told.contains(" keeps the counts")),
         "a head that keeps the counts wasn't told so over the main that main moved to: {:?}",
-        said[1]
+        judged[1]
     );
 }

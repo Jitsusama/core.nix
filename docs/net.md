@@ -131,9 +131,9 @@ nothing. Where one ask judged and the other judged nothing, as one failed
 fetch makes them, that one is asked once more; still so, the head gets a no
 that learnt nothing of it, to ask again. The script fetches main itself,
 so where main moved since `ready` read it and no yes was said of the head,
-what was said is of an older main: the head's landing is made again over
-main as the script fetched it and all of it asked again, over three mains
-at most, and past that the head gets that same no. A yes of a head that
+what was said is of a main that is gone: it is told as that, never as
+main's own red, and the weighing `ready` makes again over a main that
+moved asks the counts over the newer. A yes of a head that
 moves `nix/counts.sh` or the script reads nothing of that move, and says
 so. Where a head brings its own `nix/counts.sh` the script may build the
 head's reader, for ten minutes unless `MERGE_GATE_BUILD_SECONDS` says
