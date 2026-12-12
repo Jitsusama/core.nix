@@ -1,7 +1,7 @@
 //! The cases of `cadence landed`: what its text and its JSON say.
 
 use super::*;
-use crate::hour::measures::to_see::tests::{MINUTE, TEN, landing};
+use crate::hour::measures::to_see::tests::{MINUTE, TEN, landing, unsaid};
 
 /// Noon of the day those landings are in, in seconds, when each answer
 /// is read.
@@ -48,6 +48,20 @@ fn the_look_lists_what_gave_him_something_then_each_run_that_gave_him_nothing() 
          first with what each gave and how long ago, or name each run that gave him \
          nothing and no session without one"
     );
+    // One more, merged with no word of what it gave him: counted apart,
+    // and no part of a run.
+    let mut quiet = landed.to_vec();
+    quiet.push(unsaid(106, "GATE01", "core.nix#4"));
+    let mut with_quiet = lines;
+    "5 changes, 2 with something for you to see, 1 that didn't say; at most 2 in a row may \
+     give you none"
+        .clone_into(&mut with_quiet[1]);
+    assert_eq!(
+        said(&quiet),
+        with_quiet.join("\n"),
+        "a landing that didn't say what it gave him wasn't counted apart, or was listed \
+         or put in a run"
+    );
 }
 
 #[test]
@@ -82,6 +96,7 @@ fn the_look_as_json_names_its_schema_each_landing_and_each_run_of_one_or_more() 
         landing(0, "GATE01", "core.nix#1", Some("A page")),
         landing(90, "GATE01", "core.nix#2", None),
         landing(100, "OTHER1", "harness#9", Some("A key")),
+        unsaid(110, "OTHER1", "harness#10"),
     ];
     assert_eq!(
         answer(&landed).json(),
@@ -92,15 +107,18 @@ fn the_look_as_json_names_its_schema_each_landing_and_each_run_of_one_or_more() 
             "in_a_row_at_most": 2,
             "landings": [
                 {"change": "core.nix#1", "by": "GATE01", "at": "2026-12-06T10:00:00Z",
-                 "gave": "A page"},
+                 "gave": "A page", "said": true},
                 {"change": "core.nix#2", "by": "GATE01", "at": "2026-12-06T11:30:00Z",
-                 "gave": null},
+                 "gave": null, "said": true},
                 {"change": "harness#9", "by": "OTHER1", "at": "2026-12-06T11:40:00Z",
-                 "gave": "A key"},
+                 "gave": "A key", "said": true},
+                {"change": "harness#10", "by": "OTHER1", "at": "2026-12-06T11:50:00Z",
+                 "gave": null, "said": false},
             ],
             "runs": [{"by": "GATE01", "changes": ["core.nix#2"]}],
         }),
         "the JSON form lost its schema, when it was read, a landing or a run, or a field \
-         of one, or gave a run to a session whose newest landing gave him something"
+         of one, didn't tell a landing that gave him nothing from one that didn't say, \
+         or gave a run to a session whose newest landing to say gave him something"
     );
 }

@@ -37,14 +37,23 @@ fn note<'a>(minutes: i64, from: &'a str, text: &'a str) -> Note<'a> {
     }
 }
 
-/// A change `by` landed so many `minutes` after ten, which the look's
-/// cases list too.
+/// A change `by` landed so many `minutes` after ten, whose lines say it
+/// gave him `gave`, or nothing, which the look's cases list too.
 pub(crate) fn landing(minutes: i64, by: &str, change: &str, gave: Option<&str>) -> Landing {
     Landing {
         at: TEN + minutes * MINUTE,
         by: by.to_owned(),
         change: change.to_owned(),
-        gave: gave.map(str::to_owned),
+        gave: gave.map_or(Gave::Nothing, |words| Gave::Words(words.to_owned())),
+    }
+}
+
+/// A change `by` landed so many `minutes` after ten, of which no line
+/// says what it gave him.
+pub(crate) fn unsaid(minutes: i64, by: &str, change: &str) -> Landing {
+    Landing {
+        gave: Gave::Unsaid,
+        ..landing(minutes, by, change, None)
     }
 }
 
@@ -65,7 +74,7 @@ fn a_line_passed_on_from_another_machine_is_read_as_the_line_it_is() {
     assert_eq!(
         all([note(0, "ABC123", &here), note(60, "DEF456", &room)]),
         [
-            landing(0, "ABC123", "core.nix#1", None),
+            unsaid(0, "ABC123", "core.nix#1"),
             landing(
                 60,
                 "DEF456",
@@ -258,7 +267,7 @@ fn talk_of_a_landing_lands_nothing_and_only_who_landed_a_change_speaks_of_it() {
         all(notes),
         [
             landing(2, "WRITER1", "core.nix#7", Some("A row counts landings")),
-            landing(8, "GATE01", "core.nix#13", None),
+            unsaid(8, "GATE01", "core.nix#13"),
         ],
         "a line said before its change landed, one naming no session or no change, a \
          sketch, a signed note its sender didn't open with its own address, a line of a \
@@ -287,7 +296,7 @@ fn notes_are_folded_in_the_order_sent_whatever_order_they_come_in() {
         note(95, "GATE01", third),
     ];
     let landed = [
-        landing(0, "GATE01", "core.nix#9", None),
+        unsaid(0, "GATE01", "core.nix#9"),
         landing(60, "WRITER1", "core.nix#10", Some("A late word")),
     ];
     assert_eq!(
@@ -330,7 +339,7 @@ fn a_change_landed_before_the_day_isnt_landed_again_by_a_line_within_it() {
     ];
     assert_eq!(
         landings(notes, TEN),
-        [landing(0, "WRITER1", "core.nix#8", None)],
+        [unsaid(0, "WRITER1", "core.nix#8")],
         "a change landed before the day was landed again by a note within it, or one \
          landed as the day opens wasn't counted"
     );
@@ -338,24 +347,74 @@ fn a_change_landed_before_the_day_isnt_landed_again_by_a_line_within_it() {
         all(notes),
         [
             landing(-60, "WRITER1", "core.nix#7", Some("A row counts landings")),
-            landing(0, "WRITER1", "core.nix#8", None),
+            unsaid(0, "WRITER1", "core.nix#8"),
         ],
         "a change spoken of again wasn't landed once, when its first note was sent"
     );
 }
 
+// On 12 December the row read 52 in a row for the session that merges
+// core for every other: most of the mesh's notes for its merges said
+// nothing of what the change gave him, and each was read as a landing
+// that gave him nothing.
+#[test]
+fn a_merge_whose_note_doesnt_say_what_it_gave_him_is_unsaid_until_who_landed_it_says() {
+    let quiet = mesh("GATE01", "core.nix#7", None, true);
+    let plumbing = mesh("GATE01", "core.nix#8", Some("none"), true);
+    let later = mesh("GATE01", "core.nix#9", None, false);
+    let says = "GATE01, landing note: WRITER1 landed core.nix#9. For the person: \"A key \
+                opens the list\".";
+    // A session that wrote to the merger of a change before it landed,
+    // as a steward asks its writer of it, says nothing of it after.
+    let asked = "STEWARD1 to GATE01: his words on core.nix#7, will you answer?";
+    let claims = "STEWARD1 landed core.nix#7. For the person: \"A word\".";
+    let landed = all([
+        note(-5, "STEWARD1", asked),
+        note(0, "GATE01", &quiet),
+        note(1, "GATE01", &plumbing),
+        note(2, "GATE01", &later),
+        note(3, "GATE01", says),
+        note(4, "STEWARD1", claims),
+    ]);
+    assert_eq!(
+        landed,
+        [
+            unsaid(0, "GATE01", "core.nix#7"),
+            landing(1, "GATE01", "core.nix#8", None),
+            landing(2, "WRITER1", "core.nix#9", Some("A key opens the list")),
+        ],
+        "a merge the mesh's note says nothing of wasn't kept as unsaid, apart from one \
+         it says gave him nothing; what its merger said of one later wasn't taken; or \
+         a session that only wrote to the merger about one was read as its writer"
+    );
+    let m = in_a_row(&landed, "OWNER");
+    assert_eq!(
+        (m.now, m.behind),
+        (1.0, Vec::new()),
+        "a merge that didn't say what it gave him was counted in its merger's run"
+    );
+}
+
 #[test]
 fn a_run_counts_back_from_the_newest_to_the_last_that_gave_him_something() {
+    // A landing no line says anything of, among each session's, neither
+    // lengthens its run nor ends it.
     let landed = [
         landing(1, "GATE01", "core.nix#1", None),
         landing(2, "GATE01", "core.nix#2", Some("A page")),
         landing(3, "WRITER1", "core.nix#3", None),
+        unsaid(3, "WRITER1", "core.nix#30"),
         landing(4, "OTHER1", "core.nix#4", None),
         landing(5, "WRITER1", "harness#5", None),
         landing(6, "GATE01", "harness#6", Some("A key")),
+        unsaid(6, "GATE01", "harness#60"),
         landing(7, "WRITER1", "core.nix#7", None),
         landing(8, "GATE01", "core.nix#8", None),
         landing(9, "OTHER1", "mycelium#9", None),
+        unsaid(10, "OTHER1", "mycelium#90"),
+        unsaid(11, "QUIET01", "core.nix#11"),
+        unsaid(12, "QUIET01", "core.nix#12"),
+        unsaid(13, "QUIET01", "core.nix#13"),
     ];
     let run = |by: &str, changes: &[&str]| Run {
         by: by.to_owned(),
@@ -369,7 +428,8 @@ fn a_run_counts_back_from_the_newest_to_the_last_that_gave_him_something() {
             run("GATE01", &["core.nix#8"]),
         ],
         "a run wasn't one session's across its repositories, newest first, back to the \
-         last that gave him something, or the longest didn't come first"
+         last that gave him something, or the longest didn't come first; or a landing \
+         that didn't say what it gave him was counted in a run, ended one or made one"
     );
     let m = in_a_row(&landed, "OWNER");
     assert_eq!(
@@ -394,14 +454,14 @@ fn a_run_counts_back_from_the_newest_to_the_last_that_gave_him_something() {
         "a third in a row wasn't past his rule, with its run named and no shorter one"
     );
     assert_eq!(
-        runs(&landed[..6]),
+        runs(&landed[..8]),
         [
             run("WRITER1", &["harness#5", "core.nix#3"]),
             run("OTHER1", &["core.nix#4"]),
         ],
-        "a session whose newest landing gave him something had a run"
+        "a session whose newest landing to say gave him something had a run"
     );
-    let within = in_a_row(&landed[..6], "OWNER");
+    let within = in_a_row(&landed[..8], "OWNER");
     assert_eq!(
         (within.now, within.past().is_some(), within.behind),
         (2.0, false, Vec::new()),
@@ -436,8 +496,11 @@ fn the_days_landings_are_read_from_the_mesh_on_disk_and_a_mesh_unread_is_said() 
         false,
     );
     put(root, "2026-12-06", TEN, "WRITER1", &seen);
-    let newest = mesh("WRITER1", "core.nix#3", None, true);
+    let newest = mesh("WRITER1", "core.nix#3", Some("none"), true);
     put(root, "", TEN + 11 * HOUR, "WRITER1", &newest);
+    // Merged with no word of what it gave him, between the two.
+    let merged = mesh("WRITER1", "core.nix#4", None, true);
+    put(root, "2026-12-06", TEN + 3 * HOUR, "WRITER1", &merged);
     // Landed 25 hours before the read, and spoken of again within the day.
     let before = mesh("WRITER1", "core.nix#1", None, false);
     put(root, "2026-12-05", TEN - 13 * HOUR, "WRITER1", &before);
@@ -453,10 +516,12 @@ fn the_days_landings_are_read_from_the_mesh_on_disk_and_a_mesh_unread_is_said() 
         read(&there, now),
         Ok(vec![
             landing(0, "WRITER1", "core.nix#2", Some("A page lists the rooms")),
+            unsaid(180, "WRITER1", "core.nix#4"),
             landing(660, "WRITER1", "core.nix#3", None),
         ]),
         "the day's landings weren't read from the messages folder and its days' folders, \
-         or one landed before the day was read as landed within it"
+         one landed before the day was read as landed within it, or one that didn't \
+         say what it gave him wasn't kept as unsaid"
     );
     let m = measure(&there, now, "OWNER");
     assert_eq!(

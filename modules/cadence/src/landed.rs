@@ -1,7 +1,9 @@
 //! `cadence landed`: what landed in the last day, what each change gave
 //! Joel to see, and each session's run of landings that gave him nothing,
 //! so he can see for himself whether plumbing comes mixed with things he
-//! can work with, as he asked on 6 December. A look: it keeps nothing.
+//! can work with, as he asked on 6 December. A landing no line says
+//! anything of is counted apart, as it is in no run. A look: it keeps
+//! nothing.
 //! The hour holds the longest run to his rule (`hour/measures/to_see.rs`),
 //! and this reads the same landings by the same rule.
 
@@ -92,12 +94,15 @@ fn changes(count: usize) -> String {
 impl Answer<'_> {
     /// The landings and runs for a script, as they were read: when, each
     /// landing with when the note that landed it was sent, and each run.
+    /// A landing's `gave` is null both where it gave him nothing and
+    /// where no line says, which `said` tells apart.
     fn json(&self) -> Value {
         let landings: Vec<Value> = self
             .landed
             .iter()
             .map(|one| {
-                json!({"change": one.change, "by": one.by, "at": stamp(one.at), "gave": one.gave})
+                json!({"change": one.change, "by": one.by, "at": stamp(one.at),
+                    "gave": one.gave.words(), "said": one.gave.said()})
             })
             .collect();
         let runs: Vec<Value> = self
@@ -138,20 +143,27 @@ impl Answer<'_> {
             .iter()
             .rev()
             .filter_map(|one| {
-                let words = one.gave.clone()?;
+                let words = one.gave.words()?;
                 Some(vec![
                     one.change.clone(),
                     self.ago(one.at),
                     one.by.clone(),
-                    words,
+                    words.to_owned(),
                 ])
             })
             .collect();
+        // One merged with no word of what it gave him is in no run and
+        // no row below, so it is counted here, where he reads how the
+        // day's changes split.
+        let unsaid = match self.landed.iter().filter(|one| !one.gave.said()).count() {
+            0 => String::new(),
+            unsaid => format!(", {unsaid} that didn't say"),
+        };
         let head = vec![
             title,
             format!(
-                "{}, {} with something for you to see; at most {IN_A_ROW} in a row may give \
-                 you none",
+                "{}, {} with something for you to see{unsaid}; at most {IN_A_ROW} in a row \
+                 may give you none",
                 changes(self.landed.len()),
                 gave.len()
             ),

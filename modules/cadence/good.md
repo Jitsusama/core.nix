@@ -198,7 +198,10 @@ holding a space, as one broken across two lines does, is counted too.
 - Measures: `landings-nothing-to-see`
 - Target: 2 landings in a row, by one session in the last day, that gave him nothing to see; a
   landing gave him something where its line says what after `For the person:`, and words there
-  that open with none, nothing, no, not, nil, n/a, na or nope say it gave him nothing.
+  that open with none, nothing, no, not, nil, n/a, na or nope say it gave him nothing. A
+  landing whose lines don't say what it gave him, as a merge's note with no such words, is in
+  no run and ends none. A landing is the session's that merged it unless that one names its
+  writer. The card's line for the drag names each session past the rule.
 - Joel, 6 Dec 16:10: "we need to mix delivering plubming with delivering stuff i can seea nd
   work with."
 - Over costs him: work landing change after change that he can't see, try or steer, with
