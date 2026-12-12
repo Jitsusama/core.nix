@@ -346,6 +346,14 @@ impl HereMark {
         })
     }
 
+    /// Stands in for the reading the next commit gives [`Self::read`]
+    /// its body in, so its cases build on the code they start from
+    /// and are red there for want of it.
+    #[cfg(test)]
+    fn read_by(_: &Path, _: impl FnOnce() -> i64, _: impl FnOnce()) -> Option<Self> {
+        todo!()
+    }
+
     /// What `file` holds, [`Self::MOST`] bytes of it at the most,
     /// and when it was last written, in milliseconds since 1970:
     /// none where it can't be opened or read, or is no plain file.
@@ -2358,28 +2366,56 @@ fn found_here() -> Option<PathBuf> {
 mod tests {
     use super::*;
 
+    /// When `file` was last written, in milliseconds since 1970, as
+    /// the reading of a mark has it.
+    fn written(file: &Path) -> i64 {
+        let facts = std::fs::metadata(file).expect("the file's facts");
+        let written = facts.modified().expect("when it was written");
+        jiff::Timestamp::try_from(written)
+            .expect("a time it can say")
+            .as_millisecond()
+    }
+
     // The owner's seat, 10 December 2026 (eb50ded9): a desktop that
     // empties the file and then writes its word leaves it empty for
     // a moment, and a node that read it then said no mark, which a
-    // room reads as «here».
+    // room reads as «here». The desktop's write is what the reading
+    // is handed to do while it waits, and the clock it reads is the
+    // case's own, a hundred milliseconds after the file was emptied,
+    // so nothing here turns on how busy its machine is.
     #[test]
     fn a_mark_met_empty_as_it_is_written_is_read_once_more() {
         let dir = tempfile::tempdir().expect("a folder");
         let file = dir.path().join("here-or-away");
         std::fs::write(&file, "").expect("the desktop empties its file");
-        let writes = std::thread::spawn({
-            let file = file.clone();
-            move || {
-                std::thread::sleep(std::time::Duration::from_millis(20));
-                std::fs::write(&file, "away\n").expect("and writes its word");
-            }
-        });
-        let read = HereMark::read(&file);
-        writes.join().expect("the desktop's write ends");
+        let emptied = written(&file);
+        let read = HereMark::read_by(
+            &file,
+            || emptied + 100,
+            || std::fs::write(&file, "away\n").expect("and writes its word"),
+        );
         assert_eq!(
             read.map(|mark| mark.mark),
             Some(Here::Away),
             "the word written a moment after the file was met empty"
+        );
+    }
+
+    // A file left empty longer than that holds no word. It is read
+    // once and nothing is waited for, so a machine whose desktop
+    // marks nothing costs its node no wait each time it says itself.
+    #[test]
+    fn a_mark_left_empty_longer_than_that_is_read_once_with_nothing_waited() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let file = dir.path().join("here-or-away");
+        std::fs::write(&file, "").expect("a file left empty");
+        let emptied = written(&file);
+        let mut waited = false;
+        let read = HereMark::read_by(&file, || emptied + 101, || waited = true);
+        assert!(read.is_none(), "a file left empty holds no word");
+        assert!(
+            !waited,
+            "nothing is waited for a millisecond past the hundred"
         );
     }
 
