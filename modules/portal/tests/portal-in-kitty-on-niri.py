@@ -246,8 +246,9 @@ one whose session's log is written here as pi writes its own, and the walk
 fails unless the window is titled by that cell; unless, after Escape,
 `:Record` and Return, kitty's screen holds what he typed to that session and
 the two lines its model wrote back, and nothing the cell printed, a tool
-printed or the model thought, the row under the line saying a record is read
-and that `:q` goes back, which takes the
+printed or the model thought, the row under the line saying whose record is
+read, by that session's name whole, and that `:q` goes back, and nothing
+else, since nothing else on the screen names the session, which takes the
 portal running the program beside it on a terminal of its own in the cell's
 place and that program reading the log; unless g twice, j, V and y put what
 he typed on the clipboard, and a search for a word of the model's last line,
@@ -505,15 +506,16 @@ PICKED_IT = 'Keys for Rooms, Cut by the Node is told you picked "The second room
 # The address of the cell the fourth window is asked for, whose session's
 # log is written here, and the title the stand-in node gives that cell; its
 # name as the portal says it over a cell it has just opened;
-# what reads a session's record; the two
-# things the row under the line says while one is read; a word only the
-# last line of that record holds; and how the row of the cell's prompt
+# what reads a session's record; the whole of what the row under the line
+# says while one is read, whose it is by its session's name, which is
+# shorter than the sixty squares a name is cut at, and what goes back; a
+# word only the last line of that record holds; and how the row of the cell's prompt
 # reads while nothing typed has reached the cell.
 RECORDED = "DRAWER"
 ITS_OWN = "\u03c0 - A Drawer Draws in Time While Joel Types - core.nix"
 ASKED_FOR = "A   D r a w e r   D r a w s   i n   T i m e   W h i l e   J o e l   T y p e s"
 RECORDS = ":Record"
-RECORD_SAYS = ("record", ":q goes back")
+RECORD_SAYS = "record of A Drawer Draws in Time While Joel Types \u00b7 :q goes back"
 LAST_HOLDS = "shadow"
 UNTYPED = ">"
 NO_LOOK = "no look has come from the node"
@@ -2395,8 +2397,8 @@ def through_a_record(desk: Desk, pictures: Path, title: str) -> None:
         "a record was shown with what its cell printed, a tool printed or the model thought",
     )
     held(
-        lambda: all(said in under(desk.listening) for said in RECORD_SAYS),
-        "the row under the line hadn't said a record is read and how to go back",
+        lambda: under(desk.listening) == RECORD_SAYS,
+        "the row under the line hadn't said whose record is read and how to go back, alone",
     )
     held(lambda: opens(NORMAL), "a record shown hadn't left the keys the window's, in Normal")
     held(lambda: not shows(ASKED_FOR), "the name of the cell asked for was still over its record")

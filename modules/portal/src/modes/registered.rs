@@ -10,10 +10,10 @@
 //! that moves the cursor there would move it in Vim and forget the
 //! register, which nobody means, so it's spent with the keys waiting
 //! and said not to be here. A count typed before the `"` and one
-//! after the name are multiplied, as Vim multiplies them, and the
-//! keys waiting are said where a count is, as its `showcmd` says
-//! them. Without this the `"` was no key, and the `+` after it took
-//! the cursor a line down before the copy.
+//! after the name are multiplied, as Vim multiplies them, and
+//! nothing is said of the keys waiting, as his editor says nothing
+//! of them with its `showcmd` off. Without this the `"` was no key,
+//! and the `+` after it took the cursor a line down before the copy.
 
 use std::time::Instant;
 
@@ -42,26 +42,21 @@ impl Modes {
         let waits = first == Some('"') && !keys::asks_next(key);
         // A name is read only while its mark waits.
         let name = self.register.take().filter(|_| waits);
-        let said = |count: Option<u32>| count.map_or_else(String::new, |count| count.to_string());
         match (name, key.code) {
             (None, KeyCode::Char('"')) if first.is_none() && plain => {
                 self.yank = (count, None);
-                self.note = Some(vec![format!("{}\"", said(count))]);
             }
             _ if !waits => return None,
             // Escape lets the keys waiting go, and says nothing.
             (_, KeyCode::Esc) => return Some(vec![]),
             (None, KeyCode::Char(name)) if plain && CLIPBOARD.contains(name) => {
                 self.register = Some(name);
-                self.note = Some(vec![format!("{}\"{name}", said(self.yank.0))]);
             }
             (Some(name), KeyCode::Char(figure @ '0'..='9'))
                 if plain && (figure != '0' || count.is_some()) =>
             {
                 self.counts_on(figure, count);
                 self.register = Some(name);
-                let before = said(self.yank.0);
-                self.note = Some(vec![format!("{before}\"{name}{}", said(self.count))]);
             }
             (Some(_), KeyCode::Char('y' | 'Y')) if plain => {
                 // Both counts are the copy's, multiplied.
@@ -106,10 +101,11 @@ mod tests {
         for name in CLIPBOARD.chars() {
             let mut modes = normal();
             assert_eq!(pressed(&mut modes, &typed("\"")), [], "the mark alone");
-            // The keys waiting are said as his editor says them.
-            assert_eq!(noted(&modes), ["\""], "the mark waiting");
+            // Nothing is said of the keys waiting, as his editor
+            // says nothing of them.
+            assert_eq!(noted(&modes), [""; 0], "the mark was said while it waits");
             assert_eq!(pressed(&mut modes, &[letter(name)]), [], "\"{name}");
-            assert_eq!(noted(&modes), [format!("\"{name}")], "\"{name} waiting");
+            assert_eq!(noted(&modes), [""; 0], "\"{name} was said while it waits");
             assert_eq!(pressed(&mut modes, &typed("y")), [], "\"{name}y");
             assert_eq!(
                 pressed(&mut modes, &typed("y")),
@@ -156,16 +152,16 @@ mod tests {
     }
 
     #[test]
-    fn a_count_before_a_register_and_one_after_it_are_multiplied_and_said() {
+    fn a_count_before_a_register_and_one_after_it_are_multiplied_and_none_is_said() {
         let mut modes = normal();
         assert_eq!(pressed(&mut modes, &typed("2\"")), []);
-        assert_eq!(noted(&modes), ["2\""], "a count before the mark");
+        assert_eq!(noted(&modes), [""; 0], "a count before the mark was said");
         assert_eq!(pressed(&mut modes, &typed("+")), []);
-        assert_eq!(noted(&modes), ["2\"+"], "and the name after it");
+        assert_eq!(noted(&modes), [""; 0], "and the name after it");
         assert_eq!(pressed(&mut modes, &typed("3")), []);
-        assert_eq!(noted(&modes), ["2\"+3"], "a count after the name");
+        assert_eq!(noted(&modes), [""; 0], "a count after the name was said");
         assert_eq!(pressed(&mut modes, &typed("0")), []);
-        assert_eq!(noted(&modes), ["2\"+30"], "figure by figure, a 0 too");
+        assert_eq!(noted(&modes), [""; 0], "figure by figure, a 0 too");
         assert_eq!(
             pressed(&mut modes, &typed("yy")),
             [Does::Yanks(Taken::Lines, 60)]
@@ -205,7 +201,7 @@ mod tests {
         assert_eq!(noted(&modes), ["\" a not here", "i types", ":q closes"]);
         // The mark is spent with it: the y after is the first of two.
         assert_eq!(pressed(&mut modes, &typed("y")), [], "y after it");
-        assert_eq!(noted(&modes), ["y"], "y waiting");
+        assert_eq!(noted(&modes), [""; 0], "y was said while it waits");
         pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
         // After a name, a key that would move the cursor moves none.
         assert_eq!(pressed(&mut modes, &typed("\"+j")), [], "\"+j");
@@ -255,7 +251,7 @@ mod tests {
                 [],
                 "a mark after {waiting}"
             );
-            assert_eq!(noted(&modes), ["\""], "a mark after {waiting} waiting");
+            assert_eq!(noted(&modes), [""; 0], "a mark after {waiting} was said");
         }
     }
 }

@@ -187,7 +187,7 @@ fn every_figure_says_which_way_is_better_and_who_owns_it() {
         &Waits::default(),
         &opened(&[20.0, 31.0], &[], Some("journalctl ended with code 1: no")),
     );
-    assert_eq!(all.len(), 16);
+    assert_eq!(all.len(), 17);
     let named = |name: &str| all.iter().find(|m| m.measure == name).unwrap();
     for (name, now, target) in [
         (HEARD, 1.0, 1.0),
