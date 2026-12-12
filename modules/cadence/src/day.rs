@@ -508,6 +508,24 @@ pub fn boots_ended(json: &str, running: &str) -> Result<Boots, String> {
         .collect())
 }
 
+/// The boots that ended as they were `read`, and none where they
+/// weren't, with the line cadence's journal then says: every timeout
+/// of the account's manager is counted, so a `user@*.service` finding
+/// back after a reboot has its cause there, in the journal alone.
+#[must_use]
+pub fn boots_known(read: Result<Boots, String>) -> (Boots, Option<String>) {
+    match read {
+        Ok(ended) => (ended, None),
+        Err(why) => (
+            Boots::new(),
+            Some(format!(
+                "cadence: the boots that ended are unread, so each timeout of the account's \
+                 manager is counted as a failed unit, its stop limit at a reboot too: {why}"
+            )),
+        ),
+    }
+}
+
 /// A unit's name with each part that is a number said as `*`, so the
 /// instances of one template are one name. A part of digits joined by
 /// underscores is a number too: a socket's service for one connection

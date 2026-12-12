@@ -31,6 +31,20 @@ while read -r line; do
 done
 "#;
 
+/// A manager that lists nothing and stops at the first thing asked of it
+/// past its list, as one that crashes on an ask does.
+pub const STOPPING: &str = r#"
+echo '{"state":"answering"}'
+while read -r line; do
+  [[ $line =~ \"id\":([0-9]+) ]] && id=${BASH_REMATCH[1]}
+  [[ $line =~ \"ask\":\"([a-z-]+)\" ]] && ask=${BASH_REMATCH[1]}
+  case $ask in
+    list) printf '{"id":%s,"entries":[]}\n' "$id" ;;
+    *) exit 0 ;;
+  esac
+done
+"#;
+
 /// A manager whose logins share passwords, for an audit: GitHub, Gist and
 /// Mail share one, which Have I Been Pwned's stand-in has seen in breaches,
 /// and Bank keeps its own, which it hasn't. Its secrets are made up and

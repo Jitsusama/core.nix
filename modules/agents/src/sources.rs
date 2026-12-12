@@ -370,6 +370,8 @@ impl Inputs {
         match heard {
             Heard::Sessions(answer) => {
                 let moved = self.sessions.took_moving(&answer);
+                let heard = self.sessions.records().map(|(_, one)| Session(one));
+                self.joined = crate::joels::joined_still(&self.joined, heard);
                 let placed = self.shut_placed(paths);
                 return self.saw_landings(&answer, paths) || moved || placed;
             }
@@ -713,6 +715,16 @@ mod tests {
         assert_eq!(inputs.budgets, Some(json!({"sessions": {}})));
         assert_eq!(inputs.orchestrators, None, "a file not there holds nothing");
         assert!(inputs.sharing, "the shell's sharing held");
+        let far = |state: &str, attach: Value| {
+            Heard::Sessions(json!({"records": [{"key": "session:far", "here": false,
+                "state": state, "attach": attach, "presence": {"addresses": ["FAR"]}}]}))
+        };
+        inputs.hear(far("running", json!(["mycelium", "attach", "s"])), &paths);
+        inputs.hear(far("unreachable", Value::Null), &paths);
+        assert!(
+            inputs.joined.contains("FAR"),
+            "one joined in reach is held joined once its machine is out of it"
+        );
         let _ = fs::remove_dir_all(&folder);
     }
 

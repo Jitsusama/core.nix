@@ -6,22 +6,8 @@
 //! telling that is a session's to do. What a session's secret ask is
 //! told of the same is read in asks/managers.rs.
 
-use crate::common::Running;
+use crate::common::{Running, STOPPING};
 use serde_json::json;
-
-/// A manager that lists nothing and stops at the first thing asked of it
-/// past its list, as one that crashes on an ask does.
-const STOPPING: &str = r#"
-echo '{"state":"answering"}'
-while read -r line; do
-  [[ $line =~ \"id\":([0-9]+) ]] && id=${BASH_REMATCH[1]}
-  [[ $line =~ \"ask\":\"([a-z-]+)\" ]] && ask=${BASH_REMATCH[1]}
-  case $ask in
-    list) printf '{"id":%s,"entries":[]}\n' "$id" ;;
-    *) exit 0 ;;
-  esac
-done
-"#;
 
 #[test]
 fn a_manager_the_file_doesnt_name_is_refused_saying_where_they_are_named() {
