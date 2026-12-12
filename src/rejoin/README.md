@@ -17,10 +17,11 @@ by themselves are here, a file each, so that file grows no further:
 - `hung.rs`: a join whose own terminal hangs up: how its going is
   heard, once and on no clock, and how what the join started is
   ended with it, or let go for another reason.
-- `keys.rs`: the keys a person types at a window that stays on a
-  join that ended: each byte read as its terminal hands it over,
-  plain or spelt out after an escape, and what such a key closes
-  the window with.
+- `keys.rs`: the keys a person types at a window that hears them:
+  each byte read as its terminal hands it over, plain or spelt out
+  after an escape, and what such a key closes a window that stays
+  on a join that ended with. What one closes a window that waits
+  on a carry with is `waited.rs`'s.
 - `listed.rs`: what this machine's node lists of the session a join
   joins: the seat a waiting join follows, where it moved, the watch
   of the node that says so, and the words that reach it now.
@@ -32,8 +33,10 @@ by themselves are here, a file each, so that file grows no further:
   how it follows its session where this machine's node says it
   moved, and how it outwaits a carry that took its session away.
 - `terminal.rs`: the modes of the terminal a join reads: kept as
-  the command begins, set so keys come as typed while a window
-  stays, and put back before the command ends.
+  the command begins, set so keys come as typed where a hold's own
+  program hears keys and where a window waits on a carry, and put
+  back as each try begins and as the command ends. A join that is
+  killed puts nothing back.
 - `told.rs`: this machine's node told which window a join is in,
   for as long as the word is kept.
 - `waited.rs`: a wait at a window that waits on a carry: what ends
