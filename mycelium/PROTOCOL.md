@@ -6458,12 +6458,14 @@ Three seams shape a link:
   sibling given no part in the quest is told that alone, and why
   the second word didn't let it is in the log alone, since said
   to that room it would tell which machine this one keeps as its
-  maker. Each refusal ends by what works, one of three: how the
+  maker. Each refusal ends by what works, one of three, or by the
+  second and then the third where the run is the person's and
+  nothing proved the room: how the
   same run is asked so that it is weighed past what refused it;
-  or, of the person's run asked by a room something proved, one
-  that says so or that says who asked
-  it, as their node sends it to a room, that it is asked from the
-  machine that made this one; or, where no ask of a room's is,
+  or, of the person's run, one that says so or that says who
+  asked it, as their node sends it to a room, that it is asked
+  from the machine that made this one, if one did; or, where no
+  ask of a room's is,
   that this isn't the person's to do by hand and what a session
   that meets it does, `a session that meets this tells its
   orchestrator, as a finding`, and what it tells: what this
@@ -6471,7 +6473,10 @@ Three seams shape a link:
   not to the reader, since a run doesn't say that a cell asked
   it: a node says an agent asks one wherever it can't tell who
   does. A room nothing proved is told that last whoever its run
-  says asked it, since what proves a room is weighed first. A
+  says asked it, since what proves a room is weighed first, and
+  ahead of it, where the run is the person's, their road, in the
+  same words whether or not this machine keeps a maker, of which
+  such a room is told nothing. A
   node that keeps which machine made it takes either mark only of
   a link's end. Where a person works that is an asker it judges the
   person's. Where none does, as a node started `--unattended`
