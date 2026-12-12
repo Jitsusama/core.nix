@@ -4,36 +4,18 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { Held } from "../../../local-sites/kit/records.ts";
-import { expiryOf, LATEST_MESSAGES, nowOf } from "../model.ts";
+import { expiryOf, nowOf } from "../model.ts";
 
 const AT = Date.parse("2026-11-16T07:30:00Z");
 
 /** The watches, each told its kind's records of `these` whole. */
 function told(these: readonly { readonly key: string; readonly kind: string }[]) {
-  const heard = {
-    network: new Held(),
-    cell: new Held(),
-    machine: new Held(),
-    message: new Held(),
-    builder: new Held(),
-  };
+  const heard = { cell: new Held(), machine: new Held(), builder: new Held() };
   for (const [kind, held] of Object.entries(heard)) {
     held.took({ records: these.filter((record) => record.kind === kind) });
   }
   return heard;
 }
-
-const network = {
-  key: "network:orchestration.kestrel",
-  kind: "network",
-  heard: AT,
-  name: "orchestration.kestrel",
-  shape: "orchestration",
-  short: "kestrel",
-  cells: ["OSPREY", "TERN01"],
-  machines: ["skiff"],
-  counts: { moving: 2 },
-};
 
 /** A session's cell, as the node keys and tells it. */
 function session(name: string, title: string) {
@@ -80,33 +62,9 @@ const skiff = {
   measured_at: "2026-11-16T07:29:00Z",
 };
 
-/** A message, as the node keys it, its words already left at the feed. */
-function message(id: number, at: string) {
-  return {
-    key: `message:${id}`,
-    kind: "message",
-    heard: Date.parse(at),
-    at,
-    from: "OSPREY",
-    intent: "fyi",
-    groups: ["peer.tern01"],
-  };
-}
-
-it("the networks and cells are as the command prints them, machines' cells left out", () => {
-  const now = nowOf(told([network, session("OSPREY", "the map"), machineCell, receptor]), AT);
+it("the cells are as the command prints them, machines' cells left out", () => {
+  const now = nowOf(told([session("OSPREY", "the map"), machineCell, receptor]), AT);
   assert.equal(now.at, "2026-11-16T07:30:00.000Z");
-  assert.deepEqual(now.networks, [
-    {
-      kind: "network",
-      name: "orchestration.kestrel",
-      shape: "orchestration",
-      short: "kestrel",
-      cells: ["OSPREY", "TERN01"],
-      machines: ["skiff"],
-      counts: { moving: 2 },
-    },
-  ]);
   assert.deepEqual(
     now.cells.map((cell) => [cell.kind, cell.name, cell.type, "key" in cell, "heard" in cell]),
     [
@@ -165,35 +123,6 @@ it("a machine that measured no room and declares nothing reads as none", () => {
     [undefined, null, null, []],
   );
   assert.deepEqual([machine.reach, machine.leaves_at, machine.basin], [[], null, null]);
-});
-
-it("only the latest messages are heard, the newest last, as who sent them where", () => {
-  const sent = Array.from({ length: LATEST_MESSAGES + 5 }, (_, at) =>
-    message(at, `2026-11-16T07:${String(at).padStart(2, "0")}:00Z`),
-  );
-  const { messages } = nowOf(told([...sent].reverse()), AT);
-  assert.equal(messages?.length, LATEST_MESSAGES);
-  assert.deepEqual(messages?.at(0), {
-    at: "2026-11-16T07:05:00Z",
-    from: "OSPREY",
-    intent: "fyi",
-    groups: ["peer.tern01"],
-  });
-  assert.equal(messages?.at(-1)?.at, "2026-11-16T07:24:00Z");
-});
-
-it("messages the node hasn't told yet are none heard, not none said", () => {
-  const { messages } = nowOf({ ...told([]), message: undefined }, AT);
-  assert.equal(messages, null, "messages not yet told read as none said");
-});
-
-it("a message with no time to it is passed over", () => {
-  const { at: _at, ...timeless } = message(1, "2026-11-16T07:01:00Z");
-  const { messages } = nowOf(told([timeless, message(2, "2026-11-16T07:02:00Z")]), AT);
-  assert.deepEqual(
-    messages?.map((each) => each.at),
-    ["2026-11-16T07:02:00Z"],
-  );
 });
 
 it("a cut title reads with three full stops, wherever it sits", () => {
@@ -320,73 +249,6 @@ it("a machine the balance doesn't name has no share, and the others keep theirs"
   );
 });
 
-/** What the node judges waits on the mesh, as it serves the `unanswered` kind. */
-function open(id: string, since: string, fields: object) {
-  return {
-    key: `unanswered:${id}`,
-    kind: "unanswered",
-    heard: AT,
-    id,
-    from: "OSPREY",
-    since,
-    text: "what was said",
-    ...fields,
-  };
-}
-
-/** The four watches and the unanswered kind's, told `these` and what waits. */
-function toldWaits(these: Parameters<typeof told>[0], waiting: readonly object[]) {
-  const unanswered = new Held();
-  unanswered.took({ records: waiting });
-  return { ...told(these), unanswered };
-}
-
-it("what waits on the mesh is heard oldest first, as who waits on whom, never what was said", () => {
-  const hold = open("2", "2026-11-16T07:20:00Z", {
-    intent: "hold",
-    groups: ["#machine"],
-    until: "2026-11-16T09:20:00Z",
-  });
-  const question = open("1", "2026-11-16T07:10:00Z", {
-    intent: "question",
-    groups: ["@TERN01"],
-    re: "0",
-    waiting_on: ["TERN01"],
-  });
-  const { waits } = nowOf(toldWaits([], [hold, question]), AT);
-  assert.deepEqual(waits, [
-    {
-      id: "1",
-      from: "OSPREY",
-      intent: "question",
-      groups: ["@TERN01"],
-      since: "2026-11-16T07:10:00Z",
-      re: "0",
-      waiting_on: ["TERN01"],
-      until: null,
-    },
-    {
-      id: "2",
-      from: "OSPREY",
-      intent: "hold",
-      groups: ["#machine"],
-      since: "2026-11-16T07:20:00Z",
-      re: null,
-      waiting_on: [],
-      until: "2026-11-16T09:20:00Z",
-    },
-  ]);
-});
-
-it("a node that serves nothing of what waits is told apart from one with nothing waiting", () => {
-  assert.deepEqual([nowOf(told([]), AT).waits, nowOf(toldWaits([], []), AT).waits], [null, []]);
-});
-
-it("a wait with no time to it is passed over", () => {
-  const { since: _since, ...timeless } = open("1", "", { intent: "question" });
-  assert.deepEqual(nowOf(toldWaits([], [timeless]), AT).waits, []);
-});
-
 /** A tie as the node serves the `tie` kind, heard at its last message. */
 function tie(ends: string, heard: number, fields: object) {
   return { key: `tie:${ends}`, kind: "tie", heard, ...fields };
@@ -416,7 +278,6 @@ it("a tie is heard as its two ends, how each talked, and its strength faded to n
       at: new Date(AT - 2 * HOUR_MS).toISOString(),
       hour: [0, 0],
       today: [3, 1],
-      intents: ["fyi", "question"],
       strength: 2,
     },
   ]);

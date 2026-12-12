@@ -1,48 +1,54 @@
 # The Mycelium Map's Tests
 
-`model.test.ts` proves the map is made right from the node's records, `builders.test.ts`
-that the builders are read from their own records and never as cells, `basins.test.ts`
-that a basin's machines are drawn as one stand, `fed.test.ts` what the map keeps of
-a receptor feeding a cell something, and for how long, `woven.test.ts` how a network of
-ties is kept and which of its ties join its cells, `lineage.test.ts` who started
-each cell and what it split from, `weave.test.ts` which cell each stands by
-and that it keeps standing there while who talks most shifts,
-`asked.test.ts` that a cell stands by the cell its start said asked for it
-where that unseats no other cell, `found.test.ts` that who a cell's
-node found asking is kept apart from that and hangs no cell,
-`windows.test.ts` that a window is told lost only of a cell that had a
-terminal joined, and no count as not known, `sow.test.ts`
-that a word heard late seats each cell as one heard at once does, and that
-no other reading moves a seated cell, `groups.test.ts` where a cell in no
-network is drawn, `names.test.ts` what each cell is called,
-`branches.test.ts` which network grows out of which, `reach.test.ts` how
-the map judges whether it reaches every cell, and
-`keys.test.ts` what each key asks, `outline.test.ts` what hangs from what in the
-tree beside the map and where its keys go, `words.test.ts` what each cell,
-network and machine is in words, `labels.test.ts` that no two networks'
-labels read alike on the map nor run past its room, `when.test.ts` how the drawer says a time
-against the reading's own, `health.test.ts` how each cell and machine stands
-and why, `doing.test.ts` what each is doing and how much of the talk asked
-something, `spend.test.ts` what each spent today and how the drawer lists it,
-`waits.test.ts` what waits on each cell and what holds stand, `lines.test.ts`
-how wide a line is drawn at each zoom, `strands.test.ts` which talk gathers
-into one strand between two grounds and how wide it is drawn,
-`motion.test.ts` how the map's motion is timed, `layout.test.ts` where
-everything stands and that it stays there,
-`canvas.test.ts` what the ground layer says and which line a pointer touches,
-`shape.test.ts` when a reading draws the whole map again, and `sprout.test.ts`
-the link new work hands the Launcher and the cell and machine its line offers,
-judging addresses by `addresses.txt` and machines' names by `machines.txt`,
-`return.test.ts` what Return on that line comes to, and
-`acts.test.ts` what a cell's drawer offers, going to it first, and its question
-said whole; all thirty-three run as the site builds (`mycelium-site-holds`).
-`map-reads-live-test.py` proves the built page reads live through the sites' server in Chromium, from
-the realm in `node.json`, with a key of each kind pressed and the map's own
-page checks in `site-checks.js` (`mycelium-site-reads-live`).
+What proves the map, each in the cheapest tier that can show it.
 
-Many entries because each module of the map has a test file of its own,
-named for it, and the two tests that read the page live sit beside them
-with the cases they read.
+| File                       | Proves                                                     | Run by                     |
+| -------------------------- | ---------------------------------------------------------- | -------------------------- |
+| `model.test.ts`            | a reading made right from the node's records               | `mycelium-site-holds`      |
+| `basins.test.ts`           | a basin's machines read as one stand                       | `mycelium-site-holds`      |
+| `builders.test.ts`         | the builders read from their own records, never as cells   | `mycelium-site-holds`      |
+| `fed.test.ts`              | what is kept of a receptor feeding a cell, and how long    | `mycelium-site-holds`      |
+| `lineage.test.ts`          | which cell made which, and a cell two machines list once   | `mycelium-site-holds`      |
+| `cells.test.ts`            | each cell's record read into what the page holds of it     | `mycelium-site-holds`      |
+| `names.test.ts`            | what each cell is called                                   | `mycelium-site-holds`      |
+| `web.test.ts`              | the web: radii, widths, freshness, husks, receptors        | `mycelium-site-holds`      |
+| `layout.test.ts`           | places: the same for the same marks, kept, none touching   | `mycelium-site-holds`      |
+| `view.test.ts`             | going in to a cell, where its outline hangs, what is seen  | `mycelium-site-holds`      |
+| `scene.test.ts`            | what is drawn as the web stands, and what the keys walk    | `mycelium-site-holds`      |
+| `said.test.ts`             | which names are said, and where each stands                | `mycelium-site-holds`      |
+| `lines.test.ts`            | a line knocked out round a name, and the lines as said     | `mycelium-site-holds`      |
+| `walk.test.ts`             | where each arrow lands: in sight, and the opposite back    | `mycelium-site-holds`      |
+| `opened.test.ts`           | an opened cell's rows, its facts and its ways out          | `mycelium-site-holds`      |
+| `rows.test.ts`             | an opened cell and the outline's rows as safe markup       | `mycelium-site-holds`      |
+| `foot.test.ts`             | the foot's words: trouble, and a node too old for a map    | `mycelium-site-holds`      |
+| `outline.test.ts`          | the outline's rows, and its two last: balance and spend    | `mycelium-site-holds`      |
+| `address.test.ts`          | where an address lands, and what it says                   | `mycelium-site-holds`      |
+| `reach.test.ts`            | how the map judges whether it reaches every cell           | `mycelium-site-holds`      |
+| `health.test.ts`           | how a machine stands and why, and the balance's words      | `mycelium-site-holds`      |
+| `spend.test.ts`            | what each cell spent today, and what the rest spent        | `mycelium-site-holds`      |
+| `when.test.ts`             | a time said against the reading's own                      | `mycelium-site-holds`      |
+| `sprout.test.ts`           | the link new work hands the launcher, and what it offers   | `mycelium-site-holds`      |
+| `map-reads-live-test.py`   | the built page live in Chromium, beside a stand-in node    | `mycelium-site-reads-live` |
+| `map_live.py`              | what stands the page up for that test: realms, server, tab | `mycelium-site-reads-live` |
+| `live-reach-test.py`       | the page this machine serves, asked whether it reaches all | `mycelium-map-check`       |
+| `realm.ts`, `cell.ts`      | a made-up realm of 243 cells, and one cell, for the tests  |                            |
+| `node.json`                | the stand-in node's small realm                            | `mycelium-site-reads-live` |
+
+The node tests run in Node's own runner, with no browser, as the site
+builds; the live test serves the page Nix builds through the real local
+sites' server (`modules/local-sites/tests/live_page.py`) beside a stand-in
+node holding `node.json`, and where a case needs a day's talk or a thousand
+cells, beside a realm it grows from that file, heard as the case starts so
+its ties are fresh. Each of its cases holds one thing the page does, waits
+on what the page says of itself (`data-state`, a count, a word) and never
+on the clock, and reads what was painted off the canvas's own pixels. It
+says, past pytest's capture, what a day's keys and a thousand cells cost,
+and its run's summary says what a first visit cost, which the page's
+budget is set from. `realm.ts` is
+the record the map was drawn to, told as the node tells a reading, so the
+layout and the page's words are tried at a real day's size and at a
+thousand cells. `sprout.test.ts` judges addresses by `addresses.txt` and
+a link's machine names by `machines.txt`.
 
 ## The Address Cases
 
@@ -107,9 +113,8 @@ and the Launcher read it as any of the cloud's machines.
 
 The same rule names a network, and a cell link's `@machine`. Two copies
 read it in their tests: the sites' kit's `isNamed`
-(`modules/local-sites/kit/cell.ts`), which the map's `isMachine`
-(`../sprout.ts`), its network and machine links (`../view.js`) and cell
-links all use, tested here through `isMachine`; and mycelium-link's `named`
+(`modules/local-sites/kit/cell.ts`), which the map's cell links use,
+tested here in `sprout.test.ts`; and mycelium-link's `named`
 (`modules/quickshell/mycelium-link/src/main.rs`), which takes in
 `cases_in` from `addresses.rs`. The Launcher's reading of a link's `on:`
 (`plain` in `modules/quickshell/launcher/Cloud.js`) doesn't read it; it is
