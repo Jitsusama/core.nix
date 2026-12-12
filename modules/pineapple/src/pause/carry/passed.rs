@@ -16,7 +16,8 @@
 //! (carry/every.rs) asks this lock too, for the moment it notes the
 //! machine as asked: a look where it finds the lock held leaves that
 //! machine without the stop, and is counted as one that left the stop
-//! alone; one that met no holder ends the count.
+//! alone; one that met no holder ends the count, as does one that
+//! didn't read the stop's record, which asks no lock for it.
 //!
 //! Only a look that leaves a machine owed is counted: a stop some
 //! machine listed isn't noted as holding, or a resume some machine
@@ -131,8 +132,9 @@ impl Run {
 }
 
 /// What is counted of one stop left alone: what was owed, the looks
-/// on end that left it, none once a look found the lock free or,
-/// having listed every machine, none owed, and when it was last told.
+/// on end that left it, none once a look found the lock free,
+/// having listed every machine found none owed, or didn't read the
+/// stop's record, and when it was last told.
 #[derive(Debug)]
 struct Count {
     owed: Gift,

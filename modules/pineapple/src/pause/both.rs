@@ -26,12 +26,13 @@ use super::{PAUSED, file_of};
 pub(super) enum Unsure {
     /// The record at `path` is there and can't be read, and `why`:
     /// it isn't to be opened, is no JSON, or is JSON that is no
-    /// object, as the stops' keeper reads one (src/record.rs). The
-    /// stop's own is said where neither can be read, and after a
-    /// pause that isn't there or names the stop no longer: nothing
-    /// says such a pause again once the stop's record reads, while
-    /// a record that can't be read is told of by each look that
-    /// meets it.
+    /// object, as the carrier's list of stops reads one
+    /// (src/pause/carry/kept.rs). The stop's own is said where
+    /// neither can be read, and after a pause that isn't there or
+    /// names the stop no longer: that loss is the half no mending
+    /// of the stop's record lifts, and the line says one reason, so
+    /// a stop's record unread beside such a pause is said by
+    /// nothing here.
     Unread {
         /// Where the record is kept.
         path: PathBuf,
@@ -165,7 +166,10 @@ mod tests {
     use crate::pause::PAUSED;
 
     /// Why a record that is torn can't be read, in the reader's words.
-    const TORN: &str = "it holds no record: EOF while parsing an object at line 1 column 1";
+    fn torn_why() -> String {
+        let why = serde_json::from_str::<Value>("{").expect_err("no JSON");
+        format!("it holds no record: {why}")
+    }
 
     /// Why one that is JSON and no object can't.
     const NO_RECORD: &str = "it is JSON and no record";
@@ -263,13 +267,14 @@ mod tests {
         keep(
             &state,
             PAUSED,
-            &json!({"id": "n-1", "at": 1, "machines": []}),
+            &json!({"id": "n:1", "at": 1, "machines": []}),
         );
         assert_eq!(
             standing(&state, "n-1").map(|(said, _)| said["id"].clone()),
-            Some(json!("n-1")),
-            "one that gives no id is given the stop's, so what a machine is \
-             sent names the stop"
+            Some(json!("n:1")),
+            "one that gives no id is given the pause's, as a resume gives it, and \
+             not the name its file flattens that to, so a machine is sent the \
+             stop by the id its resume is sent by"
         );
         let _ = fs::remove_dir_all(&state);
     }
@@ -323,8 +328,8 @@ mod tests {
                  machine by, so nothing is asked under it and it is said by its \
                  path, though the stop's own record reads as resumed, isn't there \
                  or can't be read: a resume marks the stop first and undoes by the \
-                 pause after, and nothing says such a pause again once a stop's \
-                 record that couldn't be read reads"
+                 pause after, and the pause's loss is the half no mending of the \
+                 stop's record lifts"
             );
         }
         let _ = fs::remove_dir_all(&state);
@@ -340,12 +345,13 @@ mod tests {
         let whole = json!({"id": "n-1", "at": 1, "machines": []});
         let resumed = json!({"id": "n-1", "at": 1, "resumed": {"at": 2, "by": "joel"}});
         let torn = json!("{");
+        let why = torn_why();
         let rows = [
             (
                 "a torn stop",
                 torn.clone(),
                 whole.clone(),
-                unread(&stop, TORN),
+                unread(&stop, &why),
             ),
             (
                 "a stop that is a list",
@@ -363,7 +369,7 @@ mod tests {
                 "a torn pause",
                 whole.clone(),
                 torn.clone(),
-                unread(&pause, TORN),
+                unread(&pause, &why),
             ),
             (
                 "a pause that is a list",
@@ -371,18 +377,18 @@ mod tests {
                 json!([]),
                 unread(&pause, NO_RECORD),
             ),
-            ("both torn", torn.clone(), torn.clone(), unread(&stop, TORN)),
+            ("both torn", torn.clone(), torn.clone(), unread(&stop, &why)),
             (
                 "a torn pause, resumed",
                 resumed,
                 torn.clone(),
-                unread(&pause, TORN),
+                unread(&pause, &why),
             ),
             (
                 "a torn pause, no stop",
                 Value::Null,
                 torn,
-                unread(&pause, TORN),
+                unread(&pause, &why),
             ),
         ];
 

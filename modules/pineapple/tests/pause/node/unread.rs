@@ -31,7 +31,10 @@ const FAILED_THERE: &str = "<4>asked bare the stop stop-all-1, an ask that faile
 const ASKS_NONE: &str = ", and the press's road asks no machine of the stop while that is so";
 
 /// Why a record that is torn can't be read, in the reader's words.
-const TORN: &str = "it holds no record: EOF while parsing an object at line 1 column 1";
+fn torn_why() -> String {
+    let why = serde_json::from_str::<serde_json::Value>("{").expect_err("no JSON");
+    format!("it holds no record: {why}")
+}
 
 /// Why a folder in a record's place can't, in the machine's.
 const A_FOLDER: &str = "Is a directory (os error 21)";
@@ -105,7 +108,12 @@ fn a_record_that_cant_be_read_once_a_machine_answers_is_told_once_and_as_no_fail
         });
         let named = naming(&["bare"]);
         let minute = Some(1_000 + AGAIN_MS);
-        let unread = unread(&record, if torn { TORN } else { A_FOLDER });
+        let why = if torn {
+            torn_why()
+        } else {
+            A_FOLDER.to_owned()
+        };
+        let unread = unread(&record, &why);
         let (line, waited) = if fails {
             (
                 format!("{FAILED_THERE}{unread}{NEVER_RAN}"),
@@ -196,7 +204,7 @@ fn a_pause_that_cant_be_read_is_told_though_its_stop_was_resumed_meanwhile() {
         (gives, carrier.take_aside()),
         (
             vec![],
-            vec![format!("{HELD_THERE}{}", unread(&pause, TORN))]
+            vec![format!("{HELD_THERE}{}", unread(&pause, &torn_why()))]
         ),
         "the machine was named as asked in what the press paused, and a resume \
          undoes by that, so its going unread is told whatever the stop's own \
@@ -365,8 +373,9 @@ fn a_record_that_is_no_object_once_a_machine_answers_is_told_as_one_that_cant_be
                 false,
                 Some("[]".to_owned())
             ),
-            "{folder}: a record that is JSON and no object is read as none wherever \
-             stops are acted on, so here too: nothing is noted of the machine by \
+            "{folder}: a record that is JSON and no object is read as none by the \
+             carrier's own list of stops, so by the road too: nothing is noted of \
+             the machine by \
              it, in what the press paused or over the record itself, and it is \
              told by its path as one that can't be read"
         );
