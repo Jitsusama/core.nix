@@ -607,6 +607,69 @@ fn told_of(skiff: &Shared<Memory>, was: &str) -> Value {
         .clone()
 }
 
+// Two lines that each keep one session are that session and one
+// that took its name, and no look of their node begins either while
+// both stand. Its row said its node begins it all the same, so a
+// shell that leaves such a session to its node waited on one
+// nothing would bring back. The row says a hand begins it and that
+// the two lines are the cause, from the first judgement and before
+// any look; `holds kept` says the same of each line. A hold a hand
+// begins it in is named on the row, and the look that finds that
+// hold lets both lines go.
+#[tokio::test]
+async fn a_session_two_lines_keep_says_a_hand_begins_it_until_a_hold_resumes_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    // Both lines lie there before the node first reads them, as a
+    // boot leaves them.
+    kept_before(dir.path(), "g2", "s-twin");
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "g1", ("s-twin", "LANE01"), &none);
+    ended_here(&skiff, "s-twin", "LANE01");
+    let says = row(&skiff, "s-twin")["returning"].clone();
+    assert!(
+        says["state"] == "waits" && says["begins"] == "hand" && says["cause"] == "kept-twice",
+        "a hand begins it, since two lines keep it, before any look: {says}"
+    );
+    assert_eq!(says["ran"], "none", "with the fence it ran in: {says}");
+    let why = says["why"].as_str().unwrap_or_default();
+    assert!(
+        why.ends_with(": a hand begins it") && reads_cold(&says["why"], "g1"),
+        "and its why ends by who brings it back, naming no hold: {says}"
+    );
+    for was in ["g1", "g2"] {
+        let told = told_of(&skiff, was);
+        assert!(
+            told["state"] == "waits" && told["begins"] == "hand" && told["cause"] == "kept-twice",
+            "each line is told as a hand's to begin: {told}"
+        );
+    }
+    let resumes = json!({"command": ["pi", "--session", "s-twin"]});
+    comes_back::holds(dir.path(), "h3", &resumes);
+    skiff.read_sessions();
+    let says = row(&skiff, "s-twin")["returning"].clone();
+    assert!(
+        says["hold"] == "h3" && says["begins"] == "hand",
+        "the hold a hand began it in is named while it still waits: {says}"
+    );
+    skiff.settle_carries();
+    let says = returning(&skiff, "s-twin", "let-go").await;
+    assert!(
+        says["begins"].is_null() && says["cause"].is_null(),
+        "let go, it is nobody's to begin: {says}"
+    );
+    for was in ["g1", "g2"] {
+        let line = dir.path().join("comes-back").join(format!("{was}.json"));
+        tokio::time::timeout(PATIENCE, async {
+            while line.exists() {
+                judged(&skiff).await;
+            }
+        })
+        .await
+        .unwrap_or_else(|_| panic!("the line of {was} is taken away"));
+    }
+}
+
 // Where one of two lines took the other over, that tells which is
 // the session's: the look lets the older go and begins the session
 // by the newer, so its row says its node begins it, as before.
