@@ -46,7 +46,10 @@ to an area, each a module of `tests.rs` that shares its helpers:
   join here ever told the node of; how many joins of it stood, said
   at the node's own socket by the person's own login, and since when
   none did once the last has left, with what was said typed, a join
-  of another conversation counting nothing. Held to Linux.
+  of another conversation counting nothing; that time kept still
+  past as many joins of conversations another machine hosts as the
+  node keeps, and past a join gone while others of its conversation
+  stand. Held to Linux.
 - `named.rs`: which machine a sprout beside may name. A room is one
   whose own node says no person works there, or one the machine that
   made this one names in the record it keeps here of the machines it

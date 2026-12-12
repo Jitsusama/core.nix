@@ -77,11 +77,10 @@ struct Join {
     window: Window,
 }
 
-/// A hosted conversation whose last join of a machine left, and
-/// when.
+/// A conversation hosted on this node's machine whose last join
+/// left, and when.
 #[derive(Debug, Clone)]
 struct Left {
-    on: String,
     joins: Joins,
     at: jiff::Timestamp,
 }
@@ -90,10 +89,11 @@ struct Left {
 #[derive(Debug, Default)]
 pub struct Standing {
     joins: Vec<Join>,
-    /// Each hosted conversation a join said and left since this
-    /// node began, newest last, [`MOST`] at most: the oldest goes
-    /// first, and of one gone nothing is said
-    /// ([`Standing::hosted`]).
+    /// Each conversation hosted on this node's machine whose last
+    /// join left since this node began, newest last, [`MOST`] at
+    /// most: the oldest goes first, and of one gone nothing is said
+    /// ([`Standing::hosted`]). One joined again since keeps its
+    /// place, unread while a join of it stands.
     left: Vec<Left>,
     next: u64,
     /// How many times the joins have changed, so a judgement of the
@@ -134,20 +134,26 @@ impl Standing {
     }
 
     /// Lets go of the join keyed `key`, whose connection closed
-    /// `at`, keeping of a hosted conversation's when it left.
-    pub fn leaves(&mut self, key: u64, at: jiff::Timestamp) {
+    /// `at`, keeping when it left where it was the last to stand of
+    /// a conversation hosted on `here`, this node's machine. A join
+    /// of a conversation another machine hosts is counted by
+    /// nothing here, and one that goes while others of its
+    /// conversation stand is no last join, so neither leaves a
+    /// time, nor takes the place of one that did.
+    pub fn leaves(&mut self, key: u64, here: &str, at: jiff::Timestamp) {
         let Some(place) = self.joins.iter().position(|join| join.key == key) else {
             return;
         };
         let Join { on, joins, .. } = self.joins.remove(place);
         self.changed += 1;
-        if matches!(joins, Joins::Hosted { .. }) {
-            self.left
-                .retain(|left| left.on != on || left.joins != joins);
+        let hosted_here = on == here && matches!(joins, Joins::Hosted { .. });
+        let stands = |join: &Join| join.on == on && join.joins == joins;
+        if hosted_here && !self.joins.iter().any(stands) {
+            self.left.retain(|left| left.joins != joins);
             if self.left.len() >= MOST {
                 self.left.remove(0);
             }
-            self.left.push(Left { on, joins, at });
+            self.left.push(Left { joins, at });
         }
     }
 
@@ -176,11 +182,7 @@ impl Standing {
         if stand > 0 {
             return Some((u32::try_from(stand).unwrap_or(u32::MAX), None));
         }
-        let left = self
-            .left
-            .iter()
-            .rev()
-            .find(|left| is(&left.on, &left.joins));
+        let left = (self.left.iter().rev()).find(|left| is(here, &left.joins));
         left.map(|left| (0, Some(left.at)))
     }
 
