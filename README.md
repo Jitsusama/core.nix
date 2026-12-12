@@ -142,9 +142,10 @@ The harness mesh's messages and presence, carried between machines:
   work. The turns go by the names of the machines over
   that name a session, so nodes that read the same rows and sessions
   at the same time, each by its own clock, say the same in whatever
-  order they hold them. A node marks the rows it answers with (its
-  own taints file and its saying a machine it hasn't heard is out
-  of reach are among its marks), and so may name
+  order they hold them. A node marks the rows it answers with (a
+  cordon its maker's marks give, its own taints file and its saying
+  a machine it hasn't heard is out of reach are among its marks),
+  and so may name
   another machine than the rest. It
   is said only: nothing carries a session by it, and a machine's
   own node still judges what may leave it (`--eases`). Its head

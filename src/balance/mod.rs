@@ -852,14 +852,14 @@ mod tests {
     // key that only prefers not, here one each machine says of
     // itself, and of no other.
     #[test]
-    fn a_machine_its_node_cordons_says_why_in_its_row_and_no_other_does() {
+    fn only_a_taint_by_the_cordons_key_that_prefers_not_is_said_as_a_cordon() {
         use crate::declared::{Effect, Taint};
         let tainted = |name: &str, key: &str, effect: Effect| {
             let mut one = machine(name, 16, 64, 40, 4.6, 20);
             one.declared.get_or_insert_with(Default::default).taints = vec![Taint {
                 key: key.to_owned(),
                 effect,
-                why: format!("the {key} file names it"),
+                why: format!("it would rather not, by {key}"),
             }];
             one
         };
@@ -882,7 +882,7 @@ mod tests {
         };
         assert_eq!(
             row("tern"),
-            Some(&json!("the cordoned file names it")),
+            Some(&json!("it would rather not, by cordoned")),
             "the machine cordoned says why, as the taint does"
         );
         for other in ["kestrel", "osprey", "wren"] {

@@ -695,7 +695,7 @@ fn a_machine_new_work_is_kept_off_is_said_with_why_before_the_pack() {
 
     read.machines = vec![
         plain[0].clone(),
-        cordoned(&plain[1], "the cordon file names it"),
+        cordoned(&plain[1], "it is being emptied"),
         cordoned(
             &machine("te\u{1b}[31mrn", 0.1, 0, 0.0),
             "it said \u{1b}[31mso",
@@ -703,7 +703,7 @@ fn a_machine_new_work_is_kept_off_is_said_with_why_before_the_pack() {
     ];
     let shown = said(&read, "work", crate::swarm::WHOLE, false);
     let kept_off = "cordoned: new work is kept off tern while another machine fits as well, \
-                    since the cordon file names it\n";
+                    since it is being emptied\n";
     let (at, pack) = (shown.find(kept_off), shown.find("pack: this minute"));
     assert!(
         at.is_some() && at < pack,
@@ -755,7 +755,7 @@ fn an_imbalanced_realm_whose_least_loaded_is_cordoned_says_no_lean_to_it() {
     let osprey = machine("osprey", 0.4, 13, 1.08);
     let machines = vec![
         machine("kestrel", 0.9, 28, 1.75),
-        cordoned(&osprey, "the cordon file names it"),
+        cordoned(&osprey, "it is being emptied"),
     ];
     let read = reading(machines, Some(0.25), vec![Flag::Imbalanced]);
     let shown = said(&read, "work", crate::swarm::WHOLE, false);
@@ -780,7 +780,7 @@ fn a_hot_machine_beside_a_cordoned_cool_one_says_who_takes_the_work() {
     hot.over = true;
     let mut cool = machine("osprey", 0.2, 1, 0.1);
     cool.room = true;
-    let cool = cordoned(&cool, "the cordon file names it");
+    let cool = cordoned(&cool, "it is being emptied");
     let flags = vec![Flag::HotWhileCool {
         hot: "kestrel".to_owned(),
         cool: "osprey".to_owned(),
@@ -930,7 +930,7 @@ fn many_with_room_beside_a_hot_machine_say_which_are_cordoned() {
         machines.extend(loads.iter().map(|(name, load)| {
             let one = cool(name, *load);
             if off.contains(name) {
-                cordoned(&one, "the cordon file names it")
+                cordoned(&one, "it is being emptied")
             } else {
                 one
             }
@@ -976,7 +976,7 @@ fn many_with_room_beside_a_hot_machine_say_which_are_cordoned() {
     machines.extend(
         three
             .iter()
-            .map(|name| cordoned(&cool(name, 0.2), "the cordon file names it")),
+            .map(|name| cordoned(&cool(name, 0.2), "it is being emptied")),
     );
     let kept_off = whole(machines, hot_while("kestrel", &three));
     let kept = "hot while cool: kestrel is over while 3 machines have room, each of them \
@@ -1362,7 +1362,7 @@ fn a_machine_whose_load_isnt_known_keeps_no_work_off_a_cordoned_one() {
     use super::super::STALE_SECONDS;
     let mut hot = machine("kestrel", 0.9, 28, 1.75);
     hot.over = true;
-    let off = |name: &str| cordoned(&cool(name, 0.2), "the cordon file names it");
+    let off = |name: &str| cordoned(&cool(name, 0.2), "it is being emptied");
     let mut unsaid = machine("tern", 0.0, 0, 0.0);
     (unsaid.load, unsaid.stall, unsaid.processor) = (None, None, None);
     let mut old = machine("tern", 0.3, 1, 0.1);

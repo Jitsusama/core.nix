@@ -4273,15 +4273,14 @@ pub(super) mod tests {
 
     /// `room` cordoned, as one says of itself or its maker's marks
     /// say of it: it would rather not take new work, and refuses
-    /// none. Its why is the words a node gave from a pack loop's
-    /// file until 11 December 2026, kept as any words are.
+    /// none.
     fn cordoned(mut room: Machine) -> Machine {
         use crate::declared::{Effect, Taint};
         let taints = &mut room.declared.as_mut().expect("declared").taints;
         taints.push(Taint {
             key: placement::CORDONED.to_owned(),
             effect: Effect::PreferNot,
-            why: "the cordon file names it".to_owned(),
+            why: "it is being emptied".to_owned(),
         });
         room
     }
