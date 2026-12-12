@@ -304,3 +304,28 @@ async fn a_desks_session_saying_anothers_wake_leaves_with_the_starter_of_the_hol
          the cell its book says started the hold its process runs in: {line}"
     );
 }
+
+// The person's carry looks at its session's process now, and that
+// look stands where the carry went at once before. So it is waited
+// for five seconds and no longer, and the log says, once and
+// naming the session, that its line was read with no answer from
+// that look: a line read by the presence alone is one the session
+// could have written for itself, which whoever reads the log is
+// told of.
+#[tokio::test]
+async fn a_desks_session_whose_look_never_answers_is_said_once_in_the_log() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (desk, _let_go) = a_desk(dir.path(), nothing_more, Some(HELD)).await;
+    booked_here(&desk, &asked_just_now(true));
+    let before = crate::lines::said().len();
+    Box::pin(carried_past_a_look(dir.path(), &desk)).await;
+    let said = crate::lines::said();
+    let why = "the carry of s-harbour had no answer within 5 s from the look at its \
+               session's process, so its line is read as its presence names it";
+    let told = said[before..].iter().filter(|line| line.as_str() == why);
+    assert_eq!(
+        told.count(),
+        1,
+        "the log says once, naming the session, that the look gave no answer: {said:?}"
+    );
+}

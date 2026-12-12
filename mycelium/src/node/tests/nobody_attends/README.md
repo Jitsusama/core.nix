@@ -28,7 +28,8 @@ each a module of it:
   start of the session's hold as one nobody attends, and says
   nothing where somebody attends it.
   One whose process a look could never be told of is carried all
-  the same, its line read as its presence names it.
+  the same, its line read as its presence names it, which the log
+  says once.
   A session whose pi runs below another session's, in that one's
   hold, keeps the word by the hold its presence names.
   One that says a pi host holds it, or that the wake file of the
