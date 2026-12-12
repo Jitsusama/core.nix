@@ -128,7 +128,9 @@ to an area, each a module of `tests.rs` that shares its helpers:
   ends on, held whole: words past the most a lane is told say how
   many they were, and a folder named that isn't there, isn't a folder
   or isn't within its asker's tree says which; each ends on the
-  sprout of its words alone, which begins in that tree.
+  sprout of its words alone, after two dashes, which begins in that
+  tree. A hold whose own tree is gone is told that no call from
+  there begins a lane, and who to tell.
 - `words.rs`: what a sprout may name beside its words and where it
   begins, below its own hold and beside. A model named ends the
   lane's command, and one that reads as a flag or a path is refused

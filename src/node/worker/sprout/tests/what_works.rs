@@ -2,7 +2,10 @@
 //! that works from where that asker stands, letter for letter. Its
 //! words past the most a lane is told, and a folder named that is no
 //! folder within its asker's tree, each end on a sprout of its words
-//! alone, which begins in that tree.
+//! alone, which begins in that tree; the words go after two dashes,
+//! since a lane's words may open with one. Where that tree is gone
+//! no call from there begins a lane, and the refusal says so and who
+//! to tell.
 //!
 //! The lead's rule of 11 December 2026 (ce089263): a refusal ends by
 //! naming the call that works, or says none does and who to tell.
@@ -14,7 +17,7 @@ use super::*;
 /// on, in a room whose realm is `work`, after why and that its hold
 /// sprouts nothing there.
 pub(super) const WITHIN_ITS_TREE: &str = ": a lane begins in a folder within its asker's tree, named with --in, or in that tree \
-     itself, with `mycelium --realm work sprout WORDS`";
+     itself, with `mycelium --realm work sprout -- WORDS`";
 
 // A sprout's words past 8192 bytes were refused «so nothing was
 // started», and what to do next was left to the asker. It says how
@@ -32,7 +35,7 @@ async fn words_past_the_most_are_refused_ending_on_the_sprout_that_works() {
         Err(
             "a sprout's words may be 8192 bytes at most and these are 8193, so nothing was \
              started: say what the lane is for in fewer, with `mycelium --realm work sprout \
-             WORDS`"
+             -- WORDS`"
                 .to_owned()
         ),
         "two words of 4096 bytes are 8193 joined, a byte past the most"
@@ -85,5 +88,50 @@ async fn a_folder_no_lane_begins_in_is_refused_ending_on_the_sprout_that_works()
         missing.ends_with(&nothing_there),
         "a folder its tree hasn't ends on the call too: {missing}"
     );
+    assert!(!given.exists(), "and nothing was started");
+}
+
+/// Says in the record of the hold `5e551011`, kept in `held`, that
+/// its tree is `folder`, as its holder would: whole, through a file
+/// beside it renamed into place.
+fn held_in(held: &Path, folder: &Path) {
+    let record = held.join("5e551011.json");
+    let staged = record.with_file_name(".5e551011.json.tmp");
+    let kept = fs::read(&record).expect("its record");
+    let mut said: Value = serde_json::from_slice(&kept).expect("a record");
+    said["folder"] = json!(folder);
+    fs::write(&staged, said.to_string()).expect("its record is written");
+    fs::rename(&staged, &record).expect("its record is put in place");
+}
+
+// A hold whose own tree is gone was refused «so HOLD sprouts nothing
+// there» and no more, with a folder named or with none. A sprout of
+// its words alone would find that tree gone too, so the refusal says
+// that no call from there begins a lane, and who to tell.
+#[tokio::test]
+async fn a_hold_whose_tree_is_gone_is_refused_saying_no_call_begins_a_lane_and_who_to_tell() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given, _) = a_room(dir.path(), "skiff");
+    let gone = dir.path().join("gone");
+    held_in(&room.held, &gone);
+    let asks = [
+        json!({"words": ["hello"]}),
+        json!({"words": ["hello"], "folder": "src"}),
+    ];
+
+    for asked in asks {
+        let named = asked.to_string();
+        let refused = sprouts(&room, asked).await;
+        assert_eq!(
+            refused.map(|started| started.folder),
+            Err(format!(
+                "its hold's tree {} isn't there: No such file or directory (os error 2), so \
+                 5e551011 sprouts nothing there: no call from here begins a lane while that \
+                 tree is gone: tell your orchestrator, as a finding",
+                gone.display()
+            )),
+            "asked {named}, its hold's tree gone"
+        );
+    }
     assert!(!given.exists(), "and nothing was started");
 }
