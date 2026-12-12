@@ -590,30 +590,26 @@ pub fn catch_up(history: &History, config: &Config) -> Result<(), String> {
 
 /// Reads what pi's logs added, as `catch_up`, going into no folder
 /// `walks` has settled, then settling what's gone quiet. Answers the
-/// logs the last walk found, and whether every one of them was read
-/// whole: then no log forgotten is owed its turns, and the history is
-/// told so (`aged`).
+/// logs the last walk found.
 fn catch_up_kept(
     history: &History,
     config: &Config,
     walks: &mut Walks,
-) -> Result<(Vec<crate::ingest::Found>, bool), String> {
+) -> Result<Vec<crate::ingest::Found>, String> {
     loop {
         let logs = crate::ingest::found_kept(config, walks);
         let pass = crate::ingest::scan(history, &logs, crate::ingest::Reading::of(config))?;
         if !pass.behind {
             walks.settle(history, std::time::SystemTime::now());
-            if !pass.failed {
-                crate::aged::read_whole(history)?;
-            }
-            return Ok((logs, !pass.failed));
+            return Ok(logs);
         }
     }
 }
 
 /// Reads what pi's logs added and tells the watch where they are, then
-/// lets old turns go where every log was read whole, saying in the
-/// journal how many went or, once while it stands, why none could. A
+/// lets old turns go, saying in the journal how many went or, once while
+/// it stands, why none could. After the logs, so a log forgotten and read
+/// again in this pass has its turns back before the floor rises. A
 /// folder the watch can't follow leaves its run unsettled, walked each
 /// pass as before, since nothing would say a log was made there.
 fn read_logs(
@@ -624,13 +620,13 @@ fn read_logs(
     now: f64,
 ) {
     match catch_up_kept(history, config, walks) {
-        Ok((logs, whole)) => {
+        Ok(logs) => {
             if let Some(watches) = watches {
                 for folder in watches.follow(crate::ingest::followed_directories(config, &logs)) {
                     walks.touched(&folder);
                 }
             }
-            if whole && let Some(line) = crate::aged::told(history, now) {
+            if let Some(line) = crate::aged::told(history, now) {
                 eprintln!("{line}");
             }
         }
@@ -1798,19 +1794,16 @@ mod tests {
         (history, config)
     }
 
-    // The watch's reading of the logs is what lets old turns go, once
-    // every log is read whole, and that reading is what says a log
-    // forgotten before is owed nothing more.
+    // The watch's reading of the logs is what lets old turns go.
     #[test]
-    fn reading_the_logs_whole_lets_old_turns_go() {
+    fn reading_the_logs_lets_old_turns_go() {
         let dir = tempfile::tempdir().unwrap();
         let now = 400.0 * time::DAY;
         let (history, config) = an_old_turn_and_logs_under(dir.path(), now);
-        history.set_meta(crate::aged::OWED, "1").unwrap();
         read_logs(&history, &config, &mut Walks::default(), None, now);
         assert!(
             !history.holds_turns("old", now),
-            "the turn of eighty days back wasn't let go as the logs were read whole"
+            "the turn of eighty days back wasn't let go as the logs were read"
         );
         assert!(
             history.holds_turns("new", now),
@@ -1818,10 +1811,10 @@ mod tests {
         );
     }
 
-    // A log that can't be read may be one forgotten, its turns out of the
-    // hours until it reads: nothing is let go in a pass that met one.
+    // A log that can't be read at any pass must not stop old turns going
+    // for good: the history would grow again and nothing would say so.
     #[test]
-    fn a_log_that_can_t_be_read_lets_nothing_go() {
+    fn a_log_that_can_t_be_read_holds_no_other_session_s_turns() {
         use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().unwrap();
         let now = 400.0 * time::DAY;
@@ -1833,8 +1826,8 @@ mod tests {
         std::fs::set_permissions(&log, std::fs::Permissions::from_mode(0o000)).unwrap();
         read_logs(&history, &config, &mut Walks::default(), None, now);
         assert!(
-            history.holds_turns("old", now),
-            "an old turn was let go in a pass that couldn't read a log"
+            !history.holds_turns("old", now),
+            "a log that couldn't be read kept another session's old turn from going"
         );
     }
 
