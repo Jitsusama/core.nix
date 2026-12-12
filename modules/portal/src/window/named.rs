@@ -42,6 +42,7 @@ fn which(name: &str, address: &str, line: usize, lines: usize) -> String {
     let counted = if lines == 1 { "line" } else { "lines" };
     format!("\"{name}\" [{address}] {lines} {counted} --{along}%--")
 }
+use crate::ascii;
 use crate::cells;
 use crate::frame::{Frame, Looks};
 
@@ -92,6 +93,14 @@ impl<Out: Write> Window<Out> {
     pub(super) fn says_which(&mut self) {
         let (line, lines) = self.joined.placed();
         let said = which(&self.cell.name, &self.cell.address, line, lines);
+        self.modes.note = Some(vec![said]);
+    }
+
+    /// Says the letter under his cursor and its number, at his `g a`,
+    /// as his editor says them: of the page he reads, a record's
+    /// where one is shown over the cell.
+    pub(super) fn says_the_letter(&mut self) {
+        let said = ascii::says(&self.joined.beneath());
         self.modes.note = Some(vec![said]);
     }
 

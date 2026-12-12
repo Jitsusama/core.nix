@@ -414,6 +414,9 @@ pub enum Does {
     /// The line says which cell is shown and how far down its lines
     /// his cursor is, as his editor's Ctrl+G says it of a buffer.
     Names,
+    /// The line says the letter under his cursor and its number, as
+    /// his editor's `ga` says them.
+    Numbers,
     /// A selection of the finder's rows begins at its choice.
     Pick,
     /// The rows of the finder's list last selected are selected
@@ -1429,8 +1432,9 @@ impl Modes {
             _ if between.is_some() => between.unwrap_or_default(),
             // Vim's own key for a page's outline.
             (Some('g'), KeyCode::Char('O')) if plain => self.floated(Does::Outline),
-            // And its four for the cursor's word and the word before.
-            (Some('g'), KeyCode::Char(to @ ('*' | '#' | 'e' | 'E'))) if plain => after_g(to, count),
+            // And its four for the cursor's word and the word before,
+            // and its pair for the letter under the cursor.
+            (Some('g'), KeyCode::Char(to)) if plain && "*#eEa".contains(to) => after_g(to, count),
             // And its pair for the last selection again, which takes
             // no count there either: one typed is spent.
             (Some('g'), KeyCode::Char('v')) if plain => vec![Does::Reselect],
@@ -1836,13 +1840,15 @@ fn moved(key: &KeyEvent, count: Option<u32>) -> Vec<Does> {
     moved.into_iter().collect()
 }
 
-/// What one of four keys does after `g`: at `*` or `#` the word
+/// What one of five keys does after `g`: at `*` or `#` the word
 /// under the cursor is sought wherever it is, on or back, and at `e`
 /// or `E` the cursor goes back to the end of the word before, by
 /// Vim's small word or its big one; each as many times as counted.
+/// At `a` the letter under the cursor is said, whatever was counted.
 fn after_g(key: char, count: Option<u32>) -> Vec<Does> {
     let times = count.unwrap_or(1);
     vec![match key {
+        'a' => Does::Numbers,
         'e' => Does::Go(Motion::WordEndBack, times),
         'E' => Does::Go(Motion::BigWordEndBack, times),
         way => Does::Seek(Seek::Part {
@@ -3909,9 +3915,9 @@ mod tests {
             [Does::Go(Motion::Down, 1)],
             "a count ran on through a pair it had no part in"
         );
-        // A key with work of its own does none of it after a g: `a`
+        // A key with work of its own does none of it after a g: `:`
         // types nothing there, though `g i` is a pair that does.
-        for spent in ['w', 'j', 'a', ':', 'G', 'Z'] {
+        for spent in ['w', 'j', ':', 'G', 'Z'] {
             let mut modes = normal();
             assert_eq!(pressed(&mut modes, &[letter('g'), letter(spent)]), []);
             assert_eq!(modes.mode, Mode::Normal, "g {spent} left Normal");
@@ -4352,6 +4358,28 @@ mod tests {
         let selecting = pressed(&mut modes, &[letter('g'), letter('e')]);
         assert_eq!(selecting, went(Motion::WordEndBack, 1));
         assert!(modes.selects().is_some(), "g e ended the selection");
+    }
+
+    #[test]
+    fn g_a_asks_the_letter_under_the_cursor_whatever_was_counted_or_selected() {
+        let mut modes = normal();
+        let pair = [letter('g'), letter('a')];
+        assert_eq!(pressed(&mut modes, &pair), [Does::Numbers], "g a alone");
+        assert_eq!(noted(&modes), [""; 0], "the modes said something");
+        // A count is spent on it, as his editor's is.
+        let counted = [letter('3'), letter('g'), letter('a')];
+        assert_eq!(pressed(&mut modes, &counted), [Does::Numbers], "3 g a");
+        let down = pressed(&mut modes, &[letter('j')]);
+        assert_eq!(down, [Does::Go(Motion::Down, 1)], "the count stayed");
+        // Held with Control it's no second key of g's.
+        let held = key(KeyCode::Char('a'), CONTROL);
+        assert_eq!(pressed(&mut modes, &[letter('g'), held]), [], "g Ctrl+A");
+        assert_eq!(noted(&modes), ["g Ctrl+a not here"], "what it says");
+        // While selecting the pair is Normal's, and the selection
+        // stays, as his editor's does.
+        pressed(&mut modes, &[letter('v')]);
+        assert_eq!(pressed(&mut modes, &pair), [Does::Numbers], "v g a");
+        assert!(modes.selects().is_some(), "g a ended the selection");
     }
 
     #[test]

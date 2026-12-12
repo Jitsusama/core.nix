@@ -7709,6 +7709,24 @@ mod tests {
     }
 
     #[test]
+    fn g_a_says_the_letter_under_his_cursor_and_its_number_as_his_editor_says_them() {
+        let mut opened = opened("printf 'at the gate'; sleep 30");
+        opened.until("at the gate");
+        opened.type_in("0ga");
+        notes(&opened, &["<a>  97,  Hex 61,  Octal 141"]);
+        // The blank between two words has keys his editor types it
+        // by, and his editor says them after its number.
+        opened.type_in("llga");
+        notes(&opened, &["< >  32,  Hex 20,  Oct 040, Digr SP"]);
+        // A row nothing was written on is an empty line.
+        opened.type_in("jga");
+        notes(&opened, &["NUL"]);
+        // It goes at his next key, as any note does.
+        opened.type_in("k");
+        notes(&opened, &[]);
+    }
+
+    #[test]
     fn d_d_over_the_list_of_buffers_takes_its_row_off_the_list_and_closes_no_cell() {
         let mut opened = among_turns();
         // The gate, the rooms, the mirror and the lanes: one to four.

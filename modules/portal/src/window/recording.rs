@@ -263,6 +263,7 @@ impl<Out: Write> Window<Out> {
                 Does::Record(of) => self.records(of),
                 Does::Messages { clear } => self.messages(clear),
                 Does::Names => self.says_which(),
+                Does::Numbers => self.says_the_letter(),
                 Does::Leave | Does::Back if self.recorded.shown.is_some() => self.unrecords(),
                 Does::Send(bytes) => match &self.recorded.shown {
                     Some(shown) if shown.whose == Whose::TheCell => shown.under.write(bytes),

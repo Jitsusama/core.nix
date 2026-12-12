@@ -1,0 +1,33 @@
+	NUL
+0061	<a>  97,  Hex 61,  Octal 141
+0020	< >  32,  Hex 20,  Oct 040, Digr SP
+007e	<~>  126,  Hex 7e,  Oct 176, Digr '?
+0041	<A>  65,  Hex 41,  Octal 101
+0030	<0>  48,  Hex 30,  Octal 060
+0009	<^I>  9,  Hex 09,  Oct 011, Digr HT
+001b	<^[>  27,  Hex 1b,  Oct 033, Digr EC
+007f	<^?>  127,  Hex 7f,  Oct 177, Digr DT
+007c	<|>  124,  Hex 7c,  Oct 174, Digr !!
+003c	<<>  60,  Hex 3c,  Octal 074
+003e	<>>  62,  Hex 3e,  Octal 076
+00e9	<é> 233, Hex 00e9, Oct 351, Digr e'
+00a0	< > 160, Hex 00a0, Oct 240, Digr NS
+20ac	<€> 8364, Hex 20ac, Oct 20254, Digr =e
+2500	<─> 9472, Hex 2500, Oct 22400, Digr hh
+2502	<│> 9474, Hex 2502, Oct 22402, Digr vv
+256d	<╭> 9581, Hex 256d, Octal 22555
+25cf	<●> 9679, Hex 25cf, Oct 22717, Digr 0M
+2713	<✓> 10003, Hex 2713, Oct 23423, Digr OK
+2026	<…> 8230, Hex 2026, Oct 20046, Digr ,.
+203a	<›> 8250, Hex 203a, Oct 20072, Digr >1
+00bb	<»> 187, Hex 00bb, Oct 273, Digr >>
+276f	<❯> 10095, Hex 276f, Octal 23557
+e0b0	<> 57520, Hex e0b0, Octal 160260
+1f642	<🙂> 128578, Hex 0001f642, Octal 373102
+4e2d	<中> 20013, Hex 4e2d, Octal 47055
+0065 0301	<e>  101,  Hex 65,  Octal 145 < ́> 769, Hex 0301, Octal 1401
+2764 fe0f	<❤> 10084, Hex 2764, Octal 23544 < ️> 65039, Hex fe0f, Octal 177017
+0061 200d	<a>  97,  Hex 61,  Octal 141 < ‍> 8205, Hex 200d, Octal 20015
+0065 0301 0302	<e>  101,  Hex 65,  Octal 145 < ́> 769, Hex 0301, Octal 1401 < ̂> 770, Hex 0302, Octal 1402
+0020 0301	< >  32,  Hex 20,  Oct 040, Digr SP < ́> 769, Hex 0301, Octal 1401
+10000	<𐀀> 65536, Hex 00010000, Octal 200000
