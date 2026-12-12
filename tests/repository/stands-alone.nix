@@ -28,8 +28,10 @@
 #
 # A word that stands inside a longer name of something else is another
 # sense of it, and no name of what builds on core: `otherSenses` lists
-# each such name with why, and the word is read past inside it and
-# refused beside it as anywhere, by both checks alike.
+# each such name with why, and the word is read past inside that name,
+# whole, and refused beside it, inside a name longer still and anywhere
+# else, by both checks alike. Planted trees show both readings, over the
+# names listed and over made-up ones of every shape a name takes.
 { lib, pkgs }:
 let
   # The words refused, in any case: what builds on core.nix.
@@ -75,101 +77,212 @@ let
       "pi's own package, by the folder npm installs it under, which a program that reads pi's install has to name.";
   };
   # A name as PCRE2 reads it letter for letter, which it does up to the
-  # mark that ends such a run, so a name holding that mark is refused.
+  # mark that ends such a run, so a name holding that mark is refused, and
+  # so is one holding a line's end, as each pattern is a line of a file.
   asSaid =
     said:
-    lib.throwIf (lib.hasInfix "\\E" said)
-      "stands-alone names ${said}, whose \\E PCRE2 would read as a mark"
-      "\\Q${said}\\E";
-  # `word` as ripgrep is told to find it: wherever it stands but inside
-  # one of its other senses. Before the word is taken, each sense that
-  # holds it is looked for around that place, what leads the word in the
-  # sense behind it and what follows ahead, and the word is no match
-  # where both are there.
-  found =
-    word:
+    lib.throwIf (
+      lib.hasInfix "\\E" said || lib.hasInfix "\n" said
+    ) "stands-alone names ${said}, whose \\E or line's end PCRE2 would read as a mark" "\\Q${said}\\E";
+  # What a name is written in: where one of these stands against a sense,
+  # the sense is part of a longer name, and no other sense of its word.
+  inAName = "[a-z0-9_-]";
+  # `words`, each as ripgrep is told to find it: wherever it stands but
+  # inside one of `senses`, the longer names that hold it. Before a word
+  # is taken, each sense that holds it is looked for around that place,
+  # what leads the word in the sense behind it and what follows ahead,
+  # each ending where a name does, and the word is no match where both are
+  # there. A sense that would excuse nothing, or more than itself, is
+  # refused: one holding no word, one that is a word, and one holding its
+  # word twice, where only the first would be read past.
+  patternsOf =
+    words: senses:
     let
-      outsideOf =
+      holding = sense: builtins.filter (word: lib.hasInfix word sense) words;
+      unfit = builtins.filter (
         sense:
+        holding sense == [ ]
+        || lib.elem sense words
+        || lib.any (word: lib.length (lib.splitString word sense) != 2) (holding sense)
+      ) senses;
+      found =
+        word:
         let
-          parts = lib.splitString word sense;
-          leads = lib.head parts;
-          follows = lib.concatStringsSep word (lib.tail parts);
+          outsideOf =
+            sense:
+            let
+              parts = lib.splitString word sense;
+              leads = "(?<!${inAName})${asSaid (lib.head parts)}";
+              follows = "${asSaid (lib.last parts)}(?!${inAName})";
+            in
+            "(?=(?:(?<!${leads})${asSaid word}|${asSaid word}(?!${follows})))";
         in
-        "(?=(?:(?<!${asSaid leads})${asSaid word}|${asSaid word}(?!${asSaid follows})))";
-      senses = builtins.filter (lib.hasInfix word) (lib.attrNames otherSenses);
+        lib.concatMapStrings outsideOf (builtins.filter (lib.hasInfix word) senses) + asSaid word;
     in
-    lib.concatMapStrings outsideOf senses + asSaid word;
-  # A sense that holds none of the words excuses nothing, and is refused.
-  wordless = builtins.filter (sense: !lib.any (word: lib.hasInfix word sense) outside) (
-    lib.attrNames otherSenses
-  );
+    lib.throwIf (unfit != [ ])
+      "stands-alone is given ${lib.concatStringsSep ", " unfit} as another sense of a word, which holds none of its words, is one, or holds one twice"
+      (map found words);
+  unexplained = lib.attrNames (lib.filterAttrs (_: why: why == "") otherSenses);
   patterns =
-    lib.throwIf (wordless != [ ])
-      "stands-alone's otherSenses names ${lib.concatStringsSep ", " wordless}, which holds none of its words"
-      (map found outside);
+    lib.throwIf (unexplained != [ ])
+      "stands-alone's otherSenses names ${lib.concatStringsSep ", " unexplained} without why"
+      (patternsOf outside (lib.attrNames otherSenses));
   # The files taken in while they still say one, each with its row.
   dated = (import ../rules/waiting.nix { inherit lib; }).dated ./stands-alone-dated-waiting;
   # `listed`, each as ripgrep is told to read past it, from the tree's top
   # down. A path is given as a pattern, so one holding a pattern's marks
   # is refused: it would read past other files and not itself.
-  readPast = lib.concatMapStringsSep " " (
+  readPast = map (
     path:
     lib.throwIf (builtins.match "[A-Za-z0-9._/ -]+" path == null)
       "stands-alone-dated-waiting/ lists ${path}, whose marks ripgrep would read as a pattern"
-      "--glob ${lib.escapeShellArg "!/${path}"}"
+      "!/${path}"
   );
-  # stands-alone over `src`, reading past `listed`.
+  # stands-alone over `src`, looking for `asked` and reading past `listed`.
   standsAlone =
-    name: src: listed:
+    name: asked: src: listed:
     pkgs.runCommandLocal name { nativeBuildInputs = [ pkgs.ripgrep ]; } ''
-      cd ${src}
-      if rg --ignore-case --pcre2 --line-number --no-heading --hidden \
-        --glob '!checks.nix' --glob '!/tests/repository/stands-alone.nix' --glob '!flake.lock' \
-        ${readPast listed} \
-        ${lib.concatMapStringsSep " " (pattern: "-e ${lib.escapeShellArg pattern}") patterns} .; then
-        echo "The lines above name what builds on core.nix; they belong where it is built."
-        exit 1
-      fi
+      ${lib.getExe pkgs.bash} ${./stands-alone.sh} ${src} \
+        ${pkgs.writeText "stands-alone-patterns" (lib.concatLines asked)} \
+        ${lib.escapeShellArgs (
+          [
+            "!checks.nix"
+            "!/tests/repository/stands-alone.nix"
+            "!flake.lock"
+          ]
+          ++ readPast listed
+        )}
       touch $out
     '';
-  # A tree of one file that names such a word, in a folder, one that
-  # doesn't, and one that says each other sense, in small letters and
-  # in capitals.
-  planted = pkgs.runCommandLocal "planted-tree" { } ''
-    mkdir -p $out/deep
-    echo "a line of ${lib.head outside}'s" >$out/deep/listed.txt
-    echo "a line of nobody's" >$out/other.txt
-    ${lib.concatMapStrings (sense: ''
-      echo "a line of ${sense}, and of ${lib.toUpper sense}" >>$out/senses.txt
-    '') (lib.attrNames otherSenses)}
-  '';
-  # A tree of one file, where a word stands in its other sense and then
-  # by itself on the one line.
-  beside =
-    let
-      sense = lib.head (lib.attrNames otherSenses);
-      word = lib.head (builtins.filter (word: lib.hasInfix word sense) outside);
-    in
-    pkgs.runCommandLocal "planted-beside" { } ''
-      mkdir -p $out
-      echo "a line of ${sense} and then of ${word}" >$out/beside.txt
+  # stands-alone-dated over `src`, whose file at `path` has a row of
+  # `lines` with a day it is always within.
+  datedOver =
+    name: src: path: lines:
+    pkgs.runCommandLocal name { nativeBuildInputs = [ pkgs.ripgrep ]; } ''
+      ${lib.getExe pkgs.bash} ${./stands-alone-dated.sh} ${src} \
+        ${pkgs.writeText "planted-rows" "2000-01-02\t${toString lines}\ta planted head\t${path}\n"} \
+        2000-01-01 ${lib.escapeShellArgs patterns}
+      touch $out
     '';
-  readPastIt = standsAlone "planted-file-is-read-past" planted [ "deep/listed.txt" ];
-  notItsNamesake = pkgs.testers.testBuildFailure (
-    standsAlone "planted-namesake-is-read" planted [ "listed.txt" ]
+  # A tree of `files`, each a path with the lines it holds, written as Nix
+  # says them and by no shell.
+  treeOf =
+    name: files:
+    pkgs.runCommandLocal name { } (
+      lib.concatStrings (
+        lib.mapAttrsToList (
+          path: lines:
+          "install -D -m 444 ${pkgs.writeText "planted-lines" (lib.concatLines lines)} $out/${path}\n"
+        ) files
+      )
+    );
+  # The lines that say `senses` and nothing else of `words`: each sense in
+  # small letters and in capitals, at a line's start and its end, and
+  # against marks no name is written in.
+  saying =
+    senses:
+    lib.concatMap (sense: [
+      "a line of ${sense}"
+      "${lib.toUpper sense}, where a line starts"
+      "(${sense}) and \"${sense}\", ${sense}/and.${sense}"
+    ]) senses;
+  # The lines that each say one of `words` outside `senses`: a word alone,
+  # then for each sense each word it holds on its line, after it and
+  # before it, and the sense inside a name longer at either end.
+  sayingAWord =
+    words: senses:
+    [ "a line of ${lib.head words}" ]
+    ++ lib.concatMap (
+      sense:
+      lib.concatMap (word: [
+        "a line of ${sense} and then of ${word}"
+        "a line of ${word} and then of ${sense}"
+      ]) (builtins.filter (word: lib.hasInfix word sense) words)
+      ++ [
+        "a${sense}"
+        "x-${sense}"
+        "${sense}s"
+        "${sense}-x"
+        "${sense}_x"
+      ]
+    ) senses;
+  # A tree of one file that names such a word, in a folder, one that
+  # doesn't, and one that says each other sense.
+  planted = treeOf "planted-tree" {
+    "deep/listed.txt" = [ "a line of ${lib.head outside}'s" ];
+    "other.txt" = [ "a line of nobody's" ];
+    "senses.txt" = saying (lib.attrNames otherSenses);
+  };
+  # A tree of one file, each line saying a word outside its other senses.
+  besideLines = sayingAWord outside (lib.attrNames otherSenses);
+  beside = treeOf "planted-beside" { "beside.txt" = besideLines; };
+  # The same two readings over made-up names, so every shape a sense takes
+  # is shown whatever the list holds: a word ending its sense, opening it
+  # and inside it, three senses of one word, and one sense of two.
+  madeUp = {
+    words = [
+      "plum"
+      "quince"
+    ];
+    senses = [
+      "sour-plum"
+      "plum-tree"
+      "sour-plum-jam"
+      "quince-and-plum"
+    ];
+  };
+  madeUpPatterns = patternsOf madeUp.words madeUp.senses;
+  madeUpLines = sayingAWord madeUp.words madeUp.senses;
+  madeUpSaid = treeOf "planted-made-up-senses" { "said.txt" = saying madeUp.senses; };
+  madeUpBeside = treeOf "planted-made-up-beside" { "beside.txt" = madeUpLines; };
+  # The senses patternsOf is to refuse and takes: none, where it stands.
+  taken =
+    builtins.filter
+      (senses: (builtins.tryEval (builtins.deepSeq (patternsOf madeUp.words senses) true)).success)
+      [
+        [ "pear-tree" ]
+        [ "plum" ]
+        [ "plum-plum" ]
+        [ "sour-plum\\E" ]
+      ];
+  refused =
+    name: asked: src: listed:
+    pkgs.testers.testBuildFailure (standsAlone name asked src listed);
+  readPastIt = standsAlone "planted-file-is-read-past" patterns planted [ "deep/listed.txt" ];
+  notItsNamesake = refused "planted-namesake-is-read" patterns planted [ "listed.txt" ];
+  besideItsSense = refused "planted-word-beside-its-other-sense-is-read" patterns beside [ ];
+  madeUpReadPast = standsAlone "planted-made-up-senses-are-read-past" madeUpPatterns madeUpSaid [ ];
+  madeUpRefused = refused "planted-made-up-words-are-read" madeUpPatterns madeUpBeside [ ];
+  unsearched = refused "planted-pattern-ripgrep-cannot-read" [ "(" ] planted [ ];
+  datedCountsBeside = datedOver "planted-words-beside-are-counted" beside "beside.txt" (
+    lib.length besideLines
   );
-  besideItsSense = pkgs.testers.testBuildFailure (
-    standsAlone "planted-word-beside-its-other-sense-is-read" beside [ ]
+  datedReadsPast = pkgs.testers.testBuildFailure (
+    datedOver "planted-senses-are-counted-as-none" planted "senses.txt" 1
   );
   # What the planted trees show: a listed file read past, its namesake
-  # refused, and a word refused beside its other sense.
-  shown = pkgs.runCommandLocal "stands-alone-reads-past-and-refuses" { } ''
-    test -e ${readPastIt}
-    grep -qF "deep/listed.txt:1:" ${notItsNamesake}/testBuildFailure.log
-    grep -qF "beside.txt:1:" ${besideItsSense}/testBuildFailure.log
-    touch $out
-  '';
+  # refused, each other sense read past and each word refused beside it
+  # and inside a name longer still, by both checks, and a search ripgrep
+  # couldn't make refused.
+  shown =
+    lib.throwIf (taken != [ ])
+      "stands-alone takes as another sense of a word what it is to refuse: ${
+        lib.concatMapStringsSep "; " (lib.concatStringsSep ", ") taken
+      }"
+      pkgs.runCommandLocal
+      "stands-alone-reads-past-and-refuses"
+      { }
+      ''
+        test -e ${readPastIt} -a -e ${madeUpReadPast} -a -e ${datedCountsBeside}
+        refuses() { ${lib.getExe pkgs.bash} ${./stands-alone-refuses.sh} "$@"; }
+        refuses ${notItsNamesake} ${planted} deep/listed.txt 1
+        refuses ${besideItsSense} ${beside} beside.txt ${toString (lib.length besideLines)}
+        refuses ${madeUpRefused} ${madeUpBeside} beside.txt ${toString (lib.length madeUpLines)}
+        grep --quiet --fixed-strings "ripgrep couldn't search" ${unsearched}/testBuildFailure.log
+        grep --quiet --fixed-strings "senses.txt names what builds on core.nix no longer" \
+          ${datedReadsPast}/testBuildFailure.log
+        touch $out
+      '';
   rows = pkgs.writeText "stands-alone-dated-rows" (
     lib.concatStrings (
       lib.mapAttrsToList (path: row: "${row.by}\t${toString row.lines}\t${row.head}\t${path}\n") dated
@@ -177,7 +290,7 @@ let
   );
 in
 {
-  stands-alone = standsAlone "stands-alone" ../.. (lib.attrNames dated);
+  stands-alone = standsAlone "stands-alone" patterns ../.. (lib.attrNames dated);
   stands-alone-dated =
     pkgs.runCommandLocal "stands-alone-dated" { nativeBuildInputs = [ pkgs.ripgrep ]; }
       ''

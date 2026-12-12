@@ -8,7 +8,9 @@
 # a row's day the calendar doesn't hold, a row of fewer fields, and a day
 # to judge by that is no day. Given a pattern that reads a word past
 # inside a longer name, it counts only the lines that say the word
-# outside it.
+# outside it, before the name on a line or after it, and in a file whose
+# bytes are no text; given one ripgrep can't read, it says it couldn't
+# search and counts none.
 # usage: stands-alone-dated-test.sh <script>
 set -euo pipefail
 
@@ -19,6 +21,8 @@ printf 'a plum here\nno fruit\n' >"${work}/tree/one.txt"
 printf 'Plum and PLUM\nplum\n' >"${work}/tree/deep/two.txt"
 printf 'no fruit at all\n' >"${work}/tree/bare.txt"
 printf 'a sour-plum here\na Sour-Plum, then a plum\n' >"${work}/tree/sense.txt"
+printf 'a plum, then a sour-plum\n' >"${work}/tree/before.txt"
+printf 'a plum \xff\x00 here\nsour-plum \xff\n' >"${work}/tree/bytes.txt"
 # What the script is asked to find: the word, until a case asks otherwise.
 asked=(plum)
 
@@ -74,3 +78,9 @@ asked=('(?<!\Qsour-\E)\Qplum\E')
 ruled 1 2026-12-12 "a word read past inside a longer name" "on 1 lines now: lower its row"
 printf '2026-12-13\t1\tstep two\tsense.txt\n' >"${work}/rows"
 ruled 0 2026-12-12 "a word beside the longer name that holds it" ""
+printf '2026-12-13\t1\tstep two\tbefore.txt\n' >"${work}/rows"
+ruled 0 2026-12-12 "a word before the longer name that holds it" ""
+printf '2026-12-13\t1\tstep two\tbytes.txt\n' >"${work}/rows"
+ruled 0 2026-12-12 "a word in a file whose bytes are no text" ""
+asked=('(')
+ruled 1 2026-12-12 "a pattern ripgrep can't read" "ripgrep couldn't search bytes.txt"

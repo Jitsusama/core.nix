@@ -10,8 +10,9 @@ tools, belongs in the machine repository those machines live in. The
 `stands-alone` check holds core.nix to that: `nix flake check` fails when any
 file here names a machine, a machine repository or an employer. A word on its
 list that stands inside a longer name of something else, as pi's own package
-name holds one, is read past there and nowhere else: `otherSenses` in
-`tests/repository/stands-alone.nix` lists each such name with why.
+name holds one, is read past in that name, whole, and nowhere else, a name
+longer still included: `otherSenses` in `tests/repository/stands-alone.nix`
+lists each such name with why.
 
 ## Adding a Module
 
