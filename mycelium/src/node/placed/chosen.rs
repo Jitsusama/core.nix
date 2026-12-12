@@ -286,7 +286,9 @@ impl<S: Store> Shared<S> {
             let screen = held_or_run(unfenced.is_some(), *by);
             answer = match self.place(&placed_as(one), Counts::Never, fence, screen, &admits) {
                 placed @ Placement::Placed { .. } => Ok(Response::Placement(placed)),
-                Placement::Pending { misses } => return Err(nowhere_now(&one.work, &misses)),
+                Placement::Pending { misses } => {
+                    return Err(nowhere_now(&placement::reasons_to(&one.work, &misses)));
+                }
                 Placement::Refused { misses } => {
                     return Err(fenced_out(&one.work, &misses, fence).unwrap_or_else(|| {
                         format!("nowhere: {}", placement::said_to(&one.work, &misses))
@@ -574,7 +576,7 @@ impl<S: Store> Shared<S> {
                     .await;
             }
             Placement::Pending { misses } => {
-                let nowhere = nowhere_now(&asked.work, &misses);
+                let nowhere = nowhere_now(&placement::reasons_to(&asked.work, &misses));
                 (misses, nowhere)
             }
             Placement::Refused { misses } => {

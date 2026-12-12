@@ -24912,7 +24912,7 @@ impl<S: Store> Shared<S> {
         (asked, by): (&Run, By),
     ) -> String {
         let why = if nowhere.away {
-            nowhere_now(&asked.work, &nowhere.misses)
+            nowhere_now(&placement::reasons_to(&asked.work, &nowhere.misses))
         } else {
             self.run_refused(asked, by, &nowhere.misses)
         };
@@ -26879,13 +26879,10 @@ fn said_first(first: &str, recast: Option<Recast>, why: String) -> String {
     format!("{first}{}", sent_as(recast, why))
 }
 
-/// Why work that `misses` say only a machine out of reach would take
-/// starts nowhere now.
-fn nowhere_now(work: &Work, misses: &[Miss]) -> String {
-    format!(
-        "nowhere now, though a machine out of reach would do: {}",
-        placement::reasons_to(work, misses)
-    )
+/// Why work that only a machine out of reach would take starts nowhere
+/// now, `said` being what its asker is told of each machine.
+fn nowhere_now(said: &str) -> String {
+    format!("nowhere now, though a machine out of reach would do: {said}")
 }
 
 /// Who asked `run` where its `by` isn't them: `judged`, who this node

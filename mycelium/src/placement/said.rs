@@ -72,6 +72,13 @@ fn rooms_lack(key: &str) -> bool {
     key.starts_with(LACKS) && key != LACKS_FOLDER
 }
 
+/// How the why of a taint laid for what a session started on its
+/// machine would lack opens ([`super::lacked`]). A machine may
+/// declare a taint, or be given one, under a key that opens as
+/// those do, and its why is its own: this is what tells the two
+/// apart.
+pub(super) const LACK_SAID: &str = "its room says a session there would lack";
+
 /// What the refusal of a start ends with where what `machine`'s
 /// room lacks is among its reasons: no flag, and no ask of that
 /// machine, mends a lack, so it says whose it is to mend, the start
