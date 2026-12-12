@@ -6412,11 +6412,14 @@ Three seams shape a link:
   sibling given no part in the quest is told that alone, and why
   the second word didn't let it is in the log alone, since said
   to that room it would tell which machine this one keeps as its
-  maker. Each refusal ends by what works: how the same run is
-  asked so that it is weighed past what refused it, or, where no
-  ask of a room's is, that this isn't the person's to do by hand
-  and that its asker tells its orchestrator, as a finding, what
-  this machine holds or was asked. A
+  maker. Each refusal ends by what works, one of three: how the
+  same run is asked so that it is weighed past what refused it;
+  or, where no ask of a room's is, that this isn't the person's to
+  do by hand and that its asker tells its orchestrator, as a
+  finding, what this machine holds or was asked; or, of a run an
+  agent asked for the person, that no ask of a room's is, that
+  the machine that made this one takes it, asked there by the
+  person, and that its asker tells its orchestrator so. A
   node that keeps which machine made it takes either mark only of
   a link's end. Where a person works that is an asker it judges the
   person's. Where none does, as a node started `--unattended`

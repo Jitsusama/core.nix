@@ -57,6 +57,18 @@ pub(super) fn of_an_older_end(other: &str) -> String {
     told("cell", &format!("naming {other}"))
 }
 
+/// What an agent at `room` does where `here` refused a run it asked
+/// for the person: no ask of a room's is let, and this the person
+/// can do by hand, at the machine that made `here`, so that is
+/// said in place of what [`told`] says of the person.
+pub(super) fn asked_for_the_person(here: &str, room: &str) -> String {
+    format!(
+        "no ask of a room's lifts that; the machine that made {here} takes it, asked there by \
+         the person: tell your orchestrator, as a finding, that {room} asked {here} a run the \
+         person asked for"
+    )
+}
+
 /// Why a run a room beside asked isn't let, and what its asker does
 /// next: the log is told why alone, and the room both.
 pub(super) struct Unrun {
