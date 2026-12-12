@@ -1746,7 +1746,8 @@ Provider {
             });
         // His answers stand right under the question they answer; after them, in one short
         // exchange, what else it asks, each answered on its own row.
-        const also = TalkAnswers.alsoAsked(now, session.title, words);
+        const rowed = ForYouHolds.besideOf(session).map(one => String(one.known ?? ""));
+        const also = TalkAnswers.alsoAsked(now, session.title, words, rowed);
         return (asked === null ? [] : [asked]).concat(
             TalkAnswers.standing(answeredTo[to] ?? [], want, Date.now(), answers?.says)
                 .map(one => TalkAnswers.shown(one, working, words, dayOf)),

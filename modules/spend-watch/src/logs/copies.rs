@@ -8,6 +8,16 @@
 //! decided for the session, not for one log of it: two copies of a
 //! session, or one gone on elsewhere without its parent, would otherwise
 //! each count the parent's turns again.
+//!
+//! One parent is no session's log at all: a snapshot taken for the fork
+//! itself, named `.fork-` and the fork's own id, and gone once the fork
+//! was made of it. No log ever lands at that name. For a fork of this
+//! machine's the snapshot was taken of a log here, which is read as any
+//! is, so what the fork copied is counted there and the fork is taken as
+//! carried. Home's history held fourteen such forks of 1 December 2026,
+//! waiting eleven days on, every turn each had copied held under another
+//! session too. A snapshot taken of a log this machine never read would
+//! lose what was spent before the fork; none is known.
 
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -18,8 +28,26 @@ use std::path::{Path, PathBuf};
 /// so its parent is looked for where that machine's sessions are brought,
 /// in the same project folder under the same name. `held` says whether
 /// the history holds any of the parent's turns from before the fork already.
+/// A fork of this machine's whose parent is a snapshot taken for it is
+/// carried whatever is held: the log the snapshot was taken of is read here.
 pub fn carried(header: &Value, brought: Option<&Path>, held: bool) -> bool {
-    parent(header).is_some_and(|parent| held || here(Path::new(parent), brought).is_file())
+    parent(header).is_some_and(|parent| {
+        let parent = Path::new(parent);
+        held || here(parent, brought).is_file() || (brought.is_none() && snapshot(header, parent))
+    })
+}
+
+/// Whether the parent a header names is a snapshot taken for the fork
+/// itself: a file named `.fork-` and the id the header says is its own.
+/// A snapshot named for another fork is a log that isn't here.
+fn snapshot(header: &Value, parent: &Path) -> bool {
+    let own = header.get("id").and_then(Value::as_str).unwrap_or("");
+    !own.is_empty()
+        && parent
+            .file_stem()
+            .and_then(|stem| stem.to_str())
+            .and_then(|stem| stem.strip_prefix(".fork-"))
+            == Some(own)
 }
 
 /// The session a header names as its parent, by its log's name: pi names

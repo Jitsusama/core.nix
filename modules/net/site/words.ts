@@ -145,15 +145,22 @@ function age(at: number, now: number, form: "ago" | "for" = "ago"): string {
   return `<span class="age" data-at="${at}"${how}>${ageSaid(at, now, form)}</span>`;
 }
 
-/** An age in a drawing: what holds its moment, then what it says. */
-const AGES = /(?<held><span class="age" data-at="\d+"(?: data-for)?>)[^<]*/gu;
+/** An age in a drawing: its element, the moment it holds, how it is said, then what it says. */
+const AGES = /(?<held><span class="age") data-at="(?<at>\d+)"(?<how>(?: data-for)?>)[^<]*/gu;
 
 /**
- * `drawing` with what each age says taken out, its moment left: two drawings alike but for
- * the minute they were made in read the same, so one isn't written over the other.
+ * `drawing` with each age's moment and what it says taken out: two drawings alike but for the
+ * minute they were made in, or for when net last read what they draw, read the same, so one
+ * isn't written over the other. Each round of net reads the modem anew and tells when eero
+ * last read its devices, so those moments move though no word of a row does.
  */
 function ageless(drawing: string): string {
-  return drawing.replaceAll(AGES, "$<held>");
+  return drawing.replaceAll(AGES, "$<held>$<how>");
+}
+
+/** The moment each age in `drawing` is told from, in the order they stand. */
+function momentsOf(drawing: string): readonly string[] {
+  return [...drawing.matchAll(AGES)].map((each) => each.groups?.["at"] ?? "");
 }
 
 /** `words` joined as a list is said, the last with "and". */
@@ -214,6 +221,7 @@ export {
   lasted,
   linkSpeed,
   listed,
+  momentsOf,
   plural,
   rank,
   rate,

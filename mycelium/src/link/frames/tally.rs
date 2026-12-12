@@ -550,6 +550,8 @@ pub const fn kind(frame: &Frame) -> &'static str {
         Frame::Ran { .. } => "Ran",
         Frame::Taken { .. } => "Taken",
         Frame::Unrun { .. } => "Unrun",
+        Frame::Feed { .. } => "Feed",
+        Frame::FeedTaken { .. } => "FeedTaken",
         Frame::Entries { .. } => "Entries",
         Frame::Entered { .. } => "Entered",
         Frame::Unentries { .. } => "Unentries",

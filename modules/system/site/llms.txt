@@ -7,14 +7,17 @@
 > own owner's answer.
 
 - [The page](index.html): a row for each machine at hand, drawn as a
-  screen with its processor, memory and disk, eight at most and the
-  rest folded into one row; the cloud's machines as three rows, each a
-  heap of squares; those stopped on purpose in one
-  line; and the parts across them. Each row opens in place: a machine
-  to its readings, its cells, where it meets the network, its code and
-  its ways into the launcher and the other pages; a part of the cloud
-  to a row for each machine in it. What is worth a look is said on the
-  row it belongs to. Walked by keyboard or pointer.
+  screen with its processor, memory and disk and saying which is
+  nearest full, eight at most and the rest folded into one row, with
+  any not told from the cloud's; the cloud's machines as three rows,
+  each a heap of squares on a ground of the cells it holds against
+  those it could; those stopped on purpose in one
+  line; and the parts across them. Each row opens in place: a machine,
+  at hand or the cloud's, to the same readings, its cells, where it
+  meets the network, its code and its ways into the launcher and the
+  other pages; a part of the cloud to a row for each machine in it.
+  What is worth a look is said on the row it belongs to. Walked by
+  keyboard or pointer.
 - [The page as text](index.md): how to read it, how each is judged, the
   keys, and what the data holds.
 - A machine's address on the page: `#machine=` and its name, which

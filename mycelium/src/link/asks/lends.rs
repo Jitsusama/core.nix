@@ -257,6 +257,7 @@ impl<S: Store> End<S> {
             RunningHere {
                 window: window.clone(),
                 _stop: stop,
+                fed: None,
             },
         );
         tokio::spawn(hand_lent(

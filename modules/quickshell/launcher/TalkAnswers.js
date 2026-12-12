@@ -184,10 +184,13 @@ function question(now, name, words, dayOf) {
 // launcher's Talk is clipped and doesn't scroll, so it's one short exchange however many
 // stand. No choices are drawn, since his Return here answers the first alone and each is
 // answered on its row in For You; so one he put off, which For You holds no row of, and
-// one saying nothing of what it asks aren't said. Null where none is, or it asks nothing.
-function alsoAsked(now, name, words) {
+// one saying nothing of what it asks aren't said. Nor, where `rowed` lists the daemon's
+// names of those For You holds rows of, is one not among them, as one he can't act on
+// from here. Null where none is, or it asks nothing.
+function alsoAsked(now, name, words, rowed) {
     const things = now?.asking === true && Array.isArray(now.want?.also) ? now.want.also : [];
-    const lines = things.filter(one => one?.putOff !== true)
+    const lines = things.filter(one => one?.putOff !== true
+        && (!Array.isArray(rowed) || rowed.includes(String(one?.known ?? ""))))
         .map(one => (String(one?.said ?? "").trim() || whole(one)).split("\n")[0].trim()
             .slice(0, BESIDE_KEPT))
         .filter(line => line !== "");

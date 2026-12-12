@@ -10,7 +10,9 @@
 //! main builds (`built.rs`), or builds that one and hands it the ask
 //! (`handed.rs`), and after it, each VM test `needs` named
 //! passed at the head (`passes.rs`), the gate of its writers' own
-//! passed there where it moves mycelium's folder (`writers.rs`), and the
+//! passed there where it moves mycelium's folder (`writers.rs`) or
+//! the harness's (`harness.rs`), each
+//! commit it brings bears main's own address (`address.rs`), and the
 //! checks that judge the whole tree pass at what the head lands as
 //! (`merged.rs`).
 //!
@@ -23,11 +25,14 @@
 //! for each changed-checks run sent that passed, with its arguments.
 
 pub mod added;
+pub mod address;
 pub mod brought;
 pub mod built;
 pub mod carried;
 pub mod draft;
 pub mod handed;
+pub mod hangs;
+pub mod harness;
 pub mod merged;
 pub mod once;
 pub mod overlap;

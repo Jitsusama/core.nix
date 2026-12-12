@@ -23,7 +23,7 @@ use std::time::Instant;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::{Does, Mode, Modes, Move, Pressed, Seek, Step, caret, parts};
+use super::{Counted, Does, Mode, Modes, Motion, Move, Pressed, Seek, Step, caret, parts};
 
 /// What a command does once it's run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -157,15 +157,59 @@ fn numbered(after: &str) -> Option<u32> {
     after.parse().ok().filter(|_| digits)
 }
 
-/// Where a line that is a number alone, or `$` alone, goes: to the
-/// line of that number or to the last, as `:7` and `:$` do in his
-/// editor, which is where a count before `G`, and `G` alone, go;
-/// and over a list to its row, as those keys do there. Nought is
-/// the first, as his editor takes it, and a number past any there
-/// could be is one past the last, which is the last.
+/// How many lines on a line that is `+` or `-` and a number goes,
+/// back where it's less than none: alone the sign is one line, as
+/// `:+` and `:-` are in his editor. None of them is not said here.
+fn stepped(line: &str) -> Option<i32> {
+    let (back, by) = match (line.strip_prefix('+'), line.strip_prefix('-')) {
+        (Some(by), _) => (false, by),
+        (_, Some(by)) => (true, by),
+        (None, None) => return None,
+    };
+    let digits = by.bytes().all(|byte| byte.is_ascii_digit());
+    let by = if by.is_empty() {
+        Ok(1)
+    } else {
+        by.parse::<i32>()
+    };
+    let by = digits
+        .then(|| by.unwrap_or(i32::MAX))
+        .filter(|by| *by > 0)?;
+    Some(if back { -by } else { by })
+}
+
+/// Where a line that names a line goes, as it does in his editor.
+/// A number alone is the line of that number and `$` alone the
+/// last, which is where a count before `G`, and `G` alone, go; a
+/// sign and a number is that many lines on or back, as a count
+/// before `j` or `k` goes; and of two with a comma between, the
+/// lower first, it is the second. Over a list each is its row, as
+/// those keys are there. Nought is the first, as his editor takes
+/// it, and a number past any there could be is one past the last,
+/// which is the last.
 fn lined(line: &str, over: bool) -> Option<Does> {
-    let digits = !line.is_empty() && line.bytes().all(|byte| byte.is_ascii_digit());
-    let number = digits.then(|| line.parse().unwrap_or(u32::MAX).max(1));
+    if let Some(by) = stepped(line) {
+        let goes = if by < 0 { Motion::Up } else { Motion::Down };
+        let gone = Does::Go(goes, by.unsigned_abs());
+        return Some(if over {
+            Does::Choose(Step::By(by))
+        } else {
+            gone
+        });
+    }
+    let figure = |text: &str| {
+        let digits = !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
+        digits.then(|| text.parse().unwrap_or(u32::MAX))
+    };
+    let line = match line.split_once(',') {
+        Some((from, to)) => {
+            let (from, to) = (figure(from.trim())?, to.trim());
+            // What isn't a number is read below, as it is alone.
+            figure(to).is_none_or(|to| from <= to).then_some(to)?
+        }
+        None => line,
+    };
+    let number = figure(line).map(|number: u32| number.max(1));
     match (number, over) {
         (Some(number), true) => Some(Does::Choose(Step::Row(number))),
         (Some(number), false) => Some(Does::Scroll(Move::Line(number))),
@@ -274,6 +318,15 @@ pub(super) fn could(name: &str) -> Vec<&'static Known> {
         }
     }
     listed
+}
+
+/// The count a line opens with and what follows it, where it opens
+/// with figures, as `:3b` and `:3 b` do. A count past any there
+/// could be is one no buffer has.
+fn counted(line: &str) -> Option<(u32, &str)> {
+    let after = line.trim_start_matches(|figure: char| figure.is_ascii_digit());
+    let count = &line[..line.len() - after.len()];
+    (!count.is_empty()).then(|| (count.parse().unwrap_or(u32::MAX), after.trim_start()))
 }
 
 /// A line in its two parts: the command's name, which is its letters,
@@ -584,6 +637,25 @@ impl Modes {
         }
     }
 
+    /// Runs a command a count came before, as his editor does: `:3b`
+    /// opens the buffer of that number, as `:b 3` does, and a command
+    /// that takes no count says so in that editor's words. A command
+    /// it gives a count some other meaning is no command here yet.
+    fn ranged(&mut self, runs: Runs, count: u32, line: &str, after: &str) -> Vec<Does> {
+        let said = match runs {
+            Runs::Opens if after.is_empty() => return vec![Does::Numbered(count, Counted::Line)],
+            Runs::Closes
+            | Runs::Opens
+            | Runs::Steps { .. }
+            | Runs::Ends { .. }
+            | Runs::Unlists
+            | Runs::Messages => format!("E492: Not an editor command: {line}"),
+            _ => "E481: No range allowed".to_owned(),
+        };
+        self.note = Some(parts(&[&said]));
+        vec![]
+    }
+
     /// Runs the line at Return. Over the finder's list the command
     /// that closes takes the finder away and leaves the window, as
     /// `:q` in his editor closes the float his cursor is in; any
@@ -591,7 +663,8 @@ impl Modes {
     /// until the window opens that cell and so takes the finder
     /// away, since where it opens none his editor's list stays.
     fn commanded(&mut self, line: &str, now: Instant) -> Vec<Does> {
-        let (name, rest) = split(line);
+        let count = counted(line);
+        let (name, rest) = split(count.map_or(line, |(_, named)| named));
         // A `!` after the name forces nothing here, where nothing is
         // lost by any command, and is taken as Vim takes it.
         let after = rest.strip_prefix('!').unwrap_or(rest).trim();
@@ -608,6 +681,9 @@ impl Modes {
         self.asked = Some((KeyCode::Enter, now, Pressed::Once));
         if let Some(goes) = lined(line, over) {
             return vec![goes];
+        }
+        if let (Some(runs), Some((count, _))) = (runs, count) {
+            return self.ranged(runs, count, line, after);
         }
         match runs {
             _ if line.is_empty() => vec![],
@@ -1043,15 +1119,16 @@ mod tests {
         }
     }
 
-    /// Neovim's own word on a line that is a number alone, or `$`
-    /// alone: a line is the keys typed, the keys of Normal that
+    /// Neovim's own word on a line that names a line and nothing
+    /// else: a line is the keys typed, the keys of Normal that
     /// leave its cursor on the same line and column from the same
     /// place, and `same`, read from Neovim 0.12.6 with no
-    /// configuration over thirty lines, one of them shorter.
+    /// configuration over thirty lines, one of them shorter, from
+    /// the tenth.
     const LINED: &str = include_str!("lined.neovim.txt");
 
     #[test]
-    fn a_number_alone_goes_to_its_line_as_a_count_before_g_does_and_a_dollar_to_the_last() {
+    fn a_line_that_names_a_line_goes_to_it_as_the_keys_of_normal_that_go_there_do() {
         for said in LINED.lines() {
             let mut parts = said.split('\t');
             let (typed, keys) = (parts.next(), parts.next());
@@ -1074,16 +1151,22 @@ mod tests {
             );
             assert_eq!(modes.mode, Mode::Listed(String::new()), ":{line}");
         }
-        assert_eq!(LINED.lines().count(), 11, "the lines read");
+        assert_eq!(LINED.lines().count(), 27, "the lines read");
         // A number longer than any line's is the last, and a line
-        // that is more than a number is no command still.
+        // that is more than what names a line is no command still:
+        // the higher of two first among them, and no lines on.
+        let far = [Does::Go(Motion::Down, i32::MAX.unsigned_abs())];
+        let long = "+99999999999";
+        assert_eq!(ran(&mut normal(), long), far, "what :{long} does");
         let last = [Does::Scroll(Move::Line(u32::MAX))];
         assert_eq!(
             ran(&mut normal(), "99999999999"),
             last,
             "what :99999999999 does"
         );
-        for line in ["7x", "+3"] {
+        for line in [
+            "7x", "+3x", "+-", "5,3", "3,", ",5", "3,5,7", "$,3", "+0", "-0",
+        ] {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), [], "what :{line} does");
             let unknown = format!("E492: Not an editor command: {line}");
@@ -1751,8 +1834,12 @@ mod tests {
         for said in REFUSALS.lines() {
             let (keys, message) = said.split_once('\t').expect("keys, a tab, a message");
             // What is said of a buffer, a mark or a search is the
-            // window's to say (window.rs), with the cells it holds.
-            let theirs = |line: &&str| !line.starts_with('b') && !line.starts_with("e#");
+            // window's to say (window.rs), with the cells it holds,
+            // a buffer by a count before `:b` among them.
+            let theirs = |line: &&str| {
+                let named = line.trim_start_matches(|figure: char| figure.is_ascii_digit());
+                !named.starts_with('b') && !named.starts_with("e#")
+            };
             let line = keys.strip_prefix(':').filter(theirs);
             let Some(line) = line.and_then(|line| line.strip_suffix("<CR>")) else {
                 continue;
@@ -1763,7 +1850,66 @@ mod tests {
             assert_eq!(noted(&modes).first(), Some(&message), ":{line}");
             read += 1;
         }
-        assert_eq!(read, 7, "the lines that are the command line's own");
+        assert_eq!(read, 10, "the lines that are the command line's own");
+    }
+
+    #[test]
+    fn a_count_before_b_opens_the_buffer_of_that_number_and_stays_no_command_before_others() {
+        let second = [Does::Numbered(2, Counted::Line)];
+        for line in ["2b", "2buffer", "2buf", "2 b", "02b", "2b!", "2b "] {
+            let mut modes = normal();
+            assert_eq!(ran(&mut modes, line), second, "what :{line} does");
+            assert_eq!(modes.note, None, "what :{line} says");
+        }
+        // Nought and a count too long to hold are for the window to
+        // say no buffer has, which none has.
+        let none = [Does::Numbered(0, Counted::Line)];
+        assert_eq!(ran(&mut normal(), "0b"), none, "what :0b does");
+        let past = [Does::Numbered(u32::MAX, Counted::Line)];
+        let long = "99999999999b";
+        assert_eq!(ran(&mut normal(), long), past, "what :{long} does");
+        // Over a list it leaves him in the list, as `:b 2` does.
+        let mut modes = listing();
+        assert_eq!(ran(&mut modes, "2b"), second, "what :2b does over a list");
+        assert_eq!(modes.mode, Mode::Listed(String::new()), ":2b over a list");
+        // A name after it, and a command his editor gives a count
+        // another meaning, are no command here yet.
+        for line in ["2b 3", "2bd", "2bn", "2bl", "2q", "2mes", "2w"] {
+            let mut modes = normal();
+            assert_eq!(ran(&mut modes, line), [], "what :{line} does");
+            let unknown = format!("E492: Not an editor command: {line}");
+            assert_eq!(noted(&modes), [unknown.as_str()], "what :{line} says");
+        }
+        // Each his editor gives no count to says so, by any of its
+        // names, read from it as the table's three were.
+        let none = [
+            "noh",
+            "ls",
+            "e",
+            "e!",
+            "e GATE01",
+            "Ex",
+            "buffers",
+            "files",
+            "h",
+            "rest",
+            "Sp",
+            "Sprout words",
+            "Rec",
+            "Lo",
+        ];
+        for named in none {
+            let mut modes = normal();
+            assert_eq!(ran(&mut modes, &format!("2{named}")), [], ":2{named}");
+            let said = ["E481: No range allowed"];
+            assert_eq!(noted(&modes), said, "what :2{named} says");
+        }
+        assert_eq!(Counted::Line.none(9), "E16: Invalid range", "of :9b");
+        assert_eq!(
+            Counted::Key.none(9),
+            "E92: Buffer 9 not found",
+            "of 9 Ctrl+^"
+        );
     }
 
     #[test]

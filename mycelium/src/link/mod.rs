@@ -167,6 +167,7 @@ pub use before_it_stood::{closed_unheard, failure_said, never_stood, never_up, t
 use dial::Connection;
 pub use frames::copies;
 pub use frames::kinds::Frame;
+use frames::kinds::says_its_body_alone;
 use frames::queued::{Waiting, pull};
 use frames::read_and_sent::{read_frames, send};
 pub use frames::tally;
@@ -4260,6 +4261,8 @@ impl<S: Store> End<S> {
             Frame::Taken { ask } => self.runs.taken(ask),
             // Dropping it stops it.
             Frame::Unrun { ask } => drop(self.runs.here.remove(&ask)),
+            Frame::Feed { ask, feed } => self.fed_here(ask, feed),
+            Frame::FeedTaken { ask } => self.runs.feed_taken(ask),
             Frame::Entries { ask, asked } => self.entries_here(ask, asked),
             Frame::Unentries { ask } => self.runs.entering.let_go(ask),
             Frame::Lend { ask, lend } => self.lend_here(ask, lend),
@@ -4486,6 +4489,8 @@ impl<S: Store> End<S> {
             | Frame::Ran { .. }
             | Frame::Taken { .. }
             | Frame::Unrun { .. }
+            | Frame::Feed { .. }
+            | Frame::FeedTaken { .. }
             // What entries this machine asked of the worker say, where
             // it asks any, and how those the worker asked here, which
             // are refused, are let go.
@@ -7874,32 +7879,6 @@ fn answers_to(presence: &store::Presence, name: &str) -> bool {
         .any(|its| its.eq_ignore_ascii_case(name))
 }
 
-/// Whether a presence says no lease: an end says a stub with a list of
-/// no leases, and a word that says no list says none either.
-fn unleased(leases: Option<&[Value]>) -> bool {
-    leases.is_none_or(<[Value]>::is_empty)
-}
-
-/// Whether `frame`, a presence, says its body alone: no lease, no
-/// hold, no starter, no hold stood in before and no return beside
-/// it. A word that is no presence says none of them, and is none.
-/// Every word of a presence is named, so one added later is weighed
-/// here rather than read as said alone.
-fn says_its_body_alone(frame: &Frame) -> bool {
-    matches!(
-        frame,
-        Frame::Presence {
-            session: _,
-            body: _,
-            leases,
-            held: None,
-            started_by: None,
-            held_before,
-            returning: None,
-        } if unleased(leases.as_deref()) && held_before.is_empty()
-    )
-}
-
 /// Whether a presence a worker said speaks only for a session of its own
 /// machine, `worker`: one that names no machine, or names that one.
 fn speaks_for(body: &Value, worker: &str) -> bool {
@@ -8216,6 +8195,7 @@ mod tests {
     mod copies_named;
     mod dialled;
     mod entries;
+    mod fed_runs;
     mod guards_again;
     mod here_mark;
     mod holds_before;
@@ -20682,7 +20662,7 @@ mod tests {
                 "by": {"Agent": "fence"}
             }))
             .expect("a run as a node says it");
-            Asked::Run(Run { asked_by, ..said }, ran)
+            Asked::Run(Run { asked_by, ..said }, ran, None)
         };
         let older = Hello {
             plain_runs: false,
@@ -22219,6 +22199,7 @@ mod tests {
             lends: true,
             parks: true,
             plain_runs: true,
+            feeds: true,
             hands: true,
             patches: false,
             takes: true,
@@ -22744,7 +22725,7 @@ mod tests {
 
     /// What a carry ends saying once skiff's node refused its takes,
     /// as the node in [`carry_asked_of_skiff`] refuses each.
-    const UNTAKEN: &str = "can't start on wren now: it takes none now";
+    const UNTAKEN: &str = "isn't carried to wren now: it takes none now";
 
     // VTE40Q's 321731d6 and KP0L6A's 45a01eb2, 6 December 2026: a room
     // carried nothing the person ordered at home, since its unattended
@@ -25653,11 +25634,11 @@ mod tests {
             pathless(id, body)
         };
         let message = |id: &str, omni: Option<Value>| from("SAK9FZ", id, omni);
-        // Nine deep, itself counted, beside a word at each level; and
+        // Nine deep, itself counted, beside three words at each level; and
         // a byte past 8 KiB as it is written, `{"pad":""}` being ten.
         let nine = (1..9).fold(
-            json!({"a": "leaf"}),
-            |within, _| json!({"a": "leaf", "nested": within}),
+            json!({"a": "a leaf held"}),
+            |within, _| json!({"a": "a leaf held", "nested": within}),
         );
         let past = json!({"pad": "x".repeat(8 * 1024 + 1 - 10)});
         // One past a bound from a session the worker holds no presence
@@ -25670,6 +25651,7 @@ mod tests {
             "intent": "hold",
             "re": "17-WCJQSG-1-a",
         });
+        let before = crate::lines::said().len();
         says(
             &mut far_writing,
             &[
@@ -25714,28 +25696,27 @@ mod tests {
             "whole, and nothing in it read as the message's own"
         );
         let said = crate::lines::said();
-        let told = |id: &String, why: &str| {
-            let lines = said.iter().filter(|line| line.contains(id.as_str()));
-            lines.filter(|line| line.contains(why)).count()
+        // The log says why of each once, as it comes: its line whole,
+        // and no other line that names the message.
+        let said_once = |id: &String, why: &str| {
+            let wanted = format!("tern said {id}, but {why}, so it isn't taken");
+            let whole = said.iter().filter(|line| **line == wanted).count();
+            let names = said.iter().filter(|line| line.contains(id.as_str()));
+            assert_eq!(whole, 1, "{wanted:?} once in {said:#?}");
+            assert_eq!(names.count(), 1, "{wanted:?} alone names it in {said:#?}");
         };
-        assert_eq!(
-            [
-                told(&listed, "its omni isn't an object"),
-                told(
-                    &deep,
-                    "its omni nests 9 deep, and a worker says one at most 8 deep"
-                ),
-                told(&long, "its omni is 8193 bytes as the node writes it"),
-                told(&unheld, "its omni is 8193 bytes as the node writes it"),
-            ],
-            [1, 1, 1, 1],
-            "and the log says why of each, once, as it comes"
-        );
-        assert_eq!(
-            told(&long, "xxxx") + told(&deep, "leaf") + told(&listed, "an ask"),
-            0,
-            "and nothing of what any held"
-        );
+        said_once(&listed, "its omni isn't an object");
+        let nests = "its omni nests 9 deep, and a worker says one at most 8 deep";
+        said_once(&deep, nests);
+        let bytes = "its omni is 8193 bytes as the node writes it, and a worker says one of at \
+                     most 8192";
+        said_once(&long, bytes);
+        said_once(&unheld, bytes);
+        // No line this thread said since the sends began holds one of these three pieces of refused omnis.
+        let held = ["xxxx", "a leaf held", "an ask in a list"];
+        let tells = |line: &&String| held.iter().any(|one| line.contains(one));
+        let told = said[before..].iter().find(tells);
+        assert_eq!(told, None, "a line holds one of the three pieces");
     }
 
     // Round 000026 on #1066 (S1, S6, S10): a worker's own node sends
@@ -33832,6 +33813,7 @@ mod tests {
             RunningHere {
                 window: window.clone(),
                 _stop: stop,
+                fed: None,
             },
         );
         tokio::spawn(hand_lent(7, answers, saying, (window, stopped)));

@@ -160,6 +160,14 @@ it("what eero last counted isn't said as now once eero has stopped answering", (
   assert.equal(lineSaid(stale.network, stale.house).figure, "50.2 Mb/s");
 });
 
+it("what was counted before net's feed stopped isn't said as now either", () => {
+  // The records stand as they last were while net is away, eero's source still answering.
+  const { network, house } = read();
+  assert.equal(storeySaid(first(house.storeys), network, house, false).figure, "42.7 Mb/s");
+  assert.equal(lineSaid(network, house, false).figure, "50.2 Mb/s");
+  assert.equal(storeySaid(first(house.storeys), network, house, true).figure, "42.7 Mb/s now");
+});
+
 it("while the modem's pages don't answer, the line in says so after its provider", () => {
   // net tells no modem then, only that its source isn't answering.
   const unanswered = silent("modem", "its system page didn't answer").filter(

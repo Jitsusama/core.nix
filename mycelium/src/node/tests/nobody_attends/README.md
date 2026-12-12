@@ -21,3 +21,17 @@ each a module of it:
   where the book keeps that hold's start as one nobody attends.
   The same two of a session in a hold of its own, which its node
   reads off the session's own process and no record of seats.
+- `desk.rs`: no such place, but a rig the file above had none of:
+  the person's carry asked by the person's own login at a machine
+  where a person works, whose node launches no session and keeps no
+  record of seats. Its line keeps the word where the book keeps the
+  start of the session's hold as one nobody attends, and says
+  nothing where somebody attends it.
+  One whose process a look could never be told of is carried all
+  the same, its line read as its presence names it, which the log
+  says once.
+  A session whose pi runs below another session's, in that one's
+  hold, keeps the word by the hold its presence names.
+  One that says a pi host holds it, or that the wake file of the
+  hold beside its own parked it, leaves with the word, and the
+  starter, of the hold its own process runs in.

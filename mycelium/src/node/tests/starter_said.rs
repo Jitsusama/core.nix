@@ -1242,7 +1242,7 @@ fn harbours_pi_below(socket: &Path, parent: i32) {
 
 /// Stands a second session on `skiff`, s-above, proved owned by a pi
 /// of its own, with the pi of s-harbour running below that pi.
-fn above_harbours_pi(skiff: &Shared<Memory>, socket: &Path) {
+pub(super) fn above_harbours_pi(skiff: &Shared<Memory>, socket: &Path) {
     let at = jiff::Timestamp::now().to_string();
     let above = json!({
         "session": "s-above", "addresses": ["above"], "groups": [], "busy": false,

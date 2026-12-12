@@ -38,6 +38,15 @@ says what crosses between machines and how clients speak to a node.
 
 ## Commands
 
+These are the crate's calls as they ran at the root of a repository
+of its own. From this repository's top two of them are not this
+folder's: `nix flake check` evaluates every check the repository has,
+which no merge needs, and a bare `nix develop` enters the
+repository's shell. One check of this folder is
+`nix build .#checks.x86_64-linux.NAME` on a room lent for builds, and
+the crate's shell is `nix develop .#mycelium`, which the writers'
+gate runs cargo in.
+
 ```sh
 nix flake check                    # the gate: every check there is
 nix-offload there . checks.aarch64-darwin.mycelium  # the gate on a Mac
@@ -64,14 +73,16 @@ How this repository keeps Joel's repository standard:
   so in its change, and that holds only the Macs. A Mac takes a main
   once the aarch64-darwin build is made on that Mac and its tests pass
   there.
-  A merge goes only through `scripts/merge-gate.sh`, main's own copy,
-  which refuses a head that doesn't hold main as it is now, or that
-  lacks any check a merge waits for, kept as passed at that very
-  commit and built from the flake at its root, never one in a folder
-  it brings: every Linux check but the release builds and their tests
-  (`mycelium`, `mycelium-as-shipped`, `mycelium-needs-no-libraries`)
-  and the tests in a debug build, `mycelium-tests-pass-in-dev`. Among
-  the checks a merge does wait for, `mycelium-passes-clippy` also
+  `scripts/merge-gate.sh` stands before no merge here: the road a head
+  lands by is told below, where this binding says each writer merges
+  its own change. The script names the checks of this folder a merge
+  waits for (`--asks`), every Linux check but the four left for main,
+  which are the release builds and their tests (`mycelium`,
+  `mycelium-as-shipped`, `mycelium-needs-no-libraries`) and the tests
+  in a debug build, `mycelium-tests-pass-in-dev`, and it judges those
+  four at a main (`--after`). The repository's gate builds each check
+  a head moved, those four among them where it moves the crate.
+  Among the checks a merge does wait for, `mycelium-passes-clippy` also
   runs the command's own tests, those in `src/main.rs` and under
   `src/main/`, those of
   `tests/sources/`, which read the source alone, and those of
@@ -197,9 +208,10 @@ How this repository keeps Joel's repository standard:
   merge on main's own line since the main that last passed, in order:
   where two changes each passed alone and broke together, whoever
   landed second mends it in its next change, and a change that can't
-  be mended at once is reverted. The branch `green` on origin is the
-  newest main `--after` said yes at, moved by whoever builds the
-  checks left for main.
+  be mended at once is reverted. The name `refs/mycelium/green` on
+  origin, which is no branch, is the newest main `--after` said yes
+  at, moved by whoever builds the checks left for main, who builds
+  them at each main whose merge changed a path under `mycelium/`.
   Each writer merges its own change the moment its checks pass. No
   train waits to fill, nobody's go is asked, and no review round runs
   before a merge: one runs after, and what it finds is the next
@@ -212,82 +224,67 @@ How this repository keeps Joel's repository standard:
   where that is its writer, whoever reads a wire word does. A change
   that only tightens the rule, or touches the scripts' flow and words,
   merges as any other. What is guarded is the take, not the merge. To
-  merge, run main's own copy, main fetched first into the name the
-  copy is read from (`git fetch -q --no-tags origin
-  +refs/heads/main:refs/remotes/origin/main`), as `git show
-  refs/remotes/origin/main:scripts/merge-train.sh | bash -s -- make
-  SHA`, with the head's full sha: it lays the head onto main as a
-  tip, and the checks a merge waits for are built at that tip, not at
-  the head. `land TIP` then moves main to it through main's gate, the
-  change reading merged. Each merge is made under the one address its
-  head's own commits bear, author's and committer's alike: where the
-  checkout would write another, `make` and `land` make none and say
-  the four names to export in their command. Where main moved under
-  a tip whose checks
-  passed, `land TIP` lays its heads again onto main as it is and lands
-  that on the pass kept at the tip, with no second run but cargo's
-  clippy over the tip made again, every warning refused, which
-  type-checks it too, on the landing machine and in the
-  tip's own dev shell, which takes minutes where that machine keeps no
-  build yet: each head must still merge cleanly, and the tip be made,
-  and its pass kept, no more than thirty minutes before. A head that
-  clashes with what main
-  gained, or an older tip or pass, leaves the tip made again to build
-  the checks at. Where main moves once more as it lands, or under a
-  tip that held it when asked, `land` lays the heads again: three
-  times more at most after a push main refused, and otherwise for
-  as long as the pass carries. Laying them again, it lays after them
-  the heads of each other landing that has said on origin it has
-  begun (the branch `landing/TIP`, which that landing pushes once its
-  own gate has read its own pass, and takes down as it ends), so one
-  push lands them all, each its own merge. A landing whose tip still
-  holds main says no such word and is carried by none. To stop a
-  landing and keep its head out of main, run `merge-train.sh stop
-  TIP` as main's copy, from any checkout, and read it end 0 before
-  ending the landing's command: it takes the word down and reads it
-  back gone, and a landing reads its own word just before its push
-  and pushes nothing where it is gone, moved or unread. Where a word
-  it carries is gone it lays its tip once more, carrying none, and
-  lands that. Where
-  `stop` ends 2 no word stands yet and nothing is stopped: end the
-  command. Read main five minutes on where the head was to stay
-  out, since a push already sent is not undone. A branch under
-  `landing/` not named by its commit carries nothing; a landing takes
-  down, and
-  says, one at a train's tip dated over an hour back by its clock
-  or thirty minutes ahead, and only says any other. Never paste and run a line a
-  landing prints of a branch you didn't push. Those ride on that word
-  and on no pass kept on the landing machine, as its last line says
-  by count and by head: whoever's `land` pushed the tip builds the
-  checks a merge waits for once, at that tip, and says how they end
-  to each rider's writer, and a writer whose head another's landing
-  carried is told the merge that laid it and says its own landing
-  line of that merge. Of the mains one landing lays, only the tip it
-  pushed has those checks built, so only that one is named for a
-  machine. `MERGE_TRAIN_RIDES_ALONE=1` has a landing
-  neither say that word nor carry on another's. A landing's push is
-  held to the main the tip was made on, so a main set back since
-  refuses it and nothing lands, and where such a main has moved on
-  since, no head is laid onto it again, nor is a word carried whose
-  tip was made on a main taken out: a landing from the checkout that
-  made the tip puts
-  back nothing taken out of the main the tip was made on, though a
-  train made anew of a head that holds it would. Nothing built a main
-  landed so, so every check is built there, and `--after` refuses it
-  until each passed. Heads ready in the same minute may ride one tip,
-  each named by its full sha.
+  merge, a head that changes a path under `mycelium/` goes five steps
+  in this order, and its writer takes each itself. First, the
+  writers' gate, on a room lent for builds and never on a machine a
+  person works at: main's own copy of `scripts/writers-gate.sh`, run
+  at the top of a checkout of the repository kept for runs, with the
+  head's full sha and no tip:
+
+  ```sh
+  git fetch -q --no-tags origin \
+    +refs/heads/main:refs/remotes/origin/main &&
+    run=`git show \
+      refs/remotes/origin/main:mycelium/scripts/writers-gate.sh` &&
+    bash -c "${run}" writers-gate.sh HEAD
+  ```
+
+  The other four are the repository's own, as its `AGENTS.md` tells
+  them of every head. Second, where the head is checked out with
+  nothing uncommitted, the repository's gate,
+  `nix-offload there --changed --here` on a room: it names each
+  check the head moved from its merge base with main, this folder's
+  among them, builds them, VM tests aside, and keeps the run where
+  the fourth step reads it. `changed-checks --here` by itself builds
+  the same and keeps no run that step reads. Third,
+  `merge-net needs`, asked of a merge-net built from main, since an
+  older one answers from an older list, and each VM test it names,
+  run whole. Fourth, `WRITERS_GATE_OUT=FOLDER merge-net ready HEAD`,
+  FOLDER the one the writers' gate left its `rc.txt` and its log in,
+  HEAD the head's full sha: ready refuses a head under `mycelium/`
+  unless that folder holds `rc=0` and a log of that very head run
+  with no tip, builds its whole-tree checks at what the head lands
+  as and writes the status `merge-net/ready` on the head. Fifth, the
+  host's own merge of the pull, once that status is on the head. The
+  landing line still says the room the gate ran on, the minutes it
+  began and ended, what its `rc.txt` holds and the line of its log
+  that opens `head`, both raw.
+  No tip is made of a head, and none is made again where main moves
+  under it: `merge-net ready` judges the head at what it lands as, and
+  the four checks left for main are built at the main it lands as.
+  Each commit of a head bears the one address main's commits do,
+  author's and committer's alike. The writers' gate holds a head to
+  that before its first step, and the landing line says what
+  `git log --format='%ae %ce' BASE..HEAD | sort -u` answered, BASE the
+  head's merge base with main. `scripts/merge-train.sh` is not this
+  road and nobody runs it. Where this binding still speaks of a tip,
+  of a pass carried for one, of what the merge gate judges before a
+  merge, of a lock that takes a main or of that script, it tells the
+  road this crate had in a repository of its own, and holds no head
+  here.
   A change that alters words the program says (a refusal, a log line,
   a sentence fed to a session, a command's answer) greps the newest
   main for the old words before it merges, main fetched first into
-  the name it is read by, as a merge fetches it, and its sha read
-  once, so the main grepped is the one said:
+  the name it is read by, and its sha read once, so the main grepped
+  is the one said:
 
   ```sh
   git fetch -q --no-tags origin \
     +refs/heads/main:refs/remotes/origin/main &&
     main=$(git rev-parse refs/remotes/origin/main) &&
     git grep -F -e "WORDS" -e "MORE WORDS" "${main}" -- \
-      :/src :/tests :/scripts :/nix
+      :/mycelium/src :/mycelium/tests :/mycelium/scripts \
+      :/mycelium/nix
   ```
 
   Each `-e` holds one short run of the old words, as the source's
@@ -311,7 +308,8 @@ How this repository keeps Joel's repository standard:
 
   ```sh
   git grep -F -e "WORDS" -e "MORE WORDS" SHA -- \
-    :/src :/tests :/scripts :/nix
+    :/mycelium/src :/mycelium/tests :/mycelium/scripts \
+    :/mycelium/nix
   ```
 
   There the source holds the new words, so nothing found is the
@@ -371,17 +369,20 @@ How this repository keeps Joel's repository standard:
   taking back itself, and nothing else in it, adds no test and is
   judged of none: the script ends 0 on a line that opens `HEAD only
   takes back`, which its landing line quotes.
-  Of what a writer runs before it merges, the lints come first: the
-  format check and `cargo clippy --all-targets -- -D warnings`, before
-  `scripts/red-first.sh` and the tests, or beside them in a build
-  folder of their own where a build slot is free, its cores asked as
-  `scripts/README.md` says of red-first, so a lint's fault is never
-  said after the suite. On 8 December 2026 one said only after 7374
-  tests had passed cost a change two rounds of ten minutes each; on a
-  shared room that day clippy took 215 seconds in a cold build folder
-  and 48 after one file changed, where the tests' build alone took 489.
-  `scripts/writers-gate.sh HEAD [TIP]`, main's copy, runs all of it in
-  that order on a lent room, with the tests and the checks a merge
-  waits for at the tip, and says each step's end in one log. A run
-  with no tip tests the head alone, not what main gained since it was
-  cut, and lands nothing.
+  `scripts/writers-gate.sh HEAD`, main's copy, holds each commit of
+  the head to main's one address, then runs `scripts/red-first.sh`,
+  the library's tests, the rest of the tests and the doc tests at
+  the head on a lent room, and says each step's end in one log. It
+  tests the head alone, not what main gained since it was cut, and
+  takes no tip. It runs no lint and no build in nix: the format
+  check, clippy, the type-check for a Mac, the counts, the tree's
+  rules and the markdown are checks of the repository's flake
+  (`mycelium-rust-is-formatted`, `mycelium-passes-clippy`,
+  `mycelium-type-checks-for-a-mac`, `mycelium-counts-only-fall`,
+  `mycelium-tree-keeps-its-rules`, `mycelium-markdown-is-clean`),
+  which the repository's gate builds where the head moved them. So
+  a lint's fault is said at the second step, after the suite has
+  run: run the format check and
+  `cargo clippy --all-targets -- -D warnings` in the crate's shell
+  before the head is pushed, since a lint said only after the suite
+  costs a change a round of each step.

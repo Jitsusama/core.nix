@@ -114,15 +114,18 @@
   session's heading, saying that ask's line, its acts naming that ask alone, and where
   answers are served of it giving them first, each to that ask's own want and what it says,
   a session reached by its answers alone having it too, made again as its whole question
-  is said anew,
+  is said anew, keeping its place under its own key while its machine's link is made
+  again, held still and saying for how long, its Put It Off naming that ask still,
   kept while it says the same and let go once off his list, standing though its
   first is off his list, counted as one in what needs him now, at For You's head and in
   what For You holds and nowhere once taken out with Agents, said by its own kind of ask
   where it leads home's line, a look its session lists among its looks, the ask it now
   leads with and the first itself making none, and a look listed nowhere keeping it with none
   of its answers, one that reads as a look by its want standing among his looks with no
-  row beside while it is asked, one that only shows staying his out of his reach, and
-  one offering choices of its own counted and put off by its own name; a
+  row beside while it is asked, one that only shows staying his out of his reach, said
+  so and kept as seen when read there, and one offering choices of its own counted and
+  put off by its own name, standing among his looks while its machine's link is made
+  again, saying for how long by its own ask's count and answered nowhere meanwhile; a
   room's look naming its whole file has that copied out of its quest's
   folder by the script beside the shell's files, ended past its patience, nothing opened
   or answered until it ends, then opened and answered as seen, the words its want carried

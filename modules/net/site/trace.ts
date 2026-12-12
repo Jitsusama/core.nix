@@ -5,7 +5,15 @@
 // Nothing here touches the page, so each case is proven in node.
 
 import type { Device, Network } from "./model.ts";
-import { endAt, type House, linkBetween, MODEM, type Medium, mediumOf } from "./storeys.ts";
+import {
+  endAt,
+  type House,
+  linkBetween,
+  MODEM,
+  MODEM_NAMED,
+  type Medium,
+  mediumOf,
+} from "./storeys.ts";
 import { linkSpeed, rate } from "./words.ts";
 
 /** What a stop is drawn as: the device, a storey by its place, a switch, the modem, the world. */
@@ -72,9 +80,6 @@ function lineOut(network: Network, modem: Device | undefined): Hop {
     rate: measured === undefined ? "" : rate(measured),
   };
 }
-
-/** What the modem is called where net tells none, as net names it once its pages answer. */
-const MODEM_NAMED = "Modem";
 
 /**
  * The stops of `device`'s way out, or none where net gave it no way. A
