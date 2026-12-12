@@ -5,8 +5,8 @@
 //! `least_beats`.
 
 use disk_guard::least::{
-    Days, FILE, KEPT, Keeper, Least, PLACES, Place, STEP, Since, UNREAD, Watched, load, note, of,
-    room, since,
+    Days, FILE, KEPT, Keeper, Least, PLACES, Place, STEP, Since, UNREAD, Watched, dated, load,
+    note, of, room, since,
 };
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -80,6 +80,25 @@ fn written(state: &Path) -> u64 {
 /// kept of, as `kept` has them.
 pub(super) fn as_kept(kept: &Least) -> impl Fn(&Path) -> Option<u64> + '_ {
     |place| Some(kept.places.get(place.to_str()?)?.disk)
+}
+
+// The disk-account daemon tells a day in a record by this rule too, so
+// a day it took with a place after it would reach every page.
+#[test]
+fn a_day_is_four_digits_two_and_two_with_a_dash_between_and_nothing_more() {
+    for (day, is_one) in [
+        ("2026-12-09", true),
+        ("0001-01-01", true),
+        ("2026-12-09/hidden", false),
+        ("2026/12/09", false),
+        ("2026-12-9", false),
+        ("2026-12-1O", false),
+        ("2026-12-09 ", false),
+        ("20261209", false),
+        ("", false),
+    ] {
+        assert_eq!(dated(day), is_one, "{day:?} taken as a day or not, wrongly");
+    }
 }
 
 #[test]

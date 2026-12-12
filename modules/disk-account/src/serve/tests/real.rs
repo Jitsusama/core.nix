@@ -233,24 +233,26 @@ fn tells_what_the_guard_says(answered: &Value, command: &Value) {
         unsaid, [""; 0],
         "the table tells as nothing what the guard's own answer says there"
     );
-    let said_of = |pointer: &str| command.pointer(pointer).cloned();
-    assert_eq!(
-        [
-            said_of("/written/0/day"),
-            said_of("/store/kinds/0/name"),
-            said_of("/store/keeps_outputs"),
-            said_of("/budgets/1/last_within"),
-        ],
-        [
-            Some(json!("2026-12-09")),
-            Some(json!("generations")),
-            Some(json!(true)),
-            Some(json!("0001-01-01")),
-        ],
-        "the answer the table is held to says no day of writing, no kind of the store's \
-         roots, not whether builds' outputs are kept or no day its disk was last within \
-         a budget: {command}"
-    );
+    // The walk passes over what the answer says as nothing, so what
+    // each kept file gives it is held here, the budgets' three days
+    // among it: a file laid where nothing reads it fails.
+    let day = json!("0001-01-01");
+    for (pointer, said) in [
+        ("/written/0/day", json!("2026-12-09")),
+        ("/store/kinds/0/name", json!("generations")),
+        ("/store/keeps_outputs", json!(true)),
+        ("/holders_measured_at", json!(account_kept::DECEMBER_9)),
+        ("/budgets/0/past_each_day_since", day.clone()),
+        ("/budgets/0/oldest_day_kept", day.clone()),
+        ("/budgets/1/last_within", day.clone()),
+    ] {
+        assert_eq!(
+            command.pointer(pointer),
+            Some(&said),
+            "the answer the table is held to doesn't say {pointer} as its kept file does: \
+             {command}"
+        );
+    }
 }
 
 #[test]
@@ -348,8 +350,9 @@ fn a_record_is_what_the_command_answers_less_its_path_with_its_key_and_when_it_w
 /// run where another case's write fell between the two reads. So the
 /// case writes to the disk itself and reads the command again:
 /// whatever moved is named in the list, or fails here. It reaches
-/// what this case's account says as something, at the top and in its
-/// budgets; a class, a store or a day of writing it says none of.
+/// what this case's account says as something: at the top, in its
+/// budgets, of a day of writing and of what keeps the store. A class
+/// it says none of.
 fn follows_use_as_named(served: &Served, command: &Value, shows_a_write_at_once: bool) {
     let disk = served.root.path();
     // Synced, since a disk that puts off allocating says its use as it

@@ -4,7 +4,9 @@
 //! and the disk-account daemon's
 //! (../../../disk-account/src/serve/tests/real.rs), which holds what a
 //! record tells to an answer made of them. So it names the guard as a
-//! crate and nothing of either suite.
+//! crate and nothing of either suite, and a change here builds a new
+//! daemon, which each machine restarts at its next switch, where
+//! another scenario's change builds none.
 
 use disk_guard::least::{Least, Place};
 use disk_guard::written::{Count, Reading, Written, note};

@@ -40,28 +40,40 @@ onLinux {
   # the other would build the guard's source here against other
   # versions than the guard's own suite ran with, and `serde_json` is
   # among them, which shapes every number the account answers. So each
-  # registry crate both locks name is held to the same versions, by
-  # their checksums.
+  # crate both locks fetch is held to the same versions, by checksum,
+  # or by source where it's from no registry. A lock says no features:
+  # what a crate is built with here and not there isn't held.
   disk-account-resolves-the-guards-crates-as-the-guard-does =
     let
-      # Each registry crate a lock names, with every version it's held
-      # at: a path crate has no checksum.
-      registry = lock: lib.filter (crate: crate ? checksum) (lib.importTOML lock).package;
+      # Each crate a lock fetches, with every version it's held at: a
+      # path crate has no source.
+      fetched = lock: lib.filter (crate: crate ? source) (lib.importTOML lock).package;
       resolved =
         lock:
-        lib.mapAttrs (_: map (crate: "${crate.version} ${crate.checksum}")) (
-          lib.groupBy (crate: crate.name) (registry lock)
+        lib.mapAttrs (_: map (crate: "${crate.version} ${crate.checksum or crate.source}")) (
+          lib.groupBy (crate: crate.name) (fetched lock)
         );
       ours = resolved ./Cargo.lock;
       guards = resolved ../disk-guard/Cargo.lock;
-      apart = lib.attrNames (
-        lib.filterAttrs (name: versions: guards ? ${name} && guards.${name} != versions) ours
-      );
+      among = some: all: lib.all (version: lib.elem version all) some;
+      # Each lock resolves what only it builds too, the guard's suite
+      # or the daemon's socket, which may bring one a second major of
+      # a crate both fetch. So a crate is apart where neither lock
+      # holds every version the other does: no update could bring a
+      # version only one graph needs into the other.
+      apart = lib.filterAttrs (
+        name: here: guards ? ${name} && !(among here guards.${name}) && !(among guards.${name} here)
+      ) ours;
+      versions = lib.concatMapStringsSep " and " (held: lib.head (lib.splitString " " held));
+      said = lib.mapAttrsToList (
+        name: here: "${name} (here ${versions here}, the guard's ${versions guards.${name}})"
+      ) apart;
     in
     holds "disk-account-resolves-the-guards-crates-as-the-guard-does" (
-      "The disk-account daemon's lock and the disk guard's resolve "
-      + "${lib.concatStringsSep ", " apart} at other versions: update both locks together."
-    ) (apart == [ ]);
+      "The disk-account daemon's lock and the disk guard's are apart at "
+      + "${lib.concatStringsSep ", " said}: move the one behind with "
+      + "`cargo update -p <crate> --precise <version>`."
+    ) (apart == { });
   # The daemon is started by nothing but an ask at its socket, which is
   # held from login, kept to the account, gone once its unit stops and
   # named to the program, and a switch restarts it as the new one. This

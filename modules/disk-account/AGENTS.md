@@ -159,9 +159,14 @@ every disk each time. A look reads the one figure from it.
 
 - Neither guard serves the account, on purpose: root answers no page, and
   a guard busy clearing holds up none. Keep it so.
-- The daemon links the guard as a crate, with a lock of its own: update
-  `Cargo.lock` here whenever the guard's moves. A check fails while a
-  crate both name is at another version in one than in the other.
+- The daemon links the guard as a crate, with a lock of its own. When
+  the guard's lock moves a crate, move it here with
+  `cargo update -p <crate> --precise <version>`: a plain update moves
+  every crate to its newest. A check fails while neither lock holds
+  every version the other does of a crate both fetch. It holds no
+  features, which a lock doesn't say: turn on none of `serde_json`'s
+  here, or the guard's code would write a number another way in the
+  daemon alone.
 - What the account says belongs to the guard: change a field there, with
   the command's schema. A field added there is named in the guard's
   list of them and in `told.rs` too, told or left out, or it's in no
@@ -207,7 +212,8 @@ every disk each time. A look reads the one figure from it.
   read), and the case fails where the table tells as nothing a field
   the answer says: what each mark allows is held to the guard's own
   answer, not to a copy of the rule. No class is counted there, so a
-  class's fields are held by the hand-written account alone. The case
+  class's fields are held only by the account the cases write by hand.
+  The case
   writes to its disk and reads
   again, and a field at the top that moved and isn't in the list
   fails. That reaches only what the case's account says as something,

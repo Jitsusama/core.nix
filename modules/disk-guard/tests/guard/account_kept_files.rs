@@ -291,7 +291,7 @@ fn says_each_as_marked(answered: &BTreeMap<String, Vec<&Value>>) {
 }
 
 /// Each field the list marks as a figure, a word or a day that
-/// `answered` says, and only as nothing. Nothing passes both marks, as a record
+/// `answered` says, and only as nothing. Nothing passes each mark, as a record
 /// tells nothing as nothing, so such a field is held to no mark: said
 /// as text, or as a path, it would pass still.
 fn said_only_as_nothing(answered: &BTreeMap<String, Vec<&Value>>) -> Vec<&'static str> {
