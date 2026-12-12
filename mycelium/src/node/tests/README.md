@@ -688,8 +688,11 @@ areas sharing one would hide one from a reader:
   with the whole minute the limits said there is room; a look
   before then asks nothing and tells nobody; the look at it brings
   the session back and asks it to go on; and one paced again as it
-  is asked is kept owed again and told to nobody twice, as is one
-  the person's stop refuses as it is asked. What whoever ordered
+  is asked is owed again from the minute the limits say then, with
+  no line more in its record, and told to nobody twice, so a node
+  started since asks at its first look; one the person's stop
+  refuses as it is asked is kept owed and told to nobody too. What
+  whoever ordered
   the carry is told of a return the limits paced, of one the stop
   held, and of one held while whether the stop stands can't be
   told, is held whole, as is what the node's log says of one

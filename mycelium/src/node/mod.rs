@@ -7201,9 +7201,9 @@ struct Shared<S> {
     /// couldn't be, by their ids: a look starts no second end of one.
     letting_go: Arc<Mutex<HashSet<String>>>,
     /// The carries this run of the node kept as failed, or told of as
-    /// one an earlier run left untold, by their ids: a look tells of
-    /// none of them ([`Self::tell_failed_untold`]).
-    kept_failed: Arc<Mutex<HashSet<String>>>,
+    /// one an earlier run left untold, of which a look tells none, and
+    /// the minute of each paced again ([`Self::tell_failed_untold`]).
+    kept_failed: Arc<Mutex<carried::OwnFailed>>,
     /// Whether the messages the store holds are being read apart.
     reads: Arc<Reads>,
     /// The read of them this node began as it started, which most
