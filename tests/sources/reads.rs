@@ -47,7 +47,7 @@ fn no_test_under_src_reads_the_source() {
         reading.is_empty(),
         "these lines under src name the folder cargo builds from or take a \
          Rust file in as text: a test that reads the source alone lives in \
-         tests/sources.rs, which the checks a merge waits for run: \
+         tests/sources/, which the checks a merge waits for run: \
          {reading:#?}"
     );
 }
