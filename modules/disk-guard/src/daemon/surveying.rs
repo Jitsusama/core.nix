@@ -38,43 +38,44 @@ pub(super) const UNHEARD_AGAIN: f64 = 600.0;
 /// quest at work lists it, and every tree a quest lists while none of its
 /// sessions is `running` in this boot, `boot`, whose clock is `clock`, nor
 /// parked, as `parks` read the markers of each source that names them.
+/// With them, why each quest that said nothing did: while any is named
+/// its source clears no tree as nobody's or as an idle quest's.
 pub(super) fn spent_trees(
     config: &Config,
     running: impl Fn(u32, f64) -> bool + Copy,
     (boot, clock): (&str, &crate::snapshots::Boot),
     parks: &Parked,
-) -> Vec<PathBuf> {
+) -> (Vec<PathBuf>, Vec<String>) {
     // A session keeps when it started in clock ticks since boot.
     let alive =
         |pid: u32, ticks: u64| running(pid, clock.wall + crate::units::float(ticks) / clock.ticks);
-    config
-        .sources
-        .iter()
-        .filter_map(|(name, source)| match source {
-            Source::Workspaces {
-                quests,
-                trees,
-                sessions,
-                rosters,
-                ..
-            } => Some((quests, trees, sessions, rosters, parks.get(name))),
-            _ => None,
-        })
-        .flat_map(|(quests, trees, sessions, rosters, parks)| {
-            let none = Parks::default();
-            let resting = (rosters.as_deref(), parks.unwrap_or(&none));
-            let unheld = trees.as_deref().map_or_else(Vec::new, |records| {
-                crate::workspaces::unheld_trees(records, quests, resting, running)
-            });
-            let idle = sessions.as_deref().map_or_else(Vec::new, |sessions| {
-                crate::workspaces::idle_trees(quests, sessions, resting, boot, alive)
-            });
-            crate::workspaces::finished_trees(quests)
-                .into_iter()
-                .chain(unheld)
-                .chain(idle)
-        })
-        .collect()
+    let (mut spent, mut unread) = (Vec::new(), Vec::new());
+    for (name, source) in &config.sources {
+        let Source::Workspaces {
+            quests,
+            trees,
+            sessions,
+            rosters,
+            ..
+        } = source
+        else {
+            continue;
+        };
+        let none = Parks::default();
+        let resting = (rosters.as_deref(), parks.get(name).unwrap_or(&none));
+        let quests = crate::workspaces::Quests::read(quests);
+        spent.extend(crate::workspaces::finished_trees(&quests));
+        if let Some(records) = trees.as_deref() {
+            let unheld = crate::workspaces::unheld_trees(records, &quests, resting, running);
+            spent.extend(unheld);
+        }
+        if let Some(sessions) = sessions.as_deref() {
+            let idle = crate::workspaces::idle_trees(&quests, sessions, resting, boot, alive);
+            spent.extend(idle);
+        }
+        unread.extend_from_slice(quests.unread());
+    }
+    (spent, unread)
 }
 
 /// The trees a broker's record names a holder of still `running`, which
@@ -418,7 +419,8 @@ impl Guard {
                 process.pid == pid && (!process.readable || (since - started).abs() <= 2.0)
             })
         };
-        let quests_over = spent_trees(&self.config, running, (&tick.boot, &boot), &parks);
+        let (quests_over, unread) = spent_trees(&self.config, running, (&tick.boot, &boot), &parks);
+        self.said.quests.found(unread);
         let held = held_trees(&self.config, running, &parks);
         let snapshots = pinned_trees(&self.config);
         // A build's checkout is its sources' git top, which is the path a

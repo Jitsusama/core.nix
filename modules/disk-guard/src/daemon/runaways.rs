@@ -562,6 +562,7 @@ impl Guard {
             boot: tick.boot.clone(),
             guard: std::env::current_exe().ok(),
             spent: spent_trees(&self.config, running, (&tick.boot, &boot), &parks)
+                .0
                 .into_iter()
                 .filter(|tree| tree.exists())
                 .collect(),

@@ -30,8 +30,9 @@ say where anything is:
 - no `name` of a root in the store's `other_roots` nor of an owner in
   its `owners`, and no `store`, the store's own path;
 - no `item` of a budget, the folder it is on;
-- `count_notes` as how many notes the count had, and `budgets_unread`
-  and the store's `quests_unread` and `trees_unread` as true or false,
+- `count_notes` as how many notes the count had, and `budgets_unread`,
+  `quests_unread_long` and the store's `quests_unread` and
+  `trees_unread` as true or false,
   where the command's answer holds sentences that name a config, a
   folder, a quest's README or a tree's record.
 
@@ -49,8 +50,10 @@ page reads off a record's top, and no other. Beside it there is the list
 of fields the daemon tells there that the feed holds back, each with its
 reason: the swap files' sizes, when the guard last measured what holds
 the disks and since when it has owed such a measure
-(`holders_owed_since`), which the page draws nothing from, and the
-record's kind. Two checks that need no browser hold the pair:
+(`holders_owed_since`), which the page draws nothing from, whether a
+quest has been unread for more than a day (`quests_unread_long`),
+which the page doesn't draw yet, and the record's kind. Two checks
+that need no browser hold the pair:
 `disk-feed-decides-each-field-the-daemon-tells`, that every field the
 daemon's record has at its top is in exactly one of the lists and
 neither names another, and

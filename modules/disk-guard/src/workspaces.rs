@@ -18,8 +18,7 @@ mod holds;
 mod quests;
 
 pub use holds::{Holds, holds};
-pub use quests::{Quest, Standing, finished, standing};
-use quests::{frontmatters, listed};
+pub use quests::{Quest, Quests, Standing, Unread, standing};
 
 /// A quest's workspace and what the quest's README says of it.
 #[derive(Clone, Debug, PartialEq)]
@@ -62,7 +61,8 @@ fn born(path: &Path) -> Option<f64> {
 
 /// Every workspace named for a quest whose README can be read and says
 /// both its status and when it was updated. One with no readable quest is
-/// left alone: the quests may be missing, not the quest.
+/// left alone: the quests may be missing, not the quest. So is one whose
+/// README is cut short, which may not say yet what its quest has come to.
 pub fn find(root: &Path, quests: &Path) -> Vec<Workspace> {
     let Ok(entries) = fs::read_dir(root) else {
         return Vec::new();
@@ -79,10 +79,7 @@ pub fn find(root: &Path, quests: &Path) -> Vec<Workspace> {
         let Ok(text) = fs::read_to_string(quests.join(id).join("README.md")) else {
             continue;
         };
-        let Some(frontmatter) = text
-            .strip_prefix("---\n")
-            .and_then(|rest| rest.split("\n---").next())
-        else {
+        let Ok(frontmatter) = quests::whole(&text) else {
             continue;
         };
         let (mut status, mut updated) = (None, None);
@@ -224,12 +221,12 @@ pub fn prune_each(linked: &[PathBuf]) -> Vec<String> {
 
 /// The trees every concluded or retired quest lists in its README's
 /// frontmatter, as `trees:` entries of `- path: ...`: their builds are
-/// spent with the quest. A README that can't be read lists nothing.
-pub fn finished_trees(quests: &Path) -> Vec<PathBuf> {
-    finished(quests)
-        .iter()
-        .flat_map(|(_, frontmatter)| listed(frontmatter))
-        .collect()
+/// spent with the quest. A README that can't be read lists nothing, and
+/// its quest isn't over.
+#[must_use]
+pub fn finished_trees(quests: &Quests) -> Vec<PathBuf> {
+    let over = quests.read.iter().filter(|(_, quest)| quest.over);
+    over.flat_map(|(_, quest)| quest.trees.clone()).collect()
 }
 
 /// A process a tree broker's record names as holding its tree, and when it
@@ -268,22 +265,26 @@ struct Record {
 /// again. `running` says whether a pid still runs as the process that
 /// started at a wall second, so a pid the kernel has given another since
 /// holds nothing. A record that can't be read names no tree, so keeps its
-/// own.
+/// own. While a quest's README won't read, no tree is nobody's: that quest
+/// may be at work and list any of them.
 pub fn unheld_trees(
     records: &Path,
-    quests: &Path,
+    quests: &Quests,
     (rosters, parks): (Option<&Path>, &Parks),
     running: impl Fn(u32, f64) -> bool,
 ) -> Vec<PathBuf> {
+    if !quests.unread.is_empty() {
+        return Vec::new();
+    }
     let hosted = resting(rosters, parks);
-    let going: Vec<PathBuf> = frontmatters(quests)
+    let at_work = quests
+        .read
         .iter()
-        .filter(|(_, frontmatter, over)| !over && !parked(frontmatter))
-        .flat_map(|(_, frontmatter, _)| listed(frontmatter))
-        .collect();
+        .filter(|(_, quest)| !quest.over && !quest.parked);
+    let going: Vec<&PathBuf> = at_work.flat_map(|(_, quest)| &quest.trees).collect();
     read_records(records)
         .into_iter()
-        .filter(|record| !record.held(&running, &hosted) && !going.contains(&record.path))
+        .filter(|record| !record.held(&running, &hosted) && !going.contains(&&record.path))
         .map(|record| record.path)
         .collect()
 }
@@ -567,9 +568,11 @@ pub fn worked_on(
 /// when it starts. So does a session `parks` says is parked, which is
 /// started again when something needs it, by the quest its marker names
 /// and the one its record does. With no records to read, every quest may
-/// be worked on, so none is idle.
+/// be worked on, so none is idle; and while a quest's README won't read,
+/// no tree is an idle quest's, since that quest may have a session and
+/// list any of them.
 pub fn idle_trees(
-    quests: &Path,
+    quests: &Quests,
     sessions: &Path,
     (rosters, parks): (Option<&Path>, &Parks),
     boot: &str,
@@ -578,6 +581,9 @@ pub fn idle_trees(
     let Ok(entries) = fs::read_dir(sessions) else {
         return Vec::new();
     };
+    if !quests.unread.is_empty() {
+        return Vec::new();
+    }
     let mut live: HashSet<String> = entries
         .filter_map(Result::ok)
         .filter_map(|entry| Session::recorded(&entry))
@@ -592,33 +598,27 @@ pub fn idle_trees(
         .collect();
     live.extend(rosters.map_or_default(hosted));
     live.extend(parks.quests.iter().cloned());
-    let going: Vec<(bool, Vec<PathBuf>)> = frontmatters(quests)
-        .into_iter()
-        .filter(|(_, _, over)| !over)
-        .map(|(id, frontmatter, _)| (live.contains(&id), listed(&frontmatter)))
+    let going: Vec<(bool, &Vec<PathBuf>)> = quests
+        .read
+        .iter()
+        .filter(|(_, quest)| !quest.over)
+        .map(|(id, quest)| (live.contains(id), &quest.trees))
         .collect();
     let kept: HashSet<&PathBuf> = going
         .iter()
         .filter(|(live, _)| *live)
-        .flat_map(|(_, trees)| trees)
+        .flat_map(|(_, trees)| *trees)
         .collect();
     let mut found: Vec<PathBuf> = going
         .iter()
         .filter(|(live, _)| !live)
-        .flat_map(|(_, trees)| trees)
+        .flat_map(|(_, trees)| *trees)
         .filter(|tree| !kept.contains(tree))
         .cloned()
         .collect();
     found.sort();
     found.dedup();
     found
-}
-
-/// Whether a quest's frontmatter parks it, on the bench or for someday.
-fn parked(frontmatter: &str) -> bool {
-    FIELD
-        .captures_iter(frontmatter)
-        .any(|field| &field[1] == "priority" && matches!(&field[2], "bench" | "someday"))
 }
 
 /// Whether the workspace's quest is over, which a workspace has to be for

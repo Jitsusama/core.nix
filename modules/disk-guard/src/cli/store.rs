@@ -63,6 +63,8 @@ pub(super) struct Ends {
     /// Each quest: whether it's over and the trees it lists, or why
     /// its README says neither.
     read: Vec<Quest>,
+    /// When the quests were read, by the wall clock's seconds.
+    at: f64,
     /// Why the account's config, which names the quests' folders, says
     /// none: it is there and isn't one the guard reads.
     config_unread: Option<String>,
@@ -90,19 +92,14 @@ struct Remembered {
 }
 
 impl Ends {
-    /// What the account's guard reads of them, where `kept` names an
-    /// owner they could say anything of: a store with no quest and no
-    /// tree among its owners costs no listing of the quests' folders,
-    /// and one with no tree no reading of who holds one.
+    /// What the account's guard reads of them: the quests whoever
+    /// owns the store's roots and whether anything of the store was
+    /// `kept`, since one that won't read stops the guard clearing any
+    /// tree's builds, and who holds a tree only where a tree is among
+    /// the owners.
     pub(super) fn of(env: &Env, kept: Option<&Kept>) -> Ends {
-        let owned = |shape: Shape| {
-            let named = |owner: &Owned| owner.shape == shape;
-            kept.is_some_and(|kept| kept.owners.iter().any(named))
-        };
-        let trees = owned(Shape::Tree);
-        if !trees && !owned(Shape::Quest) {
-            return Ends::default();
-        }
+        let tree = |owner: &Owned| owner.shape == Shape::Tree;
+        let trees = kept.is_some_and(|kept| kept.owners.iter().any(tree));
         let unread = |why: &dyn std::fmt::Display| Ends {
             config_unread: Some(format!("{}: {why}", env.config.display())),
             ..Ends::default()
@@ -130,7 +127,10 @@ impl Ends {
 
     /// The quests the guard's `config` names the folders of.
     fn named_by(config: &Config) -> Ends {
-        let mut ends = Ends::default();
+        let mut ends = Ends {
+            at: super::wall(),
+            ..Ends::default()
+        };
         // A folder two sources name is read, and said, once.
         let folders: BTreeSet<_> = config
             .sources
@@ -271,8 +271,8 @@ impl Ends {
             ));
         }
         let unread = self.read.iter().filter_map(|quest| {
-            let why = quest.said.as_ref().err()?;
-            Some((quest.id.as_str(), why))
+            let unread = quest.said.as_ref().err()?;
+            Some((quest.id.as_str(), &unread.why))
         });
         let unread: Vec<(&str, &String)> = unread.collect();
         // A quest there under both spellings of its folder is one
@@ -296,6 +296,60 @@ impl Ends {
         said
     }
 }
+
+impl Ends {
+    /// What `unread_long` says, as the account's answer says it: a
+    /// list of its sentences, or null where it says none.
+    pub(super) fn long_unread(&self) -> Value {
+        let long = self.unread_long();
+        if long.is_empty() {
+            Value::Null
+        } else {
+            long.into()
+        }
+    }
+
+    /// A sentence for each quest whose README has said nothing for
+    /// more than a day, by when it was last written, its folder
+    /// where it has none: with its path and why, since when, and
+    /// what the guard keeps until it reads. A day leaves out the
+    /// README a session is part way through mending; past it nobody
+    /// is, and every tree's builds stand uncleared for it.
+    fn unread_long(&self) -> Vec<String> {
+        let long = self.read.iter().filter_map(|quest| {
+            let unread = quest.said.as_ref().err()?;
+            let since = unread.since.filter(|since| self.at - since > UNREAD_LONG)?;
+            // One quest under both spellings of its folder is said
+            // once, by the least of its ids.
+            let end = quest.id.rsplit('-').next().unwrap_or(&quest.id);
+            Some((end, (quest.id.as_str(), since, &unread.why)))
+        });
+        let mut least: std::collections::BTreeMap<&str, (&str, f64, &String)> =
+            std::collections::BTreeMap::new();
+        for (end, quest) in long {
+            let said = least.entry(end).or_insert(quest);
+            if quest.0 < said.0 {
+                *said = quest;
+            }
+        }
+        let said = |(_, since, why): &(&str, f64, &String)| {
+            // A wall clock's seconds fit; one that doesn't names no time.
+            let since = i64::try_from(crate::units::whole(*since)).unwrap_or(i64::MAX);
+            format!(
+                "A quest has been unread since {}, and until it reads no source that reads \
+                 its folder clears a tree's builds as nobody's or as idle: {why}.",
+                terminal_kit::time::rfc3339(since),
+            )
+        };
+        let mut said: Vec<String> = least.values().map(said).collect();
+        said.sort();
+        said
+    }
+}
+
+/// How long a quest's README says nothing before the account says so
+/// as a failure, in seconds: a day.
+const UNREAD_LONG: f64 = 86_400.0;
 
 /// When the machine was awake, as the account's guard remembers it,
 /// which says how long a parked session's marker has held, and why
@@ -349,13 +403,14 @@ fn ended(owner: &Owned, ends: &Ends) -> &'static str {
         .iter()
         .filter_map(|quest| match (owner.shape, &quest.said) {
             (Shape::Quest, said) => {
-                short(&quest.id).then_some(said.as_ref().ok().map(|(over, _)| *over))
+                short(&quest.id).then_some(said.as_ref().ok().map(|quest| quest.over))
             }
             (Shape::Tree, Err(_)) => Some(None),
-            (Shape::Tree, Ok((over, trees))) => trees
+            (Shape::Tree, Ok(quest)) => quest
+                .trees
                 .iter()
                 .any(|tree| tree.starts_with(&owner.name))
-                .then_some(Some(*over)),
+                .then_some(Some(quest.over)),
             (Shape::Folder, _) => None,
         })
         .collect();
@@ -495,11 +550,20 @@ fn roots(kept: &Kept) -> Vec<Vec<String>> {
 /// What `kept` holds, as the account's blocks: when the store was read
 /// and what it holds, the kinds that keep it, the roots no kind names,
 /// their owners with whether `ends` say each has ended, and what
-/// the sizes are; none where the machine's guard kept nothing
-/// of the store, as where the machine declares no kinds.
+/// the sizes are; none of those where the machine's guard kept
+/// nothing of the store, as where the machine declares no kinds.
+/// Above the owners, or alone where nothing was kept, a line for each
+/// quest long unread, which wears a failure's mark.
 pub(super) fn blocks(kept: Option<&Kept>, ends: &Ends, context: &Context) -> Vec<Vec<String>> {
+    // A failure's mark opens each, and its words hang under its own.
+    let failed = |words: &String| {
+        let hung = layout::hung(words, context.out.lead(), context.room.for_prose());
+        format!("{}{hung}", context.out.marked("failed", "alert"))
+    };
+    let long = ends.unread_long();
+    let long: Option<Vec<String>> = (!long.is_empty()).then(|| long.iter().map(failed).collect());
     let Some(kept) = kept else {
-        return Vec::new();
+        return long.into_iter().collect();
     };
     // A wall clock's seconds fit; one that doesn't names no time.
     let at = i64::try_from(crate::units::whole(kept.at)).unwrap_or(i64::MAX);
@@ -527,6 +591,7 @@ pub(super) fn blocks(kept: Option<&Kept>, ends: &Ends, context: &Context) -> Vec
         layout::table_in(columns, rows, &context.out, context.room, gives_way)
     };
     let mut blocks = vec![prose(&read), table(&HOLDERS, &kinds(kept), &[4, 3])];
+    blocks.extend(long);
     if !kept.owners.is_empty() {
         let owned = format!(
             "Of the {OTHER}, each owner as its links' paths alone tell it: the quest one \

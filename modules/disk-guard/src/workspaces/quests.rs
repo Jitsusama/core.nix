@@ -1,6 +1,8 @@
-//! The quests in a folder of them, as each README's frontmatter says:
-//! what the guard clears by, read as far as a README goes, and what an
-//! account says an owner has ended by, read whole or not at all.
+//! The quests in a folder of them, as each README's frontmatter says,
+//! read whole between its two fences or not at all: what the guard
+//! clears by, and what an account says an owner has ended by. A quest
+//! that says nothing may be going and may list any tree, so the guard
+//! clears nothing as nobody's or idle while one won't read.
 
 use super::{FIELD, QUEST_ID};
 use std::ffi::OsString;
@@ -8,23 +10,54 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-/// What a quest's README says of it: whether the quest is over, and
-/// the trees it lists.
-pub type Standing = (bool, Vec<PathBuf>);
-
-/// A quest as an account reads it: its id, and what its README says
-/// of it, or why it says nothing, which names the path that wouldn't
-/// read.
-pub struct Quest {
-    pub id: String,
-    pub said: Result<Standing, String>,
+/// What a quest's README says of it.
+pub struct Standing {
+    /// Whether the quest is over: concluded or retired.
+    pub over: bool,
+    /// Whether it is parked, on the bench or for someday.
+    pub parked: bool,
+    /// The trees it lists.
+    pub trees: Vec<PathBuf>,
 }
 
-/// Each quest with whether it's over and the trees its README lists,
-/// or why it says neither where its README won't read as one, whole
-/// between its two fences: what says whether the owner of a store's
-/// roots has ended (`crate::cli::store`). A folder of quests that
-/// isn't there holds none.
+impl Standing {
+    /// What a README's `frontmatter` says.
+    fn of(frontmatter: &str) -> Standing {
+        let says = |name: &str, values: &[&str]| {
+            FIELD
+                .captures_iter(frontmatter)
+                .any(|field| &field[1] == name && values.contains(&&field[2]))
+        };
+        Standing {
+            over: says("status", &["concluded", "retired"]),
+            parked: says("priority", &["bench", "someday"]),
+            trees: listed(frontmatter),
+        }
+    }
+}
+
+/// Why a quest's README says nothing of it.
+pub struct Unread {
+    /// Why, opened by the path that wouldn't read.
+    pub why: String,
+    /// When what wouldn't read was last written, in the wall clock's
+    /// seconds: since when at the latest its quest has said nothing.
+    /// None where nothing dates it.
+    pub since: Option<f64>,
+}
+
+/// A quest as its README read: its id, and what its README says of
+/// it, or why it says nothing.
+pub struct Quest {
+    pub id: String,
+    pub said: Result<Standing, Unread>,
+}
+
+/// Each quest with what its README says of it, or why it says nothing
+/// where its README won't read as one, whole between its two fences:
+/// what says whether the owner of a store's roots has ended
+/// (`crate::cli::store`). A folder of quests that isn't there holds
+/// none.
 ///
 /// # Errors
 ///
@@ -37,60 +70,56 @@ pub fn standing(quests: &Path) -> io::Result<Vec<Quest>> {
 
 /// What `standing` says of a folder as it listed.
 fn stood(folder: Folder) -> io::Result<Vec<Quest>> {
-    if let Some(error) = folder.unlisted {
-        return Err(error);
+    match folder.unlisted {
+        Some(error) => Err(error),
+        None => Ok(folder.quests),
     }
-    let said = |readme: Readme| match (readme.frontmatter, readme.whole) {
-        (Err(why), _) => Err(why),
-        (Ok(_), Some(whole)) => Ok((ended(&whole), listed(&whole))),
-        // One cut short as it was written says nothing yet: read as
-        // far as it goes, a going quest would list fewer trees than
-        // it has.
-        (Ok(_), None) => Err(format!(
-            "{} has a frontmatter that never closes",
-            crate::quoted(&readme.path)
-        )),
-    };
-    let quests = folder.quests.into_iter();
-    Ok(quests
-        .map(|(id, readme)| Quest {
-            id,
-            said: said(readme),
-        })
-        .collect())
 }
 
-/// Each quest, by its id, with its README's frontmatter and whether it's
-/// over: concluded or retired. One whose README won't read as one is
-/// left out, so nothing of it is taken and no tree waits on it. What
-/// the guard clears by takes a frontmatter with no closing fence as
-/// far as it goes, and a folder by what of it listed: held to the
-/// whole, a going quest caught mid-write would keep none of its trees.
-pub(super) fn frontmatters(quests: &Path) -> Vec<(String, String, bool)> {
-    as_far_as_each_goes(readmes(quests))
+/// The quests of a folder as the guard clears by them: those whose
+/// READMEs read whole, and why each other said nothing. One cut
+/// short as it was written, read as far as it went, would list fewer
+/// trees than its quest has, and one over would end trees its last
+/// lines keep; so each is unread, and held to be going.
+#[derive(Default)]
+pub struct Quests {
+    /// Each quest that read, by its id.
+    pub(super) read: Vec<(String, Standing)>,
+    /// Why each quest that said nothing did, and why the folder or an
+    /// entry of it wouldn't list where one wouldn't.
+    pub(super) unread: Vec<String>,
 }
 
-/// What `frontmatters` says of a folder as it listed.
-fn as_far_as_each_goes(folder: Folder) -> Vec<(String, String, bool)> {
-    folder
-        .quests
-        .into_iter()
-        .filter_map(|(id, readme)| {
-            let frontmatter = readme.frontmatter.ok()?;
-            let over = ended(&frontmatter);
-            Some((id, frontmatter, over))
-        })
-        .collect()
-}
+impl Quests {
+    /// The quests in the folder `quests`.
+    #[must_use]
+    pub fn read(quests: &Path) -> Quests {
+        Quests::of(quests, readmes(quests))
+    }
 
-/// Each concluded or retired quest, by its id, with its README's
-/// frontmatter. A README that can't be read is no quest's.
-pub fn finished(quests: &Path) -> Vec<(String, String)> {
-    frontmatters(quests)
-        .into_iter()
-        .filter(|(_, _, over)| *over)
-        .map(|(id, frontmatter, _)| (id, frontmatter))
-        .collect()
+    /// What `read` says of the folder at `path` as it listed.
+    fn of(path: &Path, folder: Folder) -> Quests {
+        let mut found = Quests::default();
+        for quest in folder.quests {
+            match quest.said {
+                Ok(standing) => found.read.push((quest.id, standing)),
+                Err(unread) => found.unread.push(unread.why),
+            }
+        }
+        if let Some(error) = folder.unlisted {
+            found
+                .unread
+                .push(format!("{}: {error}", crate::quoted(path)));
+        }
+        found
+    }
+
+    /// Why each quest that said nothing did. While any is named, no
+    /// tree is cleared as nobody's or as an idle quest's.
+    #[must_use]
+    pub fn unread(&self) -> &[String] {
+        &self.unread
+    }
 }
 
 /// The trees a README's frontmatter lists.
@@ -107,70 +136,48 @@ pub(super) fn listed(frontmatter: &str) -> Vec<PathBuf> {
     found
 }
 
-/// Whether a README's frontmatter says its quest is concluded or
-/// retired.
-fn ended(frontmatter: &str) -> bool {
-    FIELD
-        .captures_iter(frontmatter)
-        .any(|field| &field[1] == "status" && matches!(&field[2], "concluded" | "retired"))
+/// The frontmatter of a README's `text`, whole between its two
+/// fences, or why it has none, as words to follow its path. One of no
+/// lines says nothing of its quest, and what follows it is a body.
+pub(super) fn whole(text: &str) -> Result<&str, &'static str> {
+    let Some(rest) = text.strip_prefix("---\n") else {
+        return Err(" opens with no frontmatter");
+    };
+    if rest == "---" || rest.starts_with("---\n") {
+        return Err(" has a frontmatter of no lines");
+    }
+    let closed = rest.split_once("\n---").map(|(frontmatter, _)| frontmatter);
+    closed.ok_or(" has a frontmatter that never closes")
 }
 
-/// A quest's README as it read.
-struct Readme {
-    /// Where it is, or where the quest's folder is where that
-    /// wouldn't read.
-    path: PathBuf,
-    /// Its frontmatter as far as it goes, which is what the guard
-    /// clears by, or why it has none: its path, quoted, and what
-    /// reading it said.
-    frontmatter: Result<String, String>,
-    /// Its frontmatter between its two fences, which is what an
-    /// account reads, and none where the second never comes.
-    whole: Option<String>,
+/// What the README of the quest whose folder is `quest` says, or why
+/// it says nothing.
+fn said(quest: &Path) -> Result<Standing, Unread> {
+    let path = quest.join("README.md");
+    let unread = |why: &dyn std::fmt::Display| Unread {
+        why: format!("{}{why}", crate::quoted(&path)),
+        since: written(&path).or_else(|| written(quest)),
+    };
+    let text = fs::read_to_string(&path).map_err(|error| unread(&format_args!(": {error}")))?;
+    whole(&text).map(Standing::of).map_err(|why| unread(&why))
 }
 
-impl Readme {
-    /// One that says nothing, for `why`.
-    fn unread(path: PathBuf, why: &dyn std::fmt::Display) -> Readme {
-        let frontmatter = Err(format!("{}{why}", crate::quoted(&path)));
-        Readme {
-            path,
-            frontmatter,
-            whole: None,
-        }
-    }
-
-    /// The README of the quest whose folder is `quest`.
-    fn of(quest: &Path) -> Readme {
-        let path = quest.join("README.md");
-        let text = match fs::read_to_string(&path) {
-            Ok(text) => text,
-            Err(error) => return Readme::unread(path, &format_args!(": {error}")),
-        };
-        let Some(rest) = text.strip_prefix("---\n") else {
-            return Readme::unread(path, &" opens with no frontmatter");
-        };
-        let closed = rest.split_once("\n---").map(|(frontmatter, _)| frontmatter);
-        // A frontmatter of no lines closes where it opens, and its
-        // body says nothing of the quest. Only an account takes it
-        // so: what the guard clears by goes on past that fence as far
-        // as the next, as it does where none closes, since the trees
-        // a going quest lists there are kept by being read.
-        let empty = rest == "---" || rest.starts_with("---\n");
-        let whole = if empty { Some("") } else { closed };
-        Readme {
-            path,
-            frontmatter: Ok(closed.unwrap_or(rest).to_owned()),
-            whole: whole.map(str::to_owned),
-        }
-    }
+/// When the file or folder at `path` was last written, by the wall
+/// clock's seconds, a link to nothing by when it was made. None where
+/// it won't say, as one that isn't there doesn't: its quest is then
+/// dated by its folder, or by nothing.
+fn written(path: &Path) -> Option<f64> {
+    let dated = fs::metadata(path).or_else(|_| fs::symlink_metadata(path));
+    let written = dated.ok()?.modified().ok()?;
+    let since = written.duration_since(std::time::UNIX_EPOCH).ok()?;
+    Some(since.as_secs_f64())
 }
 
 /// A folder of quests as it listed.
 #[derive(Default)]
 struct Folder {
-    /// Each quest, by its id, with its README.
-    quests: Vec<(String, Readme)>,
+    /// Each quest, with what its README says.
+    quests: Vec<Quest>,
     /// Why the folder, or the first entry of it that wouldn't,
     /// couldn't be listed, where it is there and couldn't.
     unlisted: Option<io::Error>,
@@ -216,12 +223,16 @@ fn among(entries: impl Iterator<Item = io::Result<(OsString, PathBuf)>>) -> Fold
         };
         // Asked through the entry, a quest's folder may be a link to
         // one, and a link to nothing is a quest that can't be read.
-        let readme = match fs::metadata(&path) {
-            Ok(entry) if entry.is_dir() => Readme::of(&path),
+        let said = match fs::metadata(&path) {
+            Ok(entry) if entry.is_dir() => said(&path),
             Ok(_) => continue,
-            Err(error) => Readme::unread(path, &format_args!(": {error}")),
+            Err(error) => Err(Unread {
+                why: format!("{}: {error}", crate::quoted(&path)),
+                since: written(&path),
+            }),
         };
-        found.quests.push((id.to_owned(), readme));
+        let id = id.to_owned();
+        found.quests.push(Quest { id, said });
     }
     found
 }

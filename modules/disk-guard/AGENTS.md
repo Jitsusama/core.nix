@@ -200,7 +200,14 @@ or launchd, and [`home.nix`][2] the account's.
   for (a restarted host resumes its sessions under a new process, while
   the record goes on naming the old one), unless a quest at work lists
   it (a quest parked on the bench or for someday isn't: its builds are a
-  cache). A build in
+  cache). A quest's README is read whole, between its two fences, or
+  not at all, and one that won't read may be going and may list any
+  tree: while one in a source's folder of quests won't read, or the
+  folder won't list, that source clears no tree's builds as nobody's
+  or as an idle quest's, and the daemon's log says which won't, once,
+  in a line that wants a hand, and again once all read, after the
+  surveys of a step that passes; a plan's guard says nothing of it
+  (`src/workspaces/quests.rs`, `survey_says::Unread`). A build in
   a snapshot the broker pinned at a commit, its record shareable and its
   path the build's git top, goes an hour after it was last built in,
   unless a session sits in its tree, whoever holds it and whatever the
@@ -1914,8 +1921,9 @@ or launchd, and [`home.nix`][2] the account's.
   lists it, and `not said` of any other, of a quest whose README won't
   read and of a tree while one won't. A README reads only whole,
   between its two fences, so one cut short as it was written is
-  unread, and one whose frontmatter holds no line is read and says
-  nothing. Only a folder, or a link to one, is a quest, asked of the
+  unread, as is one whose frontmatter holds no line, for the guard
+  and the account alike. Only a folder, or a link to one, is a quest,
+  asked of the
   entry itself: one whose folder or README won't read is unread,
   whatever reading it said. A folder of quests that is there and won't
   list, a link to one that is gone among them, leaves every quest and
@@ -1924,14 +1932,19 @@ or launchd, and [`home.nix`][2] the account's.
   that wouldn't read and why: the account's config, each folder once
   however many sources name it, and the quests by their count with
   the README of the least of their ids. Those sentences are a list as
-  `store.quests_unread` in the JSON, null where nothing went unread,
-  where the account has no config and where no owner is a quest or a
-  tree, so nothing was asked of the quests; `budgets_unread` beside it
-  is one sentence, left out where the budgets were read.
-  The guard, which clears by the same READMEs, reads each as far as
-  it goes: one cut short up to the cut, and one whose frontmatter
-  holds no line on into its body, as it reads a workspace's quest, so
-  a going quest keeps the trees it lists there.
+  `store.quests_unread` in the JSON, null where nothing went unread
+  and where the account has no config; `budgets_unread` beside it
+  is one sentence, left out where the budgets were read. The quests
+  are read whoever owns the store's roots, since the guard clears by
+  the same READMEs. A quest unread for more than a day, by when its
+  README was last written, its folder where it has none, is said
+  above the owners in a line of its own that wears a failure's mark,
+  alone where nothing of the store was kept: since when, that no
+  source reading its folder clears a tree's builds as nobody's or as
+  idle until it reads, and its path with why. Those lines are a list
+  as `quests_unread_long` at the answer's top, null where there are
+  none; under a day a README may be one a session is part way through
+  mending, and stays the sentence under the owners.
   A tree someone holds reads `no` whatever its quests say, since a
   session goes on in the tree of a quest it concluded: one the
   broker's records name a holder of, as the guard reads them before

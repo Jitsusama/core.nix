@@ -41,10 +41,10 @@ nothing and clears nothing.
   item's `name` (its sizes stay, largest first), a swap file's `path`,
   the store's `store`, the `name` of each of its `other_roots` and of
   each of its `owners`, and the `item` of a budget. `count_notes` is
-  how many notes the count left, and `budgets_unread` and the store's
-  `quests_unread` and `trees_unread` are true or false, where the
-  command says sentences that name a config, a folder, a quest's
-  README or a tree's record.
+  how many notes the count left, and `budgets_unread`,
+  `quests_unread_long` and the store's `quests_unread` and
+  `trees_unread` are true or false, where the command says sentences
+  that name a config, a folder, a quest's README or a tree's record.
   Class names, `made_by`, `for`, the store's kinds and the drives' names
   stay: they're the machine's declared words and the kernel's. A word
   that holds a `/` is told as nothing, as is text under a size's name.
@@ -93,7 +93,8 @@ It reads as much as it's asked ([`src/serve.rs`][serve]):
   given back while under a tenth of a GiB moved show at the next one.
 - A look reads no quest's README, a file a quest, and no record of
   who holds a tree, a file a tree, so whether an owner of the store's
-  roots has `ended`, and `quests_unread` and `trees_unread` with it,
+  roots has `ended`, and `quests_unread`, `quests_unread_long` and
+  `trees_unread` with it,
   is as old as the last whole read, both ways: a quest opened again, a
   going quest that came to list a tree, or a tree a session came to
   hold, goes on reading `yes` in a watcher's record until then, and a
