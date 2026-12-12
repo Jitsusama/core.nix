@@ -246,7 +246,7 @@ type Spoils = fn(&Path);
 
 #[test]
 fn a_stops_record_gone_torn_or_anothers_is_undone_here_and_asks_no_machine_it_reached() {
-    let spoils: [(&str, Spoils); 7] = [
+    let spoils: [(&str, Spoils); 8] = [
         ("unread-no-folder", |record| {
             let stops = record.parent().expect("the folder stops are kept in");
             fs::remove_dir_all(stops).expect("the folder taken away");
@@ -263,6 +263,9 @@ fn a_stops_record_gone_torn_or_anothers_is_undone_here_and_asks_no_machine_it_re
         }),
         ("unread-no-text", |record| {
             fs::write(record, [0xff, 0xfe, 0x00]).expect("a record of no text");
+        }),
+        ("unread-no-object", |record| {
+            fs::write(record, "[]").expect("JSON that is no record");
         }),
         ("unread-anothers", |record| {
             fs::write(record, r#"{"id": "stop-all-9"}"#).expect("another stop's record");

@@ -40,6 +40,8 @@ fn a_stop_said_live_is_kept_over_one_in_shadow_that_nobody_resumed_and_no_other(
         (stop(true, false, 1), wordless(stop(false, false, 2)), false),
         (stop(true, false, 1), stop(false, true, 2), true),
         (Value::Null, stop(false, false, 2), true),
+        (Value::Null, stop(true, false, 2), true),
+        (json!([]), wordless(stop(false, false, 2)), true),
     ];
     for (there, said, placed) in each {
         fs::write(&path, there.to_string()).expect("the record there");
@@ -53,11 +55,12 @@ fn a_stop_said_live_is_kept_over_one_in_shadow_that_nobody_resumed_and_no_other(
             "a stop said live is kept, synced, over one a reader in shadow kept that \
              nobody resumed, which holds nothing; one resumed, by Joel or by a resume \
              a reader in shadow took for his, is left as it was resumed, \
-             and so is a live one, and whatever is there under a stop said in shadow, \
-             with nothing synced; a record that doesn't say whether it is in shadow \
-             holds no agent back either, and gives way as one in shadow does, as does \
-             what reads and is no record; a stop that doesn't say it is live is kept \
-             over none, and one \
+             and so is a live one, and whatever record is there under a stop said in \
+             shadow, with nothing synced; a record that doesn't say whether it is in \
+             shadow holds no agent back either, and gives way as one in shadow does; \
+             what reads and is no record stands for no stop, and any stop said is \
+             kept over it; a stop that doesn't say it is live is kept over no \
+             record, and one \
              said live that Joel resumed before it was heard is kept as one that \
              stands is: {there} under {said} gave {kept:?}, {left}, {synced:?}"
         );

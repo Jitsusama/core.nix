@@ -338,11 +338,12 @@ pub(crate) fn sync(folder: &Path, name: &str) -> [Option<std::io::Error>; 2] {
 fn kept(folder: &Path, name: &str, record: &Value, unsynced: Unsynced) -> std::io::Result<bool> {
     fs::create_dir_all(folder)?;
     let path = folder.join(format!("{}.json", file_name(name)));
-    // A stop that doesn't say it is live, which nobody resumed, holds
-    // no agent back, and gives way to one said live.
+    // A stop not said live, which nobody resumed, holds no agent back
+    // and gives way to one said live; what is no record, to any said.
     let live = record["shadow"] == false;
     let gives_way = |there: &Value| there["shadow"] != false && !crate::resume::ended(there);
-    crate::placed::unless(&path, record, unsynced, |there| !(live && gives_way(there)))
+    let stays = |there: &Value| there.is_object() && !(live && gives_way(there));
+    crate::placed::unless(&path, record, unsynced, stays)
 }
 
 /// The record kept under `name` as it stands in place; none where

@@ -32,28 +32,28 @@ pub(super) const ONLY_HERE: &str =
     r#"{"Ok":{"Sessions":[{"id":"a","machine":"here","state":"busy"}]}}"#;
 
 /// What a case does to the machine, or beside it, as it is asked.
-pub(super) type Then<'a> = Box<dyn FnOnce(&mut Machine) + 'a>;
+type Then<'a> = Box<dyn FnOnce(&mut Machine) + 'a>;
 
 /// How a case moves the stop's record under a state folder.
 type Moved = Box<dyn Fn(&Path)>;
 
 /// The fake machine, doing `then` once, as it is first asked what
 /// holds `at` and before that is answered.
-pub(super) struct Meanwhile<'a> {
+pub(super) struct WhenAsked<'a> {
     pub(super) machine: Machine,
     pub(super) at: &'static str,
     pub(super) then: Option<Then<'a>>,
 }
 
-impl Meanwhile<'_> {
+impl WhenAsked<'_> {
     /// The machine after all that was asked of it, what it was to do
-    /// meanwhile let go.
+    /// as it was asked let go.
     pub(super) fn after(self) -> Machine {
         self.machine
     }
 }
 
-impl Runs for Meanwhile<'_> {
+impl Runs for WhenAsked<'_> {
     fn run(&mut self, program: &Path, args: &[String]) -> Result<String, String> {
         let asked = format!("{} {}", program.to_string_lossy(), args.join(" "));
         if asked.contains(self.at)
@@ -185,7 +185,7 @@ fn a_look_while_the_press_asks_a_room_gives_it_no_copy_ahead_of_the_presss_own()
     let state = scratch("node-pressing-within");
     let named = naming(&["room"]);
     let mut looked = None;
-    let mut here = Meanwhile {
+    let mut here = WhenAsked {
         machine: machine(),
         at: "mycelium stops keep -- room ",
         then: Some(Box::new(|machine| {
@@ -302,7 +302,7 @@ fn a_stop_on_everything_that_stands_no_longer_at_its_turn_is_left_to_the_next_lo
         pause::stop(&naming(&[]), &state, ALL, "here", 1, &mut here).expect("stops");
         let named = naming(&["room"]);
         let mut carrier = Carrier::default();
-        let mut here = Meanwhile {
+        let mut here = WhenAsked {
             machine: here,
             at: "mycelium sessions",
             then: Some(Box::new(|_| moved(&state))),
@@ -625,7 +625,7 @@ fn a_look_that_finds_the_stop_resumed_at_its_turn_counts_nothing_toward_its_minu
     let _holder = held(&state);
     look(&mut carrier, &named, &state, 1_000, &mut here);
     look(&mut carrier, &named, &state, 31_000, &mut here);
-    let mut here = Meanwhile {
+    let mut here = WhenAsked {
         machine: here,
         at: "mycelium sessions",
         then: Some(Box::new(|_| resumed(&state, 60_000))),

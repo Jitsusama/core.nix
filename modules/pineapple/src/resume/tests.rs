@@ -186,6 +186,62 @@ fn a_listing_cut_short_leaves_unread_only_the_records_it_didnt_reach() {
 }
 
 #[test]
+fn json_that_is_no_record_stands_for_no_stop_and_no_resume_says_it_ended_one() {
+    let dir = folder("no-object", &[stop("stands", &["everything"])]);
+    let others = [
+        ("list", "[]"),
+        ("number", "1"),
+        ("null", "null"),
+        ("text", "\"a\""),
+    ];
+    for (stem, kept) in others {
+        fs::write(dir.join(format!("{stem}.json")), kept).expect("JSON that is no record");
+    }
+    let (standing, unread) = read(&dir);
+    let stood: Vec<&str> = standing.iter().map(|stop| stop.id.as_str()).collect();
+    let whole = others.map(|(stem, _)| missed(&unread, stem));
+    assert!(
+        stood == ["stands"] && whole.iter().all(|missed| missed == "nothing"),
+        "a file that is JSON and no object was read and is no record, as one torn \
+         is: it stands for no stop under its file's name, and nothing of it went \
+         unread: {stood:?} {whole:?}"
+    );
+    let all = resume(&dir, "all", 1, "joel").expect("resumes");
+    assert_eq!(
+        (all.ended, others.map(|(stem, _)| kept_at(&dir, stem))),
+        (
+            vec!["stands".to_owned()],
+            others.map(|(_, kept)| kept.to_owned())
+        ),
+        "a resume of everything ends the stop that stands and says nothing of the \
+         rest, each left as it is"
+    );
+    // A record that reads so only once the resume holds the folder,
+    // written over between its listing and that read.
+    let dir = folder("no-object-since", &[stop("stands", &["everything"])]);
+    let spoilt = std::cell::Cell::new(false);
+    let resumed = resume_only(&dir, "all", 1, "joel", |_| {
+        if !spoilt.replace(true) {
+            fs::write(dir.join("0.json"), "[]").expect("JSON that is no record");
+        }
+        true
+    })
+    .expect("resumes");
+    assert_eq!(
+        (resumed, kept_at(&dir, "0")),
+        (Vec::<String>::new(), "[]".to_owned()),
+        "a stop listed, whose record is JSON and no object by the time the resume \
+         holds the folder, isn't said to be ended: nothing was marked resumed, and \
+         what is there is left as it is"
+    );
+}
+
+/// What is kept in `dir` under the file name `stem`, as it is written.
+fn kept_at(dir: &Path, stem: &str) -> String {
+    fs::read_to_string(dir.join(format!("{stem}.json"))).expect("it is kept")
+}
+
+#[test]
 fn a_scope_resumes_what_it_names_and_leaves_the_rest() {
     let dir = folder(
         "names",
