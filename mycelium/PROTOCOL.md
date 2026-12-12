@@ -1508,7 +1508,8 @@ The lines are:
 1. `{"Hello": {"machine", "realm", "version", "facts", "starts",
    "steers", "releases", "updates", "runs", "carries", "shows",
    "ends", "ends_starts", "ends_orphans", "lends", "reopens",
-   "parks", "plain_runs", "hands", "patches", "takes", "hyphae",
+   "parks", "plain_runs", "feeds", "hands", "patches", "takes",
+   "hyphae",
    "senses", "views", "ways", "many", "seats", "stood", "stays",
    "brakes", "homes", "lists", "unbegun", "secrets", "stops",
    "weighs", "stands", "starts_of", "entries", "unattended"}}`,
@@ -1546,7 +1547,10 @@ The lines are:
    running. `plain_runs` says its node runs the person's run sent to it
    as an agent's (`asked_by`) through a shell that reads no profile of
    its home; an end older than it would drop `asked_by` and run it
-   through the login shell, so none is asked of it. `hands` says it
+   through the login shell, so none is asked of it. `feeds` says it
+   carries a fed run's input, a piece a `Feed` against its own
+   `FeedTaken`, as below; an end older than it would read no piece, so
+   a run that is fed is not asked of it. `hands` says it
    hands a lend it is handed to its node, as below; an end older than
    it is handed none. `patches` says it takes a presence as what moved
    of it (`Patch`, below); an end older than it would skip one and keep
@@ -2626,10 +2630,10 @@ The lines are:
    that what a machine says of its sessions doesn't grow as sessions
    times workers. No worker runs the person's launcher, so none is sent
    `trees`, `usage`, `hosted`, `landings`, `shares`, `questInfo`,
-   `repo`, `paused` or `strip`, and a change of those alone sends
-   none of them: a worker reads `hosted` only of its own sessions,
-   and none reads the lines another machine's session pins above
-   its window. Beyond
+   `repo`, `paused`, `strip` or `footer`, and a change of those alone
+   sends none of them: a worker reads `hosted` only of its own
+   sessions, and none reads the lines another machine's session pins
+   above its window or draws the status line it says. Beyond
    that, a session goes so only where one of the worker's own
    sessions shares its quest (the same `quest`, or a
    `#quest/` group at or under one of the other's, each group read
@@ -2831,13 +2835,14 @@ The lines are:
    came, but that one waiting only behind `Share` and `Machine` frames
    goes ahead of them where it reads nothing a share brings. That is a
    `Message`, `Presence`, `Patch`, `Ended`, `Replies`, `Ran`, `Taken`,
-   `Lent` or `Started`, which are what the sending end says of its
+   `FeedTaken`, `Lent` or `Started`, which are what the sending end says of its
    sessions and its answers; a `Follow`, a `Carries` or a `Ways`; and
    what it
    asks, but for a `Start`, a `Carry` and a `Run`: a `Steer`, an
    `Update`, a `Stood`, a `Take`, an `End`, a `Hands`, a `Lend`, a
    `Hypha`, a `Senses`, and
-   the `Unrun` or `Unlend` that stops a run or a lend. Until 5 December 2026 every
+   the `Unrun` or `Unlend` that stops a run or a lend, and the `Feed`
+   that carries a piece of a run's input. Until 5 December 2026 every
    ask kept its place, so a steer waited behind each share said before
    it, and each is an act on the disk. Shares and `Machine` frames
    keep their order between them, since what a machine declares
@@ -2898,7 +2903,7 @@ The lines are:
    after a `Start` waits for the shares before that one. A `Run` alone
    is passed. Where it is that first frame and a `Share` is said
    before it, the first after it that is no `Share`, `Machine`, `Run`,
-   `Unrun` or `Unlend` goes ahead of them all if it is a `Steer`, a
+   `Unrun`, `Feed` or `Unlend` goes ahead of them all if it is a `Steer`, a
    `Follow`, a `Carries`, a `Hands` or what the sending end says of
    its sessions and its answers: a run begins no session a steer could
    be to, a steer is written for its session to read in its own time
@@ -2906,7 +2911,8 @@ The lines are:
    `Hands` by itself, and a `Started` kept waiting is given up on. A
    `Run` with no `Share` before it is taken in its turn. Every other
    ask follows the `Run`, as the
-   `Unrun` that stops it does though it is looked past, and nothing
+   `Unrun` that stops it and a `Feed` of its input do though they are
+   looked past, and nothing
    passes the first `Machine` an end says, nor a later one while a
    worker refuses what that end asks, as above. Between
    two ends that both say `facts`, an end that has heard nothing at all
@@ -3246,7 +3252,24 @@ The lines are:
     the asking end sends as its asker takes each, so a run writing
     faster than its asker reads waits rather than filling the link.
     `{"Unrun": {"ask"}}` says the asker let go, and the run is stopped;
-    a link that drops stops every run it carried. Where a run's
+    a link that drops stops every run it carried. A run that says
+    `"fed"` (The Socket, `mycelium run --input`) is asked only of an
+    end saying `feeds`, and its asker's input follows it over the
+    link: the end asked says `{"FeedTaken": {"ask"}}` once its node
+    answered the run as running and again as each piece is written
+    to that node, and the asking end says
+    `{"Feed": {"ask", "feed"}}`, `feed` a `{"Piece": base64}` or
+    `"End"` as at the socket, only against that word: one piece for
+    each, the first too. So a run the far node refused was sent none
+    of its input, one piece at most is on its way, and the end asked
+    waits on its node for none. A `Feed` said with no `FeedTaken`
+    before it stops the run, its asker told why. No clock bounds the
+    wait for a `FeedTaken`: the run's end or the link's ends it, and
+    a link that drops hangs up on the far node with no end said, so
+    the command there is stopped having read none. A run a room
+    beside the end asked asks is refused where it is fed, and so is
+    one asked of a machine over a link that machine dialled, which
+    carries none yet: each before anything starts. Where a run's
     `Failed` opens with the other machine's name and says its node
     knows no such request, as a node older than its link's end
     answers, the asking node keeps it for ten minutes, or until a
@@ -6458,12 +6481,14 @@ Three seams shape a link:
   sibling given no part in the quest is told that alone, and why
   the second word didn't let it is in the log alone, since said
   to that room it would tell which machine this one keeps as its
-  maker. Each refusal ends by what works, one of three: how the
+  maker. Each refusal ends by what works, one of three, or by the
+  second and then the third where the run is the person's and
+  nothing proved the room: how the
   same run is asked so that it is weighed past what refused it;
-  or, of the person's run asked by a room something proved, one
-  that says so or that says who asked
-  it, as their node sends it to a room, that it is asked from the
-  machine that made this one; or, where no ask of a room's is,
+  or, of the person's run, one that says so or that says who
+  asked it, as their node sends it to a room, that it is asked
+  from the machine that made this one, if one did; or, where no
+  ask of a room's is,
   that this isn't the person's to do by hand and what a session
   that meets it does, `a session that meets this tells its
   orchestrator, as a finding`, and what it tells: what this
@@ -6471,7 +6496,10 @@ Three seams shape a link:
   not to the reader, since a run doesn't say that a cell asked
   it: a node says an agent asks one wherever it can't tell who
   does. A room nothing proved is told that last whoever its run
-  says asked it, since what proves a room is weighed first. A
+  says asked it, since what proves a room is weighed first, and
+  ahead of it, where the run is the person's, their road, in the
+  same words whether or not this machine keeps a maker, of which
+  such a room is told nothing. A
   node that keeps which machine made it takes either mark only of
   a link's end. Where a person works that is an asker it judges the
   person's. Where none does, as a node started `--unattended`
@@ -7017,7 +7045,25 @@ quest only to read is sent none of its scratch unasked. A quest is
 shared while its ledger,
 `~/.local/state/mycelium/shared/<QUEST>.json`, says so; the ledger keeps
 each file's version, counted per machine, and its content's hash.
-It is written whole at each change but two, which come once a file
+Two of its parts, the journey a merge is taken against and each
+deletion forgotten, may stand in a file beside it. A ledger so
+written names that file by its key `apart`, `1` or `2`, for
+`<QUEST>.apart1` or `<QUEST>.apart2`, and its two parts are wholly
+what the file holds; a ledger with no such key is whole, and no file
+beside it is opened. This build writes none: it reads a ledger so
+written, writes the ledger whole with no such key, taking no file
+away, and takes both files away once the ledger is gone at a stop or
+an end. Its read of a ledger fails, saying which, where the ledger
+names a file that is gone, can't be read, is no object of those two
+parts or holds any other key, or names any but 1 or 2: read without
+them it would take a deleted file's stale copy as new. A read of a
+ledger that names a file, finding the
+ledger written again once that file is read, is made again, four
+times at most; written under each, it fails that read alone, saying
+so, and the next is made as any is. A stop's mark holds the ledger
+whole and names no file.
+The ledger is written whole, on one line, at each change but two,
+which come once a file
 for each worker a quest is given to: which copy a worker was sent,
 and what a worker says it holds. Those the node keeps in its own
 memory, reads from there, and writes once two seconds have passed,
@@ -8717,7 +8763,8 @@ A change found while hearing the other end is said at the next look:
   bytes said before it go with it at once, and count against the files
   after. A `Carry` sends only its own quest's shares so, with any
   `Shares`, and goes ahead of the other quests'. Whatever else it asks,
-  a `Run` or a `Lend` and the `Unrun` or `Unlend` that stops one, a
+  a `Run` or a `Lend`, the `Unrun` or `Unlend` that stops one and the
+  `Feed` of a run's input, a
   `Steer`, an `Update`, a `Take`, an `End`, a `Hypha` or a `Hands`,
   needs no file to be there: it goes ahead of the shares not yet gone
   and sends none with it, behind only an ask kept before it, and but
@@ -9405,9 +9452,9 @@ in order and says each step:
    So is a carry whose sessions' starts the
    machine wouldn't take: the node is asked `"Takes"` once, with each
    session's arrival and the quest's own, and its refusal is said, as
-   `HARBOR's sessions can't start on osprey now: this asks as a fenced
-   agent, so it starts nothing held on a Mac: ...`, before any session
-   is told to carry and end. Asked for the person's own carry, the
+   `HARBOR isn't carried to osprey now: this asks as a fenced agent,
+   so it starts nothing held on a Mac: ...`, before any session is
+   told to carry and end. Asked for the person's own carry, the
    node answers a session's arrival
    from its own machine as the look before a carry of its own does
    (below): refused where the fence it would start in there
@@ -11416,8 +11463,11 @@ began; the node's own look is held by a count of its own, below.
 Each is refused before the session is told and with no carry kept,
 in words of its own. The count is read at each judging, and an ask
 is judged again once the room beside was asked what the first
-judging owed it, so no room is asked for a session at its count
-unless its third such carry came back while that room was asked. The
+judging owed it. So where an agent asks, a room is asked only for a
+session the first judging found below its count, and the second
+refuses it for its count only where the return that brought it there
+was noted between the two, or the machine's clock was set back
+across the minute a wait ends. The
 session's own carry: `ADDRESS was closed and run again here by 3
 failed carries begun within the hour, so an agent's carry of it
 waits until HH:MMZ: ask it again then. Nothing asked from here lifts
@@ -11439,15 +11489,16 @@ session whose arrival it names. It is refused in an order's words,
 for the session whose wait ends last, so a command that orders again
 at the minute it is told is let for every one; or in the words of a
 session's own carry, where the asker's start counts toward that
-session. The command says it as any refused look, `QUEST's sessions
-can't start on tern now: ADDRESS was closed and run again here by 3
+session. The command says it as any refused look, `QUEST isn't
+carried to tern now: ADDRESS was closed and run again here by 3
 failed carries begun within the hour, ...`. So the command that
 carries a quest, which asks the look before it orders, tells none of
 the quest's sessions where one of them is at its count. The node
 holds nothing between the look and the orders, and each order is
-still asked as it is made. Where a third failed carry comes back
-between the two, or the machine's clock is set back across the
-minute a wait ends, an order is refused that the look let by: those
+still asked as it is made. Where the return of a third failed carry
+is noted between the two, or the machine's clock is set back across
+the minute a wait ends, an order is refused that the look let by:
+those
 ordered before it are told and carried without it, and the command
 fails as one told in part does. It then asks the look again, of
 those it told that the node doesn't carry on, and that look is asked
@@ -11471,8 +11522,17 @@ node carried it on as an agent's and brought the session back: it
 saw the session run here again inside the wait it gives it, or
 started it itself. Where it did neither, as where a hold still named
 the session as that wait ended, the carry is counted for nothing,
-whenever the session runs after. The person's carry is counted for
-nothing, and the node's own carry to ease its machine is counted,
+whenever the session runs after. The return of a session its own
+holder took back is noted only once the node has seen that session
+run: it looks for it every half second, judges the sessions anew
+before it believes what it saw, and brings back the sessions of one
+failed carry one after another. One the node starts itself is noted
+once that start is answered. So an agent's carry of a session, asked
+after its own holder took it back from a third failed carry and
+before the node noted that return, is let past the count, and where
+the node never notes that return the failed carry is counted for
+nothing. The person's carry is counted
+for nothing, and the node's own carry to ease its machine is counted,
 since it asks as an agent. The node's look to ease its machine is
 asked nothing here and is held by its own count, which passes over a
 session it chose within the day ([A Machine Easing
@@ -11974,13 +12034,20 @@ go, by that node or one started since, brings the session back and
 asks it to go on, for as long as the carry is looked for, a week
 from when it was ordered. A bring-back the limits pace is kept so
 too (`paced`, with `room`, the whole minute at or after when the
-limits said there is room). It is told as not brought back, in
-words that say the node asks again by itself and after which
-minute, and the first look at or after that minute, by that node
-or one started since, asks its start again, unless a stop of the
-person's stands then. Paced again, it is kept with the minute the
-limits say then and told to nobody twice. Until 12 December 2026
-it was told as not brought back and nothing asked it again.
+limits said there is room), and the first look at or after that
+minute, by that node or one started since, asks its start again,
+unless a stop of the person's stands then. Either is told as not
+brought back, in the refusal's words with their ending left off:
+that ending tells the start's asker to tell its orchestrator, and
+the asker was the node. In its place the telling says that the
+node asks again by itself, after the person resumes agents' starts
+or from which minute, so nothing is asked of whoever reads it.
+Where the limits said no minute the node can keep, it says that
+the node asks no more. One the stop or the limits refuse again as
+it is asked is kept as owed again, until the stop is let go or
+with the minute the limits say then, and told to nobody twice.
+Until 12 December 2026 a bring-back the limits paced was told as
+not brought back and nothing asked it again.
 One whose carry failed at its start is
 brought back so too
 where every start the carry asked began nowhere and its harness
@@ -15647,11 +15714,11 @@ would wait longer than a minute from when the one before it would have
 gone. With `ordered`, an agent's start that is word for word a carry's
 arrival is weighed uncounted, as the carry line its order keeps would
 free it; that line is kept only after the ask, and the start itself is
-still held to it. With `ordered`, an agent's look is refused first
-where a session whose arrival it names ran on this node again after
-three failed carries of an agent's begun within the hour, as an order
-of that session would be (Carrying a Quest). At most 128 starts are
-weighed in one ask. It weighs
+still held to it. With `ordered`, an agent's look is refused, before
+any start is weighed, where a session whose arrival it names ran on
+this node again after three failed carries of an agent's begun within
+the hour, as an order of that session would be (Carrying a Quest).
+At most 128 starts are weighed in one ask. It weighs
 the realm's machines alone, never a machine made from an offer. It
 holds no room either: the carry's starts follow it by as long as its
 sessions take to end, up to 15 minutes, and other starts in that time
@@ -15762,8 +15829,12 @@ fence runs it as that account. So a folder such a start names from
 home, as `src/reef`, is found under that account's home as
 `/etc/passwd` gives it, where the checkouts it works in are, not the
 node's own, which is closed to it; with no home recorded, the node's
-own is used. An agent's `"Run"` still finds its folder under the
-node's home. A start within that launcher is refused
+own is used. An agent's `"Run"` there reads the same home: a folder
+it names from home is found under it, and one naming no folder, and
+told no scratch of its quest, begins in it. The person's run sent to
+a room not booked here for him is run there as an agent's, so his
+plain run naming no folder begins in that home too.
+A start within that launcher is refused
 too, before anything starts, where that account can't enter its
 folder: each folder from `/` down to it must let the account search
 it, by its owner's bits where the account owns it, by its group's
@@ -15771,15 +15842,16 @@ where its group is the account's primary group or one naming it in
 `/etc/group`, and else by everyone's. The refusal names the folder,
 the account and the first folder that stops it, as `` tern can't begin
 this in /home/kestrel/src, since its launcher runs it as account 1001
-(worker), which can't enter /home/kestrel; ask for `--folder /` or a
-folder that account owns ``. An account its machine's records don't
+(worker), which can't enter /home/kestrel; ask again naming a folder
+that account can enter: --folder /tmp names one on every machine ``.
+An account its machine's records don't
 hold is never judged so, since its groups are unknown, and a node
 given no worker account, or its own, judges no folder. An agent's
 `"Run"` there is held to the same. And one naming a `folder` that
 machine hasn't, or its node can't look at, is refused before anything
 runs, as `tern has no folder /srv/reef, which the run names`, or of
 one named from home as `tern has no folder src/reef under
-/home/mycelium, which the run names`, saying the home it was looked
+/home/worker, which the run names`, saying the home it was looked
 for under. The node's own home once
 stood in for such a folder, so the run was refused as unable to enter
 a home it never named, or ran there where that account could. Any
@@ -15792,8 +15864,9 @@ same way, launcher or none, where the node's own account can't enter
 its folder, as the kernel answers the node, a list of who may enter a
 folder counted with its bits: `` tern can't begin this in
 /home/worker, since its node holds it as account 1000 (mycelium),
-which can't enter /home/worker; ask for `--folder /` or a folder that
-account can enter too ``. A worker machine opens its worker's home to
+which can't enter /home/worker; ask again naming a folder that
+account can enter too: --folder /tmp names one on every machine ``.
+A worker machine opens its worker's home to
 the node's account, or a start naming no folder is refused so there.
 The answer is the `machine`, the `held`
 id, the `folder` it began in, and `attach`, the words that join it from
@@ -16336,7 +16409,7 @@ plain one, and `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS` and `_JAVA_OPTIONS`.
 Perl reads `PERLLIB` only where `PERL5LIB` is unset, so taking one away and not
 the other would wake it. The list is what the node takes away, not every way a
 program may come to load code. A program that needs one there sets it itself.
-The home is the one the node runs it in, and the `HOME` its launcher gives
+The home is the node's own, and the `HOME` its launcher gives
 it too, so a launcher that takes `HOME` away or points it elsewhere
 leaves neither on the path. `HOME` still names that home, so a
 program the command runs that reads its own files from there reads
@@ -20142,7 +20215,8 @@ stands: one that fails to read holds as a worker's does, the refusal
 then opening `HERE can't read what it declares at FILE: WHY; it may be
 that it is a worker`, where `WHY` is as the read that failed says it,
 `it isn't a plain file` of a folder, a pipe or a device standing there,
-which is never waited on, or
+which is never waited on, `it holds more than 16777216 bytes` of a
+file longer than that, of which a byte past it is read at most, or
 `it stands, and a read of it gave no declaration` of a file that read
 and gave none; so a lasting machine whose declaration stands and
 fails to read, as one in a shape its build doesn't read does, refuses a
@@ -20863,7 +20937,9 @@ The command run is the whole one, never the kept one.
 code, or 255 when it couldn't run.
 
 `mycelium run --input` feeds the command its asker's standard input,
-on the machine whose node it asks: no link carries a run's input yet.
+on the machine whose node it asks or on one that node dialled, the
+input crossing the link a piece at a time (Links, the `Run` frame). A
+machine reached only by a link it dialled itself is fed none yet.
 `mycelium run` reads that input whole before it asks anything, to
 16777216 bytes at most (16 MiB), and refuses a longer one with
 nothing asked. Its `Run` then says `"fed": {"command", "bytes"}`,
@@ -20894,11 +20970,17 @@ none of the input: where a run goes through a login shell, a plain
 shell ahead of it keeps the input on descriptor 3 with nothing on
 the standard input, and the login shell's script takes it back
 before the command. The node refuses, with nothing started, a fed
-run that is an act, that says a `"command"` of its own too, that
-came over a link, that says more bytes than a run is fed, and that
-it would place on another machine. The record's first line then
-says `"input"`, the bytes its ask said, and its last `"input"`, the
-bytes that reached the command's step: never the bytes themselves.
+run that is an act, that says a `"command"` of its own too, and that
+says more bytes than a run is fed. One it places on another machine
+it asks of the link that reaches it, the `"command"` empty again
+beside `"fed"` as it came, and hands the link each piece as the far
+end takes one; where that link's far end is older than `feeds`, or
+the machine is reached only by a link it dialled, the node answers
+that nothing was started and none of the input sent. The record's
+first line then says `"input"`, the bytes its ask said, and its last
+`"input"`, the bytes that reached the command's step where it ran
+here and the bytes handed to the link where it ran there, whose own
+record says what reached the command: never the bytes themselves.
 A fed run is asked once: its asker's input is read once, so one a
 machine turned away ends 75 and is asked of no other.
 
@@ -21061,7 +21143,9 @@ and that is for whoever keeps <machine> to bring about. No ask runs
 an act there until then:` then the telling, where the declaration
 isn't sealed or can't be read, `<why>` then `it can't be read: it
 isn't a plain file` of a folder, a pipe or a device standing there,
-which is never waited on; as `<machine>'s act <name> runs <program>, which is no
+which is never waited on, or `it can't be read: it holds more than
+16777216 bytes` of a file longer than that; as
+`<machine>'s act <name> runs <program>, which is no
 whole path, so it isn't run. What mends it is its declaration naming
 that program by its whole path, in <machine>'s configuration, which
 is for whoever keeps <machine> to bring about. No ask runs <name>
@@ -21615,7 +21699,8 @@ be why; `refused` so said of a key alone is of a file that lends
 what its last sayings hold; and `answering`
 otherwise. The lend file, its cuts, the day's tally and spend-watch's
 word are each read only as a plain file, opened without waiting, so
-a pipe or a device at one's name never holds the lender. A key that
+a pipe or a device at one's name never holds the lender, and of 16
+MiB at most: a longer file is refused as what is no plain file is. A key that
 can't be had is 502. An interim head the upstream sends, 1xx but 101,
 is passed over for the one after it, and a 204 or 304 has no body.
 An upstream that answers 421, its connection misdirected, is asked
@@ -26748,8 +26833,11 @@ taken only where no account but root could change it, walked link by
 link as `--declared` is, or within the Nix store. A table unnamed,
 refused or naming anything but those seven sources, `changes` and a
 source a table of senses says among them, leaves every source
-silent. The node reads it once, as it starts, so a changed table takes
-its restart.
+silent. The node reads it as it starts, so a changed table takes its
+restart. It is read as a plain file alone, of 16 MiB at most: a
+folder, a pipe or a device in its place is refused as `it isn't a
+plain file`, a pipe never waited on, and a longer file as `it holds
+more than 16777216 bytes`.
 
 The table may also name the person's desks, `"desks": [{"quest": ID,
 "reason": "review-asked", "by": [AUTHOR, ...], "in": ["OWNER/NAME",
@@ -27790,7 +27878,9 @@ and so shuts every unit, those of `changes` among them, as any other
 fault of the table does; the node says why once, as it starts. The
 table is read once and taken whole or not at all, so no earlier table
 stands in its place. The bounds are on what is kept of it: the file is
-read whole before it is judged, as it was before it said a source.
+read whole before it is judged, as it was before it said a source,
+where it is a plain file of 16 MiB at most, and is refused as the
+table of what speaks is where it is none or is longer.
 
 `sources` opens nothing: a unit of a said source is shut until `open`,
 `fenced` or `unfenced` names it or one above it.

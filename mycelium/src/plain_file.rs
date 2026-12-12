@@ -3,7 +3,15 @@
 //! turns on are read so, its lend, its cuts, the day's tally and
 //! spend-watch's word, since the lend is read at every ask and every
 //! `health`; and so is what a machine declares, which its node reads
-//! on the thread that serves it.
+//! on the thread that serves it, and the tables a node reads as it
+//! starts, of what speaks and of what is open to sense.
+//!
+//! A reader takes the file into its own memory, so none longer than
+//! [`MOST`] is taken, and no more of one is read than a byte past
+//! that. Nothing here bounds how long an open or a
+//! read takes that its kernel doesn't end: a plain file on a mount
+//! that never answers holds its reader for as long as that mount
+//! does.
 
 use std::fs;
 use std::io::{self, Read as _};
@@ -11,11 +19,17 @@ use std::path::Path;
 
 use rustix::fs::{Mode, OFlags};
 
+/// The most bytes a file read here may hold. The files read here
+/// are what a machine's configuration lays, what a lend keeps and
+/// what is written for a lend to read, none near this long.
+const MOST: u64 = 16 * 1024 * 1024;
+
 /// What the plain file `file` holds, past any links. It is opened never
 /// waiting on a pipe's writer, then judged by what was opened, so nothing
 /// put in its place between judging and reading is read. Anything but a
-/// plain file is refused as [`io::ErrorKind::InvalidData`]; one that isn't
-/// there is [`io::ErrorKind::NotFound`].
+/// plain file is refused as [`io::ErrorKind::InvalidData`], as is one
+/// that holds more than [`MOST`] bytes, of which no more is taken than
+/// tells it so; one that isn't there is [`io::ErrorKind::NotFound`].
 pub(crate) fn read(file: &Path) -> io::Result<Vec<u8>> {
     let flags = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC;
     let mut opened = fs::File::from(rustix::fs::open(file, flags, Mode::empty())?);
@@ -26,7 +40,14 @@ pub(crate) fn read(file: &Path) -> io::Result<Vec<u8>> {
         ));
     }
     let mut text = Vec::new();
-    opened.read_to_end(&mut text)?;
+    opened.by_ref().take(MOST + 1).read_to_end(&mut text)?;
+    // A length that fits no count of bytes is past the bound too.
+    if !u64::try_from(text.len()).is_ok_and(|read| read <= MOST) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("it holds more than {MOST} bytes"),
+        ));
+    }
     Ok(text)
 }
 
@@ -50,6 +71,19 @@ mod tests {
         fs::write(&file, "[\"agents-one\"]").expect("the cuts are written");
         let text = read(&file).expect("a plain file is read");
         assert_eq!(text, b"[\"agents-one\"]");
+    }
+
+    // A file of sixteen mebibytes is read whole: the bound refuses
+    // one longer, and takes nothing from one that long.
+    #[test]
+    fn a_file_of_sixteen_mebibytes_is_read_whole() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("cuts.json");
+        let laid = fs::File::create(&file).expect("the file is made");
+        laid.set_len(16 * 1024 * 1024)
+            .expect("it is made as long as the bound");
+        let text = read(&file).expect("a file of the bound is read");
+        assert_eq!(text.len(), 16 * 1024 * 1024, "every byte of it");
     }
 
     #[test]
@@ -83,5 +117,23 @@ mod tests {
         let folder = tempfile::tempdir().expect("a folder");
         let error = read(folder.path()).expect_err("a folder isn't read");
         assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{error}");
+    }
+
+    // A file is read whole into its reader's own memory, a node's
+    // among them, on the thread that serves it where the file is
+    // what its machine declares. Read with no bound, a file was as
+    // much as whoever laid it chose. The files read here are what a
+    // machine's configuration lays, what a lend keeps and what is
+    // written for a lend to read, so sixteen mebibytes is past any.
+    #[test]
+    fn a_file_past_sixteen_mebibytes_is_refused_in_words_that_say_the_bound() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("cuts.json");
+        let laid = fs::File::create(&file).expect("the file is made");
+        laid.set_len(16 * 1024 * 1024 + 1)
+            .expect("it is made a byte past the bound");
+        let error = read(&file).expect_err("a file past the bound isn't read");
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{error}");
+        assert_eq!(error.to_string(), "it holds more than 16777216 bytes");
     }
 }

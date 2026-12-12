@@ -366,6 +366,8 @@ mod tests {
             "Ran",
             "Taken",
             "Unrun",
+            "Feed",
+            "FeedTaken",
             "Lend",
             "Lent",
             "Unlend",

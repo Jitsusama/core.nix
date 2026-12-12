@@ -101,13 +101,35 @@ A head that moves a file under `mycelium/` merges on its writers' gate as
 well: main's copy of `mycelium/scripts/writers-gate.sh`, run at the head
 with no tip on a machine lent for builds. `ready` reads the folder that run
 left, carried back to where it is asked and named there by
-`WRITERS_GATE_OUT`: its `rc.txt` saying `rc=0`, and its log naming the head
-whole with no tip laid over it. With the word unset, or naming a folder
-whose run was another head's, had a tip or didn't end 0, it refuses and says
-how to ask again. It reads no folder by default, since the gate's own
-default would be met only by a gate run beside a writer's seat. Where the
+`WRITERS_GATE_OUT`: its log naming the head whole with no tip laid over it
+and closed by `rc=0`. It judges by nothing of the `rc.txt` beside the log,
+which is the folder's last run's, whatever its head; where the folder holds
+no log of the head's, the refusal says whether the folder is there and how
+its last run ended. With the word
+unset, or naming a folder whose run was another head's, had a tip or didn't
+end 0, it refuses and says how to ask again. It reads no folder by default,
+since the gate's own default would be met only by a gate run beside a
+writer's seat. Where the
 log says which copy of the gate ran, that is held to main's; nothing signs
 the folder (`tools/merge-net/src/ready/writers.rs`).
+
+A head that moves a path under `harness/` merges on the harness's gate the
+same way: main's copy of `harness/scripts/merge-gate.sh`, called from a tree
+at origin's main and run inside the `harness` folder of a tree at the head
+with the harness's packages installed, its folder named by
+`HARNESS_GATE_OUT` and read on the room that ran it, never carried. `ready`
+holds it to the same log, to the line of what it judged that the harness's
+gate alone writes there, and to the base the log names: where main's
+`harness` folder is no longer that base's, the pass is refused
+(`tools/merge-net/src/ready/harness.rs`). That gate runs the head's folder
+as it stands and merges nothing, so where main has moved `harness/` since
+the head left it, the head is refused before any folder is read and told to
+be made again on main. A head that owes both gates hears of both in one
+ask. Three changes that gate refuses before it judges anything have no pass
+to show, and `ready` refuses each outright: an entry
+at the top named as the folder is but for case and a `node_modules` at the
+top in any case never land, and a `.gitattributes` at the top in any case,
+which neither gate judges, lands only by an owner's hand.
 
 Each commit a head brings past main bears, as author and as committer, the
 address most of main's last 200 commits that are not merges bear, or `ready`
@@ -118,8 +140,9 @@ the call that lists each commit's, the four names to export and the call
 that writes each commit again under them, since a rebase or an amend alone
 keeps the author's. A head rewritten so keeps its tree, and so the pass
 changed-checks gave it; its VM tests and its writers' gate, held to a
-commit's own name, are owed again. Where main holds fewer than 20 such commits, or no one address stands
-in more than half of their fields, `ready` refuses on no guess
+commit's own name, are owed again. Where main holds fewer than 20 such
+commits, or no one address stands in more than half of their fields,
+`ready` refuses on no guess
 (`tools/merge-net/src/ready/address.rs`).
 
 ## A Head Behind Main
@@ -137,9 +160,11 @@ way is kept as a line of `left.jsonl` in the net's state folder.
 
 A few such heads are weighed as they were before that day: one sharing
 `flake.nix` or `flake.lock` with main's moves, or a list each change
-adds to beside another file; one whose change took a path away, which a
-file main moved may name; one whose own full run at the head failed or
-still goes; and any on a machine that doesn't build the checks' system.
+adds to beside another file; one whose change took a path away that
+what main moved still names once git has merged the two
+(`tools/merge-net/src/ready/hangs.rs`; until 2026-12-12, any path taken
+away); one whose own full run at the head failed or still goes; and any
+on a machine that doesn't build the checks' system.
 For those alone does `ready` build again,
 at what the head lands as, each check the earlier pass's run named, VM
 tests apart: one main's moves don't reach builds nothing, and nothing is

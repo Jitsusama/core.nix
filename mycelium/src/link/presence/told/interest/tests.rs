@@ -173,6 +173,35 @@ fn a_stub_keeps_what_routing_carries_and_wakes_read() {
     );
 }
 
+#[test]
+fn a_sessions_footer_goes_to_no_worker() {
+    // The status line a session says in parts for a viewer to draw
+    // moves as its step does, and no worker draws another machine's.
+    let saying = |meter: &str| {
+        let mut said = body();
+        said["footer"] = json!({"drawn": true, "left": [],
+                                "right": [{"text": meter, "rank": 10}]});
+        said
+    };
+    let each = [Reads::Whole, Reads::Beside, Reads::Stub, Reads::StubBeside];
+    for reads in each.into_iter().chain([Reads::Home]) {
+        assert_eq!(
+            cut(&saying("12%"), reads),
+            cut(&body(), reads),
+            "a footer went to a worker that reads its session as {reads:?}"
+        );
+    }
+
+    let mut cuts = Cuts::default();
+    let (said, ticked) = (Arc::new(saying("12%")), Arc::new(saying("13%")));
+    let before = cuts.of("s", &said, Reads::Whole);
+    let after = cuts.of("s", &ticked, Reads::Whole);
+    assert!(
+        Arc::ptr_eq(&before, &after),
+        "a footer that ticked alone made a new cut: {after}"
+    );
+}
+
 /// What a session's harness says of the code it runs, with why
 /// it waits, in the follower's own words.
 fn code() -> Value {
@@ -355,6 +384,40 @@ fn a_sessions_code_moves_its_stub_only_where_what_a_stub_says_of_it_moved() {
         !Arc::ptr_eq(&first, &moved),
         "a session come to follow its install made no new cut"
     );
+}
+
+#[test]
+fn a_stub_of_a_quest_kept_home_keeps_these_eighteen_and_none_of_its_own_words() {
+    // Every field a stub keeps, and some no stub does: what a quest
+    // kept home leaves of them is the row below, whole. A field
+    // taken out of the list, or one of the session's own words put
+    // in it, fails here.
+    let said = json!({
+        "session": "s", "machine": "kestrel", "addresses": ["P9R1KI"],
+        "groups": ["#quest/a"], "stops": ["B0B0B0B0"], "driven": true,
+        "wake": {"at": "then"}, "state": "busy", "busy": true,
+        "since": "2026-01-02T03:04:05Z", "at": "2026-01-02T03:04:06Z",
+        "quest": "QEST-1", "owns": ["QEST-1"], "orchestratedBy": "ORCH01",
+        "stewardedBy": "steward", "orchestrates": "QEST-2",
+        "joined": ["#harness"], "signsSince": "2026-01-02T03:04:04Z",
+        "title": "the matter", "worksOn": "the matter", "subjects": ["the matter"],
+        "wants": [{"what": "the matter"}], "cwd": "/the/matter", "code": code(),
+        "doing": "the matter", "fence": "strict", "usage": {"turns": 9},
+    });
+
+    assert_eq!(
+        cut(&said, Reads::Home),
+        json!({
+            "session": "s", "machine": "kestrel", "addresses": ["P9R1KI"],
+            "groups": ["#quest/a"], "stops": ["B0B0B0B0"], "driven": true,
+            "wake": {"at": "then"}, "state": "busy", "busy": true,
+            "since": "2026-01-02T03:04:05Z", "at": "2026-01-02T03:04:06Z",
+            "quest": "QEST-1", "owns": ["QEST-1"], "orchestratedBy": "ORCH01",
+            "stewardedBy": "steward", "orchestrates": "QEST-2",
+            "joined": ["#harness"], "signsSince": "2026-01-02T03:04:04Z",
+        })
+    );
+    assert_eq!(HOME.len(), 18, "a field joined or left the list");
 }
 
 #[test]

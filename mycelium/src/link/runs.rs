@@ -3,15 +3,26 @@
 //! says is sent back a piece at a time, no faster than the asker takes
 //! it; a refusal names this machine, since the asker would otherwise read
 //! it as its own node's.
+//!
+//! A run that is fed ([`crate::run::fed`]) takes its asker's input
+//! over the link a piece at a time: the end that runs it says when
+//! it takes one, first once its node has answered the run as
+//! running and again as each piece is written to that node, and the
+//! asking end says no piece but against that word. So a run its node
+//! refuses was sent none of its input, and one piece at most waits
+//! at this end. A run's input is written to its node while what the
+//! run says is read from it, neither waiting on the other.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::net::unix::OwnedWriteHalf;
 use tokio::sync::{Semaphore, mpsc, oneshot};
 
 use crate::lend::{Hands, Lent};
 use crate::placement::Need;
+use crate::run::fed::{self, Feed};
 use crate::wire::{Ran, Reply, Request, Response, Run};
 
 /// How many pieces of a run's output the end running it sends before the
@@ -28,6 +39,12 @@ pub(super) enum RunSaid {
     Taken(u64),
     /// A run asked of the other machine has been let go.
     Unrun(u64),
+    /// A piece of the input of a fed run asked of the other machine,
+    /// or that it ended.
+    Feed(u64, Feed),
+    /// A fed run asked of this machine takes one more piece of its
+    /// input.
+    FeedTaken(u64),
     /// What the entries asked of this machine say.
     Entered(u64, crate::wire::Entered),
     /// An ask for entries made of the other machine has been let go.
@@ -49,6 +66,49 @@ pub(super) struct RunningHere {
     pub(super) window: Arc<Semaphore>,
     /// Dropped to stop it.
     pub(super) _stop: oneshot::Sender<()>,
+    /// Where its input goes, where it is fed.
+    pub(super) fed: Option<Fed>,
+}
+
+/// The input of a fed run the other end asked of this machine, as
+/// this end holds it: one piece at most, and whose turn it is.
+pub(super) struct Fed {
+    /// Where a piece heard goes, to be written to this machine's
+    /// node. There is room for one.
+    feeds: mpsc::Sender<Feed>,
+    /// Whether this end said it takes a piece and none has come
+    /// since: the only time one may.
+    takes: bool,
+}
+
+impl Fed {
+    /// Somewhere for one piece, the turn not yet this end's to
+    /// give, and where [`run`] takes each piece from.
+    pub(super) fn new() -> (Self, mpsc::Receiver<Feed>) {
+        let (feeds, fed) = mpsc::channel(1);
+        let takes = false;
+        (Self { feeds, takes }, fed)
+    }
+
+    /// This end said it takes one more piece.
+    pub(super) const fn took(&mut self) {
+        self.takes = true;
+    }
+
+    /// Takes `feed`, heard from the other end, without waiting.
+    ///
+    /// # Errors
+    ///
+    /// When it came out of turn, before this end said it takes one:
+    /// in the words that stop its run.
+    pub(super) fn hear(&mut self, feed: Feed) -> Result<(), String> {
+        if !std::mem::take(&mut self.takes) {
+            return Err(fed::out_of_turn());
+        }
+        // In turn there is room; a run that ended takes no more.
+        let _ = self.feeds.try_send(feed);
+        Ok(())
+    }
 }
 
 /// Hands a run the other end asks of `here` to this machine's node at
@@ -57,12 +117,15 @@ pub(super) struct RunningHere {
 /// `stop` is dropped, which hangs up on the node and so stops it. A
 /// refusal names `here`, since the asker reads it as its own node's
 /// otherwise, and the person's run sent to a room as an agent's would
-/// read as refused by the machine that sent it.
+/// read as refused by the machine that sent it. A run that is fed
+/// has each piece of its input from `fed` written to the node
+/// meanwhile ([`feed`]); a node from before the word, which refuses
+/// it as naming no command, is said to be one.
 pub(super) async fn run(
     (node, here): (PathBuf, String),
     mut run: Run,
     (ask, back): (u64, mpsc::UnboundedSender<RunSaid>),
-    window: Arc<Semaphore>,
+    (window, fed): (Arc<Semaphore>, Option<mpsc::Receiver<Feed>>),
     mut stop: oneshot::Receiver<()>,
 ) {
     run.work.needs.push(Need::Machine(here.clone()));
@@ -81,23 +144,35 @@ pub(super) async fn run(
         let mut lines = BufReader::new(reading).lines();
         match serde_json::from_str::<Reply>(&said(&mut lines).await?) {
             Ok(Ok(Response::Running { .. })) => {}
+            Ok(Err(why)) if fed.is_some() && why == fed::NAMES_NO_COMMAND => {
+                return Err(fed::from_before(&format!("{here}'s")));
+            }
             Ok(Err(why)) => return Err(format!("{here} refused the run: {why}")),
             other => return Err(format!("{here}'s node answered {other:?}")),
         }
-        loop {
-            let ran = serde_json::from_str::<Ran>(&said(&mut lines).await?)
-                .map_err(|error| format!("its node said what isn't a run's: {error}"))?;
-            if !ran.ends() {
-                // The window is never closed while the run holds it.
-                if let Ok(piece) = window.acquire().await {
-                    piece.forget();
+        let says = async {
+            loop {
+                let ran = serde_json::from_str::<Ran>(&said(&mut lines).await?)
+                    .map_err(|error| format!("its node said what isn't a run's: {error}"))?;
+                if !ran.ends() {
+                    // The window is never closed while the run holds it.
+                    if let Ok(piece) = window.acquire().await {
+                        piece.forget();
+                    }
+                }
+                let ends = ran.ends();
+                if back.send(RunSaid::Ran(ask, ran)).is_err() || ends {
+                    return Ok(());
                 }
             }
-            let ends = ran.ends();
-            if back.send(RunSaid::Ran(ask, ran)).is_err() || ends {
-                return Ok(());
-            }
-        }
+        };
+        let mut says = std::pin::pin!(says);
+        // Held to the run's end: letting it go hangs up on the node.
+        let _writing = tokio::select! {
+            ended = &mut says => return ended,
+            writing = feed(fed, writing, (ask, &back)) => writing,
+        };
+        says.await
     };
     tokio::select! {
         ran = running => if let Err(why) = ran {
@@ -107,6 +182,34 @@ pub(super) async fn run(
         // Hanging up on the node stops the run.
         _ = &mut stop => {}
     }
+}
+
+/// Writes the input of a fed run numbered `ask` to its node over
+/// `writing`, a line a piece as each comes from `fed`, telling `back`
+/// each time this end takes one more: first now, its node having
+/// answered the run as running, and again once each is written. It
+/// ends, handing `writing` back, once the input's end is written,
+/// the node takes no more or the link lets `fed` go; at once for a
+/// run that isn't fed.
+async fn feed(
+    fed: Option<mpsc::Receiver<Feed>>,
+    mut writing: OwnedWriteHalf,
+    (ask, back): (u64, &mpsc::UnboundedSender<RunSaid>),
+) -> OwnedWriteHalf {
+    let Some(mut fed) = fed else { return writing };
+    loop {
+        // A link that dropped meanwhile has nobody to tell.
+        let _ = back.send(RunSaid::FeedTaken(ask));
+        let Some(piece) = fed.recv().await else { break };
+        let Ok(mut line) = serde_json::to_vec(&piece) else {
+            break;
+        };
+        line.push(b'\n');
+        if writing.write_all(&line).await.is_err() || piece == Feed::End {
+            break;
+        }
+    }
+    writing
 }
 
 /// The next line a node says, or that it stopped answering.
@@ -167,7 +270,7 @@ mod tests {
             (node, "osprey".to_owned()),
             asked_of_osprey,
             (7, back),
-            window,
+            (window, None),
             stop,
         );
         tokio::time::timeout(Duration::from_secs(30), running)

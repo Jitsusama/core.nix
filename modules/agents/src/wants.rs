@@ -96,8 +96,10 @@ impl Wants {
     /// wants nothing, or where it asks other than the `known` he saw, which
     /// still needs him; None for any other ask. Each thing a session asks
     /// him is put off by itself, so the name is that of its first want or
-    /// of one served beside it (`also`).
-    pub fn put_off(&self, said: &Value) -> Option<Result<String, String>> {
+    /// of one served beside it (`also`). With the name comes the sum of
+    /// all that ask says, as its record serves it, which what is put off
+    /// is kept with (`PutOff`).
+    pub fn put_off(&self, said: &Value) -> Option<Result<(String, String), String>> {
         if said["ask"] != "not-now" {
             return None;
         }
@@ -121,14 +123,20 @@ impl Wants {
         let beside = record["also"].as_array().into_iter().flatten();
         let asked = std::iter::once(record)
             .chain(beside)
-            .any(|one| one["known"].as_str() == Some(seen));
-        Some(if asked {
-            Ok(seen.to_owned())
-        } else {
-            Err(format!(
-                "{address} asks something new, which still needs Joel"
-            ))
-        })
+            .find(|one| one["known"].as_str() == Some(seen));
+        Some(asked.map_or_else(
+            || {
+                Err(format!(
+                    "{address} asks something new, which still needs Joel"
+                ))
+            },
+            |one| {
+                Ok((
+                    seen.to_owned(),
+                    one["sum"].as_str().unwrap_or("").to_owned(),
+                ))
+            },
+        ))
     }
 }
 
@@ -364,14 +372,21 @@ pub const PUT_OFF_FOR_MS: u128 = 3_600_000;
 pub const PUT_OFF_FILE: &str = "wants-put-off.json";
 
 /// The wants Joel put off, by who each is (`known`), each until when, in
-/// milliseconds.
+/// milliseconds, and with the sum of all it said as he put it off
+/// (`summed::summed`), "" where it said none. A want that offers no
+/// answers keeps its name through every ask its session raises over
+/// it, so held by the name alone a new question under the name of one
+/// he put off was put off too, with its row quiet and no bell (a
+/// council, 2026-12-12).
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
-pub struct PutOff(BTreeMap<String, u128>);
+pub struct PutOff(BTreeMap<String, (u128, String)>);
 
 impl PutOff {
     /// What `path` keeps at `now_ms`, each held at most an hour from then
     /// whatever the file says or the clock did, or none put off when it
-    /// isn't there or can't be read whole.
+    /// isn't there or can't be read whole. One kept as a time alone, as
+    /// the file before sums kept each, is read with no sum, and so is
+    /// one whose sum is no sum as the daemon writes one.
     pub fn read(path: &Path, now_ms: u128) -> Self {
         let said: Value = fs::read(path)
             .ok()
@@ -379,16 +394,23 @@ impl PutOff {
             .unwrap_or(Value::Null);
         let kept = said.as_object().map(|by| {
             by.iter()
-                .filter_map(|(known, until)| {
+                .filter_map(|(known, kept)| {
+                    let (until, sum) = match kept {
+                        Value::Object(_) => (&kept["until"], kept["sum"].as_str()),
+                        _ => (kept, None),
+                    };
                     let until = u128::from(until.as_u64()?).min(now_ms + PUT_OFF_FOR_MS);
-                    Some((known.clone(), until))
+                    let sum = sum.filter(|sum| summed::is_sum(sum)).unwrap_or("");
+                    Some((known.clone(), (until, sum.to_owned())))
                 })
                 .collect()
         });
         Self(kept.unwrap_or_default())
     }
 
-    /// Writes what's put off to `path` whole, renamed into place.
+    /// Writes what's put off to `path` whole, renamed into place: each
+    /// name with its time and its sum, or with its time alone where it
+    /// has no sum, as the file kept every one before sums.
     pub fn write(&self, path: &Path) -> io::Result<()> {
         if let Some(folder) = path.parent() {
             fs::create_dir_all(folder)?;
@@ -397,17 +419,27 @@ impl PutOff {
         let said: serde_json::Map<String, Value> = self
             .0
             .iter()
-            .map(|(known, until)| (known.clone(), json!(u64::try_from(*until).unwrap_or(0))))
+            .map(|(known, (until, sum))| {
+                let until = u64::try_from(*until).unwrap_or(0);
+                let kept = if sum.is_empty() {
+                    json!(until)
+                } else {
+                    json!({"until": until, "sum": sum})
+                };
+                (known.clone(), kept)
+            })
             .collect();
         fs::write(&writing, Value::Object(said).to_string())?;
         fs::rename(&writing, path)
     }
 
-    /// Joel puts off the want `known` at `now_ms`, for an hour; those whose
-    /// hour is over are let go, so what's kept never grows.
-    pub fn put(&mut self, known: &str, now_ms: u128) {
-        self.0.retain(|_, until| *until > now_ms);
-        self.0.insert(known.to_owned(), now_ms + PUT_OFF_FOR_MS);
+    /// Joel puts off the want `known`, which sums as `sum`, at `now_ms`,
+    /// for an hour; those whose hour is over are let go, so what's kept
+    /// never grows.
+    pub fn put(&mut self, known: &str, sum: &str, now_ms: u128) {
+        self.0.retain(|_, (until, _)| *until > now_ms);
+        self.0
+            .insert(known.to_owned(), (now_ms + PUT_OFF_FOR_MS, sum.to_owned()));
     }
 
     /// Whether a want's hour ended after `after_ms` and by `by_ms`, so it
@@ -416,12 +448,17 @@ impl PutOff {
     pub fn ended_between(&self, after_ms: u128, by_ms: u128) -> bool {
         self.0
             .values()
-            .any(|until| *until > after_ms && *until <= by_ms)
+            .any(|(until, _)| *until > after_ms && *until <= by_ms)
     }
 
-    /// Whether the want `known` is put off at `now_ms`.
-    pub fn holds(&self, known: &str, now_ms: u128) -> bool {
-        self.0.get(known).is_some_and(|until| *until > now_ms)
+    /// Whether the want `known`, which sums as `sum`, is put off at
+    /// `now_ms`: one under a name he put off, unless each says a sum and
+    /// the two are apart, which is another ask under that name. Where
+    /// either says none the name holds it, as it did before sums.
+    pub fn holds(&self, known: &str, sum: &str, now_ms: u128) -> bool {
+        self.0.get(known).is_some_and(|(until, kept)| {
+            *until > now_ms && (kept.is_empty() || sum.is_empty() || kept == sum)
+        })
     }
 
     /// Whether what `one` wants of Joel now is put off at `now_ms`.
@@ -429,7 +466,10 @@ impl PutOff {
         one.presence()
             .and_then(|presence| presence.get("wants"))
             .filter(|wants| wants.is_object())
-            .is_some_and(|wants| self.holds(&known(one.address(), wants), now_ms))
+            .is_some_and(|wants| {
+                let sum = summed::summed(wants);
+                self.holds(&known(one.address(), wants), &sum, now_ms)
+            })
     }
 
     /// How long from `now_ms` until the soonest want still put off needs
@@ -439,6 +479,7 @@ impl PutOff {
     pub fn wait(&self, now_ms: u128) -> Option<Duration> {
         self.0
             .values()
+            .map(|(until, _)| until)
             .filter(|until| **until > now_ms)
             .min()
             .map(|until| Duration::from_millis(u64::try_from(until - now_ms).unwrap_or(u64::MAX)))
@@ -506,7 +547,8 @@ fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Val
         ..
     } = weighed(wants);
     let known = known(address, wants);
-    let held_off = put_off.holds(&known, now_ms);
+    let sum = summed::summed(wants);
+    let held_off = put_off.holds(&known, &sum, now_ms);
     json!({
         "wants": wants["kind"].as_str().unwrap_or(""),
         "said": said,
@@ -517,7 +559,7 @@ fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Val
         "rings": rings(wants) && !held_off,
         "putOff": held_off,
         "known": known,
-        "sum": summed::summed(wants),
+        "sum": sum,
     })
 }
 
@@ -1342,7 +1384,11 @@ mod tests {
             "what else it asks him isn't served beside its first, each as its first is, \
              in the order its presence lists them, and nothing that isn't his to answer"
         );
-        put_off.put("SKIFF approval@2026-12-12T01:26:11.000Z raised:7", 1_000);
+        put_off.put(
+            "SKIFF approval@2026-12-12T01:26:11.000Z raised:7",
+            "",
+            1_000,
+        );
         let later = served_at(&[asking_all("SKIFF", &question, &all)], &put_off, 2_000);
         assert_eq!(
             (
@@ -1430,7 +1476,7 @@ mod tests {
             "who a want that offers no answers is, reworded or not: its id alone"
         );
         let mut put_off = PutOff::default();
-        put_off.put(&who(&look), 1_000);
+        put_off.put(&who(&look), "", 1_000);
         let said = |want: &Value, put_off: &PutOff| {
             let wants = served_at(&[asking("SKIFF", "running", want)], put_off, 2_000);
             (wants[0]["putOff"].clone(), wants[0]["rings"].clone())
@@ -1440,7 +1486,7 @@ mod tests {
             [(json!(true), json!(false)), (json!(false), json!(true))],
             "whether the ask he put off and the one raised over it say so and ring"
         );
-        put_off.put(&who(&call), 1_000);
+        put_off.put(&who(&call), "", 1_000);
         assert_eq!(
             [said(&call, &put_off), said(&again, &put_off)],
             [(json!(true), json!(false)), (json!(false), json!(true))],
@@ -1619,7 +1665,7 @@ mod tests {
             asking("SKIFF", "running", &json!({"kind": "question"})),
         ];
         let mut put_off = PutOff::default();
-        put_off.put("KQL3KB approval 2026-11-16T08:32:01.765Z", 1_000);
+        put_off.put("KQL3KB approval 2026-11-16T08:32:01.765Z", "", 1_000);
         let said = |now_ms| -> Vec<(Value, Value)> {
             served_at(&sessions, &put_off, now_ms)
                 .iter()
@@ -1654,11 +1700,91 @@ mod tests {
         );
     }
 
+    /// A want that offers no answers keeps its name through every ask
+    /// raised over it (`known`), so by the name alone a new question
+    /// raised under the name of one he put off was the one put off:
+    /// served as put off, ringing for nothing, its row quiet, and the
+    /// shell, which holds it by that name too, said it on no surface
+    /// (a council, 2026-12-12). What he put off is kept with the sum of
+    /// all it said, and one under its name that sums otherwise needs
+    /// him. One kept with no sum, as a file from before this keeps it
+    /// and as a want that says nothing is, is held by its name alone,
+    /// and so is a want that says nothing under a name kept with one.
+    #[test]
+    fn a_want_put_off_is_held_by_what_it_said_and_not_by_its_name_alone() {
+        let question = |said: &str| {
+            json!({"id": "question@2026-12-12T09:00:00.000Z", "kind": "question",
+                "said": said, "since": "2026-12-12T09:00:00.000Z"})
+        };
+        let first = served(&[asking("SKIFF", "running", &question("Which tide?"))]);
+        let known = first[0]["known"].as_str().expect("who it is");
+        let sum = first[0]["sum"].as_str().expect("its sum");
+        let said = |want: &Value, put_off: &PutOff| {
+            let session = asking("SKIFF", "running", want);
+            let wants = served_at(std::slice::from_ref(&session), put_off, 2_000);
+            (
+                wants[0]["known"] == known,
+                wants[0]["putOff"] == true,
+                wants[0]["rings"] == true,
+                put_off.holds_for(Session(&session), 2_000),
+            )
+        };
+        let mut put_off = PutOff::default();
+        put_off.put(known, sum, 1_000);
+        assert_eq!(
+            ["Which tide?", "Which boat?", ""].map(|words| said(&question(words), &put_off)),
+            [
+                (true, true, false, true),
+                (true, false, true, false),
+                (true, true, false, true)
+            ],
+            "whether each is under the name he put off, says it is put off, rings, and is \
+             put off as its row reads it: the question he put off, another under its name, \
+             and one there that says nothing"
+        );
+        let mut unsummed = PutOff::default();
+        unsummed.put(known, "", 1_000);
+        assert_eq!(
+            said(&question("Which boat?"), &unsummed),
+            (true, true, false, true),
+            "one put off with no sum holds whatever stands under its name, as it did"
+        );
+        let path = std::env::temp_dir()
+            .join(format!("agents-put-off-summed-{}", std::process::id()))
+            .join(PUT_OFF_FILE);
+        put_off.put("BUOY approval-1", "", 1_000);
+        put_off.write(&path).expect("kept");
+        let read = PutOff::read(&path, 1_000);
+        assert_eq!(
+            (
+                &read,
+                said(&question("Which boat?"), &read),
+                read.holds("BUOY approval-1", sum, 2_000)
+            ),
+            (&put_off, (true, false, true, false), true),
+            "what is put off is read back as it was written, each with the sum kept of it"
+        );
+        let until = u64::try_from(PUT_OFF_FOR_MS).unwrap_or(0);
+        let older = json!({"A q": until, "B q": {"until": until, "sum": "its words"},
+            "C q": {"sum": sum}, "D q": {"until": until, "sum": sum}, "E q": [until]});
+        fs::write(&path, older.to_string()).expect("written");
+        let read = PutOff::read(&path, 0);
+        let _ = fs::remove_dir_all(path.parent().expect("its folder"));
+        let other = "00000000000000b2";
+        assert_eq!(
+            ["A q", "B q", "C q", "D q", "E q"].map(|name| read.holds(name, other, 1)),
+            [true, true, false, false, false],
+            "whether each read from a file holds an ask that sums otherwise: one kept as a \
+             time alone, as before sums were, and one whose sum is words, each by its name; \
+             one that says no time; one kept with another sum; and one that is a list"
+        );
+    }
+
     #[test]
     fn what_is_put_off_is_kept_waited_for_and_let_go_once_over() {
         let mut put_off = PutOff::default();
-        put_off.put("SKIFF question-1", 0);
-        put_off.put("BUOY approval-1", 600_000);
+        put_off.put("SKIFF question-1", "", 0);
+        put_off.put("BUOY approval-1", "", 600_000);
         assert_eq!(
             put_off.wait(PUT_OFF_FOR_MS - 10_000),
             Some(Duration::from_secs(10)),
@@ -1674,7 +1800,7 @@ mod tests {
             None,
             "and none once all are over"
         );
-        put_off.put("KELP approval-2", PUT_OFF_FOR_MS);
+        put_off.put("KELP approval-2", "", PUT_OFF_FOR_MS);
         assert!(
             !put_off.0.contains_key("SKIFF question-1"),
             "one whose hour is over is let go as another is put off"
@@ -1690,8 +1816,8 @@ mod tests {
         );
         let stepped_back = PutOff::read(&path, 0);
         assert!(
-            stepped_back.holds("KELP approval-2", PUT_OFF_FOR_MS - 1)
-                && !stepped_back.holds("KELP approval-2", PUT_OFF_FOR_MS),
+            stepped_back.holds("KELP approval-2", "", PUT_OFF_FOR_MS - 1)
+                && !stepped_back.holds("KELP approval-2", "", PUT_OFF_FOR_MS),
             "read with the clock stepped back, held only an hour from then"
         );
         let _ = fs::remove_dir_all(path.parent().expect("its folder"));
@@ -2180,8 +2306,9 @@ mod tests {
         assert_eq!(
             held.put_off(&json!({"ask": "not-now", "address": "skiff",
                 "known": "SKIFF approval-1"})),
-            Some(Ok("SKIFF approval-1".to_owned())),
-            "the ask Joel saw, by its address whatever its case"
+            Some(Ok(("SKIFF approval-1".to_owned(), String::new()))),
+            "the ask Joel saw, by its address whatever its case, and no sum of one that \
+             says nothing"
         );
         assert!(
             matches!(
@@ -2217,14 +2344,17 @@ mod tests {
                 both.put_off(&json!({"ask": "not-now", "address": "BUOY", "known": known}))
             }),
             [
-                Some(Ok("BUOY question-1".to_owned())),
-                Some(Ok("BUOY approval-2".to_owned())),
+                Some(Ok((
+                    "BUOY question-1".to_owned(),
+                    summed::summed(&question)
+                ))),
+                Some(Ok(("BUOY approval-2".to_owned(), summed::summed(&look)))),
                 Some(Err(
                     "BUOY asks something new, which still needs Joel".to_owned()
                 )),
             ],
             "each thing a session asks him is put off by itself, its first or one beside \
-             it, and one it doesn't ask is refused as ever"
+             it, named with the sum of all it says, and one it doesn't ask is refused as ever"
         );
         assert!(
             matches!(held.put_off(&json!({"ask": "not-now"})), Some(Err(_))),
@@ -2878,7 +3008,7 @@ mod tests {
             };
             let first = served(&[raised(PAYLOAD)]);
             let mut put_off = PutOff::default();
-            put_off.put(first[0]["known"].as_str().expect("who it is"), 1_000);
+            put_off.put(first[0]["known"].as_str().expect("who it is"), "", 1_000);
             let said = |session: &Value| {
                 let wants = served_at(std::slice::from_ref(session), &put_off, 2_000);
                 (

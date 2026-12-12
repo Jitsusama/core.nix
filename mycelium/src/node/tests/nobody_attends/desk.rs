@@ -107,24 +107,48 @@ async fn a_desks_session_the_person_carries_keeps_no_word_where_somebody_attends
     );
 }
 
+/// The environment of a process as the kernel never tells it: the
+/// pipe laid where it was told, and the hold on that pipe that
+/// keeps a read of it waiting.
+struct NeverTold {
+    at: PathBuf,
+    _held: fs::File,
+}
+
+impl Drop for NeverTold {
+    // The pipe's name goes before its hold does. A look that first
+    // reaches the pipe once its hold is gone opens a pipe nobody
+    // holds, and such an open waits for as long as nobody does: its
+    // thread would never end, nor a runtime that waits for it. With
+    // the name gone first, an open that finds the pipe finds it
+    // held, and every later one finds no file.
+    fn drop(&mut self) {
+        let gone = fs::remove_file(&self.at);
+        if !std::thread::panicking() {
+            gone.expect("the pipe's name is taken away before its hold is let go");
+        }
+    }
+}
+
 /// Makes the kernel's stand-in beside `socket` never answer what
 /// the environment of s-harbour's pi is, which a look at that
 /// process reads: a pipe laid in that file's place and held open
 /// here, so a read of it waits for as long as what this answers is
 /// kept, and ends once it is let go.
-fn environment_never_told(socket: &Path) -> fs::File {
-    let environ = procs_of(socket).join(P7003.to_string()).join("environ");
-    fs::remove_file(&environ).expect("the file it was told by is taken away");
+fn environment_never_told(socket: &Path) -> NeverTold {
+    let at = procs_of(socket).join(P7003.to_string()).join("environ");
+    fs::remove_file(&at).expect("the file it was told by is taken away");
     let made = std::process::Command::new("mkfifo")
-        .arg(&environ)
+        .arg(&at)
         .status()
         .expect("mkfifo runs");
     assert!(made.success(), "mkfifo made no pipe: {made}");
-    fs::OpenOptions::new()
+    let held = fs::OpenOptions::new()
         .read(true)
         .write(true)
-        .open(&environ)
-        .expect("the pipe opens with no reader waited for")
+        .open(&at)
+        .expect("the pipe opens with no reader waited for");
+    NeverTold { at, _held: held }
 }
 
 /// The line `desk`, under `dir`, keeps of the person's carry of its

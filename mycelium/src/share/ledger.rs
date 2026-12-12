@@ -21,7 +21,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::io::{self, Read as _};
-use std::os::unix::fs::MetadataExt as _;
+use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -34,6 +34,11 @@ use super::landed::Landed;
 use super::settle::State;
 use super::tree::{Met, Quest, Shared};
 use super::version::Version;
+
+mod apart;
+mod stamp;
+
+use stamp::Stamp;
 
 /// One file as this machine last saw it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -77,6 +82,11 @@ pub struct Ledger {
     /// written apart is taken against.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub journey: Option<String>,
+    /// The file beside the ledger that its journey and its forgotten
+    /// deletions stand in, where a build wrote them apart
+    /// ([`apart`]): none once read, and written by this build never.
+    #[serde(default, deserialize_with = "apart::named", skip_serializing)]
+    pub apart: Option<u64>,
     /// The folders of the quest's scratch that are shared, by name.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub scratch: BTreeSet<String>,
@@ -1144,7 +1154,7 @@ fn write_whole(path: &Path, ledger: Arc<Ledger>) -> io::Result<()> {
     #[cfg(test)]
     KEPT.with(|kept| kept.set(kept.get() + 1));
     let staged = path.with_extension("json.mycelium.tmp");
-    let text = serde_json::to_vec_pretty(&*ledger).map_err(io::Error::other)?;
+    let text = serde_json::to_vec(&*ledger).map_err(io::Error::other)?;
     fs::write(&staged, text)?;
     fs::rename(staged, path)?;
     unwritten().remove(path);
@@ -1341,35 +1351,6 @@ fn copy_of(ledger: &Ledger) -> Ledger {
     ledger.clone()
 }
 
-/// What tells one written ledger from another without reading it: the
-/// file's inode, size and change time. Every ledger is written whole to a
-/// new file and renamed into place, by this process or any other, so a
-/// write gives the path an inode it didn't have just before. Only a
-/// filesystem that hands a freed inode straight back, such as ext4, could
-/// show two writes as one: another process writing the ledger twice
-/// within the tick of the clock it was last read or kept in, the second
-/// given back the inode the first freed and of the length read. This
-/// process keeps what it writes itself as read, so its own writes never
-/// count among the two.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Stamp {
-    device: u64,
-    inode: u64,
-    len: u64,
-    changed: (i64, i64),
-}
-
-impl Stamp {
-    fn of(metadata: &fs::Metadata) -> Self {
-        Self {
-            device: metadata.dev(),
-            inode: metadata.ino(),
-            len: metadata.len(),
-            changed: (metadata.ctime(), metadata.ctime_nsec()),
-        }
-    }
-}
-
 /// The ledgers this process last read or wrote, by path, each with the
 /// stamp of the file it came from, or of the file it stands unwritten
 /// beside ([`Held::keep_soon`]). Each link looks at every shared quest
@@ -1400,13 +1381,15 @@ thread_local! {
 /// opened, so what it stands for is what is read. It is the copy kept as
 /// read, shared rather than copied: on 26 November copying and dropping
 /// whole ledgers, of up to 7.3 MB, took a third of a node's time, as each
-/// link's look took every shared quest's once a second.
-fn read_ledger(path: &Path) -> io::Result<Option<Arc<Ledger>>> {
+/// link's look took every shared quest's once a second. It answers
+/// to read again where the ledger was written under the read of it
+/// and of the file it names ([`apart::joined`]).
+fn read_once(path: &Path) -> io::Result<ControlFlow<Option<Arc<Ledger>>>> {
     let mut file = match fs::File::open(path) {
         Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             read_before().remove(path);
-            return Ok(None);
+            return Ok(ControlFlow::Break(None));
         }
         Err(error) => return Err(error),
     };
@@ -1415,11 +1398,20 @@ fn read_ledger(path: &Path) -> io::Result<Option<Arc<Ledger>>> {
         .get(path)
         .filter(|(before, _)| *before == stamp)
         .map(|(_, ledger)| Arc::clone(ledger));
-    if let Some(ledger) = before {
-        return Ok(Some(ledger));
+    if before.is_some() {
+        return Ok(ControlFlow::Break(before));
     }
     let ledger = parsed(&mut file)?;
-    Ok(Some(read_as(path, stamp, ledger)))
+    Ok(match apart::joined(path, &file, &stamp, ledger)? {
+        Some(ledger) => ControlFlow::Break(Some(read_as(path, stamp, ledger))),
+        None => ControlFlow::Continue(()),
+    })
+}
+
+/// The ledger at `path` as [`read_once`] reads it, read again while
+/// it is written under its read ([`apart::read_standing`]).
+fn read_ledger(path: &Path) -> io::Result<Option<Arc<Ledger>>> {
+    apart::read_standing(path, || read_once(path))
 }
 
 /// The ledger `file` holds, read whole.
@@ -1430,6 +1422,8 @@ fn parsed(file: &mut fs::File) -> io::Result<Ledger> {
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
     #[cfg(test)]
     PARSED.with(|parsed| parsed.set(parsed.get() + 1));
+    #[cfg(test)]
+    tests::kept_apart::as_parsed();
     Ok(ledger)
 }
 
@@ -1706,6 +1700,7 @@ impl Ledgers {
         let kept = match fs::read(&mark) {
             Ok(text) if text.is_empty() => None,
             Ok(text) => serde_json::from_slice(&text)
+                .map(|kept| apart::of_mark(quest, kept))
                 .map_err(|error| unread(&error))
                 .ok(),
             Err(error) if error.kind() == io::ErrorKind::NotFound => None,
@@ -1792,7 +1787,10 @@ impl Ledgers {
         unwritten().remove(&held.path);
         match fs::remove_file(&held.path) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-            _ => Ok(()),
+            _ => {
+                apart::taken_away(&held.path);
+                Ok(())
+            }
         }
     }
 
@@ -2065,6 +2063,8 @@ pub fn is_quest(id: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    pub(super) mod kept_apart;
 
     fn quest(dir: &Path) -> Quest {
         Quest::new(dir.join("record"), dir.join("home"))

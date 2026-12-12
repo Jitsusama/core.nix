@@ -58,6 +58,8 @@ pub(super) fn awaited(frame: &Frame) -> bool {
         | Frame::Carry { .. }
         | Frame::Run { .. } => true,
         Frame::Taken { .. }
+        | Frame::Feed { .. }
+        | Frame::FeedTaken { .. }
         | Frame::Message { .. }
         | Frame::Presence { .. }
         | Frame::Patch { .. }
@@ -133,6 +135,8 @@ pub(in crate::link) const fn heard_ahead(frame: &Frame) -> bool {
         | Frame::Replies(_)
         | Frame::Ran { .. }
         | Frame::Taken { .. }
+        | Frame::Feed { .. }
+        | Frame::FeedTaken { .. }
         | Frame::Lent { .. }
         | Frame::Started { .. }
         | Frame::Steer { .. }
@@ -238,7 +242,7 @@ pub(super) const fn passes_a_run(frame: &Frame) -> bool {
 pub(super) const fn stands_with_a_run(frame: &Frame) -> bool {
     matches!(
         frame,
-        Frame::Run { .. } | Frame::Unrun { .. } | Frame::Unlend { .. }
+        Frame::Run { .. } | Frame::Unrun { .. } | Frame::Feed { .. } | Frame::Unlend { .. }
     )
 }
 
@@ -291,6 +295,7 @@ pub(in crate::link) const fn jumps_shares(frame: &Frame) -> bool {
             | Frame::Replies(_)
             | Frame::Ran { .. }
             | Frame::Taken { .. }
+            | Frame::FeedTaken { .. }
             | Frame::Lent { .. }
             | Frame::Entered { .. }
             | Frame::Started { .. }

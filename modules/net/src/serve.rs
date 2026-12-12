@@ -254,6 +254,9 @@ fn sorted(a: &str, b: &str) -> (String, String) {
 mod tests {
     use super::*;
 
+    use crate::model::{Device, Role};
+    use crate::sources::eero;
+
     fn network() -> Network {
         let text = include_str!("../tests/network.json");
         serde_json::from_str(text).expect("tests/network.json reads as a network")
@@ -281,6 +284,72 @@ mod tests {
             .collect()
     }
 
+    /// The round net tells before eero's daemon has written its record, as
+    /// the first after a login can be, of the network `house` is: what
+    /// eero told gone, its devices, every link and the internet, its
+    /// source saying why in the daemon's own words, and each way out and
+    /// concern worked out anew (collect.rs holds a round to that).
+    fn before_eero(house: &Network) -> Network {
+        let why = crate::daemon::read_eero(std::path::Path::new("no/such/record"))
+            .expect_err("no record is there to read");
+        let unread = eero::read(Err(why), house.collected_at, None);
+        let mut before = house.clone();
+        before.devices.retain(|device| device.source != eero::NAME);
+        before.links = unread.links;
+        before.internet = unread.internet;
+        for source in &mut before.sources {
+            if source.name == eero::NAME {
+                *source = unread.source.clone();
+            }
+        }
+        crate::room::work_out(&mut before);
+        before
+    }
+
+    /// What the round before eero has written tells otherwise than the
+    /// house does: the keys of the records gone, and each record told
+    /// that the house doesn't tell so.
+    fn told_otherwise(house: &[Value], before: &[Value]) -> Value {
+        let gone: Vec<&Value> = house
+            .iter()
+            .map(|record| &record["key"])
+            .filter(|key| before.iter().all(|record| &record["key"] != *key))
+            .collect();
+        let told: Vec<&Value> = before
+            .iter()
+            .filter(|record| !house.contains(record))
+            .collect();
+        json!({ "gone": gone, "told": told })
+    }
+
+    /// What each source always tells of a device, which reading the house
+    /// back as the model's own can't see, since the model lets each be
+    /// left out: a role's own block with the role and never without it
+    /// (collect.rs, modem.rs), and eero as the maker of each Wi-Fi point
+    /// (eero.rs). What a source keeps whole under `detail` isn't held.
+    fn told_as_its_source_would(device: &Device) {
+        let id = &device.id;
+        for (role, block, what) in [
+            (Role::Modem, device.modem.is_some(), "a modem's line"),
+            (Role::Receiver, device.receiver.is_some(), "a receiver's"),
+            (Role::Printer, device.printer.is_some(), "a printer's ink"),
+            (Role::Television, device.television.is_some(), "a TV's"),
+        ] {
+            assert_eq!(
+                device.roles.contains(&role),
+                block,
+                "the house's {id} isn't one a source tells: {what} figures come with the role"
+            );
+        }
+        if device.roles.contains(&Role::AccessPoint) {
+            assert_eq!(
+                device.vendor.as_deref(),
+                Some("eero"),
+                "the house's {id} isn't one eero tells: each Wi-Fi point's maker is eero"
+            );
+        }
+    }
+
     /// The made-up house the network page's tests read
     /// (site/tests/net.json) is one net would serve, record for record: its
     /// devices, links, sources and internet read back as the model's own,
@@ -288,12 +357,18 @@ mod tests {
     /// round works them out (src/room.rs), then split by kind as a round's
     /// are. So the page is never tried on a record net couldn't tell: a
     /// field it doesn't have, one left out that it always says, a way out
-    /// its links don't give, or a sentence it doesn't write. After a change
+    /// its links don't give, or a sentence it doesn't write. Beside them,
+    /// under `before_eero`, is what the round before eero's daemon has
+    /// written its record tells otherwise, so the page is tried on that
+    /// minute's house as net serves it too. After a change
     /// to the house's devices, links, sources or internet, or to what net
-    /// tells, `NET_BLESS=1 cargo test` writes the rest of the house anew;
-    /// read the diff before committing it. They're compared as values,
-    /// since the repository's formatter lays the file out its own way.
+    /// tells, `NET_BLESS=1 cargo test -- --include-ignored` writes the rest
+    /// of the house anew; read the diff before committing it. They're
+    /// compared as values, since the repository's formatter lays the file
+    /// out its own way.
     #[test]
+    #[ignore = "run beside the page's house by the-network-pages-house-is-one-net-serves \
+                (checks.nix), since the daemon is built without it"]
     fn the_pages_made_up_house_is_one_net_would_serve() {
         let file = format!("{}/site/tests/net.json", env!("CARGO_MANIFEST_DIR"));
         let text = std::fs::read_to_string(&file).expect("the page's house is there");
@@ -308,13 +383,19 @@ mod tests {
             concerns: Vec::new(),
         };
         crate::room::work_out(&mut network);
+        for device in &network.devices {
+            told_as_its_source_would(device);
+        }
+        let whole = records(&network);
+        let otherwise = told_otherwise(&whole, &records(&before_eero(&network)));
         let mut served: BTreeMap<String, Vec<Value>> = BTreeMap::new();
-        for record in records(&network) {
+        for record in whole {
             let kind = record["kind"].as_str().expect("a record says its kind");
             served.entry(kind.to_owned()).or_default().push(record);
         }
         if std::env::var_os("NET_BLESS").is_some() {
             house["kinds"] = json!(served);
+            house["before_eero"] = otherwise.clone();
             let text = serde_json::to_string_pretty(&house).expect("it writes") + "\n";
             std::fs::write(&file, text).expect("the page's house is written");
         }
@@ -337,6 +418,11 @@ mod tests {
             served.len(),
             house["kinds"].as_object().map_or(0, Map::len),
             "the house tells a kind net doesn't"
+        );
+        assert_eq!(
+            house["before_eero"], otherwise,
+            "the house's round before eero has written isn't as net would tell it; \
+             NET_BLESS=1 if that's meant"
         );
     }
 

@@ -510,6 +510,44 @@ fn records_that_wont_list_keep_every_going_quests_trees_and_none_there_keeps_the
     );
 }
 
+// A session that lives on a quest that says nothing works in trees
+// nobody can name, which is told with the trees: by the quest's id
+// where its README won't read, and by any session that lives where
+// the folder of quests is lost, since any quest may be in it.
+#[test]
+fn a_session_living_on_a_quest_that_says_nothing_is_told_with_the_trees() {
+    let home = tempfile::tempdir().unwrap();
+    let home = real(home.path());
+    let quests = dir(&home.join("quests"));
+    let sessions = dir(&home.join("sessions"));
+    let none = Parks::default();
+    let unsaid = |read: &Quests, runs: u32| {
+        let resting = (None, &none);
+        session_trees(read, Some(&sessions), resting, "now", |pid, _| pid == runs).unsaid
+    };
+    listing(
+        &quests,
+        "QEST-20200101-READSA",
+        &home.join("trees/a"),
+        false,
+    );
+    recorded(&sessions, "QEST-20200101-READSA", 7, "now");
+    recorded(&sessions, "QEST-20200101-UNREAD", 8, "now");
+    let read = Quests::read(&quests, true);
+    assert!(!unsaid(&read, 8), "with every quest reading");
+    file(&quests.join("QEST-20200101-UNREAD/README.md"), "---\ncut");
+    let read = Quests::read(&quests, true);
+    assert!(unsaid(&read, 8), "with a session on the quest unread");
+    assert!(!unsaid(&read, 7), "with a session on another quest alone");
+    assert!(!unsaid(&read, 9), "with no session living");
+    let lost = Quests::read(&home.join("gone"), true);
+    assert!(
+        unsaid(&lost, 7),
+        "with the folder lost and a session living"
+    );
+    assert!(!unsaid(&lost, 9), "with the folder lost and none living");
+}
+
 // The setting is a day where a source says nothing, and what it says
 // where it does.
 #[test]

@@ -19,15 +19,34 @@
 # gathers their necromass too, since what a made machine keeps goes with
 # it when it is given back: necromass-gather (gather.py says how) watches
 # that realm's node, and as a session on a machine this one made ends it
-# reads that machine's ended logs over the node's run and writes each one's
-# line here, under that machine's name. It gathers as it starts and once a
-# day besides, so an end the node never told is still found, and `omni
-# necromass gather` does it when asked. Each line it writes it lays back,
-# once, in that machine's own humus, where the next cell on its quest there
-# reads it. Whatever lets such a machine go for good runs the realm's
-# gatherer first, by `jitsusama.necromass.gathers`, since the logs go with
-# the machine. It lays no program on the machine it reads, starts no
-# session and asks nothing of a person.
+# has that machine's own necromass read its ended logs where they lie,
+# over the node's run, and keeps each one's line here, under that
+# machine's name. No log crosses: a log is megabytes and its line a few
+# hundred bytes. The same step writes the line into that machine's own
+# humus, where the next cell on its quest there reads it. It gathers as it
+# starts and once a day besides, so an end the node never told is still
+# found, and `omni necromass gather` does it when asked.
+#
+# What it asks of such a machine is held to numbers (gather.py names
+# each): one ask reads one log, at the lowest priority there, stopped
+# after 120 seconds; a pass reads eight logs of a machine and gives it ten
+# minutes, so a backlog is read over many ends and never in one; machines
+# are asked one at a time, twenty seconds apart; one answer is taken to
+# two megabytes and a line to 65,536 bytes; and each machine's part of a
+# pass is said in the unit's journal as it is done, with the asks made of
+# it and the bytes they answered. Each pass is said there as it begins,
+# by what began it: the watch starting, a day gone, a pass that failed,
+# or so many ends the node told of, with which of an end's three passes
+# this is; so every pass in the journal can be held to its cause, and a
+# node that stops answering is said once, and once more when it answers,
+# with the tries between. The one program a machine must hold is
+# necromass, on its login's path, as its image lays it: one without it is
+# named once and asked nothing more, and none of its logs is brought here
+# in that program's place.
+#
+# Whatever lets such a machine go for good runs the realm's gatherer
+# first, by `jitsusama.necromass.gathers`, since the logs go with the
+# machine. It starts no session and asks nothing of a person.
 { omni, mycelium }:
 {
   config,
@@ -59,23 +78,24 @@ let
         "%t/mycelium/${realm}.sock"
         "--mycelium"
         node
-        "--necromass"
-        (lib.getExe package)
       ];
       Environment = [ "MYCELIUM_REALM=${realm}" ];
       Slice = "background.slice";
-      # It holds a log's line at a time and little else; what it reads of
-      # a fetched log stays in the kernel's cache against this unit, as a
-      # sweep's does.
+      # It holds a line of a machine's answer at a time and little else,
+      # and reads no log.
       MemoryHigh = "256M";
       # What it takes of a machine's answer is bounded as it reads; this
       # is the ceiling should a bound be missed, which ends it rather
       # than the account's other work.
       MemoryMax = "1G";
-      # A log necromass can't hold under that ceiling is that log's: the
-      # necromass reading it is killed and the log passed over, never the
-      # gatherer, which would meet the same log at every start.
-      OOMPolicy = "continue";
+      # What it reads and writes is counted, so whoever doubts what it
+      # costs this machine's drive reads it from the unit and not from
+      # guesses: it writes a line a cell and what it keeps of a machine.
+      IOAccounting = true;
+      # And held: it writes kilobytes a pass, so a megabyte a second on
+      # the drive under the account's home is a thousand times what it
+      # needs, and all a fault in it could ever write.
+      IOWriteBandwidthMax = "%h 1M";
       # It is given no fence of its own, no NoNewPrivileges and no mounts
       # apart from the account's, since the node takes a program with
       # either for an agent's, whose run reaches no other machine.
@@ -85,8 +105,8 @@ let
       # a machine from being let go, so it comes back more slowly each
       # time, from a minute up to an hour apart.
       Restart = "on-failure";
-      # Asked to stop, it ends 143 once it has let go of what a pass
-      # fetched, which is no failure.
+      # Asked to stop, it ends 143 once it has let go of the run a pass
+      # waits on, which is no failure.
       SuccessExitStatus = 143;
       RestartSec = 60;
       RestartSteps = 6;
@@ -95,15 +115,15 @@ let
     Install.WantedBy = [ "default.target" ];
   };
   # The gatherer as whatever lets a machine go runs it: of this realm's
-  # node, with that node's command and necromass by their store paths,
-  # this account's humus, what it keeps and its logs by their places, so
+  # node, with that node's command by its store path, this account's
+  # humus, what it keeps and its logs by their places, so
   # a run with another home set writes the humus that is read or fails on
   # one it can't, and the words it is given after them.
   gathers =
     realm:
     pkgs.writeShellScript "necromass-gather-${realm}" ''
       export MYCELIUM_REALM=${lib.escapeShellArg realm}
-      exec ${package}/bin/necromass-gather --mycelium ${node} --necromass ${lib.getExe package} \
+      exec ${package}/bin/necromass-gather --mycelium ${node} \
         --humus ${lib.escapeShellArg "${config.xdg.stateHome}/humus"} \
         --state ${lib.escapeShellArg "${config.xdg.stateHome}/necromass/gathered"} \
         --sessions ${lib.escapeShellArg "${config.home.homeDirectory}/.pi/agent/sessions"} \
@@ -129,9 +149,9 @@ in
       unit runs it. Letting a machine go, it ends 0 only where every log
       there has its line here or needs none, and 75 where one is still
       owed, saying which; any other end says nothing of the machine, so
-      only 0 says it may go. A pass gives a
-      machine an hour and a log half of one, and nothing here holds a
-      machine back, so whoever runs it says how long it waits and
+      only 0 says it may go, and a machine with no necromass on its
+      login's path owes every line it holds. A pass gives a machine
+      ten minutes and a log two, and nothing here holds a machine back, so whoever runs it says how long it waits and
       whether the machine goes all the same. Read it rather than setting
       it; a realm whose node makes none has no entry.
     '';

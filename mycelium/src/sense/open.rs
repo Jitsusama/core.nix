@@ -79,14 +79,16 @@ impl Open {
     /// source past the bounds one is held to ([`Sources`]), every unit
     /// is shut, and why is said, for the node to say as it starts. It is
     /// read once then, so a change to the file holds from the node's
-    /// next start, as a change to what a machine declares does.
+    /// next start, as a change to what a machine declares does, and
+    /// as a plain file alone, so a pipe in its place is never waited
+    /// on (`crate::plain_file::read`).
     #[must_use]
     pub fn read(file: Option<&Path>, declarers: &[u32]) -> (Self, Option<String>) {
         let Some(file) = file else {
             return (Self::shut(), None);
         };
         let taken = crate::declared::sealed(file, declarers)
-            .and_then(|()| std::fs::read(file).map_err(|error| error.to_string()))
+            .and_then(|()| crate::plain_file::read(file).map_err(|error| error.to_string()))
             // Its lists are told apart by name alone: a list of lists
             // would be read by place, saying nowhere which fence each is
             // for. Then read whole from its text, where a name said twice
@@ -390,6 +392,30 @@ mod tests {
             Open::read(Some(&file), &declarers()).0,
             Open::shut(),
             "one any account may write isn't taken"
+        );
+    }
+
+    // The table is read as its node starts. It was sealed and then
+    // opened by its path, and that open waited on whatever stood
+    // there. A pipe its declarer owns is sealed as a
+    // file is, so one laid there held the node's start for a writer
+    // that need never come.
+    #[test]
+    fn a_pipe_where_the_table_stands_opens_nothing_and_is_never_waited_on() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("open.json");
+        crate::stand_in::piped::lay(&file);
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).expect("it is its own");
+        let came =
+            crate::stand_in::piped::read_apart(&file, |file| Open::read(Some(file), &declarers()));
+        let why = format!(
+            "no unit is open to sense, since {} isn't taken: it isn't a plain file",
+            file.display()
+        );
+        assert_eq!(
+            came,
+            Some((Open::shut(), Some(why))),
+            "a pipe is never waited on, and the line says what stands there"
         );
     }
 
