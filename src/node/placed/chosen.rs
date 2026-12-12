@@ -205,6 +205,9 @@ impl<S: Store> Shared<S> {
     /// refused here even where a start of it would make a machine from an
     /// offer; and this node alone, so a machine it relays a start to may
     /// still refuse it. At most [`TAKES_MOST`] starts are asked at once.
+    /// One said ordered that an agent asks is refused first where a
+    /// session it would bring is at its count of failed carries
+    /// ([`Self::none_came_back_its_most`]).
     pub(in crate::node) async fn would_take(&self, asked: &Taking) -> Reply {
         if asked.starts.is_empty() {
             return Err("nothing to start: name a start".to_owned());
@@ -225,6 +228,7 @@ impl<S: Store> Shared<S> {
         if let Some(why) = self.arrives_where_lent(&asked.starts) {
             return Err(why);
         }
+        self.none_came_back_its_most(asked).await?;
         // Each start's fence and line in the book first, up to the first
         // either refuses, then the book weighed once over all of them, so
         // an ask costs one pass however many it holds; then each placed

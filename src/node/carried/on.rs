@@ -13,7 +13,7 @@ use crate::carry::{ease, easing, through};
 use crate::record::Session;
 use crate::share::exchange::Places;
 use crate::store::Store;
-use crate::wire::{Answer, By};
+use crate::wire::{Answer, By, Taking};
 
 impl<S: Store> Shared<S> {
     /// Refuses the carry of `session`, going by `address`, that
@@ -29,7 +29,10 @@ impl<S: Store> Shared<S> {
     /// ([`Self::carry_its_own`]), an agent's order of one does
     /// ([`Self::ordered_carried_on`]), and so does the carry a
     /// program on a room's maker asks of its seat
-    /// ([`Self::carry_asked`]), each of the one session it names.
+    /// ([`Self::carry_asked`]), each of the one session it names;
+    /// the look ahead of a carry said ordered asks it of every
+    /// session that carry would bring
+    /// ([`Self::none_came_back_its_most`]).
     /// The person's carry is asked nothing and noted
     /// by nothing. The node's own look to ease its machine is asked
     /// nothing either, holding a session whose carry failed by its
@@ -45,6 +48,57 @@ impl<S: Store> Shared<S> {
             Some(again) => Err(paced::refusal(asks, address, again)),
             None => Ok(()),
         }
+    }
+
+    /// Refuses the look ahead of a carry said ordered that an agent
+    /// asks ([`Self::would_take`]) where a session its starts would
+    /// bring ran here again after its most failed carries
+    /// this hour ([`paced::Returns::again`]), in the words its order
+    /// is refused with ([`paced::refusal`]), or its own carry's
+    /// where the asker's start counts toward that session. Of
+    /// several such it names the one whose wait ends last, so an
+    /// asker told a minute asks at it and is let for every one. A
+    /// command orders a quest's sessions one after another, each
+    /// asked the count as it is ordered
+    /// ([`Self::ordered_carried_on`]), so until the look asked it
+    /// too, one at its count ordered after one below its own left
+    /// those before it told and carried without it. The look is
+    /// asked before any session is told, so the order is then told
+    /// to none. Each order is still asked as it is made: a failed
+    /// carry noted between the look and an order is seen by that
+    /// order alone. The person's look is asked nothing, as the
+    /// person's carry is, and who asks is judged only where a
+    /// session is at its count.
+    pub(in crate::node) async fn none_came_back_its_most(
+        &self,
+        asked: &Taking,
+    ) -> Result<(), String> {
+        if !asked.ordered {
+            return Ok(());
+        }
+        let now = jiff::Timestamp::now();
+        let last = (asked.starts.iter())
+            .filter_map(|one| crate::carry::arrives(&one.command))
+            .filter_map(|arrives| {
+                let again = self.carry_returns.again(arrives.session, now)?;
+                Some((again, arrives.session))
+            })
+            .max();
+        let Some((again, session)) = last else {
+            return Ok(());
+        };
+        let (by, _, charged) = self.judged_charging().await?;
+        if !matches!(by, By::Agent(_)) {
+            return Ok(());
+        }
+        let asks = if charged.as_deref() == Some(session) {
+            paced::Asks::Own
+        } else {
+            paced::Asks::Order
+        };
+        let sessions = self.lock().state.sessions();
+        let address = self.address_of(&sessions, session);
+        Err(paced::refusal(asks, address, again))
     }
 
     /// Tells `target`, one of `sessions` standing here by `address` in

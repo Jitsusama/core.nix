@@ -1,7 +1,8 @@
 //! How often an agent's carries may close one session and have it run
 //! again where it was before the next carry of it waits. The node
 //! notes each failed carry it brings such a session back from, and
-//! asks the count as it judges an agent's carry; this only counts.
+//! asks the count as it judges an agent's carry, and of each session
+//! the look ahead of an agent's order would bring; this only counts.
 //!
 //! A carry is counted by when it began, which the node knows of each
 //! one it brings a session back from, a stopped run's among them.
