@@ -395,18 +395,26 @@ function wantRung(wants, since) {
 }
 
 // What a session's presence says of one thing it asks him, as the bell
-// takes them (WantsLeft.js's everyAsked): of what it leads with, its `wants`,
-// as ever; of one standing beside that, the one it lists with that
-// thing's stamp and kind (`wanting`), and where it lists none such, as
-// when the daemon's record is a pace ahead of the presence read here,
-// the kind and stamp alone, which sounds as an ask does.
+// takes them (WantsLeft.js's everyAsked): of what it leads with, its
+// `wants` where that bears the thing's stamp; of one standing beside
+// that, the one it lists as his with that thing's stamp and kind
+// (`wanting`); and where it says no such, as when the daemon's record is
+// a pace ahead of the presence read here, the thing's own kind and stamp
+// alone, which sounds as an ask does. The record rang and the presence
+// read here still said no want, or the one before, so the bell's line
+// named no kind, "(a want)", or another's (his desktop, 18 of 443 ring
+// lines from 4 to 12 December). A thing that says no kind is left to the
+// presence, as ever.
 function wantStood(presence, thing) {
+    const asked = { kind: thing?.wants, since: thing?.since };
     if (thing?.beside !== true) {
-        return presence?.wants;
+        const leads = presence?.wants ?? null;
+        const behind = leads === null || leads.since !== asked.since;
+        return behind && typeof asked.kind === "string" ? asked : presence?.wants;
     }
     const standing = Array.isArray(presence?.wanting) ? presence.wanting : [];
-    return standing.find(one => one?.since === thing.since && one?.kind === thing.wants)
-        ?? { kind: thing.wants, since: thing.since };
+    return standing.find(one => one?.forPerson === true && one.since === asked.since
+        && one.kind === asked.kind) ?? asked;
 }
 
 // The sound a new want makes, of those the machine sets (`sounds`): the
