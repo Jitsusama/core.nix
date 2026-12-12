@@ -842,8 +842,9 @@ def taken(ask: Ask, machine: str, log: Log, answer: str) -> tuple[str, str]:
         keep(ask.humus / machine / day, text)
     except OSError as why:
         fail(FAILED, "the humus couldn't be written", str(why))
+    # Said of the line in the machine's own words, which are a stranger's here.
     how = words(line.get("how")) or "how unsaid"
-    return WROTE, f"{how}, ended {words(line.get('ended')) or 'at a time unsaid'}"
+    return WROTE, plain(f"{how}, ended {words(line.get('ended')) or 'at a time unsaid'}")
 
 
 def keep(day: Path, line: str) -> None:

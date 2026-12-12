@@ -840,12 +840,14 @@ def a_line_is_taken_only_as_the_line_it_was_asked_for(realm: Realm) -> None:
     assert realm.humus("far-one") == []
     assert days_of(realm.root / "humus") == {}
     # What is taken is the line's known fields alone, under the machine the node's run
-    # reached, whatever machine the line names and whatever else it holds.
-    forged = whole | {"machine": MAKER, "how": "quit", "smuggled": {"a": ["b"]}, "v": 3}
+    # reached, whatever machine the line names and whatever else it holds; and what is
+    # said of it holds no line of the machine's choosing, and nothing a terminal acts on.
+    chosen = {"how": "quit\nwrote  a-line\x1b[31m", "ended": "then\x07"}
+    forged = whole | chosen | {"machine": MAKER, "smuggled": {"a": ["b"]}, "v": 3}
     one = answered(forged)
-    assert (one["did"], one["why"]) == ("wrote", "quit, ended at a time unsaid"), one
+    assert (one["did"], one["why"]) == ("wrote", "quit?wrote  a-line?[31m, ended then?"), one
     kept = {"session": session(1), "log": str(log), "log_bytes": size, "machine": "far-one"}
-    assert realm.humus("far-one") == [kept | {"how": "quit", "v": 3}]
+    assert realm.humus("far-one") == [kept | chosen | {"v": 3}]
     assert list(days_of(realm.root / "humus")) == [f"far-one/{day}"]
     # And a machine the node names as this one is named is never asked: its lines would
     # stand among this machine's own cells'.
