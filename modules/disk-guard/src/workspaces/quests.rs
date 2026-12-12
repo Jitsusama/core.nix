@@ -72,10 +72,42 @@ pub struct Stood {
 
 /// The quests of the folder `quests`: what says whether the owner of
 /// a store's roots has ended (`crate::cli::store`). A folder of
-/// quests that isn't there holds none.
+/// quests that isn't there holds none, unless its parent is gone too
+/// where the harness has `worked`, as `readmes` tells them apart.
 #[must_use]
-pub fn standing(quests: &Path) -> Stood {
-    stood(quests, readmes(quests))
+pub fn standing(quests: &Path, worked: bool) -> Stood {
+    stood(quests, readmes(quests, worked))
+}
+
+/// Whether the harness has worked on this machine, by a folder of a
+/// broker's `records` or of `sessions` being there: what a quest
+/// could keep. An account that never ran it has neither, and its
+/// folder of quests was never made rather than lost.
+#[must_use]
+pub fn worked(records: Option<&Path>, sessions: Option<&Path>) -> bool {
+    let there = |folder: &Path| fs::symlink_metadata(folder).is_ok();
+    records.is_some_and(there) || sessions.is_some_and(there)
+}
+
+/// Whether `tree`, an entry a README lists, is one to clear by: it
+/// lies strictly inside one of `roots`, the folders walked for
+/// builds as they resolve, and holds none of them, as it is spelled
+/// and as it leads where it is there. A README is text a session
+/// wrote, and a build is a spent tree's by lying under it: an entry
+/// left empty, the root, a home folder or a link to one would make
+/// every build beneath it its quest's, and a tree whose owner ended
+/// is walked whole.
+#[must_use]
+pub fn cut_under(tree: &Path, roots: &[PathBuf]) -> bool {
+    use std::path::Component;
+    let named = |part: Component| matches!(part, Component::RootDir | Component::Normal(_));
+    let within = |tree: &Path| {
+        roots.iter().any(|root| tree.starts_with(root))
+            && !roots.iter().any(|root| root.starts_with(tree))
+    };
+    // A tree that is gone leads nowhere, and holds no build to take.
+    let leads = || fs::canonicalize(tree).map_or(true, |led| within(&led));
+    tree.components().all(named) && within(tree) && leads()
 }
 
 /// What `standing` says of the folder at `path` as it listed.
@@ -111,10 +143,11 @@ pub struct Quests {
 }
 
 impl Quests {
-    /// The quests in the folder `quests`.
+    /// The quests in the folder `quests`, on a machine the harness
+    /// has `worked` on or hasn't, as `readmes` takes it.
     #[must_use]
-    pub fn read(quests: &Path) -> Quests {
-        Quests::of(quests, readmes(quests))
+    pub fn read(quests: &Path, worked: bool) -> Quests {
+        Quests::of(quests, readmes(quests, worked))
     }
 
     /// What `read` says of the folder at `path` as it listed.
@@ -156,16 +189,21 @@ pub(super) fn listed(frontmatter: &str) -> Vec<PathBuf> {
 
 /// The frontmatter of a README's `text`, whole between its two
 /// fences, or why it has none, as words to follow its path. One of no
-/// lines says nothing of its quest, and what follows it is a body.
-pub(super) fn whole(text: &str) -> Result<&str, &'static str> {
-    let Some(rest) = text.strip_prefix("---\n") else {
+/// lines says nothing of its quest, and what follows it is a body,
+/// which says nothing of its quest either: only the frontmatter is
+/// held to being text, so a byte no text has, far down a body a
+/// session pasted a tool's output into, leaves its quest read.
+pub(super) fn whole(text: &[u8]) -> Result<&str, &'static str> {
+    let Some(rest) = text.strip_prefix(b"---\n") else {
         return Err(" opens with no frontmatter");
     };
-    if rest == "---" || rest.starts_with("---\n") {
+    if rest == b"---" || rest.starts_with(b"---\n") {
         return Err(" has a frontmatter of no lines");
     }
-    let closed = rest.split_once("\n---").map(|(frontmatter, _)| frontmatter);
-    closed.ok_or(" has a frontmatter that never closes")
+    let Some(closes) = rest.windows(4).position(|fence| fence == b"\n---") else {
+        return Err(" has a frontmatter that never closes");
+    };
+    std::str::from_utf8(&rest[..closes]).map_err(|_| " has a frontmatter that isn't text")
 }
 
 /// What the README of the quest whose folder is `quest` says, or why
@@ -177,7 +215,7 @@ fn said(quest: &Path) -> Result<Standing, Unread> {
         why: format!("{}{why}", crate::quoted(&path)),
         since: written(&path).or_else(|| written(quest)),
     };
-    let text = fs::read_to_string(&path).map_err(|error| unread(&format_args!(": {error}")))?;
+    let text = fs::read(&path).map_err(|error| unread(&format_args!(": {error}")))?;
     whole(&text).map(Standing::of).map_err(|why| unread(&why))
 }
 
@@ -204,8 +242,15 @@ struct Folder {
 
 /// The quests in a folder of them. A folder of quests that isn't
 /// there holds none, and a link to one that is gone is there and
-/// won't list: what it held may be going.
-fn readmes(quests: &Path) -> Folder {
+/// won't list: what it held may be going. So may what one held whose
+/// parent is gone too on a machine the harness has `worked` on, as a
+/// volume that didn't mount leaves it: the harness makes the folder
+/// with its first quest, so there it was lost, not never made.
+fn readmes(quests: &Path, worked: bool) -> Folder {
+    let lost = || {
+        let parent = quests.parent().filter(|_| worked);
+        parent.is_some_and(|parent| fs::symlink_metadata(parent).is_err())
+    };
     match fs::read_dir(quests) {
         Ok(entries) => {
             among(entries.map(|entry| entry.map(|entry| (entry.file_name(), entry.path()))))
@@ -213,7 +258,11 @@ fn readmes(quests: &Path) -> Folder {
         Err(error)
             if error.kind() == io::ErrorKind::NotFound && fs::symlink_metadata(quests).is_err() =>
         {
-            Folder::default()
+            let unlisted = lost().then(|| io::Error::other("its parent isn't there"));
+            Folder {
+                unlisted,
+                ..Folder::default()
+            }
         }
         Err(error) => Folder {
             unlisted: Some(error),

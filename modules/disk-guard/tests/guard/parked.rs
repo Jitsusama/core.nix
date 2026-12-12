@@ -438,7 +438,12 @@ fn a_parked_sessions_trees_and_its_quests_are_held() {
     };
     let ended = |_: u32, _: f64| false;
     assert_eq!(
-        unheld_trees(&records, &Quests::read(&quests), (None, &resting), ended),
+        unheld_trees(
+            &records,
+            &Quests::read(&quests, true),
+            (None, &resting),
+            ended
+        ),
         [PathBuf::from("/t/ended")],
         "a parked session's tree read as nobody's"
     );
@@ -449,7 +454,7 @@ fn a_parked_sessions_trees_and_its_quests_are_held() {
     );
     assert_eq!(
         idle_trees(
-            &Quests::read(&quests),
+            &Quests::read(&quests, true),
             &sessions,
             (None, &resting),
             "this",
