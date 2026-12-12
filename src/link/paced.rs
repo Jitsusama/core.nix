@@ -161,6 +161,17 @@ const JUDGED: [&str; 2] = ["addresses", "groups"];
 /// and quest far authorisation reads.
 const ACTED_ON: [&str; 3] = ["wake", "fence", "quest"];
 
+/// The fields of a presence a person waits on, or said in it of
+/// himself, which go as soon as they move: what the session asks of
+/// him (`wants`, the ask standing longest; `wanting`, every want
+/// oldest first, with what word it waits on from outside after them);
+/// the looks it laid on his list; and what he said in it of himself,
+/// as that he left it (`person`). Each is said by one session of
+/// what is its own, never by every session of a machine at once, as
+/// `code` is at an install, so letting them off the pace lets no herd
+/// through.
+const WAITED_ON: [&str; 4] = ["wants", "wanting", "looks", "person"];
+
 /// A living session's presence as last sent: its body, what of it far
 /// readers read, the leases it holds, the id its holder keeps it by,
 /// who started it, as its node names them, and what that node says of
@@ -277,6 +288,7 @@ impl Said {
                         && ROUTED
                             .iter()
                             .chain(&ACTED_ON)
+                            .chain(&WAITED_ON)
                             .any(|field| before.body.get(field) != self.body.get(field))) =>
             {
                 Going::AtOnce
@@ -301,8 +313,8 @@ pub enum Going {
     /// Now, since it is new, or its leases, holder or starter moved, or
     /// what its node says of its return or of the holds it stood in
     /// before, or what a far end routes messages by, wakes it by or
-    /// authorises by, or it is the first change read since its leases
-    /// moved.
+    /// authorises by, or what a person waits on of it or said in it of
+    /// himself, or it is the first change read since its leases moved.
     AtOnce,
     /// When its pace allows, since only what it says moved.
     Paced,
@@ -703,5 +715,58 @@ mod tests {
 
         assert_eq!(fenced.after(Some(&sent)), Going::AtOnce);
         assert_eq!(moved.after(Some(&sent)), Going::AtOnce);
+    }
+
+    #[test]
+    fn what_the_person_waits_on_goes_at_once_where_a_step_waits_on_the_pace() {
+        // Proves a session that asks the person, lays a look on his
+        // list or hears that he left, a second after its last send,
+        // goes at once, and so does the answer that ends it, since a
+        // person waits on both; and that a step alone still goes on
+        // the pace.
+        let mut pacing = Pacing::default();
+        let mut said = |body: Value| {
+            let body = Arc::new(body);
+            let read = pacing.read("16V6F4", &body, false);
+            Said::of(body, read, vec![], None, None)
+        };
+        let sent = said(json!({"session": "16V6F4", "at": "18:00:00", "step": "a"}));
+        for (field, says) in [
+            ("wants", json!({"kind": "question", "said": "Which tide?"})),
+            (
+                "wanting",
+                json!([{"kind": "question", "said": "Which tide?"}]),
+            ),
+            ("looks", json!([{"title": "The tide table"}])),
+            ("person", json!("away")),
+        ] {
+            let mut body = json!({"session": "16V6F4", "at": "18:00:01", "step": "a"});
+            body[field] = says;
+            let asking = said(body);
+            let answered = said(json!({"session": "16V6F4", "at": "18:00:02", "step": "a"}));
+
+            assert_eq!(
+                asking.after(Some(&sent)),
+                Going::AtOnce,
+                "a presence that newly says `{field}` waits behind its last send"
+            );
+            assert_eq!(
+                answered.after(Some(&asking)),
+                Going::AtOnce,
+                "a presence whose `{field}` ended waits behind its last send"
+            );
+        }
+        let stepped = said(json!({"session": "16V6F4", "at": "18:00:01", "step": "b"}));
+
+        assert_eq!(
+            stepped.after(Some(&sent)),
+            Going::Paced,
+            "a presence whose step alone moved skips the pace"
+        );
+        assert_eq!(
+            Going::AtOnce.after(false),
+            Duration::ZERO,
+            "a presence going at once is held back"
+        );
     }
 }
