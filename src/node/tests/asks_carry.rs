@@ -269,3 +269,26 @@ async fn a_programs_carry_of_a_word_that_is_no_quests_id_is_refused_with_no_call
         "a word that is no quest's id is said back in quotes, with no call to paste"
     );
 }
+
+// A room whose name no quest is given by can be given no seat, so
+// the call that gives one is said of no such room: the refusal says
+// who is told, the room's name said back in quotes, with no call.
+#[tokio::test]
+async fn a_programs_carry_to_a_room_no_quest_is_given_by_is_refused_with_no_call() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shares, store) = harbour_shared_with_a_room(dir.path(), "wren");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let mut tern = PlayedTern::sharing(&store, &socket, Some(shares)).await;
+    asks_as_a_unit(&socket);
+    rooms_for_agents(&socket, "tern\nwren_2\n");
+    tern.client.ask(carry(2, "wren_2", WHY)).await;
+    let answered = tern.client.next().await;
+    let told = format!(
+        "{QUEST} isn't given to \"wren_2\" to write on skiff, whole or as a seat, so what a \
+         session wrote of it on \"wren_2\" wouldn't come here, and its carry is asked of no \
+         room: a session that meets this tells its orchestrator, as a finding, that \
+         \"wren_2\", a room here, can be given no quest by its name"
+    );
+    assert_eq!(message(&answered), told, "who is told, and of what");
+    assert!(!told.contains('`'), "with no call to paste: {told}");
+}

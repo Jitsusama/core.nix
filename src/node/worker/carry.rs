@@ -507,7 +507,7 @@ fn given<S: Store>(
     match places.sibling_given(to, quest) {
         Ok(true) => Ok(()),
         Ok(false) => {
-            // A finding names the room only where the word can be one's.
+            // A finding names the room only where a quest is given by the word.
             let named = crate::share::exchange::sibling_name(to);
             let to = crate::sprout::said_back(to);
             let ends = if named {
@@ -519,8 +519,8 @@ fn given<S: Store>(
                 )
             } else {
                 format!(
-                    "{to} can be no room's name: ask the same carry to a room beside {here} \
-                     that was given {quest}"
+                    "{to} can be no name a room is given a quest by: ask the same carry to \
+                     a room beside {here} that was given {quest}"
                 )
             };
             Err(format!(

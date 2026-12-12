@@ -4730,7 +4730,7 @@ enum Record {
 
 /// Whether `name` can be a machine's, as a hostname is: letters, digits,
 /// dots and dashes, starting with neither, so it is one folder's name.
-fn may_be_machine(name: &str) -> bool {
+pub(crate) fn may_be_machine(name: &str) -> bool {
     name.bytes()
         .next()
         .is_some_and(|first| first.is_ascii_alphanumeric())
@@ -8671,11 +8671,11 @@ impl Exchange {
     ///
     /// Nothing more of what it wrote is taken or asked for by this,
     /// and nothing is given: the mark is this machine's to change,
-    /// and what is told says in words the share that changes it. The mark is
-    /// read once more holding this machine's gifts before anything
-    /// is told, since a hand that gives the quest to write writes
-    /// its mark in two steps, and read between them it says only to
-    /// read. Where the gifts can't be held, as where another holds
+    /// and of a worker given the quest to read, what is told says in words
+    /// the share that changes it. The mark is read once more holding this
+    /// machine's gifts before anything is told, since a hand that gives the
+    /// quest to write writes its mark in two steps, and read between them it
+    /// says only to read. Where the gifts can't be held, as where another holds
     /// them still, the log says so once a link and nobody is told at
     /// that Holds; no quest's mark is tried again on this link
     /// before its next look begins, so a worker's words cost a link

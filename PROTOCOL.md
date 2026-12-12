@@ -24194,6 +24194,7 @@ shares no quest above it, gives it to no machine and tries nothing
 again; seats' asks are answered one at a time. It is refused, in one
 line, with nothing changed: where the process runs in no hold here or
 in more than one or can't be told from one that took its number; where
+this node shares no quests; where
 this machine keeps none as having made it, where the node's own
 account shares a quest; where `quest` is no quest's id; where its
 record is no folder of the room's quests as the ask is judged, a link
@@ -25822,8 +25823,8 @@ waited for. It gives no machine the quest. Where it shares quests, a
 gifts read then, is `refused` before any room is asked, since what a
 session wrote of the quest there wouldn't come here; the refusal
 names the `mycelium share` that gives a seat, as a person's to give,
-where the quest asked is a quest's id, and of a word that is none says
-who to tell. `to` is dialled again
+where the quest asked is a quest's id and `to` a name a machine may be
+given a quest by, and otherwise says who is told. `to` is dialled again
 where its link was let rest, as by any carry that names it. The node
 then asks the room the seat runs on once, over its link, a `Carry`
 said with `asked` and `checked` false (A Link), and answers

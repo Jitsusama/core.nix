@@ -393,7 +393,8 @@ areas sharing one would hide one from a reader:
   agents; a reason that holds; one seat at a time for a pair of rooms,
   a refusal letting the turn go; a room not given the quest to write,
   refused with whose the gift is and its call; and a word that is no
-  quest's id, refused with no call and with who is told.
+  quest's id, or a room no quest is given by, refused with no call
+  and with who is told.
 - `room_eases.rs`: a room's node easing its machine. Serving no
   quests' record, reading for itself the machine that made it and
   running its sessions as another account, its look tells

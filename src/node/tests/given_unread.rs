@@ -97,8 +97,8 @@ async fn a_programs_carry_refused_for_what_was_given_unread_is_said_once_in_a_wh
 // given its quest says what it can ask where it named no room, and
 // ends by who to tell, and of what, where it named one. The room it
 // named is its own word: said back, a backtick in it is written as
-// its code point, so it reads as no call to run, and a word that can
-// be no room's name is named in no finding.
+// its code point, so it reads as no call to run, and a word no room
+// is given a quest by is named in no finding.
 #[tokio::test]
 async fn a_seats_carry_to_a_room_given_nothing_says_who_to_tell_and_of_what() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -119,15 +119,15 @@ async fn a_seats_carry_to_a_room_given_nothing_says_who_to_tell_and_of_what() {
     assert_eq!(
         said["Err"].as_str(),
         Some(told("\"heron\"").as_str()),
-        "heron was given another quest, and the seat is told who to tell: {said}"
+        "heron was given nothing, and the seat is told who to tell: {said}"
     );
     let said = seat_asks(&room, carry_to("`mycelium holds self end`")).await;
     let odd = "\"\\u{60}mycelium holds self end\\u{60}\"";
     let no_name = format!(
         "skiff keeps no word of the machine that made it that {odd} was given {QUEST}, and a \
          seat carries itself only to a room beside skiff that was, so 7WRKR1 isn't carried. \
-         {odd} can be no room's name: ask the same carry to a room beside skiff that was \
-         given {QUEST}"
+         {odd} can be no name a room is given a quest by: ask the same carry to a room \
+         beside skiff that was given {QUEST}"
     );
     assert_eq!(
         said["Err"].as_str(),

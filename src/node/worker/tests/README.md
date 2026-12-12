@@ -140,6 +140,8 @@ area, each a module of `tests.rs` that shares its helpers:
   cut a start's tree, run in it. The node writes the mark for the
   hold the kernel shows its asker below, and marks none for a process
   in no hold.
+- `shares_none.rs`: a seat's share of a quest asked of a node that
+  shares no quests, refused by saying that it shares none.
 - `stops.rs`: a stop's record asked kept or dropped through the
   worker socket. It is no ask of that socket, before a seat is present
   or after, and the folder stands as it stood.
