@@ -4,8 +4,10 @@
 //! by a provider's program. One dropped link closed 17 windows on
 //! 2026-11-16, each on a session still running on the other machine.
 //!
-//! Long because its tests, over half of it, each walk a window through
-//! its tries, what the node said of its session and the keys pressed.
+//! Long because its tests, over three quarters of it, each walk a
+//! window through its tries, what the node said of its session and the
+//! keys pressed. How keys are read and where carries lead is held by
+//! cases beside that code, in `rejoin/keys.rs` and `rejoin/carries.rs`.
 //!
 //! A join that ends otherwise ends its window with the code it ended
 //! with, but for one that failed, with somebody at it, whose session
