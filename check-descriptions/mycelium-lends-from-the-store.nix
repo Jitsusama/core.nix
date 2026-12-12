@@ -29,8 +29,8 @@
   main file, read here and below as one with the ten files its code was moved to, each
   mounted and its names brought by lines of the main file read as one run, none of the eleven
   marking a test of its own, the three of them that took the main file's line bringing a
-  word's spelling each bringing it by one line read whole in its own file, and the file that looks at what a machine is handed each name
-  that function in
+  word's spelling each bringing it by one line read whole in its own file, and the file
+  that looks at what a machine is handed each name that function in
   one line, asking it of the name the function that line stands in is given, and read the
   lends it holds in none and a lend's prefix or name in one line each, which asks only whether
   the lend names the machine whole, the first refusing the request,
@@ -54,10 +54,11 @@
   in as many by the name alone, so that none is called in a line more with a word of its own,
   nor taken under another name where its name is no plain word, the three of them that are the
   folder's own beginning as lines read whole, so that none is called from outside it, the word
-  a link tells the lender said in sixteen lines of the link's main file and the sixteen files
-  its code was moved to, those files named one by one, mounted by lines read with the line
-  over each, holding no line of conditional compiling in any spelling, no test and no tests'
-  module, and read with the main file as one in a set
+  a link tells the lender said in sixteen lines of the link's main file and the thirty-seven
+  files its code was moved to, those files named one by one, mounted by lines read with the
+  line over each or from the mounting file's first line, the folder's files counted so that
+  one more stops the check, holding no line of conditional compiling in any spelling, no test
+  and no tests' module, and read with the main file as one in a set
   order, and in no other file of the link's, each line read whole, the first setting it from
   a name a make booked that the way's pin held ahead, the
   holder one of them keeps it in for carries back made in one run, named in the lines of
