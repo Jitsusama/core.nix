@@ -1317,7 +1317,10 @@ or launchd, and [`home.nix`][2] the account's.
   longest sentence takes, the one for a server that can't be reached,
   with the words held beside their glyph: so a page going stale, trying
   again and coming back broken moves nothing under its standing line,
-  where on a phone those were three moves inside a second. A page
+  where on a phone those were three moves inside a second. What the
+  page says after that sentence of a record it couldn't read, and a
+  reason the server gives in more words than the kit's, still take
+  lines of their own, once. A page
   holding no account says why on its standing line in its own words,
   and never that this is how it stood then, since nothing stood: not
   while its daemon doesn't answer, and not while the sites' server is

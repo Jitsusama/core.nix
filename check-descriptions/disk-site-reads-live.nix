@@ -20,7 +20,8 @@
   server is away and back, saying only that it isn't reaching the server and never how
   anything stood, held to the shift probe through both, the server back while the daemon is
   gone said broken over the account kept, with why and no socket's path, nothing under the
-  standing line moved as it went stale and then broken, held to the probe too, a record it can't
+  standing line moved as it went stale and then broken, nor at 344 px as it went stale, the
+  glyph at its words' first line, held to the probe too, a record it can't
   read said so while the rest stays drawn with the disk shown named beside it, a disk that
   stands where the root's would named, the root's alone and whole left unnamed, a line of the
   feed the page couldn't take said until the records come whole again, a path or a folder's

@@ -264,9 +264,10 @@ html:not([data-theme="light"]) body {
 
 /* How live the page is stays beside its glyph, wrapping within itself: a
    sentence too long for the line would otherwise drop under the glyph whole,
-   a line more than its own. The 2rem is the glyph and the gap after it. */
+   a line more than its own. What it is kept to is the line less the glyph and
+   the gap after it. */
 #standing {
-  max-inline-size: calc(100% - 2rem);
+  max-inline-size: calc(100% - 1rem - var(--mark));
 }
 
 #stamps {
@@ -282,8 +283,11 @@ html:not([data-theme="light"]) body {
    midnight. How live the page is lengthens too, from "Live since 14:04." to the
    kit's sentence for a server that can't be reached, and keeps the lines that one
    takes beside the glyph, so going stale, trying again and coming back broken
-   move nothing: three moves inside a second otherwise, on a phone. A reason the
-   server gives in more words than that still moves the page, once. */
+   move nothing: three moves inside a second otherwise, on a phone. Measured with
+   the widest time a clock says, that sentence takes three lines to 348px, two
+   to 602px and one from 604px, where the line has 33px to spare by 640px. What
+   the page says after it of a record it couldn't read, and a reason the server
+   gives in more words than the kit's, still take lines of their own, once. */
 @media (max-width: 40rem) {
   #stamps,
   #standing {
