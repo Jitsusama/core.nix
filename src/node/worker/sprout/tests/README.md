@@ -43,7 +43,10 @@ to an area, each a module of `tests.rs` that shares its helpers:
 - `hosted.rs`: what a sprout's line keeps of its asking where the
   asking session is a conversation a pi host holds, which runs in no
   hold. Nothing, and the log told as before, of a conversation no
-  join here ever told the node of. Held to Linux.
+  join here ever told the node of; how many joins of it stood, said
+  at the node's own socket by the person's own login, and since when
+  none did once the last has left, with what was said typed, a join
+  of another conversation counting nothing. Held to Linux.
 - `named.rs`: which machine a sprout beside may name. A room is one
   whose own node says no person works there, or one the machine that
   made this one names in the record it keeps here of the machines it
@@ -135,6 +138,15 @@ to an area, each a module of `tests.rs` that shares its helpers:
   sprout of its words alone, after two dashes, which begins in that
   tree. A hold whose own tree is gone is told that no call from
   there begins a lane, and who to tell.
+- `whose.rs`: whose the hold a sprout is asked from at the node's
+  own socket is, past the cases of `typed.rs`. Nothing kept, and the
+  log told how many are owned in it and how many of those on the
+  asker's line, of a hold two sessions' pis run beside in below one
+  program; and nothing kept, the log told, where the cell the start
+  counts toward is another than the one the hold was read for, a
+  session having come to stand between the two readings, the sprout
+  held there by a pipe where the machine's declaring is read. Held
+  to Linux.
 - `words.rs`: what a sprout may name beside its words and where it
   begins, below its own hold and beside. A model named ends the
   lane's command, and one that reads as a flag or a path is refused

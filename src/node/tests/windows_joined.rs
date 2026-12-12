@@ -263,3 +263,36 @@ async fn a_join_past_the_most_a_node_keeps_or_naming_too_much_is_refused_in_word
         "the most it keeps is said: {answer}"
     );
 }
+
+// A join of a conversation a pi host on this machine holds says
+// its own too, for the node to count who views it (12 December
+// 2026). It puts no session in a window, since a session here
+// keeps the window its holder or its own presence says; so in a
+// window where a join of a session elsewhere stands it takes that
+// window from nobody, though it came later.
+#[tokio::test]
+async fn a_join_of_a_conversation_hosted_here_takes_no_window_from_a_session_elsewhere() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let far = [("s-far", "FARAWY", "5e55"), ("s-wren", "WRENNY", "6f66")];
+    let _node = skiff_listing_tern(&socket, &store, &far).await;
+    let (_far, _) = joined(&socket, "5e55", &kitty("7")).await;
+    window_once(&socket, "s-far", in_a_window).await;
+
+    let ask = json!({"Joined": {"on": "skiff", "host": "work-attended",
+                                "conversation": "c-01h1", "window": kitty("7")}});
+    let (_here, answer) = said_joined(&socket, &ask).await;
+    assert_eq!(answer, json!({"Ok": "Joined"}), "the join here is heard");
+    // A join after it, placed: the sessions were judged with both.
+    let (_wren, _) = joined(&socket, "6f66", &kitty("8")).await;
+    window_once(&socket, "s-wren", in_a_window).await;
+
+    let session = listed(socket.clone(), "s-far").await;
+    let window = serde_json::to_value(&session).expect("it writes")["window"].clone();
+    assert_eq!(
+        unclocked(window),
+        kitty("7"),
+        "the session elsewhere keeps the window its join said"
+    );
+}
