@@ -461,6 +461,11 @@ impl PutOff {
         })
     }
 
+    /// As `holds`, the ask's sum made by `sum`.
+    pub fn holds_by(&self, known: &str, sum: impl FnOnce() -> String, now_ms: u128) -> bool {
+        self.holds(known, &sum(), now_ms)
+    }
+
     /// Whether what `one` wants of Joel now is put off at `now_ms`.
     pub fn holds_for(&self, one: Session, now_ms: u128) -> bool {
         one.presence()
@@ -1754,6 +1759,15 @@ mod tests {
             .join(PUT_OFF_FILE);
         put_off.put("BUOY approval-1", "", 1_000);
         put_off.write(&path).expect("kept");
+        let until = u64::try_from(1_000 + PUT_OFF_FOR_MS).unwrap_or(0);
+        assert_eq!(
+            fs::read_to_string(&path)
+                .ok()
+                .and_then(|text| serde_json::from_str::<Value>(&text).ok()),
+            Some(json!({known: {"until": until, "sum": sum}, "BUOY approval-1": until})),
+            "what the file says of one put off with a sum and of one with none, which a \
+             daemon from before sums reads as it always did"
+        );
         let read = PutOff::read(&path, 1_000);
         assert_eq!(
             (
@@ -1766,17 +1780,69 @@ mod tests {
         );
         let until = u64::try_from(PUT_OFF_FOR_MS).unwrap_or(0);
         let older = json!({"A q": until, "B q": {"until": until, "sum": "its words"},
-            "C q": {"sum": sum}, "D q": {"until": until, "sum": sum}, "E q": [until]});
+            "C q": {"sum": sum}, "D q": {"until": until, "sum": sum}, "E q": [until],
+            "F q": {"until": until}, "G q": {"until": until, "sum": 7}});
         fs::write(&path, older.to_string()).expect("written");
         let read = PutOff::read(&path, 0);
         let _ = fs::remove_dir_all(path.parent().expect("its folder"));
         let other = "00000000000000b2";
         assert_eq!(
-            ["A q", "B q", "C q", "D q", "E q"].map(|name| read.holds(name, other, 1)),
-            [true, true, false, false, false],
-            "whether each read from a file holds an ask that sums otherwise: one kept as a \
-             time alone, as before sums were, and one whose sum is words, each by its name; \
-             one that says no time; one kept with another sum; and one that is a list"
+            ["A q", "B q", "C q", "D q", "E q", "F q", "G q"]
+                .map(|name| [other, sum, ""].map(|said| read.holds(name, said, 1))),
+            [
+                [true; 3],
+                [false; 3],
+                [false; 3],
+                [false, true, true],
+                [false; 3],
+                [false; 3],
+                [false; 3]
+            ],
+            "whether each read from a file holds an ask that sums otherwise, one that sums \
+             as the fourth was kept, and one that says no sum: one kept as a time alone, \
+             as before sums were, by its name; one whose sum is words, held for nothing, \
+             since by its name it would hide every ask there; one that says no time; one \
+             kept with a sum; one that is a list; one kept as a time in braces with no \
+             sum, and one whose sum is a number, each as the one of words"
+        );
+    }
+
+    /// A making asks of every session that needs him whether its want
+    /// is put off, twice over, and the sum of an ask reads all of it, a
+    /// look's carried text too: summed before its name was looked up,
+    /// each making summed every ask for an answer thrown away, with
+    /// nothing put off (a council, 2026-12-12). The sum is made only
+    /// for a name kept with a sum inside its hour.
+    #[test]
+    fn an_ask_is_summed_only_under_a_name_kept_with_a_sum() {
+        let sum = "00000000000000a1";
+        let mut put_off = PutOff::default();
+        put_off.put("SKIFF question-1", sum, 1_000);
+        put_off.put("BUOY approval-1", "", 1_000);
+        let summed = std::cell::Cell::new(0);
+        let held = |known: &str, now_ms: u128| {
+            let before = summed.get();
+            let holds = put_off.holds_by(
+                known,
+                || {
+                    summed.set(summed.get() + 1);
+                    sum.to_owned()
+                },
+                now_ms,
+            );
+            (holds, summed.get() - before)
+        };
+        assert_eq!(
+            [
+                held("KELP approval-2", 2_000),
+                held("BUOY approval-1", 2_000),
+                held("SKIFF question-1", 1_000 + PUT_OFF_FOR_MS),
+                held("SKIFF question-1", 2_000)
+            ],
+            [(false, 0), (true, 0), (false, 0), (true, 1)],
+            "whether each is held and how many times its ask was summed to say so: a \
+             name not put off, one put off with no sum, one whose hour is over, and one \
+             kept with a sum inside its hour"
         );
     }
 
