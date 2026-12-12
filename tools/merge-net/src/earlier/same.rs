@@ -309,6 +309,20 @@ fn judged_in_repo(
             short(commit)
         ))),
         None => Err(match unvouched(repo, (commit, main, files), &unread) {
+            // Told, not held, so a round under it stands in for nothing:
+            // it is named so that the line says what no round read.
+            Unread::Told(told) => {
+                let rounds = asked.take().unwrap_or_default();
+                Unread::Told(match under::read_below(repo, commit, main, &rounds) {
+                    Some(read) => format!(
+                        "{told}; a round did read {}, a commit under it, in full, so what \
+                         no round read is what {} adds over that",
+                        short(&read),
+                        short(commit)
+                    ),
+                    None => told,
+                })
+            }
             Unread::Held(held) => {
                 match under::read_under(repo, commit, main, &asked.take().unwrap_or_default()) {
                     Some(read) => Unread::Under {
@@ -325,7 +339,7 @@ fn judged_in_repo(
                     None => Unread::Held(held),
                 }
             }
-            other => other,
+            under @ Unread::Under { .. } => under,
         }),
     }
 }

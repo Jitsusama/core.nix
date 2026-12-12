@@ -18,6 +18,54 @@ use super::seen;
 use crate::gits::names;
 use crate::{git_at, short};
 
+/// The commits `commit` brings that `main` lacks, in the repo at
+/// `repo`, a child before each of its parents, whatever their dates
+/// say; none where git can't list them.
+fn own(repo: &Path, commit: &str, main: &str) -> Option<String> {
+    git_at(
+        repo,
+        &[
+            "rev-list",
+            "--topo-order",
+            "--end-of-options",
+            &format!("{main}..{commit}"),
+        ],
+    )
+    .ok()
+}
+
+/// Whether one of `rounds` read the commit `under` in full, as `whole`
+/// says of a range's.
+fn read_whole(
+    rounds: &HashSet<seen::Read>,
+    under: &str,
+    whole: &mut impl FnMut(&str, &str) -> bool,
+) -> bool {
+    let reads = rounds.iter().filter(|read| read.commit == under);
+    !in_full(reads, whole).is_empty()
+}
+
+/// The newest commit under `commit`, off `main`, in the repo at `repo`,
+/// that one of `rounds` read in full, whatever the head pins: what a
+/// head that merges on its gate unread is told, so that its writer
+/// isn't told no round read its change where one read all but its last
+/// commits. On 12 December six writers each said that line read wrong
+/// in a landing, a round having read a commit under the head.
+pub(super) fn read_below(
+    repo: &Path,
+    commit: &str,
+    main: &str,
+    rounds: &HashSet<seen::Read>,
+) -> Option<String> {
+    let own = own(repo, commit, main)?;
+    let mut whole = whole_at(repo, main, read_patch_id);
+    // The head itself is among them, and no round read it in full, or
+    // it wouldn't be asked after here.
+    own.lines()
+        .find(|under| read_whole(rounds, under, &mut whole))
+        .map(str::to_owned)
+}
+
 /// The newest commit under `commit`, off `main`, in the repo at `repo`,
 /// that one of `rounds` read in full and whose reading stands for what
 /// the head pins ([`merges_as_read`]). Only the head's own commits are
@@ -32,26 +80,13 @@ pub(super) fn read_under(
     main: &str,
     rounds: &HashSet<seen::Read>,
 ) -> Option<String> {
-    // A child before each of its parents, whatever their dates say.
-    let own = git_at(
-        repo,
-        &[
-            "rev-list",
-            "--topo-order",
-            "--end-of-options",
-            &format!("{main}..{commit}"),
-        ],
-    )
-    .ok()?;
+    let own = own(repo, commit, main)?;
     let mut whole = whole_at(repo, main, read_patch_id);
     // The head itself is among them, and no round read it in full, or
     // it wouldn't be asked after here.
     let mut read = own
         .lines()
-        .filter(|under| {
-            let reads = rounds.iter().filter(|read| read.commit == *under);
-            !in_full(reads, &mut whole).is_empty()
-        })
+        .filter(|under| read_whole(rounds, under, &mut whole))
         .peekable();
     read.peek()?;
     let unsaid = |under: &str, why: &str| {

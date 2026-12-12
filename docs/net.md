@@ -546,7 +546,9 @@ from lying about one.
 ## Review Rounds and Drafts
 
 When no review round read the head, it says so and lets it merge on its green
-gate all the same, the round running beside it. A finding marked
+gate all the same, the round running beside it. Where a round of this
+machine's read one of the head's own commits in full, it names the newest
+such commit, so the line says what no round read. A finding marked
 critical holds the head all the same: each critical finding the machine
 that merges keeps for the head's pull request, through every push of it,
 or for a change a round was asked of the head for, stands until
