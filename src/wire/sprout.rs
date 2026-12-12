@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Model, Typed};
+use super::{Model, Typed, Unattended};
 use crate::placement::Need;
 
 /// New work to start a session on: the session's first words come from
@@ -72,4 +72,13 @@ pub struct Sprout {
     /// one was named.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quest: Option<String>,
+    /// Whether nobody attends its session ([`Unattended`]): its
+    /// start says so, and the node that keeps the session keeps the
+    /// word. A sprout asked from a hold kept so is kept so whatever
+    /// this says. On the wire `true`, and left out where it says
+    /// nothing. A node from before it refuses a sprout that says it,
+    /// as any field it doesn't know, so none starts as one somebody
+    /// attends where this was said.
+    #[serde(default, skip_serializing_if = "Unattended::unsaid")]
+    pub unattended: Unattended,
 }

@@ -1569,6 +1569,7 @@ pub fn starting(
     sprouted.took = took;
     here.clone_into(&mut sprouted.here);
     placed_by_needs(&mut sprouted.start.work, asked);
+    sprouted.start.unattended = asked.unattended;
     if let Some(model) = &asked.model {
         runs_on(&mut sprouted.start.command, model);
         if let Some(out) = &mut sprouted.out {
@@ -3094,6 +3095,7 @@ pub(crate) mod tests {
             model: None,
             typed: None,
             quest: None,
+            unattended: crate::wire::Unattended::Unsaid,
         }
     }
 

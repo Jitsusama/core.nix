@@ -8929,6 +8929,7 @@ fn sprout(
         model: asked.model,
         typed: typed_as_fits(asked.typed.as_deref()),
         quest: asked.quest,
+        unattended: asked.unattended.into(),
     };
     // Judged first here, where this process stands and sees the disk as
     // the node will judge it, so a sprout it would refuse is refused at
@@ -8967,6 +8968,11 @@ fn sprout(
     // own where one was named.
     if refused_before_quest(&answer) {
         return quest_refused(&asked.output, io::Error::other(BEFORE_QUEST));
+    }
+    // Nor is a node from before a sprout said nobody attends it: the
+    // same ask without the word starts a lane somebody attends.
+    if asked.unattended && sprouting::refused_before_unattended(&answer) {
+        return quest_refused(&asked.output, sprouting::before_unattended());
     }
     // A node from before sprouts were its own to judge is asked for the
     // Start judged here, as it was then. It knows nothing of what the
@@ -9198,10 +9204,10 @@ fn refused_before_quest(answer: &Answer) -> bool {
     matches!(answer, Answer::Err(why) if why.starts_with(unread))
 }
 
-/// Refuses a sprout naming a quest, for what `refused` says, before
-/// its node is asked or once a node from before the option has
-/// refused it: with `-o json` printed as either socket answers a
-/// failure, the command's own error otherwise.
+/// Refuses a sprout naming a quest, or saying nobody attends it, for
+/// what `refused` says, before its node is asked or once a node from
+/// before the option has refused it: with `-o json` printed as either
+/// socket answers a failure, the command's own error otherwise.
 fn quest_refused(output: &Output, refused: io::Error) -> io::Result<()> {
     if output.json() {
         return print_line(&Answer::Err(refused.to_string()));
@@ -11846,7 +11852,9 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
 /// before it took that and refuses the ask for it, the ask goes
 /// once more without ([`before_typed`]). The quest `--quest` names
 /// goes with it too, and a node from before it took one is asked
-/// nothing more ([`before_quest`]): the command refuses, saying so.
+/// nothing more ([`before_quest`]): the command refuses, saying so,
+/// as it does of one from before `--unattended`, whose word goes
+/// only where it is said ([`sprouting::below_before_unattended`]).
 fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
     let fresh = mycelium::sprout::sprout_id;
     let once = match (&asked.on, &asked.once) {
@@ -11912,6 +11920,9 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
     }
     if before_quest(&ask, &answer) {
         return quest_refused(&asked.output, io::Error::other(BEFORE_QUEST));
+    }
+    if sprouting::below_before_unattended(&ask, &answer) {
+        return quest_refused(&asked.output, sprouting::before_unattended());
     }
     if asked.join && answer.get("Err").is_none() {
         tell!(
@@ -12068,6 +12079,9 @@ fn named_too(
     }
     if let Some(quest) = &asked.quest {
         more.insert("quest".to_owned(), quest.as_str().into());
+    }
+    if asked.unattended {
+        more.insert("unattended".to_owned(), true.into());
     }
     match asked.typed.as_deref().map(serde_json::from_str) {
         Some(Ok(typed)) => {
