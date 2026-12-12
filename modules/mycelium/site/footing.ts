@@ -18,12 +18,13 @@ function troubleAddress(key: string): string {
 
 /**
  * One part of the foot after its first, a dot before it; `wide` where a
- * phone leaves it out. A line may break before a part and never between its
- * dot and a word that is pressed, so a narrow window's second line starts
- * on a whole part.
+ * phone leaves it out. A line may break before a part's dot and never
+ * after it: the space that follows the dot is one no line breaks at, and
+ * the sheet keeps a part that is pressed whole, so a line starts on a part
+ * and none ends on a dot.
  */
 function part(inside: string, wide = false): string {
-  const dot = '<span aria-hidden="true"> · </span>';
+  const dot = '<span aria-hidden="true"> ·&nbsp;</span>';
   return `<wbr><span class="part${wide ? " wide" : ""}">${dot}${inside}</span>`;
 }
 

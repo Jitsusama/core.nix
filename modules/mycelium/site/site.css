@@ -425,6 +425,12 @@ kbd {
   inset: calc((100% - var(--target)) / 2) 0;
 }
 
+/* A part that is pressed is kept whole, its dot with it, at every width:
+   a line breaks before the dot and never ends on one. */
+.foot .part:has(> :is(a, button)) {
+  white-space: nowrap;
+}
+
 .foot .needs {
   color: var(--asks-words);
 }
@@ -497,11 +503,6 @@ kbd {
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
     overflow: hidden;
-  }
-
-  /* The dot before a word that is pressed stays on its line. */
-  .foot .part:has(> :is(a, button)) {
-    white-space: nowrap;
   }
 
   .lbl {
