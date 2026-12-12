@@ -158,7 +158,9 @@ function whySaid(code) {
 // What a look's session is told, as the machine's own line, when his Open of the whole
 // file it names (`named`, its quest and path) opened nothing, the copier having ended
 // `code`: that he was shown nothing and the look stands unseen, why, and what brings the
-// file to his machine from where the session stands, or who is told. Before, his second
+// file to his machine from where the session stands, or who is told; worded as of his
+// press, since a session mid-run reads a machine's line only as that run ends, and one
+// whose own panel waits on him only after he answers it (XL4N3E, 2026-12-12). Before, his second
 // press led him to the session and answered the look as seen, so a session was told he
 // saw a picture that never reached his screen (2026-12-12). No one call brings a file
 // home from every room, so each is said with where it holds (G2E0EI, the same day).
@@ -173,10 +175,10 @@ function unopenedTold(title, named, code) {
     const tell = "tell your orchestrator, as a finding,";
     const opened = `The launcher couldn't open the file of your look ${JSON.stringify(
         String(title ?? ""))} when he pressed it: `;
-    const stands = "He was shown nothing, and the look stands on his list unseen; his next "
-        + "press tries it again.";
+    const stands = "He was shown nothing at that press, and the look stayed on his list "
+        + "unseen; a later press of his tries it again.";
     if (code === NOT_HERE) {
-        return `${opened}${file} isn't on his machine. ${stands} It may be on its way, `
+        return `${opened}${file} isn't on his machine. ${stands} It may have been on its way, `
             + "and then that press opens it with nothing done. Where the file is yours "
             + "alone to read, `chmod 644` it; where the quest was never shared from this room, "
             + `\`mycelium share ${named?.quest ?? "QUEST"}\` shares it where this room's node and `

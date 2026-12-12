@@ -3635,7 +3635,8 @@ ShellRoot {
         const toldOf = one => one.tells.map(told => [told[0], told[1],
             told[2].startsWith("The launcher couldn't open the file of your look \"Shot W\" "
                 + "when he pressed it: "),
-            told[2].includes("He was shown nothing, and the look stands on his list unseen")]);
+            told[2].includes("He was shown nothing at that press, and the look stayed on his "
+                + "list unseen; a later press of his tries it again.")]);
         expect("its session is told its file opened nothing and stands unseen, as the machine's",
             JSON.stringify([toldOf(shotMissing), toldOf(shotOther)])
                 === JSON.stringify([[["ROOMW1", "machine", true, true]],
@@ -3644,7 +3645,7 @@ ShellRoot {
         expect("one not here says which file of which quest, and ends by what brings it, each "
             + "with where it holds, or who is told",
             shotMissing.tells[0]?.[2].includes(`${shotFile} isn't on his machine. `)
-                && shotMissing.tells[0][2].includes("It may be on its way, and then that "
+                && shotMissing.tells[0][2].includes("It may have been on its way, and then that "
                     + "press opens it with nothing done. ")
                 && shotMissing.tells[0][2].endsWith("Where the file is yours alone to read, "
                     + "`chmod 644` it; where the quest was never shared from this room, "
