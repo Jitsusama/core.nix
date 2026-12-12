@@ -36,8 +36,8 @@
 //! The file lies in the session's own folder there until the
 //! session's end removes that (the harness's part); till then an
 //! account that reads that machine's `/tmp` folder of his reads it.
-//! That machine needs `find`, `base64`, `wc` and `sha256sum` on the
-//! path his login shell gives a run.
+//! That machine needs `find`, `base64` and `sha256sum` on the path
+//! his login shell gives a run.
 
 use std::process::{Command, Output};
 use std::sync::Mutex;
@@ -46,8 +46,6 @@ use std::sync::mpsc::{self, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
 use terminal_kit::layout::one_line;
 
 use crate::clipboard::{Held, Read};
@@ -55,6 +53,7 @@ use crate::reach::Reach;
 use crate::shell::{self, Unanswered};
 
 mod sum;
+mod text;
 
 /// The node's own command, as Joel's machines have it on their path.
 const MYCELIUM: &str = "mycelium";
@@ -316,7 +315,7 @@ impl Road<'_> {
     /// there is that of `bytes`.
     fn sent(&self, session: &str, id: &str, ends: &str, bytes: &[u8]) -> Result<bool, Unrun> {
         let pieces = bytes.chunks(PIECE / 4 * 3);
-        let pieces: Vec<String> = pieces.map(|piece| STANDARD.encode(piece)).collect();
+        let pieces: Vec<String> = pieces.map(text::base64).collect();
         self.pieces(session, id, &pieces)?;
         let count = pieces.len().to_string();
         let said = self.run(LAST, &[self.top, session, id, &count, ends])?;

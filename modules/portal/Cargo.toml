@@ -15,9 +15,6 @@ publish = false
 # portal owns every character it shows, with the pseudo-terminal its join
 # runs on.
 alacritty_terminal = "0.26"
-# A picture he copied as text, for the runs that carry it to a
-# cell's machine (src/crossing.rs).
-base64 = "0.22"
 # The window's own terminal: raw keys, its size, and each character drawn
 # in place, as the guide's screen is; and what a cell copies handed to
 # the terminal's clipboard.
