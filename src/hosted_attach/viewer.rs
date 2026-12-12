@@ -92,3 +92,212 @@ fn saying(own: &[&str], direct: bool, said: &[String]) -> Vec<String> {
         .chain(said.iter().cloned())
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use std::os::unix::ffi::OsStrExt as _;
+
+    use super::super::{Left, again_once_direct, gone_once_broken, starting};
+    use super::*;
+
+    /// The names `list` says, or none where it is refused.
+    fn names(list: &str) -> Option<Vec<String>> {
+        named(Some(OsStr::new(list))).ok()
+    }
+
+    #[test]
+    fn a_viewer_that_says_nothing_adds_nothing() {
+        assert_eq!(
+            named(None).ok(),
+            Some(Vec::new()),
+            "an unset variable says no feature"
+        );
+        assert_eq!(
+            names(""),
+            Some(Vec::new()),
+            "nor does one set to nothing, which is no list to refuse"
+        );
+    }
+
+    #[test]
+    fn a_viewers_names_go_as_given_in_the_order_given() {
+        assert_eq!(
+            names("status"),
+            Some(vec!["status".to_owned()]),
+            "one name is a list"
+        );
+        assert_eq!(
+            names("wide-2,status,0,-"),
+            Some(["wide-2", "status", "0", "-"].map(str::to_owned).to_vec()),
+            "letters, digits and dashes, kept in the order they were said, not sorted"
+        );
+    }
+
+    #[test]
+    fn an_empty_name_refuses_the_whole_list() {
+        for list in [",", ",status", "status,", "status,,wide"] {
+            assert_eq!(
+                names(list),
+                None,
+                "{list:?} holds a name of no letters, and is not read as the names around it"
+            );
+        }
+    }
+
+    #[test]
+    fn a_name_of_other_letters_refuses_the_whole_list() {
+        for list in [
+            "status, wide",
+            " status",
+            "status,Wide",
+            "STATUS",
+            "status_line",
+            "status.line",
+            "status,wid\u{e9}",
+            "status\n",
+            "status\t",
+        ] {
+            assert_eq!(
+                names(list),
+                None,
+                "{list:?} holds what is no ASCII lowercase letter, digit or dash"
+            );
+        }
+    }
+
+    #[test]
+    fn a_list_that_is_no_utf_8_is_refused_whole() {
+        let list = OsStr::from_bytes(b"status,\xff");
+        assert!(
+            named(Some(list)).is_err(),
+            "the name before the byte that is no character's is not passed on alone"
+        );
+    }
+
+    #[test]
+    fn a_ninth_name_refuses_the_whole_list() {
+        let eight = "a,b,c,d,e,f,g,h";
+        assert_eq!(
+            names(eight).map(|names| names.len()),
+            Some(NAMES_MOST),
+            "eight names are the most a list holds"
+        );
+        assert_eq!(
+            names(&format!("{eight},i")),
+            None,
+            "a ninth refuses them all, the first eight not passed on without it"
+        );
+        assert_eq!(names(&"a,".repeat(4096)), None, "as does a list far longer");
+    }
+
+    #[test]
+    fn a_name_of_33_bytes_refuses_the_whole_list() {
+        let longest = "x".repeat(NAME_LONGEST);
+        assert_eq!(
+            names(&format!("status,{longest}")),
+            Some(vec!["status".to_owned(), longest.clone()]),
+            "a name of 32 bytes is the longest a list holds"
+        );
+        assert_eq!(
+            names(&format!("status,{longest}x")),
+            None,
+            "one a byte longer refuses the list, the name before it not passed on alone"
+        );
+    }
+
+    #[test]
+    fn what_attach_judges_for_itself_is_never_a_viewers_to_say() {
+        for own in FEATURES {
+            assert_eq!(
+                names(own),
+                None,
+                "{own} is attach's to judge of its terminal, so a list of it alone is refused"
+            );
+            assert_eq!(
+                names(&format!("status,{own}")),
+                None,
+                "and so is a list naming {own} among others, none of them passed on"
+            );
+            assert_eq!(
+                names(&format!("{own},status")),
+                None,
+                "wherever in the list {own} is named"
+            );
+        }
+    }
+
+    #[test]
+    fn a_refusal_says_the_shape_and_names_the_variable() {
+        let refused = named(Some(OsStr::new("Status"))).expect_err("a list out of shape");
+        assert_eq!(
+            refused.kind(),
+            io::ErrorKind::InvalidInput,
+            "what was given is at fault, not a host"
+        );
+        assert_eq!(
+            refused.to_string(),
+            REFUSED,
+            "one sentence, whichever way the list broke"
+        );
+        assert!(
+            REFUSED.starts_with(VARIABLE),
+            "it names the variable the list is read from: {REFUSED}"
+        );
+        assert!(
+            REFUSED.contains(&format!("{NAMES_MOST} names at most")),
+            "and the most names a list holds: {REFUSED}"
+        );
+        assert!(
+            REFUSED.contains(&format!("1 to {NAME_LONGEST} ASCII lowercase")),
+            "and how long a name is, of which letters: {REFUSED}"
+        );
+        for own in FEATURES {
+            assert!(
+                REFUSED.contains(own),
+                "and {own}, which a list can't name: {REFUSED}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_viewers_names_follow_attachs_own_however_it_joins() {
+        let said = ["status".to_owned(), "wide-2".to_owned()];
+        assert_eq!(
+            saying(&FEATURES, true, &said),
+            ["edit", "suspend", "direct", "status", "wide-2"],
+            "asking the host first, attach's own three and then the viewer's"
+        );
+        assert_eq!(
+            saying(&FEATURES, false, &said),
+            ["edit", "suspend", "status", "wide-2"],
+            "asking to be passed on, all but direct, the viewer's still said"
+        );
+        assert_eq!(
+            saying(&[], true, &said),
+            ["status", "wide-2"],
+            "from no terminal attach judges it can do none, and the viewer's are said alone"
+        );
+        assert_eq!(
+            saying(&FEATURES, true, &[]),
+            FEATURES,
+            "and a viewer that says none leaves attach's own as they were"
+        );
+    }
+
+    #[test]
+    fn a_refusal_is_no_host_to_wait_for_or_to_join_again() {
+        let refused = || named(Some(OsStr::new("direct"))).map(|_| Left::Gone);
+        assert!(
+            !starting(&refused().expect_err("a list out of shape")),
+            "a refusal is no host starting, so no join waits or tries again on it"
+        );
+        assert!(
+            gone_once_broken(refused()).is_err(),
+            "nor a host that went, which a window would wait for"
+        );
+        assert!(
+            again_once_direct(true, refused()).is_err(),
+            "nor a child that went, which is joined again through its host"
+        );
+    }
+}
