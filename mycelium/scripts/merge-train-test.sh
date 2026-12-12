@@ -37,8 +37,10 @@ says() {
     "nothing was made, landed or stopped" \
     "the Gate binding of mycelium/AGENTS.md" \
     "main's copy, at the head's whole sha on a room lent for builds" \
-    "\`changed-checks --here\`, \`merge-net needs\` and \`merge-net ready\`" \
-    "then the host's merge."; do
+    "where the head is checked out, \`nix-offload there --changed --here\`;" \
+    "then \`merge-net needs\`, asked of a merge-net built from main;" \
+    "then \`WRITERS_GATE_OUT=FOLDER merge-net ready HEAD\`, FOLDER the one" \
+    "HEAD the head's whole sha; then the host's merge."; do
     if ! grep -qF -- "${words}" "${work}/err"; then
       echo "FAIL ${what}: it didn't say: ${words}" >&2
       failed=1

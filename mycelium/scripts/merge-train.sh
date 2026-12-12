@@ -10,6 +10,8 @@ echo "merge-train: no train lands a head for this crate, so nothing was made," \
   "landed or stopped. A head that moves a path under mycelium/ lands by its" \
   "writer's own runs, as the Gate binding of mycelium/AGENTS.md tells them: the" \
   "writers' gate, main's copy, at the head's whole sha on a room lent for builds;" \
-  "then, where the head is checked out, \`changed-checks --here\`, \`merge-net needs\`" \
-  "and \`merge-net ready\`; then the host's merge." >&2
+  "then, where the head is checked out, \`nix-offload there --changed --here\`;" \
+  "then \`merge-net needs\`, asked of a merge-net built from main; then" \
+  "\`WRITERS_GATE_OUT=FOLDER merge-net ready HEAD\`, FOLDER the one that gate left" \
+  "its rc.txt in and HEAD the head's whole sha; then the host's merge." >&2
 exit 2
