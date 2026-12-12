@@ -7,18 +7,49 @@
 # have been shut 30 s, or after an hour of them in use at their next close,
 # never shutting one under Joel's hands, so a switch that changes the shell
 # is on screen the same night. Its words are the list of the shell's
-# files the unit names now and, for its check, how long to wait at most, in
-# seconds. The shell's start links the list it started from in
+# files the unit names now and, for its check, how long to wait at most on
+# the launcher and then on a handover still going, each in seconds. The
+# shell's start links the list it started from in
 # $XDG_RUNTIME_DIR/quickshell-files, so one already on its files is left be.
 files=$1
 waits_at_most=${2:-3600}
+# systemd gives the unit's reload 90 s, its default, before it ends it; a
+# handover still going past that and a half minute more isn't one systemd
+# is still running.
+handover_waits=${3:-120}
 
 # The unit's reload hands it over to a new shell, the old one answering
 # until the new one is ready (shell-hands-over.sh), where a restart left no
 # launcher, bar or lock client for about a second. A handover that refuses,
 # as when the new shell won't load, leaves the old one, so it restarts.
+# An asking that ends badly is no refusal by itself. On 2026-12-12 a second
+# switch came 11 s after the first and re-executed the account's systemd
+# 3.8 s into the handover: the systemctl waiting here lost its bus
+# ("D-Bus connection terminated while waiting for jobs"), the handover was
+# still going, and the restart that followed ended it, a cold stop of the
+# bar, the notices and the lock. So after a bad end it reads the unit, and
+# restarts only once the unit says it's reloading no more and the shell
+# still isn't on the files asked for, which the handover's last step links.
 take() {
   systemctl --user reload quickshell.service && exit 0
+  local state waited=0
+  # A unit that can't be read, as while systemd re-executes, may be reloading.
+  while ! state=$(systemctl --user show --property=ActiveState --value quickshell.service) ||
+    [[ ${state} == reloading ]]; do
+    if ((waited >= handover_waits)); then
+      echo "the handover's asking ended badly and it was still going ${handover_waits} s on," \
+        "so the shell is left to it: nothing restarts under a handover"
+      exit 1
+    fi
+    # Polled, as the handover is systemd's job and no child of this script.
+    sleep 1
+    waited=$((waited + 1))
+  done
+  if [[ $(readlink "${runtime}/quickshell-files" 2> /dev/null || true) == "${files}" ]]; then
+    echo "the handover's asking ended badly ${waited} s before it was done, and the shell is" \
+      "on its new files, so nothing restarts"
+    exit 0
+  fi
   echo "the handover refused, so the shell restarts onto its new files"
   exec systemctl --user restart quickshell.service
 }
