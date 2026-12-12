@@ -480,6 +480,25 @@ async fn eight_follows_that_stand_refuse_no_read() {
 }
 
 #[tokio::test]
+async fn a_follow_ends_at_its_node_as_its_link_ends() {
+    // Proves a follow that stands holds its reader no longer than
+    // its link does: as the other end goes, this end hangs up on
+    // its node, which ends the reader there.
+    let mut skiff = skiff_reading(Carrier::Maker, vec![ENTERING.to_owned()], true).await;
+    skiff.asked_to_follow(1).await;
+    assert_eq!(
+        skiff.node_asked_next(1).await,
+        (1, 0),
+        "the follow is put to its node"
+    );
+    skiff.far.shutdown().await.expect("the far end hangs up");
+    tokio::time::timeout(PATIENCE, skiff.left.recv())
+        .await
+        .expect("its end hangs up on its node as its link ends")
+        .expect("the node tells");
+}
+
+#[tokio::test]
 async fn entries_are_read_for_no_end_a_key_didnt_prove_and_for_no_worker() {
     let unproved = "skiff says a session's entries only when asked over a link its key proved, \
                     which this one isn't";
