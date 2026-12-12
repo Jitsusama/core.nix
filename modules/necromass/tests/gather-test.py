@@ -1403,10 +1403,8 @@ def a_machine_let_go_owing_a_line_is_said_by_how_it_ends(realm: Realm) -> None:
         )
     finally:
         os.close(writes)
-    assert deaf.returncode == OWED, deaf
-    assert deaf.stderr.endswith(
-        "far-dark wasn't reached\n  far-one holds 1 logs with no line here\n"
-    )
+    said = "far-dark wasn't reached\n  far-one holds 1 logs with no line here\n"
+    assert (deaf.returncode, deaf.stderr.endswith(said)) == (OWED, True), deaf
     # With nothing owed it ends as any pass does.
     (far.sessions / named(2)).unlink()
     assert realm.run(*leaving, "far-one").returncode == 0
