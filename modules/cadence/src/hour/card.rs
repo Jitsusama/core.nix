@@ -260,24 +260,32 @@ fn drag_line(measures: &[Measure]) -> String {
         figure(m.now),
         figure(m.target.unwrap_or_default()),
         to_whom(m),
-        laid(m),
+        whose_runs(m),
     )
 }
 
-/// Whom the figure of `m` is laid to, to say after whom its line goes
-/// to, or nothing where its measure names no one. His rule on landings
+/// The sessions whose runs are behind the figure of `m`, to say after
+/// whom its line goes to, or nothing where its measure names none: the
+/// first few, longest first, and the rest counted, as the measure's own
+/// line counts them; its ask names every one. His rule on landings
 /// goes to the orchestrator, who steers the sessions past it: on 12
 /// December the drag's line read 52 against at most 2 for ten hours, and
 /// neither it nor the line asking the orchestrator to steer it said
 /// whose the 52 were; only the measure's own line, further down, did.
 /// They are this hour's, read from this hour's measure, as the figure
 /// beside them is.
-fn laid(m: &Measure) -> String {
-    let to = to_see::laid_to(m);
-    if to.is_empty() {
-        String::new()
-    } else {
-        format!(": {}", to.join(", "))
+fn whose_runs(m: &Measure) -> String {
+    let runs = to_see::runs_past(m);
+    let named = runs
+        .iter()
+        .take(super::lines::NAMED)
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join(", ");
+    match runs.len().saturating_sub(super::lines::NAMED) {
+        _ if runs.is_empty() => String::new(),
+        0 => format!(": {named}"),
+        rest => format!(": {named} and {rest} more"),
     }
 }
 
@@ -565,7 +573,7 @@ fn follow(last: Option<&Held>, measures: &[Measure]) -> (Option<String>, u32) {
                     "{FOLLOWED}{}, {how}, with {}{}.{steer}",
                     last.says,
                     owner_or_none(&last.owner),
-                    laid(m)
+                    whose_runs(m)
                 )),
                 unmoved,
             )
@@ -823,6 +831,27 @@ mod tests {
             [steered.as_str()],
             "the line the orchestrator is asked to steer by didn't name whom the drag is \
              laid to, or wasn't sent to it as the card's own: {two_on}"
+        );
+        // Five sessions past it: the three longest are named, the rest
+        // counted, as the measure's own line counts them; the ask names all.
+        let many: Vec<_> = (0..15)
+            .map(|n| {
+                landing(
+                    n,
+                    &format!("SEAT0{}", n % 5),
+                    &format!("core.nix#{n}"),
+                    None,
+                )
+            })
+            .collect();
+        let crowd = [to_see::in_a_row(&many, "ORCH01")];
+        let (crowded, _) = compose("18:10", &crowd, &Kept::default(), &none());
+        assert!(
+            crowded.contains(
+                "3 against at most 2, to ORCH01: 3 in a row by SEAT00, 3 in a row by SEAT01, \
+                 3 in a row by SEAT02 and 2 more.\n"
+            ),
+            "a drag laid to many sessions named more than the first few: {crowded}"
         );
         let other = [measure("drift", Class::Slip, 3.0, Some(0.0))];
         let (plain, _) = compose("18:10", &other, &Kept::default(), &none());

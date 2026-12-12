@@ -419,6 +419,8 @@ fn the_landings_that_didnt_say_are_counted_by_session_and_never_judged() {
         landing(5, "WRITER1", "core.nix#5", Some("A page")),
         unsaid(6, "GATE01", "mycelium#6"),
         unsaid(7, "QUIET01", "harness#7"),
+        unsaid(8, "OTHER1", "core.nix#8"),
+        unsaid(9, "PEER01", "core.nix#9"),
     ];
     let run = |by: &str, changes: &[&str]| Run {
         by: by.to_owned(),
@@ -429,6 +431,8 @@ fn the_landings_that_didnt_say_are_counted_by_session_and_never_judged() {
         [
             run("QUIET01", &["harness#7", "core.nix#4", "core.nix#1"]),
             run("GATE01", &["mycelium#6"]),
+            run("OTHER1", &["core.nix#8"]),
+            run("PEER01", &["core.nix#9"]),
             run("WRITER1", &["harness#3"]),
         ],
         "the landings that didn't say weren't each session's, newest first, the session \
@@ -447,17 +451,23 @@ fn the_landings_that_didnt_say_are_counted_by_session_and_never_judged() {
         (
             UNSAID,
             Class::Ship,
-            5.0,
+            7.0,
             None,
             "OWNER",
             vec![
                 "3 by QUIET01".to_owned(),
                 "1 by GATE01".to_owned(),
-                "1 by WRITER1".to_owned()
+                "1 by OTHER1".to_owned(),
+                "2 by 2 others".to_owned()
             ],
         ),
-        "the hour didn't count the landings his rule passed over, unjudged, each \
-         session's behind the count"
+        "the hour didn't count the landings his rule passed over, unjudged, with the \
+         three sessions that merged the most behind the count and the rest summed"
+    );
+    assert_eq!(
+        didnt_say(&landed[..8], "OWNER").behind.last(),
+        Some(&"1 by 1 other".to_owned()),
+        "one session more than those named wasn't summed as one"
     );
     let none = didnt_say(&landed[1..2], "OWNER");
     assert_eq!(
@@ -615,11 +625,17 @@ fn the_days_landings_are_read_from_the_mesh_on_disk_and_a_mesh_unread_is_said() 
         read(&gone, now).is_err(),
         "a mesh whose messages can't be listed read as a day with no landings"
     );
-    for unread in measures(&gone, now, "OWNER") {
+    let [rule, passed] = measures(&gone, now, "OWNER");
+    for unread in [&rule, &passed] {
         assert!(
             unread.target.is_none() && unread.says.contains("(unread: "),
             "a mesh unread was judged as no landings, or as none that didn't say: {}",
             unread.says
         );
     }
+    assert!(
+        unread_alone(&passed) && !unread_alone(&rule) && !unread_alone(&didnt_say(&[], "O")),
+        "the count of landings that didn't say, unread, wasn't marked to be said in words \
+         alone, or his rule's line or a count read was"
+    );
 }

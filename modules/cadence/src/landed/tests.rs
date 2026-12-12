@@ -117,6 +117,29 @@ fn the_look_says_so_where_nothing_landed_or_nothing_gave_him_anything() {
         "a day none of whose landings said what it gave him was said to have given him \
          nothing, or its landings weren't named"
     );
+    // Nor is a day where some said nothing and the rest didn't say.
+    let mixed = [one[0].clone(), unsaid(118, "GATE01", "core.nix#1")];
+    let named = format!("GATE01{}1  core.nix#1", " ".repeat(12));
+    let lines = [
+        "Landed in the last day",
+        "2 changes, 0 with something for you to see, 1 that didn't say; at most 2 in a row \
+         may give you none",
+        "",
+        "none of those that said gave you something to see",
+        "",
+        "SESSION  IN A ROW  CHANGES",
+        run.as_str(),
+        "",
+        "SESSION  DIDN'T SAY  CHANGES",
+        named.as_str(),
+        "",
+    ];
+    assert_eq!(
+        said(&mixed),
+        lines.join("\n"),
+        "a day where one landing said nothing and one didn't say was said as one where \
+         none gave him anything"
+    );
 }
 
 #[test]
@@ -145,9 +168,11 @@ fn the_look_as_json_names_its_schema_each_landing_and_each_run_of_one_or_more() 
                  "gave": null, "said": false},
             ],
             "runs": [{"by": "GATE01", "changes": ["core.nix#2"]}],
+            "unsaid": [{"by": "OTHER1", "changes": ["harness#10"]}],
         }),
         "the JSON form lost its schema, when it was read, a landing or a run, or a field \
          of one, didn't tell a landing that gave him nothing from one that didn't say, \
-         or gave a run to a session whose newest landing to say gave him something"
+         gave a run to a session whose newest landing to say gave him something, or \
+         left out each session's that didn't say"
     );
 }

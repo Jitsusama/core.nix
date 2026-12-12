@@ -98,6 +98,10 @@ const AHEAD: i64 = 300;
 /// How many changes a run names before counting the rest.
 const CHANGES_NAMED: usize = 3;
 
+/// How many sessions the count of landings that didn't say names before
+/// summing the rest.
+const SESSIONS_NAMED: usize = 3;
+
 /// How a line passed on from another machine opens.
 const SAID_ON: &str = "[said on ";
 
@@ -511,13 +515,14 @@ pub fn unsaid_by(landings: &[Landing]) -> Vec<Run> {
     unsaid
 }
 
-/// Whom the measure `m` lays its figure to, where it is this one: each
-/// run past his rule as its length and its session, `3 in a row by WHO`,
-/// without its changes, for the lines of the card that name the drag.
-/// A measure holds what is behind it only as the lines the card shows,
-/// so each is read back from its run's line, as [`Run::line`] wrote it.
+/// The runs past his rule behind the measure `m`, where it is this one:
+/// each as its length and its session, `3 in a row by WHO`, without its
+/// changes, the longest first, for the lines of the card that name the
+/// drag. A measure holds what is behind it only as the lines the card
+/// shows, so each is read back from its run's line, as [`Run::line`]
+/// wrote it.
 #[must_use]
-pub fn laid_to(m: &Measure) -> Vec<String> {
+pub fn runs_past(m: &Measure) -> Vec<String> {
     if m.key != KEY {
         return Vec::new();
     }
@@ -555,18 +560,29 @@ pub fn in_a_row(landings: &[Landing], owner: &str) -> Measure {
 }
 
 /// How many of the day's landings didn't say what they gave him, never
-/// judged, with each session's count behind it, the most first. His rule
-/// passes these over, so a session none of whose landings say is in no
-/// run: this is where the hour shows it.
+/// judged. His rule passes these over, so a session none of whose
+/// landings say is in no run: this is where the hour shows it. Behind
+/// the count are the sessions that landed the most, each with its own,
+/// and the rest summed in one line, all of which the card shows;
+/// `cadence landed` lists every one. A landing is its merger's here as
+/// in a run, so a change merged for its writer counts to the merger.
 #[must_use]
 pub fn didnt_say(landings: &[Landing], owner: &str) -> Measure {
     let unsaid = unsaid_by(landings);
+    let landed = |runs: &[Run]| runs.iter().map(|run| run.changes.len()).sum::<usize>();
+    let (named, rest) = unsaid.split_at(unsaid.len().min(SESSIONS_NAMED));
+    let mut behind: Vec<String> = named
+        .iter()
+        .map(|run| format!("{} by {}", run.changes.len(), run.by))
+        .collect();
+    match rest.len() {
+        0 => {}
+        1 => behind.push(format!("{} by 1 other", landed(rest))),
+        others => behind.push(format!("{} by {others} others", landed(rest))),
+    }
     Measure {
-        now: count(unsaid.iter().map(|run| run.changes.len()).sum()),
-        behind: unsaid
-            .iter()
-            .map(|run| format!("{} by {}", run.changes.len(), run.by))
-            .collect(),
+        now: count(landed(&unsaid)),
+        behind,
         ..Measure::unjudged(
             UNSAID,
             Class::Ship,
@@ -576,6 +592,15 @@ pub fn didnt_say(landings: &[Landing], owner: &str) -> Measure {
             owner,
         )
     }
+}
+
+/// Whether `m` is the count of landings that didn't say, gone unread,
+/// which the card says in words alone: never judged, a count read ends
+/// in "unjudged" too, and a nought beside it would read as none passed
+/// over.
+#[must_use]
+pub fn unread_alone(m: &Measure) -> bool {
+    m.key == UNSAID && m.says.contains(" (unread: ")
 }
 
 /// The two measures as the hour reads them from the mesh at `now`: his

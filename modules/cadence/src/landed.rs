@@ -96,7 +96,8 @@ fn changes(count: usize) -> String {
 
 impl Answer<'_> {
     /// The landings and runs for a script, as they were read: when, each
-    /// landing with when the note that landed it was sent, and each run.
+    /// landing with when the note that landed it was sent, each run, and
+    /// each session's landings that didn't say, which are in no run.
     /// A landing's `gave` is null both where it gave him nothing and
     /// where no line says, which `said` tells apart.
     fn json(&self) -> Value {
@@ -108,11 +109,12 @@ impl Answer<'_> {
                     "gave": one.gave.words(), "said": one.gave.said()})
             })
             .collect();
-        let runs: Vec<Value> = self
-            .runs
-            .iter()
-            .map(|run| json!({"by": run.by, "changes": run.changes}))
-            .collect();
+        let by_session = |some: &[Run]| -> Vec<Value> {
+            some.iter()
+                .map(|run| json!({"by": run.by, "changes": run.changes}))
+                .collect()
+        };
+        let (runs, unsaid) = (by_session(&self.runs), by_session(&self.unsaid));
         json!({
             "schema": "cadence.landed/1",
             "at": stamp(self.now * 1000),
@@ -120,6 +122,7 @@ impl Answer<'_> {
             "in_a_row_at_most": IN_A_ROW,
             "landings": landings,
             "runs": runs,
+            "unsaid": unsaid,
         })
     }
 
@@ -175,6 +178,8 @@ impl Answer<'_> {
         ];
         let seen = if quiet == self.landed.len() {
             vec![pen.voice("none of them said what it gave you")]
+        } else if gave.is_empty() && quiet > 0 {
+            vec![pen.voice("none of those that said gave you something to see")]
         } else if gave.is_empty() {
             vec![pen.voice("none of them gave you something to see")]
         } else {

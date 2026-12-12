@@ -14,7 +14,7 @@ use super::owing::RULED_HOURLY;
 
 /// How many of the things behind a figure the card names before it
 /// counts the rest.
-const NAMED: usize = 3;
+pub(super) const NAMED: usize = 3;
 
 /// A figure as the card prints it: whole when it is, else to a tenth.
 pub fn figure(x: f64) -> String {
@@ -32,11 +32,13 @@ pub fn figure(x: f64) -> String {
 /// reads its words alone, which say why. So does a count of the open
 /// work nobody carries gone unread: never judged, a read one ends in
 /// "unjudged" too, and a figure of nought beside it read as none dropped.
+/// So, for the same cause, does the count of landings that didn't say.
 fn line(m: &Measure) -> String {
     match m.target {
         None if m.key.starts_with(queues::QUEUE)
             || wear::unread_alone(&m.key)
             || uncarried::unread_alone(m)
+            || to_see::unread_alone(m)
             || m.key == HELD_BY_A_HOLD =>
         {
             format!("· {}", m.says)
@@ -74,7 +76,9 @@ fn line(m: &Measure) -> String {
 /// since the classes are what that count is shown for. So are the
 /// sessions whose landings didn't say what they gave him, the most
 /// first, never judged: his rule on landings passes those over, so here
-/// is where a session that never says is seen. So is what is
+/// is where a session none of whose landings say is seen. Its measure
+/// sums the rest in a line of its own, so every line it holds is shown.
+/// So is what is
 /// behind his open pains once their count
 /// is judged, each on a line of its own and none counted away, since
 /// each is a thing of its own kind: the cells that left a pain
@@ -90,8 +94,11 @@ fn behind(m: &Measure) -> Vec<String> {
         return m.behind.iter().map(|line| format!("  {line}")).collect();
     }
     let pains = m.key == PAINS_OPEN && m.target.is_some();
-    let named_within = pains
-        || [rounds::KEY, wifi::KEY, heavy::KEY, BY_CLASS, to_see::UNSAID].contains(&m.key.as_str());
+    if m.key == to_see::UNSAID && !m.behind.is_empty() {
+        return vec![format!("  {}", m.behind.join("; "))];
+    }
+    let named_within =
+        pains || [rounds::KEY, wifi::KEY, heavy::KEY, BY_CLASS].contains(&m.key.as_str());
     if matches!(m.class, Class::Miss | Class::Clean)
         || (m.past().is_none() && !named_within)
         || m.behind.is_empty()
@@ -401,17 +408,28 @@ mod tests {
 
     #[test]
     fn the_sessions_whose_landings_didnt_say_are_named_unjudged() {
-        let by = ["54 by GATE01", "5 by A", "4 by B", "2 by C", "1 by D"];
+        let by = ["54 by GATE01", "5 by A", "4 by B", "3 by 2 others"];
         let mut unsaid = measure(Class::Ship, 66.0, &by);
         unsaid.key = to_see::UNSAID.to_owned();
+        unsaid.says = "landings that didn't say".to_owned();
         unsaid.target = None;
         assert_eq!(
             shown_lines(Class::Ship, &[&unsaid]),
             [
-                "· merges the net reverted: 66, unjudged",
-                "  54 by GATE01; 5 by A; 4 by B; and 2 more",
+                "· landings that didn't say: 66, unjudged",
+                "  54 by GATE01; 5 by A; 4 by B; 3 by 2 others",
             ],
-            "the sessions whose landings his rule passed over went off the card"
+            "the sessions whose landings his rule passed over went off the card, or \
+             the sum of the rest was counted away as one more"
+        );
+        // Unread, it counts none and holds nothing behind it.
+        let mut unread = crate::hour::measures::unread(unsaid, "no folder");
+        unread.now = 0.0;
+        unread.behind.clear();
+        assert_eq!(
+            shown_lines(Class::Ship, &[&unread]),
+            ["· landings that didn't say (unread: no folder)"],
+            "a count of landings that didn't say, unread, showed a nought as a count read"
         );
     }
 

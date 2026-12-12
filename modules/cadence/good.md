@@ -211,12 +211,14 @@ holding a space, as one broken across two lines does, is counted too.
 
 - Measures: `landings-unsaid`
 - Target: none, since a merge's note says what it gave him only where its merger was given the
-  words. It counts the day's landings the rule above passes over, and names the sessions with
-  the most.
+  words. It counts the day's landings the rule above passes over, and names the three sessions
+  that merged the most of them, the rest summed. A change merged for its writer counts to its
+  merger, as in the rule.
 - Joel, 6 Dec 16:10: "we need to mix delivering plubming with delivering stuff i can seea nd
   work with."
 - Over costs him: nothing judged. It shows how much of the day's work his rule couldn't see,
-  and whose, so a session none of whose landings say isn't out of sight.
+  and which sessions merged it, so a session none of whose own merges say isn't out of sight.
+  A writer whose changes another merges unsaid still is.
 
 ## Council Rounds per Merge
 
