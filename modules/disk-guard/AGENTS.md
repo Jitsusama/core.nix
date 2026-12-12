@@ -2456,10 +2456,11 @@ or launchd, and [`home.nix`][2] the account's.
     root came to stand for them. A writer frozen or let go on took
     nothing, so its line notes none. A linking of the store's files
     journals a line as it begins, so a guard stopped while it goes
-    leaves the next a clear of the store. A line of a kind the guard
-    starting doesn't know, as a guard of another version writes, notes
-    no place: its kind is said once, as the first measure begins. A
-    guard starting reads them from its
+    leaves the next a clear of the store, taken as twelve hours on
+    or as that guard starts, whichever is sooner. A line within the
+    day of a kind the guard starting doesn't know, as a guard of
+    another version writes, notes no place: its kind is said once, as
+    the first measure begins. A guard starting reads them from its
     journal's end, so one started between a clear and the next measure
     sizes the place all the same, taking none a day old or more. Past
     4,096 paths the folders holding the most of them stand for those,
@@ -2512,8 +2513,9 @@ or launchd, and [`home.nix`][2] the account's.
     journal file, thousands of lines: a clear written before those
     within the day isn't read, and its place may rest.
   - A linking that outlives its guard is known by the line of its
-    beginning: the store walked after that, with the linking still
-    going, rests on that walk for what was linked since.
+    beginning, and taken as going until the next guard starts: the
+    store walked after that, with the linking still going, rests on
+    that walk for what was linked since.
   - A disk that hands a freed inode's number to the next folder made,
     as ext4 does and Btrfs seldom does, can have a folder made again
     taken for the one walked, until its day ends.

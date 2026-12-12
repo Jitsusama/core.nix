@@ -30,6 +30,8 @@ pub use walks::{
     forget, left_short, size, took,
 };
 
+pub(crate) use walks::unnamed;
+
 /// How many holders a status file lists, biggest first.
 pub const SHOWN: usize = 10;
 

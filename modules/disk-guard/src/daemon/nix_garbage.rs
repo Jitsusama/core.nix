@@ -11,7 +11,7 @@ use crate::decide::Decision;
 use crate::dedupe::Deduped;
 use crate::garbage::{BATCH_BYTES, Batch, GC_TIMEOUT, Listing};
 use crate::generations::Boot;
-use crate::journal::{DEDUPE, Line};
+use crate::journal::DEDUPE;
 use crate::pass::Outcome;
 use crate::plan::{Candidate, Class};
 use crate::pool::pool;
@@ -418,14 +418,8 @@ impl Guard {
                 let taken = crate::holders::Taken::of(DEDUPE, &store);
                 self.remeasure.took(&taken, tick.wall);
             }
-            return self.journal.write(&Line::Action {
-                at: tick.wall,
-                band,
-                path: store,
-                kind: DEDUPE.to_owned(),
-                size,
-                outcome,
-            });
+            let ended = dedupe::line(tick.wall, band, store, size, outcome);
+            return self.journal.write(&ended);
         }
         let failed_lately = self
             .dedupe_failed
@@ -451,24 +445,23 @@ impl Guard {
                 // A guard that stopped meanwhile has no one to hear it.
                 let _ = tell.send(dedupe::optimise(systemd_run.as_deref(), &nix, &stopping));
             });
-        match running {
-            Ok(_) => self.dedupe_out = Some((tick.wall, stop, out)),
-            Err(error) => {
-                say!("disk-guard: linking the store's files: {error}");
-                return Ok(());
-            }
+        if let Err(error) = running {
+            say!("disk-guard: linking the store's files: {error}");
+            return Ok(());
         }
+        self.dedupe_out = Some((tick.wall, stop, out));
         // Said as it begins: a guard that stops while the linking goes
         // never hears its end, and with no line of it the next guard
         // rested the store's place on its size from before the links.
-        self.journal.write(&Line::Action {
-            at: tick.wall,
-            band,
-            path: store,
-            kind: DEDUPE.to_owned(),
-            size: 0,
-            outcome: Outcome::Kept(crate::pass::LINKING.to_owned()),
-        })
+        // The line is a note for that guard and the linking goes
+        // without it: unwritten, it is said, and the step goes on to
+        // its clears, which a journal that refuses a line never stops.
+        let begun = Outcome::Kept(crate::pass::LINKING.to_owned());
+        let begun = dedupe::line(tick.wall, band, store, 0, begun);
+        if let Err(error) = self.journal.write(&begun) {
+            say!("disk-guard: journalling that a linking of the store's files began: {error}");
+        }
+        Ok(())
     }
 
     /// Whether the store's runtime roots can be read, without which the

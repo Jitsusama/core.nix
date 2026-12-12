@@ -441,7 +441,7 @@ impl Guard {
     fn begin_measure(&mut self, began: LastMeasure, hour: Hour, why: &str) {
         let (now, asked) = (began.at, began.asked);
         let cleared = self.remeasure.clears(now, self.journal.took());
-        if let Some(line) = says::passed_over(&self.journal.passed_over()) {
+        if let Some(line) = says::passed_over(&self.journal.passed_over(), now) {
             self.remeasure.says("", &line);
         }
         let rest = why::rest(self.worst_band(), hour);

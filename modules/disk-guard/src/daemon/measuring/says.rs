@@ -23,22 +23,40 @@ pub(super) fn begins(at: f64, why: &str, places: usize, rest: Option<f64>) -> St
     )
 }
 
+/// How many of the kinds a guard doesn't know its line names: the
+/// rest are counted, a journal being read back from a file.
+const KINDS_NAMED: usize = 3;
+
 /// That the journal a guard started from holds lines of `kinds` it
-/// doesn't know, which may be clears another version of it made: none
-/// where it holds none. What such a clear took from isn't read, so a
-/// place there rests on, and nothing else shows that it does.
-pub(super) fn passed_over(kinds: &[String]) -> Option<String> {
-    if kinds.is_empty() {
+/// doesn't know, each with when its newest was written, which may be
+/// clears another version of it made: none where it holds none
+/// within the day of `now`. What such a clear took from isn't read,
+/// so a place there rests on, and nothing else shows that it does.
+pub(super) fn passed_over(kinds: &[(String, f64)], now: f64) -> Option<String> {
+    // No walk a day old rests, so a line a day old leaves no place
+    // resting: said at every start while the journal held it, the
+    // line named a cause that could be none.
+    let within: Vec<&String> = kinds
+        .iter()
+        .filter(|(_, at)| now - at < RESTS)
+        .map(|(kind, _)| kind)
+        .collect();
+    if within.is_empty() {
         return None;
     }
-    let named: Vec<String> = kinds
+    let named: Vec<String> = within
         .iter()
+        .take(KINDS_NAMED)
         .map(|kind| crate::quoted(Path::new(kind)))
         .collect();
+    let more = match within.len() - named.len() {
+        0 => String::new(),
+        more => format!(" and {more} more"),
+    };
     Some(format!(
-        "the journal holds lines of kinds this guard doesn't know ({}), as a guard of \
-         another version writes of what it cleared: where each took from isn't read, so a \
-         place one took from rests on its size from before, a day at the most",
+        "the journal holds lines of kinds this guard doesn't know ({}{more}), as a guard \
+         of another version writes of what it cleared: where each took from isn't read, so \
+         a place one took from rests on its size from before, a day at the most",
         named.join(", ")
     ))
 }

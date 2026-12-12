@@ -154,12 +154,17 @@ impl Guard {
         let (mut scan, offers, _) = self.offers(tick, None)?;
         let holds = |held: &Path| path.starts_with(held);
         // A command's candidate names no file: an entry may lie at its
-        // very name, and is the one a path is asked about.
+        // very name, and is then the one a path is asked about. With
+        // none there the command answers for its name, as a plan
+        // lists it.
         let offered = offers
             .into_iter()
             .map(|offer| offer.candidate)
-            .filter(|candidate| !candidate.class.command() && holds(&candidate.path))
-            .max_by_key(|candidate| candidate.path.as_os_str().len());
+            .filter(|candidate| holds(&candidate.path))
+            .max_by_key(|candidate| {
+                let entry = !candidate.class.command();
+                (candidate.path.as_os_str().len(), entry)
+            });
         let kept = self
             .kept
             .iter()

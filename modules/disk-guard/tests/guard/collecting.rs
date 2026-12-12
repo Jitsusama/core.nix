@@ -91,6 +91,8 @@ impl Store {
     /// and while `slow` is there a linking ends only when it is stopped: a
     /// linking that ended by itself after a time ended as done on a loaded
     /// builder, before the case that stops it had seen what it waits for.
+    /// It ends with the process that ran it too, so a run of the cases
+    /// killed part way leaves no linking waiting on a folder nothing removes.
     fn new() -> Store {
         BEGUN.with(|begun| begun.set(None));
         let dir = tempfile::tempdir().unwrap();
@@ -142,7 +144,7 @@ impl Store {
                    [ -e {slow}-broken ] && {{ echo 'error: database is locked' >&2; exit 1; }}\n\
                    if [ -e {slow} ]; then\n\
                      trap 'echo stopped >> {linked}; exit 1' TERM\n\
-                     while [ -e {slow} ]; do\n\
+                     while [ -e {slow} ] && kill -0 $PPID 2>/dev/null; do\n\
                        read -r -t 0.05 nothing <> {never}\n\
                      done\n\
                    fi\n\
@@ -2249,14 +2251,26 @@ fn a_linking_still_going_as_its_guard_ends_reads_as_a_clear_of_the_store_to_the_
         store.deduped()
     );
     drop(guard);
-    let mut next =
-        disk_guard::journal::Journal::new(&store.root.join("state/journal.jsonl"), 1 << 20);
-    let took: Vec<disk_guard::holders::Taken> =
-        next.took().into_iter().map(|(taken, _)| taken).collect();
+    let journal = store.root.join("state/journal.jsonl");
+    let began = fs::read_to_string(&journal)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap())
+        .find(|line| line["reason"] == disk_guard::pass::LINKING)
+        .and_then(|line| line["at"].as_f64())
+        .expect("no line of a linking's beginning");
+    // No line ends it, so it is taken as linking the twelve hours a
+    // guard lets one: dated at its beginning, the store rested on a
+    // walk made while it linked.
+    let mut next = disk_guard::journal::Journal::new(&journal, 1 << 20);
     assert_eq!(
-        took,
-        [disk_guard::holders::Taken::Entry(store.root.join("store"))],
-        "a guard started while a linking went read no clear of the store's place"
+        next.took(),
+        [(
+            disk_guard::holders::Taken::Entry(store.root.join("store")),
+            began + 12.0 * 3600.0
+        )],
+        "a guard started while a linking went read no clear of the store's place, or one \
+         dated before the linking may have ended"
     );
 }
 

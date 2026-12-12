@@ -453,8 +453,8 @@ fn crowded(clears: &Clears) -> BTreeSet<PathBuf> {
 /// `survey::named` names one, its mark after the folder's own name:
 /// none for a path with no such mark. An entry whose own name holds
 /// the mark reads as one too, so it is asked only of a command's
-/// candidate (`Taken`).
-fn unnamed(path: &Path) -> Option<PathBuf> {
+/// candidate (`Taken`, and a clear asked of a folder).
+pub(crate) fn unnamed(path: &Path) -> Option<PathBuf> {
     use std::os::unix::ffi::{OsStrExt, OsStringExt};
     let bytes = path.as_os_str().as_bytes();
     let name = bytes.iter().rposition(|byte| *byte == b'/')?;
