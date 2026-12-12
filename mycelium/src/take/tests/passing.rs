@@ -35,9 +35,6 @@ const UNLINKED: &str = "no link reaches finch now";
 /// descriptors is told.
 const UNREAD: &str = "Too many open files (os error 24)";
 
-/// How long a test waits for what should come.
-const PATIENCE: Duration = Duration::from_secs(10);
-
 /// The rooms skiff passes `take` on to, declaring `declared` of itself
 /// and made by `maker`, of the `others` it knows and those it has
 /// `reached`; or why it passes it to none.
