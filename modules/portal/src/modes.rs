@@ -36,7 +36,6 @@ use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use terminal_kit::layout;
 
 use crate::keys;
-use crate::language;
 
 mod caret;
 mod changing;
@@ -1102,14 +1101,6 @@ impl Modes {
         self.names().into_iter().chain(self.flash).min()
     }
 
-    /// When the leader's verbs are to be named, while it waits unnamed.
-    fn names(&self) -> Option<Instant> {
-        match self.pair {
-            Some((' ', pressed)) if !self.lists => Some(pressed + language::which_key()),
-            _ => None,
-        }
-    }
-
     /// Names the leader's verbs where it has waited that long by `now`,
     /// and puts out what a copy left lit once its moment has passed.
     pub fn woke(&mut self, now: Instant) {
@@ -1467,7 +1458,7 @@ impl Modes {
         let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         let scrolls = scrolls(key, count);
         let between = self.aside(first, key, count, now);
-        let led_to = self.led(first, key, now);
+        let led_to = self.led(first, key, (now, listed));
         match (first, key.code) {
             // What the leader takes, and its `i` (modes/led.rs).
             _ if led_to.is_some() => led_to.unwrap_or_default(),
@@ -1967,6 +1958,7 @@ mod tests {
     use std::slice::from_ref;
 
     use super::*;
+    use crate::language;
     use crate::pressed::{ALT, CONTROL, NONE, SHIFT, key, pressed};
 
     pub(super) fn letter(letter: char) -> Event {

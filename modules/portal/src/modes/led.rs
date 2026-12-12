@@ -12,31 +12,52 @@
 //! finds a key by what it does. Any other key after it says it
 //! isn't here and names those two, as a key that's no verb is
 //! answered after the leader alone.
+//!
+//! Either names what it takes once it has waited as long as his
+//! editor's list of keys does (verbs.rs). Where the leader's verbs
+//! are named already its `i` names its own at once, as that list
+//! goes on to a group's keys when the group's key is pressed.
 
 use std::time::Instant;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::{Does, Mode, Modes, Pressed, Step, named};
-use crate::keys;
-use crate::verbs;
+use crate::verbs::{self, Lead, Verb};
+use crate::{keys, language};
 
 /// The leader's `i` as a pair's first key, while it waits for its
 /// own: a letter no key types, so no pair of Vim's is taken for it.
 const INSIDE: char = '\u{e000}';
 
-/// The keys the leader's `i` takes, as a note names them.
-const INSIDES: [&str; 2] = ["n notes", "k keys"];
-
 impl Modes {
+    /// When what the leader takes, or its `i`, is to be named, while
+    /// either waits unnamed.
+    pub(super) fn names(&self) -> Option<Instant> {
+        match self.pair {
+            Some((' ' | INSIDE, pressed)) if !self.lists => Some(pressed + language::which_key()),
+            _ => None,
+        }
+    }
+
+    /// The verbs named now, where any are: the leader's, or those
+    /// its `i` takes while that waits.
+    pub fn naming(&self) -> Option<&'static [Verb]> {
+        let inside = matches!(self.pair, Some((INSIDE, _)));
+        let lead = if inside { Lead::Inside } else { Lead::Leader };
+        self.lists.then(|| verbs::after(lead))
+    }
+
     /// What a key does after the leader, or after the leader's `i`.
     /// It's nothing where neither waited, and where the leader is
     /// held or pressed again, which is the leader waiting still.
+    /// `listed` is whether the leader's verbs were named as the key
+    /// came.
     pub(super) fn led(
         &mut self,
         first: Option<char>,
         key: &KeyEvent,
-        now: Instant,
+        (now, listed): (Instant, bool),
     ) -> Option<Vec<Does>> {
         let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         let did = match (first?, key.code) {
@@ -60,6 +81,7 @@ impl Modes {
             }
             (' ', KeyCode::Char('i')) if plain => {
                 self.pair = Some((INSIDE, now));
+                self.lists = listed;
                 vec![]
             }
             (INSIDE, KeyCode::Char('n')) if plain => {
@@ -69,13 +91,14 @@ impl Modes {
             // The chord to the next cell that needs him goes there
             // after a chord half pressed, as from Normal.
             (INSIDE, _) if keys::asks_next(key) => return None,
-            (led @ (' ' | INSIDE), _) => {
-                let (after, takes) = if led == INSIDE {
-                    ("Space i", INSIDES.map(str::to_owned).to_vec())
+            (waited @ (' ' | INSIDE), _) => {
+                let (after, lead) = if waited == INSIDE {
+                    ("Space i", Lead::Inside)
                 } else {
-                    ("Space", verbs::on_a_line())
+                    ("Space", Lead::Leader)
                 };
                 let not_here = format!("{after} {} not here", named(key));
+                let takes = verbs::on_a_line(verbs::after(lead));
                 self.note = Some([not_here].into_iter().chain(takes).collect());
                 vec![]
             }
@@ -87,9 +110,66 @@ impl Modes {
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::{letter, normal, noted};
+    use std::time::Duration;
+
+    use super::super::tests::{letter, normal, noted, pi};
     use super::*;
     use crate::pressed::{ALT, CONTROL, NONE, key, pressed};
+
+    #[test]
+    fn the_leader_s_i_names_its_keys_once_it_has_waited_and_at_once_where_the_leader_s_were() {
+        let which = language::which_key();
+        let (led, inside) = (verbs::after(Lead::Leader), verbs::after(Lead::Inside));
+        assert_ne!(led, inside, "the two leads take the same");
+        // Pressed before the leader's verbs were named, it waits
+        // its own time, counted from its own press.
+        let mut modes = normal();
+        let began = Instant::now();
+        let then = began + which / 2;
+        assert_eq!(modes.take(&letter(' '), pi(), began), [], "the leader");
+        assert_eq!(modes.take(&letter('i'), pi(), then), [], "its i");
+        assert_eq!(modes.naming(), None, "named at once");
+        assert_eq!(modes.wakes(), Some(then + which), "when it's woken");
+        modes.woke(began + which);
+        assert_eq!(modes.naming(), None, "named by the leader's time");
+        modes.woke(then + which);
+        assert_eq!(modes.naming(), Some(inside), "what is named after its wait");
+        assert_eq!(modes.wakes(), None, "it asked to be woken once named");
+        // A key ends the naming, whether it's one of the two or not.
+        let later = then + Duration::from_secs(60);
+        assert_eq!(
+            modes.take(&letter('x'), pi(), later),
+            [],
+            "a key that is neither"
+        );
+        assert_eq!(modes.naming(), None, "still named after a key");
+        assert_eq!(modes.wakes(), None, "a wait outlived the key");
+        // After the leader's verbs are named, its i names its own at
+        // once, and Escape ends that.
+        let mut modes = normal();
+        assert_eq!(modes.take(&letter(' '), pi(), began), [], "the leader");
+        modes.woke(began + which);
+        assert_eq!(modes.naming(), Some(led), "the leader's verbs, named");
+        assert_eq!(modes.take(&letter('i'), pi(), later), [], "its i");
+        assert_eq!(
+            modes.naming(),
+            Some(inside),
+            "its i's weren't named at once"
+        );
+        assert_eq!(
+            modes.take(&key(KeyCode::Esc, NONE), pi(), later),
+            [],
+            "Escape"
+        );
+        assert_eq!(
+            (modes.naming(), modes.wakes()),
+            (None, None),
+            "after Escape"
+        );
+        // And a time that comes with neither waiting names nothing.
+        modes.woke(later + which);
+        assert_eq!(modes.naming(), None, "named with nothing waiting");
+    }
 
     #[test]
     fn the_leader_s_i_waits_for_n_or_k_and_names_them_to_any_other_key() {

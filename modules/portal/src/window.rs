@@ -1109,13 +1109,10 @@ impl<Out: Write> Window<Out> {
             Mode::Search { typed, back } => line::Mode::Search { typed, back: *back },
         };
         let row = self.rows - UNDER;
-        // The leader's verbs are named in a float once it has waited,
-        // and on the line where the window has no room for one.
-        // There they're one part, said whole or not at all as no other
-        // note is: half of them would name a verb as though it were
-        // the only one.
-        let unfloated = self.modes.lists() && !verbs::draw(&mut frame, row, &self.theme);
-        let verbs = unfloated.then(|| [verbs::on_a_line().join(&line::separator(&self.theme))]);
+        // The leader's verbs, or its i's, are named in a float once
+        // either has waited, and on the line where the window has no
+        // room for one (verbs.rs).
+        let verbs = verbs::named(&mut frame, row, &self.theme, self.modes.naming());
         // At a cell he didn't name that has yet to draw the keys are
         // his in name only: the line says what the empty screen is
         // and that nothing typed does anything, which nothing else
