@@ -126,30 +126,43 @@ ONE_WILL = (
 HOSTILE = "Mend the <b>Hull</b> & \"oars\" ' onmouseover='x' <img src=x>"
 # The page's address made to name the disk at a mount, as a link to it does.
 NAMED_IN_THE_ADDRESS = "mount => { location.hash = `#disk=${encodeURIComponent(mount)}`; }"
-# The longest a move of the address may go unheard, in milliseconds: what an expect here
-# waits by default. It is the ceiling on a wait for an event and measures nothing: a move
-# the page hears answers as it is heard, and one it never hears fails its case in words,
-# where a promise nothing settles would hold the build until something outside ended it.
-UNHEARD_MS = 5000
+# The longest a move of the address may go unheard, or heard with no frame drawn after
+# it, in milliseconds: what the suite's plugin gives a wait that ends on a frame
+# (`CAPPED_MS`, live_page.py), since a loaded builder's frames come late. It is the ceiling
+# on a wait for an event and measures nothing: a move the page hears answers as it is
+# heard, and one it never hears fails its case in words, where a promise nothing settles
+# would hold the build until something outside ended it. The page's own clock counts it,
+# so the helpers under it are for a tab whose clock no test has taken: in one that has,
+# the ceiling comes only as the test moves the clock.
+UNHEARD_MS = 10_000
 # What the two helpers under it wait by. It makes `move` and answers `answer` once the
 # page has heard its address change and a frame has been drawn after it. A move that
 # refuses, or that no such change and frame follow inside UNHEARD_MS, rejects instead,
-# saying what was `asked`, the address as it stands and how many entries the tab's
-# history holds.
+# saying what was `asked`, which of the two never came, the address as it stands, to 160
+# characters, and how many entries the tab's history holds.
 ONCE_HEARD = """(asked, move, answer) => new Promise((heard, refused) => {
+  let changed = false;
   const refuse = (why) => {
     clearTimeout(unheard);
-    const stood = `the address is ${location.href} and the tab's history holds ${history.length}`;
-    refused(new Error(`${asked} was asked and ${why}: ${stood}`));
+    const stood = `the address opens ${location.href.slice(0, 160)}`;
+    const held = `the tab's history holds ${history.length}`;
+    refused(new Error(`${asked} was asked and ${why}: ${stood} and ${held}`));
   };
   const unheard = setTimeout(
-    () => refuse("the page heard no change of address, with a frame after it, in UNHEARD_MS ms"),
+    () => refuse(
+      changed
+        ? "the page heard its address change and drew no frame after it in UNHEARD_MS ms"
+        : "the page heard no change of address in UNHEARD_MS ms",
+    ),
     UNHEARD_MS,
   );
-  addEventListener("hashchange", () => requestAnimationFrame(() => {
-    clearTimeout(unheard);
-    heard(answer());
-  }), { once: true });
+  addEventListener("hashchange", () => {
+    changed = true;
+    requestAnimationFrame(() => {
+      clearTimeout(unheard);
+      heard(answer());
+    });
+  }, { once: true });
   move(refuse);
 })""".replace("UNHEARD_MS", str(UNHEARD_MS))
 # The same as NAMED_IN_THE_ADDRESS, answering only once the page has heard the address
@@ -159,7 +172,7 @@ HEARD_IN_THE_ADDRESS = (
     "(mount) => ("
     + ONCE_HEARD
     + """)(
-  `A name for the disk at ${JSON.stringify(mount).slice(0, 80)}`,
+  `The address #disk=${encodeURIComponent(mount).slice(0, 80)}`,
   () => { location.hash = `#disk=${encodeURIComponent(mount)}`; },
   () => location.hash,
 )"""
