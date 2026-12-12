@@ -1,7 +1,8 @@
 //! The tests of a start that says nobody attends its session: the
 //! book keeps the word whoever said it, the node says it itself of
-//! what is started from a hold it keeps so, and no road that makes a
-//! start anew or moves a session drops it.
+//! what is started from a hold it keeps so, a gate or a lend apart,
+//! and no road by which a node itself starts a session anew or moves
+//! one drops it.
 //!
 //! The lead's ruling of 11 December 2026: a session started to work
 //! with nobody watching must put nothing to the person, and neither
@@ -11,12 +12,20 @@
 //! in: by a relay, a sprout, a fork, a carry, a return after a failed
 //! carry and a beginning again after a boot.
 
+use super::super::worker::tests::worker_within;
 use super::begins_again::booked_last;
+use super::far::{skiff_asking_tern, tern_keeping_what_it_is_asked};
 use super::makers::{Keeps, MAKER, a_room, declaring_none, relayed_as};
 use super::*;
 
 /// The hold the starts below are asked from, or carried out of.
 const HELD: &str = "5e551011";
+
+/// The quest the sessions these tests carry are in.
+const QUEST: &str = "QEST-20261107-HARBOR";
+
+/// A commit as a gate names one, and an id as a lend does.
+const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
 
 /// Keeps `line` in `node`'s book as a start that went ahead on skiff,
 /// held there as [`HELD`].
@@ -37,6 +46,67 @@ fn asked_just_now(unattended: bool) -> Value {
         line["unattended"] = json!(true);
     }
     line
+}
+
+/// Skiff's node, linked to tern, asked by this process as one that
+/// runs below the program of a hold there, as the stand-in for the
+/// kernel's word says; and what tern's node is relayed, each start
+/// as its line said it, in the order they came.
+async fn asked_from_a_hold(dir: &Path) -> (Shared<Memory>, Arc<Mutex<Vec<Value>>>) {
+    let mut skiff = skiff_asking_tern(dir, &Memory::default(), &[]).await;
+    let relayed = tern_keeping_what_it_is_asked(dir);
+    let within = dir.join("asker");
+    fs::create_dir(&within).expect("a folder for the asker's hold");
+    let below = worker_within(&within, Some(P4242));
+    (skiff.held, skiff.processes) = (below.held, Arc::new(below.processes));
+    let pid = std::process::id().cast_signed();
+    skiff.client = Some(pid);
+    skiff.client_started = start_taken(pid, &skiff.processes, "client");
+    (skiff, relayed)
+}
+
+// A gate or a lend that a room's session asks of the machine that
+// made its room begins no session and asks nobody, and that
+// machine's node may be from before the word, which would be asked
+// no start that says it. So a start whose command is exactly a
+// gate's or a lend's is relayed saying nothing of who attends it,
+// though it is asked from a hold the book keeps as one nobody
+// attends.
+#[tokio::test]
+async fn a_gate_or_a_lend_asked_from_a_hold_nobody_attends_is_relayed_saying_nothing_of_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, relayed) = asked_from_a_hold(dir.path()).await;
+    booked_here(&skiff, &asked_just_now(true));
+    for act in ["answer", "lend"] {
+        let asked = Start {
+            work: work(vec![Need::Machine("tern".to_owned())]),
+            command: ["nix-offload", act, QUEST, COMMIT]
+                .map(str::to_owned)
+                .to_vec(),
+            ..start_of_skiff()
+        };
+        let by = (
+            By::Agent(crate::declared::Kind::None),
+            Some("s-asker".to_owned()),
+        );
+        // What tern answers it is nothing this case holds: only
+        // what it was asked.
+        drop(skiff.counted(by, asked, 0, Whither::Placed, None).await);
+    }
+    let relayed = relayed.lock().expect("no test panicked holding it").clone();
+    let [gate, lend] = relayed.as_slice() else {
+        panic!("tern was asked a gate and a lend and heard another count: {relayed:?}");
+    };
+    assert_eq!(
+        gate.get("unattended"),
+        None,
+        "a gate asked from a hold nobody attends says who attends it: {gate}"
+    );
+    assert_eq!(
+        lend.get("unattended"),
+        None,
+        "a lend asked from a hold nobody attends says who attends it: {lend}"
+    );
 }
 
 // A start that says nothing of who attends it is booked with no
