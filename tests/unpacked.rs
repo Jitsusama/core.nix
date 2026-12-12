@@ -2,7 +2,13 @@
 //! verb and the node's flag for its file are out of mycelium: the
 //! parser's refusal, before anything runs.
 
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+/// How long a line may take to be refused: its parser's work, given a
+/// minute on a loaded machine. A line still running then is stopped
+/// and the case fails with what it said.
+const WITHIN: Duration = Duration::from_secs(60);
 
 // Our councils on the loop's leaving (000310 and 000311, 11 and 12
 // December 2026): what the change promises a unit still naming
@@ -23,19 +29,46 @@ fn a_line_naming_the_pack_loop_ends_at_the_parser() {
             "unrecognized subcommand 'pack'",
         ),
     ] {
-        let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+        // The line is to end before it reads a folder or asks a
+        // socket. Where a parser takes it again, a node starts: so
+        // its folders are under the one made here, what the session
+        // running the tests was left is taken from it as the other
+        // process tests take it (`tests/process/mod.rs`), and it is
+        // stopped at the bound.
+        let mut child = Command::new(env!("CARGO_BIN_EXE_mycelium"))
             .args(line)
             .env("HOME", dir.path())
-            .env("XDG_RUNTIME_DIR", dir.path())
-            .env("XDG_STATE_HOME", dir.path())
-            // No socket of the session running the tests: the line is
-            // to end before any is asked, and where it does not, it
-            // asks none but what is in the folder made here.
-            .env_remove("MYCELIUM_WORKER_SOCKET")
+            .env("XDG_RUNTIME_DIR", dir.path().join("r"))
+            .env("XDG_CONFIG_HOME", dir.path().join("c"))
+            .env("XDG_STATE_HOME", dir.path().join("s"))
+            .env("XDG_DATA_HOME", dir.path().join("d"))
+            .env("XDG_CACHE_HOME", dir.path().join("k"))
+            .env_remove("INVOCATION_ID")
             .env_remove("AGENTS_RUNTIME_DIR")
-            .output()
+            .env_remove("MYCELIUM_TAKE_KEY")
+            .env_remove("MYCELIUM_TAKE_KEY_ALSO")
+            .env_remove("MYCELIUM_WORKER_SOCKET")
+            .env_remove("MYCELIUM_QUEUE_RECORD")
+            .env_remove("MYCELIUM_STOPS")
+            .env_remove("MYCELIUM_FROM_A_WAY")
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
             .expect("mycelium runs");
+        let since = Instant::now();
+        let mut ended = true;
+        while child.try_wait().expect("it is waited on").is_none() {
+            if since.elapsed() > WITHIN {
+                child.kill().expect("it is stopped");
+                ended = false;
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let ran = child.wait_with_output().expect("what it said is read");
         let said = String::from_utf8_lossy(&ran.stderr);
+        assert!(ended, "{line:?} was taken and ran on: {said}");
         assert_eq!(
             ran.status.code(),
             Some(64),
