@@ -3908,7 +3908,7 @@ struct Doubt {
 /// Why a worker's README isn't written here: written, a look would
 /// read nothing of what it says ([`says_nothing`]).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum SaysNothing {
+pub(super) enum SaysNothing {
     /// Its front matter would land open past [`WORKER_FRONT_MOST`]
     /// bytes.
     Open,
@@ -3970,9 +3970,15 @@ struct FrontKept {
     /// machine holding none to put it beside: the worker holds the
     /// only copy, so it is waited on for it as for a file at a path
     /// too long to write ([`Exchange::waited_on`]), from the refusal
-    /// until it says its README again, which is then judged again.
-    /// Each with why, which the wait says.
+    /// until it says its README again, which is then judged again
+    /// unless it is passed over as the one refused, the worker
+    /// waited on still ([`Exchange::passes_over_readme`]). Each
+    /// with why, which the wait says.
     unheld: BTreeMap<String, SaysNothing>,
+    /// The quests whose README the log said this link passed over
+    /// as one refused before ([`Exchange::passes_over_readme`]),
+    /// which it says once a quest for each reason.
+    passed: BTreeSet<(String, SaysNothing)>,
 }
 
 /// What a link keeps of the READMEs a worker sent that would have
@@ -6234,6 +6240,53 @@ impl Exchange {
         true
     }
 
+    /// Whether the README of quest `id` that the worker says it holds
+    /// as `theirs` is passed over: one this machine refused before,
+    /// holding none of the quest ([`Self::keeping_front`]), while
+    /// it holds none still and `ledger`, the quest's, no state of
+    /// one. It is not asked for, since an ask would cross it whole,
+    /// as much as [`WORKER_LARGEST`], only for it to be refused
+    /// again, at each link made again: it would settle and land as
+    /// it did. What was refused is kept for every link of this
+    /// process ([`readme::refused`]). The worker is waited on for
+    /// it as it was, and the log says so once a link a quest for
+    /// each reason. One said under another hash is asked for and
+    /// judged anew. So is this one once this machine holds a README
+    /// of the quest, beside which it would go, or its ledger a
+    /// state of one, as of one held here since or one another
+    /// machine said it holds deleted, against which the worker's
+    /// settles as any file does and may not be refused.
+    fn passes_over_readme(
+        &mut self,
+        id: &str,
+        theirs: &State,
+        (quest, shared): (&Quest, &Shared),
+        ledger: &Ledger,
+    ) -> bool {
+        let kept = |hash: &str| readme::refused::why(&self.places.state, &self.other, id, hash);
+        let Some(why) = theirs.hash.as_deref().and_then(kept) else {
+            return false;
+        };
+        let held = !matches!(quest.seen_of(shared), Ok(None))
+            || ledger.state_of(README) != State::default();
+        if held {
+            return false;
+        }
+        if self.untaken.front.passed.insert((id.to_owned(), why)) {
+            said!(
+                "{}, a worker, holds a README of {} {}, which this machine refused before \
+                 and doesn't ask for again while it holds no README of that quest, whose \
+                 other files cross as ever",
+                self.other,
+                crate::declared::controls_escaped(id),
+                why.sent(),
+            );
+        }
+        self.untaken.front.unheld.insert(id.to_owned(), why);
+        self.waited.insert(id.to_owned());
+        true
+    }
+
     /// The files of quest `id`'s record that the worker given it to write
     /// says it holds other than this end's copy, whatever version it
     /// says, asked for whole: each is taken or put beside this end's as it
@@ -6338,6 +6391,11 @@ impl Exchange {
             // So is one this end's copy already stands over.
             if beside_it || self.stands_yet(&file, theirs, &ledger) {
                 beside.insert(key.clone(), theirs.version.clone());
+                continue;
+            }
+            // A README refused before that would settle and land as it
+            // did is passed over: an ask would cross it whole.
+            if key == README && self.passes_over_readme(id, theirs, (&quest, &shared), &ledger) {
                 continue;
             }
             // Still to come, one whose ask lapsed is waited on as it was,
@@ -13494,7 +13552,8 @@ impl Exchange {
         let settled = self.settled(shared, ours, theirs, (ledger, key));
         let base = self.journey_base(id, ledger);
         let whole = self.read_settled(settled, (quest, shared), body, base)?;
-        let whole = self.keeping_front(id, (quest, shared), whole, body);
+        let sent = (body, theirs.hash.as_deref());
+        let whole = self.keeping_front(id, (quest, shared), whole, sent);
         self.keeping_mark(id, (quest, shared), whole, body)
     }
 
@@ -13532,7 +13591,7 @@ impl Exchange {
         id: &str,
         (quest, shared): (&Quest, &Shared),
         whole: Whole,
-        body: Option<&[u8]>,
+        (body, hash): (Option<&[u8]>, Option<&str>),
     ) -> Whole {
         let readme = shared.place == Place::Record && shared.path == "README.md";
         if !(self.worker && readme) {
@@ -13571,6 +13630,11 @@ impl Exchange {
             self.untaken.front.beside = Some((id.to_owned(), why));
             Whole::As(Settled::Beside)
         } else {
+            // Kept past this link, so the same README said again, on
+            // one made again too, is passed over and not asked for.
+            if let Some(hash) = hash {
+                readme::refused::keep(&self.places.state, &self.other, id, hash, why);
+            }
             self.untaken.front.unheld.insert(id.to_owned(), why);
             self.waited.insert(id.to_owned());
             Whole::As(Settled::Keep)
@@ -16500,6 +16564,7 @@ mod tests {
     use rustix::io::Errno;
 
     mod readme_refused;
+    mod refused_once;
     mod watcher_asked;
 
     // #664's look (F1, F3, F4, F8): each line a worker's words reach is

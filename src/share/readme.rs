@@ -15,6 +15,8 @@
 //! latest. So is any other difference, in the body or the rest of the
 //! front matter.
 
+pub(super) mod refused;
+
 /// The README both ends' entries make, from this end's copy `ours` and
 /// the other end's `theirs`, where this end is machine `here` and the
 /// other `there`; `None` where they differ in more than entries.
