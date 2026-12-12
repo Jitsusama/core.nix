@@ -406,18 +406,24 @@ fn entry(kept: &Value, now_ms: u128) -> Option<(u128, String)> {
 
 /// How many characters of a name from the put-off file a line takes,
 /// each then said as Rust escapes it, ten letters for one at the most.
-/// Past the longest ordinary name the daemon makes (`known`): an
-/// address of twelve letters, an id of thirty-three and an `asks:`
-/// mark of twenty-one, sixty-eight with their spaces. At forty-eight
-/// the daemon's own names were cut, and in the mark that tells one
-/// raising from the next (a council, 2026-12-12). A name made from a
-/// want's own line may still pass it, and is cut before its mark.
+/// Past the longest name the daemon makes (`known`) of a session's
+/// usual id: an address of twelve letters, an id of a kind and its
+/// start, thirty-five at the longest kind, and a `raised:` mark of
+/// twenty-three at the greatest count, seventy-two with their spaces
+/// (a case builds it). At forty-eight the daemon's own names were
+/// cut, and in the mark that tells one raising from the next (a
+/// council, 2026-12-12). The id is the session's own word, held to
+/// no length, so a longer one, like a name made from a want's own
+/// line, may still pass it, and is cut before its mark.
 const NAME_AT_MOST: usize = 96;
 
 /// A name from the put-off file as a journal line says it: as Rust
 /// escapes it, since the file is one anyone under his user may write
 /// and the journal is read in a terminal, and cut to its first
-/// characters where it is long, with how long it was. Said whole, one
+/// characters where it is long, with how many those are of how many
+/// it had: escaped, a cut name can show as many letters as the whole
+/// had, so its length alone told nobody it was cut short (a later
+/// council, that day). Said whole, one
 /// name was a line as long as its writer chose, at every start; and
 /// by journald's manual a line past its limit is broken into records
 /// of its own, so the later ones would begin with whatever the name
@@ -429,7 +435,7 @@ fn named(name: &str) -> String {
         return format!("{name:?}");
     }
     let cut: String = name.chars().take(NAME_AT_MOST).collect();
-    format!("{cut:?} cut from {long} characters")
+    format!("{cut:?} (the first {NAME_AT_MOST} of {long} characters)")
 }
 
 /// Whether an entry of the put-off file says a time that is over at
@@ -442,20 +448,27 @@ fn over(kept: &Value, now_ms: u128) -> bool {
         .is_some_and(|until| u128::from(until) <= now_ms)
 }
 
+/// What a line says of the `spent` entries a reading left out whose
+/// hour was already over.
+fn spent_said(spent: usize) -> String {
+    format!("and left out {spent} more whose hour was already over")
+}
+
 /// The journal's one line for the entries named `names` that a reading
 /// of `path` left out, none where it left none. It names three at
 /// most, each as `named` says it, and counts after them the `spent`
 /// it left out whose hour was already over (`over`): unsaid, the line
 /// read as the whole account and counted one where the file held
-/// three that are no entry (a council, 2026-12-12). Those alone are
-/// no news and make no line.
+/// three that are no entry (a council, 2026-12-12). They are said as
+/// left out too: "beside 2" read as two that were kept. Those alone
+/// are no news and make no line.
 fn left_out(path: &Path, names: &[&str], spent: usize) -> Option<String> {
     let first: Vec<String> = names.iter().take(3).map(|name| named(name)).collect();
     let more = match (names.len().saturating_sub(first.len()), spent) {
         (0, 0) => String::new(),
-        (0, spent) => format!(", beside {spent} whose hour was already over"),
+        (0, spent) => format!(", {}", spent_said(spent)),
         (more, 0) => format!(" and {more} more"),
-        (more, spent) => format!(" and {more} more, beside {spent} whose hour was already over"),
+        (more, spent) => format!(" and {more} more, {}", spent_said(spent)),
     };
     (!names.is_empty()).then(|| {
         format!(
@@ -569,9 +582,11 @@ impl PutOff {
     /// want holds every ask under that name, the reading `entry`
     /// refuses for the same sum, and taken in silence the day a sum is
     /// shaped otherwise than `is_sum` takes, every Not Now would quiet
-    /// a name with nothing to show it (a council, 2026-12-12). Its line
-    /// must be used, so the press can't stop saying it with the build
-    /// still passing; no case reads what the press prints.
+    /// a name with nothing to show it (a council, 2026-12-12). The
+    /// attribute stops a call whose whole answer is dropped and no
+    /// more, and only at the lint check: a press that takes the line
+    /// and says nothing passes everything, no case reading what the
+    /// press prints.
     #[must_use = "its line is the journal's"]
     pub fn put(&mut self, known: &str, sum: &str, now_ms: u128) -> Option<String> {
         self.0.retain(|_, (until, _)| *until > now_ms);
