@@ -3,9 +3,9 @@
 //! reads beside the other. It is the kernel's `flock`, which goes with
 //! the count's thread however that ends, a guard that died included.
 
+use rustix::fs::{Mode, OFlags, ResolveFlags};
 use std::fs::File;
 use std::io;
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 
 /// What a pass reads under, having asked for the lock on a file.
@@ -36,19 +36,20 @@ impl Drop for Under {
 pub(super) struct Busy;
 
 /// Asks for the lock on the file at `path`, without waiting for it.
-/// The file is opened to read, never made, never through a link and
-/// never waited on: its folder is its account's to write, which may
-/// leave there a pipe that never answers or a link to another's file,
-/// and the machine's guard makes nothing in an account's folder.
+/// The file is opened to read, never made, through no link anywhere
+/// along its path and never waited on: its folder is its account's to
+/// write, which may leave there a pipe that never answers, or a link,
+/// as the file or as a folder above it, to a file others lock, which
+/// the machine's guard would then hold against them. The guard makes
+/// nothing in an account's folder.
 pub(super) fn ask(path: &Path) -> Result<Under, Busy> {
-    let opened = File::options()
-        .read(true)
-        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
-        .open(path);
+    let flags = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC;
+    let no_link = ResolveFlags::NO_SYMLINKS;
+    let opened = rustix::fs::openat2(rustix::fs::CWD, path, flags, Mode::empty(), no_link);
     let file = match opened {
-        Ok(file) => file,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Under::Absent),
-        Err(error) => return Ok(Under::Refused(error)),
+        Ok(file) => File::from(file),
+        Err(rustix::io::Errno::NOENT) => return Ok(Under::Absent),
+        Err(error) => return Ok(Under::Refused(error.into())),
     };
     match file.metadata() {
         Ok(found) if found.is_file() => {}
@@ -76,10 +77,18 @@ mod tests {
         }
     }
 
+    /// A folder to lock in, spelled through no link, as a lock's
+    /// path must be: a run's temporary folder may be a link.
+    fn folder() -> (tempfile::TempDir, std::path::PathBuf) {
+        let dir = tempfile::tempdir().unwrap();
+        let real = dir.path().canonicalize().unwrap();
+        (dir, real)
+    }
+
     #[test]
     fn a_lock_is_held_until_dropped_and_busy_while_another_holds_it() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("walk.lock");
+        let (_dir, real) = folder();
+        let path = real.join("walk.lock");
         assert_eq!(is(&ask(&path)), "absent", "with no file there");
         assert!(!path.exists(), "and none is made");
         std::fs::write(&path, "").unwrap();
@@ -95,25 +104,48 @@ mod tests {
             Err(rustix::io::Errno::WOULDBLOCK),
             "held from another"
         );
+        // A copy of the held file, as a process the guard begins in
+        // that instant holds until it runs its command: the lock goes
+        // as the pass ends all the same.
+        let Ok(Under::Held(file)) = &held else {
+            unreachable!("held, by the line above");
+        };
+        let copy = file.try_clone().unwrap();
         drop(held);
         let asked = flock(&other, FlockOperation::NonBlockingLockExclusive);
-        assert_eq!(asked, Ok(()), "let go as it is dropped");
+        assert_eq!(asked, Ok(()), "let go as it is dropped, a copy still open");
+        drop(copy);
     }
 
     #[test]
     fn what_is_no_file_or_a_link_is_refused_and_never_waited_on() {
-        let dir = tempfile::tempdir().unwrap();
-        let folder = dir.path().join("folder");
+        let (_dir, real) = folder();
+        let folder = real.join("folder");
         std::fs::create_dir(&folder).unwrap();
         assert_eq!(is(&ask(&folder)), "refused", "a folder");
-        let file = dir.path().join("file");
+        let file = folder.join("file");
         std::fs::write(&file, "").unwrap();
-        let link = dir.path().join("link");
+        assert_eq!(is(&ask(&file)), "held", "a file, through no link");
+        let link = real.join("link");
         std::os::unix::fs::symlink(&file, &link).unwrap();
         assert_eq!(is(&ask(&link)), "refused", "a link to a file");
+        // A link in a folder's place, which the account that owns the
+        // lock's folder can make there, leads to another's file.
+        let aside = real.join("aside");
+        std::os::unix::fs::symlink(&folder, &aside).unwrap();
+        assert_eq!(
+            is(&ask(&aside.join("file"))),
+            "refused",
+            "a file through a link in a folder's place"
+        );
+        assert_eq!(
+            is(&ask(&aside.join("none"))),
+            "refused",
+            "nothing, through one"
+        );
         // A pipe nobody writes: opened to read and waited on, it would
         // never answer.
-        let pipe = dir.path().join("pipe");
+        let pipe = real.join("pipe");
         let mode = rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR;
         rustix::fs::mkfifoat(rustix::fs::CWD, &pipe, mode).unwrap();
         assert_eq!(is(&ask(&pipe)), "refused", "a pipe");

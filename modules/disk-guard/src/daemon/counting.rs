@@ -77,9 +77,11 @@ mod by_night {
     /// being said.
     pub type Hears = Arc<dyn Fn(&str) + Send + Sync>;
 
-    /// What says whether a root on no disk, or a link in a root's place,
-    /// is lost to a count: lies where one reads, as
-    /// `crate::linux::lies_on_btrfs` has it.
+    /// What says whether a root lies where a count reads, as
+    /// `crate::linux::lies_on_btrfs` has it: asked of a root on no
+    /// disk, or a link in a root's place, to learn whether it is lost
+    /// to a count, and of a root a pass comes to, to learn whether the
+    /// pass reads there and so says that it begins.
     pub type Lost = Arc<dyn Fn(&Path) -> bool + Send + Sync>;
 
     /// What says which disk a root is on where a count may go through
@@ -176,8 +178,8 @@ mod by_night {
     }
 
     /// What a night's count is made with: what counts a disk, what says
-    /// whether a root on no disk is lost, what says which disk a root
-    /// is on, whether to stop, what hears each line said, the lock it
+    /// whether a root lies where a count reads, what says which disk a
+    /// root is on, whether to stop, what hears each line said, the lock it
     /// reads under where its machine names one, and whether it has
     /// said that it began.
     struct With<'a> {
@@ -584,12 +586,13 @@ mod by_night {
             }
             let may = crate::counting::may_go(asked.hours.as_ref(), now, self.writers_held);
             let classes = asked.classes.clone();
+            self.lost_to_its_lock(now);
             if let Some(thread) = &self.counts.thread
                 && !thread.is_finished()
             {
                 let roomy = self.worst_band() < Band::NearlyFull;
                 let goes_on = may && powered && roomy;
-                if !goes_on && !self.counts.stop.swap(true, Ordering::Relaxed) {
+                if !goes_on && !self.counts.stop.load(Ordering::Relaxed) {
                     let why =
                         crate::counting::said::stands_down_for(self.writers_held, may, powered);
                     let stands_down = format!(
@@ -597,6 +600,10 @@ mod by_night {
                          for {why}, keeping what it read"
                     );
                     said(self.counts.hears.as_ref(), &stands_down);
+                    // Told to stop only once that is said: the count's
+                    // own thread says its end as it stops, and the log
+                    // reads in the order things came about.
+                    self.counts.stop.store(true, Ordering::Relaxed);
                 }
                 return;
             }
@@ -644,11 +651,32 @@ mod by_night {
             }
         }
 
+        /// Says, as the count's hours end at `now` with it waiting
+        /// for its lock still, that the night's count wasn't made for
+        /// that: the wait's own lines come an hour apart and say
+        /// nothing of a night lost, and what never lets the lock go
+        /// would cost every night so with no other word.
+        fn lost_to_its_lock(&mut self, now: f64) {
+            let asked = &self.config.account;
+            let over = asked
+                .hours
+                .as_ref()
+                .is_some_and(|hours| !hours.hold_at(now));
+            let (Some(path), true) = (&asked.reads_lock, over) else {
+                return;
+            };
+            if self.counts.locked_out.take().is_some() {
+                said(self.counts.hears.as_ref(), &says::lost_to(path));
+            }
+        }
+
         /// The lock a pass that would begin at `now` reads under, where
         /// the machine names one, or that another holds it: the pass
         /// then waits, which is said as the wait begins and each hour
-        /// it goes on. Whoever may write the lock's folder can hold a
-        /// count off so, as it can by a writers' hold.
+        /// it goes on, with no end but its hours'. Whoever may read
+        /// the file can hold a count off so, since a lock needs the
+        /// file open and no more: a wider set than a writers' hold's,
+        /// where the file lies outside a folder closed to others.
         fn reads_under(&mut self, now: f64) -> Result<Option<(PathBuf, Under)>, lock::Busy> {
             let Some(path) = &self.config.account.reads_lock else {
                 return Ok(None);

@@ -1596,11 +1596,24 @@ or launchd, and [`home.nix`][2] the account's.
   (`src/daemon/counting/lock.rs`), so whatever else reads the disk
   hard by night and locks the same file never reads beside a count.
   A count that finds the lock held waits, said as the wait begins and
-  each hour it goes on. One that finds no file there, as while the
-  account whose folder holds it is signed out, or one that can't be
-  held, reads with no lock and says so as it begins: the guard never
-  makes the file, opens it through no link and never waits on it.
-  The store's read after the night holds no lock. When it last ran a
+  each hour it goes on, with `lslocks` named as what tells the
+  holder; hours that end on the wait say, as a warning, that the
+  night's count wasn't made, since a holder that never lets go, as a
+  process left running with a job's lock, costs every night's.
+  Whoever may read the file can hold a count off so. One that finds
+  no file there, as while the account whose folder holds it is
+  signed out, or one that can't be held, reads with no lock and says
+  so as it begins: the guard never makes the file, opens it through
+  no link anywhere along its path, and never blocks opening it. A
+  pass asks once, as it begins, so the lock holds the two apart only
+  where the file stands before either reads and is never replaced:
+  whoever names one makes the file as its account signs in, not as
+  its first job runs, and never unlinks it. The pass reads at idle
+  priority and holds the lock to its end, minutes on a busy machine,
+  so the other side waits for it with a bound it can afford and says
+  when it gave up. The store's read after the night holds no lock,
+  and neither does a count by hand, which is its asker's to time.
+  When it last ran a
   count to its end is the guard's own note, `account/last.json`, so a count
   by hand or one that stood down costs no night. A count that counted
   no disk where one could have been, each having failed or had no

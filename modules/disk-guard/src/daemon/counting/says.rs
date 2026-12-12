@@ -80,10 +80,24 @@ pub(super) fn ended(at: f64, lines: &[Line], ended: Ended, over: bool) -> String
 
 /// As a count that would begin waits for the lock on `path`, which
 /// another holds: said as the wait begins and each hour it goes on.
+/// It names what tells the holder, the one step its reader has.
 pub(super) fn waits(path: &Path) -> String {
     format!(
         "disk-guard: the count of the disks for their account waits for whatever holds \
-         the lock on {} to let it go",
+         the lock on {} to let it go, which `lslocks` names",
+        path.display()
+    )
+}
+
+/// As a count's hours end with it waiting still for the lock on
+/// `path`: the night's count wasn't made. It asks for a hand, since
+/// what holds a lock for a night may hold it every night.
+pub(super) fn lost_to(path: &Path) -> String {
+    format!(
+        "{}disk-guard: the count of the disks for their account wasn't made this night: \
+         its hours ended with the lock on {} held by another still, which `lslocks` names, \
+         and a holder that never lets go costs every night's count",
+        crate::WARNING_LEVEL,
         path.display()
     )
 }
@@ -205,8 +219,19 @@ mod tests {
         assert_eq!(
             waits(Path::new("/run/walk.lock")),
             "disk-guard: the count of the disks for their account waits for whatever holds \
-             the lock on /run/walk.lock to let it go",
-            "so whoever reads the log knows what to look at"
+             the lock on /run/walk.lock to let it go, which `lslocks` names",
+            "so whoever reads the log knows what to look at, and with what"
+        );
+        assert_eq!(
+            lost_to(Path::new("/run/walk.lock")),
+            format!(
+                "{}disk-guard: the count of the disks for their account wasn't made this \
+                 night: its hours ended with the lock on /run/walk.lock held by another \
+                 still, which `lslocks` names, and a holder that never lets go costs every \
+                 night's count",
+                crate::WARNING_LEVEL
+            ),
+            "a night lost to the lock asks for a hand"
         );
     }
 }

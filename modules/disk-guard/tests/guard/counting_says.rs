@@ -2,9 +2,13 @@
 //! it begins and as it ends, and the lock a pass reads under where the
 //! machine names one. Linux only, where a disk keeps trees to count.
 
-use crate::counting_by_night::{NIGHT, counting, declaring, heard_only, hearing_all, until};
+use crate::counting_by_night::{
+    ELSEWHERE, NIGHT, also, counting, declaring, found, halves, heard_only, hearing_all, still,
+    until,
+};
 use crate::daemon::{CALM, Home, tick_at, walks};
-use disk_guard::daemon::{Guard, Lost};
+use disk_guard::clock::Tick;
+use disk_guard::daemon::{Counter, Guard, Lost};
 use rustix::fs::{FlockOperation, flock};
 use std::fs;
 use std::sync::Arc;
@@ -15,6 +19,21 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 fn lying(guard: &mut Guard, where_one_reads: bool) {
     let lost: Lost = Arc::new(move |_| where_one_reads);
     guard.count_lost_with(lost);
+}
+
+/// The path of a lock in `home`, spelled through no link, as the
+/// guard opens one: a run's temporary folder may be a link.
+fn lock_in(home: &Home) -> std::path::PathBuf {
+    home.root.canonicalize().unwrap().join("walk.lock")
+}
+
+/// The `step`th tick of a guard at the wall time `wall`, so a case
+/// turns on the time it gives and never on the machine's.
+fn at(wall: f64, step: u32) -> Tick {
+    Tick {
+        wall,
+        ..tick_at(f64::from(step) * 5.0)
+    }
 }
 
 /// What a pass begun at `NIGHT` says as it begins, up to what it reads.
@@ -97,7 +116,7 @@ fn a_pass_no_root_of_which_lies_where_a_count_reads_says_nothing_of_itself() {
 /// A machine's guard that reads under the lock on a file in `home`,
 /// which isn't there yet, with the file's path.
 fn locking(home: &Home, asked: &Arc<AtomicUsize>, held: bool) -> (Guard, std::path::PathBuf) {
-    let lock = home.root.join("walk.lock");
+    let lock = lock_in(home);
     let mut config = declaring(home);
     config.account.reads_lock = Some(lock.clone());
     let mut guard = home.guard(config);
@@ -119,31 +138,145 @@ fn a_count_waits_while_another_holds_its_lock_and_begins_once_it_is_let_go() {
     let other = fs::File::open(&lock).unwrap();
     flock(&other, FlockOperation::LockExclusive).unwrap();
     for step in 1..6 {
-        guard.step(&tick_at(f64::from(step) * 5.0), &CALM).unwrap();
+        guard.step(&at(NIGHT, step), &CALM).unwrap();
         assert!(!guard.counting(), "a count began beside the lock's holder");
     }
     let waits = format!(
-        "waits for whatever holds the lock on {} to let it go",
+        "waits for whatever holds the lock on {} to let it go, which `lslocks` names",
         lock.display()
     );
     heard_only(&heard, &[&waits]);
     assert_eq!(asked.load(Ordering::Relaxed), 0, "nothing was counted");
-    // Said again an hour into the wait, so a wait of a night shows.
-    let an_hour_on = disk_guard::clock::Tick {
-        wall: tick_at(0.0).wall + 3600.0,
-        ..tick_at(3600.0)
-    };
-    guard.step(&an_hour_on, &CALM).unwrap();
+    // Said again an hour into the wait and no sooner, so a wait of a
+    // night shows in ten lines: by the wall's seconds, the guard's
+    // own clock standing where it stood.
+    guard.step(&at(NIGHT + 3599.0, 6), &CALM).unwrap();
+    heard_only(&heard, &[&waits]);
+    guard.step(&at(NIGHT + 3600.0, 6), &CALM).unwrap();
     heard_only(&heard, &[&waits, &waits]);
     flock(&other, FlockOperation::Unlock).unwrap();
     until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
-    let heard = heard.lock().unwrap();
     let holding = format!(", holding a lock on {} while it reads", lock.display());
-    assert!(
-        heard[2].ends_with(&holding),
-        "{holding:?} isn't in {:?}",
-        heard[2]
+    let begun = heard.lock().unwrap()[2].clone();
+    assert!(begun.ends_with(&holding), "{holding:?} isn't in {begun:?}");
+    // The pass ran whole, and its lock went with it.
+    let asked_after = flock(&other, FlockOperation::NonBlockingLockExclusive);
+    assert_eq!(
+        asked_after,
+        Ok(()),
+        "a whole pass over, the lock is still held"
     );
+}
+
+// What never lets the lock go, as a process a night's job left running
+// with the job's lock, costs every night's count, and the wait's lines
+// alone never say that a night went by with none made.
+#[test]
+fn hours_that_end_on_a_wait_for_the_lock_say_that_the_nights_count_wasnt_made() {
+    let home = Home::new();
+    let lock = lock_in(&home);
+    let mut config = declaring(&home);
+    config.account.reads_lock = Some(lock.clone());
+    config.account.hours = halves().into_iter().find(|half| half.hold_at(NIGHT));
+    let mut guard = home.guard(config);
+    let asked = Arc::new(AtomicUsize::new(0));
+    counting(&mut guard, &asked, false);
+    lying(&mut guard, true);
+    let heard = hearing_all(&mut guard);
+    fs::write(&lock, "").unwrap();
+    let other = fs::File::open(&lock).unwrap();
+    flock(&other, FlockOperation::LockExclusive).unwrap();
+    guard.step(&at(NIGHT, 1), &CALM).unwrap();
+    // Twelve hours on the hours are over, at each of two looks.
+    let day = NIGHT + 12.0 * 3600.0;
+    guard.step(&at(day, 2), &CALM).unwrap();
+    guard.step(&at(day, 3), &CALM).unwrap();
+    let lost = format!(
+        "{}disk-guard: the count of the disks for their account wasn't made this night: \
+         its hours ended with the lock on {} held by another still, which `lslocks` names",
+        disk_guard::WARNING_LEVEL,
+        lock.display()
+    );
+    heard_only(&heard, &["waits for whatever holds the lock", &lost]);
+    assert!(
+        heard.lock().unwrap()[1].starts_with(&lost),
+        "it asks for no hand: {heard:?}"
+    );
+    assert_eq!(asked.load(Ordering::Relaxed), 0, "nothing was counted");
+    // A night whose wait ended in a count says no such thing.
+    flock(&other, FlockOperation::Unlock).unwrap();
+    let next = NIGHT + 24.0 * 3600.0;
+    until(&mut guard, next, &|| !walks(&home, "account").is_empty());
+    guard.step(&at(next + 12.0 * 3600.0, 1), &CALM).unwrap();
+    let said = heard.lock().unwrap();
+    let lost_again = said
+        .iter()
+        .filter(|line| line.contains("wasn't made"))
+        .count();
+    assert_eq!(lost_again, 1, "said of a night that counted: {said:?}");
+}
+
+// A count's thread that dies takes its lock with it, as the kernel's
+// lock goes with the file: kept anywhere that outlives the thread, it
+// would hold the other reader off until the guard was started again.
+#[test]
+fn a_count_whose_thread_dies_lets_its_lock_go() {
+    let home = Home::new();
+    let asked = Arc::new(AtomicUsize::new(0));
+    let (mut guard, lock) = locking(&home, &asked, false);
+    let dies: Counter = Arc::new(|_, _, _, _, _| {
+        panic!("the count's thread ends here, as the case means it to");
+    });
+    guard.count_with(dies);
+    let heard = hearing_all(&mut guard);
+    fs::write(&lock, "").unwrap();
+    let other = fs::File::open(&lock).unwrap();
+    let ended = || {
+        let heard = heard.lock().unwrap();
+        heard
+            .iter()
+            .any(|line| line.contains("ended without saying what it did"))
+    };
+    until(&mut guard, NIGHT, &ended);
+    let asked_after = flock(&other, FlockOperation::NonBlockingLockExclusive);
+    assert_eq!(
+        asked_after,
+        Ok(()),
+        "its thread dead, the lock is still held"
+    );
+}
+
+// The line is said at the first root that lies where a count reads,
+// which need not be the first a pass comes to: a machine whose first
+// class by name is on a disk of another kind reads its later ones as
+// loudly, and must say so before it does.
+#[test]
+fn a_pass_says_that_it_begins_at_the_first_root_that_lies_where_a_count_reads() {
+    let home = Home::new();
+    let mut config = declaring(&home);
+    also(&mut config, "what runs", std::path::Path::new(ELSEWHERE));
+    let mut guard = home.guard(config);
+    still(&mut guard);
+    let reads_there: Lost = Arc::new(|root| root == std::path::Path::new(ELSEWHERE));
+    guard.count_lost_with(reads_there);
+    let heard = hearing_all(&mut guard);
+    // Each root asked through, with how many lines were said by then.
+    let asked = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let (noted, said) = (Arc::clone(&asked), Arc::clone(&heard));
+    let counter: Counter = Arc::new(move |root, _, _, _, _| {
+        let said = said.lock().unwrap().len();
+        noted.lock().unwrap().push((root.to_owned(), said));
+        found(root)
+    });
+    guard.count_with(counter);
+    until(&mut guard, NIGHT, &|| walks(&home, "account").len() == 2);
+    let each = [(home.root.clone(), 0), (ELSEWHERE.into(), 1)];
+    assert_eq!(
+        *asked.lock().unwrap(),
+        each,
+        "the roots asked through, the begin line said before the second alone"
+    );
+    heard_only(&heard, &[&begins(), " of 2 disks: every disk was tried"]);
 }
 
 // A wait is over once the lock is had. The pass that goes on after
@@ -154,7 +287,7 @@ fn a_wait_that_ended_is_said_anew_where_the_night_goes_on_into_another() {
     let home = Home::new();
     let mark = home.root.join("hold");
     let asked = Arc::new(AtomicUsize::new(0));
-    let lock = home.root.join("walk.lock");
+    let lock = lock_in(&home);
     let mut config = declaring(&home);
     config.account.reads_lock = Some(lock.clone());
     config.writer_holds = vec![mark.clone()];
@@ -165,10 +298,6 @@ fn a_wait_that_ended_is_said_anew_where_the_night_goes_on_into_another() {
     fs::write(&lock, "").unwrap();
     let other = fs::File::open(&lock).unwrap();
     flock(&other, FlockOperation::LockExclusive).unwrap();
-    let at = |wall: f64, step: u32| disk_guard::clock::Tick {
-        wall,
-        ..tick_at(f64::from(step) * 5.0)
-    };
     guard.step(&at(NIGHT, 1), &CALM).unwrap();
     let waits = format!(
         "waits for whatever holds the lock on {} to let it go",
@@ -206,7 +335,7 @@ fn a_count_holds_its_lock_while_it_reads_and_lets_it_go_as_its_pass_ends() {
     let home = Home::new();
     let mark = home.root.join("hold");
     let asked = Arc::new(AtomicUsize::new(0));
-    let lock = home.root.join("walk.lock");
+    let lock = lock_in(&home);
     let mut config = declaring(&home);
     config.account.reads_lock = Some(lock.clone());
     config.writer_holds = vec![mark.clone()];

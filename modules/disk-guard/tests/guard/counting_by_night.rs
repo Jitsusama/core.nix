@@ -572,7 +572,7 @@ fn a_count_whose_thread_ends_without_a_word_costs_this_guard_the_night_and_no_ot
 
 /// The two halves of the day, as a count's hours. Whatever the test's
 /// own time, `NIGHT` there falls in one and twelve hours on in the other.
-fn halves() -> [Hours; 2] {
+pub(crate) fn halves() -> [Hours; 2] {
     ["00:00-12:00", "12:00-00:00"].map(|half| Hours::parse(half).unwrap())
 }
 

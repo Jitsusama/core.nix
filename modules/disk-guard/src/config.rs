@@ -847,7 +847,11 @@ pub struct Counting {
     /// locks it too, and neither reads beside the other. A count
     /// waits while another holds it, and reads with no lock where no
     /// file is there, as while its account is signed out; the guard
-    /// never makes the file.
+    /// never makes the file, and opens it through no link anywhere
+    /// along its path. A pass asks once, as it begins: whoever names
+    /// a lock makes the file before the night's first reader, as its
+    /// account signs in, and never puts another in its place, or a
+    /// reader that makes it later locks a file no count holds.
     #[serde(default)]
     pub reads_lock: Option<PathBuf>,
 }
