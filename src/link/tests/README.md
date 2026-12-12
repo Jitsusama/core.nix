@@ -119,9 +119,12 @@ grow no further:
   it is ten hours old, with no drop marked at either machine. A newer
   one that can't be made, or says nothing, leaves the older standing
   and another is made; an older link that ends of itself as the newer
-  is made marks no drop at its node; a way's name alone says when its
-  link moves, and the link of a way nothing ends by age is never
-  handed on.
+  is made marks no drop at its node, and where the newer then never
+  stands its node hears the older's end, the log saying why the newer
+  didn't; so does the node of an older link another link took over
+  meanwhile. The log says what may still end a link not handed on; a
+  way's name alone says when its link moves, and the link of a way
+  nothing ends by age is never handed on.
 - `taken_over.rs`: what a link a newer one takes over leaves of its
   machine. It lays no mark of a drop at either machine; a newer link
   that ends before it stands lays them, and so does an older one whose
