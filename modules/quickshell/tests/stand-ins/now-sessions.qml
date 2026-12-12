@@ -49,9 +49,12 @@ Singleton {
     }
     // For how many seconds each thing asked beside a first rides its machine's redial, by
     // the daemon's name for it, as Sessions.qml's besideNotReached says it; the case sets it.
+    // Only the thing as the daemon serves it rides, as that one is weighed by the answers
+    // served of it: a copy with its answers taken out rides nothing.
     property var besideRides: ({})
     function besideNotReached(session, one) {
-        return Number(besideRides[String(one?.known ?? "")] ?? 0);
+        const served = through[String(session?.address ?? "")] ?? [];
+        return served.includes(one) ? Number(besideRides[String(one?.known ?? "")] ?? 0) : 0;
     }
     property var toReopen: []
     property var lastBoot: []

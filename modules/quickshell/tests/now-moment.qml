@@ -5533,7 +5533,9 @@ ShellRoot {
         besideRiding?.operands()[0].run();
         const rodeOff = JSON.stringify(Sessions.putOffAsked);
         Sessions.putOffAsked = [];
+        const ridesAt20 = now.besideAsks;
         Sessions.besideRides = { "WANTB approval@2": 30 };
+        const ridesAt30 = now.besideAsks;
         const besideOn = forYou().find(row => row.key === besideKey);
         Sessions.besideRides = {};
         Sessions.through = {};
@@ -5542,18 +5544,25 @@ ShellRoot {
         const rideBack = forYou().find(row => row.key === besideKey);
         expect("a thing asked beside a first keeps its row while its machine isn't reached, "
             + "held still under its own key, its Put It Off naming that ask",
-            besideRode === JSON.stringify(["not reached 20 s", true,
+            besideRode === JSON.stringify(["Push it? \u00b7 not reached 20 s", true,
                 "Session B isn't reached just now \u00b7 try again in a moment", "undefined",
                 null, [`verb:on:waiting:notNow:${besideKey}`]])
                 && rodeOff === '["WANTB WANTB approval@2"]',
             JSON.stringify([besideRode, rodeOff]));
         expect("ten seconds on its row says the longer count, and its machine reached again "
             + "it says its ask and offers its acts once more",
-            besideOn?.note === "not reached 30 s" && besideOn !== besideRiding && !rideGone
+            besideOn?.note === "Push it? \u00b7 not reached 30 s" && besideOn !== besideRiding
+                && !rideGone
                 && rideBack?.note === "Push it?" && rideBack !== besideOn
                 && actsOf(rideBack ?? { verbs: () => [] }).length === 3,
             JSON.stringify([besideOn?.note, rideBack?.note,
                 actsOf(rideBack ?? { verbs: () => [] })]));
+        // A held For You makes its rows again only as a list it reads is said anew, so
+        // the list of what is asked beside says the count: the row said its first ten
+        // seconds for the whole minute where its session's first rode nothing.
+        root.same("the list of what is asked beside is said anew as its count turns",
+            [ridesAt30 !== ridesAt20, ridesAt20.map(each => each.one.seconds),
+                ridesAt30.map(each => each.one.seconds)], [true, [20], [30]]);
         // Where the daemon serves answers of it, its row gives them first, each naming
         // that ask's own want and held to what that ask says, never its session's first:
         // the row gave none, so a session he could reach by answers alone had no row.
@@ -5676,6 +5685,17 @@ ShellRoot {
         Sessions.running = [Object.assign({}, movedB, { presence: Object.assign({},
             movedB.presence, drawing, { looks: [{ target: "/quests/q/other.png" }] }) })];
         const laysUnlisted = besideKeys();
+        // Such a one rides its machine's redial held still as any does, weighed as the
+        // daemon serves it and not as the copy For You keeps, whose answers are taken out:
+        // reached by its answers alone, its row stood offering Deal With It to a machine
+        // no link reached.
+        Sessions.through = { WANTB: [Object.assign({}, pushIt, { answers: pushAnswers })] };
+        Sessions.besideRides = { "WANTB approval@2": 20 };
+        const unlistedRides = forYou().find(row => row.key === besideKey);
+        const unlistedRode = [unlistedRides?.still, unlistedRides?.note,
+            typeof unlistedRides?.run];
+        Sessions.through = {};
+        Sessions.besideRides = {};
         // Answers served of such a look are not given from its row, which opens nothing:
         // one given there would say he saw what he was never shown.
         Sessions.beside = { WANTB: [Object.assign({}, pushIt, { answers: pushAnswers })] };
@@ -5699,6 +5719,8 @@ ShellRoot {
             JSON.stringify([laysLook, leadsNow, itsFirst, noneBeside, laysUnlisted]));
         root.same("a look listed nowhere keeps its row with none of its answers", unlistedActs,
             ["verb:on:waiting:deal", "verb:on:waiting:go", "verb:on:waiting:notNow"]);
+        root.same("a look listed nowhere rides its machine's redial held still", unlistedRode,
+            [true, "Push it? \u00b7 not reached 20 s", "undefined"]);
         // A look raised beside what its session leads with that reads as a look by its want
         // (LookWants.js) stands among his looks, where it rang for nothing and stood in no
         // list, and so makes no row here; its session's first keeps its own. One that only
@@ -5730,6 +5752,13 @@ ShellRoot {
             movedB.presence, { wanting: [pageAsks] }) })];
         Sessions.asksStanding = { WANTB: [pushIt] };
         const asksFar = pageLooks();
+        // Nor is it a row in Agents for the minute of a redial: it had none before its
+        // link dropped, and one it can't be answered from came and went with the redial.
+        Sessions.through = { WANTB: [pushIt] };
+        Sessions.besideRides = { "WANTB approval@2": 20 };
+        const asksRide = besideKeys();
+        Sessions.through = {};
+        Sessions.besideRides = {};
         Sessions.beside = { WANTB: [pushIt] };
         const countsLook = ForYouHolds.holds.looks.map(one => one.id)
             .filter(id => id.startsWith("want:WANTB:"));
@@ -5763,6 +5792,8 @@ ShellRoot {
             + "reach, is counted among what For You holds, and is put off and answered by its "
             + "own name", [asksFar, countsLook, offBeside, keptBeside], [[], [besideId],
                 ["WANTB WANTB approval@2"], [["WANTB", `approval@${besideAt}`, "keep", "A Page"]]]);
+        root.same("such a look out of his reach is no row in Agents while its machine's link "
+            + "is made again", asksRide, []);
         Sessions.running = [];
         // Two asking stand together in Agents, never loose among the
         // to-dos (Joel, 2026-11-18 10:18), ahead of them, since each blocks
