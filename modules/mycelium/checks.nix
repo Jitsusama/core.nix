@@ -602,7 +602,8 @@ onLinux {
   # the program the unit runs would put behind its own, so the script
   # is run as it is kept. Then the program a machine's reader is told
   # for its word, with the real git, reads a repository made here, at
-  # the path the machine named for it, as that branch's commit.
+  # the path the machine named for it, as that branch's commit
+  # (tests/refs-reads-a-repository.sh).
   mycelium-refs-git-reads-each-head =
     let
       # Read by a path from where the program runs, so the repository
@@ -625,20 +626,7 @@ onLinux {
       }
       ''
         bash ${./tests/refs-git.sh} ${./readers/refs-git.sh}
-
-        export HOME=$PWD
-        git init -q -b main work
-        git -C work -c user.name=someone -c user.email=someone@git.example \
-          commit -q --allow-empty -m first
-        git clone -q --bare work library.git
-        told=$(sed 's/.* --hosts \([^ ]*\) .*/\1/' <<<"$reader")
-        program=$(jq -r '.hosts.library.programs[0]' "$told")
-        mkdir state
-        said=$(echo '{"unit":"refs/library/main","fields":{}}' |
-          STATE_DIRECTORY=$PWD/state "$program" read)
-        want=$(jq -cn --arg head "$(git -C work rev-parse HEAD)" \
-          '{unit: "refs/library/main", fields: {head: $head}, ends: false}')
-        [ "$said" = "$want" ] || { echo "the word's program said: $said" >&2; exit 1; }
+        bash ${./tests/refs-reads-a-repository.sh} "$reader"
         touch "$out"
       '';
 }
