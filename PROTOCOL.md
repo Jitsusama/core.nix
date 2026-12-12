@@ -23400,6 +23400,10 @@ still runs in, by the id its sprout was answered, and say that any
 other hold isn't the cell's to end and is told to its orchestrator,
 as a finding. They name no ask that ends the asker's own hold: a
 cell refused the end of a lane isn't shown the way to end itself.
+A cell that names the hold it runs in, by its id, did ask for that,
+and is answered in words of its own, before the book is read: that
+the hold is the one it runs in and no lane it sprouted, and the ask
+that ends it, `mycelium holds self end`.
 A lane that is such a start, and that more than one session on its
 room claims by
 what this node last heard of that room's sessions, whether each
