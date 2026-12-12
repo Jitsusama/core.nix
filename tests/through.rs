@@ -21,6 +21,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::{Arc, Mutex};
 
+mod called;
+
 /// What skiff's node says joins tern's hold from a terminal there: the
 /// join over its own link, wrapped to join again; what joins a second
 /// by words of this program's that are no such wrap; and what joins a
@@ -1265,10 +1267,27 @@ fn a_room_named_with_no_cell_or_with_one_nothing_goes_by_says_so() {
     let (ran, said) = attach(dir.path(), &socket, &["--through", "skiff", "NOPE"]);
     assert_eq!(ran.status.code(), Some(1), "nothing is opened: {said}");
     assert_eq!(
-        said, "mycelium: nothing is opened through skiff as NOPE, and no cell is named NOPE\n",
+        said,
+        format!(
+            "mycelium: nothing is opened through skiff as NOPE, and no cell is named NOPE; \
+             `mycelium --realm work --socket {} cells --all` lists each cell this command \
+             reads, by its name\n",
+            socket.display()
+        ),
         "of no hold here, which it never looked for"
     );
     assert_eq!(ssh_runs(dir.path()), [""; 0], "and nothing is run");
+
+    // The lead's rule of 11 December 2026: a refusal ends with the
+    // call that works from where its asker stands. So the call it
+    // names is run, as a shell reads it, against the node that
+    // refused, and lists the cell a join there could have named.
+    let listed = called::called(&said, &mycelium(dir.path(), &socket));
+    let printed = String::from_utf8_lossy(&listed.stdout);
+    assert!(
+        listed.status.success() && printed.contains("FAR001"),
+        "the call it names lists each cell by its name: {listed:?}"
+    );
 }
 
 /// What kestrel's node says where it reaches skiff by a provider's

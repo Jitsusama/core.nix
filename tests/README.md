@@ -33,6 +33,9 @@ reader.
   wrong with it whatever follows its number, a say past what the
   writer keeps ending 1, and Slack's receptor saying a login ending
   64 with nothing written
+- `called/`: the call a refusal names in backticks, run by a shell as
+  it is written with what the refused ask was given of its
+  environment, that `names_refused.rs` and `through.rs` share
 - `carried_back.rs`: `mycelium carry QUEST --to` the machine it is
   typed on, against a stand-in node: with no `--why` asking that node
   a launcher's hello and its one-act carry and running no step,
@@ -180,6 +183,13 @@ reader.
 - `named.rs`: a node given `--machine` recording the name, before its
   realm and only in a realm it joins, and a command with none going by
   it rather than the system's
+- `names_refused.rs`: `mycelium cells` and `mycelium networks` asked
+  for a name nothing goes by, or several do, and `mycelium attach`
+  for a name no cell goes by, against a stand-in node by a worker
+  socket a session is told, by the realm's own socket and by a
+  node's socket named in a folder a shell must be handed quoted:
+  each says what it says whole, and the call or the word it names is
+  run against the same stand-in and answers
 - `networks.rs` and `cells.rs`: the node's network and cell records each
   built for ten thousand cells within 32 MB, each cell holding two
   trees and woven in a network of ties, short of the 30 MB target by
