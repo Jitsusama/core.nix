@@ -55,10 +55,16 @@ const LINE_MARKS: Readonly<Record<Exclude<Line["kind"], "cell">, string>> = {
   spend: sketch('<circle cx="8" cy="8" r="5.5"/><path d="M8 5v6"/>'),
 };
 
-/** The facts of a thing open, each part alone, parted by a dot; nothing where it has none. */
+/**
+ * The facts of a thing open, parted by a dot; nothing where it has none.
+ * Each fact is a part of its own that holds the dot after it, so the sheet
+ * can keep one whole: a line breaks between two facts and inside none.
+ */
 function fact(parts: readonly string[]): string {
   const said = parts.filter(Boolean).map(escaped);
-  return said.length === 0 ? "" : `<p class="fact">${said.join(" · ")}</p>`;
+  const dot = '<span aria-hidden="true"> ·</span>';
+  const each = said.map((words, at) => `<span>${words}${at < said.length - 1 ? dot : ""}</span>`);
+  return said.length === 0 ? "" : `<p class="fact">${each.join(" ")}</p>`;
 }
 
 /** The ways out of a thing open, each a link wearing its own key. */
@@ -111,10 +117,16 @@ function strip({ ticked, steps }: NonNullable<Row["strip"]>): string {
   );
 }
 
-/** What a row says of what it names: a folder as code, a document's steps after their bars. */
+/**
+ * What a row says of what it names: a folder as code, a document's steps
+ * after their bars. A folder is longer than a row and its last parts say
+ * where the cell works, so the sheet cuts it at its start, by setting its
+ * line from the right; the folder itself is set apart from that direction
+ * (bdi), so its own letters and slashes keep their order.
+ */
 function saysOf(row: Row): string {
   if (row.folder) {
-    return `<span class="says code" translate="no">${escaped(row.says)}</span>`;
+    return `<span class="says code" translate="no"><bdi>${escaped(row.says)}</bdi></span>`;
   }
   if (row.kind === "document") {
     const bars = row.strip === undefined ? "" : strip(row.strip);
@@ -157,6 +169,9 @@ function hung(opened: Opened): string {
   );
 }
 
+/** What the id of a row that counts the rest of a list opens with (outline.ts). */
+const REST = "more:";
+
 /** What draws a row of the outline: the cell each cell's row opens to, and what is open deepest. */
 interface Drawing {
   readonly opened: (cell: string) => Opened | undefined;
@@ -178,10 +193,13 @@ function node(row: Line, level: number, drawing: Drawing): string {
     return `<p class="kid ${row.kind}">${cells}</p>`;
   }
   const deepest = drawing.deepest === row.id;
+  // A fold heads the cells it stands for; the row that counts the rest of a long list is one
+  // more row of that list, and is marked so the sheet sets it as one.
   const classes = [
     "node",
     row.kind,
     row.small ? "small" : "",
+    row.id.startsWith(REST) ? "more" : "",
     row.open ? "open" : "",
     deepest ? "deepest" : "",
   ]

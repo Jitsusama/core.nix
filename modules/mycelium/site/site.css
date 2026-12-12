@@ -24,6 +24,10 @@
   --tint-words: color-mix(in oklab, var(--tint) 80%, var(--strong));
   --asks-words: color-mix(in oklab, var(--person) 75%, var(--strong));
   --alert-words: color-mix(in oklab, var(--alert) 75%, var(--strong));
+  /* What a row inside a thing open is set in: the column its mark stands
+     in, and the most a row measures, hung from a cell or under the list. */
+  --mark-column: 1.75rem;
+  --row-measure: 40rem;
 }
 
 /* One window: the map takes all of it and the page never scrolls, but as
