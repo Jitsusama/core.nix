@@ -40,6 +40,11 @@
 //! only where each owner of the file reads the merge and says yes
 //! again, and is remade otherwise.
 //!
+//! One file of Rust that comes to hold an `include` macro beside a
+//! note's name holds every note to the id made with lines around
+//! it. The head that lays the first such file is told so with its
+//! road, the day it asks, and not only a later head in a remade line.
+//!
 //! A note no Rust takes in can move no test's result, whichever way
 //! its id was read. Where main moved notes alone of the head's files,
 //! what is still to run is rumdl and `nix/tree.sh` on the merge's
@@ -78,25 +83,26 @@ const NAMED: usize = 12;
 
 /// The shape of the diff an id is read from: the binding's own, the
 /// path taken from the folder, and nothing of the asker's colour,
-/// external diff or `textconv`, which a git set to none of them
-/// leaves out too.
-const ID_SHAPE: [&str; 4] = [
+/// external diff or `textconv`, nor the lines its
+/// `diff.interHunkContext` would lay between two changes, which a
+/// git set to none of them leaves out too.
+const ID_SHAPE: [&str; 5] = [
     "--relative=mycelium",
     "--no-color",
     "--no-ext-diff",
     "--no-textconv",
+    "--inter-hunk-context=0",
 ];
 
-/// [`ID_SHAPE`] with no line around a change, nor between two of
-/// them where the asker's `diff.interHunkContext` would lay some: a
-/// file read by its own lines alone.
+/// [`ID_SHAPE`] with no line around a change: a file read by its
+/// own lines alone.
 const ALONE_SHAPE: [&str; 6] = [
     "--relative=mycelium",
     "--no-color",
     "--no-ext-diff",
     "--no-textconv",
-    "--unified=0",
     "--inter-hunk-context=0",
+    "--unified=0",
 ];
 
 /// The name of a folder's note.
@@ -350,7 +356,11 @@ fn apart(shared: &Shared) -> bool {
 /// the head to its owners' read; any other remakes it.
 fn moved_id(moved: &str, tree: &str, shared: &[Shared]) -> Option<String> {
     let named = |file: &str| super::plainly(file);
-    let own_held = |shared: &&Shared| apart(shared) && shared.own.as_ref().is_some_and(Own::same);
+    // An id git gave none of over the merge is no line moved beside
+    // the change, whatever the file's own lines read.
+    let own_held = |shared: &&Shared| {
+        apart(shared) && shared.merged.is_some() && shared.own.as_ref().is_some_and(Own::same)
+    };
     let held = shared
         .iter()
         .find(|shared| apart(shared) && !own_held(shared));
@@ -377,7 +387,11 @@ fn moved_id(moved: &str, tree: &str, shared: &[Shared]) -> Option<String> {
         ));
     }
     shared.iter().find(own_held)?;
-    let ids = listed(shared.iter().map(|shared| {
+    // Those whose id moved are named first, so the count that ends a
+    // long list never holds a file its owners must read.
+    let mut moved_first: Vec<&Shared> = shared.iter().collect();
+    moved_first.sort_by_key(|shared| !apart(shared));
+    let ids = listed(moved_first.into_iter().map(|shared| {
         let at_head = shown(shared.at_head.as_deref());
         match shared.own.as_ref().filter(|_| apart(shared)) {
             Some(own) => format!(
@@ -426,10 +440,10 @@ fn rust_taking_a_note(repo: &Path, tree: &str) -> Result<Option<String>, String>
 /// [`rust_taking_a_note`], asked of `git`.
 ///
 /// The words are searched for as they are written, with no colour,
-/// and the files named by a pattern that says its own kind to a git
-/// told here to heed it, so neither the asker's `grep.patternType`
-/// or colour nor a word in its shell on how git reads a path changes
-/// what is found.
+/// and the files named by a pattern that says its own kind, which
+/// [`crate::gits::git`] has git heed, so neither the asker's
+/// `grep.patternType` or colour nor a word in its shell on how git
+/// reads a path changes what is found.
 fn taking_by(mut git: Command, repo: &Path, tree: &str) -> Result<Option<String>, String> {
     let asked = [
         "grep",
@@ -452,7 +466,6 @@ fn taking_by(mut git: Command, repo: &Path, tree: &str) -> Result<Option<String>
         .arg("-C")
         .arg(repo)
         .args(asked)
-        .env("GIT_LITERAL_PATHSPECS", "0")
         .output()
         .map_err(|error| failed(&error.to_string()))?;
     // Git's grep leaves with 1 where no file holds a word of them,
@@ -472,6 +485,36 @@ fn taking_by(mut git: Command, repo: &Path, tree: &str) -> Result<Option<String>
         }
     }
     Ok(None)
+}
+
+/// What `commit`, cut at `base` and moving `moves`, is told besides
+/// where it lays the first Rust under the folder read to take a
+/// folder's note in, since from its merge no note keeps its road by
+/// its own lines: nothing where it moves no Rust there, lays none
+/// such, or its base held one already.
+fn lays_a_taker(repo: &Path, base: &str, commit: &str, moves: &[&str]) -> Option<String> {
+    if !moves.iter().copied().any(rust) {
+        return None;
+    }
+    let laid = rust_taking_a_note(repo, commit).and_then(|at_head| match at_head {
+        Some(file) => Ok(rust_taking_a_note(repo, base)?.is_none().then_some(file)),
+        None => Ok(None),
+    });
+    let head = short(commit);
+    match laid {
+        Ok(None) => None,
+        Ok(Some(file)) => Some(format!(
+            "{}, as {head} has it, holds both an `include` macro and the name `{NOTE}`, \
+             which no Rust under {JUDGED} did at its base: once it is main, no folder's \
+             note is read by its own lines alone, and a head whose note main laid a row \
+             beside is remade",
+            super::plainly(&file)
+        )),
+        Err(why) => Some(format!(
+            "whether {head} lays Rust read to take a folder's note in wasn't read: {}",
+            super::plainly(&why)
+        )),
+    }
 }
 
 /// Where a head and main meet, as [`read`] found it.
@@ -641,14 +684,18 @@ fn read(repo: &Path, commit: &str, main: &str, moves: &[&str]) -> Result<String,
         }
         shared.push(read);
     }
-    Ok(told(&Under {
+    let road = told(&Under {
         head: commit,
         main: &main,
         base: &base,
         moves: moves.len(),
         shared: &shared,
         tree: tree.as_deref(),
-    }))
+    });
+    Ok(match lays_a_taker(repo, &base, commit, moves) {
+        Some(besides) => format!("{road}; and {besides}"),
+        None => road,
+    })
 }
 
 /// [`told`], of `commit`, whose change past `main` is `files`, by

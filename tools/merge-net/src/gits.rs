@@ -47,11 +47,15 @@ use crate::state::short;
 /// its asker's config says, and to shape a diff by what it is asked
 /// alone: `GIT_DIFF_OPTS` in an asker's environment gives a diff its
 /// lines of context over the count asked for, which moves a change's
-/// id and puts context in a patch read with none.
+/// id and puts context in a patch read with none. It is told to heed
+/// what a path asked of it says of its own kind, too: an asker whose
+/// shell has git read every path as written would have it find no
+/// file by a pattern, and refuse one named as written.
 pub fn git() -> Command {
     let mut git = Command::new("git");
     git.args(["-c", "diff.relative=false"]);
     git.env_remove("GIT_DIFF_OPTS");
+    git.env("GIT_LITERAL_PATHSPECS", "0");
     git
 }
 
@@ -266,6 +270,18 @@ mod tests {
             cleared,
             "git is started with whatever GIT_DIFF_OPTS its asker has, which gives a \
              diff lines of context over the count asked for"
+        );
+    }
+
+    #[test]
+    fn git_heeds_what_a_path_says_of_its_own_kind_whatever_its_askers_environment_says() {
+        let heeded = git()
+            .get_envs()
+            .any(|(name, value)| name == "GIT_LITERAL_PATHSPECS" && value == Some("0".as_ref()));
+        assert!(
+            heeded,
+            "git is started with whatever GIT_LITERAL_PATHSPECS its asker has, under which \
+             a path asked by a pattern finds no file and one asked as written is refused"
         );
     }
 
