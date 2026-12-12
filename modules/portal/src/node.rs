@@ -38,14 +38,14 @@ use crate::looks::answer::Names;
 
 /// How long to wait before asking a node that hung up again.
 const AGAIN: Duration = Duration::from_secs(2);
-/// How long a node may take to say one session, or its cells the first
-/// time.
+/// How long a node may take to say one session, or its cells the first time.
 const ASKING: Duration = Duration::from_secs(5);
 /// The most bytes one line of an answer is read to: every session
 /// the node holds, listed, is a few hundred thousand, so nothing it
 /// says is near this, and a line with no end fills no memory.
 const ANSWER: usize = 64 * 1024 * 1024;
 
+pub mod machine;
 pub(crate) mod waited;
 
 /// Where a realm's node listens, and how the realm was named.
