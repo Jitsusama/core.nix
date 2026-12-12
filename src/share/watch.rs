@@ -206,14 +206,17 @@ impl Watch {
         })
     }
 
-    /// A watch of `scratch` and `records` by the counting watcher
-    /// `counting`, for a test of what a link's looks ask of a
-    /// watcher.
+    /// A watch of `scratch` and `records` by `counting`, the counting
+    /// watcher ([`crate::watching::counting`]) or one a test wraps it
+    /// in to keep what it is asked, for a test of what a link's
+    /// looks ask of a watcher. A watch asks by `update_paths` and
+    /// reads what is held by `watched_paths`, and by nothing else of
+    /// a watcher's, so a wrapper hands both on.
     #[cfg(test)]
     pub(super) fn counted(
         scratch: PathBuf,
         records: PathBuf,
-        counting: crate::watching::counting::Counting,
+        counting: impl Watcher + Send + 'static,
     ) -> Self {
         Self::watched_by(scratch, records, |_| {
             let watcher: Box<dyn Watcher + Send> = Box::new(counting);
