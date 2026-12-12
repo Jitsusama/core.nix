@@ -316,3 +316,67 @@ fn settle_one(
     }
     Ok(gate)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Gate::{self, Passed, Refused, Waiting};
+    use super::{Due, FOLDERS, Owed};
+
+    /// What a round owes the gate of the folder in row `row`, by a list
+    /// naming each of `checks`, all of which the head has.
+    fn due(row: usize, checks: &str) -> Due {
+        Due {
+            of: FOLDERS[row],
+            since: "s".to_owned(),
+            checks: checks.split(' ').map(str::to_owned).collect(),
+            absent: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_check_two_lists_name_is_handed_to_the_round_once() {
+        // The round meets each name it is handed once as it settles, so
+        // one handed twice would be told twice where it failed.
+        let owed = Owed(vec![due(0, "gate-a gate-b"), due(1, "gate-b gate-c")]);
+        assert_eq!(
+            owed.beside(vec!["vm-a".to_owned(), "gate-a".to_owned()]),
+            ["vm-a", "gate-a", "gate-b", "gate-c"],
+            "the round wasn't handed its own tests and then each owed check once"
+        );
+    }
+
+    #[test]
+    fn two_gates_fold_to_the_worse_of_the_two_whichever_comes_first() {
+        // Every pair, both ways round: a row that waits never hides one
+        // that refuses, and a row that passed never hides either.
+        let folds: [(Gate, Gate, Gate); 9] = [
+            (Passed, Passed, Passed),
+            (Passed, Waiting, Waiting),
+            (Passed, Refused, Refused),
+            (Waiting, Passed, Waiting),
+            (Waiting, Waiting, Waiting),
+            (Waiting, Refused, Refused),
+            (Refused, Passed, Refused),
+            (Refused, Waiting, Refused),
+            (Refused, Refused, Refused),
+        ];
+        for (first, second, both) in folds {
+            assert_eq!(
+                first.with(second),
+                both,
+                "{first:?} with {second:?} didn't fold to {both:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn only_a_passed_gate_makes_the_head_the_next_base() {
+        for (gate, next) in [(Passed, "head"), (Waiting, "base"), (Refused, "base")] {
+            assert_eq!(
+                gate.base_after("base", "head"),
+                next,
+                "a round whose gate {gate:?} didn't compare the next main with {next}"
+            );
+        }
+    }
+}

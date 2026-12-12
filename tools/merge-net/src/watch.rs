@@ -12428,12 +12428,15 @@ mod tests {
         );
         // The check that failed is built at the base too, as the search
         // for its merge asks; what the round owed is what ran at the head.
-        // gate-c ran twice at the head, since a check that fails is run
-        // again before it counts; gate-b, which both lists name, ran once.
+        // How often each ran is the net's way with a failure, not the
+        // folders': a name both lists hold is handed on once, which
+        // `folded`'s own cases hold, and built once whatever is handed.
+        let mut owed = built_at(&world, "h");
+        owed.dedup();
         assert_eq!(
-            built_at(&world, "h"),
-            ["gate-a", "gate-b", "gate-c", "gate-c"],
-            "the round didn't run at the head what both lists name, the shared check once"
+            owed,
+            ["gate-a", "gate-b", "gate-c"],
+            "the round didn't run at the head each check either list names"
         );
         assert_eq!(
             unpassed(&state),
@@ -12468,7 +12471,8 @@ mod tests {
         assert_eq!(
             (round(&world, &state, "s"), state.heads().0.as_deref()),
             (Ok(Round::Failed("h".into())), Some("s")),
-            "a main that failed a check the first folder's gate is owed was called good"
+            "a main that failed a check the first folder's gate is owed became the next \
+             round's base, or its round didn't fail"
         );
         assert_eq!(
             unpassed(&state),
@@ -12491,6 +12495,45 @@ mod tests {
             )),
             "the second folder's pass wasn't said apart: {}",
             said(&state)
+        );
+    }
+
+    #[test]
+    fn a_main_that_moved_two_folders_is_refused_where_the_first_lacks_a_check_it_is_owed() {
+        // No test fails here, so the folders' gates alone stand between
+        // this main and the good line: a settling that kept the second
+        // row's pass would call it good, and the next round would read
+        // the list this main holds.
+        let state = state("gate-first-of-two-lacks");
+        let world = Stand {
+            missing: vec![("h".into(), "gate-a".into())],
+            ..both_folded_at("h")
+        };
+        assert_eq!(
+            (round(&world, &state, "s"), state.heads().0.as_deref()),
+            (Ok(Round::Failed("h".into())), Some("s")),
+            "a main that lacks a check the first folder's gate is owed was called good"
+        );
+        assert_eq!(
+            unpassed(&state),
+            vec![(
+                "gate-a".to_owned(),
+                "is no check there, or doesn't evaluate".to_owned()
+            )],
+            "the check the main lacks wasn't told alone"
+        );
+    }
+
+    #[test]
+    fn the_stand_in_moves_each_folder_the_table_holds() {
+        // `Stand::moved_under` knows the first two rows and answers that
+        // any other never moved, so a third row would land with every
+        // case here green and nothing having settled it.
+        assert_eq!(
+            folded::FOLDERS.len(),
+            2,
+            "the folders table holds a row these cases can't move: give the stand-in a way \
+             to move it, and a case that settles it beside the others"
         );
     }
 
