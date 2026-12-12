@@ -101,7 +101,8 @@
   # order every drawer keeps, as modules/quickshell/tests/piece-drawers.qml
   # holds pieces/Drawers.js to what the disk guards, Notices, lag-watch, niri,
   # the recorder, Quiet and the mark of away say, and pieces/AwayMark.js to
-  # what the Marked Away piece says at its side.
+  # what the Marked Away piece says at its side, a time a moment ahead said
+  # as now and the piece's own words where the vocabulary gives none.
   a-piece-says-all-it-knows =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -122,16 +123,19 @@
 
   # The Marked Away piece's own file is built, where its cases above reach
   # only what it hands on: lit by the mark and by nothing else, saying since
-  # when with its date, and its drawer drawn as Now draws it, in the shell's
-  # own words (modules/quickshell/tests/marked-away.qml), through Quickshell
-  # itself, with the sessions and the node's mark stood in for.
+  # when with its date by a clock of its own that runs while it is lit, and
+  # its drawer drawn as Now draws it, in the shell's own words
+  # (modules/quickshell/tests/marked-away.qml), through Quickshell itself,
+  # with the sessions, the node's mark and the machine's knock sound stood in
+  # for. That the clock turns the line at the minute is read, not run.
   marked-away-says-its-day =
     let
       sessions = singleton "Sessions.qml" ''
         property bool markedAway: false
         property real markedSince: 0
       '';
-      source = singleton "PiSource.qml" ''property var markKind: ({ state: "answering" })'';
+      source = singleton "PiSource.qml" "property var markKind: null";
+      options = singleton "Options.qml" ''property var sounds: ({ addressed: "knock.oga" })'';
     in
     # Kept in Nix because each line copies a file Nix gives it beside the
     # cases, or sets what Quickshell runs with.
@@ -148,6 +152,7 @@
       cp ${../../../tests/lib/Expect.js} Expect.js
       cp ${sessions} Sessions.qml
       cp ${source} PiSource.qml
+      cp ${options} Options.qml
       cp ${(account graphical).xdg.configFile."quickshell/Theme.qml".source} Theme.qml
       export HOME=$TMPDIR XDG_RUNTIME_DIR=$PWD/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}

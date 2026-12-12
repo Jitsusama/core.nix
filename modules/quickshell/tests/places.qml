@@ -2010,7 +2010,10 @@ QtObject {
         // is none, as one carried in seconds is, or a file's time set back
         // to nought and a little. A time that's no number is none, though
         // it compares as one: digits in a string and a truth are both past
-        // nought, and a number past every number is one JSON can say.
+        // nought, and a number past every number is one JSON can say. The
+        // floor refuses those two by itself now, so a string of digits
+        // past it is what holds that only a number is a time (a council,
+        // 2026-12-12).
         const since = (records, machine) => SessionLines.markedSince(records, machine);
         const dory = written => ({ name: "dory", here: true,
             here_mark: { mark: "away", written } });
@@ -2024,8 +2027,9 @@ QtObject {
                 since([dory("7")], "dory"), since([dory(true)], "dory"),
                 since([dory(7)], "dory"), since([dory(1796879175)], "dory"),
                 since([dory(1577836799999)], "dory"), since([dory(1577836800000)], "dory"),
-                since([dory(Infinity)], "dory")],
-            [1796879175938, 1700000000000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1577836800000, 0]);
+                since([dory(Infinity)], "dory"), since([dory("1796879175938")], "dory")],
+            [1796879175938, 1700000000000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1577836800000, 0,
+                0]);
         // The bell rings unless he's marked away, his screen is locked or
         // the shell itself says his keys an hour still: the mark's word
         // first where several do, then the lock's, which is certain where

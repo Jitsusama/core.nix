@@ -304,14 +304,48 @@ QtObject {
             [line(at(2026, 11, 12, 7, 5)), line(at(2026, 11, 11, 22, 10)),
                 line(at(2026, 11, 7, 22, 10)), line(at(2026, 11, 4, 22, 10)),
                 line(at(2025, 11, 31, 23, 59)), line(0), line(-5), line(NaN),
-                line(now + 30000), line(now + 90000)], [
+                line(now + 30000), line(now + 60000), line(now + 60001)], [
                 "since 07:05 | Saturday 12 December, 07:05",
                 "since yesterday 22:10 | Friday 11 December, 22:10",
                 "since Monday 22:10 | Monday 7 December, 22:10",
                 "since 4 Dec 22:10 | Friday 4 December, 22:10",
                 "since 31 Dec 2025 23:59 | Wednesday 31 December 2025, 23:59",
                 "on | ", "on | ", "on | ",
+                "since 09:00 | Saturday 12 December, 09:00",
                 "since 09:00 | Saturday 12 December, 09:00", "on | "
+            ]);
+        awayFaults(words, at);
+    }
+
+    // What a council found the line said wrongly (2026-12-12). A time
+    // inside the minute's allowance, across midnight, read as tomorrow's
+    // weekday, "since Sunday" on a Saturday night; a now that is no
+    // number let any time through; a vocabulary without the words, as one
+    // a machine sets whole may be, read yesterday's mark as today's and
+    // gave a mark with no time no side; and a word with "$&" in it was
+    // read as a pattern.
+    function awayFaults(words, at) {
+        const late = at(2026, 11, 12, 23, 59) + 30000;
+        const night = at(2026, 11, 11, 22, 10);
+        const now = at(2026, 11, 12, 9, 0);
+        const line = (since, read, said) => {
+            const one = AwayMark.line(since, read, said);
+            return `${one.value} | ${one.whole}`;
+        };
+        const own = said => Object.assign(AwayMark.words(said), { date: words.date });
+        expect("a mark's time a moment ahead across midnight is said as now, one read "
+            + "against no time at all only as on, and the piece's own words stand where "
+            + "the vocabulary gives none, an empty one or none at all, a word with a "
+            + "pattern's marks in it said as it is",
+            [line(late + 40000, late, words), line(night, NaN, words),
+                line(night, now, own({})), line(night, now, own({ yesterday: "" })),
+                line(night, now, own(undefined)), line(0, now, own({ on: "" })),
+                line(night, now, own({ yesterday: "$&", since: "from {when}" }))], [
+                "since 23:59 | Saturday 12 December, 23:59", "on | ",
+                "since yesterday 22:10 | Friday 11 December, 22:10",
+                "since yesterday 22:10 | Friday 11 December, 22:10",
+                "since yesterday 22:10 | Friday 11 December, 22:10", "on | ",
+                "from $& 22:10 | Friday 11 December, 22:10"
             ]);
     }
 
