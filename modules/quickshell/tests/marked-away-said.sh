@@ -45,6 +45,18 @@ LINES
   exit 1
 fi
 
+# A press that comes with no launcher to say whose Return it was is a
+# fault of the shell's wiring, which nothing on the screen would tell: the
+# cases make two, and each is written.
+unowned="launcher: Say You're Back came with no launcher to say whose Return it was"
+grep -a -c -F "$unowned" heard > unowned.count || true
+read -r unowned_said < unowned.count
+if [ "$unowned_said" != 2 ]; then
+  echo "FAIL said $unowned_said lines of a press with no launcher behind it, meant 2" >&2
+  cat heard
+  exit 1
+fi
+
 undated="launcher: Marked Away can't say since when:"
 stamp='[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z'
 grep -a -o -E "${undated}[^[:cntrl:]]*" heard > unsaid || true
