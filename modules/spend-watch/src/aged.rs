@@ -40,6 +40,17 @@
 //! that never reads holds back its own session's turns alone. And all of
 //! one letting-go is one transaction.
 //!
+//! One turn can be said under two sessions: pi copies a session's log
+//! into the one forked from it, and the copy's turns from before the
+//! fork are its parent's to count (`logs::copies`). A cut-off is its
+//! session's alone, so two things keep such a turn to one count. A
+//! parent whose turns went still counts as held (`went`), so a copy met
+//! after counts its own turns alone. And a copy read whole, its parent
+//! not here, is owed its turns as a forgotten session is (`awaits`):
+//! none of them goes until the parent lands and those copied come out
+//! of the hours. A copy whose parent never lands keeps its turns for
+//! good.
+//!
 //! Nothing is vacuumed: the pages a turn leaves are written over by the
 //! turns that come, so the file holds its size and doesn't shrink.
 
@@ -90,6 +101,11 @@ pub const OWED: &str = "turns_owed:";
 /// with none, as a spend-watch of 12 December 2026 left it, is owed
 /// nothing more once any log of it is read to its end.
 pub const OWED_LOG: &str = "turns_owed_log:";
+
+/// What stands where the forgotten log's path does for a session that
+/// waits on its parent (`awaits`): no log is at it, so none read to its
+/// end ends what the session is owed.
+const PARENT: &str = "its parent";
 
 /// The sessions owed their turns, as a query a statement reads them by.
 const OWED_SESSIONS: &str = "(SELECT substr(key, 12) FROM meta \
@@ -324,6 +340,61 @@ pub fn returned(history: &History, session: &str, log: &str) -> Result<(), Strin
         )
         .map_err(sql)?;
     if other {
+        return Ok(());
+    }
+    history
+        .db
+        .execute(
+            "DELETE FROM meta WHERE key IN (?1 || ?3, ?2 || ?3)",
+            rusqlite::params![OWED, OWED_LOG, session],
+        )
+        .map(|_| ())
+        .map_err(sql)
+}
+
+/// Whether any turn of `session` went by its cut-off: the hours hold
+/// what they cost, though the history holds none of them. A history
+/// that has let nothing go by cut-offs has no table of them, and says
+/// no.
+#[must_use]
+pub fn went(history: &History, session: &str) -> bool {
+    history
+        .db
+        .query_row(
+            "SELECT EXISTS (SELECT 1 FROM aged_sessions WHERE session = ?1)",
+            [session],
+            |row| row.get(0),
+        )
+        .unwrap_or(false)
+}
+
+/// Says `session` is a copy read whole that waits on its parent: none of
+/// its turns is let go until `parent_landed`, since those copied would
+/// stay in the hours as the parent's own are counted. It is owed nothing
+/// from before a floor, and a session owed already stays as it is.
+///
+/// # Errors
+///
+/// When the history can't be written.
+pub fn awaits(history: &History, session: &str) -> Result<(), String> {
+    history
+        .db
+        .execute(
+            "INSERT OR IGNORE INTO meta VALUES (?1 || ?3, '1e308'), (?2 || ?3, ?4)",
+            rusqlite::params![OWED, OWED_LOG, session, PARENT],
+        )
+        .map(|_| ())
+        .map_err(sql)
+}
+
+/// Says the parent `session` waited on has landed, so it waits no more.
+/// One owed its turns by a forgotten log stays owed them.
+///
+/// # Errors
+///
+/// When the history can't be written.
+pub fn parent_landed(history: &History, session: &str) -> Result<(), String> {
+    if history.meta(&format!("{OWED_LOG}{session}")).as_deref() != Some(PARENT) {
         return Ok(());
     }
     history

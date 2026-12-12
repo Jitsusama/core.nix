@@ -231,11 +231,16 @@ feed speaks.
   none of the session's turns is let go, and under a floor kept from
   before they come back in down to that floor as it stood, while every
   other session's go as ever. A log that never reads holds back its own
-  session's turns alone. The days are counted back from the newest turn
-  held where the clock reads later, so a clock read ahead lets nothing
-  go. The file doesn't shrink by this: its freed pages are written
-  over, and only a `VACUUM` with the watch stopped gives them back to
-  the disk.
+  session's turns alone. A copy's turns from before its fork are its
+  parent's to count, and a cut-off is one session's, so a parent whose
+  turns went still counts as held, and a copy read whole while its
+  parent isn't here is owed its turns the same way until the parent
+  lands (its log's path kept as `its parent`); one whose parent never
+  lands keeps its turns for good. The days are counted back from the
+  newest turn held where the clock reads later, so a clock read ahead
+  lets nothing go. The file doesn't shrink by this: its freed pages are
+  written over, and only a `VACUUM` with the watch stopped gives them
+  back to the disk.
 - **History.** A shape that only grows is brought up to date where it
   stands, by the daemon as it starts, in minutes on a large one; a
   command reading it meanwhile is told to try again, and with no daemon
