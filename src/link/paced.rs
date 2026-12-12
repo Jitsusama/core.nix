@@ -161,6 +161,17 @@ const JUDGED: [&str; 2] = ["addresses", "groups"];
 /// and quest far authorisation reads.
 const ACTED_ON: [&str; 3] = ["wake", "fence", "quest"];
 
+/// The fields of a presence a person waits on, or said in it of
+/// himself, which go as soon as they move: what the session asks of
+/// him (`wants`, the ask standing longest; `wanting`, every want
+/// oldest first, with what word it waits on from outside after them);
+/// the looks it laid on his list; and what he said in it of himself,
+/// as that he left it (`person`). Each is said by one session of
+/// what is its own, never by every session of a machine at once, as
+/// `code` is at an install, so letting them off the pace lets no herd
+/// through.
+const WAITED_ON: [&str; 4] = ["wants", "wanting", "looks", "person"];
+
 /// A living session's presence as last sent: its body, what of it far
 /// readers read, the leases it holds, the id its holder keeps it by,
 /// who started it, as its node names them, and what that node says of
@@ -277,6 +288,7 @@ impl Said {
                         && ROUTED
                             .iter()
                             .chain(&ACTED_ON)
+                            .chain(&WAITED_ON)
                             .any(|field| before.body.get(field) != self.body.get(field))) =>
             {
                 Going::AtOnce
@@ -301,8 +313,8 @@ pub enum Going {
     /// Now, since it is new, or its leases, holder or starter moved, or
     /// what its node says of its return or of the holds it stood in
     /// before, or what a far end routes messages by, wakes it by or
-    /// authorises by, or it is the first change read since its leases
-    /// moved.
+    /// authorises by, or what a person waits on of it or said in it of
+    /// himself, or it is the first change read since its leases moved.
     AtOnce,
     /// When its pace allows, since only what it says moved.
     Paced,

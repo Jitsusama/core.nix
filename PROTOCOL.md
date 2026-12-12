@@ -2365,9 +2365,13 @@ The lines are:
    Have counts it. It goes again at once when its leases, its `held`
    id or its starter change, or the `addresses`, `groups`, `stops` or
    `wake` messages reach and wake it by, or the `fence` or `quest` far
-   authorisation reads, or the first change a far end reads since its
-   leases changed, since they may have gone with the body said before
-   them; when what else a far end reads of its body changes, at most
+   authorisation reads, or what the person waits on of it, or said in
+   it of himself (its `wants`, `wanting`, `looks` or `person`, each
+   said by that session alone of its own, never by every session of a
+   machine at once as `code` is at an install, which stays paced), or
+   the first change a far end reads since its leases changed, since
+   they may have gone with the body said before them; when what else
+   a far end reads of its body changes, at most
    once every 10 seconds; and when only what none
    reads changes (its `at`, its `owner`, and of its `usage` all but
    what the launcher's lists show), at most once every 60 seconds, so
