@@ -21,11 +21,6 @@
 //! default, a folder under the temporary one, would be met only by a
 //! gate run in place, which that road forbids.
 //!
-//! An ask that names no folder learnt nothing of the head, so its no
-//! is written over no yes (`stands.rs`): a head whose pass was read
-//! where the folder lies keeps its yes when it is asked again
-//! elsewhere.
-//!
 //! A pass is one head's, judged as itself. The log's line opening
 //! `head FULLSHA base ` names the head whole, and ` tip none` after
 //! the base says nothing was laid over it: a run with a tip judges
@@ -240,11 +235,7 @@ pub fn here(
     named: Option<&OsStr>,
 ) -> Result<Option<String>, String> {
     let named = named.filter(|folder| !folder.is_empty()).map(Path::new);
-    let answer = judged(commit, files, named, &|| copies(commit, main));
-    if named.is_none() && answer.is_err() {
-        return super::stands::unjudged(answer);
-    }
-    answer
+    judged(commit, files, named, &|| copies(commit, main))
 }
 
 #[cfg(test)]

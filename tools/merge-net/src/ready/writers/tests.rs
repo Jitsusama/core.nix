@@ -127,6 +127,28 @@ fn a_folder_another_heads_run_ended_in_is_no_pass_of_this_ones() {
 }
 
 #[test]
+fn a_runs_end_is_the_last_line_of_its_log_that_says_one() {
+    let log = |end: &str| Left {
+        rc: Some("rc=0\n".to_owned()),
+        log: Some(format!("{}a case printed\nrc=1\n{end}", line(HEAD, "none"))),
+    };
+    assert_eq!(
+        passed(
+            HEAD,
+            &log("seconds=40\n  rc=0  \nthe folder was carried home\n"),
+            &[]
+        ),
+        Ok(false),
+        "a run that ended 0 was refused for an earlier line of its log, for spaces \
+         round its end, or for a line written after it"
+    );
+    assert!(
+        passed(HEAD, &log("rc=0\nrc=2\n"), &[]).is_err(),
+        "a log whose last end says 2 passed on an earlier one"
+    );
+}
+
+#[test]
 fn a_log_of_another_head_or_of_none_is_no_pass() {
     let other = "7a1ace7d1d180e51337cd99888cadedd741d3c3a";
     assert_eq!(
