@@ -174,7 +174,7 @@ PHONE, DESK = SIZES[0][0], SIZES[-1][0]
 # mended page can't slip back. Nothing joins the list but with a rule that is new: a page
 # keeps every rule its entry doesn't name, and a rule put back is a way past the hold that
 # review alone catches.
-_CODE = frozenset({EXPLAINS, HEAD_TALL, EDGES, BAND, BOX})
+# Code left the list when it was redrawn as one outline, the first page to wear that look.
 _DISK = frozenset({EXPLAINS, HEAD_TALL, EDGES})
 _FORAGE = frozenset({EXPLAINS, TWICE, HEAD_TALL, EDGES, BAND})
 _MURMURS = frozenset({EXPLAINS, HEAD_TALL, EDGES, BAND})
@@ -182,7 +182,6 @@ _SYSTEM = frozenset({EXPLAINS, TWICE, HEAD_TALL, EDGES, BOX})
 AT_REST_STILL: dict[str, dict[int, frozenset[str]]] = {
     # The home: its title is centred, and at a desk's width starts where its rows do.
     "": {PHONE: frozenset({HEAD_TALL, EDGES}), DESK: frozenset({HEAD_TALL})},
-    "code": {PHONE: _CODE, DESK: _CODE},
     "disk": {PHONE: _DISK, DESK: _DISK},
     "forage": {PHONE: _FORAGE, DESK: _FORAGE},
     "mycelium": {PHONE: frozenset({TWICE, HEAD_TALL}), DESK: frozenset({TWICE})},
@@ -202,9 +201,27 @@ AT_REST_AT_TIMES: dict[str, dict[int, frozenset[str]]] = {
 # Where the head's "?" stands with the page at its top: said empty when it is in the page's
 # top corner, at the top edge and a target's width or less from the far one, and otherwise
 # said where it is. A head under a mark or in a narrow column once kept it in its own corner,
-# which on four of the seven pages was the middle of the page.
+# which on four of the seven pages was the middle of the page. A redrawn page's head
+# (kit/quiet-head.css) says "Keys ?" at the far end of its mark's line instead, the line the page
+# opens on, and is held to that: the line no more than a target's third down, and the words
+# ending where the line does, inside its height.
 HELP_CORNER = """() => {
   window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  const line = document.querySelector(".page-head > .crest-line");
+  if (line !== null) {
+    const keys = line.querySelector(".way-keys");
+    if (keys === null) {
+      return "the mark's line holds no Keys";
+    }
+    const [box, held] = [keys.getBoundingClientRect(), line.getBoundingClientRect()];
+    const short = Math.round(held.right - box.right);
+    const inside = box.top >= held.top - 1 && box.bottom <= held.bottom + 1;
+    return Math.round(held.top) <= 16 && Math.abs(short) <= 1 && inside
+      ? ""
+      : `Keys ends ${short} px short of its line, which is ${Math.round(held.top)} px down, ` +
+          `and spans ${Math.round(box.top)} to ${Math.round(box.bottom)} px of the line's ` +
+          `${Math.round(held.top)} to ${Math.round(held.bottom)}`;
+  }
   const help = document.querySelector(".page-head > .help");
   if (help === null) {
     return "the head holds no ?";
@@ -218,7 +235,8 @@ HELP_CORNER = """() => {
 }"""
 # Which keys in the list of keys wear a keycap's edge: said empty when the ones that act when
 # pressed do and the rest don't, so a finger is told what it can tap, and when a tap on the
-# "?" draws no block of the browser's own over it. Read from the list's styles, shut or open.
+# "?", or on a redrawn page's "Keys ?", draws no block of the browser's own over it. Read from
+# the list's styles, shut or open.
 KEYS_EDGED = """() => {
   const edged = (key) => Number.parseFloat(getComputedStyle(key).borderTopWidth) > 0;
   const acts = (key) => key.getAttribute("role") === "button";
@@ -228,7 +246,7 @@ KEYS_EDGED = """() => {
   if (wrong.length > 0) {
     return `keys in the list edged apart from whether they act: ${wrong.join(" ")}`;
   }
-  const help = document.querySelector(".page-head > .help");
+  const help = document.querySelector(".page-head > .help, .page-head .way-keys");
   const flash = help === null ? "" : (getComputedStyle(help).webkitTapHighlightColor ?? "");
   // A colour's fourth part is how solid it is, and one of none draws nothing.
   const parts = flash.match(/[0-9.]+/g) ?? [];

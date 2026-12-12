@@ -45,7 +45,8 @@ What holds it together:
 - **The build writes the strip**, straight after a page's skip link, and
   refuses a page that carries its own, reads no theme from the shared
   copy, names a `kit/` of its own, or has other than one skip link
-  ([`site.sh`][sitesh]).
+  ([`site.sh`][sitesh]). A page redrawn to the head that replaces the
+  first draws its own way home on its mark's line and is given no strip.
 - **A file is answered by its tag.** The server sends an ETag with every
   file and answers a browser that already holds it with a 304, so a
   second visit sends no body again.
@@ -53,9 +54,10 @@ What holds it together:
   kit's tsconfig drops them from every site's TypeScript;
   [`site.sh`][sitesh] sends a script written by hand through the same
   compiler and each sheet through esbuild, unminified, so rules and
-  declarations keep their order; the kit's `switch.css` and `head.css`
-  and the theme's `base.css` go the same way. A script or a sheet still holding a
-  comment marked to stay fails its build, the kit's too
+  declarations keep their order; the kit's `switch.css`, `head.css` and
+  `quiet-head.css` and the theme's `base.css` go the same way. A script
+  or a sheet still holding a comment marked to stay fails its build, the
+  kit's too
   ([`kept-comments.sh`][kept], [`bare-sheet.sh`][baresheet]). The
   comments stay in the tree. Still sent
   with theirs: `theme.css`, which the home reads as it is written, the
@@ -153,7 +155,12 @@ What holds it together:
    a live page Joel opens, wearing the family head; a page that isn't one
    stays out of the site's folder. Add its `index.html` to `pages` in
    [`heads.nix`][heads], which `heads-are-the-kits` holds to the kit's
-   head, and fails while a page core mounts on the realm workstation in
+   head, or, once it is named in `redrawn` there, to the head that
+   replaces it: the mark's line with the way home and the keys, the
+   title, one sentence, and at the foot the page's one status. A page is
+   named there in the change that redraws it, which takes it off
+   `AT_REST_STILL` in `live_page.py` too. The gate fails while a page core
+   mounts on the realm workstation in
    [`checks.nix`][checks] goes unnamed, saying which in its build's log.
    A mount behind an option that workstation doesn't turn on isn't seen,
    so turn the option on there too. Build the site with `localSite` from a

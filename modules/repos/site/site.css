@@ -1,16 +1,14 @@
 /* The Grove: bark-dark ground under an old wood, new leaf for what's being
    written, sap for what waits, rust for what failed, lichen for what rests,
-   the mycelium's threads under the ground, and one lantern for where the
-   keys go.
+   and the mycelium's threads under the ground.
 
-   Code is an interface to keep open: a sentence over the work, then the
-   grove drawn whole, then the repositories as rows with their marks hung in
-   a gutter, so every name starts on one edge, and the one the cursor is on
-   open beside them. The serif names and is read; the mono face counts.
-
-   The grove and its marks are in grove.css and the repository open in
-   drawer.css, both loaded before this, so the narrower windows here come
-   last and redraw them. */
+   Code is one outline under a short head (the kit's head.css): a row for
+   each repository that is active, its tree drawn on the page's one left
+   edge and its name a column in; the ones at rest folded into one row; and
+   each row opened in place, under itself, as deep as it goes. No bar, no
+   pane, no rule, no band: rows are set apart by their space, and where the
+   reader is by ink and a sprig in the margin. The serif names and is read;
+   the mono face counts. The marks are in marks.css, loaded before this. */
 
 :root {
   /* Each pigment has one job, taken from the kit's roles so both looks hold. */
@@ -19,32 +17,26 @@
   --rust: var(--alert); /* Rust: a failed check, a felled tree */
   --lichen: var(--muted); /* Lichen: what rests */
   --hyphae: var(--program); /* The mycelium's threads, and the cells at work */
-  --accent: var(--action); /* Lantern: only where the keys are */
   --tint: var(--leaf);
   /* Text clears 7:1, so a pigment set as words is deepened toward the
      strong ink, as the other sites' tints are. */
-  --leaf-words: color-mix(in oklab, var(--leaf) 55%, var(--strong));
-  --sap-words: color-mix(in oklab, var(--sap) 60%, var(--strong));
   --rust-words: color-mix(in oklab, var(--rust) 55%, var(--strong));
-  --hyphae-words: color-mix(in oklab, var(--hyphae) 55%, var(--strong));
-  /* The gutter's marks end here, and every name starts after them. */
-  --gutter: calc(16px + 40px + 16px + 3 * 12px);
-  --page: min(100%, 92rem);
-  --drawer: min(36rem, 40vw);
 }
 
-body {
-  margin: 0;
+/* The page's one column, and the column each row's drawing stands in. */
+.page {
+  --col: 3.75rem;
+
+  box-sizing: border-box;
+  inline-size: min(100%, 46rem);
+  margin-inline: auto;
+  padding: var(--items) var(--inset) var(--frames);
 }
 
 code,
-.path,
-.branch,
-.meta,
-.n,
-.when,
-.cell-name,
-.num {
+.code,
+.no,
+.when {
   font-family: var(--mono);
   font-feature-settings: var(--mono-features);
 }
@@ -55,128 +47,20 @@ code,
   font-size: var(--step-small);
 }
 
-/* ---- The kit's head (head.css) over the work. Where the grove stands beside it is in grove.css. ---- */
+/* ---- The find, which stands only while a name is being found. ---- */
 
-.head {
-  padding: var(--groups) var(--inset) var(--items);
-  box-sizing: border-box;
-  padding-inline-start: calc(var(--inset) + var(--gutter));
+.finding {
+  margin: 0 0 var(--items);
 }
 
-.masthead {
-  display: flex;
-  align-items: center;
-  gap: var(--mark);
-  margin: 0 0 var(--groups) calc(-1 * var(--gutter));
-}
-
-.crest {
-  inline-size: 56px;
-  block-size: 40px;
-  flex: none;
-}
-
-.wordmark {
-  font-family: var(--serif);
-  font-style: italic;
-  font-weight: 420;
-  font-size: var(--step-section);
-  font-variation-settings: "SOFT" 100, "WONK" 1, "opsz" 72;
-  color: var(--strong);
-}
-
-/* Pretty wrapping is asked for where a browser has it; one without it wraps the sentence as
-   it always has. */
-@supports (text-wrap: pretty) {
-  .page-head .lede {
-    text-wrap: pretty;
-  }
-}
-
-.page-head .lede .rn {
-  font-style: normal;
-}
-
-/* ---- The work: the repositories, and the one open. ---- */
-
-.work {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--drawer);
-  gap: var(--groups);
-  inline-size: var(--page);
-  margin: var(--groups) auto 0;
-  padding-inline: var(--inset);
-  box-sizing: border-box;
-  align-items: start;
-}
-
-.list-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--tie) var(--groups);
-  padding-inline-start: var(--gutter);
-  padding-block-end: var(--tie);
-  border-block-end: 1px solid var(--rule);
-}
-
-.places {
-  display: flex;
-  gap: var(--items);
-}
-
-/* A place switch changes colour and never width. */
-.places a {
-  display: inline-flex;
-  gap: var(--tie);
-  min-block-size: 44px;
-  align-items: center;
-  font-family: var(--serif);
-  font-size: var(--step-body);
-  color: var(--muted);
-  text-decoration: none;
-}
-
-.places a[aria-current="true"] {
-  color: var(--strong);
-}
-
-.places a[aria-current="true"] .nm {
-  text-decoration: underline 1px;
-  text-underline-offset: 0.3em;
-}
-
-.places .n {
-  font-size: var(--step-small);
-  color: var(--muted);
-}
-
-/* A repository's name and each count in the lede are said whole, never broken at a dash or a
-   space, and underlined by a hairline until pointed at, since each leads to its place. They
-   come after the place switches' links, which are less specific, so each rule reads in order. */
-.page-head .lede a {
-  color: inherit;
-  white-space: nowrap;
-  text-decoration: underline 1px;
-  text-decoration-color: var(--rule);
-  text-underline-offset: 0.12em;
-}
-
-.page-head .lede a:hover {
-  text-decoration-color: currentColor;
-}
-
-.find {
-  margin-inline-start: auto;
-}
-
-.find input {
-  inline-size: 12rem;
-  min-block-size: 44px;
+.finding input {
+  inline-size: min(100%, 20rem);
+  min-block-size: var(--target);
+  padding-inline: 0;
   border: 0;
+  border-block-end: 1px solid var(--edge);
   border-radius: 0;
   background: transparent;
-  box-shadow: inset 0 -1px 0 var(--edge);
   font-family: var(--serif);
   font-style: italic;
   font-size: var(--step-body);
@@ -188,165 +72,309 @@ code,
    It raises the rule but not the edge, so the underline, the find's only edge,
    is drawn in the rule, or it keeps its faint line below 3:1. */
 @media (prefers-contrast: more) {
-  .find input {
+  .finding input {
     --placeholder-slant: normal;
-    box-shadow: inset 0 -1px 0 var(--rule);
+
+    border-block-end-color: var(--rule);
   }
 }
 
-/* The list holds focus and the row chosen in it shows it, below. */
-.list:focus-visible {
+/* ---- The outline. One grid: the drawings' column, the names', the phrases' and the ages'.
+   Each row is a row of it and what it holds a grid a step in, so every level's marks sit on
+   the words' edge of the level above. It holds the room the last visit took until the feeds
+   draw (page.ts). ---- */
+
+.ol {
+  display: grid;
+  grid-template-columns: var(--col) fit-content(18rem) minmax(0, 1fr) auto;
+  min-block-size: var(--room-outline, auto);
+}
+
+/* The outline holds focus and the row the reader is on shows it, below. */
+.ol:focus-visible {
   outline: none;
 }
 
-.row {
+/* Each row, and its line, takes the columns of the grid holding it: the grid's own tracks
+   where a browser draws subgrids, and otherwise a copy of them, which keeps each row's parts
+   in order though a long name may no longer line up with the next row's. */
+.node,
+.line,
+.kid {
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: 16px 16px minmax(0, 1fr) auto 3rem;
-  align-items: center;
-  gap: 12px;
-  min-block-size: 44px;
-  padding: var(--tie) var(--mark);
-  border-block-end: 1px solid color-mix(in oklab, var(--rule) 60%, transparent);
-  color: var(--text);
-  text-decoration: none;
+  grid-template-columns: inherit;
+}
+
+@supports (grid-template-columns: subgrid) {
+  .node,
+  .line,
+  .kid {
+    grid-template-columns: subgrid;
+  }
+}
+
+/* A row's line is pressed whole, and draws no box: a link where the thing has an address, a
+   button where it hasn't. */
+.line,
+.kid {
   position: relative;
-}
-
-.row .t-cell {
-  display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
-  gap: 0 var(--mark);
-  min-inline-size: 0;
+  margin: 0;
+  padding-inline: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.row .t {
+.line {
+  /* The name stands on the tree's ground: the row's top is the tree's, the words start lower. */
+  --lift: 22px;
+
+  padding-block: var(--lift) var(--mark);
+}
+
+.line .sap {
+  align-self: start;
+  display: grid;
+  place-items: start;
+  margin-block-start: calc(-1 * var(--lift));
+  block-size: 0;
+}
+
+.line .sap .crown {
+  --wide: 52px;
+
+  inline-size: var(--wide);
+  block-size: calc(var(--wide) * 1.15);
+  /* The ground starts 8 of the drawing's 80 units in. */
+  margin-inline-start: calc(var(--wide) * -0.1);
+  overflow: visible;
+}
+
+/* A name with nowhere to wrap, wider than the room it has, breaks wherever it must rather than
+   spill past its row or widen the page; one that fits keeps its line. */
+.line .name {
+  padding-inline-end: var(--items);
+  overflow-wrap: anywhere;
   font-family: var(--serif);
-  font-weight: 430;
+  font-weight: 480;
+  font-size: var(--step-section);
+  font-variation-settings:
+    "SOFT" 100,
+    "WONK" 0,
+    "opsz" 48;
+  color: var(--strong);
+}
+
+.says {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: var(--step-body);
+  color: var(--text);
+}
+
+/* What asks something of the reader, in the words' own rust. */
+.says.asks,
+.says .asks,
+.cell.asks > .kid .says {
+  color: var(--rust-words);
+}
+
+.when {
+  font-size: var(--step-small);
+  line-height: 1;
+  color: var(--muted);
+}
+
+/* An age said in a sentence reads as the sentence does. */
+.says .when {
+  font: inherit;
+  color: inherit;
+}
+
+/* The ones at rest: one row, its name said aside, and opened, rows at the same level a size
+   smaller. */
+.group .name {
+  font-style: italic;
+  font-weight: 400;
+}
+
+.resting > .line {
+  --lift: 12px;
+}
+
+.resting > .line .sap .crown {
+  --wide: 40px;
+}
+
+.resting > .line .name {
+  font-size: var(--step-large);
+}
+
+/* ---- Inside a repository, and inside a tree of it: the same grid, a step in. ---- */
+
+.in {
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template-columns: 1.75rem fit-content(20rem) minmax(0, 1fr);
+  padding-block-end: var(--items);
+}
+
+.kid {
+  min-block-size: 2.25rem;
+}
+
+.kid .g {
+  align-self: center;
+  display: grid;
+}
+
+.kid .what {
+  padding-inline-end: var(--items);
+  overflow-wrap: anywhere;
+  font-family: var(--serif);
   font-size: var(--step-body);
   color: var(--strong);
 }
 
-.row .meta {
+.kid .no,
+.kid .what.code,
+.code {
+  font-family: var(--mono);
   font-size: var(--step-small);
+  font-style: normal;
+}
+
+.kid .no,
+.snap {
   color: var(--muted);
 }
 
-.row .cells {
+.quiet > .kid .what {
+  font-style: italic;
+  color: var(--muted);
+}
+
+.deep {
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template-columns: 1.75rem fit-content(12rem) minmax(0, 1fr);
+  padding-block: 0 var(--mark);
+}
+
+/* The quiet line of facts of a thing open, and under it, on the one open deepest, the ways
+   out of it: words, each wearing its key. */
+.fact {
+  grid-column: 2 / -1;
+  margin: var(--tie) 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: var(--step-small);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.fact a {
+  color: var(--text);
+}
+
+.ways {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tie) var(--items);
+  margin: var(--mark) 0 var(--tie);
+  font-family: var(--serif);
+  font-size: var(--step-body);
+}
+
+.deep > :is(.fact, .ways) {
+  grid-column: 1 / -1;
+}
+
+.ways a {
   display: inline-flex;
   align-items: center;
-  gap: var(--tie);
-  font-family: var(--serif);
-  font-style: italic;
-  font-size: var(--step-small);
-  color: var(--hyphae-words);
+  gap: var(--mark);
+  min-block-size: var(--target);
+  color: var(--strong);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--tint) 70%, transparent);
+  text-underline-offset: 0.2em;
 }
 
-.row .when,
-.tree .when {
-  font-size: var(--step-small);
-  text-align: end;
+.ways i {
   color: var(--muted);
 }
 
-.row-keys {
-  display: none;
-  font-size: var(--step-small);
+/* ---- Where the reader is: the row's name in the page's colour and the sprig in the margin,
+   whichever hand put them there. page.ts marks the row once it's drawn, so a drawing replays
+   nothing; the sprig comes in only when a key or the pointer moved it. ---- */
+
+.here > .line .name,
+.here > .kid .what {
+  color: var(--tint);
+}
+
+@supports (mask: none) {
+  .here > .line::before,
+  .here > .kid::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: -1.5rem;
+    inset-block-start: calc(var(--lift) + 1.15em);
+    inline-size: 1.1rem;
+    block-size: 0.7rem;
+    background: var(--tint);
+    mask: var(--sprig) center / contain no-repeat;
+  }
+
+  .here > .kid::before {
+    inset-block-start: 0.75em;
+  }
+
+  .here:not(.still) > :is(.line, .kid)::before {
+    animation: sprig-in var(--arrive) var(--ease);
+  }
+}
+
+@keyframes sprig-in {
+  from {
+    opacity: 0;
+    translate: -0.4rem 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .here > :is(.line, .kid)::before {
+    animation: none;
+  }
+}
+
+/* Once something is open, everything that isn't on the way to it steps back: its words into
+   the quiet role, which still reads, and its drawing to 45%, since a word faded by opacity
+   falls under the contrast every word here keeps. The row the reader is on keeps its name's
+   ink. A fold holds nothing, so an opened one is never on the way: it steps back with the rows
+   it stands for, and opening it sends nothing beside it back. */
+.ol.has-open > .node:is(.fold, :not(.open)) > .line :is(.says, .asks),
+.ol.has-open > .node:is(.fold, :not(.open)):not(.here) > .line .name,
+:is(.in, .deep):has(> .node.open:not(.fold)) > .node:is(.fold, :not(.open)) > .kid :is(.says, .asks),
+:is(.in, .deep):has(> .node.open:not(.fold)) > .node:is(.fold, :not(.open)):not(.here) > .kid .what,
+:is(.in, .deep):has(> .node.open:not(.fold)) > .fact a {
   color: var(--muted);
 }
 
-.row .row-keys {
-  grid-area: 1 / 4;
-  white-space: nowrap;
-  text-align: end;
-}
-
-/* The cursor's ground is lighter than the page's, so the quiet words on it step up a tone to
-   keep 7:1. */
-.row[aria-selected="true"],
-.tree[aria-current="true"] {
-  --muted: color-mix(in oklab, var(--text) 50%, var(--strong));
-  --hyphae-words: color-mix(in oklab, var(--hyphae) 30%, var(--strong));
-}
-
-/* The cursor is a step of the ground and the name's weight, never a box. */
-.row[aria-selected="true"] {
-  background: var(--selection);
-}
-
-.row[aria-selected="true"] .t {
-  font-weight: 600;
-}
-
-/* The row chosen in the list shows the list's focus, in the kit's one ring drawn just inside
-   the row, so it moves nothing. */
-.list:focus-visible .row[aria-selected="true"] {
-  outline: var(--ring) solid var(--accent);
-  outline-offset: calc(-1 * var(--ring));
-  border-radius: var(--radius);
-}
-
-/* The list's keys show on the cursor's row only, until the cursor steps into the drawer, whose
-   keys stand at its own foot. A narrow page has no room for the list's. They stand in the
-   cursor's line where its cells are said, in a column as wide on every row, so the cursor
-   moving changes no row's height; the drawer says the cells. The column waits for a window
-   wide enough that the list beside the drawer keeps room for the names and their counts on
-   one line. */
-@media (width > 75rem) {
-  .row {
-    grid-template-columns: 16px 16px minmax(0, 1fr) 10rem 3rem;
-  }
-
-  .row .cells {
-    justify-self: end;
-  }
-
-  .work:not(:has(.drawer :focus)) .row[aria-selected="true"] .row-keys {
-    display: block;
-  }
-
-  .work:not(:has(.drawer :focus)) .row[aria-selected="true"] .cells {
-    display: none;
-  }
-}
-
-/* Only the work's empty places, so the class means nothing elsewhere. */
-:is(.work, .drawer) p.quiet {
-  padding: var(--items) 0 var(--items) var(--gutter);
-  font-family: var(--serif);
-  font-style: italic;
-  color: var(--muted);
-}
-
-/* ---- The room the feeds draw into, held from the last visit until they draw (page.ts). ---- */
-
-#lede {
-  min-block-size: var(--room-lede, 2lh);
-}
-
-/* The lede opens on the counts, and on a phone and in the desk's narrow column beside the grove
-   the longest the head writes takes three lines. Each step comes a little past where it takes
-   two, since another browser breaks the words a few pixels later. */
-@media (max-width: 35rem), (min-width: 75rem) and (max-width: 87.5rem) {
-  #lede {
-    min-block-size: var(--room-lede, 3lh);
-  }
-}
-
-#standing {
-  min-block-size: var(--room-standing, auto);
-}
-
-#grove {
-  min-block-size: var(--room-grove, auto);
-}
-
-#list {
-  min-block-size: var(--room-list, auto);
-}
-
-#open {
-  min-block-size: var(--room-open, auto);
+.ol.has-open > .node:is(.fold, :not(.open)) > .line .sap,
+:is(.in, .deep):has(> .node.open:not(.fold)) > .node:is(.fold, :not(.open)) > .kid .g {
+  opacity: 0.45;
 }
 
 /* A visit with no room kept stays unseen until the repositories draw (page.ts), and a second
@@ -364,80 +392,56 @@ code,
   }
 }
 
-/* ---- Narrower windows: the drawer follows the list, the gutter tightens. ---- */
+/* ---- A phone: the phrase goes under the name, and what a row holds under its mark. ---- */
 
-@media (max-width: 60rem) {
-  /* The page scrolls the drawer here, so a tree stepped onto scrolls clear of its keys. */
-  :root {
-    --gutter: calc(16px + 16px + 2 * 12px);
-    scroll-padding-block-end: 3rem;
+@media (max-width: 40rem) {
+  .page {
+    --col: 3.25rem;
+
+    padding-block-start: var(--tie);
   }
 
-  .work {
-    grid-template-columns: minmax(0, 1fr);
+  .ol {
+    grid-template-columns: var(--col) minmax(0, 1fr) auto;
   }
 
-  /* Left to the page to scroll, so its keys' line sticks to the window's foot, not its own. */
-  .drawer {
-    position: static;
-    max-block-size: none;
-    overflow: visible;
-    padding-inline-start: 0;
-    border-inline-start: 0;
-    border-block-start: 1px solid var(--rule);
-    padding-block-start: var(--items);
+  .line {
+    --lift: 16px;
   }
 
-  .row {
-    grid-template-columns: 16px 16px minmax(0, 1fr) 2.5rem;
+  .line .sap .crown {
+    --wide: 44px;
   }
 
-  .row .cells,
-  .row[aria-selected="true"] .row-keys {
-    display: none;
-  }
-}
-
-@media (max-width: 30rem) {
-  .head {
-    padding-inline-start: var(--inset);
+  .resting > .line {
+    --lift: 10px;
   }
 
-  .masthead {
-    margin-inline-start: 0;
+  .resting > .line .sap .crown {
+    --wide: 36px;
   }
 
-  .caption,
-  .list-head,
-  :is(.work, .drawer) p.quiet {
-    padding-inline-start: 0;
+  .line .says {
+    grid-column: 2 / span 2;
+    grid-row: 2;
   }
 
-  /* On a phone the grove stays one picture above the list, four trees to a
-     row, each crown drawn smaller; a name takes its stand's whole width
-     there as at a desk, and the list below says each name in full. */
-  .grove {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  .here > .line::before,
+  .here > .kid::before {
+    inset-inline-start: -1.25rem;
+    inline-size: 1rem;
   }
 
-  .stand {
-    inline-size: auto;
+  .in,
+  .deep {
+    grid-template-columns: 1.5rem minmax(0, 1fr);
   }
 
-  .stand .crown {
-    inline-size: 54px;
-    block-size: 62px;
+  .kid {
+    padding-block: var(--tie);
   }
 
-  /* Smaller on a phone, though never under the 12 px the kit holds its
-     own type to: 0.72rem alone was 10.8 px where a phone's root is 15. */
-  .stand .nm {
-    font-size: max(0.72rem, 12px);
-  }
-
-  .find,
-  .find input {
-    inline-size: 100%;
+  .kid .says {
+    grid-column: 2;
   }
 }
