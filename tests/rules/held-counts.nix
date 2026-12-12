@@ -243,13 +243,13 @@
 # December to the 10693 counted, below the figure they were held at, as
 # seen.js took the seven copies: whatever runs a probe in a page puts it
 # before the probe's expression, so the probes still import nothing,
-# then raised by 25 that day to the 10718 counted, for the Code page
-# drawn as one outline (#9968): it landed while main was red on this
-# count, by a second copy of a test's script that two changes merged a
-# minute apart let past, so it was weighed against no figure. The copy
-# is gone in the change that raises this, and the 25 are for that
-# page's writer (the cell 1HE06W) to fold and lower again in a change
-# of their own,
+# then lowered again that day to the 10682 counted, as the Code page's
+# time parts became one file and its live test's repeated waits one
+# helper: that page drawn as one outline (#9968) had landed while main
+# was red on this count, by a second copy of a test's script that two
+# changes merged a minute apart let past, so its repeats were weighed
+# against no figure. The copy went and the page's writer (the cell
+# 1HE06W) folded the repeats in the one change that set this,
 # then raised by 41 on 11 December to the 47707 counted, for the copies
 # kept going with their session: only an account's own manager shows the
 # copies' directory gone once a session's target has stopped, and the
@@ -324,7 +324,7 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 10718;
+    duplicated-lines = 10682;
     suppressions = 564;
     vm-test-lines = 48564;
   };
