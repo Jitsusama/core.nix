@@ -21,15 +21,17 @@ fn a_command_and_a_dialled_end_each_read_the_networks_their_node_answers_in_its_
     let answer = r#"{"Ok":{"Guarded":["moorage","basin"]}}"#;
     let (socket, heard) = answering(dir.path(), answer);
 
-    let (command, end) = guarded_read(&socket, accounts().0);
+    let [command, end] = guarded_read(&socket, accounts().0);
 
     let said = ["moorage".to_owned(), "basin".to_owned()];
     assert_eq!(
-        command, said,
+        command.said(),
+        said,
         "a command reads what its node answers, or the stand-in was four seconds answering"
     );
     assert_eq!(
-        end, said,
+        end.said(),
+        said,
         "and so does a dialled end run as its node is, or the stand-in was four seconds answering"
     );
     let asked = Some(GUARDED_ASKED.to_owned());
@@ -40,18 +42,23 @@ fn a_command_and_a_dialled_end_each_read_the_networks_their_node_answers_in_its_
     );
 }
 
+// Our council 000017: no answer and an answer that names none read
+// alike as a list of networks, and judge opposite ways, so each
+// case here that reads no answer holds that none was read.
 #[test]
-fn a_dialled_end_asks_nothing_of_what_answers_as_another_account_and_reads_no_network() {
+fn a_dialled_end_asks_nothing_of_what_answers_as_another_account_and_reads_no_answer() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let answer = r#"{"Ok":{"Guarded":["moorage","basin"]}}"#;
     let (socket, heard) = answering(dir.path(), answer);
 
-    let (command, end) = guarded_read(&socket, accounts().1);
+    let [command, end] = guarded_read(&socket, accounts().1);
 
-    let none: [String; 0] = [];
-    assert_eq!(end, none, "the end reads no network of another account's");
+    assert!(
+        !end.answered(),
+        "the end reads no answer of another account's"
+    );
     assert_eq!(
-        command.len(),
+        command.said().len(),
         2,
         "where a command, which judges none, read two, or the stand-in was four seconds answering"
     );
@@ -63,8 +70,11 @@ fn a_dialled_end_asks_nothing_of_what_answers_as_another_account_and_reads_no_ne
 }
 
 #[test]
-fn an_asker_reads_a_refusal_another_answer_a_hang_up_and_no_node_as_no_network() {
-    let none: [String; 0] = [];
+fn an_asker_reads_a_refusal_another_answer_a_hang_up_and_no_node_as_no_answer() {
+    let none = |socket: &Path| {
+        let read = guarded_read(socket, accounts().0);
+        read.iter().all(|read| !read.answered())
+    };
     let asked = Some(GUARDED_ASKED.to_owned());
     for (what, answer) in [
         (
@@ -76,8 +86,7 @@ fn an_asker_reads_a_refusal_another_answer_a_hang_up_and_no_node_as_no_network()
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (socket, heard) = answering(dir.path(), answer);
-        let (command, end) = guarded_read(&socket, accounts().0);
-        assert_eq!((command, end), (none.to_vec(), none.to_vec()), "{what}");
+        assert!(none(&socket), "{what}");
         assert_eq!(
             heard_until_now(&socket, &heard),
             [asked.clone(), asked.clone()],
@@ -87,8 +96,7 @@ fn an_asker_reads_a_refusal_another_answer_a_hang_up_and_no_node_as_no_network()
 
     let silent = tempfile::tempdir().expect("a temporary folder");
     let (socket, heard) = hearing(silent.path());
-    let (command, end) = guarded_read(&socket, accounts().0);
-    assert_eq!((command, end), (none.to_vec(), none.to_vec()), "hung up on");
+    assert!(none(&socket), "hung up on");
     assert_eq!(
         heard_until_now(&socket, &heard),
         [asked.clone(), asked],
@@ -96,12 +104,7 @@ fn an_asker_reads_a_refusal_another_answer_a_hang_up_and_no_node_as_no_network()
     );
 
     let nowhere = silent.path().join("no-node.sock");
-    let (command, end) = guarded_read(&nowhere, accounts().0);
-    assert_eq!(
-        (command, end),
-        (none.to_vec(), none.to_vec()),
-        "where nothing serves at the socket"
-    );
+    assert!(none(&nowhere), "where nothing serves at the socket");
 }
 
 // Our council 000014 of 12 December 2026: a dialled end's ask ran

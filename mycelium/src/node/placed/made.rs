@@ -77,7 +77,7 @@ impl<S: Store> Shared<S> {
             rather_cuts,
             &offers.offers,
             &self.machines(),
-            &self.guarded,
+            self.guarded.word(),
         )
         .map_err(|offered| {
             nothing_offered(
@@ -278,7 +278,7 @@ impl<S: Store> Shared<S> {
             .collect();
         let machines = self.machines();
         let rather_cuts = rather_a_cutter(&asked);
-        let guarded = &self.guarded;
+        let guarded = self.guarded.word();
         if let Ok(offer) = placement::to_make(&asked.work, rather_cuts, &free, &machines, guarded) {
             let offer = offer.clone();
             return self.start_made_of(asked, &offer, &who, fence).await;

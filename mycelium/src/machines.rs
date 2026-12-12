@@ -340,11 +340,10 @@ fn linked(machine: &Machine) -> &[String] {
 }
 
 /// Whether `machine` is a room: a worker by the way this node reached
-/// it, or by what it declares of itself, as a room is told from a
-/// person's own machine where a build is passed on
-/// ([`crate::take::passed::whom`]).
+/// it, or given a worker's standing by what it declares, as a room is
+/// told where a build is passed on ([`crate::take::passed::whom`]).
 fn is_room(machine: &Machine, guarded: &Guarded) -> bool {
-    machine.worker || (machine.declared.as_ref()).is_some_and(|said| said.is_worker(guarded))
+    machine.worker || (machine.declared.as_ref()).is_some_and(|said| said.given_as_worker(guarded))
 }
 
 /// How many of the rooms among `machines` in reach link another of
@@ -802,6 +801,7 @@ fn joined<'a>(words: impl Iterator<Item = &'a str>) -> String {
 
 #[cfg(test)]
 mod tests {
+    mod unanswered;
     use serde_json::json;
 
     use super::*;

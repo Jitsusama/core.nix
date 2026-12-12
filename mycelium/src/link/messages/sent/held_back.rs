@@ -5,14 +5,15 @@
 
 use crate::link::messages::sent::have::REACH;
 use crate::link::tally::Counted;
-use crate::link::{End, millis, now, set_aside, usable};
+use crate::link::{End, Here, Homed, There, millis, now, set_aside, usable};
 use crate::store;
 use crate::store::Store;
 use serde_json::Value;
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
 use std::io;
 use std::time::Duration;
 use tokio::io::AsyncWrite;
+use tokio::time::Instant;
 
 /// How long, by when it was sent, a message held back from the other end
 /// stays held and kept for the next link: an hour. A worker's link holds
@@ -54,7 +55,34 @@ pub(in crate::link) struct HeldBack {
     /// Whether all that is held back was judged again since the frame
     /// now being taken came, so one frame has it judged once.
     pub(in crate::link) judged: bool,
+    /// How many wait on what a machine is known for
+    /// ([`HeldBy::Waits`]), each read again with the minute: never
+    /// over [`MOST_WAITING`].
+    waiting: usize,
+    /// Those that waited and were set aside since all set aside were
+    /// last judged again, as they came past [`MOST_WAITING`] or past
+    /// their hour: the last [`MOST_WAITING`] of them, the first set
+    /// aside first, which is as many as a link's end may keep for
+    /// the next link.
+    waited: VecDeque<String>,
+    /// How many that waited were set aside since then, those no
+    /// longer among `waited` too.
+    set_aside: usize,
+    /// When the log last said how many wait, by the link's clock.
+    waits_said: Option<Instant>,
 }
+
+/// The most words a link reads again each minute while they wait on
+/// what a machine at either end is known for ([`HeldBack::wait`]):
+/// as many as the lines an end remembers ahead. Such a wait is a
+/// minute's as a rule, and lasts as long as the link where a machine
+/// is held by its reach and its node gives no answer, on a machine
+/// that hears some 25,000 words a day: so one that comes while so
+/// many wait is read once and set aside, and no minute's catch-up
+/// reads more. A judging again of all set aside
+/// ([`HeldBack::judge_aged_again`]) still reads each once in one
+/// pass, as it did before this count.
+pub(in crate::link) const MOST_WAITING: usize = 4096;
 
 /// The most a link keeps of what it judges the messages it holds back
 /// by, as [`usable::Aim::weight`] counts it, in bytes: a worker's link
@@ -79,6 +107,10 @@ enum HeldBy {
     /// other end moves, so whoever writes one chooses a read a minute
     /// and no more.
     Whole,
+    /// Its file, as it waits on what a machine at either end is known
+    /// for ([`HeldBack::wait`]) and not on where a peer lives: read
+    /// again with the minute alone, as one kept whole is.
+    Waits,
 }
 
 impl HeldBack {
@@ -121,10 +153,11 @@ impl HeldBack {
 
     /// Those held back that are judged again as a presence at the
     /// other end moves: all but those this link keeps nothing of
-    /// ([`HeldBy::Whole`]), which wait for the minute.
+    /// ([`HeldBy::Whole`]) and those that wait on what a machine is
+    /// known for ([`HeldBy::Waits`]), which wait for the minute.
     fn judged_at_a_move(&self) -> Vec<String> {
         (self.held.iter())
-            .filter(|(_, by)| !matches!(by, HeldBy::Whole))
+            .filter(|(_, by)| !matches!(by, HeldBy::Whole | HeldBy::Waits))
             .map(|(id, _)| id.clone())
             .collect()
     }
@@ -141,7 +174,7 @@ impl HeldBack {
     ) -> Option<bool> {
         match self.held.get_mut(id)? {
             HeldBy::Aim(aim) => Some(lives.aimed(aim, earlier)),
-            HeldBy::Unread | HeldBy::Whole => None,
+            HeldBy::Unread | HeldBy::Whole | HeldBy::Waits => None,
         }
     }
 
@@ -161,6 +194,81 @@ impl HeldBack {
         self.changed |= !was;
     }
 
+    /// Holds back the message `id`, one that waits on what a machine
+    /// at either end is known for, with nothing kept of it, so each
+    /// minute reads it again: where fewer than [`MOST_WAITING`] wait
+    /// so. One past them is set aside as it comes, read no more
+    /// until all set aside are judged again: once the wait ends
+    /// ([`Self::judge_aged_again`]), or by the next link where this
+    /// one ends first and keeps it ([`Self::held_again_at_its_end`]).
+    pub(super) fn wait(&mut self, id: String) {
+        if matches!(self.held.get(&id), Some(HeldBy::Waits)) {
+            return;
+        }
+        let was = self.dropped(&id).is_some();
+        if self.waiting < MOST_WAITING {
+            self.waiting += 1;
+            self.held.insert(id, HeldBy::Waits);
+            self.changed |= !was;
+            return;
+        }
+        self.changed |= was;
+        if self.aged.insert(id.clone()) {
+            self.set_aside_as_waited(id);
+        }
+    }
+
+    /// Counts `id`, set aside, as one that waited, and keeps it
+    /// among the last [`MOST_WAITING`] of them.
+    fn set_aside_as_waited(&mut self, id: String) {
+        self.set_aside += 1;
+        if self.waited.len() == MOST_WAITING {
+            self.waited.pop_front();
+        }
+        self.waited.push_back(id);
+    }
+
+    /// Holds again, as the link ends, words that waited and were set
+    /// aside, so the record kept for the next link names each and
+    /// that link judges it, and answers how many more it lets go: a
+    /// wait that ends by ending the link, as a machine held by its
+    /// reach may once its node answers, would otherwise lose the
+    /// other end every word set aside, which is in no record and
+    /// before the next link's reach. No more are held again than,
+    /// with those that still wait, make [`MOST_WAITING`], those set
+    /// aside last: the next link reads the file of each it is left,
+    /// and one whose wait stands leaves as many to the link after
+    /// it, so no link opens on more words that waited than a minute
+    /// reads again. At no keep but the last, since each word held
+    /// again is one more in the record.
+    fn held_again_at_its_end(&mut self) -> usize {
+        let room = MOST_WAITING.saturating_sub(self.waiting);
+        let kept = self.waited.len().min(room);
+        let let_go = self.set_aside - kept;
+        let from = self.waited.len() - kept;
+        for id in std::mem::take(&mut self.waited).into_iter().skip(from) {
+            if self.aged.remove(&id) {
+                self.held.entry(id).or_insert(HeldBy::Unread);
+                self.changed = true;
+            }
+        }
+        self.set_aside = 0;
+        let_go
+    }
+
+    /// How many words wait and are read again each minute, and how
+    /// many that waited are set aside, for the log at `at`: nothing
+    /// where a line was said within [`set_aside::SAID_EVERY`], or
+    /// none waits and none that waited is set aside.
+    fn waits_owed(&mut self, at: Instant) -> Option<(usize, usize)> {
+        let lately = |said: Instant| at.saturating_duration_since(said) < set_aside::SAID_EVERY;
+        if self.waits_said.is_some_and(lately) || (self.waiting == 0 && self.set_aside == 0) {
+            return None;
+        }
+        self.waits_said = Some(at);
+        Some((self.waiting, self.set_aside))
+    }
+
     /// Holds the message `id` back no more, as the other end holds it.
     pub(super) fn let_go(&mut self, id: &str) {
         self.changed |= self.dropped(id).is_some();
@@ -178,8 +286,10 @@ impl HeldBack {
     /// it was held by, or nothing where it wasn't held.
     fn dropped(&mut self, id: &str) -> Option<HeldBy> {
         let by = self.held.remove(id);
-        if let Some(HeldBy::Aim(aim)) = &by {
-            self.kept -= aim.weight();
+        match &by {
+            Some(HeldBy::Aim(aim)) => self.kept -= aim.weight(),
+            Some(HeldBy::Waits) => self.waiting -= 1,
+            Some(HeldBy::Unread | HeldBy::Whole) | None => {}
         }
         by
     }
@@ -213,6 +323,9 @@ impl HeldBack {
                 _ => None,
             };
             aside.add(&id, aim);
+            if matches!(by, Some(HeldBy::Waits)) {
+                self.set_aside_as_waited(id.clone());
+            }
             self.aged.insert(id);
         }
         self.released
@@ -222,6 +335,8 @@ impl HeldBack {
     /// Holds back again, to be judged, what was set aside past the
     /// hour.
     pub(in crate::link) fn judge_aged_again(&mut self) {
+        self.waited.clear();
+        self.set_aside = 0;
         for id in std::mem::take(&mut self.aged) {
             self.held.entry(id).or_insert(HeldBy::Unread);
         }
@@ -234,7 +349,83 @@ impl HeldBack {
     }
 }
 
+/// What the words an end keeps from `other` wait on, as `homed`
+/// takes the two machines, for the log of `here`'s end.
+pub(in crate::link) fn waited_on(homed: &Homed, here: &str, other: &str) -> String {
+    let unanswered = format!(
+        "{here}'s node has given no answer of the networks it guards, which this end asks \
+         of it at each keep; where none comes, ask whoever started {here}'s node"
+    );
+    match (homed.here, homed.there) {
+        (Here::Held, _) => {
+            format!("{here} says it always reaches a network and {unanswered}")
+        }
+        (Here::Asking | Here::Unsaid, _) => {
+            format!("{here}'s node has yet to say whether {here} is a worker")
+        }
+        (_, There::Held) => {
+            format!("{other} says it always reaches a network and {unanswered}")
+        }
+        _ => format!("{other} has yet to say what it declares"),
+    }
+}
+
+/// What the log is told at a keep of the words `here`'s end keeps
+/// from `other`: how many `wait`, how many that waited are set
+/// `aside`, and `why` they wait ([`waited_on`]).
+pub(in crate::link) fn waits_said(
+    (here, other): (&str, &str),
+    (wait, aside): (usize, usize),
+    why: &str,
+) -> String {
+    format!(
+        "{here} passes {other} none of the words it keeps that its own sessions didn't say: \
+         {wait} wait, each read again once a minute for an hour from when it was sent, and \
+         {aside} more that waited are set aside and read no more for now, as no more than \
+         {MOST_WAITING} are read again once a minute; all are judged again once the wait \
+         ends on this link, and where the link ends first, its end leaving in order, it \
+         keeps for the next link to judge no more than {MOST_WAITING} of them, those that \
+         wait and then those set aside last, and lets the others go. They wait because {why}"
+    )
+}
+
+/// What the log is told as `here`'s link to `other` ends having
+/// `let_go` of words that waited.
+pub(in crate::link) fn let_go_said(here: &str, other: &str, let_go: usize) -> String {
+    format!(
+        "{here}'s link to {other} ends with {let_go} words that waited let go, past the \
+         {MOST_WAITING} it keeps for the next link to judge"
+    )
+}
+
 impl<S: Store> End<S> {
+    /// Says how many words wait on what a machine at either end is
+    /// known for, and how many are set aside, at a keep: by the first
+    /// that finds any, then once in ten minutes, so a machine that
+    /// has waited a week reads as one in its log.
+    fn say_what_waits(&mut self) {
+        if !self.waits_on_a_word() {
+            return;
+        }
+        let Some(counts) = self.held_back.waits_owed(Instant::now()) else {
+            return;
+        };
+        let why = waited_on(&self.homed, &self.here, &self.other);
+        said!("{}", waits_said((&self.here, &self.other), counts, &why));
+    }
+
+    /// Holds again, as the link ends, the words that waited and were
+    /// set aside, as many as it may keep for the next link
+    /// ([`HeldBack::held_again_at_its_end`]), and says how many more
+    /// it lets go, where it lets any: the other end never has those
+    /// by this link or the next, and nothing else says so.
+    fn say_what_is_let_go(&mut self) {
+        let let_go = self.held_back.held_again_at_its_end();
+        if let_go > 0 {
+            said!("{}", let_go_said(&self.here, &self.other, let_go));
+        }
+    }
+
     /// Sends the messages held back from the other end that it can use
     /// now, once a presence of a session there arrived that `moved` what
     /// messages reach it by: its first, or one whose addresses or groups
@@ -262,7 +453,12 @@ impl<S: Store> End<S> {
     /// hour it went; the next link takes each off once its Have says the
     /// far end holds it. The record is written only when what is held or
     /// let go moved, each minute and as the link ends, so a node killed
-    /// outright loses at most a minute's holds. What keeps set aside
+    /// outright loses at most a minute's holds. What was set aside
+    /// while words waited on what a machine is known for is held again
+    /// as the link ends ([`HeldBack::held_again_at_its_end`]), so only
+    /// by an end that leaves in order: one killed outright keeps none
+    /// of it, as none was kept before. How many wait is said at a
+    /// keep. What keeps set aside
     /// is said in one line of all since the last ([`set_aside`]), by
     /// the first keep to set any aside, then once in ten minutes, and
     /// where the link is `ending`: a link that stands for hours
@@ -273,11 +469,16 @@ impl<S: Store> End<S> {
         let line = if ending {
             (self.aside).left(&self.other, HELD_FOR, now())
         } else {
-            let at = tokio::time::Instant::now();
+            let at = Instant::now();
             (self.aside).owed(&self.other, HELD_FOR, now(), at)
         };
         if let Some(line) = line {
             said!("{line}");
+        }
+        if ending {
+            self.say_what_is_let_go();
+        } else {
+            self.say_what_waits();
         }
         let Some(ids) = self.held_back.to_keep() else {
             return;
@@ -290,4 +491,292 @@ impl<S: Store> End<S> {
             ),
         }
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// When the cases' words were sent, and the hour before which one
+    /// held back is set aside, in milliseconds.
+    const SENT: i64 = 1_797_000_000_000;
+
+    /// The id of the `n`th word TIDE01 said, sent at `at`.
+    fn word(at: i64, n: usize) -> String {
+        format!("{at}-TIDE01-1-{n:05x}")
+    }
+
+    /// Holds `id` back as a word that waits on what a machine at
+    /// either end is known for.
+    fn waits(held: &mut HeldBack, id: String) {
+        held.wait(id);
+    }
+
+    /// What `held` keeps for the next link as its link ends, and how
+    /// many words that waited it lets go.
+    fn ends(held: &mut HeldBack) -> (BTreeSet<String>, usize) {
+        let let_go = held.held_again_at_its_end();
+        (held.to_keep().unwrap_or_default(), let_go)
+    }
+
+    /// How many words that waited and were set aside `held` keeps
+    /// in hand for its link's end.
+    fn in_hand(held: &HeldBack) -> usize {
+        held.waited.len()
+    }
+
+    /// What the log is owed now of the words that wait.
+    fn owed(held: &mut HeldBack) -> Option<(usize, usize)> {
+        held.waits_owed(Instant::now())
+    }
+
+    // A lead's ruling of 12 December 2026 on a wait that may last a
+    // link's life: a machine held by its reach waits, as one yet to
+    // declare itself does, on what it is known for, and each word it
+    // heard waited with it, every one read again each minute for an
+    // hour, with no count. No more than 4096 are read again a
+    // minute: one that comes while so many wait is set aside as it
+    // comes, and takes a place once one is let go. One held with
+    // nothing kept of it for another cause takes no place among
+    // them (our council 000018).
+    #[test]
+    fn no_more_words_that_wait_are_read_again_a_minute_than_the_most_and_the_rest_are_set_aside() {
+        let mut held = HeldBack::default();
+        held.hold(word(SENT - 1, 0), None);
+        for n in 0..=MOST {
+            waits(&mut held, word(SENT, n));
+        }
+        let last = word(SENT, MOST);
+        assert_eq!(
+            held.ids().count(),
+            MOST + 1,
+            "as many as a minute reads again, beside the one held for another cause"
+        );
+        assert!(
+            !held.holds(&last) && held.aged.contains(&last) && held.aged.len() == 1,
+            "and the one past them is set aside as it comes: {:?}",
+            held.aged
+        );
+        waits(&mut held, word(SENT, 0));
+        assert_eq!(
+            held.ids().count(),
+            MOST + 1,
+            "one that waits already waits once"
+        );
+        held.let_go(&word(SENT, 0));
+        waits(&mut held, word(SENT, MOST + 1));
+        assert!(
+            held.holds(&word(SENT, MOST + 1)) && held.aged.len() == 1,
+            "and one let go leaves its place to the next that comes"
+        );
+        // Two hand faults lived here: a word that waits is judged by
+        // its file, read again, and one held before that is set
+        // aside as it comes to wait leaves the record.
+        let known = std::sync::Arc::new(usable::Known::of(&[], 0));
+        let lives = usable::Lives::among(known, "tern", true);
+        assert_eq!(
+            (
+                held.holds(&word(SENT, 1)),
+                held.usable(&word(SENT, 1), &lives, |_| None)
+            ),
+            (true, None),
+            "a word that waits is held, and judged by nothing kept of it"
+        );
+        let (mut full, late) = (HeldBack::default(), word(SENT, MOST + 1));
+        full.hold(late.clone(), None);
+        for n in 0..MOST {
+            waits(&mut full, word(SENT, n));
+        }
+        full.changed = false;
+        waits(&mut full, late);
+        assert!(
+            full.to_keep().is_some(),
+            "one held, set aside as it comes to wait past the most, moves what is kept"
+        );
+    }
+
+    // The same ruling, and what its writer then found at the source:
+    // a wait that ends by ending the link, as a held machine's may
+    // once its node answers, left what was set aside in no record,
+    // and the next link reaches back ten minutes before it last
+    // heard that machine. So a word that waited and was set aside
+    // is named in the record the link's end keeps, and one set
+    // aside that waited on no machine is not, as before, on a link
+    // where words waited too.
+    #[test]
+    fn what_was_set_aside_while_words_waited_is_kept_for_the_next_link_as_this_one_ends() {
+        let hour = SENT + 1;
+        let mut aside = set_aside::Gathered::default();
+        let mut held = HeldBack::default();
+        waits(&mut held, word(SENT, 1));
+        held.hold(word(SENT, 2), None);
+        held.age(hour, 0, &mut aside);
+        assert!(held.is_empty(), "an hour sets both aside");
+        let (kept, let_go) = ends(&mut held);
+        assert!(
+            kept.contains(&word(SENT, 1)) && let_go == 0,
+            "and the link's end keeps the one that waited for the next: {kept:?}"
+        );
+        assert!(
+            !kept.contains(&word(SENT, 2)),
+            "one set aside that waited on no machine is left out, as it was: {kept:?}"
+        );
+    }
+
+    // Our council 000018, four of its reviewers: a link's end held
+    // again every word ever set aside on it, and the next link read
+    // each one's file, set it aside again and named it again at its
+    // own end, a week of words a link for as long as a node stayed
+    // silent. A link's end keeps for the next no more words that
+    // waited than a minute reads again: those that still wait, then
+    // those set aside last, and it counts the others as let go. So
+    // the link after it, where the wait stands, holds no more.
+    #[test]
+    fn a_links_end_keeps_for_the_next_no_more_words_that_waited_than_a_minute_reads_again() {
+        let mut held = HeldBack::default();
+        for n in 0..MOST + 10 {
+            waits(&mut held, word(SENT, n));
+        }
+        let (kept, let_go) = ends(&mut held);
+        assert_eq!(
+            (kept.len(), let_go),
+            (MOST, 10),
+            "those that wait fill the most, so each set aside is let go"
+        );
+        assert_eq!(ends(&mut held).1, 0, "which an end counts once");
+
+        let hour = SENT + 1;
+        let mut aside = set_aside::Gathered::default();
+        let mut held = HeldBack::default();
+        for n in 0..MOST + 10 {
+            waits(&mut held, word(SENT, n));
+        }
+        held.age(hour, 0, &mut aside);
+        assert!(held.is_empty(), "an hour sets aside each that waited");
+        assert_eq!(
+            in_hand(&held),
+            MOST,
+            "and of those set aside no more are kept in hand than a link's end may keep"
+        );
+        for n in 0..3 {
+            waits(&mut held, word(hour, n));
+        }
+        let (kept, let_go) = ends(&mut held);
+        let in_hand_first = (0..3).any(|n| kept.contains(&word(SENT, n)));
+        assert_eq!(
+            (kept.len(), let_go, in_hand_first),
+            (MOST, 13, false),
+            "three still wait, and of those in hand the first three set aside are let go"
+        );
+        assert!(
+            kept.contains(&word(SENT, 3)) && kept.contains(&word(SENT, MOST - 1)),
+            "and each set aside after them is kept"
+        );
+
+        let mut next = HeldBack::of(kept.into_iter().collect());
+        for id in next.read_again() {
+            waits(&mut next, id);
+        }
+        let (_, let_go) = ends(&mut next);
+        assert_eq!(
+            (next.ids().count(), let_go),
+            (MOST, 0),
+            "the next link, where the wait stands, holds and leaves no more"
+        );
+    }
+
+    // Our council 000019: no case ended a link after a wait that had
+    // settled once, where what was set aside before is counted no
+    // more, nor one that opened on words a link's end kept, which
+    // are an hour old as it opens. Each keeps no more than the most
+    // and counts what it lets go from what was set aside since.
+    #[test]
+    fn a_link_that_judged_all_again_or_opened_on_what_was_kept_ends_by_the_same_bound() {
+        let hour = SENT + 1;
+        let mut held = HeldBack::default();
+        waits(&mut held, word(SENT, 0));
+        held.age(hour, 0, &mut set_aside::Gathered::default());
+        held.judge_aged_again();
+        assert_eq!(
+            in_hand(&held),
+            0,
+            "judged again, none is in hand as one set aside"
+        );
+        for n in 1..MOST + 2 {
+            waits(&mut held, word(hour, n));
+        }
+        let (kept, let_go) = ends(&mut held);
+        assert_eq!(
+            (kept.len(), let_go),
+            (MOST + 1, 1),
+            "the one judged again is held as any, the most wait, and the one past them is let go"
+        );
+
+        let mut next = HeldBack::default();
+        for n in 0..MOST {
+            waits(&mut next, word(SENT, n));
+        }
+        next.age(hour, 0, &mut set_aside::Gathered::default());
+        for n in 0..MOST + 5 {
+            waits(&mut next, word(hour, n));
+        }
+        let (kept, let_go) = ends(&mut next);
+        let new_kept = (0..MOST).all(|n| kept.contains(&word(hour, n)));
+        assert_eq!(
+            (kept.len(), let_go, new_kept),
+            (MOST, MOST + 5, true),
+            "a link opened on the most, each an hour old, keeps the most that wait and lets go \
+             each set aside"
+        );
+    }
+
+    // The same ruling: a machine that has waited a week reads as one
+    // in its log. What waits is owed a line at the first keep that
+    // finds any, with how many wait and how many that waited are
+    // set aside; then once in ten minutes.
+    #[tokio::test(start_paused = true)]
+    async fn what_waits_is_owed_the_log_once_in_ten_minutes_with_how_many_wait_and_are_set_aside() {
+        let mut held = HeldBack::default();
+        assert_eq!(owed(&mut held), None, "none waits, so nothing is said");
+        held.hold(word(SENT - 1, 0), None);
+        assert_eq!(owed(&mut held), None, "nor of one held for another cause");
+        waits(&mut held, word(SENT - 1, 2));
+        assert_eq!(
+            held.judged_at_a_move(),
+            Vec::<String>::new(),
+            "and neither is judged again as a presence moves, which a word that waits isn't for"
+        );
+        held.let_go(&word(SENT - 1, 2));
+        waits(&mut held, word(SENT - 1, 1));
+        held.age(SENT, 0, &mut set_aside::Gathered::default());
+        held.judge_aged_again();
+        held.let_go(&word(SENT - 1, 1));
+        held.let_go(&word(SENT - 1, 0));
+        assert_eq!(
+            owed(&mut held),
+            None,
+            "nor of one that waited, was set aside and has been judged again since"
+        );
+        for n in 0..MOST + 2 {
+            waits(&mut held, word(SENT, n));
+        }
+        assert_eq!(
+            owed(&mut held),
+            Some((MOST, 2)),
+            "those that wait, and those that waited and are set aside"
+        );
+        let short = set_aside::SAID_EVERY.saturating_sub(Duration::from_secs(1));
+        tokio::time::advance(short).await;
+        assert_eq!(owed(&mut held), None, "within ten minutes nothing more");
+        waits(&mut held, word(SENT, MOST + 2));
+        tokio::time::advance(Duration::from_secs(1)).await;
+        assert_eq!(
+            owed(&mut held),
+            Some((MOST, 3)),
+            "and ten minutes on, with one more set aside since"
+        );
+    }
+
+    /// The most that wait at once, as the ruling names it.
+    const MOST: usize = 4096;
 }

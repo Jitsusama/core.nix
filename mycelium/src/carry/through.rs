@@ -349,16 +349,14 @@ fn workers_beside(
     both_work(here, far, guarded) && here.zip(far).is_some_and(|(here, far)| !made(here, far))
 }
 
-/// Whether `here` and `far` each declare itself a worker.
+/// Whether `here` and `far` are each given a worker's standing.
 fn both_work(
     here: Option<&crate::facts::Machine>,
     far: Option<&crate::facts::Machine>,
     guarded: &Guarded,
 ) -> bool {
-    let works = |one: &crate::facts::Machine| {
-        let declared = one.declared.as_ref();
-        declared.is_some_and(|said| said.is_worker(guarded))
-    };
+    let given = |said: &crate::declared::Declared| said.given_as_worker(guarded);
+    let works = |one: &crate::facts::Machine| one.declared.as_ref().is_some_and(given);
     here.zip(far)
         .is_some_and(|(here, far)| works(here) && works(far))
 }
@@ -3420,6 +3418,7 @@ fn untaken(answer: Reply) -> Result<(), Untaken> {
 
 #[cfg(test)]
 mod tests {
+    mod unanswered;
     use std::collections::BTreeSet;
     use std::fs;
     use std::os::unix::fs::PermissionsExt;

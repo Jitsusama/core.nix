@@ -25,7 +25,10 @@ in order and says each step:
    `declared` doesn't say `takes_carries`, as `tern is a worker that
    doesn't declare it takes carries, so nothing is carried there (a
    worker is lent by a provider's link, reaches a guarded network, or
-   leaves within 30 days)`.
+   leaves within 30 days; where the machine that judged this read no
+   answer from its own node of the networks it guards, any network
+   tern says, probes for or was found to reach counts as guarded, and
+   the carry may be asked again once that machine's node answers)`.
    So is every carry to a machine a provider's link lent, a room for
    agents and a worker that takes carries included, whose `declared`
    doesn't say `starts_carried`, since a session carried to one

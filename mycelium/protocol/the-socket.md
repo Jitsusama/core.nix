@@ -6283,71 +6283,127 @@ word of what it reaches is held to none, so a network a machine
 says by a name of another shape is guarded by no start. A node
 started to guard a network says each in its journal as it starts,
 once, after it has started itself again where its unit's words
-have it do so; one started to guard none says nothing of it. A
-build from before the word ends at it as at any word it doesn't
-know, so a unit's line says it only where every build that unit
-may start knows it. A machine says what it reaches and never which
-networks are guarded: that is the word of the node of whoever
-judges it. To a judge, a machine that says it always reaches a
-guarded network is a worker, as one lent or paid for is: it is
-held to a worker's rules and it is given a worker's standing,
-which opens what only a worker is given, as a room's fence for a
-session begun below a hold there and its maker's word for a start
-are. So a start line names no network that a machine of the
-person's own always reaches. A network a machine only probes for,
-or was last found to reach, counts only where a carry's ground is
-judged: it keeps a worker, and a room its node names for agents,
-from being taken as ground of the person's own in the cloud, and
-makes none a worker. The node's own judging reads what it was
-started with and puts no ask, and so do a carry's hands the node
-makes. The end of a link the node did not start asks its node at
-its socket as it starts and again each time a node answers that
-end's asking of it, of what runs as its own account alone, and
-hands the last answer it read, or that it has read none, to each
-carry as that begins. A command asks at the socket it reaches its
-node by: one that draws the realm's machines or places kept starts
-again, once each time it runs; one that judges a sprout's folders,
-once, where its machine declares something; one that carries a
-quest, once as its hands first judge. What watches whether a
-shared quest has reached another machine asks once, at the first
-look that judges that machine by the node's answer of its
-machines, and not at all where no look of the wait does. A
-command, and such a watch, keeps what it read, an answer or none,
-for as long as it runs. The end of a link outlives a start of its
-node, and a node started again may guard other networks. So each
-time a node answers the end's asking of it, whether it lets the
-end carry its asks or refuses them, the first answer as the end
-begins among them, the end asks again, one ask at a time. An
-answer it reads takes the place of the one it held: what it next
-says of its own machine, at its next keep, and what it next hears
-another machine say of itself are judged by it, and what it judged
-before stands until then. An ask that reads no answer leaves the
-answer it held standing, since a node too busy to answer still
-guards what it said and the end can't tell it from one that won't
-answer; an end that has read no answer yet judges as one whose
-node named no network. An end whose last ask read no answer, as a
-node too busy to answer in time leaves one, asks once more at each
-keep of its link, apart from the keep, until an ask reads one. No
-frame of a link carries the ask, so no node is asked it by another
-machine. It says names and nothing kept on the machine, so it is
-answered as `"Keeps"` is, to whoever reaches the node's socket. A
-room's worker socket answers it as a read of the realm (The Worker
-Socket), in the node's own words, to a hold that reads the realm,
-so a command a session held in a room runs judges by its node's
-networks where that answer comes whole inside the time a look at a
-node's health waits, and as one whose node gave no answer where it
-doesn't; a hold refused the realm is refused this with it. A node
-from before it answers `not a request: unknown variant` naming it;
-its asker reads that, any other refusal and no answer alike, as no
-answer, and one that holds no earlier answer judges as by a node
-that named no network. A command says nothing of it; the end of a
-link says, in the log of the machine that dialled it, when an ask
-of its reads no answer where the one before read one, or as it
-starts, and when an ask after reads one. A judge reads a machine
-as a worker for each network its node named, and for the one
-network every judge read it so for before the ask, whatever a node
-answers or doesn't. Only while that one network is read so is a
-refusal, or no answer, read as a node that named no network.
+have it do so; one started to guard none says in one line there
+that it guards only the one network the source names, since a
+start that lost its names would otherwise show nowhere. A build
+from before the word ends at it as at any word it doesn't know, so
+a unit's line says it only where every build that unit may start
+knows it. A machine says what it reaches and never which networks
+are guarded: that is the word of the node of whoever judges it. A
+judge asks two questions of a machine that says it always reaches
+a network, and never one. Is it held to a worker's rules, as one
+lent or paid for is: yes where the judge's node named that
+network, and yes for any network where that node gave no answer,
+since which it guards can't then be told. Is it given a worker's
+standing, which opens what only a worker is given, as a room's
+fence for a session begun below a hold there and its maker's word
+for a start are: only where the node named that network, so by a
+node that gave no answer only for the one network told of next.
+One network is guarded whatever a node answers or doesn't, until
+every node's start names it: the source names it, and each judge
+holds a machine that always reaches it to a worker's rules and
+gives it a worker's standing, with an answer or with none. A
+network a node named does both, so a start line names no network
+that a machine of the person's own always reaches. Held to a
+worker's rules by its reach are: what a carry's ground takes a
+machine for; the quests above those shared with it, which a link's
+end withholds from it; what the end of a link refuses to be asked
+by an end that didn't make its machine and isn't known to be one
+of the person's lasting machines; and in placement its refusal of
+work that names no worker and the pin of work asked on it. Not yet
+held by it is what one worker tells another of its sessions and
+keeps of the other's: an end whose node gave it no answer tells a
+worker that didn't make its machine each session whole, and keeps
+each that worker says, as one of the person's own does, for as
+long as that node gives none. Given by its reach are: two machines
+read as workers beside each other for a carry; a room told in the
+table of machines; a room that rests on the dial of a room beside
+it; the quests above that a wait for a shared quest to reach it
+counts as withheld, since for a wait that is the answer that ends
+it sooner; the preference a sprout begun on it gives up, which a
+node rules by its own word and a command reckons only to tell
+where its node began one; and in placement the network that names
+a worker and the machine whose name lifts a pin. The end of a link
+takes a machine that is held and not given as held by its reach,
+which is not known to be a worker. Of each thing an end is asked
+it answers what it answers of one yet to say what it declares, so
+nothing a worker's standing opens is opened by a missing answer,
+but for these: a held end refuses what a worker's end refuses to
+be asked, as above, one yet to say its machine among them, and
+keeps no word said back to it under a worker's label; and a
+lasting machine shares with a held one in a way of its own, so the
+link ends to begin again once an answer makes that machine a
+worker or one of the person's own. The end keeps a machine held
+through a declaration that reads as nothing, as it keeps a worker,
+and says in its log, and in what it refuses, that its own node's
+answer is what is waited on and who to ask where none comes. The
+node's own judging is handed the node's own word, which always
+answers, so there the two are one question: of a take it judges,
+of the maker it keeps, of a room at its worker socket, of a sprout
+begun beside a room and of a build it passes on. A network a
+machine only probes for, or was last found to reach, counts only
+where a carry's ground is judged: it keeps a worker, and a room
+its node names for agents, from being taken as ground of the
+person's own in the cloud, as any network does there where the
+judge's node gave no answer, and makes none a worker. The node's
+own judging reads what it was started with and puts no ask, and so
+do a carry's hands the node makes. The end of a link the node did
+not start asks its node at its socket as it starts and again each
+time a node answers that end's asking of it, of what runs as its
+own account alone, and hands the last answer it read, or that it
+has read none, to each carry as that begins. A command asks at the
+socket it reaches its node by: one that draws the realm's machines
+or places kept starts again, once each time it runs; one that
+judges a sprout's folders, once, where its machine declares
+something; one that carries a quest, once as its hands first
+judge. What watches whether a shared quest has reached another
+machine asks once, at the first look that judges that machine by
+the node's answer of its machines, and not at all where no look of
+the wait does. A command, and such a watch, keeps what it read, an
+answer or none, for as long as it runs. The end of a link outlives
+a start of its node, and a node started again may guard other
+networks. So each time a node answers the end's asking of it,
+whether it lets the end carry its asks or refuses them, the first
+answer as the end begins among them, the end asks again, one ask
+at a time. An answer it reads takes the place of the one it held:
+what it next says of its own machine, at its next keep, and what
+it next hears another machine say of itself are judged by it, and
+what it judged before stands until then. An ask that reads no
+answer leaves the answer it held standing, since a node too busy
+to answer still guards what it said and the end can't tell it from
+one that won't answer; an end that has read no answer yet holds
+every machine that says a reach to a worker's rules and gives a
+worker's standing by its reach only to one that reaches the
+network the source names, as a command whose ask read none does; a
+watch whose ask read none counts no quest above as withheld by a
+reach but that of the network the source names. An end whose last
+ask read no answer, as a node too busy to answer in time leaves
+one, asks once more at each keep of its link, apart from the keep,
+until an ask reads one. No frame of a link carries the ask, so no
+node is asked it by another machine. It says names and nothing
+kept on the machine, so it is answered as `"Keeps"` is, to whoever
+reaches the node's socket. A room's worker socket answers it as a
+read of the realm (The Worker Socket), in the node's own words, to
+a hold that reads the realm, so a command a session held in a room
+runs judges by its node's networks where that answer comes whole
+inside the time a look at a node's health waits, and as one whose
+node gave no answer where it doesn't; a hold refused the realm is
+refused this with it. A node from before it answers `not a
+request: unknown variant` naming it; its asker reads that, any
+other refusal and no answer alike, as no answer, and one that
+holds no earlier answer judges as an end that has read none does,
+for as long as that node runs. A command whose ask read no answer
+says so to whoever ran it, in one line that ends by what may be
+asked again once the node answers and who to ask where it never
+does, and what refuses a carry to a worker that takes none says
+that where its judge read no answer any network the machine says,
+probes for or was found to reach counts as guarded, and that the
+carry may be asked again; the end of a link says, in the log of
+the machine that dialled it, when an ask of its reads no answer
+where the one before read one, or as it starts, and when an ask
+after reads one. One name stands in the source until every node's
+start names its networks, and no other network is guarded but by a
+node's word.
 
 `"Fork"` starts a new session from one of this machine's, as
 `mycelium fork <session> [-- words]` asks: `session` names it by its id

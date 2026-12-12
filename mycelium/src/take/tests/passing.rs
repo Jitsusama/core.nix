@@ -45,7 +45,7 @@ fn whom(
     (others, reached): (&[Machine], &[&str]),
 ) -> Result<Vec<String>, String> {
     let here = Here {
-        guarded: &crate::guarded::Guarded::of(&[]),
+        guarded: &crate::guarded::Guards::of(&[]),
         name: "skiff",
         declared: Ok(declared),
         maker,
@@ -63,7 +63,7 @@ fn whom_unread(
 ) -> Result<Vec<String>, String> {
     let unread = Unread(UNREAD.to_owned());
     let here = Here {
-        guarded: &crate::guarded::Guarded::of(&[]),
+        guarded: &crate::guarded::Guards::of(&[]),
         name: "skiff",
         declared: Err(&unread),
         maker: Ok(None),

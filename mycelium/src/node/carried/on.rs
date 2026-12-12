@@ -209,7 +209,7 @@ impl<S: Store> Shared<S> {
         // What a failed carry starts again here it asks as the carry's
         // own asks are answered: as who asked it.
         let (starting, again) = (node.clone(), runtime.clone());
-        let guarded = (*self.guarded).clone();
+        let guarded = self.guarded.word().clone();
         let asking: through::Asking = Box::new(move |request| {
             if node.stopped.load(std::sync::atomic::Ordering::Relaxed) {
                 return Err("this machine's node stopped".to_owned());

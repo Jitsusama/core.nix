@@ -765,6 +765,9 @@ areas sharing one would hide one from a reader:
   one given twice once, and an empty list where it was given none.
   And its own judging by them: a machine that always reaches one is
   given a worker's standing, its maker's relay taken as the person's.
+  And a room rests on the dial of a room beside it by a reach only
+  where the word its link's starting holds named that network, of
+  a network that is not the one the source names.
 - `rest_kept.rs`: what keeps a rest honest. A rest goes with the way
   that waited on it, none is taken while something is asked of its
   machine, and a start dials a machine at rest though its link also
