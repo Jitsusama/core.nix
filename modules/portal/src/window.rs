@@ -82,7 +82,7 @@ mod selecting;
 mod typing;
 mod waiting;
 
-use finding::{Awaiting, Finding};
+use finding::{Awaiting, Beheld, Finding};
 use recording::Recorded;
 use terminal_kit::layout::{one_line, width};
 use terminal_kit::{Exit, Failure};
@@ -333,12 +333,9 @@ pub struct Window<Out: Write> {
     /// them, so a cell that can't be opened hides none after it and
     /// isn't asked for over and over.
     passed: Vec<String>,
-    /// The address of the cell next came to, until the node says
-    /// what its sessions point him at (finding/pointing.rs).
-    came: Option<String>,
-    /// The look next came to a cell for, its session told he saw
-    /// it, kept for `g x` to open what it points at.
-    beheld: Option<crate::looks::Look>,
+    /// What is kept of the looks he came to cells for
+    /// (finding/pointing.rs).
+    beheld: Beheld,
     /// The cells he opened, each under its number, as his editor's
     /// buffers: what `:ls` lists and `:b`, `:bn` and `:bp` go
     /// between. Those the realm's last window kept come first, then
@@ -544,8 +541,7 @@ impl<Out: Write> Window<Out> {
             by: By::Back,
             before: None,
             passed: Vec::new(),
-            came: None,
-            beheld: None,
+            beheld: Beheld::default(),
             buffers: Buffers::default(),
             shut: opens.shut,
             unread: matches!(opens.came, Came::Needing | Came::Back),
@@ -10117,18 +10113,19 @@ mod tests {
         opened.struck_at(KeyCode::Char('g'), KeyModifiers::NONE, at);
         opened.struck_at(KeyCode::Char('x'), KeyModifiers::NONE, at);
         notes(&opened, &["no look to open here", ":Looks lists them"]);
-        // Going back to the cell before asks nothing of the node.
+        // Going back to the cell before is a road to it as next is,
+        // and asks the node what that cell points him at.
         let _ = opened.gathers();
         at += Duration::from_secs(60);
         opened.struck_at(KeyCode::Char('^'), KeyModifiers::CONTROL, at);
         assert_eq!(opened.asked(), ["join MIRROR", "join GATE01"]);
         opened.hears_joined("GATE01", "echo at GATE01; sleep 30");
         opened.until("at GATE01");
-        let unasked = "going back asked what a cell points at";
-        assert_eq!(opened.gathers(), 0, "{unasked}");
-        // Once he has gone on by the time the node answers, nobody
-        // is told: not the cell he left, and not the one he went on
-        // to, which next didn't bring him to.
+        let unasked = "going back asked nothing of what its cell points at";
+        assert_eq!(opened.gathers(), 1, "{unasked}");
+        // Once he has gone on by the time the node answers, the cell
+        // he left is told nothing: the one he went on to is the one
+        // he is in, and its look is the one he came to.
         at += Duration::from_secs(60);
         opened.struck_at(chord.0, chord.1, at);
         opened.hears_joined("MIRROR", "echo at MIRROR again; sleep 30");
@@ -10139,8 +10136,90 @@ mod tests {
         opened.until("at GATE01 last");
         let late = looks_at_the_plan(&[(mirror, &seen), (gate, &seen)]);
         opened.window.hear(late).expect("it hears");
-        assert_eq!(told(&opened), 0, "told over a cell he went on to");
+        let whom: Vec<String> = opened.lowered.try_iter().map(to).collect();
+        assert_eq!(whom, ["GATE01"], "the cell he left, or not the one shown");
         assert_eq!(opened_for_him(&opened), [""; 0], "and something opened");
+    }
+
+    /// The address of the cell whose session a look's answer tells.
+    fn to(tell: Tell) -> String {
+        tell.answer.address
+    }
+
+    // WCJQSG as his steward, 12 December 2026, on Joel's words of
+    // the day before, which name no key ("i visit this, 20 times,
+    // and it doesn't go away"): every road he goes to a cell by
+    // tells its look he saw it, as the key to the next does, so
+    // which key clears one is nothing he has to remember.
+    #[test]
+    fn every_road_he_goes_to_a_cell_by_tells_its_look_he_saw_it_once() {
+        let (mut opened, _) = on_a_desk();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        let seen = json!([{"value": "seen"}]);
+        let (mirror, gate) = ("session:s2", "session:s1");
+        let told = |opened: &Opened| opened.lowered.try_iter().map(to).collect::<Vec<_>>();
+        let opens = format!("g x opens {PLAN}");
+        // The cell the window opened on was no going of his.
+        assert_eq!(opened.gathers(), 0, "its start asked of a look");
+        // A cell he names.
+        runs(&mut opened, "e MIRROR");
+        asked_for_and_shown(&mut opened, "MIRROR");
+        assert_eq!(opened.gathers(), 1, ":e asked nothing of its cell's look");
+        let its_look = looks_at_the_plan(&[(mirror, &seen), (gate, &seen)]);
+        opened.window.hear(its_look).expect("it hears");
+        assert_eq!(told(&opened), ["MIRROR"], "by :e");
+        notes(&opened, &["Look: A look", &opens]);
+        // The cell he was in before.
+        opened.press(KeyCode::Char('^'), KeyModifiers::CONTROL);
+        asked_for_and_shown(&mut opened, "GATE01");
+        assert_eq!(opened.gathers(), 1, "going back asked nothing");
+        let its_look = looks_at_the_plan(&[(mirror, &seen), (gate, &seen)]);
+        opened.window.hear(its_look).expect("it hears");
+        assert_eq!(told(&opened), ["GATE01"], "by going back");
+        notes(&opened, &["Look: A look", &opens]);
+        // A buffer by its number, where the node still lists the
+        // look its session was told of: one look is told once, and
+        // `g x` opens it still.
+        runs(&mut opened, "b 2");
+        asked_for_and_shown(&mut opened, "MIRROR");
+        assert_eq!(opened.gathers(), 1, ":b asked nothing of its cell's look");
+        let its_look = looks_at_the_plan(&[(mirror, &seen), (gate, &seen)]);
+        opened.window.hear(its_look).expect("it hears");
+        assert_eq!(told(&opened), [""; 0], "one look, told twice");
+        opened.type_in("gx");
+        assert_eq!(opened_for_him(&opened), [PLAN], "g x opened nothing");
+        // The buffer after it.
+        runs(&mut opened, "bn");
+        asked_for_and_shown(&mut opened, "GATE01");
+        assert_eq!(opened.gathers(), 1, ":bn asked nothing of its cell's look");
+        // A look whose session couldn't be told stays the node's to
+        // list, and his next coming to its cell tells it again.
+        let lowered = answer::Lowered {
+            by: "The Mirror Builds".to_owned(),
+            went: Err("the node isn't answering".to_owned()),
+            picked: None,
+        };
+        let heard = Told::Opened(Pointed::Seen(lowered));
+        opened.window.hear(heard).expect("it hears");
+        runs(&mut opened, "bp");
+        asked_for_and_shown(&mut opened, "MIRROR");
+        let its_look = looks_at_the_plan(&[(mirror, &seen), (gate, &seen)]);
+        opened.window.hear(its_look).expect("it hears");
+        assert_eq!(told(&opened), ["MIRROR"], "an untold look, left untold");
+    }
+
+    // A buffer shown because the session before it ended is no
+    // road he went by: he pressed nothing, so nothing is asked and
+    // no look is told he saw it.
+    #[test]
+    fn a_buffer_shown_where_a_session_ended_asks_nothing_of_its_look() {
+        let mut opened = on_rooms_that_end_with(0);
+        let _ = opened.gathers();
+        opened.window.joined.write(b"\n".to_vec());
+        opened.until("opening Gate on a Room");
+        opened.hears_joined("GATE01", "echo the gate again; sleep 30");
+        opened.until("the gate again");
+        assert_eq!(opened.gathers(), 0, "a session's end asked for a look");
     }
 
     #[test]

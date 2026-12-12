@@ -32,6 +32,7 @@ mod pointing;
 mod rows;
 mod sprouting;
 
+pub(super) use pointing::Beheld;
 pub(super) use sprouting::Awaiting;
 
 /// What a window holds while its finder floats.
@@ -648,13 +649,18 @@ impl<Out: Write> Window<Out> {
                 self.modes.keep();
                 // A buffer shown in the place of one whose session
                 // ended says so before anything its own cell asks.
-                match self.gone.take() {
+                let ended = self.gone.take();
+                let went = ended.is_none();
+                match ended {
                     Some((_, says)) => self.modes.note = Some(says),
                     // One he opened himself is as any other again.
                     None => self.lapsed.retain(|ended| *ended != self.cell.address),
                 }
                 self.says_its_ask();
-                if self.by == By::Next {
+                // Whatever key of his he went to it by, he is in
+                // the cell and has seen what it shows; one shown
+                // where a session ended is no going of his.
+                if went {
                     self.comes_for_its_look();
                 }
                 if matches!(self.by, By::Return | By::Made) {
