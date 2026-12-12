@@ -1,6 +1,8 @@
 //! What a node asked to carry for the person answers once the carry
 //! failed: the step that failed, behind words naming the quest and
-//! the machine, and then the carry's last line.
+//! the machine, and then the carry's last line, less its opening
+//! where it opens as a find's own line of starts not found taken
+//! does, which names the quest again.
 //!
 //! Each case runs the carry as such a node does, and as a link's
 //! end does for the person, its hands asking a node on a socket
@@ -89,6 +91,40 @@ fn a_last_line_that_only_quotes_a_finds_opening_is_answered_whole() {
         format!(
             "{QUEST} wasn't carried to wren: its find failed: a session said: {QUEST} \
              isn't carried to wren now: no"
+        )
+    );
+}
+
+// The node refuses the carry's look. The find's own line names the
+// quest and the machine, as the step's words before it do, so the
+// answer says each once and ends on why the node refused.
+#[test]
+fn a_find_whose_starts_the_node_refused_is_answered_with_why_once() {
+    let why = refused(|request| {
+        matches!(request, Request::Takes(_)).then(|| Err("it takes none now".to_owned()))
+    });
+    assert_eq!(
+        why,
+        format!("{QUEST} wasn't carried to wren: its find failed: it takes none now")
+    );
+}
+
+// The node is too old to know the look, so it couldn't say. The
+// find's own line opens on the quest, which the answer leaves out,
+// and what is left still says whose word is missing and of which
+// machine.
+#[test]
+fn a_find_the_node_could_not_judge_is_answered_with_who_could_not_say_once() {
+    let why = refused(|request| {
+        matches!(request, Request::Takes(_))
+            .then(|| Err("not a request: unknown variant `Takes`".to_owned()))
+    });
+    assert_eq!(
+        why,
+        format!(
+            "{QUEST} wasn't carried to wren: its find failed: this machine's node couldn't \
+             say whether wren would start its sessions: it runs a mycelium too old to know \
+             the ask, so restart it on the new build and carry again"
         )
     );
 }
