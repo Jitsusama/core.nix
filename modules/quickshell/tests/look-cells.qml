@@ -1190,5 +1190,30 @@ QtObject {
                     .waiting.length,
                 LookStands.besideWants(listed([again]), wanted("ANOTHR", "World's branches"))
                     .waiting.length], [0, 0, 1]);
+        // Answered as its session's want, it is kept by its session and title with when,
+        // and one kept before that no presence says any more is let go.
+        const saidAt = Date.parse(said({}).at);
+        const answered = LookStands.answeredAs({ "GONE01\nOld News": 1 }, listed([again]),
+            aWant(" World's  branches ", "2AF2DH"), saidAt + 1000);
+        expect("a want's look he answered is kept by its session and its title, one no "
+            + "presence says any more let go, and a look that is no want kept by nothing",
+            [answered, LookStands.answeredAs(answered, listed([again]), one, saidAt + 2000),
+                LookStands.answeredAs(answered, listed([]), null, 0)],
+            [{ "2AF2DH\nWorld's branches": saidAt + 1000 },
+                { "2AF2DH\nWorld's branches": saidAt + 1000 }, {}]);
+        // Left out then, however long its presence says it waits, where he had its
+        // choices to press a second time; one its session said anew since his answer is
+        // another showing and stays, as does another session's of that title.
+        const saidLater = said({ at: new Date(saidAt + 2000).toISOString() });
+        expect("one answered as its session's want is left out while its presence says it "
+            + "still; one said anew since, another session's, and any with none answered stay",
+            [LookStands.besideAnswers(listed([again]), answered).waiting.length,
+                LookStands.besideAnswers(listed([seat("2AF2DH", [saidLater])]), answered)
+                    .waiting.length,
+                LookStands.besideAnswers(listed([seat("ANOTHR", [said({})])]), answered)
+                    .waiting.length,
+                LookStands.besideAnswers(listed([again]), {}).waiting.length,
+                LookStands.besideAnswers(listed([again]), null).waiting.length],
+            [0, 1, 1, 1, 1]);
     }
 }

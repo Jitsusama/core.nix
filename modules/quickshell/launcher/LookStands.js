@@ -250,6 +250,44 @@ function besideWants(split, wanted) {
         history: split.history };
 }
 
+// What a session's want's look `one` is told by beside the same look in its presence: its
+// session and its title, each on one line; "" for a look that is no want's.
+function twinNamed(one) {
+    return one?.want === undefined ? ""
+        : `${one.want.address}\n${told(one.title, NAME_MOST)}`;
+}
+
+// `answered` (each a name of twinNamed's with when he answered, in milliseconds) with the
+// answer he just gave look `one` at `at` laid in, and each let go that no look of `split`
+// a presence says is named by any more, so it never holds more than the presences say.
+function answeredAs(answered, split, one, at) {
+    const names = split.waiting.concat(split.reading).filter(stood)
+        .map(look => `${look.address}\n${look.title}`);
+    const still = {};
+    for (const kept of Object.keys(answered ?? {}).filter(name => names.includes(name))) {
+        still[kept] = answered[kept];
+    }
+    const twin = twinNamed(one ?? null);
+    return twin === "" ? still : Object.assign(still, { [twin]: at });
+}
+
+// A split with each look a presence says left out where he answered it already as its
+// session's want (`answered`, answeredAs's): its session lowers the want at his answer
+// and may say the look in its presence long after, where it read as one unanswered, its
+// choices his to press a second time (2026-12-12: one stood so 48 minutes after his
+// answer). One its session said anew since his answer is another showing, and stays.
+function besideAnswers(split, answered) {
+    const given = answered ?? {};
+    const done = one => {
+        const named = `${one.address}\n${one.title}`;
+        return stood(one) && Object.keys(given).includes(named)
+            && !(one.since > given[named]);
+    };
+    const kept = list => list.filter(one => !done(one));
+    return { waiting: kept(split.waiting), reading: kept(split.reading),
+        history: split.history };
+}
+
 // The session look `one` leads to, among those heard, running before parked: the one at
 // the address that says it, and no other, whatever quest or pi id its presence claims.
 function cellOf(one, running, parked) {

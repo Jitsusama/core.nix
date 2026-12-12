@@ -1243,10 +1243,16 @@ Provider {
     // one Joel's answer has handled in History (Looks.js's taken), so it
     // leaves To Look At once the node takes the answer.
     // One a presence says is left out while its session's want is the same look, which a
-    // look said once anew is (LookStands.js's besideWants), so it's one row.
-    readonly property var looks: Looks.taken(LookWants.joined(
-        LookStands.besideWants(looksSplit, wantLooksHeard), wantLooks), lookAnswers,
-        label => waitingSaid("answering", { choice: label }))
+    // look said once anew is (LookStands.js's besideWants), so it's one row; and once he
+    // answered that want, however long its presence goes on saying it (besideAnswers).
+    readonly property var looks: Looks.taken(LookWants.joined(LookStands.besideAnswers(
+        LookStands.besideWants(looksSplit, wantLooksHeard), looksAnsweredAs), wantLooks),
+        lookAnswers, label => waitingSaid("answering", { choice: label }))
+    // Each want's look he answered that the node took, by its session and title, with
+    // when (LookStands.js's answeredAs): what a presence still saying it is left out by.
+    // In memory alone, so a shell started again lists such a one until its session lets
+    // it go.
+    property var looksAnsweredAs: ({})
     readonly property var looksParsed: ({})
     // The hour the looks were last listed in, which a look that has waited
     // three days goes quiet by (Looks.js's quieted): set as the launcher
@@ -2244,6 +2250,9 @@ Provider {
             if (put) {
                 left[one.id] = Object.assign({}, left[one.id], { taken: true });
                 provider.lookAnswers = left;
+                if (one.want !== undefined)
+                    provider.looksAnsweredAs = LookStands.answeredAs(provider.looksAnsweredAs,
+                        provider.looksSplit, one, at);
                 return;
             }
             const failed = provider.answerFailed(reached, answer);
@@ -4045,7 +4054,8 @@ Provider {
     // cell", and 2026-11-25 21:52: "it also makes no sense for the agents
     // to be top level"). What a cell asks is its want's row, or a to-do of
     // its own it blocks on, as a session whose want is an action asks it
-    // (ForYou.js's blocked).
+    // (ForYou.js's blocked). A look is no session's row: it stands loose
+    // among his own by its title, whichever session left it (behind).
     function cellRows(band, now) {
         return Cells.laidOut(cellsOf(band),
             items => bandRows(items, now), cellHeading,
@@ -4063,6 +4073,15 @@ Provider {
     // each notice searched them all again (ForYouCells.js's raisedBy), and
     // not at all for a list with no notice, which hears nothing of them.
     // Made for each list and never kept, so no session come since is missed.
+    // A look has none behind it here, so it's laid under no cell's heading
+    // inside Agents: what a session points him at is found by its own
+    // title in For You, where its session said it would be. Under its
+    // session's heading, behind that session's other ask, a look with his
+    // choices stood 32 minutes unfound while its session wrote "on your
+    // look list" (Joel, 2026-12-12 01:55Z, of For You showing Agents and
+    // History alone: "what is causing extreme lag or failures with
+    // sessions putting things on my look list?"). Its row still leads to
+    // its session (lookCell), and says whose it is.
     function behind() {
         let found = null;
         const raised = notice => {
@@ -4071,7 +4090,7 @@ Provider {
             }
             return found(notice);
         };
-        return one => one.cell(raised);
+        return one => one.kind === "look" ? null : one.cell(raised);
     }
 
     // A cell's heading, its name and how it stands as the agents daemon
@@ -4262,20 +4281,15 @@ Provider {
     // Where the row of the look `id` stands in Now, as a mycelium:look/ link
     // asks to open it (Launcher.qml's showLook): the steady ids of the rows
     // stepped through from home, and the look's own, or null where For You
-    // holds no look of that id. Among what needs Joel now it stands inside
-    // Agents when a cell left it, under that cell's heading, which is no
-    // step, and in For You itself when none did, as cellRows lays them out
-    // from the same groups (#6583's ninth round, 57 and 62);
-    // else in To Look At, To Read or History. Read from the bands For You
-    // lists (waitingRows) and from History's looks, never by listing For
-    // You, since each asking of it is a pass of its keeping.
+    // holds no look of that id. Among what needs Joel now it stands in For
+    // You itself, whichever session left it, as cellRows lays it out
+    // (behind); else in To Look At, To Read or History. Read from the
+    // bands For You lists (waitingRows) and from History's looks, never by
+    // listing For You, since each asking of it is a pass of its keeping.
     function lookPlace(id) {
         const bands = bandsWhole(Date.now());
         const holds = band => band.some(item => item.look === id);
-        const celled = cellsOf(bands.all).some(group => group.cell !== null
-            && group.items.some(item => item.look === id));
-        const through = celled ? ["on:waitingOnYou:kind:agent"]
-            : holds(bands.all) ? []
+        const through = holds(bands.all) ? []
             : holds(bands.look) ? ["on:waitingOnYou:kind:look"]
             : holds(bands.read) ? ["on:waitingOnYou:kind:read"]
             : looks.history.some(one => one.id === id)

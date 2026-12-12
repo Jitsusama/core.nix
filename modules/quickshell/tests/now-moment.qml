@@ -3708,22 +3708,27 @@ ShellRoot {
                 && wanted.length === 2 && wanted[0] === changed[1] && wanted[1] === changed[2],
             JSON.stringify([lifted?.side, wanted.map(row => [row.name, row.side,
                 changed.includes(row)])]));
-        // Held by a running session, the session is its cell, so the look
-        // stands inside Agents under its heading, and a link to it walks in
-        // there to its row, never stopping at For You's top, where no row
-        // of it stands (#6583's ninth round, 57 and 62).
+        // Held by a running session that asks him something else, the look
+        // still stands at For You's own top by its title, never under that
+        // session's heading inside Agents, which holds the session's ask
+        // alone; and a link to it stops there at its row (Joel, 2026-12-12
+        // 01:55Z: "what is causing extreme lag or failures with sessions
+        // putting things on my look list?", of one laid under a heading).
         Sessions.running = [{ address: "LEFTA", title: "Session A",
             presence: { session: "s-a", addresses: [] } }];
         const agentsHolding = now.waiting.verbs().find(row => row.key
             === "on:waitingOnYou:kind:agent");
-        const linkedInAgents = now.lookPlace("a");
-        expect("a link to a look a running session left walks through Agents to its row",
-            agentsHolding !== undefined && JSON.stringify(linkedInAgents) === JSON.stringify({
-                trail: ["collection:on", now.waiting.key, agentsHolding.key],
-                spot: "on:look:a" })
-                && agentsHolding.verbs().some(row => row.key === linkedInAgents.spot)
-                && !now.waiting.verbs().some(row => row.key === "on:look:a"),
-            JSON.stringify([linkedInAgents, agentsHolding?.verbs().map(row => row.key)]));
+        const linkedLoose = now.lookPlace("a");
+        const heldByAgents = (agentsHolding?.verbs() ?? []).map(row => row.key);
+        expect("a look a running session left stands at For You's top, and a link stops there",
+            JSON.stringify(linkedLoose) === JSON.stringify({
+                trail: ["collection:on", now.waiting.key], spot: "on:look:a" })
+                && now.waiting.verbs().some(row => row.key === "on:look:a")
+                && JSON.stringify(heldByAgents)
+                    === JSON.stringify(["on:heading:cell:LEFTA", "on:waiting:want:LEFTA"])
+                && agentsHolding.side === "1",
+            JSON.stringify([linkedLoose, heldByAgents, agentsHolding?.side,
+                now.waiting.verbs().map(row => row.key)]));
         Sessions.running = [];
         Sessions.wanting = [];
         // A look says who asks and what, its choices first in its step, and
@@ -4836,6 +4841,41 @@ ShellRoot {
             readSide !== null && !readSide.startsWith("asks you")
                 && String(wordedSide).startsWith("asks you"),
             JSON.stringify([readSide, wordedSide]));
+        // A look its session raises as its want and says in its presence too is one row,
+        // the want's. Answered there, it stays off his list though its session lowers the
+        // want and goes on saying the look in its presence as waiting, as one did for 48
+        // minutes with his choices to press again (2026-12-12); said anew since his answer,
+        // it is another showing, and listed.
+        const ranBefore = Sessions.running;
+        const yesNo = [{ value: "yes", label: "Yes" }, { value: "no", label: "No" }];
+        const twinned = (wants, saidAt) => posted({ choices: yesNo }).map(one =>
+            Object.assign({}, one, { presence: Object.assign({}, one.presence,
+                wants ? {} : { wants: null }, { looks: [{ id: "r4", title: "Read R4",
+                    at: new Date(saidAt).toISOString(), kind: "page", state: "waiting",
+                    target: "https://example.com/r4", choices: yesNo }] }) }));
+        const twinsListed = () => now.looks.waiting.filter(one => one.title === "Read R4")
+            .map(one => one.id.split(":")[0]);
+        const twinRaised = Date.now() - 60000;
+        Sessions.running = twinned(true, twinRaised);
+        Sessions.wanting = Sessions.running;
+        const twinOnce = twinsListed();
+        const twinAnswered = agents.answered.length;
+        now.answerLook(now.looks.waiting.find(one => one.title === "Read R4") ?? null,
+            { value: "yes", label: "Yes" });
+        Sessions.wanting = [];
+        Sessions.running = twinned(false, twinRaised);
+        const twinLowered = twinsListed();
+        Sessions.running = twinned(false, Date.now() + 60000);
+        const twinAnew = twinsListed();
+        root.same("a look raised as a want and said in its presence is one row, the want's; "
+            + "answered, it stays off his list while its presence says it still, and one "
+            + "said anew since is listed",
+            [twinOnce, agents.answered.length - twinAnswered, twinLowered, twinAnew,
+                Object.keys(now.looksAnsweredAs)],
+            [["want"], 1, [], ["stood"], ["ROOMC1\nRead R4"]]);
+        Sessions.running = ranBefore;
+        now.lookAnswers = {};
+        now.looksAnsweredAs = {};
         // A machine out of reach takes no look to read from his list: its session is left off
         // those wanting him, and its look is listed still, said out of reach. Opened, he has
         // read it, so it leaves his list at once; nothing is sent, the answer having nowhere
@@ -5262,9 +5302,9 @@ ShellRoot {
     // own to-dos loose at For You's top under no heading (Joel, 2026-11-25
     // 21:52: "it also makes no sense for the agents to be top level").
     // A session whose want is an action asks it as one of its own to-dos:
-    // that to-do leads its cell, under its heading, though a look it left
-    // long before outweighs it, and its standing moving is heard though it
-    // asks nothing as an agent.
+    // that to-do leads its cell, under its heading, and a look it left
+    // long before stands loose by its own title, under no heading; its
+    // standing moving is heard though it asks nothing as an agent.
     function ownToDoLeads(forYou) {
         const acted = { address: "ACTED", title: "Session E", presence: { session: "s-e",
             owns: ["QEST-E"], quest: "QEST-E", addresses: ["ACTED"],
@@ -5284,9 +5324,10 @@ ShellRoot {
         const shown = () => forYou().map(row => [row.key, row.heading === true ? row.name : ""]);
         const read = shown();
         expect("a session's own to-do it asks leads its cell, under its heading",
-            JSON.stringify(read) === JSON.stringify([["on:waitingOnYou:kind:agent", ""],
+            JSON.stringify(read) === JSON.stringify([["on:look:e", ""],
+                ["on:waitingOnYou:kind:agent", ""],
                 ["on:heading:cell:ACTED", "Session E \u00b7 listening"],
-                ["on:waiting:item:Sign The Form", ""], ["on:look:e", ""]]),
+                ["on:waiting:item:Sign The Form", ""]]),
             JSON.stringify(read));
         // Inside, Talk to its session follows dealing with it there, so
         // what's working on it is reached from it (42P0R4, 2026-11-19); one
@@ -5713,7 +5754,7 @@ ShellRoot {
         const working = shown();
         expect("its standing moving is heard, though it asks nothing as an agent",
             root.forYouHeardTimes > heardBefore
-                && JSON.stringify(working[1]) === JSON.stringify(
+                && JSON.stringify(working[2]) === JSON.stringify(
                     ["on:heading:cell:ACTED", "Session E \u00b7 working"]),
             JSON.stringify([root.forYouHeardTimes - heardBefore, working]));
         const heardWorking = root.forYouHeardTimes;
@@ -5742,20 +5783,24 @@ ShellRoot {
         now.lookTexts = { "c.json": lookAt("c", "Read C", "s-c", [{ value: "Keep" }]) };
         const shown = () => forYou().map(row => [row.key, row.heading === true ? row.name : ""]);
         // What stands at For You's own top, read apart from what Agents
-        // holds, since forYou() lays both out as one list.
-        const ownTop = ["on:waitingOnYou:kind:agent", "on:waiting:item:Sign In"];
+        // holds, since forYou() lays both out as one list: the look its
+        // session left by its own title, Agents, and his own to-do.
+        const ownTop = ["on:look:c", "on:waitingOnYou:kind:agent", "on:waiting:item:Sign In"];
         const top = () => JSON.stringify(now.waiting.verbs().map(row => row.key));
         const read = shown();
-        expect("no session's heading or row stands at For You's top, only Agents among his own",
+        expect("no session's heading or ask stands at For You's top: Agents among his own, and "
+            + "the look a session left, by its own title",
             top() === JSON.stringify(ownTop), top());
-        // What it asks leads its cell, as what holds it up, though the look
-        // it left an hour ago weighs as much; the cell stands in Agents,
-        // and Joel's own to-do loose after it, under no heading.
-        expect("a look a session left stands under its heading, each heading saying its cell",
-            JSON.stringify(read) === JSON.stringify([["on:waitingOnYou:kind:agent", ""],
+        // What its session asks stands in Agents under its heading, alone:
+        // the look it left is under no heading, where he didn't find one
+        // (2026-12-12), and Joel's own to-do is loose after, under none.
+        expect("a look a session left stands loose, and Agents holds what its session asks",
+            JSON.stringify(read) === JSON.stringify([["on:look:c", ""],
+                ["on:waitingOnYou:kind:agent", ""],
                 ["on:heading:cell:LEFTC", "Session C \u00b7 needs you"],
-                ["on:waiting:want:LEFTC", ""], ["on:look:c", ""],
-                ["on:waiting:item:Sign In", ""]]),
+                ["on:waiting:want:LEFTC", ""], ["on:waiting:item:Sign In", ""]])
+                && now.waiting.verbs().find(row => row.key === "on:waitingOnYou:kind:agent")
+                    ?.side === "1",
             JSON.stringify(read));
         // One that takes nothing of his stays with the looks while its session asks him
         // something else, as three left To Look At for their seat's row (2026-12-11).
@@ -5768,17 +5813,17 @@ ShellRoot {
             JSON.stringify(unlifted));
         now.lookTexts = { "c.json": lookAt("c", "Read C", "s-c", [{ value: "Keep" }]) };
         // Two asking stand in Agents, each under its own heading over
-        // what it asks and left, and no ask stands loose.
+        // what it asks, and no ask stands loose.
         const asking = { address: "WANTD", title: "Session D", presence: { session: "s-d",
             addresses: [], wants: { kind: "question", said: "Which?" } } };
         Sessions.running = [left, asking];
         Sessions.wanting = [left, asking];
         const gathered = shown();
         expect("two asking stand in Agents, each under its heading",
-            JSON.stringify(gathered) === JSON.stringify([
+            JSON.stringify(gathered) === JSON.stringify([["on:look:c", ""],
                 ["on:waitingOnYou:kind:agent", ""],
                 ["on:heading:cell:LEFTC", "Session C \u00b7 needs you"],
-                ["on:waiting:want:LEFTC", ""], ["on:look:c", ""],
+                ["on:waiting:want:LEFTC", ""],
                 ["on:heading:cell:WANTD", "Session D"], ["on:waiting:want:WANTD", ""],
                 ["on:waiting:item:Sign In", ""]]),
             JSON.stringify(gathered));
@@ -5817,11 +5862,11 @@ ShellRoot {
         const working = shown();
         expect("a cell's standing moving alone is heard, and its heading says it",
             root.forYouHeardTimes > heardBefore
-                && listening[1][0] === "on:heading:cell:LEFTC"
-                && listening[1][1] === "Session C \u00b7 listening"
-                && JSON.stringify(working.slice(1, 4)) === JSON.stringify([
+                && listening[2][0] === "on:heading:cell:LEFTC"
+                && listening[2][1] === "Session C \u00b7 listening"
+                && JSON.stringify(working.slice(2, 4)) === JSON.stringify([
                     ["on:heading:cell:LEFTC", "Session C \u00b7 working"],
-                    ["on:waiting:want:LEFTC", ""], ["on:look:c", ""]]),
+                    ["on:waiting:want:LEFTC", ""]]),
             JSON.stringify([root.forYouHeardTimes - heardBefore, listening, working]));
         // What the daemon serves of an ask reaching the shell after the session's own word
         // of it, as its answers did on a builder (2026-12-11: a level held went on showing

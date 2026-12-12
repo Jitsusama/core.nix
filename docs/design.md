@@ -1673,9 +1673,14 @@ works the same way everywhere.
   left on). For You is a place, so Return steps into it whatever it
   holds, and Return on what's first goes where it's done; Super+O,
   Return, Return reaches the pressing thing, each press foreseen, and
-  what sessions raise is one Return deeper, inside Agents, never at
+  what sessions ask is one Return deeper, inside Agents, never at
   For You's top (Joel, 2026-11-25 21:52: "it also makes no sense for
-  the agents to be top level"). Every place
+  the agents to be top level"). A look a session left is not its ask:
+  it stands by its own title, loose among his own while it needs him
+  now and else in To Look At, never under its session's heading, where
+  one with his choices stood unfound for half an hour (Joel, 2026-12-12
+  01:55Z: "what is causing extreme lag or failures with sessions
+  putting things on my look list?"). Every place
   and list opens on its first row, Now and For You included, so the same
   keys land on the same row every time: what's pressing earns the top by
   order, never by the selection travelling to it (Joel, 2026-10-29:

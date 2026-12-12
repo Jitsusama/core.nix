@@ -145,5 +145,9 @@
   after them, landed on before it is stepped into so that Return doubled answers nothing,
   a walk ending on its row stepping into nothing and told why, the row an act with its own
   mark still, where a look asking nothing, or one whose every choice is held back, still
-  opens at Return
+  opens at Return; and a look a session left stands loose at For You's own top by its
+  title, under no cell's heading whatever else its session asks, Agents holding and
+  counting that session's ask alone and a link to the look stopping at its row; and a look
+  raised as a want and said in its presence too is the want's one row, which answered
+  stays off his list while its presence says it still, one said anew since being listed
 ''
