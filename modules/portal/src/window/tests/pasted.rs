@@ -105,7 +105,7 @@ fn ctrl_v_over_a_cell_on_this_machine_reads_no_clipboard_and_reaches_the_cell() 
 
 #[test]
 fn until_the_node_says_which_machine_is_its_own_no_cell_is_taken_as_afar() {
-    let mut opened = opened(&says_its_bytes(1));
+    let mut opened = opened(&says_its_bytes(2));
     opened.until("ready");
     opened.gives();
     // The cell's record names another machine, and the node has
@@ -113,18 +113,31 @@ fn until_the_node_says_which_machine_is_its_own_no_cell_is_taken_as_afar() {
     runs_afar_from_a_desk(&mut opened);
     opened.window.clipboard.here = crossing::here::Here::default();
     ctrl_v(&mut opened, KeyEventKind::Press);
-    opened.until("026");
-    assert_eq!(opened.copied.try_iter().count(), 0, "a clipboard was read");
     // A picture `p` read then is sent nowhere, and the row says
     // that, not that the cell runs here.
     let (ends, bytes) = ("png", b"\x89PNG\r\n\x1a\n".to_vec());
-    let picture = clipboard::Held::Picture { ends, bytes };
-    held_for(&mut opened, "GATE01", Ok(picture));
+    let picture = || clipboard::Held::Picture {
+        ends,
+        bytes: bytes.clone(),
+    };
+    held_for(&mut opened, "GATE01", Ok(picture()));
     let unsaid = "the node hasn't said yet which machine this one is";
     notes(
         &opened,
         &["nothing pasted", unsaid, "Ctrl+V sends it again"],
     );
+    // A node that refused to list its machines never will say:
+    // the key stays the cell's, and the row says no key mends it.
+    opened.window.clipboard.here = crossing::here::Here::unlisted();
+    ctrl_v(&mut opened, KeyEventKind::Press);
+    let (rows, _) = opened.until("026 026");
+    let heard = rows.iter().any(|row| row.trim() == "026 026");
+    assert!(heard, "the cell heard other than the key twice: {rows:?}");
+    assert_eq!(opened.copied.try_iter().count(), 0, "a clipboard was read");
+    held_for(&mut opened, "GATE01", Ok(picture()));
+    let unsaid = "the node doesn't say which machine this one is";
+    let unmended = "nothing you do here mends it";
+    notes(&opened, &["nothing pasted", unsaid, unmended]);
     assert_eq!(opened.sent.try_iter().count(), 0, "a picture was sent");
 }
 
