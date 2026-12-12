@@ -642,4 +642,28 @@ mod tests {
             );
         }
     }
+
+    // The fault such a refusal ends in is the system's own words,
+    // and some end in a full stop of their own: the telling goes
+    // on after one stop, not two.
+    #[test]
+    fn a_fault_that_ends_in_a_full_stop_is_told_with_one_stop_after_it() {
+        let why = format!(
+            "{}/basin/starts.stopped: the folder is gone.",
+            starts::UNTOLD_FOR_AN_AGENT
+        );
+        assert_eq!(
+            Owed::of(&why, None).said(&why, "skiff"),
+            format!(
+                "{}/basin/starts.stopped: the folder is gone. That was said to skiff's node, \
+                 which asked the start: it asks it again by itself at its first look after \
+                 it can read that path and finds no stop there. Making the path one skiff's \
+                 node can read mends it, which is for whoever keeps skiff to do; no call of \
+                 mycelium's does: {}",
+                starts::UNTOLD_FOR_AN_AGENT,
+                crate::acts::TELLS
+            ),
+            "told with the one stop between the fault and what follows it"
+        );
+    }
 }
