@@ -941,6 +941,15 @@ def test_each_way_out_of_an_opened_cell_leads_where_it_says_and_its_key_takes_it
         page.keyboard.press(key)
     assert followed(page) == list(OUT.values()), f"the keys took {followed(page)}"
     goes_in(page, NEEDS)
+    # Stepped out, the cell's outline hangs no more, and its ways out go with it: a key
+    # takes none of a cell that is no longer open.
+    page.keyboard.press("-")
+    expect(page.locator("#opened"), "stepping out left the outline hung").to_be_hidden(
+        timeout=SOON_MS
+    )
+    for key in OUT:
+        page.keyboard.press(key)
+    assert followed(page) == list(OUT.values()), f"a shut cell's way was taken: {followed(page)}"
 
 
 # What holds focus, named by its id, else its class, else its tag.
