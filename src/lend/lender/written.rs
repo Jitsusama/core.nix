@@ -6,11 +6,12 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use crate::lend::Hands;
+use crate::plain_file;
 
 use super::allowed::spoken;
 use super::named::Vm;
 use super::refusal::{Refusal, refused, refused_elsewhere};
-use super::{Budget, Lender, Source, plain_file};
+use super::{Budget, Lender, Source};
 
 /// What the sealed `file` lends, beside the JSON it says it as.
 pub(super) fn lend_of(

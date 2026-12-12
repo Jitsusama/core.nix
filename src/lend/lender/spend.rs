@@ -7,7 +7,9 @@ use std::path::Path;
 
 use serde::Deserialize;
 
-use super::{Price, Refusal, plain_file, refused, unparsed};
+use crate::plain_file;
+
+use super::{Price, Refusal, refused, unparsed};
 
 /// Where spend-watch says how each budget stands, within the account's
 /// runtime folder.

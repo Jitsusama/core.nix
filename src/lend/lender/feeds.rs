@@ -287,7 +287,7 @@ impl Feeds {
     /// and any `every_s` at least [`EVERY_AT_LEAST`].
     fn written(&self) -> Result<BTreeMap<String, Written>, String> {
         crate::declared::sealed(&self.file, &self.declarers)?;
-        let text = super::plain_file::read(&self.file).map_err(|error| error.to_string())?;
+        let text = crate::plain_file::read(&self.file).map_err(|error| error.to_string())?;
         let written: BTreeMap<String, Written> = serde_json::from_slice(&text)
             .map_err(|error| super::unparsed_as(&error, "a feeds file"))?;
         for (name, feed) in &written {

@@ -1370,23 +1370,22 @@ fn pass_over(what: &'static str, word: &serde_json::Value, reads: &str) {
 /// of, since its configuration meant to say something, as is each part
 /// of its ceiling that isn't ([`Lively::misshapen`]), naming the file.
 /// A word a reader elsewhere passes over is such a shape here
-/// ([`whole`]): a machine's own file is read whole or not at all.
+/// ([`whole`]): a machine's own file is read whole or not at all, and
+/// a pipe in its place is never waited on (`crate::plain_file::read`).
 #[must_use]
 pub fn read(file: &Path) -> Option<Declared> {
-    let text = match fs::read(file) {
-        Ok(text) => text,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return None,
-        Err(error) => {
-            said!("what {} declares can't be read: {error}", file.display());
-            return None;
-        }
-    };
-    let declared: Declared = whole(|| serde_json::from_slice(&text))
+    let text = crate::plain_file::read(file)
+        .inspect_err(|error| {
+            if error.kind() != io::ErrorKind::NotFound {
+                said!("what {} declares can't be read: {error}", file.display());
+            }
+        })
+        .ok()?;
+    let mut declared: Declared = whole(|| serde_json::from_slice(&text))
         .inspect_err(|why| {
             said!("what {} declares isn't read: {why}", file.display());
         })
         .ok()?;
-    let mut declared = declared;
     // The file beside it stands over its own word, so whoever lays
     // the program it speaks of says it anew with nothing else touched:
     // one that stands and says no line leaves no older word standing.
@@ -1856,6 +1855,7 @@ pub(crate) fn ceiling_read(said: &str) -> (Option<Lively>, Vec<String>) {
 
 #[cfg(test)]
 mod tests {
+    mod on_no_pipe;
     use std::os::unix::fs::PermissionsExt;
 
     use super::*;

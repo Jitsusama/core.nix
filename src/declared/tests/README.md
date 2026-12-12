@@ -1,0 +1,8 @@
+# Cases of What a Machine Declares
+
+Cases of `../../declared.rs` kept apart from its own `mod tests` for
+its length, each a module of it:
+
+- `on_no_pipe.rs`: a machine's declaring is read from a plain file
+  alone, and a pipe laid in its place declares nothing and is never
+  waited on.
