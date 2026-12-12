@@ -44656,6 +44656,11 @@ mod tests {
         let persons = "it is the person's, or one they asked, and only an agent's runs for a room \
                        beside this one: ask it from the machine that made skiff, whose runs it \
                        takes";
+        // An agent can ask nothing from the machine that made skiff.
+        let asked = "it is one the person asked for, and only an agent's own runs for a room \
+                     beside this one: no ask of a room's lifts that; the machine that made \
+                     skiff takes it, asked there by the person: tell your orchestrator, as a \
+                     finding, that tern asked skiff a run the person asked for";
         let needs = "it needs more of a machine than that it is skiff: ask it again needing \
                      nothing else of one";
         let prefers = "it prefers or tolerates something of a machine: ask it again preferring \
@@ -44683,7 +44688,7 @@ mod tests {
                     asked_by: Some(By::Person),
                     ..packed(Some(GIVEN))
                 },
-                persons,
+                asked,
             ),
             (
                 needing(crate::placement::Need::Machine("wren".to_owned())),
