@@ -410,6 +410,7 @@ ShellRoot {
             `${lockedHeard} rung`);
         bellAsksTheFocus(live, bells, heardAnew);
         answerSoundsSofter(live, bells, marked);
+        bellRingsForEachThing(live, bells);
         // Away again, as the check's Away began, for what waits for him to go, and his
         // keys still as they began, so nothing after rings.
         Away.now = true;
@@ -815,6 +816,55 @@ ShellRoot {
                 [true, false, ["OUTRCH approval-1"]], [false, true, []], [false, true, []],
                 [true, false, ["OUTRCH approval-1"]], [true, false, ["STOOD9 question-0"]]]),
             JSON.stringify(heard));
+    }
+
+    // The bell rings for each thing a session asks him, never once for the
+    // session: a look laid while its question stood made no sound, had no
+    // notice and left no line (his desktop, 2026-12-12). The daemon serves
+    // what stands beside the want a session leads with (`also`), told here
+    // as the daemon tells a record anew. The look rings once, its line
+    // naming it (sessions-heard.sh), and is what the notice says while it
+    // stands; what only waits beside it rings for nothing. Put off, the
+    // look rings no more and the notice goes, the question still his to
+    // go to. Told gone and told again, it rings no second time. And where
+    // he can't act on the session from here, it is rung for only by the
+    // thing whose answers the daemon serves.
+    function bellRingsForEachThing(live, bells) {
+        const first = Sessions.wants.LIVE01;
+        const rungWas = Sessions.rung;
+        const now = new Date().toISOString();
+        const look = { known: "LIVE01 approval-2", wants: "approval", since: now, rings: true,
+            putOff: false, said: "Look: The tide table at three depths",
+            answers: { offers: [{ label: "Yes" }], own: false, choices: [
+                { value: "keep", label: "Keep It", description: "", recommended: false }] } };
+        const stuck = { known: "LIVE01 blocked-3", wants: "blocked", since: now, rings: false,
+            putOff: false, said: "no road on" };
+        const told = also => Sessions.wantsKind.said(JSON.stringify({ id: "all",
+            changed: [also === null ? first : Object.assign({}, first, { also: also })] }));
+        const stands = () => [bells(), Sessions.key(live), Sessions.ringing === live,
+            String(Sessions.rang(live)?.said ?? ""),
+            Sessions.stopped.filter(session => session.address === "LIVE01").length];
+        const before = bells();
+        told([look, stuck]);
+        const laid = stands();
+        const far = Sessions.things({ address: "live01", here: false, attach: null })
+            .map(one => one.known);
+        Sessions.wantsLeave({ LIVE01: { known: look.known, kind: "", visited: false,
+            at: Date.now() } });
+        const putOff = stands();
+        Sessions.wantsLeave({});
+        told([]);
+        told([look, stuck]);
+        const again = stands();
+        told(null);
+        Sessions.rung = rungWas;
+        expect("the bell rings once for each thing a session asks, and its notice says the one "
+            + "rung for",
+            JSON.stringify([laid, far, putOff, again]) === JSON.stringify([
+                [before + 1, look.known, true, look.said, 1], [look.known],
+                [before + 1, "LIVE01 question-1", false, "Which tide?", 1],
+                [before + 1, look.known, true, look.said, 1]]),
+            JSON.stringify([before, laid, far, putOff, again]));
     }
 
     function bellAsksTheFocus(live, bells, heardAnew) {
