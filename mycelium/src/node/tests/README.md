@@ -1045,7 +1045,14 @@ areas sharing one would hide one from a reader:
   attends says nothing of who attends it, and that of one whose
   hold nobody attends keeps the word, as a seat's own carry's does.
   `nobody_attends/desk.rs` holds the same two as the person's own
-  login asks the carry at a machine where a person works.
+  login asks the carry at a machine where a person works, and what
+  that carry's look at its session's process does to its line: a
+  session saying a host holds it leaves with the word of the hold
+  its process runs in, and one saying another hold's wake with that
+  hold's word and its starter; one below another's pi keeps the
+  word; and one whose process the kernel never tells of is carried
+  with its presence's word and starter once that look is at its
+  read, the log saying once that the look gave no answer.
 - `secret.rs`: a secret's value handed to a node. A room takes one
   only from the end of its link with the machine its record says made
   it, refuses one past a bound in fixed words, and, having no place
