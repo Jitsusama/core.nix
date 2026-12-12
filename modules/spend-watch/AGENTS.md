@@ -363,13 +363,13 @@ feed speaks.
   372 MB after one pass over 263,634 hour rows and 618 MB after three on
   2026-12-12, where it now stands at 210 MB and 248 MB.
   `cargo run --release --example picture_memory` takes such figures again
-  (`examples/picture_memory.rs`): on that Mac it said 209 MB after one
-  read, 204 MB after two and 248 MB after each of the third to the eighth,
-  the picture still held. It says two figures a read, and those are the
-  first of each pair. They are a picture's memory on one Mac and less
-  than a daemon's: its history holds that many hour rows and no turns but
-  the one a session spends between reads, so each read after the first
-  takes one hour again, and no log is read and no detector runs. The
+  (`examples/picture_memory.rs`): on that Mac that day, each read after
+  the first taking one hour again, it said 209 MB after one read, 204 MB
+  after two and 248 MB after each of the third to the eighth, the picture
+  still held. It says two figures a read, and those are the first of each
+  pair. They are a picture's memory on one Mac and less than a daemon's:
+  its history holds that many hour rows and no turns but the one a
+  session spends between reads, and no log is read and no detector runs. The
   crate's checks compile it and none runs it, and why the third read adds
   about 40 MB that later ones don't isn't known. Finding the
   logs is the other cost: on 2026-11-22 the reviewers' pattern read 36,295

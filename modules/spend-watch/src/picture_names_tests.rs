@@ -21,6 +21,8 @@ fn config() -> Config {
             {"name": "proxy", "label": "Your proxy cap", "kind": "cap",
              "whose": "employer", "default": true},
             {"name": "delta", "label": "Delta team token", "kind": "team", "whose": "team"},
+            {"name": "cistern", "label": "Cistern team token", "kind": "team",
+             "whose": "team"},
         ],
     }))
     .unwrap()
@@ -272,8 +274,9 @@ fn two_runs_of_one_session_hold_their_names_once() {
 
 // A run's agent that keeps a log has its turns shown as the run's: under
 // the session that began the run, as the run's kind and persona, and on
-// the budget the agent's own log names, not the one that session draws
-// on. That budget is read from each turn as it is labelled, so an agent
+// the budget the agent's own log names, which here is neither the one
+// that session draws on nor the default a log that names none falls to.
+// That budget is read from each turn as it is labelled, so an agent
 // spending in two hours makes two pieces that hold one text for each
 // name, the budget's among them.
 #[test]
@@ -281,7 +284,7 @@ fn two_hours_of_a_run_s_agent_hold_its_names_once() {
     let history = History::memory();
     let hour = crate::time::hour_of(NOW);
     spent_in(&history, "s1", &[hour - 1, hour]);
-    logged_on(&history, "its-agent", "proxy", &[hour - 1, hour]);
+    logged_on(&history, "its-agent", "cistern", &[hour - 1, hour]);
     ran(&history, "run-a", "s1", hour - 1, &["its-agent"]);
     let picture = Picture::read(&history, &config(), NOW).unwrap();
     let pieces = picked(&picture, |piece| {
@@ -303,7 +306,7 @@ fn two_hours_of_a_run_s_agent_hold_its_names_once() {
             "a-repo",
             "subagent:council",
             "critic",
-            "proxy",
+            "cistern",
             "ochre"
         ],
         "an agent's piece isn't called what its run, its log and the run's session say"
@@ -318,7 +321,7 @@ fn two_hours_of_a_run_s_agent_hold_its_names_once() {
 // Every hour's dollars are summed, and each budget's apart. Two sessions
 // on the team's budget in the same two hours make two pieces an hour of
 // it: the first piece of the budget brings its name, the three after find
-// it there, one of them in an hour the budget already holds, and each of
+// it there, two of them in an hour the budget already holds, and each of
 // its hours holds both sessions' dollars. A bill on the default budget in
 // two other hours is in that budget's hours alone.
 #[test]

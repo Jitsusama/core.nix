@@ -9,8 +9,10 @@
 //! It fills a history in a scratch folder with `PICTURE_ROWS` hour rows
 //! (263,634, home's on 2026-12-12) over `PICTURE_SESSIONS` sessions
 //! (57,000) and reads the picture `PICTURE_PASSES` times (8), handing
-//! each read the hours and plans the one before kept, as a daemon's pass
-//! hands its picture's. Before each read after the first a minute passes
+//! each read what the one before kept (`Kept`: every hour's turns, the
+//! weeks' waste and work, the shares rebuilt and the minutes a burn is
+//! judged on), as a daemon's pass does. Before each read after the first
+//! a minute passes
 //! and one session spends a turn, so that read takes the newest hour
 //! again and no other, as a pass does on a machine one session is working
 //! on. After each it says what the process holds resident by `ps`, with
@@ -51,14 +53,19 @@ fn resident() -> u64 {
     kilobytes / 1024
 }
 
-/// The count the environment gives under `name`, else `usual`. One that
-/// isn't a count stops the run, so a figure is never read as another
-/// size's.
+/// The count the environment gives under `name`, or `usual` where it
+/// gives none. One that isn't a count stops the run, so a figure is never
+/// read as another size's.
 fn count(name: &str, usual: u32) -> u32 {
-    std::env::var(name).map_or(usual, |said| {
-        said.parse()
-            .unwrap_or_else(|_| panic!("{name} isn't a count: {said}"))
-    })
+    match std::env::var(name) {
+        Ok(said) => said
+            .parse()
+            .unwrap_or_else(|_| panic!("{name} isn't a count: {said}")),
+        Err(std::env::VarError::NotPresent) => usual,
+        Err(std::env::VarError::NotUnicode(said)) => {
+            panic!("{name} isn't a count: {}", said.to_string_lossy())
+        }
+    }
 }
 
 /// A session's id, as long as pi's are.
