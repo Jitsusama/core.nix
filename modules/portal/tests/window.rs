@@ -42,31 +42,31 @@ const READ: Duration = Duration::from_millis(700);
 /// shell the portal is run from as a person's shell sets one.
 const ITS_OWN: &str = "before the portal";
 
-/// Whether the portal's line reads as Normal's: it names no mode, as
-/// his editor's names none there, where it names Insert and a
-/// selection by their words. The cell's name opens the line and two
-/// squares of nothing end it, so a mode is read after them and a cell
-/// whose name opens with a mode's word names none; a name holding two
-/// squares together would be read as ended there, and no case names a
-/// cell so. A screen not drawn
-/// yet reads so too, so each wait on it follows one for what the cell
-/// shows.
-fn names_normal(line: &str) -> bool {
+/// The mode the portal's line names, in the three capitals it names
+/// every mode in. The cell's name opens the line and two squares of
+/// nothing end it, so the mode is read after them and a cell whose
+/// name opens with a mode's word names none by it; a name holding
+/// two squares together would be read as ended there, and no case
+/// names a cell so. A screen not drawn yet names no mode, and nor
+/// does the line under the finder.
+fn mode_named(line: &str) -> Option<&'static str> {
     let after = line.split_once("  ").map_or("", |(_, after)| after);
-    !["insert", "visual"]
-        .iter()
-        .any(|mode| after.trim_start().starts_with(mode))
+    let word = after.split(' ').next().unwrap_or_default();
+    ["NOR", "INS", "VIS", "V-L", "CMD"]
+        .into_iter()
+        .find(|mode| *mode == word)
 }
 
-/// Whether the screen reads as Normal's: its line names no mode and
-/// nothing is typed on the row under it, where a command, a search
-/// or a place says itself by what it opens with. The line alone reads
-/// the same over each of those. A passing note is said on that row
-/// too, and one that opened as a prompt does would read as typed:
-/// none does.
+/// Whether the portal's line reads as Normal's: it names that mode.
+fn names_normal(line: &str) -> bool {
+    mode_named(line) == Some("NOR")
+}
+
+/// Whether the screen reads as Normal's, which its line alone says:
+/// over a command, a search or a place typed on the row under it the
+/// line names that mode in Normal's stead.
 fn in_normal(rows: &[String]) -> bool {
-    let typed = [":", "/", "?", "in: "];
-    names_normal(&rows[23]) && !typed.iter().any(|prompt| rows[24].starts_with(prompt))
+    names_normal(&rows[23])
 }
 
 #[test]
@@ -78,32 +78,46 @@ fn normal_is_told_from_a_mode_named_and_from_what_is_typed_under_the_line() {
         rows
     };
     let gate = "Gate on a Room";
-    let back = format!("{gate}  3 lines back");
-    let counted = format!("{gate}{}\u{25cf} 1 needs you", " ".repeat(51));
-    // A cell named by a mode's word is no mode named.
-    let coins = "insert Coins to Play";
+    let normal = format!("{gate}  NOR");
+    let back = format!("{gate}  NOR 3 lines back");
+    let counted = format!("{gate}  NOR{}\u{25cf} 1 needs you", " ".repeat(46));
     for (line, under) in [
-        ("", ""),
-        (gate, ""),
+        (normal.as_str(), ""),
         (back.as_str(), "2 lines yanked"),
         (counted.as_str(), ""),
-        (coins, ""),
+        // A cell named by a mode's word is named, and its mode after.
+        ("INS Coins to Play  NOR", ""),
     ] {
         assert!(
             in_normal(&screen(line, under)),
             "{line:?} over {under:?} doesn't read as Normal"
         );
     }
-    for mode in ["insert", "visual", "visual line  2 lines"] {
+    for (mode, under) in [
+        ("INS", ""),
+        ("VIS", ""),
+        ("V-L  2 lines", ""),
+        ("CMD", ":q"),
+        ("CMD", "/gate"),
+        ("CMD", "in: core.nix"),
+        // One that only opens as Normal's does isn't Normal's.
+        ("NORTH", ""),
+    ] {
         let line = format!("{gate}  {mode}");
-        assert!(!in_normal(&screen(&line, "")), "{line:?} reads as Normal");
-    }
-    for under in [":", ":q", "/gate", "?gate", "in: core.nix"] {
         assert!(
-            !in_normal(&screen(gate, under)),
-            "{under:?} reads as Normal"
+            !in_normal(&screen(&line, under)),
+            "{line:?} over {under:?} reads as Normal"
         );
     }
+    // No mode is named on a screen not drawn yet or under the
+    // finder, whatever follows the cell's name there.
+    let unnamed = format!("{gate}{}\u{25cf} 1 needs you", " ".repeat(51));
+    for line in ["", gate, &format!("{gate}  3 lines back"), &unnamed] {
+        assert_eq!(mode_named(line), None, "{line:?} names a mode");
+    }
+    // Nor is Normal named by a cell whose name opens with its word.
+    let named = "NOR Coins to Play  INS";
+    assert_eq!(mode_named(named), Some("INS"), "{named:?} names its cell");
 }
 
 /// The portal running in a terminal of the test's own.
@@ -520,13 +534,13 @@ fn a_terminal_that_can_t_tell_shift_escape_is_named_the_chord_it_delivers() {
     assert!(in_normal(&rows), "it didn't open in Normal");
     running.press(KeyCode::Char('i'), KeyModifiers::NONE);
     running.until("the chord named once the cell has the keys", |rows| {
-        rows[23] == "Gate on a Room  insert Ctrl+\\ Ctrl+N normal"
+        rows[23] == "Gate on a Room  INS Ctrl+\\ Ctrl+N normal"
     });
     // Escape stays the cell's there, said back by it, and the keys too.
     running.press(KeyCode::Esc, KeyModifiers::NONE);
     let rows = running.until("Escape said back by the cell", |rows| rows[1] == "^[");
     assert_eq!(
-        rows[23], "Gate on a Room  insert Ctrl+\\ Ctrl+N normal",
+        rows[23], "Gate on a Room  INS Ctrl+\\ Ctrl+N normal",
         "the keys stayed its"
     );
     // And the chord it names is one it takes.
@@ -543,10 +557,10 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
     let running = running("echo the held cell; cat");
     let rows = running.until("the cell over the line", |rows| rows[0] == "the held cell");
     // It opens with the keys the window's, as a terminal's buffer
-    // opens in his editor, where the line names the buffer and no
-    // mode, and i gives them to the cell.
+    // opens in his editor, the line naming the cell and Normal, and
+    // i gives them to the cell.
     assert_eq!(
-        rows[23], "Gate on a Room",
+        rows[23], "Gate on a Room  NOR",
         "the line under the cell as it opens"
     );
     running.press(KeyCode::Char('i'), KeyModifiers::NONE);
@@ -554,7 +568,7 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
     // as his editor's names Insert: the cell's own program says which
     // it is and how it stands.
     running.until("the line in Insert", |rows| {
-        rows[23] == "Gate on a Room  insert"
+        rows[23] == "Gate on a Room  INS"
     });
 
     running.type_in("typed here");
@@ -591,7 +605,7 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
     running.press(KeyCode::Esc, KeyModifiers::SHIFT);
     running.until("Escape going to the cell", |rows| rows[3] == "^[");
     running.press(KeyCode::Esc, KeyModifiers::NONE);
-    running.until("the cell named, and no mode after it", |rows| {
+    running.until("the cell named, and Normal after it", |rows| {
         names_normal(&rows[23]) && rows[23].starts_with("Gate on a Room  ")
     });
     running.type_in(":q");
@@ -885,7 +899,7 @@ fn colon_restart_starts_the_portal_installed_in_its_place_on_the_cell_it_showed(
     });
     // The keys are the window's, as any window opens, and the line
     // names the cell it showed.
-    assert_eq!(anew[23], "Gate on a Room", "the line under the cell");
+    assert_eq!(anew[23], "Gate on a Room  NOR", "the line under the cell");
     running.type_in(":q");
     running.until("the command typed", |rows| rows[24] == ":q");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -1045,7 +1059,7 @@ fn the_finder_opens_another_cell_in_the_window_and_its_end_is_said_of_that_cell(
             .any(|row| row.trim() == "now       The glass is clear")
     });
     assert!(
-        names_normal(&rows[23]) && !rows[23].contains("Esc "),
+        mode_named(&rows[23]).is_none() && !rows[23].contains("Esc "),
         "the line names a mode under the finder, or a chord that is the finder's: {:?}",
         rows[23]
     );
@@ -1345,7 +1359,7 @@ fn with_no_cell_named_and_none_that_needs_him_it_opens_the_cell_he_was_in_last()
     bare.type_in("ino");
     bare.press(KeyCode::Enter, KeyModifiers::NONE);
     let rows = bare.until("the cell he was in last", |rows| {
-        rows[0] == "the gate" && rows[23] == "Gate on a Room"
+        rows[0] == "the gate" && rows[23] == "Gate on a Room  NOR"
     });
     assert!(
         !rows
@@ -1356,7 +1370,7 @@ fn with_no_cell_named_and_none_that_needs_him_it_opens_the_cell_he_was_in_last()
     assert!(!bare.read(), "the portal ended");
     bare.press(KeyCode::Char('i'), KeyModifiers::NONE);
     bare.until("the gate given the keys", |rows| {
-        rows[23] == "Gate on a Room  insert"
+        rows[23] == "Gate on a Room  INS"
     });
     bare.type_in("yes");
     bare.press(KeyCode::Enter, KeyModifiers::NONE);
