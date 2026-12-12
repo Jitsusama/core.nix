@@ -639,6 +639,13 @@ FAILED_ROW = "j2 Failed. `cargo test` exited 101 after 3 seconds. test result: F
 SUMMED_FROM = 123_456
 SUMMED = "Compacted from 123,456 tokens"
 OTHER_ROWS = (TYPED_ON, f"bash {RAN}", f"read {NO_FILE}", PEER_ROW, PASSED_ROW, FAILED_ROW, SUMMED)
+# What he typed to that cell next, four minutes on, and what its model wrote
+# back. The things he typed head a record's parts: its keys go from the first
+# to this one past all that came of the first, and its list of parts counts
+# the two, each said after the row of when it was typed. Neither line holds a
+# word the walk searches a record or the cells for.
+ASKED_NEXT = "Ship it on Friday then."
+ANSWERED_NEXT = "Friday it is."
 TYPED = f"you typed {ASKED_IT}"
 WRITTEN = f"wrote     {ANSWERED[1]}"
 TRIO = " 3 of 42"
@@ -2463,6 +2470,7 @@ def through_a_record(desk: Desk, pictures: Path, title: str) -> None:
         f"the line searched for, {ANSWERED[1]!r}, wasn't on the clipboard",
     )
     shot(pictures, "33-a-search-in-a-record")
+    by_what_he_typed(desk, pictures)
     press(":q")
     press("-k", "Return")
     held(
@@ -2480,6 +2488,38 @@ def through_a_record(desk: Desk, pictures: Path, title: str) -> None:
     held(lambda: opens(NORMAL), "a record left hadn't left the keys the window's, in Normal")
     shot(pictures, "34-back-from-a-record")
     desk.closed()
+
+
+def by_what_he_typed(desk: Desk, pictures: Path) -> None:
+    """Go through a record by the things he typed, by the keys and by the list of its parts."""
+    held, opens, shows = desk.held, desk.opens, desk.shows
+    # From the record's top the key goes on to the next thing he typed, past
+    # all that came of the first: to the row of when, two over his words.
+    press("gg]]jjV")
+    held(lambda: opens(LINES), "] twice, j twice and V hadn't selected a line of the record")
+    press("y")
+    held(
+        lambda: copied() == [ASKED_NEXT],
+        f"two rows under where ] twice went wasn't what he typed next, {ASKED_NEXT!r}",
+    )
+    press("gO")
+    held(
+        lambda: shows(TWO) and shows(f"  {ASKED_IT}") and shows(f"  {ASKED_NEXT}"),
+        "g and O over a record hadn't listed the two things he typed, each after its when",
+    )
+    shot(pictures, "33a-g-capital-o-in-a-record")
+    # The choice is on the one he stands in, the second: the first is over it.
+    press("k")
+    press("-k", "Return")
+    held(lambda: not shows(TWO), "Return on a part of a record hadn't put its list away")
+    held(lambda: opens(NORMAL), "a record's list put away hadn't left Normal")
+    press("jjV")
+    held(lambda: opens(LINES), "j twice and V hadn't selected a line of the record")
+    press("y")
+    held(
+        lambda: copied() == [ASKED_IT],
+        f"Return on the first thing he typed hadn't gone to the row over {ASKED_IT!r}",
+    )
 
 
 def ended(program: subprocess.Popen[bytes]) -> None:
@@ -2581,6 +2621,8 @@ def logged(home: Path) -> None:
         {"role": "user", "content": FAILED},
         {"type": "compaction", "tokensBefore": SUMMED_FROM, "summary": "He asked of the drawer."},
         {"role": "assistant", "content": wrote},
+        {"role": "user", "content": ASKED_NEXT, "timestamp": TYPED_AT + 240_000},
+        {"role": "assistant", "content": [{"type": "text", "text": ANSWERED_NEXT}]},
     ]
     entries: list[dict[str, object]] = [
         {"type": "session", "version": 3, "id": "id-DRAWER", "cwd": "/home/joel/src/core.nix"}
