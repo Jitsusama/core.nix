@@ -68,7 +68,9 @@
   goes after, a disk asked for whose
   record came and
   couldn't be read said as unread, pointing at no other line, and never as one the daemon
-  tells nothing of, a disk asked for and no longer told said so with no other in its place,
+  tells nothing of, then forgotten with the first disk shown, the standing line still saying
+  what went unread, after Back to the plain address with no load, and said as unread again
+  once asked for again, a disk asked for and no longer told said so with no other in its place,
   and said as how it stood while the daemon is away and while the sites' server is, the
   web-design skill's page
   checks passing at a phone's width and a desk's in both looks, a first visit within its
