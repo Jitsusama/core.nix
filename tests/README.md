@@ -188,7 +188,9 @@ reader.
   hold its holder named, the parked mark and the next program written
   where its holder said, the mark of a run begun with no tree
   (`holds self stood`) written beside the parked mark, and a terminal
-  in no hold told so and what ends, parks or names one
+  in no hold told so and what ends, parks or names one; and
+  `holds self end` where one is named, as on a room, asking that
+  socket once to end the hold its asker runs in and the node nothing
 - `onward.rs`: a take asked with `--onward` saying the word to its
   node, which answers a harness asked so that it goes onward to no
   machine
