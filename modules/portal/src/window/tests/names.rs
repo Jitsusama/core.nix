@@ -468,6 +468,10 @@ fn each_note_its_line_shows_him_is_in_the_journal_once_its_frame_is_drawn() {
     // that can't be made name none.
     assert!(!said.contains("PORTAL_KEY"), "a typed line's key: {said:?}");
     opened.type_in("x");
+    // What the window hears before its next frame that leaves the
+    // note as it stands leaves the note its key.
+    let took = opened.window.hear(Told::Took(Ok(()))).expect("it hears");
+    assert_eq!(took, None, "a frame taken ended the window");
     opened.window.draw().expect("it draws");
     let unchanged = "E21: Cannot make changes, 'modifiable' is off";
     let said = journal::tests::next(&heard).expect("the note");
