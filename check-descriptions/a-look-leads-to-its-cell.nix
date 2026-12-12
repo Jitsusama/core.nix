@@ -51,5 +51,9 @@
   account, is opened here from a presence's look or a want's, and nothing near it; Return
   is the reading of a look that asks nothing and would open only its session's window and
   of no other; and the looks a presence says of the thing its session's want is are found
-  by its session and title
+  by its session and title; and the look a presence says of a want's look he answered is
+  kept by its own id with the instant its session said it as, his clock read nowhere, one
+  no presence says as it stood any more let go, and a presence's look so kept is left out
+  while said as it stood, where one said anew at another instant or under another id,
+  another session's, and any with none answered stay
 ''

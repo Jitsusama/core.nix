@@ -378,11 +378,11 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Shows the cell again, as it is now, in the place of the
-    /// record over it, and names it where the record was another
-    /// session's: that session is what he read last and what the
-    /// line named. Back from the cell's own record nothing is said
-    /// over it, since the line named that cell all the while and he
-    /// went to no other.
+    /// record over it, and names it over its screen where the record
+    /// was another session's: that session is what he read last and
+    /// what the row under the bar named. Back from the cell's own
+    /// record nothing is said over it, since the row named that
+    /// cell's session all the while and he went to no other.
     fn unrecords(&mut self) {
         if self.uncovers() == Some(false) {
             self.names_the_cell(Instant::now());
@@ -390,10 +390,9 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Puts the cell's own screen back in the place of the record
-    /// over it, where one is, and says whether the bar named the
-    /// cell all the while: it didn't over the record of another
-    /// session. The page's program is hung up on, as a cell left
-    /// is, and ends.
+    /// over it, where one is, and says whether the record was that
+    /// cell's own, which the record of another session isn't. The
+    /// page's program is hung up on, as a cell left is, and ends.
     fn uncovers(&mut self) -> Option<bool> {
         let shown = self.recorded.shown.take()?;
         self.recorded.let_go();
@@ -505,16 +504,6 @@ impl<Out: Write> Window<Out> {
     pub(super) fn record_says(&self) -> Option<&[String]> {
         let shown = self.recorded.shown.as_ref()?;
         Some(shown.says.as_slice())
-    }
-
-    /// What the bar opens with while the record of another session
-    /// is shown: that session's name, since its words are what he
-    /// reads and the cell under is one he can't see. Over the cell's
-    /// own record the bar goes on naming the cell, whose session it
-    /// is, by the name the node says now.
-    pub(super) fn record_names(&self) -> Option<&str> {
-        let shown = self.recorded.shown.as_ref()?;
-        (shown.whose == Whose::Another).then_some(shown.name.as_str())
     }
 
     /// How what's shown stands, as the bar's counts are told it. A

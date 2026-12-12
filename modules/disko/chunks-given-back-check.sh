@@ -488,6 +488,18 @@ expect_said_once "0.0 GiB was in no chunk when the night last read it, under the
 expect_kept '{"ended":864010800,"free":0,"floor":10737418240}' \
   "a script ended by a signal under the floor keeps the room it last read"
 
+# A data step is not waited for, no count being read around one: the
+# script ends, having said and kept the same, with the step still dying.
+disk 950 0 "0 lasts"
+echo left >"$work/dies-slowly"
+give_ended
+expect_released "a script ended under a data step slow to die ends before the step dies"
+expect "0 " 143 "a script ended under a data step slow to die ends by the signal"
+expect_said_once "0.0 GiB was in no chunk when the night last read it, under the 10.0 GiB" \
+  "a script ended under a data step slow to die says the room it last read"
+expect_kept '{"ended":864010800,"free":0,"floor":10737418240}' \
+  "a script ended under a data step slow to die keeps the room it last read"
+
 disk 950 20 "0 comes+1 05:59:00" "5 30"
 give
 expect "0 " 0 "a night someone comes to between steps, until 06:00, runs no step more"

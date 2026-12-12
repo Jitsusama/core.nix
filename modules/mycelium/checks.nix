@@ -2109,7 +2109,11 @@ onLinux {
   # names it only in a comment and by a longer name isn't told, and the
   # switch warns once, naming the networks and the source. A node built
   # from the locked mycelium is told exactly where that source's
-  # main.rs holds the line, so the lock taking the word changes what a
+  # main.rs holds the line, and where it doesn't the switch warns or
+  # is refused, one of the two, by what that source guards by itself:
+  # the lock at 9239eae0 holds one network there by name and lacks
+  # the word, so naming two others is refused, where the lock before
+  # it was warned. So the lock taking the word changes what a
   # machine's node hears and not whether this passes; that the locked
   # node takes the word once told is mycelium-node-takes-its-flags'. A
   # machine that names the mycelium its nodes start as is judged by that
@@ -2210,7 +2214,12 @@ onLinux {
         && map (lib.hasInfix "(stand-in-flagless)") (warns lacking) == [ true ]
         && map (lib.hasInfix "and no other") (warns lacking) == [ true ]
         && says (byUnit locked "mycelium") == lockedKnows
-        && (warns locked == [ ]) == lockedKnows
+        && (
+          if lockedKnows then
+            warns locked == [ ] && !(refused locked)
+          else
+            (warns locked == [ ]) == refused locked
+        )
         && says (byUnit apart "mycelium") == !lockedKnows
         && allowed (alone "flagless" two)
         && allowed (alone "reads-entries" two)
@@ -6043,12 +6052,16 @@ onLinux {
           # The store file, built as the machine's own: the budget with no
           # key is written with none.
           holding = "${machine.pkgs.writeText "mycelium-lend.json" (builtins.toJSON lending)}";
-          # The lender's main file with the seven its code left for
-          # at 4e38c2d1, mycelium's 1628th main (`refactor(lend):
-          # take a lend's answering out`), read as one in this order,
-          # as the link's files are below: a run is held whole
-          # wherever of the eight it stands, and a count is of all
-          # eight. Which of them a line stands in is not held, but
+          # The lender's main file with the ten its code left for:
+          # seven at 4e38c2d1, mycelium's 1628th main (`refactor(lend):
+          # take a lend's answering out`), and three more, what a
+          # lender is handed and holds of it, at 17e1b8fdc, in its
+          # 1640th (`refactor(lend): move a lender's methods by
+          # subject`). They are
+          # read as one in this order, as the link's files are below:
+          # a run is held whole wherever of the eleven it stands, and
+          # a count is of all eleven. Which of them a line stands in
+          # is not held, but
           # for the lines that mount each and bring its names to the
           # main file, read whole in `besides`, and for `pub(super)`,
           # which the main file alone (`mainAlone`) says nowhere.
@@ -6057,11 +6070,14 @@ onLinux {
             "answering.rs"
             "cuts.rs"
             "day.rs"
+            "handed.rs"
+            "held.rs"
+            "past.rs"
             "refusal.rs"
             "relay.rs"
             "written.rs"
           ];
-          mainFile = "mod.rs with the seven files its code left for";
+          mainFile = "mod.rs with the ten files its code left for";
           source = lib.concatMapStringsSep "\n" (
             file: builtins.readFile "${self.inputs.mycelium}/src/lend/lender/${file}"
           ) ([ "mod.rs" ] ++ lenderMoved);
@@ -6077,6 +6093,16 @@ onLinux {
           # The lender's file that looks once at what a machine is handed.
           looking = lib.splitString "\n" (
             builtins.readFile "${self.inputs.mycelium}/src/lend/lender/looked.rs"
+          );
+          # The lender's file that reads what may be lent, and the one
+          # that keeps its cuts: each holds one `impl` of the lender's,
+          # read whole in that file alone, where the line that opens it
+          # stands once.
+          writing = lib.splitString "\n" (
+            builtins.readFile "${self.inputs.mycelium}/src/lend/lender/written.rs"
+          );
+          cutting = lib.splitString "\n" (
+            builtins.readFile "${self.inputs.mycelium}/src/lend/lender/cuts.rs"
           );
           reads = readsIn lines;
           # Whether LINES hold the first of WANTED, and the rest in order
@@ -6107,7 +6133,7 @@ onLinux {
               "            .runtime"
               "            .join(&budget.upstream)"
             ]
-            && lib.hasInfix "crate::place::login_runtime())" source;
+            && lib.any (lib.hasInfix "crate::place::login_runtime())") lines;
           unfolds = [
             "    pub(super) fn of_text(text: &[u8]) -> Result<(serde_json::Value, Self), String> {"
             "        let raw: serde_json::Value ="
@@ -6169,17 +6195,16 @@ onLinux {
           # it has no file. Both functions are read whole, each from its
           # first line to its last, so neither takes another file nor
           # falls back on another lend. What `handed_written` and `held`
-          # do for a lender with no file is not read. The run starts at
-          # the last line of the function above, so nothing stands
-          # between that function's end and the first of these.
+          # do for a lender with no file is not read. Since 17e1b8fdc
+          # the two are all of the lender's `impl` in written.rs, which
+          # `parses` reads in that file alone from the line that opens
+          # it to the line that closes it, so no third function stands
+          # before, between or after them there.
           sourced = [
-            "        file.map(|file| Arc::new(Self::from_file(file, declarers.to_vec()).feeding(feeds)))"
-            "    }"
-            ""
             "    /// What may be lent, as the file says now. Why it isn't taken goes to"
             "    /// this machine's log alone, since the asker is another machine's"
             "    /// agent, and says where it doesn't parse but never what it found."
-            "    fn written(&self) -> Result<Written, Refusal> {"
+            "    pub(super) fn written(&self) -> Result<Written, Refusal> {"
             "        let Source::File(file, _) = &self.source else {"
             "            let Some(hands) = self.held() else {"
             "                return Err(refused_elsewhere("
@@ -6208,27 +6233,31 @@ onLinux {
             "    /// found, so it may be said beyond the log. Only a plain file is"
             "    /// read, so a pipe put in its place can't hold the node's health. A"
             "    /// lender handed its lend reads no file, and says so."
-            "    fn read(&self) -> Result<Written, String> {"
+            "    pub(super) fn read(&self) -> Result<Written, String> {"
             "        let Source::File(file, declarers) = &self.source else {"
             "            return Err(\"this machine lends what it is handed, and reads no file\".to_owned());"
             "        };"
             "        lend_of(file, declarers).map(|(_, written)| written)"
             "    }"
+            "}"
           ];
           # A machine the lender's cuts cut off is refused, and handed
           # nothing, before its lend is asked: the function both ask,
-          # read whole, standing under the two above with one empty line
-          # between. How a folder's cuts are read is not read.
+          # read whole, which since 17e1b8fdc is all of the lender's
+          # `impl` in cuts.rs: `parses` reads it in that file alone
+          # from the line that opens it to the line that closes it.
+          # How a folder's cuts are read is not read.
           cuts = [
             "    /// Why `machine` is cut off, as the cuts say now, where it is: cuts"
             "    /// that can't be read say so, and cut every machine off, since a"
             "    /// lend can't be told apart from one meant to have ended; why goes"
             "    /// to this machine's log."
-            "    fn cut_off_why(&self, machine: &str) -> Option<String> {"
+            "    pub(super) fn cut_off_why(&self, machine: &str) -> Option<String> {"
             "        std::iter::once(&self.folder)"
             "            .chain(&self.cut_beside)"
             "            .find_map(|folder| cut_off_in(folder, machine))"
             "    }"
+            "}"
           ];
           # The file those functions read is the one the lender was made
           # with: the one place a lender is made of a file holds it as it
@@ -6305,15 +6334,18 @@ onLinux {
             "    spend_watch_allows,"
             "};"
           ];
-          # The lender's type, from the struct above it to the field that
+          # The lender's type, from the enum above it to the field that
           # holds its source: no attribute stands over it, so none derives
           # a way to make one that names no source.
           typed = [
-            "struct HandedBy {"
-            "    /// Its name, for the log."
-            "    machine: String,"
-            "    /// Whether a link reaches it now."
-            "    reached: Box<dyn Fn() -> bool + Send + Sync>,"
+            "/// Where a lender reads what may be lent."
+            "enum Source {"
+            "    /// A sealed file, read again at every lend, and the accounts that"
+            "    /// may seal it."
+            "    File(PathBuf, Vec<u32>),"
+            "    /// What the machine that made this one handed it last, if it handed"
+            "    /// anything yet, which it hands again as it changes."
+            "    Handed(Mutex<Option<Held>>),"
             "}"
             ""
             "/// This machine's lend: what may be lent, and where it keeps its counts"
@@ -6323,7 +6355,10 @@ onLinux {
             "    source: Source,"
           ];
           parses =
-            runsIn mainFile lines (sourced ++ [ "" ] ++ cuts)
+            runsIn "written.rs" writing ([ "impl Lender {" ] ++ sourced)
+            && reading (countScan "written.rs" writing "impl " 1)
+            && runsIn "cuts.rs" cutting ([ "impl Lender {" ] ++ cuts)
+            && reading (countScan "cuts.rs" cutting "impl " 1)
             && runsIn mainFile lines made
             && runsIn mainFile lines handedMade
             && runsIn mainFile lines handedIn
@@ -7012,7 +7047,7 @@ onLinux {
             # none over it but another's: the main file's lines that
             # mount its files, bring names from them and hand names
             # out of the folder, one run read whole. So a file of the
-            # eight left unmounted, or mounted for a test or a target
+            # eleven left unmounted, or mounted for a test or a target
             # alone, its lines still read here, is a line astray; and
             # the lender's answers leave the folder by one line.
             && runsIn mainFile lines [
@@ -7022,11 +7057,14 @@ onLinux {
               "mod day;"
               "mod drain;"
               "pub mod feeds;"
+              "mod handed;"
               "mod health;"
+              "mod held;"
               "mod kept;"
               "mod looked;"
               "mod named;"
               "mod noted;"
+              "mod past;"
               "mod plain_file;"
               "mod refusal;"
               "mod relay;"
@@ -7041,29 +7079,43 @@ onLinux {
               "use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};"
               "use std::path::{Path, PathBuf};"
               "use std::sync::{Arc, Mutex, OnceLock};"
-              "use std::time::{Duration, Instant};"
+              "use std::time::Duration;"
               ""
               "use serde::Deserialize;"
               ""
               "use crate::lend::{Hands, Key};"
               ""
-              "use answering::spelt;"
-              "use cuts::{cut_off_in, cuts};"
-              "use day::{kept, kept_from_beside, within_its_day};"
+              "use cuts::cuts;"
+              "use day::Limits;"
               "use drain::Lends;"
-              "use named::{Vm, Whom};"
-              "use refusal::{"
-              "    LENDS_NOTHING_TO, LENT_BY_NONE, Refusal, faulted, name_only_said, refused, refused_elsewhere,"
-              "};"
+              "use handed::HandedBy;"
+              "use held::Held;"
+              "use named::Whom;"
+              "use refusal::{LENDS_NOTHING_TO, LENT_BY_NONE, Refusal, name_only_said, refused};"
               "use relay::{key, printed};"
-              "use spend::{Meter, spend_watch_allows, usd};"
-              "use written::{handed_written, lend_of, text_of, unparsed, unparsed_as};"
+              "use spend::{Meter, spend_watch_allows};"
+              "use written::{Written, lend_of, text_of, unparsed, unparsed_as};"
               ""
               "pub use answering::{answer_beside, answer_handed, answer_named};"
               "pub use cuts::{Cut, cut, uncut};"
               "pub use refusal::refuses_its_machine;"
             ]
-            # None of the eight holds a test of its own or a line built
+            # The three files that took the main file's line bringing
+            # `spelt` each bring it by one line, read whole there.
+            &&
+              lib.all
+                (
+                  file:
+                  runsIn file (lib.splitString "\n" (builtins.readFile "${lenderFolder}/${file}")) [
+                    "use super::answering::spelt;"
+                  ]
+                )
+                [
+                  "handed.rs"
+                  "held.rs"
+                  "past.rs"
+                ]
+            # None of the eleven holds a test of its own or a line built
             # for a test's run alone but the main file's six, counted
             # in `parses`. A test is marked in three spellings in the
             # locked source, the third with words after it
@@ -8778,7 +8830,7 @@ onLinux {
           # comment over it, as the one above, so a third that does
           # is a call more than the lines counted below.
           answersBeside = [
-            "/// one part in [`BESIDE_PART`] of what it may make or spend."
+            "/// one part in [`super::BESIDE_PART`] of what it may make or spend."
             "#[must_use]"
             "pub fn answer_beside("
             "    lender: &Arc<Lender>,"
@@ -8853,14 +8905,16 @@ onLinux {
           # lend.nix's words and home.nix's assertion say is the one
           # these lines hold. Each clause says what it missed.
           says =
-            runsIn mainFile lines [ "use named::{Vm, Whom};" ]
+            runsIn mainFile lines [ "use named::Whom;" ]
+            && runsIn "written.rs" writing [ "use super::named::Vm;" ]
+            && reading (countScan "written.rs" writing "Vm" 2)
             && runsIn mainFile lines [ "use super::named::{Named, Whom};" ]
-            && runsIn mainFile lines [
+            && runsIn "written.rs" writing [
               "/// prefix or a name ([`Written::of`])."
               "#[derive(Debug)]"
-              "struct Written {"
+              "pub(super) struct Written {"
               "    /// The machines lent to."
-              "    vms: Vec<Vm>,"
+              "    pub(super) vms: Vec<Vm>,"
             ]
             && runsIn "named.rs" saying stated
             && runsIn "named.rs" saying asked
@@ -8960,7 +9014,7 @@ onLinux {
             # Each function that takes the word, and each that hands
             # it on as true unasked, is named before a `(` in as many
             # lines as counted, its own first and each call of it, in
-            # each of the lender's seventeen files: so a call more, from
+            # each of the lender's twenty files: so a call more, from
             # any of them, handing a word of its own where these
             # hand `booked`, fails here though it says the word
             # nowhere. Three calls hand it as true and say it
@@ -9260,6 +9314,29 @@ onLinux {
             # others of the 32 files of src this lock changes
             # were not read for what fills `booked` or pins a
             # way.
+            # At 9239eae0, 51 mains past 376b1744, core's next
+            # lock: src/link/dial.rs, src/link/hands.rs and
+            # src/link/asks/lends.rs are the same bytes at both,
+            # and `pinned` of src/link/mod.rs and `dials`, the
+            # two `held` and the two `given` of src/main.rs the
+            # same lines, each function set beside itself by a
+            # script. So no file or function the reading at
+            # a305ba31 names changed, and that reading is taken
+            # to stand here on that alone. src/lend changes in
+            # 19 files, 1,377 lines in and 1,121 out: the
+            # lender's methods left its main file for handed.rs,
+            # held.rs and past.rs ("move a lender's methods by
+            # subject", 17e1b8fdc, the 1640th main), which this
+            # check now reads joined to that file; what the move
+            # did to a line is held where a hold names the line
+            # and not otherwise. src/link/mod.rs loses 3,977
+            # lines and gains 70, its code gone to files beside
+            # it. Of the 41,313 lines of src the two locks
+            # differ in, 126 say `booked` and 57 a word that
+            # opens `pin`, lines moved among them, and none of
+            # those was read: whether one of the 182 files of
+            # src this lock changes fills `booked` or pins a way
+            # otherwise is not known here.
             && reading (
               codeSays "src/link/mod.rs above its tests with what moved out of it" linkCode "unproved_beside" [
                 "    fn unproved_beside(&self, why: String) -> String {"
@@ -10347,9 +10424,9 @@ onLinux {
             && linkRuns [
               "pub(super) mod asked_back;"
               "pub(super) mod asking;"
-              "pub(super) mod builds;"
+              "mod builds;"
               "pub(super) mod carries;"
-              "pub(super) mod ends;"
+              "mod ends;"
               "pub(super) mod lends;"
               "pub(super) mod quests;"
               "pub(super) mod running;"
@@ -11062,15 +11139,18 @@ onLinux {
             # four names are plain words other code says, and a use
             # of one as a value is not read. `answering` is said
             # once more in a refusal's words and, since 376b1744 gave
-            # the answers a file of that name, in the three lines of
-            # the main file that mount it, bring a name from it and
-            # hand the three answers out of the folder, read whole in
-            # `besides`; and once in each of two beside, as a state's
-            # word. That line which hands the three out says each of
-            # them once more.
+            # the answers a file of that name, in the two lines of
+            # the main file that mount it and hand the three answers
+            # out of the folder, read whole in `besides`, and in the
+            # three by which handed.rs, held.rs and past.rs each bring
+            # `spelt` from it, as the main file did in one line before
+            # their code left it, each read whole in its own file
+            # under `besides`; and once in each of two beside, as a
+            # state's word. That line which hands the three out says
+            # each of them once more.
             {
               name = "answering";
-              main = 9;
+              main = 11;
               beside = {
                 "feeds.rs" = 1;
                 "health.rs" = 1;
@@ -13020,6 +13100,23 @@ onLinux {
         # where a presence lists more than 64, no check of
         # core holds. No other file this lock changes was read
         # for a return's three words.
+        # At 9239eae0, 51 mains past 376b1744:
+        # src/link/started.rs, src/link/returns.rs,
+        # src/link/usable.rs, src/link/before.rs and src/mesh.rs
+        # are the same bytes at both, and `stamped` of
+        # src/link/mod.rs the same lines. The link's
+        # `starter_kept` left src/link/mod.rs for
+        # src/link/presence/heard/kept.rs, its 22 lines the same
+        # but for `pub(in crate::link)` before the first; the
+        # test's function of that name stayed, the same 8 lines.
+        # src/record.rs gains four lines, read: `KeptTwice` of
+        # `Cause`, for a session two of its node's lines each
+        # name as theirs, which no look begins while both stand.
+        # src/node/returning.rs gains 89 lines and loses 32, and
+        # was not read, so whether the node sets a return's
+        # three words as it did is not known here; nor was any
+        # other of the 182 files of src this lock changes read
+        # for them.
         "frame Presence"
         "frame Patch"
         "frame Ended"
@@ -15211,6 +15308,41 @@ onLinux {
         # link's end of this lock beside a node of an
         # older main, and by its lead's word no Mac
         # had built it when this was written.
+        # At 9239eae0, 51 mains past 376b1744: `Frame`
+        # is the same 478 lines, 41 names, so no word
+        # one link's end sends another changed its
+        # shape. src/wire.rs gains 221 lines and loses
+        # none, read above its tests. A program may
+        # ask a node which networks it guards
+        # (`Guarded`, answered by their names). It may
+        # ask for an act (`Act`, a name and the
+        # machine that runs it, any other field
+        # refused), which goes as a run that says
+        # `act` and names no command: by the source's
+        # own words a node or an end from before the
+        # word reads past it and refuses the run, so
+        # an act asked of an older machine runs
+        # nothing. An ask for a session's entries may
+        # say `last`, `before` and `lean`, each left
+        # out where unsaid, so an older node reads an
+        # ask for the whole; and a sprout may say
+        # `typed`, what its asker says the person
+        # typed, read as none where it can't be so.
+        # src changes in 182 files, 26,618 lines in
+        # and 14,695 out, by 195 commits known here by
+        # nothing more; PROTOCOL.md gains 602 lines
+        # and loses 74. Not read: src/main.rs, 454
+        # lines in and 39 out, but that the functions
+        # the lends check's record names are the same;
+        # src/sprout.rs, 137 in and 33 out;
+        # src/forage.rs, 25 in and 14 out; every other
+        # file; the tests. No check of core runs a
+        # link's end of this lock beside a node of an
+        # older main. By its lead's word no machine
+        # that is not a worker had run a main past the
+        # 1535th when this was written, and the way
+        # back from a store this lock's node wrote is
+        # unread.
         "frame Start"
         "frame Steer"
         "frame Update"
@@ -16145,6 +16277,32 @@ onLinux {
         # src/lend/lender/relay.rs: "printed, which may be a
         # secret." So no line that makes or reads the frame
         # came or went.
+        # At 9239eae0, 51 mains past 376b1744:
+        # src/link/secret.rs, src/node/secret.rs,
+        # src/hidden.rs and src/ssh.rs are the same bytes at
+        # both, `secret` of src/link/starts.rs and `Frame` the
+        # same lines, and the six lines of src/wire.rs that
+        # say `Secret` the same six. src/link/starts.rs gains
+        # 11 lines and loses 2, read: an end holds which
+        # networks its node guards and hands them to a carry,
+        # and a run it makes says no act. The search of src
+        # for the three spellings finds the same fifteen
+        # lines, word for word, in the same nine files. Of the
+        # lines of src the two differ in, twenty say `secret`
+        # in either case. Twelve are six that moved: five of
+        # src/node/mod.rs, about a program that opens no forge
+        # and no secret, to another place in that file, and
+        # its call of `secret::request_said` to
+        # src/node/typed_said.rs. Two are one sentence of
+        # src/node/sensing.rs, lengthened. Six are new: a doc
+        # line of src/node/before_read.rs, and in
+        # src/node/typed_said.rs three doc lines, the line
+        # that brings `secret` for that call, and one that
+        # asks `crate::link::secret::named_in` whether a line
+        # names a secret's value before the line is read as a
+        # sprout's. So no line that makes the frame came or
+        # went, and the node's refusal of every secret stands
+        # in a file that is as it was.
         "frame Secret"
         # Another machine asking this node to take a build. A node told no
         # key by its unit refuses every take of mycelium before nix runs.

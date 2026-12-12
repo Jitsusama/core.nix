@@ -9,7 +9,10 @@
 # whose tries are spent is passed over for the last good one, the TPM still
 # opening the disk, with a word to the session. Shut down with fwupd's
 # firmware update waiting, it takes PCR 0 out of the policy, and the boot
-# after opens the disk with the PIN and locks PCR 0 again. The machine is
+# after opens the disk with the PIN and locks PCR 0 again. Its nightly
+# balance, run as a night that packs (packed-night.sh), reads what the
+# device under / was written from the kernel's own mount table and
+# block counts, on Btrfs inside LUKS as a laptop's is. The machine is
 # secure-boot-machine.nix's, and the tests are secure-boot-vm-test.py, run
 # through pytest.
 { self, pkgs }:
@@ -24,6 +27,15 @@ let
       }/bin/python3 ${../../stand-ins/stand-in-notices.py} "$@"
     '';
   };
+  packedNight = pkgs.writeShellApplication {
+    name = "packed-night";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.gnugrep
+      pkgs.gnused
+    ];
+    text = builtins.readFile ./packed-night.sh;
+  };
 in
 import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
   name = "secure-boot";
@@ -35,6 +47,7 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
         inherit self pkgs passphrase;
         packages = [
           notices
+          packedNight
           pkgs.efibootmgr
         ];
       })
