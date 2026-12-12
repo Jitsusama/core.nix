@@ -49,9 +49,6 @@ reader.
   beside a claim that names none, the counts last, more ids than one ask
   takes asked in several, no socket asked that isn't named, a node
   that refuses any ask freeing nothing, and nothing removed
-- `cordoned.rs`: a node given `--cordon` reading the file it names as
-  it weighs its machines, its journal saying why one naming two
-  machines cordons none
 - `counted.rs`: the node the command starts counting how busy its
   machine's processors are, as a test's node built in the crate is told
   not to
@@ -171,17 +168,6 @@ reader.
   what the weaving adds, and within 30 MB with none woven, in time
   that grows with the cells, the memory counted by
   an allocator of its own, which only a program of its own may hold
-- `pack.rs`: `mycelium pack` run as the command: cordoning the machine
-  held to go by what a node standing in answers and the kits file
-  beside the readings; and, with no node to ask, cordoning none and
-  writing no file where no reading is kept, lifting what its file
-  names there with no write bit but its owner's under the loosest
-  umask, saying in its line a file it can't keep and ending badly,
-  ending at once on a folder that isn't its own alone to write,
-  keeping a file named bare in the folder it runs in, and
-  deciding nothing, the file left as it stood, where a reading names
-  a machine and the node doesn't answer, which a follower says and
-  goes on from
 - `own_hold.rs`: `holds self end`, `holds self park` and
   `holds self again` asked where no worker socket is named, as in a
   hold on the person's own machine: the end asked of the node for the

@@ -4251,8 +4251,9 @@ pub(crate) mod tests {
 
     // Our council 000075 (2026-12-06) and KP0L6A's ruling on it
     // (8d2c67f6): a taint that would rather not cost one unit of
-    // headroom, so the machine a packer cordons, the emptiest, outscored
-    // a neighbour at half load and kept drawing the work it was to shed.
+    // headroom, so a machine cordoned to empty it, the emptiest,
+    // outscored a neighbour at half load and kept drawing the work it
+    // was to shed.
     #[test]
     fn a_cordoned_machine_takes_no_work_while_another_as_good_stands() {
         let (osprey, tern) = idle_and_loaded();
@@ -5731,7 +5732,7 @@ pub(crate) mod tests {
             .collect()
     }
 
-    // The rooms a packer cordons are rooms to fill, which take work
+    // Rooms cordoned to empty them are rooms to fill, which take work
     // tightest first already, so an idle one tainted drew none while a
     // tighter still packed. It drew all of it once the tighter kept too
     // little to be filled further, which is when a room is to empty.
@@ -6833,38 +6834,6 @@ pub(crate) mod tests {
             among_kits(&needing(Vec::new()), &own, &kits),
             ["kestrel"],
             "work needing no cloud machine weighs no kit"
-        );
-    }
-
-    // A packer's pass must know which kit is the newest, and only this
-    // node's hearing says: a reader of it, with no judgement of its own.
-    #[test]
-    fn a_kit_says_when_this_node_first_heard_it() {
-        let realm = [
-            carrying("kestrel", 30, "/nix/store/aaaa-kit-1"),
-            carrying("osprey", 4, "/nix/store/bbbb-kit-2"),
-        ];
-        let first: jiff::Timestamp = "2026-12-01T00:00:00Z".parse().expect("a time");
-        let later: jiff::Timestamp = "2026-12-03T00:00:00Z".parse().expect("a time");
-        let mut kits = Kits::default();
-        let _ = (kits.hear(&realm[..1], first), kits.hear(&realm, later));
-        let kit = |of: usize| realm[of].kit.as_ref().expect("a kit");
-        assert_eq!(
-            (kits.heard(kit(0)), kits.heard(kit(1))),
-            (Some(first), Some(later)),
-            "each as first heard, however often it is heard again"
-        );
-        assert_eq!(
-            Kits::default().heard(kit(0)),
-            None,
-            "one never heard is of no time"
-        );
-        let mut refused = kit(0).clone();
-        refused.refused = Some("it isn't this node's".to_owned());
-        assert_eq!(
-            kits.heard(&refused),
-            None,
-            "nor is one refused, which placement ranks below one never heard"
         );
     }
 

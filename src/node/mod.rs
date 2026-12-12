@@ -28183,7 +28183,7 @@ mod tests {
     mod carry_failed;
     // And the build a node says it runs.
     mod built;
-    // Kept apart for the same reason: a node given a cordon file.
+    // And a node that hears a machine say it is cordoned.
     mod cordoned;
     // And what a machine's name may be.
     mod machine_named;

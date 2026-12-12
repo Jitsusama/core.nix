@@ -1,26 +1,19 @@
-//! The tests of a node given a cordon file (`--cordon`): where its new
-//! work goes while the file names a machine, as the node itself places
-//! it, past what `demand/cordon.rs` holds of the file alone.
+//! The tests of a node that hears a machine say it is cordoned: where
+//! its new work goes, as the node itself places it, and what its
+//! answer of its machines says to a balance, past what placement and
+//! a reading hold of each alone. Until 11 December 2026 a node gave
+//! the mark itself from a file a pack loop kept, and these cases fed
+//! it in so; the loop and its file left, the mark stays, and here the
+//! machine says it of itself.
 
 use super::*;
 use crate::declared::{Effect, Taint};
-use crate::node::demand;
 use crate::placement::CORDONED;
 
-/// A node of the realm `work` on skiff given the cordon file `cordon`,
-/// its book kept in `dir`.
-fn given_a_cordon(dir: &Path, cordon: &Path) -> Shared<Memory> {
+/// A node of the realm `work` on skiff, its book kept in `dir`.
+fn a_node(dir: &Path) -> Shared<Memory> {
     let mut given = bare("/nowhere/steer".into(), None);
     given.book = Book::at(dir.join("made.jsonl")).of_realm("work");
-    // Skiff says something of itself, if nothing in particular, so a
-    // taint given it would have a word to ride on.
-    let declared = json!({"reach": [], "outlives": [], "costs_money": false, "taints": []});
-    fs::write(dir.join("declared.json"), declared.to_string()).expect("written");
-    given.declared = dir.join("declared.json");
-    given.demand = demand::Given {
-        cordon: Some(cordon.to_owned()),
-        ..demand::Given::default()
-    };
     let membership = Realm {
         name: "work".to_owned(),
         machine: "skiff".to_owned(),
@@ -45,28 +38,35 @@ fn heard_now(name: &str, free: u64, cpu: f64) -> facts::Machine {
     placement::tests::pressed(machine, cpu)
 }
 
+/// `machine` saying of itself, among what it declares, that it would
+/// rather take no new work: a taint by the cordon's key that only
+/// prefers not.
+fn cordoned(mut machine: facts::Machine) -> facts::Machine {
+    let declared = machine.declared.as_mut().expect("it declares");
+    declared.taints.push(Taint {
+        key: CORDONED.to_owned(),
+        effect: Effect::PreferNot,
+        why: "it is being emptied".to_owned(),
+    });
+    machine
+}
+
 /// Keeps what `idle` and `loaded` say now in `shared`'s store: the
-/// first idle, the second loaded within its room.
+/// first idle, the second loaded within its room, neither cordoned.
 fn idle_and_loaded(shared: &Shared<Memory>, idle: &str, loaded: &str) {
     for said in [heard_now(idle, 60, 0.0), heard_now(loaded, 4, 70.0)] {
         shared.store.put_machine(&said).expect("its word is kept");
     }
 }
 
-/// Writes `file` as a packer does: whole, as written now, naming
-/// `machines`, with no write bit but its owner's.
-fn cordon_naming(file: &Path, machines: &[&str]) {
-    use std::os::unix::fs::PermissionsExt as _;
-    let at = jiff::Timestamp::now().to_string();
-    let said = json!({"v": 1, "at": at, "cordoned": machines});
-    fs::write(file, said.to_string()).expect("written");
-    fs::set_permissions(file, fs::Permissions::from_mode(0o644)).expect("set");
-}
-
-/// Whether `machine` carries a taint by the cordon's key.
-fn carries_the_cordon(machine: &facts::Machine) -> bool {
-    let taints = machine.declared.iter().flat_map(|said| said.taints.iter());
-    taints.into_iter().any(|taint| taint.key == CORDONED)
+/// As [`idle_and_loaded`], the idle one saying it is cordoned.
+fn idle_cordoned_and_loaded(shared: &Shared<Memory>, idle: &str, loaded: &str) {
+    for said in [
+        cordoned(heard_now(idle, 60, 0.0)),
+        heard_now(loaded, 4, 70.0),
+    ] {
+        shared.store.put_machine(&said).expect("its word is kept");
+    }
 }
 
 // KP0L6A's ruling on the packer's acting loop (2026-12-06): the machine
@@ -74,11 +74,12 @@ fn carries_the_cordon(machine: &facts::Machine) -> bool {
 // another machine fits, and no session is moved. DU4LUY's council on
 // the first shape of this: its machines were unheard, so nothing held
 // that the cordon turns work from the idle machine to a loaded one.
+// Our council on the loop's leaving (000303, 11 December 2026): the
+// mark stays and so does this join, which no other case walks.
 #[test]
 fn a_cordoned_machine_takes_no_new_work_while_another_heard_with_room_fits() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let cordon = dir.path().join("cordon.json");
-    let shared = given_a_cordon(dir.path(), &cordon);
+    let shared = a_node(dir.path());
     let person = Admits::Asker(made::PERSON.to_owned());
     // Skiff says nothing of basin, so only the two rooms fit.
     let basin = work(vec![Need::Reach("basin".to_owned())]);
@@ -96,11 +97,10 @@ fn a_cordoned_machine_takes_no_new_work_while_another_heard_with_room_fits() {
         (landed, judged("harbour"), judged("tern"))
     };
 
-    // By hand: with the cordon's taint never given in `others`, this
-    // leg fails.
+    // By hand: with what a machine declares dropped as `others`
+    // weighs it, this leg fails.
     for (cordoned, other) in [("harbour", "tern"), ("tern", "harbour")] {
-        idle_and_loaded(&shared, cordoned, other);
-        cordon_naming(&cordon, &[cordoned]);
+        idle_cordoned_and_loaded(&shared, cordoned, other);
         let (landed, harbour, tern) = decided(&basin);
         let (idle, loaded) = if cordoned == "harbour" {
             (harbour, tern)
@@ -114,7 +114,6 @@ fn a_cordoned_machine_takes_no_new_work_while_another_heard_with_room_fits() {
              loaded within its room, and never to {cordoned}"
         );
 
-        // By hand: with the cordon given as `never`, this leg fails.
         let mut on_it = basin.clone();
         on_it.needs.push(Need::Machine(cordoned.to_owned()));
         let (landed, ..) = decided(&on_it);
@@ -124,8 +123,6 @@ fn a_cordoned_machine_takes_no_new_work_while_another_heard_with_room_fits() {
             "work naming {cordoned} still goes to it"
         );
 
-        // By hand: with the taint given by another key than the one a
-        // start tolerates, this leg fails.
         let mut tolerant = basin.clone();
         tolerant.tolerates.push("cordoned".to_owned());
         let (landed, harbour, tern) = decided(&tolerant);
@@ -136,16 +133,6 @@ fn a_cordoned_machine_takes_no_new_work_while_another_heard_with_room_fits() {
             "work that tolerates `cordoned` weighs {cordoned} as any machine"
         );
     }
-    let said = crate::lines::said();
-    let named = |name: &str| {
-        let words = format!("cordon.json names {name}, to be given new work only");
-        said.iter().filter(|line| line.contains(&words)).count()
-    };
-    assert_eq!(
-        (named("harbour"), named("tern")),
-        (1, 1),
-        "the journal says each machine cordoned once, placed as often: {said:?}"
-    );
 }
 
 // KP0L6A's third condition for the loop switching on at home
@@ -154,8 +141,7 @@ fn a_cordoned_machine_takes_no_new_work_while_another_heard_with_room_fits() {
 #[test]
 fn the_balance_of_a_nodes_machines_says_which_one_its_cordon_keeps_new_work_off() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let cordon = dir.path().join("cordon.json");
-    let shared = given_a_cordon(dir.path(), &cordon);
+    let shared = a_node(dir.path());
     idle_and_loaded(&shared, "harbour", "tern");
     // Council 000120: both linked in this run, or the answer says each
     // out of reach and the reading weighs neither.
@@ -179,18 +165,19 @@ fn the_balance_of_a_nodes_machines_says_which_one_its_cordon_keeps_new_work_off(
     let before = shown();
     assert!(
         before.contains("\n  harbour ") && !before.contains("cordoned"),
-        "with no file, the balance of what the node answers says no cordon:\n{before}"
+        "with neither saying so, the balance of what the node answers says no \
+         cordon:\n{before}"
     );
-    cordon_naming(&cordon, &["harbour"]);
+    idle_cordoned_and_loaded(&shared, "harbour", "tern");
     let after = shown();
     let kept_off = "cordoned: new work is kept off harbour while another machine fits as \
-                    well, since the cordon file names it\n";
+                    well, since it is being emptied\n";
     assert!(
         after.contains(kept_off) && after.matches("\ncordoned: ").count() == 1,
-        "with the file naming harbour it says so, of harbour alone:\n{after}"
+        "with harbour saying it is cordoned it says so, of harbour alone:\n{after}"
     );
-    // Both are weighed, the idle one cordoned, which is the realm a
-    // packer makes: the lean to it is said as the cordon keeps it.
+    // Both are weighed, the idle one cordoned: the lean to it is said
+    // as the cordon keeps it.
     let lean = "which would lean new work to harbour, but it is cordoned, so new work goes \
                 there only where no other machine fits as well\n";
     assert!(
@@ -205,16 +192,14 @@ fn the_balance_of_a_nodes_machines_says_which_one_its_cordon_keeps_new_work_off(
 // work only the cordoned machine fits must be placed there, neither
 // pending nor refused nor past its room. Council 000009: this holds
 // the decision a make follows from and asks no provider, which its
-// name said it did, so it is named for what it holds.
+// name said it did, so it is named for what it holds. Its legs of a
+// file naming this node's own machine left with the file.
 #[test]
 fn work_only_a_cordoned_machine_fits_is_placed_on_it_and_not_past_its_room() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let cordon = dir.path().join("cordon.json");
-    let shared = given_a_cordon(dir.path(), &cordon);
-    idle_and_loaded(&shared, "harbour", "tern");
-    cordon_naming(&cordon, &["harbour"]);
+    let shared = a_node(dir.path());
+    idle_cordoned_and_loaded(&shared, "harbour", "tern");
 
-    // By hand: given as `never`, or to each machine, this leg fails.
     let weighed = shared.others();
     let effects: Vec<_> = weighed
         .iter()
@@ -264,40 +249,4 @@ fn work_only_a_cordoned_machine_fits_is_placed_on_it_and_not_past_its_room() {
             "and not as past its room, so it is asked of no cloud machine instead"
         );
     }
-
-    // By hand: with the taint given to this node's own machine where
-    // the file names it, this leg fails. A start asked on the machine
-    // a packer cordons is that machine's own node's to place, and it
-    // lands there as before. Council 000009: skiff said nothing of
-    // itself here, so no taint could have been given it and the leg
-    // held nothing; and the journal said skiff cordoned all the while.
-    cordon_naming(&cordon, &["skiff"]);
-    let _ = shared.machines();
-    let known = shared.machines();
-    assert!(
-        known
-            .first()
-            .is_some_and(|here| here.name == "skiff" && here.declared.is_some())
-            && !known.iter().any(carries_the_cordon),
-        "a node whose own machine the file names cordons none: its own is weighed \
-         as it says itself"
-    );
-    // By hand: with the cordon given again over the machines last
-    // known, this node's own among them, this leg fails.
-    let _ = shared.keep_measured(&known[0]);
-    let last = shared.known_machines();
-    assert!(
-        last.first().is_some_and(|here| here.name == "skiff")
-            && !last.iter().any(carries_the_cordon),
-        "nor is it cordoned as it was last measured"
-    );
-    // By hand: with the node's own name kept from the cordon, the
-    // journal says no machine heard goes by it, and this leg fails.
-    let said = crate::lines::said();
-    let own = "names skiff, this node's own machine, which it never cordons";
-    assert_eq!(
-        said.iter().filter(|line| line.contains(own)).count(),
-        1,
-        "which its journal says once, weighed as often: {said:?}"
-    );
 }

@@ -50,10 +50,11 @@ areas sharing one would hide one from a reader:
   the revision that build says of itself.
 - `carried.rs`: what a node hands the link another machine dialled,
   by what that link said it carries as it connected.
-- `cordoned.rs`: a node given a cordon file. New work goes to the
-  machine it names only where no other heard with room fits, work
-  only that machine fits is placed there with none made, and the
-  node's own machine is never cordoned by it.
+- `cordoned.rs`: a node that hears a machine say it is cordoned. New
+  work goes to that machine only where no other heard with room
+  fits, work only that machine fits is placed there with none made,
+  and the balance of what the node answers says which machine new
+  work is kept off.
 - `machine_named.rs`: what a machine's name may be. Letters, digits,
   dashes, dots and underscores up to its most bytes are taken, and
   an empty name, one past the most, and any other byte are not.
