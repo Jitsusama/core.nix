@@ -903,9 +903,11 @@ ShellRoot {
     // did while they shared a name. Each is told by the count of its
     // raising (`answers.raised`), which the harness counts on across
     // its session's every want and from the clock at each start, so a
-    // later raising always counts higher. One that says no count rings
-    // as any new ask does, and one told again rings no second time. What
-    // rang for nothing says so in the journal (sessions-heard.sh).
+    // later raising always counts higher. One that says or offers
+    // otherwise at the raising last heard is another ask and no ask from
+    // beneath, so it rings. One that says no count rings as any new ask
+    // does, and one told again rings no second time. What rang for
+    // nothing says so in the journal (sessions-heard.sh).
     function bellLeavesWhatCameUpFromBeneath(bells) {
         const first = Sessions.wants.LIVE01;
         const rungWas = Sessions.rung;
@@ -919,15 +921,16 @@ ShellRoot {
             changed: [also === null ? first : Object.assign({}, first, { also: also })] }));
         const before = bells();
         const heard = [ask("second", 8), ask("first", 7), ask("third", 9),
-            ask("uncounted", null), ask("second", 8)].map(one => {
+            ask("reworded", 9), ask("uncounted", null), ask("second", 8)].map(one => {
             told([one]);
             return bells() - before;
         });
         told(null);
         Sessions.rung = rungWas;
-        expect("the bell rings for an ask raised after those heard of its want and for one "
-            + "that says no count, and for nothing as one comes up from beneath or is told again",
-            JSON.stringify(heard) === "[1,1,2,3,3]", JSON.stringify(heard));
+        expect("the bell rings for an ask raised after those heard of its want, for one said "
+            + "otherwise at the raising last heard and for one that says no count, and for "
+            + "nothing as one comes up from beneath or is told again",
+            JSON.stringify(heard) === "[1,1,2,3,4,4]", JSON.stringify(heard));
     }
 
     function bellAsksTheFocus(live, bells, heardAnew) {
