@@ -3,6 +3,8 @@
 # machine taking it fetches what the gate built rather than running them
 # again: on 30 November core.nix's gate spent 1,843 of 2,227 s building it
 # with its tests, though mycelium's own gate had run them at that commit.
+# It says no commit: a build a machine names for its nodes is this one
+# copied, with the commit's time and name beside it (outputs.nix).
 {
   lib,
   stdenv,
@@ -15,18 +17,6 @@
   # static or not, never does.
   # Not `tests`, which callPackage would fill with nixpkgs' own.
   gateTests ? false,
-  # The time of the commit it is built from, in whole seconds, which a
-  # node taking a build reads to refuse one older than its own
-  # (src/take/mod.rs). Inside the build, since a cache's times are
-  # signed by nothing. Required, so no build ships saying none, which a
-  # take refuses; it moves with every commit, so a commit touching no
-  # source builds the package again.
-  revision,
-  # The commit it is built from, named in full, which a room says when
-  # asked how its take went (src/take/stood.rs), so a build is matched to
-  # a commit on main and never to a time. Null of a tree no commit
-  # holds whole, whose build says none.
-  commit ? null,
 }:
 rustPlatform.buildRustPackage {
   pname = "mycelium";
@@ -82,11 +72,6 @@ rustPlatform.buildRustPackage {
   # null is left out, so a machine's package is built by the derivation
   # it was before this line.
   ${if gateTests then "cargoTestFlags" else null} = [ "--no-fail-fast" ];
-  postInstall = ''
-    mkdir -p $out/share/mycelium
-    echo ${toString revision} > $out/share/mycelium/revision
-    ${lib.optionalString (commit != null) "echo ${commit} > $out/share/mycelium/commit"}
-  '';
   meta = {
     description = "A nimble core for agent networks";
     license = lib.licenses.mit;

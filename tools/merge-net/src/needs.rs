@@ -618,6 +618,9 @@ mod tests {
         // for the net, which then failed the test of a session moving
         // into its host six runs of six: the window a person types in
         // was redrawn. The lock was reverted an hour and a half on.
+        // No input is let through now: the list built in, with its line.
+        let line = "an input's lock: lock:mycelium => vm-desktop-moves-keep-their-window";
+        let areas = rules::parse(&format!("{}\n{line}\n", rules::built_in())).unwrap();
         let (left, _) = lock_decided(
             vec![lock::LOCK.to_owned()],
             side(lock_at("a", "n"), Some("mycelium\n")),
@@ -626,7 +629,7 @@ mod tests {
         let window = "vm-desktop-moves-keep-their-window".to_owned();
         let moved = [window.clone(), "vm-desktop-lists-apps".to_owned()];
         let said = format!("changed {window}\nchanged vm-desktop-lists-apps\n");
-        let found = rules::first(&rules::areas(), &left, Some(&said), Some(&moved));
+        let found = rules::first(&areas, &left, Some(&said), Some(&moved));
         assert_eq!(
             found.tests,
             vec![window],
@@ -639,19 +642,14 @@ mod tests {
         assert!(
             !nothing_asked(
                 &[],
-                &rules::first(&rules::areas(), &left, None, None),
+                &rules::first(&areas, &left, None, None),
                 Some(""),
                 true
             ),
             "a mycelium lock with a passed gate's record answered no, its input touching no area"
         );
         assert!(
-            nothing_asked(
-                &[],
-                &rules::first(&rules::areas(), &[], None, None),
-                Some(""),
-                true
-            ),
+            nothing_asked(&[], &rules::first(&areas, &[], None, None), Some(""), true),
             "a lock leaving nothing, with a passed gate's record, should still answer no at once"
         );
     }

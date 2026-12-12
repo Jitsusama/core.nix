@@ -200,5 +200,9 @@
   alive, a machine handed a budget the lend lacks or a forge budget, a whole upstream or one
   with a dot part, a host with a scheme, a header holding a
   space, a budget of a kind the lender lacks, or a path of / or /* alone or holding .. is
-  refused, each by its own message or the option's type
+  refused, each by its own message or the option's type; from the day mycelium's source became
+  this tree's own, every reading told of here that holds a line of the lender's, the link's
+  or the share's whole, or counts such lines, stands unasked, its lists as a reader read them
+  at the lock 9239eae0, until they leave by 14 December 2026, and what reads a struct or an
+  enum by its shape is asked as before
 ''

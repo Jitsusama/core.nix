@@ -50,7 +50,7 @@ let
       ) runs
     );
   asks = asksOf myceliumRuns;
-  locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  locked = self.lib.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
 in
 {
   # A route can name a command of mycelium's that the mycelium core locks

@@ -216,16 +216,16 @@ work=$(git rev-parse --show-toplevel 2> /dev/null) || usage "it's run inside a c
 # one word here that changes when it lies under a folder of a larger
 # one. The run works from that folder of the checkout, and the tests
 # from that folder of the tip's, so each path below is said from it.
-crate=
+crate=mycelium
 crate_at=${work}${crate:+/${crate}}
 # The repository's address, which a commit's checks are asked of by.
-flake=github:Jitsusama/mycelium
+flake=github:Jitsusama/core.nix
 # The dev shell each step of cargo's and each lint runs in, as the
 # flake at the top of the checkout it stands in names it: nothing
 # where it is the flake's own. A step names no flake where the shell
 # is the flake's own, as it always has, and the one found from where
 # it stands, with the shell's name, where it isn't.
-shell=
+shell=mycelium
 dev=(nix develop)
 [[ -z ${shell} ]] || dev+=(".#${shell}")
 from=${WRITERS_GATE_FROM:-origin}

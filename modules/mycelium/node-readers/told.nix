@@ -34,11 +34,10 @@ let
     mycelium ? outPath
     && builtins.pathExists main
     && lib.any (line: builtins.match item line != null) (lib.splitString "\n" (builtins.readFile main));
-  # Whether the node is built from the very mycelium core's lock names,
+  # Whether the node is built from the mycelium this repository holds,
   # the one core's checks hold the flag and its words to, rather than
-  # one a machine's repository put in its place.
-  locked = (builtins.fromJSON (builtins.readFile ../../../flake.lock)).nodes.mycelium.locked.rev;
-  coresOwn = (mycelium.rev or null) == locked;
+  # one the machine names for its nodes (`nodeFrom`).
+  coresOwn = cfg.nodeFrom == null;
   # Where a path the reader's words name is one no session can write:
   # the store, and the system a switch built, which is a link into it.
   kept = [
@@ -68,8 +67,8 @@ in
   type = lib.types.nullOr (lib.types.nonEmptyListOf (lib.types.strMatching "[A-Za-z0-9@_+=:,./-]+"));
 
   # Whether a module may tell this machine's node the reader by
-  # default: only where the node is built from the mycelium core's own
-  # lock names, and that source reads the flag.
+  # default: only where the node is built from the mycelium this
+  # repository holds, and that source reads the flag.
   byDefault = coresOwn && readsIt;
 
   # The words go as one JSON list, which is how the node reads a command.

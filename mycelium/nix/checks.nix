@@ -470,8 +470,8 @@ let
 
     # Nix is laid out by nixfmt, with nothing unused and nothing statix flags.
     nix-is-clean = inTree "nix-is-clean" [ pkgs.nixfmt pkgs.deadnix pkgs.statix ] ''
-      nixfmt --check flake.nix nix/*.nix
-      deadnix --fail flake.nix nix
+      nixfmt --check nix/*.nix
+      deadnix --fail nix
       statix check .
     '';
 
@@ -483,7 +483,7 @@ let
 
     # Markdown keeps markdownlint's rules, as .rumdl.toml sets them.
     markdown-is-clean = inTree "markdown-is-clean" [ pkgs.rumdl ] ''
-      rumdl check .
+      rumdl check --config ${../../.rumdl.toml} .
     '';
 
     # What the gate's scripts are asked of the whole tree, apart from

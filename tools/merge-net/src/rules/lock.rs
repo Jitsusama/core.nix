@@ -261,10 +261,11 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn the_inputs_let_through_are_mycelium() {
+    fn no_input_is_let_through() {
         assert_eq!(
             lock_after(include_str!("../../lock-after.txt")),
-            words("mycelium")
+            Vec::<String>::new(),
+            "lock-after.txt names an input, and each one named is audited there first"
         );
     }
 

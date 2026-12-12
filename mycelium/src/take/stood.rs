@@ -77,8 +77,9 @@ const NAME_MOST: usize = 255;
 /// this holds a nought, and its own byte elsewhere.
 const TIME: &[u8] = b"0000-00-00T00:00:00Z";
 
-/// The file a build says the commit it is built from in, as
-/// `nix/package.nix` writes it where the tree it built had one.
+/// The file a build says the commit it is named at in, as
+/// `nix/outputs.nix` writes it where the tree it was named from had
+/// one.
 const COMMIT: &str = "share/mycelium/commit";
 
 /// When this process began, as near as its first look here tells: a

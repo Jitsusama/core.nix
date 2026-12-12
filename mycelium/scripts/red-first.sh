@@ -248,7 +248,7 @@ usage="red-first.sh BASE HEAD | red-first.sh --reads COMMIT"
 # is laid in, so every path below is said from it: git lists what a
 # change touches as from there, shows a file there as `SHA:./PATH`,
 # and cargo is asked there.
-crate=
+crate=mycelium
 asked_in=${PWD}
 no_top=0
 top=$(git rev-parse --show-toplevel) || no_top=$?
