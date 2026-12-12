@@ -452,8 +452,9 @@ Programs run beside the repository rather than built into the command:
   own as the cases take it, and the way into a repository it makes
 - `protocol-pages.sh`: the protocol by subject. As `cut PAGE FOLDER`
   it cuts the protocol as one page into a `PROTOCOL.md` that lists its
-  pages and a page for each subject under `protocol/`, each link
-  written to reach what it reached; as `join FOLDER` it says the one
+  pages and a page for each subject under `protocol/`, The Socket's
+  parts and Coming Next's each a page under a folder of its own, each
+  link written to reach what it reached; as `join FOLDER` it says the one
   page those make again, byte for byte; as `links FOLDER` it says each
   link of theirs that reaches nothing, and each page laid but not
   listed or listed but not laid. A writer cuts again, after joining,
