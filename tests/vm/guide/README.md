@@ -15,6 +15,7 @@ guide][agents] says which test proves what.
 | `guide-one-stick.nix`, `-vm-test.py` | one stick signed for two machines, booted by each one's firmware |
 | `secure-boot.nix`, `-vm-test.py`   | core's disk and Secure Boot installed, opened by TPM and PIN   |
 | `secure-boot-machine.nix`          | that test's machine, which tests of an installed laptop share  |
+| `packed-night.sh`                  | its nightly balance run as a night that packs, on that machine |
 | `canokeys.nix`, `set-pin.py`       | the security keys these tests plug in, made before QEMU starts |
 | `stick.nix`                        | the stick every guide test boots, so its image is built once   |
 | `apple-restore.nix`                | that stick's stand-in for Apple's restore image                |

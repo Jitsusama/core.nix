@@ -195,9 +195,10 @@ pub struct Read {
     /// with no time, rather than passed as a quick pick: the sum the
     /// hour once made timed it by the stall's end.
     pub stalled: usize,
-    /// The first line counted in `hung` or `stalled`, cut to one short
-    /// line: only the line shows what ran in its stall and when he
-    /// picked, which is what tells a hang from his own typing.
+    /// The first line counted in `hung` or `stalled`, or in the
+    /// `viewer_slow` where it says no time past the bar, cut to one
+    /// short line: only the line shows what ran in its stall and when
+    /// he picked, which is what tells a hang from his own typing.
     pub first_slow: Option<String>,
     /// How many lines of an opening not told usable didn't read past
     /// their wait as the launcher writes one, and so could say no least:

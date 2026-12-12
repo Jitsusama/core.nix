@@ -26,9 +26,10 @@
   the one whose prefix is the
   longest that starts its name, and none where no prefix starts it or more than one lend
   says that prefix, by its function read whole from its first line; the lender's
-  main file, read here and below as one with the seven files its code was moved to, each
-  mounted and its names brought by lines of the main file read as one run, none of the eight
-  marking a test of its own, and the file that looks at what a machine is handed each name
+  main file, read here and below as one with the ten files its code was moved to, each
+  mounted and its names brought by lines of the main file read as one run, none of the eleven
+  marking a test of its own, the three of them that took the main file's line bringing a
+  word's spelling each bringing it by one line read whole in its own file, and the file that looks at what a machine is handed each name
   that function in
   one line, asking it of the name the function that line stands in is given, and read the
   lends it holds in none and a lend's prefix or name in one line each, which asks only whether
@@ -48,7 +49,7 @@
   as many lines as counted, neither file opening a block comment, the two lines of the main
   file that hold one's opening read whole, each function that takes it, and each that hands
   it on as true unasked, named before a bracket in as many lines of code as counted in each of
-  the lender's seventeen files, tests and comments aside, the five of them whose name is no
+  the lender's twenty files, tests and comments aside, the five of them whose name is no
   plain word
   in as many by the name alone, so that none is called in a line more with a word of its own,
   nor taken under another name where its name is no plain word, the three of them that are the
@@ -93,8 +94,10 @@
   by lines read whole from that function's first, each before that refusing, or
   handing nothing to, a machine the lender's cuts cut off, by the function both ask read whole,
   and the first taking the lends it asks from the file the lender was made with, or from what
-  it was handed where it has none, by two functions read whole from first line to last and
-  from the end of the function above them, the one that asks the cuts standing under them, each
+  it was handed where it has none, by two functions read whole from first line to last,
+  which are all of the lender's own block in the file that holds them, read in that file
+  alone from the line that opens the block to the line that closes it, the one that asks
+  the cuts being all of the lender's block in its own file, read there likewise, each
   beginning once in the main file and in no line of the look's file or the function's own,
   none of those three files gaining a line of conditional compiling past the nine counted,
   each holding a test's spelling whole, the one place a lender is
@@ -102,7 +105,7 @@
   lender's source held by what it says, sixteen in all, so that none sets it but that place and
   the one where a lender is made of what it is handed, in a function that takes no lender, read
   from its first line to that one and named only there and in the two functions that call it,
-  each read whole and neither taking a lender, the lender's type read from the struct above it
+  each read whole and neither taking a lender, the lender's type read from the enum above it
   to the field that holds its source, with no attribute over it, so that none derives a way to
   make a lender that names no source, the function that
   reads a lend's file named, in any spelling, only where it stands, in those lines, and in the
@@ -120,10 +123,10 @@
   said twice stands, which the function that reads a lend's text asks only where its JSON
   was no lend, and the one file of the seven that reads a lend for health asks of every
   file it reads, for a place alone; the
-  lender's folder holds nothing, file, folder or link, but those three, the seven read with
+  lender's folder holds nothing, file, folder or link, but those three, the ten read with
   the main file, seven counted, the page that says what each holds and
   its tests' file and folder, which its main file takes only under test, and none of the
-  seventeen says
+  twenty says
   path before an equals sign, as an attribute that takes a file by one does alone or within
   another, or says include; the seven name the
   function in no line, nor the function that reads a lend's file, nor the one

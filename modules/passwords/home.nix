@@ -89,9 +89,7 @@ let
       # The agent fence's list of what it hides, which an ask's command is
       # kept from too, read from the harness's install at every ask so its
       # own update reaches it; where it isn't there, every ask is refused.
-      hidden =
-        "${config.xdg.dataHome}/pi-packages/github.com/Jitsusama/agentic-harness.pi"
-        + "/current/data/fence-hidden.json";
+      hidden = "${config.jitsusama.pi-packages.harness.install}/current/data/fence-hidden.json";
     }
   );
   # The launcher's vocabulary, which the daemon says its rows in.
@@ -105,7 +103,10 @@ let
     && !(config.jitsusama.quickshell.launcher.providers.passwords.off or false);
 in
 {
-  imports = [ quickshell ];
+  imports = [
+    quickshell
+    ../pi-packages/home.nix
+  ];
 
   options.jitsusama.passwords.releases = lib.mkOption {
     type = lib.types.listOf lib.types.str;
