@@ -54,10 +54,11 @@
   in as many by the name alone, so that none is called in a line more with a word of its own,
   nor taken under another name where its name is no plain word, the three of them that are the
   folder's own beginning as lines read whole, so that none is called from outside it, the word
-  a link tells the lender said in sixteen lines of the link's main file and the sixteen files
-  its code was moved to, those files named one by one, mounted by lines read with the line
-  over each, holding no line of conditional compiling in any spelling, no test and no tests'
-  module, and read with the main file as one in a set
+  a link tells the lender said in sixteen lines of the link's main file and the thirty-seven
+  files its code was moved to, those files named one by one, mounted by lines read with the
+  line over each or from the mounting file's first line, the folder's files counted so that
+  one more stops the check, holding no line of conditional compiling in any spelling, no test
+  and no tests' module, and read with the main file as one in a set
   order, and in no other file of the link's, each line read whole, the first setting it from
   a name a make booked that the way's pin held ahead, the
   holder one of them keeps it in for carries back made in one run, named in the lines of

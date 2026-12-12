@@ -2115,10 +2115,15 @@ onLinux {
   # the word, by its main.rs searched for the field and for the
   # flag's name, so naming two others is refused, where the lock
   # before it was warned. What such a source guards by itself is
-  # read here from its `const ALWAYS` line by a looser eye than the
-  # module's: named alone it is warned of by its name, and named
+  # read here from its `const ALWAYS` line, the one line of code
+  # that says so, by a looser eye than the module's on how the line
+  # opens: named alone it is warned of by its name, and named
   # beside another the switch is refused by the other's name, so a
-  # line the module stops reading fails here. So the lock taking the
+  # line the module stops reading fails here, as does a source
+  # with two such lines or one that names nothing. That line is
+  # asked for only while the lock lacks the word: a lock that takes
+  # it is asked that the module alone lets two networks by with no
+  # warning, whatever its source holds by itself. So the lock taking the
   # word changes what a machine's node hears and not whether this
   # passes; that the locked
   # node takes the word once told is mycelium-node-takes-its-flags'. A
@@ -2138,7 +2143,7 @@ onLinux {
   # guards.
   mycelium-says-what-it-guards =
     holds "mycelium-says-what-it-guards"
-      "A machine naming the networks its node guards doesn't tell its home realm's node alone each once as --guards NAME, in order, on Linux and on a Mac; or one naming none says the word; or a node built from a source without the word is told it or the switch doesn't warn that such a source guards one network alone; or a source that lacks the word isn't refused for each network it doesn't guard by itself, or is for one it does; or a machine in no realm isn't warned; or a node named apart is judged by core's source; or the locked node is told otherwise than its main.rs holds the line; or a name that is no plain word throughout is taken."
+      "A machine naming the networks its node guards doesn't tell its home realm's node alone each once as --guards NAME, in order, on Linux and on a Mac; or one naming none says the word; or a node built from a source without the word is told it or the switch doesn't warn that such a source guards one network alone; or a source that lacks the word isn't refused for each network it doesn't guard by itself, or is for one it does; or a machine in no realm isn't warned; or a node named apart is judged by core's source; or the locked node is told otherwise than its main.rs holds the line; or a locked source that lacks the word holds its own network in other than one line of code, or the module warns of that network or refuses another otherwise than that line names; or a name that is no plain word throughout is taken."
       (
         let
           naming = networks: both // { guards = networks; };
@@ -2167,16 +2172,23 @@ onLinux {
             ) home.assertions;
           locked = linux (naming two);
           lockedKnows = lib.elem "    guards: Vec<String>," (lockedLines "main.rs");
-          # The network the locked source guards by itself: what its
-          # one `const ALWAYS` line holds between its first quotes,
-          # however the line opens, as a name and no longer a piece
-          # of a file in the store.
+          # The lines of the locked source that hold a network it
+          # guards by itself: each that says `const ALWAYS` and that
+          # no `//` opens, however else it opens.
+          alwaysLines = lib.filter (
+            line: lib.hasInfix "const ALWAYS" line && !lib.hasPrefix "//" (lib.trim line)
+          ) (lockedLines "guarded.rs");
+          # The network each holds between its first quotes, as a
+          # name and no longer a piece of a file in the store; a
+          # line with no quoted word gives none, so it is counted
+          # below and stops no evaluation.
           lockedAlways = lib.concatMap (
             line:
-            lib.optional (lib.hasInfix "const ALWAYS" line) (
-              builtins.unsafeDiscardStringContext (lib.elemAt (lib.splitString "\"" line) 1)
-            )
-          ) (lockedLines "guarded.rs");
+            let
+              parts = lib.splitString "\"" line;
+            in
+            lib.optional (lib.length parts > 2) (builtins.unsafeDiscardStringContext (lib.elemAt parts 1))
+          ) alwaysLines;
           ofLocked = aloneOf "here" self.inputs.mycelium;
           # A machine whose nodes start as a source that parts from
           # core's on the word, whichever way core's lock stands.
@@ -2237,14 +2249,16 @@ onLinux {
           else
             (warns locked == [ ]) == refused locked
         )
-        && lib.length lockedAlways == 1
-        && allowed (ofLocked lockedAlways)
         && (
           if lockedKnows then
-            (ofLocked lockedAlways).warnings == [ ]
+            allowed (ofLocked two) && (ofLocked two).warnings == [ ]
           else
-            map (lib.hasInfix "guards ${lib.head lockedAlways} by itself") (ofLocked lockedAlways).warnings
-            == [ true ]
+            lib.length alwaysLines == 1
+            && lib.length lockedAlways == 1
+            && allowed (ofLocked lockedAlways)
+            &&
+              map (lib.hasInfix "guards ${lib.head lockedAlways} by itself") (ofLocked lockedAlways).warnings
+              == [ true ]
             &&
               map (lib.hasInfix "guards none of a.net_2 by itself") (
                 refusals (ofLocked (lockedAlways ++ [ "a.net_2" ]))
@@ -10501,6 +10515,58 @@ onLinux {
               "pub(super) mod handover;"
               "pub(super) mod share;"
             ]
+            # The twenty-one the lock at 9239eae0 moved lines to: the
+            # two the main file mounts, each with the line over it,
+            # and the four files that mount the rest, each from its
+            # first line to its last mount, so nothing stands
+            # between a file's opening words and what it mounts.
+            && linkRuns [
+              "pub mod membership;"
+              "mod messages;"
+            ]
+            && linkRuns [
+              "mod patch;"
+              "mod presence;"
+            ]
+            && linkRuns [
+              "//! The messages a link's end sends the other machine and takes of it,"
+              "//! as the folder's note lists them."
+              ""
+              "pub(super) mod sent;"
+            ]
+            && linkRuns [
+              "//! The messages an end sends and those it holds back, a file for each"
+              "//! part of it, as the folder's note lists them."
+              ""
+              "mod catching_up;"
+              "pub(in crate::link) mod have;"
+              "pub(in crate::link) mod held_back;"
+              "mod owed;"
+              "pub(in crate::link) mod paths;"
+              "pub(in crate::link) mod read_back;"
+              "pub(in crate::link) mod theirs;"
+              "pub(in crate::link) mod whole;"
+            ]
+            && linkRuns [
+              "//! What a link's end keeps and tells of the sessions on the two"
+              "//! machines, as the folder's note lists it."
+              ""
+              "pub(super) mod heard;"
+            ]
+            && linkRuns [
+              "//! What is kept of the other end's sessions, a file for each part of"
+              "//! it, as the folder's note lists them."
+              ""
+              "pub(in crate::link) mod elsewhere;"
+              "pub(in crate::link) mod ended;"
+              "pub(in crate::link) mod few;"
+              "mod kept;"
+              "pub(in crate::link) mod left;"
+              "pub(in crate::link) mod moving;"
+              "pub(in crate::link) mod names;"
+              "pub(in crate::link) mod refusals;"
+              "pub(in crate::link) mod unkept;"
+            ]
             && reading (
               ofLink (
                 runScan "src/link/ways.rs" (lockedLines "link/ways.rs") [
@@ -10548,6 +10614,19 @@ onLinux {
                 { read = true; }
               else
                 { failed = "the walk of src/link's `.rs` files found not even the three this check reads by name"; }
+            )
+            # How many files that walk finds, so a lock that adds
+            # one, or takes one away, stops here until its reader
+            # says whether its lines are the link's code (`movedOut`)
+            # or stand beside it: the lock at 9239eae0 moved 3,977
+            # lines to 21 files no hold read, and every hold passed.
+            && reading (
+              if lib.length linkFiles == 147 then
+                { read = true; }
+              else
+                {
+                  failed = "src/link holds ${toString (lib.length linkFiles)} `.rs` files where this check counted 147, so a file came or went: say of each new one whether this check reads it with src/link/mod.rs (`movedOut`, with the line that mounts it) or beside it, then count again";
+                }
             )
             &&
               lib.all
@@ -13180,8 +13259,8 @@ onLinux {
         # told apart (`kept_twice`) and begun by no node
         # (`KeptTwice`), a session's fence is the strictest any
         # of its lines ran in, and `returns_told`, which sets a
-        # return's words to none for another machine, is the
-        # same 32 lines. No other of the 182 files of src this
+        # return's words to none for another machine, is line
+        # for line as the lock before had it. No other of the 182 files of src this
         # lock changes was read for them.
         "frame Presence"
         "frame Patch"
@@ -15397,8 +15476,13 @@ onLinux {
         # read from the declaration only root writes,
         # and one of a name runs at a time. What a
         # machine declares is core's
-        # (modules/mycelium/acts), run by
-        # vm-a-node-does-only-its-machine-s-named-acts.
+        # (modules/mycelium/acts): its two checks read a
+        # machine's evaluation and run nothing, and
+        # vm-a-node-does-only-its-machine-s-named-acts
+        # runs the declared words as the node's account
+        # with no node, so it holds what root lets that
+        # account do and no check of core's runs a node
+        # of this lock doing an act.
         # An ask for a session's entries may
         # say `last`, `before` and `lean`, each left
         # out where unsaid, so an older node reads an
