@@ -20806,42 +20806,53 @@ those words started as another account, as root's work, is not the
 node's to stop and runs on. One act of a name runs on a machine at
 a time, the name held until the act ends for the node, so not while
 work it left to another account runs on: a second asked meanwhile is
-refused, never queued, as `<machine> runs <name> now, asked by
-<asker>: nothing is queued, so ask it again once that one ends`, the
-asker a cell's address, `the person`, or `an agent no session was
-proved for`. Nothing asks an act again, here or on the
-way: an act refused or failed ran at most once.
+refused, never queued, as ``<machine> runs <name> now, asked by
+<asker>: nothing is queued, so ask it again once that one ends, as
+`mycelium act <name> --on <machine>` ``, the call lettered with the
+act's own name and its machine's, the asker a cell's address, `the
+person`, or `an agent no session was proved for`. Nothing asks an act
+again, here or on the way: an act refused or failed ran at most once.
 
 It is refused, with nothing run, and each refusal ends with the ask
 that works from where its asker stands or, where no ask does, says
-whose it is to mend and ends `a session that meets this tells its
-orchestrator, as a finding`, the telling: it is no asker's to mend
-and nothing the person is asked for. As ``an act's name is one to 64
-small letters, digits and dashes: ask one its machine declares, as
-`mycelium act NAME --on MACHINE` ``; as ``an act runs the words its
+what would mend it and whose that is to bring about, that no ask
+runs the act until then, and ends `a session that meets this tells
+its orchestrator, as a finding`, the telling: it is no asker's to
+mend and nothing the person is asked for. As ``an act's name is one
+to 64 small letters, digits and dashes: ask one its machine declares,
+as `mycelium act NAME --on MACHINE` ``; as ``an act runs the words its
 machine declares and no others: this ask names a command too, so
 nothing is run; ask the act by its name alone, as `mycelium act NAME
 --on MACHINE` ``, for a `Run` that says `act` beside any command; as
-``an act names the one machine it runs on, and this names none or
-several: ask it as `mycelium act NAME --on MACHINE` ``, for one
-needing no machine or more than one; as `<machine> declares no act
-named <name>; it declares: <names>`, the first 16 as they sort then
-`, and <n> more`, or `it declares none, and declaring one is its
-configuration's:` then the telling; as `what <file> declares can't
-name an act: <why>. The machine's own configuration mends that:`
-then the telling, where the declaration isn't sealed; as
-`<machine>'s act <name> runs <program>, which is no whole path, so
-it isn't run. Its declaration is at fault:` then the telling; and as
-a run is where its asker or its machine is. A program that isn't
-there fails as a run's does, `{"Failed": "it didn't start: <why>"}`.
+``an act names the one machine it runs on, and this ask for <name>
+names none or several: ask it as `mycelium act NAME --on MACHINE` ``,
+for one needing no machine or more than one; as ``<machine> declares
+no act named <name>; it declares: <names>; ask one of those by its
+name, as `mycelium act NAME --on MACHINE` ``, the names the first 16
+as they sort then `, and <n> more`; as `<machine> declares no acts,
+so none named <name>. What mends it is <machine>'s configuration
+declaring one, which is for whoever keeps <machine> to bring about.
+No ask runs an act there until then:` then the telling, where it
+declares none; as `what <file> declares can't name an act: <why>.
+What mends it is <machine>'s configuration, which lays that file,
+and that is for whoever keeps <machine> to bring about. No ask runs
+an act there until then:` then the telling, where the declaration
+isn't sealed; as `<machine>'s act <name> runs <program>, which is no
+whole path, so it isn't run. What mends it is its declaration naming
+that program by its whole path, in <machine>'s configuration, which
+is for whoever keeps <machine> to bring about. No ask runs <name>
+there until then:` then the telling; and as a run is where its asker
+or its machine is. A program that isn't there fails as a run's does,
+`{"Failed": "it didn't start: <why>"}`.
 A node from before the word reads past `act` and is left a run that
 names no command, which every node refuses before anything runs, and
 a link's end from before it drops the word likewise: the asker reads
-`<machine>'s node is from before named acts, so nothing ran there,
-and nothing asked runs one there until it takes a newer node:` then
-the telling. One whose own node is older has the ask refused as no
-request. A node keeps each refusal it makes of an act in its log, as
-`a run is refused: <why>`.
+`<machine>'s node is from before named acts, so nothing ran there.
+What mends it is a build of mycelium there that has them, which is
+for whoever keeps <machine> to bring about. No ask runs an act there
+until then:` then the telling. One whose own node is older has the
+ask refused as no request. A node keeps each refusal it makes of an
+act in its log, as `a run is refused: <why>`.
 
 Each machine an act crosses keeps it in `runs.jsonl` as a run, as
 `{"run", "at", "by", "sessions", "from", "on", "act", "asker"}` and
@@ -20851,9 +20862,10 @@ prints what it writes as it comes and exits with its code, or 255
 where it didn't run or its end was never heard, saying which: once
 a node answered `Running` the act may have run. Of a node here from
 before the word it says so in place of that node's words, as `this
-machine's node is from before named acts, so nothing ran, and
-nothing asked from here runs one until it is started on a build
-that has them:` then the telling.
+machine's node is from before named acts, so nothing ran. What mends
+it is a build of mycelium here that has them, this command's build
+or a later, which is for whoever keeps this machine to bring about.
+No ask from here runs an act until then:` then the telling.
 
 A watch sends the whole state first, `SessionsChanged` and
 `MessagesChanged`, then each change: `SessionChanged`, `SessionForgotten`

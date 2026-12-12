@@ -40,7 +40,10 @@ const SAID_MOST: usize = 16;
 /// What a refusal no ask mends ends with. What is wrong there is the
 /// machine's configuration or its node's age, which is no asker's to
 /// mend and nothing the person is asked for by default: a session
-/// says it where its work is ordered.
+/// says it where its work is ordered. Such a refusal says first what
+/// would mend it and that this is for whoever keeps the machine to
+/// bring about, then that no ask runs the act until then, so a
+/// session tries no other road.
 pub const TELLS: &str = "a session that meets this tells its orchestrator, as a finding";
 
 /// What refuses a name that is none an act goes by ([`named`]),
@@ -104,18 +107,12 @@ struct Said {
 ///
 /// # Errors
 ///
-/// When the file isn't sealed so, or can't be read, which only the
-/// machine's configuration mends, so it says who is told ([`TELLS`]).
+/// When the file isn't sealed so, or can't be read, saying why and no
+/// more: what refuses an act for it names the machine whose it is to
+/// mend, which whoever asks for an act's words knows ([`words`]).
 pub fn declared(file: &Path, declarers: &[u32]) -> Result<BTreeMap<String, Act>, String> {
-    let unfit = |why: String| {
-        format!(
-            "what {} declares can't name an act: {why}. The machine's own configuration \
-             mends that: {TELLS}",
-            file.display()
-        )
-    };
-    crate::declared::sealed(file, declarers).map_err(unfit)?;
-    let text = fs::read(file).map_err(|error| unfit(format!("it can't be read: {error}")))?;
+    crate::declared::sealed(file, declarers)?;
+    let text = fs::read(file).map_err(|error| format!("it can't be read: {error}"))?;
     let said =
         serde_json::from_slice::<Said>(&text).map_or_else(|_| BTreeMap::new(), |said| said.acts);
     Ok(said
@@ -135,7 +132,9 @@ pub fn declared(file: &Path, declarers: &[u32]) -> Result<BTreeMap<String, Act>,
 /// When the name is none an act goes by, the file isn't sealed, it
 /// declares no act of that name, saying those it does, or the act's
 /// first word is no whole path, which would be found by where the
-/// node happens to stand. Each that no ask mends says who is told
+/// node happens to stand. Each that no ask mends says what would,
+/// that it is for whoever keeps `machine` to bring about, never "this
+/// machine", since its asker may stand on another, and who is told
 /// ([`TELLS`]).
 pub fn words(
     file: &Path,
@@ -146,7 +145,14 @@ pub fn words(
     if !named(name) {
         return Err(UNNAMED.to_owned());
     }
-    let all = declared(file, declarers)?;
+    let all = declared(file, declarers).map_err(|why| {
+        format!(
+            "what {} declares can't name an act: {why}. What mends it is {machine}'s \
+             configuration, which lays that file, and that is for whoever keeps {machine} \
+             to bring about. No ask runs an act there until then: {TELLS}",
+            file.display()
+        )
+    })?;
     let Some(act) = all.get(name) else {
         return Err(undeclared(machine, name, &all));
     };
@@ -154,7 +160,9 @@ pub fn words(
     if !Path::new(program).is_absolute() {
         return Err(format!(
             "{machine}'s act {name} runs {program}, which is no whole path, so it isn't \
-             run. Its declaration is at fault: {TELLS}"
+             run. What mends it is its declaration naming that program by its whole path, \
+             in {machine}'s configuration, which is for whoever keeps {machine} to bring \
+             about. No ask runs {name} there until then: {TELLS}"
         ));
     }
     Ok(act.runs.clone())
@@ -162,14 +170,16 @@ pub fn words(
 
 /// What refuses the act `name` on `machine`, which declares `all` and
 /// none of that name: the names it does declare, the first
-/// [`SAID_MOST`] as they sort, so whoever asked reads what to ask;
-/// where it declares none no ask works, so it says who is told
-/// ([`TELLS`]).
+/// [`SAID_MOST`] as they sort, then the ask that works for one of
+/// them, its name left for the asker to choose, so no session runs an
+/// act nobody chose; where it declares none no ask works, so it says
+/// what would mend that, whose it is and who is told ([`TELLS`]).
 fn undeclared(machine: &str, name: &str, all: &BTreeMap<String, Act>) -> String {
     if all.is_empty() {
         return format!(
-            "{machine} declares no act named {name}; it declares none, and declaring one \
-             is its configuration's: {TELLS}"
+            "{machine} declares no acts, so none named {name}. What mends it is \
+             {machine}'s configuration declaring one, which is for whoever keeps \
+             {machine} to bring about. No ask runs an act there until then: {TELLS}"
         );
     }
     let names: Vec<&str> = all.keys().take(SAID_MOST).map(String::as_str).collect();
@@ -178,7 +188,8 @@ fn undeclared(machine: &str, name: &str, all: &BTreeMap<String, Act>) -> String 
         more => format!(", and {more} more"),
     };
     format!(
-        "{machine} declares no act named {name}; it declares: {}{more}",
+        "{machine} declares no act named {name}; it declares: {}{more}; ask one of those \
+         by its name, as `mycelium act NAME --on MACHINE`",
         names.join(", ")
     )
 }
@@ -196,14 +207,16 @@ impl Going {
     /// # Errors
     ///
     /// When an act of that name runs here now, saying who asked that
-    /// one and the ask that works: it is never queued and never begun
+    /// one and the ask that works, lettered with this act's own name
+    /// and this machine's, since exactly that was asked and the name
+    /// passed for one ([`named`]): it is never queued and never begun
     /// twice.
     pub fn begin(self: &Arc<Self>, name: &str, asker: &str, machine: &str) -> Result<Held, String> {
         let mut going = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(first) = going.get(name) {
             return Err(format!(
                 "{machine} runs {name} now, asked by {first}: nothing is queued, so ask it \
-                 again once that one ends"
+                 again once that one ends, as `mycelium act {name} --on {machine}`"
             ));
         }
         going.insert(name.to_owned(), asker.to_owned());
@@ -304,20 +317,24 @@ mod tests {
         assert_eq!(
             words(&file, "wake", &declarers(), "kestrel"),
             Err(
-                "kestrel declares no act named wake; it declares: mend-clock, wake-watcher"
+                "kestrel declares no act named wake; it declares: mend-clock, wake-watcher; \
+                 ask one of those by its name, as `mycelium act NAME --on MACHINE`"
                     .to_owned()
             ),
-            "a name no act goes by here is refused with the names that are, as they sort"
+            "a name no act goes by here is refused with the names that are, as they sort, \
+             ending with the ask that works"
         );
         let none = format!(
-            "kestrel declares no act named wake; it declares none, and declaring one is \
-             its configuration's: {TELLS}"
+            "kestrel declares no acts, so none named wake. What mends it is kestrel's \
+             configuration declaring one, which is for whoever keeps kestrel to bring \
+             about. No ask runs an act there until then: {TELLS}"
         );
         let empty = declaring(folder.path(), &json!({}));
         assert_eq!(
             words(&empty, "wake", &declarers(), "kestrel"),
             Err(none.clone()),
-            "a machine declaring no act says so, and who is told"
+            "a machine declaring no act says so, what mends it, whose that is and who is \
+             told"
         );
         for unread in [
             json!({"reach": [], "costs_money": false}).to_string(),
@@ -345,12 +362,18 @@ mod tests {
         };
         let sixteen = rows(16);
         assert!(
-            sixteen.ends_with("act-14, act-15"),
+            sixteen.ends_with(
+                "act-14, act-15; ask one of those by its name, as `mycelium act NAME --on \
+                 MACHINE`"
+            ),
             "sixteen names are all said, and no more counted: {sixteen}"
         );
         let seventeen = rows(17);
         assert!(
-            seventeen.ends_with("act-14, act-15, and 1 more"),
+            seventeen.ends_with(
+                "act-14, act-15, and 1 more; ask one of those by its name, as `mycelium \
+                 act NAME --on MACHINE`"
+            ),
             "of seventeen, sixteen are said and the one left is counted: {seventeen}"
         );
     }
@@ -442,7 +465,9 @@ mod tests {
             words(&file, "mend-clock", &declarers(), "kestrel"),
             Err(format!(
                 "kestrel's act mend-clock runs mend, which is no whole path, so it isn't \
-                 run. Its declaration is at fault: {TELLS}"
+                 run. What mends it is its declaration naming that program by its whole \
+                 path, in kestrel's configuration, which is for whoever keeps kestrel to \
+                 bring about. No ask runs mend-clock there until then: {TELLS}"
             )),
             "a program found by where the node stands is never run as an act"
         );
@@ -461,27 +486,27 @@ mod tests {
             folder.path(),
             &json!({"wake-watcher": {"runs": ["/bin/true"]}}),
         );
-        let refused = |said: Result<Vec<String>, String>, how: &str| {
-            let said = said.expect_err("an unsealed declaration names no act");
-            assert!(
-                said.starts_with(&format!(
-                    "what {} declares can't name an act: ",
+        let refused = |declarers: &[u32], how: &str| {
+            let why = crate::declared::sealed(&file, declarers)
+                .expect_err("the declaration is one another account may change");
+            assert_eq!(
+                words(&file, "wake-watcher", declarers, "kestrel"),
+                Err(format!(
+                    "what {} declares can't name an act: {why}. What mends it is \
+                     kestrel's configuration, which lays that file, and that is for \
+                     whoever keeps kestrel to bring about. No ask runs an act there until \
+                     then: {TELLS}",
                     file.display()
-                )) && said.ends_with(TELLS),
-                "{how}: the refusal names the file, why it is unfit and who is told: {said}"
+                )),
+                "{how}: the refusal names the file, why it is unfit, what mends it, whose \
+                 that is and who is told"
             );
         };
         // Sealed by root alone, the file this test's account wrote is one
         // an account that is no declarer can change.
-        refused(
-            words(&file, "wake-watcher", &[0], "kestrel"),
-            "owned by an account that is no declarer",
-        );
+        refused(&[0], "owned by an account that is no declarer");
         fs::set_permissions(&file, fs::Permissions::from_mode(0o666)).expect("it is opened");
-        refused(
-            words(&file, "wake-watcher", &declarers(), "kestrel"),
-            "written by any account",
-        );
+        refused(&declarers(), "written by any account");
     }
 
     #[test]
@@ -494,11 +519,12 @@ mod tests {
             going.begin("wake-watcher", "T3RN22", "kestrel").err(),
             Some(
                 "kestrel runs wake-watcher now, asked by K3STR1: nothing is queued, so \
-                 ask it again once that one ends"
+                 ask it again once that one ends, as `mycelium act wake-watcher --on \
+                 kestrel`"
                     .to_owned()
             ),
             "a second of the name is refused, saying who asked the one that runs and \
-             the ask that works"
+             the ask that works, lettered with the act's own name and its machine's"
         );
         let other = going.begin("mend-clock", "T3RN22", "kestrel");
         assert!(

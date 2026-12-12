@@ -33,20 +33,27 @@ pub(super) const NAMES_NO_COMMAND: &str = "nothing to run: name a command";
 /// What an asker reads in place of `machine`'s refusal of a run with
 /// no command, where what it asked was an act: that machine's node,
 /// or a link's end on the way to it, is from before the word. No ask
-/// mends that, so it says who is told.
+/// mends that, so it says what would, whose that is to bring about,
+/// and who is told.
 fn older(machine: &str) -> String {
     format!(
-        "{machine}'s node is from before named acts, so nothing ran there, and nothing \
-         asked runs one there until it takes a newer node: {}",
+        "{machine}'s node is from before named acts, so nothing ran there. What mends it \
+         is a build of mycelium there that has them, which is for whoever keeps \
+         {machine} to bring about. No ask runs an act there until then: {}",
         acts::TELLS
     )
 }
 
-/// What refuses an act whose run names no machine, or several: an act
-/// is never placed, so it ends with the ask that names one.
-const NAMES_NO_ONE_MACHINE: &str = "an act names the one machine it runs on, and this names \
-                                    none or several: ask it as `mycelium act NAME --on \
-                                    MACHINE`";
+/// What refuses the act `name` whose run names no machine, or
+/// several: an act is never placed, so it ends with the ask that
+/// names one. The name passed for one ([`acts::named`]) before this
+/// is said, so it holds nothing of its asker's making.
+fn names_no_one_machine(name: &str) -> String {
+    format!(
+        "an act names the one machine it runs on, and this ask for {name} names none or \
+         several: ask it as `mycelium act NAME --on MACHINE`"
+    )
+}
 
 /// Who asks an act, as a refusal and the record say it: the cell's
 /// address the asking node proved, else the person where that node
@@ -152,7 +159,7 @@ impl<S: Store> Shared<S> {
                 self.address_of(&listed, &session).to_owned()
             }),
         };
-        let on = self.act_runs_on(&asked).inspect_err(|why| refused(why))?;
+        let on = (self.act_runs_on(&asked, &name)).inspect_err(|why| refused(why))?;
         let from = asked.from.clone().unwrap_or_else(|| self.machine.clone());
         let id = format!(
             "{}.{}",
@@ -206,10 +213,10 @@ impl<S: Store> Shared<S> {
         Ok((on, run::journaled(self.runs.journal.clone(), id, said)))
     }
 
-    /// The machine the act `asked` is runs on: this one where a link's
-    /// end brought it here, which pins it; else the one machine it
-    /// names, since an act is never placed.
-    fn act_runs_on(&self, asked: &Run) -> Result<String, String> {
+    /// The machine the act `asked` is, by its `name`, runs on: this
+    /// one where a link's end brought it here, which pins it; else the
+    /// one machine it names, since an act is never placed.
+    fn act_runs_on(&self, asked: &Run, name: &str) -> Result<String, String> {
         if asked.from.is_some() {
             return Ok(self.machine.clone());
         }
@@ -219,7 +226,7 @@ impl<S: Store> Shared<S> {
         });
         match (named.next(), named.next()) {
             (Some(one), None) => Ok(one.clone()),
-            _ => Err(NAMES_NO_ONE_MACHINE.to_owned()),
+            _ => Err(names_no_one_machine(name)),
         }
     }
 }

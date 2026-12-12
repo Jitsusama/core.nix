@@ -10,6 +10,9 @@
 
 use super::*;
 
+// Kept apart for this file's length: an act refused.
+mod refused;
+
 /// Where `name` is found on the path, as the store holds it.
 fn stored(name: &str) -> String {
     std::env::split_paths(&std::env::var_os("PATH").expect("a path"))
@@ -376,9 +379,13 @@ async fn an_act_no_declaration_names_is_refused_saying_those_it_does() {
     let undeclared = asked_through(socket.clone(), act_of("wake", "skiff")).await;
     assert_eq!(
         undeclared.err(),
-        Some("skiff declares no act named wake; it declares: mend-clock, says-so".to_owned()),
+        Some(
+            "skiff declares no act named wake; it declares: mend-clock, says-so; ask one \
+             of those by its name, as `mycelium act NAME --on MACHINE`"
+                .to_owned()
+        ),
         "a name it doesn't declare is refused with the names it does, a row out of shape \
-         left out"
+         left out, ending with the ask that works"
     );
     let unnamed = asked_through(socket.clone(), act_of("Says So", "skiff")).await;
     assert_eq!(
@@ -395,7 +402,9 @@ async fn an_act_no_declaration_names_is_refused_saying_those_it_does() {
     assert_eq!(
         empty.err(),
         Some(
-            "skiff declares no act named runs-nothing; it declares: mend-clock, says-so".to_owned()
+            "skiff declares no act named runs-nothing; it declares: mend-clock, says-so; \
+             ask one of those by its name, as `mycelium act NAME --on MACHINE`"
+                .to_owned()
         ),
         "a row that runs no words declares no act"
     );
@@ -441,11 +450,13 @@ async fn an_act_runs_a_program_outside_the_store_and_none_named_by_no_whole_path
             refused.err(),
             Some(format!(
                 "skiff's act {name} runs {program}, which is no whole path, so it isn't \
-                 run. Its declaration is at fault: a session that meets this tells its \
-                 orchestrator, as a finding"
+                 run. What mends it is its declaration naming that program by its whole \
+                 path, in skiff's configuration, which is for whoever keeps skiff to bring \
+                 about. No ask runs {name} there until then: a session that meets this \
+                 tells its orchestrator, as a finding"
             )),
             "a program named by no whole path is never looked for, and the refusal says \
-             whose fault it is and who is told"
+             what mends it, whose that is and who is told"
         );
     }
 }
@@ -473,7 +484,7 @@ async fn one_act_of_a_name_runs_on_a_machine_at_a_time_and_again_once_it_ended()
         second.err(),
         Some(
             "skiff runs waits now, asked by the person: nothing is queued, so ask it again \
-             once that one ends"
+             once that one ends, as `mycelium act waits --on skiff`"
                 .to_owned()
         ),
         "a second of its name is refused while the first runs, saying who asked that one \
@@ -532,7 +543,7 @@ async fn an_act_asked_by_a_session_is_kept_and_refused_by_that_sessions_address(
         second.err(),
         Some(
             "skiff runs waits now, asked by WCJQSG: nothing is queued, so ask it again \
-             once that one ends"
+             once that one ends, as `mycelium act waits --on skiff`"
                 .to_owned()
         ),
         "and whoever asks the name meanwhile is told that address, and the ask that works"
@@ -582,7 +593,8 @@ async fn an_act_asked_of_another_machine_runs_what_that_machine_declares_and_eac
     assert_eq!(
         undeclared.ended,
         Some(Ran::Failed(
-            "kestrel refused the run: kestrel declares no act named wake; it declares: says-so"
+            "kestrel refused the run: kestrel declares no act named wake; it declares: \
+             says-so; ask one of those by its name, as `mycelium act NAME --on MACHINE`"
                 .to_owned()
         )),
         "what the machine named refuses comes back in its own words"
@@ -670,90 +682,6 @@ async fn an_act_crosses_a_link_as_its_name_and_its_machine_and_nothing_else_its_
         "what crosses is the act's name and machine with who the node judged asks: no \
          folder, quest, preference or mark its run said, and no asker it named itself"
     );
-}
-
-// A node from before named acts reads past the word and refuses the
-// run that is left, which names no command, in words that say
-// nothing of acts. Its asker hears what that means and who is told;
-// any other failure comes as the machine said it.
-#[tokio::test]
-async fn an_older_nodes_refusal_of_an_act_is_heard_as_what_it_means_and_any_other_as_said() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let shared = skiff_asked_by_the_person(dir.path());
-    let unread = "kestrel refused the run: nothing to run: name a command";
-    let full = "tern refused the run: its disk is full";
-    let _kestrel = shared
-        .asks
-        .running_as("kestrel", vec![Ran::Failed(unread.to_owned())]);
-    let _tern = shared
-        .asks
-        .running_as("tern", vec![Ran::Failed(full.to_owned())]);
-    let mut says = act_asked_of(&shared, "says-so", "kestrel").await;
-    assert_eq!(
-        next_said(&mut says).await,
-        Some(Ran::Failed(
-            "kestrel's node is from before named acts, so nothing ran there, and nothing \
-             asked runs one there until it takes a newer node: a session that meets this \
-             tells its orchestrator, as a finding"
-                .to_owned()
-        )),
-        "an older node's refusal of a run with no command is said as what it means, \
-         with who is told"
-    );
-    let mut says = act_asked_of(&shared, "says-so", "tern").await;
-    assert_eq!(
-        next_said(&mut says).await,
-        Some(Ran::Failed(full.to_owned())),
-        "any other failure is heard as the machine said it"
-    );
-}
-
-// Council, 11 December 2026: three of an act's refusals left no line
-// in the node's log, so whoever keeps the machine read nothing there
-// of an act asked and refused. Each leaves one, as a run's does, and
-// ends with the ask that works.
-#[tokio::test]
-async fn each_refusal_of_an_act_leaves_one_line_in_the_nodes_log_and_names_the_ask_that_works() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let shared = skiff_asked_by_the_person(dir.path());
-    declares_acts(
-        &dir.path().join("node.sock"),
-        &json!({"waits": {"runs": [stored("sleep"), "600"]}}),
-    );
-    let running = shared.acts.begin("waits", "K3STR1", "skiff");
-    let _running = running.expect("nothing of the name runs yet");
-    let mut several = act_as_a_run("waits", "skiff");
-    several.work.needs.push(Need::Machine("kestrel".to_owned()));
-    let mut nowhere = act_as_a_run("waits", "skiff");
-    nowhere.work.needs.clear();
-    let unnamed = act_as_a_run("Says So", "skiff");
-    let again = "nothing is queued, so ask it again once that one ends";
-    let named = "as `mycelium act NAME --on MACHINE`";
-    for (asked, ends, how) in [
-        (act_as_a_run("waits", "skiff"), again, "a name running now"),
-        (unnamed, named, "a name none goes by"),
-        (several, named, "one naming two machines"),
-        (nowhere, named, "one naming no machine"),
-    ] {
-        let before = crate::lines::said().len();
-        let Err(why) = shared.run(asked).await else {
-            panic!("{how} is refused, and it was begun");
-        };
-        assert!(
-            why.ends_with(ends),
-            "{how} is refused ending with the ask that works: {why}"
-        );
-        let said = crate::lines::said();
-        let logged: Vec<&String> = said[before..]
-            .iter()
-            .filter(|line| line.starts_with("a run is refused"))
-            .collect();
-        assert_eq!(
-            logged,
-            [&format!("a run is refused: {}", why.escape_debug())],
-            "{how} leaves its refusal in the node's log, once"
-        );
-    }
 }
 
 // Council, 11 December 2026: an act handed on to another machine was

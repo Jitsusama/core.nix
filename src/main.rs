@@ -9887,24 +9887,24 @@ fn asked_once(socket: &Path, asked: &Request) -> io::Result<Went> {
     }
 }
 
-/// What this machine's node answers an ask for an act where it is
-/// from before named acts, as `mycelium act` says it: the node read
-/// no request in the line, so no machine was asked anything. No ask
-/// mends that, so it ends as a refusal no asker can mend does
-/// ([`mycelium::acts::TELLS`]).
+/// What `mycelium act` says where this machine's node is from before
+/// named acts and read no request in the ask, so no machine was asked
+/// anything: what would mend that and whose it is to bring about. No
+/// ask mends it, so who is told ends it ([`act_refused`]).
 const ACTS_UNKNOWN_HERE: &str = "this machine's node is from before named acts, so nothing \
-                                 ran, and nothing asked from here runs one until it is \
-                                 started on a build that has them: a session that meets \
-                                 this tells its orchestrator, as a finding";
+                                 ran. What mends it is a build of mycelium here that has \
+                                 them, this command's build or a later, which is for \
+                                 whoever keeps this machine to bring about. No ask from \
+                                 here runs an act until then: ";
 
 /// Why the node sent an act nowhere, as `mycelium act` says it:
 /// `why`, its own words, but where they are a node's that reads no
-/// such request ([`ACTS_UNKNOWN_HERE`]).
-fn act_refused(why: &str) -> &str {
+/// such request ([`ACTS_UNKNOWN_HERE`], then who is told).
+fn act_refused(why: &str) -> String {
     if why.starts_with("not a request: unknown variant `Act`") {
-        ACTS_UNKNOWN_HERE
+        format!("{ACTS_UNKNOWN_HERE}{}", mycelium::acts::TELLS)
     } else {
-        why
+        why.to_owned()
     }
 }
 

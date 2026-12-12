@@ -140,11 +140,14 @@ fn an_act_asked_of_a_node_from_before_acts_says_nothing_ran_and_why() {
     );
     assert!(
         said(&ran).contains(
-            "mycelium act: this machine's node is from before named acts, so nothing ran, \
-             and nothing asked from here runs one until it is started on a build that has \
-             them: a session that meets this tells its orchestrator, as a finding"
+            "mycelium act: this machine's node is from before named acts, so nothing ran. \
+             What mends it is a build of mycelium here that has them, this command's build \
+             or a later, which is for whoever keeps this machine to bring about. No ask \
+             from here runs an act until then: a session that meets this tells its \
+             orchestrator, as a finding"
         ),
-        "an older node's answer is said as what it means, with who is told: {}",
+        "an older node's answer is said as what it means, with what mends it, whose that \
+         is and who is told: {}",
         said(&ran)
     );
     assert!(
