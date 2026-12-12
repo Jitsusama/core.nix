@@ -79,14 +79,16 @@ impl Open {
     /// source past the bounds one is held to ([`Sources`]), every unit
     /// is shut, and why is said, for the node to say as it starts. It is
     /// read once then, so a change to the file holds from the node's
-    /// next start, as a change to what a machine declares does.
+    /// next start, as a change to what a machine declares does, and
+    /// as a plain file alone, so a pipe in its place is never waited
+    /// on (`crate::plain_file::read`).
     #[must_use]
     pub fn read(file: Option<&Path>, declarers: &[u32]) -> (Self, Option<String>) {
         let Some(file) = file else {
             return (Self::shut(), None);
         };
         let taken = crate::declared::sealed(file, declarers)
-            .and_then(|()| std::fs::read(file).map_err(|error| error.to_string()))
+            .and_then(|()| crate::plain_file::read(file).map_err(|error| error.to_string()))
             // Its lists are told apart by name alone: a list of lists
             // would be read by place, saying nowhere which fence each is
             // for. Then read whole from its text, where a name said twice
