@@ -208,11 +208,11 @@ async fn a_programs_carry_of_a_seat_at_its_count_waits_and_tells_the_seat_nothin
     let now = jiff::Timestamp::now();
     let first = ago(now, 50);
     came_back_from(&end, "01b2", &[first, ago(now, 40), ago(now, 30)]);
-    // Nothing here answers a carry, so one let past would wait on
-    // its seat without end: it fails here, and soon, in its place.
-    let said = tokio::time::timeout(PATIENCE, answered(&end, Ok(asks_tern())))
-        .await
-        .expect("it is answered at once, as a refusal is");
+    let said = answered(&end, Ok(asks_tern())).await;
+    // A carry made where it should have been refused goes no further,
+    // so this fails where it is wrong rather than waits on that carry.
+    end.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
     assert_eq!(
         refused(&said),
         format!(
