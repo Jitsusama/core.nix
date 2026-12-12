@@ -66,6 +66,13 @@ export const age = (iso: string | null | undefined, at: string): string => {
 };
 
 /**
+ * The space between a figure and its unit, which no line breaks at: "8 GiB"
+ * and "20 min" are each read as one thing, so neither is parted at a
+ * line's end.
+ */
+export const JOINED = "\u00a0";
+
+/**
  * How long is left until a time, and when it is, or that it has passed:
  * in hours and minutes up to two days, and in days past them.
  */
@@ -75,11 +82,11 @@ export const leftWords = (iso: string, at: string): string => {
     return "its time is up";
   }
   if (ms >= DAYS_MS) {
-    return `${Math.floor(ms / DAY_MS)} days left, until ${dayClock(iso, at)}`;
+    return `${Math.floor(ms / DAY_MS)}${JOINED}days left, until ${dayClock(iso, at)}`;
   }
   const h = Math.floor(ms / HOUR_MS);
   const min = Math.floor((ms % HOUR_MS) / MINUTE_MS);
-  const hours = h > 0 ? `${h} h` : "";
-  const minutes = min > 0 || h === 0 ? `${min} min` : "";
+  const hours = h > 0 ? `${h}${JOINED}h` : "";
+  const minutes = min > 0 || h === 0 ? `${min}${JOINED}min` : "";
   return `${[hours, minutes].filter(Boolean).join(" ")} left, until ${dayClock(iso, at)}`;
 };
