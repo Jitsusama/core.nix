@@ -20140,7 +20140,9 @@ held by what proved the link, and a provider's program proves no name.
 That holds a session on a room for as long as the room's own declaration
 stands: one that fails to read holds as a worker's does, the refusal
 then opening `HERE can't read what it declares at FILE: WHY; it may be
-that it is a worker`, where `WHY` is as the read that failed says it, or
+that it is a worker`, where `WHY` is as the read that failed says it,
+`it isn't a plain file` of a folder, a pipe or a device standing there,
+which is never waited on, or
 `it stands, and a read of it gave no declaration` of a file that read
 and gave none; so a lasting machine whose declaration stands and
 fails to read, as one in a shape its build doesn't read does, refuses a
@@ -21057,7 +21059,9 @@ declares none; as `what <file> declares can't name an act: <why>.
 What mends it is <machine>'s configuration, which lays that file,
 and that is for whoever keeps <machine> to bring about. No ask runs
 an act there until then:` then the telling, where the declaration
-isn't sealed; as `<machine>'s act <name> runs <program>, which is no
+isn't sealed or can't be read, `<why>` then `it can't be read: it
+isn't a plain file` of a folder, a pipe or a device standing there,
+which is never waited on; as `<machine>'s act <name> runs <program>, which is no
 whole path, so it isn't run. What mends it is its declaration naming
 that program by its whole path, in <machine>'s configuration, which
 is for whoever keeps <machine> to bring about. No ask runs <name>

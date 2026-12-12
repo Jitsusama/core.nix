@@ -25,7 +25,6 @@
 //! Nothing is queued and nothing is asked again, here or anywhere.
 
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -103,7 +102,7 @@ struct Said {
 /// name is looked at. A row whose name is
 /// none ([`named`]), that isn't in this shape or that runs no words is
 /// left out, never the others; a file that says no `acts`, or isn't
-/// JSON, declares none.
+/// JSON, declares none. A pipe in the file's place is never waited on.
 ///
 /// # Errors
 ///
@@ -112,7 +111,8 @@ struct Said {
 /// mend, which whoever asks for an act's words knows ([`words`]).
 pub fn declared(file: &Path, declarers: &[u32]) -> Result<BTreeMap<String, Act>, String> {
     crate::declared::sealed(file, declarers)?;
-    let text = fs::read(file).map_err(|error| format!("it can't be read: {error}"))?;
+    let text =
+        crate::plain_file::read(file).map_err(|error| format!("it can't be read: {error}"))?;
     let said =
         serde_json::from_slice::<Said>(&text).map_or_else(|_| BTreeMap::new(), |said| said.acts);
     Ok(said
@@ -243,6 +243,7 @@ impl Drop for Held {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
     use std::os::unix::fs::PermissionsExt as _;
     use std::path::PathBuf;
 
@@ -507,6 +508,27 @@ mod tests {
         refused(&[0], "owned by an account that is no declarer");
         fs::set_permissions(&file, fs::Permissions::from_mode(0o666)).expect("it is opened");
         refused(&declarers(), "written by any account");
+    }
+
+    // Our council 000073: a node reads the acts its machine declares
+    // on the thread that serves it, as an act is asked, and the read
+    // opened whatever stood at the path and waited on it. A pipe its
+    // declarer owns is sealed as a file is, so one laid there held
+    // the whole node at the next act asked.
+    #[test]
+    fn a_pipe_where_acts_are_declared_names_no_act_and_is_never_waited_on() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        crate::stand_in::piped::lay(&file);
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).expect("it is its own");
+        let came = crate::stand_in::piped::read_apart(&file, |file| {
+            declared(file, &declarers()).map(|acts| acts.len())
+        });
+        assert_eq!(
+            came,
+            Some(Err("it can't be read: it isn't a plain file".to_owned())),
+            "a pipe is never waited on and names no act, the refusal saying what stands there"
+        );
     }
 
     #[test]
