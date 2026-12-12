@@ -382,7 +382,7 @@ The harness mesh's messages and presence, carried between machines:
   more starts onto one machine within a minute while another had more
   headroom; how many cores each busy session used on each machine, in
   the middle and at the high; and flags for regrets past a tenth and for
-  herds. A start onto a rented room being filled tightest first passed
+  herds. A start onto a rented machine being filled tightest first passed
   the roomier ones on purpose, so it is neither: those are counted apart,
   with each whose room was over a minute on and a flag past a tenth of
   them. `--replay WEIGHTS.json` places each kept start again under
@@ -409,10 +409,10 @@ The harness mesh's messages and presence, carried between machines:
   JSON lines it once printed asks for them with `-o json`, which prints
   each whole as a JSON line. `mycelium said` prints what you said to
   sessions through this machine, with when each was taken up and
-  answered. On a room, where a session has no node's socket,
+  answered. On a worker machine, where a session has no node's socket,
   `unanswered`, `forage` and `messages` ask the worker socket it is
-  told for what that room's node holds, and no other machine: a hold
-  its node started looser than strict reads them, every seat's among
+  told for what that machine's node holds, and no other machine: a hold
+  its node started looser than strict reads them, every session's among
   them, and a strict one is refused, since what a strict session
   reads, a stranger's text may ask it to say.
 - `mycelium swarm` shows the realm's teams in a terminal, nested as
@@ -454,7 +454,7 @@ The harness mesh's messages and presence, carried between machines:
   leads, and each `event` line says a cell's commit, push, change
   proposed or merged, or stage moved, newest first. `mycelium networks -o json --counts`
   prints the networks alone, a summary for an agent to read. On a
-  room, where a session has no node's socket, both read through the
+  worker machine, where a session has no node's socket, both read through the
   worker socket it is told: the realm's where its hold may read the
   realm, and its own machine's alone, saying so, where it may not.
   A read that prints only JSON lines, as `sessions`, `holds`,
@@ -484,7 +484,7 @@ The harness mesh's messages and presence, carried between machines:
   `mycelium sensed --cell ADDRESS` prints what a cell was told, to
   that cell and to the person's own login alone, so no cell reads the
   source itself, and with `--wait SECONDS` waits for something of the
-  cell's to move. On a room, where the reader and every lane run as
+  cell's to move. On a worker machine, where the reader and every lane run as
   one account with no node's socket, each of the three asks the worker
   socket it is told (`MYCELIUM_WORKER_SOCKET`, where `MYCELIUM_REALM`
   names the realm asked of), which answers them only where the node
@@ -493,7 +493,7 @@ The harness mesh's messages and presence, carried between machines:
   them waits on a node without end, however little at a time it
   answers, nor reads an answer without end, and what the asker's own
   account put where the node's socket would stand is passed over for
-  another account's worker socket, since no node on a room is a
+  another account's worker socket, since no node on a worker machine is a
   lane's.
 - `mycelium forage` says what each cell is for: its purpose, the first
   sentence of its quest's Summary, and each of its plans, research and
@@ -506,19 +506,20 @@ The harness mesh's messages and presence, carried between machines:
   Each node serves its own cells' forages as the `forage` kind, read
   from its quest store as it changes.
 - `mycelium hyphae list` says the quests this machine's node holds, a
-  row each with its id, status, priority and title: on a room a page
+  row each with its id, status, priority and title: on a worker machine a page
   at a time, with how many more there are and the `--after` that asks
-  on, and on a machine every quest in one. A machine's node that is
-  still at its first look at its store lists none, where a room's
+  on, and on any other machine every quest in one. Such a machine's node that is
+  still at its first look at its store lists none, where a worker machine's
   says to ask again.
   `mycelium hyphae show ID` says one quest's record and each document
   it names with its size, and `mycelium hyphae show ID DOCUMENT`
   prints one of them whole. `mycelium hyphae show ID --open` says
   what the quest leaves open, for a cell that has none of its files:
   each document's stage and the first line of each unticked item,
-  the README's Summary, and the sessions working on it. On a room
-  whose machine gives no answer it may be read of the one machine a
-  line of the room's keys says keeps copies, and then says so first:
+  the README's Summary, and the sessions working on it. On a worker
+  machine, where the machine it hangs from gives no answer, it may be
+  read of the one machine a line of the worker machine's keys says
+  keeps copies, and then says so first:
   whose copy, how new, and that it knows only its own sessions.
   `mycelium
   hyphae show MACHINE cells` says how each cell of a machine stands,
@@ -530,11 +531,11 @@ The harness mesh's messages and presence, carried between machines:
   never a quest store, so a document its node keeps isn't read, and
   why is said: its quest is marked to keep its documents home, it
   holds something shaped like a token, or it is longer than an answer
-  may be. On a room, where a session has no node's socket, each asks
+  may be. On a worker machine, where a session has no node's socket, each asks
   the worker socket it is told (`MYCELIUM_WORKER_SOCKET`). A node has
   30 seconds to answer, each piece of a machine's list within that,
-  and a room's 110 for one quest or a document of one, since it may
-  ask the machine it hangs from. A quest a room's node read from
+  and a worker machine's 110 for one quest or a document of one, since it may
+  ask the machine it hangs from. A quest a worker machine's node read from
   another machine says which: `list` prints those under the quests
   the node holds, each row opening with the machine it was last read
   from, `show ID` says `read from` and the machine on its first
@@ -544,7 +545,7 @@ The harness mesh's messages and presence, carried between machines:
   prints the node's answer in one line, each field as it gave it:
   `{"records", "more"}` for a list and `{"record", "document"}` for a
   quest, with `document` only where one was asked for, a kept one
-  among them and no failure; on a room a list's first page says
+  among them and no failure; on a worker machine a list's first page says
   `elsewhere` too where its node read any, each quest read from
   another machine as `{"from", "record"}`, and a quest read so says
   `from`. To a
