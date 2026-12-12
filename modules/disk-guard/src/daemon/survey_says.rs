@@ -78,6 +78,11 @@ impl Unread {
         self.found = whys;
     }
 
+    /// Whether the last look or survey found a quest saying nothing.
+    pub(super) fn any(&self) -> bool {
+        !self.found.is_empty()
+    }
+
     /// The line the guard's log wants of the quests the last survey
     /// found saying nothing, and none while they are as last said: a
     /// survey reads them every time, and a quest unread for days is

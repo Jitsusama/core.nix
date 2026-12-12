@@ -37,14 +37,15 @@ const LEAST: usize = 12;
 const SHARE: usize = 3;
 
 /// A line kept to one row of `cells` squares: its words as far as
-/// they fit, ended by the mark that some were left out. A word too
-/// long for what is left of the row is shortened in its middle to
-/// fill it, where enough is left to tell the word by, since a
-/// path's end names the thing. One that words follow is shortened
-/// to its share of the row where they would else be left out, and
-/// the row goes on with them. Where a word neither fits nor can be
-/// told by what is left, the line is cut there as the kit cuts a
-/// name, which keeps its first word whatever.
+/// they fit, and where some were left out the mark of it at the
+/// row's end. A word too long for what is left of the row is
+/// shortened in its middle to fill it, where enough is left to tell
+/// the word by, since a path's end names the thing. One that words
+/// follow is shortened to its share of the row where they would
+/// else be left out, and the row goes on with them. Where a word
+/// neither fits nor can be told by what is left, the line is cut
+/// there as the kit cuts a name, which keeps its first word
+/// whatever.
 pub(super) fn fitted(line: &str, cells: usize) -> String {
     let line = one_line(line);
     if line.width() <= cells {

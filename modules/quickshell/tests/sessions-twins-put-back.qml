@@ -18,7 +18,9 @@ pragma ComponentBehavior: Bound
 // as any other, without a throw. The walk a boot runs by itself puts a
 // window back without the keys and never the one he is in, ending once a
 // pass has run after the walk; his own press spends the boot's once; and
-// a shell that finds no boot noted notes this one. Places.js and
+// a shell that finds no boot noted notes this one. A look at the screens
+// begun before his press puts no window back ahead of the walk, which
+// puts it back as it ends. Places.js and
 // Reopening.js hold each answer to tests/places.qml; this holds Sessions to
 // passing them on. It exits 0 once that holds, and otherwise 1, saying what
 // didn't.
@@ -213,6 +215,25 @@ ShellRoot {
         Expect.same("his press spends the boot's once", Sessions.bootOnce.brought, []);
     }
 
+    // A look at the screens begun before his press, as the windows settling
+    // ask one, is answered ahead of the walk's own, and puts no window back
+    // then: one open already went back before any session was placed, onto
+    // the workspace the sessions were then asked onto. It alone catches a
+    // walk's look answered in the order the looks were asked.
+    function lookBeforeThePress() {
+        Sessions.lookAtScreens(() => {
+            Sessions.comeHome();
+            Sessions.putBackOpen();
+        });
+        root.puttingBack([root.keptOn("Virtual-2", "ledger")]);
+        root.opened(103, "ledger");
+        Sessions.reopenAll([{ id: "s-late", cwd: root.goneFolder }], root.goneFrom,
+            () => root.keptOn("Virtual-2", "pi"), Sessions.carryOn);
+        root.answerOutputs({ "Virtual-3": root.twin, "Virtual-4": root.twin });
+        Expect.same("a look begun before his press puts no window back ahead of the walk",
+            [root.movedTo(103), Sessions.puttingBack?.seen], [[], []]);
+    }
+
     // Joel's focus on workspace `id` alone.
     function focusOn(id) {
         const workspaces = {};
@@ -318,6 +339,10 @@ ShellRoot {
             Niri.spawns, []);
         if (root.stage !== "docking" && Sessions.reopening !== null)
             return;
+        // The window his press's walk puts back as it ends waits on any look at
+        // the screens then waiting, which the niri stood in here never answers.
+        if (root.stage === "pressed" && root.movedTo(103).length === 0)
+            return;
         const walked = root.gone.slice(root.goneAt);
         root.goneAt = root.gone.length;
         if (root.stage === "docking") {
@@ -353,6 +378,11 @@ ShellRoot {
         } else if (root.stage === "begun") {
             Expect.same("the walk begun on the other twin ends with its folder found gone",
                 walked, ["s-far"]);
+            root.lookBeforeThePress();
+            root.stage = "pressed";
+        } else if (root.stage === "pressed") {
+            Expect.same("his press's walk ends with its folder found gone, and then puts "
+                + "the window back", [walked, root.movedTo(103)], [["s-late"], [61]]);
             root.prototypesNoted();
             root.bootPutsBackQuietly();
             root.pressSpendsTheOnce();

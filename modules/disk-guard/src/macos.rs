@@ -470,6 +470,7 @@ fn process(pid: libc::pid_t, args: &mut [u8]) -> Option<crate::activity::Process
         pid: u32::try_from(pid).ok()?,
         uid: info.pbi_ruid,
         start_ticks,
+        start_unread: false,
         name: String::from_utf8_lossy(&name).into_owned(),
         exe: exe(pid),
         cwd: cwd.ok().flatten(),
