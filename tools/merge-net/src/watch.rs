@@ -38,6 +38,7 @@ use crate::state::{Ran, State, now, short};
 use crate::subtests;
 
 mod built;
+mod folded;
 mod settling;
 mod trailing;
 mod unwatched;
@@ -362,6 +363,14 @@ pub trait World: Sync {
     /// The files main moved after `base` up to `head` that a Mac's
     /// checks read, by their names (`macs::reads`).
     fn mac_reads(&self, base: &str, head: &str) -> Result<Vec<String>, String>;
+    /// Whether any file under `folder` differs between `base` and `head`.
+    fn moved_under(&self, base: &str, head: &str, folder: &str) -> Result<bool, String>;
+    /// The text of the file at `path` as `commit` holds it, none where
+    /// it holds no such file.
+    fn text_at(&self, commit: &str, path: &str) -> Result<Option<String>, String>;
+    /// Which of `checks` `commit` has no check of, asked of a builder
+    /// once for them all.
+    fn lacking(&self, commit: &str, checks: &[String]) -> Result<Vec<String>, String>;
     /// Whether `commit` has the check at all.
     fn has_check(&self, commit: &str, check: &str) -> Result<bool, String>;
     /// The derivation a check builds at a commit, which names everything
@@ -1575,8 +1584,10 @@ pub fn round_beside(
     let holds = clear_what_mended(world, state, settler, &changed, &head)?;
     find_broken(world, state, &changed, &base, &head)?;
     // A held test runs again with the rest, since a merge since may have
-    // fixed it.
-    let tests: Vec<String> = changed.checks();
+    // fixed it. So does each check a folder's own gate is owed, moved
+    // or not (`folded.rs`).
+    let owed = folded::owed(world, state, &changed, (&base, &head))?;
+    let tests: Vec<String> = owed.beside(changed.checks());
     let quarantined = world.quarantined(&head);
     let on_hold = |test: &str| holds.iter().any(|hold| hold["test"] == test);
     let owner_in = |test: &str| owner_of(world, &base, &head, test, &tests);
@@ -1586,8 +1597,9 @@ pub fn round_beside(
             || listed_on_main(world, &head, test)
     };
     // A test that runs long goes on behind the round, which ends on
-    // the rest (`trailing.rs`).
-    let (behind, ran) = trailing::hand(state, settler, (&base, &head), &tests, &left_be);
+    // the rest (`trailing.rs`); one owed to a folder's gate never does.
+    let in_the_round = |test: &str| owed.names(test) || left_be(test);
+    let (behind, ran) = trailing::hand(state, settler, (&base, &head), &tests, &in_the_round);
     let breaking = Breaking::new(world, state, settler, &base, &head, left_be);
     let outcomes = attempt_all(world, state, &head, &ran, &|test, outcome| {
         breaking.heard(test, outcome);
@@ -1595,10 +1607,13 @@ pub fn round_beside(
     let listed = newest_known(world)
         .map(|newest| world.quarantined(&newest))
         .unwrap_or_default();
-    let mut failed = false;
+    // A folder's gate refused fails the round; one not passed keeps the
+    // round's base.
+    let gate = folded::settle(world, state, &owed, &head, (&ran, &outcomes))?;
+    let mut failed = gate == folded::Gate::Refused;
     let mut unfinished = false;
     for (test, outcome) in ran.iter().zip(outcomes) {
-        let kept_out = quarantined.contains(test) || listed.contains(test);
+        let listed_here = quarantined.contains(test) || listed.contains(test);
         match outcome {
             Outcome::Passed => {
                 if on_hold(test) {
@@ -1606,7 +1621,7 @@ pub fn round_beside(
                     settler.write(|| settler.clear(test, &head, &how))?;
                 }
             }
-            Outcome::Flaky if !kept_out && !state.found("flaky", test, &head) => {
+            Outcome::Flaky if !listed_here && !state.found("flaky", test, &head) => {
                 settler.hand(Job::Flaky {
                     head: head.clone(),
                     test: test.clone(),
@@ -1614,7 +1629,7 @@ pub fn round_beside(
                 });
             }
             Outcome::Flaky => {}
-            Outcome::Failed if kept_out => {
+            Outcome::Failed if listed_here && !owed.names(test) => {
                 state.find(&json!({
                     "kind": "failed-in-quarantine",
                     "test": test,
@@ -1653,7 +1668,9 @@ pub fn round_beside(
     // next head runs it again, while the tests that passed here aren't
     // run again at every head until it's fixed.
     if failed {
-        state.set_heads(&head, &head)?;
+        // But one that left a folder's gate unpassed: the base stays the
+        // last good main, whose list judges the next (`folded.rs`).
+        state.set_heads(gate.base_after(&base, &head), &head)?;
         return Ok(Round::Failed(head));
     }
     state.set_heads(&head, &head)?;
@@ -3008,6 +3025,13 @@ mod tests {
         mac_moved_by: Option<String>,
         /// Why git doesn't say which files those are, where it doesn't.
         mac_unread: Option<String>,
+        /// Each base and head between which a file under mycelium's
+        /// folder differs.
+        folder_moved: Vec<(String, String)>,
+        /// How many times a builder was asked which checks a commit lacks.
+        asked_lacking: AtomicUsize,
+        /// The text of each file a commit holds, by commit and path.
+        texts: Vec<(String, String, String)>,
     }
 
     impl Stand {
@@ -3172,6 +3196,28 @@ mod tests {
                 None if self.mac_moved_by.as_ref().is_some_and(|by| by != head) => Ok(Vec::new()),
                 None => Ok(self.mac_reads.clone()),
             }
+        }
+        fn moved_under(&self, base: &str, head: &str, folder: &str) -> Result<bool, String> {
+            let between = (base.to_owned(), head.to_owned());
+            Ok(folder == folded::FOLDER && self.folder_moved.contains(&between))
+        }
+        fn lacking(&self, commit: &str, checks: &[String]) -> Result<Vec<String>, String> {
+            self.asked_lacking.fetch_add(1, Ordering::SeqCst);
+            let mut lacks = Vec::new();
+            for check in checks {
+                if !self.has_check(commit, check)? {
+                    lacks.push(check.clone());
+                }
+            }
+            Ok(lacks)
+        }
+        fn text_at(&self, commit: &str, path: &str) -> Result<Option<String>, String> {
+            let held = |(at, file, _): &&(String, String, String)| at == commit && file == path;
+            Ok(self
+                .texts
+                .iter()
+                .find(held)
+                .map(|(_, _, text)| text.clone()))
         }
         fn has_check(&self, commit: &str, check: &str) -> Result<bool, String> {
             let at = (commit.to_owned(), check.to_owned());
@@ -12256,5 +12302,379 @@ mod tests {
             "a replaced net didn't run its round's tests: {:?}",
             world.built()
         );
+    }
+    /// The list of what a folder's gate is owed as `base` holds it,
+    /// naming each of `checks`.
+    fn listing(base: &str, checks: &str) -> (String, String, String) {
+        let list = format!("# What the gate is owed.\n{}\n", checks.replace(' ', "\n"));
+        (base.to_owned(), folded::LIST.to_owned(), list)
+    }
+
+    /// A head that moved the folder since `s`, whose list names gate-a
+    /// and gate-b, and moved no check.
+    fn folded_at(head: &str) -> Stand {
+        Stand {
+            head: head.into(),
+            merges: names(head),
+            folder_moved: vec![("s".into(), head.into())],
+            texts: vec![listing("s", "gate-a gate-b")],
+            ..Stand::default()
+        }
+    }
+
+    /// The checks the net found with no pass of a folder's gate, and why.
+    fn unpassed(state: &State) -> Vec<(String, String)> {
+        let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
+        told(state, "gate-unpassed")
+            .iter()
+            .map(|found| (text(&found["test"]), text(&found["why"])))
+            .collect()
+    }
+
+    #[test]
+    fn a_main_that_moved_the_folder_is_good_only_past_each_check_its_gate_is_owed() {
+        // The crate's gate passes on the room that ran it, and no commit
+        // says so: the net holds a pass of its own or calls no such main
+        // good.
+        let state = state("gate-owed");
+        let world = folded_at("h");
+        assert_eq!(
+            (round(&world, &state, "s"), state.heads().0.as_deref()),
+            (Ok(Round::Passed("h".into())), Some("h")),
+            "a main whose every owed check passed wasn't called good"
+        );
+        let mut built = world.built();
+        built.sort();
+        assert_eq!(
+            built,
+            vec![("h".into(), "gate-a".into()), ("h".into(), "gate-b".into())],
+            "the round didn't run each check the gate is owed, which no merge had moved"
+        );
+        assert_eq!(
+            world.asked_lacking.load(Ordering::SeqCst),
+            1,
+            "a builder wasn't asked once which of the listed checks the head lacks"
+        );
+        assert!(
+            said(&state).contains("h passed each of the 2 checks mycelium/'s gate is owed"),
+            "the pass of what was owed wasn't said: {}",
+            said(&state)
+        );
+    }
+
+    #[test]
+    fn a_main_that_fails_a_check_its_folder_s_gate_is_owed_stays_off_the_good_line() {
+        let state = state("gate-failed");
+        let world = folded_at("h").exits("h", "gate-b", &[1, 1]);
+        assert_eq!(
+            (round(&world, &state, "s"), state.heads()),
+            (
+                Ok(Round::Failed("h".into())),
+                (Some("s".into()), Some("h".into()))
+            ),
+            "a main that failed an owed check twice was called good, or became the base"
+        );
+        assert_eq!(
+            unpassed(&state),
+            vec![("gate-b".to_owned(), "failed".to_owned())],
+            "the owed check that failed wasn't told as the gate's, or another was"
+        );
+    }
+
+    #[test]
+    fn a_main_without_checks_its_folder_s_gate_is_owed_is_refused_by_each_name() {
+        // The tree that brings the crate in may name its seventeen
+        // otherwise than the list: every one is then lacking at once,
+        // and each is a finding of its own, a file's name holding one.
+        let state = state("gate-missing");
+        let many: Vec<String> = (0..17)
+            .map(|n| format!("gate-with-a-long-name-{n}"))
+            .collect();
+        let world = Stand {
+            missing: many.iter().map(|name| ("h".into(), name.clone())).collect(),
+            texts: vec![listing("s", &format!("gate-a {}", many.join(" ")))],
+            ..folded_at("h")
+        };
+        assert_eq!(
+            (round(&world, &state, "s"), state.heads().0.as_deref()),
+            (Ok(Round::Failed("h".into())), Some("s")),
+            "a main that lacks checks its folder's gate is owed was called good"
+        );
+        let mut lacking: Vec<String> = unpassed(&state).into_iter().map(|(test, _)| test).collect();
+        lacking.sort();
+        let mut wanted = many.clone();
+        wanted.sort();
+        assert_eq!(
+            lacking, wanted,
+            "the refusal didn't name each check the main lacks, and those alone"
+        );
+        assert!(
+            said(&state).contains("gate-with-a-long-name-16 is no check there"),
+            "the refusal wasn't said with the checks' names: {}",
+            said(&state)
+        );
+    }
+
+    #[test]
+    fn a_check_owed_that_no_longer_evaluates_is_refused_by_its_name() {
+        // Before this, such a check was a finding and the round passed
+        // on the rest.
+        let state = state("gate-broken");
+        let world = Stand {
+            changed: Changed {
+                moved: names("gate-a"),
+                broken: names("gate-a"),
+            },
+            ..folded_at("h")
+        };
+        assert_eq!(
+            round(&world, &state, "s"),
+            Ok(Round::Failed("h".into())),
+            "a main where an owed check no longer evaluates was called good"
+        );
+        assert_eq!(
+            unpassed(&state),
+            vec![(
+                "gate-a".to_owned(),
+                "is no check there, or doesn't evaluate".to_owned()
+            )],
+            "the refusal didn't name the check that no longer evaluates"
+        );
+    }
+
+    #[test]
+    fn a_name_no_check_is_spelt_by_is_refused_and_asked_of_no_builder() {
+        let state = state("gate-misspelt");
+        let world = Stand {
+            texts: vec![listing("s", "gate-a \"]{}")],
+            ..folded_at("h")
+        };
+        assert_eq!(
+            round(&world, &state, "s"),
+            Ok(Round::Failed("h".into())),
+            "a main was called good past a listed name no check could have"
+        );
+        assert_eq!(
+            unpassed(&state).first().map(|(test, _)| test.as_str()),
+            Some("\"]{}"),
+            "the name no check is spelt by wasn't the one refused"
+        );
+    }
+
+    #[test]
+    fn no_quarantine_entry_excuses_a_check_a_folder_s_gate_is_owed() {
+        let state = state("gate-quarantined");
+        let world = Stand {
+            quarantined: names("gate-a"),
+            listed_since: names("gate-a"),
+            ..folded_at("h")
+        }
+        .exits("h", "gate-a", &[1, 1]);
+        assert_eq!(
+            (round(&world, &state, "s"), state.heads().0.as_deref()),
+            (Ok(Round::Failed("h".into())), Some("s")),
+            "a quarantined check that failed twice didn't fail the main its folder moved at"
+        );
+        assert!(
+            told(&state, "failed-in-quarantine").is_empty(),
+            "an owed check's failure was told as one in quarantine"
+        );
+        assert_eq!(
+            unpassed(&state),
+            vec![("gate-a".to_owned(), "failed".to_owned())],
+            "the quarantined check that failed wasn't told as the gate's"
+        );
+    }
+
+    #[test]
+    fn a_check_owed_that_fails_only_in_listed_subtests_is_no_pass_of_the_gate() {
+        let state = state("gate-listed-subtest");
+        let world = Stand {
+            fails_in: Some("test_b".into()),
+            listed_by_subtest: vec![("gate-a".into(), names("test_b"))],
+            ..folded_at("h")
+        }
+        .exits("h", "gate-a", &[1, 1]);
+        assert_eq!(
+            (round(&world, &state, "s"), state.heads().0.as_deref()),
+            (Ok(Round::Failed("h".into())), Some("s")),
+            "an owed check failing in a subtest main lists counted as the gate's pass"
+        );
+        assert_eq!(
+            unpassed(&state).first().map(|(test, _)| test.as_str()),
+            Some("gate-a"),
+            "the check a quarantine entry excused wasn't told as the gate's"
+        );
+    }
+
+    #[test]
+    fn a_check_owed_that_fails_and_then_passes_is_a_pass_listed_once() {
+        let state = state("gate-flaky");
+        let world = Stand {
+            quarantined: names("gate-a"),
+            ..folded_at("h")
+        }
+        .exits("h", "gate-a", &[1, 0]);
+        assert_eq!(
+            (round(&world, &state, "s"), state.heads().0.as_deref()),
+            (Ok(Round::Passed("h".into())), Some("h")),
+            "a main whose owed check passed on its second run wasn't called good"
+        );
+        assert!(
+            world.put_in_quarantine.lock().unwrap().is_empty(),
+            "an owed check already listed was handed on to be listed again"
+        );
+    }
+
+    #[test]
+    fn a_check_owed_that_no_builder_took_leaves_the_round_unfinished() {
+        let state = state("gate-unsent");
+        let world = folded_at("h").exits("h", "gate-a", &[UNSENT; SENDS as usize]);
+        assert_eq!(
+            (round(&world, &state, "s"), unpassed(&state)),
+            (Ok(Round::Unfinished("h".into())), Vec::new()),
+            "a round whose owed check no builder took ended, or told it as a refusal"
+        );
+        // Beside a test that failed the round ends, and the head that
+        // never ran what was owed is no base for the next.
+        let state = self::state("gate-unsent-beside-a-fail");
+        let world = Stand {
+            changed: changed("vm-a"),
+            ..folded_at("h")
+        }
+        .exits("h", "gate-a", &[UNSENT; SENDS as usize])
+        .exits("h", "vm-a", &[1, 1]);
+        assert_eq!(
+            (round(&world, &state, "s"), state.heads().0.as_deref()),
+            (Ok(Round::Failed("h".into())), Some("s")),
+            "a head whose owed check never ran became the base its folder is compared with"
+        );
+    }
+
+    #[test]
+    fn a_check_owed_that_runs_long_runs_in_its_round() {
+        let state = state("gate-long");
+        lasting(&state, "gate-a", trailing::FROM + 60);
+        let world = folded_at("h");
+        let settler = Settler::new(&world, &state);
+        let round = round_beside(&world, &state, "s", &settler);
+        assert_eq!(
+            (round, settler.holds("gate-a"), world.built().len()),
+            (Ok(Round::Passed("h".into())), false, 2),
+            "an owed check that runs long went on behind a round that called its main good"
+        );
+    }
+
+    #[test]
+    fn a_main_after_one_refused_is_held_to_the_last_good_main_s_list() {
+        // The refused head thinned the list and moved nothing more: the
+        // base stays the last good main, so the next main is judged by
+        // that main's list and against that main's folder.
+        let state = state("gate-kept");
+        let refused = folded_at("h").exits("h", "gate-a", &[1, 1]);
+        assert_eq!(
+            round(&refused, &state, "s"),
+            Ok(Round::Failed("h".into())),
+            "the first main wasn't refused"
+        );
+        let next = Stand {
+            head: "i".into(),
+            merges: names("h i"),
+            folder_moved: vec![("s".into(), "i".into())],
+            texts: vec![listing("s", "gate-a gate-b"), listing("h", "gate-b")],
+            ..Stand::default()
+        }
+        .exits("i", "gate-a", &[1, 1]);
+        assert_eq!(
+            (round(&next, &state, "s"), state.heads().0.as_deref()),
+            (Ok(Round::Failed("i".into())), Some("s")),
+            "a main after a refused one was called good with the owed check still failing"
+        );
+        let mended = Stand {
+            head: "j".into(),
+            merges: names("h i j"),
+            folder_moved: vec![("s".into(), "j".into())],
+            texts: vec![listing("s", "gate-a gate-b")],
+            ..Stand::default()
+        };
+        assert_eq!(
+            (round(&mended, &state, "s"), state.heads().0.as_deref()),
+            (Ok(Round::Passed("j".into())), Some("j")),
+            "a main that passed all that was owed wasn't called good"
+        );
+        assert!(
+            mended.built().contains(&("j".into(), "gate-b".into())),
+            "the main that mended one owed check wasn't held to the others: {:?}",
+            mended.built()
+        );
+    }
+
+    #[test]
+    fn a_main_that_puts_the_folder_back_after_a_refusal_owes_nothing() {
+        // A revert of the merge that moved the folder is the way out of
+        // a refusal that no fix forward can pass.
+        let state = state("gate-reverted");
+        let refused = Stand {
+            missing: vec![("h".into(), "gate-b".into())],
+            ..folded_at("h")
+        };
+        assert_eq!(
+            round(&refused, &state, "s"),
+            Ok(Round::Failed("h".into())),
+            "the first main wasn't refused"
+        );
+        let reverted = Stand {
+            head: "i".into(),
+            merges: names("h i"),
+            texts: vec![listing("s", "gate-a gate-b")],
+            ..Stand::default()
+        };
+        assert_eq!(
+            (round(&reverted, &state, "s"), reverted.built()),
+            (Ok(Round::Passed("i".into())), Vec::new()),
+            "a main with the folder as the last good main held it was refused, or ran the gate"
+        );
+    }
+
+    #[test]
+    fn a_main_that_moved_nothing_in_the_folder_owes_its_gate_nothing() {
+        let state = state("gate-unmoved");
+        let world = Stand {
+            folder_moved: Vec::new(),
+            changed: changed("vm-a"),
+            ..folded_at("h")
+        };
+        assert_eq!(
+            (round(&world, &state, "s"), world.built()),
+            (
+                Ok(Round::Passed("h".into())),
+                vec![("h".into(), "vm-a".into())]
+            ),
+            "a main that moved nothing in the folder ran its gate's checks"
+        );
+    }
+
+    #[test]
+    fn a_folder_moved_since_a_base_with_no_list_owes_nothing_and_says_so() {
+        for (name, texts) in [
+            ("gate-unlisted", Vec::new()),
+            ("gate-empty-list", vec![listing("s", "")]),
+        ] {
+            let state = state(name);
+            let world = Stand {
+                texts,
+                ..folded_at("h")
+            };
+            assert_eq!(
+                round(&world, &state, "s"),
+                Ok(Round::Passed("h".into())),
+                "a base with no list, or one naming nothing, kept the round from passing"
+            );
+            assert!(
+                said(&state).contains("is absent or names no check"),
+                "nothing said that the base's list is absent or empty: {}",
+                said(&state)
+            );
+        }
     }
 }
