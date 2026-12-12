@@ -247,7 +247,7 @@ fails unless the window is titled by that cell; unless, after Escape,
 `:Record` and Return, kitty's screen holds what he typed to that session and
 the two lines its model wrote back, and nothing the cell printed, a tool
 printed or the model thought, the row under the line saying a record is read
-and that `:q` goes back, and the line naming the cell still, which takes the
+and that `:q` goes back, which takes the
 portal running the program beside it on a terminal of its own in the cell's
 place and that program reading the log; unless g twice, j, V and y put what
 he typed on the clipboard, and a search for a word of the model's last line,
@@ -504,15 +504,14 @@ LINES_ABOVE = "lines above"
 PICKED_IT = 'Keys for Rooms, Cut by the Node is told you picked "The second room"'
 # The address of the cell the fourth window is asked for, whose session's
 # log is written here, and the title the stand-in node gives that cell; its
-# name as the portal says it over a cell it has just opened and by
-# itself; what reads a session's record; the two
+# name as the portal says it over a cell it has just opened;
+# what reads a session's record; the two
 # things the row under the line says while one is read; a word only the
 # last line of that record holds; and how the row of the cell's prompt
 # reads while nothing typed has reached the cell.
 RECORDED = "DRAWER"
 ITS_OWN = "\u03c0 - A Drawer Draws in Time While Joel Types - core.nix"
 ASKED_FOR = "A   D r a w e r   D r a w s   i n   T i m e   W h i l e   J o e l   T y p e s"
-RECORD_NAMED = "A Drawer Draws in Time While Joel Types"
 RECORDS = ":Record"
 RECORD_SAYS = ("record", ":q goes back")
 LAST_HOLDS = "shadow"
@@ -979,8 +978,9 @@ def widened(desk: Desk, pictures: Path) -> None:
     shot(pictures, "0-opened-at-half-the-screen")
     half = sized(desk.listening, "columns")
     niri("action", "maximize-column")
+    # A width kitty didn't say is none, and no width is wider than that.
     desk.held(
-        lambda: sized(desk.listening, "columns") > half and desk.opens(NORMAL),
+        lambda: 0 < half < sized(desk.listening, "columns") and desk.opens(NORMAL),
         "the window hadn't grown to the screen's whole width with its line in Normal",
     )
     shot(pictures, "1-opened")
