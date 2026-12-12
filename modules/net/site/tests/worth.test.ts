@@ -49,8 +49,12 @@ it("each concern is said on the row it belongs to: its storey, or the line in", 
 });
 
 it("the internet's own ceiling is the line's speed and no fault, so no row says it", () => {
-  const ceiling = concern("ceiling", "modem", { on: "down", rank: 3 });
-  const { network, house } = read([...records, ceiling]);
+  const { network, house } = read();
+  assert.deepEqual(
+    network.concerns.filter((each) => each.kind === "ceiling").map((each) => each.on),
+    ["down", "up"],
+    "net tells the house's two ceilings",
+  );
   assert.deepEqual(
     onLine(network, house).map((each) => each.kind),
     ["lost"],
@@ -79,8 +83,29 @@ it("several channels losing data are one saying, counted", () => {
   const { network, house } = read([...records, { ...second, key: "concern:lost:modem:13" }]);
   assert.equal(saidOf(onLine(network, house), house), "2 channels are losing data");
   assert.deepEqual(
-    [...losing(network, house)].sort((one, other) => one - other),
+    [...losing(network, house)]
+      .map((each) => each.channel)
+      .sort((one, other) => (one ?? 0) - (other ?? 0)),
     [13, 16],
+  );
+});
+
+it("a wide channel losing data is told by where it sits, as net names one with no number", () => {
+  // As net words it (modules/net/src/room.rs): the kind and the frequency, to a tenth.
+  const on = "downstream ofdm channel at 663.0 MHz";
+  const wide = concern("lost", "modem", { on, says: `The modem's ${on} has lost 1500.` });
+  const { network, house } = read([
+    ...records.filter((record) => !record.key.startsWith("concern:lost")),
+    wide,
+  ]);
+  assert.deepEqual(
+    [...losing(network, house)].map((each) => [each.kind, each.frequencyHz]),
+    [["ofdm", 663_000_000]],
+  );
+  assert.equal(saidOf(onLine(network, house), house), "one channel is losing data");
+  assert.deepEqual(
+    lineLooks(network, house).map((look) => [look.name, look.says, look.figure]),
+    [["Channel at 663.0 MHz, down", "data lost past mending, in 12 days", "0"]],
   );
 });
 
@@ -130,7 +155,7 @@ it("a storey opened says its own concerns as rows: a busy radio with its meter",
       says: "busy",
       share: 0.55,
       figure: "55%",
-      whole: "Upstairs' 2.4 GHz radio is busy 55% of the time.",
+      whole: "Upstairs' 2.4 GHz radio, on channel 6, is busy 55% of the time.",
     },
   ]);
 });
@@ -154,7 +179,10 @@ it("the line in opened says the channel losing data, what it lost and over how l
     lineLooks(network, house).map((look) => [look.name, look.says, look.share, look.figure]),
     [["Channel 16, down", "data lost past mending, in 12 days", undefined, "878"]],
   );
-  assert.deepEqual([...losing(network, house)], [16]);
+  assert.deepEqual(
+    [...losing(network, house)].map((each) => each.channel),
+    [16],
+  );
 });
 
 it("a concern about the modem that names no channel is said in net's words", () => {

@@ -1,10 +1,10 @@
 // The house the outline draws: which storey a device is on, the order of
-// storeys, those at rest, and the joins between storeys.
+// storeys, what each carries, and the joins between storeys.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { carried, carriedBy, houseOf, joinsOf, litBy, via } from "../storeys.ts";
-import { changed, IDS, networkFrom, records, type Told } from "./house.ts";
+import { changed, IDS, networkFrom, records, type Told, uncounted } from "./house.ts";
 
 const names = (devices: readonly { readonly name: string }[]): string[] =>
   devices.map((device) => device.name);
@@ -32,26 +32,39 @@ it("the router is the gateway, and the modem stands on no storey", () => {
   );
 });
 
-it("a device net gave no way out stands on the point its own link reaches", () => {
+it("a client heard now that net could put on no point stands with the router", () => {
+  // Wren is on eero's list of devices on now, with no node eero names, so net gives it no
+  // link and no way out: it is heard, and where it hangs isn't known.
   const network = networkFrom();
   const house = houseOf(network);
   const wren = house.byId.get(IDS.wren);
   assert.ok(wren, "the house holds wren");
   assert.equal(wren.path, undefined);
-  assert.equal(via(network, wren), IDS.basement);
+  assert.equal(via(network, wren), undefined);
   assert.equal(house.rowOf(IDS.wren), 2);
 });
 
-it("a switch nothing links, read by its own page, stands with the router and not at rest", () => {
-  const house = houseOf(networkFrom());
-  assert.equal(house.rowOf(IDS.closet), 2);
-  assert.ok(!house.resting.some((device) => device.id === IDS.closet));
+it("a switch nothing links, read by its own page, stands with the router", () => {
+  assert.equal(houseOf(networkFrom()).rowOf(IDS.closet), 2);
 });
 
-it("a client nothing carries now is at rest, the last heard first, then by name", () => {
-  const house = houseOf(networkFrom());
-  assert.deepEqual(names(house.resting), ["gull", "Porch light", "Spare tablet"]);
-  assert.equal(house.rowOf(IDS.gull), undefined);
+it("with no cable to the modem net gives no way out, and each device stands on its link's", () => {
+  const unplugged = records
+    .filter((record) => record.key !== `link:${IDS.basement}|modem`)
+    .map((record) => ({ ...record, path: undefined }));
+  const network = networkFrom(unplugged);
+  const house = houseOf(network);
+  const kestrel = house.byId.get(IDS.kestrel);
+  assert.ok(kestrel, "the house holds kestrel");
+  assert.equal(via(network, kestrel), IDS.upstairs);
+  assert.deepEqual(
+    house.storeys.map((storey) => [storey.point.name, names(storey.devices)]),
+    [
+      ["Upstairs", ["Hall printer", "kestrel", "Office display"]],
+      ["Main floor", ["<b>Den</b> TV", "tern"]],
+      ["Basement", ["Closet switch", "wren"]],
+    ],
+  );
 });
 
 it("a device behind a switch stands on the storey the switch does", () => {
@@ -100,6 +113,22 @@ it("what a device carries is both ways together, and none where eero counts none
   assert.equal(carriedBy(upstairs?.devices ?? []), 42.7);
   assert.equal(carriedBy(main?.devices ?? []), 6.7);
   assert.equal(carriedBy([]), undefined);
+});
+
+it("a speed told with neither way now is carried as none, never as nothing moving", () => {
+  const house = houseOf(networkFrom(uncounted()));
+  const kestrel = house.byId.get(IDS.kestrel);
+  assert.ok(kestrel, "the house holds kestrel");
+  assert.deepEqual(kestrel.speed, { downMbps: undefined, upMbps: undefined });
+  assert.equal(carried(kestrel), undefined, "a device eero counted neither way of read as idle");
+  assert.equal(carriedBy(house.storeys[0]?.devices ?? []), undefined);
+  const oneWay = changed(
+    `device:${IDS.kestrel}`,
+    (record) => ({ ...record, speed: { down_mbps: 1.5, up_mbps: null } }),
+    uncounted(),
+  );
+  const half = houseOf(networkFrom(oneWay)).byId.get(IDS.kestrel);
+  assert.equal(half === undefined ? undefined : carried(half), 1.5);
 });
 
 it("the join under a storey is how its point reaches the next: a wire whole, Wi-Fi dashed", () => {
@@ -167,10 +196,23 @@ it("a traced device lights each join its way out runs along", () => {
   assert.deepEqual(lit(IDS.wren), [], "a device with no way out lit a path");
 });
 
-it("the house of no records has no storey and nothing at rest", () => {
-  const house = houseOf(networkFrom(records.filter((record) => record.kind !== "device")));
+it("while the modem's pages don't answer, the router still joins down to the line in", () => {
+  // net tells no modem then, and each way out still ends on it, by the router's cable.
+  const unanswered = records.filter((record) => record.key !== "device:modem");
+  const network = networkFrom(unanswered);
+  const house = houseOf(network);
+  assert.equal(house.modem, undefined);
+  assert.equal(house.gateway?.id, IDS.basement);
+  assert.deepEqual(joinsOf(network, house), ["wifi", "wire", "wire"]);
+  const kestrel = house.byId.get(IDS.kestrel);
+  assert.ok(kestrel, "the house holds kestrel");
   assert.deepEqual(
-    [house.storeys, house.resting, house.gateway, house.modem],
-    [[], [], undefined, undefined],
+    [...litBy(network, house, kestrel)].sort((one, other) => one - other),
+    [0, 1, 2],
   );
+});
+
+it("the house of no records has no storey", () => {
+  const house = houseOf(networkFrom(records.filter((record) => record.kind !== "device")));
+  assert.deepEqual([house.storeys, house.gateway, house.modem], [[], undefined, undefined]);
 });

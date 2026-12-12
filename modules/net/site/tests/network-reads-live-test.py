@@ -2,39 +2,47 @@
 
 The page is the one Nix builds, served by the real local-sites server beside a
 stand-in net daemon and a stand-in node (modules/local-sites/tests/
-stand_in_daemon.py), holding a made-up house as net tells it (net.json: three
-storeys, a wired join and a Wi-Fi one with no rate, a faint device, a busy
-radio, a channel losing data and one with no reading, a device with no way out
-and three at rest) and the one machine mycelium runs on there with two cells
-(node.json), each feed trimmed to the kinds home.nix declares (NET_KINDS,
+stand_in_daemon.py), holding a made-up house record for record as net would
+serve it, which net's own tests hold it to (net.json: three storeys, a wired
+join and a Wi-Fi one with no rate, a faint device, a busy radio, a channel
+losing data, a wide channel with no number, two channels switched off and a
+device heard on no link) and the one machine mycelium runs on there with two
+cells (node.json), each feed trimmed to the kinds home.nix declares (NET_KINDS,
 NODE_KINDS). The house's times are moved to the test's own now, so its ages
 read as the drawing's do. It must say it's live with the house drawn as one
-outline, a storey a row, then the line in, then those at rest folded, each
-window by how its device is heard; open a storey in place to what is worth a
-look there and its devices, and a device inside it to its trace, across at a
-desk and down the page on a phone, the same way lit through the house's joins;
-say nothing under a hop with no rate; open a device with no way out to no
-trace, saying so first; open the line in to its channels, the one losing data
-gold and one with no reading hollow; open those at rest at the storeys' level,
-the last heard first; turn the head's Find into what is typed and the outline
-into the devices that match, Return going to the first where it is in the
-house, and a step out letting go of a find held over what is open; set every
-mark on the first line of its words and end every figure at the page's one far
+outline, a storey a row, then the line in, each window by how its device is
+heard; open a storey in place to what is worth a look there and its devices,
+and a device inside it to its trace, across at a desk and down the page on a
+phone, the same way lit through the house's joins; say nothing under a hop
+with no rate; open a device with no way out to no trace, saying so first; open
+the line in to its channels, the one losing data gold, a wide one wider, one
+switched off undrawn and one with no reading hollow, and offer the modem's
+page where its pages answer; say no figure, and never idle, on a read where
+eero counted none; say once, where the reader looks, that the house is as eero
+last read it and why, and that the modem isn't answering; turn the head's Find
+into what is typed and the outline into the devices that match, Return going
+to the first where it is in the house, a step out letting go of a find held
+over what is open and a find of spaces alone holding nothing; set every mark
+on the first line of its words and end every figure at the page's one far
 edge; answer its keys, and a key tapped in the list of keys, which is one stop
 for Tab; give the cursor to a pointer that moved and never to a still one;
-open a device named in the address, its storey with it, and say what is open
-in the address; scroll a short window only as far as shows what was opened;
-draw a name anyone on the Wi-Fi chose as words; drop a device that goes and
-follow the node's cells; write nothing again for a record that changes no row,
-and through a redraw keep the cursor, its sprig still, and focus on a way out;
-move nothing where less motion is asked for, and fold a shutting row away
-where it isn't; say broken when net stops and live again when it's back, stale when the
-server goes, and in the outline's place why it draws nothing when net never
-answers or names no device; show a first visit held unseen at a reader's first
-Tab or key, and at its cap when nothing draws; stand to the measures of the
-look at a desk's window and a phone's; keep to its budget; and pass the
-web-design skill's page checks and its pixels probes at a phone's width and a
-desk's in both looks, at rest and with each row open. Anything the page logs
+open a device named in the address, its storey with it, as it loads and as the
+address changes, say once of one that isn't there and never open it later, and
+say what is open in the address; scroll a short window only as far as shows
+what was opened; draw a name anyone on the Wi-Fi chose as words; drop a device
+that goes, follow one carried to another floor, and follow the node's cells;
+write nothing again for a record that changes no row or for a minute passing,
+telling its ages in place, and through a redraw keep the cursor, its sprig
+still, and focus on a way out or a row's own line; keep what is open through
+a net that starts again; move nothing where less motion is asked for, and fold
+a shutting row away where it isn't; say broken when net stops and live again
+when it's back, stale when the server goes, and in the outline's place why it
+draws nothing when net never answers or names no device; show a first visit
+held unseen at a reader's first Tab, key or press, the press only showing it,
+and at its cap when nothing draws or its script never runs; stand to the
+measures of the look at a desk's window and a phone's; keep to its budget; and
+pass the web-design skill's page checks and its pixels probes at a phone's
+width and a desk's in both looks, at rest and with each row open. Anything the page logs
 fails it, but for the browser's own lines once the test takes the server away.
 The server, the browser and the tab are modules/local-sites/tests/live_page.py's.
 
@@ -46,7 +54,7 @@ import json
 import os
 import re
 import time
-from datetime import UTC, datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -92,31 +100,33 @@ PRINTER = "mac:00:00:5e:00:53:10"
 DISPLAY = "mac:00:00:5e:00:53:11"
 TERN = "mac:00:00:5e:00:53:21"
 WREN = "mac:00:00:5e:00:53:22"
-GULL = "mac:00:00:5e:00:53:23"
 # A device anyone on the Wi-Fi may name, with markup in the name it chose.
 TV = "mac:00:00:5e:00:53:30"
 TV_NAME = "<b>Den</b> TV"
 # The printer's one link, which goes when it does, as net keys it.
 PRINTER_LINK = f"link:{UPSTAIRS}|{PRINTER}"
 # Each top row of the house at rest, in order, by what names it.
-AT_REST = ("fold", "rest")
-HOUSE = [("storey", UPSTAIRS), ("storey", MAIN), ("storey", BASEMENT), ("line",), AT_REST]
+HOUSE = [("storey", UPSTAIRS), ("storey", MAIN), ("storey", BASEMENT), ("line",)]
+# The devices of the house a find looks through, and those of them whose names hold a t.
+DEVICES = 7
+WITH_A_T = 5
 # What a first visit to the network page may cost, drawn from the stand-in's house at rest: three
-# storeys, the line in and the fold of those at rest, as measured on 12 December 2026: 36 files,
-# 473.3 KB (484,702 bytes) and 193 elements. Before the page was redrawn as a house it was held to
-# 36 files, 505 KB and 335 elements. Its files sit at what the page asks for now, on purpose, since
-# each module is one more a first visit waits on: the page, three faces, the theme's two sheets,
-# the kit's two and the page's three, the sprig the page's sheet masks its cursor with, eight of
-# the kit's modules, the outline's rows and its walk among them, and the page's sixteen. The
-# kilobytes are those files' bodies, 332 of them the three faces, with under two of room. The
-# elements are 68 in the list of keys and its switch, 24 in the document's head, 24 in the page's
-# head, 66 in the outline's five rows and their drawings and 11 round them, with two of room.
-BUDGET = Budget(files=36, kilobytes=475, elements=195)
+# storeys and the line in, as measured on 12 December 2026: 37 files, 476.8 KB (488,250 bytes)
+# and 185 elements. Before the page was redrawn as a house it was held to 36 files, 505 KB and
+# 335 elements. Its files sit at what the page asks for now, on purpose, since each module is
+# one more a first visit waits on: the page, three faces, the theme's two sheets, the kit's two
+# and the page's three, the sprig the page's sheet masks its cursor with, eight of the kit's
+# modules, the outline's rows and its walk among them, and the page's seventeen. The kilobytes
+# are those files' bodies, 332 of them the three faces, with a fifth of one of room, so a
+# change to a kit module this page loads may ask for it to be measured again. The elements are 68 in
+# the list of keys and its switch, 24 in the document's head, 24 in the page's head, 58 in the
+# outline's four rows and their drawings and 11 round them, with two of room.
+BUDGET = Budget(files=37, kilobytes=477, elements=187)
 # What stands in the outline's place while it draws no row.
 UNANSWERED = "Net isn't answering, so no device is drawn."
 NAMELESS = "Net is answering, and has named no device yet."
 # The foot once the house is read: live, since when, and where it was read from.
-READ_FROM = re.compile(r"^Live since \d\d:\d\d\. Read from eero and the modem\.")
+READ_FROM = re.compile(r"^Live since \d\d:\d\d\. Read from eero, the modem and the switch\.$")
 
 
 def at_now(house: dict[str, object]) -> dict[str, list[dict[str, object]]]:
@@ -130,16 +140,23 @@ def at_now(house: dict[str, object]) -> dict[str, list[dict[str, object]]]:
     delta = int(time.time()) - made_up
 
     def moved(written: str) -> str:
-        at = datetime.strptime(written, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC).timestamp()
-        return datetime.fromtimestamp(at + delta, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        # As eero writes a moment: to the thousandth of a second or the millionth, in UTC.
+        at = datetime.fromisoformat(written) + timedelta(seconds=delta)
+        return at.isoformat().replace("+00:00", "Z")
+
+    def carried(told: dict[str, object], fields: tuple[str, ...]) -> None:
+        # net tells a time it doesn't have as null, which stays so.
+        for field in fields:
+            at = told.get(field)
+            if isinstance(at, int):
+                told[field] = at + delta
 
     kinds = house["kinds"]
     assert isinstance(kinds, dict), "the house holds its records by kind"
     for records in kinds.values():
         for record in records:
-            for field in ("read_at", "measured_at"):
-                if field in record:
-                    record[field] += delta
+            carried(record, ("read_at", "since", "measured_at"))
+            carried(record.get("speed") or {}, ("busiest_down_at", "busiest_up_at"))
             said = record.get("detail", {}).get("eero", {})
             for field in ("first_seen", "last_active"):
                 if field in said:
@@ -277,10 +294,8 @@ def opened_to(page: Page, state: str) -> None:
         "open": [("storey", UPSTAIRS)],
         "deep": [("storey", UPSTAIRS), ("device", KESTREL)],
         "line": [("line",)],
-        "resting": [AT_REST],
         "norate": [("storey", UPSTAIRS), ("device", DISPLAY)],
         "nopath": [("storey", BASEMENT), ("device", WREN)],
-        "gull": [AT_REST, ("device", GULL)],
     }
     for parts in steps[state]:
         # A row already open is left so: a second press would shut it.
@@ -291,7 +306,7 @@ def opened_to(page: Page, state: str) -> None:
 
 
 def test_the_house_is_drawn_live_as_one_outline(house_page: Page) -> None:
-    """At rest the outline is the house: a storey a row, the line in, then those at rest."""
+    """At rest the outline is the house: a storey a row, then the line in."""
     assert drawn_rows(house_page) == [named(*parts) for parts in HOUSE]
     said = [
         " ".join(text.split()) for text in house_page.locator("#outline .line").all_inner_texts()
@@ -301,7 +316,6 @@ def test_the_house_is_drawn_live_as_one_outline(house_page: Page) -> None:
         "Main floor 2 devices 6.70 Mb/s now",
         "Basement 2 devices · the router 800 kb/s now",
         "The line in Example ISP · one channel is losing data 50.2 Mb/s now",
-        "At rest 3 devices, the last heard 3 hours ago",
     ], said
     expect(cursor(house_page), "the cursor didn't open on the first row").to_have_attribute(
         "data-id", named("storey", UPSTAIRS)
@@ -314,7 +328,7 @@ def test_the_house_is_drawn_live_as_one_outline(house_page: Page) -> None:
 
 # Each storey's windows, by how each is drawn: lit, lit whole where busy, hollow where faint;
 # and whether the storey wears the roof, lies under the ground and shows its diamond.
-WINDOWS = """() => [...document.querySelectorAll("#outline > .floor:not(.line-in, .fold)")].map(
+WINDOWS = """() => [...document.querySelectorAll("#outline > .floor:not(.line-in)")].map(
   (floor) => ({
     windows: [...floor.querySelectorAll(":scope > .line .storey rect:not(.wall)")].map(
       (each) => each.getAttribute("class"),
@@ -418,7 +432,7 @@ def test_the_join_between_storeys_is_whole_for_a_wire_and_dashed_for_wifi(
     house_page: Page,
 ) -> None:
     """Upstairs reaches the main floor by Wi-Fi and the rest go by wire; nothing joins past them."""
-    assert house_page.evaluate(JOINS) == ["dashed", "solid", "solid", "none", "none"]
+    assert house_page.evaluate(JOINS) == ["dashed", "solid", "solid", "none"]
 
 
 def test_a_storey_opens_in_place_to_what_is_worth_a_look_and_its_devices(
@@ -522,7 +536,7 @@ def test_a_device_opens_inside_its_floor_to_its_trace(
 LIT_JOINS = """() => {
   return {
     tint: getComputedStyle(document.querySelector("#title em")).color,
-    joins: [...document.querySelectorAll("#outline > .floor:not(.line-in, .fold)")].map((floor) => {
+    joins: [...document.querySelectorAll("#outline > .floor:not(.line-in)")].map((floor) => {
       const join = getComputedStyle(floor.querySelector(":scope > .line"), "::after");
       return { colour: join.borderInlineStartColor, wide: join.borderInlineStartWidth };
     }),
@@ -560,26 +574,31 @@ def test_a_hop_with_no_measured_rate_says_nothing_under_its_link(house_page: Pag
 def test_a_device_with_no_known_way_out_opens_to_no_trace_and_says_so_first(
     house_page: Page,
 ) -> None:
-    """Wren is heard on the basement's point and net gave it no way out: no trace, no path lit."""
+    """Wren is heard now on no link net can name, so it has no way out: no trace, no path lit."""
     opened_to(house_page, "nopath")
     wren = device(house_page, WREN)
+    said = " ".join(line(wren).inner_text().split())
+    assert said == "wren 5 GHz 800 kb/s", f"a device on no link says {said}"
+    arcs = line(wren).locator(".g svg path.sig.lit")
+    expect(arcs, "a device on Wi-Fi with no signal told lit an arc or a plug").to_have_count(0)
     expect(wren.locator(".trace"), "a device with no way out was traced").to_have_count(0)
     facts = wren.locator(":scope > [role=group] > .facts > *").all_inner_texts()
     assert facts[:2] == ["way out", "not known"], f"its facts open on {facts[:2]}"
     expect(house_page.locator("#outline > .floor.lit"), "a path was lit").to_have_count(0)
 
 
-# The bars of each strip of the line in, by how each is drawn, and each bar's height.
+# The bars of each strip of the line in, by how each is drawn, how tall and how wide.
 STRIPS = """() => [...document.querySelectorAll("#outline .chan")].map((strip) => ({
   said: strip.getAttribute("aria-label"),
   bars: [...strip.querySelectorAll("rect")].map((bar) => bar.getAttribute("class")),
   tall: [...strip.querySelectorAll("rect")].map((bar) => bar.getBoundingClientRect().height),
+  wide: [...strip.querySelectorAll("rect")].map((bar) => bar.getBoundingClientRect().width),
   gold: [...strip.querySelectorAll("rect")].map((bar) => getComputedStyle(bar).fill),
 }))"""
 
 
 def test_the_line_in_opens_to_its_channels_and_its_last_test(house_page: Page) -> None:
-    """Down and up are strips of channels: the one losing data gold, one with no reading hollow."""
+    """Down and up are strips of the channels in use: the one losing data gold, a wide one wider."""
     opened_to(house_page, "line")
     inside = row(house_page, "line").locator(":scope > [role=group]")
     said = [" ".join(text.split()) for text in inside.locator(":scope > .kid").all_inner_texts()]
@@ -590,29 +609,61 @@ def test_the_line_in_opens_to_its_channels_and_its_last_test(house_page: Page) -
         "Last tested 2 hours ago 940 ↓ 38 ↑",
     ], said
     down, up = house_page.evaluate(STRIPS)
-    assert down["said"] == "8 channels down, channel 16 losing data, 1 with no reading", down
-    assert down["bars"] == ["ok", "ok", "ok", "bad", "ok", "none", "ok", "ok"], down
-    assert up["bars"] == ["ok", "ok", "ok", "none"], up
+    assert down["said"] == "8 channels down, channel 16 losing data", down
+    assert down["bars"] == ["ok", "ok", "ok", "bad", "ok", "ok", "ok", "ok"], down
+    # The modem tells six channels up and has two of them switched off, which are no bars.
+    assert up["said"] == "4 channels up", up
+    assert up["bars"] == ["ok", "ok", "ok", "ok"], up
     # Gold as the open row's own words say what is worth a look, not a row's that stepped back.
     look = house_page.evaluate(
         "() => getComputedStyle(document.querySelector('#outline .open > .line .asks')).color"
     )
     assert down["gold"][3] == look, f"the channel losing data isn't gold: {down['gold']}"
     assert look not in down["gold"][:3] + down["gold"][4:], "another channel was drawn gold"
-    # The one losing data stands out, and the one with no reading is the least and hollow.
     assert down["tall"][3] == max(down["tall"]), down["tall"]
-    assert down["tall"][5] == min(down["tall"]), down["tall"]
-    assert down["gold"][5] == "none", f"a channel with no reading was filled: {down['gold'][5]}"
+    # The wide channel down, which net tells with no number, stands last and wider than the rest.
+    assert down["wide"][7] > 2 * max(down["wide"][:7]), f"the wide channel isn't: {down['wide']}"
     facts = [
         " ".join(text.split()) for text in inside.locator(":scope > .facts > *").all_inner_texts()
     ]
     assert facts == [
         *("the modem", "192.168.100.1, on for 12 days"),
-        *("the router", "by wire from its port wan, 1 Gb/s"),
+        *("the router", "by wire from its port 1, 1 Gb/s"),
         *("read", "a moment ago, from the modem's own pages"),
     ], facts
-    # The stand-in's modem says its place on its provider's network, which no browser opens.
-    expect(inside.locator(".ways"), "a masked address was offered as a page").to_have_count(0)
+
+
+def modem_told(net: StandIn, change: Callable[[dict[str, object]], None]) -> None:
+    """Tell the house's modem again with `change` made to what it says of its line."""
+    modem = dict(net.records["device"]["device:modem"])
+    said = modem["modem"]
+    assert isinstance(said, dict), "the stand-in's modem holds what it says of its line"
+    line_said = json.loads(json.dumps(said))
+    change(line_said)
+    modem["modem"] = line_said
+    net.tell("device", [modem])
+
+
+def test_a_channel_in_use_with_no_reading_is_drawn_hollow_at_the_least_height(
+    house_page: Page, net_daemon: StandIn
+) -> None:
+    """A channel the modem uses and gave no reading for keeps its place, hollow, and is said."""
+    opened_to(house_page, "line")
+
+    def unread(line_said: dict[str, object]) -> None:
+        down = line_said["downstream"]
+        assert isinstance(down, list), "the modem tells its channels down"
+        down[5]["snr_db"] = None
+
+    modem_told(net_daemon, unread)
+    strip = row(house_page, "line").locator(".chan").first
+    expect(strip, "the strip didn't say the channel gave no reading").to_have_attribute(
+        "aria-label", "8 channels down, channel 16 losing data, 1 with no reading", timeout=PACE_MS
+    )
+    down, _ = house_page.evaluate(STRIPS)
+    assert down["bars"][5] == "none", down
+    assert down["tall"][5] == min(down["tall"]), down["tall"]
+    assert down["gold"][5] == "none", f"a channel with no reading was filled: {down['gold'][5]}"
 
 
 # Notes each way out a key takes from the outline, by its key and where it leads, and follows
@@ -641,54 +692,157 @@ def ways_taken(page: Page, *keys: str) -> list[list[str]]:
     return taken
 
 
-def test_the_modems_page_is_a_way_out_once_its_address_is_one_a_browser_opens(
+# Where the modem's own pages answer, from the house: the address net reads them at.
+MODEMS_PAGE = "http://192.168.100.1/"
+
+
+def test_the_modems_page_is_a_way_out_at_the_address_its_pages_answer_on(
     network_page: Page, net_daemon: StandIn
 ) -> None:
-    """A modem that gives a plain address is offered as its page, on o."""
+    """The way out is to where net read the modem, whatever it says its provider calls it."""
     opened_to(network_page, "line")
-    modem = dict(net_daemon.records["device"]["device:modem"])
-    channels = modem["modem"]
-    assert isinstance(channels, dict), "the stand-in's modem holds its channels"
-    modem["modem"] = {**channels, "address": "192.168.100.1"}
-    net_daemon.tell("device", [modem])
     way = row(network_page, "line").locator(":scope > [role=group] > .ways a")
-    expect(way, "the modem's page wasn't offered").to_have_count(1, timeout=PACE_MS)
-    expect(way).to_have_attribute("href", "http://192.168.100.1/")
+    # The stand-in's modem says its place on its provider's network, 100.64.0.98/20.
+    expect(way, "the modem's page wasn't offered").to_have_count(1)
+    expect(way).to_have_attribute("href", MODEMS_PAGE)
     expect(way).to_have_text("the modem's page o")
+
+    def bare(line_said: dict[str, object]) -> None:
+        # A modem that gives no mask says a bare address there, which no browser at home opens.
+        line_said["address"] = "100.64.0.98"
+        # And a channel up moves, so the record is seen to be drawn: its row is written anew.
+        up = line_said["upstream"]
+        assert isinstance(up, list), "the modem tells its channels up"
+        up[0]["power_dbmv"] = 30.0
+
+    row(network_page, "line").evaluate("(row) => { row.dataset.kept = 'yes'; }")
+    modem_told(net_daemon, bare)
+    expect(
+        row(network_page, "line"), "the modem's record wasn't drawn again"
+    ).not_to_have_attribute("data-kept", "yes", timeout=PACE_MS)
+    expect(way, "the modem's page went to what it says of itself").to_have_attribute(
+        "href", MODEMS_PAGE
+    )
     taken = ways_taken(network_page, "o")
-    assert taken == [["o", "http://192.168.100.1/"]], f"o took {taken}"
+    assert taken == [["o", MODEMS_PAGE]], f"o took {taken}"
 
 
-def test_those_at_rest_open_at_the_storeys_level_the_last_heard_first(house_page: Page) -> None:
-    """At rest is one row; opened, its devices are rows of the outline itself, newest first."""
-    opened_to(house_page, "resting")
-    assert drawn_rows(house_page)[len(HOUSE) :] == [
-        named("device", GULL),
-        named("device", "mac:00:00:5e:00:53:31"),
-        named("device", "mac:00:00:5e:00:53:32"),
+def source_stopped(net: StandIn, name: str, reason: str, minutes: int = 15) -> None:
+    """Tell the source `name` as not answering since `minutes` ago, for net's `reason`."""
+    since = int(time.time()) - minutes * 60
+    stopped = {"state": "unreachable", "read_at": since, "since": since, "reason": reason}
+    net.tell("source", [{"key": f"source:{name}", **stopped}])
+
+
+def test_while_the_modems_pages_dont_answer_the_line_in_says_so_and_why(
+    network_page: Page, net_daemon: StandIn
+) -> None:
+    """Net tells no modem then: the line in says it isn't answering, for how long and why."""
+    opened_to(network_page, "deep")
+    source_stopped(net_daemon, "modem", "its system page didn't answer")
+    net_daemon.tell("concern", gone=["concern:lost:modem:downstream channel 16"])
+    net_daemon.tell("device", gone=["device:modem"])
+    shut = line(row(network_page, "line"))
+    expect(shut, "the line in didn't say its modem isn't answering").to_have_text(
+        re.compile(r"Example ISP · the modem isn't answering"), timeout=PACE_MS
+    )
+    # A way out still ends on the modem and the provider, by the router's cable to it.
+    stops = network_page.evaluate(TRACE)
+    assert [(stop["name"], stop["by"], stop["rate"]) for stop in stops[-2:]] == [
+        ("Modem", "", "940 Mb/s"),
+        ("Example ISP", "", ""),
+    ], stops
+    for point in (UPSTAIRS, MAIN, BASEMENT):
+        expect(storey(network_page, point), f"{point}'s join wasn't lit").to_have_class(LIT)
+    assert network_page.evaluate(JOINS)[2] == "solid", "the router's join to the line in went"
+    # The foot names it, and leaves its reason to the line in, so it is said once.
+    expect(network_page.locator("#asof")).to_have_text(
+        re.compile(r"Read from eero and the switch\. No answer from the modem\.$")
+    )
+    line(row(network_page, "line")).click()
+    inside = row(network_page, "line").locator(":scope > [role=group]")
+    facts = [
+        " ".join(text.split()) for text in inside.locator(":scope > .facts > *").all_inner_texts()
     ]
-    rested = house_page.locator("#outline > .floor.resting > .line")
-    said = [" ".join(text.split()) for text in rested.all_inner_texts()]
-    assert said == ["gull last on Main floor 3h", "Porch light last on Basement 5h", "Spare tablet"]
-    levels = house_page.locator("#outline > .floor.resting").evaluate_all(
-        "(rows) => rows.map((row) => row.getAttribute('aria-level'))"
+    assert facts == ["the modem", "no answer for 15 minutes: its system page didn't answer"], facts
+    expect(
+        inside.locator(".chan"), "channels were drawn for a modem net didn't read"
+    ).to_have_count(0)
+    expect(inside.locator(".ways"), "a modem that isn't answering was offered").to_have_count(0)
+    assert ways_taken(network_page, "o") == [], "o followed a way that isn't drawn"
+    # Down and up say no words with no channel to draw, and their figures still end at the edge.
+    figures = network_page.evaluate(MARKS_AND_FIGURES, "#outline .kid")["figures"]
+    said = [each["figure"] for each in figures]
+    assert {"47.2 Mb/s", "3.00 Mb/s"} <= set(said), f"down and up said no figure: {said}"
+    ragged = [each for each in figures if abs(each["short"]) > WITHIN]
+    assert ragged == [], f"these figures end short of the far edge: {ragged}"
+
+
+def test_while_eero_isnt_answering_the_house_says_once_it_is_as_last_read_and_why(
+    house_page: Page, net_daemon: StandIn
+) -> None:
+    """Net keeps the devices eero last told: one quiet line says from when, and why."""
+    why = "eero's record stopped being written at its last read; see systemctl --user status net"
+    source_stopped(net_daemon, "eero", why)
+    said = house_page.locator("#outline > .fact.more")
+    expect(said, "the house didn't say it is as eero last read it").to_have_text(
+        f"The house is as eero last read it, 15 minutes ago: {why}.", timeout=PACE_MS
     )
-    assert levels == ["1", "1", "1"], "a device at rest was drawn a level in"
-    # Opening the fold sends nothing back: a fold holds nothing, so nothing is on the way to it.
-    expect(house_page.locator("#outline"), "an opened fold made the house recede").to_have_class(
-        "ol"
+    expect(said, "it was said more than once").to_have_count(1)
+    # Under the house it speaks of, the last thing in the outline, in the quiet role, on no
+    # ground, so the joins between the storeys and the line in run whole.
+    order = house_page.evaluate(
+        "() => [...document.querySelectorAll('#outline > *')].map((each) => each.className)"
     )
-    opened_to(house_page, "gull")
-    gull = device(house_page, GULL)
-    facts = gull.locator(":scope > [role=group] > .facts > *").all_inner_texts()
-    assert facts[:4] == ["last on", "Main floor", "last heard", "3 hours ago"], facts
-    expect(gull.locator(".trace"), "a device at rest was traced").to_have_count(0)
-    # Shutting the fold takes the device open inside it along, so nothing is open unseen.
-    line(row(house_page, *AT_REST)).click()
-    expect(house_page.locator("#outline > .floor.resting"), "the fold kept its rows").to_have_count(
-        0
+    assert [each.split()[0] for each in order] == ["node", "node", "node", "node", "fact"], order
+    quiet = house_page.evaluate(
+        """() => {
+          const look = (selector) => getComputedStyle(document.querySelector(selector));
+          return [look("#outline > .fact.more").color === look(".foot").color,
+            look("#outline > .fact.more").backgroundColor];
+        }"""
     )
-    expect(house_page.locator("#outline"), "a row unseen stayed open").to_have_class("ol")
+    assert quiet == [True, house_page.evaluate(CLEAR)], f"the line isn't quiet: {quiet}"
+    figures = house_page.locator("#outline .line .when").all_inner_texts()
+    assert figures == ["42.7 Mb/s", "6.70 Mb/s", "800 kb/s", "50.2 Mb/s"], (
+        f"what eero last counted is still said as now: {figures}"
+    )
+    expect(house_page.locator("#asof")).to_have_text(
+        re.compile(r"Read from the modem and the switch\. No answer from eero\.$")
+    )
+    wide = house_page.evaluate("() => document.documentElement.scrollWidth - innerWidth")
+    assert wide <= 0, f"the line widened the page by {wide} px"
+    # Answering again, the line goes and the figures are now's.
+    net_daemon.tell("source", [{"key": "source:eero", "state": "answering", "reason": None}])
+    expect(said, "the line stayed once eero answered").to_have_count(0, timeout=PACE_MS)
+    expect(house_page.locator("#outline .line .when").first).to_have_text("42.7 Mb/s now")
+
+
+def test_a_read_where_eero_counted_no_speed_says_no_figure_and_never_idle(
+    house_page: Page, net_daemon: StandIn
+) -> None:
+    """On most reads eero gives neither way: rows say no figure, and the line in says so once."""
+    uncounted: list[dict[str, object]] = []
+    for key, record in net_daemon.records["device"].items():
+        speed = record.get("speed")
+        if isinstance(speed, dict):
+            uncounted.append({"key": key, "speed": {**speed, "down_mbps": None, "up_mbps": None}})
+    net_daemon.tell("device", uncounted)
+    figures = house_page.locator("#outline .line .when")
+    expect(figures, "the house didn't say eero counted nothing").to_have_text(
+        ["", "", "", "not counted"], timeout=PACE_MS
+    )
+    opened_to(house_page, "open")
+    said = [
+        " ".join(text.split())
+        for text in storey(house_page, UPSTAIRS).locator(".kid:not(.worth)").all_inner_texts()
+    ]
+    assert said == [
+        f"Hall printer 2.4 GHz · faint, {MINUS}78 dBm",
+        "kestrel 5 GHz",
+        "Office display 5 GHz",
+    ], f"a device eero counted nothing of said a figure: {said}"
+    expect(house_page.locator("#outline"), "a row said idle").not_to_contain_text("idle")
 
 
 # How each row off the way to what is open is drawn: how strong its drawing is, and whether
@@ -733,7 +887,7 @@ def test_find_turns_into_what_is_typed_and_the_outline_into_what_matches(
         == f"Hall printer Upstairs · 2.4 GHz · faint, {MINUS}78 dBm now"
     )
     expect(found.locator("mark"), "what matched wasn't marked in the name").to_have_text("print")
-    expect(house_page.locator("#outline > .fact.more")).to_have_text("1 of 10 devices")
+    expect(house_page.locator("#outline > .fact.more")).to_have_text(f"1 of {DEVICES} devices")
     expect(cursor(house_page), "the cursor wasn't on the first found").to_have_attribute(
         "data-id", named("device", PRINTER)
     )
@@ -752,7 +906,8 @@ def test_escape_lets_go_of_what_was_found(network_page: Page, held: str) -> None
     """Escape in the find, Escape on the outline and a press on esc each bring the house back."""
     network_page.keyboard.press("/")
     network_page.keyboard.type("t")
-    expect(network_page.locator("#outline > .floor.found"), "t found nothing").to_have_count(7)
+    found = network_page.locator("#outline > .floor.found")
+    expect(found, "t found nothing").to_have_count(WITH_A_T)
     # An arrow in the field steps through what was found, the keys staying in the field.
     network_page.keyboard.press("ArrowDown")
     expect(cursor(network_page)).to_have_attribute("data-id", named("device", KESTREL))
@@ -777,7 +932,8 @@ def test_a_find_over_an_open_row_keeps_its_ink_and_lets_go_to_the_house_as_it_st
     opened_to(network_page, "deep")
     network_page.keyboard.press("/")
     network_page.keyboard.type("t")
-    expect(network_page.locator("#outline > .floor.found"), "t found nothing").to_have_count(7)
+    found = network_page.locator("#outline > .floor.found")
+    expect(found, "t found nothing").to_have_count(WITH_A_T)
     said = network_page.evaluate(STRENGTHS)
     stepped_back = [name for name, drawn in said.items() if drawn != WHOLE]
     assert stepped_back == [], f"these found stepped back for a row no one sees: {stepped_back}"
@@ -787,11 +943,62 @@ def test_a_find_over_an_open_row_keeps_its_ink_and_lets_go_to_the_house_as_it_st
     network_page.keyboard.press("-")
     expect(network_page.locator("#finding"), "stepping out kept the find").to_be_hidden()
     expect(device(network_page, KESTREL), "letting go shut what was open").to_have_class(OPEN)
+    expect(cursor(network_page), "letting go left the cursor off its row").to_have_attribute(
+        "data-id", named("device", KESTREL)
+    )
     network_page.keyboard.press("Escape")
     expect(device(network_page, KESTREL), "Escape didn't step out a level").not_to_have_class(
         OPEN, timeout=PACE_MS
     )
     expect(storey(network_page, UPSTAIRS), "Escape stepped out two levels").to_have_class(OPEN)
+
+
+def test_return_in_the_find_goes_to_the_first_found_whatever_row_the_cursor_was_on(
+    network_page: Page,
+) -> None:
+    """Typing puts the cursor on the first device found, so Return goes there unlooked."""
+    # The cursor is on kestrel, by the reader's own hand, and kestrel is the second found.
+    opened_to(network_page, "deep")
+    network_page.keyboard.press("/")
+    network_page.keyboard.type("t")
+    assert drawn_rows(network_page)[:2] == [named("device", PRINTER), named("device", KESTREL)]
+    expect(cursor(network_page), "the cursor stayed on the row it was on").to_have_attribute(
+        "data-id", named("device", PRINTER)
+    )
+    network_page.keyboard.press("Enter")
+    expect(device(network_page, PRINTER), "Return didn't go to the first found").to_have_class(OPEN)
+    assert network_page.url.endswith("#device=hall-printer"), network_page.url
+    # An arrow moves it, and Return then goes where the arrow went.
+    network_page.keyboard.press("/")
+    network_page.keyboard.type("t")
+    network_page.keyboard.press("ArrowDown")
+    network_page.keyboard.press("Enter")
+    expect(device(network_page, KESTREL), "Return didn't go where the arrow went").to_have_class(
+        OPEN
+    )
+
+
+@pytest.mark.parametrize("key", ["-", "ArrowLeft", "Escape"])
+def test_a_find_holding_only_spaces_holds_nothing_so_a_step_out_steps_out(
+    network_page: Page, key: str
+) -> None:
+    """Spaces find nothing, so the house is drawn, and one press shuts what is open."""
+    opened_to(network_page, "open")
+    network_page.keyboard.press("/")
+    network_page.keyboard.type("  ")
+    assert drawn_rows(network_page)[0] == named("storey", UPSTAIRS), "spaces made a find"
+    expect(storey(network_page, UPSTAIRS), "typing spaces shut the storey").to_have_class(OPEN)
+    network_page.keyboard.press("Enter")
+    expect(network_page.locator("#find"), "Return on spaces left the find").to_be_focused()
+    network_page.locator("#outline").focus()
+    # Out of the field, a find that holds no name is the word that asks for one again.
+    expect(network_page.locator("#finding"), "a find of spaces stayed shown").to_be_hidden()
+    expect(network_page.locator("#find-way"), "the word Find didn't come back").to_be_visible()
+    network_page.keyboard.press(key)
+    expect(storey(network_page, UPSTAIRS), f"the first {key} shut nothing").not_to_have_class(
+        OPEN, timeout=PACE_MS
+    )
+    assert network_page.locator("#find").input_value() == "", "the spaces stayed in the find"
 
 
 def test_return_on_the_outline_goes_to_the_device_found_under_the_cursor(
@@ -809,20 +1016,13 @@ def test_return_on_the_outline_goes_to_the_device_found_under_the_cursor(
     assert network_page.url.endswith("#device=tern"), network_page.url
 
 
-def test_a_find_matches_those_at_rest_and_by_address_and_says_when_none_does(
-    network_page: Page,
-) -> None:
-    """A device at rest is found as one, an address finds its device, and nothing found says so."""
-    network_page.keyboard.press("/")
-    network_page.keyboard.type("gull")
-    found = line(device(network_page, GULL))
-    assert " ".join(found.inner_text().split()) == "gull at rest · last on Main floor 3h"
-    network_page.keyboard.press("Enter")
-    expect(device(network_page, GULL), "Return didn't open the device at rest").to_have_class(OPEN)
-    expect(row(network_page, *AT_REST), "its fold didn't open with it").to_have_class(OPEN)
+def test_a_find_matches_by_address_and_says_when_none_does(network_page: Page) -> None:
+    """An address finds its device, nothing found says so, and a press goes where Return does."""
     network_page.keyboard.press("/")
     network_page.keyboard.type("4.61")
     assert drawn_rows(network_page) == [named("device", KESTREL)]
+    found = line(device(network_page, KESTREL))
+    assert " ".join(found.inner_text().split()) == "kestrel Upstairs · 5 GHz · 192.168.4.61 now"
     network_page.locator("#find").fill("zzz")
     expect(network_page.locator("#outline .empty")).to_have_text("No device is named like zzz.")
     network_page.keyboard.press("Enter")
@@ -891,6 +1091,16 @@ def test_the_find_is_the_words_typed_with_no_box_and_stays_on_the_marks_line(
         assert find[1] <= keys[0], f"the find stands on the keys: {find}, {keys}"
         wide = page.evaluate("() => document.documentElement.scrollWidth - innerWidth")
         assert wide <= 0, f"the find widened the page by {wide} px at {size}"
+        # A device found is a row at the storeys' level a size smaller, as the drawing set it.
+        named_at = page.evaluate(
+            """() => Number.parseFloat(
+              getComputedStyle(document.querySelector("#outline .found > .line .name")).fontSize,
+            )"""
+        )
+        wanted = LOOK[size[0]]["found_name_size"]
+        assert abs(named_at - wanted) <= LOOK_WITHIN, (
+            f"at {size} a found device's name is set at {named_at} px, not {wanted}"
+        )
     finally:
         opened.close()
 
@@ -929,7 +1139,7 @@ MARKS_AND_FIGURES = """(rows) => {
 }"""
 
 
-@pytest.mark.parametrize("state", ["open", "deep", "line", "resting", "nopath"])
+@pytest.mark.parametrize("state", ["open", "deep", "line", "nopath"])
 @pytest.mark.parametrize("size", SIZES)
 def test_a_mark_sits_on_its_words_first_line_and_every_figure_ends_at_one_edge(
     browser: Browser, network_served: Served, size: tuple[int, int], state: str
@@ -942,9 +1152,7 @@ def test_a_mark_sits_on_its_words_first_line_and_every_figure_ends_at_one_edge(
         opened.first(reads_whole)
         opened_to(page, state)
         # A trace's stops are rows only on a phone: at a desk each stands over its name.
-        rows = "#outline :is(.kid, .resting > .line)" + (
-            "" if size[0] == DESK else ", #outline .hop"
-        )
+        rows = "#outline .kid" + ("" if size[0] == DESK else ", #outline .hop")
         said = page.evaluate(MARKS_AND_FIGURES, rows)
         assert said["marks"], "no opened row drew a mark, so none was measured"
         assert said["figures"], "no row drew a figure, so none was measured"
@@ -1142,9 +1350,9 @@ def test_a_pointer_moved_onto_a_row_gives_it_the_cursor_and_nothing_else(
 ) -> None:
     """A pointer moving onto a row moves the cursor there as a key does; no row is moved by it."""
     before = network_page.evaluate(ROWS_AT)
-    box = line(storey(network_page, BASEMENT)).bounding_box()
-    assert box is not None, "the basement's row isn't drawn"
-    network_page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    # The pointer comes from somewhere: over the head, then down onto the row.
+    network_page.mouse.move(*middle_of(network_page.locator("#title")))
+    network_page.mouse.move(*middle_of(line(storey(network_page, BASEMENT))))
     expect(cursor(network_page), "the pointer didn't take the cursor").to_have_attribute(
         "data-id", named("storey", BASEMENT)
     )
@@ -1155,11 +1363,42 @@ def test_a_pointer_moved_onto_a_row_gives_it_the_cursor_and_nothing_else(
     assert paints == unpainted, f"the row under the cursor paints {paints}"
 
 
-def test_a_pointer_that_has_not_moved_takes_no_cursor_from_a_key(network_page: Page) -> None:
-    """A page moving under a still pointer tells of a move too, which gives its row no cursor."""
-    box = line(storey(network_page, BASEMENT)).bounding_box()
-    assert box is not None, "the basement's row isn't drawn"
-    at = (box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+# Tells the outline of a pointer's move at a point, as a browser does for a pointer that sits
+# still while the page under it is drawn again or scrolls: a move that goes nowhere.
+MOVE_TOLD = """([x, y]) => {
+  const under = document.elementFromPoint(x, y);
+  under.dispatchEvent(
+    new PointerEvent("pointermove", { clientX: x, clientY: y, bubbles: true, composed: true }),
+  );
+  return under.closest("[role=treeitem]")?.dataset.id ?? null;
+}"""
+
+
+def middle_of(of: Locator) -> tuple[float, float]:
+    """Give the point at the middle of `of`, in the window."""
+    box = of.bounding_box()
+    assert box is not None, "what the pointer goes to isn't drawn"
+    return (box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+
+
+def test_a_pointer_sitting_still_while_the_page_redraws_takes_no_cursor(
+    network_page: Page, net_daemon: StandIn
+) -> None:
+    """A move told of a pointer that hasn't moved leaves the cursor where a key put it."""
+    middle = middle_of(line(storey(network_page, BASEMENT)))
+    at = (round(middle[0]), round(middle[1]))
+    # A pointer parked over a row since before the page loaded has moved nowhere: whatever
+    # move is first told of it, by the browser as the rows are drawn under it or as they
+    # shift, only says where it is.
+    network_page.mouse.move(*at)
+    network_page.reload()
+    reads_whole(network_page)
+    under = network_page.evaluate(MOVE_TOLD, list(at))
+    assert under == named("storey", BASEMENT), f"the pointer sat over {under}, proving nothing"
+    expect(
+        cursor(network_page), "a pointer parked since the load took the cursor"
+    ).to_have_attribute("data-id", named("storey", UPSTAIRS))
+    network_page.mouse.move(at[0] + 2, at[1])
     network_page.mouse.move(*at)
     expect(cursor(network_page), "the pointer didn't take the cursor").to_have_attribute(
         "data-id", named("storey", BASEMENT)
@@ -1168,11 +1407,23 @@ def test_a_pointer_that_has_not_moved_takes_no_cursor_from_a_key(network_page: P
     expect(cursor(network_page), "k didn't step to the main floor").to_have_attribute(
         "data-id", named("storey", MAIN)
     )
-    # The same place told again, as the browser tells it when the page scrolls under it.
-    network_page.mouse.move(*at)
-    network_page.evaluate("() => new Promise((frame) => requestAnimationFrame(frame))")
-    expect(cursor(network_page), "a pointer that never moved took the cursor").to_have_attribute(
+    # The house is drawn again under the pointer: a device above goes, and the rows stay put.
+    net_daemon.tell("link", gone=[PRINTER_LINK])
+    net_daemon.tell("device", gone=[f"device:{PRINTER}"])
+    expect(storey(network_page, UPSTAIRS).locator(":scope > .line .says")).to_contain_text(
+        "2 devices", timeout=PACE_MS
+    )
+    under = network_page.evaluate(MOVE_TOLD, list(at))
+    assert under == named("storey", BASEMENT), (
+        f"the pointer sat over {under}, not the basement, proving nothing"
+    )
+    expect(cursor(network_page), "a pointer that sat still took the cursor").to_have_attribute(
         "data-id", named("storey", MAIN)
+    )
+    # The same pointer, moved a little along the same row, is the reader's again.
+    network_page.mouse.move(at[0] + 2, at[1])
+    expect(cursor(network_page), "the pointer, moved, didn't bring the cursor").to_have_attribute(
+        "data-id", named("storey", BASEMENT)
     )
 
 
@@ -1182,10 +1433,10 @@ def test_an_address_naming_a_device_opens_its_floor_and_the_device_inside_it(
     """#device=NAME opens that device where it is, by its name or by net's id, as others link it."""
     root, _ = network_served
     for address, key, holder in [
-        ("#device=kestrel", KESTREL, ("storey", UPSTAIRS)),
-        ("#device=mac%3A00%3A00%3A5e%3A00%3A53%3A21", TERN, ("storey", MAIN)),
-        ("#host=kestrel", KESTREL, ("storey", UPSTAIRS)),
-        ("#device=gull", GULL, AT_REST),
+        ("#device=kestrel", KESTREL, UPSTAIRS),
+        ("#device=mac%3A00%3A00%3A5e%3A00%3A53%3A21", TERN, MAIN),
+        ("#host=kestrel", KESTREL, UPSTAIRS),
+        ("#device=wren", WREN, BASEMENT),
     ]:
         opened = Opened(browser, f"{root}network/{address}", SIZES[-1], "dark")
         try:
@@ -1194,12 +1445,145 @@ def test_an_address_naming_a_device_opens_its_floor_and_the_device_inside_it(
             expect(device(page, key), f"{address} didn't open its device").to_have_class(
                 OPEN, timeout=PACE_MS
             )
-            expect(row(page, *holder), f"{address} didn't open what holds it").to_have_class(OPEN)
+            expect(storey(page, holder), f"{address} didn't open what holds it").to_have_class(OPEN)
             expect(cursor(page), f"{address} left the cursor elsewhere").to_have_attribute(
                 "data-id", named("device", key)
             )
+            expect(page.locator("#asof"), "a landing that landed said something").to_have_text(
+                READ_FROM
+            )
         finally:
             opened.close()
+
+
+# A laptop that is off, as net tells one once it's heard again: a client on the main floor.
+OSPREY = "mac:00:00:5e:00:53:24"
+NOT_THERE = "No device here now is called osprey."
+
+
+def osprey_heard(net: StandIn) -> None:
+    """Tell the stand-in a device named osprey, heard on the main floor, and its link."""
+    net.tell(
+        "link",
+        [
+            {
+                "key": f"link:{MAIN}|{OSPREY}",
+                "kind": "link",
+                "a": {"device": OSPREY, "radio": "5 GHz"},
+                "b": {"device": MAIN, "radio": "5 GHz low"},
+                "medium": "wifi",
+            }
+        ],
+    )
+    net.tell(
+        "device",
+        [
+            {
+                "key": f"device:{OSPREY}",
+                "kind": "device",
+                "id": OSPREY,
+                "name": "osprey",
+                "roles": ["client"],
+                "source": "eero",
+                "addresses": ["192.168.4.64"],
+                "path": {"through": [MAIN, BASEMENT, "modem"]},
+            }
+        ],
+    )
+
+
+def test_an_address_naming_a_device_not_there_says_so_once_and_never_opens_it_later(
+    browser: Browser, network_served: Served, net_daemon: StandIn
+) -> None:
+    """A link to a device that is off lands on the house, says why, and stays the reader's."""
+    root, _ = network_served
+    opened = Opened(browser, f"{root}network/#device=osprey", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        says_it_stands(page, "live")
+        foot = page.locator("#asof")
+        expect(foot, "the page didn't say the device isn't there").to_contain_text(
+            NOT_THERE, timeout=PACE_MS
+        )
+        assert drawn_rows(page) == [named(*parts) for parts in HOUSE], "something opened"
+        # The reader walks on, which puts away what the landing said, and keeps the address.
+        page.locator("#outline").focus()
+        page.keyboard.press("j")
+        expect(foot, "the landing's words stayed past the reader's own move").to_have_text(
+            READ_FROM
+        )
+        assert page.url.endswith("#device=osprey"), f"a step rewrote the address: {page.url}"
+        # The device is heard again: it stands on its floor, and nothing opens under the reader.
+        osprey_heard(net_daemon)
+        expect(storey(page, MAIN).locator(":scope > .line .says")).to_contain_text(
+            "3 devices", timeout=PACE_MS
+        )
+        page.wait_for_timeout(REDRAWN_MS)
+        expect(page.locator("#outline [role=group]"), "it opened unasked").to_have_count(0)
+        expect(cursor(page), "the device turning up moved the cursor").to_have_attribute(
+            "data-id", named("storey", MAIN)
+        )
+        expect(foot, "the landing was said again").to_have_text(READ_FROM)
+        # The skip link's own address is a place on the page, and asks for no device.
+        page.evaluate("() => { location.hash = '#outline'; }")
+        page.wait_for_function("() => location.hash === '#outline'")
+        expect(foot, "a place on the page was read as a device").to_have_text(READ_FROM)
+        # Asked for again, by the address changing, it opens now that it is there.
+        page.evaluate("() => { location.hash = '#device=osprey'; }")
+        expect(device(page, OSPREY), "asked for again, it didn't open").to_have_class(
+            OPEN, timeout=PACE_MS
+        )
+    finally:
+        opened.close()
+
+
+def test_a_name_no_plain_device_has_is_never_said_back_in_the_pages_voice(
+    browser: Browser, network_served: Served
+) -> None:
+    """What a link wrote after the # is said back only where it is a plain name."""
+    root, _ = network_served
+    address = f"{root}network/#device=Sign%20in%20again%20at%20example.test"
+    opened = Opened(browser, address, SIZES[-1], "dark")
+    try:
+        foot = opened.page.locator("#asof")
+        expect(foot, "the page didn't say the device isn't there").to_contain_text(
+            "No device here now has the name this address gives.", timeout=PACE_MS
+        )
+        expect(foot, "a link's own words were said in the page's voice").not_to_contain_text(
+            "example.test"
+        )
+    finally:
+        opened.close()
+
+
+def test_an_address_that_changes_on_the_open_page_opens_its_device(network_page: Page) -> None:
+    """A link followed while the page is open, as the launcher's are, lands as a first visit."""
+    network_page.evaluate("() => { location.hash = '#device=tern'; }")
+    expect(device(network_page, TERN), "the address didn't open its device").to_have_class(
+        OPEN, timeout=PACE_MS
+    )
+    expect(storey(network_page, MAIN), "its storey didn't open with it").to_have_class(OPEN)
+    # Shut by the reader, which bares the address, the same link opens it again.
+    network_page.locator("#outline").focus()
+    network_page.keyboard.press("Escape")
+    expect(device(network_page, TERN), "Escape didn't shut it").not_to_have_class(
+        OPEN, timeout=PACE_MS
+    )
+    assert network_page.url.endswith("/network/"), network_page.url
+    network_page.evaluate("() => { location.hash = '#device=tern'; }")
+    expect(device(network_page, TERN), "the same link didn't open it again").to_have_class(
+        OPEN, timeout=PACE_MS
+    )
+    # A link arriving while a name is being found lets go of the name, so what it opens is seen.
+    network_page.keyboard.press("/")
+    network_page.keyboard.type("print")
+    expect(network_page.locator("#outline > .floor.found")).to_have_count(1)
+    network_page.evaluate("() => { location.hash = '#host=kestrel'; }")
+    expect(device(network_page, KESTREL), "a link under a find opened nothing").to_have_class(
+        OPEN, timeout=PACE_MS
+    )
+    expect(network_page.locator("#outline > .floor.found"), "the find stayed").to_have_count(0)
+    assert network_page.locator("#find").input_value() == "", "the find kept its words"
 
 
 def test_the_address_follows_the_device_open_and_a_reload_opens_it_again(
@@ -1264,6 +1648,47 @@ def test_a_device_that_goes_leaves_its_floor_and_its_window(
     )
 
 
+def test_a_device_carried_to_another_floor_stays_open_there(
+    network_page: Page, net_daemon: StandIn
+) -> None:
+    """What the reader opened stays open: a device heard on another point is followed to it."""
+    opened_to(network_page, "deep")
+    kestrel = device(network_page, KESTREL)
+    # As eero joins a laptop carried downstairs to the main floor's point between two reads.
+    net_daemon.tell("link", gone=[f"link:{UPSTAIRS}|{KESTREL}"])
+    net_daemon.tell(
+        "link",
+        [
+            {
+                "key": f"link:{MAIN}|{KESTREL}",
+                "kind": "link",
+                "a": {"device": KESTREL, "radio": "5 GHz"},
+                "b": {"device": MAIN, "radio": "5 GHz low"},
+                "medium": "wifi",
+                "speed_mbps": 866,
+                "channel": 36,
+                "signal_dbm": -48,
+                "source": "eero",
+            }
+        ],
+    )
+    path = {"through": [MAIN, BASEMENT, "modem"]}
+    net_daemon.tell("device", [{"key": f"device:{KESTREL}", "path": path}])
+    main = storey(network_page, MAIN)
+    expect(
+        main.locator(":scope > [role=group] > .device.open"), "it wasn't followed"
+    ).to_have_count(1, timeout=PACE_MS)
+    expect(kestrel, "the device shut as it moved").to_have_class(OPEN)
+    expect(main, "the storey it moved to didn't open for it").to_have_class(OPEN)
+    expect(storey(network_page, UPSTAIRS), "the storey it left stayed open").not_to_have_class(OPEN)
+    expect(cursor(network_page), "the cursor didn't go with it").to_have_attribute(
+        "data-id", named("device", KESTREL)
+    )
+    assert network_page.url.endswith("#device=kestrel"), f"the address let go: {network_page.url}"
+    stops = network_page.evaluate(TRACE)
+    assert [stop["name"] for stop in stops[:2]] == ["kestrel", "Main floor"], stops
+
+
 # Whether the sprig of the row the cursor is on is coming in, by the animation it runs.
 SPRIG_COMES = """() => {
   const line = document.querySelector("#outline .here > :is(.line, .kid)");
@@ -1312,6 +1737,11 @@ FRAMES_COUNTED = """() => {
 }"""
 
 
+# How long the page is watched drawing nothing before a record is told, and a tenth of it how
+# often a wait looks again: a few frames' worth, on a timer.
+QUIET_MS = 300
+
+
 def test_a_record_that_changes_nothing_drawn_writes_nothing_again(
     network_page: Page, mycelium_node: StandIn
 ) -> None:
@@ -1322,8 +1752,15 @@ def test_a_record_that_changes_nothing_drawn_writes_nothing_again(
         "() => { document.querySelector('#outline [role=treeitem]').dataset.kept = 'yes'; }"
     )
     network_page.evaluate(FRAMES_COUNTED)
+    # Nothing told, the page draws on no frame: so a frame counted below is the record's own,
+    # and the wait is on a timer, never on a frame of the wait's own.
+    network_page.wait_for_timeout(QUIET_MS)
+    drawn = network_page.evaluate("() => globalThis.framesDrawn")
+    assert drawn == 0, f"the page drew on {drawn} frames with nothing told, proving nothing"
     mycelium_node.tell("cell", gone=["cell:TERN01"])
-    network_page.wait_for_function("() => globalThis.framesDrawn > 0", timeout=PACE_MS)
+    network_page.wait_for_function(
+        "() => globalThis.framesDrawn > 0", timeout=PACE_MS, polling=QUIET_MS / 10
+    )
     assert network_page.evaluate(kept) == "yes", "a record that changed no row drew them all again"
     # Proving the first: once the machine is open, the same kind of record is drawn at once.
     opened_to(network_page, "deep")
@@ -1359,6 +1796,105 @@ def test_a_redraw_keeps_focus_on_a_way_out_and_hands_it_to_the_outline_when_the_
     expect(
         network_page.locator("#outline"), "focus fell off the page with the way out"
     ).to_be_focused()
+
+
+def test_a_redraw_keeps_focus_on_a_rows_own_line(
+    network_page: Page, mycelium_node: StandIn
+) -> None:
+    """Focus on a device's own link, as a press with a key held leaves it, outlasts a redraw."""
+    opened_to(network_page, "deep")
+    own = line(device(network_page, KESTREL))
+    own.focus()
+    mycelium_node.tell("cell", gone=["cell:TERN01"])
+    facts = device(network_page, KESTREL).locator(":scope > [role=group] > .facts")
+    expect(facts).not_to_contain_text("waiting", timeout=PACE_MS)
+    expect(own, "the redraw dropped focus from the row's own line").to_be_focused()
+
+
+# The page's clock moved on by this long, which fires each minute's telling once.
+LATER = "00:05:00"
+
+
+def test_a_minute_passing_tells_the_ages_again_in_place_and_writes_nothing(
+    browser: Browser, network_served: Served
+) -> None:
+    """Each minute tells every age again where it stands, the outline never written for it."""
+    root, _ = network_served
+    # The page's timers run on a clock the test moves, set before the page loads.
+    opened = Opened(
+        browser, f"{root}network/", SIZES[-1], "dark", before=lambda page: page.clock.install()
+    )
+    try:
+        page = opened.page
+        opened.first(reads_whole)
+        opened_to(page, "deep")
+        kestrel = device(page, KESTREL)
+        heard = kestrel.locator(":scope > [role=group] > .facts dd").nth(3)
+        expect(heard, "a device read now wasn't said so").to_have_text("a moment ago, by eero")
+        # Marking the elements themselves shows the minute told the age in place: a drawing
+        # would draw new ones.
+        page.evaluate(
+            """() => {
+              for (const each of document.querySelectorAll("#outline [role=treeitem]")) {
+                each.kept = true;
+              }
+            }"""
+        )
+        page.clock.fast_forward(LATER)
+        expect(heard, "an age stood still while nothing was written").to_have_text(
+            "5 minutes ago, by eero", timeout=PACE_MS
+        )
+        kept = page.evaluate(
+            """() => [...document.querySelectorAll("#outline [role=treeitem]")].every(
+              (each) => each.kept === true,
+            )"""
+        )
+        assert kept, "the minute drew the outline again rather than telling its ages"
+        expect(cursor(page), "telling the ages again moved the cursor").to_have_attribute(
+            "data-id", named("device", KESTREL)
+        )
+        # A record that moves nothing drawn, read minutes on, writes nothing either.
+        line(row(page, "line")).click()
+        expect(row(page, "line"), "the line in didn't open").to_have_class(OPEN)
+        tested = row(page, "line").locator(".kid").filter(has_text="Last tested").locator(".says")
+        expect(tested, "the last test's age wasn't told from the clock").to_have_text("2 hours ago")
+    finally:
+        opened.close()
+
+
+def emptied(net: StandIn) -> dict[str, list[dict[str, object]]]:
+    """Tell every kind of `net` empty, as net does from starting until its first reading."""
+    held = {kind: list(records.values()) for kind, records in net.records.items()}
+    for kind, records in held.items():
+        net.tell(kind, gone=[str(record["key"]) for record in records])
+    return held
+
+
+def test_a_net_that_starts_again_keeps_what_the_reader_has_open(
+    network_page: Page, net_daemon: StandIn
+) -> None:
+    """Net tells an empty house until its first reading: what was open is open again after."""
+    opened_to(network_page, "deep")
+    assert network_page.url.endswith("#device=kestrel"), network_page.url
+    held = emptied(net_daemon)
+    expect(network_page.locator("#outline .empty"), "an empty net read otherwise").to_have_text(
+        NAMELESS, timeout=PACE_MS
+    )
+    assert network_page.url.endswith("#device=kestrel"), (
+        f"an empty telling wiped the address: {network_page.url}"
+    )
+    for kind, records in held.items():
+        net_daemon.tell(kind, records)
+    expect(device(network_page, KESTREL), "what was open shut through the restart").to_have_class(
+        OPEN, timeout=PACE_MS
+    )
+    expect(storey(network_page, UPSTAIRS), "its storey shut through the restart").to_have_class(
+        OPEN
+    )
+    expect(cursor(network_page), "the cursor left its row").to_have_attribute(
+        "data-id", named("device", KESTREL)
+    )
+    assert network_page.url.endswith("#device=kestrel"), f"the address went: {network_page.url}"
 
 
 # Where the row open deepest stands in the window once the page has come to rest, and how far
@@ -1587,27 +2123,46 @@ def test_a_net_that_names_no_device_is_said_nameless(
 def test_a_first_visit_waits_unseen_until_the_house_draws_or_the_reader_acts(
     browser: Browser, network_served: Served
 ) -> None:
-    """A visit held unseen shows at the reader's first Tab or key, and at its cap when silent."""
+    """A visit held unseen shows at the reader's first Tab, key or press, and at its cap."""
     root, _ = network_served
-    # Each visit's feeds stay silent, so nothing draws: only the reader's act, or the cap, can
-    # show it. The last notes how seen the page was as its markup was read, for the cap's case.
-    # What readies and reads such a visit is live_page.py's, named by it here.
+    # Each visit's feeds stay silent, or its script never runs, so nothing draws: only the
+    # reader's act, or the cap, can show it. The cap's visits note how seen the page was as its
+    # markup was read. What readies and reads such a visit is live_page.py's, named by it here.
     loaded = "document.addEventListener('DOMContentLoaded', () => { globalThis.loaded = %s; });"
-    visits: list[tuple[tuple[str, ...], Callable[[Page], None]]] = [
+    capped = (live_page.FIRST_SEEN, loaded % "{ opacity: getComputedStyle(document.body).opacity }")
+    drawn = "#outline [role=treeitem]"
+    # Whether the list of keys is open, which a press on Keys does, and whether the skip link
+    # was followed, which Return on it does.
+    listed = "() => document.getElementById('keys').open"
+    skipped = "() => location.hash === '#outline'"
+    held = live_page.readied(live_page.CAP_HELD, silent=True)
+    visits: list[tuple[Callable[[Page], None], Callable[[Page], None]]] = [
         (
-            (live_page.CAP_HELD, live_page.TABBED),
+            live_page.readied(live_page.CAP_HELD, live_page.TABBED, silent=True),
             lambda page: live_page.shows_at_a_tab(page, "Skip to the house"),
         ),
-        ((live_page.CAP_HELD,), live_page.shows_at_a_key),
+        (held, live_page.shows_at_a_key),
+        # A press on what takes no focus shows the page, as a finger's first tap does.
+        (held, lambda page: live_page.shows_at_a_press(page, ".purpose")),
+        # The press that shows it only shows it: what it landed on was never seen.
+        (held, lambda page: live_page.first_press_only_shows(page, ".way-keys", listed)),
+        # A press that makes no click leaves the reader's next key its own.
         (
-            (live_page.FIRST_SEEN, loaded % "{ opacity: getComputedStyle(document.body).opacity }"),
-            lambda page: live_page.shown_by_its_cap(
-                page, "#outline [role=treeitem]", "whose net is silent"
+            held,
+            lambda page: live_page.a_press_with_no_click_lets_a_key_act(
+                page, ".purpose", ".skip", skipped
             ),
         ),
+        (
+            live_page.readied(*capped, silent=True),
+            lambda page: live_page.shown_by_its_cap(page, drawn, "whose net is silent"),
+        ),
+        (
+            live_page.readied(*capped, emptied="**/network/site.js"),
+            lambda page: live_page.shown_by_its_cap(page, drawn, "whose script never ran"),
+        ),
     ]
-    for scripts, shows in visits:
-        ready = live_page.readied(*scripts, silent=True)
+    for ready, shows in visits:
         opened = Opened(browser, f"{root}network/", SIZES[-1], "dark", ready)
         try:
             shows(opened.page)
@@ -1669,7 +2224,6 @@ LOOK_MEASURED = """() => {
       inside_pitch: box(".in > .device:not(.open) > .kid").height,
       trace_stop: box(".trace .stop").left,
       facts_size: px(getComputedStyle(one(".deep .facts dd")).fontSize),
-      rested_name_size: px(getComputedStyle(one(".resting > .line .name")).fontSize),
       sprig_wide: px(sprig.width),
       sprig_tall: px(sprig.height),
       sprig_left: -px(sprig.left),
@@ -1696,7 +2250,7 @@ LOOK: dict[int, dict[str, float]] = {
         "inside_pitch": 35.6,
         "trace_stop": 509,
         "facts_size": 12.8,
-        "rested_name_size": 20,
+        "found_name_size": 20,
         "sprig_wide": 17.6,
         "sprig_tall": 11.2,
         "sprig_left": 24,
@@ -1717,7 +2271,7 @@ LOOK: dict[int, dict[str, float]] = {
         "inside_pitch": 55,
         "trace_stop": 122,
         "facts_size": 12,
-        "rested_name_size": 17,
+        "found_name_size": 17,
         "sprig_wide": 15,
         "sprig_tall": 10.5,
         "sprig_left": 18.8,
@@ -1740,16 +2294,16 @@ def test_the_page_keeps_the_measures_of_the_drawing(
         page = opened.page
         opened.first(reads_whole)
         opened_to(page, "deep")
-        line(row(page, *AT_REST)).click()
-        expect(device(page, GULL), "the fold didn't open to gull").to_be_visible()
-        settled(page)
         said = page.evaluate(LOOK_MEASURED)
         wanted = LOOK[size[0]]
+        # A found device's name is measured where one is drawn, with the find's own case.
         astray = {
             name: (round(said["look"][name], 1), measure)
             for name, measure in wanted.items()
-            if abs(said["look"][name] - measure) > LOOK_WITHIN
+            if name in said["look"] and abs(said["look"][name] - measure) > LOOK_WITHIN
         }
+        unmeasured = set(wanted) - set(said["look"]) - {"edge", "found_name_size"}
+        assert unmeasured == set(), f"the page gave no measure of {unmeasured}"
         assert astray == {}, (
             f"at {size} these stand apart from the drawing, as (drawn, look): {astray}"
         )
@@ -1775,7 +2329,7 @@ def test_everything_off_the_way_to_what_is_open_steps_back_by_its_words_going_qu
     back = {"drawing": "0.45", "words": "quiet", "faded": "1"}
     assert said[named("storey", UPSTAIRS)] == WHOLE, "the open storey stepped back"
     assert said[named("device", KESTREL)] == WHOLE, "the open device stepped back"
-    for parts in [("storey", MAIN), ("storey", BASEMENT), ("line",), AT_REST, ("device", PRINTER)]:
+    for parts in [("storey", MAIN), ("storey", BASEMENT), ("line",), ("device", PRINTER)]:
         assert said[named(*parts)] == back, f"{parts} is drawn {said[named(*parts)]}, not {back}"
     worth = network_page.locator("#outline .in > .kid.worth")
     quiet = network_page.evaluate("() => getComputedStyle(document.querySelector('.foot')).color")
@@ -1816,9 +2370,13 @@ OPENED_PROBES = ["rest.js", "floor.js", "words.js", "names.js"]
 @pytest.mark.parametrize("look", LOOKS)
 @pytest.mark.parametrize("size", SIZES)
 def test_each_state_of_the_drawing_holds_the_skills_probes(
-    browser: Browser, network_served: Served, size: tuple[int, int], look: str
+    browser: Browser,
+    network_served: Served,
+    net_daemon: StandIn,
+    size: tuple[int, int],
+    look: str,
 ) -> None:
-    """Each of the drawing's six states and its three edge cases holds the look's rules, opened."""
+    """Each state of the drawing, its edge cases among them, holds the look's rules, opened."""
     root, _ = network_served
     opened = Opened(browser, f"{root}network/", size, look)
     try:
@@ -1832,14 +2390,29 @@ def test_each_state_of_the_drawing_holds_the_skills_probes(
                 assert found == [], f"{probe} on {state} at {size} in the {look} look found {found}"
 
         # The storey opened, the device in it, the hop with no rate, the device with no way out,
-        # the line in with its channel of no reading, those at rest, one of them, and finding.
-        for state in ("open", "deep", "norate", "nopath", "line", "resting", "gull"):
+        # the line in with its channels, and finding.
+        for state in ("open", "deep", "norate", "nopath", "line"):
             opened_to(page, state)
             holds(state)
         page.keyboard.press("/")
         page.keyboard.type("t")
-        expect(page.locator("#outline > .floor.found"), "t found nothing").to_have_count(7)
+        expect(page.locator("#outline > .floor.found"), "t found nothing").to_have_count(WITH_A_T)
         holds("find")
+        page.keyboard.press("Escape")
+        # The house as eero last read it, said under its storeys, and the line in of a modem
+        # whose pages don't answer, open on what it says of that.
+        source_stopped(net_daemon, "eero", "eero's cloud didn't answer in time")
+        expect(page.locator("#outline > .fact.more"), "the house wasn't said stale").to_have_count(
+            1, timeout=PACE_MS
+        )
+        holds("stale")
+        source_stopped(net_daemon, "modem", "its system page didn't answer")
+        net_daemon.tell("concern", gone=["concern:lost:modem:downstream channel 16"])
+        net_daemon.tell("device", gone=["device:modem"])
+        expect(row(page, "line").locator(".facts"), "the line in didn't say").to_have_text(
+            re.compile(r"no answer"), timeout=PACE_MS
+        )
+        holds("unanswered")
         wide = page.evaluate("() => document.documentElement.scrollWidth - innerWidth")
         assert wide <= 0, f"the page is {wide} px wider than its window at {size}"
     finally:

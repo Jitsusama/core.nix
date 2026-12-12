@@ -294,10 +294,11 @@ onLinux {
   # The network page, built on the theme's own web kit as a machine builds
   # it, read in headless Chromium through the server beside a stand-in net
   # and a stand-in node (modules/net/site/tests/network-reads-live-test.py):
-  # live with the house drawn as one outline, a storey a row, the line in
-  # and those at rest, each row opened in place, a device to its trace out
-  # to the internet, Find turned into what is typed, a name from the Wi-Fi
-  # drawn as words, one going with its link, a machine mycelium runs on
+  # live with the house drawn as one outline, a storey a row, then the
+  # line in, each row opened in place, a device to its trace out to the
+  # internet, a source that stopped answering said where the reader looks,
+  # Find turned into what is typed, a name from the Wi-Fi drawn as words,
+  # a device going with its link, a machine mycelium runs on
   # following the node and linked to its place on the map, broken while net
   # is away and live once it's back, stale once the server goes, the
   # drawing's measures kept at a phone's window and a desk's, within its

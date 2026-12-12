@@ -99,8 +99,8 @@ it("a device's mark lights as many arcs as it is heard by", () => {
   const lit = (mark: string): number =>
     shapes(mark, "path").filter((each) => each["class"] === "sig lit").length;
   assert.deepEqual([signal(0), signal(1), signal(2), signal(3)].map(lit), [0, 1, 2, 3]);
-  assert.notEqual(signal("wired"), signal("resting"));
-  assert.ok(!signal("resting").includes("lit"), "a device at rest was drawn lit");
+  assert.notEqual(signal("wired"), signal(0));
+  assert.ok(signal(0).includes('<circle class="sig lit"'), "a device heard lost its dot");
 });
 
 it("every mark but the strip is hidden from a screen reader, since its row says it", () => {
@@ -119,19 +119,21 @@ it("a meter is filled as far as its share", () => {
   );
 });
 
+/** A channel down in use, as the page reads one: numbered and narrow unless `more` says. */
+const channel = (number: number | undefined, snrDb: number | undefined, more: object = {}) => ({
+  channel: number,
+  kind: "sc-qam",
+  frequencyHz: undefined,
+  powerDbmv: 2,
+  snrDb,
+  uncorrectable: 0,
+  active: true,
+  ...more,
+});
+
 it("a strip draws each channel's bar: the one losing data gold, one with no reading hollow", () => {
-  const channel = (number: number, snrDb: number | undefined) => ({
-    channel: number,
-    kind: "sc-qam",
-    powerDbmv: 2,
-    snrDb,
-    uncorrectable: 0,
-  });
-  const bars = stripOf(
-    [channel(15, 40), channel(16, 38), channel(17, undefined)],
-    "down",
-    new Set([16]),
-  );
+  const lossy = channel(16, 38);
+  const bars = stripOf([channel(15, 40), lossy, channel(17, undefined)], "down", new Set([lossy]));
   const drawn = strip(bars, "3 channels down, channel 16 losing data");
   const rects = shapes(drawn, "rect");
   assert.deepEqual(
@@ -150,4 +152,23 @@ it("a strip draws each channel's bar: the one losing data gold, one with no read
   }
   assert.ok(drawn.includes('role="img" aria-label="3 channels down, channel 16 losing data"'));
   assert.ok(drawn.includes("--bars: 3"));
+});
+
+it("a wide channel's bar takes two narrow ones' room, and the strip is as wide as its bars", () => {
+  const wide = (frequencyHz: number, snrDb: number | undefined) =>
+    channel(undefined, snrDb, { kind: "ofdm", frequencyHz });
+  const bars = stripOf(
+    [channel(1, 40), wide(455_600_000, 43), wide(663_000_000, undefined)],
+    "down",
+  );
+  const drawn = strip(bars, "3 channels down");
+  assert.deepEqual(
+    shapes(drawn, "rect").map((each) => [each["class"], each["x"], each["width"]]),
+    [
+      ["ok", "0", "2.6"],
+      ["ok", "4", "6.6"],
+      ["none", "12.3", "6"],
+    ],
+  );
+  assert.ok(drawn.includes('viewBox="0 0 20 16"') && drawn.includes("--bars: 5"), drawn);
 });
