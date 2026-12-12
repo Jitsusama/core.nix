@@ -81,24 +81,9 @@
     element?.isConnected === true &&
     (element.checkVisibility({ visibilityProperty: true, opacityProperty: true }) ||
       (getComputedStyle(element).display === "contents" && [...element.children].some(shown)));
-  // Text kept for a screen reader alone, clipped to a pixel, takes no room.
-  const forEarsOnly = (element) => {
-    for (let at = element; at !== null && at !== root; at = at.parentElement) {
-      const style = getComputedStyle(at);
-      // A wrapper laid out as its children has no box to be clipped to.
-      if (style.display === "contents") {
-        continue;
-      }
-      const box = at.getBoundingClientRect();
-      if (
-        style.clipPath.startsWith("inset(50%") ||
-        (style.overflow !== "visible" && (box.width <= 1 || box.height <= 1))
-      ) {
-        return true;
-      }
-    }
-    return false;
-  };
+  // Text kept for a screen reader alone, clipped to a pixel, takes no room
+  // (seen.js, run before this).
+  const forEarsOnly = (element) => globalThis.webSkill.forEarsOnly(element, root);
   // The room an element takes: its own box, or its children's together
   // where it is laid out as them (display: contents) and has none.
   const room = (element) => {

@@ -45,24 +45,9 @@
       at.checkVisibility({ visibilityProperty: true, opacityProperty: true })
     );
   };
-  // Text kept for a screen reader alone, clipped to a pixel, isn't shown. A
-  // box drawn as its contents alone has no size to clip to.
-  const forEarsOnly = (element) => {
-    for (let at = element; at !== null && at !== root; at = at.parentElement) {
-      const style = getComputedStyle(at);
-      if (style.display === "contents") {
-        continue;
-      }
-      const box = at.getBoundingClientRect();
-      if (
-        style.clipPath.startsWith("inset(50%") ||
-        (style.overflow !== "visible" && (box.width <= 1 || box.height <= 1))
-      ) {
-        return true;
-      }
-    }
-    return false;
-  };
+  // Text kept for a screen reader alone, clipped to a pixel, isn't shown
+  // (seen.js, run before this).
+  const forEarsOnly = (element) => globalThis.webSkill.forEarsOnly(element, root);
 
   // A control's name, where its markup gives it one apart from its words,
   // starts with the words it shows, word for word, keycaps left out, as a

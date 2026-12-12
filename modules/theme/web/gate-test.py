@@ -8,19 +8,21 @@ mark or doesn't, runs the probe on it as a live page's test does
 the mark, since a page this small lacks much else the probe asks for. The
 cases pin that rule from both sides: a mark in the head or just before it
 passes, and one only further up, only in a skip link just before the head,
-or only in the switch's icons, fails. The
+or only in the switch's icons, fails. Three more pin what the probe
+reads as prose under its reading size: words shown, words held by a
+wrapper that draws no box, and not words kept for the ear. The
 probe's path comes from WEB_SKILL, as the check running this sets it, and
 its browser and tab from probe_browser.py, loaded as a plugin.
 """
 
-import os
-from pathlib import Path
 from typing import TYPE_CHECKING
+
+from probe_browser import text_of
 
 if TYPE_CHECKING:
     from playwright.sync_api import Page
 
-PROBE = (Path(os.environ["WEB_SKILL"]) / "gate.js").read_text()
+PROBE = text_of("gate.js")
 ORIGIN = "http://gate.test/"
 # What the probe says while the masthead holds no mark of the site's.
 NO_MARK = "the site's mark, drawn as inline SVG in the first <header> or just before it"
@@ -106,3 +108,32 @@ def test_the_switchs_icons_are_no_mark(tab: Page) -> None:
 
 def test_a_page_with_no_head_has_no_mark(tab: Page) -> None:
     assert NO_MARK in probed(tab, f'{MARK}<main id="main"><h1>A page</h1></main>')
+
+
+def small_prose(tab: Page, words: str) -> list[str]:
+    """Give what the probe says of prose under its reading size, where `words` are the page's."""
+    found = probed(tab, f'<main id="main" style="font-size: 16px">{words}</main>')
+    return [line.split(",")[0] for line in found if line.startswith("prose set at")]
+
+
+def test_prose_under_the_reading_size_is_named(tab: Page) -> None:
+    words = '<p style="font-size: 12px">Twelve</p>'
+    assert small_prose(tab, words) == ['prose set at 12.0 px ("Twelve")']
+
+
+def test_small_prose_held_by_a_wrapper_with_no_box_is_still_read(tab: Page) -> None:
+    """A display: contents wrapper has no box to clip to, so its overflow hides nothing."""
+    words = (
+        '<p style="display: contents; overflow: hidden">'
+        '<span style="font-size: 12px">Twelve</span></p>'
+    )
+    assert small_prose(tab, words) == ['prose set at 12.0 px ("Twelve")']
+
+
+def test_small_words_kept_for_the_ear_are_no_prose(tab: Page) -> None:
+    """Words clipped to a pixel for a screen reader are never read by eye, whatever their size."""
+    heard = (
+        '<p>Read by eye <span style="position: absolute; width: 1px; height: 1px; '
+        'overflow: hidden; clip-path: inset(50%); font-size: 12px">and by ear</span></p>'
+    )
+    assert small_prose(tab, heard) == []

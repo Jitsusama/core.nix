@@ -55,20 +55,9 @@
   const shown = (element) =>
     element?.isConnected === true &&
     element.checkVisibility({ visibilityProperty: true, opacityProperty: true });
-  // Text kept for a screen reader alone, clipped to a pixel, takes no room.
-  const forEarsOnly = (element) => {
-    for (let at = element; at !== null && at !== root; at = at.parentElement) {
-      const style = getComputedStyle(at);
-      const box = at.getBoundingClientRect();
-      if (
-        style.clipPath.startsWith("inset(50%") ||
-        (style.overflow !== "visible" && (box.width <= 1 || box.height <= 1))
-      ) {
-        return true;
-      }
-    }
-    return false;
-  };
+  // Text kept for a screen reader alone, clipped to a pixel, takes no room
+  // (seen.js, run before this).
+  const forEarsOnly = (element) => globalThis.webSkill.forEarsOnly(element, root);
   // Words are runs between spaces that hold a letter or a number.
   const counted = (text) => (text.match(/\S*[\p{L}\p{N}]\S*/gu) ?? []).length;
   const wordsIn = (element) => {

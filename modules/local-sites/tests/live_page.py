@@ -754,18 +754,31 @@ class Opened:
         the same place on every page, and its list to edging the keys that act when pressed
         and no others.
         """
-        skill = Path(os.environ["WEB_SKILL"])
+        where = f"at {self.size} in the {self.look} look"
         self.unfolded = True
         # A page held unseen until it draws (index.html's `waits`) can hold what a test
         # waited for before it is shown, and rest.js measures only what is.
-        self.page.wait_for_function(BODY_SHOWN, timeout=CAPPED_MS)
-        self.holds_at_rest(self.page.evaluate((skill / "rest.js").read_text()), fed=fed)
+        try:
+            self.page.wait_for_function(BODY_SHOWN, timeout=CAPPED_MS)
+        except PlaywrightTimeoutError:
+            message = f"the page was still unseen past its cap, {CAPPED_MS} ms, {where}"
+            raise AssertionError(message) from None
+        self.holds_at_rest(self.probed("rest.js"), fed=fed)
         for held in (HELP_CORNER, KEYS_EDGED):
             astray = self.page.evaluate(held)
-            assert astray == "", f"{astray} at {self.size} in the {self.look} look"
+            assert astray == "", f"{astray} {where}"
         for check in PAGE_CHECKS:
-            found = self.page.evaluate((skill / check).read_text())
-            assert found == [], f"{check} at {self.size} in the {self.look} look found {found}"
+            found = self.probed(check)
+            assert found == [], f"{check} {where} found {found}"
+
+    def probed(self, probe: str) -> list[str]:
+        """Give what the skill's `probe` answers in the page, run after what the probes share.
+
+        seen.js holds the one answer seven of them ask for, so it goes before each as one
+        text with it, a semicolon between, since each file ends as an expression.
+        """
+        parts = [Path(os.environ["WEB_SKILL"], part).read_text() for part in ("seen.js", probe)]
+        return list(self.page.evaluate(";\n".join(parts)))
 
     def holds_at_rest(self, found: list[str], *, fed: bool) -> None:
         """Hold the page to what rest.js `found` on it: no rule but its listed ones, and those owed.
@@ -804,7 +817,7 @@ class Opened:
             "every fold, so the shift it would count is theirs: call it first"
         )
         for probe in ("pixels.js", "floor.js", "words.js", "names.js"):
-            found = self.page.evaluate((Path(os.environ["WEB_SKILL"]) / probe).read_text())
+            found = self.probed(probe)
             assert found == [], f"{probe} at {self.size} in the {self.look} look found {found}"
 
     def keeps_to(self, budget: Budget) -> None:
