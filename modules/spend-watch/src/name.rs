@@ -1,15 +1,20 @@
 //! A name many rows bear, kept once: a session's id, a model, a quest, a
 //! budget. A session spends in many hours and a model in most, so a
 //! picture of every hour a history holds bears each name thousands of
-//! times. As text of its own in every row, the names of 263,634 hour rows
-//! were 372 MB of a daemon's memory at its first pass on 12 December; as
-//! one text every bearer points at, a row holds a pointer for each.
+//! times. With each row's names text of its own, and a window's turns held
+//! twice while they were labelled, a test's process on a Mac stood at
+//! 372 MB after one pass over 263,634 hour rows on 12 December; as one
+//! text every bearer points at, a row holds a pointer for each, and the
+//! same process stood at 210 MB.
 //!
 //! A `Name` reads as the text it is: it compares, sorts, hashes and
 //! prints as that text, so code that only reads a name takes it as a
 //! `&str`. Giving one to another bearer copies the pointer, never the
-//! text. `Names` is where they're kept once: the same text asked for
-//! twice comes back as the one name.
+//! text. `Names` is a keeper: the same text asked of it twice comes back
+//! as the one name. The kept hours have a keeper and each window read has
+//! another, for what it reads beside the hours, so a text both are asked
+//! for (a session a run or a bill names, a model a bill names) is held
+//! once by each, not once in all.
 
 use std::borrow::Borrow;
 use std::collections::HashSet;

@@ -760,8 +760,10 @@ impl Inputs {
             .chain(self.billed.keys())
             .copied()
             .collect();
-        // Room for about what the window holds, asked for once: a list
-        // grown a piece at a time can keep twice the room its pieces fill.
+        // Room for about what the window holds, asked for once, and what
+        // is spare given back: a list grown a piece at a time can keep
+        // twice the room its pieces fill, and a bill split by session has
+        // a row for each session and makes no piece of its own.
         let known: usize = self.known.values().map(Vec::len).sum();
         let billed: usize = self.billed.values().map(Vec::len).sum();
         let mut out = Vec::with_capacity(known + billed);
@@ -783,6 +785,7 @@ impl Inputs {
                 }
             }
         }
+        out.shrink_to_fit();
         out
     }
 
@@ -1145,11 +1148,11 @@ mod tests {
     use super::*;
     use crate::feed;
 
-    fn history() -> History {
+    pub(super) fn history() -> History {
         History::memory()
     }
 
-    fn read(history: &History, from: i64, to: i64) -> Result<Inputs, String> {
+    pub(super) fn read(history: &History, from: i64, to: i64) -> Result<Inputs, String> {
         Inputs::read(history, &Budgets::implicit(), from, to)
     }
 
@@ -1171,7 +1174,7 @@ mod tests {
     }
 
     /// A turn on a provider, under what its log said of its budget.
-    fn budgeted(
+    pub(super) fn budgeted(
         history: &History,
         session: &str,
         hour: i64,
@@ -1339,7 +1342,7 @@ mod tests {
         assert_eq!(plan, 1.0);
     }
 
-    fn fed_declared() -> Budgets {
+    pub(super) fn fed_declared() -> Budgets {
         let config: crate::config::Config = serde_json::from_value(serde_json::json!({
             "sessions": "/", "runs": "/", "registry": "/", "quests": "/", "state": "/",
             "budgets": [
@@ -1447,7 +1450,7 @@ mod tests {
         );
     }
 
-    fn turn(
+    pub(super) fn turn(
         history: &History,
         session: &str,
         hour: i64,
@@ -1488,7 +1491,7 @@ mod tests {
         crate::time::rfc3339(crate::time::hour_start(hour))
     }
 
-    fn billed(
+    pub(super) fn billed(
         history: &History,
         source: &str,
         hour: i64,
@@ -1504,7 +1507,7 @@ mod tests {
         fed(history, &line.to_string());
     }
 
-    fn settle(history: &History, through: i64) {
+    pub(super) fn settle(history: &History, through: i64) {
         fed(
             history,
             &format!(
@@ -1514,7 +1517,7 @@ mod tests {
         );
     }
 
-    const H: i64 = 490_000;
+    pub(super) const H: i64 = 490_000;
 
     #[test]
     fn logs_alone_are_list_prices() {
@@ -1569,7 +1572,14 @@ mod tests {
     }
 
     /// A run started from `parent` at `hour`, its agents' sessions `ids`.
-    fn run(history: &History, kind: &str, parent: &str, hour: i64, cost: f64, ids: &[&str]) {
+    pub(super) fn run(
+        history: &History,
+        kind: &str,
+        parent: &str,
+        hour: i64,
+        cost: f64,
+        ids: &[&str],
+    ) {
         history
             .db
             .execute(
@@ -1786,3 +1796,7 @@ mod tests {
         assert_eq!(weakest(&pieces), Some(Source::Estimated));
     }
 }
+
+#[cfg(test)]
+#[path = "series_billed_tests.rs"]
+mod billed_tests;
