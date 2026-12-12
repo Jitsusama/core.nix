@@ -66,7 +66,11 @@ fn budgets() -> Vec<Value> {
 /// word `hidden`; a field the guard hasn't yet, `later`, is at each
 /// depth. Its classes are in the count's order: what is in no class,
 /// those declared by name, then swap files, the count's own two with
-/// the empty words the guard says for a class nobody declared. Three
+/// the empty words the guard says for a class nobody declared. Who
+/// made the two declared classes and the first kind are words a
+/// machine declares (../../../../disk-guard/nixos.nix), with their
+/// apostrophes, commas and backticks, so a rule on what a word may
+/// hold that told one of those as nothing fails here. Three
 /// of its figures are other than the guard would work out from the
 /// rest, so a reader that reckons one rather than reads it reads
 /// another account: what is in use isn't the size less what is free,
@@ -95,7 +99,7 @@ fn account() -> Value {
         }, {
             "name": "caches", "own_bytes": 9, "shared_bytes": 0,
             "roots": ["/hidden/caches"],
-            "made_by": "a build", "for": "what it fetched",
+            "made_by": "go, npm and pnpm", "for": "what it fetched",
             "items": [
                 {"name": "hidden-cache", "own_bytes": 5, "shared_bytes": 0},
                 {"name": "hidden-other", "own_bytes": 4, "shared_bytes": 0},
@@ -103,7 +107,7 @@ fn account() -> Value {
         }, {
             "name": "work trees", "own_bytes": 20, "shared_bytes": 1,
             "roots": ["/hidden/trees"],
-            "made_by": "the work broker", "for": "checkouts",
+            "made_by": "agents' sessions, one for a piece of work", "for": "checkouts",
             "items": [
                 {"name": "hidden-quest", "own_bytes": 12, "shared_bytes": 1, "later": "hidden"},
                 {"name": "hidden-tree", "own_bytes": 8, "shared_bytes": 0},
@@ -134,7 +138,8 @@ fn account() -> Value {
             "at": 60.0, "store": "/hidden/store", "paths": 20, "bytes": 30,
             "kinds": [{
                 "name": "generations", "roots": 4, "alone_bytes": 10, "shared_bytes": 5,
-                "made_by": "a switch", "for": "rollbacks", "later": "/hidden/kind",
+                "made_by": "root's `nix profile` and `nix-env`",
+                "for": "rollbacks", "later": "/hidden/kind",
             }, {
                 "name": "running", "roots": 2, "alone_bytes": 1, "shared_bytes": 0,
             }],
@@ -214,14 +219,14 @@ fn tells() -> Value {
             "made_by": "", "for": "", "items": [],
         }, {
             "name": "caches", "own_bytes": 9, "shared_bytes": 0,
-            "made_by": "a build", "for": "what it fetched",
+            "made_by": "go, npm and pnpm", "for": "what it fetched",
             "items": [
                 {"own_bytes": 5, "shared_bytes": 0},
                 {"own_bytes": 4, "shared_bytes": 0},
             ],
         }, {
             "name": "work trees", "own_bytes": 20, "shared_bytes": 1,
-            "made_by": "the work broker", "for": "checkouts",
+            "made_by": "agents' sessions, one for a piece of work", "for": "checkouts",
             "items": [
                 {"own_bytes": 12, "shared_bytes": 1},
                 {"own_bytes": 8, "shared_bytes": 0},
@@ -249,7 +254,7 @@ fn tells() -> Value {
             "at": 60.0, "paths": 20, "bytes": 30,
             "kinds": [{
                 "name": "generations", "roots": 4, "alone_bytes": 10, "shared_bytes": 5,
-                "made_by": "a switch", "for": "rollbacks",
+                "made_by": "root's `nix profile` and `nix-env`", "for": "rollbacks",
             }, {
                 "name": "running", "roots": 2, "alone_bytes": 1, "shared_bytes": 0,
             }],

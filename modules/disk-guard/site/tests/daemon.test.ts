@@ -96,14 +96,14 @@ const READ: Account = {
   cargo: [
     row("work trees", 20, {
       shared: 1,
-      madeBy: "the work broker",
+      madeBy: "agents' sessions, one for a piece of work",
       whatFor: "checkouts",
       folders: [12, 8],
       each: { may: 10, past: [12] },
     }),
     beside("own", "the filesystem's own", 13),
     row("caches", 9, {
-      madeBy: "a build",
+      madeBy: "go, npm and pnpm",
       whatFor: "what it fetched",
       folders: [5, 4],
       each: { may: 6, past: [] },
@@ -311,7 +311,7 @@ it("every part of the page the daemon's record feeds is drawn from it", () => {
       [
         "work trees one folder is past its own line 20 B",
         "Largest folder of 2, one past its line 12 B",
-        "Made by the work broker",
+        "Made by agents' sessions, one for a piece of work",
         "holds checkouts",
         "shares 1 B more that something outside it holds too",
         "each folder may hold 10 B",
@@ -320,7 +320,7 @@ it("every part of the page the daemon's record feeds is drawn from it", () => {
     [
       "the row of a class whose largest folder is within what each may hold",
       opened("class:caches"),
-      ["Largest folder of 2 5 B", "Made by a build", "each folder may hold 6 B"],
+      ["Largest folder of 2 5 B", "Made by go, npm and pnpm", "each folder may hold 6 B"],
     ],
     [
       "the swap files' row",
