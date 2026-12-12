@@ -5,6 +5,7 @@
 //! keeps no record of seats, and the session writes its own
 //! presence.
 
+use super::super::starter_said::above_harbours_pi;
 use super::*;
 
 /// The other hold a desk holds, parked, its session gone, which the
@@ -103,5 +104,43 @@ async fn a_desks_session_the_person_carries_keeps_no_word_where_somebody_attends
         None,
         "the line of the person's carry, asked at a desk of a session whose hold somebody \
          attends, says nothing of who attends it: {line}"
+    );
+}
+
+/// What a session says besides that names the wake file of
+/// [`HELD`], the hold it runs in.
+fn its_holds_wake(held: &Path) -> Value {
+    json!({"wake": hold::wake(held, HELD)})
+}
+
+// A pi that a held session started runs below that session's pi,
+// in its hold, and no look at its process proves that hold its
+// own: a hold is the session's it was started for. The person's
+// carry of the lower one reads its hold as its presence names it,
+// by the wake file it was started with, so where nobody attends
+// that hold its line keeps the word.
+#[tokio::test]
+async fn a_desks_session_below_anothers_pi_that_the_person_carries_keeps_the_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (desk, _let_go) = a_desk(dir.path(), its_holds_wake, Some(HELD)).await;
+    // The hold's program is another session's pi, and this one's
+    // runs below it.
+    let socket = dir.path().join("work.sock");
+    records(&held_of(&socket), HELD, Some(P7004.cast_unsigned()));
+    above_harbours_pi(&desk, &socket);
+    let session = listed(&desk, "s-harbour");
+    assert_eq!(
+        session.held.as_deref(),
+        Some(HELD),
+        "its presence leads its node to that hold still: {:?}",
+        session.presence
+    );
+    booked_here(&desk, &asked_just_now(true));
+    let line = Box::pin(persons_carry_kept(dir.path(), &desk)).await;
+    assert_eq!(
+        line.get("unattended"),
+        Some(&json!(true)),
+        "the line of the person's carry of a session whose pi runs below another's, in a \
+         hold nobody attends, keeps that nobody attends it: {line}"
     );
 }
