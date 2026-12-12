@@ -1,0 +1,150 @@
+//! What the reviver says once of the groups under the user's service,
+//! each in a line of its own, for as long as the sorter runs: a group
+//! that can't be read or asked, and why no group is asked. Each ask's
+//! own line says the rest. `src/revive.rs` says why each is so, and
+//! `src/revive/each.rs` finds them.
+
+use super::floors::DEEPEST;
+use std::collections::BTreeSet;
+use std::io;
+
+/// What has been said once already, each by what it is of.
+#[derive(Default)]
+pub(super) struct Once {
+    told: BTreeSet<String>,
+}
+
+impl Once {
+    /// Adds `line` to `said` unless a line of this `kind` was said of
+    /// `name` before, while this sorter ran. A line of what may
+    /// clear and come back says it is said once: the journal gets no
+    /// second line when it does, and none when it ends.
+    fn once(&mut self, kind: &str, name: &str, line: String, said: &mut Vec<String>) {
+        if self.told.insert(format!("{kind} {name}")) {
+            said.push(line);
+        }
+    }
+
+    /// Says once that the groups can't be listed, and `why`, where
+    /// that may pass.
+    pub(super) fn unlisted(&mut self, why: &io::Error, said: &mut Vec<String>) {
+        self.once(
+            "unlisted",
+            "",
+            format!(
+                "The groups under the user's service can't be listed ({why}), so idle cache \
+                 is asked of the jobs slice alone while that is so, which is said once."
+            ),
+            said,
+        );
+    }
+
+    /// Says once that no group may be asked.
+    pub(super) fn none(&mut self, said: &mut Vec<String>) {
+        self.once(
+            "none",
+            "",
+            "No group under the user's service may be asked for idle cache above its floors, \
+             so it is asked of the jobs slice, by what its own memory.stat counts as idle."
+                .to_owned(),
+            said,
+        );
+    }
+
+    /// Says once that what the group a line calls `whose`, the
+    /// user's service or the one over it named `name`, holds above
+    /// its own floors can't be read, and `why`.
+    pub(super) fn over(&mut self, name: &str, whose: &str, why: &str, said: &mut Vec<String>) {
+        self.once(
+            "headroom",
+            name,
+            format!(
+                "What {whose} holds above its own floors can't be read ({why}), so no group \
+                 under it is asked for idle cache while that is so, which is said once."
+            ),
+            said,
+        );
+    }
+
+    /// Says once that the groups inside the group named `name` go
+    /// deeper than the walk does.
+    pub(super) fn deeper(&mut self, name: &str, said: &mut Vec<String>) {
+        self.once(
+            "deeper",
+            name,
+            format!(
+                "The groups inside {name} go more than {DEEPEST} deep, so the idle cache of \
+                 those past that counts as kept by a floor and none of it is asked for."
+            ),
+            said,
+        );
+    }
+
+    /// Says once that what the group named `name` holds above its
+    /// floors can't be read, and `why`.
+    pub(super) fn unread(&mut self, name: &str, why: &str, said: &mut Vec<String>) {
+        self.once(
+            "unread",
+            name,
+            format!(
+                "The idle cache {name} holds above its floors can't be read ({why}), so none \
+                 of it is asked for while that is so, which is said once."
+            ),
+            said,
+        );
+    }
+
+    /// Says once that the group named `name` doesn't count its floor
+    /// taken from, and `why`.
+    pub(super) fn mute(&mut self, name: &str, why: &str, said: &mut Vec<String>) {
+        self.once(
+            "mute",
+            name,
+            format!(
+                "{name} doesn't say how often a floor in it is taken from ({why}), so none of \
+                 its idle cache is asked for while that is so, which is said once."
+            ),
+            said,
+        );
+    }
+
+    /// Says once that the group named `name` refused a write for so
+    /// many mebibytes with an `error` that doesn't pass.
+    pub(super) fn refused(
+        &mut self,
+        name: &str,
+        size: u64,
+        error: &io::Error,
+        said: &mut Vec<String>,
+    ) {
+        self.once(
+            "refused",
+            name,
+            format!(
+                "{name} took no ask for {size} MiB of idle cache ({error}), so it is asked \
+                 for none until the sorter starts again."
+            ),
+            said,
+        );
+    }
+
+    /// Says once that a write to the group named `name` for so many
+    /// mebibytes failed with an `error` that may pass.
+    pub(super) fn failed(
+        &mut self,
+        name: &str,
+        size: u64,
+        error: &io::Error,
+        said: &mut Vec<String>,
+    ) {
+        self.once(
+            "failed",
+            name,
+            format!(
+                "{name} took no ask for {size} MiB of idle cache ({error}), which is said \
+                 once: it is asked again at the next ask."
+            ),
+            said,
+        );
+    }
+}

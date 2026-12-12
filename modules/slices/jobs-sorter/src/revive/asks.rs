@@ -7,9 +7,10 @@
 //! ask is made.
 
 use super::asked::{JOBS, joined};
-use super::each::{Each, Groups, Of, Row, Through};
+use super::each::{Each, Groups, Of, Through};
 use super::floors;
 use super::mib;
+use super::rows::Row;
 use crate::leftovers;
 use std::fs;
 use std::io;
@@ -387,7 +388,7 @@ impl Slice {
                     // once as it was found; the groups are looked at
                     // again at the next ask.
                     if !each.askable {
-                        groups.none(said);
+                        groups.once.none(said);
                     }
                     left = each.left;
                     first = First::of(each);
@@ -405,7 +406,7 @@ impl Slice {
                 // among them: the groups are looked for again at the
                 // next ask.
                 Err(unlisted) => {
-                    groups.unlisted(&unlisted, said);
+                    groups.once.unlisted(&unlisted, said);
                     self.groups = Some(groups);
                 }
             }

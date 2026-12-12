@@ -1,18 +1,22 @@
 //! The reviver's ask for idle cache alone as it is made of the groups
 //! directly under the user's service, each through its own
 //! `memory.reclaim` and for no more than it holds above the floors:
-//! which group is asked for how much, in what order, what takes one
-//! out of the asking, and what is said of each once. `src/revive.rs`
-//! says why; `src/revive/floors.rs` reads the figures.
+//! which group is asked for how much, in what order, and what takes
+//! one out of the asking. `src/revive.rs` says why;
+//! `src/revive/floors.rs` reads the figures, `src/revive/rows.rs`
+//! keeps a group's time alone, and `src/revive/once.rs` words what is
+//! said of each once.
 
 use super::asked::JOBS;
 use super::asks::{Clock, Tell};
-use super::floors::{self, DEEPEST, Unread};
-use super::{AGAIN, ALONE, mib};
+use super::floors::{self, Unread};
+use super::mib;
+use super::once::Once;
+use super::rows::{Floor, Row};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 /// The most groups asked at one ask. The module declares six slices
 /// right under the user's service that may be asked
@@ -163,64 +167,6 @@ struct Weighed {
     alone: Vec<String>,
 }
 
-/// What a group's count of floors taken from said across an ask of
-/// it that leaves the group alone.
-#[derive(Clone, Copy)]
-enum Floor {
-    /// It rose: a floor in the group was taken from.
-    Taken,
-    /// It couldn't be read after the write, the group being there
-    /// still, so the one test of the floors inside it didn't pass.
-    Unread,
-}
-
-/// A group left alone after an ask of it.
-pub(super) struct Row {
-    /// When the kernel answered.
-    pub(super) then: Instant,
-    /// How long from then its cache is left alone.
-    pub(super) alone: Duration,
-    /// What its count of floors taken from said, where it wasn't a
-    /// short answer alone that left it so.
-    floor: Option<Floor>,
-    /// Whether the answer was short. That leaves the jobs slice's
-    /// cache alone whichever way it is asked, as a group or by its
-    /// own count; a floor in it taken from across an ask it met
-    /// leaves it unasked as a group alone.
-    pub(super) short: bool,
-}
-
-impl Row {
-    /// A row begun by a short answer that came at `then`, with
-    /// nothing read of a floor, after the row `before` it where the
-    /// group was left alone as the ask was made, however long ago
-    /// that ran out: each in a row doubles the time alone, from
-    /// [`AGAIN`] up to [`ALONE`].
-    pub(super) fn short(then: Instant, before: Option<&Row>) -> Row {
-        Row {
-            then,
-            alone: before.map_or(AGAIN, |row| (row.alone * 2).min(ALONE)),
-            floor: None,
-            short: true,
-        }
-    }
-
-    /// What a line says at `now` of the cache of the group it calls
-    /// `name` being left alone since a short answer, begun «and»,
-    /// where it still is.
-    pub(super) fn gave_less(&self, name: &str, now: Instant) -> Option<String> {
-        let since = now.saturating_duration_since(self.then);
-        (since < self.alone).then(|| {
-            format!(
-                "and {name}'s idle cache gave less {} s ago and is left alone for {} s \
-                 from then",
-                since.as_secs(),
-                self.alone.as_secs()
-            )
-        })
-    }
-}
-
 /// The groups directly under the user's service, as they are asked.
 pub(super) struct Groups {
     /// The user's service.
@@ -232,16 +178,16 @@ pub(super) struct Groups {
     jobs: String,
     /// The groups never asked, by name.
     never: Vec<String>,
-    /// Each group left alone, by name: for [`AGAIN`] after a short
+    /// Each group left alone, by name: for `AGAIN` after a short
     /// answer or a floor taken from, doubled by each in a row up to
-    /// [`ALONE`], as the jobs slice's own cache is.
+    /// `ALONE`, as the jobs slice's own cache is.
     rows: BTreeMap<String, Row>,
     /// The groups that refused a write for want of leave or of
     /// words the kernel takes, asked no more while the sorter runs:
     /// such a refusal doesn't pass.
     refused: BTreeSet<String>,
-    /// What has been said once already, each by what it is of.
-    told: BTreeSet<String>,
+    /// What has been said once of them already.
+    pub(super) once: Once,
 }
 
 impl Groups {
@@ -255,7 +201,7 @@ impl Groups {
             never: never.to_vec(),
             rows: BTreeMap::new(),
             refused: BTreeSet::new(),
-            told: BTreeSet::new(),
+            once: Once::default(),
         }
     }
 
@@ -291,42 +237,6 @@ impl Groups {
     /// of the last.
     pub(super) fn begin(&mut self) {
         self.rows.clear();
-    }
-
-    /// Adds `line` to `said` unless a line of this `kind` was said of
-    /// `name` before, while this sorter ran. A line of what may
-    /// clear and come back says it is said once: the journal gets no
-    /// second line when it does, and none when it ends.
-    fn once(&mut self, kind: &str, name: &str, line: String, said: &mut Vec<String>) {
-        if self.told.insert(format!("{kind} {name}")) {
-            said.push(line);
-        }
-    }
-
-    /// Says once that the groups can't be listed, and `why`, where
-    /// that may pass.
-    pub(super) fn unlisted(&mut self, why: &io::Error, said: &mut Vec<String>) {
-        self.once(
-            "unlisted",
-            "",
-            format!(
-                "The groups under the user's service can't be listed ({why}), so idle cache \
-                 is asked of the jobs slice alone while that is so, which is said once."
-            ),
-            said,
-        );
-    }
-
-    /// Says once that no group may be asked.
-    pub(super) fn none(&mut self, said: &mut Vec<String>) {
-        self.once(
-            "none",
-            "",
-            "No group under the user's service may be asked for idle cache above its floors, \
-             so it is asked of the jobs slice, by what its own memory.stat counts as idle."
-                .to_owned(),
-            said,
-        );
     }
 
     /// Leaves the group named `name` alone from `then`, after a
@@ -388,16 +298,7 @@ impl Groups {
         let first = unread.first().and_then(|(name, _)| name.clone());
         for (name, why) in unread {
             let key = name.clone().unwrap_or_default();
-            self.once(
-                "headroom",
-                &key,
-                format!(
-                    "What {} holds above its own floors can't be read ({why}), so no group \
-                     under it is asked for idle cache while that is so, which is said once.",
-                    whose(name)
-                ),
-                said,
-            );
+            self.once.over(&key, &whose(name), &why, said);
         }
         Over {
             bytes: 0,
@@ -457,23 +358,14 @@ impl Groups {
                 Ok(_) => {}
                 Err(Unread::Gone) => continue,
                 Err(Unread::Why(why)) => {
-                    self.mute(&name, &why, said);
+                    self.once.mute(&name, &why, said);
                     continue;
                 }
             }
             match floors::weigh(&path, 0) {
                 Ok(group) => {
                     if group.deeper {
-                        self.once(
-                            "deeper",
-                            &name,
-                            format!(
-                                "The groups inside {name} go more than {DEEPEST} deep, so the \
-                                 idle cache of those past that counts as kept by a floor and \
-                                 none of it is asked for."
-                            ),
-                            said,
-                        );
+                        self.once.deeper(&name, said);
                     }
                     groups.push(Group {
                         name,
@@ -483,7 +375,7 @@ impl Groups {
                     });
                 }
                 Err(Unread::Gone) => {}
-                Err(Unread::Why(why)) => self.unread(&name, &why, said),
+                Err(Unread::Why(why)) => self.once.unread(&name, &why, said),
             }
         }
         groups.sort_by(|one, other| {
@@ -491,34 +383,6 @@ impl Groups {
             other.figure.cmp(&one.figure).then_with(by_name)
         });
         Weighed { groups, alone }
-    }
-
-    /// Says once that what the group named `name` holds above its
-    /// floors can't be read, and `why`.
-    fn unread(&mut self, name: &str, why: &str, said: &mut Vec<String>) {
-        self.once(
-            "unread",
-            name,
-            format!(
-                "The idle cache {name} holds above its floors can't be read ({why}), so none \
-                 of it is asked for while that is so, which is said once."
-            ),
-            said,
-        );
-    }
-
-    /// Says once that the group named `name` doesn't count its floor
-    /// taken from, and `why`.
-    fn mute(&mut self, name: &str, why: &str, said: &mut Vec<String>) {
-        self.once(
-            "mute",
-            name,
-            format!(
-                "{name} doesn't say how often a floor in it is taken from ({why}), so none of \
-                 its idle cache is asked for while that is so, which is said once."
-            ),
-            said,
-        );
     }
 
     /// Asks the group named `name`, at `path`, for `bytes` of idle
@@ -537,7 +401,7 @@ impl Groups {
             Ok(before) => before,
             Err(unread) => {
                 if let Unread::Why(why) = unread {
-                    self.mute(name, &why, said);
+                    self.once.mute(name, &why, said);
                 }
                 return Took::None(None);
             }
@@ -558,7 +422,7 @@ impl Groups {
             Ok(after) if after > before => Some(Floor::Taken),
             Ok(_) | Err(Unread::Gone) => None,
             Err(Unread::Why(why)) => {
-                self.mute(name, &why, said);
+                self.once.mute(name, &why, said);
                 Some(Floor::Unread)
             }
         };
@@ -618,16 +482,7 @@ impl Groups {
             // and the kernel's words don't change under a running
             // sorter.
             (Err(error), _) if floors::lasting(&error) => {
-                self.once(
-                    "refused",
-                    name,
-                    format!(
-                        "{name} took no ask for {} MiB of idle cache ({error}), so it is asked \
-                         for none until the sorter starts again.",
-                        mib(bytes)
-                    ),
-                    said,
-                );
+                self.once.refused(name, mib(bytes), &error, said);
                 self.refused.insert(name.to_owned());
                 failed(&error)
             }
@@ -635,16 +490,7 @@ impl Groups {
             // for the write among them, so it is this ask's failure
             // alone.
             (Err(error), _) => {
-                self.once(
-                    "failed",
-                    name,
-                    format!(
-                        "{name} took no ask for {} MiB of idle cache ({error}), which is said \
-                         once: it is asked again at the next ask.",
-                        mib(bytes)
-                    ),
-                    said,
-                );
+                self.once.failed(name, mib(bytes), &error, said);
                 failed(&error)
             }
         }
@@ -720,7 +566,7 @@ impl Groups {
                 Ok(spare) => spare,
                 Err(unread) => {
                     if let Unread::Why(why) = unread {
-                        self.unread(&name, &why, said);
+                        self.once.unread(&name, &why, said);
                     }
                     askable -= 1;
                     little -= 1;
