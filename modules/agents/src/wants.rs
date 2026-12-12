@@ -377,7 +377,10 @@ pub const PUT_OFF_FILE: &str = "wants-put-off.json";
 /// answers keeps its name through every ask its session raises over
 /// it, so held by the name alone a new question under the name of one
 /// he put off was put off too, with its row quiet and no bell (a
-/// council, 2026-12-12).
+/// council, 2026-12-12). A daemon from before sums reads none of
+/// those its file keeps with one, so a switch back inside the hour
+/// shows each as needing him again, and its next put-off writes the
+/// file without them.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct PutOff(BTreeMap<String, (u128, String)>);
 
@@ -385,8 +388,11 @@ impl PutOff {
     /// What `path` keeps at `now_ms`, each held at most an hour from then
     /// whatever the file says or the clock did, or none put off when it
     /// isn't there or can't be read whole. One kept as a time alone, as
-    /// the file before sums kept each, is read with no sum, and so is
-    /// one whose sum is no sum as the daemon writes one.
+    /// the file before sums kept each, is read with no sum. One kept in
+    /// braces whose sum is no sum as the daemon writes one, or that says
+    /// none, is left out, as one that says no time is: read with no sum
+    /// it held every ask under its name, the reading that hides most (a
+    /// council, 2026-12-12).
     pub fn read(path: &Path, now_ms: u128) -> Self {
         let said: Value = fs::read(path)
             .ok()
@@ -396,11 +402,13 @@ impl PutOff {
             by.iter()
                 .filter_map(|(known, kept)| {
                     let (until, sum) = match kept {
-                        Value::Object(_) => (&kept["until"], kept["sum"].as_str()),
-                        _ => (kept, None),
+                        Value::Object(_) => {
+                            let sum = kept["sum"].as_str().filter(|sum| summed::is_sum(sum));
+                            (&kept["until"], sum?)
+                        }
+                        _ => (kept, ""),
                     };
                     let until = u128::from(until.as_u64()?).min(now_ms + PUT_OFF_FOR_MS);
-                    let sum = sum.filter(|sum| summed::is_sum(sum)).unwrap_or("");
                     Some((known.clone(), (until, sum.to_owned())))
                 })
                 .collect()
@@ -456,14 +464,22 @@ impl PutOff {
     /// the two are apart, which is another ask under that name. Where
     /// either says none the name holds it, as it did before sums.
     pub fn holds(&self, known: &str, sum: &str, now_ms: u128) -> bool {
-        self.0.get(known).is_some_and(|(until, kept)| {
-            *until > now_ms && (kept.is_empty() || sum.is_empty() || kept == sum)
-        })
+        self.holds_by(known, || sum.to_owned(), now_ms)
     }
 
-    /// As `holds`, the ask's sum made by `sum`.
+    /// As `holds`, the ask's sum made by `sum` only where the name is
+    /// kept with a sum inside its hour, since nothing else reads it: a
+    /// sum reads all an ask says, a look's carried text too, and each
+    /// making asks this of every session that needs him, most often
+    /// with nothing put off (a council, 2026-12-12).
     pub fn holds_by(&self, known: &str, sum: impl FnOnce() -> String, now_ms: u128) -> bool {
-        self.holds(known, &sum(), now_ms)
+        self.0.get(known).is_some_and(|(until, kept)| {
+            *until > now_ms
+                && (kept.is_empty() || {
+                    let sum = sum();
+                    sum.is_empty() || *kept == sum
+                })
+        })
     }
 
     /// Whether what `one` wants of Joel now is put off at `now_ms`.
@@ -472,8 +488,8 @@ impl PutOff {
             .and_then(|presence| presence.get("wants"))
             .filter(|wants| wants.is_object())
             .is_some_and(|wants| {
-                let sum = summed::summed(wants);
-                self.holds(&known(one.address(), wants), &sum, now_ms)
+                let known = known(one.address(), wants);
+                self.holds_by(&known, || summed::summed(wants), now_ms)
             })
     }
 
