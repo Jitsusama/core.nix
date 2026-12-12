@@ -515,6 +515,8 @@ areas sharing one would hide one from a reader:
   a cell's fresh one begun under another account's home; any other
   fresh one begins at home with the log saying so, and one that brings
   a session back naming no folder is held to none.
+- `runs_where/`: what a run that names its machine is told where no
+  machine takes it; the folder's own README has a row for each case.
 - `runs_where.rs`: a run that names a folder this machine hasn't. An
   agent's that its launcher runs as another account is refused as
   naming a folder that isn't there; any other still begins at home.
@@ -1335,10 +1337,11 @@ areas sharing one would hide one from a reader:
   one whose room says a session would lack a thing begins none,
   marks no line, says so once, and begins them all at the look
   after the room lacks nothing, thirty of them each once the one
-  before says it is here; and one no machine takes now keeps the
-  opening of its refusal and a count on its line, is asked again when its
-  doubling wait is over, and at once when what the machine declares
-  changes.
+  before says it is here; one no machine takes now keeps its refusal
+  and a count on its line, is asked again when its doubling wait is
+  over, and at once when what the machine declares changes; and a
+  reason longer than a line keeps is said by its opening and a count
+  of the rest.
 - `no_repository.rs`: a sprout asked for no repository, as the node
   it lands on begins it. It names a folder of its own, by its id,
   beside mycelium's state in its sessions' home: the node makes it,

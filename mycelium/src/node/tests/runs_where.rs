@@ -14,6 +14,8 @@
 use super::runs_beside::{a_room_sharing, heard, refused};
 use super::*;
 
+mod named;
+
 /// A cell's run on skiff of `pwd -P`, asked of its own node and
 /// naming `folder`.
 fn a_cells_run_in(folder: &Path) -> Run {

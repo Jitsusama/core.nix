@@ -5797,14 +5797,14 @@ fn lasting(work: &Work, offer: &Offer) -> Result<Duration, String> {
 }
 
 /// Why nothing was made for work no machine of the realm takes, as
-/// `misses` say: each offer's reasons, as `offered` says, and each
+/// `nowhere` says: each offer's reasons, as `offered` says, and each
 /// provider that couldn't say what it offers.
 fn nothing_offered(
-    misses: &[Miss],
+    nowhere: &str,
     offered: &[Miss],
     unanswered: &BTreeMap<String, String>,
 ) -> String {
-    let mut why = format!("nowhere: {}", placement::said(misses));
+    let mut why = format!("nowhere: {nowhere}");
     if offered.is_empty() && unanswered.is_empty() {
         why.push_str("; and no provider offers a machine");
     }
@@ -24912,7 +24912,7 @@ impl<S: Store> Shared<S> {
         (asked, by): (&Run, By),
     ) -> String {
         let why = if nowhere.away {
-            nowhere_now(&nowhere.misses)
+            nowhere_now(&asked.work, &nowhere.misses)
         } else {
             self.run_refused(asked, by, &nowhere.misses)
         };
@@ -24958,7 +24958,7 @@ impl<S: Store> Shared<S> {
                 "this asks as {by}, so it runs only where that fence runs a command: {why}"
             );
         }
-        format!("nowhere: {}", placement::said(misses))
+        format!("nowhere: {}", placement::said_to(&asked.work, misses))
     }
 
     /// This machine, as a refusal names it to the machine `from` that asked:
@@ -26881,10 +26881,10 @@ fn said_first(first: &str, recast: Option<Recast>, why: String) -> String {
 
 /// Why work that `misses` say only a machine out of reach would take
 /// starts nowhere now.
-fn nowhere_now(misses: &[Miss]) -> String {
+fn nowhere_now(work: &Work, misses: &[Miss]) -> String {
     format!(
         "nowhere now, though a machine out of reach would do: {}",
-        placement::said(misses)
+        placement::reasons_to(work, misses)
     )
 }
 
@@ -58737,8 +58737,9 @@ esac
             .expect("the node answers in time")
             .expect("the client asks");
         assert_eq!(
-            refused,
-            Err("nowhere: skiff isn't kestrel".to_owned()),
+            refused.expect_err("no machine takes it"),
+            "nowhere: the realm knows no machine \"kestrel\"; `mycelium machines` lists each one \
+             it knows",
             "a start nowhere can take says why, as the launcher shows it"
         );
         let Ok(Response::Started(started)) = started else {
@@ -61142,16 +61143,14 @@ exec sleep 30 >/dev/null 2>&1
         };
         let why = refused(7).await;
         let rest = why.strip_prefix(CORES_TAKEN_NOW).unwrap_or_default();
-        assert!(
-            rest.starts_with("nowhere: tern isn't osprey")
-                && rest.ends_with("; osprey lacks 7 cores free"),
+        assert_eq!(
+            rest, "nowhere: osprey lacks 7 cores free",
             "the words first, then the refusal as it was: {why}"
         );
         let why = refused(9).await;
-        assert!(
-            why.starts_with("nowhere: tern isn't osprey")
-                && why.ends_with("; osprey lacks 9 cores free"),
-            "a run osprey never has the cores for is refused as it was: {why}"
+        assert_eq!(
+            why, "nowhere: osprey lacks 9 cores free",
+            "a run osprey never has the cores for is refused as it was"
         );
     }
 
