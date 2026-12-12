@@ -476,9 +476,12 @@ fn a_look_whose_session_nothing_here_can_tell_says_so_at_the_press() {
     let unheld = "its session isn't held here to be told";
     notes(&opened, &["couldn't open it: no copy", FAR, unheld]);
     // A thread that has gone tells nobody, and the press after
-    // one that stands again tells it.
+    // one that stands again tells it. This window's own clock:
+    // a press timed by the first's may come too soon after the
+    // key that opened this one's list, and be taken as that key.
     let (mut opened, steered) = over_a_plan_of("session:s2");
     drop(steered);
+    let at = Instant::now() + Duration::from_secs(2);
     presses_and_nothing_opens(&mut opened, at, Some(65));
     let gone = "nothing here can tell The Mirror Builds so";
     notes(&opened, &["couldn't open it: no copy", FAR, gone]);
