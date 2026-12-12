@@ -24,6 +24,23 @@ use super::{
     tool,
 };
 
+/// Stands in, for the case below alone, for the most names of a
+/// process a look reads, which only the look for a machine's claim
+/// keeps yet.
+#[cfg(test)]
+const FDS_MOST: usize = 4096;
+
+/// Stands in, for the case below alone, for the reader of the names
+/// a process holds, which the proof of a claim has no function for
+/// yet: it reads each name of the `fd` folder as that proof does
+/// in line, every one.
+#[cfg(test)]
+fn names_held(procs: &Path, pid: i32) -> impl Iterator<Item = std::path::PathBuf> {
+    let open = fs::read_dir(procs.join(pid.to_string()).join("fd"));
+    let open = open.into_iter().flatten().flatten();
+    open.filter_map(|file| fs::read_link(file.path()).ok())
+}
+
 /// The process `claim` names, where what the kernel and its host say
 /// back it, its log aside: the process started when it says, as the
 /// kernel in `procs` tells it; and where a pi host holds it, the
@@ -138,5 +155,31 @@ pub fn owned_alone(
             Ok((pid, beside.collect()))
         }
         Processes::Unattended(_) => Err(unproved()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::symlink;
+
+    /// A process holding more files than a look reads has no more
+    /// of their names read than the most a look reads, so one
+    /// session's process slows a look by so many reads and no more.
+    #[test]
+    fn a_process_holding_very_many_files_has_only_the_most_read() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let held = dir.path().join("7003").join("fd");
+        fs::create_dir_all(&held).expect("the folder of the files the process holds");
+        let holds = FDS_MOST + 3;
+        for fd in 0..holds {
+            symlink(format!("/quay/held-{fd}"), held.join(fd.to_string())).expect("a file held");
+        }
+        let read = names_held(dir.path(), 7003).count();
+        assert_eq!(
+            read, FDS_MOST,
+            "a process holding {holds} files had {read} of their names read, where a look \
+             reads {FDS_MOST} at most"
+        );
     }
 }
