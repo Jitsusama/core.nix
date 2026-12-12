@@ -737,7 +737,11 @@ fn serve(args: Args) -> Result<(), Failure> {
             }
         }
         if !moved.is_empty() {
-            wants.hold(served.but_landed());
+            // Each thing asked that is new here says so, with how long
+            // after it began it came (wants.rs's reached).
+            for line in wants.hold(served.but_landed(), ms) {
+                eprintln!("{line}");
+            }
             shared.mend(moved.changed, &moved.gone, json!({}));
         }
         // A quest can change whom a line reaches with no row moving. No
