@@ -371,49 +371,119 @@ pub const PUT_OFF_FOR_MS: u128 = 3_600_000;
 /// daemon started again within the hour still holds them off.
 pub const PUT_OFF_FILE: &str = "wants-put-off.json";
 
+/// The table of names the put-off file at `path` holds, none where
+/// there is no file, or why it can't be read.
+fn tabled(path: &Path) -> Result<Option<serde_json::Map<String, Value>>, String> {
+    let bytes = match fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error.to_string()),
+    };
+    match serde_json::from_slice(&bytes) {
+        Ok(Value::Object(by)) => Ok(Some(by)),
+        Ok(_) => Err("it holds no table of names".to_owned()),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
+/// What one entry of the put-off file keeps at `now_ms`, its time and
+/// its sum, or none where it is left out. One kept as a time alone is
+/// read with no sum. One kept in braces whose sum is no sum as the
+/// daemon writes one, or that says none, is left out, as one that says
+/// no time is: read with no sum it held every ask under its name, where
+/// its writer meant one (a council, 2026-12-12).
+fn entry(kept: &Value, now_ms: u128) -> Option<(u128, String)> {
+    let (until, sum) = match kept {
+        Value::Object(_) => {
+            let sum = kept["sum"].as_str().filter(|sum| summed::is_sum(sum));
+            (&kept["until"], sum?)
+        }
+        _ => (kept, ""),
+    };
+    let until = u128::from(until.as_u64()?).min(now_ms + PUT_OFF_FOR_MS);
+    Some((until, sum.to_owned()))
+}
+
+/// The journal's one line for the entries named `names` that a reading
+/// of `path` left out, none where it left none. It names three at
+/// most, each as Rust escapes it, since the file is one anyone under
+/// his user may write and the journal is read in a terminal.
+fn left_out(path: &Path, names: &[&str]) -> Option<String> {
+    let first: Vec<String> = names
+        .iter()
+        .take(3)
+        .map(|name| format!("{name:?}"))
+        .collect();
+    let more = match names.len().saturating_sub(first.len()) {
+        0 => String::new(),
+        more => format!(" and {more} more"),
+    };
+    (!names.is_empty()).then(|| {
+        format!(
+            "agents: left out {} of the entries in the wants put off, {}, each with no time \
+             or no sum as this daemon writes one, so each asks again as though never put \
+             off: {}{more}",
+            names.len(),
+            path.display(),
+            first.join(", ")
+        )
+    })
+}
+
 /// The wants Joel put off, by who each is (`known`), each until when, in
 /// milliseconds, and with the sum of all it said as he put it off
 /// (`summed::summed`), "" where it said none. A want that offers no
 /// answers keeps its name through every ask its session raises over
 /// it, so held by the name alone a new question under the name of one
 /// he put off was put off too, with its row quiet and no bell (a
-/// council, 2026-12-12). A daemon from before sums reads none of
-/// those its file keeps with one, so a switch back inside the hour
-/// shows each as needing him again, and its next put-off writes the
-/// file without them.
+/// council, 2026-12-12). One with no sum is still held by its name
+/// alone, and by choice: it is what this daemon keeps for a want that
+/// says nothing to sum, and the one form a daemon from before sums
+/// reads. That daemon's reader, the one at `5ef9206a`'s parent, took
+/// the file entry by entry and each as a time alone, so it reads none
+/// of those its file keeps with a sum and every one kept without: a
+/// switch back inside the hour shows each summed one as needing him
+/// again, and its next put-off writes the file without them.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct PutOff(BTreeMap<String, (u128, String)>);
 
 impl PutOff {
     /// What `path` keeps at `now_ms`, each held at most an hour from then
     /// whatever the file says or the clock did, or none put off when it
-    /// isn't there or can't be read whole. One kept as a time alone, as
-    /// the file before sums kept each, is read with no sum. One kept in
-    /// braces whose sum is no sum as the daemon writes one, or that says
-    /// none, is left out, as one that says no time is: read with no sum
-    /// it held every ask under its name, the reading that hides most (a
-    /// council, 2026-12-12).
+    /// isn't there or can't be read whole; what each entry is read as,
+    /// `entry` says.
     pub fn read(path: &Path, now_ms: u128) -> Self {
-        let said: Value = fs::read(path)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or(Value::Null);
-        let kept = said.as_object().map(|by| {
-            by.iter()
-                .filter_map(|(known, kept)| {
-                    let (until, sum) = match kept {
-                        Value::Object(_) => {
-                            let sum = kept["sum"].as_str().filter(|sum| summed::is_sum(sum));
-                            (&kept["until"], sum?)
-                        }
-                        _ => (kept, ""),
-                    };
-                    let until = u128::from(until.as_u64()?).min(now_ms + PUT_OFF_FOR_MS);
-                    Some((known.clone(), (until, sum.to_owned())))
-                })
-                .collect()
-        });
-        Self(kept.unwrap_or_default())
+        Self::read_noting(path, now_ms).0
+    }
+
+    /// As `read`, with what the journal is to say of it: one line
+    /// where entries were left out, however many, and one where a file
+    /// that is there can't be read, with why; none where there is no
+    /// file, as on a first start. Said nowhere, a want he put off that
+    /// stood again after a switch explained itself to nobody (a
+    /// council, 2026-12-12).
+    pub fn read_noting(path: &Path, now_ms: u128) -> (Self, Vec<String>) {
+        let by = match tabled(path) {
+            Ok(Some(by)) => by,
+            Ok(None) => return (Self::default(), Vec::new()),
+            Err(why) => {
+                let file = path.display();
+                let cant = format!("can't read the wants put off, {file}, so none is held");
+                return (Self::default(), vec![format!("agents: {cant}: {why}")]);
+            }
+        };
+        let mut left = Vec::new();
+        let kept = by
+            .iter()
+            .filter_map(|(known, kept)| {
+                let entry = entry(kept, now_ms);
+                if entry.is_none() {
+                    left.push(known.as_str());
+                }
+                Some((known.clone(), entry?))
+            })
+            .collect();
+        (Self(kept), left_out(path, &left).into_iter().collect())
     }
 
     /// Writes what's put off to `path` whole, renamed into place: each
@@ -446,6 +516,11 @@ impl PutOff {
     /// never grows.
     pub fn put(&mut self, known: &str, sum: &str, now_ms: u128) {
         self.0.retain(|_, (until, _)| *until > now_ms);
+        // A sum that is no sum as one is written is kept as none: kept
+        // as said it held by that sum until the daemon started again
+        // and was left out of the reading after, so his press held for
+        // less than its hour (a council, 2026-12-12).
+        let sum = Some(sum).filter(|sum| summed::is_sum(sum)).unwrap_or("");
         self.0
             .insert(known.to_owned(), (now_ms + PUT_OFF_FOR_MS, sum.to_owned()));
     }
@@ -484,12 +559,18 @@ impl PutOff {
 
     /// Whether what `one` wants of Joel now is put off at `now_ms`.
     pub fn holds_for(&self, one: Session, now_ms: u128) -> bool {
+        self.holds_for_by(one, summed::summed, now_ms)
+    }
+
+    /// As `holds_for`, the ask's sum made by `sum`, and only where
+    /// `holds_by` makes it, which a case counts.
+    fn holds_for_by(&self, one: Session, sum: impl Fn(&Value) -> String, now_ms: u128) -> bool {
         one.presence()
             .and_then(|presence| presence.get("wants"))
             .filter(|wants| wants.is_object())
             .is_some_and(|wants| {
                 let known = known(one.address(), wants);
-                self.holds_by(&known, || summed::summed(wants), now_ms)
+                self.holds_by(&known, || sum(wants), now_ms)
             })
     }
 
@@ -1795,15 +1876,16 @@ mod tests {
             "what is put off is read back as it was written, each with the sum kept of it"
         );
         let until = u64::try_from(PUT_OFF_FOR_MS).unwrap_or(0);
-        let older = json!({"A q": until, "B q": {"until": until, "sum": "its words"},
+        let older = json!({"A q": until, "B q": {"until": until, "sum": "ghijklmnopqrstuv"},
             "C q": {"sum": sum}, "D q": {"until": until, "sum": sum}, "E q": [until],
-            "F q": {"until": until}, "G q": {"until": until, "sum": 7}});
+            "F q": {"until": until}, "G q": {"until": until, "sum": 7},
+            "H q": {"until": until, "sum": ""}});
         fs::write(&path, older.to_string()).expect("written");
         let read = PutOff::read(&path, 0);
         let _ = fs::remove_dir_all(path.parent().expect("its folder"));
         let other = "00000000000000b2";
         assert_eq!(
-            ["A q", "B q", "C q", "D q", "E q", "F q", "G q"]
+            ["A q", "B q", "C q", "D q", "E q", "F q", "G q", "H q"]
                 .map(|name| [other, sum, ""].map(|said| read.holds(name, said, 1))),
             [
                 [true; 3],
@@ -1812,23 +1894,98 @@ mod tests {
                 [false, true, true],
                 [false; 3],
                 [false; 3],
+                [false; 3],
                 [false; 3]
             ],
             "whether each read from a file holds an ask that sums otherwise, one that sums \
              as the fourth was kept, and one that says no sum: one kept as a time alone, \
-             as before sums were, by its name; one whose sum is words, held for nothing, \
-             since by its name it would hide every ask there; one that says no time; one \
-             kept with a sum; one that is a list; one kept as a time in braces with no \
-             sum, and one whose sum is a number, each as the one of words"
+             as before sums were, by its name; one whose sum is sixteen letters that \
+             are no hex, held for nothing, since by its name it would hide every ask \
+             there; one that says no time; one kept with a sum; one that is a list; one \
+             kept as a time in braces with no sum, one whose sum is a number and one \
+             whose sum is empty, each as the one of letters"
+        );
+        let mut odd = PutOff::default();
+        odd.put(known, "its words", 1_000);
+        assert_eq!(
+            odd, unsummed,
+            "one put off with a sum that is no sum is kept with none, so it is held by \
+             its name before the daemon starts again and after"
+        );
+    }
+
+    /// A reading that left an entry out, or could not read the file,
+    /// said nothing: a want he put off twenty minutes before stood in
+    /// For You and rang again after a switch, and the journal told
+    /// nobody why (a council, 2026-12-12). It is said in one line
+    /// however many were left out, the file being one anyone may
+    /// write, each name as Rust escapes it.
+    #[test]
+    fn what_a_reading_leaves_out_is_said_in_one_line() {
+        let path = std::env::temp_dir()
+            .join(format!("agents-put-off-said-{}", std::process::id()))
+            .join(PUT_OFF_FILE);
+        fs::create_dir_all(path.parent().expect("its folder")).expect("made");
+        let until = u64::try_from(PUT_OFF_FOR_MS).unwrap_or(0);
+        let reads = [
+            json!({"A q": until, "B\nq": {"until": until}, "C q": [until], "D q": "soon",
+                "E q": {"sum": "00000000000000a1"}})
+            .to_string(),
+            json!({"A q": until, "B q": "soon"}).to_string(),
+            json!({"A q": until}).to_string(),
+            json!([until]).to_string(),
+            "{".to_owned(),
+        ]
+        .map(|text| {
+            fs::write(&path, text).expect("written");
+            let (read, said) = PutOff::read_noting(&path, 0);
+            (read.0.len(), said)
+        });
+        let _ = fs::remove_dir_all(path.parent().expect("its folder"));
+        let gone = PutOff::read_noting(&path, 0);
+        let file = path.display();
+        let left = |many: &str, names: &str| {
+            vec![format!(
+                "agents: left out {many} of the entries in the wants put off, {file}, each \
+                 with no time or no sum as this daemon writes one, so each asks again as \
+                 though never put off: {names}"
+            )]
+        };
+        let cant = format!("agents: can't read the wants put off, {file}, so none is held: ");
+        assert_eq!(
+            (&reads[..4], gone),
+            (
+                &[
+                    (1, left("4", "\"B\\nq\", \"C q\", \"D q\" and 1 more")),
+                    (1, left("1", "\"B q\"")),
+                    (1, Vec::new()),
+                    (0, vec![format!("{cant}it holds no table of names")])
+                ][..],
+                (PutOff::default(), Vec::new())
+            ),
+            "how many each reading kept and what it said: a file with four entries that \
+             are no entry, said in one line with the first three by name; one with one; \
+             one that is whole, and one that is a list; and what no file reads as"
+        );
+        let (kept, said) = &reads[4];
+        assert!(
+            *kept == 0
+                && said.len() == 1
+                && said[0]
+                    .strip_prefix(cant.as_str())
+                    .is_some_and(|why| !why.is_empty()),
+            "a file that is no JSON keeps none and says so with why: {said:?}"
         );
     }
 
     /// A making asks of every session that needs him whether its want
-    /// is put off, twice over, and the sum of an ask reads all of it, a
-    /// look's carried text too: summed before its name was looked up,
-    /// each making summed every ask for an answer thrown away, with
-    /// nothing put off (a council, 2026-12-12). The sum is made only
-    /// for a name kept with a sum inside its hour.
+    /// is put off, for its row and for Home's summary, and the sum of
+    /// an ask reads all of it, a look's carried text too: summed before
+    /// its name was looked up, each of those summed every ask for an
+    /// answer thrown away, with nothing put off (a council,
+    /// 2026-12-12). There the sum is made only for a name kept with a
+    /// sum inside its hour. The record's own sum is still made once a
+    /// making for each want, since the record serves it.
     #[test]
     fn an_ask_is_summed_only_under_a_name_kept_with_a_sum() {
         let sum = "00000000000000a1";
@@ -1859,6 +2016,38 @@ mod tests {
             "whether each is held and how many times its ask was summed to say so: a \
              name not put off, one put off with no sum, one whose hour is over, and one \
              kept with a sum inside its hour"
+        );
+        // The fault was in what the row asks, `holds_for`, which the
+        // case above never went through: summing first there again
+        // passed every case (a council, 2026-12-12).
+        let question = json!({"id": "question@2026-12-12T09:00:00.000Z", "kind": "question",
+            "said": "Which tide?", "since": "2026-12-12T09:00:00.000Z"});
+        let session = asking("SKIFF", "running", &question);
+        let first = served(std::slice::from_ref(&session));
+        let known = first[0]["known"].as_str().expect("who it is");
+        let sum = first[0]["sum"].as_str().expect("its sum");
+        let asked = |put_off: &PutOff| {
+            let summed = std::cell::Cell::new(0);
+            let holds = put_off.holds_for_by(
+                Session(&session),
+                |wants| {
+                    summed.set(summed.get() + 1);
+                    summed::summed(wants)
+                },
+                2_000,
+            );
+            (holds, summed.get())
+        };
+        let mut other = PutOff::default();
+        other.put("BUOY approval-1", sum, 1_000);
+        let mut kept = PutOff::default();
+        kept.put(known, sum, 1_000);
+        assert_eq!(
+            [&PutOff::default(), &other, &kept].map(asked),
+            [(false, 0), (false, 0), (true, 1)],
+            "whether a session's want is held as its row asks, and how many times it was \
+             summed to say so: with nothing put off, with another name put off, and with \
+             its own kept with a sum"
         );
     }
 
