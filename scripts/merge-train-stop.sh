@@ -43,7 +43,7 @@
 #   heads and read the word standing a moment before: read main five
 #   minutes on where the heads were to stay out.
 #
-# A word dated over thirty minutes back may be gone before this reads
+# A word dated over an hour back may be gone before this reads
 # it, taken down as spent by another landing. That ends 2 here, and
 # the landing whose word it was pushes nothing all the same: its pass
 # no longer carries, and its train is made again.

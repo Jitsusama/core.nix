@@ -986,6 +986,13 @@ carried_heads=()
 # a moment later and would refuse the whole tip for one that aged
 # out between the two reads.
 rides_within=1500
+# A word is spent, and taken down by whichever landing reads it so,
+# once no landing of it can still stand: a landing's gate last reads
+# its pass within thirty minutes of its tip's date and only its
+# type-check follows, so an hour. Until the change after 12 December
+# 2026's that reads a merge's address it was thirty minutes, and a
+# landing type-checking past them lost its word and pushed nothing.
+spent_after=3600
 takes_down() {
   local was=${said_begun}
   trap - EXIT
@@ -1012,11 +1019,11 @@ says_begun() {
 # This landing's own word is read just before its push, as each word
 # it carries is: `stop` takes it down, from any checkout, to keep the
 # landing's heads out of main, and a landing whose word is gone, or
-# can't be read, pushes nothing and says which last. One that said
+# moved, or can't be read, pushes nothing and says which last. One that said
 # no word isn't asked, and `stop` doesn't reach it. Another landing
-# whose clock reads the word over thirty minutes old takes it down
-# too, as spent, and this one then pushes nothing either: its pass
-# no longer carries. Until 12 December 2026 a landing read only the
+# whose clock reads the word over `spent_after` seconds old takes it
+# down too, as spent, and this one then pushes nothing either: its
+# pass no longer carries. Until 12 December 2026 a landing read only the
 # words it carried, and one stopped by its word landed all the same.
 reads_own_word() {
   local word=${said_begun} listed at name stands="" ended=0
@@ -1034,8 +1041,10 @@ reads_own_word() {
   done <<< "${listed}"
   [[ ${stands} != "${word}" ]] || return 0
   said_begun=""
+  local how="was taken down, by a stop or as spent"
+  [[ -z ${stands} ]] || how="no longer stands at its tip"
   echo "merge-train: this landing's word, origin's branch" \
-    "landing/${word:0:12}, was taken down, by a stop or as spent, so" \
+    "landing/${word:0:12}, ${how}, so" \
     "nothing landed and nothing was pushed to main. Where its heads are" \
     "still to land, make the train again." >&2
   exit 1
@@ -1077,9 +1086,10 @@ word_gone() {
 #
 # - isn't named by its own whole id, or is this landing's own;
 # - is dated ahead of this clock or more than `rides_within` seconds
-#   back (over thirty minutes either way its word is taken down as
-#   spent: one dated further ahead would stand until its date came,
-#   and ride then on a pass older than any clock here says);
+#   back (over `spent_after` back, or thirty minutes ahead, its
+#   word is taken down as spent: one dated further ahead would stand
+#   until its date came, and ride then on a pass older than any
+#   clock here says);
 # - lays no head onto a main of main's own line, or one main holds
 #   or that rides already (where main holds them all, its own
 #   landing says so and takes its word down, and nothing is said);
@@ -1096,14 +1106,14 @@ word_gone() {
 # branch under landing/ not named by the commit it stands at is no
 # word: it is said, with how to take it down where its name holds
 # no more than letters, digits and . _ / -, and where it stands
-# at a train's merge dated over thirty minutes from this clock it
-# is taken down as a spent word is, and said so, as each word taken
+# at a train's merge dated as far from this clock as a spent word
+# is, it is taken down as one is, and said so, as each word taken
 # down is; any other commit may be its writer's only copy, and is
 # left. A read of origin that fails
 # leaves this landing riding alone for this making.
 rides_with() {
   local own_tip=$1 at try tree head heads sha ref now made age gate owed
-  local held why words spent under own on name shown how when plain
+  local held why words spent under own on name shown how when plain far
   local -a theirs
   shift
   carried_tips=()
@@ -1136,6 +1146,9 @@ rides_with() {
     name=${ref#refs/remotes/origin/}
     when="${age} seconds back by this clock"
     ((age >= 0)) || when="$((-age)) seconds ahead of this clock"
+    far=""
+    ((age <= spent_after)) || far="over the hour a landing of it can stand"
+    ((age >= -1800)) || far="over thirty minutes"
     if [[ ${name} != "landing/${sha}" ]]; then
       # A name is its pusher's to choose, and the line that says it
       # is read by whoever lands, a seat that may run what it reads.
@@ -1152,9 +1165,9 @@ rides_with() {
         how="Whoever pushed it takes it down."
       fi
       under=$(laid_on "${sha}")
-      if [[ -n ${under} ]] && ((age > 1800 || age < -1800)); then
+      if [[ -n ${under} && -n ${far} ]]; then
         echo "merge-train: ${shown} stands at ${sha:0:12}, a train's" \
-          "tip dated ${when}, over thirty minutes from it, so it is" \
+          "tip dated ${when}, ${far}, so it is" \
           "taken down as a spent word is." >&2
         drop "${name}" "${sha}" "merge-train: couldn't delete it."
         continue
@@ -1164,13 +1177,13 @@ rides_with() {
         "and nothing rides on it. ${how}" >&2
       continue
     fi
-    if ((age > 1800 || age < -1800)); then
+    if [[ -n ${far} ]]; then
       # Said as it is taken down, with what this clock read: one
-      # lander's clock over thirty minutes off takes down every live
+      # lander's clock over thirty minutes slow takes down every live
       # word, and until the change after 11 December 2026's eighth it
       # said nothing, so no writer could read who took its word.
       echo "merge-train: origin's branch landing/${sha:0:12}, a landing's" \
-        "word, is dated ${when}, over thirty minutes from it, so it is" \
+        "word, is dated ${when}, ${far}, so it is" \
         "taken down as spent." >&2
       spent="merge-train: couldn't delete landing/${sha:0:12}."
       drop "landing/${sha}" "${sha}" "${spent}"
