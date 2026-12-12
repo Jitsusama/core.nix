@@ -1163,6 +1163,27 @@ def test_the_moments_are_said_again_as_the_clock_moves_with_nothing_told_and_not
             opened.close()
 
 
+def test_a_count_that_missed_a_night_is_said_under_the_outline_at_rest_until_a_fresh_one(
+    disk_opened: Opened, accounting_daemon: StandIn, day: Record
+) -> None:
+    page = disk_opened.page
+    caveat = page.locator("#caveat")
+    expect(caveat, "a count three hours old was said as old").to_be_hidden()
+    # The guard's count broke three nights ago, and the disk is still read each minute.
+    now = int(time.time())
+    accounting_daemon.tell(
+        "disk-account", changed=[{"key": day["key"], "counted_at": now - 3 * 86_400}]
+    )
+    expect(caveat, "an old count passed for now with the hold shut").to_have_text(
+        "Classes counted three nights ago.", timeout=PACE_MS
+    )
+    expect(page.locator(f"{ROW} [role=group]"), "a row opened unasked").to_have_count(0)
+    the_hold_says(page, SAID, "the count's age changed what the hold says")
+    # The guard counts again: nothing is left to say.
+    accounting_daemon.tell("disk-account", changed=[{"key": day["key"], "counted_at": now - 60}])
+    expect(caveat, "a fresh count was still said as old").to_be_hidden(timeout=PACE_MS)
+
+
 def test_a_class_counted_anew_changes_its_own_row_which_stays_open_under_the_cursor(
     disk_opened: Opened, accounting_daemon: StandIn, day: Record
 ) -> None:

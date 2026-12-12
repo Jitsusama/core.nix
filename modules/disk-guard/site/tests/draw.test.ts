@@ -176,6 +176,29 @@ it("a disk with no day of its drive's writes has no row for the drive, and says 
   assert.equal(caveatOf(read(), NOW), "", "the day, counted, judged and named, has nothing to add");
 });
 
+it("a count that missed a night says how old it is under the outline, and a fresh one doesn't", () => {
+  const nights = (ago: number): Account => read(told({ counted_at: NOW - ago * 86_400 }));
+  assert.equal(caveatOf(nights(3), NOW), "Classes counted three nights ago.");
+  assert.equal(
+    caveatOf(nights(1.5), NOW),
+    "",
+    "a count a day and a half old has missed no night yet",
+  );
+  assert.equal(
+    caveatOf(nights(1.5 + 1 / 86_400), NOW),
+    "Classes counted one night ago.",
+    "a second past a day and a half is a night missed",
+  );
+  assert.equal(
+    caveatOf(
+      read(told({ counted_at: NOW - 3 * 86_400, budgets: null, budgets_unread: true })),
+      NOW,
+    ),
+    "What this machine holds the disk to couldn't be read, so nothing here is judged against it. <code>disk-guard account</code> in a terminal says why. Classes counted three nights ago.",
+    "an old count is said after what can't be judged, each its own sentence",
+  );
+});
+
 it("what keeps the Nix store is a row of its own where no class opens on it", () => {
   const classes = (theDay()["classes"] as { name: string }[]).filter(
     (each) => each.name !== "Nix store",

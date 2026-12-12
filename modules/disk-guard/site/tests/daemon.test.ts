@@ -46,6 +46,8 @@ function beside(kind: Cargo["kind"], name: string, holds: number): Cargo {
  */
 const THEN = String.raw`\d+ \w+ \d{4}, \d\d:\d\d`;
 const MOMENTS = new RegExp(`disk read ${THEN} classes counted ${THEN}, [\\d,]+ nights ago`, "u");
+/** The one sentence under the outline of a record counted that long before. */
+const MISSED = /^Classes counted [\d,]+ nights ago\.$/u;
 
 /** One kind of Btrfs chunk as the daemon's record has all three. */
 const CHUNKS = { cut: 9, stored: 7, empty: 2 };
@@ -339,10 +341,10 @@ it("every part of the page the daemon's record feeds is drawn from it", () => {
     MOMENTS,
     "the hold should say when the daemon read the disk and when its classes were counted",
   );
-  assert.equal(
+  assert.match(
     caveatOf(account, NOW),
-    "",
-    "a record whose budgets were read and whose classes are counted and named has no caveat",
+    MISSED,
+    "a record whose budgets were read and whose classes are named says only how old its count is",
   );
 });
 
