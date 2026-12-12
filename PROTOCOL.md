@@ -6414,12 +6414,16 @@ Three seams shape a link:
   to that room it would tell which machine this one keeps as its
   maker. Each refusal ends by what works, one of three: how the
   same run is asked so that it is weighed past what refused it;
-  or, where no ask of a room's is, that this isn't the person's to
-  do by hand and that its asker tells its orchestrator, as a
-  finding, what this machine holds or was asked; or, of a run an
-  agent asked for the person, that no ask of a room's is, that
-  the machine that made this one takes it, asked there by the
-  person, and that its asker tells its orchestrator so. A
+  or, of the person's run, one that says so or that says who asked
+  it, as their node sends it to a room, that it is asked from the
+  machine that made this one; or, where no ask of a room's is,
+  that this isn't the person's to do by hand and what a session
+  that meets it does, `a session that meets this tells its
+  orchestrator, as a finding`, and what it tells: what this
+  machine holds or was asked. That last is said of a session and
+  not to the reader, since a run doesn't say that a cell asked
+  it: a node says an agent asks one wherever it can't tell who
+  does. A
   node that keeps which machine made it takes either mark only of
   a link's end. Where a person works that is an asker it judges the
   person's. Where none does, as a node started `--unattended`
@@ -15856,23 +15860,23 @@ the wait its asker gives it: what is left of the node's, said above,
 or 90 seconds of a lend asked through a worker socket.
 An ask that says a cell made it, by a word a node proved or counted,
 and that is refused because the other machine's mycelium is too old
-for it (a start or a reopening its node counted as a cell's, a run
-that says an agent asked it for itself, an end of a hold by a session,
-by its starter or by that starter's orchestrator) is refused in those
-words and then: that no ask of a cell's lifts that, that it isn't the
-person's to do by hand, and that its asker tells its orchestrator, as
-a finding, naming the machine. Every other is refused in the first
-words alone. Four of them the asking node reads whole or by how they
-end and answers in its own: an ask how a session stands, of a room's
-starts, of a stop's record, and for a quest by no view's name. The
-rest a node or the person asks, or may, and the person has no
-orchestrator to tell: an update, a take, a stay, how a take went,
-whether an arrival began a session, how a start weighs, what a room
-senses, a start or a reopening its node counted as the person's, a run
-the person asked, an end of a hold by the person's own login, and
-those that say nothing of a cell: a start no node counted, a steer, a
-carry, a run that doesn't say who asks it, a lend, a session's entries
-and a quest's view.
+for it (a start or a reopening its node counted as a cell's, an end of
+a hold by a session, by its starter or by that starter's orchestrator)
+is refused in those words and then: that no ask of a cell's lifts
+that, that it isn't the person's to do by hand, and that its asker
+tells its orchestrator, as a finding, naming the machine. Every other
+is refused in the first words alone. Four of them the asking node
+reads whole or by how they end and answers in its own: an ask how a
+session stands, of a room's starts, of a stop's record, and for a
+quest by no view's name. The rest a node or the person asks, or may,
+and the person has no orchestrator to tell: an update, a take, a stay,
+how a take went, whether an arrival began a session, how a start
+weighs, what a room senses, a start or a reopening its node counted as
+the person's, a run the person asked, an end of a hold by the person's
+own login, and those that say nothing of a cell: a start no node
+counted, a steer, a carry, a lend, a session's entries, a quest's
+view, and a run, whatever it says of who asks it, since a node says an
+agent asks one wherever it can't tell who does.
 
 A start that no machine of the realm takes first has a machine the
 node made and its provider stopped started again, where being stopped
