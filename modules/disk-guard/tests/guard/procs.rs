@@ -257,6 +257,68 @@ fn a_process_whose_stat_or_status_wont_read_is_there_and_cant_be_judged() {
     assert_eq!(read, unjudged, "each is there and unreadable, and no other");
 }
 
+/// Set where the case below runs again as a process of its own, which
+/// may run short of descriptors without starving the suite's.
+const SHORT: &str = "DISK_GUARD_TEST_PROCS_SHORT_OF_DESCRIPTORS";
+
+// The listing lets its descriptor go before a process is read. Held
+// across them, it took the one a stat wanted: a kernel thread and a
+// zombie were then unreadable for the life of the scan, which nobody
+// vouches for, and a process of the account's own had none of its
+// files. The listing here takes the last descriptor its process may
+// have.
+#[test]
+fn a_listing_that_took_the_last_descriptor_leaves_each_stat_its_own() {
+    use std::os::fd::AsRawFd;
+    if std::env::var_os(SHORT).is_none() {
+        let case = "procs::a_listing_that_took_the_last_descriptor_leaves_each_stat_its_own";
+        crate::quests_unread::said_in(case, SHORT, "1");
+        return;
+    }
+    let root = FakeProc::new();
+    text(root.path(), "301/stat", "301 (gone) Z 0 0\n");
+    let lowest = fs::File::open("/dev/null").unwrap().as_raw_fd();
+    let mut kept = libc::rlimit {
+        rlim_cur: 0,
+        rlim_max: 0,
+    };
+    // SAFETY: each call reads or sets this process's own limit through
+    // a struct that lives across it.
+    let all = unsafe {
+        assert_eq!(
+            libc::getrlimit(libc::RLIMIT_NOFILE, &raw mut kept),
+            0,
+            "the limit"
+        );
+        let short = libc::rlimit {
+            rlim_cur: u64::try_from(lowest).unwrap() + 1,
+            ..kept
+        };
+        assert_eq!(
+            libc::setrlimit(libc::RLIMIT_NOFILE, &raw const short),
+            0,
+            "lowered"
+        );
+        let all = processes(root.path());
+        assert_eq!(
+            libc::setrlimit(libc::RLIMIT_NOFILE, &raw const kept),
+            0,
+            "raised"
+        );
+        all.unwrap()
+    };
+    let mut read: Vec<(u32, bool, bool)> = all
+        .iter()
+        .map(|process| (process.pid, process.readable, process.start_unread))
+        .collect();
+    read.sort_unstable();
+    assert_eq!(
+        read,
+        [(100, true, false), (200, false, false)],
+        "a stat went without the descriptor its listing held"
+    );
+}
+
 // Descriptors run out part way through a scan and are there again a
 // moment later: held to a start of nothing, the process read as gone
 // the moment its stat read, and nothing held what it might use.

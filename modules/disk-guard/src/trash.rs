@@ -119,6 +119,7 @@ pub fn candidate(item: &Item, awake: &Awake, now: f64) -> Candidate {
         idle: awake.since(item.deleted.min(now), now).max(0.0),
         size: item.size,
         occupied: false,
+        session_keeps: None,
         spent: false,
         checkout: None,
     }

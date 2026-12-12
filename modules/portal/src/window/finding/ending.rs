@@ -293,7 +293,7 @@ mod tests {
     #[test]
     fn the_ask_names_the_cell_what_stays_and_the_keys_that_answer() {
         let gate = [cell("gate", Standing::Quiet)];
-        let in_a_tree = json!({"presence": {"cwd": "/home/joel/world/trees/gate-1/src"}});
+        let in_a_tree = json!({"presence": {"cwd": "/home/kestrel/work/trees/gate-1/src"}});
         assert_eq!(
             asks(&gate, Some(&in_a_tree)),
             [

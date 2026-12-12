@@ -142,6 +142,7 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
         measures::ruled::unsourced(&[], NOW),
         measures::cited::answered::answered(&[], &[], "OWNER"),
         measures::to_see::in_a_row(&[], "OWNER"),
+        measures::to_see::didnt_say(&[], "OWNER"),
         super::super::falling::falling(&[], falling_hour(NOW, 0)),
         super::super::falling::falling(&[falling_hour(NOW - 7 * 86_400, 3)], falling_hour(NOW, 0)),
         super::super::stuck::a_week(
@@ -177,11 +178,10 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
         &["forge.example".to_owned()],
         NOW,
     ));
-    // The site judged on three samples of the four watches its page waits
+    // The site judged on three samples of the three watches its page waits
     // on, since one left out counts as the whole wait.
     let live = |ago: i64| {
-        let kinds =
-            serde_json::json!({"network": 0.3, "cell": 0.4, "machine": 0.4, "message": 0.5});
+        let kinds = serde_json::json!({"cell": 0.4, "machine": 0.4, "tie": 0.5});
         serde_json::json!({"at": NOW - ago, "kinds": kinds}).to_string()
     };
     let site_lines = [live(60), live(660), live(1260)].join("\n");
@@ -203,6 +203,7 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
         measures::BY_CLASS,
         measures::uncarried::OPEN_WORK,
         measures::uncarried::ASKS,
+        measures::to_see::UNSAID,
     ];
     // One shown and never judged is left out of the fall's counts unless
     // it was in them from the first hour kept: a new one in neither list

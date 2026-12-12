@@ -198,11 +198,27 @@ holding a space, as one broken across two lines does, is counted too.
 - Measures: `landings-nothing-to-see`
 - Target: 2 landings in a row, by one session in the last day, that gave him nothing to see; a
   landing gave him something where its line says what after `For the person:`, and words there
-  that open with none, nothing, no, not, nil, n/a, na or nope say it gave him nothing.
+  that open with none, nothing, no, not, nil, n/a, na or nope say it gave him nothing. A
+  landing whose lines don't say what it gave him, as a merge's note with no such words, is in
+  no run and ends none, and is counted below. A landing is the session's that merged it unless
+  that one names its writer. The card's line for the drag names each session past the rule.
 - Joel, 6 Dec 16:10: "we need to mix delivering plubming with delivering stuff i can seea nd
   work with."
 - Over costs him: work landing change after change that he can't see, try or steer, with
   nothing to tell him it is the work he wants.
+
+## Landings That Didn't Say
+
+- Measures: `landings-unsaid`
+- Target: none, since a merge's note says what it gave him only where its merger was given the
+  words. It counts the day's landings the rule above passes over, and names the three sessions
+  that merged the most of them, the rest summed. A change merged for its writer counts to its
+  merger, as in the rule.
+- Joel, 6 Dec 16:10: "we need to mix delivering plubming with delivering stuff i can seea nd
+  work with."
+- Over costs him: nothing judged. It shows how much of the day's work his rule couldn't see,
+  and which sessions merged it, so a session none of whose own merges say isn't out of sight.
+  A writer whose changes another merges unsaid still is.
 
 ## Council Rounds per Merge
 
@@ -380,12 +396,12 @@ holding a space, as one broken across two lines does, is counted too.
 ## The Node's Site Coming Live
 
 - Measures: `site:live`
-- Target: 2 seconds, the hour's median wait for the four watches the site's page waits on to
-  answer.
+- Target: 2 seconds, the hour's median wait for the three watches the site's page waits on to
+  answer: its cells, its machines and the ties it lays its map by.
 - Joel, 26 Nov 16:42: "we need some set of cells maintaining the health of mycelium at all
   timees"
 - Over costs him: the page he reads the mycelium by lays no map until the slowest of those
-  answers, as at 22:40 on 26 November, when the message watch took 3.5 s.
+  answers, as at 22:40 on 26 November, when the message watch, waited on then, took 3.5 s.
 
 ## Broken on Main
 

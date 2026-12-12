@@ -200,7 +200,42 @@ or launchd, and [`home.nix`][2] the account's.
   each band, and counts only time the machine was awake. Even while healthy,
   waste goes, and so does what nobody has used for long: a build after a
   week, an install after two, a replaced build after three days, a core
-  after a week. What belongs to something that has ended goes once it
+  after a week. A build in a tree a live session works in, and a
+  development shell's link there, waits a day unused on a filling
+  disk and a nearly full one (`session_keeps` on the workspaces
+  source), where a tree nobody works in keeps one six hours and two:
+  the tree is one a quest still going lists while a session lives on
+  it, as a session lives for a quest's scratch, or one a broker's
+  record names a running holder or a parked session of. A session's
+  process lives by its start ticks or, where its record keeps none,
+  by the second it noted, as a Mac's does. By the table alone a disk
+  nearly full takes each build two hours unused, and one its session
+  wants again is built again, which frees nothing that lasts: that is
+  read from the table and not yet measured, and the day is a first
+  figure. A critically full disk waits for neither, no band waits
+  longer than a healthy disk does, which for a link is as long as its
+  own source keeps one, and a build someone sits in is kept as long
+  as an empty tree's. A span shorter than a band's own clock, `0s`
+  too, leaves that clock as it is. The keeping is for builds and
+  links alone: an install keeps its own clocks, and so does a crate's
+  incremental directory, as it does in a tree someone sits in, where
+  a session that iterates on a crate dates the directory by writing
+  it. A tree must lie in a folder walked for builds or
+  searched for links, as one a README spends must, whether a quest
+  lists it or a broker's record names it. A quest whose README won't
+  read lists what nobody can say, so its trees keep the shorter
+  clocks; sessions' records that won't list rule no quest out, so
+  every quest going keeps its trees so, and the log says why they
+  won't, asking for a hand, until they list (`survey_says::Unlisted`).
+  A pass over a whole survey that ran out short of its room says in
+  the log how many builds, with their bytes, and how many links it
+  left only for a session, each time the count or the band on a disk
+  changes, and the first pass to leave none says that once
+  (`src/pass/sessions.rs`). Those lines and the journal set the day:
+  a build that goes and is made again inside it wants it longer, and
+  builds left only for sessions from one line to the next, with the
+  band as full, want it shorter, towards six hours. What belongs to
+  something that has ended goes once it
   rests: a concluded or retired quest's scratch ten minutes after its last
   write, and the builds in every tree its README lists, at once, whatever
   the band. So do the builds in a tree the tree broker's records say no
@@ -220,13 +255,43 @@ or launchd, and [`home.nix`][2] the account's.
   guard's memory, by its last write as it was first found and no
   later than the look, so the account can say how long, and it keeps
   the trees found spent before as found, so only a tree that ended
-  meanwhile is walked once all read, and a tree held again since
-  isn't. A tree a README lists is cleared by only where it lies
-  strictly inside a folder walked for builds and holds none of them,
-  as it is spelled and as it leads: an entry left empty, the root, a
-  home folder or a link to one would make every build beneath it its
-  quest's, for a finished quest and an idle one alike. A tree a
-  broker's record names is the broker's word, taken as it stands
+  meanwhile is walked once all read, and a tree held again since, or
+  one a live session came to work in, isn't. A finished quest's tree
+  is spent whoever is unread, so its own pass doesn't wait on them,
+  unless a session lives on a quest that says nothing: that session
+  works in trees nobody can name, so no tree is spent until its
+  quest reads. A
+  tree a README lists is cleared by only where it leads strictly
+  inside a folder walked for builds and holds none of them: an entry
+  left empty, the root, a home folder or a link to one would make
+  every build beneath it its quest's, for a finished quest and an
+  idle one alike. It is judged by where it leads, and handed on so,
+  since a build's checkout is named as it resolves: a home reached
+  through a link has READMEs that spell the link. The disk is asked
+  where an entry leads only where it is written under a walked
+  folder, as the config spells it or as it resolves: a README is
+  text a session wrote, and one entry under a mount that hangs would
+  stop the guard's step. A tree that is gone leads where what is
+  left of its way does. An entry that names
+  no such tree is said in the daemon's log once in its life, in a
+  line that names the first three and counts the rest and wants no
+  hand, since a quest may list a folder it never built in, or a tree
+  of another machine. A README can name any one folder inside
+  a walked folder,
+  a git top or not, and a build is spent by the nearest listed tree
+  that holds its checkout: one a live session works in, as near or
+  nearer, keeps it from a finished quest that lists the same tree or
+  a folder above it, and such a tree isn't counted spent until that
+  session ends, which is then its end, with a pass of its own. A
+  tree a session works in is held to the same folders, and one that
+  won't say where it leads keeps as it is spelled. A tree that lies
+  outside every walked folder
+  spends nothing, though what it built lies in one, which fails
+  toward keeping. A tree a broker's record names is the broker's
+  word, taken as it stands, and one its holder still runs in is held
+  as it resolves; the pass an ended tree gets to itself
+  leaves to upkeep one that leads, by then, above a walked folder,
+  every folder beneath which it would walk whole
   (`src/workspaces/quests.rs`, `src/daemon/quest_trees.rs`,
   `survey_says::Unread`). A build in
   a snapshot the broker pinned at a commit, its record shareable and its
@@ -402,7 +467,11 @@ or launchd, and [`home.nix`][2] the account's.
   read is one it can't read, and holds a tree its broker's record
   names it for, where one whose stat is gone has ended; one whose
   start won't read is vouched for and found exited by its pid alone,
-  the scan having no start to hold it to; a mapped
+  the scan having no start to hold it to, so the system daemon is
+  asked of it at every scan and no kept answer is taken for its own.
+  The listing of processes lets its descriptor go before any is
+  read, so a stat never goes without the one its listing held and a
+  kernel thread or a zombie drops out; a mapped
   file's name is read as the bytes it is. An entry of Go's build cache
   isn't judged: Go trims it
   by age alone, and a process reading one keeps reading it once it's gone.
@@ -2000,10 +2069,14 @@ or launchd, and [`home.nix`][2] the account's.
   entry itself: one whose folder or README won't read is unread,
   whatever reading it said. A folder of quests that is there and won't
   list, a link to one that is gone among them, leaves every quest and
-  tree short of `yes`; one that isn't there holds none, unless its
-  parent is gone too where the harness has worked, a broker's
-  records or its sessions' folder being there, which is a folder
-  lost and not one never made. What went
+  tree short of `yes`; one that isn't there holds none, unless a
+  quest was made in it: its guard noted having listed a quest in it
+  (`quests_listed` in its memory), or a session's record or a host's
+  roster, of any source that names the folder, names a quest. That
+  is a folder lost and not one never made, said with what to do:
+  mount what holds it, or make it again, empty. An account that
+  never had a quest has no such folder, and waits on no hand. What
+  went
   unread is said under the owners, a sentence each, each with the path
   that wouldn't read and why: the account's config, each folder once
   however many sources name it, and the quests by their count with
@@ -2731,6 +2804,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/disks.rs`            | how hard each disk is written, and how worn              |
 | `src/keeps.rs`            | the folders Joel keeps, and why                          |
 | `src/parks.rs`            | the sessions the harness parked, and what each still holds |
+| `src/pass/sessions.rs`    | what a pass left only for a live session, and the lines that say so |
 | `src/workspaces/quests.rs` | a folder of quests, as the guard and an account each read it |
 | `src/workspaces/quests/tests.rs` | its cases of an entry that won't list             |
 | `src/workspaces/holds.rs` | who holds a broker's trees, as an account reads it       |

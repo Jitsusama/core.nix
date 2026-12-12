@@ -1,7 +1,7 @@
-// How things stand, as the drawer's health rows say it: a verdict for cells
-// and machines, the words saying why, a machine's form, and the balance's
-// shares and flags. The words are written out whole, so an edit to any of
-// them shows here. Times are in the reader's own zone, with no offset.
+// How things stand, as the page says it: how full a context is, a verdict
+// for a machine with the words saying why, and the balance's shares and
+// flags. The words are written out whole, so an edit to any of them shows
+// here. Times are in the reader's own zone, with no offset.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
@@ -10,32 +10,18 @@ import {
   type Flag,
   flagNames,
   flagWords,
-  groupHealth,
   heldFlags,
   loadWords,
   type MachineFacts,
-  machineForm,
   machineHealth,
-  sandboxWords,
+  machineTrouble,
   shareWords,
-  type Verdict,
-  verdictOf,
 } from "../health.ts";
 import type { Cell } from "../words.ts";
+import { cell } from "./cell.ts";
 
 const AT = "2026-11-19T10:00:00";
 const GIB = 2 ** 30;
-
-/** A cell on kestrel, quiet with nothing waiting, but for what `more` says. */
-const cell = (address: string, more: Partial<Cell> = {}): Cell => ({
-  address,
-  short: address,
-  standing: "quiet",
-  owes: [],
-  holds: [],
-  machine: "kestrel",
-  ...more,
-});
 
 /** A cell whose context holds `used` tokens of 200,000. */
 const filled = (address: string, used: number): Cell =>
@@ -46,21 +32,6 @@ const machine = (more: Partial<MachineFacts> = {}): MachineFacts => ({
   name: "kestrel",
   state: "ready",
   ...more,
-});
-
-it("tends what waits, is stuck, owes or is nearly full, and watches a filling context", () => {
-  const said: Verdict[] = [
-    verdictOf([]),
-    verdictOf([cell("A")]),
-    verdictOf([cell("A", { standing: "asks" })]),
-    verdictOf([cell("A", { standing: "stuck" })]),
-    verdictOf([cell("A", { owes: [{}] })]),
-    verdictOf([filled("A", 180_000)]),
-    verdictOf([filled("A", 150_000)]),
-    verdictOf([filled("A", 149_000)]),
-    verdictOf([filled("A", 150_000), filled("B", 180_000)]),
-  ];
-  assert.deepEqual(said, [0, 0, 2, 2, 2, 2, 1, 0, 2], "each set should stand as its worst cell");
 });
 
 it("says how full a context is, by the thousand and the million", () => {
@@ -75,40 +46,6 @@ it("says how full a context is, by the thousand and the million", () => {
     said,
     ["context 75% of 200k", "context 50% of 1M", "context 20% of 1.5M", "", ""],
     "a context with no limit should say nothing",
-  );
-});
-
-it("says why a set of cells stands as it does, worst first, with what it spent", () => {
-  const cells = [
-    cell("A", { standing: "asks" }),
-    cell("B", { standing: "asks", owes: [{}, {}] }),
-    cell("C", { standing: "stuck" }),
-    filled("D", 190_000),
-    cell("E", { standing: "moving", usage: { context: { used: 160_000, limit: 200_000 } } }),
-    cell("F", { standing: "dormant", usage: { cost_today: 1.5 } }),
-  ];
-  assert.deepEqual(
-    groupHealth(cells),
-    {
-      v: 2,
-      words:
-        "2 need you, 1 stuck, 2 answers owed, 1 nearly out of context, " +
-        "1 with context filling, 1 moving, 1 quiet, 1 dormant; $1.50 today at list prices",
-    },
-    "the words should name each way the cells stand, in order",
-  );
-  assert.deepEqual(
-    [groupHealth([cell("A", { standing: "asks" })]), groupHealth([])],
-    [
-      { v: 2, words: "1 needs you" },
-      { v: 0, words: "no cells" },
-    ],
-    "one cell needing the person should take needs, and none should say so",
-  );
-  assert.equal(
-    groupHealth([cell("A", { usage: { cost_today: 0 } })]).words,
-    "1 quiet",
-    "cells that spent nothing say no sum, as a cell's own line says none",
   );
 });
 
@@ -151,6 +88,32 @@ it("tends a machine that isn't ready, runs short, is nearly out of charge or dis
       { v: 2, words: "2 GiB of 100 GiB disk free, critically full" },
     ],
     "a machine on the mains should say nothing of its charge, and under 20% on battery tend",
+  );
+});
+
+it("says why a machine wants tending in a few words, and nothing of one that doesn't", () => {
+  assert.deepEqual(
+    [
+      machineTrouble(machine()),
+      machineTrouble(machine({ state: "unreachable" })),
+      machineTrouble(machine({ state: "" })),
+      machineTrouble(machine({ over: ["cpu", "memory"] })),
+      machineTrouble(machine({ power: { on_battery: true, charge: 12 } })),
+      machineTrouble(machine({ power: { on_battery: false, charge: 12 } })),
+      machineTrouble(machine({ disk_band: "critically-full" })),
+      machineTrouble(machine({ disk_band: "filling", pressure: { cpu: 99, memory: 99, io: 9 } })),
+    ],
+    [
+      [],
+      ["unreachable"],
+      ["not ready"],
+      ["cpu and memory short"],
+      ["battery at 12%"],
+      [],
+      ["disk critically full"],
+      [],
+    ],
+    "pressure and a filling disk are worth a look, and no trouble",
   );
 });
 
@@ -230,49 +193,6 @@ it("takes only the facts a peer's node said in their shape", () => {
     ],
     "a pressure missing a share, or what it runs short of not as names, should say nothing",
   );
-});
-
-it("tells a basin's box, a lent machine and bare metal apart by what each declares", () => {
-  const said = [
-    machineForm(machine({ basin: "east" })),
-    machineForm(machine({ basin: "east", leaves_at: AT })),
-    machineForm(machine({ leaves_at: AT })),
-    machineForm(machine({ declared: { leaves_at: AT } })),
-    machineForm(machine()),
-    machineForm(machine({ leaves_at: "", declared: { leaves_at: AT } })),
-    machineForm(machine({ leaves_at: "" })),
-  ];
-  assert.deepEqual(
-    said,
-    ["basin", "basin", "lent", "lent", "shut", "lent", "shut"],
-    "a basin should win over a lease",
-  );
-  assert.equal(
-    sandboxWords(machine({ leaves_at: "2026-11-19T11:00:00" }), AT),
-    "a cloud machine, 1 h left, until 11:00",
-    "a lent machine should say how long it has left",
-  );
-  // A machine made for the person to keep declares its end in the year
-  // 9999, and one a century out is as good as kept.
-  for (const end of ["9999-01-01T00:00:00Z", "2126-11-19T10:00:00"]) {
-    assert.equal(
-      sandboxWords(machine({ leaves_at: end }), AT),
-      "a cloud machine, kept until you let it go",
-      `a lease ending ${end} should read as kept, not as hours left`,
-    );
-    assert.deepEqual(
-      machineHealth(machine({ leaves_at: end }), AT),
-      { v: 0, words: "kept until you let it go" },
-      `a machine kept till ${end} should be well and say it's kept`,
-    );
-  }
-  // A real lease, however long, counts down: in days, with its year.
-  assert.equal(
-    sandboxWords(machine({ leaves_at: "2027-11-19T10:00:00" }), AT),
-    "a cloud machine, 365 days left, until 19 Nov 2027 at 10:00",
-    "a lease a year out should count down in days, not read as kept",
-  );
-  assert.equal(sandboxWords(machine(), AT), "", "bare metal should be no sandbox");
 });
 
 it("says a machine's share as the balance reads it", () => {

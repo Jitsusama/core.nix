@@ -74,6 +74,7 @@ pub fn candidate(dump: &Dump, awake: &Awake, now: f64) -> Candidate {
         idle: awake.since(dump.at.min(now), now).max(0.0),
         size: dump.size,
         occupied: false,
+        session_keeps: None,
         spent: false,
         checkout: None,
     }

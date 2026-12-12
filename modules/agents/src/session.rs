@@ -4,6 +4,7 @@
 //! in; whether what it wants is truly Joel's is joels.rs's. Ported from
 //! the shell's Sessions.qml and Jobs.qml, whose cases these tests carry.
 
+use std::borrow::Cow;
 use std::time::Duration;
 
 use serde_json::Value;
@@ -149,11 +150,15 @@ impl<'a> Session<'a> {
             .unwrap_or("")
     }
 
-    /// Its quest's whole title as its presence says it, or none.
-    pub fn quest_title(self) -> &'a str {
-        self.presence()
+    /// Its quest's whole title as its presence says it, or none; that of
+    /// one kept home, which its presence says by its id, as its README here
+    /// heads it (`kept_titles`).
+    pub fn quest_title(self) -> Cow<'a, str> {
+        let said = self
+            .presence()
             .and_then(|presence| presence.pointer("/questInfo/title")?.as_str())
-            .unwrap_or("")
+            .unwrap_or("");
+        crate::kept_titles::titled(said, self.quest())
     }
 
     /// Its quest's whole title, or the name it stands at the top by, and
@@ -165,10 +170,10 @@ impl<'a> Session<'a> {
         let label = labelled(self.said("title").unwrap_or(""));
         let title = self
             .at_top()
-            .map(|(name, _)| name)
-            .or_else(|| self.presence()?.pointer("/questInfo/title")?.as_str())
+            .map(|(name, _)| Cow::Borrowed(name))
+            .or_else(|| Some(self.quest_title()))
             .filter(|title| !title.is_empty())
-            .map_or(label.0, str::to_owned);
+            .map_or(label.0, Cow::into_owned);
         let folder = self.said("cwd").unwrap_or("").trim_end_matches('/');
         let folder = if folder.is_empty() {
             label.1

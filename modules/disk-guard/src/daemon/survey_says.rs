@@ -5,9 +5,10 @@
 
 use super::Guard;
 use crate::WARNING_LEVEL;
+use crate::band::Band;
 use crate::journal::Line;
 use crate::survey::World;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 /// What the survey of `world`, begun at `at`, has to say in the journal,
@@ -33,6 +34,99 @@ pub(super) struct Said {
     pub(super) quests: Unread,
     /// Of keeping the whole survey for a plan, each change of how it went.
     pub(super) keeping: Keeping,
+    /// Of what a pass left only for a session that lives, each change
+    /// of how many on a disk and in which band.
+    pub(super) sessions: SessionsKept,
+    /// Of the sessions' records that won't list, each change of them.
+    pub(super) records: Unlisted,
+}
+
+impl Said {
+    /// Keeps what a survey's reading of the quests' `trees` found
+    /// to say: the quests unread, the entries refused and the
+    /// sessions' records that won't list.
+    pub(super) fn surveyed(&mut self, trees: &super::quest_trees::Trees) {
+        self.quests.found(&trees.unread, &trees.refused);
+        self.records.found(trees.unlisted.clone());
+    }
+}
+
+/// How many builds and store roots a pass on each disk left only for
+/// a session that lives, and in which band, as last said, by the
+/// disk's device.
+#[derive(Default)]
+pub(super) struct SessionsKept(BTreeMap<u64, (Band, usize, usize)>);
+
+impl SessionsKept {
+    /// The line the guard's log wants of what a pass on `device` in
+    /// `band`, at `when`, left only for a session that lives, and none
+    /// while it is as many, in that band, as last said there: a disk
+    /// that stays full has a pass every few minutes, and the same
+    /// builds kept is one fact. Their bytes grow as they are built in,
+    /// so they are said and not held to. The first pass to leave none
+    /// after one that left some says so, once, since how long builds
+    /// were held back is what its reader sets the time by; and the
+    /// next that leaves any says so anew.
+    pub(super) fn changed(
+        &mut self,
+        device: u64,
+        kept: &crate::pass::SessionKept,
+        band: Band,
+        when: &str,
+    ) -> Option<String> {
+        let many = (band, kept.builds, kept.roots);
+        if (kept.builds, kept.roots) == (0, 0) {
+            self.0.remove(&device)?;
+            return Some(crate::pass::session_kept_none_line(band, when));
+        }
+        if self.0.insert(device, many) == Some(many) {
+            return None;
+        }
+        Some(crate::pass::session_kept_line(kept, band, when))
+    }
+}
+
+/// Why each folder of sessions' records that won't list doesn't, in
+/// order: as last said, and as the last survey found them.
+#[derive(Default)]
+pub(super) struct Unlisted {
+    said: Vec<String>,
+    found: Vec<String>,
+}
+
+impl Unlisted {
+    /// Keeps why each folder that wouldn't list didn't, as a survey
+    /// found them.
+    pub(super) fn found(&mut self, mut whys: Vec<String>) {
+        whys.sort();
+        whys.dedup();
+        self.found = whys;
+    }
+
+    /// The line the guard's log wants of the sessions' records the
+    /// last survey found unlisted, and none while they are as last
+    /// said. It asks for a hand while any won't list: until each
+    /// lists, every quest going keeps its trees' builds as a live
+    /// session's, and the line of what a pass left for sessions
+    /// counts builds no session may want. It says so once more when
+    /// all list again.
+    pub(super) fn changed(&mut self) -> Option<String> {
+        if self.found == self.said {
+            return None;
+        }
+        let line = match self.found.as_slice() {
+            [] => "disk-guard: the sessions' records list again, so only a quest a session \
+                   lives on keeps its trees' builds as a live session's"
+                .to_owned(),
+            whys => format!(
+                "{WARNING_LEVEL}disk-guard: sessions' records won't list ({}), so every quest \
+                 still going keeps its trees' builds as a live session's until they do",
+                whys.join("; ")
+            ),
+        };
+        self.said.clone_from(&self.found);
+        Some(line)
+    }
 }
 
 /// What went wrong keeping the last whole survey, as last said.
@@ -66,12 +160,23 @@ impl Keeping {
 pub(super) struct Unread {
     said: Vec<String>,
     found: Vec<String>,
+    /// The trees finished quests list, as the last look read them.
+    over: BTreeSet<PathBuf>,
+    /// Each entry a README lists that is no tree to clear by: those
+    /// said, and those a look or a survey found since.
+    refused: (BTreeSet<PathBuf>, BTreeSet<PathBuf>),
 }
 
 impl Unread {
     /// Keeps why each of the quests `unread` says nothing, as a look
-    /// or a survey found them.
-    pub(super) fn found(&mut self, unread: &[crate::workspaces::Unread]) {
+    /// or a survey found them, and the entries `refused` that
+    /// finished and idle quests list and it clears nothing by.
+    pub(super) fn found(
+        &mut self,
+        unread: &[crate::workspaces::Unread],
+        refused: &BTreeSet<PathBuf>,
+    ) {
+        self.refused.1.extend(refused.iter().cloned());
         let mut whys: Vec<String> = unread.iter().map(|quest| quest.why.clone()).collect();
         whys.sort();
         whys.dedup();
@@ -81,6 +186,53 @@ impl Unread {
     /// Whether the last look or survey found a quest saying nothing.
     pub(super) fn any(&self) -> bool {
         !self.found.is_empty()
+    }
+
+    /// Keeps the trees finished quests list, `over`, as a look read
+    /// them.
+    pub(super) fn finished(&mut self, over: Vec<PathBuf>) {
+        self.over = over.into_iter().collect();
+    }
+
+    /// The line the guard's log wants of the entries READMEs list
+    /// that are no trees to clear by, each said once in a daemon's
+    /// life: a concluded quest whose builds never go looked the same
+    /// as one with none, and nothing told its README to mend. A line
+    /// names a few and counts the rest, which no later line names:
+    /// quests worked on other machines list trees that aren't on
+    /// this one, some 190 lines of them in one home's READMEs on
+    /// 12 December, and named three a look those were a line a
+    /// minute for up to an hour after every start. It asks for no
+    /// hand, since a quest may list a folder it never built in.
+    pub(super) fn refused_anew(&mut self) -> Option<String> {
+        let (said, found) = &mut self.refused;
+        let found = std::mem::take(found);
+        let anew: Vec<PathBuf> = found
+            .into_iter()
+            .filter(|tree| !said.contains(tree))
+            .collect();
+        let few = anew.iter().take(REFUSED_A_LINE);
+        let names: Vec<String> = few.map(|tree| crate::quoted(tree)).collect();
+        names.first()?;
+        let more = match anew.len() - names.len() {
+            0 => String::new(),
+            others => format!(", and {others} more"),
+        };
+        said.extend(anew);
+        Some(format!(
+            "disk-guard: a quest lists {}{more}, no tree to clear by: an entry that lies in \
+             no folder walked for builds, or holds one, clears no build as its quest's, and \
+             a build goes with its quest where the README lists its tree itself, inside \
+             such a folder",
+            names.join(", ")
+        ))
+    }
+
+    /// Whether a survey offers what `tree`, noted as ended, left:
+    /// any does while every quest reads, and while one says nothing
+    /// only a finished quest's, which is spent whoever is unread.
+    pub(super) fn offers(&self, tree: &PathBuf) -> bool {
+        self.found.is_empty() || self.over.contains(tree)
     }
 
     /// The line the guard's log wants of the quests the last survey
@@ -104,7 +256,8 @@ impl Unread {
                 };
                 format!(
                     "{WARNING_LEVEL}disk-guard: {first}{more}, so no tree's builds are cleared \
-                     as nobody's or as an idle quest's until every quest's README reads"
+                     as nobody's or as an idle quest's until every quest's README reads and \
+                     every folder of them lists"
                 )
             }
         };
@@ -112,6 +265,10 @@ impl Unread {
         Some(line)
     }
 }
+
+/// The most entries one line of those refused names: a README is text
+/// a session wrote, and lists as many as it likes.
+const REFUSED_A_LINE: usize = 3;
 
 impl Guard {
     /// Journals what the last whole survey did, once: the roots it
@@ -198,7 +355,12 @@ impl Guard {
     /// looks and passes say so, as with the ledgers: a plan's guard
     /// would say it each run, a level mark and all, to a terminal.
     pub(super) fn say_quests(&mut self) {
-        if let Some(line) = self.said.quests.changed() {
+        let said = &mut self.said;
+        let lines = [said.quests.changed(), said.records.changed()];
+        for line in lines.into_iter().flatten() {
+            say!("{line}");
+        }
+        if let Some(line) = self.said.quests.refused_anew() {
             say!("{line}");
         }
     }
@@ -238,7 +400,11 @@ impl Guard {
 
 #[cfg(test)]
 mod tests {
-    use super::{Keeping, Unread};
+    use super::{Keeping, SessionsKept, Unlisted, Unread};
+    use crate::band::Band;
+    use crate::pass::SessionKept;
+    use std::collections::BTreeSet;
+    use std::path::PathBuf;
 
     #[test]
     fn how_keeping_the_survey_went_is_said_as_it_changes_and_once() {
@@ -270,7 +436,7 @@ mod tests {
                 why,
                 since: None,
             });
-            said.found(&unread.collect::<Vec<_>>());
+            said.found(&unread.collect::<Vec<_>>(), &BTreeSet::new());
             said.changed()
         };
         assert_eq!(changed(Vec::new()), None, "with every quest read");
@@ -293,5 +459,108 @@ mod tests {
             again.starts_with("disk-guard: every quest's README reads again"),
             "{again}"
         );
+    }
+
+    #[test]
+    fn an_entry_that_is_no_tree_to_clear_by_is_said_when_new_and_never_again() {
+        let mut said = Unread::default();
+        let mut anew = |refused: &[&str]| {
+            let refused: BTreeSet<PathBuf> = refused.iter().map(PathBuf::from).collect();
+            // As a look and a survey each hand in what they read.
+            said.found(&[], &refused);
+            said.found(&[], &refused);
+            said.refused_anew()
+        };
+        assert_eq!(anew(&[]), None, "with nothing refused");
+        let both = anew(&["/b", "/a"]).expect("two unsaid");
+        let named = "disk-guard: a quest lists \"/a\", \"/b\", no tree to clear by: an";
+        assert!(both.starts_with(named), "{both}");
+        assert_eq!(anew(&["/a", "/b"]), None, "both said");
+        let third = anew(&["/b", "/c"]).expect("one more, unsaid");
+        let alone = "disk-guard: a quest lists \"/c\", no tree to clear by: an entry";
+        assert!(
+            third.starts_with(alone),
+            "said with those said before: {third}"
+        );
+        assert_eq!(anew(&[]), None, "none found, and those said forgotten");
+        assert_eq!(
+            anew(&["/a", "/c"]),
+            None,
+            "said again once they went unfound"
+        );
+        // A line names a few and counts the rest, said with them.
+        let many = ["/a", "/c", "/d", "/e", "/f", "/g", "/h"];
+        let first = anew(&many).expect("five unsaid");
+        let few = "lists \"/d\", \"/e\", \"/f\", and 2 more, no tree";
+        assert!(first.contains(few), "{first}");
+        assert_eq!(anew(&many), None, "those a line counted had another");
+    }
+
+    // The line of what a pass left for sessions is said as the count
+    // on a disk changes, of builds or of roots, and as its band does;
+    // a pass alike says nothing, another disk's has a count of its
+    // own, and the first pass to leave none says so, once.
+    #[test]
+    fn what_passes_left_for_sessions_is_said_as_its_count_or_its_band_changes() {
+        let mut said = SessionsKept::default();
+        let mut say = |device, builds, roots, band| {
+            let kept = SessionKept {
+                builds,
+                bytes: 1 << 30,
+                roots,
+            };
+            let line = said.changed(device, &kept, band, "then")?;
+            Some(line.contains("no longer left"))
+        };
+        let (left, none) = (Some(false), Some(true));
+        for (step, (device, builds, roots, band, line)) in [
+            (1, 1, 0, Band::NearlyFull, left),
+            (1, 1, 0, Band::NearlyFull, None),
+            (1, 2, 0, Band::NearlyFull, left),
+            (1, 2, 1, Band::NearlyFull, left),
+            (1, 2, 1, Band::Filling, left),
+            (2, 0, 0, Band::NearlyFull, None),
+            (2, 2, 1, Band::Filling, left),
+            (1, 2, 1, Band::Filling, None),
+            (1, 0, 0, Band::Healthy, none),
+            (1, 0, 0, Band::Healthy, None),
+            (1, 1, 0, Band::NearlyFull, left),
+            (2, 0, 0, Band::Filling, none),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            assert_eq!(
+                say(device, builds, roots, band),
+                line,
+                "at step {step} a pass on disk {device} while {band:?} that left {builds} \
+                 builds and {roots} roots said, or didn't, that it left some or none"
+            );
+        }
+    }
+
+    // Records that won't list are one fact while they are the same,
+    // however often a survey finds them, and listing again is said
+    // once. The line asks for a hand and says why each won't.
+    #[test]
+    fn records_that_wont_list_are_said_as_they_change_and_as_they_list_again() {
+        let mut said = Unlisted::default();
+        assert_eq!(said.changed(), None, "said with nothing found");
+        let whys = || vec!["'/b': denied".to_owned(), "'/a': not a folder".to_owned()];
+        said.found(whys());
+        let line = said.changed().expect("records that won't list went unsaid");
+        assert!(
+            line.starts_with(crate::WARNING_LEVEL)
+                && line.contains("('/a': not a folder; '/b': denied)"),
+            "the line asks no hand or says other than why each won't list: {line}"
+        );
+        said.found(whys());
+        assert_eq!(said.changed(), None, "the same records said twice");
+        said.found(vec!["'/a': not a folder".to_owned()]);
+        assert!(said.changed().is_some(), "one fewer went unsaid");
+        said.found(Vec::new());
+        let line = said.changed().expect("listing again went unsaid");
+        assert!(line.contains("list again"), "{line}");
+        assert_eq!(said.changed(), None, "listing again said twice");
     }
 }

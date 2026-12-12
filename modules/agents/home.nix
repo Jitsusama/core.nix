@@ -75,6 +75,11 @@ in
             "%t/spend-watch/collection.json"
             "--orchestrators"
             "${config.xdg.stateHome}/pi/agentic-harness.pi/quest-workflow/orchestrators.json"
+            # The quests' own folders, each with its README: a quest that keeps
+            # its documents home is said by its id alone where every machine
+            # reads, so its rows take its title from its README here.
+            "--quests"
+            "${config.xdg.dataHome}/pi/agentic-harness.pi/quest-workflow/quests"
             "--restore"
             "${config.xdg.stateHome}/pi/restore.json"
             "--kept"

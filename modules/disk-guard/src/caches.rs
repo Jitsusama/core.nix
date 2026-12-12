@@ -80,6 +80,7 @@ pub fn go_entry(entry: &Entry, rank: u8, from: Band, awake: &Awake, now: f64) ->
         idle: awake.since(entry.last_used.min(now), now).max(0.0),
         size: entry.size,
         occupied: false,
+        session_keeps: None,
         spent: false,
         checkout: None,
     }
@@ -138,6 +139,7 @@ pub fn whole(path: &Path, rank: u8, from: Band, size: u64, idle: f64) -> Candida
         idle,
         size,
         occupied: false,
+        session_keeps: None,
         spent: false,
         checkout: None,
     }

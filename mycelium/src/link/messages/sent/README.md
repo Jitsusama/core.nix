@@ -1,0 +1,49 @@
+# The Messages an End Sends
+
+The messages one end of a link sends the other, and those it holds
+back from it, a file for each part of it.
+
+- `catching_up.rs`: the sending of the messages the other end
+  lacks. Which of them a catch-up judges, which may cross this
+  link, where each one's readers live, and the sending itself. The
+  catch-up is a beat of the end and stays in the end's file.
+- `have.rs`: what an end says it has as a link opens, and what it
+  takes of the other end's. How far back a link reaches for
+  messages, how many ids a Have's line holds and which are named
+  when not all fit, and the taking of the Have the other end said.
+  The saying of this end's own Have stays in the end's file, with
+  the rest of what opens a link.
+- `held_back.rs`: the messages held back from the other end. How
+  long one stays held, what a link keeps of each and judges it by,
+  the sending of those the other end can use now, and the keeping
+  of the rest for the next link. The rules a message is judged
+  usable by are in `usable.rs` in the folder above the one above
+  until it moves in.
+- `owed.rs`: the lines sent ahead of their sayer's presence, which
+  are owed again once it is said. The remembering of one, what the
+  sessions here answer to, and the saying again, a keep's worth at
+  a time. What is kept of such lines is in `ahead.rs` in the folder
+  above the one above until it moves in.
+- `paths.rs`: the path this end names for a word its own machine's
+  session said. The machines it goes on to, how many may be named,
+  and whom a message is sent to. The reading of a path off a frame,
+  and the taking of a worker's word of one, stay in the end's file.
+- `read_back.rs`: the reading back, once a link, of the lines this
+  machine's own sessions said before the link's reach, for the
+  machine that made this one. How far back and how many at a keep,
+  where a reading stands, its slices, and what it leaves to other
+  machines.
+- `theirs.rs`: the lines a sending leaves to the machines their
+  senders live on. Which lines kept here were said under a name
+  only another machine's session holds, the count of those left,
+  and what the log is told of them.
+- `whole.rs`: the telling of every word this machine's own sessions
+  said to the machine that made it. Whether an end tells them
+  whole, the judging again of what was held back before it did, the
+  marking of that machine as told, and why an end doesn't.
+
+The end's file still holds how a message is kept and labelled as it
+is heard or sent on, which the taking of messages reads too, and
+whether a node said a line under its own name. The files the map in
+the folder above the one above names for this folder have not moved
+in yet.

@@ -28,6 +28,7 @@ fn batches(dir: &Path, nix: &Path, given: &[(&[&str], u64)]) -> Vec<Offer> {
                 idle: 0.0,
                 size: *size,
                 occupied: false,
+                session_keeps: None,
                 spent: false,
                 checkout: None,
             },

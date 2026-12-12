@@ -11,7 +11,7 @@ Reads the table of acts (acts.toml) and fails, naming each, on:
 - an act named twice or with no name, or one that doesn't say what it is
   or the way to it every surface takes;
 - an act a surface lists in its own file (the launcher session row's
-  verbs and the map drawer's acts) that the table doesn't name, or names apart with no
+  verbs and the map's ways out of a cell) that the table doesn't name, or names apart with no
   reason, a name the table gives that the file no longer lists or maps
   to no act, and a list its pattern reads nothing of.
 

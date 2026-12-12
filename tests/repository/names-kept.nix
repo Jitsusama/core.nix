@@ -36,6 +36,7 @@
     "jitsusama.update-to-main.holdRestarts" =
       "a daemon restarts as systemd restarts it; the machine isn't rebooted";
     linux-builder-lets-only-those-named-restart-it = "a VM and a service restart; the Mac isn't rebooted";
+    mycelium-counts-name-their-lines = "a line is one of a source file's, which the crate's counts name, not a connection";
     nix-offload-lines-reach-root-alone = "a line is a builder's entry in Nix's machines files, not a connection";
     pi-fence-display-passes-clippy = "a Wayland display is a compositor's socket, not a screen";
     pi-hosts-are-known-to-necromass = "a pi host is the harness's process holding many pi conversations, not a machine";

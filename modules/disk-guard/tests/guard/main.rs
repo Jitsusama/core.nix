@@ -119,6 +119,8 @@ mod producers;
 mod quest_heard;
 mod quest_temp;
 #[cfg(target_os = "linux")]
+mod quests_gone;
+#[cfg(target_os = "linux")]
 mod quests_unread;
 mod reclaim;
 mod replaced;
@@ -129,6 +131,9 @@ mod sandbox;
 mod scratch;
 #[cfg(target_os = "linux")]
 mod serve;
+mod session_keeps;
+#[cfg(target_os = "linux")]
+mod session_keeps_beside;
 mod shared_scratch;
 mod sizes;
 mod snapshots;
@@ -157,6 +162,8 @@ mod temp;
 mod trash;
 mod tree_search;
 mod trees;
+#[cfg(target_os = "linux")]
+mod trees_spent;
 mod units;
 #[cfg(target_os = "linux")]
 mod unread;

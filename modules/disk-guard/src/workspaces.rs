@@ -18,7 +18,7 @@ mod holds;
 mod quests;
 
 pub use holds::{Holds, holds};
-pub use quests::{Quest, Quests, Standing, Stood, Unread, cut_under, standing, worked};
+pub use quests::{Quest, Quests, Standing, Stood, Unread, cut_under, kept_under, standing};
 
 /// A quest's workspace and what the quest's README says of it.
 #[derive(Clone, Debug, PartialEq)]
@@ -439,12 +439,48 @@ pub(crate) fn hosted(rosters: &Path) -> HashSet<String> {
         .collect()
 }
 
+/// Whether what sessions left says a quest was made on this account:
+/// a session's record in `sessions`, or a conversation a host's
+/// roster in `rosters` holds, that names one. A folder of quests
+/// that isn't there was then lost, not never made (`Quests::read`).
+/// Only a session that goes on keeps a quest's tree from being
+/// cleared as idle, and each such session's record names its quest:
+/// so where none names one, a folder lost keeps no tree from the
+/// idle that one that read would have. It does give up what a going
+/// quest's listing keeps of a record's tree whose holder ended
+/// (`unheld_trees`), which asks no session: a guard that never
+/// listed the folder, as one first started with its volume not
+/// mounted, clears such a tree as nobody's where nothing here
+/// names a quest. From its first listing on, the guard's own note
+/// of the folder holds. A folder of sessions that is there and
+/// won't list may hold such a record, and says one was made.
+#[must_use]
+pub fn names_a_quest(sessions: Option<&Path>, rosters: Option<&Path>) -> bool {
+    let recorded = |sessions: &Path| match fs::read_dir(sessions) {
+        Ok(entries) => entries
+            .filter_map(Result::ok)
+            .filter_map(|entry| Session::recorded(&entry))
+            .any(|session| session.quest.is_some()),
+        Err(error) => error.kind() != std::io::ErrorKind::NotFound,
+    };
+    sessions.is_some_and(recorded) || rosters.is_some_and(|rosters| !hosted(rosters).is_empty())
+}
+
 /// The sessions that run no process of their own yet go on: those a
 /// host's roster in `rosters` holds, and those `parks` says are parked.
 fn resting(rosters: Option<&Path>, parks: &Parks) -> HashSet<String> {
     let mut resting = rosters.map_or_default(hosted_sessions);
     resting.extend(parks.sessions.iter().cloned());
     resting
+}
+
+/// When a session's record says its process started: in clock ticks
+/// since boot, as Linux keeps it, or in wall seconds, as the second a
+/// Mac's record notes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Began {
+    Ticks(u64),
+    Wall(f64),
 }
 
 /// A session's process: its pid, the boot it ran in, and when it started,
@@ -464,6 +500,27 @@ struct Started {
 }
 
 impl Started {
+    /// Whether the process lives in the boot `boot` as the one its
+    /// record says started, which `alive` says of a pid and its start:
+    /// by its ticks where the record keeps them, else by the second it
+    /// noted, as `runs` reads one. Read by its boot alone, a record
+    /// that keeps no ticks would live until the next boot whether its
+    /// process ended or not, and one that names no boot, as a Mac's
+    /// may, never would. So another boot's process is no live one's,
+    /// and one that names no boot is judged by its start. One of this
+    /// boot that says no start can't be ruled out, so lives; one that
+    /// says neither says nothing to live by.
+    fn lives(&self, boot: &str, alive: impl Fn(u32, Began) -> bool) -> bool {
+        if self.boot.as_deref().is_some_and(|kept| kept != boot) {
+            return false;
+        }
+        let noted = || self.token.as_deref().and_then(lstart).map(Began::Wall);
+        match self.ticks.map(Began::Ticks).or_else(noted) {
+            Some(began) => alive(self.pid, began),
+            None => self.boot.is_some(),
+        }
+    }
+
     /// Whether the process runs as the one that started then: by its
     /// start ticks where the record keeps them, as on Linux, else by the
     /// second it noted, as on a Mac. One that can't be read can't be ruled
@@ -561,8 +618,8 @@ pub fn worked_on(
 /// again, so they go with the last session, as a tree's go with its
 /// holders. A tree a quest with a live session lists too is kept. A
 /// session lives while its process runs in this boot, `boot`, as the one
-/// that started at its ticks, which `alive` says; one of this boot whose
-/// ticks weren't kept can't be ruled out, so lives. A conversation a pi
+/// that started when its record says, which `alive` says
+/// (`Started::lives`). A conversation a pi
 /// host's roster in `rosters` holds lives too, whether its host runs or
 /// not: its record names the host's process, which a crash or a restart
 /// ends for a moment, and the host resumes everything its roster holds
@@ -577,7 +634,7 @@ pub fn idle_trees(
     sessions: &Path,
     (rosters, parks): (Option<&Path>, &Parks),
     boot: &str,
-    alive: impl Fn(u32, u64) -> bool,
+    alive: impl Fn(u32, Began) -> bool,
 ) -> Vec<PathBuf> {
     let Ok(entries) = fs::read_dir(sessions) else {
         return Vec::new();
@@ -585,20 +642,12 @@ pub fn idle_trees(
     if !quests.unread.is_empty() {
         return Vec::new();
     }
-    let mut live: HashSet<String> = entries
-        .filter_map(Result::ok)
-        .filter_map(|entry| Session::recorded(&entry))
-        .filter(|session| {
-            session.rests(parks)
-                || session.process.as_ref().is_some_and(|process| {
-                    process.boot.as_deref() == Some(boot)
-                        && process.ticks.is_none_or(|ticks| alive(process.pid, ticks))
-                })
-        })
-        .filter_map(|session| session.quest)
-        .collect();
-    live.extend(rosters.map_or_default(hosted));
-    live.extend(parks.quests.iter().cloned());
+    let live = lived_on(
+        entries.filter_map(Result::ok),
+        (rosters, parks),
+        boot,
+        alive,
+    );
     let going: Vec<(bool, &Vec<PathBuf>)> = quests
         .read
         .iter()
@@ -620,6 +669,94 @@ pub fn idle_trees(
     found.sort();
     found.dedup();
     found
+}
+
+/// The quests a session lives on, by the session records in `entries`,
+/// the hosts' rosters and the markers of the parked, as `idle_trees`
+/// says a session lives.
+fn lived_on(
+    entries: impl IntoIterator<Item = fs::DirEntry>,
+    (rosters, parks): (Option<&Path>, &Parks),
+    boot: &str,
+    alive: impl Fn(u32, Began) -> bool,
+) -> HashSet<String> {
+    let mut live: HashSet<String> = entries
+        .into_iter()
+        .filter_map(|entry| Session::recorded(&entry))
+        .filter(|session| {
+            session.rests(parks)
+                || session
+                    .process
+                    .as_ref()
+                    .is_some_and(|process| process.lives(boot, &alive))
+        })
+        .filter_map(|session| session.quest)
+        .collect();
+    live.extend(rosters.map_or_default(hosted));
+    live.extend(parks.quests.iter().cloned());
+    live
+}
+
+/// The trees quests still going list while a session of theirs lives,
+/// as `idle_trees` says one does: each its session's working set, by
+/// the best sign there is of where a session builds, which a plan
+/// keeps longer than a tree nobody works in (`plan::windows`). A quest
+/// whose README won't read lists what nobody can say, so its trees
+/// are told from no others. Session records that are there and won't
+/// list, or list short of an entry, rule no quest out, so every quest
+/// going is taken as lived on, which keeps for a while and loses
+/// nothing, and why they won't is told with the trees, for the guard
+/// to say. A source that names no folder of them, as a machine that
+/// has none, has only what its hosts hold and what is parked.
+pub fn session_trees(
+    quests: &Quests,
+    sessions: Option<&Path>,
+    resting: (Option<&Path>, &Parks),
+    boot: &str,
+    alive: impl Fn(u32, Began) -> bool,
+) -> Worked {
+    let why =
+        |sessions: &Path, error: &std::io::Error| format!("{}: {error}", crate::quoted(sessions));
+    let listed = |sessions: &Path| match fs::read_dir(sessions) {
+        Ok(entries) => entries
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|error| why(sessions, &error)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(error) => Err(why(sessions, &error)),
+    };
+    let (live, unlisted) = match sessions.map_or_else(|| Ok(Vec::new()), listed) {
+        Ok(entries) => (Some(lived_on(entries, resting, boot, alive)), None),
+        Err(why) => (None, Some(why)),
+    };
+    let lived = |id: &String| live.as_ref().is_none_or(|live| live.contains(id));
+    let mut trees: Vec<PathBuf> = quests
+        .read
+        .iter()
+        .filter(|(id, quest)| !quest.over && lived(id))
+        .flat_map(|(_, quest)| quest.trees.iter().cloned())
+        .collect();
+    trees.sort();
+    trees.dedup();
+    let unsaid = quests.unsaid_to(live.as_ref());
+    Worked {
+        trees,
+        unlisted,
+        unsaid,
+    }
+}
+
+/// The trees `session_trees` found a live session works in.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Worked {
+    /// Each once, in order.
+    pub trees: Vec<PathBuf>,
+    /// Why the sessions' records wouldn't list, where they are there
+    /// and wouldn't: every quest going is then among the lived on.
+    pub unlisted: Option<String>,
+    /// Whether a session lives on a quest that says nothing, or may:
+    /// it works in trees nobody can name, a finished quest's perhaps
+    /// among them.
+    pub unsaid: bool,
 }
 
 /// Whether the workspace's quest is over, which a workspace has to be for
@@ -653,6 +790,7 @@ pub fn candidate(
         idle,
         size,
         occupied: false,
+        session_keeps: None,
         spent: false,
         checkout: None,
     })

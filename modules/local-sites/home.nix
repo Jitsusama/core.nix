@@ -27,15 +27,15 @@
 # A live site is built by Nix from its TypeScript on the kit (site.nix
 # says how) and mounted here with the feed it watches. system/ is the
 # first: how the whole system stands, watched live from the system
-# daemon's socket; network/ maps the home network, watched live from
+# daemon's socket; network/ draws the home network, watched live from
 # net's (modules/net). Their sources are modules/system/site and
 # modules/net/site, declared here rather than in their daemons' modules,
 # so a machine with a daemon and no local sites still evaluates.
 #
-# mycelium/ and forage/ are watched live from the machine's mycelium
-# node: the realm's map (modules/mycelium/site) and what each cell is for
-# (modules/mycelium/forage). A machine in no realm has no node to read, so
-# it has neither.
+# mycelium/ is watched live from the machine's mycelium node: the realm's
+# map (modules/mycelium/site), whose opened cell says what the cell is for
+# and the plans it keeps. A machine in no realm has no node to read, so it
+# has no map.
 #
 # disk/ accounts for every gigabyte on a disk, watched live from the
 # disk-account daemon (modules/disk-guard/site). Its mount, row and feed are
@@ -354,14 +354,6 @@ in
       };
     }
     // lib.optionalAttrs (realm != null) {
-      # What each of this machine's cells is for, from its node's forage
-      # records (modules/mycelium/forage), in the programs' hue.
-      forage = sites.localSite {
-        name = "forage";
-        src = ../mycelium/forage;
-        inherit webKit;
-        tint = "program";
-      };
       # The realm drawn as a map, live from its node (modules/mycelium/site).
       mycelium = sites.localSite {
         name = "mycelium";
@@ -408,34 +400,27 @@ in
       network = {
         name = "Your home network, now";
         what = lib.concatStrings [
-          "A live map of your home network, floor by floor: each eero's radios and "
-          "how busy they are, every device with its address and signal, and each "
-          "one's route to the internet."
+          "Your home network as a house, floor by floor: every device on the Wi-Fi "
+          "point it hangs from, what is worth a look, and each one's way out to the "
+          "internet, hop by hop."
         ];
         asks = lib.concatStrings [
-          "Press Return on this machine to see its route to the internet; say what "
-          "you'd want it to show."
+          "Open a floor, then this machine, to trace its way out to the internet; "
+          "say what you'd want it to show."
         ];
       };
     }
     // lib.optionalAttrs (realm != null) {
-      forage = {
-        name = "What each cell is for";
-        what = lib.concatStrings [
-          "Every agent session on this machine with its forage: what it's for, what "
-          "it found and planned, and which sessions it started."
-        ];
-        asks = "Open the orchestrator's session; say whether its purpose reads at a glance.";
-      };
       mycelium = {
         name = "Your mycelium, now";
         what = lib.concatStrings [
-          "A live map of every session and machine at work for you, each hanging "
-          "from the networks it has joined, moving the moment one changes."
+          "A live map of every cell at work for you, each set where its talk puts "
+          "it, with a line for each pair that talks and each making; a cell opens "
+          "to what it is for and how far its plans have come."
         ];
         asks = "Keep it open a while; say what you'd want to see that it doesn't show.";
         # Each cell's address on the map, which every other site links a
-        # cell to: opened there, its drawer is open. The map reads a cell's
+        # cell to: opened there, the map goes in to it. The map reads a cell's
         # whole link there too, mycelium:cell/<ADDRESS>@<machine>, as its
         # address alone.
         homes = [
@@ -491,49 +476,36 @@ in
       };
     }
     // lib.optionalAttrs (realm != null) {
-      # The realm's node on this machine. The forage page reads only each
-      # cell's purpose, standing, documents, lineage, what its quest
-      # waits on its person for, and the needs it serves and relies on:
-      # each entry whole as the node sends it, of which the page draws the
-      # cell at the other end, the need's own words, escaped, and since
-      # when. The map reads, of each forage, only its cell and who started
-      # it, from its lineage, though every page is passed what the forage
-      # page reads. It reads its networks and cells whole, as `mycelium networks` draws them; of
-      # each machine only what the map draws; of each message only who
-      # sent it, how and where, never its words, and only the latest 20,
-      # all the map keeps (LATEST_MESSAGES in the map's model.ts), where
-      # the node held 12,179 that took 14 s to send; the balance service's
-      # latest reading whole, for each machine's share of the work; and of
-      # what waits on the mesh, each question waiting and hold standing,
-      # who sent it, where and since when, and whom or until when it
-      # waits, never its words either. Of each tie between two cells, when
-      # they last talked, how much each said and of what kinds, and how
-      # strong it stood then, never where it went. Of each feeding, which
-      # receptor fed which cell something, when and of what kind, which
-      # the node keeps under `source`, never the change itself; `source`
-      # passes whole, holding today only that word. Of each builder the
-      # machine sends its builds to, the map reads how it stands and what
-      # it builds, never its host: its `said`
-      # is the node's reason, which names the way it's reached (a jump
-      # host, a proxy) but never an address. Of each network of ties the
-      # node weaves from those ties, its name, its cells and which of them
-      # bridge it to others, all the map draws of it.
+      # The realm's node on this machine. The map reads, of each forage,
+      # only its cell, the purpose its quest states, the documents it keeps
+      # (each one's kind, title and steps ticked and open) and its lineage,
+      # for who started it or what it split from: the four fields its
+      # forage.ts reads, and no other is passed
+      # (forage-feed-passes-only-what-the-map-reads), so what a quest waits
+      # on its person for, and the needs a cell serves and relies on, reach
+      # no page. It reads its cells whole, as `mycelium networks` draws
+      # them; of each machine only what its foot and its outline say; and
+      # the balance service's latest reading whole, for each machine's
+      # share of the work. Of each tie between two cells, when they last
+      # talked, how much each said this hour and today, and how strong it
+      # stood then, never what was said, of what kind or where it went. Of
+      # each feeding, which receptor fed which cell and when, never the
+      # change itself or what kind it was. Of each builder the machine
+      # sends its builds to, the map reads how it stands and what it
+      # builds, never its host: its `said` is the node's reason, which
+      # names the way it's reached (a jump host, a proxy) but never an
+      # address. The map draws its cells by their talk alone, so no page
+      # reads a message, a question waiting, a hold or a network any more,
+      # and none of those is passed.
       node = {
         socket = "mycelium/${realm}.sock";
         kinds = {
           forage.fields = [
             "cell"
-            "machine"
-            "quest"
             "purpose"
-            "status"
             "documents"
             "lineage"
-            "waits"
-            "serves"
-            "relies"
           ];
-          network = { };
           cell = { };
           machine.fields = [
             "name"
@@ -551,15 +523,6 @@ in
             "declared"
             "measured_at"
           ];
-          message = {
-            fields = [
-              "at"
-              "from"
-              "intent"
-              "groups"
-            ];
-            latest = 20;
-          };
           balance = { };
           builder.fields = [
             "name"
@@ -569,33 +532,16 @@ in
             "lent"
             "said"
           ];
-          unanswered.fields = [
-            "id"
-            "from"
-            "intent"
-            "groups"
-            "since"
-            "re"
-            "waiting_on"
-            "until"
-          ];
           tie.fields = [
             "heard"
             "hour"
             "today"
-            "intents"
             "strength"
           ];
           fed.fields = [
             "receptor"
             "cell"
             "at"
-            "source"
-          ];
-          woven.fields = [
-            "name"
-            "cells"
-            "bridges"
           ];
         };
       };

@@ -221,16 +221,83 @@ const ACTS: [&str; 40] = [
     "select", "send", "speak", "start", "step", "talk", "try", "type",
 ];
 
+/// What a statement puts between an act's name and the verb said of it, as
+/// "Reopen Them All no longer puts a window back" does.
+const ADVERBS: [&str; 6] = ["also", "always", "never", "no", "now", "still"];
+
+/// What a statement says straight after an act's name, as "Put It Off is
+/// on d in every list" does.
+const HELPERS: [&str; 8] = [
+    "can", "doesn't", "has", "is", "isn't", "was", "will", "won't",
+];
+
+/// The acts that take a whole clause as what they ask, as "Check Agents
+/// still lists a session" does, so what follows a name there is the order.
+const CLAUSED: [&str; 7] = ["ask", "check", "find", "look", "read", "say", "try"];
+
 /// Whether `line` names something for Joel to do: a part of it, between
-/// its stops and commas or after an "and" or "then", asks (`asks`).
+/// its stops and commas or after an "and" or "then", asks (`asks`), and
+/// a part inside its sentence is no list's item and no aside's end
+/// (`beside`).
 fn acts(line: &str) -> bool {
     line.split(['.', ';', ':', '?', '!']).any(|sentence| {
         sentence
             .split(',')
             .flat_map(|part| part.split(" and ").flat_map(|part| part.split(" then ")))
             .enumerate()
-            .any(|(at, part)| asks(part, at == 0))
+            .any(|(at, part)| asks(part, at == 0) && (at == 0 || !beside(part)))
     })
+}
+
+/// Whether a part inside a sentence is one of a list or the end of an
+/// aside, which ask nothing: its second word is "or", or a bracket closes
+/// after its first word. Two of the sixteen lines in his To Try at 11:45
+/// UTC on 2026-12-12 were these: "A merge, close or comment a session
+/// holds for your word now shows as a row" and "the same call asked again
+/// while another ask of its kind stands (a look under it, say) rings".
+fn beside(part: &str) -> bool {
+    let listed = worded(part)
+        .nth(1)
+        .is_some_and(|next| next.eq_ignore_ascii_case("or"));
+    let aside = part
+        .find(')')
+        .is_some_and(|close| worded(&part[..close]).count() < 2);
+    listed || aside
+}
+
+/// The words of a part of a line, an apostrophe kept inside one.
+fn worded(part: &str) -> impl Iterator<Item = &str> {
+    part.split(|letter: char| !letter.is_alphabetic() && letter != '\'')
+        .filter(|word| !word.is_empty())
+}
+
+/// Whether `word` is one of `list`, in either case.
+fn among(word: &str, list: &[&str]) -> bool {
+    list.iter().any(|one| word.eq_ignore_ascii_case(one))
+}
+
+/// Whether `words` open with an act's name and go on to say what the act
+/// does: after its capitals comes one of `HELPERS`, or one of `ADVERBS`
+/// and then a verb said of the act, which ends in an s, as "Reopen Them
+/// All no longer puts a window back" does, the third of the lines that
+/// asked nothing that day. An order goes on otherwise, as "Open Agents
+/// now to see the row" and "Press Ctrl+V across two cells" do; and one
+/// opening with an act of `CLAUSED` asks whatever its clause says.
+fn says_of_an_act(words: &[&str]) -> bool {
+    let mut after = words
+        .iter()
+        .skip_while(|word| word.starts_with(char::is_uppercase));
+    let (Some(first), Some(next)) = (words.first(), after.next()) else {
+        return false;
+    };
+    if among(first, &CLAUSED) {
+        return false;
+    }
+    among(next, &HELPERS)
+        || (among(next, &ADVERBS)
+            && after
+                .find(|word| !word.eq_ignore_ascii_case("longer"))
+                .is_some_and(|verb| verb.len() > 3 && verb.ends_with('s')))
 }
 
 /// Whether a part of a sentence asks Joel to do something: it opens,
@@ -241,11 +308,11 @@ fn acts(line: &str) -> bool {
 /// sentence (`opens` false) a part written wholly in capitals names a
 /// thing and asks nothing, as "with Deal With It, Go To and Put It Off"
 /// names three acts of a row, a line that stood in To Try the same day;
-/// one with a word written small asks, as "Go To a session" does.
+/// one with a word written small asks, as "Go To a session" does. Nor
+/// where it opens with an act's name and says what the act does
+/// (`says_of_an_act`).
 fn asks(part: &str, opens: bool) -> bool {
-    let words: Vec<&str> = part
-        .split(|letter: char| !letter.is_alphabetic() && letter != '\'')
-        .filter(|word| !word.is_empty())
+    let words: Vec<&str> = worded(part)
         .skip_while(|word| word.eq_ignore_ascii_case("but"))
         .collect();
     let Some(first) = words.first() else {
@@ -257,6 +324,7 @@ fn asks(part: &str, opens: bool) -> bool {
             .is_some_and(|next| next.eq_ignore_ascii_case("nothing"));
     ACTS.iter().any(|act| first.eq_ignore_ascii_case(act))
         && !idle
+        && !says_of_an_act(&words)
         && (opens
             || words
                 .iter()
@@ -1287,6 +1355,81 @@ mod tests {
              more after it, an act opening a sentence and one written small after a \
              comma ask; a verb with nothing and one word after it, and acts' names in \
              capitals inside a sentence, ask nothing"
+        );
+    }
+
+    #[test]
+    fn what_stood_in_his_to_try_is_read_as_he_would_read_it() {
+        // The sixteen lines his To Try held at 11:45 UTC on 2026-12-12, as the daemon
+        // read them: a landing's line reaches it cut at 120 letters. Thirteen asked him
+        // to press or type something, and three asked him nothing. Then lines of the
+        // same kinds: what must ask nothing however it opens, and orders the rules that
+        // tell those must leave be.
+        let lines = [
+            "A merge, close or comment a session holds for your word now shows as a row in your \
+             launcher that you answer there, wher…",
+            "Press Ctrl+G in Normal mode over a cell to read which cell it is, its address and \
+             how far down you are, after the next…",
+            "Press x, dd or cw over a cell in Normal mode to read Neovim's own E21 line in place \
+             of the portal's words, after the ne…",
+            "Press d, y, g, a quote or a count in the portal after the next laptop update and \
+             :restart: the row under the bar stays…",
+            "Press Ctrl+V over a cell on a cloud room after the next laptop update and :restart: \
+             words copied on your laptop are pas…",
+            "Press Ctrl+Z over a cell after the next laptop update and a :restart: the session \
+             keeps running, and the row under the…",
+            "Press Ctrl+V over a cloud cell with a huge copy after the next laptop update: it is \
+             refused at once as past 16 MiB.",
+            "Type :restart once after the next laptop update; from then a portal you leave in \
+             normal mode for five minutes picks up…",
+            "After the next laptop update: the same call asked again while another ask of its \
+             kind stands (a look under it, say) rin…",
+            "Type a command the portal doesn't know after the next update and :restart: it \
+             answers with Neovim's E492 line alone.",
+            "Press a key the portal doesn't take after the next update and :restart: it says the \
+             key isn't here and nothing after.",
+            "Copy a screenshot and press Ctrl+V over a cloud cell after the next update and \
+             :restart: it should type the picture's p…",
+            "Reopen Them All no longer puts an open window back before its sessions are placed, \
+             which once left a chat on the sessio…",
+            "Press Backspace, Home, End, Ctrl+Home or Ctrl+End in the portal's Normal mode after \
+             the next update and a :restart: eac…",
+            "Paste a whole-screen screenshot over a cloud cell after the next update and \
+             :restart: it now has time to cross (about 1…",
+            "Press g then a over a letter in the portal's normal mode, after the update that \
+             carries it and a :restart: the row unde…",
+            "After the next laptop update, the same call asked again while another ask of its \
+             kind stands (a look under it, say) rings.",
+            "In For You, a merge, close or comment a session holds now shows as a row.",
+            "Go To now opens on one key.",
+            "Paste now waits for the picture to cross.",
+            "Put It Off is on d in every list.",
+            "Open Agents now.",
+            "Open Agents now to see the row.",
+            "Hold Shift always.",
+            "Press Ctrl+V across two cells.",
+            "Press Ctrl+G now as you did before.",
+            "Check Agents still lists a session after a boot.",
+            "Check sessions reopen after a boot.",
+            "The row stays, press d to see it.",
+            "To see it, press d.",
+            "Update the laptop and press Ctrl+V over a cell.",
+            "Switch, then open Agents.",
+            "Type or paste a path in the box.",
+            "After the update (on a room, press d over it) the row stays.",
+        ];
+        let asked: Vec<(&str, bool)> = lines.iter().map(|line| (*line, tries(line))).collect();
+        let meant = [
+            false, true, true, true, true, true, true, true, false, true, true, true, false, true,
+            true, true, false, false, false, false, false, true, true, true, true, true, true,
+            true, true, true, true, true, true, true,
+        ];
+        let meant: Vec<(&str, bool)> = lines.iter().copied().zip(meant).collect();
+        assert_eq!(
+            asked, meant,
+            "a list's item and an aside's end ask nothing; an act's name that goes on to \
+             say what it does asks nothing; an order still asks, whatever opens its \
+             sentence, comes after its capitals or stands in its brackets"
         );
     }
 
