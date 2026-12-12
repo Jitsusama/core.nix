@@ -16,20 +16,44 @@ use std::io;
 use tokio::io::AsyncWrite;
 
 impl<S: Store> End<S> {
-    /// The messages a catch-up judges: those within reach, and those the
-    /// last link held back from before it, however long ago they were
-    /// sent, and nothing else older. What is held back waits on where
-    /// its peers live, which moves with no word from the other end, as
-    /// when a machine has been out of reach long enough to count no more.
-    pub(in crate::link) fn reached_or_held(&self) -> Vec<String> {
-        let mut ids = self.store.message_ids(self.reach);
+    /// Sends the messages a catch-up judges: those within reach and
+    /// sent no more than a week before now ([`REACH`]), and those
+    /// held back from before that, however long ago they were sent,
+    /// and nothing else older. What is held back waits on where its
+    /// peers live, which moves with no word from the other end, as
+    /// when a machine has been out of reach long enough to count no
+    /// more. The week is from now and not from when the link began:
+    /// a link whose reach is the week before it began read lines
+    /// older than a week by as long as it had stood. Now is the
+    /// link's own clock's, what the wall clock read as it began and
+    /// how long it has stood ([`FarHas::reads_from`]), so a wall
+    /// clock that jumps has no catch-up read nothing, and one set
+    /// back has none read what was forgotten. What this end noted
+    /// from before that week, and what it noted that says no time,
+    /// is forgotten behind the sending ([`FarHas::forget`]), but
+    /// what was set aside past its hour, which is judged again
+    /// however old it is, and what the other end said in the last
+    /// ten minutes.
+    ///
+    /// [`REACH`]: crate::link::messages::sent::have::REACH
+    /// [`FarHas::forget`]: crate::link::messages::sent::far_has::FarHas::forget
+    /// [`FarHas::reads_from`]: crate::link::messages::sent::far_has::FarHas::reads_from
+    pub(in crate::link) async fn send_reached_or_held(
+        &mut self,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        let week = self.has.reads_from();
+        let mut ids = self.store.message_ids(self.reach.max(week));
         let within: HashSet<&String> = ids.iter().collect();
         let kept: Vec<String> = (self.held_back.ids())
             .filter(|id| !within.contains(id))
             .cloned()
             .collect();
         ids.extend(kept);
-        ids
+        self.send_messages(ids, writing, true).await?;
+        let aged = &self.held_back.aged;
+        self.has.forget(week, |id| aged.contains(id));
+        Ok(())
     }
 
     /// `ids` where a line may cross this link, and none where the
@@ -121,6 +145,9 @@ impl<S: Store> End<S> {
                     // node reads that word and tells nobody
                     // ([`crate::node`]'s `past_its_worker`). One too
                     // old to say what it links is told all the same.
+                    // Judged no more while its id is noted, that is:
+                    // one whose id the link forgot is judged anew as
+                    // its file changes (`FarHas::forget`).
                     let stops = body.get(HEARD_FROM).is_none()
                         && said_on(&body).is_some_and(|machine| self.store.is_worker(machine));
                     if !stops {
@@ -198,9 +225,11 @@ impl<S: Store> End<S> {
     /// sends that a judging then would hold back, for a peer gone
     /// from the far end since or come to live on another machine, is
     /// sent once, noted as sent so its sender is told nothing of it,
-    /// and judged no more on this link.
+    /// and judged no more on this link while its id is noted
+    /// ([`FarHas::forget`]).
     ///
     /// [`HELD_FOR`]: crate::link::messages::sent::held_back::HELD_FOR
+    /// [`FarHas::forget`]: crate::link::messages::sent::far_has::FarHas::forget
     fn lives(&self) -> usable::Lives {
         let worker = self.sends_to_a_worker();
         let known = usable::known(&self.store.reading(), now());

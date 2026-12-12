@@ -35,7 +35,7 @@ pub(in crate::link) struct HeldBack {
     /// the least id first, the same each run, and not as a hash map
     /// happens to hold them. A catch-up still sends what is within
     /// its reach ahead of what was held from before it
-    /// (`reached_or_held`), so there the oldest go last.
+    /// (`send_reached_or_held`), so there the oldest go last.
     held: BTreeMap<String, HeldBy>,
     /// What the aims kept in `held` count for ([`usable::Aim::weight`]),
     /// never over [`MOST_KEPT_OF_HELD`].
