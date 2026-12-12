@@ -323,7 +323,10 @@ fn a_worker_takes_a_carry_only_where_it_declares_it_does() {
             Err(
                 "tern is a worker that doesn't declare it takes carries, so nothing is \
                      carried there (a worker is lent by a provider's link, reaches a guarded \
-                     network, or leaves within 30 days)"
+                     network, or leaves within 30 days; where the machine that judged this \
+                     read no answer from its own node of the networks it guards, any network \
+                     tern says, probes for or was found to reach counts as guarded, and the \
+                     carry may be asked again once that machine's node answers)"
                     .to_owned()
             ),
             "a worker saying nothing takes no {kind} session"
@@ -590,11 +593,14 @@ fn a_room_reaching_a_guarded_network_by_a_probe_or_as_last_reached_stays_a_worke
 /// `moorage` and `cove` says, what a node started to guard nothing
 /// says, that no node stands behind it and that its node gave no
 /// answer: whether a machine that declares it always
-/// reaches `network`, and nothing else of itself, is a worker by
-/// its own word ([`Declared::is_worker`]); and what a room its
-/// node names for agents is ([`Lent::at`]) that reaches it
-/// always, by a probe, and as its node last reached it.
-fn judged(network: &str) -> Vec<(bool, [Lent; 3])> {
+/// reaches `network`, and nothing else of itself, is held to a
+/// worker's rules and is given a worker's standing by its own
+/// word ([`Declared::held_as_worker`],
+/// [`Declared::given_as_worker`]); and what a room its node names
+/// for agents is ([`Lent::at`]) that reaches it always, by a
+/// probe, and as its node last reached it, and last what a machine
+/// no link marks a worker is that says only that it reaches it.
+fn judged(network: &str) -> Vec<((bool, bool), [Lent; 4])> {
     let now: jiff::Timestamp = "2026-12-11T17:00:00Z".parse().expect("a time");
     let said = Declared {
         reach: vec![network.to_owned()],
@@ -610,7 +616,9 @@ fn judged(network: &str) -> Vec<(bool, [Lent; 3])> {
         crate::declared::Probe::Connect("192.0.2.7:443".to_owned()),
     )]);
     reached.reached = BTreeMap::from([(network.to_owned(), true)]);
-    let rooms = [always, probed, reached];
+    let mut unmarked = tern(None, Readiness::Ready);
+    unmarked.declared = Some(said.clone());
+    let rooms = [always, probed, reached, unmarked];
     let answered = vec!["moorage".to_owned(), "cove".to_owned()];
     [
         Guarded::started_with(vec!["moorage".to_owned()]),
@@ -622,45 +630,85 @@ fn judged(network: &str) -> Vec<(bool, [Lent; 3])> {
     .iter()
     .map(|guarded| {
         let lent = |room: &Machine| Lent::at(room, now, guarded);
-        (said.is_worker(guarded), rooms.each_ref().map(lent))
+        let asked = (said.is_worker(guarded), said.is_worker(guarded));
+        (asked, rooms.each_ref().map(lent))
     })
     .collect()
 }
 
-// A lead's ruling of 11 December 2026, its second step: a node is
-// started with the networks it guards, and a judge holds a machine
-// to a worker's rules for each its node named, by its start or by
-// its answer, and for the one name whatever it is handed. A judge
-// whose node named none, or gave no answer, holds the one name
-// alone until that name leaves the source, so a network a node
-// was never started with judges nothing there. Not run here: the
-// other judges, each of which judges through one of these two.
+// A lead's rulings of 11 and 12 December 2026: a node is started
+// with the networks it guards, and two questions are asked of a
+// machine that reaches one, never one. Is it held to a worker's
+// rules: yes for each network its judge's node named, by its start
+// or by its answer, and yes for any reach where that node gave no
+// answer, since which it guards can't then be told. Is it given a
+// worker's standing: only for a network the node named, so by no
+// such network where the node gave no answer. One name is guarded
+// besides, whatever a node says or doesn't, until every node's
+// start names it: each judge holds and gives by it. A room is kept
+// from the person's own ground as a machine is held, and a carry
+// takes a machine no link marks for a worker by the first question. Not run here: the other judges,
+// each of which judges through one of these.
 #[test]
-fn a_network_its_node_named_makes_a_worker_as_the_one_name_does_and_no_other_does() {
-    let (held, free) = ((true, [Lent::TakesNone; 3]), (false, [Lent::Not; 3]));
+fn a_reach_holds_a_machine_where_no_node_answers_and_gives_it_standing_only_by_a_guarded_name() {
+    let named = ((true, true), [Lent::TakesNone; 4]);
+    let unanswered = ((true, false), [Lent::TakesNone; 4]);
+    let free = ((false, false), [Lent::Not; 4]);
     assert_eq!(
         judged("aquifer"),
-        vec![held; 5],
-        "the one name: a worker by its word, and a room that stays a worker each way"
+        vec![named; 5],
+        "the one name the source holds: held and given by every judge, an answer or none"
     );
     assert_eq!(
         judged("moorage"),
-        vec![held, held, free, free, free],
-        "a name the first was started with and the second answered, and no other was"
+        vec![named, named, free, unanswered, unanswered],
+        "a name the first was started with and the second answered: held and given by both, \
+         neither by a node started to guard nothing, and held alone where none answered"
     );
     assert_eq!(
         judged("cove"),
-        vec![free, held, free, free, free],
+        vec![free, named, free, unanswered, unanswered],
         "the second name of an answer, which the node started with one never said"
     );
     for near in ["basin", "moor", "Moorage", "moorage2"] {
         let all = judged(near);
         assert_eq!(
             all,
-            vec![free; 5],
-            "{near}: no node said it, letter for letter"
+            vec![free, free, free, unanswered, unanswered],
+            "{near}: no node said it, letter for letter, and one that gave no answer holds it"
         );
     }
+}
+
+// Our councils 000016 and 000017: a carry to a machine held as a
+// worker for want of an answer was refused in words that gave three
+// things that make a worker and not that one, so nobody refused so
+// could tell the machine from a worker or know what to wait for.
+// The judge that refuses it says whose answer was missing, what
+// then counts as guarded and that the carry may be asked again; a
+// judge whose node answered that it guards nothing refuses no such
+// carry.
+#[test]
+fn a_carry_to_a_machine_that_says_a_reach_is_refused_where_no_node_answered_and_not_by_none() {
+    let mut tern = tern(None, Readiness::Ready);
+    tern.declared = Some(Declared {
+        reach: vec!["cove".to_owned()],
+        ..Declared::default()
+    });
+    assert_eq!(
+        worker_takes(None, "tern", &tern, &Guarded::of(&[])),
+        Ok(()),
+        "one of the person's own to a node that guards nothing"
+    );
+    let refused = worker_takes(None, "tern", &tern, &Guarded::of_no_node());
+    let cause = "where the machine that judged this read no answer from its own node of the \
+                 networks it guards, any network tern says, probes for or was found to reach \
+                 counts as guarded, and the carry may be asked again once that machine's node \
+                 answers)";
+    assert!(
+        matches!(&refused, Err(why) if why.ends_with(cause)),
+        "refused where no node answered, by that cause: {refused:?}"
+    );
 }
 
 #[test]

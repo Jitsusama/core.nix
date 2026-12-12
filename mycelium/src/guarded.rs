@@ -354,5 +354,6 @@ impl Kept {
 #[cfg(test)]
 mod tests {
     mod sprouts;
+    mod unanswered;
     mod waits;
 }
