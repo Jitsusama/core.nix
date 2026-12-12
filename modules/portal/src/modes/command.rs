@@ -320,15 +320,13 @@ pub(super) fn could(name: &str) -> Vec<&'static Known> {
     listed
 }
 
-/// The count a line opens with and the command after it, where it
-/// has both: figures and then a name, as `:3b` and `:3 b` have. A
-/// count past any there could be is one no buffer has.
+/// The count a line opens with and what follows it, where it opens
+/// with figures, as `:3b` and `:3 b` do. A count past any there
+/// could be is one no buffer has.
 fn counted(line: &str) -> Option<(u32, &str)> {
-    let named = line.trim_start_matches(|figure: char| figure.is_ascii_digit());
-    let count = &line[..line.len() - named.len()];
-    let named = named.trim_start();
-    let both = !count.is_empty() && named.starts_with(|letter: char| letter.is_ascii_alphabetic());
-    both.then(|| (count.parse().unwrap_or(u32::MAX), named))
+    let after = line.trim_start_matches(|figure: char| figure.is_ascii_digit());
+    let count = &line[..line.len() - after.len()];
+    (!count.is_empty()).then(|| (count.parse().unwrap_or(u32::MAX), after.trim_start()))
 }
 
 /// A line in its two parts: the command's name, which is its letters,
