@@ -168,15 +168,25 @@
   # pointing at nothing fails here rather than misleading the next reader:
   # every relative link, and every backticked path from a top folder. Those
   # below name something deliberately absent, and fail once they're gone.
-  docs-name-what-exists = pkgs.callPackage ./docs-name-what-exists.nix { } {
-    src = ../..;
-    exempt = [
-      # A module a reader would add, as an example.
-      "docs/modules.md modules/jq/checks.nix"
-      # A file in the kernel's own source tree.
-      "docs/hardware.md tools/power/x86/turbostat/Makefile"
-    ];
-  };
+  # A made-up tree shows first what the script reads a path from and
+  # refuses, which core's own docs, all true, can't
+  # (tests/repository/docs-name-what-exists-test.sh).
+  docs-name-what-exists =
+    (pkgs.callPackage ./docs-name-what-exists.nix { } {
+      src = ../..;
+      exempt = [
+        # A module a reader would add, as an example.
+        "docs/modules.md modules/jq/checks.nix"
+        # A file in the kernel's own source tree.
+        "docs/hardware.md tools/power/x86/turbostat/Makefile"
+      ];
+    }).overrideAttrs
+      (old: {
+        buildCommand = ''
+          ${lib.getExe pkgs.bash} ${./docs-name-what-exists-test.sh} ${./docs-name-what-exists.sh}
+        ''
+        + old.buildCommand;
+      });
 
   # core.nix knows nothing about what builds on it, but for the files of a
   # dated list, each held to a row (stands-alone.nix).
