@@ -118,7 +118,10 @@ impl<Out: Write> Window<Out> {
     /// of the cell shown, to lie in its session's folder there.
     fn sends(&mut self, ends: &'static str, bytes: Vec<u8>) -> Result<(), String> {
         let machine = self.runs_afar().filter(|machine| !machine.is_empty());
-        let machine = machine.ok_or("the node names no other machine this cell runs on")?;
+        // A cell the node has since said runs here takes the key
+        // as pi's own paste the next time it is pressed.
+        let here = "the node names no other machine this cell runs on";
+        let machine = machine.ok_or_else(|| format!("{here}; {}", crossing::AGAIN))?;
         let ask = crossing::Ask {
             address: self.cell.address.clone(),
             session: self.cell.session.clone(),
@@ -167,10 +170,16 @@ impl<Out: Write> Window<Out> {
             }
             Err(why) => why,
         };
-        // What a why says after a `; ` is what could be done
-        // instead: a part of its own, which a row with no room for
-        // it leaves out before it leaves out the why.
-        let said = [NOTHING].into_iter().chain(why.split("; "));
+        // What a why says after its last `; ` is what could be
+        // done instead: a part of its own, which a row with no
+        // room for it leaves out before it leaves out the why.
+        // Only the last, as another's words passed on in a why may
+        // hold one too.
+        let (why, instead) = match why.rsplit_once("; ") {
+            Some((why, instead)) => (why, Some(instead)),
+            None => (&*why, None),
+        };
+        let said = [NOTHING, why].into_iter().chain(instead);
         self.modes.note = Some(said.map(str::to_owned).collect());
     }
 }

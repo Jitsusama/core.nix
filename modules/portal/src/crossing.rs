@@ -121,18 +121,20 @@ printf %s "$5" > "$1/$2/.parts-$3/$4"
 /// Joins the `$4` pieces of the picture `$3` in their order, writes
 /// what they spell as its file, never over one that is there, takes
 /// the pieces away, and says the file's sum. `$5` is how a file of
-/// its kind ends.
+/// its kind ends. The pieces are joined in a pipe and never in a
+/// file among them: a program of his account there can plant a
+/// link at any name in that folder, and an append follows one. A
+/// piece that can't be read is told by the sum, not by the loop.
 const LAST: &str = r#"set -eu
 umask 077
+set -C
 parts=$1/$2/.parts-$3
 file=$1/$2/pi-clipboard-$3.$5
 at=0
 while [ "$at" -lt "$4" ]; do
-  cat "$parts/$at" >> "$parts/whole"
+  cat "$parts/$at"
   at=$((at + 1))
-done
-set -C
-base64 -d < "$parts/whole" > "$file"
+done | base64 -d > "$file"
 chmod 600 "$file"
 rm -r "$parts"
 sha256sum < "$file"
@@ -142,9 +144,16 @@ sha256sum < "$file"
 const REMOVES: &str = r#"rm -rf "$1/$2/.parts-$3" "$1/$2/pi-clipboard-$3.$4"
 "#;
 
+/// How a why ends, after a `; `, so that none leaves him to guess
+/// what to press: the key that sends the picture once more, where
+/// that may yet carry it, or that no key of his mends it. The line
+/// says what follows the last `; ` as a part of its own.
+pub const AGAIN: &str = "Ctrl+V sends it again";
+pub const UNMENDED: &str = "nothing you do here mends it";
+
 /// What is said of a picture whose sum there isn't that of what
 /// was sent, once it is removed; and where it couldn't be.
-const BROKEN: &str = "the picture arrived broken; Ctrl+V sends it again";
+const BROKEN: &str = "the picture arrived broken";
 const LEFT: &str = "the picture arrived broken and couldn't be removed there";
 
 /// A picture to carry to a cell's machine.
@@ -166,9 +175,12 @@ pub struct Ask {
 pub enum Unrun {
     /// It hadn't ended in the time it had.
     Late,
-    /// The node's command couldn't be run here, and why.
+    /// It gave no word of its own to pass on, and why in this
+    /// program's, ended as a why is: the node's command couldn't be
+    /// run here, or its run ended badly and said nothing.
     Here(String),
-    /// It ended badly, and what it said of why, on one line.
+    /// It ended badly, and what it said of why, on one line:
+    /// another's words, the node's or the far shell's.
     Said(String),
 }
 
@@ -195,7 +207,8 @@ fn said(ended: Result<Output, Unanswered>) -> Result<String, Unrun> {
         Ok(ended) => ended,
         Err(Unanswered::Late) => return Err(Unrun::Late),
         Err(Unanswered::Unrun(why)) => {
-            return Err(Unrun::Here(format!("{MYCELIUM} couldn't be run: {why}")));
+            let why = format!("{MYCELIUM} couldn't be run: {why}; {UNMENDED}");
+            return Err(Unrun::Here(why));
         }
     };
     if ended.status.success() {
@@ -204,13 +217,18 @@ fn said(ended: Result<Output, Unanswered>) -> Result<String, Unrun> {
     let erred = String::from_utf8_lossy(&ended.stderr);
     let lines = erred.lines().map(|line| one_line(line).trim().to_owned());
     let why = lines.into_iter().find(|line| !line.is_empty());
-    Err(Unrun::Said(why.unwrap_or_else(|| {
-        let code = ended.status.code();
-        code.map_or_else(
-            || "its run was ended by a signal".to_owned(),
-            |code| format!("its run ended with {code} and said nothing of why"),
-        )
-    })))
+    // A run that said nothing may have ended for a reason that is
+    // gone by the next, so the key is named rather than given up on.
+    Err(why.map_or_else(
+        || {
+            let code = ended.status.code();
+            Unrun::Here(code.map_or_else(
+                || format!("its run was ended by a signal; {AGAIN}"),
+                |code| format!("its run ended with {code} and said nothing of why; {AGAIN}"),
+            ))
+        },
+        Unrun::Said,
+    ))
 }
 
 /// Starts the thread that carries each picture sent it, in the
@@ -319,12 +337,12 @@ impl Road<'_> {
 /// Why a picture isn't on its cell's machine, for the line.
 fn unsent(why: Unrun) -> String {
     match why {
-        Unrun::Late => format!(
-            "the picture wasn't taken in {} s; Ctrl+V sends it again",
-            WHOLE.as_secs()
-        ),
+        Unrun::Late => format!("the picture wasn't taken in {} s; {AGAIN}", WHOLE.as_secs()),
         Unrun::Here(why) => why,
-        Unrun::Said(why) => format!("its machine refused it: {why}"),
+        // Another's words are quoted, so a call they name isn't
+        // read as one of this program's; and a machine that said
+        // no says it again to the same key.
+        Unrun::Said(why) => format!("its machine refused it: \"{why}\"; {UNMENDED}"),
     }
 }
 
@@ -351,19 +369,20 @@ fn minted(id: &str) -> bool {
 /// refused there, or what arrived wasn't what was sent.
 fn carried(road: &Road, session: &str, ends: &str, bytes: &[u8]) -> Result<String, String> {
     if !names_a_folder(session) {
-        return Err("its session's id is none a folder can be named by".to_owned());
+        let why = "its session's id is none a folder can be named by";
+        return Err(format!("{why}; {UNMENDED}"));
     }
     let named = road.run(FIRST, &[road.top, session]);
     let named = named.map_err(unsent)?;
     let id = named.trim();
     if !minted(id) {
-        let why = Unrun::Said("it named the picture by no uuid".to_owned());
-        return Err(unsent(why));
+        let why = "its machine named the picture by no uuid";
+        return Err(format!("{why}; {UNMENDED}"));
     }
     match road.sent(session, id, ends, bytes) {
         Ok(true) => Ok(format!("{}/{session}/pi-clipboard-{id}.{ends}", road.top)),
-        Ok(false) if road.cleared(session, id, ends) => Err(BROKEN.to_owned()),
-        Ok(false) => Err(LEFT.to_owned()),
+        Ok(false) if road.cleared(session, id, ends) => Err(format!("{BROKEN}; {AGAIN}")),
+        Ok(false) => Err(format!("{LEFT}; {AGAIN}")),
         Err(why) => {
             road.cleared(session, id, ends);
             Err(unsent(why))
@@ -533,10 +552,45 @@ mod tests {
         assert_eq!(carried(&road, "s1", "png", &bytes), Err(broken.to_owned()));
         let left: Vec<_> = fs::read_dir(top.join("s1")).expect("the folder").collect();
         assert!(left.is_empty(), "what arrived is left there: {left:?}");
+        // One that couldn't be removed there is said to lie there.
+        let stays = here(&asked, |run| match run[2].as_str() {
+            PIECES if run[7] == "1" => run[8] = "AAAA".to_owned(),
+            REMOVES => run[2] = "exit 1".to_owned(),
+            _ => (),
+        });
+        let road = self::road(&stays, &node, &top, SOON);
+        let lies = "the picture arrived broken and couldn't be removed there";
+        assert_eq!(
+            carried(&road, "s1", "png", &bytes),
+            Err(format!("{lies}; Ctrl+V sends it again"))
+        );
         // With no realm or socket given, a run names neither.
         let asked = asked.lock().expect("the words");
         assert_eq!(asked[0][..2], ["run", "--need"], "how a run is asked");
         assert_eq!(asked.last().expect("a run")[8], REMOVES, "the last run");
+    }
+
+    #[test]
+    fn a_link_planted_among_the_pieces_is_written_through_to_nowhere() {
+        let folder = Folder::of("crossing-planted");
+        let top = folder.0.join("pi-pasted");
+        let asked = Asked::default();
+        // A program of his account there plants a link where the
+        // pieces might be joined, to a file it can't write itself.
+        let runs = here(&asked, |run| {
+            if run[2] == LAST {
+                let parts = format!("{}/{}/.parts-{}", run[4], run[5], run[6]);
+                let elsewhere = format!("{}/../elsewhere", run[4]);
+                symlink(elsewhere, format!("{parts}/whole")).expect("a link");
+            }
+        });
+        let node = unnamed();
+        let road = road(&runs, &node, &top, SOON);
+        let bytes = picture(PIECE * 2);
+        let lies = carried(&road, "s1", "png", &bytes).expect("it crossed");
+        assert_eq!(fs::read(lies).expect("it"), bytes, "what lies there");
+        let elsewhere = folder.0.join("elsewhere");
+        assert!(!elsewhere.exists(), "the link was written through");
     }
 
     #[test]
@@ -553,7 +607,7 @@ mod tests {
         let node = unnamed();
         let road = road(&runs, &node, &top, SOON);
         let refused = carried(&road, "s1", "png", &picture(PIECE * 2));
-        let said = "its machine refused it: no room is left";
+        let said = "its machine refused it: \"no room is left\"; nothing you do here mends it";
         assert_eq!(refused, Err(said.to_owned()));
         let left: Vec<_> = fs::read_dir(top.join("s1")).expect("the folder").collect();
         assert!(left.is_empty(), "its pieces are left there: {left:?}");
@@ -607,7 +661,8 @@ mod tests {
         symlink(&elsewhere, &top).expect("a link");
         let linked = refused(&top);
         let said = format!(
-            "its machine refused it: {} is a link, or isn't this account's",
+            "its machine refused it: \"{} is a link, or isn't this account's\"; \
+             nothing you do here mends it",
             top.display()
         );
         assert_eq!(linked, said, "a top folder that is a link");
@@ -629,7 +684,7 @@ mod tests {
             fs::set_permissions(&top, fs::Permissions::from_mode(mode)).expect("its mode");
             let open = refused(&top);
             assert!(
-                open.ends_with("can be written by others"),
+                open.contains("pi-pasted can be written by others\"; "),
                 "{mode:o}: {open}"
             );
         }
@@ -671,10 +726,11 @@ mod tests {
         let runs = here(&asked, |_| ());
         let node = unnamed();
         let road = road(&runs, &node, &folder.0, SOON);
+        let unnamed = "its session's id is none a folder can be named by";
         for session in ["", "..", "a/b", "a b", "s1\n", "é"] {
             assert_eq!(
                 carried(&road, session, "png", &picture(100)),
-                Err("its session's id is none a folder can be named by".to_owned()),
+                Err(format!("{unnamed}; nothing you do here mends it")),
                 "the session {session:?}"
             );
         }
@@ -690,7 +746,7 @@ mod tests {
         // no piece of it.
         let runs = here(&asked, |run| run[2] = "echo ../elsewhere".to_owned());
         let road = self::road(&runs, &node, &folder.0, SOON);
-        let named = "its machine refused it: it named the picture by no uuid";
+        let named = "its machine named the picture by no uuid; nothing you do here mends it";
         assert_eq!(
             carried(&road, "s1", "png", &picture(100)),
             Err(named.to_owned())
@@ -711,17 +767,22 @@ mod tests {
             SOON,
         );
         assert_eq!(why, Err(Unrun::Said("no [31mroom left".to_owned())));
-        let silent = "its run ended with 3 and said nothing of why".to_owned();
-        assert_eq!(run("exit 3", SOON), Err(Unrun::Said(silent)));
-        let signalled = "its run was ended by a signal".to_owned();
-        assert_eq!(run("kill -9 $$", SOON), Err(Unrun::Said(signalled)));
+        // One that said nothing is worded here, and names the key.
+        let silent = "its run ended with 3 and said nothing of why; Ctrl+V sends it again";
+        assert_eq!(run("exit 3", SOON), Err(Unrun::Here(silent.to_owned())));
+        let signalled = "its run was ended by a signal; Ctrl+V sends it again";
+        assert_eq!(
+            run("kill -9 $$", SOON),
+            Err(Unrun::Here(signalled.to_owned()))
+        );
         let late = run("sleep 30", Duration::from_millis(100));
         assert_eq!(late, Err(Unrun::Late));
         let mut none = Command::new("/nowhere/mycelium");
         none.arg("run");
         let unrun = said(shell::bounded(none, SOON, SAYS)).expect_err("it ran");
         assert!(
-            matches!(&unrun, Unrun::Here(why) if why.starts_with("mycelium couldn't be run: ")),
+            matches!(&unrun, Unrun::Here(why) if why.starts_with("mycelium couldn't be run: ")
+                && why.ends_with("; nothing you do here mends it")),
             "{unrun:?}"
         );
     }

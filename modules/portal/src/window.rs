@@ -13895,6 +13895,14 @@ mod tests {
             format!("nothing pasted \u{b7} {afar}"),
             "the row under the bar"
         );
+        // Another's words passed on in a why stay whole, whatever
+        // they hold: only what follows the last `; ` is parted.
+        let (refused, unmended) = (
+            "its machine refused it: \"no room; say `df`\"",
+            "nothing you do here mends it",
+        );
+        held_for(&mut opened, "GATE01", Err(format!("{refused}; {unmended}")));
+        notes(&opened, &["nothing pasted", refused, unmended]);
         // Nothing copied is said as his editor says it.
         held_for(&mut opened, "GATE01", Ok(clipboard::Held::Nothing));
         notes(&opened, &["E353: Nothing in register +"]);
@@ -13972,7 +13980,7 @@ mod tests {
         opened.window.hear(heard).expect("it hears");
         held_for(&mut opened, "GATE01", Ok(picture()));
         let here = "the node names no other machine this cell runs on";
-        notes(&opened, &["nothing pasted", here]);
+        notes(&opened, &["nothing pasted", here, "Ctrl+V sends it again"]);
         runs_afar_from_a_desk(&mut opened);
         let (gone, _) = mpsc::channel();
         opened.window.clipboard.sends = gone;
