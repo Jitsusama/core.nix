@@ -204,9 +204,8 @@ fn lined(line: &str, over: bool) -> Option<Does> {
     let line = match line.split_once(',') {
         Some((from, to)) => {
             let (from, to) = (figure(from.trim())?, to.trim());
-            figure(to)
-                .map_or(to == "$", |to| from <= to)
-                .then_some(to)?
+            // What isn't a number is read below, as it is alone.
+            figure(to).is_none_or(|to| from <= to).then_some(to)?
         }
         None => line,
     };
