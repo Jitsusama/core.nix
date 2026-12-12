@@ -361,7 +361,17 @@ feed speaks.
   are laid out once: with each row holding text of its own, and the turns
   held twice while they were labelled, a test's process on a Mac stood at
   372 MB after one pass over 263,634 hour rows and 618 MB after three on
-  2026-12-12, where it now stands at 210 MB and 248 MB. Finding the
+  2026-12-12, where it now stands at 210 MB and 248 MB.
+  `cargo run --release --example picture_memory` takes such figures again
+  (`examples/picture_memory.rs`): on that Mac that day, each read after
+  the first taking one hour again, it said 209 MB after one read, 204 MB
+  after two and 248 MB after each of the third to the eighth, the picture
+  still held. It says two figures a read, and those are the first of each
+  pair. They are a picture's memory on one Mac and less than a daemon's:
+  its history holds that many hour rows and no turns but the one a
+  session spends between reads, and no log is read and no detector runs. The
+  crate's checks compile it and none runs it, and why the third read adds
+  about 40 MB that later ones don't isn't known. Finding the
   logs is the other cost: on 2026-11-22 the reviewers' pattern read 36,295
   folders for 1,283 logs, 42 seconds a walk on a busy disk and about 4 MB
   a second all day, almost all of it councils finished weeks before. So a
@@ -442,6 +452,12 @@ the daemon, with a config whose state lies elsewhere.
 with its tests and checks: [`feeds/claude/`][3] speaks for a Claude plan,
 its five hours and its week, and the module gives it to a machine as
 `claudePlanFeed`.
+
+`examples/` holds the measures run by hand and by nothing else, each a
+Cargo example the tests' build and clippy compile: `picture_memory.rs`
+takes again what a picture of a long history holds in memory, as Pace
+says above. They are part of what the package builds from, so an edit
+to one starts the watcher again at the update that carries it.
 
 [1]: home.nix
 [2]: contract/README.md

@@ -5,7 +5,8 @@
 //! twice while they were labelled, a test's process on a Mac stood at
 //! 372 MB after one pass over 263,634 hour rows on 12 December; as one
 //! text every bearer points at, a row holds a pointer for each, and the
-//! same process stood at 210 MB.
+//! same process stood at 210 MB. `examples/picture_memory.rs` takes the
+//! figure again.
 //!
 //! A `Name` reads as the text it is: it compares, sorts, hashes and
 //! prints as that text, so code that only reads a name takes it as a
@@ -165,6 +166,33 @@ mod tests {
             Name::default().as_ptr(),
             Name::default().as_ptr(),
             "the empty name was made twice"
+        );
+    }
+
+    // Two keepers each hold a text both are asked for, so one text can lie
+    // in two places: the two are the same name wherever names are told
+    // apart, by `==`, as a set's member and as a map's key, since a bill
+    // is matched to its session by the name each keeper gave.
+    #[test]
+    fn one_text_held_by_two_keepers_is_the_same_name() {
+        let (mut hours, mut window) = (Names::default(), Names::default());
+        let (one, other) = (hours.of("s1"), window.of("s1"));
+        assert_ne!(
+            one.as_ptr(),
+            other.as_ptr(),
+            "two keepers held one text between them, so this holds nothing"
+        );
+        assert!(one == other, "one text in two places was two names");
+        let known: HashSet<Name> = [one.clone()].into();
+        assert!(
+            known.contains(&other),
+            "a name wasn't found in a set that holds its text elsewhere"
+        );
+        let spent: std::collections::BTreeMap<Name, u8> = [(one, 1)].into();
+        assert_eq!(
+            spent.get(&other),
+            Some(&1),
+            "a name wasn't found by a key that holds its text elsewhere"
         );
     }
 
