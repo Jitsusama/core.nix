@@ -128,10 +128,10 @@ async fn a_fed_runs_input_crosses_one_piece_for_each_word_that_one_is_taken_and_
     );
 }
 
-// An end from before the word is asked
-// nothing of a fed run. It would read no piece, log the first as a
-// kind it doesn't know and carry on, the run left waiting on input
-// that never came; so only its hello guards it.
+// An end from before the word is asked nothing of a fed run. It
+// would read no piece, log the first as a kind it doesn't know and
+// carry on, the run left waiting on input that never came; so only
+// its hello guards it.
 #[tokio::test]
 async fn an_end_from_before_the_word_is_asked_nothing_of_a_fed_run_and_its_asker_is_told_so() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -402,10 +402,10 @@ async fn a_piece_said_before_this_end_takes_one_stops_the_run_which_is_said_no_e
     );
 }
 
-// A link that drops while a run is fed
-// stops the far command, which reads no end. This end hangs up on
-// its node having written what it took and no end; a node whose
-// asker hangs up so stops the command with its input still open
+// A link that drops while a run is fed stops the far command, which
+// reads no end. This end hangs up on its node having written what
+// it took and no end; a node whose asker hangs up so stops the
+// command with its input still open
 // (`an_asker_that_hangs_up_before_its_input_ended_stops_the_command_which_reads_no_end`).
 #[tokio::test]
 async fn a_link_that_drops_while_a_run_is_fed_hangs_up_on_its_node_with_no_end_said() {
@@ -463,5 +463,54 @@ async fn a_sibling_rooms_fed_run_is_refused_and_this_machines_node_is_handed_not
         said,
         ["run: refused a run tern, a sibling room, asked: it is fed its asker's input"],
         "and the log says it once, naming the room"
+    );
+}
+
+// The end that runs a fed run takes a piece only against its own
+// word that it takes one, and a piece spends that word: a piece
+// before the first word is out of turn, as one after a piece is
+// though the word was said twice before it, and a piece in turn for
+// a run that ended is no fault and goes nowhere.
+#[test]
+fn the_running_end_takes_one_piece_for_each_word_and_none_out_of_turn() {
+    let (mut turns, mut taken) = runs::Fed::new();
+    assert_eq!(
+        turns.hear(piece(b"a")),
+        Err(fed::out_of_turn()),
+        "a piece before the first word is out of turn"
+    );
+    assert!(
+        fed::out_of_turn().ends_with(TELLS),
+        "and what stops its run ends with who to tell: {}",
+        fed::out_of_turn()
+    );
+    turns.took();
+    turns.took();
+    assert_eq!(
+        turns.hear(piece(b"b")),
+        Ok(()),
+        "a piece against the word is taken"
+    );
+    assert_eq!(
+        taken.try_recv().ok(),
+        Some(piece(b"b")),
+        "and it alone goes on to be written to the node"
+    );
+    assert_eq!(
+        turns.hear(piece(b"c")),
+        Err(fed::out_of_turn()),
+        "the word said twice took one piece, so the next is out of turn"
+    );
+    assert_eq!(
+        taken.try_recv().ok(),
+        None,
+        "a piece out of turn goes nowhere"
+    );
+    drop(taken);
+    turns.took();
+    assert_eq!(
+        turns.hear(Feed::End),
+        Ok(()),
+        "a piece in turn for a run that ended is no fault"
     );
 }
