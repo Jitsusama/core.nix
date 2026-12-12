@@ -6412,7 +6412,11 @@ Three seams shape a link:
   sibling given no part in the quest is told that alone, and why
   the second word didn't let it is in the log alone, since said
   to that room it would tell which machine this one keeps as its
-  maker. A
+  maker. Each refusal ends by what works: how the same run is
+  asked so that it is weighed past what refused it, or, where no
+  ask of a room's is, that this isn't the person's to do by hand
+  and that its asker tells its orchestrator, as a finding, what
+  this machine holds or was asked. A
   node that keeps which machine made it takes either mark only of
   a link's end. Where a person works that is an asker it judges the
   person's. Where none does, as a node started `--unattended`
@@ -15846,7 +15850,15 @@ lets by, of a gate or a lend it asked itself. A start asked through
 a link fails with a reason when no link reaches the machine, its
 mycelium is too old to start sessions, or it doesn't answer within
 the wait its asker gives it: what is left of the node's, said above,
-or 90 seconds of a lend asked through a worker socket.
+or 90 seconds of a lend asked through a worker socket. An ask refused
+because the other machine's mycelium is too old for it, a start's or
+any other, is refused in those words and then: that no ask of a
+cell's lifts that, that it isn't the person's to do by hand, and that
+its asker tells its orchestrator, as a finding, naming the machine.
+Four are refused in the first words alone, which the asking node
+reads whole or by how they end and answers in its own: an ask how a
+session stands, of a room's starts, of a stop's record, and for a
+quest by no view's name.
 
 A start that no machine of the realm takes first has a machine the
 node made and its provider stopped started again, where being stopped
@@ -24007,7 +24019,10 @@ so nothing it started outlives it. It runs for 125 minutes at most,
 the two hours the gate's asker waits and the result's crossing: past
 that its group is sent `TERM`, and ten seconds on `KILL`, and its
 place is free again. Anything else is refused, saying why and a word
-for it, such as `unlisted`.
+for it, such as `unlisted`, and then what works: how the same gate or
+lend is asked so that it is answered, or, where no ask of a worker's
+is, that this isn't the person's to do by hand and that its asker
+tells its orchestrator, as a finding, what was asked.
 
 The gate's files are in the quest's scratch, in
 `handover/gates/COMMIT/`. Of a worker the node answers, it asks for
