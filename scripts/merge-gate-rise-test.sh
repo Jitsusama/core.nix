@@ -4,11 +4,12 @@
 # misses in files main already holds, lets a Rust file main holds rise by
 # the lines that reader names and main's doesn't, and nothing else rises.
 #
-#   merge-gate-rise-test.sh GATE
+#   merge-gate-rise-test.sh GATE COUNTS
 set -euo pipefail
 
-usage="merge-gate-rise-test.sh GATE"
+usage="merge-gate-rise-test.sh GATE COUNTS"
 gate=$(realpath "${1:?Name the gate: ${usage}}")
+counts=$(realpath "${2:?Name the counts: ${usage}}")
 # shellcheck source=scripts/gate-test-kit.sh
 source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
 
@@ -24,7 +25,13 @@ git init -q --bare -b main "${work}/sharper.git"
 git clone -q "${work}/sharper.git" "${work}/sharper" 2> /dev/null
 into "${work}/sharper"
 mkdir nix src
-cat > "${work}/dull-counts.sh" << 'EOF'
+# What the lists gained it says as the real reader does, by that
+# reader's own program, which ends once it has: the gate takes each
+# rise from it.
+printf '%s\n' "if [[ \${1:-} == --name-raised ]]; then" > "${work}/dull-counts.sh"
+cat "${counts}" >> "${work}/dull-counts.sh"
+cat >> "${work}/dull-counts.sh" << 'EOF'
+fi
 # A dull reader: a Rust line counts only where it opens #[allow( or
 # #[expect(, and nothing else is measured. As the real one does, it
 # refuses a listed line that isn't a file and a count above 0, and a file

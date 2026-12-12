@@ -113,6 +113,21 @@ expect() {
   fi
 }
 
+# What the gate says of `sha` asked only what tests it owes, as making
+# a train asks of the tip it has laid: `owes none` where it ends 0 and
+# how it ended where it doesn't, with `words` among what it said, which
+# is left in `said`.
+owed() {
+  local meant=$1 sha=$2 words=$3 why=$4 code=0
+  said=$(bash "${gate}" --owes "${sha}" 2>&1) || code=$?
+  local did="owes none"
+  ((code == 0)) || did="ends ${code}"
+  if [[ ${did} != "${meant}" || ${said} != *"${words}"* ]]; then
+    echo "FAIL ${why}: it ${did}, saying: ${said}" >&2
+    failed=1
+  fi
+}
+
 # Ends the test, failing if any case did.
 finish() {
   exit "${failed}"
