@@ -1,10 +1,13 @@
 # pi
 
 pi, the coding agent, as a machine runs it: `home.nix` for the account,
-with its theme, keys, settings and fence; `host.nix` and `darwin.nix` for
-the shared hosts each realm runs, built by `hosted-pi.nix` with the patches
-in `host-patches`; the launcher's `ask.nix` and Claude's `claude.nix`, each
-beside its program; and `checks.nix`, which gathers every check of these.
+with its theme, keys, settings and fence, and the standard a session of
+the account reads for how to write for Joel unless it is started with no
+context files (`speaking-to-joel.txt`);
+`host.nix` and `darwin.nix` for the shared hosts each realm runs, built by
+`hosted-pi.nix` with the patches in `host-patches`; the launcher's
+`ask.nix` and Claude's `claude.nix`, each beside its program; and
+`checks.nix`, which gathers every check of these.
 The doors, the agent proxy, the fence's programs, the spawner, the timers,
 the proof a realm's node takes its growth, pi as a windowed session runs it
 and the checks' own programs each have a folder of their own.

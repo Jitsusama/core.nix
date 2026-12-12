@@ -28,7 +28,19 @@ with neither of the two files:
   by a longer name, so `checks.nix` shows a node built from it isn't told
   `--vias-taints` and the switch warns. It names `eases_onto_file` and
   `eases_carries_a_day` the same two ways, for the two limits a node is
-  told all the same while the switch warns.
+  told all the same while the switch warns, and `guards` so too, for the
+  networks a node built from it isn't told it guards.
+
+And one for a source a machine that names networks is refused with:
+
+- `holds-no-network/`: a `main.rs` that names `guards` only in a comment
+  and by a longer name, and a `guarded.rs` whose one network it once
+  always guarded stands only in a comment, so `checks.nix` shows a
+  machine naming a network its node would not guard is refused.
+- `holds-one-network/`: the same `main.rs`, and a `guarded.rs` that
+  names the network `moor` as a line of code, so `checks.nix` shows a
+  machine naming that one alone is warned and one naming another is
+  refused.
 
 And one that names a flag whatever core's lock does, so a check of a
 node told by it holds on either side of the lock taking the flag:
@@ -36,7 +48,8 @@ node told by it holds on either side of the lock taking the flag:
 - `reads-entries/`: a `main.rs` that names `entries_with` as mycelium's
   own does and `recalls_with` only in a comment, so `checks.nix` shows
   a node built from it is told `--entries-with` and not
-  `--recalls-with`.
+  `--recalls-with`. It names `guards` as mycelium's own is to, so a node
+  built from it is told each network a machine names.
 
 And one for the words a Reopen in the shell reads of a node's refusals
 and of a hold, with neither of the two files:

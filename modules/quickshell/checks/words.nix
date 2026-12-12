@@ -88,6 +88,21 @@
     touch $out
   '';
 
+  # What the launcher tells a walk from outside that it refuses for being one
+  # ends by the call that works from there, or says that none does
+  # (modules/quickshell/tests/walk-refusals.py), so no session or command it
+  # turns away is left to guess a road, and none is told a command it can't run.
+  a-walk-refused-is-told-what-works =
+    let
+      words =
+        pkgs.writeText "words.json"
+          (account graphical).xdg.configFile."quickshell/launcher/words.json".text;
+    in
+    pkgs.runCommandLocal "a-walk-refused-is-told-what-works" { } ''
+      ${lib.getExe pkgs.python3} ${../tests/walk-refusals.py} ${words}
+      touch $out
+    '';
+
   # The words each daemon's tests are given are the vocabulary's own, as the
   # account writes it (modules/quickshell/tests/daemon-words.py), so no daemon
   # passes its tests on words Joel never reads. A daemon whose tests hold a
