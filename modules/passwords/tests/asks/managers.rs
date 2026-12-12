@@ -4,10 +4,11 @@
 //! while his row says what came of his yes and nothing of a session's
 //! to do; one whose program can't be started, and a listed reference no
 //! manager reads, are refused unseen, before any row asks for a yes
-//! that mends nothing.
+//! that mends nothing; and one whose program comes to be there is asked
+//! as any other once it starts.
 
 use super::{LISTED, answer, put_up, row_keys, row_of, saying, stored_bash, yes};
-use crate::common::{Client, Manager, Running, until};
+use crate::common::{Client, Manager, Running, program, until};
 use serde_json::json;
 
 /// A manager that lists nothing and stops at the first thing asked of it
@@ -107,6 +108,63 @@ fn an_ask_whose_manager_cant_be_started_is_refused_unseen_saying_no_ask_mends_it
         "the answer: {answered}"
     );
     drew_no_row(&running);
+}
+
+/// A manager that lists nothing and says yes to whatever else is asked
+/// of it, in POSIX sh, as it's run by its path alone.
+const LATE: &str = r#"#!/bin/sh
+echo '{"state":"answering"}'
+while read -r line; do
+  id=${line#*\"id\":}
+  id=${id%%[,\}]*}
+  case $line in
+    *'"ask":"list"'*) printf '{"id":%s,"entries":[]}\n' "$id" ;;
+    *) printf '{"id":%s}\n' "$id" ;;
+  esac
+done
+"#;
+
+/// How the one manager stands, as hello says it.
+fn standing(running: &Running) -> String {
+    let hello = running.client().ask(&json!({"id": 0, "ask": "hello"}));
+    hello["sources"]["1password"]["state"]
+        .as_str()
+        .unwrap_or("")
+        .to_owned()
+}
+
+// What kept a manager from starting is forgotten as it starts: the
+// daemon tries its program again, so once one is put there the person
+// is let in and a secret ask is drawn, neither refused for the reason
+// that stood before.
+#[test]
+fn a_manager_whose_program_comes_to_be_there_is_asked_once_it_starts() {
+    // Beside the tests' folders, which are named `passwords-TEST-`, so
+    // under a name none of them takes.
+    let late = std::env::temp_dir().join(format!("a-manager-put-there-{}", std::process::id()));
+    let _ = std::fs::remove_file(&late);
+    let command = [late.to_str().unwrap()];
+    let running = Running::releasing_of("asks-late", &[LISTED], &Manager::Command(&command));
+    until("the manager is said not to start", || {
+        standing(&running) == "refused"
+    });
+    program(&late, LATE);
+    until("the manager is said to answer", || {
+        standing(&running) == "answering"
+    });
+    let let_in = running
+        .client()
+        .ask(&json!({"id": 1, "ask": "let-in", "manager": "1password"}));
+    let id = "a923456789abcdef0123456789abcdef";
+    let argv = saying(&stored_bash());
+    let argv: Vec<&str> = argv.iter().map(String::as_str).collect();
+    put_up(&running, id, LISTED, &argv);
+    let drawn = format!("row:asks:{id}");
+    until("the ask is drawn", || {
+        row_keys(&mut running.client()).contains(&drawn)
+    });
+    let _ = std::fs::remove_file(&late);
+    assert_eq!(let_in["let"], true, "{let_in}");
 }
 
 #[test]
