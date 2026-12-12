@@ -355,9 +355,10 @@ impl<'a, D: Dial, S: Store, M: Membership> Way<'a, D, S, M> {
 /// How one handing on of a link went.
 enum Handed<'a> {
     /// The link ended as one taken over, and how: the successor is
-    /// the way's link. One that took it over stands by then. Where
-    /// another link did, the successor may never stand, and that
-    /// end is what its node then hears.
+    /// the way's link. One that holds its machine's claim by then
+    /// stands. One that doesn't, as where another link took the
+    /// older one over, may never stand, and that end is what its
+    /// node then hears.
     On(Link<'a>, io::Error),
     /// The link ended of itself as its successor was being made, and
     /// how: the successor is the way's link, and owes the marks of
@@ -401,11 +402,12 @@ impl Tries {
 /// end and what its way in said, or, where that link never stood
 /// and the one `before` it ended as it was being made, how that one
 /// ended and what its way in said. That one stood, and its end is
-/// the drop the node dials again after: told the end of a successor
-/// that never came up, a node would take the machine as one never
-/// up, and dial it as seldom as it dials those. Why the link of
-/// the way `described` never stood is said in the log, since its
-/// node says only the end it is told.
+/// what the node goes on from: a drop it dials again after, or a
+/// takeover by a link that carries the machine in its place. Told
+/// the end of a successor that never came up, a node would take
+/// the machine as one never up, and dial it as seldom as it dials
+/// those. Why the link of the way `described` never stood is said
+/// in the log, since its node says only the end it is told.
 fn heard(
     described: &str,
     last: (io::Result<Ending>, Said),
