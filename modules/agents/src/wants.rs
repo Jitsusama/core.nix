@@ -514,7 +514,7 @@ impl PutOff {
     /// Joel puts off the want `known`, which sums as `sum`, at `now_ms`,
     /// for an hour; those whose hour is over are let go, so what's kept
     /// never grows.
-    pub fn put(&mut self, known: &str, sum: &str, now_ms: u128) {
+    pub fn put(&mut self, known: &str, sum: &str, now_ms: u128) -> Option<String> {
         self.0.retain(|_, (until, _)| *until > now_ms);
         // A sum that is no sum as one is written is kept as none: kept
         // as said it held by that sum until the daemon started again
@@ -523,6 +523,7 @@ impl PutOff {
         let sum = Some(sum).filter(|sum| summed::is_sum(sum)).unwrap_or("");
         self.0
             .insert(known.to_owned(), (now_ms + PUT_OFF_FOR_MS, sum.to_owned()));
+        None
     }
 
     /// Whether a want's hour ended after `after_ms` and by `by_ms`, so it
@@ -1906,11 +1907,41 @@ mod tests {
              whose sum is empty, each as the one of letters"
         );
         let mut odd = PutOff::default();
-        odd.put(known, "its words", 1_000);
+        let _ = odd.put(known, "its words", 1_000);
         assert_eq!(
             odd, unsummed,
             "one put off with a sum that is no sum is kept with none, so it is held by \
              its name before the daemon starts again and after"
+        );
+    }
+
+    /// A want put off with a sum that is no sum is held by its name
+    /// alone, which holds every ask under it: the reading the reader
+    /// refuses for the same sum, taken here in silence. Nothing the
+    /// daemon sums is shaped so, and the day one is, each Not Now
+    /// would quiet a name with nothing in the journal (a council,
+    /// 2026-12-12). The press leaves a line, its name cut and escaped
+    /// as one left out is.
+    #[test]
+    fn a_want_put_off_by_its_name_for_want_of_a_sum_is_said() {
+        let (known, sum) = ("SKIFF question-1", "00000000000000a1");
+        let said = ["its words", sum, ""].map(|sum| PutOff::default().put(known, sum, 1_000));
+        let long = PutOff::default().put(&"L".repeat(1_000), "its words", 1_000);
+        let line = |name: &str| {
+            Some(format!(
+                "agents: put off {name} by its name alone, the sum said of it being no sum \
+                 as this daemon writes one, so every ask under that name is held for the hour"
+            ))
+        };
+        assert_eq!(
+            (said, long),
+            (
+                [line("\"SKIFF question-1\""), None, None],
+                line(&format!("{:?} cut from 1000 characters", "L".repeat(48)))
+            ),
+            "what the journal is told of a want put off with a sum that is no sum, one \
+             with a sum and one with none said, and of one under a name of a thousand \
+             letters with a sum that is no sum"
         );
     }
 
@@ -1919,7 +1950,11 @@ mod tests {
     /// For You and rang again after a switch, and the journal told
     /// nobody why (a council, 2026-12-12). It is said in one line
     /// however many were left out, the file being one anyone may
-    /// write, each name as Rust escapes it.
+    /// write, each name as Rust escapes it and cut where it is long: a
+    /// name said whole was a line as long as its writer chose, at every
+    /// start. One whose hour is over by its own time is not said, since
+    /// read whole it would ask again all the same (a later council,
+    /// that day).
     #[test]
     fn what_a_reading_leaves_out_is_said_in_one_line() {
         let path = std::env::temp_dir()
@@ -1927,20 +1962,33 @@ mod tests {
             .join(PUT_OFF_FILE);
         fs::create_dir_all(path.parent().expect("its folder")).expect("made");
         let until = u64::try_from(PUT_OFF_FOR_MS).unwrap_or(0);
+        let long: Value = [("L".repeat(1_000), json!("soon"))].into_iter().collect();
+        let over = json!({"A q": {"until": 5, "sum": "its words"}, "B q": {"until": 5},
+            "C q": {"until": 6, "sum": "its words"}});
         let reads = [
-            json!({"A q": until, "B\nq": {"until": until}, "C q": [until], "D q": "soon",
-                "E q": {"sum": "00000000000000a1"}})
-            .to_string(),
-            json!({"A q": until, "B q": "soon"}).to_string(),
-            json!({"A q": until}).to_string(),
-            json!([until]).to_string(),
-            "{".to_owned(),
+            (
+                json!({"A q": until, "B\nq": {"until": until}, "C\"\r\u{1b}q": [until],
+                    "D q": "soon", "E q": {"sum": "00000000000000a1"}}),
+                0,
+            ),
+            (json!({"A q": until, "B q": "soon"}), 0),
+            (json!({"A q": until}), 0),
+            (long, 0),
+            (over, 5),
+            (json!([until]), 0),
         ]
-        .map(|text| {
-            fs::write(&path, text).expect("written");
-            let (read, said) = PutOff::read_noting(&path, 0);
+        .map(|(text, now_ms)| {
+            fs::write(&path, text.to_string()).expect("written");
+            let (read, said) = PutOff::read_noting(&path, now_ms);
             (read.0.len(), said)
         });
+        let mut unread = ["{", ""].map(|text| {
+            fs::write(&path, text).expect("written");
+            PutOff::read_noting(&path, 0)
+        });
+        fs::remove_file(&path).expect("taken away");
+        fs::create_dir_all(&path).expect("a folder in the file's place");
+        unread[1] = PutOff::read_noting(&path, 0);
         let _ = fs::remove_dir_all(path.parent().expect("its folder"));
         let gone = PutOff::read_noting(&path, 0);
         let file = path.display();
@@ -1952,29 +2000,45 @@ mod tests {
             )]
         };
         let cant = format!("agents: can't read the wants put off, {file}, so none is held: ");
+        let cut = format!("{:?} cut from 1000 characters", "L".repeat(48));
         assert_eq!(
-            (&reads[..4], gone),
+            (&reads[..], gone),
             (
                 &[
-                    (1, left("4", "\"B\\nq\", \"C q\", \"D q\" and 1 more")),
+                    (
+                        1,
+                        left("4", "\"B\\nq\", \"C\\\"\\r\\u{1b}q\", \"D q\" and 1 more")
+                    ),
                     (1, left("1", "\"B q\"")),
                     (1, Vec::new()),
+                    (0, left("1", &cut)),
+                    (0, left("1", "\"C q\"")),
                     (0, vec![format!("{cant}it holds no table of names")])
                 ][..],
                 (PutOff::default(), Vec::new())
             ),
             "how many each reading kept and what it said: a file with four entries that \
-             are no entry, said in one line with the first three by name; one with one; \
-             one that is whole, and one that is a list; and what no file reads as"
+             are no entry, said in one line with the first three by name, a quote, a \
+             line's end and an escape in them escaped; one with one; one that is whole; \
+             one whose name is a thousand letters, cut; one with two whose hour is over \
+             and one whose is not, which alone is said; and one that is a list; and \
+             what no file reads as"
         );
-        let (kept, said) = &reads[4];
-        assert!(
-            *kept == 0
-                && said.len() == 1
-                && said[0]
-                    .strip_prefix(cant.as_str())
-                    .is_some_and(|why| !why.is_empty()),
-            "a file that is no JSON keeps none and says so with why: {said:?}"
+        let said: Vec<bool> = unread
+            .iter()
+            .map(|(read, said)| {
+                *read == PutOff::default()
+                    && said.len() == 1
+                    && said[0]
+                        .strip_prefix(cant.as_str())
+                        .is_some_and(|why| !why.is_empty())
+            })
+            .collect();
+        assert_eq!(
+            said,
+            [true, true],
+            "whether each keeps none and says so in one line with why: a file that is no \
+             JSON, and a folder where the file should be, which can't be opened: {unread:?}"
         );
     }
 
