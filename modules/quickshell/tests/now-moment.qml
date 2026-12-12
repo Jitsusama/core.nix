@@ -3805,8 +3805,8 @@ ShellRoot {
         theLauncher.walkTold = null;
         root.same("a walk ending on its row steps into nothing and is told why",
             [theLauncher.entered.slice(walkedFrom), pickRefused, Sessions.steered.length],
-            [[], ["a look's answers are stepped into only at your own Return in the launcher"],
-                steeredBefore]);
+            [[], ["a look's answers are stepped into only by Return or Tab on its row in the "
+                + "launcher \u00b7 nothing asked from outside does"], steeredBefore]);
         expect("it stays an act with its own mark, no place, to what reads a row by its verb",
             asked?.hue === "strong" && asked?.verb !== "more",
             JSON.stringify([asked?.hue, asked?.verb]));
@@ -4037,7 +4037,8 @@ ShellRoot {
             + "its session nothing, goes to no window, and is told why",
             [readWalked, readListed(), readSent().length, Sessions.wentTo, readRefused],
             [false, ["stood:STOODR:read-2", "stood:STOODR:read-3"], 1, null,
-                ["a look is read only at your own Return in the launcher"]]);
+                ["a look is read only by Return on it in the launcher "
+                    + "\u00b7 nothing asked from outside reads one"]]);
         const pageOpened = newsOf("read-2") !== null && now.openLook(newsOf("read-2"));
         root.same("a page of this machine's own sites a room's look points at opens here, "
             + "its session told he saw it, and leaves his list as he opened it",
@@ -4303,7 +4304,8 @@ ShellRoot {
             Sessions.steered.length === steersWalked
                 && JSON.stringify(now.lookAnswers) === keptWalked
                 && JSON.stringify(theLauncher.walkTold) === JSON.stringify(
-                    ["a look is answered only from your own Return in the launcher"]),
+                    ["a look is answered only by Return or Clear It on it in the launcher "
+                        + "\u00b7 nothing asked from outside answers one"]),
             JSON.stringify([Sessions.steered.slice(steersWalked), now.lookAnswers,
                 theLauncher.walkTold]));
         // Told by its file, as a press on one told no longer answers nothing (staleAs).

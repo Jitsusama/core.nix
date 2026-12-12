@@ -43,7 +43,8 @@ lists it until a steer answers, by that look's id and raising, with one of
 those labels letter for letter: that he saw it is refused, as is any word
 the look never offered. The session of the work the check starts
 lists in its presence its own screen as a look, which nothing but its own
-cell shows and no answer here lowers. Every session works in a worktree but the
+cell shows, and lists it until a steer says, by that look's id, that he
+saw it. Every session works in a worktree but the
 steward's, which works in a folder, and every one ran under no fence but
 the launcher's, which ran strict. The stand-in for the desktop's shell
 (shell-standing-in.py) says here which sessions it brought back and the
@@ -308,8 +309,9 @@ SEEN = ["seen"]
 STOOD_TAKES = {str(WHICH["id"]): [label for label, _ in WHICH_OFFERS]}
 # The look the session of the work the check starts says in its presence:
 # its own screen, which is on its machine and nowhere else, so nothing is
-# opened for it and no word that he saw it is taken.
-SCREEN = {
+# opened for it: it is read in that session's cell, and that he saw it is
+# taken as any look's is.
+SCREEN: dict[str, object] = {
     "id": "the-old-room-s-screen",
     "title": "The old room, as it is tidied",
     "kind": "terminal",
@@ -317,6 +319,7 @@ SCREEN = {
     "state": "waiting",
     "at": LOOK_SINCE,
 }
+STOOD[str(SCREEN["id"])] = (SPROUT, SCREEN)
 # The three lines every session keeps above its prompt: what it does now is
 # the first of the two when a watch of it opens and the second MOVES seconds
 # on, no key pressed.
@@ -465,8 +468,7 @@ def lines() -> list[dict[str, object]]:
 
     One that has ended keeps none, and is listed by its key alone; every
     other runs here but one, and four say a look their presence alone
-    points him at, each until he has answered it but the one no answer
-    lowers.
+    points him at, each until he has answered it.
     """
 
     def strip(address: str) -> dict[str, object]:
@@ -474,7 +476,7 @@ def lines() -> list[dict[str, object]]:
             return {}
         kept = presence(DOING.get(address, NOW[0]), address)
         unseen = [(by, look) for seen, (by, look) in STOOD.items() if seen not in STOOD_SEEN]
-        said = [look for by, look in [*unseen, (SPROUT, SCREEN)] if by == address]
+        said = [look for by, look in unseen if by == address]
         looks = {"looks": said} if said else {}
         return {"here": address != WHOLE_BY, "presence": {"strip": kept["strip"]} | looks}
 

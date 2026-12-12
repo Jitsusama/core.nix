@@ -1887,9 +1887,21 @@ or launchd, and [`home.nix`][2] the account's.
   the machine's guard knowing none: a quest once concluded or retired,
   a tree once every quest listing it is and `no` while one still going
   lists it, and `not said` of any other, of a quest whose README won't
-  read and of a tree while one won't. An account's config that is
-  there and isn't one the guard reads is said under the owners with
-  why. An owner is told by a path any account may write, so `ended` is
+  read and of a tree while one won't. A README reads only whole,
+  between its two fences, so one cut short as it was written is
+  unread, and only a folder, or a link to one, is a quest. A folder
+  of quests that is there and won't list leaves every quest and tree
+  short of `yes`; one that isn't there holds none. What went unread
+  is said under the owners, a sentence each (the account's config
+  with why, a folder with why, the quests by their count and the
+  least of their ids), and those sentences are a list as
+  `store.quests_unread` in the JSON, null where nothing went unread.
+  The guard, which clears by the same READMEs, reads them as it did:
+  one cut short as far as it goes, so a going quest keeps the trees
+  it lists above the cut.
+  `ended` says the quests are over, not that nobody works there: a
+  session may go on in a tree whose quest concluded. An owner is told
+  by a path any account may write, so `ended` is
   a word to read and never leave to clear. Nix's own links to links
   gone aren't counted: Nix removes them each time it lists its roots,
   as the read itself has it do. Each kind's closure is said as what it

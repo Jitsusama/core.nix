@@ -41,8 +41,8 @@ nothing and clears nothing.
   item's `name` (its sizes stay, largest first), a swap file's `path`,
   the store's `store`, the `name` of each of its `other_roots` and of
   each of its `owners`, and the `item` of a budget. `count_notes` is
-  how many notes the count left and `budgets_unread` is true or false,
-  where the command says sentences.
+  how many notes the count left, and `budgets_unread` and the store's
+  `quests_unread` are true or false, where the command says sentences.
   Class names, `made_by`, `for`, the store's kinds and the drives' names
   stay: they're the machine's declared words and the kernel's. A word
   that holds a `/` is told as nothing, as is text under a size's name.
@@ -63,6 +63,12 @@ nothing and clears nothing.
   round), with `read_at`, `looked_at`, `watched` and `disks`. The
   guard's own words for a failure may name a file or a folder, so they
   go to the daemon's log and never to health.
+- **Its log:** `disk-account: ready in N ms` once it accepts asks on
+  its socket, which systemd hands it or it binds by hand. That is all
+  a start takes, since it reads no disk until asked; the first get,
+  list or watch after it still waits on a whole read, which no line
+  times. The machine's health times each restart to that line; a
+  daemon that says none is timed only to its start.
 
 ## What It Costs
 
@@ -83,6 +89,13 @@ It reads as much as it's asked ([`src/serve.rs`][serve]):
 - A look reads no Btrfs chunk, so a record's chunk lines are as fresh as
   the last whole read, which health's `read_at` dates: chunks cut or
   given back while under a tenth of a GiB moved show at the next one.
+- A look reads no quest's README, a file a quest, so whether an owner
+  of the store's roots has `ended`, and `quests_unread` with it, is as
+  old as the last whole read, both ways: a quest opened again, or a
+  going quest that came to list a tree, goes on reading `yes` in a
+  watcher's record until then, and a README caught between its fences
+  by that read goes on as unread though it was whole a moment later.
+  A get or a list reads whole.
 - With nobody watching it sleeps and reads nothing.
 
 So what a guard keeps is seen within a minute while watched, not as it's
@@ -122,7 +135,10 @@ every disk each time. A look reads the one figure from it.
   with a folder of its own for a disk, and set what the daemon reads:
   the time, what a disk holds at a glance and, where a case is of when
   a disk is read, the account itself. None waits on the wall but the one
-  proving the loop looks by itself.
+  proving the loop looks by itself. One more
+  ([`tests/starts.rs`][starts]) starts the program itself, since no
+  case inside the crate reaches `serve::run`, and holds that it says
+  its ready line on its error stream.
 - The guard's own suite holds that each of the nine files moves a field
   of the account
   (`modules/disk-guard/tests/guard/account_kept_files.rs`): add a file
@@ -134,4 +150,5 @@ every disk each time. A look reads the one figure from it.
 [serve]: src/serve.rs
 [socket]: socket.nix
 [told]: src/serve/told.rs
+[starts]: tests/starts.rs
 [tests]: src/serve/tests.rs

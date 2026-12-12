@@ -377,7 +377,8 @@ ShellRoot {
         Sessions.putOffWant("live01", Sessions.wantKnown("LIVE01"));
         expect("an ask put off is kept with the kind the daemon says it is and when",
             JSON.stringify(Sessions.wantsLeft.LIVE01) === JSON.stringify({
-                known: "LIVE01 question-1", kind: "question", visited: false, at: putAt }),
+                known: "LIVE01 question-1", kind: "question", visited: false, at: putAt,
+                mark: "" }),
             JSON.stringify(Sessions.wantsLeft.LIVE01));
         const leftOff = [Sessions.putOff.LIVE01 === true,
             Sessions.stopped.some(session => session.address === "LIVE01")];
@@ -420,11 +421,13 @@ ShellRoot {
         Sessions.putOffWant("live01", "LIVE01 question-0");
         const namedEarlier = [Sessions.wantsLeft.LIVE01, Sessions.putOff.LIVE01 === true];
         Sessions.wantsLeave({});
+        putOffKnowsANewAsk(putAt);
         Sessions.wantsClock = clockWas;
         expect("an ask put off by a name its session no longer stands on keeps no kind, "
             + "and the one standing needs him",
             JSON.stringify(namedEarlier) === JSON.stringify([
-                { known: "LIVE01 question-0", kind: "", visited: false, at: putAt }, false]),
+                { known: "LIVE01 question-0", kind: "", visited: false, at: putAt, mark: "" },
+                false]),
             JSON.stringify(namedEarlier));
         expect("an ask put off stays out as its session raises it anew, and through his going "
             + "there, and the next it raises after that needs him",
@@ -719,6 +722,52 @@ ShellRoot {
     // shows another cell, where its line isn't a running portal's, and in
     // a terminal with no portal. Each row is the bells one hearing adds:
     // `bells` counts those so far and `heardAnew` tells the ask as new.
+    // An ask that offers him answers is kept with a mark of what it said
+    // and offered, so one of its kind its session raises after that says
+    // or offers other things is a new ask (WantsLeft.js's another): it
+    // rings and is among those that wait on him, where one put off hid
+    // every ask of its kind until he went to its session, and a look
+    // with three answers raised four minutes after he put one off rang
+    // for nothing and was listed nowhere (Joel's desktop, 2026-12-11).
+    // OUTRCH's is such an ask, out of reach, so nothing here rings for it
+    // and what is asked is whether it's among those that ring and those
+    // put off; the bell not rung for one put off is said in the journal
+    // once (sessions-heard.sh).
+    function putOffKnowsANewAsk(putAt) {
+        Sessions.putOffWant("outrch", Sessions.wantKnown("OUTRCH"));
+        const kept = Sessions.wantsLeft.OUTRCH;
+        expect("an ask put off that offers answers is kept with a mark of them, none of its words",
+            /^[0-9a-f]{16}$/u.test(kept?.mark ?? "") && kept?.kind === "approval"
+                && !JSON.stringify(kept).includes("tide"),
+            JSON.stringify(kept));
+        // What he put off was an earlier ask of the kind, marked as given:
+        // the one standing is that ask raised anew, another, or unknown.
+        const earlier = mark => ({ OUTRCH: Object.assign({ known: "OUTRCH approval-0",
+            kind: "approval", visited: false, at: putAt }, mark === null ? {} : { mark: mark }) });
+        const stands = () => [Sessions.putOff.OUTRCH === true, "OUTRCH" in Sessions.rings,
+            Object.keys(Sessions.hushed)];
+        const heard = [kept?.mark ?? "", "0123456789abcdef", "", null].map(mark => {
+            Sessions.wantsLeave(earlier(mark));
+            return stands();
+        });
+        // One that stood before this shell began rang for nothing as it
+        // began, so its being put off is said by no line. Put off as an
+        // earlier ask of its kind, which the daemon is asked nothing of.
+        Sessions.wantsLeave({ STOOD9: { known: "STOOD9 question-earlier", kind: "question",
+            visited: false, at: putAt } });
+        heard.push([Sessions.putOff.STOOD9 === true, "STOOD9" in Sessions.rings,
+            Object.keys(Sessions.hushed)]);
+        Sessions.wantsLeave({});
+        expect("an ask raised anew as it was stays put off and rings for nothing; one that says "
+            + "or offers other things, or follows one that offered none, rings and is put off "
+            + "no more; after one kept before marks were it stays put off; and one that stood "
+            + "before the shell began is put off as any is",
+            JSON.stringify(heard) === JSON.stringify([
+                [true, false, ["OUTRCH approval-1"]], [false, true, []], [false, true, []],
+                [true, false, ["OUTRCH approval-1"]], [true, false, ["STOOD9 question-0"]]]),
+            JSON.stringify(heard));
+    }
+
     function bellAsksTheFocus(live, bells, heardAnew) {
         const kept = { listed: Niri.windows, current: Niri.current, pid: Sessions.kittyPidRead };
         const p = Quickshell.env("PORTAL_PID");
@@ -1971,11 +2020,12 @@ ShellRoot {
                 asked[1].ask === "put-off" && Sessions.lastBoot.length === 0,
                 JSON.stringify(asked[1]));
             // Asked before that on the same socket, so heard by now: his
-            // own two, then the one the shell asked again as the daemon's
+            // own three, then the one the shell asked again as the daemon's
             // records moved, and no second for their moving twice.
             expect("the shell asks the daemon to put off again the ask he put off, once",
                 JSON.stringify(notNowAsked) === JSON.stringify(["live01 LIVE01 question-1",
-                    "live01 LIVE01 question-0", "LIVE01 LIVE01 question-1"])
+                    "live01 LIVE01 question-0", "outrch OUTRCH approval-1",
+                    "LIVE01 LIVE01 question-1"])
                     && Sessions.wantsAgain.LIVE01 === "LIVE01 question-1",
                 JSON.stringify([notNowAsked, Sessions.wantsAgain]));
             // Had the daemon not been there to hear that, as it isn't
@@ -1995,10 +2045,10 @@ ShellRoot {
 
     // The daemon's next words have the ask it didn't hear asked again.
     function unheard() {
-        if (notNowAsked.length < 5)
+        if (notNowAsked.length < 6)
             return;
         expect("the daemon speaking again is asked what it wasn't there to hear, once",
-            JSON.stringify(notNowAsked.slice(3)) === JSON.stringify(["nobody NOBODY ask",
+            JSON.stringify(notNowAsked.slice(4)) === JSON.stringify(["nobody NOBODY ask",
                 "LIVE01 LIVE01 question-1"]) && !Sessions.wantsUnheard
                 && Sessions.wantsAgain.LIVE01 === "LIVE01 question-1",
             JSON.stringify([notNowAsked, Sessions.wantsAgain, Sessions.wantsUnheard]));
@@ -2017,7 +2067,7 @@ ShellRoot {
         // so the next he puts off there is asked of it anew.
         expect("the daemon's records moving again asks nothing more of an ask asked again, "
             + "and one let go is held as asked no longer",
-            notNowAsked.length === 5 && JSON.stringify(Sessions.wantsAgain) === "{}",
+            notNowAsked.length === 6 && JSON.stringify(Sessions.wantsAgain) === "{}",
             JSON.stringify([notNowAsked, Sessions.wantsAgain]));
         // Told only that it's working now, it keeps the rest of what the
         // node said of it: running here, now in kitty 600's first window,
@@ -4550,11 +4600,21 @@ ShellRoot {
                 answers: { offers: [{ label: "Try Again" }] } },
             // And one out of reach asking a yes, its answers served, which would ring were
             // there a way to act on it (Waiting.js's reachable).
+            // It offers answers as the daemon serves a look said as a want,
+            // so what it says and offers is marked where it's put off.
             { key: "want:agents:OUTRCH", kind: "want", address: "OUTRCH",
                 since: new Date().toISOString(), rings: true, known: "OUTRCH approval-1",
-                answers: { offers: [{ label: "Yes" }] } },
+                wants: "approval", said: "Look: The tide table at three depths",
+                answers: { offers: [{ label: "Yes" }], own: false, choices: [
+                    { value: "keep", label: "Keep It", description: "", recommended: false },
+                    { value: "again", label: "Start Again", description: "",
+                        recommended: false }] } },
             // And one Joel put off, which rings for nothing until its hour's
             // over.
+            // One of a session not listed here that asked before this shell began.
+            { key: "want:agents:STOOD9", kind: "want", address: "STOOD9",
+                since: "2026-12-01T00:00:00.000Z", rings: true, known: "STOOD9 question-0",
+                wants: "question", said: "Which shore?" },
             { key: "want:agents:NOWIN6", kind: "want", address: "NOWIN6",
                 since: new Date().toISOString(), rings: false, putOff: true,
                 known: "NOWIN6 question@now" }]);

@@ -413,7 +413,9 @@ pub fn crashes(json: &str) -> BTreeMap<String, u32> {
 /// or holds it by an owner line is told, unless the run is a red one,
 /// which has to fail (`holders::red`). A part of its name that's only
 /// digits, a scope's pid, is put as `*`, so the agents' many work scopes
-/// are one name.
+/// are one name. Nor is the account's manager one when its stop ran out
+/// of time: it is given five seconds so a restart is quick, and systemd
+/// says a manager still stopping its units then as failed by `timeout`.
 #[must_use]
 pub fn failed_units(
     json_lines: &str,
@@ -430,13 +432,18 @@ pub fn failed_units(
         invocation: Option<String>,
         #[serde(rename = "USER_INVOCATION_ID")]
         user_invocation: Option<String>,
+        #[serde(rename = "UNIT_RESULT")]
+        result: Option<String>,
     }
     let mut named = BTreeMap::new();
     for line in json_lines.lines() {
         let Ok(entry) = serde_json::from_str::<Entry>(line) else {
             continue;
         };
-        let Some(unit) = entry.user_unit.or(entry.unit) else {
+        let stopped_in_time = entry.result.as_deref() != Some("timeout");
+        let manager = |unit: &String| unit.starts_with("user@") && unit.ends_with(".service");
+        let unit = entry.unit.filter(|unit| stopped_in_time || !manager(unit));
+        let Some(unit) = entry.user_unit.or(unit) else {
             continue;
         };
         let invocation = entry.user_invocation.or(entry.invocation);
@@ -538,256 +545,4 @@ pub fn median(values: &[f64]) -> Option<f64> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_repositorys_figure_is_about_its_measures_axis() {
-        assert_eq!(
-            about("code.core.nix.long-files"),
-            Some(("organization", health::HEALTH)),
-            "a repository's figure didn't find the measure that holds it"
-        );
-        assert_eq!(
-            about("code..long-files"),
-            None,
-            "a figure naming no repository was taken for one"
-        );
-    }
-
-    #[test]
-    fn a_figure_is_said_by_what_it_is_of() {
-        // On 17 November a screen's finding read "DP-4@60Hz's the launcher's
-        // keys" in the week's review, and a pair of screens had no words.
-        let said = |key: &str| measures().find(|m| m.holds(key)).map(|m| m.said(key));
-        let keys = "the launcher's keys past 50 ms";
-        assert_eq!(
-            [
-                said("launcher.keys.late.on.DP-4@60Hz"),
-                said("launcher.keys.late.on.DP-4@60Hz+eDP-1@120Hz"),
-                said("launcher.keys.late.on.DP-4"),
-                said("health.disk./var.most-used-percent"),
-                said("code.core.long-files"),
-            ],
-            [
-                Some(format!("{keys} on DP-4 at 60 Hz")),
-                Some(format!("{keys} on DP-4 at 60 Hz and eDP-1 at 120 Hz")),
-                Some(format!("{keys} on DP-4")),
-                Some("the most in use of the disk at /var".to_owned()),
-                Some("core's long files that don't say why".to_owned()),
-            ],
-            "a screen, a disk or a repository wasn't said as what its figure is of"
-        );
-    }
-
-    #[test]
-    fn the_launchers_figures_list_where_axes_reads_the_launcher() {
-        // On 12 November a drawer's 66 ms was filed on polish, while
-        // `cadence axes` reads the launcher on responsiveness.
-        for key in [
-            "launcher.opening.presented",
-            "launcher.opening.usable",
-            "launcher.keys.presented",
-            "launcher.keys.late",
-            "launcher.keys.late.on.DP-4@60Hz",
-            "launcher.changes.presented",
-            "launcher.drawers.presented",
-        ] {
-            assert_eq!(
-                about(key),
-                Some(("responsiveness", LAUNCHER)),
-                "{key} isn't read where the launcher is"
-            );
-        }
-        let usable = measures().find(|m| m.key == "launcher.opening.usable");
-        assert_eq!(
-            usable.and_then(|m| m.bar),
-            Some(30.0),
-            "an opening isn't held to design.md's 30 ms from a chord to the keys"
-        );
-    }
-
-    #[test]
-    fn crashes_are_counted_by_program() {
-        let json = r#"[{"time":1,"exe":"/nix/store/x-tec/bin/tec"},
-            {"time":2,"exe":"/a/b/biome"},{"time":3,"exe":"/c/biome"},{"time":4}]"#;
-        let named = crashes(json);
-        assert_eq!(
-            named.get("biome"),
-            Some(&2),
-            "two dumps of biome from two places weren't one program's: {named:?}"
-        );
-        assert_eq!(
-            named.len(),
-            2,
-            "a dump with no program was counted: {named:?}"
-        );
-    }
-
-    #[test]
-    fn a_scopes_pid_is_left_out_of_its_name() {
-        let lines = concat!(
-            r#"{"USER_UNIT":"work-3631643-934417.scope","_UID":"1000"}"#,
-            "\n",
-            r#"{"USER_UNIT":"work-1137263-1378235.scope"}"#,
-            "\n",
-            r#"{"UNIT":"idle-sleep-follows-the-charger.service"}"#,
-            "\n",
-            r#"{"USER_UNIT":"zone-check-2af2dh.service"}"#,
-            "\nnot json\n"
-        );
-        let named = failed_units(lines, &holders::Runs::new(), &|_| false);
-        assert_eq!(
-            named.get("work-*-*.scope"),
-            Some(&2),
-            "two work scopes weren't one name: {named:?}"
-        );
-        assert!(
-            named.contains_key("zone-check-2af2dh.service"),
-            "a name with digits among its letters lost them: {named:?}"
-        );
-        assert_eq!(
-            named.len(),
-            3,
-            "a line that isn't a unit was counted: {named:?}"
-        );
-    }
-
-    // On 7 December one socket's service for each connection left 24
-    // names in a day, each said as new: its third part is two numbers
-    // joined by an underscore.
-    #[test]
-    fn a_connections_service_is_one_name_whatever_numbers_it_carries() {
-        let lines = concat!(
-            r#"{"UNIT":"offload-agents@5953-1823279-490593_277026338-1000.service"}"#,
-            "\n",
-            r#"{"UNIT":"offload-agents@5954-1823280-3673857_275996553-1000.service"}"#,
-            "\n",
-            r#"{"UNIT":"keeps_its_name-_-a_1.service"}"#,
-        );
-        let named = failed_units(lines, &holders::Runs::new(), &|_| false);
-        assert_eq!(
-            named.get("offload-agents@*-*-*-*.service"),
-            Some(&2),
-            "two connections' services weren't one name: {named:?}"
-        );
-        assert!(
-            named.contains_key("keeps_its_name-_-a_1.service"),
-            "a part with letters, or of underscores alone, was said as a number: {named:?}"
-        );
-    }
-
-    #[test]
-    fn a_run_its_starter_reads_isnt_a_failed_unit() {
-        let lines = concat!(
-            r#"{"USER_UNIT":"merge-net-rerun-worktree-github-Jitsusama-core-nix-jitsusama-repos-serve.service"}"#,
-            "\n",
-            r#"{"USER_UNIT":"run-p178036-i50400995.service"}"#,
-            "\n",
-            r#"{"USER_UNIT":"camera.service"}"#,
-        );
-        let named = failed_units(lines, &holders::Runs::new(), &|_| false);
-        assert_eq!(
-            named.keys().collect::<Vec<_>>(),
-            ["camera.service"],
-            "a run of the net's or pi's was named as a failed unit"
-        );
-    }
-
-    #[test]
-    fn a_run_systemd_run_started_that_nobody_holds_isnt_a_failed_unit() {
-        // Each failure is matched to its run by the invocation id of that
-        // one start, so a unit sharing a run's name, in the other manager
-        // or started again with a description of its own, is still told.
-        let runs = holders::Runs::from([
-            ("a1".to_owned(), "spent-check1.service".to_owned()),
-            ("b2".to_owned(), "relay-guard-2.service".to_owned()),
-            (
-                "c3".to_owned(),
-                "y2ybts-race-timers-2044.service".to_owned(),
-            ),
-            ("e5".to_owned(), "y2ybts-first-red2-1236.service".to_owned()),
-        ]);
-        let failed = concat!(
-            r#"{"USER_UNIT":"spent-check1.service","USER_INVOCATION_ID":"a1"}"#,
-            "\n",
-            r#"{"UNIT":"relay-guard-2.service","INVOCATION_ID":"b2"}"#,
-            "\n",
-            r#"{"UNIT":"spent-check1.service","INVOCATION_ID":"d4"}"#,
-            "\n",
-            r#"{"USER_UNIT":"y2ybts-race-timers-2044.service","USER_INVOCATION_ID":"c3"}"#,
-            "\n",
-            r#"{"USER_UNIT":"y2ybts-first-red2-1236.service","USER_INVOCATION_ID":"e5"}"#,
-            "\n",
-            // Red by name, but no run of systemd-run's, so still told.
-            r#"{"USER_UNIT":"red-light.service","USER_INVOCATION_ID":"f6"}"#,
-            "\n",
-            r#"{"USER_UNIT":"camera.service"}"#,
-        );
-        let held = |unit: &str| unit.starts_with("y2ybts-");
-        assert_eq!(
-            failed_units(failed, &runs, &held)
-                .into_iter()
-                .collect::<Vec<_>>(),
-            [
-                ("camera.service".to_owned(), 1),
-                ("red-light.service".to_owned(), 1),
-                ("spent-check1.service".to_owned(), 1),
-                ("y2ybts-race-timers-*.service".to_owned(), 1),
-            ],
-            "a run nobody holds, or a red run, was named, or a unit that isn't that run, or \
-             a run its session holds, was lost"
-        );
-    }
-
-    #[test]
-    fn a_kill_inside_a_cgroups_limit_isnt_machine_wide() {
-        let kernel = "1.0 laptop kernel: oom-kill:constraint=CONSTRAINT_NONE,task=pi\n\
-                      2.0 laptop kernel: oom-kill:constraint=CONSTRAINT_MEMCG,task=cc\n\
-                      3.0 laptop kernel: oom-kill:constraint=CONSTRAINT_MEMCG,task=ld\n";
-        assert_eq!(
-            oom_kills(kernel),
-            (1, 2),
-            "a kill wasn't told machine-wide or in a cgroup"
-        );
-    }
-
-    #[test]
-    fn pressure_is_the_mean_of_the_days_records() {
-        let record = |ended: i64, cpu: f64| {
-            format!(
-                r#"{{"ended":{ended},"stalls":{{"app":{{"cpu_some":{cpu},"cpu_full":0,
-                "memory_some":0,"memory_full":0.5,"io_some":0,"io_full":0}}}}}}"#
-            )
-            .replace('\n', "")
-        };
-        let lines = [
-            record(5, 9.0),
-            record(15, 1.0),
-            record(25, 3.0),
-            record(40, 7.0),
-        ]
-        .join("\n");
-        let read = pressure(&lines, 10, 30);
-        assert_eq!(
-            read.get("pressure.cpu.app"),
-            Some(&2.0),
-            "records outside the day were counted: {read:?}"
-        );
-        assert_eq!(
-            read.get("pressure.memory.app"),
-            Some(&0.5),
-            "memory stalls weren't read beside CPU's: {read:?}"
-        );
-    }
-
-    #[test]
-    fn the_median_of_an_even_count_is_between_its_middle_two() {
-        assert_eq!(
-            median(&[4.0, 1.0, 3.0, 2.0]),
-            Some(2.5),
-            "the median was wrong"
-        );
-        assert_eq!(median(&[]), None, "no values had a median");
-    }
-}
+mod tests;

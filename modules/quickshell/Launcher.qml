@@ -5845,6 +5845,8 @@ Scope {
         // thing named for the drawer that holds the viewer's commands
         // rather than being an act of its own (Catalogue.kindOf).
         over = {
+            // Whose line it is, which the opening's line in the journal says.
+            viewer,
             things: name ? [{ name, nested: true }] : [],
             surface,
             goes: line.goes ?? "",
@@ -5853,21 +5855,33 @@ Scope {
                 carry("goto", String(to));
             }
         };
-        // Home is found under it only when none was held, since the line
-        // hides every row: searched all the same, each source home names
-        // that changed while the card was shut made its rows for nothing,
-        // as Joel's over swayimg made 40 and settled 50 ms, 114 to its
-        // frame (2026-12-03). Held, home stands under it as the closed
-        // card kept it, and is kept again as it closes (keepHome). Its
-        // rows may be a while old by then, which nothing shows under the
-        // line, and the next opening of home fills them in after its
-        // frame, as any kept opening does.
-        const homeStood = homeHeld;
-        open = true;
-        if (!homeStood) {
-            held = [];
-            restart("");
+        // No source follows its opening (Provider.qml's followsOpen), since
+        // the line hides every row. Following, each asked again for what it
+        // reads only while the card is up, as Windows asks its daemon, and
+        // made its rows as the answer came: Joel's two over swayimg, each
+        // seconds after a pick opened a picture in it, made 32 and 34 rows,
+        // Applications' 12 and 11 the most, and took 52 and 60 ms to their
+        // frames (2026-12-11). They wait as a kept opening's do, so its
+        // closing lets them follow the next (wakeRest): the line closes the
+        // launcher before a command of its runs (commandLeft), so :help
+        // opens Shortcuts afresh. An open launcher's follow already.
+        if (!open && !opening) {
+            wakeQueue = sources.slice();
+            for (const source of wakeQueue)
+                source.followsOpen = false;
         }
+        // Nor is home searched for under it. It was wherever home wasn't
+        // held, as in the turn after a closing, before the card is put
+        // back (keepHome), and each source home names that changed while
+        // the card was shut made its rows for nothing, as Joel's over
+        // swayimg made 40 and settled 50 ms, 114 to its frame (2026-12-03).
+        // Home stands under the line as it was kept, or as an open launcher
+        // left it, and is kept again as it closes; its rows may be a while
+        // old by then, which nothing shows under the line, and the next
+        // opening of home fills them in after its frame, as any kept
+        // opening does. With none kept yet the opening finds it, the
+        // card's height being home's (onOpenChanged).
+        open = true;
         commandLine(over);
     }
 
@@ -10615,6 +10629,14 @@ Scope {
         // knows the closed launcher heard one before counting what it made.
         function changes(name: string): string {
             return String(root.changesIn[name] ?? 0);
+        }
+
+        // The sources that follow the launcher's open now, by name
+        // (Provider.qml's launcherOpen), for the check that none follows a
+        // viewer's line, whose rows come whenever what each asks answers.
+        function following(): string {
+            return JSON.stringify(root.sources.filter(source => source.launcherOpen === true)
+                .map(source => source.settings?.name ?? ""));
         }
 
         // How many changes each source has said since the shell started,
@@ -15778,7 +15800,8 @@ Scope {
             unsaid: toldOnOpen.length,
             verbs: kept ? 0 : openVerbsWeighed, first, kept, felt,
             frames: kept ? openFramesWaited : 1, woke: kept ? {} : openWoke,
-            into: openChord, thread, collecting: Math.round(collecting) };
+            into: openChord, over: over?.viewer ?? "", thread,
+            collecting: Math.round(collecting) };
         if (kept)
             Object.assign(timed, { shown: rowsSaid() }, wokeEarly ?? {});
         wokeEarly = null;
@@ -15794,6 +15817,7 @@ Scope {
                 + ` and ${after.sizing} ms` : "")
             + (first ? ", the first since the shell started" : "")
             + (openChord === "" ? "" : `, into ${openChord}`)
+            + (over === null ? "" : `, over ${over.viewer}`)
             + (felt < 0 ? "" : `; ${felt} ms from the chord, heard ${heard} ms after it`)
             + workingSaid);
         // Once its record is made, so niri's answer, which may already

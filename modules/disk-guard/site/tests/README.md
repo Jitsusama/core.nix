@@ -30,9 +30,9 @@ say where anything is:
 - no `name` of a root in the store's `other_roots` nor of an owner in
   its `owners`, and no `store`, the store's own path;
 - no `item` of a budget, the folder it is on;
-- `count_notes` as how many notes the count had, and `budgets_unread` as
-  true or false, where the command's answer holds sentences that open on
-  a path.
+- `count_notes` as how many notes the count had, and `budgets_unread`
+  and the store's `quests_unread` as true or false, where the command's
+  answer holds sentences that open on a path.
 
 It keeps each class's name with who makes it and what it's for, each
 kind of root's name, and the kernel's name for each drive in `written`.

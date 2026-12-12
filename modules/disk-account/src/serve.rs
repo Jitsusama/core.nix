@@ -401,20 +401,39 @@ fn serving(
     (shared, holder, wakes)
 }
 
+/// Takes `socket` for what `shared` serves, and says on `log` that it's
+/// ready once asks are accepted on it, `took` saying how long the start
+/// has run by then. Health times a restart to that line, and to the
+/// unit's start alone where a daemon says none. The line says the
+/// daemon accepts and no more: the first get, list or watch after it
+/// still waits on a whole read of each disk, which no line times.
+fn listening(
+    shared: Arc<Shared>,
+    socket: &Path,
+    took: impl FnOnce() -> Duration,
+    log: &mut dyn io::Write,
+) -> Result<(), Failure> {
+    let listener = serve::listen(socket).map_err(|why| {
+        let socket = socket.display();
+        Failure::new(Exit::Failed, format!("it couldn't listen on {socket}"))
+            .because(why.to_string())
+    })?;
+    serve::accept(shared, listener);
+    let took = took().as_millis();
+    disk_guard::tell(log, format_args!("disk-account: ready in {took} ms"));
+    Ok(())
+}
+
 /// Holds each disk's account ready for as long as it runs.
 pub fn run(args: &[String]) -> Result<(), Failure> {
+    let started = Instant::now();
     let env = Env::from_environment();
     // A kernel that lists no mounts names none but the root, which is
     // one wherever it is: another named is then refused as no mount.
     let mounts = std::fs::read_to_string(env.processes.join("self/mountinfo")).unwrap_or_default();
     let (socket, disks) = asked(args, &mounts)?;
     let (shared, holder, wakes) = serving(env, disks, Reads::own());
-    let listener = serve::listen(&socket).map_err(|why| {
-        let socket = socket.display();
-        Failure::new(Exit::Failed, format!("it couldn't listen on {socket}"))
-            .because(why.to_string())
-    })?;
-    serve::accept(shared, listener);
+    listening(shared, &socket, || started.elapsed(), &mut io::stderr())?;
     looking(&holder, &wakes, PACE);
     Ok(())
 }

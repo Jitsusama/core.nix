@@ -1693,7 +1693,10 @@ Singleton {
     // came back each hour unchanged (Joel, 2026-12-06). A newer ask the
     // session makes meanwhile is refused by the daemon; its kind is kept
     // only where the ask he names is the one standing, so one named
-    // otherwise is held to that name alone.
+    // otherwise is held to that name alone. What the one standing says
+    // and offers is kept with it as a mark, so an ask its session raises
+    // after that offers other answers is known for a new one
+    // (WantsLeft.js's another).
     function putOffWant(address, known) {
         // Asked just now, so not again until the daemon has said it's put
         // off: held before the ask is kept, which looks for what to ask,
@@ -1703,8 +1706,9 @@ Singleton {
                 { [String(address).toUpperCase()]: String(known) });
         wantsAsk(String(address), String(known ?? ""));
         const stands = wantRecords[String(address).toUpperCase()];
+        const named = String(stands?.known ?? "") === String(known ?? "") ? stands : null;
         wantsLeave(WantsLeft.left(wantsLeft, address, { known: known,
-            wants: String(stands?.known ?? "") === String(known ?? "") ? stands?.wants : "" },
+            wants: named?.wants ?? "", said: named?.said, answers: named?.answers },
             wantsClock()));
     }
     // The asks he put off that the daemon was asked to put off and hasn't
@@ -6453,6 +6457,35 @@ Singleton {
     function rang(session) {
         return rings[String(session?.address ?? "").toUpperCase()] ?? null;
     }
+    // The wants the daemon says ring that ring for nothing here, their ask
+    // being one he put off, by the daemon's name for each. Each is said
+    // once in the journal, with why, as one he's looking at is (below):
+    // a want that asked for him and made no sound left no line at all, so
+    // a bell that failed read the same as one held on purpose (K205V7's
+    // reading of his journal, 2026-12-11). One that rang, or stood before
+    // the shell began, and was put off after says nothing.
+    readonly property var hushed: {
+        void reopenKind.revision;
+        const by = {};
+        for (const one of Object.values(reopenKind.held)) {
+            if (one.kind === "want" && one.rings === true
+                && WantsLeft.isLeft(wantsLeft, one.address, one))
+                by[String(one.known ?? "")] = one;
+        }
+        return by;
+    }
+    property var unrung: ({})
+    onHushedChanged: {
+        for (const known of Object.keys(hushed)) {
+            if (told[known] || unrung[known])
+                continue;
+            unrung[known] = true;
+            const one = hushed[known];
+            if (!(Date.parse(one.since ?? "") < began))
+                console.info(SessionLines.wantBellUnrung(one.address, one.wants, wordsShown,
+                    "put off"));
+        }
+    }
     // What the daemon serves of each session's want, by its address, whether it rings or not.
     readonly property var wants: {
         void reopenKind.revision;
@@ -6513,8 +6546,11 @@ Singleton {
             // of the window alone, a room's want rang while its words
             // stood before him, where a session's of this machine did not.
             cell = cell ?? focusCell();
-            if (focusShows(session, cell))
+            if (focusShows(session, cell)) {
+                console.info(SessionLines.wantBellUnrung(session.address, rang(session).wants,
+                    wordsShown, "shown"));
                 continue;
+            }
             rung = known;
             // Never while notices are held, and Arrivals holds its card; nor while his
             // desktop marks him away, his screen is locked or his keys have been still
