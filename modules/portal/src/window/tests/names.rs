@@ -9,7 +9,7 @@ fn come_to_the_rooms(size: (u16, u16)) -> (Opened, Instant) {
     opened.until("ready");
     node_says(&mut opened, &all_turned(10));
     assert_eq!(
-        opened.window.wakes(),
+        opened.window.counts_on(),
         None,
         "a name stands with no cell come to"
     );
@@ -75,7 +75,7 @@ fn another_cell_s_name_stands_large_over_its_screen_a_moment_whatever_is_typed()
     // Its time takes it down, and the window asks to be woken no more.
     opened.window.hear(Told::Woke(until)).expect("it hears");
     assert_eq!(rows_named(&opened), [0u16; 0], "it stands past its moment");
-    assert_eq!(opened.window.wakes(), None);
+    assert_eq!(opened.window.counts_on(), None, "woken for it still");
     // The moment is a second and a half, from when it's named.
     let at = Instant::now();
     opened.window.names_the_cell(at);
