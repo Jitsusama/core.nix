@@ -1,32 +1,44 @@
-"""The system page reads live from the system daemon, through the sites' server, in a browser.
+"""The machines' page reads live from the system daemon, through the sites' server, in a browser.
 
 The page is the one Nix builds, served by the real local-sites server beside a
-stand-in system daemon (modules/local-sites/tests/stand_in_daemon.py) holding
-a summary, four parts, two machines and a builder under test names,
-system.json, trimmed to the kinds home.nix declares (SYSTEM_KINDS). It must
-say it's live with every machine drawn and counted, follow a machine that
-turns and one that goes, say broken when the daemon stops and live again
-when it's back, say stale when the server goes, and pass the web-design skill's
-page checks at a phone's width and a desk's in both looks. It must open with
-what is worth a look, each leading where it can be seen whole, a machine's
-long name leaving its look's words room at both widths, a machine's look
-saying why it matters with its one act, the launcher's row, at both widths,
-and a good part read
-from a kept answer never among them, its note said where it belongs. Its keys and
-places must move the cursor from section to section, a machine's address
-must put it on that machine, and nothing may shift as it draws. Held unseen until it
-draws, it must be shown at a reader's first key, press or Tab, the press only showing it,
-and a press making no click must leave the next key its own.
-Anything the page
-logs fails it, since that is how it drew four empty parts unseen on 16 November.
-The server, the browser and the tab are modules/local-sites/tests/live_page.py's.
-Long because every case reads the one page against the one stand-in daemon and its
-fixtures, which a split would copy into each half.
+stand-in system daemon (modules/local-sites/tests/stand_in_daemon.py), trimmed
+to the kinds home.nix declares (SYSTEM_KINDS). The stand-in holds either
+system.json, two machines at hand and a builder under test names, or the scale
+the page was drawn at (`fleet`): one machine at hand and 106 in the cloud, 15
+at work, 32 idle and 59 out of reach, six of those still holding cells.
+
+It must say it's live as one outline, a row for each machine at hand and the
+parts across them, with no row for a part of the cloud that holds nothing;
+open a row in place at a press or a key and shut it again; step the cursor
+through every row; end what is open deepest on its ways out, each leading
+where it says and taken by its key; open for a machine's address, for one
+drawn, one in a part of the cloud, one only counted, one stopped and one the
+page doesn't have, wait for one still coming and stop waiting at the reader's
+move or its patience; follow a machine that turns, one that goes out of reach,
+one that goes, a builder on its own watch and a part read from a kept answer;
+say broken when the daemon stops and live again when it's back, and stale when
+the server goes; hold still as it draws; be shown at a reader's first key,
+press or Tab while it waits, the press only showing it, and at its cap when
+nothing draws; keep to its budget; at the scale it was drawn at, draw only the
+rows that are open, hold each of the drawing's six states to the skill's rules
+at rest and its words to their contrast at a phone's width and a desk's, with
+every mark on the first line of its words and every figure ending at one edge;
+stand to the drawing's measures; grow a row open and fold it shut, and move
+nothing where less motion is asked for; bring the cursor's sprig in only where
+a key moved it; keep a long name inside its row; and pass the web-design
+skill's page checks at both widths in both looks. Anything the page logs fails
+it, since that is how it drew four empty parts unseen on 16 November. The
+server, the browser and the tab are modules/local-sites/tests/live_page.py's.
+
+Long because every case reads the one page against the one stand-in daemon and
+its two fixtures, which a split would copy into each half.
 """
 
 import json
 import os
 import re
+from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -34,8 +46,10 @@ import pytest
 from live_page import (
     CAP_HELD,
     CAPPED_MS,
+    DESK,
     FIRST_SEEN,
     LOOKS,
+    PHONE,
     SIZES,
     TABBED,
     Budget,
@@ -50,38 +64,37 @@ from live_page import (
     shows_at_a_press,
     shows_at_a_tab,
 )
-from playwright.sync_api import Browser, Page, expect
+from playwright.sync_api import Browser, Locator, Page, expect
 from stand_in_daemon import StandIn
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
+
+type Record = dict[str, object]
+type Kinds = dict[str, list[Record]]
 
 HERE = Path(__file__).parent
 # The system daemon reads its sources every few seconds, so a change must show well inside this.
 PACE_MS = 6000
 # The feed waits up to 30 seconds between tries once the daemon has been gone a while.
 RETRY_MS = 35000
-# What system.json comes to: two machines, each worth a look for what it says of itself.
-COUNTED = "Two machines, both worth a look."
 # A clock time, which moves each minute, and so never in a live region a reader hears.
 CLOCK = re.compile(r"\d\d:\d\d")
-# What a first visit to the page may cost, drawn from system.json: 25 files,
-# about 437 KB and 397 elements since the list of what is worth a look, six to a row,
-# and since no comment is sent, its styles' included; about 445 KB since machines
-# out of reach are named apart, a cost worth the page reading well with many down;
-# 403 elements since each machine's look carries its act, opening it in the launcher;
-# 413 elements since the builders' card, which the fixture's one good builder always
-# draws, and its code, about 4.4 KB of source on main's; about 457 KB since a page held unseen
-# tells the reader's first act from its own focus and lets the press that shows it only show it,
-# about 1.9 KB of index.html, most of it the comments saying why; about 458 KB since a thing
-# the node named none has its name drawn unlinked rather than leading to another on the map.
-# One file more is the kit's head.css, the head every live page shares, which the gate
-# measured at about 1.7 KB and four elements more; 460 KB and 420 elements are those added.
-# About 461 KB since machines stopped on purpose are named in a line apart from those lost,
-# and 462 KB since that line leads to the map and an address naming one lands on it.
-BUDGET = Budget(files=26, kilobytes=462, elements=420)
+# What a first visit to the page may cost, drawn from system.json's two machines at hand and
+# the parts across them, as measured on 12 December 2026 once the page was one outline walked
+# by the kit: 30 files, 466.6 KB (477,792 bytes) and 178 elements, where the page before it,
+# of bridges and boxes, was held to 26 files, 462 KB and 420 elements. The files are the
+# page, three faces, the theme's two sheets, the kit's two and the page's two, eight of the
+# kit's modules, the page's eleven and the sprig. Four of them are what every outline reads
+# of the kit, and the reason the count rose from 26: its outline.ts and walk.ts, the steps.ts
+# the walk steps by, and the sprig the head and the cursor are masked with, a file since a
+# site carried off as a folder loads no data: address. The kilobytes are those files' bodies,
+# 332 of them the three faces, with under half of one of room. The elements are the list of
+# keys and its switch, the document's head, the page's head and the outline's three rows
+# with their drawings, with four of room.
+BUDGET = Budget(files=30, kilobytes=467, elements=182)
 # How far the page may shift unasked: a tenth of the web's "good" bound, which a font
-# swapping in stays under, and a machine's places or looks arriving don't.
+# swapping in stays under, and a row arriving doesn't.
 STILL = 0.01
 # Every shift of the page the reader didn't cause, from its first paint on.
 SHIFTS = """globalThis.shifted = 0;
@@ -93,49 +106,255 @@ new PerformanceObserver((list) => {
 # What site.css makes of the body's opacity while the page is held, and once it is shown.
 UNSEEN = "0"
 SEEN = "1"
-# The mark index.html sets on the page and site.ts clears once it first draws.
+# The mark index.html sets on the page and site.ts clears once it first draws, and the mark
+# draw.ts sets on a row opened in place.
 WAITS = re.compile(r"\bwaits\b")
+OPEN = re.compile(r"\bopen\b")
+# The marks the kit's outline.ts sets on the row the cursor is on, and on it once it has
+# stayed there through a drawing.
+UNDER = re.compile(r"\bhere\b")
+STAYED = re.compile(r"\bstill\b")
+# What the outline draws first, which nothing but a draw puts on the page.
+DRAWN = "#outline [role=treeitem]"
 # How the page is held, read the way it sets it: the mark index.html sets and site.ts clears,
-# what site.css makes of the body's opacity under it, whether a machine's place is drawn, and
-# when. It's read once as the page loads, before a watch can draw, and once as the mark goes,
-# since by the time a test looks the cap may have shown the page anyway.
-HELD = """const heldOf = () => ({
+# what site.css makes of the body's opacity under it, whether a row is drawn, and when. It's
+# read once as the page loads, before a watch can draw, and once as the mark goes, since by
+# the time a test looks the cap may have shown the page anyway.
+HELD = f"""const heldOf = () => ({{
   waits: document.documentElement.classList.contains("waits"),
   opacity: getComputedStyle(document.body).opacity,
-  drawn: document.querySelector("#places a[data-place]") !== null,
+  drawn: document.querySelector("{DRAWN}") !== null,
   at: performance.now(),
-});
-document.addEventListener("DOMContentLoaded", () => {
+}});
+document.addEventListener("DOMContentLoaded", () => {{
   globalThis.loaded = heldOf();
-});
-new MutationObserver((_, watching) => {
+}});
+new MutationObserver((_, watching) => {{
   const waits = document.documentElement.classList.contains("waits");
-  if (globalThis.loaded !== undefined && !waits) {
+  if (globalThis.loaded !== undefined && !waits) {{
     globalThis.shown = heldOf();
     watching.disconnect();
-  }
-}).observe(document, { attributes: true, attributeFilter: ["class"], subtree: true });"""
+  }}
+}}).observe(document, {{ attributes: true, attributeFilter: ["class"], subtree: true }});"""
+# The rows that stand for many machines, as outline.ts names them, and the two that stand
+# for none.
+WORK, IDLE, AWAY, STOPPED, ACROSS = "work", "idle", "away", "stopped", "across"
+# What every cloud machine's name opens with at the scale the page was drawn at, a made-up
+# word, and the digits its machines are told apart by.
+CLOUD = "nest-cloud-k4t9wq-1796"
+# The cloud's machines at work at that scale, as the drawing has them: the last six digits
+# of each one's name, the cells it holds, and how busy its processor, how full its memory
+# and how full its disk are. The first has a disk nearly full, which the daemon judges bad.
+AT_WORK = [
+    ("417287", 6, 0.1, 0.1, 0.96),
+    ("531904", 15, 0.4, 0.2, 0.71),
+    ("602118", 12, 0.2, 0.14, 0.62),
+    ("588340", 9, 0.1, 0.13, 0.55),
+    ("611672", 7, 0.1, 0.11, 0.48),
+    ("574026", 7, 0.1, 0.1, 0.8),
+    ("620455", 6, 0.1, 0.08, 0.33),
+    ("498213", 4, 0.1, 0.08, 0.44),
+    ("633901", 3, 0.1, 0.07, 0.29),
+    ("641187", 3, 0.1, 0.06, 0.31),
+    ("655730", 2, 0.1, 0.06, 0.26),
+    ("659264", 2, 0.1, 0.05, 0.23),
+    ("668019", 1, 0.0, 0.05, 0.4),
+    ("671552", 1, 0.0, 0.05, 0.18),
+    ("674806", 1, 0.0, 0.05, 0.08),
+]
+NEARLY_FULL = f"{CLOUD}417287"
+# The six out of reach that still hold cells: each one's digits, its cells and how many days
+# ago it was last heard. And how many machines were last heard each day, today last, those
+# six among them: 59 in all.
+STRANDED = [
+    ("275904", 5, 7),
+    ("402277", 2, 3),
+    ("389120", 1, 3),
+    ("455018", 1, 2),
+    ("470663", 1, 1),
+    ("481139", 1, 1),
+]
+HEARD_A_DAY = [4, 23, 3, 0, 3, 9, 9, 7, 1]
+# How many of the cloud's machines are ready and hold nothing, and how many of those the row
+# names once it is open.
+IDLE_COUNT = 32
+IDLE_NAMED = 9
+GIGABYTE = 1_000_000_000
+# The most elements the page may draw at rest at that scale: 291 as measured, 106 of them a
+# square a machine, where the page before it drew 420 for two machines.
+AT_REST_AT_SCALE = 300
 
 
-@pytest.fixture
-def system_daemon(tmp_path: Path) -> Iterator[StandIn]:
-    reading = json.loads((HERE / "system.json").read_text())
-    stand_in = StandIn(tmp_path / "system.sock", "system", reading["kinds"]).start()
-    yield stand_in
-    stand_in.leave()
+def cloud_machine(digits: str, **ties: object) -> Record:
+    """Make a cloud machine's record, as the daemon would send one for the name ending `digits`."""
+    name = f"{CLOUD}{digits}"
+    return {
+        "key": f"machine:{name}",
+        "kind": "machine",
+        "part": "machines",
+        "name": name,
+        "health": "good",
+        "says": "is ready",
+        "side": [],
+        "looks": [],
+        "address": f"system/#machine={name}",
+        "ties": {
+            "reached": True,
+            "stopped": False,
+            "heard_at": None,
+            "cells": {"busy": 0, "idle": 0, "ended": 0},
+            "network": [],
+            "code": None,
+            "acts": {"link": f"mycelium:machine/{name}?from=system", "commands": []},
+            **ties,
+        },
+    }
 
 
-@pytest.fixture
-def system_served(tmp_path: Path, system_daemon: StandIn) -> Iterator[Served]:
+def cloud_figures(cores: int, memory: int, used: tuple[float, float, float]) -> Record:
+    """Give a cloud machine's figures: its size, and how much of each of its three is in use."""
+    busy, held, full = used
+    disk = 492 * GIGABYTE
+    return {
+        "model": None,
+        "system": "linux",
+        "os": "NixOS 26.11 (Zokor)",
+        "cores": cores,
+        "cpu_busy": busy,
+        "memory": memory * GIGABYTE,
+        "memory_available": round(memory * (1 - held)) * GIGABYTE,
+        "disk": disk,
+        "disk_free": round(492 * (1 - full)) * GIGABYTE,
+        "updated_at": "2026-12-11T13:27:00Z",
+        "update_step": "done",
+        "costs_money": True,
+    }
+
+
+def at_hand(kestrel: Record) -> Record:
+    """Give `kestrel`, system.json's machine at hand, as the drawing has it: ready, 18 cells."""
+    ties = kestrel["ties"]
+    assert isinstance(ties, dict), f"system.json's kestrel has no ties: {ties!r}"
+    figures = {
+        **ties["figures"],
+        "cpu_busy": 0.1,
+        "memory": 67 * GIGABYTE,
+        "memory_available": 31 * GIGABYTE,
+        "disk": 1023 * GIGABYTE,
+        "disk_free": 369 * GIGABYTE,
+        "charge": 74,
+    }
+    cells = {"busy": 6, "idle": 12, "ended": 0}
+    told = {"health": "good", "says": "is ready", "side": [], "looks": []}
+    return {**kestrel, **told, "ties": {**ties, "figures": figures, "cells": cells}}
+
+
+def days_ago(days: int) -> str:
+    """Give a moment `days` days back that is on its own day wherever the clock stands.
+
+    Noon of that day, or the start of today for none, so no test is red by the hour it runs.
+    """
+    today = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    at = today if days == 0 else today - timedelta(days=days) + timedelta(hours=12)
+    return at.isoformat().replace("+00:00", "Z")
+
+
+def fleet() -> Kinds:
+    """Give the records of the scale the page was drawn at: 107 machines, 106 of them the cloud's.
+
+    One machine at hand over system.json's parts and builder; 15 of the cloud's at work, 79
+    cells between them and one with a disk nearly full; 32 idle; and 59 out of reach, six of
+    them still holding 11 cells.
+    """
+    small: Kinds = json.loads((HERE / "system.json").read_text())["kinds"]
+    hand = at_hand(next(each for each in small["machine"] if each["name"] == "kestrel"))
+    work = []
+    for digits, cells, busy, held, full in AT_WORK:
+        told = {"busy": max(1, cells // 3), "idle": cells - max(1, cells // 3), "ended": 0}
+        work.append(
+            cloud_machine(digits, cells=told, figures=cloud_figures(96, 378, (busy, held, full)))
+        )
+    look = {
+        "side": "nearly full disk, 20 GB free",
+        "matters": "Builds and sessions there fail once it fills.",
+        "health": "bad",
+    }
+    work[0] |= {"health": "bad", "side": [look["side"]], "looks": [look]}
+    idle = [
+        cloud_machine(
+            f"7{each:05d}",
+            figures=cloud_figures(*((96, 378) if each % 2 else (88, 346)), (0.0, 0.05, 0.1)),
+        )
+        for each in range(IDLE_COUNT)
+    ]
+    gone = {"side": "out of reach", "matters": "Nothing there can be steered.", "health": "bad"}
+    lost: Record = {"health": "bad", "says": "is out of reach", "side": ["out of reach"]}
+    away = [
+        cloud_machine(
+            digits,
+            reached=False,
+            heard_at=days_ago(days),
+            cells={"busy": 0, "idle": cells, "ended": 0},
+            figures={"costs_money": True},
+        )
+        for digits, cells, days in STRANDED
+    ]
+    for day, heard in enumerate(reversed(HEARD_A_DAY)):
+        named = sum(1 for _, _, days in STRANDED if days == day)
+        away += [
+            cloud_machine(
+                f"9{day}{each:04d}",
+                reached=False,
+                heard_at=days_ago(day),
+                figures={"costs_money": True},
+            )
+            for each in range(heard - named)
+        ]
+    machines = [hand, *work, *idle, *(each | lost | {"looks": [gone]} for each in away)]
+    things = [*(each["key"] for each in machines), "builder:heron"]
+    parts = [
+        each | {"things": things} if each["key"] == "part:machines" else each
+        for each in small["part"]
+    ]
+    return {**small, "part": parts, "machine": machines}
+
+
+@contextmanager
+def served_with(folder: Path, kinds: Kinds) -> Iterator[tuple[Served, StandIn]]:
+    """Serve the page beside a stand-in daemon holding `kinds`, giving the server and the daemon."""
+    daemon = StandIn(folder / "system.sock", "system", kinds).start()
     # The kinds home.nix declares for the feed, so one it leaves out fails here.
-    kinds: dict[str, dict[str, object]] = json.loads(os.environ["SYSTEM_KINDS"])
-    whole = {"socket": str(system_daemon.path), "kinds": kinds}
-    with serving(tmp_path, {"system": os.environ["SYSTEM_SITE"]}, {"system": whole}) as served:
-        yield served
+    declared: dict[str, dict[str, object]] = json.loads(os.environ["SYSTEM_KINDS"])
+    feed = {"socket": str(daemon.path), "kinds": declared}
+    try:
+        with serving(folder, {"system": os.environ["SYSTEM_SITE"]}, {"system": feed}) as served:
+            yield served, daemon
+    finally:
+        daemon.leave()
+
+
+@pytest.fixture
+def system_daemon(tmp_path: Path) -> Iterator[tuple[Served, StandIn]]:
+    """Serve the page beside a stand-in holding system.json's two machines at hand."""
+    with served_with(tmp_path, json.loads((HERE / "system.json").read_text())["kinds"]) as both:
+        yield both
+
+
+@pytest.fixture
+def system_served(system_daemon: tuple[Served, StandIn]) -> Served:
+    """Give the server the page is served by, beside system.json's stand-in."""
+    return system_daemon[0]
+
+
+@pytest.fixture
+def daemon(system_daemon: tuple[Served, StandIn]) -> StandIn:
+    """Give the stand-in daemon holding system.json, for a test to move."""
+    return system_daemon[1]
 
 
 @pytest.fixture
 def system_opened(browser: Browser, system_served: Served) -> Iterator[Opened]:
+    """Open the page at a desk's width in the dark look, failing at the end on what it logged."""
     root, _ = system_served
     opened = Opened(browser, f"{root}system/", SIZES[-1], "dark")
     yield opened
@@ -144,24 +363,76 @@ def system_opened(browser: Browser, system_served: Served) -> Iterator[Opened]:
 
 @pytest.fixture
 def system_page(system_opened: Opened) -> Page:
-    """Hand over the page once shown, since a first press on a page still waiting only shows it."""
-    page = system_opened.page
-    expect(page.locator("html"), "the page was never shown").not_to_have_class(
-        WAITS, timeout=PACE_MS
-    )
-    return page
+    """Hand over the page live and drawn, since a press on a page still waiting only shows it."""
+    reads_whole(system_opened.page)
+    return system_opened.page
+
+
+@pytest.fixture
+def fleet_served(tmp_path: Path) -> Iterator[tuple[Served, StandIn]]:
+    """Serve the page beside a stand-in holding the scale it was drawn at."""
+    with served_with(tmp_path, fleet()) as both:
+        yield both
 
 
 def says_it_stands(page: Page, state: str, timeout: int = PACE_MS) -> None:
-    expect(page.locator("#standing"), f"the page never said it was {state}").to_have_attribute(
+    """Expect the foot to say the page stands as `state`."""
+    expect(page.locator("#asof"), f"the page never said it was {state}").to_have_attribute(
         "data-state", state, timeout=timeout
     )
 
 
-def counted(page: Page, said: str = COUNTED) -> None:
-    expect(page, f"the page's title never counted {said}").to_have_title(
-        f"{said} Your machines, now", timeout=PACE_MS
+def reads_whole(page: Page, last: str = ACROSS) -> None:
+    """Read the page live, shown and drawn down to its row `last`, the parts across by default."""
+    says_it_stands(page, "live")
+    expect(row(page, last), f"the row {last} was never drawn").to_be_visible(timeout=PACE_MS)
+    expect(page.locator("html"), "the page was never shown").not_to_have_class(
+        WAITS, timeout=PACE_MS
     )
+
+
+def row(page: Page, name: str) -> Locator:
+    """Find the row the outline names `name`: a machine's key, or the name of a row for many."""
+    return page.locator(f'#outline [role=treeitem][data-id="{name}"]')
+
+
+def machine(page: Page, name: str) -> Locator:
+    """Find the row of the machine the node names `name`."""
+    return row(page, f"machine:{name}")
+
+
+def line(of: Locator) -> Locator:
+    """Find the row `of`'s own line, which is pressed, apart from what the row holds once open."""
+    return of.locator(":scope > :is(.line, .kid)")
+
+
+def held_by(of: Locator) -> Locator:
+    """Find what the row `of` holds once it is open."""
+    return of.locator(":scope > [role=group]")
+
+
+def cursor(page: Page) -> Locator:
+    """Find the row the cursor is on."""
+    return page.locator("#outline [role=treeitem].here")
+
+
+def pressed_open(of: Locator, what: str) -> Locator:
+    """Press the row `of` on its own line and give it back once a screen reader hears it open."""
+    line(of).click()
+    expect(of, f"a press on {what} left it shut").to_have_attribute(
+        "aria-expanded", "true", timeout=PACE_MS
+    )
+    return of
+
+
+def settled(page: Page) -> None:
+    """Wait until nothing on the page is still arriving or folding away, so it's read at rest."""
+    page.wait_for_function("() => document.getAnimations().length === 0", timeout=PACE_MS)
+
+
+def titled(page: Page, title: str) -> None:
+    """Expect the tab to count what is worth a look as `title` does."""
+    expect(page, f"the tab never said {title}").to_have_title(title, timeout=PACE_MS)
 
 
 def heard(page: Page, address: str) -> None:
@@ -176,7 +447,7 @@ def heard(page: Page, address: str) -> None:
     )
 
 
-def machine_called(name: str) -> dict[str, object]:
+def machine_called(name: str) -> Record:
     """Make a fine machine's record, as the daemon would send one for `name`."""
     return {
         "key": f"machine:{name}",
@@ -189,515 +460,328 @@ def machine_called(name: str) -> dict[str, object]:
     }
 
 
-def test_the_system_page_draws_every_machine_live(system_page: Page) -> None:
-    says_it_stands(system_page, "live")
-    counted(system_page)
-    expect(system_page.locator("#standing-words"), "the page didn't say where").to_contain_text(
-        "kestrel"
-    )
+def named_by_the_part(daemon: StandIn, *names: str) -> None:
+    """Have the machines part name `names` after system.json's own, as a new machine's does."""
+    things = ["machine:kestrel", "machine:osprey", *(f"machine:{name}" for name in names)]
+    daemon.tell("part", changed=[{"key": "part:machines", "things": [*things, "builder:heron"]}])
+
+
+def awaits_one(page: Page) -> None:
+    """Expect the outline to say the part names one machine more than it has read."""
     expect(
-        system_page.locator("#standing-words"), "the line a reader hears said the minute"
-    ).not_to_contain_text(CLOCK)
-    expect(system_page.locator("#read-at"), "the page didn't say when").to_contain_text(CLOCK)
-    for machine in ["kestrel", "osprey"]:
-        row = system_page.locator(f'#parts a[data-row="machine:{machine}"]')
-        expect(row, f"the page drew no row for {machine}").to_be_visible()
+        page.locator("#outline > .empty"), "a machine named before its record went unsaid"
+    ).to_have_text("One more machine named, not read yet.", timeout=PACE_MS)
 
 
-# How far under the masthead's foot a row scrolled up to it may land, its
-# own margin and a rounding: further, and it never scrolled to the edge.
-SCROLLED_TO = 40
-# How far over its foot a row may land, from the browser snapping a scroll
-# to whole pixels; a row under the masthead would be over by its height.
-SNAPPED = 1
+def test_the_machines_page_draws_its_outline_live(system_page: Page) -> None:
+    """Live, each machine at hand is a row, the parts across them the last, and the foot says so."""
+    titled(system_page, "Your Machines: 4 worth a look")
+    rows = system_page.locator("#outline > [role=treeitem]")
+    named = [each.get_attribute("data-id") for each in rows.all()]
+    assert named == ["machine:kestrel", "machine:osprey", ACROSS], (
+        f"with no machine in the cloud the outline drew {named}"
+    )
+    kestrel = line(machine(system_page, "kestrel"))
+    expect(kestrel.locator(".name"), "kestrel's row didn't name it").to_have_text("kestrel")
+    expect(kestrel.locator(".says"), "kestrel's row didn't say what asks").to_contain_text(
+        "this machine · booted 3 hours ago after a firmware error"
+    )
+    expect(kestrel.locator(".when"), "kestrel's row didn't say its cells").to_have_text("9 cells")
+    expect(system_page.locator("#asof"), "the line a reader hears said the minute").to_have_text(
+        re.compile(r"^Live since \d\d:\d\d\.$")
+    )
+    expect(system_page.locator("#read-at"), "the page didn't say when and where").to_have_text(
+        re.compile(r"^ Read \d\d:\d\d on kestrel\.$")
+    )
+    live = system_page.locator("[role=status], [aria-live]")
+    expect(live, "the page holds more than its one live region").to_have_count(1)
 
 
-def section_of_the_cursor(page: Page) -> str | None:
-    """Say which section holds what has focus, by its id, or None."""
-    held = page.evaluate("document.activeElement?.closest('section[id]')?.id ?? null")
-    return held if isinstance(held, str) else None
+def test_a_press_opens_a_row_in_place_and_a_second_shuts_it(system_page: Page) -> None:
+    """A press opens a row under itself, one open at a time, and a second press shuts it."""
+    kestrel = pressed_open(machine(system_page, "kestrel"), "kestrel")
+    expect(kestrel, "the row opened wasn't the one open deepest").to_have_attribute(
+        "aria-expanded", "true"
+    )
+    expect(held_by(kestrel).locator(".what").first, "kestrel opened to no reading").to_have_text(
+        "Processor"
+    )
+    expect(cursor(system_page), "a press didn't put the cursor on its row").to_have_attribute(
+        "data-id", "machine:kestrel"
+    )
+    osprey = pressed_open(machine(system_page, "osprey"), "osprey")
+    expect(kestrel, "opening osprey left kestrel open beside it").not_to_have_class(OPEN)
+    line(osprey).click()
+    expect(osprey, "a second press didn't shut osprey").not_to_have_class(OPEN)
+    expect(system_page.locator("#outline"), "a press took focus off the outline").to_be_focused()
 
 
-def test_the_keys_and_places_move_the_cursor(system_page: Page) -> None:
-    says_it_stands(system_page, "live")
-    counted(system_page)
+def test_the_keys_step_the_cursor_and_open_what_it_is_on(system_page: Page) -> None:
+    """The keys step through every row drawn, open the one the cursor is on and step out."""
+    system_page.locator("#outline").focus()
     keyboard = system_page.keyboard
-    keyboard.press("j")
-    assert section_of_the_cursor(system_page) == "looking", "j didn't start at the looks"
-    keyboard.press("1")
-    assert section_of_the_cursor(system_page) == "machine-1"
-    keyboard.press("2")
-    assert section_of_the_cursor(system_page) == "machine-2"
-    # With machine 1's row scrolled up out of sight, 1 scrolls back to it and
-    # lands it at the top edge: clear of the masthead only while the scroll
-    # padding holds it there.
-    size = system_page.viewport_size
-    system_page.set_viewport_size({"width": 1280, "height": 400})
-    above = system_page.evaluate(
-        "(() => { const row = document.querySelector('#machine-1 a[data-row]');"
-        " window.scrollTo(0, row.getBoundingClientRect().bottom + window.scrollY + 50);"
-        " return row.getBoundingClientRect().bottom < 0; })()"
+    expect(cursor(system_page), "the cursor didn't open on the first row").to_have_attribute(
+        "data-id", "machine:kestrel"
     )
-    assert above is True, "machine 1's row couldn't be scrolled out of sight"
-    keyboard.press("1")
-    assert section_of_the_cursor(system_page) == "machine-1"
-    gap = system_page.evaluate(
-        "document.activeElement.getBoundingClientRect().top"
-        " - document.querySelector('.mast').getBoundingClientRect().bottom"
-    )
-    assert isinstance(gap, int | float), f"the gap measured {gap!r}, not a number"
-    assert -SNAPPED < gap < SCROLLED_TO, f"the row landed {gap}px below the masthead's foot"
-    if size is not None:
-        system_page.set_viewport_size(size)
-    keyboard.press("2")
-    keyboard.press("k")
-    assert section_of_the_cursor(system_page) == "machine-1"
-    place = system_page.locator('#places a[data-place="machine-2"]')
-    place.click()
-    assert section_of_the_cursor(system_page) == "machine-2"
-    expect(place, "the place the cursor is in wasn't marked").to_have_attribute(
-        "aria-current", "location"
-    )
-    keyboard.press("y")
-    # A headless browser may refuse the clipboard; either way y says what it
-    # did, and with the command of the machine the cursor is on.
-    expect(system_page.locator("#note"), "y didn't copy osprey's command").to_have_text(
-        re.compile(r"^(Copied|Couldn't copy).*mycelium sprout --on osprey\b")
-    )
-    # Off every machine, y copies nothing and says so.
-    system_page.evaluate("document.activeElement?.blur()")
-    keyboard.press("y")
-    expect(system_page.locator("#note"), "y off a machine didn't say why").to_have_text(
-        re.compile(r"^Nothing to copy here")
-    )
-
-
-# What system.json's sides come to, worst first: whose each is, then what.
-LOOKED_AT = [
-    ("kestrel", "Booted 3 hours ago after a firmware error"),
-    ("osprey", "Code wants a look"),
-    ("Mycelium", "4 sessions say they run with their processes gone"),
-    ("Network", "The attic's radio is busy 53% of the time"),
-    ("Network", "And 3 more worth a look"),
-]
-# The rows' keys a steps through: whose each is, then how many the same came
-# before it, then its own words.
-KESTREL_LOOK = "look:machine:kestrel:0:booted 3 hours ago after a firmware error"
-OSPREY_LOOK = "look:machine:osprey:0:code wants a look"
-MYCELIUM_LOOK = "look:part:mycelium:0:4 sessions say they run with their processes gone"
-
-
-def focused_row(page: Page) -> str | None:
-    """Say which row has focus, by its key, or None."""
-    held = page.evaluate("document.activeElement?.dataset?.row ?? null")
-    return held if isinstance(held, str) else None
-
-
-def test_what_is_worth_a_look_leads_the_page(system_page: Page, system_daemon: StandIn) -> None:
-    says_it_stands(system_page, "live")
-    counted(system_page)
-    whose = system_page.locator("#looks .whose").all_inner_texts()
-    words = system_page.locator("#looks .words").all_inner_texts()
-    assert list(zip(whose, words, strict=True)) == LOOKED_AT, "the looks weren't listed in turn"
-    above = system_page.evaluate(
-        "document.querySelector('#looking').getBoundingClientRect().bottom"
-        " <= document.querySelector('#bridge').getBoundingClientRect().top"
-    )
-    assert above is True, "the looks weren't over the machines"
-    network = system_page.locator("#looks a[data-row^='look:part:network:']").first
-    expect(network, "a part's look didn't lead to its site").to_have_attribute(
-        "href", "../network/"
-    )
-    keyboard = system_page.keyboard
-    keyboard.press("a")
-    assert focused_row(system_page) == KESTREL_LOOK, "a didn't go to the first look"
-    keyboard.press("a")
-    assert focused_row(system_page) == OSPREY_LOOK, "a didn't go to the next"
+    for key, lands in [("j", "machine:osprey"), ("G", ACROSS), ("k", "machine:osprey")]:
+        keyboard.press(key)
+        expect(cursor(system_page), f"{key} didn't step to {lands}").to_have_attribute(
+            "data-id", lands
+        )
+    keyboard.press("g")
     keyboard.press("Enter")
-    assert section_of_the_cursor(system_page) == "machine-2", "osprey's look didn't go to it"
-    assert system_page.evaluate("location.hash") == "", "a look's way there was left in the URL"
-    # Off the list, a starts again at the first; a press for each look then
-    # passes the last and comes round to it.
-    keyboard.press("a")
-    assert focused_row(system_page) == KESTREL_LOOK, "a off the list didn't start over"
-    for _ in LOOKED_AT:
-        keyboard.press("a")
-    assert focused_row(system_page) == KESTREL_LOOK, "a didn't go round to the first"
-    # A look clearing before the cursor's leaves it on its own look, not on
-    # whichever now stands where it stood.
-    keyboard.press("a")
-    system_daemon.tell("machine", changed=[{"key": "machine:kestrel", "side": []}])
-    expect(
-        system_page.locator("#looks a[data-row^='look:machine:kestrel:']"), "kestrel's look stayed"
-    ).to_have_count(0, timeout=PACE_MS)
-    # The machines part still names it until its own record changes.
-    expect(
-        system_page.locator("#looks a", has_text="booted 3 hours ago"),
-        "kestrel's look stayed as the machines part's",
-    ).to_have_count(0)
-    assert focused_row(system_page) == OSPREY_LOOK, "the cursor left a look that still stands"
-    # One that clears under the cursor leaves it on the one now in its place.
-    system_daemon.tell("machine", changed=[{"key": "machine:osprey", "side": []}])
-    system_page.wait_for_function(
-        "row => document.activeElement?.dataset?.row === row", arg=MYCELIUM_LOOK, timeout=PACE_MS
+    kestrel = machine(system_page, "kestrel")
+    expect(kestrel, "Return didn't open the row the cursor is on").to_have_class(OPEN)
+    keyboard.press("ArrowRight")
+    # A shutting row folds away over a moment, so one that stayed is read once nothing moves.
+    settled(system_page)
+    expect(kestrel, "the right arrow shut what Return opened").to_have_class(OPEN)
+    # Escape is the one key of the kit's walk the page leaves out. A step out bares the address
+    # before its row has folded away, so the address still naming kestrel says there was none.
+    keyboard.press("Escape")
+    assert system_page.url.endswith("#machine=kestrel"), (
+        f"Escape stepped out of kestrel, leaving the address {system_page.url}"
     )
-    quieted(system_page, system_daemon)
-    # The cursor was on a look; with none left it rests on the list, not a row below.
-    held = system_page.evaluate("document.activeElement?.id ?? null")
-    assert held == "looks", "focus left the emptied list for another region"
+    keyboard.press("-")
+    expect(kestrel, "- didn't step out of kestrel").not_to_have_class(OPEN)
+    keyboard.press("ArrowRight")
+    expect(kestrel, "the right arrow didn't open the row").to_have_class(OPEN)
+    keyboard.press("ArrowLeft")
+    expect(kestrel, "the left arrow didn't step out of kestrel").not_to_have_class(OPEN)
+    selected = system_page.locator("#outline [aria-selected=true]")
+    expect(selected, "a screen reader isn't told the one row the cursor is on").to_have_count(1)
 
 
-def quieted(page: Page, daemon: StandIn) -> None:
-    """Clear every side, and see the list say nothing is worth a look, in one line."""
-    quiet: list[dict[str, object]] = [
-        {"key": key, "side": []} for key in ["machine:kestrel", "machine:osprey"]
-    ]
-    daemon.tell("machine", changed=quiet)
-    parts = ["machines", "mycelium", "network"]
-    daemon.tell("part", changed=[{"key": f"part:{part}", "side": []} for part in parts])
-    expect(page.locator("#looks"), "an empty list didn't say so").to_have_text(
-        "Nothing is worth a look.", timeout=PACE_MS
-    )
-
-
-def test_a_says_what_the_list_cannot_know(system_page: Page, system_daemon: StandIn) -> None:
-    says_it_stands(system_page, "live")
-    quieted(system_page, system_daemon)
-    keyboard = system_page.keyboard
-    keyboard.press("a")
-    expect(system_page.locator("#note"), "a with no look didn't say why").to_have_text(
-        "Nothing is worth a look."
-    )
-    # A machine named before its record may hold a look, so the list says that
-    # isn't known yet, a says so, and that goes once the list is known again.
-    named = ["machine:kestrel", "machine:osprey"]
-    coming: list[dict[str, object]] = [{"key": "part:machines", "things": [*named, "machine:wren"]}]
-    system_daemon.tell("part", changed=coming)
-    expect(system_page.locator("#looks"), "a machine to come was taken as nothing").to_have_text(
-        "What is worth a look isn't known yet.", timeout=PACE_MS
-    )
-    expect(system_page.locator("#note"), "a's note outlived what the list said").not_to_have_text(
-        "Nothing is worth a look."
-    )
-    keyboard.press("a")
-    expect(system_page.locator("#note"), "a claimed more than the list knew").to_have_text(
-        "What is worth a look isn't known yet."
-    )
-    system_daemon.tell("part", changed=[{"key": "part:machines", "things": named}])
-    expect(system_page.locator("#looks"), "the list didn't settle again").to_have_text(
-        "Nothing is worth a look.", timeout=PACE_MS
-    )
-    expect(system_page.locator("#note"), "a stale note outlived the list").not_to_have_text(
-        "What is worth a look isn't known yet."
-    )
-    # A record that can't be read leaves the list not known, and a's answer
-    # keeps the note's word on which record it was.
-    system_daemon.tell("machine", changed=[{"key": "machine:wren", "kind": "machine"}])
-    system_daemon.tell("part", changed=coming)
-    unread = system_page.locator("#note")
-    expect(unread, "a record not read went unsaid").to_contain_text(
-        "Couldn't read: machine:wren", timeout=PACE_MS
-    )
-    expect(system_page.locator("#looks"), "a record not read was taken as nothing").to_have_text(
-        "What is worth a look isn't known yet."
-    )
-    keyboard.press("a")
-    expect(unread, "a didn't answer").to_contain_text("What is worth a look isn't known yet.")
-    expect(unread, "a hid which record couldn't be read").to_contain_text(
-        "Couldn't read: machine:wren"
-    )
-
-
-def test_a_kept_answer_is_no_look(system_page: Page, system_daemon: StandIn) -> None:
-    says_it_stands(system_page, "live")
-    quieted(system_page, system_daemon)
-    # The daemon stands a part on its owner's last answer only while that is
-    # fresh enough to, so the note it carries says how the page was read: the
-    # machines' in the page's note, a part's in its own section.
-    machines = "as read at 00:19; just now mycelium machines gave no answer in 20 s"
-    code = "as read at 00:19; just now repos --json gave no answer in 20 s"
-    system_daemon.tell(
-        "part",
-        changed=[
-            {"key": "part:machines", "side": [machines]},
-            {"key": "part:code", "side": [code]},
-        ],
-    )
-    expect(system_page.locator("#note"), "the machines' kept answer went unsaid").to_contain_text(
-        f"Machines {machines}.", timeout=PACE_MS
-    )
-    aside = system_page.locator("[data-part='part-code'] .aside")
-    expect(aside, "the code part's kept answer went unsaid").to_have_text(f"A{code[1:]}")
-    expect(aside, "the code part's kept answer was hidden").to_be_visible()
-    expect(system_page.locator("#looks"), "a kept answer was listed as a look").to_have_text(
-        "Nothing is worth a look."
-    )
-    # An answer the keys ask for is said before the note, never in its place.
-    system_page.locator('#places a[data-place="machine-2"]').click()
-    system_page.keyboard.press("y")
-    expect(system_page.locator("#note"), "y's answer hid the kept note").to_have_text(
-        re.compile(rf"^(Copied|Couldn't copy).* Machines {re.escape(machines)}\.$")
-    )
-
-
-# A thumb's target, as WCAG 2.5.5 sizes one, in CSS pixels.
-THUMB = 44
-
-
-# A why told afresh, so the list redraws under a focused act.
-ANEW = "What ran there may have ended without warning, as it did again."
-# The look's words told afresh, which changes the key its row is found by.
-REWORDED = "booted 2 hours ago after a firmware error"
-# A look of kestrel's listed before the one with the act, so a step back
-# from the act that forgot it stands after its own look would land here,
-# rather than on the first row, where both would land.
-LEAD = {"side": "runs hot under load", "matters": "Its builds may slow while it cools."}
-# The key of the row after kestrel's firmware look among every row the keys
-# step through, or its own where it is the last.
-AFTER_KESTREL = """() => {
-  const rows = [...document.querySelectorAll('#looks a[data-row], #parts a[data-row]')];
-  const at = rows.findIndex((row) => row.matches('a.look') && row.textContent.includes('firmware'));
-  return rows[Math.min(at + 1, rows.length - 1)]?.dataset.row ?? null;
+# Notes each way out a key or a press follows, by the key it wears and where it leads, and
+# follows none, so the page stays where it is and no link asks the browser for a program.
+WAYS_KEPT = """() => {
+  globalThis.taken = [];
+  const kept = (event) => {
+    const way = event.target.closest?.("a[data-way]");
+    if (way) {
+      event.preventDefault();
+      globalThis.taken.push([way.dataset.way, way.getAttribute("href")]);
+    }
+  };
+  document.addEventListener("click", kept, true);
 }"""
-# The key of the look a lands on after kestrel's firmware look, the list's first after its last.
-NEXT_LOOK = """() => {
-  const looks = [...document.querySelectorAll('#looks a[data-row]')];
-  const at = looks.findIndex((row) => row.textContent.includes('firmware'));
-  return looks[(at + 1) % looks.length]?.dataset.row ?? null;
-}"""
+# The keys that take a way out, as the list of keys names them, and the ways out of a machine
+# at hand, read on itself, by the key each wears: its row in the launcher, its place on the
+# map and on the network, the code and its disk.
+WAY_KEYS = ["l", "m", "n", "c", "d", "b"]
+KESTREL_WAYS = {
+    "l": "mycelium:machine/kestrel?from=system",
+    "m": "../mycelium/#machine=kestrel",
+    "n": "../network/#device=mac%3A0a",
+    "c": "../code/",
+    "d": "../disk/",
+}
 
 
-@pytest.mark.parametrize("size", SIZES, ids=[f"{width}px" for width, _ in SIZES])
-def test_a_machines_look_says_why_it_matters_and_opens_it_in_the_launcher(
-    browser: Browser, system_served: Served, system_daemon: StandIn, size: tuple[int, int]
+def test_a_machine_at_hand_opens_to_its_readings_and_its_ways_out(system_page: Page) -> None:
+    """Opened, a machine at hand draws each reading, its pairs and its ways out, a key each."""
+    kestrel = pressed_open(machine(system_page, "kestrel"), "kestrel")
+    lines = held_by(kestrel).locator(":scope > p.kid .what")
+    expect(lines, "kestrel's lines weren't its readings in order").to_have_text(
+        ["Processor", "Memory", "Disk", "Battery", "Cells", "Network", "Code"]
+    )
+    figures = held_by(kestrel).locator(":scope > p.kid .num")
+    expect(figures, "each line's figure wasn't at its far edge").to_have_text(
+        ["90%", "20 GB free", "135 GB free", "80%", "9", "180 Mb/s", "40 trees"]
+    )
+    worth = held_by(kestrel).locator(":scope > .worth")
+    expect(worth, "what is worth a look wasn't said on the row it belongs to").to_contain_text(
+        "booted 3 hours ago after a firmware error"
+    )
+    pairs = held_by(kestrel).locator(".facts dt")
+    expect(pairs, "kestrel's pairs weren't its model, system and update").to_have_text(
+        ["model", "system", "updated"]
+    )
+    ways = system_page.locator("#outline .ways a[data-way]")
+    drawn = {each.get_attribute("data-way"): each.get_attribute("href") for each in ways.all()}
+    assert drawn == KESTREL_WAYS, f"kestrel's ways out lead to {drawn}, not {KESTREL_WAYS}"
+    for each in ways.all():
+        key = each.get_attribute("data-way") or ""
+        expect(each.locator("kbd"), f"the way {key} didn't wear its key").to_have_text(key)
+    address = system_page.url
+    system_page.evaluate(WAYS_KEPT)
+    for key in WAY_KEYS:
+        system_page.keyboard.press(key)
+    taken = system_page.evaluate("() => globalThis.taken")
+    wanted = [[key, KESTREL_WAYS[key]] for key in WAY_KEYS if key in KESTREL_WAYS]
+    assert taken == wanted, f"the keys {WAY_KEYS} on kestrel took {taken}, not {wanted}"
+    assert system_page.url == address, f"a way out's key left the page for {system_page.url}"
+    # Another machine's code is read on itself, and its disk is not this page's to lead to.
+    pressed_open(machine(system_page, "osprey"), "osprey")
+    others = [each.get_attribute("data-way") for each in ways.all()]
+    assert others == ["l", "m", "n"], f"osprey, read from kestrel, offered the ways {others}"
+
+
+def test_the_parts_across_the_machines_open_to_a_line_each(system_page: Page) -> None:
+    """The last row opens to the mycelium, the network, the code and the builders, a line each."""
+    across = row(system_page, ACROSS)
+    expect(line(across).locator(".asks"), "the row didn't name what asks").to_have_text(
+        "the mycelium and the network"
+    )
+    pressed_open(across, "the parts across the machines")
+    names = held_by(across).locator("p.kid .what")
+    expect(names, "the parts weren't a line each").to_have_text(
+        ["Mycelium", "Network", "Code", "Builders"]
+    )
+    said = held_by(across).locator("p.kid .quiet")
+    expect(said, "each part didn't say what is worth a look in it").to_have_text(
+        [
+            "4 sessions say they run with their processes gone",
+            "the attic's radio is busy 53% of the time, and 3 more",
+            "nothing in it is worth a look",
+            "heron answers and takes 4 builds at once",
+        ]
+    )
+    figures = held_by(across).locator("p.kid .num")
+    expect(figures, "each part didn't say its one figure").to_have_text(
+        ["15 cells", "12 devices", "40 trees", "1"]
+    )
+    ways = held_by(across).locator(".ways a[data-way]")
+    led = {each.get_attribute("data-way"): each.get_attribute("href") for each in ways.all()}
+    wanted = {
+        "m": "../mycelium/",
+        "n": "../network/",
+        "c": "../code/",
+        "b": "../mycelium/#builder=heron",
+    }
+    assert led == wanted, f"the parts' ways out lead to {led}, not {wanted}"
+
+
+def test_a_machines_address_opens_it_in_the_outline(
+    browser: Browser, system_served: Served
 ) -> None:
-    root, _ = system_served
-    opened = Opened(browser, f"{root}system/", size, "dark")
-    page = opened.page
-    try:
-        says_it_stands(page, "live")
-        firmware = "booted 3 hours ago after a firmware error"
-        matters = "What ran there may have ended without warning."
-        system_daemon.tell(
-            "machine",
-            changed=[
-                {
-                    "key": "machine:kestrel",
-                    "looks": [LEAD, {"side": firmware, "matters": matters}],
-                }
-            ],
-        )
-        looks = page.locator("#looks a.look")
-        row = page.locator("#looks li").filter(has=page.locator("a.look", has_text="firmware"))
-        why = row.locator(".why")
-        expect(why, "the look didn't say why it matters").to_contain_text(matters, timeout=PACE_MS)
-        expect(why, "the look's why was hidden").to_be_visible()
-        launch = why.get_by_role("link", name="Open kestrel in the Launcher")
-        expect(launch, "the look's act didn't open its launcher row").to_have_attribute(
-            "href", "mycelium:machine/kestrel?from=system"
-        )
-        box = launch.bounding_box()
-        assert box is not None, "the look's act wasn't drawn"
-        assert box["height"] >= THUMB, f"the act is {box['height']} px tall, under a thumb's"
-        words = row.locator(".words").bounding_box()
-        drawn = why.bounding_box()
-        assert words is not None, "the look's words weren't drawn"
-        assert drawn is not None, "the look's why wasn't drawn"
-        # Under the words, in their column, so the reason reads as this look's.
-        assert abs(drawn["x"] - words["x"]) < 1, "the why stood apart from its look's words"
-        assert drawn["y"] >= words["y"] + words["height"] - 1, "the why ran beside its words"
-        # As drawn, not as named: a flex box drops the spaces between runs of
-        # text, which the name read aloud keeps.
-        assert launch.inner_text() == "Open kestrel in the Launcher", launch.inner_text()
-        opened.passes_the_skills_checks()
-        # The act is the look's, so a redraw keeps focus on it, and the keys
-        # step on from it as from its look.
-        launch.focus()
-        system_daemon.tell(
-            "machine",
-            changed=[
-                {"key": "machine:kestrel", "looks": [LEAD, {"side": firmware, "matters": ANEW}]}
-            ],
-        )
-        expect(why, "the look's why wasn't redrawn").to_contain_text(ANEW, timeout=PACE_MS)
-        expect(launch, "a redraw took focus off the look's act").to_be_focused()
-        # Its words changed too, which changes the row's key: the act under the
-        # row in its place keeps focus, so Return still opens the launcher.
-        system_daemon.tell(
-            "machine",
-            changed=[
-                {"key": "machine:kestrel", "looks": [LEAD, {"side": REWORDED, "matters": ANEW}]}
-            ],
-        )
-        expect(row, "the look wasn't reworded").to_contain_text(
-            REWORDED, ignore_case=True, timeout=PACE_MS
-        )
-        expect(launch, "rewording the look took focus off its act").to_be_focused()
-        # A step back from the act lands on its own look, which it stands after,
-        # and not on the look before it.
-        expect(looks.first, "the lead look wasn't listed first").to_contain_text(
-            LEAD["side"], ignore_case=True
-        )
-        page.keyboard.press("k")
-        expect(row.locator("a.look"), "k from the act left its look").to_be_focused()
-        launch.focus()
-        after = page.evaluate(AFTER_KESTREL)
-        page.keyboard.press("j")
-        held = page.evaluate("document.activeElement?.dataset?.row ?? null")
-        assert held == after, f"j from the act went to {held}, not {after}"
-        # a steps to the next look from the act as from its look, never back onto its own.
-        launch.focus()
-        following = page.evaluate(NEXT_LOOK)
-        assert following is not None, "no look was listed to step to"
-        page.keyboard.press("a")
-        landed = page.evaluate("document.activeElement?.dataset?.row ?? null")
-        assert landed == following, f"a from the act went to {landed}, not {following}"
-    finally:
-        opened.close()
-
-
-def test_a_machines_address_puts_the_cursor_on_it(browser: Browser, system_served: Served) -> None:
+    """A machine's address opens its row with the cursor on it, and one for none says so."""
     root, _ = system_served
     opened = Opened(browser, f"{root}system/#machine=osprey", SIZES[-1], "dark")
     page = opened.page
     try:
-        says_it_stands(page, "live")
-        counted(page)
-        expect(
-            page.locator("#parts a[data-row='machine:osprey']"),
-            "osprey's address didn't land on it",
-        ).to_be_focused()
-        # Answered, the address is cleared, so following it again is heard.
-        expect(page, "the address answered wasn't cleared").to_have_url(f"{root}system/")
-        page.evaluate("location.hash = '#machine=heron'")
-        expect(page.locator("#note"), "an address for no machine here didn't say so").to_have_text(
+        reads_whole(page)
+        osprey = machine(page, "osprey")
+        expect(osprey, "osprey's address didn't open it").to_have_class(OPEN)
+        expect(cursor(page), "osprey's address didn't put the cursor on it").to_have_attribute(
+            "data-id", "machine:osprey"
+        )
+        expect(page, "the address stopped naming what is open").to_have_url(
+            f"{root}system/#machine=osprey"
+        )
+        heard(page, "#machine=heron")
+        foot = page.locator("#asof")
+        expect(foot, "an address for no machine here didn't say so").to_contain_text(
             "No machine here is called heron."
         )
+        expect(osprey, "an address for no machine here shut what was open").to_have_class(OPEN)
+        heard(page, "#machine=kestrel")
+        kestrel = machine(page, "kestrel")
+        expect(kestrel, "a new address on the open page didn't open its machine").to_have_class(
+            OPEN
+        )
+        expect(foot, "a landing with nothing to say left the last note").not_to_contain_text(
+            "heron"
+        )
+        # Shut by hand, the address goes bare, so following it again is heard.
+        line(kestrel).click()
+        expect(page, "the address kept naming a machine that was shut").to_have_url(
+            f"{root}system/"
+        )
+        heard(page, "#machine=kestrel")
+        expect(kestrel, "following the same address again didn't open it").to_have_class(OPEN)
+        page.reload()
+        reads_whole(page)
         expect(
-            page.locator("#parts a[data-row='machine:osprey']"),
-            "an address for no machine here moved the cursor",
-        ).to_be_focused()
-        page.evaluate("location.hash = '#machine=kestrel'")
-        expect(
-            page.locator("#parts a[data-row='machine:kestrel']"),
-            "a new address on the open page didn't land on its machine",
-        ).to_be_focused()
-        expect(
-            page.locator('#places a[data-place="machine-1"]'),
-            "the place of the machine landed on wasn't marked",
-        ).to_have_attribute("aria-current", "location")
-        expect(
-            page.locator("#note"), "a landing with nothing to say left the last note"
-        ).to_have_text("")
-        page.keyboard.press("2")
-        expect(
-            page.locator("#parts a[data-row='machine:osprey']"), "2 didn't move off kestrel"
-        ).to_be_focused()
-        page.evaluate("location.hash = '#machine=kestrel'")
-        expect(
-            page.locator("#parts a[data-row='machine:kestrel']"),
-            "following the same address again didn't land",
-        ).to_be_focused()
+            machine(page, "kestrel"), "a reload didn't open what the address names"
+        ).to_have_class(OPEN, timeout=PACE_MS)
     finally:
         opened.close()
 
 
 def test_an_address_for_a_machine_still_coming_lands_when_it_comes(
-    system_page: Page, system_daemon: StandIn
+    system_page: Page, daemon: StandIn
 ) -> None:
-    says_it_stands(system_page, "live")
-    counted(system_page)
-    # The part names wren a push before wren's own record comes, as a new
-    # machine's can be, and puts osprey first, which says on the page that
-    # the part has come.
-    named: dict[str, object] = {
-        "key": "part:machines",
-        "things": ["machine:osprey", "machine:kestrel", "machine:wren"],
-    }
-    system_daemon.tell("part", changed=[named])
-    first = system_page.locator("#parts a[data-row^='machine:']").first
-    expect(first, "the part naming wren never came").to_have_attribute(
-        "data-row", "machine:osprey", timeout=PACE_MS
-    )
-    system_page.keyboard.press("1")
-    expect(first, "1 didn't put the cursor on the first machine").to_be_focused()
+    """A machine the part names before its record waits unsaid, and opens once its record comes."""
+    # The part names wren a push before wren's own record comes, as a new machine's can be.
+    named_by_the_part(daemon, "wren")
+    awaits_one(system_page)
     heard(system_page, "#machine=wren")
     assert system_page.url.endswith("#machine=wren"), "a machine still coming wasn't waited for"
     expect(
-        system_page.locator("#note"), "a machine still coming was said not to be here"
-    ).to_have_text("")
-    expect(first, "a machine still coming moved the cursor").to_be_focused()
-    # The redraw wren's record brings puts the cursor back where it was
-    # first, which mustn't count as Joel's own move.
-    system_daemon.tell("machine", changed=[machine_called("wren")])
+        system_page.locator("#asof"), "a machine still coming was said not to be here"
+    ).not_to_contain_text("wren")
+    daemon.tell("machine", changed=[machine_called("wren")])
     expect(
-        system_page.locator("#parts a[data-row='machine:wren']"),
-        "the machine the address waited for didn't land when it came",
-    ).to_be_focused(timeout=PACE_MS)
-
-
-def test_a_wait_ends_on_joels_move_or_its_patience(
-    system_page: Page, system_daemon: StandIn
-) -> None:
-    says_it_stands(system_page, "live")
-    counted(system_page)
-    first = system_page.locator("#parts a[data-row^='machine:']").first
-    named: dict[str, object] = {
-        "key": "part:machines",
-        "things": ["machine:osprey", "machine:kestrel", "machine:wren"],
-    }
-    system_daemon.tell("part", changed=[named])
-    expect(first, "the part naming wren never came").to_have_attribute(
-        "data-row", "machine:osprey", timeout=PACE_MS
+        machine(system_page, "wren"), "the machine the address waited for didn't open when it came"
+    ).to_have_class(OPEN, timeout=PACE_MS)
+    expect(cursor(system_page), "the cursor didn't land on it").to_have_attribute(
+        "data-id", "machine:wren"
     )
+
+
+def test_a_wait_ends_on_the_readers_move_or_its_patience(
+    system_page: Page, daemon: StandIn
+) -> None:
+    """A wait for a machine ends at the reader's own move, and past its patience says so."""
+    named_by_the_part(daemon, "wren")
+    awaits_one(system_page)
     heard(system_page, "#machine=wren")
     system_page.keyboard.press("Shift")
     assert system_page.url.endswith("#machine=wren"), "a modifier held alone ended the wait"
     system_page.keyboard.press("j")
-    expect(system_page, "Joel's move left the address waiting").to_have_url(
+    expect(system_page, "the reader's move left the address waiting").to_have_url(
         re.compile(r"/system/$")
     )
-    system_daemon.tell("machine", changed=[machine_called("wren")])
-    wren = system_page.locator("#parts a[data-row='machine:wren']")
+    daemon.tell("machine", changed=[machine_called("wren")])
+    wren = machine(system_page, "wren")
     expect(wren, "wren's record never came").to_be_visible(timeout=PACE_MS)
-    expect(wren, "a wait Joel ended still landed").not_to_be_focused()
-    # finch is named and never sent, so the page waits its patience, says
-    # so, and still lands when finch comes, Joel not having moved.
-    named["things"] = ["machine:kestrel", "machine:osprey", "machine:wren", "machine:finch"]
-    system_daemon.tell("part", changed=[named])
-    expect(first, "the part naming finch never came").to_have_attribute(
-        "data-row", "machine:kestrel", timeout=PACE_MS
-    )
+    expect(wren, "a wait the reader ended still opened").not_to_have_class(OPEN)
+    # finch is named and never sent, so the page waits its patience, says so, and still opens
+    # for finch when it comes, the reader not having moved.
+    named_by_the_part(daemon, "wren", "finch")
+    awaits_one(system_page)
     heard(system_page, "#machine=finch")
-    expect(system_page.locator("#note"), "a wait past its patience said nothing").to_have_text(
+    foot = system_page.locator("#asof")
+    expect(foot, "a wait past its patience said nothing").to_contain_text(
         "No machine read here yet is called finch; the machines may not all be read.",
         timeout=2 * PACE_MS,
     )
-    system_daemon.tell("machine", changed=[machine_called("finch")])
+    daemon.tell("machine", changed=[machine_called("finch")])
     expect(
-        system_page.locator("#parts a[data-row='machine:finch']"),
-        "a machine that came past the patience didn't land",
-    ).to_be_focused(timeout=PACE_MS)
-    expect(system_page.locator("#note"), "the late note outlived its machine").to_have_text("")
+        machine(system_page, "finch"), "a machine that came past the patience didn't open"
+    ).to_have_class(OPEN, timeout=PACE_MS)
+    expect(foot, "the late note outlived its machine").not_to_contain_text("finch")
 
 
-def test_a_machine_that_turns_is_counted(system_page: Page, system_daemon: StandIn) -> None:
-    says_it_stands(system_page, "live")
-    counted(system_page)
-    turned: dict[str, object] = {
-        "key": "machine:osprey",
-        "health": "bad",
-        "side": ["out of reach"],
-    }
-    system_daemon.tell("machine", changed=[turned])
-    counted(system_page, "Two machines, one in trouble and one worth a look.")
+def test_a_machine_that_turns_is_counted_and_drawn_in_its_tone(
+    system_page: Page, daemon: StandIn
+) -> None:
+    """A machine turning bad is counted in the tab, its row saying so in the alert's hue."""
+    titled(system_page, "Your Machines: 4 worth a look")
+    look = {"side": "nearly full disk, 54 GB free", "matters": "Builds fail.", "health": "bad"}
+    daemon.tell(
+        "machine",
+        changed=[
+            {"key": "machine:osprey", "health": "bad", "side": [look["side"]], "looks": [look]}
+        ],
+    )
+    asks = line(machine(system_page, "osprey")).locator(".asks")
+    expect(asks, "osprey's row didn't say its trouble").to_have_text(
+        "nearly full disk, 54 GB free", timeout=PACE_MS
+    )
+    expect(asks, "what is in trouble wasn't told from what is worth a look").to_have_class(
+        re.compile(r"\btrouble\b")
+    )
+    daemon.tell("machine", changed=[{"key": "machine:kestrel", "side": [], "health": "good"}])
+    titled(system_page, "Your Machines: 3 worth a look")
 
 
-def test_a_machine_out_of_reach_is_named_apart(system_page: Page, system_daemon: StandIn) -> None:
-    """One the mycelium can't reach stands no pier and no section, and its one look goes to it."""
-    says_it_stands(system_page, "live")
-    counted(system_page)
-    gone: dict[str, object] = {
+def test_a_machine_at_hand_out_of_reach_says_so_and_when_it_was_heard(
+    system_page: Page, daemon: StandIn
+) -> None:
+    """One at hand the node can't reach keeps its row, said out of reach with when it was heard."""
+    gone: Record = {
         **machine_called("wren"),
         "health": "bad",
         "says": "is out of reach",
@@ -712,96 +796,50 @@ def test_a_machine_out_of_reach_is_named_apart(system_page: Page, system_daemon:
             "acts": None,
         },
     }
-    system_daemon.tell("machine", changed=[gone])
-    # The part names wren too, as the daemon's would once wren is a machine of it.
-    things = ["machine:kestrel", "machine:osprey", "machine:wren"]
-    named: dict[str, object] = {"key": "part:machines", "things": things}
-    system_daemon.tell("part", changed=[named])
-    counted(system_page, "Three machines, two worth a look and one out of reach.")
-    row = system_page.locator("#away a[data-row='machine:wren']")
-    expect(row, "wren wasn't named out of reach").to_be_visible(timeout=PACE_MS)
-    expect(system_page.locator("#away .heard"), "its cells went unsaid").to_contain_text(
-        "1 cell still on it"
+    daemon.tell("machine", changed=[gone])
+    named_by_the_part(daemon, "wren")
+    wren = machine(system_page, "wren")
+    expect(line(wren).locator(".says"), "wren wasn't said out of reach").to_contain_text(
+        "out of reach · last heard 16 Nov", timeout=PACE_MS
     )
-    expect(system_page.locator("section.machine"), "wren drew a section").to_have_count(2)
-    expect(system_page.locator("#bridge"), "wren stood a pier").not_to_contain_text("wren")
-    expect(system_page.locator('#places a[data-place="away"]'), "no place").to_have_count(1)
-    system_page.keyboard.press("a")
-    assert focused_row(system_page) == "look:away", "the look for those out of reach didn't lead"
-    system_page.keyboard.press("Enter")
-    assert section_of_the_cursor(system_page) == "away", "its look didn't go to them"
-    system_page.set_viewport_size({"width": 390, "height": 844})
-    spills = system_page.evaluate(
-        "(() => { const away = document.querySelector('#away');"
-        " return away.scrollWidth > away.clientWidth; })()"
-    )
-    assert spills is False, "the list out of reach spilled past a phone's width"
+    expect(line(wren).locator(".asks"), "its cells went unsaid").to_have_text("1 cell still on it")
+    expect(row(system_page, AWAY), "a machine at hand was counted into the cloud").to_have_count(0)
+    pressed_open(wren, "wren")
+    drawn = held_by(wren).locator(".meter")
+    expect(drawn, "a machine out of reach drew readings it doesn't have").to_have_count(0)
 
 
-# A spot machine's name, as long as the provider's: sized to it, the names'
-# column once took a phone's whole width and left the words a letter wide.
-LONG_NAME = "gull-spot-provider-s99ia2-1795535220"
-# A name with nowhere to break, twice as long: only the act's own wrapping keeps
-# "Open ... in the Launcher" inside a phone's width, as a hyphen would otherwise.
-UNBROKEN_NAME = LONG_NAME.replace("-", "") * 2
-# The least of the list's width each look's words keep, whatever the names:
-# the names' column takes two fifths at most, and the mark and gaps a little.
-WORDS_KEEP = 0.4
-# Where each look's words run to, against the list's width and the window's.
-WORDS_ROOM = """(() => {
-  const list = document.querySelector('#looks').getBoundingClientRect();
-  const words = [...document.querySelectorAll('#looks .words')]
-    .map((w) => w.getBoundingClientRect());
-  return { least: Math.min(...words.map((w) => w.width)) / list.width,
-    past: Math.max(...words.map((w) => w.right)) - innerWidth };
-})()"""
-# How far past the window the furthest of the looks' acts runs.
-ACT_PAST = """(() => Math.max(...[...document.querySelectorAll('#looks .launch')]
-  .map((act) => act.getBoundingClientRect().right)) - innerWidth)()"""
-
-
-def test_a_long_name_leaves_its_words_room_at_every_size(
-    system_page: Page, system_daemon: StandIn
+def test_a_machine_stopped_on_purpose_is_named_in_one_quiet_line(
+    system_page: Page, daemon: StandIn
 ) -> None:
-    says_it_stands(system_page, "live")
-    counted(system_page)
-    acts = {"link": f"mycelium:machine/{UNBROKEN_NAME}?from=system", "commands": []}
-    long: dict[str, object] = {
-        **machine_called(UNBROKEN_NAME),
-        "health": "bad",
-        "says": "has a nearly full disk, 54 GB free",
-        "side": ["nearly full disk, 54 GB free"],
-        "ties": {
-            "reached": True,
-            "heard_at": None,
-            "cells": {"busy": 1, "idle": 0, "ended": 0},
-            "network": None,
-            "code": None,
-            "figures": None,
-            "acts": acts,
-        },
+    """One stopped on purpose is named in its own line, never a row or out of reach."""
+    stopped: Record = {
+        **machine_called("wren"),
+        "says": "is stopped",
+        "ties": {"reached": False, "stopped": True, "heard_at": None},
     }
-    system_daemon.tell("machine", changed=[long])
-    things = ["machine:kestrel", "machine:osprey", f"machine:{UNBROKEN_NAME}"]
-    system_daemon.tell("part", changed=[{"key": "part:machines", "things": things}])
-    look = system_page.locator(f"#looks a[data-row^='look:machine:{UNBROKEN_NAME}:']")
-    expect(look, "the long-named machine's look never came").to_be_visible(timeout=PACE_MS)
-    act = system_page.locator(f"#looks a.launch[href='{acts['link']}']")
-    expect(act, "the long-named machine's look drew no act").to_be_visible()
-    for width, height in SIZES:
-        system_page.set_viewport_size({"width": width, "height": height})
-        room = system_page.evaluate(WORDS_ROOM)
-        assert room["past"] <= 0, f"at {width} px a look's words ran {room['past']} px past"
-        assert room["least"] >= WORDS_KEEP, f"at {width} px a look's words kept {room['least']}"
-        past = system_page.evaluate(ACT_PAST)
-        assert past <= 0, f"at {width} px a look's act ran {past} px past the window"
+    daemon.tell("machine", changed=[stopped])
+    named_by_the_part(daemon, "wren")
+    said = line(row(system_page, STOPPED))
+    expect(said, "the line didn't name the machine stopped").to_have_text(
+        "One machine stopped: wren.", timeout=PACE_MS
+    )
+    expect(machine(system_page, "wren"), "a stopped machine drew a row").to_have_count(0)
+    heard(system_page, "#machine=wren")
+    expect(cursor(system_page), "its address didn't land on the line").to_have_attribute(
+        "data-id", STOPPED
+    )
+    expect(system_page.locator("#asof"), "its address didn't say why").to_contain_text(
+        "wren is stopped on purpose, so it is only named here; the map has it."
+    )
+    pressed_open(row(system_page, STOPPED), "the line naming those stopped")
+    way = held_by(row(system_page, STOPPED)).locator(".ways a[data-way=m]")
+    expect(way, "the line didn't lead to the map").to_have_attribute("href", "../mycelium/")
 
 
-def test_a_builder_comes_on_its_own_watch(system_page: Page, system_daemon: StandIn) -> None:
-    says_it_stands(system_page, "live")
-    card = system_page.locator('#parts [data-part="part-builders"]')
-    expect(card, "heron's card wasn't drawn").to_contain_text("One builder")
-    gull: dict[str, object] = {
+def test_a_builder_comes_on_its_own_watch(system_page: Page, daemon: StandIn) -> None:
+    """A builder turning is said on the builders' line, across the machines."""
+    gull: Record = {
         "key": "builder:gull",
         "kind": "builder",
         "name": "gull",
@@ -810,76 +848,102 @@ def test_a_builder_comes_on_its_own_watch(system_page: Page, system_daemon: Stan
         "side": ["not answering"],
         "ties": None,
     }
-    system_daemon.tell("builder", changed=[gull])
-    # Heron, which is good, is named before gull, as a part's order can be one push behind its
-    # builders' health: the card still leads with gull, and takes its health.
-    named = ["machine:kestrel", "machine:osprey", "builder:heron", "builder:gull"]
-    system_daemon.tell("part", changed=[{"key": "part:machines", "things": named}])
-    said = card.locator(".said")
-    expect(said, "gull's line didn't lead the card").to_contain_text(
-        "gull (watch) isn't answering", timeout=PACE_MS
+    daemon.tell("builder", changed=[gull])
+    things = ["machine:kestrel", "machine:osprey", "builder:heron", "builder:gull"]
+    daemon.tell("part", changed=[{"key": "part:machines", "things": things}])
+    across = row(system_page, ACROSS)
+    expect(line(across).locator(".asks"), "the builders weren't named as asking").to_have_text(
+        "the mycelium, the network and the builders", timeout=PACE_MS
     )
-    expect(said, "gull's line was drawn but not shown").to_be_visible()
-    expect(card, "the card didn't take gull's health").to_have_class(re.compile(r"\bwatch\b"))
-    expect(card.locator(".aside"), "heron wasn't said beside gull").to_contain_text("heron")
-    look = system_page.locator("#looks a[data-row^='look:builder:gull:']")
-    expect(look, "gull's look wasn't listed").to_have_attribute("href", "../mycelium/#builder=gull")
-    counted(system_page)
+    pressed_open(across, "the parts across the machines")
+    builders = held_by(across).locator("p.kid", has_text="Builders")
+    expect(builders.locator(".quiet"), "gull's line didn't lead the builders").to_have_text(
+        "gull isn't answering (connection refused), and 1 more"
+    )
+    expect(builders.locator(".num"), "the builders weren't counted").to_have_text("2")
 
 
-def test_a_machine_that_goes_leaves_its_part(system_page: Page, system_daemon: StandIn) -> None:
-    says_it_stands(system_page, "live")
-    row = system_page.locator('#parts a[data-row="machine:osprey"]')
-    expect(row, "the page drew no row for osprey").to_be_visible()
-    system_daemon.tell("machine", gone=["machine:osprey"])
-    expect(row, "the gone machine was still drawn").to_have_count(0, timeout=PACE_MS)
+def test_a_machine_that_goes_leaves_the_outline(system_page: Page, daemon: StandIn) -> None:
+    """A machine whose record goes is drawn no more, and what it held open shuts with it."""
+    osprey = pressed_open(machine(system_page, "osprey"), "osprey")
+    daemon.tell("machine", gone=["machine:osprey"])
+    expect(osprey, "the gone machine was still drawn").to_have_count(0, timeout=PACE_MS)
+    expect(system_page, "the address kept naming a machine that went").to_have_url(
+        re.compile(r"/system/$")
+    )
+
+
+def test_a_kept_answer_is_said_where_the_page_says_how_live_it_is(
+    system_page: Page, daemon: StandIn
+) -> None:
+    """A part read from a kept answer says so: the machines' at the foot, a part's on its line."""
+    kept = "as read at 00:19; just now mycelium machines gave no answer in 20 s"
+    code = "as read at 00:19; just now repos --json gave no answer in 20 s"
+    daemon.tell(
+        "part",
+        changed=[
+            {"key": "part:machines", "side": [kept]},
+            {"key": "part:code", "side": [code]},
+        ],
+    )
+    expect(system_page.locator("#asof"), "the machines' kept answer went unsaid").to_contain_text(
+        f"Machines {kept}.", timeout=PACE_MS
+    )
+    across = pressed_open(row(system_page, ACROSS), "the parts across the machines")
+    said = held_by(across).locator("p.kid", has_text="Code").locator(".quiet")
+    expect(said, "the code part's kept answer went unsaid").to_have_text(
+        f"nothing in it is worth a look; {code}"
+    )
+    expect(line(across).locator(".asks"), "a kept answer was named as asking").not_to_contain_text(
+        "code"
+    )
 
 
 def test_a_system_daemon_that_stops_is_said_broken_then_live(
-    system_page: Page, system_daemon: StandIn
+    system_page: Page, daemon: StandIn
 ) -> None:
-    says_it_stands(system_page, "live")
-    system_daemon.leave()
+    """With its daemon stopped the page says so, keeps its outline, and is live when it's back."""
+    daemon.leave()
     says_it_stands(system_page, "broken")
-    system_daemon.start()
+    expect(
+        system_page.locator("#asof"), "a stopped daemon wasn't said in the kit's words"
+    ).to_have_text(re.compile(r"^Not live since \d\d:\d\d: .* This is how it stood then\.$"))
+    expect(machine(system_page, "kestrel"), "the outline went with the daemon").to_be_visible()
+    daemon.start()
     says_it_stands(system_page, "live", RETRY_MS)
-    counted(system_page)
 
 
 def test_a_sites_server_that_goes_is_said_stale(
     system_opened: Opened, system_served: Served
 ) -> None:
-    says_it_stands(system_opened.page, "live")
+    """With the sites' server gone the page says it isn't live and that it is trying again."""
+    reads_whole(system_opened.page)
     _, server = system_served
     system_opened.loses(server)
     says_it_stands(system_opened.page, "stale")
+    expect(system_opened.page.locator("#asof"), "a stale page wasn't said so").to_contain_text(
+        "the sites' server can't be reached. This is how it stood then. Trying again."
+    )
 
 
-def test_the_system_page_keeps_to_its_budget(browser: Browser, system_served: Served) -> None:
-    root, _ = system_served
-    opened = Opened(browser, f"{root}system/", SIZES[-1], "dark")
-    try:
-        says_it_stands(opened.page, "live")
-        counted(opened.page)
-        opened.keeps_to(BUDGET)
-        says_it_stands(opened.page, "live")
-    finally:
-        opened.close()
+def test_the_machines_page_keeps_to_its_budget(system_opened: Opened) -> None:
+    """A first visit costs no more files, bytes and elements than the budget, and no body twice."""
+    reads_whole(system_opened.page)
+    system_opened.keeps_to(BUDGET)
+    says_it_stands(system_opened.page, "live")
 
 
 @pytest.mark.parametrize("size", SIZES)
-def test_the_system_page_holds_still_as_it_draws(
+def test_the_machines_page_holds_still_as_it_draws(
     browser: Browser, system_served: Served, size: tuple[int, int]
 ) -> None:
+    """The page is held unseen until its outline draws, and nothing shifts once it is shown."""
     root, _ = system_served
     width, _ = size
     opened = Opened(browser, f"{root}system/", size, "dark", before=readied(SHIFTS, HELD, CAP_HELD))
 
     def reading(page: Page) -> None:
-        says_it_stands(page, "live")
-        counted(page)
-        html = page.locator("html")
-        expect(html, "the page was never shown").not_to_have_class(WAITS, timeout=PACE_MS)
+        reads_whole(page)
         loaded = page.evaluate("() => globalThis.loaded")
         assert loaded is not None, "the page was never read as it loaded"
         assert not loaded["drawn"], "the page drew as it loaded, so its hold went unread"
@@ -888,9 +952,10 @@ def test_the_system_page_holds_still_as_it_draws(
         assert opacity == UNSEEN, f"the page was at opacity {opacity} before it drew"
         shown = page.evaluate("() => globalThis.shown")
         assert shown is not None, "the page's mark went before the page had loaded"
-        assert shown["drawn"], "the page was shown before its machines drew"
+        assert shown["drawn"], "the page was shown before its outline drew"
         opacity = shown["opacity"]
         assert opacity == SEEN, f"the page was at opacity {opacity} once shown"
+        # A second for a late feed's draw or a face swapping in to land, which a shift follows.
         page.wait_for_timeout(1000)
         shifted = page.evaluate("() => globalThis.shifted")
         assert shifted < STILL, f"the page at {width} px shifted {shifted} as it drew"
@@ -902,49 +967,58 @@ def test_the_system_page_holds_still_as_it_draws(
 def test_a_tab_while_the_page_waits_shows_it_and_its_ring(
     browser: Browser, system_served: Served
 ) -> None:
+    """A Tab pressed while the page waits shows it, with focus and its ring on the skip link."""
     root, _ = system_served
     ready = readied(TABBED, CAP_HELD, silent=True)
     opened = Opened(browser, f"{root}system/", SIZES[-1], "dark", before=ready)
-    opened.first(lambda page: shows_at_a_tab(page, "Skip to each machine"))
+    opened.first(lambda page: shows_at_a_tab(page, "Skip to your machines"))
     opened.close()
 
 
 def test_a_key_while_the_page_waits_shows_it(browser: Browser, system_served: Served) -> None:
+    """A key that moves no focus, pressed while the page waits, shows it all the same."""
     root, _ = system_served
-    ready = readied(CAP_HELD, silent=True)
-    opened = Opened(browser, f"{root}system/", SIZES[-1], "dark", before=ready)
+    opened = Opened(
+        browser, f"{root}system/", SIZES[-1], "dark", before=readied(CAP_HELD, silent=True)
+    )
     opened.first(shows_at_a_key)
     opened.close()
 
 
 def test_a_press_while_the_page_waits_shows_it(browser: Browser, system_served: Served) -> None:
+    """A press on what takes no focus, while the page waits, shows it."""
     root, _ = system_served
-    ready = readied(CAP_HELD, silent=True)
-    opened = Opened(browser, f"{root}system/", SIZES[-1], "dark", before=ready)
-    opened.first(lambda page: shows_at_a_press(page, ".wordmark"))
+    opened = Opened(
+        browser, f"{root}system/", SIZES[-1], "dark", before=readied(CAP_HELD, silent=True)
+    )
+    opened.first(lambda page: shows_at_a_press(page, ".purpose"))
     opened.close()
 
 
 def test_the_press_that_shows_the_page_only_shows_it(
     browser: Browser, system_served: Served
 ) -> None:
+    """The press that shows a waiting page does nothing else, and the next one acts."""
     root, _ = system_served
-    ready = readied(CAP_HELD, silent=True)
-    opened = Opened(browser, f"{root}system/", SIZES[-1], "dark", before=ready)
-    acted = "() => document.getElementById('keys').open"
-    opened.first(lambda page: first_press_only_shows(page, ".page-head button.help", acted))
+    opened = Opened(
+        browser, f"{root}system/", SIZES[-1], "dark", before=readied(CAP_HELD, silent=True)
+    )
+    listed = "() => document.getElementById('keys').open"
+    opened.first(lambda page: first_press_only_shows(page, ".page-head .way-keys", listed))
     opened.close()
 
 
 def test_a_press_with_no_click_that_shows_the_page_lets_a_key_act(
     browser: Browser, system_served: Served
 ) -> None:
+    """A press that makes no click shows the page and leaves the reader's next key its own."""
     root, _ = system_served
-    ready = readied(CAP_HELD, silent=True)
-    opened = Opened(browser, f"{root}system/", SIZES[-1], "dark", before=ready)
-    skipped = "() => location.hash === '#parts'"
+    opened = Opened(
+        browser, f"{root}system/", SIZES[-1], "dark", before=readied(CAP_HELD, silent=True)
+    )
+    skipped = "() => location.hash === '#outline'"
     opened.first(
-        lambda page: a_press_with_no_click_lets_a_key_act(page, ".wordmark", ".skip", skipped)
+        lambda page: a_press_with_no_click_lets_a_key_act(page, ".purpose", ".skip", skipped)
     )
     opened.close()
 
@@ -952,41 +1026,455 @@ def test_a_press_with_no_click_that_shows_the_page_lets_a_key_act(
 def test_a_page_whose_feeds_are_silent_is_shown_at_its_cap(
     browser: Browser, system_served: Served
 ) -> None:
+    """With nothing feeding it the page is shown at its cap, saying it is reaching its daemon."""
     root, _ = system_served
     ready = readied(HELD, FIRST_SEEN, silent=True)
     opened = Opened(browser, f"{root}system/", SIZES[-1], "dark", before=ready)
 
     def reading(page: Page) -> None:
-        shown_by_its_cap(page, "#places a[data-place]", "with its feeds silent")
+        shown_by_its_cap(page, DRAWN, "with its feeds silent")
         # Shown, the mark is gone too, so what reads it reads the page as it is.
         expect(page.locator("html"), "the page kept its mark once shown").not_to_have_class(
             WAITS, timeout=CAPPED_MS
         )
+        expect(page.locator("#asof"), "an unfed page didn't say what it waits on").to_have_text(
+            re.compile(r"^Reaching (its|the system) daemon\.$")
+        )
 
     opened.first(reading)
+    opened.passes_the_skills_checks(fed=False)
     opened.close()
 
 
 def test_a_page_whose_script_never_runs_is_shown_at_its_cap(
     browser: Browser, system_served: Served
 ) -> None:
+    """A page whose script never runs is shown at its cap all the same, never left blank."""
     root, _ = system_served
     ready = readied(HELD, FIRST_SEEN, emptied="**/system/site.js")
     opened = Opened(browser, f"{root}system/", SIZES[-1], "dark", before=ready)
-    opened.first(
-        lambda page: shown_by_its_cap(page, "#places a[data-place]", "whose script never ran")
-    )
+    opened.first(lambda page: shown_by_its_cap(page, DRAWN, "whose script never ran"))
     opened.close()
+
+
+def test_at_the_scale_it_was_drawn_at_a_row_draws_its_machines_only_once_open(
+    browser: Browser, fleet_served: tuple[Served, StandIn]
+) -> None:
+    """With 107 machines the outline is five rows, and a part's machines are drawn as it opens."""
+    (root, _), _ = fleet_served
+    opened = Opened(browser, f"{root}system/", SIZES[-1], "dark")
+    page = opened.page
+    try:
+        opened.first(reads_whole)
+        titled(page, "Your Machines: 9 worth a look")
+        rows = page.locator(DRAWN)
+        named = [each.get_attribute("data-id") for each in rows.all()]
+        assert named == ["machine:kestrel", WORK, IDLE, AWAY, ACROSS], (
+            f"at the scale it was drawn at the outline drew {named}"
+        )
+        squares = {
+            name: row(page, name).locator(".storey rect").count() for name in (WORK, IDLE, AWAY)
+        }
+        wanted = {WORK: len(AT_WORK), IDLE: IDLE_COUNT, AWAY: sum(HEARD_A_DAY)}
+        assert squares == wanted, f"a heap didn't draw a square a machine: {squares}"
+        elements = page.evaluate("document.getElementsByTagName('*').length")
+        assert elements <= AT_REST_AT_SCALE, (
+            f"107 machines at rest drew {elements} elements, past {AT_REST_AT_SCALE}"
+        )
+        work = pressed_open(row(page, WORK), "the cloud at work")
+        expect(rows, "the cloud at work didn't open to a row a machine").to_have_count(
+            5 + len(AT_WORK)
+        )
+        tails = held_by(work).locator(".tail")
+        expect(tails.first, "a cloud machine didn't go by its last six digits").to_have_text(
+            AT_WORK[0][0]
+        )
+        expect(held_by(work).locator(".facts"), "what they share wasn't said once").to_have_text(
+            re.compile(rf"each.*96 cores.*named.*{CLOUD}.*and the digits shown")
+        )
+        settled(page)
+        full = pressed_open(machine(page, NEARLY_FULL), "the machine with a disk nearly full")
+        expect(held_by(full).locator(".code"), "its whole name wasn't said").to_have_text(
+            NEARLY_FULL
+        )
+        expect(page, "the address didn't name the cloud machine open").to_have_url(
+            f"{root}system/#machine={NEARLY_FULL}"
+        )
+        settled(page)
+        idle = pressed_open(row(page, IDLE), "the idle")
+        expect(work, "opening the idle left the cloud at work open beside it").not_to_have_class(
+            OPEN
+        )
+        expect(held_by(idle).locator("[role=treeitem]"), "nine weren't named").to_have_count(
+            IDLE_NAMED
+        )
+        expect(held_by(idle).locator(".more"), "the rest weren't counted").to_have_text(
+            f"and {IDLE_COUNT - IDLE_NAMED} more, each ready and holding nothing"
+        )
+    finally:
+        opened.close()
+
+
+def test_an_address_opens_a_cloud_machine_inside_its_part_of_the_cloud(
+    browser: Browser, fleet_served: tuple[Served, StandIn]
+) -> None:
+    """A cloud machine's address opens its part of the cloud and it; one only counted says so."""
+    (root, _), _ = fleet_served
+    stranded = f"{CLOUD}{STRANDED[0][0]}"
+    opened = Opened(browser, f"{root}system/#machine={stranded}", SIZES[-1], "dark")
+    page = opened.page
+    try:
+        opened.first(reads_whole)
+        expect(row(page, AWAY), "its part of the cloud didn't open for it").to_have_class(OPEN)
+        expect(machine(page, stranded), "the machine itself didn't open").to_have_class(OPEN)
+        expect(cursor(page), "the cursor didn't land on it").to_have_attribute(
+            "data-id", f"machine:{stranded}"
+        )
+        last_idle = f"{CLOUD}7{IDLE_COUNT - 1:05d}"
+        heard(page, f"#machine={last_idle}")
+        expect(
+            machine(page, last_idle), "an idle machine past those named didn't open"
+        ).to_have_class(OPEN)
+        quiet = f"{CLOUD}900000"
+        heard(page, f"#machine={quiet}")
+        expect(cursor(page), "one only counted didn't land on its row").to_have_attribute(
+            "data-id", AWAY
+        )
+        expect(page.locator("#asof"), "one only counted didn't say why").to_contain_text(
+            f"{quiet} is out of reach and holds no cells, so it is only counted here; "
+            "the map has it."
+        )
+    finally:
+        opened.close()
+
+
+# Each state the page was drawn in, and the idle opened, which wasn't: the rows to open for
+# it, the outermost first.
+STATES = {
+    "at rest": [],
+    "the machine at hand opened": ["machine:kestrel"],
+    "the cloud at work opened": [WORK],
+    "a cloud machine opened inside it": [WORK, f"machine:{NEARLY_FULL}"],
+    "the idle opened": [IDLE],
+    "out of reach opened": [AWAY],
+    "the parts across them opened": [ACROSS],
+}
+# Every mark inside an opened row that doesn't sit on the first line of its words, and every
+# figure that doesn't end at the outline's far edge, each said with how far astray it is.
+MARKS_AND_FIGURES = """() => {
+  const astray = [];
+  const far = document.querySelector("#outline").getBoundingClientRect().right;
+  const said = (line) => line.textContent.trim().replace(/\\s+/g, " ").slice(0, 40);
+  for (const line of document.querySelectorAll("#outline :is(.line, .kid)")) {
+    const figure = line.querySelector(":scope > :is(.when, .num)");
+    if (figure !== null && figure.textContent.trim() !== "") {
+      const short = far - figure.getBoundingClientRect().right;
+      if (Math.abs(short) > 1) {
+        astray.push(`the figure of "${said(line)}" ends ${short.toFixed(1)} px short`);
+      }
+    }
+    const mark = line.querySelector(":scope > .g > svg");
+    const words = line.querySelector(":scope > :is(.what, .says)");
+    if (mark === null || words === null || words.textContent.trim() === "") {
+      continue;
+    }
+    const letters = document.createRange();
+    letters.selectNodeContents(words);
+    const [first] = [...letters.getClientRects()].filter((each) => each.width > 0);
+    const drawn = mark.getBoundingClientRect();
+    const middle = (drawn.top + drawn.bottom) / 2;
+    if (first !== undefined && (middle < first.top - 1 || middle > first.bottom + 1)) {
+      astray.push(`the mark of "${said(line)}" is at ${middle.toFixed(1)} px, off its first ` +
+        `line, ${first.top.toFixed(1)} to ${first.bottom.toFixed(1)} px`);
+    }
+  }
+  return astray;
+}"""
 
 
 @pytest.mark.parametrize("look", LOOKS)
 @pytest.mark.parametrize("size", SIZES)
-def test_the_system_page_passes_the_skills_page_checks(
+@pytest.mark.parametrize("state", list(STATES))
+def test_each_state_it_was_drawn_in_keeps_the_looks_rules(
+    browser: Browser,
+    fleet_served: tuple[Served, StandIn],
+    state: str,
+    size: tuple[int, int],
+    look: str,
+) -> None:
+    """In each state the page breaks no rule at rest, reads, and keeps one line and one edge."""
+    (root, _), _ = fleet_served
+    opened = Opened(browser, f"{root}system/", size, look)
+    page = opened.page
+    try:
+        opened.first(reads_whole)
+        page.locator("#outline").focus()
+        for name in STATES[state]:
+            pressed_open(row(page, name), name)
+            settled(page)
+        for probe in ("rest.js", "words.js", "floor.js"):
+            found = opened.probed(probe)
+            assert found == [], f"{probe} with {state} at {size} in the {look} look found {found}"
+        astray = page.evaluate(MARKS_AND_FIGURES)
+        assert astray == [], f"with {state} at {size}: {astray}"
+        wide = page.evaluate("() => document.documentElement.scrollWidth - innerWidth")
+        assert wide <= 0, f"with {state} at {size} the page runs {wide} px past its window"
+    finally:
+        opened.close()
+
+
+# What the drawing's own styles come to at each window: how wide a row's drawing and its
+# column are, the room a row's line keeps above and under its words, the column an opened
+# row's marks stand in, how tall a cloud machine's row is (a phone's holding its three columns
+# under its name), how wide a meter and one of the three columns are, and how far the sprig
+# stands in the margin.
+DRAWN_AT = {
+    DESK: {
+        "drawing": 92,
+        "column": 7,
+        "line": 13,
+        "marks": 1.75,
+        "pitch": 35.6,
+        "meter": 4.5,
+        "tri": 5,
+        "sprig": 1.5,
+    },
+    PHONE: {
+        "drawing": 66,
+        "column": 5,
+        "line": 12,
+        "marks": 1.6,
+        "pitch": 54.1,
+        "meter": 4.5,
+        "tri": 4.6,
+        "sprig": 1.25,
+    },
+}
+# The measures in rem, each told in the page's own, since the kit's type steps move a rem.
+IN_REM = ["column", "marks", "meter", "tri", "sprig"]
+# How far a measure may stand from the drawing's and still be it.
+WITHIN = 1.5
+# The most of the first window the head may take before the first row starts.
+HEAD_SHARE = 1 / 4
+# The page's measures as DRAWN_AT names them, with the cloud at work open and the cursor on
+# it, and where the ink of each thing on the one left edge starts.
+MEASURED = """() => {
+  scrollTo({ top: 0, left: 0, behavior: "instant" });
+  const one = (selector) => document.querySelector(selector);
+  const box = (selector) => one(selector).getBoundingClientRect();
+  const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const line = getComputedStyle(one("#outline > .node > .line"));
+  const tracks = getComputedStyle(one("#outline")).gridTemplateColumns.split(" ");
+  const inside = getComputedStyle(one("#outline .in")).gridTemplateColumns.split(" ");
+  const sprig = getComputedStyle(one("#outline > .here > .line"), "::before");
+  const ink = (selector) => {
+    let left = Number.POSITIVE_INFINITY;
+    for (const shape of document.querySelectorAll(`${selector} svg *`)) {
+      const drawn = shape.getBoundingClientRect();
+      left = drawn.width + drawn.height > 0 ? Math.min(left, drawn.left) : left;
+    }
+    return left;
+  };
+  return {
+    rem,
+    first: box("#outline [role=treeitem]").top,
+    window: innerHeight,
+    edges: {
+      "the mark": ink(".crest-mark"),
+      "the title": box("#title").left,
+      "the sentence": box(".purpose").left,
+      "the first row's drawing": ink("#outline > .node > .line .sap"),
+      "the foot": box(".foot .dot").left,
+    },
+    measures: {
+      drawing: box("#outline .storey").width,
+      column: Number.parseFloat(tracks[0]),
+      line: Number.parseFloat(line.paddingTop),
+      marks: Number.parseFloat(inside[0]),
+      pitch: box("#outline .in > .node > .kid").height,
+      meter: box("#outline .tri .meter").width,
+      tri: box("#outline .tri .meter").width,
+      sprig: -Number.parseFloat(sprig.left),
+    },
+  };
+}"""
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_the_page_keeps_the_measures_it_was_drawn_to(
+    browser: Browser, fleet_served: tuple[Served, StandIn], size: tuple[int, int]
+) -> None:
+    """The head, the one left edge, a row and an opened row's lines stand where the drawing's do."""
+    (root, _), _ = fleet_served
+    opened = Opened(browser, f"{root}system/", size, "dark")
+    page = opened.page
+    try:
+        opened.first(reads_whole)
+        pressed_open(row(page, WORK), "the cloud at work")
+        settled(page)
+        said = page.evaluate(MEASURED)
+        wanted = {
+            name: measure * (said["rem"] if name in IN_REM else 1)
+            for name, measure in DRAWN_AT[size[0]].items()
+        }
+        # A machine's three columns share one width, a meter filling its column.
+        wanted["meter"] = wanted["tri"]
+        astray = {
+            name: (round(said["measures"][name], 1), round(measure, 1))
+            for name, measure in wanted.items()
+            if abs(said["measures"][name] - measure) > WITHIN
+        }
+        assert astray == {}, (
+            f"at {size} these stand apart from the drawing, as (drawn, it): {astray}"
+        )
+        edge = said["edges"]["the title"]
+        off = {
+            name: round(left, 1)
+            for name, left in said["edges"].items()
+            if abs(left - edge) > 2 * WITHIN
+        }
+        assert off == {}, f"at {size} these start off the one left edge, {edge} px: {off}"
+        assert said["first"] <= said["window"] * HEAD_SHARE, (
+            f"at {size} the first row starts {said['first']} px down, past a quarter of the window"
+        )
+    finally:
+        opened.close()
+
+
+# Counts every animation the page's script starts from now on, as an opening's travel is: one
+# started and already over would be missed by looking for it afterwards.
+TRAVELS_COUNTED = """() => {
+  globalThis.travelled = 0;
+  const animate = Element.prototype.animate;
+  Element.prototype.animate = function (...given) {
+    globalThis.travelled += 1;
+    return animate.apply(this, given);
+  };
+}"""
+
+
+def travels_of(page: Page, act: Callable[[], object]) -> int:
+    """Count the animations the page's script starts while `act` is done, from none."""
+    page.evaluate("() => { globalThis.travelled = 0; }")
+    act()
+    travelled: int = page.evaluate("() => globalThis.travelled")
+    return travelled
+
+
+def test_a_row_grows_open_and_folds_shut_and_with_less_motion_does_both_at_once(
+    system_page: Page,
+) -> None:
+    """A row grows as it opens and folds away as it shuts, and less motion moves neither."""
+    kestrel = machine(system_page, "kestrel")
+
+    def shut() -> None:
+        line(kestrel).click()
+        expect(kestrel, "a second press didn't shut kestrel").not_to_have_class(OPEN)
+
+    system_page.evaluate(TRAVELS_COUNTED)
+    travelled = travels_of(system_page, lambda: pressed_open(kestrel, "kestrel"))
+    assert travelled > 0, "an opening travelled nowhere with motion allowed, proving nothing"
+    settled(system_page)
+    travelled = travels_of(system_page, shut)
+    assert travelled > 0, "a shutting row folded nothing away with motion allowed"
+    settled(system_page)
+    system_page.emulate_media(reduced_motion="reduce")
+    travelled = travels_of(system_page, lambda: pressed_open(kestrel, "kestrel"))
+    assert travelled == 0, f"with less motion asked for an opening still travelled {travelled}"
+    travelled = travels_of(system_page, shut)
+    assert travelled == 0, f"with less motion asked for a shutting still travelled {travelled}"
+    moving = system_page.evaluate("() => document.getAnimations().length")
+    assert moving == 0, f"with less motion asked for {moving} things were still moving"
+
+
+# What the sprig in the cursor's margin runs as it comes in, which only the sheet says.
+SPRIG_RUNS = """() => {
+  const here = document.querySelector("#outline .here > :is(.line, .kid)");
+  return getComputedStyle(here, "::before").animationName;
+}"""
+
+
+def test_the_sprig_comes_in_where_a_key_moved_the_cursor_and_stands_through_a_drawing(
+    system_page: Page, daemon: StandIn
+) -> None:
+    """A cursor a key moved brings its sprig in; drawn again under the reader, it stands still."""
+    system_page.locator("#outline").focus()
+    system_page.keyboard.press("j")
+    osprey = machine(system_page, "osprey")
+    expect(osprey, "j didn't step to osprey").to_have_class(UNDER)
+    ran = system_page.evaluate(SPRIG_RUNS)
+    assert ran == "sprig-in", f"the sprig of a cursor a key moved ran {ran}, not its arrival"
+    daemon.tell("machine", changed=[{"key": "machine:kestrel", "side": [], "health": "good"}])
+    titled(system_page, "Your Machines: 3 worth a look")
+    expect(osprey, "a drawing took the cursor off its row").to_have_class(UNDER)
+    expect(osprey, "a drawing didn't mark the cursor's row as one that stayed").to_have_class(
+        STAYED
+    )
+    ran = system_page.evaluate(SPRIG_RUNS)
+    assert ran == "none", f"a drawing under the reader ran {ran} on the sprig again"
+
+
+# A name with nowhere to break, longer than a phone is wide, on a machine that isn't the
+# cloud's and so is shown whole.
+LONG_NAME = "harbourmasterworkstation" * 3
+# How far past its row and past the window the long name's letters run, and how many lines
+# they take.
+NAME_DRAWN = """(name) => {
+  const row = document.querySelector(`#outline [data-id="machine:${name}"] > .line`);
+  const drawn = row.querySelector(".name");
+  const letters = document.createRange();
+  letters.selectNodeContents(drawn);
+  const boxes = [...letters.getClientRects()];
+  return {
+    said: drawn.textContent,
+    lines: new Set(boxes.map((each) => Math.round(each.top))).size,
+    past: Math.max(...boxes.map((each) => each.right)) - row.getBoundingClientRect().right,
+    wide: document.documentElement.scrollWidth - innerWidth,
+  };
+}"""
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_a_long_name_on_a_machine_at_hand_wraps_inside_its_row(
+    browser: Browser,
+    system_served: Served,
+    daemon: StandIn,
+    size: tuple[int, int],
+) -> None:
+    """A machine at hand with a long name says it whole, wrapped, and never widens the page."""
+    root, _ = system_served
+    opened = Opened(browser, f"{root}system/", size, "dark")
+    page = opened.page
+    try:
+        opened.first(reads_whole)
+        daemon.tell("machine", changed=[machine_called(LONG_NAME)])
+        named_by_the_part(daemon, LONG_NAME)
+        expect(machine(page, LONG_NAME), "the long-named machine never came").to_be_visible(
+            timeout=PACE_MS
+        )
+        said = page.evaluate(NAME_DRAWN, LONG_NAME)
+        assert said["said"] == LONG_NAME, f"the name was cut to {said['said']}"
+        assert said["lines"] > 1, f"a name wider than its row stayed on one line: {said}"
+        assert said["past"] <= 0, f"at {size} the name ran {said['past']} px past its row"
+        assert said["wide"] <= 0, f"at {size} the name widened the page by {said['wide']} px"
+        faint = opened.probed("words.js")
+        assert faint == [], f"words.js at {size} with a long name found {faint}"
+    finally:
+        opened.close()
+
+
+@pytest.mark.parametrize("look", LOOKS)
+@pytest.mark.parametrize("size", SIZES)
+def test_the_machines_page_passes_the_skills_page_checks(
     browser: Browser, system_served: Served, size: tuple[int, int], look: str
 ) -> None:
+    """At rest the page holds every pixel and breaks none of the skill's rules."""
     root, _ = system_served
     opened = Opened(browser, f"{root}system/", size, look)
-    says_it_stands(opened.page, "live")
-    counted(opened.page)
-    opened.passes_the_skills_checks()
-    opened.close()
+    try:
+        opened.first(reads_whole)
+        opened.holds_every_pixel()
+        opened.passes_the_skills_checks()
+    finally:
+        # Closed whatever failed, so what the page logged is said too.
+        opened.close()

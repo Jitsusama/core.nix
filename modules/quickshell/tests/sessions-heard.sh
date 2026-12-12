@@ -90,10 +90,11 @@ heard "a bell's line saying no kind for a want whose record says one" 0 \
 # that says an answer's mark, which only a question is believed on, and
 # one for a look its session laid while its question stood, rung for by
 # itself and named by its own kind. Then four of a pile of asks under
-# one want: the first heard, one raised after it, one said otherwise at
-# that raising, and one that says no count of its raising. And one
-# raised over a want that began before the shell did.
-heard "the want bell rung for two calls held, a yes marked an answer, a look and five piled" 9 \
+# one want: the first heard, one raised after it, one that says no count
+# of its raising, and the same call asked anew under a later raising.
+# And two raised over a want that began before the shell did, the ask
+# beneath one of them served as put off.
+heard "the want bell rung for two calls held, a yes marked an answer, a look and six piled" 10 \
   "sessions: rang the want bell for LIVE01 (approval)"
 heard "the want bell held for an ask for his yes marked an answer, him marked away" 1 \
   "sessions: held the want bell for LIVE01 (approval), since his desktop marks him away"
@@ -152,9 +153,9 @@ heard "the last of a file's lines saying it is the last" 1 \
 heard "a portal's file not believed, once for each kind of reason and no more" 16 \
   "sessions: the portal's file "
 heard "a cell a portal's line named that wasn't believed, never" 0 "LıVE01"
-# Under the twenty bells and the one answer that sounded, and under none held.
-heard "what had the keys, under each sound that sounded and no other" 21 "sessions: as it rang "
-heard "no window having the keys as it rang" 18 "sessions: as it rang no window had the keys"
+# Under the twenty-one bells and the one answer that sounded, and under none held.
+heard "what had the keys, under each sound that sounded and no other" 22 "sessions: as it rang "
+heard "no window having the keys as it rang" 19 "sessions: as it rang no window had the keys"
 rang="sessions: as it rang window 90 had the keys, its portal's file kitty-900 "
 heard "a portal showing another cell as it rang, the cell said" 1 "${rang}showing OUTRCH"
 heard "a portal's line not believed as it rang, and why" 1 \

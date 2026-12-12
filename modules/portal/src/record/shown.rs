@@ -19,7 +19,8 @@
 //!
 //! A tool it called is one row on the ground pi tints a call's box
 //! with, its name strong and bold as pi titles one, and one that
-//! failed stands on the alert's tint in the alert's ink. A call and
+//! failed stands on the alert's tint in the alert's ink, as a job
+//! that failed does under its number. A call and
 //! a thing said in his place are cut to the one row: a command may
 //! be a script and a peer's message a wall, each said by its start,
 //! and a second row of either read as a second call.
@@ -457,9 +458,11 @@ impl Shown {
             let his = line.kind == Kind::Person;
             let opens = his && !above.is_some_and(boxed);
             let closes = his && !gained.get(at + 1).is_some_and(boxed);
-            // When he typed a thing stands on the box it is said of.
+            // When he typed a thing stands on the box it is said of,
+            // and apart from a note over it, which is muted as it is.
             let dated = above.is_some_and(|above| above.kind == Kind::When);
-            let apart = |above: &Line| Set::of(above.kind) != Set::of(line.kind) || opens;
+            let when = line.kind == Kind::When;
+            let apart = |above: &Line| Set::of(above.kind) != Set::of(line.kind) || opens || when;
             let apart = !dated && above.is_some_and(apart);
             if apart {
                 queue!(out, Print("\r\n"))?;
@@ -874,6 +877,20 @@ mod tests {
             "Welcome.",
         ];
         assert_eq!(said, parted, "each part of the page");
+        // A note over it is muted on the plain ground too: with no
+        // row between them the two read as one.
+        let noted = [
+            json!({"type": "compaction", "id": "e1", "tokensBefore": 1200}),
+            entries[1].clone(),
+        ];
+        let read = written(&mut Shown::default(), &page(&noted), &INKS);
+        let rows = [
+            format!("\u{1b}[38;5;7m Compacted from 1,200 tokens{END}"),
+            "\r\n".to_owned(),
+            format!("\u{1b}[38;5;7m {when}{END}"),
+            format!("{PAD}\u{1b}[48;5;8m Thanks \u{1b}[K{END}{PAD}"),
+        ];
+        assert_eq!(read, rows.concat(), "a row between a note and when");
     }
 
     #[test]

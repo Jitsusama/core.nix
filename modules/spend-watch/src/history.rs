@@ -1,5 +1,9 @@
 //! The history: everything read, kept for good in SQLite, and rebuildable
-//! from its sources, so it needs no backup: each feed is told what's kept
+//! from its sources, so it needs no backup. One thing is not kept for
+//! good: a turn older than nine weeks is let go, its hour keeping what it
+//! cost (`aged`), and where pi's logs of that time have been cleared
+//! away, the hours are the only record of that spend and no source builds
+//! them again. Each feed is told what's kept
 //! of its bill as it starts (`feed::kept_line`), so one built afresh is
 //! told it again. A shape that only grows is brought up to date where it
 //! stands, which costs no backfill; one that doesn't read is set aside and
@@ -25,6 +29,40 @@ const WAL_LIMIT: i64 = 32 * 1024 * 1024;
 /// very text so the two can't drift apart.
 const OTHERS_HOLD_SESSION: &str =
     "SELECT EXISTS (SELECT 1 FROM files WHERE session = ?1 AND path != ?2)";
+
+/// Keeps, in the transaction that forgets a session's turns and before
+/// they go, how far down they are owed back: the floor as it stands, or
+/// the session's oldest turn where that is older, as one that came back
+/// in under an earlier forgetting is. Its turns then come back in down
+/// to there as its log is read again, however far the floor has risen
+/// meanwhile (`aged`). A session owed already keeps what it was first
+/// owed down to.
+fn owed(forget: &Connection, session: &str) -> Result<(), String> {
+    let floor: Option<String> = forget
+        .query_row(
+            "SELECT value FROM meta WHERE key = ?1",
+            [crate::aged::FLOOR],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(sql)?;
+    let floor = floor.and_then(|floor| floor.parse::<f64>().ok());
+    let oldest: Option<f64> = forget
+        .query_row(
+            "SELECT MIN(at) FROM turns WHERE session = ?1",
+            [session],
+            |row| row.get(0),
+        )
+        .map_err(sql)?;
+    let down_to = floor.unwrap_or(0.0).min(oldest.unwrap_or(f64::INFINITY));
+    forget
+        .execute(
+            "INSERT OR IGNORE INTO meta VALUES (?1 || ?2, ?3)",
+            params![crate::aged::OWED, session, down_to.to_string()],
+        )
+        .map(|_| ())
+        .map_err(sql)
+}
 
 /// Each hour's turns summed by what the picture splits them by, kept as
 /// they're added and forgotten. Every pass reads every hour, and summing
@@ -1034,6 +1072,7 @@ impl History {
                 })
                 .map_err(sql)?;
             if !others {
+                owed(&forget, &session)?;
                 for table in ["turns", "refusals", "unresolved"] {
                     forget
                         .execute(
@@ -1146,6 +1185,8 @@ impl History {
                     .map_err(sql)?;
             }
             Event::Turn(turn) => {
+                // A turn from before the floor is passed over by the
+                // history itself, as one held already is (`aged`).
                 self.db
                     .execute(
                         "INSERT OR IGNORE INTO turns VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9,

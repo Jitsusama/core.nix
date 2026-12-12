@@ -330,8 +330,8 @@ impl Carrier {
 
     /// Each line told once aside from what a look gave, since this
     /// was last asked: of each machine let go unasked at a resume or
-    /// an end, and of one asked a stop whose record couldn't be read
-    /// once it answered (`every.rs`).
+    /// an end, and of one asked a stop whose records left it unsure,
+    /// once it answered, that a resume undoes it (`unsure.rs`).
     pub fn take_aside(&mut self) -> Vec<String> {
         std::mem::take(&mut self.aside)
     }
@@ -446,6 +446,7 @@ mod tests {
 
     use super::{
         Begun, CARRIED, Note, after_failing, asking, beside, forget, lacking, some_copy, unreached,
+        unread,
     };
     use crate::pause::reach::Reached;
 
@@ -604,6 +605,33 @@ mod tests {
             (true, vec![OsString::from("m.new")]),
             "the note goes, and with it the file a write of it that failed left, \
              which no write after would put in place; another stop's is left alone"
+        );
+        let _ = fs::remove_dir_all(&state);
+    }
+
+    #[test]
+    fn a_note_is_unread_where_something_there_reads_as_none_and_not_where_nothing_is() {
+        let state =
+            std::env::temp_dir().join(format!("pineapple-note-unread-{}", std::process::id()));
+        // One a run cut short left holds a folder where the note goes.
+        let _ = fs::remove_dir_all(&state);
+        let folder = state.join(CARRIED);
+        fs::create_dir_all(&folder).expect("a folder of notes");
+        let mut read = vec![unread(&state, "n-1")];
+        for kept in ["{", "[]", r#"{"machines": 1}"#, r#"{"machines": []}"#] {
+            fs::write(folder.join("n-1.json"), kept).expect("a note");
+            read.push(unread(&state, "n-1"));
+        }
+        fs::remove_file(folder.join("n-1.json")).expect("the note taken away");
+        fs::create_dir(folder.join("n-1.json")).expect("a folder in its place");
+        read.push(unread(&state, "n-1"));
+
+        assert_eq!(
+            read,
+            vec![false, true, true, true, false, true],
+            "no note there isn't unread, the machine itself saying nothing is; \
+             one that is no JSON, or names no list of machines, is, and so is \
+             one there that isn't to be opened"
         );
         let _ = fs::remove_dir_all(&state);
     }

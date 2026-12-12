@@ -16,7 +16,8 @@
 //! (carry/every.rs) asks this lock too, for the moment it notes the
 //! machine as asked: a look where it finds the lock held leaves that
 //! machine without the stop, and is counted as one that left the stop
-//! alone; one that met no holder ends the count.
+//! alone; one that met no holder ends the count, as does one that
+//! didn't read the stop's record, which asks no lock for it.
 //!
 //! Only a look that leaves a machine owed is counted: a stop some
 //! machine listed isn't noted as holding, or a resume some machine
@@ -37,11 +38,12 @@
 //! tries do, is told of hourly and not at each turn.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use serde_json::Value;
 
 use super::every::{self, Left};
-use super::{AGAIN_MS, Carrier, Gift, Here, answered_at, stands};
+use super::{AGAIN_MS, Carrier, Gift, Here, answered_at, kept_no_longer, stands};
 use crate::pause::reach::Reached;
 use crate::pause::tending::TELL_AGAIN_MS;
 use crate::pause::{Runs, one_line};
@@ -130,8 +132,9 @@ impl Run {
 }
 
 /// What is counted of one stop left alone: what was owed, the looks
-/// on end that left it, none once a look found the lock free or,
-/// having listed every machine, none owed, and when it was last told.
+/// on end that left it, none once a look found the lock free,
+/// having listed every machine found none owed, or didn't read the
+/// stop's record, and when it was last told.
 #[derive(Debug)]
 struct Count {
     owed: Gift,
@@ -291,12 +294,22 @@ impl Carrier {
         self.passed.free(name);
     }
 
-    /// Forgets each stop left alone that is kept here no longer,
-    /// `stops` being those that are.
-    pub(super) fn passed_still(&mut self, stops: &[(String, Value)]) {
-        self.passed
-            .counts
-            .retain(|name, _| stops.iter().any(|(kept, _)| kept == name));
+    /// Forgets each stop left alone that is kept in `stops` no
+    /// longer. One whose record is there keeps when it was told,
+    /// whatever it reads as: a record that can't be read says
+    /// nothing of the stop being taken away, and counted afresh once
+    /// it reads it would be told of again within the hour. Its looks
+    /// on end are ended where it isn't among `live`, the stops this
+    /// look read: such a look asks no lock for it, so the looks
+    /// before it and after aren't on end.
+    pub(super) fn passed_still(&mut self, stops: &Path, live: &[(String, Value)]) {
+        let counts = &mut self.passed.counts;
+        counts.retain(|name, _| !kept_no_longer(stops, name));
+        for (name, count) in counts {
+            if !live.iter().any(|(read, _)| read == name) {
+                count.run = None;
+            }
+        }
     }
 
     /// Each stop on everything left alone for a minute since this was
@@ -496,20 +509,43 @@ mod tests {
     }
 
     #[test]
-    fn a_stop_since_gone_is_forgotten_with_when_it_was_told() {
+    fn a_stop_unread_ends_its_looks_on_end_and_keeps_when_it_was_told_and_one_gone_is_forgotten() {
         let mut carrier = Carrier::default();
-        let kept = [("stop-all-2".to_owned(), Value::Null)];
+        let stops =
+            std::env::temp_dir().join(format!("pineapple-passed-still-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&stops);
+        std::fs::create_dir_all(&stops).expect("a folder of stops");
+        let record = stops.join(format!("{NAME}.json"));
+        std::fs::write(&record, "{").expect("the stop's record, torn");
+        let read = [(NAME.to_owned(), serde_json::json!({}))];
+        let looks =
+            |passed: &mut Passed, at: &[u64]| told_at(passed, Gift::Stop, at.iter().copied());
 
-        let first = told_at(&mut carrier.passed, Gift::Stop, [0, 30_000, 60_000]);
-        carrier.passed_still(&kept);
-        let again = told_at(&mut carrier.passed, Gift::Stop, [70_000, 100_000, 130_000]);
+        let before = looks(&mut carrier.passed, &[0, 30_000]);
+        carrier.passed_still(&stops, &[]);
+        let unread = looks(&mut carrier.passed, &[60_000]);
+        let counted = looks(&mut carrier.passed, &[90_000, 120_000]);
+        carrier.passed_still(&stops, &[]);
+        let torn = looks(&mut carrier.passed, &[130_000, 160_000, 190_000]);
+        std::fs::remove_file(&record).expect("the stop taken away");
+        carrier.passed_still(&stops, &[]);
+        let again = looks(&mut carrier.passed, &[200_000, 230_000]);
+        std::fs::write(&record, "{}").expect("the stop's record, whole");
+        carrier.passed_still(&stops, &read);
+        let read_on = looks(&mut carrier.passed, &[260_000]);
 
         assert_eq!(
-            (first, again),
-            (vec![60_000], vec![130_000]),
-            "a stop kept here no longer is forgotten, so the name left alone again \
-             counts afresh and is told within the hour"
+            (before, unread, counted, torn, again, read_on),
+            (vec![], vec![], vec![120_000], vec![], vec![], vec![260_000]),
+            "a stop whose record is there and wasn't read by a look ends its looks \
+             on end, that look having asked no lock for it, so the third look a \
+             minute in isn't told and the looks after count their own three and \
+             minute; it keeps when it was told, so it is told no second time in \
+             the hour; one kept here no longer is forgotten, so the name left \
+             alone again counts afresh and is told within the hour; and one a \
+             look read keeps its looks on end, the third a minute in being told"
         );
+        let _ = std::fs::remove_dir_all(&stops);
     }
 
     #[test]
