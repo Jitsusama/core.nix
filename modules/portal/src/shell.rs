@@ -381,7 +381,7 @@ pub(crate) mod tests {
     fn gate() -> Back {
         Back {
             id: "0d6c".to_owned(),
-            folder: "/home/joel/world/trees/gate-1".to_owned(),
+            folder: "/home/kestrel/work/trees/gate-1".to_owned(),
             fence: None,
         }
     }
@@ -390,7 +390,7 @@ pub(crate) mod tests {
     /// folder, under the fence named.
     fn under(fence: &Value) -> Value {
         json!({"here": true,
-            "presence": {"cwd": "/home/joel/world/trees/gate-1", "fence": fence}})
+            "presence": {"cwd": "/home/kestrel/work/trees/gate-1", "fence": fence}})
     }
 
     /// A shell standing in for a command the portal runs: it reads
@@ -498,7 +498,7 @@ pub(crate) mod tests {
         assert_eq!(
             handed,
             json!({"sessions": [
-                {"id": "0d6c", "cwd": "/home/joel/world/trees/gate-1", "window": false},
+                {"id": "0d6c", "cwd": "/home/kestrel/work/trees/gate-1", "window": false},
                 {"id": "0e7d", "cwd": "/home/joel/my \"notes\"", "window": false,
                     "env": {"PI_SANDBOX": "strict"}},
             ]})

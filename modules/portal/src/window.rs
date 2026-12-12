@@ -11960,7 +11960,7 @@ mod tests {
         opened.asked();
         // The node has said the mirror's session, which works in a
         // worktree: the ask says what stays as his launcher's does.
-        let seen = json!({"presence": {"cwd": "/home/joel/world/trees/mirror-1"}});
+        let seen = json!({"presence": {"cwd": "/home/kestrel/work/trees/mirror-1"}});
         let answered = Answered::Seen("MIRROR".to_owned(), Some(seen));
         opened.window.hear(Told::Reach(answered)).expect("it hears");
         opened.type_in("dd");
@@ -12238,7 +12238,7 @@ mod tests {
     /// A session here that works in a worktree named for `address`,
     /// under no fence.
     fn works_here(address: &str) -> Value {
-        let folder = format!("/home/joel/world/trees/{}", address.to_lowercase());
+        let folder = format!("/home/kestrel/work/trees/{}", address.to_lowercase());
         json!({"here": true, "presence": {"cwd": folder, "fence": "none"}})
     }
 
@@ -12259,7 +12259,7 @@ mod tests {
         opened.type_in("u");
         assert_eq!(
             opened.reopens(),
-            ["MIRROR /home/joel/world/trees/mirror under strict"]
+            ["MIRROR /home/kestrel/work/trees/mirror under strict"]
         );
         // A record that says nothing of a fence might be a fenced
         // cell's: it is brought back by nothing here.
@@ -12296,14 +12296,14 @@ mod tests {
         );
         node_lets_go(&mut opened, "MIRROR");
         opened.type_in("u");
-        assert_eq!(opened.reopens(), ["MIRROR /home/joel/world/trees/mirror"]);
+        assert_eq!(opened.reopens(), ["MIRROR /home/kestrel/work/trees/mirror"]);
         let bringing = "bringing The Mirror Builds back \u{b7} its row returns once it runs";
         assert_eq!(under(&opened), bringing);
         // The shell took it, which says nothing more.
         let mirror = turned("MIRROR", "The Mirror Builds", "quiet", 11);
         let back = Back {
             id: "MIRROR".to_owned(),
-            folder: "/home/joel/world/trees/mirror".to_owned(),
+            folder: "/home/kestrel/work/trees/mirror".to_owned(),
             fence: None,
         };
         let cell = Cell {
@@ -12358,7 +12358,7 @@ mod tests {
         );
         node_lets_go(&mut opened, "KEYS02");
         opened.type_in("u");
-        assert_eq!(opened.reopens(), ["ROOMS1 /home/joel/world/trees/rooms1"]);
+        assert_eq!(opened.reopens(), ["ROOMS1 /home/kestrel/work/trees/rooms1"]);
         assert_eq!(
             under(&opened),
             "bringing Rooms Link to Rooms back \u{b7} its row returns once it runs \u{b7} 1 can't \
@@ -12366,7 +12366,7 @@ mod tests {
         );
         // And u again brings back what the close before it took.
         opened.type_in("u");
-        assert_eq!(opened.reopens(), ["MIRROR /home/joel/world/trees/mirror"]);
+        assert_eq!(opened.reopens(), ["MIRROR /home/kestrel/work/trees/mirror"]);
         opened.type_in("u");
         assert_eq!(under(&opened), "no cell closed here to bring back");
     }
@@ -12397,11 +12397,11 @@ mod tests {
         );
         node_lets_go(&mut opened, "KEYS02");
         opened.type_in("u");
-        assert_eq!(opened.reopens(), ["KEYS02 /home/joel/world/trees/keys02"]);
+        assert_eq!(opened.reopens(), ["KEYS02 /home/kestrel/work/trees/keys02"]);
         // Two closes at one count, handed over together, the later
         // close's cell first.
         opened.type_in("2u");
-        let both = "ROOMS1 /home/joel/world/trees/rooms1, GATE01 /home/joel/world/trees/gate01";
+        let both = "ROOMS1 /home/kestrel/work/trees/rooms1, GATE01 /home/kestrel/work/trees/gate01";
         assert_eq!(opened.reopens(), [both]);
         assert_eq!(
             under(&opened),
@@ -12409,7 +12409,7 @@ mod tests {
         );
         // A count past the closes kept takes back what there is.
         opened.type_in("5u");
-        assert_eq!(opened.reopens(), ["MIRROR /home/joel/world/trees/mirror"]);
+        assert_eq!(opened.reopens(), ["MIRROR /home/kestrel/work/trees/mirror"]);
         opened.type_in("2u");
         assert_eq!(under(&opened), "no cell closed here to bring back");
     }
@@ -12528,7 +12528,7 @@ mod tests {
             an id and a folder";
         assert_eq!(under(&opened), said);
         opened.type_in("u");
-        assert_eq!(opened.reopens(), ["ROOMS1 /home/joel/world/trees/rooms1"]);
+        assert_eq!(opened.reopens(), ["ROOMS1 /home/kestrel/work/trees/rooms1"]);
         // A shell that says no reason is said by what it didn't do.
         let handed = vec![(rooms[0].clone(), handed_back())];
         let bare = Failure::new(Exit::Unavailable, "the shell may not have reopened it");
@@ -12594,7 +12594,7 @@ mod tests {
         node_lets_go(&mut opened, "MIRROR");
         // A level out, where the rows are lists, u takes it back.
         opened.type_in("-u");
-        assert_eq!(opened.reopens(), ["MIRROR /home/joel/world/trees/mirror"]);
+        assert_eq!(opened.reopens(), ["MIRROR /home/kestrel/work/trees/mirror"]);
         // A finder put away and floated again holds what was closed
         // from the one before it: the closes are the window's.
         let (mut opened, _) = over_three_cells_in(160);
@@ -12604,14 +12604,14 @@ mod tests {
         opened.finds();
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.type_in("u");
-        assert_eq!(opened.reopens(), ["MIRROR /home/joel/world/trees/mirror"]);
+        assert_eq!(opened.reopens(), ["MIRROR /home/kestrel/work/trees/mirror"]);
     }
 
     /// What brings the rooms' session back.
     fn handed_back() -> Back {
         Back {
             id: "ROOMS1".to_owned(),
-            folder: "/home/joel/world/trees/rooms1".to_owned(),
+            folder: "/home/kestrel/work/trees/rooms1".to_owned(),
             fence: None,
         }
     }
@@ -12633,7 +12633,7 @@ mod tests {
         closes_with(&mut opened, "dd", works_here);
         node_lets_go(&mut opened, "MIRROR");
         opened.type_in("u");
-        assert_eq!(opened.reopens(), ["MIRROR /home/joel/world/trees/mirror"]);
+        assert_eq!(opened.reopens(), ["MIRROR /home/kestrel/work/trees/mirror"]);
         opened.type_in("-dd");
         node_says(&mut opened, &[mirror]);
         assert_eq!(under(&opened), "no cell on this row to close");
