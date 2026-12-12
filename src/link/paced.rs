@@ -593,6 +593,22 @@ mod tests {
     }
 
     #[test]
+    fn a_footer_that_ticks_is_nothing_moved_to_a_worker() {
+        // Proves the status line a session says in parts, which ticks
+        // as its step does and nothing on a worker draws, reads there
+        // as nothing moved; that it says one or not is read, and a
+        // far end told whole reads each move.
+        let saying = |meter: &str| {
+            json!({"session": "16V6F4", "busy": true, "footer": {"drawn": true,
+                   "left": [], "right": [{"text": meter, "rank": 10}]}})
+        };
+        let unsaid = json!({"session": "16V6F4", "busy": true});
+        assert_eq!(read(&saying("12%"), true), read(&saying("13%"), true));
+        assert_ne!(read(&saying("12%"), false), read(&saying("13%"), false));
+        assert_ne!(read(&saying("12%"), true), read(&unsaid, true));
+    }
+
+    #[test]
     fn a_session_sent_goes_again_only_once_its_pace_allows() {
         // Proves a session sent is held back for ten seconds, and is due
         // when those end.
