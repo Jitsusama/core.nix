@@ -1028,7 +1028,11 @@ ShellRoot {
     // raised over a kept one from before the shell rings. One silenced
     // as from beneath and named anew says no second line. And what a
     // record leads with is heard as what stands beside it is: put off
-    // and old, the one raised over it rings.
+    // and old, the one raised over it rings. Last, the line for an ask
+    // he put off is asked of by its raising as the bell is: one that
+    // rang, put off after and named anew says none, and one that was
+    // put off before it could ring says it once and no second time
+    // as it is named anew (sessions-heard.sh counts the line).
     function bellLeavesWhatCameUpFromBeneath(live, bells) {
         const first = Sessions.wants.LIVE01;
         const rungWas = Sessions.rung;
@@ -1074,21 +1078,37 @@ ShellRoot {
         const overKept = Object.assign(ask("overkept", 5), { since: keptSince,
             known: `LIVE01 approval@${keptSince} raised:5` });
         overKept.answers.want = `approval@${keptSince}`;
+        const rangThen = ask("rangthen", 30, "fresh");
+        const named = (one, mark) => Object.assign({}, one,
+            { known: `LIVE01 approval@fresh asks:${mark}` });
+        // Put off as an entry of before marks, which holds each ask of
+        // its kind to be it, and asked for already, as his key had.
+        const putOff = () => {
+            Sessions.wantsAgain = { [rangThen.known]: "LIVE01" };
+            Sessions.wantsLeave({ LIVE01: { known: rangThen.known, kind: "approval",
+                visited: false, at: Date.now() } });
+        };
         const more = [() => told([quiet(ask("above", 20, "fresh"))]),
             () => told([ask("below", 15, "fresh")]), () => told([kept]),
             () => told([overKept]), () => told([marked("first", 7)]),
-            () => led(quiet(ask("led", 3, "led"))), () => led(ask("ledover", 4, "led"))]
+            () => led(quiet(ask("led", 3, "led"))), () => led(ask("ledover", 4, "led")),
+            () => told([rangThen]), putOff, () => told([named(rangThen, "rangthen")]),
+            () => told([ask("hushed", 31, "fresh")]),
+            () => told([named(ask("hushed", 31, "fresh"), "hushed")])]
             .map(step => {
                 step();
                 return bells() - before;
             });
         told(null);
+        Sessions.wantsLeave({});
         Sessions.rung = rungWas;
         expect("the bell rings for one beneath an ask that was only heard and went; for "
             + "nothing for an old ask that offers no answers, then for one with answers "
             + "raised over it; for nothing for one silenced as from beneath and named "
-            + "anew; and for one raised over an old ask its record led with, put off",
-            JSON.stringify(more) === "[6,7,7,8,8,8,9]", JSON.stringify(more));
+            + "anew; for one raised over an old ask its record led with, put off; and "
+            + "once for a new one that is then put off, named anew and followed by "
+            + "another of its kind, named anew too",
+            JSON.stringify(more) === "[6,7,7,8,8,8,9,10,10,10,10,10]", JSON.stringify(more));
         expect("the bell rings for an ask raised after those heard of its want, for nothing "
             + "for that raising under two other names, for one that says no count, and for "
             + "nothing as one comes up from beneath or is told again; then for the same "
