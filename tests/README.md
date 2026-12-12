@@ -70,7 +70,11 @@ reader.
   own, saying a stand-in pi host what its viewer can do in the
   `features` of the attach its join opens with: the three it judges of
   its own terminal and no more, where `MYCELIUM_VIEWER_FEATURES` is
-  unset or set to nothing
+  unset or set to nothing; after them the names a viewer that wraps
+  it says of itself in that variable, as given and in the order
+  given; and a list out of shape, or naming one of the three, ending
+  the attach 1 in one line that says the shape and the variable, its
+  host asked nothing
 - `flowed.rs`: a node given `--flow-to` or `--flow-from` a realm that
   opens with a dash ending 64 with the line that says why, before it
   serves, and serving where the dash is further in
@@ -517,15 +521,18 @@ reader.
   numbers
 - `written.rs`: what `PROTOCOL.md` says of the node's own words and
   limits, read against what the crate makes public, and running no
-  command but `mycelium entries` where no node listens: the
+  command but `mycelium entries` where no node listens and
+  `mycelium attach --host` at a host's socket of its own: the
   refusals of a page out of shape as the command says them, and
   each command such a refusal names, typed back and refused for
   its shape no more; the fixed words a desk's cell is fed, a named
   folder's
   limits, a worker's largest scratch file, the words that open a
   refusal for cores taken now, what an end or a link too old to
-  be asked a build by name answers, and how a stop's record asked
-  kept on a room ends, by which status, and is bounded. A test that
+  be asked a build by name answers, how a stop's record asked
+  kept on a room ends, by which status, and is bounded, and the
+  variable, the bounds and the refusal of the features a viewer
+  that wraps an attach says of itself. A test that
   reads `PROTOCOL.md`
   against the crate lives here, since the checks a merge waits for
   run this file and no test of the library's

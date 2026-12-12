@@ -589,3 +589,75 @@ fn what_is_written_of_how_a_stops_record_ends_and_is_bounded_is_what_the_crate_h
         assert!(protocol.contains(&said), "PROTOCOL.md says: {said}");
     }
 }
+
+/// What `mycelium attach --host` says on its error stream, less the
+/// name it says first, of a viewer's features set to `list`: run in a
+/// home of its own whose pi host is a socket that hangs up on
+/// whatever joins it, so an attach that asked it anything ends there
+/// in other words than a refusal's.
+fn features_refused(list: &str) -> String {
+    // A socket's path holds a hundred bytes or so and a host's lies
+    // some 30 below its home, so under a temporary folder longer than
+    // this the home is made in `/tmp` instead, as tests/joined.rs does.
+    const ROOMY: usize = 40;
+    let within = Some(std::env::temp_dir())
+        .filter(|within| within.as_os_str().len() <= ROOMY)
+        .unwrap_or_else(|| "/tmp".into());
+    let home = tempfile::tempdir_in(within).expect("a home");
+    let hosts = home.path().join("r").join("pi-host");
+    std::fs::create_dir_all(&hosts).expect("the hosts' folder");
+    let host = std::os::unix::net::UnixListener::bind(hosts.join("work-attended.sock"))
+        .expect("a host's socket");
+    std::thread::spawn(move || host.incoming().for_each(drop));
+    let ran = std::process::Command::new(env!("CARGO_BIN_EXE_mycelium"))
+        .args(["--realm", "work", "attach", "--host", "work-attended"])
+        .args(["--session", "s1"])
+        .stdin(std::process::Stdio::null())
+        .env("HOME", home.path())
+        .env("XDG_RUNTIME_DIR", home.path().join("r"))
+        .env("XDG_STATE_HOME", home.path().join("s"))
+        .env("MYCELIUM_VIEWER_FEATURES", list)
+        .env_remove("AGENTS_RUNTIME_DIR")
+        .env_remove("MYCELIUM_WORKER_SOCKET")
+        .env_remove("MYCELIUM_REALM")
+        .env_remove("MYCELIUM_GONE")
+        .env_remove("MYCELIUM_REACHED")
+        .env_remove("JOURNAL_STREAM")
+        .output()
+        .expect("mycelium runs");
+    let said = String::from_utf8_lossy(&ran.stderr);
+    let said = said.trim_end();
+    said.strip_prefix("mycelium: ").unwrap_or(said).to_owned()
+}
+
+// A viewer that wraps an attach is written from this document: it
+// sets the variable by the name and the bounds said here, and reads
+// the refusal said here where it got them wrong. So the refusal is
+// read from the command as it runs, a ninth name and a name of 33
+// bytes each refused in it, and the page is held to quote it whole
+// beside the bounds it says in its own words.
+#[test]
+fn what_is_written_of_a_viewers_features_is_what_an_attach_refuses_a_list_by() {
+    let protocol = protocol();
+    let refused = features_refused("a,b,c,d,e,f,g,h,i");
+    assert_eq!(
+        features_refused(&"x".repeat(33)),
+        refused,
+        "a name too long and a name too many are refused in the same words"
+    );
+    assert!(
+        refused.starts_with("MYCELIUM_VIEWER_FEATURES is no list"),
+        "an attach refuses the list by its variable's name: {refused}"
+    );
+    for said in [
+        format!("whose words are `{refused}`"),
+        "`edit`, `suspend` and `direct`, which it judges of its own terminal".to_owned(),
+        "`MYCELIUM_VIEWER_FEATURES`, a comma list of names that cross in those `features`"
+            .to_owned(),
+        "8 names at most, each 1 to 32 ASCII lowercase letters, digits and dashes, and none \
+         of attach's three"
+            .to_owned(),
+    ] {
+        assert!(protocol.contains(&said), "PROTOCOL.md says: {said}");
+    }
+}

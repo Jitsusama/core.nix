@@ -1,9 +1,10 @@
 //! `mycelium attach --host` saying the pi host what its viewer can do, in
 //! the `features` of the attach each join opens with: the three it judges
-//! of its own terminal, and nothing more where no viewer says more. The
-//! attach is a process of its own on a terminal of its own, as a viewer
-//! that wraps it runs it, and the host a socket that keeps what each join
-//! opens with.
+//! of its own terminal, and after them the names a viewer that wraps it
+//! says of itself in `MYCELIUM_VIEWER_FEATURES`, a list out of shape
+//! refused whole before the host is asked anything. The attach is a
+//! process of its own on a terminal of its own, as a viewer that wraps it
+//! runs it, and the host a socket that keeps what each join opens with.
 
 use std::ffi::OsStr;
 use std::fs;
@@ -35,6 +36,13 @@ const ANSWERED: &str = concat!(
 
 /// What an attach says last where its host let it go so.
 const CLOSED: &str = "mycelium: Conversation closed\n";
+
+/// What an attach says, and all it says, of a list of its viewer's
+/// features it refuses, written out so words that moved fail a case.
+const REFUSED: &str = "mycelium: MYCELIUM_VIEWER_FEATURES is no list of a viewer's features: \
+                       it takes 8 names at most with a comma between, each 1 to 32 ASCII \
+                       lowercase letters, digits and dashes, and none of edit, suspend and \
+                       direct, which attach says for itself\n";
 
 /// A temporary home short enough for the socket kept under it, as
 /// tests/joined.rs makes one: a host's socket lies some 30 bytes below
@@ -177,6 +185,74 @@ fn an_attach_on_a_terminal_says_its_own_three_features_where_no_viewer_says_more
             ended.joins[0]["features"],
             json!(["edit", "suspend", "direct"]),
             "{features:?}: saying what it judges of its own terminal and no more"
+        );
+    }
+}
+
+// A viewer that wraps an attach, drawing the session's status line
+// itself, has no other way to tell the host so: the attach is the
+// only one the host hears. What it names goes as it named it, after
+// what attach judges of the terminal it was given.
+#[test]
+fn a_viewer_that_wraps_an_attach_says_features_of_its_own_after_attachs() {
+    let ended = attached(Some(OsStr::new("status,wide-2")));
+    assert_eq!(
+        ended.code,
+        Some(0),
+        "it ends as its host let it go: {}",
+        ended.said
+    );
+    assert_eq!(ended.said, CLOSED, "and says only what its host said");
+    assert_eq!(
+        ended.joins.len(),
+        1,
+        "it joins its host once: {:?}",
+        ended.joins
+    );
+    assert_eq!(
+        ended.joins[0]["features"],
+        json!(["edit", "suspend", "direct", "status", "wide-2"]),
+        "attach's own three first, then the viewer's as given, in the order given"
+    );
+}
+
+// A list is taken whole or not at all: one name of it passed on, with
+// the rest dropped, would have a host draw for a viewer other than
+// the one that spoke. So each way a list breaks its shape ends the
+// attach before its host hears anything, in words that say the shape.
+#[test]
+fn a_list_of_a_viewers_features_out_of_shape_is_refused_whole_and_its_host_asked_nothing() {
+    use std::os::unix::ffi::OsStrExt as _;
+    let nine = "a,b,c,d,e,f,g,h,i";
+    let too_long = format!("status,{}", "x".repeat(33));
+    for (list, why) in [
+        (OsStr::new("status,,wide"), "two commas together"),
+        (OsStr::new(",status"), "a comma first"),
+        (OsStr::new("status,"), "a comma last"),
+        (OsStr::new("status, wide"), "a space"),
+        (OsStr::new("status,Wide"), "an upper-case letter"),
+        (OsStr::from_bytes(b"status,\xff"), "what is no UTF-8"),
+        (OsStr::new(nine), "a ninth name"),
+        (OsStr::new(&too_long), "a name of 33 bytes"),
+        (OsStr::new("status,direct"), "one attach judges for itself"),
+        (OsStr::new("edit"), "another of them"),
+        (OsStr::new("suspend,status"), "and the third"),
+    ] {
+        let ended = attached(Some(list));
+        assert_eq!(
+            ended.code,
+            Some(1),
+            "{why}: the attach fails: {}",
+            ended.said
+        );
+        assert_eq!(
+            ended.said, REFUSED,
+            "{why}: saying the shape a list takes and the variable it is read from"
+        );
+        assert!(
+            ended.joins.is_empty(),
+            "{why}: and its host is asked nothing, no name of the list passed on: {:?}",
+            ended.joins
         );
     }
 }
