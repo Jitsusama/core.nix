@@ -51,6 +51,7 @@ import "Presented.js" as Presented
 import "Spots.js" as Spots
 import "Thrown.js" as Thrown
 import "Thread.js" as Thread
+import "WakeTurns.js" as WakeTurns
 import "Wanted.js" as Wanted
 
 QtObject {
@@ -1356,6 +1357,39 @@ QtObject {
             wanted({ viewing: true, cataloguing: true }, people), true);
         check(failures, "and rows home shows aren't read over one",
             read({ viewing: true }), false);
+    }
+
+    // What each turn of a kept opening's waking does (WakeTurns.js): a
+    // refresh due while its sources wake has a turn of its own, never two
+    // running while sources wait, and the waking ends a wait after its
+    // last slice. One turn of Joel's ran a slice and a refresh together,
+    // 22 ms, and its stall held his keys 35 ms (2026-12-11).
+    function wakeTurns(failures) {
+        const said = turn => ["finds", "refreshes", "wakes", "ends"]
+            .filter(one => turn[one]).join(" ");
+        const does = fields => said(WakeTurns.does(Object.assign({ finding: false,
+            held: false, queued: 3, typed: false, refreshedLast: false }, fields)));
+        check(failures, "home still to be found, the turn finds it and does no more",
+            does({ finding: true, held: true }), "finds");
+        check(failures, "with nothing held, a turn wakes sources", does({}), "wakes");
+        check(failures, "a held refresh has a turn of its own, waking none",
+            does({ held: true }), "refreshes");
+        check(failures, "the turn after wakes sources whatever is held",
+            does({ held: true, refreshedLast: true }), "wakes");
+        check(failures, "typed into, a held refresh shares its turn with the rest",
+            does({ held: true, typed: true }), "refreshes wakes");
+        check(failures, "every source woken, the waking ends in a turn that wakes none",
+            does({ queued: 0 }), "ends");
+        check(failures, "and a refresh held then is made in it, whatever the turn before did",
+            does({ queued: 0, held: true, refreshedLast: true }), "refreshes ends");
+        const waits = fields => WakeTurns.refreshWaits(Object.assign({ waking: true,
+            pending: true, typed: false, atOnce: false, sliced: false }, fields));
+        check(failures, "a refresh due while sources wake waits for a turn", waits({}), true);
+        check(failures, "one due with no waking doesn't", waits({ waking: false }), false);
+        check(failures, "nor one with no turn coming", waits({ pending: false }), false);
+        check(failures, "nor one once he has typed", waits({ typed: true }), false);
+        check(failures, "nor a key's or an act's own", waits({ atOnce: true }), false);
+        check(failures, "nor the one a turn is making", waits({ sliced: true }), false);
     }
 
     // A kept opening's sources wake in the order home's rows read them,
@@ -3354,6 +3388,7 @@ QtObject {
         presenting(failures);
         wanting(failures);
         waking(failures);
+        wakeTurns(failures);
         naming(failures);
         opening(failures);
         lapping(failures);

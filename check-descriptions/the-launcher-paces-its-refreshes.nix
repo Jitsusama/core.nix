@@ -67,5 +67,8 @@
   no longer keeps, or keeps in part, said as that, and the launcher's source held to read
   them and say them for the stall its line names and the one it was usable only after; and
   in Quickshell itself a turn a handler held is said from the plugin's answer as it runs,
-  and again once the loop has ended and kept it
+  and again once the loop has ended and kept it; and a refresh due while a kept opening's
+  sources wake waits for a turn of its own, but for a key's or an act's own, one due once he
+  has typed and one with no turn coming, never two such turns running while sources still
+  wait, and the waking ends a wait after its last slice, a refresh held then made in that turn
 ''

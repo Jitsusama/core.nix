@@ -101,6 +101,7 @@ import "launcher/ActsSaid.js" as ActsSaid
 import "launcher/ChangesPresented.js" as ChangesPresented
 import "launcher/Thrown.js" as Thrown
 import "launcher/OnceGone.js" as OnceGone
+import "launcher/WakeTurns.js" as WakeTurns
 import "launcher/Wanted.js" as Wanted
 import "launcher/Order.js" as Order
 import "launcher/PlaceRow.js" as PlaceRow
@@ -7211,9 +7212,9 @@ Scope {
         // Any refresh made takes those held with it, so the slice after the
         // find makes one only while one held still waits.
         refreshHeld = false;
-        refreshAtOnce = false;
-        if (open && wakeDrawing && !refreshSliced)
+        if (open && wakeDrawing && !(refreshSliced || refreshAtOnce))
             wakeRefreshedBeside += 1;
+        refreshAtOnce = false;
         keepPace(Pacing.took(Date.now(), pace));
         const refreshedAt = pace.at;
         const begun = KeyTimes.now();
@@ -14812,6 +14813,7 @@ Scope {
         feltSpan("ordering waking", ordering);
         wakeSlices = [];
         wakeRefreshedBeside = 0;
+        wakeRefreshedLast = false;
         waking = true;
         // A place a chord opened, opened whole now, as its chord would.
         const place = openInto;
@@ -14868,12 +14870,15 @@ Scope {
     property bool waking: false
     property var wakeQueue: []
     property var wakeSlices: []
-    // Whether a slice's rows still wait for the frame that draws them, or
-    // its fallback, and how many refreshes the last opening to wake its
-    // sources made meanwhile, a key's or an act's among them, for the
-    // check that an opening nothing was typed into makes none (made).
+    // Whether a slice's rows, or the find's, still wait for the frame that
+    // draws them, or its fallback, and how many refreshes the last opening
+    // to wake its sources made meanwhile, but for a key's or an act's own,
+    // for the check that an opening makes none (made).
     property bool wakeDrawing: false
     property int wakeRefreshedBeside: 0
+    // Whether the turn before made a held refresh and woke no source
+    // (WakeTurns.does).
+    property bool wakeRefreshedLast: false
     // Whether the waking ended in a turn that woke no source (wakeEnds).
     property bool wakeEndedApart: false
     property real wakeBegan: 0
@@ -14943,11 +14948,17 @@ Scope {
         // waking's end is said to come apart from its last slice by which
         // wait each ran behind, not by a time.
         const round = wakeTurn;
+        // One held with nothing left to make is held no longer.
+        if (refreshHeld && refreshing.length === 0)
+            refreshHeld = false;
+        const turn = WakeTurns.does({ finding: fillFinding, held: refreshHeld,
+            queued: wakeQueue.length, typed: typed !== "", refreshedLast: wakeRefreshedLast });
         // The fill's own finding is the first slice, alone, said apart
         // from the sources' (wokeSaid), whose first waits from its end.
-        if (fillFinding) {
+        if (turn.finds) {
             fillFoundAfter = after;
             fillFound("slice");
+            wakeDrawing = true;
             wakeLater();
             return;
         }
@@ -14957,35 +14968,30 @@ Scope {
         // asked, so it's made as then, its pace kept as any refresh's
         // (Pacing.took). The next slice is asked first, so a throw in it
         // stops no waking, and it's said among the slices, so its time is
-        // never read as a wait.
-        if (refreshHeld) {
+        // never read as a wait. Which turns it takes, and when the waking
+        // ends with it, is WakeTurns.does's to say.
+        if (turn.refreshes) {
             refreshHeld = false;
-            if (refreshing.length > 0) {
-                // Every source woken, it's the last slice, and the waking
-                // ends with it: a source that changes each frame holds
-                // no waking open.
-                const last = wakeQueue.length === 0;
-                if (!last)
-                    wakeLater();
-                const began = KeyTimes.now();
-                refreshSliced = true;
-                try {
-                    refreshDue();
-                } finally {
-                    refreshSliced = false;
-                    wakeSlices = wakeSlices.concat([{ from: began - wakeBegan,
-                        took: KeyTimes.now() - began, woke: [], refreshed: true, after }]);
-                    feltSpan("a held refresh", began);
-                    if (last)
-                        wakeEnds(round);
-                }
-                return;
+            if (!turn.ends)
+                wakeLater();
+            const began = KeyTimes.now();
+            refreshSliced = true;
+            try {
+                refreshDue();
+            } finally {
+                refreshSliced = false;
+                wakeRefreshedLast = true;
+                wakeSlices = wakeSlices.concat([{ from: began - wakeBegan,
+                    took: KeyTimes.now() - began, woke: [], refreshed: true, after }]);
+                feltSpan("a held refresh", began);
+                if (turn.ends)
+                    wakeEnds(round);
             }
-        }
-        if (wakeQueue.length === 0) {
+        } else if (turn.ends) {
             wakeEnds(round);
-            return;
         }
+        if (!turn.wakes)
+            return;
         const budget = typed === "" ? wakeBudget : Infinity;
         const began = KeyTimes.now();
         const slice = [];
@@ -15012,6 +15018,7 @@ Scope {
         wakeSlices = wakeSlices.concat([{ from, took: KeyTimes.now() - began, woke: slice,
             after, spent, round }]);
         feltSpan("waking", began);
+        wakeRefreshedLast = false;
         wakeDrawing = true;
         // The last slice's sources say what they changed once it ends, so
         // the waking ends a frame after it, in a turn that wakes none
@@ -15114,7 +15121,8 @@ Scope {
     // none once he has typed, when the rest wake in one slice and what's
     // typed is searched at once.
     function refreshWaitsItsSlice() {
-        return waking && typed === "" && !refreshAtOnce && !refreshSliced;
+        return WakeTurns.refreshWaits({ waking, pending: wakeFallback.running,
+            typed: typed !== "", atOnce: refreshAtOnce, sliced: refreshSliced });
     }
     function refreshesAgain() {
         if (!refreshHeld)
