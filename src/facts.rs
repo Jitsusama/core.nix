@@ -18,6 +18,9 @@ use crate::room::{self, Room};
 use crate::update;
 use crate::within;
 
+mod kit;
+pub use kit::{Kit, kit};
+
 /// Whom a machine is held for, as the node deciding where work goes holds
 /// it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -320,15 +323,29 @@ impl HereMark {
     /// that asked, before it is said to hold no word.
     #[must_use]
     pub fn read(file: &Path) -> Option<Self> {
+        Self::read_by(
+            file,
+            || jiff::Timestamp::now().as_millisecond(),
+            || std::thread::sleep(Self::EMPTY_AGAIN),
+        )
+    }
+
+    /// [`Self::read`], by the clock it is handed and doing what it
+    /// is handed while it waits: `now` says the time in milliseconds
+    /// since 1970 and is asked only of a file that read empty, and
+    /// `wait` is run once, between the two reads, only where that
+    /// file was written within [`Self::EMPTY_AGAIN`] of then. What
+    /// it gives: the reading is one body whoever asks, and a case
+    /// holds it with no thread, no sleep and no clock of its
+    /// machine's.
+    fn read_by(file: &Path, now: impl FnOnce() -> i64, wait: impl FnOnce()) -> Option<Self> {
         let (mut word, mut written) = Self::word(file)?;
         let lately = || {
-            let since = jiff::Timestamp::now()
-                .as_millisecond()
-                .saturating_sub(written);
+            let since = now().saturating_sub(written);
             u128::try_from(since).is_ok_and(|since| since <= Self::EMPTY_AGAIN.as_millis())
         };
         if word.trim().is_empty() && lately() {
-            std::thread::sleep(Self::EMPTY_AGAIN);
+            wait();
             (word, written) = Self::word(file)?;
         }
         let mark = match word.trim() {
@@ -724,111 +741,6 @@ impl RunsBeside {
         }
         Ok(Some(heard))
     }
-}
-
-/// A realm's kit on one machine: a folder whose `bin` holds the tools
-/// every machine in the realm is to have.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Kit {
-    /// Where it is, with any link it was given through resolved as its node
-    /// checked it, so a Nix profile's link names the store path it was then,
-    /// which names its version: two machines with the same path have the
-    /// same tools. Where it is refused, the folder as it was given.
-    pub path: String,
-    /// The name of each tool in its `bin`, in order as this node lists
-    /// them, though a record read from another may not be. None where it
-    /// is refused.
-    pub tools: Vec<String>,
-    /// Why its node leaves it off the path of all it starts, where it does: its path is
-    /// then the folder as given, and it names no tools, so a node too old
-    /// to read why still finds none in it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub refused: Option<String>,
-    /// When it was made, in seconds since 1970 began, as whoever built
-    /// it laid in the file `made` at its root, and none where it says
-    /// nothing of it. It is what tells a kit of older sources from a
-    /// newer one whenever each was heard, and it is its builder's word:
-    /// what weighs it bounds it. Heard from another node, a word that
-    /// counts no such seconds is none, so a node that says it another
-    /// way costs its machine's record only this.
-    #[serde(
-        default,
-        deserialize_with = "Kit::made_heard",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub made: Option<i64>,
-}
-
-impl Kit {
-    /// The longest first line of the file `made` at a kit's root that
-    /// says anything, in bytes, a count of seconds being far shorter.
-    /// One byte more than this is read, so a longer line is known for
-    /// one and never taken for the shorter count its start would be.
-    const MADE_READ: usize = 64;
-
-    /// When the kit at `root` says it was made: the first line of its
-    /// file `made`, where that is digits alone, no longer than
-    /// [`Self::MADE_READ`], counting more than no seconds, and none
-    /// otherwise. Only a plain file is opened, since a pipe laid there
-    /// would hold its reader until something wrote.
-    fn made_at(root: &Path) -> Option<i64> {
-        use std::io::Read as _;
-        let file = root.join("made");
-        if !std::fs::metadata(&file).ok()?.is_file() {
-            return None;
-        }
-        let mut said = String::new();
-        std::fs::File::open(file)
-            .ok()?
-            .take(Self::MADE_READ as u64 + 1)
-            .read_to_string(&mut said)
-            .ok()?;
-        let line = said.split('\n').next()?;
-        if line.is_empty()
-            || line.len() > Self::MADE_READ
-            || !line.bytes().all(|byte| byte.is_ascii_digit())
-        {
-            return None;
-        }
-        line.parse().ok().filter(|made| *made > 0)
-    }
-
-    /// When a kit heard says it was made, none where what was said
-    /// counts no seconds more than none.
-    fn made_heard<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<i64>, D::Error> {
-        let said = serde_json::Value::deserialize(said)?;
-        Ok(said.as_i64().filter(|made| *made > 0))
-    }
-
-    /// Whether it holds the tool `name`.
-    #[must_use]
-    pub fn holds(&self, name: &str) -> bool {
-        self.tools.iter().any(|tool| tool == name)
-    }
-}
-
-/// The kit in `folder`, its tools listed from its `bin`, or unknown where
-/// they can't be: a kit whose tools are unknown would meet no need for
-/// one, so it is none rather than one with no tools.
-#[must_use]
-pub fn kit(folder: &Path) -> Option<Kit> {
-    // Resolved before it is listed, so a profile switched between the two
-    // can't pair one generation's path with another's tools.
-    let path = std::fs::canonicalize(folder).ok()?;
-    let mut tools: Vec<String> = std::fs::read_dir(path.join("bin"))
-        .ok()?
-        .filter_map(Result::ok)
-        .filter_map(|tool| tool.file_name().into_string().ok())
-        // A start-up file's dotted names are no tools a need could name.
-        .filter(|tool| !tool.starts_with('.'))
-        .collect();
-    tools.sort_unstable();
-    Some(Kit {
-        made: Kit::made_at(&path),
-        path: path.display().to_string(),
-        tools,
-        refused: None,
-    })
 }
 
 /// The system a machine measured here says it is, as Rust names it.
@@ -2460,28 +2372,56 @@ fn found_here() -> Option<PathBuf> {
 mod tests {
     use super::*;
 
+    /// When `file` was last written, in milliseconds since 1970, as
+    /// the reading of a mark has it.
+    fn written(file: &Path) -> i64 {
+        let facts = std::fs::metadata(file).expect("the file's facts");
+        let written = facts.modified().expect("when it was written");
+        jiff::Timestamp::try_from(written)
+            .expect("a time it can say")
+            .as_millisecond()
+    }
+
     // The owner's seat, 10 December 2026 (eb50ded9): a desktop that
     // empties the file and then writes its word leaves it empty for
     // a moment, and a node that read it then said no mark, which a
-    // room reads as «here».
+    // room reads as «here». The desktop's write is what the reading
+    // is handed to do while it waits, and the clock it reads is the
+    // case's own, a hundred milliseconds after the file was emptied,
+    // so nothing here turns on how busy its machine is.
     #[test]
     fn a_mark_met_empty_as_it_is_written_is_read_once_more() {
         let dir = tempfile::tempdir().expect("a folder");
         let file = dir.path().join("here-or-away");
         std::fs::write(&file, "").expect("the desktop empties its file");
-        let writes = std::thread::spawn({
-            let file = file.clone();
-            move || {
-                std::thread::sleep(std::time::Duration::from_millis(20));
-                std::fs::write(&file, "away\n").expect("and writes its word");
-            }
-        });
-        let read = HereMark::read(&file);
-        writes.join().expect("the desktop's write ends");
+        let emptied = written(&file);
+        let read = HereMark::read_by(
+            &file,
+            || emptied + 100,
+            || std::fs::write(&file, "away\n").expect("and writes its word"),
+        );
         assert_eq!(
             read.map(|mark| mark.mark),
             Some(Here::Away),
             "the word written a moment after the file was met empty"
+        );
+    }
+
+    // A file left empty longer than that holds no word. It is read
+    // once and nothing is waited for, so a machine whose desktop
+    // marks nothing costs its node no wait each time it says itself.
+    #[test]
+    fn a_mark_left_empty_longer_than_that_is_read_once_with_nothing_waited() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let file = dir.path().join("here-or-away");
+        std::fs::write(&file, "").expect("a file left empty");
+        let emptied = written(&file);
+        let mut waited = false;
+        let read = HereMark::read_by(&file, || emptied + 101, || waited = true);
+        assert!(read.is_none(), "a file left empty holds no word");
+        assert!(
+            !waited,
+            "nothing is waited for a millisecond past the hundred"
         );
     }
 
