@@ -390,6 +390,16 @@ pub struct Kept {
         deserialize_with = "crate::wire::Asked::or_none"
     )]
     pub asked: Option<crate::wire::Asked>,
+    /// Whether nobody attends the session it starts, as its start
+    /// said, on any asker's word or any relay's, or as this node
+    /// said of it, asked from a hold this book keeps so
+    /// ([`crate::wire::Start::unattended`]). A session that asks who
+    /// started its hold is answered it off this line, whatever else
+    /// of the line a mark holds back. Written only where it is so: a
+    /// line without it, as every line an older node wrote or wrote
+    /// again, reads as a session somebody attends.
+    #[serde(default, skip_serializing_if = "crate::wire::Unattended::unsaid")]
+    pub unattended: crate::wire::Unattended,
 }
 
 /// Whether no ask joined a start, so its line says nothing of it.
@@ -438,6 +448,7 @@ impl Kept {
             sprouted_from: None,
             made_by: asked.made_by.clone(),
             asked: None,
+            unattended: asked.unattended,
         }
     }
 
@@ -1992,6 +2003,7 @@ mod tests {
             sprouted_from: None,
             made_by: None,
             asked: None,
+            unattended: crate::wire::Unattended::Unsaid,
         }
     }
 

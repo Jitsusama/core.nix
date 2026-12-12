@@ -30,5 +30,6 @@ pub(in crate::link) fn bare_start() -> Start {
         made_by: None,
         asked: None,
         starter: None,
+        unattended: crate::wire::Unattended::Unsaid,
     }
 }

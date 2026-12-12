@@ -283,6 +283,16 @@ pub struct Hello {
     /// as its session's state moves, so none is told it.
     #[serde(default)]
     pub lists: bool,
+    /// Whether its node keeps a start that says nobody attends its
+    /// session as one ([`crate::wire::Start::unattended`]): on its
+    /// book's line, in what it answers a session that asks who
+    /// started its hold, and on every start asked from that hold.
+    /// An end older than this, or its node, reads such a start
+    /// without the word and starts a session that asks as an
+    /// attended one does, so it is asked none that says it
+    /// ([`super::asks::older::cannot_carry`]).
+    #[serde(default)]
+    pub unattended: bool,
 }
 
 /// Which machines a node links with.
@@ -606,6 +616,7 @@ impl Membership for Realm {
             brakes: true,
             homes: true,
             lists: true,
+            unattended: true,
         }
     }
 

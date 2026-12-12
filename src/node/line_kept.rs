@@ -266,7 +266,8 @@ impl<S: Store> Shared<S> {
     /// the hold's command names or else the old line's, and the
     /// hold of `old` as the one whose line it took over. It keeps
     /// the starter the old line said, until the book names one of
-    /// this hold.
+    /// this hold, and that nobody attends the session where the
+    /// old line or the book's line of this hold says so.
     fn line_taking(&self, boot: &str, hold: &hold::Held, old: &Line) -> Line {
         let known = [hold::fenced_in(&self.held, &hold.id), old.ran];
         let ran = match self.fences.strictest(&old.session) {
@@ -299,6 +300,9 @@ impl<S: Store> Shared<S> {
             treeless,
             took: Some(old.id.clone()),
             starter: old.starter.clone(),
+            // Either's word: the old line's of the session, or the
+            // book's of the hold that resumes it.
+            unattended: old.unattended || self.kept_unattended(&hold.id),
         }
     }
 
@@ -422,6 +426,8 @@ impl<S: Store> Shared<S> {
     /// hold, held to the holds one session claims as a carry's line
     /// reads it, and where the book names none the one the line
     /// before said; never what the seat's presence says of itself.
+    /// Nobody attends it where the book's line of that hold or the
+    /// line before says so.
     fn line_of(
         &self,
         boot: &str,
@@ -473,6 +479,8 @@ impl<S: Store> Shared<S> {
             took: before.and_then(|line| line.took.clone()),
             starter: (starter.map(str::to_owned))
                 .or_else(|| before.and_then(|line| line.starter.clone())),
+            unattended: self.kept_unattended(&hold.id)
+                || before.is_some_and(|line| line.unattended),
         }
     }
 }

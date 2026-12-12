@@ -61,6 +61,9 @@ pub(crate) fn arriving(
         made_by: None,
         asked: None,
         starter: None,
+        // Said by the node that asks the arrival, off the line it
+        // kept of the carry: nothing here knows who attends it.
+        unattended: crate::wire::Unattended::Unsaid,
     }
 }
 

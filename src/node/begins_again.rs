@@ -634,6 +634,7 @@ impl<S: Store> Shared<S> {
             Err(why) => return Came::Ended(why),
         };
         let mut start = self.reopening(&line.session, ran, Some(folder.clone()));
+        start.unattended = line.unattended.into();
         start.zone = tree.as_ref().map(|tree| tree.zone.clone());
         start.work.tolerates = marks(here);
         if starts::reopens(&start.command) != Some(line.session.as_str()) {

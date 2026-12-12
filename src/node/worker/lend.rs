@@ -99,6 +99,9 @@ pub(super) async fn lend<S: Store>(
         made_by: None,
         asked: None,
         starter: None,
+        // A borrowed builder is no session and asks nobody, so it
+        // says nothing, whoever attends the session that borrows.
+        unattended: crate::wire::Unattended::Unsaid,
     };
     let (answered, handed) = match shared.asks.ask(&lender, start).await {
         Ok(Ok(Response::Started(started))) => (Ok(started), false),

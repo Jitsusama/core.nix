@@ -177,6 +177,7 @@ pub use tie::{
 };
 mod turns;
 mod typed_said;
+mod unattended;
 mod unbegun;
 mod weighed;
 use weighed::{Ask, Owing};
@@ -1867,11 +1868,12 @@ fn own_hold(session: &Session) -> Option<&str> {
 }
 
 /// The words of a carry's kept line that are this node's own and
-/// there only where it has one to say: its hold and who started it,
-/// written as the carry is judged, and how the carry settled, laid
-/// on the line as it is read. No caller's word stands for one
+/// there only where it has one to say: its hold, who started it
+/// and that nobody attends it, written as the carry is judged, and
+/// how the carry settled, laid on the line as it is read. No
+/// caller's word stands for one
 /// ([`Shared::carry_judged_from_here`]).
-const OWN_WORDS: [&str; 3] = ["held", "starter", "settle"];
+const OWN_WORDS: [&str; 4] = ["held", "starter", unattended::UNATTENDED, "settle"];
 
 /// Those of `sessions` whose presence says parked in no host, which
 /// only a holder here keeps.
@@ -20500,7 +20502,7 @@ impl<S: Store> Shared<S> {
             extra.retain(|word, _| !own(word));
             kept.extend(extra);
             kept.extend(held.map(|held| ("held".to_owned(), held.as_str().into())));
-            kept.extend(self.starter_kept(&told, owned.as_ref()));
+            kept.extend(self.left_kept(&told, owned.as_ref()));
         }
         Ok((steer, told, kept))
     }
@@ -21329,9 +21331,11 @@ impl<S: Store> Shared<S> {
     /// The start that forks `source` into the session `id` from `copied`:
     /// pi as the realm names it, forking the copy under that id, loading
     /// the source's quest where it names a plain one, with `words` its
-    /// first prompt, in `folder`, here alone, declaring `kind`; and the
-    /// command that resumes that session, as each start after its first
-    /// must, its copy gone by then.
+    /// first prompt, in `folder`, here alone, declaring `kind`, with
+    /// nobody attending it where nobody attends the source
+    /// ([`Self::runs_unattended`]); and the command that resumes that
+    /// session, as each start after its first must, its copy gone by
+    /// then.
     fn forking(
         &self,
         source: &Session,
@@ -21387,6 +21391,7 @@ impl<S: Store> Shared<S> {
             made_by: None,
             asked: None,
             starter: None,
+            unattended: self.runs_unattended(source).into(),
         };
         Ok((start, resumes))
     }
@@ -22012,6 +22017,11 @@ impl<S: Store> Shared<S> {
         let (left_started_by, unstarted, unmatched) = self.starter_carried(by, &mut asked, relayed);
         // Apart from this future, which every start's holds.
         asked.none_joined = Box::pin(self.none_joined_carried(&asked, relayed)).await;
+        if relayed.is_none() {
+            // Before its line is made and before it is placed, so
+            // the book and whichever machine takes it both hold it.
+            Box::pin(self.says_unattended(by, &mut asked)).await;
+        }
         let dropped = self.drops_fence(by, reopening.as_ref(), within.as_ref(), whither);
         let run = run_held_as(&asked.command);
         asked.may_cost &= !dropped;
@@ -22512,6 +22522,18 @@ impl<S: Store> Shared<S> {
     /// for the quest's own trees, which no session is.
     fn started_what_it_carries(&self, by: By, asked: &Start) -> Option<(String, Option<String>)> {
         let arrives = crate::carry::arrives(&asked.command)?;
+        let kept = self.arrival_kept(by, asked)?;
+        let starter = kept.said("starter");
+        let starter = (!starter.is_empty()).then(|| starter.to_owned());
+        Some((arrives.session.to_owned(), starter))
+    }
+
+    /// The newest carry this node kept that `asked`, a start asked
+    /// by one judged `by`, is the arrival of, held to that carry as
+    /// [`Self::started_what_it_carries`] says; none where it is no
+    /// arrival or this node kept no such carry.
+    fn arrival_kept(&self, by: By, asked: &Start) -> Option<kept::Kept> {
+        let arrives = crate::carry::arrives(&asked.command)?;
         let [Need::Machine(to)] = asked.work.needs.as_slice() else {
             return None;
         };
@@ -22522,9 +22544,7 @@ impl<S: Store> Shared<S> {
         };
         let within = ARRIVES_PLACED_WITHIN;
         let kept = self.carries_arriving(&arrives, asked_by, to, within);
-        let starter = kept.first()?.said("starter");
-        let starter = (!starter.is_empty()).then(|| starter.to_owned());
-        Some((arrives.session.to_owned(), starter))
+        kept.into_iter().next()
     }
 
     /// The carries this node kept that `arrives` is the arrival of, as
@@ -26149,6 +26169,9 @@ impl<S: Store> Shared<S> {
         bare.asked.clone_from(&asked.asked);
         bare.starter.clone_from(&asked.starter);
         bare.none_joined.clone_from(&asked.none_joined);
+        // Nor does its saying nobody attends the session, which only
+        // makes the start stricter.
+        bare.unattended = asked.unattended;
         if bare != *asked || self.is_home(to) != Some(true) {
             return false;
         }
@@ -28753,6 +28776,7 @@ mod tests {
             made_by: None,
             asked: None,
             starter: None,
+            unattended: crate::wire::Unattended::Unsaid,
         }
     }
 

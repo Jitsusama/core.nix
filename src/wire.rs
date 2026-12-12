@@ -24,6 +24,8 @@ use crate::record::{Begins, Cause, Intent, Message, Returning, Session, Window};
 
 mod none_joined;
 pub use none_joined::NoneJoined;
+mod unattended;
+pub use unattended::Unattended;
 
 /// How a session stands on the machine asked, as its node can say
 /// it of an id: exactly one of these. Whoever reads it purges what
@@ -1051,6 +1053,20 @@ pub struct Start {
         deserialize_with = "Maker::a_cell_or_none"
     )]
     pub starter: Option<Maker>,
+    /// Asked of the node that keeps the session, not of the machine
+    /// it starts on: that nobody attends the session this starts, so
+    /// whatever it would put to the person it holds back. The node
+    /// that starts it keeps the word on its book's line, and that
+    /// line alone answers a session that asks who started its hold.
+    /// It only makes a start stricter, so it is kept on any asker's
+    /// word and any relay's, with no proof of who said it, and a
+    /// node says it itself of every start asked from a hold its book
+    /// keeps so, whatever that ask said or left out. Left out where
+    /// false. A node from before it passes over the word, so a start
+    /// that says it crosses a link only to an end whose hello says
+    /// `unattended`, and is refused of any other.
+    #[serde(default, skip_serializing_if = "Unattended::unsaid")]
+    pub unattended: Unattended,
 }
 
 /// Who asked a [`Start`], as the node that counted it at its own socket

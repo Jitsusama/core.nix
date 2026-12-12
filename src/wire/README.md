@@ -4,3 +4,5 @@ What `../wire.rs` keeps apart from itself for its length:
 
 - `none_joined.rs`: what a start says of the terminals that ever
   joined the session it brings in, and how that word is read.
+- `unattended.rs`: what a start says of who attends the session it
+  starts, and how that word is read.

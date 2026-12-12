@@ -18,6 +18,11 @@ pub(in crate::node::worker) struct Started {
     held: String,
     /// Who asked its start.
     by: Starter,
+    /// Whether the book keeps its start as one nobody attends
+    /// ([`crate::node::starts::Kept::unattended`]): left out where
+    /// it doesn't, and said whatever marks the hold.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    unattended: bool,
     /// When it was asked, in milliseconds since the epoch: none where
     /// the book holds no start of it.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -81,8 +86,11 @@ enum Starter {
 /// the node marks the hold for a process below its program that
 /// asked to name what it starts next, other than its own session
 /// again ([`Shared::is_marked`], [`super::resumes_its_own`]), beside
-/// a `by` that says of such a start what it always did. It writes
-/// nothing, and the log says nothing of a read.
+/// a `by` that says of such a start what it always did. Whether
+/// nobody attends the hold's session is answered as the book's line
+/// keeps it (`unattended`), marked or not: a naming gives no hold a
+/// person to ask. It writes nothing, and the log says nothing of a
+/// read.
 pub(in crate::node::worker) fn started<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
@@ -116,6 +124,7 @@ pub(in crate::node::worker) fn started<S: Store>(
     Ok(Said::StartedOwn(Started {
         held,
         by,
+        unattended: kept.as_ref().is_some_and(|one| one.unattended.said()),
         at: kept.as_ref().map(|one| one.at),
         asking: super::super::sprout::told(kept.as_ref().filter(|_| !marked)),
         relayed_from: kept.and_then(|one| one.relayed_from),
