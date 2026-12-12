@@ -1051,13 +1051,9 @@ fn opened(path: &Path) -> Result<History, String> {
 }
 
 pub fn run(config: &Config) -> Result<(), String> {
-    // When this start began, until the first pass that works is said.
-    let mut started = Some(Instant::now());
-    let by = Instant::now() + TURN;
-    let _lock = waited(&config.state, by)?;
-    config.runtime()?;
-    hold(config)?;
-    let history = opened_in_turn(&config.history(), by)?;
+    // What only a start does, in steps said with the first pass to work.
+    let mut start = Steps::begun();
+    let (_lock, history) = turned(config, &mut start)?;
     let (wake, inbox): (Sender<Wake>, Receiver<Wake>) = mpsc::channel();
     let hub = hub(config)?;
     hub.doing(doer(config, wake.clone()));
@@ -1065,11 +1061,14 @@ pub fn run(config: &Config) -> Result<(), String> {
     let watches = watch(config.clone(), wake.clone());
     tick(wake.clone());
     harness(&history, config);
+    start.ended("setup");
     // A log that can't be read is said and passed over, never a reason to
     // stop: the loop tries again each pass.
     let mut walks = Walks::default();
-    let start = time::now();
-    read_logs(&history, config, &mut walks, watches.as_deref(), start);
+    let at = time::now();
+    read_logs(&history, config, &mut walks, watches.as_deref(), at);
+    start.ended("walk");
+    let mut start = Some(start);
     let mut writer = Writer::new();
     let mut desk = Buses::default();
     let mut kept = crate::picture::Kept::default();
@@ -1113,9 +1112,9 @@ pub fn run(config: &Config) -> Result<(), String> {
                 hub: &hub,
             };
             let came = pass(&history, config, told, &mut kept, now, &mut steps);
-            let first = ended(came, &mut steps, &mut last_status, &mut started);
+            let opening = ended(came, &mut steps, &mut last_status, &mut start);
             last_pass = Instant::now();
-            took = timed(&steps, first);
+            took = journalled(&steps, opening.as_ref());
             dirty = false;
             refresh.owed.clear();
             for reply in refresh.waiting.drain(..) {
@@ -1237,21 +1236,36 @@ fn repace(history: &History, feeds: &mut [Feed], pace: Pace, now: f64) -> Pace {
     paced
 }
 
+/// The history, had in this start's turn: its lock waited for and, while
+/// a newer daemon keeps the history, that held through, as the step
+/// `turn`; then the history opened, brought to this shape where it was
+/// older, as the step `history`. Both are the `start`'s own steps.
+fn turned(config: &Config, start: &mut Steps) -> Result<(std::fs::File, History), String> {
+    let by = Instant::now() + TURN;
+    let lock = waited(&config.state, by)?;
+    config.runtime()?;
+    hold(config)?;
+    start.ended("turn");
+    let history = opened_in_turn(&config.history(), by)?;
+    start.ended("history");
+    Ok((lock, history))
+}
+
 /// What `came` of a pass: one that worked lets go of what the pass
-/// before it said and keeps what it `shown`; one that failed says why.
-/// Where it is the first to work since the daemon `started`, how long
-/// after the start it ended, asked once: a pass that failed leaves the
-/// start for the next to answer.
+/// before it said and keeps what it `shown`; one that failed says why
+/// and leaves what was kept. Where it is the first to work since the
+/// daemon began, the `start`'s own steps, handed over once: a pass that
+/// failed leaves them for the next to hand over.
 fn ended<T>(
     came: Result<T, String>,
     steps: &mut Steps,
     kept: &mut Option<(T, Instant, Instant)>,
-    started: &mut Option<Instant>,
-) -> Option<Duration> {
+    start: &mut Option<Steps>,
+) -> Option<Steps> {
     match came {
         Ok(shown) => {
             steps.cleared(kept, shown);
-            started.take().map(|at| at.elapsed())
+            start.take()
         }
         Err(error) => {
             eprintln!("a pass failed: {error}");
@@ -1260,34 +1274,62 @@ fn ended<T>(
     }
 }
 
-/// How long the pass `steps` followed took, journalled as `told` says:
-/// `first` is how long after the daemon's start it ended, where it is the
-/// first since then to work.
-fn timed(steps: &Steps, first: Option<Duration>) -> Duration {
-    let took = steps.began.elapsed();
-    if let Some(line) = told(took, first, || steps.said(Instant::now())) {
+/// How long the pass `steps` followed took, with what `timed` says of it
+/// put in the journal.
+fn journalled(steps: &Steps, start: Option<&Steps>) -> Duration {
+    let (took, line) = timed(steps, start, Instant::now());
+    if let Some(line) = line {
         eprintln!("{line}");
     }
     took
 }
 
+/// How long the pass `steps` followed had taken at `now`, and what the
+/// journal is told of it, as `pass_line` says. `start` is what the daemon
+/// did before its first pass, where this is the first to work: how long
+/// ago that began, and its own steps, to their last and no further, since
+/// what came after them is the passes'.
+fn timed(steps: &Steps, start: Option<&Steps>, now: Instant) -> (Duration, Option<String>) {
+    let took = now.saturating_duration_since(steps.began);
+    let first = start.map(|start| {
+        let since = now.saturating_duration_since(start.began);
+        (since, start.said(start.last.at))
+    });
+    (took, pass_line(took, first, || steps.said(now)))
+}
+
 /// What the journal is told of a pass that took `took`, with what each
 /// of its `steps` cost: nothing of most. A pass that ran past the busiest
 /// wait is said, that being the most the pacing promises a warning is
-/// late by. So is the first pass to work after a start, `first` being how
-/// long after the start it ended, however quick: until it ends the daemon
-/// writes no status and no heartbeat, and on 12 December three reads of a
-/// start at home could say only that its first pass took under two
-/// minutes, the journal holding nothing of it.
-fn told(took: Duration, first: Option<Duration>, steps: impl FnOnce() -> String) -> Option<String> {
+/// late by. So is the first pass to work after a start, however quick,
+/// `first` being how long after the start began it ended and what the
+/// start's own steps cost: a start walks every log and may wait its turn
+/// or bring the history to a new shape, none of it in a pass, and until
+/// that pass has written the status a daemon that keeps the history says
+/// nothing of itself. On 12 December three reads of a start at home could
+/// say only that its first pass took under two minutes, the journal
+/// holding nothing of it. The time is the daemon's own clock's, which
+/// stands still while the machine sleeps, so a start slept through reads
+/// shorter here than by the journal's stamps.
+fn pass_line(
+    took: Duration,
+    first: Option<(Duration, String)>,
+    steps: impl FnOnce() -> String,
+) -> Option<String> {
     let late = took > BUSIEST;
-    let mut said = match first {
-        Some(since) => format!(
-            "the first pass after the start worked {:.1} s after it and took {:.1} s",
-            since.as_secs_f64(),
-            took.as_secs_f64()
+    let (mut said, before) = match first {
+        Some((since, start)) => (
+            format!(
+                "the first pass to work after the start ended {:.1} s after it and took {:.1} s",
+                since.as_secs_f64(),
+                took.as_secs_f64()
+            ),
+            format!("before it {start}; in it "),
         ),
-        None if late => format!("a pass took {:.1} s", took.as_secs_f64()),
+        None if late => (
+            format!("a pass took {:.1} s", took.as_secs_f64()),
+            String::new(),
+        ),
         None => return None,
     };
     if late {
@@ -1297,7 +1339,7 @@ fn told(took: Duration, first: Option<Duration>, steps: impl FnOnce() -> String)
             BUSIEST.as_secs()
         );
     }
-    let _ = write!(said, ": {}", steps());
+    let _ = write!(said, ": {before}{}", steps());
     Some(said)
 }
 
