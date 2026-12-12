@@ -26,11 +26,13 @@ mod left;
 #[cfg(test)]
 pub mod memory;
 mod reading;
+mod revived;
 mod tidy;
 mod waited;
 
 pub use far::{FarEnds, NOTED_WITHIN};
 pub use left::{Ended, Leavings};
+pub use revived::{Revived, reached, unsaid_still};
 pub use tidy::{Tidied, hourly as tidy_hourly};
 pub use waited::Waited;
 
@@ -43,7 +45,7 @@ use serde_json::Value;
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 
-use crate::facts::{ArrivalFence, Attended, Machine, Readiness, Stopped};
+use crate::facts::{Machine, Readiness, Stopped};
 use crate::link::tally::Tally;
 
 /// Why [`Store::put_own_presence`] refused a presence whose session is
@@ -1543,93 +1545,6 @@ pub fn out_of_reach_unwritten(
         }
     }
     unwritten
-}
-
-/// Puts `machine`'s record back as ready, where it reads out of reach, as
-/// a link is let in with it: the link carries it whether or not its node
-/// says what it is again. Rooms 4, 5 and 7 were linked on 2 December, a
-/// line from each one's node heard, while they read out of reach for over
-/// an hour, since their nodes had stopped measuring and so said nothing
-/// of their machines over a new link. One that says what it is still
-/// replaces the record as it always did. Until it does, for as long as
-/// its node stays silent, the record says neither who works there nor
-/// that it keeps the fence an arrival declares: what was said before
-/// the link dropped may be another run's, and a link's end measuring
-/// alone says neither, so a carry there is judged as to a node that
-/// doesn't tell, and a session it would have taken stays where it
-/// runs. The rest it said is kept, though as old: what it declares,
-/// without which no carry lands there at all, and whether it fences
-/// held starts, which an end measuring alone says by its build
-/// whatever its node does.
-///
-/// It answers whether a word was dropped so, for the link to log once
-/// it knows the node stays silent ([`unsaid_still`]): let in, a link
-/// has yet to hear anything, and a node that runs says both again
-/// within the moment, so a line said here was said of every link made
-/// again (round 000057).
-pub fn reached(store: &impl Store, machine: &str) -> Revived {
-    let Some(mut said) = store.machines().into_iter().find(|one| one.name == machine) else {
-        return Revived::Whole;
-    };
-    if said.state != Readiness::Unreachable {
-        return Revived::Whole;
-    }
-    let told = said.attended != Attended::Untold || said.arrival_fence.is_as_declared();
-    said.state = Readiness::Ready;
-    said.attended = Attended::Untold;
-    said.arrival_fence = ArrivalFence::Strict;
-    // What it ran for the rooms beside it is its node's word alone
-    // too, and counted from that node's start.
-    said.beside = None;
-    // So is which machine made it, which names it a room beside one
-    // made by the same: a node that stays silent begins no lane, so
-    // none is asked of it on a word from before its link dropped.
-    said.made_by = None;
-    // And the machines its own links stood with, as of its last word
-    // before the drop: its link's end says them anew with its
-    // machine, and until it does none is known to stand.
-    said.stands.clear();
-    match store.put_machine(&said) {
-        Ok(()) if told => Revived::Unsaid,
-        Ok(()) => Revived::Whole,
-        Err(error) => {
-            said!("couldn't mark {machine} reached: {error}");
-            Revived::Whole
-        }
-    }
-}
-
-/// What [`reached`] made of a machine's record as its link was let in.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-#[must_use]
-pub enum Revived {
-    /// Left with every word it said: it stood ready, had said neither
-    /// word its node alone says, or isn't kept at all.
-    #[default]
-    Whole,
-    /// Put back as ready with a word of its node's dropped, unsaid
-    /// until that node says its machine again.
-    Unsaid,
-}
-
-/// Logs that `machine`, put back as ready with a word of its node's
-/// dropped ([`reached`]), still says neither, where it does: the
-/// refusal a carry there then gets names only a node too old to say.
-/// Asked at its link's first keep, a minute on, by when a node that
-/// answered as the link opened has said its machine, or as the link
-/// ends where that comes first.
-pub fn unsaid_still(store: &impl Store, machine: &str) {
-    let silent = store.machines().into_iter().any(|one| {
-        one.name == machine
-            && one.attended == Attended::Untold
-            && !one.arrival_fence.is_as_declared()
-    });
-    if silent {
-        said!(
-            "{machine} is back in reach: who works there, and whether it keeps the fence an \
-             arrival declares, go unsaid until its node says its machine again"
-        );
-    }
 }
 
 /// Marks `machine`'s link ended and its sessions out of reach as of `at`,
