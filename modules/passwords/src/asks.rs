@@ -47,7 +47,7 @@ use secret_asks::engine::{self, Releaser, Secret};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::{Shared, ask_of, asking};
+use crate::{Shared, ask_of, asking, lock};
 
 mod apart;
 mod emptied;
@@ -71,10 +71,18 @@ const MOST_LINKS: usize = 40;
 /// that works from where it stands, or, where none of its own does, that
 /// none does and who hears of it (KP0L6A's rule for every refusal, after
 /// Joel, 2026-12-11: "we need this entire system to be way less
-/// fragile"). Nothing the asker runs lists a reference.
+/// fragile"). Nothing the asker runs lists a reference, and whether one
+/// is listed is the person's to decide, said so the words are no leave
+/// to have one added.
 const NOT_LISTED: &str = "not listed: passwords releases only the references its \
-     settings name, and no ask adds one; tell your orchestrator, as a finding, which one \
-     you need";
+     settings name, and no ask adds one; listing one is the person's decision, so tell \
+     your orchestrator, as a finding, which one you need";
+
+/// Why an ask for a listed reference no manager reads is refused: the
+/// settings list it and name no manager for its kind, which is theirs
+/// to mend and not a reference to ask for.
+const NO_READER: &str = "listed, but no password manager in passwords' settings reads \
+     references of its kind, and no ask changes that; tell your orchestrator, as a finding";
 
 /// Why an ask to run a program through a path root didn't choose is
 /// refused, saying the two ways one is named that root did.
@@ -241,16 +249,17 @@ pub struct Passwords {
 }
 
 impl Passwords {
-    /// The manager that reads a reference, if it's listed and some
-    /// manager reads references of its kind.
-    fn manager_of(&self, item: &str) -> Option<&str> {
+    /// The manager that reads a reference, or why none does: it isn't
+    /// listed, or it is and no manager reads references of its kind.
+    fn manager_of(&self, item: &str) -> Result<&str, &'static str> {
         if !self.releases.iter().any(|listed| listed == item) {
-            return None;
+            return Err(NOT_LISTED);
         }
         self.references
             .iter()
             .find(|(_, prefix)| item.starts_with(prefix.as_str()))
             .map(|(manager, _)| manager.as_str())
+            .ok_or(NO_READER)
     }
 
     /// The program an ask's command names, resolved: a bare name the
@@ -604,8 +613,14 @@ fn chosen_by_root(path: &Path) -> Option<PathBuf> {
 
 impl Releaser for Passwords {
     fn refused(&self, ask: &Ask) -> Option<String> {
-        if self.manager_of(&ask.item).is_none() {
-            return Some(NOT_LISTED.to_owned());
+        let manager = match self.manager_of(&ask.item) {
+            Ok(manager) => manager,
+            Err(why) => return Some(why.to_owned()),
+        };
+        // One whose manager can't be started is refused before a row
+        // asks the person for a yes that could only fail.
+        if let Some(stuck) = lock(&self.shared).stuck.get(manager) {
+            return Some(stuck.to_session(manager));
         }
         let named = ask.argv.first().map_or("", String::as_str);
         if let Err(why) = self.program(named) {
@@ -637,15 +652,13 @@ impl Releaser for Passwords {
     /// The value, asked of its manager as Joel's own ask, which has the
     /// manager ask him through its app where it must.
     fn read_value(&self, ask: &Ask) -> Result<Secret, String> {
-        let Some(manager) = self.manager_of(&ask.item) else {
-            return Err(NOT_LISTED.to_owned());
-        };
+        let manager = self.manager_of(&ask.item)?;
         let asked = asking(
             "release",
             &[("reference", json!(ask.item)), ("asked", json!(true))],
         );
         let mut answer = ask_of(&self.shared, manager, asked, RELEASE_PATIENCE)
-            .map_err(|(_, why)| format!("{manager} said: {why}"))?;
+            .map_err(|(_, lost)| lost.to_session(manager))?;
         match answer.remove("value") {
             Some(serde_json::Value::String(value)) => Ok(Secret::new(value)),
             _ => Err(format!("{manager} gave no value")),
