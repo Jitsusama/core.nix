@@ -1449,6 +1449,19 @@ QtObject {
                 Asks.answersTo({ answers: { want: "w-first" } }, "w-beside")?.answers.want,
                 Asks.answersTo(null, "w-first")],
             [true, true, true, true, "w-first", null]);
+        // A look a session raised beside what it leads with is read as its want is: its
+        // session as led by that look, saying so, which LookWants.js reads a look from.
+        const asksTwo = { address: "A", presence: { wants: { kind: "question", since: "s1" },
+            wanting: [{ kind: "question", since: "s1" }, { kind: "approval", since: "s2" }] } };
+        const ledNow = Asks.ledByLook(asksTwo);
+        expect("a session that raised a look beside what it leads with reads as led by that "
+            + "look, and says so; one leading with it, or with none standing, does not",
+            [ledNow?.presence.wants.since, ledNow?.besides, ledNow?.address,
+                asksTwo.presence.wants.since, Asks.ledByLook({ address: "A", presence: {
+                    wants: asksTwo.presence.wanting[1], wanting: asksTwo.presence.wanting } }),
+                Asks.ledByLook({ address: "A", presence: { wants: { kind: "question" } } }),
+                Asks.ledByLook(null)],
+            ["s2", true, "A", "s1", null, null, null]);
         expect("a since read whole: each later spell stays out, and been to at one, only it",
             [stays(stamped, spells),
                 stays(Gone.visited(stamped, agents, "A", [spells[0]]), spells)],

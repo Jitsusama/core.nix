@@ -3119,7 +3119,11 @@ Provider {
     // session's machine is out of reach (Sessions.qml's shownBeyondReach), each said so, so
     // a link that drops takes no look to read from his list.
     // One of those he read while its machine was away is listed no longer (looksSeenAway).
-    readonly property var wantLooksHeard: LookWants.looks(wantingHeard.concat(beyondHeard))
+    // A look a session raised beside what it leads with is one too, its session as led by
+    // it (ForYouHolds.qml's ledBeside), the same list while none of them moved.
+    readonly property var wantLooksHeard: LookWants.looks(
+        wantingHeard.concat(beyondHeard, toldAlike(ledKept, ForYouHolds.ledBeside)))
+    readonly property var ledKept: ({ said: null, held: [] })
     readonly property var wantLooks: LookWants.unseen(wantLooksHeard, looksSeenAway)
     readonly property var beyondKept: ({ said: null, held: [] })
     readonly property var beyondHeard: toldAlike(beyondKept, Sessions.shownBeyondReach)
@@ -3147,21 +3151,19 @@ Provider {
         return Sessions.wanting.find(one => one.address === session.address) ?? session;
     }
     // Each thing a session asks him beside what it leads with that he can act on from
-    // here and hasn't put off (Sessions.things), but a look (ForYouAsks.js's beside), with
+    // here and hasn't put off (Sessions.allAsked), but a look (ForYouAsks.js's beside), with
     // its session: a row of its own in For You, under its session's first where that
     // stands there too. The same list while none says another thing, as wantingHeard is,
     // since the sessions move every few seconds. Read from every session that runs or is
     // parked, not from those wanting him: one whose first ask he put off, or only shows
-    // him something, is in neither list and may still ask this. Not while its machine
-    // is out of reach, when nothing of it rings: the row goes and comes back with its
-    // link.
+    // him something, is in neither list and may still ask this, whether it rings or not.
+    // Not while its machine is out of reach: the row goes and comes back with its link.
     readonly property var besideKept: ({ said: null, held: [] })
     readonly property var besideAsks: besideAlike(besideKept,
         Sessions.running.concat(Sessions.parked))
     function besideAlike(kept, sessions) {
         const all = sessions.reduce((rows, session) => rows.concat(
-            ForYouAsks.beside(Sessions.things(session), session.presence)
-                .map(one => ({ session, one }))), []);
+            ForYouHolds.besideOf(session).map(one => ({ session, one }))), []);
         const said = all.map(each => [each.session.address, each.session.title, each.one.known,
             each.one.since, each.one.said, each.one.whole,
             JSON.stringify(each.one.answers ?? null)].join(" ")).join("\n");

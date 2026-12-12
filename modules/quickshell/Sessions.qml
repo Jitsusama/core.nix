@@ -6550,6 +6550,30 @@ Singleton {
         return (rings[String(session?.address ?? "").toUpperCase()] ?? [])
             .filter(one => Waiting.reachable(session, one.answers ?? null));
     }
+    // Every thing each session asks him that he hasn't put off, here or
+    // by the daemon's hour, by its session's address, ringing or not:
+    // what For You gives a place, where the bell reads `rings` alone. A
+    // look that only shows him something and a run that ended blocked
+    // ring for nothing, so asked beside a first neither stood anywhere
+    // in For You (a session's look, 2026-12-12, laid beside its question
+    // and found in no list).
+    readonly property var asksStanding: {
+        void reopenKind.revision;
+        const by = {};
+        for (const one of Object.values(reopenKind.held)) {
+            if (one.kind === "want")
+                by[String(one.address).toUpperCase()] = WantsLeft.everyAsked(one)
+                    .filter(each => each?.putOff !== true
+                        && !WantsLeft.isLeft(wantsLeft, one.address, each, one));
+        }
+        return by;
+    }
+    // Those of a session's that he can act on from here, each judged by
+    // the answers the daemon serves of it, as `things` judges what rings.
+    function allAsked(session) {
+        return (asksStanding[String(session?.address ?? "").toUpperCase()] ?? [])
+            .filter(one => Waiting.reachable(session, one.answers ?? null));
+    }
     // The one of a session's the bell last rang for, while that stands, and otherwise its
     // oldest that rings: what its notice says (pieces/Pi.qml).
     function rang(session) {

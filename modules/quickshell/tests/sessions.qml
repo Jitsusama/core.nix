@@ -860,6 +860,9 @@ ShellRoot {
         const laid = stands();
         const far = Sessions.things({ address: "live01", here: false, attach: null })
             .map(one => one.known);
+        // All it asks that he hasn't put off, what rings for nothing with it: what For
+        // You gives a place (allAsked), where the bell reads what rings alone.
+        const allLaid = Sessions.allAsked(live).map(one => one.known);
         Sessions.putOffWant("live01", look.known);
         // The daemon's hour for it over, the look he put off is asked of
         // the daemon again as any ask he put off is, though it stands
@@ -868,6 +871,7 @@ ShellRoot {
         told([Object.assign({}, look, { putOff: true, rings: false })]);
         told([look]);
         const putOff = stands();
+        const allOff = Sessions.allAsked(live).map(one => one.known);
         Sessions.wantsLeave({});
         Sessions.putOffWant("live01", Sessions.wantKnown("LIVE01"));
         told([look, stuck]);
@@ -903,6 +907,11 @@ ShellRoot {
                 [["LIVE01 question-1", true], [look.known, true], [stuck.known, false]],
                 [[look.known, "approval"], ["LIVE01 question-1", "question"]]]),
             JSON.stringify(bothOff));
+        expect("all a session asks that he hasn't put off is told, what rings for nothing "
+            + "with it, and one he put off is not",
+            JSON.stringify([allLaid, allOff]) === JSON.stringify([
+                ["LIVE01 question-1", look.known, stuck.known], ["LIVE01 question-1"]]),
+            JSON.stringify([allLaid, allOff]));
         expect("a newer ask of a kind he put off is none he put off while the one put off "
             + "stands beside it under its own name, and its session stays put off by its first",
             JSON.stringify(besideOff) === "[true,[false]]", JSON.stringify(besideOff));

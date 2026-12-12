@@ -147,7 +147,9 @@ function wantNamed(address, kind, since) {
 // Sessions.qml's, each one the agents daemon serves in its want record's
 // `also`, marked `beside`) that For You lists as rows of their own: every
 // one but a thing that lays a look its session lists among its looks, which
-// stands there as that look's row already (LookStands.js), and but the one
+// stands there as that look's row already (LookStands.js), but one whose
+// look stands among his looks as its want is read (`laid`, that want;
+// LookWants.js by ledByLook), and but the one
 // its presence now leads with, which is its first's row, as it is for the
 // moment the daemon's record trails the presence. A look is told by the
 // want it came in, as the session's `presence` lists everything standing
@@ -159,13 +161,14 @@ function wantNamed(address, kind, since) {
 // stood first rang for the question and listed it nowhere, and so did one
 // whose first ask he had put off (Y2YBTS's council on the bell,
 // 2026-12-12).
-function beside(things, presence) {
+function beside(things, presence, laid) {
     const standing = Array.isArray(presence?.wanting) ? presence.wanting : [];
     const looks = one => standing.filter(want => sameAsk(want, one) && lookOf(want) !== null);
     const lays = one => looks(one).some(want => lookListed(want, presence));
     return (Array.isArray(things) ? things : [])
         .filter(one => one?.beside === true && String(one.known ?? "") !== ""
-            && !sameAsk(presence?.wants, one) && !lays(one))
+            && !sameAsk(presence?.wants, one) && !lays(one)
+            && !(laid && sameAsk(laid, one)))
         .map(one => (looks(one).length > 0 ? Object.assign({}, one, { answers: null }) : one));
 }
 
@@ -174,6 +177,22 @@ function beside(things, presence) {
 function sameAsk(want, one) {
     return String(want?.kind ?? "") === String(one.wants ?? "")
         && String(want?.since ?? "") === String(one.since ?? "");
+}
+
+// A session as the look it raised beside what it leads with would have it:
+// led by that look's want, the approval standing in its presence that it
+// doesn't lead with, and saying so (`besides`); null where none stands.
+// LookWants.js reads a look from what a session leads with, so a look
+// raised while a question stood was read by nothing: it rings for nothing,
+// and stood in no list (a session's look, 2026-12-12).
+function ledByLook(session) {
+    const presence = session?.presence;
+    const standing = Array.isArray(presence?.wanting) ? presence.wanting : [];
+    const laid = presence?.wants?.kind === "approval" ? undefined
+        : standing.find(want => want?.kind === "approval");
+    return laid === undefined ? null
+        : Object.assign({}, session,
+            { besides: true, presence: Object.assign({}, presence, { wants: laid }) });
 }
 
 // The look a want lays, or null where it lays none.

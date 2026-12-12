@@ -120,7 +120,8 @@
   what For You holds and nowhere once taken out with Agents, said by its own kind of ask
   where it leads home's line, a look its session lists among its looks, the ask it now
   leads with and the first itself making none, and a look listed nowhere keeping it with none
-  of its answers; a
+  of its answers, one that reads as a look by its want standing among his looks with no
+  row beside while it is asked, and counted where it offers choices of its own; a
   room's look naming its whole file has that copied out of its quest's
   folder by the script beside the shell's files, ended past its patience, nothing opened
   or answered until it ends, then opened and answered as seen, the words its want carried

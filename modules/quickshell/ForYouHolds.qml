@@ -53,7 +53,23 @@ Singleton {
     // A session whose want is a look, as a cloud room's session raises one, counts as the look
     // it is, once, and not at all while it asks nothing back, as a look from a file
     // (launcher/LookWants.js); read here, since Now sets only the looks from files.
-    readonly property var wantLooks: LookWants.looks(Sessions.wanting)
+    // So does a look a session raised beside what it leads with, which rang for nothing and
+    // stood in no list: its session as led by that look (ForYouAsks.js's ledByLook), where
+    // the look reads as one and still stands, neither put off nor out of his reach.
+    readonly property var wantLooks: LookWants.looks(Sessions.wanting.concat(ledBeside))
+    readonly property var ledBeside: Sessions.running.concat(Sessions.parked).map(ledBy)
+        .filter(one => one !== null)
+    function ledBy(session) {
+        const led = ForYouAsks.ledByLook(session);
+        return led !== null && LookWants.look(led) !== null && Sessions.allAsked(session)
+            .some(one => ForYouAsks.sameAsk(led.presence.wants, one)) ? led : null;
+    }
+    // What a session asks him beside its first that has a row of its own: each thing but
+    // the look that stands among his looks so (ForYouAsks.js's beside).
+    function besideOf(session) {
+        return ForYouAsks.beside(Sessions.allAsked(session), session.presence,
+            ledBy(session)?.presence.wants ?? null);
+    }
     // Run as the notices' history is set while an opening listens, it says
     // what it took, so a stall keeping a line from notices names it
     // (Hearing.js's telling).
@@ -79,7 +95,6 @@ Singleton {
     // and For You's own row said nothing waits while a question of its own did.
     // Counted with the rest before what he took out is taken off, which counts them.
     readonly property int beside: Sessions.running.concat(Sessions.parked)
-        .reduce((sum, session) => sum + ForYouAsks.beside(Sessions.things(session),
-            session.presence).length, 0)
+        .reduce((sum, session) => sum + besideOf(session).length, 0)
     readonly property int count: Holding.count(holds, out, beside)
 }
