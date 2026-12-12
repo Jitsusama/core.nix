@@ -239,8 +239,19 @@ fn launcher(read: &Opened) -> [Measure; 3] {
     let shown = noted(shown);
     let late = read.untold.iter().filter(|least| **least > USABLE_WITHIN);
     let mut timed: Vec<f64> = read.usable.iter().chain(late).copied().collect();
-    let usable = noted(usable_said(read, timed.len() - read.usable.len()));
-    timed.extend(read.viewer_hangs());
+    let hangs = read.viewer_hangs();
+    let mut said = usable_said(read, timed.len() - read.usable.len());
+    if !hangs.is_empty() {
+        // The figure is taken over these too, so its count says so.
+        said[0] = format!(
+            "{}, and {} of a viewer's command line that took a second or more, timed with \
+             them",
+            said[0],
+            hangs.len()
+        );
+    }
+    let usable = noted(said);
+    timed.extend(hangs);
     [
         measure(ON_SCREEN, p99(&on_screen), 50.0, true, shown),
         measure(USABLE, p99(&timed), USABLE_WITHIN, true, usable),
@@ -273,8 +284,8 @@ fn untimed(read: &Opened) -> Measure {
          more that ended before his pick or the line's end"
     );
     let viewers = format!(
-        "were a viewer's command line never told usable that said no earliest time past \
-         {USABLE_WITHIN} ms, a second or more in or behind a stall of {STALLED} ms or more"
+        "were a viewer's command line never told usable a second or more in, or behind a \
+         stall of {STALLED} ms or more, that said no earliest time of a second or more"
     );
     for (many, what) in [
         (
@@ -462,17 +473,17 @@ fn viewers_said(read: &Opened) -> Vec<String> {
     let hangs = read.viewer_hangs().len();
     if hangs > 0 {
         said.push(format!(
-            "{hangs} of those took a second or more, told usable or by the earliest its \
-             line says: a hang of the shell's whoever opened the launcher, so each is \
-             timed in this figure beside his chord's"
+            "{hangs} of the viewer's lines took a second or more until usable, told so or \
+             by the earliest its line says: a hang of the shell's whoever opened the \
+             launcher, so each is timed in this figure beside his chord's"
         ));
     }
     if read.viewer_slow > 0 {
         said.push(format!(
-            "{} of those were never told usable and said no time past {USABLE_WITHIN} ms, a \
-             second or more in or behind a stall of {STALLED} ms or more: the shell hung \
-             under a viewer's line as under his chord's, and each is counted among the \
-             lines that gave the hour no time",
+            "{} of the viewer's lines were never told usable a second or more in, or \
+             behind a stall of {STALLED} ms or more, and said no earliest time of a second \
+             or more: the shell hung under a viewer's line as under his chord's, and each \
+             is counted among the lines that gave the hour no time",
             read.viewer_slow
         ));
     }

@@ -43,7 +43,7 @@ const KNOWN: [&str; 3] = ["; not usable before ", "; picked ", "; asked again"];
 /// A second, in ms: a line that says no time past the bar is counted
 /// apart where it was written this long in. A second in and never told
 /// usable, it was no quick pick's, though the hour can give it no time.
-pub const HUNG: f64 = 1000.0;
+const HUNG: f64 = 1000.0;
 
 /// How long a line's longest stall ran, or the one its watch keeps
 /// apart as the opening's own, in ms, for a line under a
@@ -229,10 +229,10 @@ pub struct Read {
     pub viewer_late: Vec<f64>,
     /// How many of those times were past [`LONGEST`], each read as that.
     pub viewer_over: usize,
-    /// How many of the `viewer_untold` said no earliest time past the
-    /// bar and ran [`HUNG`] or more, or sat behind a stall no pick
-    /// began: the shell's one thread hung whatever the launcher was
-    /// opened over, so each is a line the hour couldn't time.
+    /// How many of the `viewer_untold` said no earliest time of
+    /// [`HUNG`] or more and ran that long, or sat behind a stall no
+    /// pick began: the shell's one thread hung whatever the launcher
+    /// was opened over, so each is a line the hour couldn't time.
     pub viewer_slow: usize,
     /// How many of the `unshaped` and the `usable_over` were a viewer's
     /// line: its line on screen is kept apart, so it is none of those
