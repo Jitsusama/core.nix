@@ -793,11 +793,11 @@ does = "Open what the look he came to this cell for points at"
 group = "cells"
 
 # Vim's own key for which file he is in: the cell's name, its address,
-# how many lines it holds and how far down them his cursor is.
+# how many lines it holds and how far down them his cursor is. The
+# key language names no act for it, so the row names none.
 [[key]]
 chord = "Ctrl+G"
 does = "Say which cell this is, and how far down its lines"
-act = "name-cell"
 group = "cells"
 
 [[key]]
