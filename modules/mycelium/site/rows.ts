@@ -1,8 +1,11 @@
 // How an opened cell and the outline's rows are put into markup: every word
-// the node says made safe, a small mark for what each row is of, the rows a
-// cell opens to, its one line of facts and its ways out, each a word wearing
-// its key. The same markup hangs from a cell on the map and opens under its
-// row in the outline, so a cell reads alike in both.
+// the node says made safe, what the cell is for, a small mark for what each
+// row is of, the rows a cell opens to, a plan's steps as a strip of bars,
+// its one line of facts and its ways out, each a word wearing its key. The
+// same markup hangs from a cell on the map and opens under its row in the
+// outline, so a cell reads alike in both. What a quest wrote, a purpose and
+// a plan's title, is marked as its own words (the web-design skill's
+// data-said-by), so it is drawn as written and never judged as the page's.
 
 import type { Opened, Row, Way } from "./opened.ts";
 import type { Line } from "./outline.ts";
@@ -22,8 +25,9 @@ function sketch(shapes: string): string {
   return `<svg class="mk" viewBox="0 0 16 16" aria-hidden="true">${shapes}</svg>`;
 }
 
-/** The mark of each kind of row inside a cell: a making, talk, more cells, a place, a cell. */
+/** The mark of each kind of row inside a cell: a document, a making, talk, more, a place, a cell. */
 const ROW_MARKS: Readonly<Record<Row["kind"], string>> = {
+  document: sketch('<path d="M4 2h6l3 3v9H4zM6.5 7h4M6.5 10h4"/>'),
   made: sketch('<path class="m" d="M2 13c1-7 5-10 12-10"/>'),
   talk: sketch('<path class="v" d="M2 8h12"/>'),
   more: sketch('<circle class="dot" cx="8" cy="8" r="4.2"/>'),
@@ -66,20 +70,81 @@ function ways(found: readonly Way[]): string {
   return links.length === 0 ? "" : `<p class="ways"><i>open in</i> ${links.join(" ")}</p>`;
 }
 
+/** Who said the words a quest wrote, which marks them as its own and not the page's. */
+const QUOTED = ' data-said-by="its quest"';
+
+/** A strip's bars: how wide and tall one is, the gap between two, and the most drawn. */
+const BAR = { wide: 5, gap: 2, tall: 12, most: 20 } as const;
+
+/**
+ * How many bars a strip draws for `steps` steps, and how many of them
+ * ticked: a bar a step up to the most a row has room for, and past that the
+ * most, ticked in the plan's share, where one ticked step still shows as a
+ * bar and so does one left.
+ */
+function barsOf(ticked: number, steps: number): { readonly lit: number; readonly bars: number } {
+  if (steps <= BAR.most) {
+    return { lit: Math.min(ticked, steps), bars: steps };
+  }
+  if (ticked <= 0 || ticked >= steps) {
+    return { lit: ticked <= 0 ? 0 : BAR.most, bars: BAR.most };
+  }
+  const share = Math.round((ticked / steps) * BAR.most);
+  return { lit: Math.min(BAR.most - 1, Math.max(1, share)), bars: BAR.most };
+}
+
+/** The steps of a document as a strip of bars, the ticked ones filled: a drawing, said beside it. */
+function strip({ ticked, steps }: NonNullable<Row["strip"]>): string {
+  const { lit, bars } = barsOf(ticked, steps);
+  const pitch = BAR.wide + BAR.gap;
+  const wide = bars * pitch - BAR.gap;
+  const run = (from: number, to: number): string =>
+    Array.from(
+      { length: to - from },
+      (_, at) => `M${(from + at) * pitch} 0h${BAR.wide}v${BAR.tall}h-${BAR.wide}z`,
+    ).join("");
+  const filled = lit > 0 ? `<path class="ticked" d="${run(0, lit)}"/>` : "";
+  const rest = lit < bars ? `<path d="${run(lit, bars)}"/>` : "";
+  return (
+    `<svg class="bars" viewBox="0 0 ${wide} ${BAR.tall}" width="${wide}" height="${BAR.tall}"` +
+    ` aria-hidden="true">${filled}${rest}</svg>`
+  );
+}
+
+/** What a row says of what it names: a folder as code, a document's steps after their bars. */
+function saysOf(row: Row): string {
+  if (row.folder) {
+    return `<span class="says code" translate="no">${escaped(row.says)}</span>`;
+  }
+  if (row.kind === "document") {
+    const bars = row.strip === undefined ? "" : strip(row.strip);
+    return `<span class="says steps">${bars}<span class="count">${escaped(row.says)}</span></span>`;
+  }
+  return `<span class="says">${escaped(row.says)}</span>`;
+}
+
 /** One row inside an opened cell: a link where it leads somewhere, else words alone. */
 function kid(row: Row): string {
-  const says = row.folder
-    ? `<span class="says code" translate="no">${escaped(row.says)}</span>`
-    : `<span class="says">${escaped(row.says)}</span>`;
-  const cells = `<span class="g">${ROW_MARKS[row.kind]}</span><span class="what">${escaped(row.what)}</span>${says}`;
+  const what = `<span class="what"${row.quoted ? QUOTED : ""}>${escaped(row.what)}</span>`;
+  const cells = `<span class="g">${ROW_MARKS[row.kind]}</span>${what}${saysOf(row)}`;
   return row.href === null
     ? `<p class="kid">${cells}</p>`
     : `<a class="kid" href="${escaped(row.href)}">${cells}</a>`;
 }
 
-/** What an opened cell holds under its name: its rows, its facts and its ways out. */
+/**
+ * What an opened cell holds under its name: what it is for, its rows, its
+ * facts and its ways out. Its purpose is a quotation of its quest, and is
+ * written as one: a paragraph of the page's own there would be the page
+ * explaining itself. A cell with no purpose written gets no line and no
+ * room for one.
+ */
 function inside(opened: Opened): string {
-  return `${opened.rows.map(kid).join("")}${fact(opened.facts)}${ways(opened.ways)}`;
+  const purpose =
+    opened.purpose === ""
+      ? ""
+      : `<blockquote class="for"${QUOTED}>${escaped(opened.purpose)}</blockquote>`;
+  return `${purpose}${opened.rows.map(kid).join("")}${fact(opened.facts)}${ways(opened.ways)}`;
 }
 
 /** An opened cell as it hangs from its mark on the map: its name's line, then what it holds. */

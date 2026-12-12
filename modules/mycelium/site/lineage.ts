@@ -3,11 +3,12 @@
 // cell its own record says asked for it; and the cell its purpose split
 // from. Each cell's own record says the first two on every machine, since
 // links carry it; a node too old to say them there says a start only in its
-// forages (the node's `forage` kind), which never cross a link, so only this
-// machine's cells are known that way, as what each split from is. The map
-// draws one gold line for each, and lays nothing out by it.
+// forages (the node's `forage` kind, read in forage.ts), which never cross a
+// link, so only this machine's cells are known that way, as what each split
+// from is. The map draws one gold line for each, and lays nothing out by it.
 
-import { type Fields, type Held, object, text } from "../../local-sites/kit/records.ts";
+import { type Fields, object, text } from "../../local-sites/kit/records.ts";
+import type { Told } from "./forage.ts";
 
 /**
  * A cell and the cell that made it, or that its purpose split from. One
@@ -98,11 +99,10 @@ function askedOf(cells: readonly Fields[]): Map<string, string> {
 }
 
 /** What each cell with a forage here says it split from, in its own split_from alone. */
-function saidSplitFrom(forages: Held | undefined): Map<string, string> {
+function saidSplitFrom(forages: readonly Told[] | undefined): Map<string, string> {
   const from = new Map<string, string>();
-  for (const record of forages?.all() ?? []) {
-    const cell = text(record, "cell");
-    const own = text(object(record, "lineage") ?? {}, "split_from");
+  for (const { cell, lineage } of forages ?? []) {
+    const own = text(lineage, "split_from");
     if (cell && own && own !== cell && !from.has(cell)) {
       from.set(cell, own);
     }
@@ -133,7 +133,7 @@ function saidSplitFrom(forages: Held | undefined): Map<string, string> {
  * says it split into moves nothing, or a cell could draw to its side
  * every cell the book names no maker for.
  */
-function madeOf(cells: readonly Fields[], forages: Held | undefined): Made[] {
+function madeOf(cells: readonly Fields[], forages: readonly Told[] | undefined): Made[] {
   const by = new Map<string, string>();
   const say = (cell: string | undefined, maker: string | undefined, from: unknown): void => {
     if (cell && maker && maker !== cell && from === BOOK && !by.has(cell)) {
@@ -144,9 +144,8 @@ function madeOf(cells: readonly Fields[], forages: Held | undefined): Made[] {
   for (const record of once) {
     say(text(record, "name"), text(record, "started_by"), record["started_by_from"]);
   }
-  for (const record of forages?.all() ?? []) {
-    const lineage = object(record, "lineage") ?? {};
-    say(text(record, "cell"), text(lineage, "started_by"), lineage["started_by_from"]);
+  for (const { cell, lineage } of forages ?? []) {
+    say(cell, text(lineage, "started_by"), lineage["started_by_from"]);
   }
   // Only of a cell drawn: a forage can outlast its cell, and a making
   // counted of a cell the map doesn't draw would be one it can't show.

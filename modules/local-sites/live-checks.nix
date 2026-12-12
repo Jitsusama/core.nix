@@ -147,8 +147,10 @@ onLinux {
   # reading, a tie heard again, a cell that comes or goes, a window resized
   # and a reload; the keys and the pointer, each doing what the list of keys
   # says, the arrows landing only on marks in sight; a cell opened where it
-  # lies with its rows, its facts and its ways out, the ground cleared under
-  # its outline; the same cells as an outline, walked by the kit's walk as
+  # lies with what it is for, cut by the page at two lines, a row for each
+  # plan it keeps, its steps a strip of bars, its rows, its facts and its
+  # ways out, the ground cleared under its outline, which on a phone never
+  # covers its own cell; the same cells as an outline, walked by the kit's walk as
   # Code's is, the balance and what was spent today its last two rows; the
   # addresses other pages link landing where they say; the foot naming a
   # machine or a builder in trouble and a realm out of balance only while it
@@ -167,7 +169,9 @@ onLinux {
   # causes. It runs no accessibility audit beyond those probes, since the
   # harness carries none. Chromium builds only on Linux.
   # The node's feed is the one home.nix declares for a machine in a realm, so
-  # the server under test passes the page exactly what a machine's does.
+  # the server under test passes the page exactly what a machine's does, and
+  # dropping a field of a forage the map draws (its cell, purpose, documents
+  # or lineage) fails here.
   mycelium-site-reads-live =
     let
       map = sites.localSite {
@@ -188,37 +192,6 @@ onLinux {
       PYTHONPATH = "${./tests}:${../mycelium/site/tests}";
       PYTEST_ADDOPTS = "-p live_page -p map_live";
     } "${../mycelium/site/tests}/map-reads-live-test.py";
-  # The forage page, built on the theme's own web kit as a machine builds it,
-  # read in headless Chromium through the server beside a stand-in node
-  # (modules/mycelium/forage/tests/forage-reads-live-test.py): live with
-  # every cell drawn in order, a started or split cell under the one it grew
-  # from, what waits on its person and the plan furthest to go in its lede,
-  # plans, quest, needs and splits in its panel, its keys, on 60 cells the
-  # floor following the cursor past its first 48 and a find matching nothing
-  # keeping it, a cell opened by its link, a purpose written followed and
-  # drawn as words, a wait answered, a cell going and the crest drawn again
-  # once every cell has, broken while the node is away and live once it's
-  # back, stale once the server goes with its cells kept, a first visit
-  # holding still at a phone's width and a desk's and a long link never
-  # widening the page, within its budget, and the web-design skill's page
-  # checks passing at two widths in both looks with nothing logged. The
-  # node's feed is the one home.nix declares for a machine in a realm, so
-  # dropping a field the page draws (cell, machine, quest, purpose, status,
-  # documents, lineage, waits, serves or relies) fails here. Chromium builds
-  # only on Linux.
-  forage-site-reads-live =
-    let
-      forage = sites.localSite {
-        name = "forage";
-        src = ../mycelium/forage;
-        inherit webKit;
-        tint = "program";
-      };
-    in
-    readsLive "forage-site-reads-live" {
-      FORAGE_SITE = "${forage}";
-      NODE_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.kinds;
-    } "${../mycelium/forage/tests}/forage-reads-live-test.py";
   # The disk's page, built on the theme's own web kit as a machine builds it,
   # read in headless Chromium through the server beside a stand-in
   # disk-account daemon (modules/disk-guard/site/tests/disk-reads-live-test.py):
