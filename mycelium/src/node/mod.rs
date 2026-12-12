@@ -17032,7 +17032,7 @@ impl<S: Store> Shared<S> {
         let began = jiff::Timestamp::now();
         let beside = self.carries_beside(&steer, &sessions).await?;
         let claimed = beside.as_ref().map(CarriedBeside::claimed);
-        self.keep_persons_carry(&steer, &sessions, claimed)?;
+        self.keep_persons_carry(&steer, &sessions, claimed).await?;
         self.steer_here(&steer, &sessions)?;
         self.keep_told(&steer, &machine, None, person);
         let carries_on = beside.is_some();
@@ -18184,7 +18184,7 @@ impl<S: Store> Shared<S> {
     /// the start that brings one back declares what the ask before the
     /// carry judged. An asker it couldn't read has nothing remembered,
     /// as it has no line kept, and its arrival is strict once gone.
-    fn keep_persons_carry(
+    async fn keep_persons_carry(
         &self,
         steer: &Steer,
         sessions: &[Session],
@@ -18244,7 +18244,7 @@ impl<S: Store> Shared<S> {
             "fence": fence,
         });
         if let Some(kept) = kept.as_object_mut() {
-            kept.extend(self.left_kept(session, None));
+            kept.extend(self.left_kept(session, self.owned_at_hand(session).await.as_ref()));
         }
         self.keep_as_this_runs(kept)
             .map_err(|error| format!("the carry couldn't be kept, so it isn't carried: {error}"))?;
