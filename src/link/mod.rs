@@ -48495,11 +48495,9 @@ mod tests {
                 asks.senses("tern", "threads", Vec::new(), 0, BTreeMap::new())
             )
             .await,
-            Ok(Err(format!(
-                "{too_old}: no ask of a cell's lifts that, and that isn't the person's to do by \
-                 hand: tell your orchestrator, as a finding, naming tern"
-            ))),
-            "the first ask over the link whose asker waits is told why and whom to tell"
+            Ok(Err(too_old.to_owned())),
+            "the first ask over the link whose asker waits is told why, and no more: its \
+             asker is this machine's node"
         );
         // The next is held, asked of another source so it waits no
         // turn: a steer said after it is the next ask tern hears, and

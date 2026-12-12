@@ -76,40 +76,104 @@ async fn a_gate_of_a_quest_not_given_says_that_no_ask_does_it_and_whom_its_asker
     );
 }
 
-#[tokio::test]
-async fn an_ask_of_an_end_too_old_for_it_says_that_no_ask_does_it_and_whom_its_asker_tells() {
-    let tells = "no ask of a cell's lifts that, and that isn't the person's to do by hand: tell \
-                 your orchestrator, as a finding, naming tern";
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let older = Hello {
-        steers: false,
-        updates: false,
-        stood: false,
-        ..realm("tern").hello()
-    };
-    let (_lines, _far_writing, asks) = skiff_asking_tern(dir.path(), older).await;
-    let steer = steer::Steer {
+/// The steer of a cell that carries nothing.
+fn steer_of_a_cell() -> steer::Steer {
+    steer::Steer {
         address: "20KSI7".to_owned(),
         body: serde_json::Map::new(),
         checked: false,
-    };
-    let said = [
-        (asks.steer("tern", steer).await, "carry steers"),
-        (asks.update("tern").await, "be asked to update"),
-        (asks.stood("tern").await, "say how its take went"),
-    ];
-    for (reply, cannot) in said {
-        assert_eq!(
-            reply,
-            Err(format!("tern's mycelium is too old to {cannot}: {tells}")),
-            "an asker told only that tern is too old to {cannot} is left to ask it again"
-        );
     }
 }
 
 /// What an ask tern is too old for hears first.
 fn too_old_to(cannot: &str) -> String {
     format!("tern's mycelium is too old to {cannot}")
+}
+
+#[tokio::test]
+async fn an_ask_of_an_end_too_old_for_it_says_that_no_ask_does_it_and_whom_its_asker_tells() {
+    use crate::hold::end::Asker;
+    let tells = "no ask of a cell's lifts that, and that isn't the person's to do by hand: tell \
+                 your orchestrator, as a finding, naming tern";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let older = Hello {
+        steers: false,
+        carries: false,
+        ends: false,
+        ..realm("tern").hello()
+    };
+    let (_lines, _far_writing, asks) = skiff_asking_tern(dir.path(), older).await;
+    let starter = Asker::Starter("20KSI7".to_owned());
+    let said = [
+        (
+            Ok(asks.steer("tern", steer_of_a_cell()).await),
+            "carry steers",
+        ),
+        (
+            asks.carry("tern", "QEST-20261124-SKIFF1", "wren", false)
+                .await,
+            "carry sessions",
+        ),
+        (
+            Ok(asks.end("tern", "held", starter).await),
+            "end a start for its starter",
+        ),
+    ];
+    for (reply, cannot) in said {
+        assert_eq!(
+            reply,
+            Ok(Err(format!("{}: {tells}", too_old_to(cannot)))),
+            "a cell told only that tern is too old to {cannot} is left to ask it again"
+        );
+    }
+}
+
+// Council 000179 (F1, F2, F9, F17, F24), 12 December 2026: the
+// ending went to every ask but four, by its kind alone. So a node's
+// own ask put «tell your orchestrator» in its log, and the person
+// was told so of what only they ask.
+#[tokio::test]
+async fn an_ask_no_cell_makes_of_an_end_too_old_for_it_is_told_why_alone() {
+    use crate::hold::end::Asker;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let older = Hello {
+        updates: false,
+        stood: false,
+        stays: false,
+        unbegun: false,
+        weighs: false,
+        ends: false,
+        ..realm("tern").hello()
+    };
+    let (_lines, _far_writing, asks) = skiff_asking_tern(dir.path(), older).await;
+    let said = [
+        (Ok(asks.update("tern").await), "be asked to update"),
+        (Ok(asks.stood("tern").await), "say how its take went"),
+        (
+            Ok(asks.stays("tern", false).await),
+            "be asked to stay on the build it runs",
+        ),
+        (
+            asks.unbegun("tern", "s1", None).await,
+            "say whether an arrival began no session there",
+        ),
+        (
+            asks.weigh("tern", gate_saying(json!({}))).await,
+            weigh::CANNOT,
+        ),
+        (
+            Ok(asks.end("tern", "held", Asker::Person).await),
+            "end held sessions",
+        ),
+    ];
+    for (reply, cannot) in said {
+        assert_eq!(
+            reply,
+            Ok(Err(too_old_to(cannot))),
+            "an ask a node or the person makes is told why tern can't {cannot}, and no \
+             word meant for a cell"
+        );
+    }
 }
 
 // What this machine's node reads whole, or by its last words, stays
