@@ -243,6 +243,55 @@ ShellRoot {
             JSON.stringify(Sessions.wanting.map(session => session.address)));
         expect("each want left off is named for the journal",
             Sessions.unreached === "OUTRCH OUTSHW", Sessions.unreached);
+        // Its machine was marked out of reach long before the clock read as the records came, so
+        // it rode nothing above. Weighed 59 s after its mark, as a link being made again is, it
+        // keeps its place in what waits on him and is named as left off no longer, though it
+        // rings nothing; weighed 61 s after, it has left as before. The clock is given.
+        const markedAt = find("OUTRCH").presence.unreachableSince;
+        // The instant they're weighed at was read as their marks were first heard, and the
+        // words that join one in reach were kept by its address, none for one marked.
+        expect("the marks heard are kept, the clock read as they came, and the words that join",
+            Sessions.redialNow > 0 && Sessions.redialMarks
+                === `r-out@${markedAt} r-shw@${markedAt}`
+                && JSON.stringify(Sessions.joinedBy.held) === '{"FARAWY":"mycelium attach r-far"}',
+            JSON.stringify([Sessions.redialNow, Sessions.redialMarks, Sessions.joinedBy.held]));
+        // One with no window, kitty or answers rides only by the words that joined it before
+        // its mark; one whose want only shows him something rides nothing, though words
+        // that joined it are kept.
+        const ghost = Object.assign({}, find("OUTRCH"), { address: "GHOST1", kitty: null,
+            window: null });
+        const joining = Sessions.joinedBy.held;
+        const joinedAs = (address, session) => {
+            Sessions.joinedBy.held = Object.assign({ [address]: "mycelium attach g" }, joining);
+            const rides = Sessions.notReached(session);
+            Sessions.joinedBy.held = joining;
+            return rides;
+        };
+        const listed = () => [Sessions.notReached(find("OUTRCH")),
+            Sessions.wanting.some(session => session.address === "OUTRCH"),
+            Sessions.stopped.some(session => session.address === "OUTRCH"),
+            Sessions.unreached, Sessions.riding, joinedAs("OUTSHW", find("OUTSHW")),
+            [Sessions.notReached(ghost), joinedAs("GHOST1", ghost)]];
+        Sessions.redialClock = () => markedAt + 59000;
+        Sessions.redialTick();
+        const rode = listed();
+        Sessions.redialClock = () => markedAt + 61000;
+        Sessions.redialTick();
+        const left = listed();
+        expect("a want rides out a minute of its machine's redial in what waits on him, no longer",
+            JSON.stringify([rode, left]) === JSON.stringify([
+                [60, true, false, "OUTSHW", true, 0, [0, 60]],
+                [0, false, false, "OUTRCH OUTSHW", false, 0, [0, 0]]]),
+            JSON.stringify([rode, left]));
+        // Each is weighed at the clock itself, never at the instant the lists last turned:
+        // by one a second after its mark it would seem to ride, a minute on, and rides none.
+        Sessions.redialNow = markedAt + 1000;
+        expect("one weighed after the lists last turned is weighed at the clock, not at the turn",
+            Sessions.notReached(find("OUTRCH")) === 0 && !Sessions.riding
+                && !Sessions.wanting.some(session => session.address === "OUTRCH"),
+            JSON.stringify([Sessions.notReached(find("OUTRCH")), Sessions.riding]));
+        Sessions.redialClock = () => Date.now();
+        Sessions.redialTick();
         // One of them only shows him something: his to read still, so For You is given it
         // to list as out of reach, and not the one that asks, which he couldn't answer.
         expect("a want out of reach that only shows Joel something is still his to read",
@@ -361,6 +410,7 @@ ShellRoot {
             `${lockedHeard} rung`);
         bellAsksTheFocus(live, bells, heardAnew);
         answerSoundsSofter(live, bells, marked);
+        bellRingsForEachThing(live, bells);
         // Away again, as the check's Away began, for what waits for him to go, and his
         // keys still as they began, so nothing after rings.
         Away.now = true;
@@ -766,6 +816,55 @@ ShellRoot {
                 [true, false, ["OUTRCH approval-1"]], [false, true, []], [false, true, []],
                 [true, false, ["OUTRCH approval-1"]], [true, false, ["STOOD9 question-0"]]]),
             JSON.stringify(heard));
+    }
+
+    // The bell rings for each thing a session asks him, never once for the
+    // session: a look laid while its question stood made no sound, had no
+    // notice and left no line (his desktop, 2026-12-12). The daemon serves
+    // what stands beside the want a session leads with (`also`), told here
+    // as the daemon tells a record anew. The look rings once, its line
+    // naming it (sessions-heard.sh), and is what the notice says while it
+    // stands; what only waits beside it rings for nothing. Put off, the
+    // look rings no more and the notice goes, the question still his to
+    // go to. Told gone and told again, it rings no second time. And where
+    // he can't act on the session from here, it is rung for only by the
+    // thing whose answers the daemon serves.
+    function bellRingsForEachThing(live, bells) {
+        const first = Sessions.wants.LIVE01;
+        const rungWas = Sessions.rung;
+        const now = new Date().toISOString();
+        const look = { known: "LIVE01 approval-2", wants: "approval", since: now, rings: true,
+            putOff: false, said: "Look: The tide table at three depths",
+            answers: { offers: [{ label: "Yes" }], own: false, choices: [
+                { value: "keep", label: "Keep It", description: "", recommended: false }] } };
+        const stuck = { known: "LIVE01 blocked-3", wants: "blocked", since: now, rings: false,
+            putOff: false, said: "no road on" };
+        const told = also => Sessions.wantsKind.said(JSON.stringify({ id: "all",
+            changed: [also === null ? first : Object.assign({}, first, { also: also })] }));
+        const stands = () => [bells(), Sessions.key(live), Sessions.ringing === live,
+            String(Sessions.rang(live)?.said ?? ""),
+            Sessions.stopped.filter(session => session.address === "LIVE01").length];
+        const before = bells();
+        told([look, stuck]);
+        const laid = stands();
+        const far = Sessions.things({ address: "live01", here: false, attach: null })
+            .map(one => one.known);
+        Sessions.wantsLeave({ LIVE01: { known: look.known, kind: "", visited: false,
+            at: Date.now() } });
+        const putOff = stands();
+        Sessions.wantsLeave({});
+        told([]);
+        told([look, stuck]);
+        const again = stands();
+        told(null);
+        Sessions.rung = rungWas;
+        expect("the bell rings once for each thing a session asks, and its notice says the one "
+            + "rung for",
+            JSON.stringify([laid, far, putOff, again]) === JSON.stringify([
+                [before + 1, look.known, true, look.said, 1], [look.known],
+                [before + 1, "LIVE01 question-1", false, "Which tide?", 1],
+                [before + 1, look.known, true, look.said, 1]]),
+            JSON.stringify([before, laid, far, putOff, again]));
     }
 
     function bellAsksTheFocus(live, bells, heardAnew) {
@@ -4754,13 +4853,17 @@ ShellRoot {
             // named for it.
             far("r-far", "FARAWY", "busy", now, "mycelium attach r-far", "running",
                 { orchestratedBy: "FARLED" }),
-            // Out of reach, so with no words to join it, asking Joel for a yes.
+            // Out of reach, so with no words to join it, asking Joel for a yes; marked so
+            // long ago that it rides no redial as the clock reads.
             far("r-out", "OUTRCH", "unreachable", now, null, "running",
-                { wants: { kind: "approval", said: "Push it?", since: now } }),
-            // Out of reach too and at rest, its want only showing Joel something to read.
+                { wants: { kind: "approval", said: "Push it?", since: now },
+                    unreachableSince: 1796000000000 }),
+            // Out of reach too and at rest, its want only showing Joel something to read,
+            // marked at the same instant.
             far("r-shw", "OUTSHW", "unreachable", now, null, "running",
                 { busy: false, wants: { kind: "approval", said: "Look: Read It", since: now,
-                    ask: { choices: [{ value: "seen", label: "Just See" }] } } }),
+                    ask: { choices: [{ value: "seen", label: "Just See" }] } },
+                    unreachableSince: 1796000000000 }),
             // Last heard of before this boot, so the node says nothing of
             // how it stands.
             far("r-old", "OLDONE", "busy", "2000-01-01T00:00:00Z", "mycelium attach r-old")

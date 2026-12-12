@@ -178,60 +178,9 @@
     ];
   };
 
-  # core.nix knows nothing about what builds on it: no file names a machine, a
-  # machine repository or an employer, so the repositories that use core name
-  # it and never the other way round. Every file is read but the checks.nix
-  # files, as this one has to name the words, and the lock file, which only
-  # names pins. The work's own projects, people and places are on the list
-  # too, so a study of a site Joel is proud of keeps to its design lessons
-  # here and leaves its subject where it was built.
-  stands-alone =
-    let
-      outside = [
-        "shopify"
-        "/opt/dev"
-        "gitstream"
-        "devx"
-        "minerva"
-        "cloudflare"
-        "dotfiles"
-        "joel-gerber"
-        "joel.gerber"
-        "grrbrr"
-        "monorepo"
-        "work repository"
-        "work layer"
-        "personal repository"
-        "personal layer"
-        "optimus"
-        "penelope"
-        "methuselah"
-        "equilibrius"
-        "tobi"
-        "worldtree"
-        "part deux"
-        "world-in-a-bottle"
-        "the-one-log"
-        "omni-refs-4tw"
-        "developer & ai"
-        "#inv-"
-        "aquifer"
-        "acceluary"
-        "deploy v3"
-        "burke libbey"
-        "bruckmayer"
-      ];
-    in
-    pkgs.runCommandLocal "stands-alone" { nativeBuildInputs = [ pkgs.ripgrep ]; } ''
-      cd ${../..}
-      if rg --ignore-case --fixed-strings --line-number --no-heading --hidden \
-        --glob '!checks.nix' --glob '!flake.lock' \
-        ${lib.concatMapStringsSep " " (word: "-e ${lib.escapeShellArg word}") outside} .; then
-        echo "The lines above name what builds on core.nix; they belong where it is built."
-        exit 1
-      fi
-      touch $out
-    '';
+  # core.nix knows nothing about what builds on it, but for the files of a
+  # dated list, each held to a row (stands-alone.nix).
+  inherit (import ./stands-alone.nix { inherit lib pkgs; }) stands-alone stands-alone-dated;
   stands-alone-waits = import ./stands-alone-waits.nix { inherit lib pkgs; };
 
   # No hardware address here could be a real device's, since one copied

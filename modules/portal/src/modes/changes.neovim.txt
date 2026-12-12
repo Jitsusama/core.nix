@@ -1,0 +1,60 @@
+x	E21: Cannot make changes, 'modifiable' is off
+3 x	E21: Cannot make changes, 'modifiable' is off
+X	E21: Cannot make changes, 'modifiable' is off
+D	E21: Cannot make changes, 'modifiable' is off
+C	E21: Cannot make changes, 'modifiable' is off
+s	E21: Cannot make changes, 'modifiable' is off
+S	E21: Cannot make changes, 'modifiable' is off
+o	E21: Cannot make changes, 'modifiable' is off
+O	E21: Cannot make changes, 'modifiable' is off
+J	E21: Cannot make changes, 'modifiable' is off
+u	E21: Cannot make changes, 'modifiable' is off
+Ctrl+R	E21: Cannot make changes, 'modifiable' is off
+~	E21: Cannot make changes, 'modifiable' is off
+R	E21: Cannot make changes, 'modifiable' is off
+U	E21: Cannot make changes, 'modifiable' is off
+&	E21: Cannot make changes, 'modifiable' is off
+Ctrl+A	E21: Cannot make changes, 'modifiable' is off
+Ctrl+X	E21: Cannot make changes, 'modifiable' is off
+r x	E21: Cannot make changes, 'modifiable' is off
+r Escape	
+3 r x	E21: Cannot make changes, 'modifiable' is off
+d d	E21: Cannot make changes, 'modifiable' is off
+d w	E21: Cannot make changes, 'modifiable' is off
+d 2 w	E21: Cannot make changes, 'modifiable' is off
+2 d w	E21: Cannot make changes, 'modifiable' is off
+d i w	E21: Cannot make changes, 'modifiable' is off
+d G	E21: Cannot make changes, 'modifiable' is off
+d g g	E21: Cannot make changes, 'modifiable' is off
+d f e	E21: Cannot make changes, 'modifiable' is off
+d Escape	
+c w	E21: Cannot make changes, 'modifiable' is off
+c c	E21: Cannot make changes, 'modifiable' is off
+c t Space	E21: Cannot make changes, 'modifiable' is off
+c i w	E21: Cannot make changes, 'modifiable' is off
+> >	E21: Cannot make changes, 'modifiable' is off
+< <	E21: Cannot make changes, 'modifiable' is off
+= =	E21: Cannot make changes, 'modifiable' is off
+> j	E21: Cannot make changes, 'modifiable' is off
+v d	E21: Cannot make changes, 'modifiable' is off
+v x	E21: Cannot make changes, 'modifiable' is off
+v c	E21: Cannot make changes, 'modifiable' is off
+V d	E21: Cannot make changes, 'modifiable' is off
+v J	E21: Cannot make changes, 'modifiable' is off
+v u	E21: Cannot make changes, 'modifiable' is off
+v U	E21: Cannot make changes, 'modifiable' is off
+v ~	E21: Cannot make changes, 'modifiable' is off
+v r x	E21: Cannot make changes, 'modifiable' is off
+v >	E21: Cannot make changes, 'modifiable' is off
+v <	E21: Cannot make changes, 'modifiable' is off
+v =	E21: Cannot make changes, 'modifiable' is off
+v D	E21: Cannot make changes, 'modifiable' is off
+v s	E21: Cannot make changes, 'modifiable' is off
+r j	E21: Cannot make changes, 'modifiable' is off
+r y	E21: Cannot make changes, 'modifiable' is off
+r d	E21: Cannot make changes, 'modifiable' is off
+r Space	E21: Cannot make changes, 'modifiable' is off
+d j	E21: Cannot make changes, 'modifiable' is off
+d $	E21: Cannot make changes, 'modifiable' is off
+c 0	E21: Cannot make changes, 'modifiable' is off
+V r x	E21: Cannot make changes, 'modifiable' is off

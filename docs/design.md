@@ -1673,9 +1673,14 @@ works the same way everywhere.
   left on). For You is a place, so Return steps into it whatever it
   holds, and Return on what's first goes where it's done; Super+O,
   Return, Return reaches the pressing thing, each press foreseen, and
-  what sessions raise is one Return deeper, inside Agents, never at
+  what sessions ask is one Return deeper, inside Agents, never at
   For You's top (Joel, 2026-11-25 21:52: "it also makes no sense for
-  the agents to be top level"). Every place
+  the agents to be top level"). A look a session left is not its ask:
+  it stands by its own title, loose among his own while it needs him
+  now and else in To Look At, never under its session's heading, where
+  one with his choices stood unfound for half an hour (Joel, 2026-12-12
+  01:55Z: "what is causing extreme lag or failures with sessions
+  putting things on my look list?"). Every place
   and list opens on its first row, Now and For You included, so the same
   keys land on the same row every time: what's pressing earns the top by
   order, never by the selection travelling to it (Joel, 2026-10-29:
@@ -2436,7 +2441,10 @@ works the same way everywhere.
   What gathered is listed in For You, and none of it
   rings as he sits down. Of where he is, away, notices held and the
   lock are the three silences he named, and there are no others (his
-  words, 2026-12-10: "otherwise, let the bell ring"). Three wants
+  words, 2026-12-10: "otherwise, let the bell ring"). The bell rings
+  for each thing a session asks him, never once for the session: a look
+  laid while its question stands rings by itself, and the notice says
+  the thing rung for. Three wants
   never ring whoever is there: one he put off, one
   he can't act on from here, and one that stood before the shell
   began, which the seconds of a switch can make of a new one. A reply to

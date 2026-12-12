@@ -34,7 +34,7 @@
       settings = home.home.activation.piTakesCoresSettings;
       sweep = home.systemd.user.services.pi-packages-sweep;
       watched = home.systemd.user.paths.pi-packages-sweep.Path.PathChanged;
-      harness = "${home.jitsusama.pi-packages.root}/github.com/Jitsusama/agentic-harness.pi/loaded";
+      harness = "${home.jitsusama.pi-packages.harness.install}/loaded";
     in
     holds "pi-packages-swap-in-the-background"
       "pi's packages aren't updated before pi's settings are written, or a Linux switch doesn't start an update that swaps in at once, or a timer swaps one in between switches, or a Mac doesn't update in the background, or a pi's start or end doesn't remove the versions no pi runs, or a burst of them stops the sweep."
@@ -53,6 +53,33 @@
         && lib.hasInfix " sweep --config " (lib.concatStringsSep " " (lib.toList sweep.Service.ExecStart))
         && lib.elem harness watched
         && mac.launchd.agents.pi-packages-sweep.config.WatchPaths != [ ]
+      );
+
+  # Where the harness comes from is said once. An account told another
+  # source loads it first, and every unit of the workstation's that runs
+  # or reads the harness's install follows it there: none still names the
+  # old one. The Agents daemon's check holds its own flag to the same.
+  harness-install-is-said-once =
+    let
+      source = "git:example.org/someone/elsewhere";
+      told = [ { home-manager.users.someone.jitsusama.pi-packages.harness = { inherit source; }; } ];
+      plain = account workstation;
+      moved = account (workstation.extendModules { modules = told; });
+      installed = home: "${home.jitsusama.pi-packages.root}/${lib.removePrefix "git:" source}";
+      # Every user unit as it is written.
+      units = home: builtins.toJSON home.systemd.user;
+      first = "${plain.jitsusama.pi-packages.root}/github.com/Jitsusama/agentic-harness.pi";
+    in
+    holds "harness-install-is-said-once"
+      "An account told another source for the harness doesn't load it first, or a unit still runs or reads the harness where it was."
+      (
+        plain.jitsusama.pi-packages.harness.install == first
+        && lib.hasInfix "${first}/current/scripts/" (units plain)
+        && moved.jitsusama.pi-packages.harness.install == installed moved
+        && lib.head moved.jitsusama.pi.packages == source
+        && lib.head moved.jitsusama.pi.settings.packages == "${installed moved}/current"
+        && lib.hasInfix "${installed moved}/current/scripts/" (units moved)
+        && !lib.hasInfix "${first}/" (units moved)
       );
 }
 // onLinux {

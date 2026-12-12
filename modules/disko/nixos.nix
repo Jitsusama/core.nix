@@ -295,8 +295,10 @@ in
   # 01:00 to 06:00, ending a step still running at 06:00, since a laptop
   # asleep at 03:00 fires it on waking and a switch can fire it at any
   # hour. Its own 06:00 bounds it; systemd's bound is the longest night,
-  # six hours from 01:00 when the clocks go back, and the minute a step
-  # is given to die, so it never fails a night the script would end well.
+  # six hours from 01:00 when the clocks go back, and five minutes for
+  # the step 06:00 ends to die in, which it does once the kernel has
+  # cancelled its balance, so it fails no night the script would end
+  # well but one whose last step takes that long to die.
   # Packing is paid for in writes, a night's of them said beside what
   # its chunks take less, so how much empty room begins it and how much
   # it leaves are the machine's to set (`metadataPacked`): a drive that
@@ -305,7 +307,11 @@ in
   # than it begins over would pack a step every night for nothing, so
   # it is refused here, as the script refuses it.
   # Stopping it cancels the balance, as the kernel does for a balance
-  # whose process is dying. The weights put it behind other work wherever
+  # whose process is dying. A stop is given systemd's own time, a minute
+  # and a half unless the machine says another, and then kills the
+  # script where it waits for a step of packing's to die: the word of
+  # a short night is kept or forgotten before that wait, and what the
+  # night cost then goes unsaid. The weights put it behind other work wherever
   # io.cost or the processor's shares hold; an NVMe disk's own scheduler
   # honours no I/O class. What a step says is kept in the unit's runtime
   # folder, in memory, since a disk short of room may take no new file.

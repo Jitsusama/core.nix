@@ -363,12 +363,14 @@ mod tests {
         }
     }
 
-    /// Whether the note says a key isn't the portal's.
+    /// Whether the note says a key isn't the portal's, or is one
+    /// that would change what nothing here can.
     fn refused(modes: &Modes) -> bool {
         modes.note.iter().flatten().any(|part| {
             part.ends_with("not here")
                 || part.ends_with("does nothing")
                 || part.starts_with("E492:")
+                || part.starts_with("E21:")
         })
     }
 
@@ -875,10 +877,23 @@ mod tests {
             // work and so is listed by none: it does nothing yet, and
             // isn't said not to be here.
             let counts = ('1'..='9').any(|figure| pressing == key(KeyCode::Char(figure), NONE));
+            // A key that would change the text once it has its
+            // letter, or what to work on, waits for that as his
+            // editor's does, and is refused when it comes; over a
+            // selection an operator has what to work on already,
+            // and the finder's list hears none of them.
+            let waits = match (stood == Mode::Normal, place().selects()) {
+                (false, _) => "",
+                (true, Some(_)) => "r",
+                (true, None) => "rdc<>=",
+            };
+            let waits = waits
+                .chars()
+                .any(|waits| pressing == key(KeyCode::Char(waits), NONE));
             let listed = starts.contains(&&pressing);
             assert_eq!(
                 refused(&modes),
-                !listed && !counts,
+                !listed && !counts && !waits,
                 "{pressing:?}: listed {listed} {whens:?}, and it said {:?}",
                 modes.note
             );
@@ -1230,5 +1245,57 @@ mod tests {
             as_one += usize::from(same);
         }
         assert_eq!(as_one, 32, "the runs Neovim takes as one");
+    }
+
+    /// Neovim's own word on a key that would change a buffer it
+    /// can't change, a terminal's: a line is the run of keys, a
+    /// tab, and the message it then held, which is none where the
+    /// run was let go.
+    const CHANGES: &str = include_str!("modes/changes.neovim.txt");
+
+    #[test]
+    fn a_key_that_would_change_the_cell_says_what_neovim_says_and_does_nothing() {
+        let mut said = 0;
+        for line in CHANGES.lines() {
+            let (run, message) = line.split_once('\t').expect("a run, a tab, a message");
+            let mut modes = normal();
+            let keys: Vec<Event> = run.split(' ').map(one).collect();
+            // All it asks of the window is the selection it began.
+            let mut did = pressed(&mut modes, &keys);
+            did.retain(|did| !matches!(did, Does::Select(_)));
+            assert_eq!(did, [], "what {run} does");
+            let noted: Vec<&str> = modes.note.iter().flatten().map(String::as_str).collect();
+            let neovim: Vec<&str> = Some(message)
+                .into_iter()
+                .filter(|m| !m.is_empty())
+                .collect();
+            assert_eq!(noted, neovim, "{run}");
+            // Asked over a selection, it ends the selection.
+            assert_eq!(modes.selects(), None, "{run} left a selection");
+            assert_eq!(modes.mode, Mode::Normal, "{run}");
+            said += usize::from(!message.is_empty());
+        }
+        assert_eq!((said, CHANGES.lines().count()), (58, 60), "the runs read");
+    }
+
+    /// What the runs above leave out. An operator that waits is said
+    /// by its own letter and the count after it. And one to a mark
+    /// changes nothing as any other does: his editor says these
+    /// words of `d'a` and of `d2'a` where the mark is set, and the
+    /// keys alone can't know that one isn't.
+    #[test]
+    fn an_operator_that_waits_says_its_own_letter_and_one_to_a_mark_changes_nothing() {
+        let keys = |run: &str| -> Vec<Event> { run.split(' ').map(one).collect() };
+        let unchanged = vec!["E21: Cannot make changes, 'modifiable' is off".to_owned()];
+        let mut modes = normal();
+        assert_eq!(pressed(&mut modes, &keys("d 2")), [], "what d 2 does");
+        assert_eq!(modes.note, Some(vec!["d2".to_owned()]), "what waits");
+        assert_eq!(pressed(&mut modes, &keys("' a")), [], "what d 2 ' a does");
+        assert_eq!(modes.note, Some(unchanged.clone()), "d 2 ' a");
+        for run in ["d ' a", "c ` a", "> ' b"] {
+            let mut modes = normal();
+            assert_eq!(pressed(&mut modes, &keys(run)), [], "what {run} does");
+            assert_eq!(modes.note, Some(unchanged.clone()), "{run}");
+        }
     }
 }

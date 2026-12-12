@@ -281,6 +281,48 @@ QtObject {
             [{ known: again.known, kind: "approval", visited: true, at: putAt }, true, false]);
     }
 
+    // The bell rings for each thing a session asks him, never once for
+    // the session: the daemon serves what stands beside the want a session
+    // leads with, and a look laid twenty minutes into a standing question
+    // made no sound and left no line (his desktop, 2026-12-12). Each is
+    // its own to put off: the question put off, a look of another kind
+    // beside it still rings, and what he put off is said as hushed.
+    function eachThingAskedRings(expect) {
+        const thing = (kind, since, rings) => ({ known: `SKIFF ${kind}@${since}`, wants: kind,
+            since: since, rings: rings, said: `a ${kind}` });
+        const question = thing("question", "2026-12-12T01:06:10.000Z", true);
+        const look = thing("approval", "2026-12-12T01:26:11.000Z", true);
+        const stuck = thing("blocked", "2026-12-12T01:30:00.000Z", false);
+        const record = Object.assign({ key: "want:agents:SKIFF", kind: "want",
+            address: "SKIFF", also: [look, stuck] }, question);
+        const knowns = things => things.map(one => one.known);
+        const off = WantsLeft.left({}, "SKIFF", question, Date.parse("2026-12-12T01:10:00Z"));
+        expect("each thing a session asks that the daemon says rings is rung for, the first "
+            + "it asks and what stands beside it, the oldest first, and none that only waits",
+            [knowns(WantsLeft.ringing(record, {})), knowns(WantsLeft.hushed(record, {}))],
+            [[question.known, look.known], []]);
+        expect("each says whose it is, and one from beside the first says so",
+            WantsLeft.ringing(record, {}).map(one => [one.address, one.beside === true]),
+            [["SKIFF", false], ["SKIFF", true]]);
+        expect("the first put off, what stands beside it of another kind still rings, and "
+            + "the one put off is said as hushed",
+            [knowns(WantsLeft.ringing(record, off)), knowns(WantsLeft.hushed(record, off))],
+            [[look.known], [question.known]]);
+        const lookOff = WantsLeft.left({}, "SKIFF", look, Date.parse("2026-12-12T01:27:00Z"));
+        expect("what stands beside the first put off, the first still rings",
+            [knowns(WantsLeft.ringing(record, lookOff)),
+                knowns(WantsLeft.hushed(record, lookOff))],
+            [[question.known], [look.known]]);
+        const alone = Object.assign({}, record, { also: undefined });
+        expect("a record that says nothing stands beside its first, as a daemon before this "
+            + "serves one, rings for the first alone, and one whose first only waits for "
+            + "what stands beside it",
+            [knowns(WantsLeft.ringing(alone, {})),
+                knowns(WantsLeft.ringing(Object.assign({}, record, { rings: false }), {})),
+                knowns(WantsLeft.ringing(Object.assign({}, record, { also: "look" }), {}))],
+            [[question.known], [look.known], [question.known]]);
+    }
+
     function run() {
         const failures = [];
         const expect = (name, got, want) => {
@@ -540,6 +582,53 @@ QtObject {
             Waiting.reachable({ here: false, reachable: false, attach: "mycelium attach r",
                 window: { id: 4 }, kitty: { window: "3" } }, { offers: [{ label: "Yes" }] }),
             false);
+        // A want rides out its machine's redial: for a minute from the mark it keeps its place,
+        // the count said in tens, where he could act on it but for the mark; 59 s on it rides
+        // still and 61 s on it rides no longer, the clock given, never read.
+        // Its record says no words to join it once its machine is marked, as the node says
+        // them only while a link reaches it; those it was joined by before are given apart.
+        const marked = 1796000000000;
+        const joined = "mycelium attach r";
+        const lost = more => Object.assign({ here: false, reachable: false, attach: null,
+            presence: { unreachableSince: marked } }, more);
+        expect("a want rides out a minute of its machine out of reach, said in tens",
+            [0, 10000, 14999, 15000, 54999, 59000, 59999]
+                .map(on => Waiting.ridesOut(lost({}), null, marked + on, joined)),
+            [10, 10, 10, 20, 50, 60, 60]);
+        expect("at the minute and past it, it rides no longer",
+            [60000, 61000, 3600000]
+                .map(on => Waiting.ridesOut(lost({}), null, marked + on, joined)),
+            [0, 0, 0]);
+        expect("a mark a little ahead of the clock rides, one a minute ahead or more doesn't",
+            [-5000, -59000, -60000, -86400000]
+                .map(on => Waiting.ridesOut(lost({}), null, marked + on, joined)),
+            [10, 10, 0, 0]);
+        expect("one in reach, one marked at no instant, and one with no way in rides nothing",
+            [Waiting.ridesOut({ here: false, attach: joined }, null, marked, joined),
+                Waiting.ridesOut(lost({ presence: {} }), null, marked + 1000, joined),
+                Waiting.ridesOut(lost({}), null, marked + 1000, null),
+                Waiting.ridesOut(lost({}), null, marked + 1000, [])],
+            [0, 0, 0, 0]);
+        expect("answers the daemon serves, or a window here, are a way in to one riding",
+            [Waiting.ridesOut(lost({}), { offers: [{ label: "Yes" }] }, marked + 1000, null),
+                Waiting.ridesOut(lost({ window: { id: 4 } }), null, marked + 1000, null)],
+            [10, 10]);
+        // The words that joined a session elsewhere are kept as its records come: said anew
+        // while its machine is in reach, held through the mark, and let go with its record.
+        const heard = (address, more) => Object.assign({ here: false,
+            presence: { addresses: [address] } }, more);
+        const inReach = Waiting.joinedStill({ GONE: "mycelium attach g" }, [
+            heard("FAR", { attach: joined }), heard("LIST", { attach: ["ssh", "r"] }),
+            heard("NONE", { attach: null }), heard("EMPTY", { attach: [] }),
+            heard("HERE", { here: true, attach: joined })]);
+        expect("words that join a session elsewhere are kept while its machine is in reach",
+            inReach, { FAR: joined, LIST: ["ssh", "r"] });
+        const markedSince = Waiting.joinedStill(inReach, [
+            heard("FAR", { reachable: false, attach: null }),
+            heard("LIST", { attach: "mycelium attach l" }),
+            heard("NEW", { reachable: false, attach: joined })]);
+        expect("held through its mark, said anew in reach, and none taken from one marked",
+            markedSince, { FAR: joined, LIST: "mycelium attach l" });
         expect("the journal names only who was newly left off and who no longer is",
             [Waiting.moved("", "FAR"), Waiting.moved("FAR", "FAR SKIFF"),
                 Waiting.moved("FAR SKIFF", "SKIFF"), Waiting.moved("SKIFF", ""),
@@ -678,6 +767,7 @@ QtObject {
 
         putOffHolds(expect);
         putOffKnowsANewAsk(expect);
+        eachThingAskedRings(expect);
 
         for (const failure of failures)
             console.warn(`FAIL ${failure}`);
