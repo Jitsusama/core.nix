@@ -112,7 +112,9 @@ reader.
   same; the flag's folder kept over the one its unit said; and
   `holds kept` printing a line a session kept, and ending by a code
   of its own where no node answers, in its runtime folder or in a
-  temporary folder of its own where it was given no other
+  temporary folder of its own where it was given no other; and,
+  refused for a folder that is gone or that its node won't read,
+  ending by who is told of it
 - `held.rs`: a holder told to end as its scope's stop tells it, with a
   window joined, ending as its program does
 - `hours.rs`: `balance --hours` saying, from the readings `--follow`

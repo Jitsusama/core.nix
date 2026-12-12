@@ -227,6 +227,85 @@ fn holds_kept_prints_a_line_for_each_session_the_node_keeps() {
     drop(node);
 }
 
+/// `holds kept` run under `home`, to its end.
+fn asked_kept(home: &Path) -> std::process::Output {
+    mycelium(home, &["holds", "kept"])
+        .env_remove("MYCELIUM_HELD")
+        .env_remove("MYCELIUM_REALM")
+        .output()
+        .expect("holds kept runs")
+}
+
+/// What `holds kept`, run under `home`, says where it is refused:
+/// all it says on stderr, with nothing on stdout.
+fn refused(home: &Path) -> String {
+    let told = asked_kept(home);
+    let (out, err) = (
+        String::from_utf8_lossy(&told.stdout),
+        String::from_utf8_lossy(&told.stderr),
+    );
+    assert!(!told.status.success(), "it is refused: {out}");
+    assert!(out.is_empty(), "and prints no line: {out}");
+    err.trim_end().to_owned()
+}
+
+// A refusal that says only what is wrong leaves its reader to find
+// what works (the person, 11 December 2026: «we need this entire
+// system to be way less fragile»). A node whose folder of lines is
+// gone, or is one it won't read, refused `holds kept` by what was
+// wrong alone. Its asker may be the person at a prompt, so each
+// refusal says what mends it, then that no call of mycelium's does
+// and who is told of it, and names no call. And what it says mends
+// it does: the folder held as its node's alone again, it is answered.
+#[test]
+fn holds_kept_refused_for_its_folder_ends_by_who_is_told_of_it() {
+    const TELLS: &str = "it is judged anew at each ask, and no call of mycelium's mends that: a \
+                         session that meets this tells its orchestrator, as a finding";
+    let home = home();
+    let home = home.path();
+    let kept = home.join("kept-disk").join("holds");
+    let node = started(
+        home,
+        &["--holds-kept", kept.to_str().expect("a path")],
+        None,
+    );
+    fs::remove_dir(&kept).expect("the folder is taken away");
+    let gone = refused(home);
+    assert!(gone.contains("isn't there"), "its folder is gone: {gone}");
+    assert!(
+        gone.contains("; what mends it is that folder made again as its node's account's alone"),
+        "it says what mends it: {gone}"
+    );
+    assert!(gone.ends_with(TELLS), "it ends by who is told: {gone}");
+    assert!(!gone.contains('`'), "and names no call: {gone}");
+
+    fs::DirBuilder::new()
+        .mode(0o750)
+        .create(&kept)
+        .expect("a folder open to a group");
+    fs::set_permissions(&kept, fs::Permissions::from_mode(0o750)).expect("opened to a group");
+    let unread = refused(home);
+    assert!(
+        unread.contains("can't be read"),
+        "its folder is one it won't read: {unread}"
+    );
+    assert!(
+        unread.contains("; what mends it is that folder held as its node's account's alone"),
+        "it says what mends it: {unread}"
+    );
+    assert!(unread.ends_with(TELLS), "it ends by who is told: {unread}");
+    assert!(!unread.contains('`'), "and names no call: {unread}");
+
+    fs::set_permissions(&kept, fs::Permissions::from_mode(0o700)).expect("its node's alone");
+    let told = asked_kept(home);
+    assert!(
+        told.status.success(),
+        "held as its node's alone again, it is answered: {}",
+        String::from_utf8_lossy(&told.stderr)
+    );
+    drop(node);
+}
+
 // A hand, a unit or an agent that asks which holds a node keeps must
 // tell a machine where no node answers from a node that refused. On
 // 10 December 2026 a hand on a room, run with no runtime folder,

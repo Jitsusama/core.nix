@@ -65,8 +65,10 @@ const REFUSED: &str = "its start was refused for now, and it is asked again";
 /// it was here.
 const UNCUT: &str = "it was begun and never said it was here, so it is begun once more";
 
-/// Why a row says a session's return failed.
-const FAILED: &str = "its start was refused, and it isn't asked again until this machine restarts";
+/// Why a row says a session's return failed, ending by who brings
+/// it back, as its `begins` says beside it.
+const FAILED: &str = "its start was refused, and it isn't asked again until this machine \
+                      restarts: a hand begins it";
 
 /// `text` as one line of at most `most` bytes: each control in it
 /// escaped, and cut where a character ends.
@@ -537,16 +539,19 @@ impl<S: Store> Shared<S> {
     /// # Errors
     ///
     /// When more sessions are asked of than one ask names
-    /// ([`Returned::MOST`]).
+    /// ([`Returned::MOST`]), ending by the ask that works, as it is
+    /// sent.
     pub(super) fn returns_told(
         &self,
         asked: &[String],
     ) -> Result<BTreeMap<String, Returned>, String> {
         if asked.len() > Returned::MOST {
             return Err(format!(
-                "{} sessions were asked of, and one ask names {} at most",
+                "{} sessions were asked of, and one ask names {most} at most: ask again \
+                 naming {most} or fewer, and of the rest after, each as `{{\"Returns\": \
+                 [\"SESSION\"]}}`",
                 asked.len(),
-                Returned::MOST
+                most = Returned::MOST
             ));
         }
         let asked: HashSet<&str> = asked.iter().map(String::as_str).collect();

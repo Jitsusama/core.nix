@@ -30012,7 +30012,13 @@ away or marks it ended. Where the node can't read this boot's id or
 the folder, or the folder it was told to keep its lines in isn't
 there, it refuses in words, so that no empty answer is read as
 nothing being kept; where the folder beside its carries isn't there
-yet it tells only what is `unkept`.
+yet it tells only what is `unkept`. Each refusal ends by what its
+asker does next. The boot's id is read anew at each ask, so that
+one names the ask again, `mycelium --realm REALM holds kept`. The
+other two say what mends them: the folder made again, or held, as
+its node's account's alone, which the node judges anew at each ask.
+All three say that no call of mycelium's mends them and that a
+session that meets it tells its orchestrator, as a finding.
 A session on a room reaches only its worker socket, which doesn't
 answer the ask, and is told so.
 It ends 0 with a line for each session told, and with none where

@@ -1165,7 +1165,9 @@ areas sharing one would hide one from a reader:
   One two lines keep that name no other says a hand begins it,
   cause `kept-twice`, until a hold resumes it and a look lets both
   lines go; its row says the strictest fence either line says; and
-  a pair where one line took the other over stays its node's.
+  a pair where one line took the other over stays its node's. More
+  sessions than one ask names are refused by the ask that works,
+  and the why of one refused for good ends by who begins it.
 - `kept_twice.rs`: the edges of that row. On a node started to
   begin none that cause is said first; a pair where one line took
   the other over says the stricter fence of the two, though its

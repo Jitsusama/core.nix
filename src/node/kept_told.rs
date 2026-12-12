@@ -137,6 +137,31 @@ fn unkept(hold: &hold::Held, session: String, seat: Option<&Session>) -> KeptHol
     }
 }
 
+/// How a refusal of what this node keeps ends where no call of
+/// mycelium's mends what is wrong: it says so, and who is told of
+/// it ([`crate::acts::TELLS`]), never the person by default.
+///
+/// What it gives: one refused reads what to do next in the refusal
+/// itself, and tries no call that can't work.
+fn unmended() -> String {
+    format!("no call of mycelium's mends that: {}", crate::acts::TELLS)
+}
+
+/// How a refusal for the folder of this node's lines ends: by
+/// `what` makes that folder one the node keeps lines in again, that
+/// the node judges it at each ask, and then as [`unmended`]. The
+/// ask doesn't say who made it, and at a node's own socket that may
+/// be the person at a prompt, whom the folder's mending serves.
+///
+/// What it gives: one refused for the folder reads what mends it,
+/// and that asking again after is how to know it is mended.
+fn mended_by(what: &str) -> String {
+    format!(
+        "what mends it is that folder {what}; it is judged anew at each ask, and {}",
+        unmended()
+    )
+}
+
 /// Whether `word`, read from a hold's command, is an id by its
 /// shape: letters, digits and `. _ -`, at most as many as an ask
 /// names a session by.
@@ -164,20 +189,42 @@ impl<S: Store> Shared<S> {
     ///
     /// In words, where this boot's id or the lines can't be read, or
     /// the folder this node was told to keep them in isn't there, so
-    /// that no empty answer is read as nothing being kept.
+    /// that no empty answer is read as nothing being kept. Each ends
+    /// by what its asker does next: the boot's id is read anew at
+    /// each ask, so that one names the ask again; the other two say
+    /// what mends them ([`mended_by`]), and all three that no call
+    /// of mycelium's does and who is told ([`unmended`]).
     pub(super) fn holds_kept_told(&self) -> Result<Vec<KeptHold>, String> {
         let folder = self.kept_holds();
         let boot = crate::store::folders::boot_id().ok_or_else(|| {
-            "this boot's id can't be read, so a line kept in this boot can't be told from one \
-             an earlier boot left"
-                .to_owned()
+            format!(
+                "this boot's id can't be read, so a line kept in this boot can't be told from \
+                 one an earlier boot left: it is read anew at each ask, so `mycelium --realm \
+                 {} holds kept` asked again may be answered, and where it isn't, {}",
+                self.realm,
+                unmended()
+            )
         })?;
-        let unread = |error| format!("the lines kept in {} can't be read: {error}", folder.name());
+        let unread = |error| {
+            format!(
+                "the lines kept in {} can't be read: {error}; {}",
+                folder.name(),
+                mended_by(
+                    "held as its node's account's alone, open to no group and no other, and \
+                     one it can list"
+                )
+            )
+        };
         if folder.unmade().map_err(unread)? {
             return Err(format!(
                 "the folder {} this node was told to keep the lines of its holds in isn't \
-                 there, so it keeps none and no session here comes back after a boot",
-                folder.name()
+                 there, so it keeps none and no session here comes back after a boot; {}",
+                folder.name(),
+                mended_by(
+                    "made again as its node's account's alone, open to no group and no other, \
+                     which the node does with the next line it keeps where the folder above \
+                     it is there"
+                )
             ));
         }
         let (mut lines, _) = folder.read().map_err(unread)?;
