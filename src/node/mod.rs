@@ -4756,7 +4756,7 @@ fn beside(
 ) -> bool {
     let works = |machine: &facts::Machine| {
         let declared = machine.declared.as_ref();
-        declared.is_some_and(|said| said.is_worker(&starting.guarded))
+        declared.is_some_and(|said| said.is_worker(&starting.guarded.now()))
     };
     let made_by_another = || {
         let kept = shares.map(Places::maker);
@@ -15873,7 +15873,7 @@ impl<S: Store> Shared<S> {
         // handed before any session here borrows of it.
         self.sees_its_lender();
         Starting {
-            guarded: (*self.guarded).clone(),
+            guarded: (*self.guarded).clone().into(),
             node: node.to_owned(),
             held: self.held.clone(),
             asking: Some(Asking::Kept(self.asks.clone(), {
@@ -29329,7 +29329,7 @@ mod tests {
                     machine: machine.to_owned(),
                 };
                 let starting = Starting {
-                    guarded: Guarded::of(&[]),
+                    guarded: Guarded::of(&[]).into(),
                     sources: Some(facts::Sources::declaring(
                         node.with_file_name("declared.json"),
                     )),
@@ -29701,7 +29701,7 @@ mod tests {
     /// What a link's far end starts sessions through, all of it in `dir`.
     fn starting_in(dir: &Path) -> Starting {
         Starting {
-            guarded: Guarded::of(&[]),
+            guarded: Guarded::of(&[]).into(),
             node: dir.join("work.sock"),
             held: dir.join("work.held"),
             asking: None,
@@ -31860,7 +31860,7 @@ mod tests {
             ..Refusals::default()
         };
         let starting = Starting {
-            guarded: Guarded::of(&[]),
+            guarded: Guarded::of(&[]).into(),
             node: dir.path().join("work.sock"),
             held: dir.path().join("work.held"),
             asking: None,
@@ -66267,7 +66267,7 @@ exec sleep 30 >/dev/null 2>&1
         // left to ask a node that never answers it would stay one yet
         // to say what it declares, of which a worker takes no start.
         let starting = |node: PathBuf, asking: Option<Asking>| Starting {
-            guarded: Guarded::of(&[]),
+            guarded: Guarded::of(&[]).into(),
             node,
             held: dir.join("held"),
             sources: (asking.is_some())

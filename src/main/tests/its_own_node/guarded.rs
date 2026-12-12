@@ -103,3 +103,44 @@ fn an_asker_reads_a_refusal_another_answer_a_hang_up_and_no_node_as_no_network()
         "where nothing serves at the socket"
     );
 }
+
+// Our council 000014 of 12 December 2026: a dialled end's ask ran
+// once, on the command's own thread before a runtime was made. An
+// end that asks again puts the ask on a thread its runtime sets
+// apart, and nothing held that it reads its node from there. It is
+// put so here twice, on a runtime of one thread as a link's is.
+#[test]
+fn a_dialled_ends_ask_reads_its_node_from_a_thread_a_runtime_sets_apart() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let answer = r#"{"Ok":{"Guarded":["moorage","basin"]}}"#;
+    let (socket, heard) = answering(dir.path(), answer);
+    let (account, asked_at) = (accounts().0, socket.clone());
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("a runtime of one thread");
+
+    let read = runtime.block_on(async move {
+        let mut read = Vec::new();
+        for _ in 0..2 {
+            let socket = asked_at.clone();
+            let ask = move || super::super::super::guarded_by_its_node(&socket, account, PATIENCE);
+            let apart = tokio::task::spawn_blocking(ask).await;
+            read.push(apart.ok().map(|guarded| guarded.said().to_vec()));
+        }
+        read
+    });
+
+    let said = Some(vec!["moorage".to_owned(), "basin".to_owned()]);
+    assert_eq!(
+        read,
+        [said.clone(), said],
+        "each ask put apart reads what its node answers, or the stand-in was four seconds answering"
+    );
+    let asked = Some(GUARDED_ASKED.to_owned());
+    assert_eq!(
+        heard_until_now(&socket, &heard),
+        [asked.clone(), asked],
+        "each on a connection of its own, asking the one line"
+    );
+}

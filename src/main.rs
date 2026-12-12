@@ -24,7 +24,7 @@ use mycelium::carry::through::Through;
 use mycelium::client::Client;
 use mycelium::flow::Flows;
 use mycelium::group::{Group, Pattern};
-use mycelium::guarded::Guarded;
+use mycelium::guarded::{Guarded, Kept};
 use mycelium::hold::attach::{ended_line, gone_before_joining};
 use mycelium::hold::environment::ServiceManager;
 use mycelium::hold::journal::{Broke, SystemJournal};
@@ -5995,9 +5995,9 @@ fn unserved(error: &io::Error) -> bool {
 /// is left of that, to settle its realm. It asks that only of what
 /// runs as `account`, its own. What it asks of its node after comes
 /// by connections of their own. The ask for the networks its node
-/// guards is put only to what runs as `account`
-/// ([`guarded_by_its_node`]); nothing judges the others, and the
-/// socket's folder is looked at again for none.
+/// guards, put now and each time a node answers its asking, is put
+/// only to what runs as `account` ([`guarded_by_its_node`]); nothing
+/// judges the others, nor is the socket's folder looked at again.
 fn run_link(
     mut here: Here,
     realm: String,
@@ -6049,12 +6049,14 @@ fn run_link(
     };
     // What is left of the time this link waits on its node in, or one
     // look of that wait where less is left: half for the ask and half
-    // for its answer, so the two end inside it.
+    // for its answer, so the two end inside it. An ask after has a look's.
     let each = awaited.0.saturating_sub(began.elapsed()).max(awaited.1) / 2;
-    let guarded = guarded_by_its_node(&socket, account, each);
+    let first = guarded_by_its_node(&socket, account, each);
+    let node = socket.clone();
+    let again = move || guarded_by_its_node(&socket, account, HEALTH_WITHIN);
     let starting = link::starts::Starting {
-        guarded,
-        node: socket,
+        guarded: Kept::asking(first, again),
+        node,
         held,
         asking: Some(link::starts::Asking::Dialled),
         steers,
@@ -10919,14 +10921,12 @@ fn guarded_by(socket: &Path) -> Guarded {
     })
 }
 
-/// As [`guarded_by`], for a link's dialled end as it starts: asked
-/// only of what runs as `account`, which is judged on the connection
-/// the ask is then put on; the socket's folder, looked at before the
-/// link asked where its node keeps its folders ([`kept_by_node`]), is
-/// not looked at again. What runs as another account is asked nothing
-/// and read as none answered, and nothing is said of it. The ask is
-/// waited on whole no longer than `each`, and its answer no longer
-/// than that again, nor either than a look at its health is.
+/// As [`guarded_by`], for a link's dialled end, as it starts and each
+/// time after: asked only of what runs as `account`, judged on the
+/// connection the ask is put on; the socket's folder, looked at as the
+/// link began, is not looked at again. What runs as another account is
+/// asked nothing and read as none answered. The ask is waited on whole
+/// no longer than `each` or a look at its health, its answer as long again.
 fn guarded_by_its_node(socket: &Path, account: u32, each: std::time::Duration) -> Guarded {
     Guarded::asked(|request| {
         let within = each.min(HEALTH_WITHIN);

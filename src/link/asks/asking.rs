@@ -52,7 +52,11 @@ pub(in crate::link) const ASKS_TAKEN_WITHIN: Duration = Duration::from_secs(5);
 /// The last it answers says what the asking knows of whether a node
 /// is there, for a link `machine` dialled alone: such a link outlives
 /// its node's restart, and holds a start asked meanwhile until a node
-/// answers anew ([`node_away::Away`]).
+/// answers anew ([`node_away::Away`]). For as long as what it
+/// answers is held, such a link also asks its node again what it
+/// guards each time a node answers its asking
+/// ([`node_away::guards_again`]), since the node that answers may
+/// be another start than the one the link first asked.
 ///
 /// [`node_away::Away`]: crate::link::node_away::Away
 pub(in crate::link) async fn asked_of(
@@ -91,7 +95,9 @@ pub(in crate::link) async fn asked_of(
                 ),
             }
             let node = carrying.node();
-            (Some(asked), Some(Box::new(carrying)), Some(node))
+            let again =
+                super::super::node_away::guards_again(starting.guarded.clone(), node.clone());
+            (Some(asked), Some(Box::new((carrying, again))), Some(node))
         }
         None => (None, None, None),
     }

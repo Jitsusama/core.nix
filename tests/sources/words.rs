@@ -71,8 +71,9 @@ fn sources_that_write(word: &str) -> Vec<(String, usize)> {
 }
 
 /// The functions the guarded word's file gives, in its order: the
-/// four outside the value, then those of the value's one `impl`.
-const GUARDED_GIVES: [&str; 10] = [
+/// four outside the value, those of the value's one `impl`, then
+/// those of what a link's end keeps of it.
+const GUARDED_GIVES: [&str; 20] = [
     "is_a_name",
     "each_named",
     "once_each",
@@ -80,9 +81,19 @@ const GUARDED_GIVES: [&str; 10] = [
     "started_with",
     "asked",
     "of_no_node",
+    "answered",
     "said",
     "holds",
     "of",
+    "from",
+    "asking",
+    "now",
+    "ask_again",
+    "keeps",
+    "asks_where_unanswered",
+    "asks_now",
+    "idle",
+    "until",
 ];
 
 // A lead's ruling of 11 December 2026: which networks are guarded is
@@ -108,13 +119,14 @@ const GUARDED_GIVES: [&str; 10] = [
 // lines moves neither count. In the value's own file it holds
 // that the value is
 // built five times, that this file gives four functions before
-// the value's and one `impl` gives the value six, by their names in
-// the file's order and not by where each stands,
+// the value's, one `impl` gives the value seven and two more give
+// what a link's end keeps of it nine, by their names in the file's
+// order and not by where each stands,
 // that the line over it derives no reading from bytes and the file
 // names none, and that its maker named `of` is for tests alone. It
 // does not hold what a caller hands a maker: a closure that answers
-// for a node and asks none reads here as an ask. Nor does it hold
-// what the link's end does with the word its node gave it.
+// for a node and asks none reads here as an ask. What a link's end
+// does with the word its node gave it is the case below's.
 #[test]
 fn the_guarded_words_makers_and_its_ask_are_written_where_and_as_often_as_listed() {
     let at = |file: &str, times: usize| (file.to_owned(), times);
@@ -134,7 +146,7 @@ fn the_guarded_words_makers_and_its_ask_are_written_where_and_as_often_as_listed
     );
     assert_eq!(
         sources_that_write("Guarded::of_no_node"),
-        [at("link/mod.rs", 1)],
+        [at("link/node_away.rs", 1)],
         "the maker for no answer"
     );
     let both = [at("guarded.rs", 1), at("node/mod.rs", 1)];
@@ -154,8 +166,9 @@ fn the_guarded_words_makers_and_its_ask_are_written_where_and_as_often_as_listed
     );
     assert_eq!(
         sources_that_write("guarded_by_its_node("),
-        [at("main.rs", 2)],
-        "the dialled end's ask, judged by account: where it is made, and its one call"
+        [at("main.rs", 3)],
+        "the dialled end's ask, judged by account: where it is made, and its two calls, as \
+         the end starts and each time after"
     );
     assert_eq!(
         sources_that_write("guarded.said()"),
@@ -183,8 +196,8 @@ fn the_guarded_words_makers_and_its_ask_are_written_where_and_as_often_as_listed
         .collect();
     assert_eq!(
         (guarded.matches("\nimpl ").count(), gives),
-        (1, GUARDED_GIVES.to_vec()),
-        "one `impl`, and the functions this file gives, in its order"
+        (3, GUARDED_GIVES.to_vec()),
+        "the value's `impl` and the two of what an end keeps, and the functions this file gives"
     );
     assert!(
         guarded.contains("#[derive(Debug, Clone, PartialEq, Eq)]\npub struct Guarded(Said);\n")
@@ -228,5 +241,51 @@ fn the_sentence_that_has_a_session_load_a_quest_is_written_once_in_the_sprouts_o
         [("sprout/quest.rs".to_owned(), 1)],
         "by these letters, the sentence is in src/sprout/quest.rs alone and once, for both \
          sockets"
+    );
+}
+
+// A lead's row of 12 December 2026 and our council 000009: the end
+// of a link another machine dialled asks what its node guards again
+// each time a node answers its asking. This holds, by letters alone,
+// that what such an end keeps is made with its ask once, in the
+// command; that it is asked again once, in the link's file of a node
+// away, and once more, where its last ask read no answer, in the
+// link's keep; that an ask after the first is waited on as a look at
+// the node's health is, by the letters of that ask in the command;
+// and that an end reads what it keeps now at five places that judge.
+// It does not hold that no place of the link judges by a word read
+// once and kept, nor that the keep's line is reached each keep.
+#[test]
+fn what_a_links_end_keeps_of_the_guarded_word_is_made_asked_again_and_read_where_listed() {
+    let at = |file: &str, times: usize| (file.to_owned(), times);
+    assert_eq!(
+        sources_that_write("Kept::asking"),
+        [at("main.rs", 1)],
+        "made with its ask where the command starts a dialled end"
+    );
+    assert_eq!(
+        sources_that_write(".ask_again()"),
+        [at("link/node_away.rs", 1)],
+        "asked again where the link hears a node answer its asking"
+    );
+    assert_eq!(
+        sources_that_write(".asks_where_unanswered()"),
+        [at("link/mod.rs", 1)],
+        "and, where its last ask read no answer, where the link keeps"
+    );
+    assert_eq!(
+        sources_that_write("guarded_by_its_node(&socket, account, HEALTH_WITHIN)"),
+        [at("main.rs", 1)],
+        "an ask after the first waited on as a look at the node's health is, and not by what \
+         was left of the start's wait"
+    );
+    assert_eq!(
+        sources_that_write("guarded.now()"),
+        [
+            at("link/asks/carries.rs", 1),
+            at("link/mod.rs", 3),
+            at("node/mod.rs", 1)
+        ],
+        "read as it is now by these letters, at each judging"
     );
 }
