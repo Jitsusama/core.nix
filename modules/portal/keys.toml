@@ -1306,6 +1306,25 @@ chord = "y Ctrl+End"
 does = "Copy from the cursor to the last line's last letter"
 group = "copying/motions"
 
+# After `y` his editor's H, M and L take whole lines to a row of the
+# view and keep no margin from its edges, as they do where no `y`
+# waits: `y H` takes from the first row shown. A count names a row from
+# the first or the last, and may name one past the view.
+[[key]]
+chord = "y H"
+does = "Copy the lines from the view's first row to the cursor's"
+group = "copying/motions"
+
+[[key]]
+chord = "y M"
+does = "Copy the lines between the cursor's and the view's middle row"
+group = "copying/motions"
+
+[[key]]
+chord = "y L"
+does = "Copy the lines from the cursor's to the view's last row"
+group = "copying/motions"
+
 [[key]]
 chord = "y h"
 does = "Copy the square before the cursor"

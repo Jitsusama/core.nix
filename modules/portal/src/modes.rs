@@ -423,6 +423,10 @@ pub enum Does {
     /// from, or one he marked, is copied to his clipboard, as his
     /// editor's `y` and a key to a mark copy it.
     YanksTo(Jump),
+    /// The lines from Normal's cursor to a row of the view, so many
+    /// from its first or its last, are copied to his clipboard, as
+    /// his editor's `y` before H, M or L copies them.
+    YanksOnto(Put, u32),
     /// Normal's cursor goes to the selection's other end, which is
     /// then where it began.
     OtherEnd,

@@ -33,6 +33,10 @@ use alacritty_terminal::term::Term;
 use crate::folds::Hidden;
 use crate::modes::Put;
 
+mod rowed;
+
+pub use rowed::{line_onto, onto};
+
 /// The lines his Neovim keeps over and under its cursor, its
 /// `scrolloff` (modules/neovim/init.lua), written down here as the
 /// reader and the launcher's drawers write it down.
@@ -435,33 +439,6 @@ pub fn put<T>(screen: &mut Term<T>, hidden: &Hidden, bare: &Bare, at: Put) {
     show(screen, hidden, bare, first);
 }
 
-/// Takes the window's own cursor to a row of the view, as his
-/// editor's H, M and L do: so many rows from its first, the first
-/// where none is counted; so many from the last line it shows; or
-/// the middle one of the lines it shows, whatever is counted. The
-/// cursor is then kept from the view's edges as it is once a key has
-/// moved the view, so with his margin H stops four rows under the
-/// first and L four over the last, but at an end of the screen. The
-/// view stays, unless the window, looking again as it does after a
-/// cursor that went to another line, goes after it: one too short
-/// for both margins may.
-pub fn onto<T>(screen: &mut Term<T>, hidden: &Hidden, bare: &Bare, at: Put, count: u32) {
-    let (window, line) = Window::of(screen, hidden, bare);
-    let last = (window.under() - 1).min(window.lines);
-    let by = i32::try_from(count).unwrap_or(i32::MAX).saturating_sub(1);
-    let to = match at {
-        Put::Top => window.first.saturating_add(by).min(window.lines),
-        // Vim's middle: of an even count of lines, the upper of two.
-        Put::Middle => window.first + (last - window.first) / 2,
-        Put::Bottom => last.saturating_sub(by).max(1),
-    };
-    let kept = window.keeps(to);
-    if kept != line {
-        screen.vi_mode_cursor.point.line = Line(hidden.line(kept) - gone(screen) - 1);
-        show(screen, hidden, bare, window.settles(kept));
-    }
-}
-
 /// Takes the cursor to the line a count names, the oldest the screen
 /// keeps being its first, and the view after it as after any line a
 /// key took it to, as his editor's `G` and `g g` do after a count.
@@ -615,7 +592,7 @@ mod tests {
 
     /// A screen of twenty squares that was written so many rows, each
     /// its number from 0, and then made `rows` high.
-    fn written(count: usize, rows: usize) -> Term<VoidListener> {
+    pub(super) fn written(count: usize, rows: usize) -> Term<VoidListener> {
         let said: Vec<String> = (0..count).map(|row| row.to_string()).collect();
         let mut screen = screen(&said.join("\r\n"));
         screen.resize(TermSize::new(20, rows));
@@ -639,7 +616,7 @@ mod tests {
     /// Shows the screen from the row of that number: as many as have
     /// scrolled off it is the first of its newest screenful, and a
     /// row past that leaves rows of nothing under the last.
-    fn from(screen: &mut Term<VoidListener>, bare: &Bare, first: i32) {
+    pub(super) fn from(screen: &mut Term<VoidListener>, bare: &Bare, first: i32) {
         screen.scroll_display(Scroll::Bottom);
         screen.scroll_display(Scroll::Delta(gone(screen) - first));
         bare.set(first - gone(screen));
@@ -653,7 +630,7 @@ mod tests {
 
     /// The number of the first row shown, and of the cursor's, which
     /// is one of the rows shown.
-    fn first_and_cursor(screen: &Term<VoidListener>, bare: &Bare) -> (i32, i32) {
+    pub(super) fn first_and_cursor(screen: &Term<VoidListener>, bare: &Bare) -> (i32, i32) {
         let back = i32::try_from(screen.grid().display_offset()).unwrap_or(i32::MAX);
         let rows = i32::try_from(screen.screen_lines()).unwrap_or(i32::MAX);
         let first = gone(screen) - back + bare.rows();

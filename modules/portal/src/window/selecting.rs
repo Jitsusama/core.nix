@@ -8,7 +8,7 @@ use crossterm::clipboard::CopyToClipboard;
 use crossterm::queue;
 
 use super::Window;
-use crate::modes::{Does, Jump, Mode, Move, Object, Span, Taken};
+use crate::modes::{Does, Mode, Move, Object, Span, Taken};
 use crate::select::Picked;
 
 impl<Out: Write> Window<Out> {
@@ -116,13 +116,20 @@ impl<Out: Write> Window<Out> {
     /// jump was made from, or one he named, as his editor's `y` and
     /// a key to a mark copy it: lit and said as any other `y` from
     /// Normal is. Where there's no such place it copies nothing and
-    /// says why, where his editor only rings.
+    /// says why, where his editor only rings. Or copies the lines
+    /// from the cursor's to a row of the view, as his editor's `y`
+    /// before H, M or L copies them, lit and said the same.
     ///
     /// # Errors
     ///
     /// The window's terminal couldn't be written to.
-    pub(super) fn yanks_to(&mut self, to: Jump) -> io::Result<()> {
-        match self.joined.operated_to(to) {
+    pub(super) fn yanks_to(&mut self, to: &Does) -> io::Result<()> {
+        let yanked = match *to {
+            Does::YanksTo(jump) => self.joined.operated_to(jump),
+            Does::YanksOnto(at, times) => Ok(self.joined.operated_onto(at, times)),
+            _ => return Ok(()),
+        };
+        match yanked {
             Ok(yanked) => self.copies_yanked(yanked, "nothing there to yank"),
             Err(why) => {
                 self.modes.note = Some(vec![why.to_owned()]);
