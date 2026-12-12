@@ -18,13 +18,15 @@ onLinux {
   # it serves of an account that says every field, its key, its kind
   # and when it was read among it, is the record the disk's page's
   # tests draw (../disk-guard/site/tests); asks
-  # in a burst, or that waited on a slow read, read the disk once; a kept
+  # in a burst, or soon after a slow read ended, read the disk once; a kept
   # file that moved, by its time, its size or which file it is, is read
   # at the next look and told to a watch, as a tenth of a GiB on a disk
   # or in swap is, and a look that saw nothing move reads nothing; a disk
   # that says the same keeps its record's time; a disk that won't read
   # has no record, health says why and answers while one is read; a
-  # folder within a mount, or no socket named, is refused; and it says
+  # folder within a mount, a mount with a colon in its path, or no
+  # socket named, is refused; a watch of another disk's key isn't
+  # counted as a watch; and it says
   # `disk-account: ready in N ms` once its socket answers, the program
   # on its error stream, and nothing where it can't listen.
   disk-account-holds-each-disk-as-the-guard-says-it = pkgs.callPackage ./package.nix { };
@@ -33,10 +35,11 @@ onLinux {
     pkgs.callPackage ./package.nix { }
   );
   # The daemon is started by nothing but an ask at its socket, which is
-  # held from login, kept to the account and named to the program, and a
-  # switch restarts it as the new one. This holds the units' shape: that
-  # the ask starts it and is answered through the socket systemd hands
-  # it is systemd's and daemon-serve's, which no check here runs.
+  # held from login, kept to the account, gone once its unit stops and
+  # named to the program, and a switch restarts it as the new one. This
+  # holds the units' shape: that the ask starts it and is answered
+  # through the socket systemd hands it is systemd's and daemon-serve's,
+  # which no check here runs.
   disk-account-starts-only-when-asked =
     let
       home = account workstation;
@@ -46,12 +49,13 @@ onLinux {
       started = lib.concatStringsSep " " (lib.toList service.Service.ExecStart);
     in
     holds "disk-account-starts-only-when-asked"
-      "The disk-account daemon starts with the session rather than at the first ask, its socket isn't held from login and kept to the account, it isn't told that socket, a switch doesn't restart it, or it runs outside the background slice."
+      "The disk-account daemon starts with the session rather than at the first ask, its socket isn't held from login and kept to the account, or stays once its unit stops, it isn't told that socket, a switch doesn't restart it, or it runs outside the background slice."
       (
         !(service ? Install)
         && socket.Install.WantedBy == [ "sockets.target" ]
         && socket.Socket.ListenStream == "%t/daemons/disk-account.sock"
         && socket.Socket.SocketMode == "0600"
+        && (socket.Socket.RemoveOnStop or false)
         && service.Unit.X-SwitchMethod == "restart"
         && service.Unit.Requires == [ "disk-account.socket" ]
         && service.Service.Slice == "background.slice"

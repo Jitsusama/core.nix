@@ -9,7 +9,11 @@ nothing and clears nothing.
 ## What It Serves
 
 - **Where:** `$XDG_RUNTIME_DIR/daemons/disk-account.sock`, held by systemd
-  ([`home.nix`][home]). Its path under the runtime folder is written
+  ([`home.nix`][home]) and removed once its unit stops, so a machine
+  that came to run none leaves no node that refuses whoever asks. A
+  socket unit that failed has none either: the machine's failed units
+  then say a daemon is meant here, and no node does. Its
+  path under the runtime folder is written
   once, in [`socket.nix`][socket], which the unit and the disk's page's
   feed (`modules/local-sites/disk.nix`) both read, so change it there.
   Nothing wants the service at login: the first ask
@@ -17,8 +21,10 @@ nothing and clears nothing.
   cadence's, which asks every socket in the daemons folder how it is, so
   the daemon runs from then on and sleeps: health reads no disk.
   `serve` must be told its socket (`--socket`), as the unit tells it:
-  it takes none as meant, so one started by hand never puts a socket of
-  its own in the place of systemd's.
+  it takes none as meant. One named by hand is bound in the place of
+  whatever is at that name, the unit's own socket where that is the one
+  named, and the unit's next stop removes the node at its name whoever
+  bound it, so name another.
 - **What:** domain and kind `disk-account`, one record a disk, keyed
   `disk-account:<mount>`, so the laptop's is `disk-account:/`. A record is
   what `disk-guard.account/2` says less what names a place (below), with
@@ -56,13 +62,16 @@ nothing and clears nothing.
 - **Which disks:** each mount named after the socket, or `/` alone. A
   mount is `/` or one the kernel lists (`/proc/self/mountinfo`), and
   the key is the kernel's spelling of it. A folder within a mount is
-  refused as usage: a path in a home is never a key. A mount's own path
+  refused as usage: a path in a home is never a key. So is a mount
+  whose path holds a `:`, where whoever reads keys ends a key's place.
+  A mount's own path
   is its key and is said in health, so name none after the socket whose
   path says more than a page may read; the unit names none.
 - **Health:** daemon-serve's own fields, `sources` keyed by each disk's
   path (`answering`, or `not answering` with the kind of failure and
   the kernel's number for it; a disk that won't read has no record that
-  round), with `read_at`, `looked_at`, `watched` and `disks`. The
+  round), with `read_at`, `looked_at`, `watched` and `disks`. `watched`
+  is of the disks it serves: a watch of another disk's key is none. The
   guard's own words for a failure may name a file or a folder, so they
   go to the daemon's log and never to health.
 - **Its log:** `disk-account: ready in N ms` once it accepts asks on
