@@ -8,12 +8,16 @@
 # with the way that works; `--there` only looks, and says nothing; one
 # asked wrongly is refused; and a mark that can't be written is said and
 # the door asked all the same, as it is where no runtime folder is told
-# of.
+# of. And the shell's own Options, as an account writes them, name
+# say-back and the door in the harness's install for the press, and the
+# same asked only to look.
 #
-# Usage: say-back-marks-first.sh SAY-BACK, SAY-BACK being say-back.sh.
+# Usage: say-back-marks-first.sh SAY-BACK OPTIONS, SAY-BACK being
+# say-back.sh and OPTIONS the account's Options.qml.
 set -euo pipefail
 
 say_back=$1
+options=$2
 work=$(mktemp -d)
 mkdir -p "$work/bin" "$work/run" "$work/sealed"
 door=$work/pi-here.ts
@@ -137,6 +141,17 @@ pi-here: marked here" "$door"
 
 if ! bash "$say_back" --help | grep -q '^say-back  '; then
   echo "FAIL --help didn't open with the command's name and what it does" >&2
+  failed=1
+fi
+
+# The door is named by its place in the harness's install, whose folder
+# the account's own settings say, so only its end is held here.
+runs='"/nix/store/[^"]*/bin/say-back"'
+installed='"/[^"]*/current/scripts/pi-here\.ts"'
+wired="backDoor: \(\{\"says\":\[$runs,$installed\],\"there\":\[$runs,\"--there\",$installed\]\}\)"
+if ! grep -q -E "$wired" "$options"; then
+  echo "FAIL the shell's Options don't name say-back and the harness's door for the press:" >&2
+  grep 'backDoor:' "$options" >&2 || echo "  they name no backDoor at all" >&2
   failed=1
 fi
 exit "$failed"
