@@ -1,6 +1,8 @@
 //! How a quest stands once a seat of its room asked the room's node
 //! to share it, and what that seat is told of it.
 
+use serde::Serialize;
+
 use super::MOST_BEGUN;
 
 /// How a quest stands once a seat of this room asked its node to
@@ -24,7 +26,38 @@ pub enum SeatShared {
     },
 }
 
+/// How a quest stood as a session asked its node to share it, as the
+/// one word the node's answer says beside its sentence, for a
+/// program to read: a closed set, each said in lower case. It says
+/// nothing of an earlier ask: a quest an ask shared and then failed
+/// before its answer is `Already` to the next. A word is added here
+/// only with the page saying it, and a reader that meets one it
+/// doesn't know reads the sentence, so the sentence beside any word
+/// keeps the letters ` is shared here`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum How {
+    /// Shared by this ask.
+    Now,
+    /// Shared here before the ask in its own right, and left as it
+    /// was.
+    Already,
+    /// Shared here before the ask only as a quest above another, its
+    /// README alone, and left so.
+    Above,
+}
+
 impl SeatShared {
+    /// How the quest stood, in the word a program reads.
+    #[must_use]
+    pub const fn how(&self) -> How {
+        match self {
+            Self::Now(_) => How::Now,
+            Self::Already { above: false, .. } => How::Already,
+            Self::Already { above: true, .. } => How::Above,
+        }
+    }
+
     /// What a seat that asked its node to share a quest is told where
     /// that node was started before it took such an ask and answered
     /// `why`: that nothing is shared, the build that node wants, and

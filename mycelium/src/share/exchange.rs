@@ -50,7 +50,7 @@ use crate::wire::Draft;
 mod ended_here;
 mod seat_shared;
 
-pub use seat_shared::SeatShared;
+pub use seat_shared::{How, SeatShared};
 
 /// Where this machine keeps quests, and mycelium's own folder.
 #[derive(Debug, Clone)]
