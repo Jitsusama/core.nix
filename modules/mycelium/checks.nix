@@ -3662,7 +3662,7 @@ onLinux {
   # says them; a pi tool is taken by its name, since the harness isn't an
   # input. Where a surface lists its acts in a file, an act there the table
   # doesn't name fails, so one a surface gains is seen; the launcher's
-  # session row and the map's cell drawer are read. So it can't pass by reading nothing,
+  # session row and the map's ways out of a cell are read. So it can't pass by reading nothing,
   # each way of straying is shown to fail first, beside a clean act that
   # passes, so each fails on its own fault alone. It proves
   # each act's words are where the table says, not that the code offers or
@@ -3687,7 +3687,7 @@ onLinux {
         # The strays' own files, named here so they don't rest on the table;
         # nowhere.ts is never there, so the gone stray goes through kept.
         ++ [
-          "modules/mycelium/site/view.js"
+          "modules/mycelium/site/opened.ts"
           "modules/mycelium/site/nowhere.ts"
           "modules/quickshell/launcher/words/agents.json"
         ]
@@ -3722,8 +3722,8 @@ onLinux {
           [act.session.has]
           tool = "mesh_read"
           [act.map.has]
-          file = "modules/mycelium/site/view.js"
-          holds = "It Asks You"
+          file = "modules/mycelium/site/opened.ts"
+          holds = "its window"
           ${says}
         '';
       # A help that wraps inside the phrase its act holds, as mycelium's
@@ -3882,10 +3882,10 @@ onLinux {
             [act.cli]
             waived = "no window to raise"
             [act.launcher.has]
-            file = "modules/mycelium/site/view.js"
+            file = "modules/mycelium/site/opened.ts"
             holds = "Never Said Anywhere"
           '';
-          says = ''go on the launcher: modules/mycelium/site/view.js doesn't hold "Never'';
+          says = ''go on the launcher: modules/mycelium/site/opened.ts doesn't hold "Never'';
         }
         {
           table = act "not-helped" ''
@@ -13301,12 +13301,12 @@ onLinux {
         # another. These of core read a row's `started_by` and
         # weigh nothing of where the node read it:
         # `started_under` of modules/cadence/src/fan_out/led.rs,
-        # `startedOf` of modules/mycelium/site/lineage.ts,
-        # `ownerOf` of modules/mycelium/site/reach.ts, which
-        # picks whom to tell of a session the map can't name or
-        # group, and `opened_on` of
+        # `startedOf` and `ownerOf` of the mycelium map as it
+        # stood then (its lineage.ts and reach.ts, which the map
+        # by talk has since cut to what it draws: neither is
+        # there now), and `opened_on` of
         # modules/pain-points/src/hear/route.rs. `madeOf` of
-        # that lineage.ts and `bookedOf` of
+        # modules/mycelium/site/lineage.ts and `bookedOf` of
         # modules/mycelium/forage/joins.ts read
         # `started_by_from` beside it. Twenty files of core
         # outside its tests and this one say `started_by`; those

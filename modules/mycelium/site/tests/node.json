@@ -77,92 +77,6 @@
         "measured_at": "2026-11-16T12:00:00Z"
       }
     ],
-    "network": [
-      {
-        "key": "network:machines",
-        "name": "machines",
-        "shape": "machines",
-        "short": "machines",
-        "title": "the realm's machines",
-        "within": null,
-        "glyph": null,
-        "machines": ["kestrel", "osprey"],
-        "cells": ["kestrel", "osprey"],
-        "counts": { "dormant": 1, "moving": 3, "needs-you": 1, "quiet": 3, "stuck": 1 }
-      },
-      {
-        "key": "network:orchestration.skiff1",
-        "name": "orchestration.skiff1",
-        "shape": "orchestration",
-        "short": "skiff",
-        "title": "Rig the Skiff for the Season",
-        "within": null,
-        "glyph": "square",
-        "machines": ["kestrel", "osprey"],
-        "cells": ["SKIFF1", "TERN01", "TERN02", "GULL01"],
-        "counts": { "dormant": 0, "moving": 2, "needs-you": 1, "quiet": 1, "stuck": 0 }
-      },
-      {
-        "key": "network:orchestration.tern01",
-        "name": "orchestration.tern01",
-        "shape": "orchestration",
-        "short": "sails",
-        "title": "Mend the Sails",
-        "within": "orchestration.skiff1",
-        "glyph": "circle",
-        "machines": ["kestrel"],
-        "cells": ["TERN01", "TERN03"],
-        "counts": { "dormant": 0, "moving": 1, "needs-you": 0, "quiet": 1, "stuck": 0 }
-      },
-      {
-        "key": "network:orchestration.heron1",
-        "name": "orchestration.heron1",
-        "shape": "orchestration",
-        "short": "harbour",
-        "title": "Chart the Harbour",
-        "within": null,
-        "glyph": "triangle",
-        "machines": ["osprey"],
-        "cells": ["HERON1", "HERON2"],
-        "counts": { "dormant": 1, "moving": 0, "needs-you": 0, "quiet": 0, "stuck": 1 }
-      },
-      {
-        "key": "network:repo.harbour",
-        "name": "repo.harbour",
-        "shape": "repository",
-        "short": "harbour",
-        "title": null,
-        "within": null,
-        "glyph": null,
-        "machines": ["kestrel", "osprey"],
-        "cells": ["SKIFF1", "TERN02", "HERON1"],
-        "counts": { "dormant": 0, "moving": 2, "needs-you": 0, "quiet": 0, "stuck": 1 }
-      },
-      {
-        "key": "network:quest.skiff1.tern02",
-        "name": "quest.skiff1.tern02",
-        "shape": "project",
-        "short": "tern02",
-        "title": "Mend the Sails",
-        "within": null,
-        "glyph": null,
-        "machines": ["kestrel"],
-        "cells": ["TERN02", "GULL01"],
-        "counts": { "dormant": 0, "moving": 1, "needs-you": 1, "quiet": 0, "stuck": 0 }
-      },
-      {
-        "key": "network:outside.calls",
-        "name": "outside.calls",
-        "shape": "outside",
-        "short": "calls",
-        "title": "Calls",
-        "within": null,
-        "glyph": null,
-        "machines": ["kestrel"],
-        "cells": ["calls@kestrel"],
-        "counts": { "dormant": 0, "moving": 0, "needs-you": 0, "quiet": 0, "stuck": 0 }
-      }
-    ],
     "cell": [
       {
         "key": "cell:SKIFF1",
@@ -194,6 +108,8 @@
         "id": "01a1a877-0000-7000-8000-000000000002",
         "name": "TERN01",
         "type": "session",
+        "started_by": "SKIFF1",
+        "started_by_from": "book",
         "machine": "kestrel",
         "quest": "QEST-20261102-TERN01",
         "repo": "harbour",
@@ -219,6 +135,8 @@
         "id": "01a1a877-0000-7000-8000-000000000003",
         "name": "TERN02",
         "type": "session",
+        "started_by": "SKIFF1",
+        "started_by_from": "book",
         "machine": "kestrel",
         "quest": "QEST-20261103-TERN02",
         "repo": "harbour",
@@ -245,6 +163,8 @@
         "id": "01a1a877-0000-7000-8000-000000000004",
         "name": "TERN03",
         "type": "session",
+        "started_by": "TERN01",
+        "started_by_from": "book",
         "machine": "kestrel",
         "quest": "QEST-20261104-TERN03",
         "repo": null,
@@ -347,21 +267,49 @@
         "networks": ["outside.calls"]
       }
     ],
-    "message": [
+    "tie": [
       {
-        "key": "message:1",
-        "at": "2026-11-16T11:58:00Z",
-        "from": "TERN01",
-        "intent": "finding",
-        "groups": ["peer.skiff1"]
+        "key": "tie:SKIFF1~TERN01",
+        "heard": 1794830280000,
+        "hour": [6, 4],
+        "today": [20, 14],
+        "intents": ["finding", "fyi"],
+        "strength": 9.5
       },
       {
-        "key": "message:2",
-        "at": "2026-11-16T11:59:00Z",
-        "from": "TERN02",
-        "intent": "question",
-        "groups": ["orchestration.skiff1"]
+        "key": "tie:SKIFF1~TERN02",
+        "heard": 1794829800000,
+        "hour": [2, 1],
+        "today": [5, 3],
+        "intents": ["question"],
+        "strength": 2.5
+      },
+      {
+        "key": "tie:GULL01~SKIFF1",
+        "heard": 1794826800000,
+        "hour": [0, 1],
+        "today": [2, 2],
+        "intents": ["fyi"],
+        "strength": 1.2
+      },
+      {
+        "key": "tie:TERN01~TERN03",
+        "heard": 1794823200000,
+        "hour": [0, 0],
+        "today": [3, 1],
+        "intents": ["fyi"],
+        "strength": 0.8
+      },
+      {
+        "key": "tie:HERON1~SKIFF1",
+        "heard": 1794817800000,
+        "hour": [0, 0],
+        "today": [1, 1],
+        "intents": ["hold"],
+        "strength": 0.3
       }
-    ]
+    ],
+    "fed": [],
+    "forage": []
   }
 }

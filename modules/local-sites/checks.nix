@@ -651,7 +651,7 @@ import ./ask-checks.nix args
     let
       # Stands in for pytest and the browser: says what was beside the test
       # and what had been said on the way before it was opened, then answers,
-      # for the layout by quest unless MAP_CHECK_BY names another, or with
+      # for the layout by talk unless MAP_CHECK_BY names another, or with
       # MAP_CHECK_SAYS whole where a test sets it, so an answer that names
       # no layout, or is no reading at all, can be given too.
       slowly = pkgs.writeShellScript "slow-map-test" ''
@@ -661,7 +661,7 @@ import ./ask-checks.nix args
         if [[ -n ''${MAP_CHECK_SAYS:-} ]]; then
           printf '%s' "$MAP_CHECK_SAYS" > "$MAP_CHECK_SAID"
         else
-          printf '%s%s%s' '{"at":"2026-01-02T14:09:54.139Z","by":"' "''${MAP_CHECK_BY:-quests}" \
+          printf '%s%s%s' '{"at":"2026-01-02T14:09:54.139Z","by":"' "''${MAP_CHECK_BY:-talk}" \
             '","cells":3,"count":0,"failures":[]}' > "$MAP_CHECK_SAID"
         fi
       '';

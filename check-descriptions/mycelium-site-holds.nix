@@ -1,40 +1,32 @@
 ''
-  the mycelium map typechecks on the kit at its strictest and builds, its tests passing: the
-  networks and cells as the command prints them, machines' cells left out, two cells sharing a
-  title kept apart, each machine's room and reach flattened, only the latest messages' senders
-  and groups, a cut title's ellipsis as three full stops, and each machine's share of the work
-  from the balance's latest reading, none when it is past three minutes old, has no time or is
-  not served, what a receptor fed a cell, kept for ten minutes and up to a minute ahead, the
-  map drawing again when the first balance or feeding ends, who started each cell from its
-  own record on any machine, else its forage, none where neither says and none for a cell
-  started by itself or by nobody, a cell two machines list kept once as the copy started
-  latest with either copy's networks, its drawing, reach and starter all read from that copy,
-  reach judging it by both copies' networks in either order, a cell with no name the map
-  can't draw found unreachable and said as words, with its machine, rather than lost,
-  a network the node sets within none growing out of the one whose cells started or split
-  more of its cells than any other, a tie going to starts and then by name, where the node
-  sets a network standing, no start from inside it counting, of two that started each other's
-  cells the stronger the trunk and no branch looping back round, every network's choices
-  settled strongest first so a choice left over from a loop waits behind stronger ones, a
-  cell's forage saying what it split from, else the first forage listing it, for a cell with
-  a forage here, growing a branch where no start is said or the start grows none or would
-  loop, counting toward the trunk as a start does and counted apart from the starts, a cell
-  started and split from two networks counting toward each, the drawer saying a branch's
-  starts and splits each out of its cells, what each key asks of
-  the map, its tree, its find line, the
-  page and the theme switch, chords, typing and a key named after an object's own asking
-  nothing, the tree's networks and branches by name under a machine or a network and the
-  reading's order at the top, their cells worst first, the rows only open branches show and
-  where each tree key goes from a row, edges included, the builders the node reads kept as
-  builders, never cells, and rooted after the machines, what each cell, network, machine and
-  builder is in words, counts, sums and labels included, each time said against the reading's
-  own with
-  its day only off the reading's and a lease's time left, and how each set of cells and each
-  machine stands and why, worst first, its form, its share and the balance's flags, what each
-  set of cells, receptor and cell is doing and how much of the talk asked or found something,
-  what each spent today, most first, ten to a list and the rest counted and summed, what
-  waits on each cell and what holds stand, oldest first, said as the page names each, a
-  question to a cell said as an answer it owes, a network counting the answers owed rather
-  than the cells owing them, and a cell drawer's acts in order, Go to It first, and its
-  question whole, paragraphs and lines kept
+  the mycelium map typechecks on the kit at its strictest and builds, its tests passing: a
+  reading made from the node's records, its cells as the command prints them with machines'
+  cells left out, each machine's room and reach flattened and a basin's machines one stand, a
+  cut title's ellipsis as three full stops, each machine's share of the work from the balance's
+  latest reading and none once it is three minutes old, each tie's strength faded to now, what
+  a receptor fed a cell kept for ten minutes, the builders kept as builders and never cells,
+  and which cell made which from its record, its forage or its split, a cell two machines list
+  kept once; each cell read into its name, how it stands, what it asks and where it works; the
+  web drawn of them, a mark as large as the number it talks with, a line as wide as its pair is
+  strong and as bright as the two heard each other lately, a maker that has ended a husk and a
+  receptor tied to each cell it fed; the web laid out by its talk, the same marks giving the
+  same places in whatever order they are told, no two marks touching at a desk or on a phone,
+  none under the head's words, a mark that talks with no one in open ground, the laying ending
+  inside its stated steps at 243 cells and at a thousand, a mark placed never moving as
+  another comes or goes, and a window resized keeping the picture; the view going in to a
+  cell and where its outline hangs; the lines as painted, the cursor's own last and in the
+  tint, everything else receding once a cell is open; which names are said and where, each
+  that needs him or is stuck and the eight busiest, a phone's three, one with no clear spot
+  unsaid until the keys are on it; a line knocked out round a name; where each arrow lands,
+  never on a mark off the window or under an opened cell's outline, and
+  that the opposite comes back; an opened cell's rows, facts and ways out, a receptor's and a
+  husk's too, as markup with every word made safe; the foot's words, reaching until the web is
+  drawn, or that a node too old to tell its ties gives no map, and its line for a machine or
+  builder in trouble and the realm out of balance; the
+  outline's rows, folded by how the cells stand, a fold's row for the rest kept where it is once
+  opened, a machine drawn only in trouble or named by a
+  link, and its two last rows, the balance and what was spent today, each opened in place, a
+  machine's share there words and no row;
+  where an address lands; how the map judges whether it reaches every cell; and the link new
+  work hands the launcher
 ''
