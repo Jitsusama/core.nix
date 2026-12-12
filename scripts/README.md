@@ -724,6 +724,9 @@ Programs run beside the repository rather than built into the command:
 - `merge-train-stop-test.sh`: the train's cases of a landing stopped
   by its word, in a repository and with a stand-in cargo of their
   own, run beside them
+- `merge-train-address-test.sh`: the train's cases of the address a
+  merge bears, its head's own commits' or none, in a repository and
+  with a stand-in cargo of their own, run beside them
 - `merge-gate-rise-test.sh`: the gate's cases for a rise in what waits,
   with a dull stand-in for main's reader and for nix, run beside them
 - `merge-gate-ends-test.sh`: the gate's cases for how it ends, since
