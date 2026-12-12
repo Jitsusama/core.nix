@@ -603,6 +603,12 @@ impl Modes {
             Some(Runs::Opens | Runs::Edits) if after.is_empty() => vec![],
             // `:e .` lists the folder he's in, as `:Explore` does.
             Some(Runs::Edits) if after == "." => self.floated(Does::Browse),
+            // A buffer's number begins at one, so nought names none:
+            // Vim's own words for it, of `:b` and of `:bd` alike.
+            Some(Runs::Opens | Runs::Unlists) if numbered(after) == Some(0) => {
+                self.note = Some(parts(&["E939: Positive count required"]));
+                vec![]
+            }
             Some(open @ (Runs::Opens | Runs::Edits)) => {
                 vec![match after {
                     // `#` is the buffer he was in before this one, and
@@ -1014,6 +1020,23 @@ mod tests {
             assert_eq!(ran(&mut modes, line), [floats], ":{line} over a list");
             assert_eq!(modes.mode, Mode::Listed(String::new()), ":{line}");
         }
+    }
+
+    #[test]
+    fn a_buffer_numbered_nought_is_said_to_be_none_and_a_cell_named_nought_is_edited() {
+        for line in ["b 0", "b 00", "buffer 0", "bd 0", "bdelete 0"] {
+            let mut modes = normal();
+            assert_eq!(ran(&mut modes, line), [], "what :{line} does");
+            let none = ["E939: Positive count required"];
+            assert_eq!(noted(&modes), none, "what :{line} says");
+        }
+        // `:e` takes a name, which nought may be, and a number past
+        // nought is the window's to look for.
+        let mut modes = normal();
+        let named = [Does::Edit("0".to_owned())];
+        assert_eq!(ran(&mut modes, "e 0"), named, "what :e 0 does");
+        let tenth = [Does::Named("10".to_owned())];
+        assert_eq!(ran(&mut modes, "b 10"), tenth, "what :b 10 does");
     }
 
     #[test]
