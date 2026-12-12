@@ -8,6 +8,7 @@
   named that it doesn't guard by itself, a name in a comment guarding nothing, and is warned
   for the one it does; a machine in no realm is warned that it runs no node; a machine that
   names the mycelium its nodes start as is judged by that source; a node built from the locked
-  mycelium is told exactly where that source holds the line; and a name that is no plain word
+  mycelium is told exactly where that source holds the line, and where it doesn't its switch
+  is warned or refused, one of the two; and a name that is no plain word
   throughout, or opens with a dash, is refused
 ''
