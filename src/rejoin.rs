@@ -5066,7 +5066,7 @@ mod tests {
     // session on.
     #[tokio::test]
     async fn a_carry_ordered_again_from_where_the_last_led_takes_the_session_on() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
+        let dir = crate::stand_in::short_folder();
         let records = serde_json::json!([
             carry("2026-11-16T09:00:00Z", "skiff", "kestrel", "stuck"),
             carry("2026-11-16T09:20:00Z", "kestrel", "tern", "stuck"),

@@ -9,6 +9,9 @@
 //!
 //! And processes the tests stand up for a holder or its program, which
 //! never outlive the test that started them ([`Process`]).
+//!
+//! And a folder short enough for the sockets a test binds beneath it,
+//! wherever the test is run ([`short_folder`]).
 
 use std::io::Write;
 use std::os::unix::process::CommandExt;
@@ -209,6 +212,28 @@ pub fn in_no_hold(running: &mut Command) -> &mut Command {
         .env_remove("MYCELIUM_STOOD")
         .env_remove("MYCELIUM_WORKER_SOCKET")
         .env_remove("MYCELIUM_PARKED")
+}
+
+/// A temporary folder for a test that binds sockets beneath it, in
+/// folders of its own naming: within the temporary folder this
+/// process was given where that leaves a socket's path room, and
+/// within `/tmp` otherwise, as tests/joined.rs makes its home. A
+/// socket's path is 107 bytes at most, 103 on a Mac, and a build's
+/// shell or a session's lane gives a temporary folder of sixty and
+/// more: a test that bound one wherever it was given passed or failed
+/// by where it was run, as four did (12 December 2026).
+///
+/// # Panics
+///
+/// When no folder can be made there.
+#[must_use]
+pub fn short_folder() -> tempfile::TempDir {
+    const ROOMY: usize = 40;
+    let within = Some(std::env::temp_dir())
+        .filter(|within| within.as_os_str().len() <= ROOMY)
+        .unwrap_or_else(|| "/tmp".into());
+    tempfile::tempdir_in(&within)
+        .unwrap_or_else(|error| panic!("no temporary folder in {}: {error}", within.display()))
 }
 
 #[cfg(test)]

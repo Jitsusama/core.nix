@@ -102,7 +102,8 @@ reader finds the file before reading any.
 
 ## For Tests Alone
 
-- `stand_in.rs`: programs the tests stand in for, put in place whole.
+- `stand_in.rs`: programs the tests stand in for, put in place whole,
+  and a folder short enough for the sockets a test binds beneath it.
 
 ## Where a New File Goes
 
