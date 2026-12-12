@@ -49,7 +49,7 @@ const CARRY: (&str, &str, &str) = (QUEST, "OSPREY", "tern");
 /// What an agent's look of the session going by `address` is refused
 /// with where the earliest of the three failed carries counted began
 /// at `began`.
-fn waits(address: &str, began: jiff::Timestamp) -> String {
+pub(super) fn waits(address: &str, began: jiff::Timestamp) -> String {
     format!(
         "{address} was closed and run again here by 3 failed carries begun within the hour, \
          so an agent's order to carry it waits until {}: order it again then. Nothing an \
