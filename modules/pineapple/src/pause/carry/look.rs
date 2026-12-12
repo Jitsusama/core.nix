@@ -233,8 +233,8 @@ struct Told {
     last: BTreeMap<(String, Option<String>, String), Telling>,
 }
 
-/// What failed for one machine and stop, and each line told of it within
-/// the hour, as the journal shows it, with when.
+/// What failed for one machine, in one realm, and stop, and each line
+/// told of it within the hour, as the journal shows it, with when.
 struct Telling {
     gift: Gift,
     said: Vec<(String, u64)>,
@@ -260,7 +260,8 @@ impl Told {
     /// and a failure when what failed has changed, or when its line, as
     /// [`one_line`] makes it, wasn't told within the hour and fewer than
     /// [`TELLS_AN_HOUR`] were. A give that worked starts its machine and
-    /// stop afresh, and what was told an hour ago is forgotten, so a stop
+    /// stop afresh in the realm it was asked in, and in no other, and
+    /// what was told an hour ago is forgotten, so a stop
     /// gone or a machine no longer listed holds nothing for long. A line
     /// told ahead of the clock is read as told at the look after, by
     /// [`Told::read_as_now`], which it runs itself as well.
@@ -305,20 +306,18 @@ impl Told {
 /// said comes last, after the way out by hand where there is one and
 /// opened then by who said it, so nothing it says reads as this
 /// machine's word of what to type; and a line that names words to
-/// type says each name as a shell takes it, in quotes where it holds
-/// a blank and marked where it isn't whole (`left.rs`), so no name
-/// reads as words of the line's own ahead of them.
+/// type says each name, the realm's among them, as a shell takes it,
+/// in quotes where it holds a blank and marked where it isn't whole
+/// (`left.rs`), so no name reads as words of the line's own ahead of
+/// them.
 fn carried_line(one: &Carried, wait: u64) -> String {
     let what = one.gift.said();
     let said = |word: &str| match one.by_hand {
         Some(_) => left::near(word),
         None => one_line(word, " "),
     };
-    let (machine, name) = (said(&one.machine), said(&one.name));
-    let machine = match &one.realm {
-        Some(realm) => format!("{machine} (in {})", one_line(realm, " ")),
-        None => machine,
-    };
+    let name = said(&one.name);
+    let machine = left::named_in(said(&one.machine), one.realm.as_deref(), said);
     let why = one.failed.as_deref().map(|why| one_line(why, BROKE));
     match (why, &one.by_hand) {
         (None, _) => format!("gave {machine} {what} {name}"),

@@ -177,6 +177,17 @@ fn the_words_a_refused_resume_is_ended_by_are_told_whole_ahead_of_what_its_node_
         )),
         "with the realm it was asked in after the name, outside its quotes"
     );
+    let forged = Carried {
+        realm: Some(forging.to_owned()),
+        ..in_realm
+    };
+    assert!(
+        carried_line(&forged, AGAIN_MS).starts_with(&format!(
+            "<4>couldn't give '{forging}' (in '{forging}') the resume of joel-1,"
+        )),
+        "and a realm's name is said as the machine's is, as one word in quotes \
+         of its own, so it reads as no words of the line's own either"
+    );
     let plain = Carried {
         by_hand: None,
         ..refused
@@ -251,6 +262,29 @@ fn a_failure_that_lasts_is_told_once_an_hour_and_each_change_at_once() {
     assert!(
         told.tells(&one(Gift::Stop, None), 6) && !told.tells(&in_realm, 7),
         "which a give the name took in no realm doesn't start afresh"
+    );
+}
+
+#[test]
+fn a_name_asked_in_two_realms_is_rationed_in_each_apart() {
+    let mut told = Told::default();
+    let asked = |realm: &str, why: Option<&str>| Carried {
+        realm: Some(realm.to_owned()),
+        ..one(Gift::Stop, why)
+    };
+    let why = Some("nowhere (exit status: 255)");
+    let (work, personal) = (asked("work", why), asked("personal", why));
+    assert!(
+        told.tells(&work, 1) && told.tells(&personal, 2) && !told.tells(&work, 3),
+        "the same failure of one name is told once in each realm it is asked in"
+    );
+    assert!(
+        told.tells(&asked("personal", None), 4) && !told.tells(&work, 5),
+        "a give the name takes in one realm leaves its failure in the other held"
+    );
+    assert!(
+        told.tells(&personal, 6) && told.tells(&asked("work", None), 7) && told.tells(&work, 8),
+        "and starts its own realm afresh, as one taken in the other then does there"
     );
 }
 

@@ -6,7 +6,7 @@
 
 use std::fs;
 
-use pineapple::pause::carry::{AGAIN_MOST_MS, AGAIN_MS, Carrier, Gift, unreached};
+use pineapple::pause::carry::{AGAIN_MOST_MS, AGAIN_MS, Carrier, Gift, Looking, unreached};
 use pineapple::pause::{self, Plan};
 use serde_json::Value;
 
@@ -14,6 +14,7 @@ use super::super::carry::{gave, gave_in};
 use super::super::{Machine, asked_with, json, machine, plan, resumed, scratch};
 use super::every::ALL;
 use super::later::{holding, pressed, pressed_alone, record};
+use super::pressing::journalled;
 use super::until::entry;
 use super::{look, naming};
 
@@ -179,6 +180,44 @@ fn a_realm_a_machines_run_fails_in_keeps_its_other_realm_from_no_ask_in_that_loo
         "and the realm that took the stop after it leaves the minute that \
          failure set, so the realm that failed is asked again a minute on, as \
          its line said, and no sooner"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_failing_in_one_realm_and_taking_the_stop_in_its_other_is_journalled_apart() {
+    let state = scratch("node-each-realm-told");
+    let (mut here, _) = pressed_alone(&state, 1);
+    let (mut looking, _) = Looking::kept(&state, 0);
+    here.refusing = Some("run --realm work --need machine=builder");
+    let of_builder = |lines: Vec<String>| -> Vec<String> {
+        let builder = |line: &String| line.contains(" builder ");
+        lines.into_iter().filter(builder).collect()
+    };
+
+    let realms = in_two_realms();
+    let first = of_builder(journalled(&mut looking, &realms, &state, 1_000, &mut here));
+    let due = 1_000 + AGAIN_MS;
+    let again = of_builder(journalled(&mut looking, &realms, &state, due, &mut here));
+
+    assert!(
+        first.len() == 3
+            && first[0].starts_with(&format!("left builder (in work) out of the stop {ALL}: "))
+            && first[1].starts_with(&format!(
+                "<4>couldn't give builder (in work) the stop {ALL}, tried again in a minute"
+            ))
+            && !first[1].contains("in work: ")
+            && first[2] == format!("gave builder (in personal) the stop {ALL}"),
+        "one machine the press's road asks in two realms is journalled in each: \
+         where its node left it out and its run failed says that realm beside its \
+         name and not in why, and where it took the stop says the other: {first:#?}"
+    );
+    assert_eq!(
+        (again, runs_in(&here, "work")),
+        (Vec::new(), 2),
+        "and the realm that failed, asked again a minute on and failing the same \
+         way, is told nothing more within its hour: the give its other realm took \
+         between didn't start that hour afresh"
     );
     let _ = fs::remove_dir_all(&state);
 }

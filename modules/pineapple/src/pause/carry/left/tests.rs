@@ -159,14 +159,14 @@ fn a_machine_left_out_while_noted_as_holding_a_copy_is_warned_of_with_its_drop()
     };
     assert_eq!(
         odd.line(),
-        "<4>left 'a room' out of the end of 'it'\\''s all': its node takes no word of \
-         this machine's, so it is asked nothing more of it, though it is noted as \
-         holding a copy it took from here, which may stand there with nothing here \
-         to end it; a person ends such a copy by mycelium --realm 'my realm' stops \
-         drop -- 'a room' 'it'\\''s all', typed on the machine that made it, whose \
-         word alone its node takes",
-        "the realm asked in is named, and each word is as a shell takes it, where \
-         the line opens as in its drop"
+        "<4>left 'a room' (in 'my realm') out of the end of 'it'\\''s all': its node \
+         takes no word of this machine's, so it is asked nothing more of it, though \
+         it is noted as holding a copy it took from here, which may stand there \
+         with nothing here to end it; a person ends such a copy by mycelium --realm \
+         'my realm' stops drop -- 'a room' 'it'\\''s all', typed on the machine that \
+         made it, whose word alone its node takes",
+        "the realm asked in is named after the machine and in the drop, and each \
+         word is as a shell takes it, where the line opens as in its drop"
     );
     assert_eq!(
         drop_of("room", "stop-all-1", Some("work")),

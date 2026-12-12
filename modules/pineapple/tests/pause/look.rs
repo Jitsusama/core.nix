@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use super::again::{C1, C2, asleep_an_hour, resumes_owed};
 use super::carry::{heard, keep, runs_on_mac};
-use super::realms::LINK_DOWN;
+use super::realms::{LINK_DOWN, NO_LINKS};
 use super::{Machine, asked_with, json, machine, plan, resumed, scratch};
 
 /// What a look from this machine at `at` journals.
@@ -512,14 +512,49 @@ fn a_machine_let_go_unasked_at_a_resume_is_told_once_in_the_journal() {
     let _ = fs::remove_dir_all(&state);
 }
 
-#[test]
-fn a_machine_asked_in_a_realm_is_journalled_with_that_realm() {
-    let state = scratch("look-in-realm");
-    let realms = Plan {
+/// A plan of two realms, the Mac listed in the first and `builder`
+/// in the second.
+fn two_realms() -> Plan {
+    Plan {
         machines: Vec::new(),
         realms: vec!["work".to_owned(), "personal".to_owned()],
         ..plan()
+    }
+}
+
+#[test]
+fn a_machine_let_go_unasked_is_journalled_with_the_realm_it_was_asked_in() {
+    let state = scratch("look-let-go-in-realm");
+    let realms = two_realms();
+    let mut here = machine();
+    let (mut looking, _) = Looking::kept(&state, 0);
+    look_under(&realms, &mut looking, &state, 0, &mut here);
+    keep(&state, C1, &heard("slack:C1:1.000000"));
+    here.unreached = Some(NO_LINKS);
+    look_under(&realms, &mut looking, &state, 1_000, &mut here);
+    resumed(&state, 2_000);
+
+    let told = look_under(&realms, &mut looking, &state, 3_000, &mut here);
+
+    let let_go = |machine: &str| {
+        format!(
+            "let {machine} go without the resume of {C1}: nothing of the stop was \
+             ever put there, by what this daemon saw since the stop began"
+        )
     };
+    assert_eq!(
+        told,
+        [let_go("mac (in work)"), let_go("builder (in personal)")],
+        "a machine let go unasked is said with the realm its stop was asked in, \
+         as a give is"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_asked_in_a_realm_is_journalled_with_that_realm() {
+    let state = scratch("look-in-realm");
+    let realms = two_realms();
     let mut here = machine();
     let (mut looking, _) = Looking::kept(&state, 0);
     keep(&state, C1, &heard("slack:C1:1.000000"));
@@ -547,8 +582,8 @@ fn a_machine_asked_in_a_realm_is_journalled_with_that_realm() {
             && failed[1].starts_with(&format!(
                 "<4>couldn't give builder (in personal) the resume of {C1}, tried again"
             )),
-        "and so does one that failed, so the same name failing in one realm isn't \
-         read as the machine that took it in the other: {failed:?}"
+        "and so does one that failed, beside the name and not in why it failed: \
+         {failed:?}"
     );
     assert_eq!(
         ended,
