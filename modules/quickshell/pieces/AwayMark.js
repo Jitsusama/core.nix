@@ -11,7 +11,39 @@
 const AHEAD = 60000;
 
 // The piece's own words, said where the vocabulary gives none.
-const OWN = { on: "on", since: "since {when}", yesterday: "yesterday" };
+const OWN = {
+    on: "on",
+    since: "since {when}",
+    yesterday: "yesterday",
+    asking: "saying you're back",
+    told: "said back, waiting for this machine's node to say so",
+    refused: "still on: the press didn't take it off"
+};
+
+// What a press became, by what the door exited with (the harness's
+// scripts/pi-here.ts): 0 marked him back, 1 marked nothing and said why,
+// and 3 is a machine that keeps no mark, which is offered no press again.
+// Anything else is a fault of ours: 2 is the door asked wrongly, 64
+// say-back asked wrongly, and the rest a program that couldn't run.
+const KINDS = { 0: "back", 1: "refused", 3: "never" };
+
+// The word the row's note says for what a press became: a press that
+// took nothing off says so whatever stopped it, and the drawer says why.
+const NOTED = { back: "told", refused: "refused", never: "refused", fault: "refused" };
+
+// The most of a door's line that is kept. The door's longest, a refusal
+// naming a path, runs to some 330 characters.
+const LINE_AT_MOST = 480;
+
+// The name a program opens its line with: the door's, and say-back's.
+const NAMED = /^(pi-here|say-back): /;
+
+// One of the vocabulary's words, or the piece's own where it gives none
+// or an empty one.
+function own(said, name) {
+    const given = said?.[name];
+    return typeof given === "string" && given !== "" ? given : OWN[name];
+}
 
 // The words a line is said in: the vocabulary's (`said`, the mark's
 // `said` in launcher/words/on.json), and the piece's own for each it
@@ -20,20 +52,39 @@ const OWN = { on: "on", since: "since {when}", yesterday: "yesterday" };
 // day says today, so with none last night's mark read as tonight's, and a
 // mark with no time had no side at all (a council, 2026-12-12).
 function words(said) {
-    const given = said ?? {};
-    const one = name => typeof given[name] === "string" && given[name] !== ""
-        ? given[name] : OWN[name];
-    return { on: one("on"), since: one("since"), yesterday: one("yesterday") };
+    return { on: own(said, "on"), since: own(said, "since"), yesterday: own(said, "yesterday") };
 }
 
-// What a press on the row became, and what the row's note says through
-// one: not yet written, their cases first (tests/piece-drawers.qml).
-function pressed() {
-    return { kind: "", line: "" };
+// What a press on the row became: its kind, read from the door's exit
+// alone (`code`), and the door's line, the last it or say-back said
+// (`said`, everything either wrote), without the program's name, held to
+// one line of plain characters and cut, since it is said in the drawer
+// and written in the journal. An exit that names a member every object
+// has, as "constructor" does, is a fault like any other unknown.
+function pressed(code, said) {
+    const kind = KINDS[String(code)];
+    const lines = String(said ?? "").split("\n").map(one => one.trim())
+        .filter(one => one !== "");
+    const last = lines.length > 0 ? lines[lines.length - 1] : "";
+    const plain = Array.from(last.replace(NAMED, ""),
+        each => each.charCodeAt(0) < 32 || each.charCodeAt(0) === 127 ? " " : each).join("");
+    return {
+        kind: typeof kind === "string" ? kind : "fault",
+        line: plain.trim().slice(0, LINE_AT_MOST)
+    };
 }
 
-function note(_press, said, knocks) {
-    return String((knocks ? said.holds : said.soundless) ?? "");
+// The row's note through a press (`press`, whether one is being asked
+// and the kind of what the last became, or none): that it is being
+// asked, then what it became, since that is what changed under his hand,
+// and otherwise what the mark holds, or that it holds no knock where the
+// machine sets no knock's sound (`knocks`).
+function note(press, said, knocks) {
+    const word = press?.asking === true ? "asking" : NOTED[press?.kind ?? ""];
+    if (typeof word === "string") {
+        return own(said, word);
+    }
+    return String((knocks ? said?.holds : said?.soundless) ?? "");
 }
 
 // What the piece says at its side and what its drawer's fact does, for a
