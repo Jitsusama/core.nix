@@ -724,14 +724,15 @@ mod tests {
         let wrote = "Tool e7: write /src/new.rs //! A new file.";
         assert_eq!(read[6], wrote, "the file ahead of what was written");
         // A path longer than the line keeps its end, which names
-        // the file: left out whole, the line said `write`.
+        // the file: left out whole, the line said `write`. It gives
+        // up as much as what was written is short of.
         let deep = format!("/src{}/new.rs", "/deeper".repeat(40));
         let arguments = json!({"content": "//! A new file.", "path": deep});
         let read = page(&[call("e8", "write", arguments)]);
         let line = read[0].strip_prefix("Tool e8: ").expect("its line");
         assert!(line.chars().count() <= CALL, "cut all the same: {line}");
         let starts = line.starts_with("write /\u{2026}/deeper/");
-        let ends = line.ends_with("/deeper/new.rs\u{2026}");
+        let ends = line.ends_with("/deeper/new.rs //! A new file.");
         assert!(starts && ends, "a long path by its end: {line}");
         assert!(long.chars().count() <= CALL, "a long call is cut: {long}");
         assert!(
