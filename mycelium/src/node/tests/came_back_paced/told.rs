@@ -17,7 +17,7 @@
 
 use super::super::weighed::refused;
 use super::asked::{ORDERERS, ago, came_back_from, lifts, orders, skiff_orchestrated};
-use super::looked::{answers, looks};
+use super::looked::{answers, looks, taken};
 use super::*;
 
 /// Has `skiff` keep that it told the session `id` a carry of `quest`
@@ -79,7 +79,7 @@ async fn a_look_passes_over_a_session_told_since_its_noted_carries_began() {
         matches!(ordered, Answer::Ok(Response::Steered { .. })),
         "below its count it is told: {ordered:?}"
     );
-    let let_past = answers(&skiff, looks(QUEST, &["s-harbour"], true)).await;
+    let let_past = taken(&skiff, looks(QUEST, &["s-harbour"], true)).await;
     came_back_from(&skiff, "s-harbour", &[ago(now, 30)]);
     assert_eq!(
         answers(&skiff, looks(QUEST, &["s-harbour"], true)).await,
@@ -152,7 +152,7 @@ async fn a_look_asks_the_count_of_a_session_told_second_in_a_carry_that_came_bac
 async fn a_look_reads_a_carrys_beginning_from_the_tellings_of_that_carry_alone() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, _) = skiff_orchestrated(dir.path()).await;
-    let let_past = answers(&skiff, looks(QUEST, &["s-harbour"], true)).await;
+    let let_past = taken(&skiff, looks(QUEST, &["s-harbour"], true)).await;
     let now = jiff::Timestamp::now();
     let first = ago(now, 50);
     came_back_from(&skiff, "s-harbour", &[first, ago(now, 40), ago(now, 30)]);
