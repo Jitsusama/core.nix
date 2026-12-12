@@ -165,6 +165,7 @@ pub mod take;
 pub mod timings;
 pub mod unanswered;
 pub mod update;
+pub mod viewed;
 pub(crate) mod wake;
 pub mod watching;
 pub mod web;

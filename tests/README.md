@@ -525,6 +525,11 @@ reader.
   by `mycelium pack` or a node's `--cordon`, ending at the parser
 - `unread.rs`: a command's failure said to a pipe nobody reads any more
   ending as a failure, not a panic
+- `viewed.rs`: `mycelium attach --host` telling this machine's node
+  of its join of a conversation a pi host here holds, for as long
+  as somebody is at it: in a kitty window and in a terminal that
+  names none, to a node that came up after it began, and as a
+  hold's own program only while that hold counts a terminal
 - `windowed.rs`: `mycelium attach --on` run as a holder's own
   program, joining its session elsewhere only while a terminal is
   joined to its hold, waiting again as the last goes, ending its

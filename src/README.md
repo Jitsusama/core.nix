@@ -55,6 +55,7 @@ reader finds the file before reading any.
 - `hosted_attach/`: a terminal joining a conversation a pi host holds.
 - `rejoin.rs`, `rejoin/`: a session elsewhere joined, and joined
   again.
+- `viewed.rs`: a join of a pi host's conversation told to its node.
 - `carry/`: a quest and its sessions carried to another machine.
 - `fork.rs`, `wake.rs`: a session forked, and a parked one woken.
 - `steer.rs`, `words.rs`: what the person says to a session.

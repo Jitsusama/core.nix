@@ -25,6 +25,7 @@ use mycelium::client::Client;
 use mycelium::flow::Flows;
 use mycelium::group::{Group, Pattern};
 use mycelium::guarded::Guarded;
+use mycelium::hold::attach::{ended_line, gone_before_joining};
 use mycelium::hold::environment::ServiceManager;
 use mycelium::hold::journal::{Broke, SystemJournal};
 use mycelium::hold::start::{Scope, Starter, login_shell};
@@ -6677,7 +6678,9 @@ fn run_as_asked(
         Ok(KeyAsked::Attach(id)) => {
             attach(&place::held(&realm), &id, Joining::OverALink).map(|()| ExitCode::SUCCESS)
         }
-        Ok(KeyAsked::AttachHosted { host, session }) => attach_hosted(&realm, &host, &session),
+        Ok(KeyAsked::AttachHosted { host, session }) => {
+            attach_hosted(&realm, None, &host, &session)
+        }
         Ok(KeyAsked::AttachOn { machine, id }) => {
             // Told to any key alike, before the record is read, so it
             // says nothing of it; and kept nowhere, since no key was
@@ -10462,6 +10465,7 @@ fn attach_named(
     }
     let unheld = format!("nothing is held as {asked}; `mycelium holds` lists what is");
     join(
+        socket,
         realm,
         held,
         cell_found(
@@ -10570,7 +10574,7 @@ fn in_its_place(
                 said: format!("{now} {led}"),
                 by: By::Hold(now.to_owned()),
             };
-            join(realm, held, joined).map_err(|error| match error.kind() {
+            join(socket, realm, held, joined).map_err(|error| match error.kind() {
                 io::ErrorKind::NotFound => not_found(format!("{error}; it was asked for {led}")),
                 _ => error,
             })
@@ -10810,7 +10814,7 @@ fn attach_next(socket: &Path, realm: &str, held: &Path, account: u32) -> io::Res
     });
     for cell in waiting {
         match session_of(cell).and_then(|id| joined(realm, cell, id, &stands)) {
-            Ok(joined) => return join(realm, held, joined),
+            Ok(joined) => return join(socket, realm, held, joined),
             Err(why) => tell!(
                 "mycelium: {} needs you and isn't joined from here: {why}",
                 cell.name
@@ -10823,8 +10827,9 @@ fn attach_next(socket: &Path, realm: &str, held: &Path, account: u32) -> io::Res
 }
 
 /// Joins the session `joined` names from this terminal, once it has
-/// said which session that is and what of it is joined.
-fn join(realm: &str, held: &Path, joined: Joined) -> io::Result<ExitCode> {
+/// said which session that is and what of it is joined; the node at
+/// `socket` is told of a join through a pi host here.
+fn join(socket: &Path, realm: &str, held: &Path, joined: Joined) -> io::Result<ExitCode> {
     tell!("mycelium: joining {}", joined.said);
     let name = joined.name;
     match joined.by {
@@ -10833,7 +10838,7 @@ fn join(realm: &str, held: &Path, joined: Joined) -> io::Result<ExitCode> {
             hosted_attach::host_of(realm, &host).map_err(|why| {
                 not_found(format!("{name} says a pi host that isn't joined: {why}"))
             })?;
-            attach_hosted(realm, &host, &conversation)
+            attach_hosted(realm, Some(socket), &host, &conversation)
         }
         By::Words(words) => join_started(&words)
             .map(|()| ExitCode::SUCCESS)
@@ -11505,28 +11510,6 @@ fn attach(dir: &Path, id: &str, joining: Joining) -> io::Result<()> {
     Ok(())
 }
 
-/// Whether joining a hold failed as `error` says because it ended between
-/// its socket being found and joined: its socket gone, or no longer
-/// answered.
-fn gone_before_joining(error: &io::Error) -> bool {
-    matches!(
-        error.kind(),
-        io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused
-    )
-}
-
-/// What attach says once the session held as `id` has ended, with how,
-/// where its holder `kept` it.
-fn ended_line(id: &str, kept: io::Result<Option<hold::outcome::Outcome>>) -> String {
-    match kept {
-        Ok(Some(ended)) => format!(
-            "mycelium: the session held as {id} has ended: it {}",
-            ended.how()
-        ),
-        _ => format!("mycelium: the session held as {id} has ended"),
-    }
-}
-
 /// Says in `journal` that the attach of `session` through `host` of
 /// `realm` broke, where `left` is a fault. However a host lets a window
 /// go is no fault, one that can't be reached among them: the window
@@ -11555,8 +11538,15 @@ fn break_journalled(
 /// the first join, isn't running here, or can't be reached, so a holder
 /// keeps the window for it to come back, told so first
 /// ([`hold::say_gone`]), and told whether the host was ever here since it
-/// started ([`hold::say_reached`]), so the window says which.
-fn attach_hosted(realm: &str, host: &str, session: &str) -> io::Result<ExitCode> {
+/// started ([`hold::say_reached`]), so the window says which. While it
+/// joins, the node at `node` is told of the join whenever somebody is at
+/// it ([`mycelium::viewed::told_while`]); a link key's ask names none.
+fn attach_hosted(
+    realm: &str,
+    node: Option<&Path>,
+    host: &str,
+    session: &str,
+) -> io::Result<ExitCode> {
     let runtime_dir = place::login_runtime().ok_or_else(|| {
         io::Error::new(io::ErrorKind::NotFound, "this login has no runtime folder")
     })?;
@@ -11580,7 +11570,8 @@ fn attach_hosted(realm: &str, host: &str, session: &str) -> io::Result<ExitCode>
         return Ok(ExitCode::from(hold::holder::GONE));
     }
     let runtime = runtime()?;
-    let left = runtime.block_on(hosted_attach::join_here(&socket, session));
+    let joining = hosted_attach::join_here(&socket, session);
+    let left = runtime.block_on(mycelium::viewed::told_while(node, (host, session), joining));
     // Typing is read on a thread of its own, waiting on a key nobody will
     // press now.
     runtime.shutdown_background();
@@ -11678,7 +11669,7 @@ fn attach_asked(realm: &str, socket: &Path, asked: Attaching) -> io::Result<Exit
             attach_on(realm, socket, &on, target, words, waits)
         }
         (None, rejoin::Target::Hosted { host, conversation }) => {
-            attach_hosted(realm, &host, &conversation)
+            attach_hosted(realm, Some(socket), &host, &conversation)
         }
         (None, rejoin::Target::Held(_)) => unreachable!("a held session here is read as its tree"),
     }
