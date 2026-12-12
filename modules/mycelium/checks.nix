@@ -3175,6 +3175,31 @@ onLinux {
         nodeFrom = self.lib.myceliumNamed;
       };
       noKey = refusesKey { };
+      # The date is read, not only found: a node named at a count that
+      # is no date says no revision either, and one that is, is taken.
+      keyUndated = refusesKey {
+        takeKey = "cache-1:key=";
+        nodeFrom = self.lib.mycelium // {
+          lastModified = 0;
+        };
+      };
+      keyDated = refusesKey {
+        takeKey = "cache-1:key=";
+        nodeFrom = self.lib.mycelium // {
+          lastModified = 1700000000;
+        };
+      };
+      # Where no node is given the key, nothing is refused: a Mac's
+      # node is handed none, and an account in no realm runs no node.
+      refusesKeyOf =
+        account:
+        lib.any (
+          check: !check.assertion && lib.hasPrefix "jitsusama.mycelium.takeKey is set" check.message
+        ) account.assertions;
+      keyOnAMac = refusesKeyOf (mac (links // { takeKey = "cache-1:key="; }));
+      keyInNoRealm = refusesKeyOf (linux {
+        takeKey = "cache-1:key=";
+      });
       locked = self.lib.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
       # Each start opens with the script, then the node's state folder,
       # its own build and its key, and roots that build: its string
@@ -3206,6 +3231,10 @@ onLinux {
         && keyUnnamed
         && !keyNamed
         && !noKey
+        && keyUndated
+        && !keyDated
+        && !keyOnAMac
+        && !keyInNoRealm
       );
 
   # A take key is one key as nix writes it, NAME:KEY, so a key with a
@@ -3931,12 +3960,31 @@ onLinux {
             }
           ]);
         in
+        kitIn home;
+      # The kit a node's start names, its last word.
+      kitIn =
+        home:
         lib.last (
           if isDarwin then
             home.launchd.agents.mycelium.config.ProgramArguments
           else
             lib.splitString " " (toString home.systemd.user.services.mycelium.Service.ExecStart)
         );
+      # The kit of a machine built by core's own module, as the flake
+      # hands it core's date, naming a node made before core was: it
+      # says the node's date where this core says its own, and none
+      # where it doesn't, as a tree no commit dates.
+      kitHere = kitIn (
+        (if isDarwin then mac else linux) (
+          links
+          // {
+            nodeFrom = self.lib.mycelium // {
+              lastModified = 1700000000;
+            };
+          }
+        )
+      );
+      coreDated = builtins.isInt (self.lastModified or null) && self.lastModified >= 1700000000;
       refused = !(builtins.tryEval (kitOf 1900000000 null 1800000000000)).success;
       reads = lib.all (line: lib.elem line (lockedLines "facts/kit.rs")) [
         "    fn made_at(root: &Path) -> Option<i64> {"
@@ -3957,6 +4005,7 @@ onLinux {
         "${kitOf 1900000000 null 1577836799} none"
         "${kitOf 1900000000 null 1577836800} 1577836800"
         "${kitOf 1900000000 null null} none"
+        "${kitHere} ${if coreDated then "1700000000" else "none"}"
       ];
     in
     pkgs.runCommandLocal "mycelium-kit-says-when-its-sources-were-made"
