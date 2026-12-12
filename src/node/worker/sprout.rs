@@ -92,7 +92,7 @@ pub(super) async fn sprout<S: Store>(
         return Err(format!(
             "a sprout's words may be {WORDS_MOST} bytes at most and these are {}, so nothing \
              was started: say what the lane is for in fewer, with `mycelium --realm {} sprout \
-             WORDS`",
+             -- WORDS`",
             words.len(),
             shared.realm
         ));

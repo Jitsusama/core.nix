@@ -36,16 +36,20 @@ pub(super) enum Outside {
 impl Outside {
     /// The refusal `hold` is answered in a node of `realm`. A folder
     /// named wrongly ends on the call that works from where its asker
-    /// stands, a sprout of its words alone, which begins in the tree
-    /// itself; a tree that is gone ends on none, since that call
-    /// would find it gone too.
+    /// stands, a sprout of its words alone after two dashes, which
+    /// begins in the tree itself; a tree that is gone ends by saying
+    /// that no call from there begins a lane, since that one would
+    /// find it gone too, and who to tell.
     pub(super) fn said_to(self, hold: &str, realm: &str) -> String {
         match self {
-            Self::Tree(why) => format!("{why}, so {hold} sprouts nothing there"),
+            Self::Tree(why) => format!(
+                "{why}, so {hold} sprouts nothing there: no call from here begins a lane while \
+                 that tree is gone: tell your orchestrator, as a finding"
+            ),
             Self::Named(why) => format!(
                 "{why}, so {hold} sprouts nothing there: a lane begins in a folder within its \
                  asker's tree, named with --in, or in that tree itself, with `mycelium --realm \
-                 {realm} sprout WORDS`"
+                 {realm} sprout -- WORDS`"
             ),
         }
     }
