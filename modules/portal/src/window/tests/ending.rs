@@ -104,10 +104,13 @@ fn a_newer_portal_takes_this_one_s_place_once_he_is_away_with_nothing_to_miss() 
     opened.window.named = Some(at + focus::AWAY);
     stays(&mut opened, lost, &mut at, "with the cell's name standing");
     opened.window.named = None;
-    // A key of his says he is there, whatever the terminal said.
+    // A key of his says he is there, whatever the terminal said:
+    // he is looked for again only as long after it as a window
+    // left in front is.
     left_at(&mut opened, lost);
-    opened.press(KeyCode::Char('l'), KeyModifiers::NONE);
-    assert_eq!(opened.window.wakes(), None, "looked for at his key");
+    opened.pressed_at(KeyCode::Char('l'), at);
+    let still = at + focus::STILL;
+    assert_eq!(opened.window.wakes(), Some(still), "its look at his key");
     at += Duration::from_secs(60);
     assert_eq!(woken_at(&mut opened, at), None, "it began again at his key");
     // Away, and nothing held: the newer one takes its place.
@@ -115,8 +118,54 @@ fn a_newer_portal_takes_this_one_s_place_once_he_is_away_with_nothing_to_miss() 
     let early = at + focus::AWAY.saturating_sub(Duration::from_secs(1));
     assert_eq!(woken_at(&mut opened, early), None, "before he was away");
     let renewed = woken_at(&mut opened, at + focus::AWAY);
-    let standing = Ended::Renewed { typing: false };
+    let standing = Ended::Renewed {
+        typing: false,
+        front: false,
+    };
     assert_eq!(renewed, Some(standing), "it stayed, or gave the keys");
+}
+
+#[test]
+fn a_window_left_in_front_goes_once_nothing_of_his_has_reached_it_for_fifteen_minutes() {
+    let state = State::of("window-renewed-in-front");
+    let (bin, updates) = two_builds(&state);
+    let mut opened = opened_in("echo the gate; sleep 30", (100, 15));
+    opened.until("the gate");
+    opened.window.named = None;
+    opened.window.newer = Newer::among(Some(bin.into_os_string()));
+    updates();
+    // Its terminal never says the focus went: he left it in front.
+    let second = Duration::from_secs(1);
+    let key = Instant::now();
+    opened.pressed_at(KeyCode::Char('l'), key);
+    let short = key + focus::STILL.saturating_sub(second);
+    assert_eq!(woken_at(&mut opened, short), None, "before he was still");
+    // The pointer and a paste put it off as a key does.
+    let wheel = MouseEvent {
+        kind: MouseEventKind::ScrollDown,
+        column: 0,
+        row: 0,
+        modifiers: KeyModifiers::NONE,
+    };
+    let reaches = [Event::Mouse(wheel), Event::Paste(String::new())];
+    let mut at = short;
+    for reached in reaches {
+        let said = format!("{reached:?}");
+        let ended = opened.window.hear(Told::Terminal(reached, at));
+        assert_eq!(ended.expect("it hears"), None, "{said} ended the window");
+        let look = at + focus::STILL;
+        assert_eq!(opened.window.wakes(), Some(look), "its look after {said}");
+        at = look.checked_sub(second).expect("a time");
+        assert_eq!(woken_at(&mut opened, at), None, "it went a second early");
+    }
+    // Still that long, and nothing held: the newer one takes its
+    // place, and is told this one had the focus.
+    let renewed = woken_at(&mut opened, at + second);
+    let in_front = Ended::Renewed {
+        typing: false,
+        front: true,
+    };
+    assert_eq!(renewed, Some(in_front), "it stayed, or said it was left");
 }
 
 #[test]
@@ -135,7 +184,10 @@ fn a_window_left_typing_to_its_cell_goes_too_and_says_the_keys_were_the_cell_s()
     let early = lost + focus::AWAY.saturating_sub(Duration::from_secs(1));
     assert_eq!(woken_at(&mut opened, early), None, "before he was away");
     let renewed = woken_at(&mut opened, lost + focus::AWAY);
-    let typing = Ended::Renewed { typing: true };
+    let typing = Ended::Renewed {
+        typing: true,
+        front: false,
+    };
     assert_eq!(renewed, Some(typing), "it stayed, or took the keys");
 }
 
@@ -158,7 +210,10 @@ fn a_window_he_reads_a_record_in_stays_though_a_newer_portal_is_installed() {
     opened.window.named = None;
     left_at(&mut opened, lost);
     let renewed = woken_at(&mut opened, at + Duration::from_secs(60));
-    let standing = Ended::Renewed { typing: false };
+    let standing = Ended::Renewed {
+        typing: false,
+        front: false,
+    };
     assert_eq!(renewed, Some(standing), "it stayed at the cell");
 }
 
@@ -171,7 +226,7 @@ fn a_window_that_took_another_s_place_says_so_and_is_without_the_focus() {
     opened.window.journal = journal;
     opened
         .window
-        .began_again(began, Some("0a1b2c3d".to_owned()), false);
+        .began_again(began, Some("0a1b2c3d".to_owned()), false, false);
     notes(
         &opened,
         &[
@@ -186,7 +241,7 @@ fn a_window_that_took_another_s_place_says_so_and_is_without_the_focus() {
     assert_eq!(journal::tests::next(&heard), None, "keys not given, said");
     // One that took the place of a window left typing has the
     // keys the cell's as that one had, and says the same.
-    opened.window.began_again(began, None, true);
+    opened.window.began_again(began, None, true, false);
     assert!(opened.window.types_to_the_cell(), "the keys weren't given");
     let unnamed = opened.window.modes.note.as_ref().map(Vec::len);
     assert_eq!(unnamed, Some(2), "a build made up, or nothing said");
@@ -198,16 +253,27 @@ fn a_window_that_took_another_s_place_says_so_and_is_without_the_focus() {
     // His next key is the cell's: nothing is taken as a command.
     opened.type_in(":q");
     assert!(opened.window.types_to_the_cell(), "a key was the window's");
+    // One that took the place of a window left in front has the
+    // focus as that one had, and looks again as one in front does.
+    opened.window.named = None;
+    opened.window.began_again(began, None, false, true);
+    assert!(opened.window.focus.has, "it gave the focus up");
+    assert_eq!(
+        opened.window.wakes(),
+        Some(began + focus::STILL),
+        "its look"
+    );
 }
 
 #[test]
 fn only_an_end_that_starts_another_portal_says_so_and_whether_of_itself() {
     let began = |ended: Ended| ended.starts_another();
     assert_eq!(began(Ended::Again), Some(Began::Asked), "at his word");
-    let standing = Ended::Renewed { typing: false };
-    assert_eq!(began(standing), Some(Began::Standing), "of itself");
-    let typing = Ended::Renewed { typing: true };
-    assert_eq!(began(typing), Some(Began::Typing), "of itself, typing");
+    for (typing, front) in [(false, false), (true, false), (false, true), (true, true)] {
+        let renewed = Ended::Renewed { typing, front };
+        let away = Began::Away { typing, front };
+        assert_eq!(began(renewed), Some(away), "of itself");
+    }
     for stays in [Ended::Left, Ended::Stopped, Ended::Lost] {
         assert_eq!(stays.starts_another(), None, "{stays:?} started one");
     }
@@ -221,13 +287,25 @@ fn a_window_s_end_is_weighed_for_the_journal_by_whether_he_asked_for_it() {
             said: said.to_owned(),
         })
     };
-    let ends: [(io::Result<Ended>, Weight, &str); 10] = [
+    let ends: [(io::Result<Ended>, Weight, &str); 11] = [
         (Ok(Ended::Left), Weight::Said, "he closed it"),
         (Ok(Ended::Again), Weight::Said, "he started it again"),
         (
-            Ok(Ended::Renewed { typing: true }),
+            Ok(Ended::Renewed {
+                typing: true,
+                front: false,
+            }),
             Weight::Said,
             "it started again by itself, a newer one installed and he away",
+        ),
+        (
+            Ok(Ended::Renewed {
+                typing: false,
+                front: true,
+            }),
+            Weight::Said,
+            "it started again by itself, a newer one installed and nothing of his in fifteen \
+             minutes",
         ),
         (Ok(Ended::Stopped), Weight::Said, "a signal stopped it"),
         (

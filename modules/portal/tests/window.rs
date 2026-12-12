@@ -912,16 +912,22 @@ fn a_portal_told_it_began_away_says_so_and_one_he_starts_again_is_told_nothing()
         "\u{3c0} - Gate on a Room - core.nix",
         "moving"
     )]);
+    // A cell that asks where the focus is: what each window tells
+    // it is said back on the row under its first, as typed.
     let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true,
-        "attach": ["sh", "-c", "echo joined as $$; cat"]});
+        "attach": ["sh", "-c", "printf '\\033[?1004h'; echo joined as $$; cat"]});
     let (node, home) = at_home(cells, session, None);
     // What his login finds as `portal`: it keeps whether it was told
     // that the one before began again away from him, and runs the
     // one built here told how that one was left, as a window that
-    // began again of itself has the next told.
+    // began again of itself has the next told: whose the keys were
+    // and, in a second word, whether it was left in front.
     let installed = format!(
-        "#!/bin/sh\nprintf '%s\\n' \"${{PORTAL_BEGAN_AWAY-untold}}\" >> \"$HOME/again\"\n\
-        PORTAL_BEGAN_AWAY=$(cat \"$HOME/left\") exec {PORTAL} \"$@\"\n"
+        "#!/bin/sh\nprintf '%s %s\\n' \"${{PORTAL_BEGAN_AWAY-untold}}\" \
+        \"${{PORTAL_BEGAN_IN_FRONT-untold}}\" >> \"$HOME/again\"\n\
+        read -r left front < \"$HOME/left\"\n\
+        test -z \"$front\" || export PORTAL_BEGAN_IN_FRONT=\"$front\"\n\
+        PORTAL_BEGAN_AWAY=$left exec {PORTAL} \"$@\"\n"
     );
     stands_in(&home, "portal", &installed);
     let socket = node.socket.display().to_string();
@@ -933,26 +939,32 @@ fn a_portal_told_it_began_away_says_so_and_one_he_starts_again_is_told_nothing()
         !first[24].contains(began),
         "said by one he opened: {first:?}"
     );
-    let restarts = |from: &str, left: &str, mode: &str| {
-        std::fs::write(running.home.0.join("left"), left).expect("how it was left");
+    let restarts = |from: &str, left: &str, mode: &str, focus: &str| {
+        std::fs::write(running.home.0.join("left"), format!("{left}\n")).expect("how it was left");
         running.type_in(":restart");
         running.until("the command typed", |rows| rows[24] == ":restart");
         running.press(KeyCode::Enter, KeyModifiers::NONE);
         let anew = running.until("the one that began away", |rows| {
-            joined(rows) && rows[0] != from && rows[24].starts_with(began)
+            let told = rows[1].starts_with("^[[");
+            joined(rows) && rows[0] != from && rows[24].starts_with(began) && told
         });
         assert_eq!(mode_named(&anew[23]), Some(mode), "left {left}: {anew:?}");
+        assert_eq!(anew[1], focus, "left {left}: what its cell was told");
         anew[0].clone()
     };
     // The one that says it began away is itself told so, and the
-    // one it starts at his word is told nothing by it.
-    let second = restarts(&first[0], "window", "NOR");
+    // one it starts at his word is told nothing by it. It is
+    // without the focus, as the one before it was.
+    let (lost, gained) = ("^[[O", "^[[I");
+    let second = restarts(&first[0], "window", "NOR", lost);
+    // One told that one was left in front has the focus as it had.
+    let third = restarts(&second, "window 1", "NOR", gained);
     // One told the keys were the cell's has them the cell's: what
     // he types next is the cell's, as it would have been.
-    restarts(&second, "cell", "INS");
+    restarts(&third, "cell", "INS", lost);
     running.type_in(":restart");
     running.until("what he typed, said back by the cell", |rows| {
-        rows[1] == ":restart" && mode_named(&rows[23]) == Some("INS")
+        rows[1] == "^[[O:restart" && mode_named(&rows[23]) == Some("INS")
     });
     running.press(KeyCode::Char('\\'), KeyModifiers::CONTROL);
     running.press(KeyCode::Char('n'), KeyModifiers::CONTROL);
@@ -963,7 +975,8 @@ fn a_portal_told_it_began_away_says_so_and_one_he_starts_again_is_told_nothing()
     assert_eq!(running.ended(), Some(0), "closing the one started again");
     let again = std::fs::read_to_string(running.home.0.join("again")).unwrap_or_default();
     assert_eq!(
-        again, "untold\nuntold\n",
+        again,
+        "untold untold\n".repeat(3),
         "what each one installed was told"
     );
 }
