@@ -302,6 +302,8 @@ mod tests {
 
     use super::*;
 
+    mod unread;
+
     const SHARED: &str = "QEST-20261117-HARBOR";
     const OTHER: &str = "QEST-20261117-OTHERS";
     const ABOVE: &str = "QEST-20261117-ABOVES";

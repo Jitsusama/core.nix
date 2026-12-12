@@ -10,6 +10,12 @@ an area, each a module of that `tests` that shares its helpers:
   a look either; it counts as not arrived to what may be above it,
   wherever in the walk it stands; and what a worker given it to
   write holds of it is kept and waited on, with no hearing tried.
+  What a worker says of it next is kept with what it said before,
+  to write or only to read, and the log says so once a wait; one
+  that leaves meanwhile isn't let go; where the ledger reads again
+  and its record waits, the word waits for the copy's README as a
+  live word does; a ledger that isn't there keeps nothing; and an
+  id that is no quest's reads no README.
 - `readme_refused.rs`: a worker's README that a look would read
   nothing of, as its link refuses it. What the quest's sessions are
   told where it also takes off the mark that keeps documents home, the
