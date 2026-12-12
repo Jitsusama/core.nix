@@ -4415,6 +4415,32 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_talk_looked_at_half_drawn_again_leaves_the_cursor_on_what_he_read_once_it_is_whole() {
+        // The window looks while only the talk before his is drawn:
+        // no rows read as his by either count, since the talk's end
+        // isn't there yet. They're looked for from its end again at
+        // the next look, when it is.
+        let script = "stty -echo; lines() { i=1; while [ $i -le 30 ]; do echo line $i; \
+                      i=$((i+1)); done; }; lines; printf end; read -r go; \
+                      printf '\\033[2J\\033[H\\033[3J'; i=0; while [ $i -lt 3000 ]; do \
+                      echo more $i; i=$((i+1)); done; printf half; read -r go; \
+                      printf '\\r'; lines; printf again; sleep 30";
+        let (joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 8);
+        let was = (stood(&joined), joined.back());
+        assert_eq!(was, (((3, 2), "line 23".into()), 5), "where he stood");
+        told_until(&joined, "half");
+        joined.keep(Instant::now());
+        let (on, _) = stood(&joined);
+        assert_eq!(on, (3, 2), "his square, on rows that aren't his yet");
+        told_until(&joined, "again");
+        joined.keep(Instant::now());
+        let on = (stood(&joined), joined.back());
+        assert_eq!(on, was, "found from the talk's end once it's there");
+    }
+
     /// A cell that draws thirty lines and, told to, clears its screen
     /// and what scrolled off and draws them again from its line `$1`
     /// on, and told again does the same from its line `$2` on.
