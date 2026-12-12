@@ -148,8 +148,9 @@ pub(super) async fn sprout<S: Store>(
         zone,
         made_by: beside.then(|| Maker::Cell(session.address.clone())),
         starter: None,
-        // The node says it as it counts this, of the hold it vouches.
-        unattended: crate::wire::Unattended::Unsaid,
+        // Its asker's word; the node says it too, as it counts this,
+        // of a hold it keeps so.
+        unattended: asked.unattended,
     };
     // Asked as the node, vouched for as the session the kernel named, as
     // a carry carried on is, since no client of the node's socket asks.

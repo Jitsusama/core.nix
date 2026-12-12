@@ -179,11 +179,12 @@ fn booked_as(dir: &Path, held: &str) -> Value {
     newest.unwrap_or_else(|| panic!("the book keeps a start held as {held}: {book}"))
 }
 
-/// The line skiff's book keeps of a sprout asked from the hold
-/// [`HELD`], whose own start the book keeps as `line`: asked as a
-/// worker socket's sprout is, by the node, vouching for that hold,
-/// and held for real until it answers that no session of it showed.
-async fn sprouted_from_a_hold_booked_as(line: &Value) -> Value {
+/// The line skiff's book keeps of the sprout `asked` makes of its
+/// folder, asked from the hold [`HELD`], whose own start the book
+/// keeps as `line`: asked as a worker socket's sprout is, by the
+/// node, vouching for that hold, and held for real until it answers
+/// that no session of it showed.
+async fn sprouted_from_a_hold_booked_as(line: &Value, asked: fn(&Path) -> Sprout) -> Value {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut skiff = forking_skiff(dir.path(), &[], By::Person);
     booked_here(&skiff, line);
@@ -193,7 +194,7 @@ async fn sprouted_from_a_hold_booked_as(line: &Value) -> Value {
         unfenced: None,
         sprouted_from: Some(HELD.to_owned()),
     }));
-    let sprouting = skiff.sprouted_within(sprout_on_skiff(dir.path()), Duration::from_millis(20));
+    let sprouting = skiff.sprouted_within(asked(dir.path()), Duration::from_millis(20));
     tokio::pin!(sprouting);
     let given = holder_given(dir.path(), &mut sprouting).await;
     let held = given_after(&given, "--id").to_owned();
@@ -215,7 +216,7 @@ async fn sprouted_from_a_hold_booked_as(line: &Value) -> Value {
 // book keeps so, whatever the ask said or left out.
 #[tokio::test]
 async fn a_sprout_asked_from_a_hold_nobody_attends_is_booked_so_though_it_says_nothing() {
-    let booked = sprouted_from_a_hold_booked_as(&asked_just_now(true)).await;
+    let booked = sprouted_from_a_hold_booked_as(&asked_just_now(true), sprout_on_skiff).await;
     assert_eq!(
         booked["unattended"],
         json!(true),
@@ -227,11 +228,35 @@ async fn a_sprout_asked_from_a_hold_nobody_attends_is_booked_so_though_it_says_n
 // such word: the node says it only of a hold it keeps so.
 #[tokio::test]
 async fn a_sprout_asked_from_a_hold_somebody_attends_is_booked_with_no_such_word() {
-    let booked = sprouted_from_a_hold_booked_as(&asked_just_now(false)).await;
+    let booked = sprouted_from_a_hold_booked_as(&asked_just_now(false), sprout_on_skiff).await;
     assert_eq!(
         booked.get("unattended"),
         None,
         "the lane keeps no word of who attends it: {booked}"
+    );
+}
+
+/// The sprout [`sprout_on_skiff`] makes of `dir`, saying nobody
+/// attends its session: written and read as a line is.
+fn a_sprout_saying_nobody_attends(dir: &Path) -> Sprout {
+    let mut said = serde_json::to_value(sprout_on_skiff(dir)).expect("a sprout is JSON");
+    said["unattended"] = json!(true);
+    serde_json::from_value(said).expect("a sprout reads, whatever it says of who attends it")
+}
+
+// The lead's ruling of 12 December 2026: a cell that starts a lane
+// to work with nobody watching says so as it asks, though somebody
+// attends its own session. The sprout's word is its start's, so the
+// lane is booked as one nobody attends.
+#[tokio::test]
+async fn a_sprout_that_says_nobody_attends_it_is_booked_so_from_a_hold_somebody_attends() {
+    let booked =
+        sprouted_from_a_hold_booked_as(&asked_just_now(false), a_sprout_saying_nobody_attends)
+            .await;
+    assert_eq!(
+        booked["unattended"],
+        json!(true),
+        "the lane is booked as one nobody attends: {booked}"
     );
 }
 
@@ -547,5 +572,58 @@ fn a_start_whose_word_is_neither_true_nor_false_is_no_start_and_is_told_what_it_
              nobody attends its session, or leave the word out"
         );
         assert_eq!(read, Err(refused), "a start that says {start}");
+    }
+}
+
+// A sprout is written as it was said: with the word where its asker
+// said nobody attends its session, and with no such key where
+// nothing was said, so a node from before the word, which refuses a
+// sprout holding any key it doesn't know, reads every sprout that
+// says nothing as it always did.
+#[test]
+fn a_sprout_is_read_and_written_again_as_it_was_said_of_who_attends_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    for said_so in [true, false] {
+        let mut said = serde_json::to_value(sprout_on_skiff(dir.path())).expect("a sprout is JSON");
+        assert_eq!(
+            said.get("unattended"),
+            None,
+            "one that says nothing: {said}"
+        );
+        if said_so {
+            said["unattended"] = json!(true);
+        }
+        let again = serde_json::from_value::<Sprout>(said.clone())
+            .map(|read| serde_json::to_value(read).expect("a sprout is JSON"))
+            .map_err(|why| why.to_string());
+        assert_eq!(again, Ok(said), "a sprout saying so: {said_so}");
+    }
+}
+
+// As a start's word, by the same ruling: a sprout whose word is of
+// another shape is no sprout at all, since one read without it would
+// begin a session somebody attends, and the refusal names the word
+// and the two values it takes.
+#[test]
+fn a_sprout_whose_word_is_neither_true_nor_false_is_no_sprout_and_is_told_what_it_takes() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    for (said, kind) in [
+        (json!("yes"), "a string"),
+        (json!(1), "a number"),
+        (json!(null), "null"),
+        (json!([true]), "a list"),
+        (json!({"so": true}), "an object"),
+    ] {
+        let mut sprout =
+            serde_json::to_value(sprout_on_skiff(dir.path())).expect("a sprout is JSON");
+        sprout["unattended"] = said;
+        let read = serde_json::from_value::<Sprout>(sprout.clone())
+            .map(|_| ())
+            .map_err(|why| why.to_string());
+        let refused = format!(
+            "a start's unattended is true or false and this one says {kind}: say true where \
+             nobody attends its session, or leave the word out"
+        );
+        assert_eq!(read, Err(refused), "a sprout that says {sprout}");
     }
 }

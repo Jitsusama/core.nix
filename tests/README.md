@@ -380,6 +380,12 @@ reader.
 - `sprout/`: a home kept in git with a checkout in it, a node standing
   in that answers each ask in turn, and `mycelium sprout` as a worker's
   session asks it, that `sprouted.rs` and `sprouted_named.rs` share
+- `sprout_before/`: what the tests of a sprout asked of a node from
+  before one of its words share. What a node answers a sprout that
+  began at either socket, the one ask a node standing in kept, a node
+  that reads a sprout as an older one read it and refuses any key it
+  doesn't know in serde's own words, and the command's answer read
+  as the JSON it printed
 - `sprouted.rs`: `mycelium sprout` refusing a home folder named
   before it asks its node, and asked from one with no place named
   saying it begins with none and asking, and by a link no checkout
@@ -437,6 +443,15 @@ reader.
   lane asked all the same; a node from before the word asked once
   more without it, and said so; and any other refusal, or that one
   of an ask that said nothing typed, asked no second time
+- `sprouted_unattended.rs`: `mycelium sprout --unattended`, which
+  says nobody attends the session a sprout starts. Said to the
+  node's own socket and to a worker socket, below its hold and on a
+  room beside, and only where its asker said it; a node from before
+  the word asked once, the command ending on what would mend it and
+  who is told, and printing the same as a failure with `-o json`;
+  one from before a sprout was its own to judge asked no start in
+  the sprout's stead; and any other refusal, or that one of an ask
+  that left the word out, said as the node said it
 - `ssh.rs`: what another machine's link key may run, as SSH runs it,
   a host its key asks for that isn't one, or a realm, or a word after
   `ssh`, its pinned line gets wrong, failing rather than asked wrongly

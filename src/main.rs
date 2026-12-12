@@ -54,6 +54,9 @@ use mycelium::wire::{
 use mycelium::{carry, hold, hosted_attach, install, link, node, place, rejoin, served};
 use terminal_kit::{Colour, Environment, Exit, Failure, Ink, Pen, Room};
 
+#[path = "main/sprouting.rs"]
+mod sprouting;
+use sprouting::Sprouting;
 #[path = "main/starting.rs"]
 mod starting;
 use starting::{Starting, start};
@@ -2835,89 +2838,6 @@ struct Shared<'a> {
     attachments: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     lifted_taking_back: Option<String>,
-}
-
-#[derive(clap::Args)]
-struct Sprouting {
-    /// The machine it starts on, by name; if none, where placement
-    /// chooses, where its folder is a repository's own checkout under
-    /// `~/src` fetching from a remote or a bare repository's trunk (this
-    /// one where the machine chosen hasn't it), else this one. Name this
-    /// one for work on what a checkout holds uncommitted. From a
-    /// worker's session, a room beside its own, with `--in` its zone.
-    #[arg(long)]
-    on: Option<String>,
-    /// What the machine it starts on must be, as for `place`, such as
-    /// `cloud`; given again for each. Where no `--on` names one, it
-    /// starts on whichever meets them, made for the person if none does.
-    /// From a worker's session they choose no machine: it starts below
-    /// its own hold, or on the room `--on` names, only where that
-    /// machine is what they say, and none is made for it.
-    #[arg(long = "need", value_parser = need)]
-    needs: Vec<Need>,
-    /// The model its session runs on, as pi names one, such as
-    /// `anthropic/claude-fable-5-2`; if none, the one the machine it
-    /// starts on chooses.
-    #[arg(long, value_parser = model)]
-    model: Option<mycelium::wire::Model>,
-    /// The folder it works in, or a place by name, such as
-    /// `//system/reef` or `reef`; or `none`, for work with no
-    /// repository, which begins in a folder of its own on whichever
-    /// machine placement chooses, where no folder or place is so named.
-    /// Or a repository by its host, such as `example.com:owner/skiff`
-    /// or `github:owner/skiff`, which begins in its checkout here, and
-    /// where no checkout here is of it begins with none, its session
-    /// told to clone it.
-    /// A folder said from `~` is the one in this account's home. From
-    /// a worker's session `none` begins it on its own machine, below
-    /// no tree.
-    #[arg(long = "in")]
-    folder: Option<PathBuf>,
-    /// The cell it comes from, by its address or its quest's id, which
-    /// its quest is tied to on the map: one to forty letters, digits
-    /// and dashes, opening with no dash. A session that makes its
-    /// quest from a seed is tied by an address alone: a quest's id is
-    /// left out of the seed, and the log of the node asked says so.
-    #[arg(long)]
-    from: Option<String>,
-    /// From a worker's session: a name for this one start, given
-    /// again when asking again after no answer came, so the lane
-    /// already beginning is joined, not begun twice. With `--on` and
-    /// none, it is asked under a fresh name, said where the ask fails.
-    #[arg(long)]
-    once: Option<String>,
-    /// From a cell's session: what the person typed that this
-    /// start is asked for, as that session says it, in JSON:
-    /// `{"line": the SHA-256 of the typed line, "at": when it was
-    /// typed, in milliseconds, "changes": [what it asks a look at,
-    /// one to eight]}`. The lane is told it as that session's
-    /// word, beside how its hold stood then as the node read it;
-    /// one that could not be so is left out, as is one said by a
-    /// command the session fenced or started through a shell, and
-    /// the lane starts all the same.
-    #[arg(long)]
-    typed: Option<String>,
-    /// The quest its session works, by that quest's id, where one is
-    /// already made for the work: its session is told to load that
-    /// quest and make none, and where the load is refused there, to
-    /// say so to the session that asked and do nothing more. Without
-    /// it, its session makes a quest of its own. This shares no
-    /// quest: one made on another machine than the session starts
-    /// on is shared with that machine first, by `mycelium share
-    /// QUEST --to MACHINE`. A node older than the option starts
-    /// nothing for it, and this command says so.
-    #[arg(long, value_name = "ID")]
-    quest: Option<String>,
-    /// Joins it from this terminal once it starts, rather than leaving it
-    /// running in no window for Go To to open when it is wanted.
-    #[arg(long)]
-    join: bool,
-    #[command(flatten)]
-    output: Output,
-    /// The work: a link alone, or words. Options go before them or among
-    /// them; words that open with a dash go after `--`.
-    #[arg(required = true)]
-    words: Vec<String>,
 }
 
 #[derive(clap::Args)]
@@ -9012,6 +8932,7 @@ fn sprout(
         model: asked.model,
         typed: typed_as_fits(asked.typed.as_deref()),
         quest: asked.quest,
+        unattended: asked.unattended.into(),
     };
     // Judged first here, where this process stands and sees the disk as
     // the node will judge it, so a sprout it would refuse is refused at
@@ -9050,6 +8971,11 @@ fn sprout(
     // own where one was named.
     if refused_before_quest(&answer) {
         return quest_refused(&asked.output, io::Error::other(BEFORE_QUEST));
+    }
+    // Nor is a node from before a sprout said nobody attends it: the
+    // same ask without the word starts a lane somebody attends.
+    if asked.unattended && sprouting::refused_before_unattended(&answer) {
+        return quest_refused(&asked.output, sprouting::before_unattended());
     }
     // A node from before sprouts were its own to judge is asked for the
     // Start judged here, as it was then. It knows nothing of what the
@@ -9281,10 +9207,10 @@ fn refused_before_quest(answer: &Answer) -> bool {
     matches!(answer, Answer::Err(why) if why.starts_with(unread))
 }
 
-/// Refuses a sprout naming a quest, for what `refused` says, before
-/// its node is asked or once a node from before the option has
-/// refused it: with `-o json` printed as either socket answers a
-/// failure, the command's own error otherwise.
+/// Refuses a sprout naming a quest, or saying nobody attends it, for
+/// what `refused` says, before its node is asked or once a node from
+/// before the option has refused it: with `-o json` printed as either
+/// socket answers a failure, the command's own error otherwise.
 fn quest_refused(output: &Output, refused: io::Error) -> io::Result<()> {
     if output.json() {
         return print_line(&Answer::Err(refused.to_string()));
@@ -11917,7 +11843,9 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
 /// before it took that and refuses the ask for it, the ask goes
 /// once more without ([`before_typed`]). The quest `--quest` names
 /// goes with it too, and a node from before it took one is asked
-/// nothing more ([`before_quest`]): the command refuses, saying so.
+/// nothing more ([`before_quest`]): the command refuses, saying so,
+/// as it does of one from before `--unattended`, whose word goes
+/// only where it is said ([`sprouting::below_before_unattended`]).
 fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
     let fresh = mycelium::sprout::sprout_id;
     let once = match (&asked.on, &asked.once) {
@@ -11983,6 +11911,9 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
     }
     if before_quest(&ask, &answer) {
         return quest_refused(&asked.output, io::Error::other(BEFORE_QUEST));
+    }
+    if sprouting::below_before_unattended(&ask, &answer) {
+        return quest_refused(&asked.output, sprouting::before_unattended());
     }
     if asked.join && answer.get("Err").is_none() {
         tell!(
@@ -12139,6 +12070,9 @@ fn named_too(
     }
     if let Some(quest) = &asked.quest {
         more.insert("quest".to_owned(), quest.as_str().into());
+    }
+    if asked.unattended {
+        more.insert("unattended".to_owned(), true.into());
     }
     match asked.typed.as_deref().map(serde_json::from_str) {
         Some(Ok(typed)) => {

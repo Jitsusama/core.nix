@@ -13,7 +13,7 @@ use crate::node::asking_hold;
 use crate::node::starts::Kept;
 use crate::placement::Need;
 use crate::store::Store;
-use crate::wire::{Asked, Maker, Model, Started, Typed};
+use crate::wire::{Asked, Maker, Model, Started, Typed, Unattended};
 
 /// A sprout as the worker socket takes it: its words, where it
 /// begins and what a person's sprout may name too, nothing else. Any
@@ -76,6 +76,11 @@ pub(in crate::node::worker) struct Sprouting {
     /// all the same.
     #[serde(default, deserialize_with = "Typed::or_none")]
     pub(super) typed: Option<Typed>,
+    /// Whether nobody attends its lane ([`Unattended`]): its asker's
+    /// word, which the lane's start says. A lane asked from a hold
+    /// kept so is kept so whatever this says.
+    #[serde(default)]
+    pub(super) unattended: Unattended,
 }
 
 impl Sprouting {

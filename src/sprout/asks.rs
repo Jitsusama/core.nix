@@ -49,9 +49,9 @@ pub fn start(
         made_by: None,
         asked: None,
         starter: None,
-        // A sprout has no word for it yet, so its start says
-        // nothing: the node that counts the start says it where the
-        // sprout was asked from a hold it keeps as unattended.
+        // Nothing here: what its sprout says of it is laid over this
+        // ([`super::starting`]), and the node that counts the start
+        // says it where the sprout was asked from a hold it keeps so.
         unattended: crate::wire::Unattended::Unsaid,
     };
     if let Some(note) = note {

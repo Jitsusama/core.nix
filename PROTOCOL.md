@@ -12226,7 +12226,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
 | `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach"}}` |
 | `{"Takes": {"starts", "ordered", "proven"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
-| `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "model", "typed", "quest"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
+| `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "model", "typed", "quest", "unattended"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
@@ -17788,7 +17788,28 @@ key first at its own socket: the command asks once more without
 `typed`, as above, and the refusal for `quest` is its answer. The
 command holds the word to a quest's id itself, before either socket
 is asked, saying `--quest takes` where a socket says `the key quest
-takes`. The person's sprout
+takes`. `unattended` is `true` where nobody attends the session it
+starts (`mycelium sprout --unattended`) and is left out otherwise:
+the start the node makes of the sprout says the word (a start's
+`unattended`, above), so the node that keeps the session keeps it,
+and a sprout asked from a hold kept so is kept so whatever it says.
+It is true or false and nothing else, refused in a start's words
+for it. A node from before `unattended` refuses a sprout that says
+it, as any field it doesn't know, and begins nothing; `mycelium
+sprout --unattended` then asks nothing more, since the same ask
+without the word starts a lane somebody attends, and no call starts
+such a lane there, so it ends `the node here is older than
+--unattended, so nothing was started: it would start the lane as
+one somebody attends. What mends it is a build of mycelium here
+that keeps the word, this command's build or a later, which is for
+whoever keeps this machine to bring about. No call starts such a
+lane on this machine until then: a session that meets this tells
+its orchestrator, as a finding`, at a worker socket as at the
+node's own; with `-o json` it prints that as `{"Err": WORDS}`. A
+node from before `"Sprout"` is asked no `"Start"` in the sprout's
+stead where the word was said, since it would read that start
+without it, and the command says the same of it. Any other refusal
+of such a sprout is said as the node said it. The person's sprout
 needing `cloud`, which names no fence, declares the agent fence,
 `{"kind": "fence", "from": "spawn"}`. A room takes the start
 relayed to it as an agent's, and
@@ -23455,7 +23476,7 @@ says anything more.
 
 A connection may open with
 `{"Sprout": {"words", "folder"?, "on"?, "zone"?, "once"?, "model"?,
-"needs"?, "from"?, "quest"?, "typed"?}}`, a
+"needs"?, "from"?, "quest"?, "typed"?, "unattended"?}}`, a
 lane sprouted below the hold the kernel shows the connection's
 process below here, as `mycelium sprout` asks where no socket is
 named with `--socket`, the node's own isn't there and
@@ -23512,7 +23533,11 @@ A node from before it took the key refuses a sprout
 that says it, as it does any key it doesn't know, and begins
 nothing. A sprout at the node's own socket names its quest on these
 terms too (`"Sprout"`), and `mycelium sprout --quest` says the key to
-whichever socket it asks. It may say `typed`, what the person typed
+whichever socket it asks. It may say `"unattended": true`, that
+nobody attends its lane: the lane's start says so, on the terms of
+a sprout at the node's own socket (`"Sprout"`), and `mycelium
+sprout --unattended` says the key to whichever socket it asks, and
+only where its asker said it. It may say `typed`, what the person typed
 to its session that
 the lane comes of, as a start's `asked` carries it (`"Start"`): that
 session's word alone, which the node keeps beside its own reading of

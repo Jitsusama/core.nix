@@ -328,15 +328,8 @@ mod tests {
 
     fn sprout_in(folder: &Path) -> crate::wire::Sprout {
         crate::wire::Sprout {
-            words: vec!["tidy".to_owned(), "the".to_owned(), "rows".to_owned()],
             folder: Some(folder.to_owned()),
-            from: None,
-            on: None,
-            needs: Vec::new(),
-            cwd: None,
-            model: None,
-            typed: None,
-            quest: None,
+            ..crate::sprout::tests::sprouting("tidy the rows", None, None)
         }
     }
 

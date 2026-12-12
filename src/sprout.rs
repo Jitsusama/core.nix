@@ -1569,6 +1569,7 @@ pub fn starting(
     sprouted.took = took;
     here.clone_into(&mut sprouted.here);
     placed_by_needs(&mut sprouted.start.work, asked);
+    sprouted.start.unattended = asked.unattended;
     if let Some(model) = &asked.model {
         runs_on(&mut sprouted.start.command, model);
         if let Some(out) = &mut sprouted.out {
@@ -3081,7 +3082,9 @@ pub(crate) mod tests {
         assert_eq!(String::from_utf8_lossy(&ran.stdout), "ran\n");
     }
 
-    fn sprouting(words: &str, folder: Option<&str>, on: Option<&str>) -> Sprout {
+    /// A sprout of `words` naming `folder` and the machine `on`, and
+    /// nothing more.
+    pub(crate) fn sprouting(words: &str, folder: Option<&str>, on: Option<&str>) -> Sprout {
         Sprout {
             words: words.split_whitespace().map(str::to_owned).collect(),
             folder: folder.map(PathBuf::from),
@@ -3092,6 +3095,7 @@ pub(crate) mod tests {
             model: None,
             typed: None,
             quest: None,
+            unattended: crate::wire::Unattended::Unsaid,
         }
     }
 
@@ -3297,17 +3301,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_sprout_moved_out_of_its_checkout_says_where_in_it_its_session_works() {
-        let asked = Sprout {
-            words: vec!["tidy".to_owned()],
-            folder: None,
-            from: None,
-            on: None,
-            needs: Vec::new(),
-            cwd: None,
-            model: None,
-            typed: None,
-            quest: None,
-        };
+        let asked = sprouting("tidy", None, None);
         let mut sprouted = start(
             None,
             Some(PathBuf::from("repo/trees/trunk")),

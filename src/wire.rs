@@ -24,6 +24,8 @@ use crate::record::{Begins, Cause, Intent, Message, Returning, Session, Window};
 
 mod none_joined;
 pub use none_joined::NoneJoined;
+mod sprout;
+pub use sprout::Sprout;
 mod unattended;
 pub use unattended::Unattended;
 
@@ -1780,72 +1782,6 @@ pub struct Taking {
     /// carry said `ordered`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub proven: bool,
-}
-
-/// New work to start a session on: the session's first words come from
-/// `words`, a link or what the work is, and its folder is the one named,
-/// the checkout a link's repository has under home, or where the asker
-/// is, judged as the asker could reach it and never home itself. It
-/// starts on `on`; else where `needs` say, wherever its folder is; else
-/// where placement chooses, where its folder is a repository's own
-/// checkout under `~/src` fetching from a remote, or a bare repository's
-/// trunk, beginning here instead where the machine chosen hasn't it; here
-/// otherwise. It goes to one that costs money only where it names one or
-/// needs the cloud, or, the person's, where every machine heard is past
-/// its room and a cloud machine linked has room. A field it doesn't know
-/// is refused, so work needing what this node can't read, as `needs` was
-/// to nodes before it, never starts here unsaid.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Sprout {
-    /// The work: a link alone, or words.
-    pub words: Vec<String>,
-    /// The repository's folder it works in, as the asker names it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub folder: Option<PathBuf>,
-    /// The cell it comes from, by its address or its quest's id, which
-    /// its quest is tied to ([`crate::sprout::origin_cell`]).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub from: Option<String>,
-    /// The machine it starts on, by name.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub on: Option<String>,
-    /// What the machine it starts on must be, such as `cloud`, where no
-    /// machine is named; placement chooses among those that are.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub needs: Vec<Need>,
-    /// Where the asker says it is, which counts only for the person and
-    /// only where the node can't see where the asker is itself, as on a
-    /// Mac.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cwd: Option<PathBuf>,
-    /// The model its session runs on, where it names one; the machine
-    /// it starts on chooses where it names none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub model: Option<Model>,
-    /// What its asker says the person typed to it, which the work
-    /// comes of ([`Typed`]): a session's word alone, which the node
-    /// keeps with the start only of a cell's sprout, beside its own
-    /// reading of the hold that session runs in, and only from a
-    /// process that session's pi started itself. One that couldn't be
-    /// so is read as none and the sprout starts all the same.
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "Typed::or_none"
-    )]
-    pub typed: Option<Typed>,
-    /// The quest its session works, by that quest's id, where it
-    /// names one ([`crate::sprout::a_quests_id`]): its session is told
-    /// to load that quest and make none
-    /// ([`crate::sprout::works_in`]), and its seed says so. It is told
-    /// to the session and nothing more: no node shares a quest or
-    /// judges whose it is. Left out where it names none. A node from
-    /// before it refuses a sprout that says it, as any field it
-    /// doesn't know, so none begins making a quest of its own where
-    /// one was named.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub quest: Option<String>,
 }
 
 /// The model a sprout's session runs on, as pi names one: a provider's

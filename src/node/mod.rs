@@ -67983,15 +67983,8 @@ exec sleep 30 >/dev/null 2>&1
         let folder = dir.join("harbour");
         fs::create_dir_all(&folder).expect("a folder to work in");
         Sprout {
-            words: vec!["make".to_owned(), "tea".to_owned()],
             folder: Some(folder),
-            from: None,
-            on: Some("skiff".to_owned()),
-            needs: Vec::new(),
-            cwd: None,
-            model: None,
-            typed: None,
-            quest: None,
+            ..sprout::tests::sprouting("make tea", None, Some("skiff"))
         }
     }
 
@@ -76891,15 +76884,8 @@ esac
 
     fn sprout_here(cwd: Option<&Path>) -> Sprout {
         Sprout {
-            words: vec!["tidy".to_owned(), "the".to_owned(), "rows".to_owned()],
-            folder: None,
-            from: None,
-            on: None,
-            needs: Vec::new(),
             cwd: cwd.map(Path::to_owned),
-            model: None,
-            typed: None,
-            quest: None,
+            ..sprout::tests::sprouting("tidy the rows", None, None)
         }
     }
 

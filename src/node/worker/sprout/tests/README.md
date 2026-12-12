@@ -59,6 +59,10 @@ to an area, each a module of `tests.rs` that shares its helpers:
   forge and no secret. The refusal says what the machine named lacks, a fault
   reading the record goes to the log alone, and a hold that sprouts
   nothing beside is told nothing of the machine it names.
+- `nobody_attends.rs`: what a sprout says of who attends its lane.
+  The start a room beside is asked says nobody does, and the line
+  this node's book keeps of a lane begun below its asker's hold,
+  only where the sprout said so.
 - `no_repository.rs`: a lane asked for with no repository, by the
   word `none`. It begins below no tree, in a folder of its own the
   node makes, closed to other accounts, its session told it has no
