@@ -269,8 +269,10 @@ async fn a_second_ask_of_an_act_held_apart_is_told_it_waits_past_the_end_of_the_
 // The seconds are whole and above none. Any other shape makes that
 // act's row unread, as a wrong `runs` does, never read as no hold at
 // all: an act its machine meant to hold apart must not run unpaced.
+// Its asker is told that, with what the key holds and whose it is to
+// mend, and not that the machine declares no act of the name.
 #[tokio::test]
-async fn an_act_whose_seconds_apart_are_in_no_shape_is_not_declared_and_the_others_stand() {
+async fn an_act_whose_seconds_apart_are_in_no_shape_is_refused_saying_so_and_the_others_stand() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("skiff").join("work.sock");
     let printf = stored("printf");
@@ -297,13 +299,17 @@ async fn an_act_whose_seconds_apart_are_in_no_shape_is_not_declared_and_the_othe
         let asked = asked_through(socket.clone(), act_of("says-so", "skiff")).await;
         assert_eq!(
             asked.map(|came| came.ended),
-            Err(
-                "skiff declares no act named says-so; it declares: other; ask one of \
-                 those by its name, as `mycelium act NAME --on MACHINE`"
-                    .to_owned()
-            ),
-            "an act whose `apart_s` is {shape} is no act declared, and is never run as \
-             one held by nothing"
+            Err(format!(
+                "skiff declares an act named says-so that its node doesn't read, so it \
+                 isn't run: its `apart_s` holds {shape}, and the seconds its runs are \
+                 held apart are a whole number from 1 to 4294967295, or the key is left \
+                 out. What mends it is skiff's configuration declaring it so, which is \
+                 for whoever keeps skiff to bring about. No ask runs says-so there until \
+                 then: {}",
+                crate::acts::TELLS
+            )),
+            "an act whose `apart_s` is {shape} is no act its node reads, is never run as \
+             one held by nothing, and its asker is told what the key holds"
         );
         let other = asked_through(socket.clone(), act_of("other", "skiff")).await;
         assert_eq!(

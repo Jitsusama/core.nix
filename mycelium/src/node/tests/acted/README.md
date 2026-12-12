@@ -14,4 +14,5 @@ module of it that shares its helpers:
   that was and the second to ask it again at, and it runs once that
   long has passed. A second ask while the first runs is told it waits
   past that one's end. Seconds in any shape but a whole number above
-  none make the act undeclared, and the acts beside it stand.
+  none leave the act unread, its asker told what the key holds and
+  whose it is to mend, and the acts beside it stand.
