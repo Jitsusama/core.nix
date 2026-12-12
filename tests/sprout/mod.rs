@@ -27,23 +27,51 @@ pub fn always(value: serde_json::Value) -> Answer {
 
 /// A node at `socket` answering its asks in turn with `answers`, one ask
 /// a connection as the client makes them, keeping each ask it was given.
+/// An ask of what the node guards takes no turn and is not kept
+/// ([`node_answering_apart`]).
 pub fn node_answering(socket: &Path, answers: Vec<Answer>) -> Arc<Mutex<Vec<String>>> {
+    node_answering_apart(socket, answers).0
+}
+
+/// What a node standing in keeps of the asks it is given, for its test
+/// to read.
+pub type Kept<T> = Arc<Mutex<Vec<T>>>;
+
+/// The line a command asks its node what networks it guards by.
+const GUARDED_ASKED: &str = "{\"Guarded\":{}}\n";
+
+/// As [`node_answering`], and beside the asks kept, for each ask of
+/// what the node guards, how many asks were kept before it. Such an
+/// ask is refused as a node from before it refuses it, on its own
+/// connection, and takes none of `answers`; once those are given the
+/// node listens no more, so one put after the last is not heard.
+pub fn node_answering_apart(socket: &Path, answers: Vec<Answer>) -> (Kept<String>, Kept<usize>) {
     let listener = UnixListener::bind(socket).expect("the node's socket");
     let asked = Arc::new(Mutex::new(Vec::new()));
-    let kept = Arc::clone(&asked);
+    let guarded = Arc::new(Mutex::new(Vec::new()));
+    let (kept, apart) = (Arc::clone(&asked), Arc::clone(&guarded));
     std::thread::spawn(move || {
         for answer in answers {
-            let Ok((client, _)) = listener.accept() else {
-                return;
+            let (client, ask) = loop {
+                let Ok((client, _)) = listener.accept() else {
+                    return;
+                };
+                let mut ask = String::new();
+                let _ = BufReader::new(&client).read_line(&mut ask);
+                if ask != GUARDED_ASKED {
+                    break (client, ask);
+                }
+                let before = kept.lock().expect("the asks kept").len();
+                apart.lock().expect("the asks apart").push(before);
+                let refused = "not a request: unknown variant `Guarded`";
+                let _ = writeln!(&client, "{}", serde_json::json!({"Err": refused}));
             };
-            let mut ask = String::new();
-            let _ = BufReader::new(&client).read_line(&mut ask);
             let answered = answer(&ask);
             kept.lock().expect("the asks kept").push(ask);
             let _ = writeln!(&client, "{answered}");
         }
     });
-    asked
+    (asked, guarded)
 }
 
 /// A checkout in a home whose node records this machine as tern, so a
@@ -77,6 +105,9 @@ pub fn worker_sprout(home: &Path, cwd: &Path, worker: Option<&Path>, named: &[&s
         .env("XDG_RUNTIME_DIR", home.join("r"))
         .env("XDG_STATE_HOME", home.join("s"))
         .env("MYCELIUM_REALM", "work")
+        // Nor what the tests' own machine declares, which a sprout
+        // reads from here and would ask its node by.
+        .env_remove("XDG_CONFIG_HOME")
         .env_remove("AGENTS_RUNTIME_DIR");
     sprout
 }

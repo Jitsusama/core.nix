@@ -10,7 +10,7 @@ use std::process::Command;
 
 mod sprout;
 
-use sprout::{always, checkout_on_tern, node_answering, worker_sprouts};
+use sprout::{always, checkout_on_tern, node_answering, node_answering_apart, worker_sprouts};
 
 // Joel, 7 December 2026: "NO BLOCKS UNLESS THEY PROVIDE VALUE!
 // PERIOD!" A room's session asked for a lane on a named model was
@@ -168,6 +168,14 @@ fn sprout_said(
     });
     std::fs::write(config.join("mycelium/declared.json"), declared.to_string())
         .expect("what the machine declares");
+    sprout_from(home, socket, args)
+}
+
+/// `mycelium sprout` with `args`, asked at home in `home` of the node
+/// at `socket`, on a machine that declares what `home`'s configuration
+/// holds, which is nothing where none was written there.
+fn sprout_from(home: &Path, socket: &Path, args: &[&str]) -> std::process::Output {
+    let config = home.join("config");
     Command::new(env!("CARGO_BIN_EXE_mycelium"))
         .args(["--realm", "work", "--socket"])
         .arg(socket)
@@ -182,6 +190,64 @@ fn sprout_said(
         .env_remove("AGENTS_RUNTIME_DIR")
         .output()
         .expect("mycelium runs")
+}
+
+// A lead's ruling of 11 December 2026: the node of whoever judges a
+// machine says which networks are guarded. A sprout judges its
+// folders by what its own machine declares, so on a machine that
+// declares something it asks its node that once, on a connection of
+// its own, before the one its sprout goes on; on one that declares
+// nothing it judges nothing and asks nothing. The node here refuses
+// the ask as one from before it does, and the sprout goes on. Held
+// up to the sprout's answer: the node here listens no more once it
+// has given it, so an ask put after that is not heard.
+#[test]
+fn a_sprout_asks_what_its_node_guards_once_before_its_sprout_and_only_where_its_machine_declares() {
+    let started = |home: &Path| {
+        let held = serde_json::json!({
+            "machine": "tern", "held": "5e55", "folder": home, "attach": ["mycelium"]
+        });
+        always(serde_json::json!({"Ok": {"Started": held}}))
+    };
+    let (home, _) = checkout_on_tern();
+    let socket = home.path().join("now.sock");
+    let (asked, guarded) = node_answering_apart(&socket, vec![started(home.path())]);
+
+    let ran = sprout_said(
+        home.path(),
+        &socket,
+        &serde_json::json!([]),
+        &["make", "tea"],
+    );
+
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "it started: {said}");
+    assert_eq!(
+        (
+            guarded.lock().expect("the asks apart").clone(),
+            asked.lock().expect("the asks kept").len()
+        ),
+        (vec![0], 1),
+        "where its machine declares something: one ask of what its node guards, ahead of its \
+         one sprout"
+    );
+
+    let (bare, _) = checkout_on_tern();
+    let socket = bare.path().join("now.sock");
+    let (asked, guarded) = node_answering_apart(&socket, vec![started(bare.path())]);
+
+    let ran = sprout_from(bare.path(), &socket, &["make", "tea"]);
+
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "it started: {said}");
+    assert_eq!(
+        (
+            guarded.lock().expect("the asks apart").clone(),
+            asked.lock().expect("the asks kept").len()
+        ),
+        (Vec::new(), 1),
+        "where it declares nothing: its one sprout, and no ask of what its node guards"
+    );
 }
 
 // The person asked for a zone by a path that began wrongly and ended
