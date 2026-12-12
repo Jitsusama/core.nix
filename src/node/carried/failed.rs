@@ -13,6 +13,7 @@ use super::super::{
 use crate::carry::{easing, kept, through};
 use crate::record::Session;
 use crate::store::Store;
+use crate::wire::By;
 
 impl<S: Store> Shared<S> {
     /// What this node does once the carry of `sessions` to `to`, which
@@ -166,6 +167,14 @@ impl<S: Store> Shared<S> {
                     if let Err(error) = self.tell_asked(&address, asked) {
                         said!("{shown} can't be asked to go on here: {error}");
                     }
+                    // By either road, a start of this node's or its
+                    // own holder's taking it back: it was closed and
+                    // runs again, which an agent's next carry of it
+                    // is paced by. The person's carry is noted by
+                    // nothing.
+                    if self.carries_as_an_agent() {
+                        self.carry_returns.note(id, began);
+                    }
                     here.again.push(address);
                 }
                 Err(why) => {
@@ -181,6 +190,16 @@ impl<S: Store> Shared<S> {
             }
         }
         here
+    }
+
+    /// Whether the carry this node carries on, or does again what a
+    /// failed one left undone of, was an agent's, as the node judged
+    /// who asked it ([`Self::back_stopped`] judges it again for a
+    /// carry a stopped run left): one it judged nobody for is no
+    /// agent's, and one it made itself to ease its machine is, since
+    /// it asks as one.
+    fn carries_as_an_agent(&self) -> bool {
+        (self.vouched.as_deref()).is_some_and(|vouched| matches!(vouched.by, By::Agent(_)))
     }
 
     /// Whether the harness the session `id` last ran under here opens

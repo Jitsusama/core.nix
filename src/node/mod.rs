@@ -7267,6 +7267,10 @@ struct Shared<S> {
     runs: Arc<run::Given>,
     /// Each session it started or refused to, beside its runs.
     starts: Arc<starts::Starts>,
+    /// The failed carries of an agent's that each session ran here
+    /// again after, which pace an agent's next carry of it
+    /// ([`Self::came_back_its_most`]).
+    carry_returns: Arc<carried::paced::Returns>,
     /// The rooms the person's stop of agents' starts, said here,
     /// reaches, and whose word each one's starts stand by.
     rooms: Arc<rooms_stopped::Rooms>,
@@ -10869,6 +10873,7 @@ impl<S: Store> Shared<S> {
             letting_go: Arc::default(),
             kept_failed: Arc::default(),
             starts,
+            carry_returns: Arc::default(),
             rooms,
             rejudge: Arc::default(),
             onces: Arc::default(),
