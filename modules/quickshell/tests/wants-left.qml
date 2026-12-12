@@ -624,6 +624,29 @@ QtObject {
             + "held to be it by its kind, and asked of nothing",
             [asked(turn, question("two", SUM)), asked(turn, question("two", OTHER))],
             [[true, due(first, question("two", SUM))], [true, none]]);
+        // Such an ask keeps its name through every ask its session
+        // raises over it, and nothing of it is weighed, so nothing
+        // shows the ask under the name is the one he put off. Its sum
+        // taken, another question raised over one kept with none was
+        // shown to be his at later turns, quiet in Agents' row too (a
+        // third council, the same day). And one kept with a mark and
+        // no whole, as before wholes were weighed, goes by that mark.
+        const quiet = WantsLeft.left({}, "SKIFF", question("one", undefined), putAt);
+        const over = Object.assign(question("one", OTHER), { said: "Which boat?" });
+        const kept = unsummed.SKIFF;
+        const marked = { SKIFF: { known: kept.known, kind: kept.kind, visited: false,
+            at: kept.at, mark: kept.mark } };
+        expect("one that offers no answers, kept with no sum, takes none from what stands "
+            + "under its name, worded otherwise or the same, and that raised anew is held "
+            + "to be it and asked of nothing; one kept with a mark and no whole takes the "
+            + "sum of the ask of that mark and none from one of another",
+            [WantsLeft.standing(quiet, { SKIFF: record(over) }),
+                WantsLeft.standing(quiet, { SKIFF: record(first) }),
+                asked(quiet, question("two", OTHER)),
+                WantsLeft.standing(marked, { SKIFF: record(eighth) }).SKIFF.sum,
+                WantsLeft.standing(marked,
+                    { SKIFF: record(call(8, { said: "Read the other report" })) })],
+            [quiet, quiet, [true, none], SUM, marked]);
     }
 
     function run() {
