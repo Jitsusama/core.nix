@@ -13340,7 +13340,7 @@ mod tests {
         assert_eq!(opened.window.modes.note, None, "a note is said still");
         let rows = opened.rows();
         let named = rows[13].starts_with("Gate on a Room  ");
-        let said = rows[14] == "record \u{b7} :q goes back";
+        let said = rows[14] == "record of Gate on a Room \u{b7} :q goes back";
         assert!(
             names_normal(&rows[13]) && named && said,
             "{:?}",
@@ -13568,10 +13568,10 @@ mod tests {
         assert!(!gate, "the cell is shown with the record: {rows:?}");
         assert_eq!(opened.window.cell.address, "GATE01", "the cell under");
         // The bar opens with the session he reads, not the cell
-        // under it, and the row under says the once that it's a
-        // record.
-        let record = "record \u{b7} :q goes back";
-        assert_eq!(record_said(&opened), record);
+        // under it, and the row under says whose record it is.
+        let record = "record of Gate on a Room \u{b7} :q goes back";
+        let mirrors = "record of The Mirror Builds \u{b7} :q goes back";
+        assert_eq!(record_said(&opened), mirrors);
         assert_eq!(bar_names(&opened), "The Mirror Builds");
         // His Escape is for what he reads, and the cell under isn't
         // it: nothing is sent, and the line says so and why. Then
@@ -13595,7 +13595,7 @@ mod tests {
             notes(&opened, &[said, whose]);
         }
         opened.type_in("j");
-        assert_eq!(under(&opened), record, "what the line says after");
+        assert_eq!(under(&opened), mirrors, "what the line says after");
         // The number of the cell shown, or none, is that cell's own
         // record, which takes the other's place; what's sent over it
         // is the cell's, which heard nothing sent over the mirror's.
@@ -13633,7 +13633,8 @@ mod tests {
         );
         runs(&mut opened, "Record 2");
         opened.until("all said in s2");
-        assert_eq!(record_said(&opened), "record \u{b7} :q goes back");
+        let mirrors = "record of The Mirror Builds \u{b7} :q goes back";
+        assert_eq!(record_said(&opened), mirrors);
         assert_eq!(bar_names(&opened), "The Mirror Builds");
         // Another session is what he read and what the line named,
         // so the cell he is back in is named over its screen.

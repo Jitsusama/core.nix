@@ -28,10 +28,10 @@
 //! the cell shown, whatever cell that is: a buffer keeps its
 //! session's id once its cell is gone, and the record outlives the
 //! session, so what was said in one that ended can still be read.
-//! The bar names that session for as long as its record is shown,
-//! in the place of the cell's own name: the bar opens with what he
-//! reads, and the row under it says only that it is a record, the
-//! name being said the once. The cell under it is not the one he
+//! The row under the bar says whose record it is for as long as it
+//! is shown, his own cell's and another's alike: a record's words
+//! are not its cell's screen, and nothing on the page says which
+//! session they are of. The cell under it is not the one he
 //! reads then, so nothing he sends goes to it: an Escape meant for
 //! the words before him would cancel a session he can't see.
 //!
@@ -81,11 +81,25 @@ const ENDS: Duration = Duration::from_secs(2);
 /// join is cut.
 const NAMED: usize = 24;
 
-/// What the row under the bar says of a record shown, while it says
+/// The most squares of a session's name the row under the bar says
+/// while its record is shown: a name he gave a session, whole as
+/// often as not, since its name is what he knows it by.
+const WHOSE: usize = 60;
+
+/// What the row under the bar says of a record shown after whose
+/// it is, while it says nothing else: what goes back.
+const BACK: &str = ":q goes back";
+
+/// What the row under the bar says a record shown is, while it says
 /// nothing else: that it is one, which nothing else on the screen
-/// tells from the session itself, and what goes back. Whose it is
-/// the bar says.
-const SAYS: [&str; 2] = ["record", ":q goes back"];
+/// tells from the session itself, and whose, by the name its cell
+/// has or had.
+fn named(name: &str) -> String {
+    match cut(name, WHOSE) {
+        name if name.is_empty() => "record".to_owned(),
+        name => format!("record of {name}"),
+    }
+}
 
 /// What the window holds of the record it can show.
 pub(super) struct Recorded {
@@ -317,7 +331,8 @@ impl<Out: Write> Window<Out> {
         let mut words = self.recorded.program.clone();
         words.push(session.clone());
         let whose = if own { Whose::TheCell } else { Whose::Another };
-        if let Err(why) = self.covers(&words, SAYS, whose, &session, &name) {
+        let says = [&*named(&name), BACK];
+        if let Err(why) = self.covers(&words, says, whose, &session, &name) {
             let failed = format!("couldn't read the record of {noted}");
             self.modes.stand(&[&failed, &why.to_string()]);
         }
@@ -533,5 +548,18 @@ mod tests {
         // A path that is no text can't be a word of the program's.
         let odd = Path::new(OsStr::from_bytes(b"/run/\xff.sock"));
         assert_eq!(Recorded::of(odd).program.len(), 3, "no socket named");
+    }
+
+    #[test]
+    fn a_record_is_said_by_its_session_s_name_cut_at_a_word_and_alone_with_none() {
+        assert_eq!(named("Gate on a Room"), "record of Gate on a Room");
+        assert_eq!(named(""), "record", "a session nothing names");
+        let long = named(&"mirror ".repeat(20));
+        let whole = format!("record of {}mirror\u{2026}", "mirror ".repeat(7));
+        assert_eq!(long, whole, "a long name, cut at a word");
+        // A name is its session's own words, another's as often
+        // as not: nothing in it acts on the terminal or ends the row.
+        let acts = named("Gate\u{1b}[2J on\na Room");
+        assert_eq!(acts, "record of Gate[2J on a Room", "a name that acts");
     }
 }
