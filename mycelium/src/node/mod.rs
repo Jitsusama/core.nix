@@ -26904,8 +26904,8 @@ fn asked_by(recast: bool, judged: By, run: &Run) -> Option<By> {
 
 /// The shell a run here goes through: for the person's run sent here as
 /// an agent's ([`asked_by`]), one that reads no profile of `home`, the
-/// home it runs in, which the agent may have written, and finds no tool
-/// in it, whatever `HOME` its launcher gives it; the login shell for
+/// node's own, nor of the `HOME` its launcher gives it, which the agent
+/// may have written, and finds no tool in either; the login shell for
 /// every other.
 fn shell_for(asked_by: Option<By>, home: &Path) -> run::Shell<'_> {
     if asked_by == Some(By::Person) {
