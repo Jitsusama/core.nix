@@ -415,7 +415,7 @@ pub(in crate::node::worker) fn says_made_by(room: &Shared<Memory>, name: &str, m
 pub(in crate::node::worker) fn declares_a_worker(room: &Shared<Memory>) {
     let said = fs::read(&room.declared).expect("it declares");
     let mut said: Value = serde_json::from_slice(&said).expect("it is JSON");
-    said["reach"] = json!(["remote", "aquifer"]);
+    said["costs_money"] = json!(true);
     let said = serde_json::to_vec(&said).expect("it is JSON");
     fs::write(&room.declared, said).expect("this machine's declaration is written");
 }

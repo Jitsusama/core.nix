@@ -468,7 +468,7 @@ mod tests {
                 vec!["#orchestration/ospht4", "#orchestration/wcjqsg"],
             ),
             ("s-harbour", vec!["#orchestration/wcjqsg", "#repo/mycelium"]),
-            ("s-aquifer", vec!["#orchestration/wm4ksz"]),
+            ("s-basin", vec!["#orchestration/wm4ksz"]),
             ("s-threads", vec!["#orchestration/wm4ksz"]),
         ]
         .into_iter()
@@ -541,7 +541,7 @@ mod tests {
         quests[0]["orchestrator"] = json!("WM4KSZ");
         quests[4]["orchestrator"] = json!(null);
         let order = ordered_by(
-            known("s-aquifer", "WM4KSZ"),
+            known("s-basin", "WM4KSZ"),
             known("s-harbour", "HARBOR"),
             &quests,
         )
@@ -552,13 +552,13 @@ mod tests {
             vec!["#orchestration/wm4ksz".to_owned()],
         );
         assert_eq!(
-            agreed(&order, known("s-aquifer", "WM4KSZ"), &quests, &running),
+            agreed(&order, known("s-basin", "WM4KSZ"), &quests, &running),
             Ok(()),
             "each step up the chain agrees"
         );
         running.remove("s-steward");
         assert_eq!(
-            agreed(&order, known("s-aquifer", "WM4KSZ"), &quests, &running),
+            agreed(&order, known("s-basin", "WM4KSZ"), &quests, &running),
             Err(
                 "no session of QEST-20261007-WCJQSG runs to say the mesh puts it in \
                  #orchestration/wm4ksz, so the chain can't be checked"
@@ -571,9 +571,9 @@ mod tests {
             "s-steward".to_owned(),
             vec!["#orchestration/wm4ksz".to_owned()],
         );
-        running.insert("s-aquifer".to_owned(), Vec::new());
+        running.insert("s-basin".to_owned(), Vec::new());
         assert_eq!(
-            agreed(&order, known("s-aquifer", "WM4KSZ"), &quests, &running),
+            agreed(&order, known("s-basin", "WM4KSZ"), &quests, &running),
             Err(
                 "the mesh doesn't put WM4KSZ's asking session in #orchestration/wm4ksz, so the \
                  chain isn't believed"
@@ -597,7 +597,7 @@ mod tests {
             json!({"id": "QEST-20261115-HARBOR", "address": "HARBOR", "orchestrator": "WCJQSG",
                    "parent": "QEST-20261013-MYCELI", "sessions": ["s-harbour"]}),
             json!({"id": "QEST-20261109-WM4KSZ", "address": "WM4KSZ", "orchestrator": null,
-                   "sessions": ["s-aquifer"]}),
+                   "sessions": ["s-basin"]}),
             json!({"id": "QEST-20261109-THREAD", "address": "THREAD", "orchestrator": "WM4KSZ",
                    "parent": "QEST-20261109-WM4KSZ", "sessions": ["s-threads"]}),
         ]
@@ -607,7 +607,7 @@ mod tests {
     fn the_sessions_of_a_quest_named_over_another_orchestrate() {
         assert_eq!(
             orchestrating(&quests()),
-            ["s-aquifer", "s-steward"].map(str::to_owned).into(),
+            ["s-basin", "s-steward"].map(str::to_owned).into(),
             "WCJQSG's and WM4KSZ's sessions, whom other quests name"
         );
         let mut quests = quests();
@@ -645,7 +645,7 @@ mod tests {
         );
         assert_eq!(
             ordered_by(
-                known("s-aquifer", "WM4KSZ"),
+                known("s-basin", "WM4KSZ"),
                 known("s-threads", "THREAD"),
                 &quests()
             ),
@@ -665,7 +665,7 @@ mod tests {
         quests[4]["orchestrator"] = json!(null);
         assert_eq!(
             ordered_by(
-                known("s-aquifer", "WM4KSZ"),
+                known("s-basin", "WM4KSZ"),
                 known("s-harbour", "HARBOR"),
                 &quests
             )
@@ -758,7 +758,7 @@ mod tests {
         assert_eq!(
             ordered_by(
                 known("s-steward", "WCJQSG"),
-                known("s-aquifer", "WM4KSZ"),
+                known("s-basin", "WM4KSZ"),
                 &quests()
             ),
             Err(
@@ -788,7 +788,7 @@ mod tests {
         missing.remove(4);
         assert!(
             ordered_by(
-                known("s-aquifer", "WM4KSZ"),
+                known("s-basin", "WM4KSZ"),
                 known("s-threads", "THREAD"),
                 &missing
             )

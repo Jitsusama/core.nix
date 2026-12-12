@@ -2915,7 +2915,7 @@ mod tests {
     }
 
     #[test]
-    fn a_machine_that_costs_money_leaves_or_reaches_aquifer_is_a_worker() {
+    fn a_machine_that_costs_money_leaves_or_reaches_a_guarded_network_is_a_worker() {
         let lasting = Declared {
             pi_fences_itself: false,
             takes_carries: false,
@@ -2942,10 +2942,10 @@ mod tests {
             carry_takes: None,
         };
         assert!(
-            !lasting.is_worker(&Guarded::of(&[])),
+            !lasting.is_worker(&Guarded::of(&["cove"])),
             "a machine of the person's own is none"
         );
-        for (worker, why) in [
+        for (one, why) in [
             (
                 Declared {
                     costs_money: true,
@@ -2962,13 +2962,13 @@ mod tests {
             ),
             (
                 Declared {
-                    reach: vec!["internet".to_owned(), "aquifer".to_owned()],
+                    reach: vec!["internet".to_owned(), "cove".to_owned()],
                     ..lasting.clone()
                 },
-                "it reaches aquifer",
+                "it reaches a network its judge's node guards",
             ),
         ] {
-            assert!(worker.is_worker(&Guarded::of(&[])), "a worker, as {why}");
+            assert!(one.is_worker(&Guarded::of(&["cove"])), "a worker, as {why}");
         }
     }
 
@@ -3208,7 +3208,7 @@ mod tests {
     }
 
     // A probe's name is what keeps its network the person's own, and a
-    // room reaching Aquifer a worker, so one of a later build's kind
+    // room reaching a guarded one a worker, so one of a later build's kind
     // keeps its name and is written on as it was said.
     #[test]
     fn a_probe_of_a_kind_unknown_here_is_kept_as_it_was_said() {
@@ -4145,7 +4145,7 @@ mod tests {
         let file = folder.path().join("declared.json");
         fs::write(
             &file,
-            r#"{"reach": ["internet", "aquifer"], "outlives": [],
+            r#"{"reach": ["internet", "moorage"], "outlives": [],
                 "costs_money": true, "taints": [], "basin": "shoal"}"#,
         )
         .expect("the configuration is written");

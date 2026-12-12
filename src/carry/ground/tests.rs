@@ -322,8 +322,8 @@ fn a_worker_takes_a_carry_only_where_it_declares_it_does() {
             ),
             Err(
                 "tern is a worker that doesn't declare it takes carries, so nothing is \
-                     carried there (a worker is lent by a provider's link, reaches aquifer, or \
-                     leaves within 30 days)"
+                     carried there (a worker is lent by a provider's link, reaches a guarded \
+                     network, or leaves within 30 days)"
                     .to_owned()
             ),
             "a worker saying nothing takes no {kind} session"
@@ -359,13 +359,13 @@ fn a_worker_takes_a_carry_only_where_it_declares_it_does() {
         worker: false,
         declared: Some(Declared {
             costs_money: true,
-            reach: vec!["aquifer".to_owned()],
+            reach: vec!["moorage".to_owned()],
             ..declaring(None)
         }),
         ..tern(None, Readiness::Ready)
     };
     assert_eq!(
-        worker_takes(Some(Kind::Fence), "tern", &lent, &Guarded::of(&[])),
+        worker_takes(Some(Kind::Fence), "tern", &lent, &Guarded::of(&["moorage"])),
         Err(takes_none("tern")),
         "a machine that reaches what only a lent one does is a worker, whatever its link \
              says"
@@ -537,48 +537,49 @@ fn a_room_its_node_names_for_agents_takes_any_carry_on_ground_as_firm() {
         );
     }
     let mut cell = room.clone();
-    cell.declared.as_mut().expect("declared").reach = vec!["aquifer".to_owned()];
+    cell.declared.as_mut().expect("declared").reach = vec!["moorage".to_owned()];
     assert_eq!(
-        Lent::at(&cell, now, &Guarded::of(&[])),
+        Lent::at(&cell, now, &Guarded::of(&["moorage"])),
         Lent::TakesNone,
-        "but one reaching Aquifer stays a worker, whatever its node names it"
+        "but one reaching a guarded network stays a worker, whatever its node names it"
     );
 }
 
-// #501's council (26 November): a room reaching Aquifer only by a
+// #501's council (26 November): a room reaching a guarded network only by a
 // probe, or as its node last reached, passed as the person's own.
 #[test]
-fn a_room_reaching_aquifer_by_a_probe_or_as_last_reached_stays_a_worker() {
+fn a_room_reaching_a_guarded_network_by_a_probe_or_as_last_reached_stays_a_worker() {
+    let guarded = Guarded::of(&["moorage"]);
     let now: jiff::Timestamp = "2026-11-26T17:00:00Z".parse().expect("a time");
     let mut room = in_the_cloud(BTreeMap::new());
     room.worker = true;
     room.held_for = HeldFor::Agents;
     assert_eq!(
-        Lent::at(&room, now, &Guarded::of(&[])),
+        Lent::at(&room, now, &guarded),
         Lent::Not,
         "a room, reaching nothing"
     );
     let mut probed = room.clone();
     probed.declared.as_mut().expect("declared").probes = BTreeMap::from([(
-        "aquifer".to_owned(),
+        "moorage".to_owned(),
         crate::declared::Probe::Connect("192.0.2.7:443".to_owned()),
     )]);
     assert_eq!(
-        Lent::at(&probed, now, &Guarded::of(&[])),
+        Lent::at(&probed, now, &guarded),
         Lent::TakesNone,
-        "one that probes for Aquifer stays a worker"
+        "one that probes for a guarded network stays a worker"
     );
     let mut reached = room.clone();
-    reached.reached = BTreeMap::from([("aquifer".to_owned(), true)]);
+    reached.reached = BTreeMap::from([("moorage".to_owned(), true)]);
     assert_eq!(
-        Lent::at(&reached, now, &Guarded::of(&[])),
+        Lent::at(&reached, now, &guarded),
         Lent::TakesNone,
-        "and so does one its node last reached Aquifer from"
+        "and so does one its node last reached one from"
     );
     let mut unreached = room;
-    unreached.reached = BTreeMap::from([("aquifer".to_owned(), false)]);
+    unreached.reached = BTreeMap::from([("moorage".to_owned(), false)]);
     assert_eq!(
-        Lent::at(&unreached, now, &Guarded::of(&[])),
+        Lent::at(&unreached, now, &guarded),
         Lent::Not,
         "while one that tried and failed to reach it, declaring no probe, is a room"
     );
@@ -633,8 +634,7 @@ fn judged(network: &str) -> Vec<(bool, [Lent; 3])> {
 // whose node named none, or gave no answer, holds the one name
 // alone until that name leaves the source, so a network a node
 // was never started with judges nothing there. Not run here: the
-// other judges, which reach these two or are handed an empty list
-// by every case that calls them.
+// other judges, each of which judges through one of these two.
 #[test]
 fn a_network_its_node_named_makes_a_worker_as_the_one_name_does_and_no_other_does() {
     let (held, free) = ((true, [Lent::TakesNone; 3]), (false, [Lent::Not; 3]));
@@ -664,19 +664,19 @@ fn a_network_its_node_named_makes_a_worker_as_the_one_name_does_and_no_other_doe
 }
 
 #[test]
-fn a_room_probing_for_aquifer_in_a_later_builds_way_stays_a_worker() {
+fn a_room_probing_for_a_guarded_network_in_a_later_builds_way_stays_a_worker() {
     let now: jiff::Timestamp = "2026-11-26T17:00:00Z".parse().expect("a time");
     let mut room = in_the_cloud(BTreeMap::new());
     room.worker = true;
     room.held_for = HeldFor::Agents;
     let said = serde_json::json!({
         "reach": [], "outlives": [], "costs_money": false, "taints": [],
-        "probes": {"aquifer": {"ping": "192.0.2.7"}},
+        "probes": {"moorage": {"ping": "192.0.2.7"}},
     });
     let heard: Declared = serde_json::from_value(said).expect("it reads");
     room.declared.as_mut().expect("declared").probes = heard.probes;
     assert_eq!(
-        Lent::at(&room, now, &Guarded::of(&[])),
+        Lent::at(&room, now, &Guarded::of(&["moorage"])),
         Lent::TakesNone,
         "its probe keeps its name, whatever its kind"
     );
@@ -692,7 +692,7 @@ fn a_room_that_declares_nothing_is_a_worker_taking_none_until_it_does() {
     assert_eq!(
         Lent::at(&room, now, &Guarded::of(&[])),
         Lent::TakesNone,
-        "whether it reaches Aquifer can't be told, so it keeps the worker's rules"
+        "what it reaches can't be told, so it keeps the worker's rules"
     );
 }
 
