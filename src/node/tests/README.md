@@ -30,6 +30,8 @@ areas sharing one would hide one from a reader:
   handed on until it ends, and an older node's refusal is heard as
   what it means. Each refusal ends with the ask that works or who
   is told, and leaves a line in the node's log.
+  `acted/refused.rs` holds the older node's refusal and the line
+  each refusal leaves.
 - `apart.rs`: a lend handed here while no link reaches the machine
   that handed it. It stands past when it would with a link, in the same
   day's count, said in the log once and not each lend. A link back
