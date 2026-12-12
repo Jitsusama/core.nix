@@ -7,8 +7,8 @@
 # in a fence of code where it lies, and joins back byte for byte; a
 # link to an anchor no page holds, a page the list doesn't name and a
 # page it names that isn't there are each said; and a cut into a folder
-# that holds pages, or of a page whose heading has no blank line before
-# it, is refused.
+# that holds pages, of a page whose heading has no blank line before
+# it, or of two headings that name one page, is refused.
 #
 #   protocol-pages-test.sh SCRIPT CRATE
 set -euo pipefail
@@ -211,6 +211,20 @@ elif [[ ${said} == *"line 27 opens a page with no blank line before it"* ]]; the
   echo "PASS a page opened with no blank line before it is refused, naming its line"
 else
   fail "a page opened with no blank line before it is refused as: ${said}"
+fi
+
+# Two headings that name one page, a part between them.
+{
+  cat "${made}/one.md"
+  printf '\n### Other Part\n\nBetween the two.\n'
+  printf '\n### Next Part?\n\nNamed as the first is.\n'
+} > "${made}/twice.md"
+if said=$(bash "${pages}" cut "${made}/twice.md" "${made}/twice" 2>&1); then
+  fail "two headings that name one page were cut, the later over the earlier"
+elif [[ ${said} == *"line 48 opens protocol/coming-next/next-part.md, which line 40 opened"* ]]; then
+  echo "PASS two headings that name one page are refused, naming both lines"
+else
+  fail "two headings that name one page are refused as: ${said}"
 fi
 
 exit "${failed}"
