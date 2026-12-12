@@ -277,7 +277,7 @@ fn whatever_then(words: &[&str]) -> bool {
     }
 }
 
-/// How a sentence opens that says he loves how a thing is, as "i also
+/// How a clause opens that says he loves how a thing is, as "i also
 /// love how the mode and the needs me shit looks way more like vim now"
 /// did on 12 December: the swear there is his word for the stuff he
 /// likes the look of.
@@ -285,6 +285,11 @@ const LIKING: [&[&str]; 2] = [&["i", "love", "how"], &["i", "also", "love", "how
 
 /// What the stuff he loves does, the word straight after its swear.
 const LIKED_AS: [&str; 2] = ["looks", "look"];
+
+/// What the look he loves runs on into, where its clause doesn't end
+/// with it: his was "way more like vim now". A word of `PRAISE` does
+/// too.
+const LIKED_ONTO: [&str; 2] = ["way", "now"];
 
 /// The marks that end a sentence, full-width question and exclamation
 /// marks among them.
@@ -385,6 +390,10 @@ struct Sentence<'a> {
     /// For each word, whether its clause plans the work ahead: it opens
     /// with a plan (`plans_ahead`), or goes on with one (`goes_on`).
     planned: Vec<bool>,
+    /// For each word, whether it is the stuff he says he loves the look
+    /// of (`liked`), read once for the sentence rather than back from
+    /// each swear.
+    liked: Vec<bool>,
     /// Whether the sentence says a thing was done badly or says "you"
     /// (see `DAMAGE`), read once for the sentence rather than from each
     /// swear.
@@ -543,6 +552,7 @@ fn sentence(piece: &str) -> Sentence<'_> {
         asked: Vec::new(),
         warned: Vec::new(),
         planned: Vec::new(),
+        liked: Vec::new(),
         blamed: false,
     };
     let mut clause_of = Vec::new();
@@ -585,7 +595,51 @@ fn sentence(piece: &str) -> Sentence<'_> {
         .iter()
         .map(|&n| exclaims && Some(n) == last)
         .collect();
+    said.liked = liked(&said);
     said
+}
+
+/// For each word of a sentence, whether it is the stuff he says he loves
+/// the look of, every word of the shape allowed rather than any denied.
+/// The sentence says "how" once and "but" never. A liking (`LIKING`)
+/// ends at that "how" and opens its clause, after interjections alone.
+/// The first "shit" or "crap" after it stands in the same clause, with
+/// no word of `POINTING` one or two words before it, and runs straight
+/// on, in that clause still, into a word of `LIKED_AS`. The look ends
+/// its clause there, or runs on into a word of `LIKED_ONTO` or of
+/// `PRAISE`.
+fn liked(said: &Sentence) -> Vec<bool> {
+    let words = &said.words;
+    let mut loved = vec![false; words.len()];
+    let mut hows = words.iter().enumerate().filter(|(_, w)| **w == "how");
+    let (Some((how, _)), None) = (hows.next(), hows.next()) else {
+        return loved;
+    };
+    let opening = LIKING.iter().find_map(|liking| {
+        let from = (how + 1).checked_sub(liking.len())?;
+        (words[from..=how] == **liking).then_some(from)
+    });
+    let Some(mut from) = opening.filter(|_| !words.contains(&"but")) else {
+        return loved;
+    };
+    while from > 0 && !said.closes[from - 1] && INTERJECTIONS.contains(&words[from - 1]) {
+        from -= 1;
+    }
+    if from > 0 && !said.closes[from - 1] {
+        return loved;
+    }
+    let stuff = (how + 1..words.len())
+        .take_while(|&at| !said.closes[at])
+        .find(|&at| FILLERS.contains(&words[at]));
+    if let Some(at) = stuff {
+        let onto = |next: &&str| LIKED_ONTO.contains(next) || PRAISE.contains(next);
+        loved[at] = !words[at.saturating_sub(2)..at]
+            .iter()
+            .any(|before| POINTING.contains(before))
+            && LIKED_AS.contains(&words[at + 1])
+            && (said.closes[at + 1] || words.get(at + 2).is_some_and(onto));
+    }
+    loved
 }
 
 /// The sentences of lowered text, split after stops; no mark of
@@ -650,11 +704,9 @@ fn carries_on(words: &[&str]) -> bool {
 /// work read ("the review bot reviewed some of our shit in"). A "pain in
 /// the ass" a design may be (`DESIGNS`) weighs it. A swear opening the
 /// message, after interjections alone, and running into thanks for a
-/// doing of `THANKED_FOR` swears at his own slip. A "shit" or "crap" in
-/// the first clause of a sentence that opens with his liking (`LIKING`),
-/// running on into a word of `LIKED_AS` with no "but" before it, is the
-/// stuff he loves the look of. Each is narrow, as a pain sent is cheaper
-/// than one lost.
+/// doing of `THANKED_FOR` swears at his own slip. A "shit" or "crap" he
+/// says he loves the look of (`liked`) is the stuff he likes. Each is
+/// narrow, as a pain sent is cheaper than one lost.
 fn at_nothing(sentence: &Sentence, at: usize, opens: bool) -> bool {
     let words = &sentence.words;
     let w = words[at];
@@ -699,11 +751,7 @@ fn at_nothing(sentence: &Sentence, at: usize, opens: bool) -> bool {
                 .get(at + skip + 1)
                 .is_some_and(|d| THANKED_FOR.contains(d))
     };
-    let liked = FILLERS.contains(&w)
-        && words.get(at + 1).is_some_and(|n| LIKED_AS.contains(n))
-        && LIKING.iter().any(|opening| words.starts_with(opening))
-        && !sentence.closes[..at].contains(&true)
-        && !words[..at].contains(&"but");
+    let liked = sentence.liked[at];
     !sentence.blamed && (sharpening || stuff || owned || may_be || thanked || liked)
 }
 
@@ -912,10 +960,6 @@ pub fn kinds(words: &str, at: i64, earlier: &[(i64, String)]) -> Vec<&'static st
     }
     kinds
 }
-
-#[cfg(test)]
-#[path = "sore_liked_tests.rs"]
-mod liked_tests;
 
 #[cfg(test)]
 mod tests {
@@ -1595,6 +1639,94 @@ mod tests {
                 "a word said around a repeat made it new: {again}"
             );
         }
+    }
+
+    // His message of 15:37Z on 12 December, whole, closed as no hurt by
+    // the session it was sent to: said of a bar after a restart, the
+    // swear his ordinary word for a thing he likes.
+    #[test]
+    fn a_filler_for_what_he_loves_the_look_of_hurts_nothing() {
+        let none: Vec<&str> = Vec::new();
+        let his = "I also love how the mode and the needs me shit looks way more like vim now";
+        assert_eq!(kinds(his, AT, &[]), none, "heard a hurt in: {his}");
+        // Each word of the lists, said, so one dropped fails here.
+        for opening in LIKING {
+            for looks in LIKED_AS {
+                for filler in FILLERS {
+                    let said = format!("{} the tabs and {filler} {looks} now", opening.join(" "));
+                    assert_eq!(kinds(&said, AT, &[]), none, "heard a hurt in: {said}");
+                }
+            }
+        }
+        let tabs = "i love how the tabs and shit looks";
+        for onto in LIKED_ONTO.iter().chain(&PRAISE) {
+            let said = format!("{tabs} {onto}");
+            assert_eq!(kinds(&said, AT, &[]), none, "heard a hurt in: {said}");
+        }
+        // The liking may open any clause, after interjections alone.
+        let heard: Vec<String> = [
+            tabs.to_owned(),
+            format!("{tabs}, nice work"),
+            format!("nice work. {tabs} now"),
+            format!("looks great\n{tabs} now"),
+            format!("nice work, {tabs} now"),
+            format!("oh {tabs} now"),
+        ]
+        .into_iter()
+        .filter(|said| kinds(said, AT, &[]) != none)
+        .collect();
+        assert!(heard.is_empty(), "heard a hurt in each of: {heard:#?}");
+    }
+
+    // The spare is the shape of those words and no wider, every word of
+    // it allowed: a swear that isn't the stuff looked at, a clause that
+    // doesn't open with his liking, a sentence that turns with a "but",
+    // a second "how" or into another clause, a thing pointed at, a look
+    // that runs on into anything but the words his did, or blame.
+    #[test]
+    fn a_swear_beside_liking_that_isn_t_its_shape_still_hurts() {
+        let spared: Vec<&str> = [
+            "i love how this shit breaks every time",
+            "i love how fucking slow it looks",
+            "i love how the shitshow looks now",
+            "i hate how the needs me shit looks",
+            "the needs me shit looks way more like vim now",
+            "we all know i love how the tabs and shit looks now",
+            "i love how it was but the new shit looks worse",
+            "i love how it was, the new shit looks worse",
+            "i also love how you made the shit look",
+            "i love how the shit looks broken",
+            "i love the shit that looks way more like vim",
+            "do i love how the shit looks",
+            // The clause may close at the swear itself.
+            "i love how it dumps all my crap, look at the log",
+            "i love how it ate all my shit, looks like i'm redoing it",
+            "i love how it rewrote all my shit\nlooks nothing like before",
+            "i love how it handles all my shit - look at it",
+            "i love how it chews through shit, looks now",
+            // A "but" after the look turns it as one before does.
+            "i love how the tabs and shit looks but the keys do nothing",
+            "i love how the tabs and shit looks now but the keys do nothing",
+            // A second "how" says how something else is.
+            "i love how the old bar worked and hate how the new shit looks",
+            "i love how the old bar worked and hate how tabs and shit looks",
+            // What the look runs on into is his words' or it hurts.
+            "i love how none of this crap looks like what i asked for",
+            "i love how the tabs and shit looks nothing like vim",
+            "i love how the tabs and shit looks worse",
+            "i love how the new shit looks worse",
+            "i love how this shit looks worse every time",
+            // A word that points, one or two before the swear.
+            "i love how all this shit looks now",
+            "i love how this old shit looks now",
+        ]
+        .into_iter()
+        .filter(|hurt| !kinds(hurt, AT, &[]).contains(&"swore"))
+        .collect();
+        assert!(
+            spared.is_empty(),
+            "swears outside the shape of his liking were spared: {spared:#?}"
+        );
     }
 
     #[test]
