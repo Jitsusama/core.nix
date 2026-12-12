@@ -681,7 +681,8 @@ areas sharing one would hide one from a reader:
   is asked is kept owed again and told to nobody twice, as is one
   the person's stop refuses as it is asked. What whoever ordered
   the carry is told of a return the limits paced, and of one the
-  stop held, is held whole.
+  stop held, is held whole, as is what the node's log says of one
+  asked again and refused, since nobody is told of that.
 - `back_listed.rs`: where a session its node still lists comes
   back after its carry failed. A carry's line kept before it kept
   the folder its session ran in names none, so the start that
