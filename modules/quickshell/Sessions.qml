@@ -660,21 +660,53 @@ Singleton {
                     root.noWindowComes(one.id);
                 return;
             }
-            // One its node begins (SessionReturns.js) is asked no start
-            // and begun by no holder of the shell's, however long its
-            // node takes: a second begin would put two pis on its log.
-            // His press still tells it (untold), and a window it had
-            // joins the hold once its record says it (nodeBegun).
-            if (SessionReturns.nodes(one)) {
+            // Who brings it back is asked here, where a session is begun,
+            // by its record as it is listed now, and not only where a
+            // walk gathers them: whatever road reached this, one nothing
+            // here may begin, or that only his press may, is begun by
+            // nothing else (#9897's round; `untold` marks the boot's own
+            // walk, as nodeBegun reads it). Where its entry says a return,
+            // the fence that verdict weighed is the entry's, so it is
+            // begun with what the entry was started with, whatever its
+            // road brought: a resume brings none, and began one that ran
+            // in a fence with no fence (#9926's round).
+            const entry = root.reopenEntry(one.id);
+            const weighed = entry?.returning !== undefined && entry.env !== undefined;
+            const now = entry === undefined ? one : Object.assign({}, one,
+                { returning: entry.returning }, weighed ? { env: entry.env } : {});
+            if (!SessionReturns.comes(now, one.untold !== true)) {
+                root.leftSaid([now], one.untold !== true);
+                // Any road but the boot's own walk is somebody's ask, a
+                // resume's or a hand-over's, which has answered already:
+                // the foot says it, never a press that does nothing.
+                if (one.untold !== true)
+                    root.unhosted(Viewers.rowSaid(one.id, root.reopenRows[one.id] ?? one),
+                        "unbegun");
+                // Nothing was begun, so the mark its road laid goes: left
+                // standing, his Reopen on its row within the mark's minutes
+                // was answered as opening and began nothing (#9926's round).
+                root.begunAt = Reopening.without(root.begunAt, [one.id]);
+                if (opens.window)
+                    root.noWindowComes(one.id);
+                return;
+            }
+            // One its node begins (SessionReturns.js), or whose row names
+            // a hold that resumes it, is asked no start and begun by no
+            // holder of the shell's, however long its node takes: a
+            // second begin would put two pis on its log. His press still
+            // tells it (untold), and a window it had joins the hold once
+            // its record says it (nodeBegun).
+            if (SessionReturns.nodes(now)) {
                 console.info(`sessions: ${one.id} not begun and no start asked of its node, `
-                    + `since its node begins it${root.untold(one, opens)}`);
+                    + `since ${SessionReturns.by(now) === "hold" ? "its row names a hold that "
+                        + "resumes it" : "its node begins it"}${root.untold(one, opens)}`);
                 if (opens.window) {
                     root.noWindowComes(one.id);
                     root.nodeBegun(one, opens);
                 }
                 return;
             }
-            const { env, words } = resumeWords(one);
+            const { env, words } = resumeWords(now);
             const telling = typeof opens.told === "string" && opens.told !== "";
             // Here as the node names this machine, which the kernel's
             // name needn't be; a name it doesn't know begins none, said.

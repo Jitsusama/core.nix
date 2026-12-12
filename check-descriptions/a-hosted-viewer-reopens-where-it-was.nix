@@ -34,5 +34,9 @@
   it in or lists it by its hold alone, begun through the node where its node comes to leave
   it to the shell, left where its node leaves it to his press and no press began the walk,
   and let go once it is listed no more; and his press on the row of one nothing here may
-  begin says so and begins none
+  begin says so and begins none; and who brings one back is asked where it is begun, by
+  whatever road it came: one whose record says nothing here may begin it, or says a return
+  with no verdict, is asked no start and joined by no window, one only his press begins is
+  asked none in a boot's own walk and begun through the node at his press, and one whose
+  row names a hold is asked none and joins that hold
 ''
