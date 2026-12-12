@@ -1,18 +1,19 @@
-// The words of the rows that stand for many: each part of the cloud, how many machines it holds
-// and what asks among them; the one quiet sentence naming those stopped on purpose; what the
-// machines of a row share; the days those out of reach were last heard over; and each part
-// across the machines, the mycelium, the network, the code and the builders, with its one
-// figure. What one machine is said in is machine.ts's. Nothing here touches the page.
+// The words of the rows that stand for many: each part of the cloud and those at hand past the
+// eight drawn whole, how many machines each holds and what asks among them; the one quiet
+// sentence naming those stopped on purpose; what the machines of a row share; the days those
+// out of reach were last heard over; and each part across the machines, the mycelium, the
+// network, the code and the builders, with its one figure. What one machine is said in is
+// machine.ts's. Nothing here touches the page, and nothing is said of what wasn't read or told
+// but that it wasn't.
 
 import { asksSaid, cellsSaid, daySaid, few, many, NOT_READ, type Phrase, size } from "./machine.ts";
 import { capital, numbered, type Part, type System, type Thing, thingsOf } from "./model.ts";
 import {
-  asksOf,
+  asking,
   cellsOn,
   type Heard,
   type Listed,
   STOPPED_NAMED,
-  strandedOf,
   type Tone,
   tailOf,
   toneOf,
@@ -30,24 +31,22 @@ const MORE = /^and (?<count>\d+) more worth a look$/u;
 const NEARLY_FULL = /^nearly full disk\b/u;
 
 /**
- * What asks among the machines of one row of the cloud, in a few words: how many disks are
- * nearly full where that is all that asks, else how many are in trouble and how many worth a
- * look.
+ * What asks among the machines of one row, in a few words: how many disks are nearly full
+ * where that is all that asks, else how many are in trouble and how many worth a look. Every
+ * machine with a look of its own is among them, whatever its tone, as the tab counts it.
  */
-function groupAsks(machines: readonly Thing[]): Pick<Phrase, "asks" | "tone"> {
-  const asking = machines
-    .map((each) => asksSaid(each))
-    .filter((each) => each.tone === "look" || each.tone === "trouble");
-  if (asking.length === 0) {
+function asksAmong(machines: readonly Thing[]): Pick<Phrase, "asks" | "tone"> {
+  const asks = machines.map((each) => asksSaid(each)).filter((each) => each.asks !== "");
+  if (asks.length === 0) {
     return { asks: "", tone: "well" };
   }
-  const tone = asking.reduce<Tone>((worst, each) => worse(worst, each.tone), "well");
-  if (asking.every((each) => NEARLY_FULL.test(each.asks))) {
-    const disks = asking.length === 1 ? "one disk" : `${few(asking.length)} disks`;
+  const tone = asks.reduce<Tone>((worst, each) => worse(worst, each.tone), "look");
+  if (asks.every((each) => NEARLY_FULL.test(each.asks))) {
+    const disks = asks.length === 1 ? "one disk" : `${few(asks.length)} disks`;
     return { asks: `${disks} nearly full`, tone };
   }
-  const troubled = asking.filter((each) => each.tone === "trouble").length;
-  const looked = asking.length - troubled;
+  const troubled = asks.filter((each) => each.tone === "trouble").length;
+  const looked = asks.length - troubled;
   const said = [
     troubled === 0 ? "" : `${few(troubled)} in trouble`,
     looked === 0 ? "" : `${few(looked)} worth a look`,
@@ -57,34 +56,113 @@ function groupAsks(machines: readonly Thing[]): Pick<Phrase, "asks" | "tone"> {
 
 /** What the row of the cloud's machines at work says: how many, and what asks among them. */
 function workPhrase(machines: readonly Thing[]): Phrase {
-  return { said: many(machines.length, "machine"), ...groupAsks(machines) };
+  return { said: many(machines.length, "machine"), ...asksAmong(machines) };
+}
+
+/** What machines that hold no cells are said to hold, when every one's cells were read. */
+const NOTHING = "holding nothing";
+
+/**
+ * What `machines` holding no cells are said to hold: nothing, or how many had no cells read
+ * where the mycelium's health wasn't, since those may hold some.
+ */
+function holdingSaid(machines: readonly Thing[]): string {
+  const unread = machines.filter((each) => cellsOn(each) === undefined).length;
+  if (unread === 0) {
+    return NOTHING;
+  }
+  return unread === machines.length ? "their cells not read" : `${few(unread)} with cells not read`;
+}
+
+/** `said`, then that cells among `machines` weren't read, where any weren't. */
+function cellsUnread(said: string, machines: readonly Thing[]): string {
+  const holding = holdingSaid(machines);
+  return holding === NOTHING ? said : `${said}, ${holding}`;
 }
 
 /**
  * What the row of the cloud's idle machines says: how many are ready and hold nothing, with how
- * many had no cells read where the mycelium's health wasn't, since those may hold some.
+ * many had no cells read, since those may hold some.
  */
 function idlePhrase(machines: readonly Thing[]): Phrase {
-  const unread = machines.filter((each) => cellsOn(each) === undefined).length;
   const ready = `${machines.length.toLocaleString("en-CA")} ready`;
-  let holding = "holding nothing";
-  if (unread === machines.length) {
-    holding = "their cells not read";
-  } else if (unread > 0) {
-    holding = `${few(unread)} with cells not read`;
-  }
-  return { said: `${ready}, ${holding}`, ...groupAsks(machines) };
+  return { said: `${ready}, ${holdingSaid(machines)}`, ...asksAmong(machines) };
 }
 
-/** What the row of the cloud's machines out of reach says: how many, and how many hold cells. */
-function awayPhrase(machines: readonly Thing[]): Phrase {
-  const stranded = strandedOf(machines).length;
-  const hold = stranded === 1 ? "one still holds cells" : `${few(stranded)} still hold cells`;
+/**
+ * What asks among machines some of which are out of reach: how many of those still hold cells,
+ * said as `where` places them, then what else any of them carries, since the tab counts both.
+ */
+function leftAndAsks(machines: readonly Thing[], where: string): Pick<Phrase, "asks" | "tone"> {
+  const stranded = machines.filter((each) => lost(each.ties) && (cellsOn(each) ?? 0) > 0).length;
+  const hold =
+    stranded === 1 ? `one ${where}still holds cells` : `${few(stranded)} ${where}still hold cells`;
+  const carried = asksAmong(machines);
   return {
-    said: many(machines.length, "machine"),
-    asks: stranded === 0 ? "" : hold,
-    tone: stranded === 0 ? "well" : "look",
+    asks: [stranded === 0 ? "" : hold, carried.asks].filter(Boolean).join(" · "),
+    tone: worse(stranded === 0 ? "well" : "look", carried.tone),
   };
+}
+
+/**
+ * What the row of the cloud's machines out of reach says: how many, with how many had no cells
+ * read, then how many still hold cells and what else any of them carries.
+ */
+function awayPhrase(machines: readonly Thing[]): Phrase {
+  return {
+    said: cellsUnread(many(machines.length, "machine"), machines),
+    ...leftAndAsks(machines, ""),
+  };
+}
+
+/**
+ * What the row folding the machines at hand past those drawn whole says: how many, with how
+ * many the daemon doesn't tell from the cloud's yet, which are at hand only until it does, then
+ * what asks among them.
+ */
+function morePhrase(machines: readonly Thing[]): Phrase {
+  const untold = machines.filter((each) => each.ties.figures.lent === undefined).length;
+  const count = many(machines.length, "machine");
+  const from = "not yet told from the cloud's";
+  let said = count;
+  if (untold === machines.length) {
+    said = `${count}, ${from}`;
+  } else if (untold > 0) {
+    said = `${count}, ${few(untold)} ${from}`;
+  }
+  return { said, ...leftAndAsks(machines, "out of reach ") };
+}
+
+/** The rows that name only some of their machines, as each counts the rest. */
+type Counting = "idle" | "away" | "more";
+
+/**
+ * The quiet line counting the machines `rest` that the row `of` doesn't name, or none where it
+ * names them all: the idle ready and holding nothing, those out of reach holding nothing, at
+ * hand or the cloud's. Nothing is said to be held only where cells were read, and of the rest
+ * only that theirs weren't, since those may hold some.
+ */
+function restSaid(rest: readonly Thing[], of: Counting): string {
+  const count = rest.length.toLocaleString("en-CA");
+  const holding = holdingSaid(rest);
+  if (rest.length === 0) {
+    return "";
+  }
+  if (of === "idle") {
+    return `and ${count} more, each ready${holding === NOTHING ? " and " : ", "}${holding}`;
+  }
+  if (of === "more") {
+    return `and ${count} more out of reach, ${holding}`;
+  }
+  const unread = rest.filter((each) => cellsOn(each) === undefined).length;
+  const none = rest.length - unread;
+  const whose = none === 0 ? `${count} of them` : few(unread);
+  return [
+    none === 0 ? "" : `${none.toLocaleString("en-CA")} of them hold nothing`,
+    unread === 0 ? "" : `${whose} with cells not read`,
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
 /** The cells the machines of a row hold between them. */
@@ -94,7 +172,7 @@ function cellsAmong(machines: readonly Thing[]): number {
 
 /** A machine's name as a sentence says it: a cloud machine's by its last digits. */
 function nameSaid(thing: Thing): string {
-  if (thing.ties.figures.costsMoney !== true) {
+  if (thing.ties.figures.lent !== true) {
     return thing.name;
   }
   const tail = tailOf(thing.name);
@@ -124,6 +202,20 @@ function stoppedSaid(stopped: readonly Thing[]): StoppedSaid {
   }
   const machines = stopped.length === 1 ? "machine" : "machines";
   return { count: `${capital(numbered(stopped.length))} ${machines} stopped`, names: listed };
+}
+
+/**
+ * What asks among those stopped, said after the sentence naming them, since stopped, a disk
+ * nearly full is still Joel's to know of: the one machine's own look where one is stopped, and
+ * how many among them where several are, so it never reads as another row's count.
+ */
+function stoppedAsks(stopped: readonly Thing[]): Pick<Phrase, "asks" | "tone"> {
+  const [only] = stopped;
+  if (stopped.length === 1 && only !== undefined) {
+    return asksSaid(only);
+  }
+  const among = asksAmong(stopped);
+  return among.asks === "" ? among : { ...among, asks: `${among.asks} among them` };
 }
 
 /** What every machine of a row shares, said once under them: its cores, memory and disk. */
@@ -167,6 +259,8 @@ interface Across {
   readonly tone: Tone;
   readonly says: string;
   readonly figure: string;
+  /** Whether its record hasn't come, so nothing is known of it: no look, and no way to it. */
+  readonly untold?: true;
 }
 
 /** The other parts, said across the machines, in the order they are drawn. */
@@ -231,62 +325,70 @@ function buildersAcross(builders: readonly Thing[]): Across | undefined {
 }
 
 /**
- * The parts across the machines, a row each: the mycelium, the network and the code, each where
- * its record was told, then the builders where the node names any.
+ * The parts across the machines, a row each: the mycelium, the network and the code, one whose
+ * record hasn't come said not read yet, then the builders where the node names any.
  */
 function acrossOf(system: System): readonly Across[] {
   const machinesPart = system.parts.find((part) => part.part === "machines");
   const machines = thingsOf(machinesPart, "machine");
-  const parts = PARTS.flatMap(([part, name]) => {
+  const parts = PARTS.map(([part, name]): Across => {
     const told = system.parts.find((each) => each.part === part);
     return told === undefined
-      ? []
-      : [
-          {
-            part,
-            name,
-            tone: toneOf(told.health),
-            says: partSays(told),
-            figure: partFigure(told, machines),
-          },
-        ];
+      ? { part, name, tone: "unread", says: `${NOT_READ} yet`, figure: "", untold: true }
+      : {
+          part,
+          name,
+          tone: toneOf(told.health),
+          says: partSays(told),
+          figure: partFigure(told, machines),
+        };
   });
   const builders = buildersAcross(thingsOf(machinesPart, "builder"));
   return builders === undefined ? parts : [...parts, builders];
 }
 
-/** What the row of the parts across the machines says: which are worth a look, by name. */
+/** `rows` by name, as a sentence lists them: "the mycelium, the network and your code". */
+function partsNamed(rows: readonly Across[]): string {
+  const names = rows.map((row) => (row.part === "code" ? "your code" : `the ${row.part}`));
+  return names.length < 2
+    ? (names[0] ?? "")
+    : `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
+}
+
+/**
+ * What the row of the parts across the machines says: which are worth a look, by name, and
+ * which aren't read yet, their records not having come. That nothing in them is worth a look
+ * is said only once every one has told.
+ */
 function acrossPhrase(rows: readonly Across[]): Phrase {
-  const asking = rows.filter((row) => row.tone !== "well");
-  if (asking.length === 0) {
+  const untold = rows.filter((row) => row.untold);
+  const asks = rows.filter((row) => row.tone !== "well" && !row.untold);
+  if (untold.length + asks.length === 0) {
     return { said: "nothing in them is worth a look", asks: "", tone: "well" };
   }
-  const names = asking.map((row) => (row.part === "code" ? "your code" : `the ${row.part}`));
-  const listed =
-    names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
   return {
-    said: "",
-    asks: listed ?? "",
-    tone: asking.reduce<Tone>((worst, row) => worse(worst, row.tone), "well"),
+    said: untold.length === 0 ? "" : `${partsNamed(untold)} ${NOT_READ} yet`,
+    asks: partsNamed(asks),
+    tone: asks.reduce<Tone>((worst, row) => worse(worst, row.tone), "unread"),
   };
 }
 
 /**
- * How many things are worth a look, as the tab counts them: each machine in reach that is, each
- * out of reach that still holds cells, and each part across them.
+ * How many things are worth a look, as the tab counts them: each machine that asks, in reach,
+ * out of reach or stopped, and each part across them that was told. A row says each one it
+ * counts, so the tab never counts a look the page doesn't say.
  */
 function worthOf(listed: Listed, rows: readonly Across[]): number {
-  const asking = (machines: readonly Thing[]): number =>
-    machines.filter((each) => asksOf(each).length > 0).length;
-  const hand = listed.hand.filter(
-    (each) => asksOf(each).length > 0 || (lost(each.ties) && (cellsOn(each) ?? 0) > 0),
-  ).length;
+  const machines = [
+    ...listed.hand,
+    ...listed.more,
+    ...listed.work,
+    ...listed.idle,
+    ...listed.away,
+    ...listed.stopped,
+  ];
   return (
-    hand +
-    asking(listed.work) +
-    asking(listed.idle) +
-    strandedOf(listed.away).length +
-    rows.filter((row) => row.tone !== "well").length
+    machines.filter(asking).length + rows.filter((row) => row.tone !== "well" && !row.untold).length
   );
 }
 
@@ -320,8 +422,13 @@ export {
   cellsAmong,
   daysSaid,
   eachSaid,
+  holdingSaid,
   idlePhrase,
   machinesKept,
+  morePhrase,
+  nameSaid,
+  restSaid,
+  stoppedAsks,
   stoppedSaid,
   tabOf,
   workPhrase,

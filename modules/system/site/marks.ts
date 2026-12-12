@@ -133,7 +133,7 @@ function laptop(readings: Readings, tones: ReadonlyMap<string, Tone>): string {
   );
 }
 
-/** The parts across the machines, a mark each: a diamond for one worth a look, a dot for one well. */
+/** The parts across the machines, a mark each: a diamond for one worth a look, a dot one well. */
 function across(tones: readonly Tone[]): string {
   return storey(
     tones

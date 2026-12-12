@@ -85,7 +85,9 @@ the node says them, bytes to the gigabyte and `cpu_busy` to the tenth,
 so a record moves only when what it says moves, with `costs_money`, true
 where the machine declares that it costs money, as the cloud's do, false
 where it declares that it doesn't, and null where it declares neither,
-and `acts`, the
+and `lent`, true where the node reached it as a worker or it declares a
+cost or a time it leaves, as the launcher and cadence read it, and
+false where its entry says none of the three, and `acts`, the
 launcher `link` and the `commands`, or null for a name mycelium-link
 wouldn't take;
 empty for the other parts, for now) and `deeper`: the `command` that says more, the

@@ -29,8 +29,14 @@ const CLOUD = "nest-cloud-k4t9wq-1796";
 /** A gigabyte, as a node counts bytes. */
 const GB = 1e9;
 
+/** A machine's record as a test holds one: its key, and its ties with its figures in them. */
+interface Machine {
+  readonly key: string;
+  readonly ties: { readonly figures: object };
+}
+
 /** A machine's record, as the daemon tells one named `name`. */
-function machineTold(name: string, told: Told = {}): { readonly key: string } {
+function machineTold(name: string, told: Told = {}): Machine {
   const cells = told.cells === undefined ? [0, 0] : told.cells;
   return {
     key: `machine:${name}`,
@@ -68,11 +74,12 @@ function cloudFigures(used: readonly [number, number, number] = [0, 0.1, 0.1]): 
     disk: 492 * GB,
     disk_free: Math.round(492 * (1 - used[2])) * GB,
     costs_money: true,
+    lent: true,
   };
 }
 
 /** A cloud machine's record, named by the shared lead and `digits`. */
-function cloudTold(digits: string, told: Told = {}): { readonly key: string } {
+function cloudTold(digits: string, told: Told = {}): Machine {
   return machineTold(`${CLOUD}${digits}`, { figures: cloudFigures(), ...told });
 }
 
@@ -105,6 +112,8 @@ interface Around {
   readonly here?: string;
   /** The other parts' records, the mycelium's, the network's and the code's. */
   readonly parts?: readonly object[];
+  /** What the machines' part says of itself, as when it holds none. */
+  readonly says?: string;
   readonly builders?: readonly { readonly key: string }[];
 }
 
@@ -121,6 +130,7 @@ function systemTold(machines: readonly { readonly key: string }[], around: Aroun
     parts: ["machines", "mycelium", "network", "code"],
   };
   const part = partTold("machines", {
+    says: around.says ?? "",
     things: [...machines, ...builders].map((each) => each.key),
     deeper: { command: "mycelium machines", site: "mycelium/", launcher: "Agents" },
   });
@@ -169,7 +179,7 @@ const NEARLY_FULL = {
  * cells, one of them with a disk nearly full, 32 idle, and 59 out of reach, each last heard on
  * `heardAt`, six of them still holding 11 cells.
  */
-function fleetTold(heardAt = "2026-12-09T12:00:00Z"): readonly { readonly key: string }[] {
+function fleetTold(heardAt = "2026-12-09T12:00:00Z"): readonly Machine[] {
   const work = AT_WORK.map(([digits, cells, ...used], at) =>
     cloudTold(digits, {
       cells: [Math.max(1, Math.floor(cells / 3)), cells - Math.max(1, Math.floor(cells / 3))],
@@ -187,11 +197,23 @@ function fleetTold(heardAt = "2026-12-09T12:00:00Z"): readonly { readonly key: s
       reached: false,
       heardAt,
       cells: [0, STRANDED[at] ?? 0],
-      figures: { costs_money: true },
+      figures: { costs_money: true, lent: true },
     }),
   );
-  const kestrel = machineTold("kestrel", { cells: [6, 12], figures: { costs_money: false } });
+  const kestrel = machineTold("kestrel", {
+    cells: [6, 12],
+    figures: { costs_money: false, lent: false },
+  });
   return [kestrel, ...work, ...idle, ...away];
+}
+
+/**
+ * `machine` as a daemon that hasn't restarted since the page learned the word would tell it:
+ * the same record with no `lent` among its figures.
+ */
+function lentUntold(machine: Machine): Machine {
+  const { lent: _, ...figures } = machine.ties.figures as { readonly lent?: boolean };
+  return { ...machine, ties: { ...machine.ties, figures } };
 }
 
 /** The one machine the page makes of a record told as `told`: the cloud's, or one at hand. */
@@ -201,6 +223,24 @@ function thingOf(told: Told, cloud = true): Thing {
   const [thing] = [listed.hand, listed.work, listed.idle, listed.away, listed.stopped].flat();
   assert.ok(thing, "the record made no machine");
   return thing;
+}
+
+/**
+ * Runs `run` with the clock in the zone `zone`, which Node reads again each time it is set, and
+ * puts the zone back after: the one way a test tries days of 23 and 25 hours.
+ */
+function inZone(zone: string, run: () => void): void {
+  const before = process.env["TZ"];
+  process.env["TZ"] = zone;
+  try {
+    run();
+  } finally {
+    if (before === undefined) {
+      delete process.env["TZ"];
+    } else {
+      process.env["TZ"] = before;
+    }
+  }
 }
 
 /** The pattern `source` says, for a test to hold markup to. */
@@ -229,6 +269,8 @@ export {
   cloudTold,
   fleetTold,
   GB,
+  inZone,
+  lentUntold,
   machineTold,
   NEARLY_FULL,
   partTold,

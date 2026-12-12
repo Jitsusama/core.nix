@@ -206,10 +206,16 @@ html:not([data-theme="light"]) body {
   text-align: end;
 }
 
-/* What no row draws is said where its row would stand, in the names' column. */
-.ol > .empty {
+/* What no row draws is said where its row would stand, in the names' column,
+   and what a landing had to say under the line of the row it landed on. */
+.ol > .empty,
+.node > .empty {
   grid-column: 2 / -1;
   font-size: var(--step-small);
+}
+
+.node > .empty {
+  margin: 0 0 var(--tie);
 }
 
 /* The line naming those stopped on purpose is quiet, since stopped is nothing
@@ -455,7 +461,7 @@ button.kid {
 
 .ol.has-open > .node:not(.open) > .line :is(.says, .asks, .when),
 .ol.has-open > .node:not(.open, .here) > .line .name,
-.in:has(> .node.open) > .node:not(.open) > .kid :is(.says, .num, .quiet),
+.in:has(> .node.open) > .node:not(.open) > .kid :is(.says, .asks, .num, .quiet),
 .in:has(> .node.open) > .node:not(.open, .here) > .kid .what,
 .in:has(> .node.open) > :is(.fact, .heads i) {
   color: var(--muted);
@@ -492,7 +498,9 @@ button.kid {
     grid-row: 2;
   }
 
-  .stopped > .line .says {
+  /* A line that is all words keeps them on its mark's line. */
+  .stopped > .line .says,
+  .kid .says.wide {
     grid-row: 1;
   }
 
