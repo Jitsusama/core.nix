@@ -554,6 +554,41 @@ QtObject {
                 "sum" in WantsLeft.left({}, "SKIFF", call(8, { sum: "words" }), putAt).SKIFF,
                 WantsLeft.read(JSON.stringify(worded), putAt + 1)],
             [false, [true, none], [true, none], [true, none], false, unsummed]);
+        // The edges of that, each unheld until a council found it
+        // (2026-12-12). Where the ask says no sum the marks still tell
+        // a new ask: held whatever it said, every call of a kind was
+        // the one put off once a daemon from before sums came back.
+        // Where both say a sum the marks tell nothing: the daemon may
+        // hold back a whole it served before, and the ask is the same.
+        // And "" is no sum, the one thing the daemon says for none.
+        const emptied = { SKIFF: Object.assign({}, off.SKIFF, { sum: "" }) };
+        expect("an ask that says no sum and asks another thing in whole than the one kept "
+            + "with a sum is a new ask; one that sums the same over another whole is shown "
+            + "to be the one put off; and no sum said as nothing is none, kept, read or "
+            + "served",
+            [asked(off, call(9, { sum: undefined, whole: "It is long." })),
+                asked(off, call(9, { whole: "", withheld: true })),
+                asked(off, call(9, { sum: "" })), asked(emptied, call(9, { sum: "" })),
+                "sum" in WantsLeft.left({}, "SKIFF", call(8, { sum: "" }), putAt).SKIFF],
+            [[false, none], [true, due(eighth, ninth)], [true, none], [true, none], false]);
+        // One put off before the daemon served sums, or beside one that
+        // serves none, is kept with none, so the ask raised anew was
+        // only held to be it: quiet on the bell and in For You, and in
+        // alert in Agents' row until he went there or twelve hours
+        // passed. The ask standing under the name he put off is that
+        // very ask, so its sum is taken as it is first served with one.
+        const taken = WantsLeft.standing(unsummed, { SKIFF: record(eighth) });
+        const been = WantsLeft.visited(unsummed, "SKIFF", record(eighth), putAt + 1);
+        expect("one kept with no sum takes the sum of the ask standing under its own "
+            + "name, so that ask raised anew is shown to be it; it takes none from an ask "
+            + "under another name, nor once he has been there, and one kept with a sum "
+            + "keeps its own, as it was kept",
+            [taken.SKIFF, asked(taken, ninth),
+                WantsLeft.standing(unsummed, { SKIFF: record(ninth) }),
+                WantsLeft.standing(been, { SKIFF: record(eighth) }),
+                WantsLeft.standing(off, { SKIFF: record(call(8, { sum: OTHER })) }).SKIFF
+                    === off.SKIFF],
+            [off.SKIFF, [true, due(eighth, ninth)], unsummed, been, true]);
         // An ask that offers no answers is held by its kind whatever it
         // says, so a question worded anew at a turn's end rings for
         // nothing; it is shown to be the one put off only where the

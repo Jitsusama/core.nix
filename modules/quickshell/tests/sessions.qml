@@ -824,17 +824,20 @@ ShellRoot {
             Sessions.wantsLeave(earlier(mark));
             return stands();
         });
-        // Kept with what it asked in whole and no sum, as a shell from
-        // before the daemon's sums kept one, it is held to be that ask
-        // as the four above are and asked for no more than they
-        // (forgetting reads what was asked). Kept with the daemon's sum
-        // as well, as the shell keeps one now, the one standing is shown
-        // to be that ask raised anew, so the daemon is asked to put it
-        // off by the name it stands under. With another whole kept, or
-        // another sum, it is a new ask.
+        // Kept with what it asked in whole and the daemon's sum, as
+        // the shell keeps one now, the one standing is shown to be that
+        // ask raised anew, so the daemon is asked to put it off by the
+        // name it stands under. With another whole kept, or another
+        // sum, it is a new ask. Kept with its whole and no sum, as a
+        // shell from before the daemon's sums kept one, it is held to
+        // be that ask as the four above are and asked for no more than
+        // they: it comes after a new ask, which lets go of the names
+        // asked for, so asked for here it would be asked a third time
+        // by its own name, which forgetting reads. Before that one it
+        // could not be told from one shown (a council, 2026-12-12).
         const summed = kept?.sum ?? "";
-        for (const [whole, sum] of [[kept?.whole ?? "", null], [kept?.whole ?? "", summed],
-            ["0123456789abcdef", null], [kept?.whole ?? "", "0123456789abcdef"]]) {
+        for (const [whole, sum] of [[kept?.whole ?? "", summed], ["0123456789abcdef", null],
+            [kept?.whole ?? "", null], [kept?.whole ?? "", "0123456789abcdef"]]) {
             Sessions.wantsLeave({ OUTRCH: Object.assign({}, earlier(kept?.mark ?? "").OUTRCH,
                 { whole: whole }, sum === null ? {} : { sum: sum }) });
             heard.push(stands());
@@ -861,7 +864,7 @@ ShellRoot {
             JSON.stringify(heard) === JSON.stringify([
                 [true, false, ["OUTRCH approval-1"]], [false, true, []], [false, true, []],
                 [true, false, ["OUTRCH approval-1"]], [true, false, ["OUTRCH approval-1"]],
-                [true, false, ["OUTRCH approval-1"]], [false, true, []], [false, true, []],
+                [false, true, []], [true, false, ["OUTRCH approval-1"]], [false, true, []],
                 [true, false, ["STOOD9 question-0"]]]),
             JSON.stringify(heard));
     }
