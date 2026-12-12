@@ -181,14 +181,64 @@ fn a_log_that_names_the_gates_copy_is_held_to_mains() {
     );
     assert_eq!(
         passed(HEAD, &left("rc=0", &named), &mains[..1]),
-        Err(
-            "its log says the gate ran as abc123, which is main's copy of \
-             mycelium/scripts/writers-gate.sh neither at the head's merge base nor as \
-             main is now"
-                .to_owned()
-        ),
+        Err("its log says the gate ran as abc123, which is no copy of \
+             mycelium/scripts/writers-gate.sh that main has held from the head's merge \
+             base on"
+            .to_owned()),
         "a run as a copy of the gate main never held read as a pass"
     );
+}
+
+#[test]
+fn mains_copies_are_each_its_own_line_held_from_the_heads_merge_base_on() {
+    use crate::tests::{commit, git_in, scratch};
+    let repo = scratch("writers-copies");
+    let script = repo.join(PROGRAM);
+    fs::create_dir_all(script.parent().unwrap()).unwrap();
+    // Main's line holds four copies in turn, and the head leaves it at
+    // the second: the first is from before it, and a branch merged in
+    // after brings one more that main's own line never held.
+    let copy = |words: &str| {
+        fs::write(&script, words).unwrap();
+        git_in(&repo, &["add", "mycelium"]);
+        let at = commit(&repo, words);
+        crate::git_at(&repo, &["rev-parse", &format!("{at}:{PROGRAM}")]).unwrap()
+    };
+    let before = copy("one");
+    let base = copy("two");
+    git_in(&repo, &["checkout", "-q", "-b", "head"]);
+    fs::write(repo.join("w"), "").unwrap();
+    git_in(&repo, &["add", "w"]);
+    let head = commit(&repo, "head");
+    git_in(&repo, &["checkout", "-q", "-"]);
+    let between = copy("three");
+    git_in(&repo, &["checkout", "-q", "-b", "side"]);
+    let side = copy("side");
+    let last = copy("four");
+    git_in(&repo, &["checkout", "-q", "-"]);
+    git_in(&repo, &["merge", "-q", "--no-ff", "-m", "m", "side"]);
+    let main = crate::git_at(&repo, &["rev-parse", "HEAD"]).unwrap();
+    let taken = copies(&repo, &head, &main);
+    fs::remove_dir_all(&repo).unwrap();
+    for (copy, of) in [
+        (&base, "at the merge base"),
+        (&between, "between"),
+        (&last, "now"),
+    ] {
+        assert!(
+            taken.contains(copy),
+            "main's copy {of} wasn't among those a pass may have run as: {taken:?}"
+        );
+    }
+    for (copy, of) in [
+        (&before, "from before the merge base"),
+        (&side, "a branch's own"),
+    ] {
+        assert!(
+            !taken.contains(copy),
+            "a copy {of}, which main's line never held since, was taken: {taken:?}"
+        );
+    }
 }
 
 #[test]
