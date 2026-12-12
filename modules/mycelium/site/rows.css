@@ -245,6 +245,40 @@
   color: var(--muted);
 }
 
+/* An opened cell's name's line: the name alone across its outline, then
+   under it what it says, with when at that line's end. */
+.opened > .line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--tie) var(--items);
+  margin: 0;
+  font: inherit;
+}
+
+/* A name longer than the outline is wide wraps inside it to a second line,
+   and one longer than two is cut there, at a word's end where it can be. */
+.opened .name {
+  grid-column: 1 / -1;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 1.5rem;
+  font-weight: 520;
+  font-variation-settings:
+    "SOFT" 100,
+    "WONK" 1;
+  color: var(--tint);
+}
+
+/* What it says is whole here, in as many lines as it takes: this is the
+   step in where what a row cut is read. */
+.opened > .line .says {
+  overflow-wrap: anywhere;
+}
+
 /* ---- A phone: what a row says goes under what it names, each still one
    line, the mark on the first. ---- */
 
@@ -267,5 +301,9 @@
 
   .for {
     font-size: 1rem;
+  }
+
+  .opened .name {
+    font-size: 1.25rem;
   }
 }
