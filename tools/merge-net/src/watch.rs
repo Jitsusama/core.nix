@@ -1607,15 +1607,13 @@ pub fn round_beside(
     let listed = newest_known(world)
         .map(|newest| world.quarantined(&newest))
         .unwrap_or_default();
-    let ended: Vec<(&String, Outcome)> = ran.iter().zip(outcomes).collect();
     // A folder's gate refused fails the round; one not passed keeps the
     // round's base.
-    let gate = folded::settle(world, state, &owed, &head, &ended)?;
+    let gate = folded::settle(world, state, &owed, &head, (&ran, &outcomes))?;
     let mut failed = gate == folded::Gate::Refused;
     let mut unfinished = false;
-    for (test, outcome) in ended {
+    for (test, outcome) in ran.iter().zip(outcomes) {
         let listed_here = quarantined.contains(test) || listed.contains(test);
-        let kept_out = listed_here && !owed.names(test);
         match outcome {
             Outcome::Passed => {
                 if on_hold(test) {
@@ -1631,7 +1629,7 @@ pub fn round_beside(
                 });
             }
             Outcome::Flaky => {}
-            Outcome::Failed if kept_out => {
+            Outcome::Failed if listed_here && !owed.names(test) => {
                 state.find(&json!({
                     "kind": "failed-in-quarantine",
                     "test": test,
@@ -1672,12 +1670,7 @@ pub fn round_beside(
     if failed {
         // But one that left a folder's gate unpassed: the base stays the
         // last good main, whose list judges the next (`folded.rs`).
-        let passed = if gate == folded::Gate::Passed {
-            &head
-        } else {
-            &base
-        };
-        state.set_heads(passed, &head)?;
+        state.set_heads(gate.base_after(&base, &head), &head)?;
         return Ok(Round::Failed(head));
     }
     state.set_heads(&head, &head)?;

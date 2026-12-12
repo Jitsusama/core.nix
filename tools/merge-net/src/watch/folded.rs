@@ -77,6 +77,16 @@ pub(super) enum Gate {
     Refused,
 }
 
+impl Gate {
+    /// The base the next round compares main with, once a round that
+    /// compared `base` with `head` failed: the head, as after any test
+    /// that failed, but where the gate isn't passed. There the base
+    /// stays the last good main, whose list judges the next.
+    pub(super) fn base_after<'a>(self, base: &'a str, head: &'a str) -> &'a str {
+        if self == Self::Passed { head } else { base }
+    }
+}
+
 /// The names a list holds: one a line, a `#` beginning a comment.
 fn named(list: &str) -> Vec<String> {
     list.lines()
@@ -159,7 +169,7 @@ fn unpassed(
     }
 }
 
-/// Settle what the round at `head` owed, by how each test it ran ended:
+/// Settle what the round at `head` owed, by how each test it `ran` ended:
 /// how it stands with the folder's gate, and so whether the head may be
 /// the next round's base. Each owed check that is no pass is said with
 /// its name and why, and is a finding of its own, but one no builder
@@ -169,14 +179,14 @@ pub(super) fn settle(
     state: &State,
     owed: &Due,
     head: &str,
-    ended: &[(&String, Outcome)],
+    (ran, outcomes): (&[String], &[Outcome]),
 ) -> Result<Gate, String> {
     let Some(since) = &owed.since else {
         return Ok(Gate::Passed);
     };
     let ended_as = |check: &String| {
-        let ran = ended.iter().find(|(test, _)| *test == check);
-        ran.map(|(_, outcome)| *outcome)
+        let at = ran.iter().position(|test| test == check)?;
+        outcomes.get(at).copied()
     };
     let absent = owed
         .absent
