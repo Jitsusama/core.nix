@@ -26,7 +26,7 @@ use crate::store::{Claim, Store};
 /// How long a newer link waits for the link holding its machine's claim
 /// to let it go: that one looks each [`LOOK_EVERY`], and lets go what it
 /// carried in under a second.
-const TAKEN_OVER_WITHIN: Duration = Duration::from_secs(10);
+pub(super) const TAKEN_OVER_WITHIN: Duration = Duration::from_secs(10);
 
 /// The newest ask for a claim as it stood when a link took it: none
 /// where none was ever made, or where its mark holds none, since the next

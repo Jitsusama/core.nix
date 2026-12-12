@@ -106,6 +106,10 @@ grow no further:
 - `starts_read.rs`: when a start's line was read off the link, kept
   until the link's loop hears it. One read past the most kept takes
   the place of the one read longest ago.
+- `taken_over.rs`: what a link a newer one takes over leaves of its
+  machine. It lays no mark of a drop at either machine; a newer link
+  that ends before it stands lays them, and so does an older one whose
+  newer link asked too long ago to be waiting yet.
 - `twice_kept.rs`: what the node keeps of a link's word of those it
   holds twice, the least to the bound and a count of the rest, least
   first by machine; and that a word kept before its while counts its

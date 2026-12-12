@@ -74,6 +74,7 @@ mod hyphae;
 mod interest;
 mod last_words;
 mod late;
+mod leaving;
 mod left_out;
 mod line;
 pub mod membership;
@@ -177,7 +178,6 @@ use messages::sent::whole::Whole;
 use presence::heard::elsewhere::keeps_shown;
 use presence::heard::ended::{ENDS_AFTER, HeldEnd, Unnamed};
 use presence::heard::few::{Earlier, Keeps};
-use presence::heard::left::left_now;
 use presence::heard::moving::Moving;
 use presence::heard::names::holds_name;
 use presence::heard::refusals::Refusals;
@@ -1762,6 +1762,9 @@ async fn run_paced(
     } else {
         takeover::Name::Unproved
     };
+    // Laid as this goes, where the link ends before its end is made
+    // and no link holds its machine ([`leaving::Owed`]).
+    let owed = leaving::Owed::to(&store, &other.machine, Housed::of(starting.as_ref()));
     let (claim, mut asked_before) = takeover::claimed_as(&store, &other.machine, name)
         .await
         .map_err(turned_away)?;
@@ -1818,7 +1821,7 @@ async fn run_paced(
     let unsaid = if keeper || record == copies::Record::LeftOut {
         store::Revived::Whole
     } else {
-        store::reached(&store, &other.machine)
+        owed.let_in()
     };
     let (answering, mut answered) = mpsc::unbounded_channel();
     let (runs, mut run_said) = Runs::new();
@@ -2002,16 +2005,8 @@ async fn run_paced(
         ),
         unheld,
         awaited,
-        housed: if matches!(
-            starting
-                .as_ref()
-                .and_then(|starting| starting.asking.as_ref()),
-            Some(Asking::Dialled)
-        ) {
-            Housed::ApartFromItsNode
-        } else {
-            Housed::InItsNode
-        },
+        housed: owed.end_made(),
+        name,
         node: starting.map(|starting| starting.node),
         fared: None,
         handed_on,
@@ -2094,7 +2089,7 @@ async fn run_paced(
         unjudged_next: tokio::time::Instant::now(),
         refusals: Refusals::default(),
         at_rest,
-        _claim: claim,
+        claim: Some(claim),
     };
     let mut fared_heard = end.fares();
     end.stands_apart(false);
@@ -2119,7 +2114,7 @@ async fn run_paced(
     if let Err(error) = opened {
         end.keep_tally(&writing.tally);
         let waited = end.leave_waiting();
-        let result = end.leave(Err(error));
+        let result = end.leave(Err(error)).await;
         end.watch_left(Vec::new(), waited);
         return result;
     }
@@ -2240,7 +2235,7 @@ async fn run_paced(
     end.tell_filed(true).await;
     let waited = end.leave_waiting();
     let held = end.leave_held();
-    let result = end.leave(result);
+    let result = end.leave(result).await;
     end.watch_left(held, waited);
     result
 }
@@ -4131,12 +4126,13 @@ fn let_in_by_word(store: &impl Store, machine: &str) -> bool {
 
 /// Whether a link of this machine's own with `machine` stands, as the
 /// store's marks say: one was let in ([`admitted`]) and none has
-/// dropped since ([`End::leave`]). One that a newer link took over
-/// marks its drop before the newer is let in, so the newer stands. A
+/// dropped since ([`End::leave`]). One a newer link took over, and
+/// took the claim of, marks none: the newer is let in, so it stands. A
 /// drop stamped at the millisecond the next link was let in reads as
 /// one since, as does any where the clock was set back between the
-/// two, and one stamped ahead of the clock ([`left_now`], where
-/// links left several to a millisecond) whose next link was let in
+/// two, and one stamped ahead of the clock
+/// ([`presence::heard::left::left_now`], where links left several
+/// to a millisecond) whose next link was let in
 /// before the clock reached it: nothing waits for that link then, as
 /// nothing did before there was a wait. Some ends mark no drop: a
 /// link killed outright, one stopped with its node, one whose
@@ -4762,6 +4758,9 @@ struct End<S: Store> {
     awaited_follow: Option<Vec<crate::steer::Talk>>,
     /// Where this end runs, in its node or apart from it.
     housed: Housed,
+    /// How far the other end's name is proved, which says whose asks
+    /// for its claim this link heeds.
+    name: takeover::Name,
     /// What this end has to say to its node of how its lines fare,
     /// where it runs apart from it ([`Self::fares`]).
     fared: Option<fared::Fared>,
@@ -5229,7 +5228,7 @@ struct End<S: Store> {
     /// log last said so ([`Self::say_filed`]), and under which names
     /// since each was told ([`Self::tell_filed`]).
     filed: filed::Filed,
-    _claim: Claim,
+    claim: Option<Claim>,
 }
 
 /// The paths a worker named for its lines since the log last said
@@ -5345,29 +5344,6 @@ impl<S: Store> End<S> {
                 self.other
             );
         }
-    }
-
-    /// Marks the link left as it ends, however it ended, and its machine
-    /// out of reach, and gives back how it ended.
-    fn leave(&mut self, result: io::Result<Ending>) -> io::Result<Ending> {
-        let left = left_now();
-        self.stands_apart(true);
-        // Had the link died outright, the last minute's mark would stand.
-        let _ = self
-            .store
-            .mark_linked(&self.other, self.hearing.linked_until());
-        // A handover is the link's work done, so only a drop counts as one.
-        if !matches!(result, Ok(Ending::HandedOver)) {
-            let _ = self.store.mark_ended(&self.other, left);
-        }
-        // A link the node keeps drops as the node runs, so it sees the
-        // drop as it is. One running apart may drop while the node is
-        // stopped, so it marks when the link went and leaves the seeing
-        // to the node: its next start, or its easing, which times a mark
-        // it hasn't seen from the drop.
-        let seen = (self.housed == Housed::InItsNode).then_some(left);
-        store::out_of_reach(&self.store, &self.other, left, seen, left);
-        result
     }
 
     /// Says what opens a link, once the hellos are said: the Have, then
@@ -9942,6 +9918,7 @@ mod tests {
     mod starts_of;
     mod starts_read;
     mod stops_kept;
+    mod taken_over;
     mod twice_kept;
     mod twice_said;
     mod ways_counted;
@@ -9967,6 +9944,7 @@ mod tests {
     use crate::link::messages::sent::theirs::LeftToTheirs;
     use crate::link::messages::sent::theirs::holds_by_its_word;
     use crate::link::presence::heard::ended::RETURN_WATCHED;
+    use crate::link::presence::heard::left::left_now;
     use crate::link::presence::heard::names::{HOLDS_NAMES_OUT_OF_REACH, kept_named, long_gone};
     use crate::link::presence::heard::unkept::{UNSETTLED_LOOKS_MOST, kept_again};
     use crate::link::runs::{RunSaid, RunningHere};

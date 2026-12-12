@@ -18,7 +18,7 @@ largest pieces.
 
 | Folder | What it holds | Files that move in | Out of `mod.rs` |
 | --- | --- | --- | --- |
-| `end/` | An end's state, the loop that runs it and its beats: a look, a keep, a catch-up, leaving; and the taking of a frame heard | none | `End`, `run_paced`, `keep`, `look`, `catch_up`, `take_as_weighed`, `refused_of_worker` |
+| `end/` | An end's state, the loop that runs it and its beats: a look, a keep, a catch-up, leaving; and the taking of a frame heard | `leaving.rs` | `End`, `run_paced`, `keep`, `look`, `catch_up`, `take_as_weighed`, `refused_of_worker` |
 | `frames/` | The frames a link says: their kinds, reading and writing them, the order waiting ones are heard in, which cross to the machine that keeps copies, and what is counted of them | `tally.rs`, `copies.rs` | `Frame`, `read_frames`, `send`, `pull`, `heard_ahead` |
 | `opening/` | A link's first lines: the hello, who is let in, and a newer link taking an older one's place | `membership.rs`, `line.rs`, `takeover.rs` | `greet`, `hello`, `let_in`, how a link failed to stand |
 | `named/` | What holds the other end to its name, and which machine made which | `reached.rs` | `pinned`, `known_as`, `bear_out`, `judge_again`, `weighed` |
