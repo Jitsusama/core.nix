@@ -1,6 +1,7 @@
 //! A sprout as the node takes it: judged where its asker stands,
 //! started as any start is, and answered once a session of it is
-//! present.
+//! present, its log saying by the sprout's id where it went and how
+//! the proof of its session ended.
 
 use std::io;
 use std::sync::Arc;
@@ -83,38 +84,44 @@ impl<S: Store> Shared<S> {
         if let Some(dropped) = dropped {
             said!("{dropped}");
         }
-        // A log that can't be written takes nothing from the asker, whose
-        // session started or didn't as the reply says.
-        // A write that panicked leaves at most part of a line behind,
-        // which takes nothing from the lines after it.
         // The move is logged before the start, so a refusal naming the
         // rule's folder, logged as it goes, follows what explains it.
         if let Some(moved) = moved {
-            let mut log = self
-                .log
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            let _ = io::Write::write_all(&mut *log, format!("{moved}\n").as_bytes());
+            self.logs(|log| io::Write::write_all(log, format!("{moved}\n").as_bytes()));
         }
-        // What its seed left out is logged as it starts, so one left
-        // running far, though not proved, still says it. One carrying a
-        // zone waits for a room to cut its tree too.
+        // Where it went and what its seed left out are logged as it
+        // starts, so one left running far, though not proved, still
+        // says them. One carrying a zone waits for a machine to cut its
+        // tree too.
         let patience = cut::waits_for(&start, patience);
         // Asked as this client, saying how its hold stood.
         let mut asking = self.clone();
         asking.sprout_stood = stood.map(Arc::new);
         let reply = asking.start(fenced_for_the_cloud(by, start)).await;
-        {
-            let mut log = self
-                .log
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            let _ = left_out.tell(&reply, &mut *log);
-        }
+        self.logs(|log| left_out.tell_began(&reply, log));
         match reply {
-            Ok(Response::Started(started)) => self.proved(started, patience).await,
+            Ok(Response::Started(started)) => {
+                // The proof takes the start, and its line is said of
+                // that start whichever way the proof ends.
+                let began = started.clone();
+                let proved = self.proved(started, patience).await;
+                self.logs(|log| left_out.tell_proved(&began, &proved, log));
+                proved
+            }
             other => other,
         }
         .into()
+    }
+
+    /// Has `write` write to the node's log. A log that can't be written
+    /// takes nothing from the asker, whose session started or didn't as
+    /// its reply says, and a write that panicked leaves at most part of
+    /// a line behind, which takes nothing from the lines after it.
+    fn logs(&self, write: impl FnOnce(&mut (dyn io::Write + Send)) -> io::Result<()>) {
+        let mut log = self
+            .log
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _ = write(&mut *log);
     }
 }
