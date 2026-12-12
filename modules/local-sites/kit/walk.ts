@@ -23,10 +23,15 @@
 //   follows a way a press changed before it draws it. `follows`, `unfold`
 //   and `letGo` are the page's own; of them only `unfold` and `letGo` may
 //   call `redraw`.
+// - Minus goes a layer out at a press and, with nothing left to step out
+//   of, up to the sites' home (`minus`, below, which a page with keys of
+//   its own for stepping out makes its minus from too), though never as a
+//   key held: going up takes a press of its own. Escape and the left
+//   arrow step out and never leave the page.
 // - One outline to a document: the rows are named row-0, row-1 and on in
 //   the document's one space of ids, so a second outline would repeat them.
 
-import type { Action, Actions } from "./keys.ts";
+import type { Action, Actions, Pressed } from "./keys.ts";
 import {
   arrive,
   type Folding,
@@ -57,9 +62,54 @@ interface Walking {
   readonly follows?: () => void;
   /** The part of a row that steps back as another opens: its line, unless the page says. */
   readonly part?: Part;
-  /** What stepping out does with nothing open, as letting go of a name being found. */
-  readonly letGo?: () => void;
+  /**
+   * What stepping out does with nothing open, as letting go of a name being found, answering
+   * whether there was anything to let go of: minus goes up only once there is not.
+   */
+  readonly letGo?: () => boolean;
 }
+
+/** The way home a redrawn page's head draws; a folder carried off alone has none. */
+const WAY_HOME = ".page-head a.way-home";
+
+/** The page's way home, or nothing where it has none or there is no page. */
+function wayHome(): HTMLElement | null {
+  return typeof document === "undefined" ? null : document.querySelector<HTMLElement>(WAY_HOME);
+}
+
+/** One layer a reader can step out of: whether it is there now, and the step out of it. */
+type Layer = readonly [there: () => boolean, out: () => unknown];
+
+/**
+ * Follows the page's way home, up to the sites' home, as minus in an editor's view of a folder
+ * goes up to the folder holding it. A key held goes nowhere: minus held to shut every level
+ * would else leave the page by the repeat after the last. Where a page has no way home it
+ * does nothing.
+ */
+function goUp(pressed?: Pressed): void {
+  if (pressed?.repeat !== true) {
+    wayHome()?.click();
+  }
+}
+
+/**
+ * What minus does, a layer at a press: the first of `layers` that is there is stepped out of,
+ * and with none there the page goes up (`goUp`).
+ */
+function minus(...layers: readonly Layer[]): Action {
+  return (pressed) => {
+    const out = layers.find(([there]) => there())?.[1];
+    if (out === undefined) {
+      goUp(pressed);
+    } else {
+      out();
+    }
+  };
+}
+
+// The way home is told the key that follows it, which the head's sheet draws on it, here and
+// not in the page's markup: where no script runs to answer the key, none is promised.
+wayHome()?.setAttribute("aria-keyshortcuts", "-");
 
 /** One outline's walk: where its reader is, what they have open, and each step they take. */
 class Walk {
@@ -205,14 +255,15 @@ class Walk {
    * Shuts the row open deepest, the cursor going to it, so each press steps one level out. A
    * row drawn no more, as one a find hides, is shut all the same, the cursor going to the
    * nearest row above it still drawn, or staying where none is. With nothing open it's the
-   * page's own way out, where it has one.
+   * page's own way out, where it has one. Answers whether there was anything to step out of.
    */
-  stepOut(): void {
+  stepOut(): boolean {
     const deepest = this.#path.at(-1);
     const drawn = (id: string): boolean => rowOf(this.#outline, id) !== undefined;
     if (deepest === undefined) {
-      this.#page.letGo?.();
-    } else if (drawn(deepest)) {
+      return this.#page.letGo?.() === true;
+    }
+    if (drawn(deepest)) {
       this.toggle(deepest);
     } else {
       const above = this.#path.findLast(drawn);
@@ -221,6 +272,7 @@ class Walk {
       }
       this.#shut(deepest);
     }
+    return true;
   }
 
   /**
@@ -267,8 +319,9 @@ class Walk {
   /**
    * The keys every outline answers alike: j, k and the arrows step a row, g and Home go to the
    * first and G and End to the last, Return opens or shuts the cursor's row, the right arrow
-   * opens it, and minus, the left arrow and Escape step out. A page spreads them into its
-   * actions beside the keys that are its own.
+   * opens it, and minus, the left arrow and Escape step out; minus alone, with nothing open
+   * and nothing the page holds to let go of, goes up to the sites' home. A page spreads them
+   * into its actions beside the keys that are its own.
    */
   keys(): Actions {
     const down: Action = () => this.step(1);
@@ -277,7 +330,14 @@ class Walk {
     const last: Action = () => this.step(Number.POSITIVE_INFINITY);
     const press: Action = () => this.press();
     const open: Action = () => this.open();
-    const out: Action = () => this.stepOut();
+    const out: Action = () => {
+      this.stepOut();
+    };
+    const goesUp: Action = (pressed) => {
+      if (!this.stepOut()) {
+        goUp(pressed);
+      }
+    };
     return {
       j: down,
       ArrowDown: down,
@@ -289,12 +349,12 @@ class Walk {
       End: last,
       Enter: press,
       ArrowRight: open,
-      "-": out,
+      "-": goesUp,
       ArrowLeft: out,
       Escape: out,
     };
   }
 }
 
-export type { Walking };
-export { Walk };
+export type { Layer, Walking };
+export { minus, Walk };
