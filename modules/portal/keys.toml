@@ -1222,10 +1222,10 @@ group = "copying"
 # `y G` and `y g g` take whole lines to the last line and the first,
 # and after `y g g` the cursor rests on the first; after a count
 # either takes them to the line it names, the one the cursor's own
-# `G` goes to after that count. `y Ctrl+Home` is `y g g`, as his
-# editor's is; `y Ctrl+End` isn't here yet. `y g e` and `y g E` take from the end
-# of the word before to the cursor's square, that square too. A search
-# isn't here yet.
+# `G` goes to after that count. `y Ctrl+Home` is `y g g`, as his editor's
+# is, and `y Ctrl+End` takes by letters to the last line's last letter,
+# or a count's line's. `y g e` and `y g E` take from the end of the word
+# before to the cursor's square, that square too. A search isn't here yet.
 [[key]]
 chord = "y w"
 does = "Copy to the next word's start"
@@ -1299,6 +1299,11 @@ group = "copying/motions"
 [[key]]
 chord = "y Ctrl+Home"
 does = "Copy the cursor's line and every line above"
+group = "copying/motions"
+
+[[key]]
+chord = "y Ctrl+End"
+does = "Copy from the cursor to the last line's last letter"
 group = "copying/motions"
 
 [[key]]
