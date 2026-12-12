@@ -8,6 +8,9 @@
 // The least time between two knocks, so a burst knocks once.
 const APART = 2000;
 
+// Whatever breaks a line, or pads one, in why a clock went unread.
+const SPACES = /\s+/g;
+
 // Whether a notice is due a knock: only one the notices daemon says
 // chimes, a message to Joel himself, or alarms, someone stopping his
 // agents with his safe word; and only with a sound set. Asked apart from
@@ -75,22 +78,47 @@ function free(now, sort, last) {
     return bursts.every(one => begins(now, last[one]));
 }
 
+// Why a read of the knock's clock threw `error`, on one line: its
+// message, else the thing itself as a word, else that nothing says.
+// Anything may be thrown, nothing among it, and a thing with no words
+// throws in its turn as it is made one: read bare, either threw out of
+// the knock the line was for (a council, 2026-12-12).
+function why(error) {
+    try {
+        const words = String(error?.message || error || "");
+        return words.replace(SPACES, " ").trim() || "nothing says why";
+    } catch (_wordless) {
+        return "nothing says why";
+    }
+}
+
+// The journal's line for a knock whose clock went unread, `reason`
+// being why. It says what the knock is taken as and not that it
+// sounds: a knock held makes no sound, and the line stood above the
+// one saying it was held (a council, 2026-12-12).
+function untimed(reason) {
+    const taken = "so this knock is taken as a burst's first";
+    return `notices: couldn't read the knock's clock (${reason}), ${taken}`;
+}
+
 // What the journal says where the read of the knock's clock threw
-// `error` (Knocks.qml's moment): the knock sounds all the same.
+// `error` (Knocks.qml's moment).
 function unread(error) {
-    const why = error?.message ?? error;
-    const follows = "so this knock sounds as a burst's first does";
-    return `notices: couldn't read the knock's clock (${why}), ${follows}`;
+    return untimed(why(error));
 }
 
-// Whether a moment is one, and the line for a clock that answered
-// none: not yet written, their cases first (tests/notice-line.qml).
-function timed() {
-    return false;
+// Whether `moment` is one: a number on both clocks. One that isn't is
+// inside no burst, so it knocks, and with no line for it five messages
+// sent together read in the journal as five bursts (a council,
+// 2026-12-12).
+function timed(moment) {
+    return Number.isFinite(moment?.ran) && Number.isFinite(moment?.wall);
 }
 
+// What the journal says where the clock answered and gave no such
+// moment.
 function timeless() {
-    return "";
+    return untimed("it answered no time");
 }
 
 // What becomes of a knock that is due: "knocked" where it sounds, else
