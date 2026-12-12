@@ -32,19 +32,47 @@ fn rust_whose_own_lines_read_the_same_leaves_the_head_to_its_owners_read() {
     let said = said(2, &[page, rust], Some(TREE));
     assert!(
         said.contains(
-            "git merges the two with no conflict as the tree 498949af634f, where a file of \
-             Rust's id moved by the lines beside its change and not by its own, its id made \
-             with `--unified=0` besides being the same both ways (mycelium/PROTOCOL.md \
-             aaaaaaaaaaaa both ways; mycelium/src/b.rs bbbbbbbbbbbb at the head and \
-             eeeeeeeeeeee over that merge, and cccccccccccc both ways by its own lines alone): \
-             a gate and a second step that passed stand only where each owner of such a file \
-             has read what that merge changes in it and says yes again by that tree"
+            "git merges the two with no conflict as the tree 498949af634f, where a Rust \
+             file's id moved and its id made with `--unified=0`, of its own lines alone, is \
+             the same both ways, so lines beside its change moved and none of its own \
+             (mycelium/PROTOCOL.md aaaaaaaaaaaa both ways; mycelium/src/b.rs bbbbbbbbbbbb at \
+             the head and eeeeeeeeeeee over that merge, and cccccccccccc both ways by its \
+             own lines alone): a gate and a second step that passed stand only where each \
+             owner of such a file has read what that merge changes in it and says yes again \
+             by that tree"
         ) && said.contains("a doubt is a remake, and otherwise the head is remade on main")
-            && said.contains("the library's tests whole and every test program the head adds")
-            && said.ends_with("quotes the line that moved and says each id both ways")
+            && said.ends_with(
+                "on a machine lent for builds: the library's tests whole and every test \
+                 program the head adds or changes; the landing line quotes the line that \
+                 moved and says each id both ways"
+            )
             && !said.contains("so a gate and a second step that passed stand;"),
         "a head whose Rust's id moved by the lines beside its change alone wasn't left to \
          its owners' read, each id said both ways: {said}"
+    );
+}
+
+#[test]
+fn a_folders_note_main_moved_beside_such_rust_asks_its_two_runs_first() {
+    let note = Shared {
+        note: true,
+        alone: true,
+        ..shared(LINKS, "aaaaaaaaaaaaaaaa", "aaaaaaaaaaaaaaaa")
+    };
+    let rust = moved_rust("cccccccccccccccc", "cccccccccccccccc");
+    let said = said(2, &[note, rust], Some(TREE));
+    assert!(
+        said.contains(&format!(
+            "({LINKS} aaaaaaaaaaaa both ways, by its own lines alone; mycelium/src/b.rs "
+        )) && said.ends_with(
+            "on a machine lent for builds: rumdl and `nix/tree.sh`, a folder's note being \
+             among them, whose name no Rust under mycelium/ holds beside an `include` \
+             macro; and, by the others, the library's tests whole and every test program \
+             the head adds or changes; the landing line quotes the line that moved and \
+             says each id both ways"
+        ),
+        "a head left to its owners' read, a folder's note among the files main moved, \
+         wasn't told the two runs a note asks before the library's: {said}"
     );
 }
 

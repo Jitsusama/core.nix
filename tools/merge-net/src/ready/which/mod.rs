@@ -38,8 +38,7 @@
 //! only a line beside the change moved, and whether the change reads
 //! that line is no id's to say: the head is told it keeps its gate
 //! only where each owner of the file reads the merge and says yes
-//! again, and is remade otherwise. Until 12 December 2026 a writer
-//! made those ids by hand.
+//! again, and is remade otherwise.
 //!
 //! A note no Rust takes in can move no test's result, whichever way
 //! its id was read. Where main moved notes alone of the head's files,
@@ -201,9 +200,13 @@ const OWNERS: &str = "a gate and a second step that passed stand only where each
      change is none its own lines read or are read by, as a condition, a signature, a \
      `match`'s head or a type they name is; a doubt is a remake, and otherwise the head is \
      remade on main and gated again. Where they stand, still to run on that tree, on a \
-     machine lent for builds: the library's tests whole and every test program the head \
-     adds or changes; the landing line quotes the line that moved and says each id both \
-     ways";
+     machine lent for builds: ";
+
+/// What is still to run where a head's owners' read lets its gate
+/// stand, after the two a folder's note asks where one is among
+/// the files main moved.
+const OWNERS_RUN: &str = "the library's tests whole and every test program the head adds or \
+     changes; the landing line quotes the line that moved and says each id both ways";
 
 /// Whether `file` is one of the folder's pages, which three test
 /// programs and rumdl read and no other code does.
@@ -384,13 +387,29 @@ fn moved_id(moved: &str, tree: &str, shared: &[Shared]) -> Option<String> {
                 shown(shared.merged.as_deref()),
                 shown(own.at_head.as_deref())
             ),
-            None => format!("{} {at_head} both ways", named(&shared.file)),
+            None => format!(
+                "{} {at_head} both ways{}",
+                named(&shared.file),
+                if shared.alone {
+                    ", by its own lines alone"
+                } else {
+                    ""
+                }
+            ),
         }
     }));
+    // A note among them asks its two runs here as it does of a head
+    // whose gate stands with no owner's read.
+    let noted = if shared.iter().any(|shared| shared.note) {
+        NOTE_FIRST
+    } else {
+        ""
+    };
     Some(format!(
-        "{moved}; git merges the two with no conflict as the tree {tree}, where a file of \
-         Rust's id moved by the lines beside its change and not by its own, its id made with \
-         `--unified=0` besides being the same both ways ({ids}): {OWNERS}"
+        "{moved}; git merges the two with no conflict as the tree {tree}, where a Rust \
+         file's id moved and its id made with `--unified=0`, of its own lines alone, is the \
+         same both ways, so lines beside its change moved and none of its own ({ids}): \
+         {OWNERS}{noted}{OWNERS_RUN}"
     ))
 }
 
