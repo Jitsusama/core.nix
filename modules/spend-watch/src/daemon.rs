@@ -1051,7 +1051,7 @@ fn opened(path: &Path) -> Result<History, String> {
 }
 
 pub fn run(config: &Config) -> Result<(), String> {
-    // What only a start does, in steps said once its walk is done.
+    // What only a start does, in steps said once its walk has ended.
     let mut start = Steps::begun();
     let (_lock, history) = turned(config, &mut start)?;
     let (wake, inbox): (Sender<Wake>, Receiver<Wake>) = mpsc::channel();
@@ -1062,13 +1062,8 @@ pub fn run(config: &Config) -> Result<(), String> {
     tick(wake.clone());
     harness(&history, config);
     start.ended("setup");
-    // A log that can't be read is said and passed over, never a reason to
-    // stop: the loop tries again each pass.
-    let mut walks = Walks::default();
-    let at = time::now();
-    read_logs(&history, config, &mut walks, watches.as_deref(), at);
-    start.ended("walk");
-    eprintln!("{}", start_line(&start));
+    let journal = |line: &str| eprintln!("{line}");
+    let (mut walks, start) = walked(&history, config, watches.as_deref(), start, journal);
     let mut start = Some(start);
     let mut writer = Writer::new();
     let mut desk = Buses::default();
@@ -1286,8 +1281,29 @@ fn journalled(steps: &Steps, start: Option<&Steps>) -> Duration {
     took
 }
 
-/// What the journal is told of a start once its walk of every log is
-/// done, before any pass: how long it took, and what each of its steps
+/// A start's walk of every log, as its step `walk`, then what the
+/// journal is told of the start, handed to `journal` once: after the walk
+/// has ended and before any pass. A log that can't be read is said and
+/// passed over, never a reason to stop, since the loop tries again each
+/// pass; so a walk that read nothing ends the step and is told as one
+/// that did. It answers where the walk left each log, for the passes
+/// after it to read on from, and the start's steps.
+fn walked(
+    history: &History,
+    config: &Config,
+    watches: Option<&Watches>,
+    mut start: Steps,
+    journal: impl FnOnce(&str),
+) -> (Walks, Steps) {
+    let mut walks = Walks::default();
+    read_logs(history, config, &mut walks, watches, time::now());
+    start.ended("walk");
+    journal(&start_line(&start));
+    (walks, start)
+}
+
+/// What the journal is told of a start once its walk of the logs has
+/// ended, before any pass: how long it took, and what each of its steps
 /// cost. It is said then, not with the first pass to work, so a start
 /// that is stopped in that pass, or whose passes all fail, has still said
 /// what its walk cost: those are the starts a memory limit bites.
@@ -1304,8 +1320,9 @@ fn start_line(start: &Steps) -> String {
 /// journal is told of it, as `pass_line` says. `start` is what the daemon
 /// did before its first pass, where this is the first to work: how long
 /// ago that began, and what lay between its last step and this pass's
-/// beginning, which is in no step of either: the feeds' set-up, and every
-/// pass that failed with the wait after it.
+/// beginning, which is in no step of either: the feeds laid out and
+/// started, the pace read from the history, and every pass that failed
+/// with the wait after it.
 fn timed(steps: &Steps, start: Option<&Steps>, now: Instant) -> (Duration, Option<String>) {
     let took = now.saturating_duration_since(steps.began.at);
     let first = start.map(|start| {
@@ -1367,14 +1384,14 @@ fn pass_line(
 }
 
 /// The steps of one pass, or of a start, as it goes, each with what it
-/// cost: its time, the
-/// bytes its thread read, the faults its thread waited on, and the pages
-/// the daemon's service brought back from swap on the disk and from
-/// compressed memory. On 26 November passes took 136 to 1,284 s at a load
-/// near 200 while spending under 4 minutes of processor time in 100, and
-/// between passes the kernel moved most of the daemon's 560 MB to swap. A
-/// slow pass's journal line alone couldn't say whether it waited on its
-/// reads or on its own memory, nor in which step; this says both.
+/// cost: its time, the bytes its thread read, the faults its thread
+/// waited on, and the pages the daemon's service brought back from swap
+/// on the disk and from compressed memory. On 26 November passes took
+/// 136 to 1,284 s at a load near 200 while spending under 4 minutes of
+/// processor time in 100, and between passes the kernel moved most of
+/// the daemon's 560 MB to swap. A slow pass's journal line alone couldn't
+/// say whether it waited on its reads or on its own memory, nor in which
+/// step; this says both.
 ///
 /// The reads and faults are the pass's own thread's, so the socket's and
 /// the watch's threads aren't charged to a step. A read counts a page

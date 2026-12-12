@@ -389,16 +389,21 @@ feed speaks.
   megabytes count a page swapped in from the disk as well as a file's, and
   the swap-ins are the whole service's, the only place the kernel splits
   them. A start says the same of itself in the journal once its walk of
-  every log is done, before any pass, in four steps: `turn`, its wait for
-  the history's lock and any time held for a newer daemon; `history`, the
-  opening, with any wait on a busy history and a move to a new shape;
-  `setup`, the socket, the watch and the harness's read; and `walk`. A
-  start stopped in its first pass has then still said what its walk
-  cost; one stopped in the walk says nothing. The first pass to work
-  after it is said however quick it was, with how long after the start
-  began it ended and, before its own steps, what lay between the start's
-  walk and it: the feeds' set-up and, where earlier passes failed, each
-  of them and the wait after it. A daemon that keeps the history writes
+  the logs has ended, whether or not they could be read, and before any
+  pass, in four steps: `turn`, its wait for the history's lock and any
+  time held for a newer daemon; `history`, the opening, with any wait on
+  a busy history and a move to a new shape; `setup`, the hub seeded from
+  the vocabulary and the collection and budgets last written, the
+  socket, the watch and the harness's read; and `walk`. A start stopped
+  in its first pass has then still said what its walk cost; one stopped
+  in the walk, or before it, says nothing. The first pass to work after
+  it is said however quick it was, with how long after the start began
+  it ended and, before its own steps, what lay between the start's walk
+  and it: the feeds laid out and started, the pace read from the history
+  and, where earlier passes failed, each of them and the wait after it.
+  Both lines' times are the daemon's own clock's, which stands still
+  while the machine sleeps, so a start slept through reads shorter in
+  them than between the journal's stamps. A daemon that keeps the history writes
   no status and no heartbeat until that pass, so the two lines are the
   one word of when a start was done and what it cost. The heartbeat
   alone is written every 30 seconds between passes, so the shell can tell
