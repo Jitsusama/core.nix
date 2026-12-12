@@ -10,24 +10,27 @@
 //! this case names (`account_fields.txt`), which that daemon's table
 //! of what a record tells is held to: its records tell no path, so a
 //! field added here reaches a page only once the table decides it.
+//! That daemon sees a disk fill by one figure more, the disk's use at
+//! a glance, which is held here to the kernel's own count.
 
-use crate::accounting::counted;
+use crate::accounting::{account, counted, sysfs};
 use crate::cli::{Machine, write_file};
-use disk_guard::cli::{account_answer, account_kept_files, owed_at_a_glance};
+use disk_guard::accounting::pool;
+use disk_guard::cli::{account_answer, account_kept_files, owed_at_a_glance, used_at_a_glance};
 use disk_guard::least::{Least, Place};
 use disk_guard::written::{Count, Reading, Written, note};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
-/// Each field the account answers, at every depth, one a line, with
-/// those the disk-account daemon's records leave out marked `untold`.
+/// Each field the account answers, at every depth, one a line, each
+/// marked with how the disk-account daemon's records tell it.
 const FIELDS: &str = include_str!("account_fields.txt");
 
 /// Notes in `into` each field `said` holds beneath `at`, as the list
-/// spells one: a member of a list of objects as `[]`, a field of an
-/// object after a dot.
-fn fields(said: &Value, at: &str, into: &mut BTreeSet<String>) {
+/// spells one, with each thing said there: a member of a list of
+/// objects as `[]`, a field of an object after a dot.
+fn fields<'said>(said: &'said Value, at: &str, into: &mut BTreeMap<String, Vec<&'said Value>>) {
     match said {
         Value::Object(inner) => {
             for (name, said) in inner {
@@ -40,9 +43,19 @@ fn fields(said: &Value, at: &str, into: &mut BTreeSet<String>) {
                 fields(member, &format!("{at}[]"), into);
             }
         }
-        _ => {
-            into.insert(at.to_owned());
-        }
+        _ => into.entry(at.to_owned()).or_default().push(said),
+    }
+}
+
+/// Whether `said` is what a field of `mark` may say, as the list's
+/// head has each mark.
+fn shaped(mark: &str, said: &Value) -> bool {
+    match mark {
+        "" => said.is_number() || said.is_boolean() || said.is_null(),
+        "word" => said.is_null() || said.as_str().is_some_and(|word| !word.contains('/')),
+        "count" => said.is_array(),
+        "whether" | "untold" => true,
+        other => panic!("the list marks a field {other:?}, which no case knows"),
     }
 }
 
@@ -53,21 +66,27 @@ const DECEMBER_9: f64 = 1_796_774_400.0;
 /// disks, as its memory keeps it: the afternoon after.
 const OWED: f64 = DECEMBER_9 + 54_000.0;
 
-/// A machine's config holding its disks' use to a kibibyte, so the
-/// account says a budget of the disk the case runs on.
+/// A machine's config holding its disks' use to a kibibyte, healthy
+/// only while they hold nothing, and the class the count kept to a
+/// kibibyte of its own. So the account says a budget of the disk the
+/// case runs on that had a day within it, one that had none, since
+/// each day kept holds half a kibibyte, and one on a class: every
+/// field of a budget is said as something.
 const CONFIG: &str = r#"{"version": 1, "scope": "system", "boot": "/boot", "budget": "1KiB",
-    "bands": {"pressure": "1KiB"},
+    "bands": {"pressure": "100%", "target": "100%"},
+    "account": {"classes": {"work trees": {"roots": ["/home/u/trees"]}},
+                "budgets": {"classes": {"work trees": "1KiB"}}},
     "sources": {"cores": {"kind": "coredumps", "path": "/var/lib/systemd/coredump"}}}"#;
 
 /// A day's most swap, as the account's guard keeps it.
-const PEAKS: &str = r#"{"2026-12-09":{"used":1,"on_disk":1}}"#;
+const PEAKS: &str = r#"{"2026-12-09":{"used":1,"on_disk":1,"programs":1}}"#;
 
 /// The least the machine's disk held on `day`, as a guard keeps it.
 fn least(machine: &Machine, day: &str) -> String {
     let disk = disk_guard::pool::pool(&machine.root).unwrap();
     let place = Place {
         disk,
-        days: BTreeMap::from([(day.to_owned(), 0)]),
+        days: BTreeMap::from([(day.to_owned(), 512)]),
         ..Place::default()
     };
     let kept = Least {
@@ -77,20 +96,30 @@ fn least(machine: &Machine, day: &str) -> String {
     serde_json::to_string(&kept).unwrap()
 }
 
-/// A day one disk was written a GiB in, as the machine's guard keeps it.
+/// A day one disk was written a GiB in and told to discard as much,
+/// with its wear read, as the machine's guard keeps it.
 fn written() -> String {
     let mut kept = Written::default();
+    let said = disk_guard::disks::DiskStatus {
+        name: "nvme0n1".to_owned(),
+        written_this_boot: 1 << 30,
+        written_per_hour: None,
+        used_percent: Some(2),
+        written_in_life: Some(1 << 40),
+        hours_on: Some(9),
+        rated_wear_in: None,
+    };
     for (now, bytes) in [(DECEMBER_9, 0), (DECEMBER_9 + 3600.0, 1 << 30)] {
         let count = Count {
             written: bytes,
-            discarded: None,
+            discarded: Some(bytes),
         };
         let counts = BTreeMap::from([("nvme0n1".to_owned(), count)]);
         let reading = Reading {
             boot: "one",
             began_today: Some(false),
             counts: &counts,
-            said: &[],
+            said: std::slice::from_ref(&said),
             swapped_out: Some(0),
         };
         note(&mut kept, now, &reading);
@@ -274,18 +303,62 @@ fn a_memory_this_build_cant_read_whole_still_says_since_when_a_measure_is_owed()
     assert_eq!(owed_at_a_glance(env), None, "a memory that won't read owes");
 }
 
-/// Holds `said`, the account's answer with every file kept, to the
-/// list of its fields: each it says at any depth is named there, and
-/// each named is said but those the case's disk can't say.
-fn names_each_field(said: &Value) {
-    let named: Vec<&str> = FIELDS
+/// Each field the list names, as it spells one, with its mark.
+fn named() -> Vec<(&'static str, &'static str)> {
+    FIELDS
         .lines()
         .filter(|line| !line.starts_with('#'))
-        .filter_map(|line| line.split(' ').next())
-        .collect();
-    let mut answered = BTreeSet::new();
+        .map(|line| line.split_once(' ').unwrap_or((line, "")))
+        .collect()
+}
+
+/// Holds each thing `answered` says under a field the list names to
+/// the field's mark: the daemon's table tells a field as its mark has
+/// it, so a size that came to be said as text, or a word as a path,
+/// would be told as nothing in every record with no case of that
+/// suite red.
+fn says_each_as_marked(answered: &BTreeMap<String, Vec<&Value>>) {
+    for (field, mark) in named() {
+        for said in answered.get(field).into_iter().flatten() {
+            assert!(
+                shaped(mark, said),
+                "the account says {said} under {field}, which tests/guard/account_fields.txt \
+                 marks {mark:?}: no record of the disk-account daemon's would tell it"
+            );
+        }
+    }
+}
+
+/// Each field the list marks as a figure or a word that `answered`
+/// says, and only as nothing. Nothing passes both marks, as a record
+/// tells nothing as nothing, so such a field is held to no mark: said
+/// as text, or as a path, it would pass still.
+fn said_only_as_nothing(answered: &BTreeMap<String, Vec<&Value>>) -> Vec<&'static str> {
+    let nothing = |field: &&str| {
+        let said = answered.get(*field).map_or(&[][..], Vec::as_slice);
+        !said.is_empty() && said.iter().all(|said| said.is_null())
+    };
+    let marked = named().into_iter();
+    let marked = marked.filter(|(_, mark)| ["", "word"].contains(mark));
+    marked.map(|(field, _)| field).filter(nothing).collect()
+}
+
+/// Holds `said`, the account's answer with every file kept, to the
+/// list of its fields: each it says at any depth is named there and
+/// says what its mark there allows, as something at least once, and
+/// each named is said but those the case's disk can't say.
+fn names_each_field(said: &Value) {
+    let named: Vec<&str> = named().into_iter().map(|(field, _)| field).collect();
+    let mut answered = BTreeMap::new();
     fields(said, "", &mut answered);
-    for field in &answered {
+    says_each_as_marked(&answered);
+    let nothing = said_only_as_nothing(&answered);
+    assert!(
+        nothing.is_empty(),
+        "the case's account says {nothing:?} only as nothing, so nothing holds what each \
+         says to its mark: have the files the case writes say each as something"
+    );
+    for field in answered.keys() {
         // A list with no member, or an object said as nothing, is the
         // field above those the list names.
         let within = |line: &&str| {
@@ -300,16 +373,92 @@ fn names_each_field(said: &Value) {
         );
     }
     // What this case's disk can't say: a Btrfs pool's chunks and a swap
-    // file, on the folder a case runs in, and budgets that went unread.
+    // file, on the folder a case runs in, which the case after this
+    // holds to the list, and budgets that went unread.
     let unsaid: Vec<&str> = named
         .iter()
         .copied()
-        .filter(|line| !answered.contains(*line))
+        .filter(|line| !answered.contains_key(*line))
         .filter(|line| !line.starts_with("btrfs.") && !line.starts_with("swap_files[]."))
         .collect();
     assert_eq!(
         unsaid,
         ["budgets_unread"],
         "the case's account no longer says each field the list names but those"
+    );
+}
+
+/// Whether the list names `field` beneath a Btrfs pool or a swap file.
+fn beneath(field: &&str) -> bool {
+    field.starts_with("btrfs.") || field.starts_with("swap_files[].")
+}
+
+#[test]
+fn an_account_of_a_pool_and_a_swap_file_says_each_field_the_list_names_beneath_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let said = account(pool(&sysfs(dir.path())).unwrap()).json();
+    let mut answered = BTreeMap::new();
+    fields(&said, "", &mut answered);
+    says_each_as_marked(&answered);
+    let nothing: Vec<&str> = said_only_as_nothing(&answered)
+        .into_iter()
+        .filter(beneath)
+        .collect();
+    assert!(
+        nothing.is_empty(),
+        "an account of a pool and a swap file says {nothing:?} only as nothing, so \
+         nothing holds what each says to its mark"
+    );
+    let answered: Vec<&str> = answered
+        .keys()
+        .map(String::as_str)
+        .filter(beneath)
+        .collect();
+    let named = named().into_iter().map(|(field, _)| field);
+    let named: BTreeSet<&str> = named.filter(beneath).collect();
+    assert_eq!(
+        answered,
+        Vec::from_iter(named),
+        "what an account says beneath a pool and a swap file is no longer what \
+         tests/guard/account_fields.txt names there: name it, and have \
+         modules/disk-account/src/serve/told.rs tell it or leave it out"
+    );
+}
+
+/// How many readings of a disk other cases write to are taken before
+/// it is said never to have stood still.
+const READINGS: usize = 10_000;
+
+// The disk-account daemon reads a disk whole again once this figure
+// moved a tenth of a GiB, and its suite sets the figure by hand in
+// every case but one, which reads none back. Said in blocks, or as
+// the disk's size, it would never move so far, and a watch would be
+// told a disk filled only once a kept file moved.
+#[test]
+fn a_disks_use_at_a_glance_is_the_bytes_of_its_blocks_less_those_free_to_an_account() {
+    let dir = tempfile::tempdir().unwrap();
+    let kernels = || {
+        let said = rustix::fs::statvfs(dir.path()).unwrap();
+        (said.f_blocks - said.f_bavail) * said.f_frsize
+    };
+    // Other cases write to the disk this folder is on, so the glance
+    // is read again until it says what the kernel just did: a block
+    // taken or given back between the two calls parts them once, where
+    // a figure said in blocks, or as the disk's size, parts them at
+    // every reading.
+    let mut last = (0, 0);
+    for _ in 0..READINGS {
+        let kernel = kernels();
+        let said = used_at_a_glance(dir.path()).unwrap();
+        if said == kernel {
+            return;
+        }
+        last = (said, kernel);
+    }
+    let (said, kernel) = last;
+    panic!(
+        "at none of {READINGS} readings was a disk's use at a glance its blocks less those \
+         free to an account, in bytes, as the kernel had just counted them: at the last it \
+         said {said} and the kernel {kernel}"
     );
 }

@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 /// A Btrfs disk's sysfs directory as the kernel wrote one: 1,023 GB with
 /// data kept once and metadata twice, 75 GB of it in no chunk.
-fn sysfs(root: &Path) -> PathBuf {
+pub(crate) fn sysfs(root: &Path) -> PathBuf {
     let sysfs = root.join("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0");
     let write = |file: &str, number: u64| {
         let path = sysfs.join(file);
@@ -32,7 +32,7 @@ fn sysfs(root: &Path) -> PathBuf {
 
 /// The account of that disk as the guard would read it: 268 GB free for
 /// files, and a 128 GiB swap file.
-fn account(pool: Pool) -> Account {
+pub(crate) fn account(pool: Pool) -> Account {
     Account {
         path: PathBuf::from("/"),
         size: 1_023_117_623_296,
