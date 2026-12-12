@@ -1192,6 +1192,41 @@ link is let in or the node next starts: a newer link killed outright
 once it holds the claim, as any link killed outright marks nothing.
 Nor is a mark laid where the store can't say whether the claim is
 held, since it may be.
+A node hands a link it dialled on to a newer one before the way under
+it grows old, where the way is one that something ends by age: a way
+through a provider's program is, since a tunnel into a room may end at
+an hour its provider sets, as one does at its twelfth, and the link
+with it, and a way over SSH alone is not, so its link is never handed
+on and nothing that crosses it is dropped to move it. Once the link of
+a way that ends is ten hours old, and up to forty minutes more that
+the way's name alone gives, so that links begun together move apart,
+the node dials the way a second time, in its turn of the node's dials,
+and runs the link that comes of it beside the first. The newer asks
+for the machine's claim as any newer link does, the older lets it go
+and lays no mark, as above, and the node goes on with the newer as the
+way's link. The newer owes the marks of a drop from before it begins,
+and the older lays none once one is being made for it, where a link
+takes its claim up. While an ask of the older link's end is
+unanswered, or a run, a lend or a session's entries cross it, the node
+waits, twenty minutes at most from when the link fell due, and hands
+it on then all the same, saying so in its log: what still crosses it
+is dropped as at any takeover. An older link that ends of itself while
+the newer is being made leaves the newer as the way's link, the log
+saying how it ended; one that ends as its machine handed over is the
+node's to hear as ever, and the newer is let go owing no mark. A newer
+link that can't be dialled, that fails, or that hasn't taken the older
+over within six minutes of its dial's answer is let go, and so is the
+dial's turn where something began to cross the older link while the
+turn was waited for. The older then stands as it did, with no mark
+laid, unless the newer had asked for the machine's claim before it
+failed: the older has let go for it by then, marks its own drop a
+second later, as any link whose taker is gone does, and its way is
+dialled again as after any drop. Where the older stands, the next is
+dialled a minute later, each wait twice the last and none past ten
+minutes, and the log says why each time. The far end does nothing new
+for this: it sees a newer link from the node and takes the older over.
+A link the far machine dialled is not handed on by this machine, and a
+link that ends any other way is dialled again as it always was.
 Two of one node's own ways in to
 one machine, as its
 provider and a line of its links file, are no newer and older link
