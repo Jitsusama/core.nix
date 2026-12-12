@@ -48,7 +48,7 @@ fn lost(name: &str) -> (PathBuf, Machine) {
 }
 
 #[test]
-fn a_stop_said_here_with_nothing_kept_of_what_it_paused_is_held_afresh_and_undone_whole() {
+fn a_stop_said_here_with_nothing_kept_of_what_it_paused_is_held_afresh_for_its_resume() {
     let (state, mut here) = lost("lost-afresh");
     let mut tending = Tending::default();
     let first = told(&mut tending, &plan(), &state, 2, &mut here);
@@ -115,9 +115,80 @@ fn a_stop_said_here_with_nothing_kept_of_what_it_paused_is_held_afresh_and_undon
             Vec::new()
         ),
         "the stop's resume lets go all the look froze, and, as the look said, \
-         neither the timers its press stopped nor the starts it refused, which \
-         the record lost had noted: {:?}",
+         none of what the record lost had noted: neither the timers its press \
+         stopped, nor the starts it refused, nor the Mac it stopped, which no \
+         look of the carrier's listed before the resume and so is asked none: {:?}",
         here.asked
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_pause_a_look_couldnt_keep_afresh_has_no_end_said_by_a_look_that_cant_read_its_stop() {
+    const UNREAD: &str = "<4>couldn't read the record of the stop stop-all-1, ";
+    // Looks as the daemon does, minding from each to the next.
+    let (state, mut here) = lost("lost-unread");
+    let mut tending = Tending::default();
+    let mut look = |at: u64, here: &mut Machine| tending.tend(&plan(), &state, "here", at, here);
+    let way = state.join("paused/stop-all-1.new");
+    fs::create_dir_all(&way).expect("a folder in the record's way");
+    let unkept = look(2, &mut here);
+    // A folder in the place of the stop's own record: no look reads it.
+    let record = state.join("stops/stop-all-1.json");
+    let said = fs::read(&record).expect("the stop's record");
+    let swap = |folder: bool| {
+        if folder {
+            fs::remove_file(&record).expect("the record taken away");
+            fs::create_dir(&record).expect("a folder in its place");
+        } else {
+            fs::remove_dir(&record).expect("the folder taken away");
+            fs::write(&record, &said).expect("the record back");
+        }
+    };
+    swap(true);
+    let unread = look(3, &mut here);
+    assert!(
+        unkept.len() == 1
+            && unkept[0].starts_with(UNKEPT)
+            && unread.len() == 1
+            && unread[0].starts_with(UNREAD),
+        "a look that can't read the stop whose pause couldn't be kept afresh didn't \
+         see whether it stands with nothing kept still: it says the record went \
+         unread, and no end of what couldn't be kept: {unkept:#?} {unread:#?}"
+    );
+    swap(false);
+    let read = look(4, &mut here);
+    assert_eq!(
+        read,
+        vec!["no stop's own record is left unread".to_owned()],
+        "the look that reads it finds it standing with nothing kept still, so it \
+         says the record reads, holds back the same words of what it can't keep, \
+         and says no end of that"
+    );
+    fs::remove_dir(&way).expect("the record's way is cleared");
+    let kept = look(5, &mut here);
+    assert!(
+        kept.len() == 3 && kept[0].starts_with(AFRESH) && kept[2] == KEPT,
+        "and the look that can keep it says that failing over: {kept:#?}"
+    );
+    swap(true);
+    let once = look(6, &mut here);
+    assert!(
+        once.len() == 1 && once[0].starts_with(UNREAD),
+        "a stop whose pause is kept is minded as unkept no longer: its record \
+         unread after is told once, as any stop's: {once:#?}"
+    );
+    swap(false);
+    resumed(&state, 7);
+    let undone = look(7, &mut here);
+    fs::remove_file(&record).expect("the record resumed is taken away");
+    fs::create_dir(&record).expect("a folder in its place");
+    let after = look(8, &mut here);
+    assert_eq!(
+        (undone.len(), after),
+        (2, Vec::new()),
+        "nor is it minded once it is resumed and what it paused undone: its record \
+         unread after that holds nothing here, and nothing is told of it: {undone:#?}"
     );
     let _ = fs::remove_dir_all(&state);
 }

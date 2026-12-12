@@ -56,7 +56,9 @@ pub(in super::super) fn unread(id: &str, missed: Missed<'_>) -> Unheld {
 /// counted, in one line however many they are, since each is a
 /// file's name and anything may be left in that folder. A record that
 /// will never read can be taken away, which a look finds and which
-/// undoes nothing; a folder that didn't list whole is worded apart,
+/// undoes nothing, though the next look then keeps afresh what a stop
+/// said here pauses with none kept (src/pause/afresh.rs), which
+/// waits while any is unread; a folder that didn't list whole is worded apart,
 /// since any stop's record may be among what it didn't come to and
 /// taking a file away brings no listing about. None where the folder
 /// listed and each read.
@@ -71,6 +73,7 @@ pub(in super::super) fn unpaused(unread: &Unpaused) -> Option<Unheld> {
         format!(
             "couldn't list what stops paused here ({first}){also}; no look holds for any \
              stop whose record there it didn't come to, or undoes what that stop paused, \
+             or keeps afresh what a stop said here pauses with none kept, \
              until the folder lists whole, so what such a stop froze, stopped or refused \
              here may stay so once it is resumed; it is listed again at each look, and \
              taking a file away from it is no way out"
@@ -82,10 +85,12 @@ pub(in super::super) fn unpaused(unread: &Unpaused) -> Option<Unheld> {
         };
         format!(
             "couldn't read what a stop paused here ({first}{more}); no look holds for that \
-             stop or undoes what it paused until it reads, so what it froze, stopped or \
+             stop or undoes what it paused, or keeps afresh what a stop said here pauses \
+             with none kept, until it reads, so what it froze, stopped or \
              refused here may stay so once its stop is resumed; it is read again at \
              each look, and a file that will never read ends this once it is taken \
-             away, which undoes nothing"
+             away, which undoes nothing, and has the next look keep afresh, and hold \
+             by, what a stop said here that stands pauses with none kept"
         )
     };
     Some(Unheld {

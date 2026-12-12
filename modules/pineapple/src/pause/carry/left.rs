@@ -7,9 +7,11 @@
 //! its own road, which tells how that went in a line of its own
 //! (src/pause/later.rs), and the line says so. Of any other, as a
 //! stop pressed elsewhere or one whose press couldn't keep its
-//! record, nothing here asks the machine the stop: the line says
-//! that, and is the only word anywhere that the machine was passed
-//! over. It is a warning in the two cases where
+//! record, nothing here asks the machine the stop until such a
+//! record is kept, as a look keeps one afresh for a stop said here
+//! (src/pause/afresh.rs): the line says that, and is the only word
+//! anywhere that the machine was passed over. It is a warning in the
+//! two cases where
 //! the answer or the note itself tells that agents' work may then run
 //! on or stay stopped with nothing the carrier does to change that.
 //! An answer with no words is told plainly, though it is what a room another
@@ -97,8 +99,9 @@ impl LeftOut {
             }
             Gift::Stop => {
                 "so no copy is given it from here, and nothing here asks it the stop, no \
-                 press's record that stands being kept here to ask it by: its node is \
-                 asked again in an hour while the stop stands"
+                 press's record that stands being kept here to ask it by: once one is \
+                 kept the press's own road asks it, and until then its node is asked \
+                 again in an hour while the stop stands"
             }
             Gift::Resume | Gift::Removal => "so it is asked nothing more of it",
         };

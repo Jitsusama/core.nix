@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use super::super::carry::{gave, heard, keep};
 use super::super::realms::NO_LINKS;
 use super::super::standing::tended;
-use super::super::{json as read, machine, resumed, scratch};
+use super::super::{asked_with, json as read, machine, resumed, scratch};
 use super::every::{ALL, keeps_at};
 use super::pressing::{ONLY_HERE, journalled};
 use super::{NAME, look, naming, runs_on};
@@ -571,7 +571,8 @@ fn a_machine_left_out_of_a_stop_whose_press_kept_no_record_here_is_told_nothing_
             "left {machine} out of the stop {ALL}: its node takes no word of this \
              machine's, so no copy is given it from here, and nothing here asks it \
              the stop, no press's record that stands being kept here to ask it by: \
-             its node is asked again in an hour while the stop stands"
+             once one is kept the press's own road asks it, and until then its node \
+             is asked again in an hour while the stop stands"
         )
     };
     assert_eq!(
@@ -626,6 +627,46 @@ fn a_stop_whose_pause_a_look_kept_afresh_is_asked_of_each_machine_by_its_press_r
          standing again, so the press's road asks each machine the stop, as that \
          look said, and notes each in it for the stop's resume to undo"
     );
+    resumed(&state, 2_000);
+    tended(&named, &state, 2_001, &mut here);
+    let undone = |machine: &str| {
+        let runs = asked_with(&here, &format!("mycelium run --need machine={machine} --"));
+        runs.last().map(|run| run.contains("act='resume'\n"))
+    };
+    assert_eq!(
+        (undone("odd"), undone("mac")),
+        (Some(true), Some(true)),
+        "and the stop's resume asks each machine so noted to resume"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_left_out_before_a_look_kept_the_pause_afresh_is_asked_by_the_press_road_after() {
+    let state = scratch("node-left-out-then-afresh");
+    keep(&state, ALL, &pause::record(ALL, "here", 1));
+    let mut here = machine();
+    let named = naming(&["odd"]);
+    let mut looking = Looking::default();
+    let before = journalled(&mut looking, &named, &state, 1_000, &mut here);
+    let kept = tended(&named, &state, 2_000, &mut here);
+
+    let after = journalled(&mut looking, &named, &state, 6_000, &mut here);
+
+    let gave = |machine: &str| format!("gave {machine} the stop {ALL}");
+    assert_eq!(
+        (
+            before.len(),
+            kept.afresh.len(),
+            after,
+            (runs_on(&here, "odd"), runs_on(&here, "mac"))
+        ),
+        (2, 1, vec![gave("odd"), gave("mac")], (1, 1)),
+        "the carrier's look that comes first leaves each machine out, no press's \
+         record standing; once a look keeps one afresh the carrier's next look has \
+         the press's road ask each, as the line of each left out said, within the \
+         hour its node waits"
+    );
     let _ = fs::remove_dir_all(&state);
 }
 
@@ -674,7 +715,8 @@ fn a_taker_no_road_asks(state: &Path, paused: Option<&Value>) {
                 "left mac out of the stop {ALL}: its node takes no word of this \
                  machine's, so no copy is given it from here, and nothing here asks it \
                  the stop, no press's record that stands being kept here to ask it by: \
-                 its node is asked again in an hour while the stop stands"
+                 once one is kept the press's own road asks it, and until then its \
+                 node is asked again in an hour while the stop stands"
             )],
             0
         ),

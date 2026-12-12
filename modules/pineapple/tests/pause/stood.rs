@@ -8,7 +8,7 @@ use pineapple::pause;
 
 use super::ahead::Peeking;
 use super::standing::tended;
-use super::{FROZEN, asked_with, machine, plan, resumed, scratch};
+use super::{FROZEN, asked_with, json, machine, plan, resumed, scratch};
 
 #[test]
 fn a_stop_that_cant_write_down_what_it_pauses_here_fails_with_none_of_it_done() {
@@ -197,6 +197,63 @@ fn a_stop_that_never_wrote_what_it_pauses_says_it_stands_and_the_look_that_can_h
         (standing(), asked_with(&here, " thaw ")),
         (Vec::<String>::new(), vec![thawed.clone(), thawed]),
         "a resume ends each, and each one's undo lets go the work its look froze"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_look_that_keeps_a_pause_afresh_stops_and_refuses_what_it_finds_for_the_resume_to_undo() {
+    let state = scratch("stood-held");
+    let way = state.join("paused/stop-all-1.new");
+    fs::create_dir_all(&way).expect("a folder in the record's way");
+    let mut here = machine();
+    let stop = pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here);
+    fs::remove_dir(&way).expect("the record's way is cleared");
+    let look = tended(&plan(), &state, 2, &mut here);
+    let kept = json(&state.join("paused/stop-all-1.json"));
+    assert_eq!(
+        (
+            stop.is_err(),
+            look.afresh.len(),
+            asked_with(&here, "--user stop "),
+            asked_with(&here, " freeze "),
+            asked_with(&here, "mycelium "),
+            &kept["timers"],
+            &kept["starts"]
+        ),
+        (
+            true,
+            1,
+            vec!["systemctl --user stop -- cadence.timer cadence-day.timer".to_owned()],
+            vec![format!("systemctl --user freeze -- {FROZEN}")],
+            vec![
+                "mycelium starts list".to_owned(),
+                "mycelium starts stop".to_owned()
+            ],
+            &serde_json::json!(["cadence.timer", "cadence-day.timer"]),
+            &serde_json::json!([""])
+        ),
+        "a press that failed before its first note stopped, froze and refused \
+         nothing; the look that keeps what it pauses afresh stops agents' timers \
+         it finds running, freezes their work and asks their starts refused, and \
+         notes each: {look:?} {kept:#}"
+    );
+    resumed(&state, 3);
+    tended(&plan(), &state, 4, &mut here);
+    assert_eq!(
+        (
+            asked_with(&here, "--user start "),
+            asked_with(&here, " thaw "),
+            asked_with(&here, "mycelium starts resume")
+        ),
+        (
+            vec!["systemctl --user start -- cadence.timer cadence-day.timer".to_owned()],
+            vec![format!("systemctl --user thaw -- {FROZEN}")],
+            vec!["mycelium starts resume".to_owned()]
+        ),
+        "and the stop's resume starts those timers, thaws that work and lets \
+         those starts go: {:?}",
+        here.asked
     );
     let _ = fs::remove_dir_all(&state);
 }

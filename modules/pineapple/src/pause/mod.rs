@@ -75,11 +75,13 @@ const RETRY_MS: u64 = 60_000;
 /// its id. One whose pause is then taken away, its record never
 /// reading, stays minded, so no end is said until the daemon starts
 /// again: the record is unread still, and an end would say it reads.
+/// And each stop whose pause a look couldn't keep afresh.
 #[derive(Default)]
 struct Minding {
     starts: standing::Minded,
     undone: undoing::Unmarked,
     unread: Vec<String>,
+    unkept: afresh::Unkept,
 }
 
 /// What a machine pauses for a stop on everything, as its config names it.
@@ -305,7 +307,7 @@ fn tend_minding(
     let mut starts = standing::Gathered::default();
     let (mut paused, unpaused) = pauses_read(state);
     tended.unheld.extend(standing::unpaused(&unpaused));
-    afresh::kept(state, host, &stops, (&mut paused, &unpaused), &mut tended);
+    let unkept = afresh::kept(state, host, &stops, (&mut paused, &unpaused), &mut tended);
     let mut records: Vec<Value> = paused.into_iter().map(|one| one.1).collect();
     // What the look couldn't read of a record's stop. One that was
     // read is held or undone as it reads, whatever of its folder went
@@ -389,6 +391,7 @@ fn tend_minding(
     }
     let Tended { froze, missed, .. } = &mut tended;
     missed.retain(|unit| !froze.contains(unit));
+    minded.unkept.mind(unkept, &unread, &mut tended);
     for id in &tended.unread {
         if !minded.unread.contains(id) {
             minded.unread.push(id.clone());

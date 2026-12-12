@@ -17,10 +17,13 @@ use super::unread::Shut;
 const READ_AGAIN: &str = "no record of what a stop paused here is left unread";
 
 /// What the warning of a record unread says past what it names.
-const UNTIL_READ: &str = "); no look holds for that stop or undoes what it paused until it \
+const UNTIL_READ: &str = "); no look holds for that stop or undoes what it paused, or keeps \
+    afresh what a stop said here pauses with none kept, until it \
     reads, so what it froze, stopped or refused here may stay so once its stop is resumed; \
     it is read again at each look, and a file that will never read ends this once it is \
-    taken away, which undoes nothing; told again hourly while it fails the same way, line";
+    taken away, which undoes nothing, and has the next look keep afresh, and hold by, what \
+    a stop said here that stands pauses with none kept; told again hourly while it fails \
+    the same way, line";
 
 /// A state folder `name` whose one stop on everything froze agents'
 /// work, and the record of what it paused, torn short.
@@ -46,7 +49,8 @@ fn a_pause_whose_record_is_torn_is_told_and_left_as_it_is_until_a_look_reads_it(
     );
     let warned = format!(
         "<4>couldn't read what a stop paused here ({first}, and 1 more); no look holds \
-         for that stop or undoes what it paused until it reads, "
+         for that stop or undoes what it paused, or keeps afresh what a stop said here \
+         pauses with none kept, until it reads, "
     );
     let mut tending = Tending::default();
     here.units.push(running("work-9-9.scope", "jobs.slice"));
@@ -155,7 +159,8 @@ fn a_folder_of_pauses_that_wont_list_is_told_as_the_folder_until_a_look_lists_it
     let unlisted = told(&mut tending, &plan(), &state, 2, &mut here);
     let warned = format!(
         "<4>couldn't list what stops paused here ({folder}); no look holds for any stop \
-         whose record there it didn't come to, or undoes what that stop paused, until \
+         whose record there it didn't come to, or undoes what that stop paused, or \
+         keeps afresh what a stop said here pauses with none kept, until \
          the folder lists whole, "
     );
     assert!(

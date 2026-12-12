@@ -16,9 +16,10 @@
 //! holding it (src/pause/carry/every.rs), all for the stop's resume
 //! to undo. What the record lost had noted isn't brought back: a
 //! timer the press stopped that is stopped still isn't found
-//! running, and starts found refused already read as refused before
-//! the stop, so the resume lets neither go. The journal is told so
-//! at the look that keeps it.
+//! running, starts found refused already read as refused before
+//! the stop, and a machine the press stopped is named again only
+//! once it is listed, so the resume lets none of those go. The
+//! journal is told so at the look that keeps it.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -26,8 +27,8 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 use super::words::closed;
-use super::{Tended, Unheld, Unpaused, one_line, paused_file, stopping, write_paused};
-use crate::resume::Standing;
+use super::{Tended, Unheld, Unpaused, file_of, one_line, paused_file, standing, stopping};
+use crate::resume::{Standing, Unread};
 
 /// What a stop said here that stands with nothing kept of what it
 /// pauses is told as being of, where that couldn't be kept afresh.
@@ -44,15 +45,17 @@ pub(super) const AFRESH: &str = "pause kept afresh";
 /// kept where `unpaused` says a record there gave none or the folder
 /// didn't list whole, since what went unread may be the stop's: that
 /// is told as it is, and this waits for a look that reads them all.
+/// Answers each stop it couldn't keep the pause of, by its id.
 pub(super) fn kept(
     state: &Path,
     host: &str,
     stops: &[Standing],
     (paused, unpaused): (&mut Vec<(PathBuf, Value)>, &Unpaused),
     tended: &mut Tended,
-) {
+) -> Vec<String> {
+    let mut failed = Vec::new();
     if *unpaused != Unpaused::default() {
-        return;
+        return failed;
     }
     for stop in stops.iter().filter(|stop| said_here(stop, host)) {
         let names = |one: &Value| one["id"].as_str() == Some(stop.id.as_str());
@@ -72,17 +75,52 @@ pub(super) fn kept(
                 "what the stop {} paused is kept there",
                 one_line(other["id"].as_str().unwrap_or_default(), " ")
             ))),
-            None => write_paused(state, &stop.id, &fresh),
+            // A name no look lists, as a stop that gives no id has.
+            None if path.extension().is_none() => Err(io::Error::other(
+                "the stop gives no id for it to be kept under by a name a look reads",
+            )),
+            None => super::write_paused(state, &stop.id, &fresh),
         };
         match written {
             Ok(()) => {
                 tended.afresh.push(told(&stop.id, &path));
                 paused.push((path, fresh));
             }
-            Err(why) => tended.unheld.push(unkept(&stop.id, &path, &why)),
+            Err(why) => {
+                tended.unheld.push(unkept(&stop.id, &path, &why));
+                failed.push(stop.id.clone());
+            }
         }
     }
     paused.sort_by(|one, other| one.0.cmp(&other.0));
+    failed
+}
+
+/// Each stop whose pause a look couldn't keep afresh, by its id,
+/// minded from look to look by whoever tends until a look reads its
+/// record again.
+#[derive(Default)]
+pub(super) struct Unkept(Vec<String>);
+
+impl Unkept {
+    /// Tells in `tended`, of each stop minded whose own record this
+    /// look's read of the stops left `unread`, that it went unread,
+    /// as of any stop that may stand ([`standing::unread`]): the look
+    /// didn't see whether it stands with nothing kept still, and so
+    /// says no end of what couldn't be kept, which waits on that
+    /// record as every other thing told does. One the look read,
+    /// standing or resumed, or found gone is minded no longer; each
+    /// of `failed`, those this look couldn't keep, is minded from
+    /// now.
+    pub(super) fn mind(&mut self, failed: Vec<String>, unread: &Unread, tended: &mut Tended) {
+        self.0.retain(|id| {
+            let missed = unread.of(&file_of(id));
+            let told = missed.map(|missed| standing::unread(id, missed));
+            tended.unheld.extend(told);
+            missed.is_some()
+        });
+        self.0.extend(failed);
+    }
 }
 
 /// Whether `stop` is one of Joel's on everything said on this
@@ -108,8 +146,9 @@ fn told(id: &str, path: &Path) -> String {
          and timers found running are held and their starts asked refused, and each \
          machine listed is given the stop again, all for its resume to undo; what the \
          record lost had noted is not: a timer its press stopped that is stopped \
-         still, and starts it refused that are refused still, stay so past the resume \
-         until each is let go by hand",
+         still, starts it refused that are refused still, and a machine it stopped \
+         that isn't listed again before the resume, stay so past the resume until \
+         each is let go by hand",
         one_line(id, " "),
         closed(&path.display().to_string())
     )
@@ -288,41 +327,45 @@ mod tests {
                 && whys[0].contains(": what the stop stop-all-9 paused is kept there; "),
             "and that is why the stop's own couldn't be kept: {whys:?}"
         );
-        // A file where the folder of pauses goes: none can be written.
+        // A folder in the way of the record's write, and a stop that
+        // gives no id beside it.
         let state = state("unwritten", &[]);
-        fs::remove_dir_all(state.join(PAUSED)).expect("no folder of pauses");
-        let stop = Standing {
-            id: "stop-all-1".to_owned(),
+        let way = state.join(PAUSED).join("stop-all-1.new");
+        fs::create_dir(&way).expect("a folder in the record's way");
+        let standing = |record: &Value| Standing {
+            id: record["id"].as_str().expect("its id").to_owned(),
             file: PathBuf::new(),
-            record: stops[0].clone(),
+            record: record.clone(),
         };
-        let unpaused = Unpaused::default();
-        let (mut paused, mut tended) = (Vec::new(), Tended::default());
-        fs::write(state.join(PAUSED), "a file").expect("a file in the folder's place");
-        let both = (&mut paused, &unpaused);
-        kept(
-            &state,
-            "here",
-            std::slice::from_ref(&stop),
-            both,
-            &mut tended,
-        );
+        let both = [standing(&stops[0]), standing(&record("", "here", 7))];
+        let (mut paused, unpaused) = pauses_read(&state);
+        let mut tended = Tended::default();
+        let failed = kept(&state, "here", &both, (&mut paused, &unpaused), &mut tended);
+        let whys: Vec<&str> = tended.unheld.iter().map(|one| one.why.as_str()).collect();
+        let unnamed = ": the stop gives no id for it to be kept under by a name a look reads; ";
         assert!(
-            tended.afresh.is_empty() && paused.is_empty() && tended.unheld.len() == 1,
-            "a pause that can't be written is held by nothing and told: {tended:?}"
+            tended.afresh.is_empty()
+                && paused.is_empty()
+                && failed == ["stop-all-1", ""]
+                && whys.len() == 2
+                && whys[1].contains(unnamed)
+                && !state.join(PAUSED).join(".json").exists(),
+            "a pause that can't be written is held by nothing, told and answered as \
+             failed, and so is that of a stop that gives no id, written under no \
+             name that no look would list: {tended:?} {failed:?}"
         );
-        fs::remove_file(state.join(PAUSED)).expect("the file taken away");
+        fs::remove_dir(&way).expect("the record's way is cleared");
         let mut again = Tended::default();
-        kept(
+        let failed = kept(
             &state,
             "here",
-            &[stop],
+            &both[..1],
             (&mut paused, &unpaused),
             &mut again,
         );
         assert_eq!(
-            (again.afresh.len(), again.unheld.len(), paused.len()),
-            (1, 0, 1),
+            (again.afresh.len(), again.unheld.len(), paused.len(), failed),
+            (1, 0, 1, Vec::<String>::new()),
             "and the look after, which can write it, keeps it"
         );
         let _ = fs::remove_dir_all(&state);
@@ -339,7 +382,8 @@ mod tests {
              found running are held and their starts asked refused, and each machine \
              listed is given the stop again, all for its resume to undo; what the \
              record lost had noted is not: a timer its press stopped that is stopped \
-             still, and starts it refused that are refused still, stay so past the \
+             still, starts it refused that are refused still, and a machine it \
+             stopped that isn't listed again before the resume, stay so past the \
              resume until each is let go by hand",
             "the line names the stop and the record on one line, and says what the \
              look holds from now and what no resume undoes"

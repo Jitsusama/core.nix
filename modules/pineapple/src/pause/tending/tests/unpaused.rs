@@ -107,17 +107,20 @@ fn the_warning_of_a_pause_unread_says_whole_what_went_unread_and_what_ends_it() 
     let of_records = |named: &str| {
         let why = format!(
             "couldn't read what a stop paused here ({named}); no look holds for that stop \
-             or undoes what it paused until it reads, so what it froze, stopped or refused \
+             or undoes what it paused, or keeps afresh what a stop said here pauses with \
+             none kept, until it reads, so what it froze, stopped or refused \
              here may stay so once its stop is resumed; it is read again at each look, and \
              a file that will never read ends this once it is taken away, which undoes \
-             nothing"
+             nothing, and has the next look keep afresh, and hold by, what a stop said \
+             here that stands pauses with none kept"
         );
         Some((UNPAUSED.to_owned(), why))
     };
     let of_folder = |named: &str| {
         let why = format!(
             "couldn't list what stops paused here {named}; no look holds for any stop \
-             whose record there it didn't come to, or undoes what that stop paused, until \
+             whose record there it didn't come to, or undoes what that stop paused, or \
+             keeps afresh what a stop said here pauses with none kept, until \
              the folder lists whole, so what such a stop froze, stopped or refused here \
              may stay so once it is resumed; it is listed again at each look, and taking \
              a file away from it is no way out"
