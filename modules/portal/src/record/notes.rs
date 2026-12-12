@@ -268,6 +268,7 @@ mod tests {
 
     const INKS: Inks = Inks {
         sunken: Color::AnsiValue(8),
+        heard: Color::AnsiValue(236),
         muted: Color::AnsiValue(7),
         alert: Color::AnsiValue(1),
         strong: Color::AnsiValue(15),

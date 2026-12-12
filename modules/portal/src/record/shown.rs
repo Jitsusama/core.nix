@@ -9,11 +9,13 @@
 //! the screen parts as a cell's does (`outline`): what Joel typed
 //! stands on the sunken ground, each thing he sent a box of its own
 //! with a row of the ground above and below its words, as pi pads
-//! one. What was said in his place is a row each on the plain
-//! ground, muted, where what the model wrote stands: a session
-//! hears a hundred peers for each thing he says, and on his ground
-//! their rows buried the words he looks for. The sunken rows of a
-//! page are his alone.
+//! one. What was said in his place is a row each, muted, on a
+//! faint tint of that ink and not on his ground as pi draws it: a
+//! session hears a hundred peers for each thing he says, and on
+//! his ground their rows buried the words he looks for. The sunken
+//! rows of a page are his alone. It is a ground all the same, so
+//! those rows fold as boxes do and name no answer in the outline;
+//! what the model wrote stands on the plain ground.
 //!
 //! A tool it called is one row on the ground pi tints a call's box
 //! with, its name strong and bold as pi titles one, and one that
@@ -80,6 +82,10 @@ use crate::theme::Theme;
 pub struct Inks {
     /// The ground under what was typed to the session.
     pub sunken: Color,
+    /// The ground under what was said to it in his place: a tint of
+    /// the muted ink over the window's own ground, and his ground
+    /// where the theme gives no two colours to mix.
+    pub heard: Color,
     pub muted: Color,
     pub alert: Color,
     /// A heading's ink.
@@ -126,9 +132,16 @@ fn tinted(ink: Color, under: Color, hundredths: u16) -> Color {
 
 impl Inks {
     pub fn of(theme: &Theme) -> Self {
+        let sunken = theme.ink("sunken");
+        let muted = theme.ink("muted");
+        let heard = match tinted(muted, theme.ink("background"), 6) {
+            Color::Reset => sunken,
+            tint => tint,
+        };
         Self {
-            sunken: theme.ink("sunken"),
-            muted: theme.ink("muted"),
+            sunken,
+            heard,
+            muted,
             alert: theme.ink("alert"),
             strong: theme.ink("strong"),
             rule: theme.ink("rule"),
@@ -495,9 +508,10 @@ pub(super) fn row(
 ) -> io::Result<()> {
     let ground = match kind {
         Kind::Person => Some(inks.sunken),
+        Kind::Heard => Some(inks.heard),
         Kind::Tool => Some(inks.called),
         Kind::Failed => Some(inks.refused),
-        Kind::Model | Kind::Heard | Kind::Compacted | Kind::Missing => None,
+        Kind::Model | Kind::Compacted | Kind::Missing => None,
     };
     let grounded = ground.is_some();
     let ink = match kind {
@@ -592,6 +606,7 @@ mod tests {
 
     const INKS: Inks = Inks {
         sunken: Color::AnsiValue(8),
+        heard: Color::AnsiValue(236),
         muted: Color::AnsiValue(7),
         alert: Color::AnsiValue(1),
         strong: Color::AnsiValue(15),
@@ -663,7 +678,9 @@ mod tests {
         let rows = [
             format!("{PAD}\u{1b}[48;5;8m Run the gate \u{1b}[K{END}{PAD}"),
             "\r\n".to_owned(),
-            format!("\u{1b}[38;5;7m [Automated message, no human input: carry on]{END}"),
+            "\u{1b}[48;5;236m\u{1b}[38;5;7m [Automated message, no human input: carry on] "
+                .to_owned(),
+            format!("\u{1b}[K{END}"),
             "\r\n".to_owned(),
             format!(" I'll run it.{END}{END} Then read it.{END}"),
             "\r\n".to_owned(),
@@ -717,8 +734,8 @@ mod tests {
             "\r\n".to_owned(),
             format!("{PAD}{}{PAD}", his("And say how it went")),
             "\r\n".to_owned(),
-            // What was said in his place has none of his ground.
-            format!("\u{1b}[38;5;7m [Automated message, no…{END}"),
+            // What was said in his place has a ground, and not his.
+            format!("\u{1b}[48;5;236m\u{1b}[38;5;7m [Automated message, no… \u{1b}[K{END}"),
             "\r\n".to_owned(),
             "\u{1b}[48;5;22m\u{1b}[38;5;7m \u{1b}[1m\u{1b}[38;5;15mbash".to_owned(),
             format!("\u{1b}[38;5;7m\u{1b}[22m make the whole gate… \u{1b}[K{END}"),
@@ -741,6 +758,14 @@ mod tests {
         let tint = tinted(mixed(green), mixed(ground), 10);
         assert_eq!(tint, mixed((0x18, 0x29, 0x20)), "a tenth of the green");
         assert_eq!(tinted(Color::DarkGreen, mixed(ground), 10), Color::Reset);
+        // What was said in his place stands on a fainter tint of the
+        // muted ink, and on his ground where there is none to mix.
+        let muted = mixed((0xb7, 0xb6, 0x9d));
+        let roles = [("muted", muted), ("background", mixed(ground))];
+        let heard = Inks::of(&Theme::of(&roles, &[])).heard;
+        assert_eq!(heard, mixed((0x1b, 0x25, 0x20)), "six hundredths of it");
+        let sixteen = Inks::of(&Theme::of(&[("sunken", Color::DarkGrey)], &[]));
+        assert_eq!(sixteen.heard, Color::DarkGrey, "his ground");
     }
 
     #[test]
