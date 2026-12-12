@@ -24,12 +24,17 @@ use super::*;
 // Kept apart as cases of their own: the count on an agent's order
 // and on a maker's program's ask, on the look ahead of an order,
 // whom that look names among several, on the look a command says
-// it asks of sessions it told, and on a carry asked before a return
-// is noted.
+// it asks of sessions it told, on a failed carry the node didn't
+// bring its session back from, on the start a return the limits
+// paced is owed, on a return a node stopped before it left its
+// word of, and on a carry asked before a return is noted.
 mod among;
 mod asked;
 mod looked;
+mod owed;
+mod stopped;
 mod told;
+mod unbrought;
 mod unnoted;
 
 /// Skiff as `carried` leaves it, HARBOR's session closed for a
