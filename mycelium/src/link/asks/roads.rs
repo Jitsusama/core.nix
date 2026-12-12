@@ -100,6 +100,25 @@ impl Unrun {
         Self::next(why, a_session_tells("room", what))
     }
 
+    /// Not let for `why`, nothing having proved `room`, where the
+    /// run says it is the person's: the person's road first, to
+    /// ask it `from` where its runs are taken, and then that no ask
+    /// of a room's lifts what went unproved and `what` a session
+    /// that meets this tells, since a room's node says a person
+    /// asked wherever the run's own words do.
+    pub(super) fn unproved_persons(
+        why: impl Into<String>,
+        from: &str,
+        room: &str,
+        what: &str,
+    ) -> Self {
+        let next = format!(
+            "{from}; no ask of a room's lifts that nothing proved {room}, and that isn't the \
+             person's to do by hand: {TELLS}, {what}"
+        );
+        Self::next(why, next)
+    }
+
     /// Not let for `why`, where its asker does `next`.
     pub(super) fn next(why: impl Into<String>, next: String) -> Self {
         let why = why.into();

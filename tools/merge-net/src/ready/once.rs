@@ -26,9 +26,9 @@
 //! switch made before that round ends can carry such a main to a
 //! machine. Each head that `ready` then said yes to this way is kept
 //! as a line of `left.jsonl` under the net's state folder, with the
-//! main and what it moved, so a red main can be traced to one and
-//! they can be counted; a head refused after it, as a draft is, keeps
-//! none.
+//! main, what it moved and how many paths the change took away, so a
+//! red main can be traced to one and they can be counted; a head
+//! refused after it, as a draft is, keeps none.
 //!
 //! Still as before, each weighed as it was (`overlap.rs`) or taking
 //! main in (`stale.rs`): a head git can't merge; one that shares the
@@ -36,15 +36,17 @@
 //! check's derivation is read from; one that shares a list each
 //! change adds to beside another file, since a list is judged by its
 //! own check (`lists.rs`) and this builds none; one whose change took
-//! a path away, or where git didn't say, since a file main moved may
-//! name it, the one break of this kind that reads off git alone; one
-//! a full run of its own speaks for, which a run that failed or
+//! a path away that what main moved still names once git has merged
+//! the two, or where git didn't say, the one break of this kind that
+//! reads off git alone (`hangs.rs`; until 12 December, any path taken
+//! away); one a full run of its own speaks for, which a run that failed or
 //! still goes does (`rerun::speaks`); and any head on a machine that
 //! doesn't build the checks' system, where no check that judges the
 //! whole tree would be built at all. The way back is this file's
 //! call in `main.rs` taken out: what it steps over is all still
 //! there.
 
+use std::cell::{Cell, LazyCell};
 use std::fs;
 use std::io::Write;
 use std::path::Path;
@@ -73,20 +75,44 @@ pub fn says(
 ) -> Option<ExitCode> {
     let here = Path::new(".");
     // The cheapest first: a machine's own name, a file of the state
-    // folder, one diff, then the merge git makes in memory.
+    // folder, then git. What the change took away is one diff; where
+    // it took any, the merge git makes in memory is asked for there,
+    // and each file that lands of main's moves is read.
     let builds_none = || !super::merged::builds_here();
     let full_run = || crate::rerun::speaks(commit);
-    let took_away =
-        || super::overlap::parted(here, main, commit, true).is_none_or(|gone| !gone.is_empty());
-    let conflicts = || crate::earlier::merged_tree(here, main, commit).is_none();
+    let merged = LazyCell::new(|| crate::earlier::merged_tree(here, main, commit));
+    let went = Cell::new(0);
+    let seen = (commit, checked);
+    let took_away = || match super::hangs::unnamed(here, main, seen, merged.as_deref()) {
+        Ok(gone) => {
+            went.set(gone);
+            false
+        }
+        Err(why) => {
+            eprintln!(
+                "merge-net: the pass isn't left standing over what origin's main moved: {}",
+                super::plainly(&why)
+            );
+            true
+        }
+    };
+    let conflicts = || merged.is_none();
     let ends: [&dyn Fn() -> bool; 4] = [&builds_none, &full_run, &took_away, &conflicts];
     let said = left_to_the_net(stands, checked, shared, &ends)?;
+    if went.get() > 0 {
+        eprintln!(
+            "merge-net: the change took paths away, {} in all, and nothing that lands \
+             with what origin's main has moved names one",
+            went.get()
+        );
+    }
     let answer = passes(&said);
     if answer == ExitCode::SUCCESS {
+        let moved = (shared, went.get());
         keep(
             &State::from_env().root,
             (commit, main, checked),
-            shared,
+            moved,
             now(),
         );
     }
@@ -119,13 +145,20 @@ fn left_to_the_net(
 }
 
 /// Keep that the head `commit` was said to merge at `main` on its pass
-/// at `checked`, main having since moved `shared`, as a line of
-/// `left.jsonl` under `root` dated `at`. One that can't be kept is
+/// at `checked`, main having since moved `shared` and the change
+/// having taken `gone` paths away, as a line of `left.jsonl` under
+/// `root` dated `at`. One that can't be kept is
 /// said, and the answer stands either way. The line goes in one
 /// write, its end with it, so two asks at once keep a line each.
-fn keep(root: &Path, (commit, main, checked): (&str, &str, &str), shared: &[String], at: u64) {
+fn keep(
+    root: &Path,
+    (commit, main, checked): (&str, &str, &str),
+    (shared, gone): (&[String], usize),
+    at: u64,
+) {
     let line = json!({
         "at": at, "head": commit, "main": main, "passed_at": checked, "moved": shared,
+        "took_away": gone,
     });
     let line = format!("{line}\n");
     let file = root.join("left.jsonl");
@@ -225,8 +258,8 @@ mod tests {
         let root = std::env::temp_dir().join(format!("merge-net-once-kept-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         let shared = owned(&["modules/a/b.rs"]);
-        keep(&root, ("head", "main", "passed"), &shared, 7);
-        keep(&root, ("next", "main", "passed"), &shared, 8);
+        keep(&root, ("head", "main", "passed"), (&shared, 0), 7);
+        keep(&root, ("next", "main", "passed"), (&shared, 64), 8);
         let kept = fs::read_to_string(root.join("left.jsonl"));
         let _ = fs::remove_dir_all(&root);
         let kept = kept.expect("left.jsonl wasn't written");
@@ -238,11 +271,12 @@ mod tests {
             lines,
             [
                 json!({"at": 7, "head": "head", "main": "main", "passed_at": "passed",
-                       "moved": ["modules/a/b.rs"]}),
+                       "moved": ["modules/a/b.rs"], "took_away": 0}),
                 json!({"at": 8, "head": "next", "main": "main", "passed_at": "passed",
-                       "moved": ["modules/a/b.rs"]}),
+                       "moved": ["modules/a/b.rs"], "took_away": 64}),
             ],
-            "the kept lines don't say each yes with its main and what main moved"
+            "the kept lines don't say each yes with its main, what main moved and how \
+             many paths its change took away"
         );
     }
 }

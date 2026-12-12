@@ -94,11 +94,17 @@ pub const WRITTEN_AGAIN: &str = "written again while it was cleared, so what's n
 /// its moment ended: what it linked by then stays linked.
 pub const LINKED_IN_PART: &str = "stopped as the moment ended, keeping what it linked";
 
+/// What a linking of the store's files is journalled as when it
+/// begins, nothing ended yet: what it links from then on stays
+/// linked, whether or not the guard that began it lives to say how
+/// it ended.
+pub const LINKING: &str = "begun, keeping what it links from here on";
+
 /// Whether a keep for `why` took from the disk all the same, as a
 /// journal's line of it is read too.
 #[must_use]
 pub fn kept_took(why: &str) -> bool {
-    [WRITTEN_AGAIN, LINKED_IN_PART].contains(&why)
+    [WRITTEN_AGAIN, LINKED_IN_PART, LINKING].contains(&why)
 }
 
 impl Outcome {
@@ -229,13 +235,6 @@ impl Acted {
     #[must_use]
     pub fn key(&self) -> Key {
         (self.path.clone(), self.kind)
-    }
-
-    /// Whether it is `candidate` that was judged: one at its path, of
-    /// its class's kind.
-    #[must_use]
-    pub fn is_of(&self, candidate: &Candidate) -> bool {
-        self.path == candidate.path && self.kind == candidate.class.kind()
     }
 }
 

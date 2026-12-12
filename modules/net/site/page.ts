@@ -1,10 +1,11 @@
 // The page's own parts, each acted on with only what it is given: an
 // element the markup holds found, the outline written only where a drawing
-// differs, its ages told again in place, and the list of keys made one
-// stop for Tab. Where the reader is and what is open are the kit's walk's;
-// what the page watches and what its keys do are site.ts's.
+// differs, its ages told again in place, a press and the pointer on a row
+// and the reader's own act heard, and the list of keys made one stop for
+// Tab. Where the reader is and what is open are the kit's walk's; what the
+// page watches and what its keys do are site.ts's.
 
-import { ageless, ageSaid } from "./words.ts";
+import { ageless, ageSaid, momentsOf } from "./words.ts";
 
 const MILLISECONDS = 1000;
 
@@ -17,14 +18,22 @@ function element<T extends Element>(selector: string, kind: new () => T): T {
   return found;
 }
 
-// What the outline was last written with, less what its ages said, so a drawing that differs
-// only by the minute it was made in is never written over the one that stands.
+// What the outline was last written with, less its ages' moments and what they said, so a
+// drawing that differs only by the minute it was made in, or by when net last read what it
+// draws, is never written over the one that stands.
 let written: string | undefined;
 
-/** Tells every age the outline holds again, in place and only where its words change. */
-function agesAgain(tree: HTMLElement): void {
+/**
+ * Tells every age the outline holds again, in place and only where its words change, each
+ * first given the moment `moments` holds for it, by its place, where a drawing moved it.
+ */
+function agesAgain(tree: HTMLElement, moments: readonly string[] = []): void {
   const now = Date.now() / MILLISECONDS;
-  for (const each of tree.querySelectorAll<HTMLElement>(".age[data-at]")) {
+  for (const [at, each] of [...tree.querySelectorAll<HTMLElement>(".age[data-at]")].entries()) {
+    const moment = moments[at];
+    if (moment !== undefined && each.dataset["at"] !== moment) {
+      each.dataset["at"] = moment;
+    }
     const form = each.dataset["for"] === undefined ? "ago" : "for";
     const said = ageSaid(Number(each.dataset["at"]), now, form);
     if (each.textContent !== said) {
@@ -35,16 +44,17 @@ function agesAgain(tree: HTMLElement): void {
 
 /**
  * Writes `html` as the outline, only where it differs from what stands there by more than
- * what its ages say, so a record that changes nothing drawn, and a minute passing, leave the
- * page as it stood: a selection, a press in flight and focus all outlast them. What held
- * focus inside holds it again once drawn, a way out found by the key it wears and a row's own
- * line by its address; where it is drawn no more the outline takes focus, so the keys stay
- * with it.
+ * its ages, so a record that changes nothing drawn, a round of net that only read the same
+ * things again, and a minute passing, leave the page as it stood: a selection, a press in
+ * flight and focus all outlast them. Where only the ages differ, each is given its moment in
+ * place and told again. What held focus inside holds it again once drawn, a way out found by
+ * the key it wears and a row's own line by its address; where it is drawn no more the outline
+ * takes focus, so the keys stay with it.
  */
 function write(tree: HTMLElement, html: string): void {
   const bare = ageless(html);
   if (bare === written) {
-    agesAgain(tree);
+    agesAgain(tree, momentsOf(html));
     return;
   }
   written = bare;
@@ -60,6 +70,54 @@ function write(tree: HTMLElement, html: string): void {
       (each) => each.getAttribute(named) === by,
     );
     (again ?? tree).focus({ preventScroll: true });
+  }
+}
+
+/** The row whose own line `target` is on or in, by its name, and none for what a row holds. */
+function rowAt(target: EventTarget | null): string | undefined {
+  const line = target instanceof Element ? target.closest(".line, .kid") : null;
+  return line?.parentElement?.dataset["id"];
+}
+
+/** Hears a press on a row's own line in `tree`, and hands `press` the row's name. */
+function pressed(tree: HTMLElement, press: (id: string) => void): void {
+  tree.addEventListener("click", (event) => {
+    const id = rowAt(event.target);
+    // A press with a key held is the browser's own, which opens a device's address in a tab.
+    if (id === undefined || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    // The line pressed is drawn again, so the outline takes focus and the keys stay with it.
+    tree.focus({ preventScroll: true });
+    press(id);
+  });
+}
+
+/**
+ * Hears the pointer go onto a row of `tree`, and hands `onto` the row's name. Where the
+ * pointer last was, anywhere on the page, is kept: a page scrolling under a still pointer
+ * tells of a move too, and that gives no row the cursor: only a pointer that went somewhere
+ * does, as a key would. The first move told has nowhere to have come from, as one parked over
+ * the outline since the page loaded has none, so it only says where the pointer is.
+ */
+function pointed(tree: HTMLElement, onto: (id: string) => void): void {
+  let pointer: string | undefined;
+  document.addEventListener("pointermove", (event) => {
+    const at = `${event.clientX},${event.clientY}`;
+    const moved = pointer !== undefined && at !== pointer;
+    pointer = at;
+    const id = tree.contains(event.target as Node | null) ? rowAt(event.target) : undefined;
+    if (moved && id !== undefined) {
+      onto(id);
+    }
+  });
+}
+
+/** Hears the reader's own key or press, before anything else does, and tells `heard`. */
+function acted(heard: () => void): void {
+  for (const act of ["keydown", "pointerdown"]) {
+    document.addEventListener(act, (event) => event.isTrusted && heard(), { capture: true });
   }
 }
 
@@ -103,4 +161,4 @@ function oneStop(help: HTMLDialogElement): void {
   });
 }
 
-export { agesAgain, element, oneStop, write };
+export { acted, agesAgain, element, oneStop, pointed, pressed, write };

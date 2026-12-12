@@ -33,8 +33,9 @@ const ROW_LINE = /<(?<tag>a|button) [^>]*class="(?:line|kid)"[^>]*>(?<cells>.*?)
 const ROW_CLASSES = /^(?<classes>[a-z -]*)"/u;
 const LIT_STOREY = /class="node floor[^"]* lit[ "]/u;
 
-function drawn(shown: Partial<Shown> = {}, these: readonly Told[] = records): string {
-  return outline(reading(these, MYCELIUM), { ...SHUT, ...shown });
+/** The outline of `these` as `shown`, drawn while net's feeds are live unless a case says not. */
+function drawn(shown: Partial<Shown> = {}, these: readonly Told[] = records, live = true): string {
+  return outline({ ...reading(these, MYCELIUM), live }, { ...SHUT, ...shown });
 }
 
 /** Each row `markup` draws, by its id: its markup up to the next row's. */

@@ -11,12 +11,18 @@
 //! The gate runs on a machine lent for builds and never beside a
 //! writer's seat, and what it leaves is carried back to the machine
 //! that laid the run: the folder its `WRITERS_GATE_OUT` named, holding
-//! `rc.txt`, one line `rc=N` written once as the run ends, and
-//! `gate-HEAD8.log`, cut short as a run begins, so the two are one
-//! run's. `ready` reads the folder that word names where it is asked,
-//! and no other. The gate's own default, a folder under the temporary
-//! one, would be met only by a gate run in place, which that road
-//! forbids: mycelium's lead ruled so the day of the move.
+//! `gate-HEAD8.log`, cut short as a run begins and closed by one line
+//! `rc=N` as it ends. The log is the head's, so a pass is its own
+//! end. The gate writes `rc.txt` beside it, the same `rc=N`, but that
+//! file is the folder's, the last run's whatever its head: `ready`
+//! asked for it too until a folder two heads ran into was refused for
+//! the other head's end, and judges by it no more: where the head has
+//! no log, it is said beside the refusal as the folder's last run's
+//! end, so a run that failed is told from a folder mistyped. `ready`
+//! reads the folder
+//! that word names where it is asked, and no other. The gate's own
+//! default, a folder under the temporary one, would be met only by a
+//! gate run in place, which that road forbids.
 //!
 //! A pass is one head's, judged as itself. The log's line opening
 //! `head FULLSHA base ` names the head whole, and ` tip none` after
@@ -31,7 +37,7 @@
 //!
 //! Nothing signs the folder, as nothing signs nix-offload's record of
 //! what passed. It keeps a writer from forgetting the gate, not from
-//! writing the two files by hand.
+//! writing the log by hand.
 
 use std::ffi::OsStr;
 use std::fs;
@@ -54,12 +60,10 @@ pub fn asked_of(files: &[String]) -> bool {
     files.iter().any(|file| file.starts_with(JUDGED))
 }
 
-/// The two files of a gate's folder that say a pass, each as read, or
-/// `None` where the folder holds none.
+/// The file of a gate's folder that says a pass, as read, or `None`
+/// where the folder holds none.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Left {
-    /// `rc.txt`, whole.
-    pub rc: Option<String>,
     /// The log named for the head, whole.
     pub log: Option<String>,
 }
@@ -71,42 +75,70 @@ fn eight(commit: &str) -> &str {
 
 /// What `folder` holds of a gate run at `commit`.
 pub fn left_in(folder: &Path, commit: &str) -> Left {
-    // A file that isn't there, or can't be read, is no part of a pass,
-    // and the head is refused in words that say the folder holds none.
-    let read = |name: &str| fs::read_to_string(folder.join(name)).ok();
+    let log = folder.join(format!("gate-{}.log", eight(commit)));
     Left {
-        rc: read("rc.txt"),
-        log: read(&format!("gate-{}.log", eight(commit))),
+        // A file that isn't there, or can't be read, is no part of a
+        // pass, and the head is refused in words that say the folder
+        // holds none.
+        log: fs::read_to_string(log).ok(),
     }
 }
 
-/// The head and the tip the log's line of them names, where it reads
-/// as the gate writes it: `head SHA base SHA tip TIP`, and more after.
-fn head_and_tip(log: &str) -> Option<(&str, &str)> {
+/// What more `folder` says where `left` holds no log of the head's,
+/// which alone tells nobody a folder mistyped from a run that wrote
+/// none: that no folder is there, or how the last run into it ended
+/// by its `rc.txt`, whichever head's that was. Nothing where the log
+/// is there.
+pub(super) fn without(folder: &Path, left: &Left) -> String {
+    if left.log.is_some() {
+        return String::new();
+    }
+    if !folder.is_dir() {
+        return ", and no folder is there".to_owned();
+    }
+    // A file that isn't there, or can't be read, says no run's end,
+    // which is what is then said of the folder.
+    let last = fs::read_to_string(folder.join("rc.txt")).unwrap_or_default();
+    match ended(&last) {
+        Some(end) => format!(
+            "; the last run into that folder, whichever head's it was, ended {}",
+            super::plainly(end)
+        ),
+        None => "; the folder is there, and its rc.txt says no run's end".to_owned(),
+    }
+}
+
+/// The head, the base and the tip the log's line of them names, where
+/// it reads as a gate writes it: `head SHA base SHA tip TIP`, and more
+/// after.
+fn laid(log: &str) -> Option<(&str, &str, &str)> {
     let line = log.lines().find(|line| line.starts_with("head "))?;
     let words: Vec<&str> = line.split(' ').collect();
     match words.as_slice() {
-        ["head", head, "base", _, "tip", tip, ..] => Some((head, tip)),
+        ["head", head, "base", base, "tip", tip, ..] => Some((head, base, tip)),
         _ => None,
     }
 }
 
-/// Whether `left` is a pass of `commit`'s own: what is wrong with it
-/// where it isn't, and where it is, whether its log said the gate ran
-/// as one of `copies`, main's.
-pub fn passed(commit: &str, left: &Left, copies: &[String]) -> Result<bool, String> {
-    let rc = left.rc.as_deref().map(str::trim).ok_or(
-        "it holds no rc.txt, which a run still going or stopped before its end leaves \
-         it without",
-    )?;
-    if rc != "rc=0" {
-        return Err(format!("its rc.txt says {}, not rc=0", super::plainly(rc)));
-    }
+/// How the run a log is of ended, in the gate's own last word of it:
+/// the last line opening `rc=`, or `None` where the run wrote none.
+fn ended(log: &str) -> Option<&str> {
+    log.lines()
+        .rev()
+        .map(str::trim)
+        .find(|line| line.starts_with("rc="))
+}
+
+/// The log of `left` and the base its run named, where `left` is a
+/// run of `commit`'s own that ended 0 with no tip laid over the head:
+/// what is wrong with it where it isn't. The harness's gate leaves
+/// a log of the same name and is read by this too (`harness.rs`).
+pub(super) fn own_run<'a>(commit: &str, left: &'a Left) -> Result<(&'a str, &'a str), String> {
     let log = left
         .log
         .as_deref()
         .ok_or_else(|| format!("it holds no gate-{}.log", eight(commit)))?;
-    let (head, tip) = head_and_tip(log).ok_or(
+    let (head, base, tip) = laid(log).ok_or(
         "its log holds no line that reads `head SHA base SHA tip none`, as the gate \
          writes once its head is laid",
     )?;
@@ -121,6 +153,39 @@ pub fn passed(commit: &str, left: &Left, copies: &[String]) -> Result<bool, Stri
             "its run laid the tip {} over the head, so it judged that tip and not the \
              head as itself",
             super::plainly(short(tip))
+        ));
+    }
+    match ended(log) {
+        Some("rc=0") => {}
+        Some(end) => {
+            return Err(format!(
+                "its log ends this head's own run with {}, not rc=0",
+                super::plainly(end)
+            ));
+        }
+        None => {
+            return Err(
+                "its log holds no line `rc=N`, which the gate writes last, so \
+                        this head's own run is still going or was stopped"
+                    .to_owned(),
+            );
+        }
+    }
+    Ok((log, base))
+}
+
+/// Whether `left` is a pass of `commit`'s own: what is wrong with it
+/// where it isn't, and where it is, whether its log said the gate ran
+/// as one of `copies`, main's. The harness's gate leaves files of the
+/// same names, and a log holding the line that gate alone writes is
+/// its run and none of this one's (`harness.rs`).
+pub fn passed(commit: &str, left: &Left, copies: &[String]) -> Result<bool, String> {
+    let (log, _) = own_run(commit, left)?;
+    let harnesss = super::harness::JUDGES;
+    if log.lines().any(|line| line.starts_with(harnesss)) {
+        return Err(format!(
+            "its log holds a line opening «{harnesss}», which the harness's gate writes, \
+             so it is that gate's run and not the writers'"
         ));
     }
     let Some(program) = log.lines().find_map(|line| line.strip_prefix("program ")) else {
@@ -168,7 +233,8 @@ pub fn judged(
         ));
     };
     let shown = super::plainly(&folder.display().to_string());
-    match passed(commit, &left_in(folder, commit), &copies()) {
+    let left = left_in(folder, commit);
+    match passed(commit, &left, &copies()) {
         Ok(true) => Ok(Some(format!(
             "the writers' gate passed at {}, run as main's copy ({shown})",
             short(commit)
@@ -180,7 +246,10 @@ pub fn judged(
         ))),
         Err(wrong) => Err(refusal(
             commit,
-            &format!("the folder {FOLDER} names, {shown}, is no pass of it: {wrong}"),
+            &format!(
+                "the folder {FOLDER} names, {shown}, is no pass of it: {wrong}{}",
+                without(folder, &left)
+            ),
         )),
     }
 }

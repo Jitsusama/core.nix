@@ -8,7 +8,7 @@ use crate::holders::Taken;
 use crate::pass::{Outcome, Reclaimer};
 use crate::plan::Candidate;
 use serde_json::{Value, json};
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::ffi::OsString;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
@@ -493,8 +493,22 @@ fn cleared(line: &Value) -> Option<Cleared> {
 /// running had never ended.
 fn took(line: &Value) -> Option<(Taken, f64)> {
     let kind = line["kind"].as_str().unwrap_or_default();
-    let known = crate::plan::Class::names(kind) || matches!(kind, RESUMED | DEDUPE);
-    if line["event"] != "action" || !known {
+    if !takes(kind) {
+        return None;
+    }
+    let at = taking(line)?;
+    Some((Taken::of(kind, &path_at(line, "path")?), at))
+}
+
+/// Whether a line of `kind` is one a clear writes, as `took` reads it.
+fn takes(kind: &str) -> bool {
+    crate::plan::Class::names(kind) || matches!(kind, RESUMED | DEDUPE)
+}
+
+/// When the action a journal line tells of may have taken something,
+/// where its outcome says it may have, whatever its kind.
+fn taking(line: &Value) -> Option<f64> {
+    if line["event"] != "action" {
         return None;
     }
     let taken = match line["outcome"].as_str()? {
@@ -502,8 +516,29 @@ fn took(line: &Value) -> Option<(Taken, f64)> {
         "kept" => line["reason"].as_str().is_some_and(crate::pass::kept_took),
         _ => false,
     };
-    let at = line["at"].as_f64().filter(|_| taken)?;
-    Some((Taken::of(kind, &path_at(line, "path")?), at))
+    line["at"].as_f64().filter(|_| taken)
+}
+
+/// The kind of a journal line `took` passes over that may be a clear's
+/// all the same: an action that may have taken something, of a kind
+/// this guard neither knows as a clear's nor writes of a writer. A
+/// guard of another version wrote it, one booted back from or a kind
+/// renamed since, and the place it took from rests on its size from
+/// before with nothing to show for it unless this is said. With its
+/// time: a line a day old leaves no place resting.
+fn passed_over(line: &Value) -> Option<(String, f64)> {
+    let kind = line["kind"].as_str().unwrap_or_default();
+    if takes(kind) || matches!(kind, FREEZE | THAW) {
+        return None;
+    }
+    taking(line).map(|at| (kind.to_owned(), at))
+}
+
+/// Whether `line` tells of a linking of the store's files, and if so
+/// whether it ends one: every line of one but its beginning's does.
+fn ends_linking(line: &Value) -> Option<bool> {
+    let of_one = line["event"] == "action" && line["kind"] == DEDUPE;
+    of_one.then(|| line["reason"] != crate::pass::LINKING)
 }
 
 /// A reclaimer that journals each candidate as it's taken: a directory
@@ -534,7 +569,12 @@ impl<R> Journaled<'_, R> {
 
 impl<R: Reclaimer> Reclaimer for Journaled<'_, R> {
     fn reclaim(&mut self, candidate: &Candidate) -> Outcome {
-        let directory = fs::symlink_metadata(&candidate.path).is_ok_and(|meta| meta.is_dir());
+        // A command deletes nothing at its candidate's name, which is
+        // its folder and its source's: a folder standing at that name
+        // is another offer's, and begun for the command it was handed
+        // to a guard started again as a delete left unfinished.
+        let directory = !candidate.class.command()
+            && fs::symlink_metadata(&candidate.path).is_ok_and(|meta| meta.is_dir());
         if directory && let Some(root) = self.roots.get(&candidate.key()) {
             let begun = self.journal.write(&Line::Begin {
                 at: self.now(),
@@ -583,6 +623,10 @@ pub struct Journal {
     /// Where each clear an earlier run journalled may have taken from,
     /// and when, until the guard starting takes them.
     took: Vec<(Taken, f64)>,
+    /// The kinds of the lines an earlier run journalled that `took`
+    /// passed over and may be a clear's, each with when its newest
+    /// was written, until the guard starting takes them.
+    passed: BTreeMap<String, f64>,
 }
 
 impl Journal {
@@ -594,7 +638,9 @@ impl Journal {
             limit,
             cleared: VecDeque::with_capacity(CLEARED + 1),
             took: Vec::new(),
+            passed: BTreeMap::new(),
         };
+        let mut unended = None;
         for file in [journal.earlier(), journal.path.clone()] {
             // A journal that can't be read remembers nothing, and the
             // guard goes on: it's for the status file's list, and for
@@ -609,11 +655,26 @@ impl Journal {
                 let Ok(line) = serde_json::from_str::<Value>(line) else {
                     continue;
                 };
+                if let Some(ends) = ends_linking(&line) {
+                    unended = (!ends).then_some(journal.took.len());
+                }
                 journal.took.extend(took(&line));
+                if let Some((kind, at)) = passed_over(&line) {
+                    let newest = journal.passed.entry(kind).or_insert(at);
+                    *newest = newest.max(at);
+                }
                 if let Some(cleared) = cleared(&line) {
                     journal.remember(cleared);
                 }
             }
+        }
+        // A linking no line ends went on with nothing to say how
+        // long, its guard gone: it is taken as linking for as long as
+        // a guard lets one, and so until the guard starting where
+        // that is sooner (`Again::clears`). Dated at its beginning,
+        // it left the store resting on a walk made while it linked.
+        if let Some((_, at)) = unended.and_then(|begun| journal.took.get_mut(begun)) {
+            *at += crate::dedupe::TIMEOUT.as_secs_f64();
         }
         journal
     }
@@ -623,6 +684,14 @@ impl Journal {
     /// it: given once, to the guard starting.
     pub fn took(&mut self) -> Vec<(Taken, f64)> {
         std::mem::take(&mut self.took)
+    }
+
+    /// The kinds of the lines an earlier run journalled that may be a
+    /// clear's and that `took` gives nothing for, this guard not
+    /// knowing them, by name, each with when its newest line was
+    /// written, in wall seconds: given once, to the guard starting.
+    pub fn passed_over(&mut self) -> Vec<(String, f64)> {
+        std::mem::take(&mut self.passed).into_iter().collect()
     }
 
     /// The last things cleared, newest first.

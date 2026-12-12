@@ -39,6 +39,9 @@ const has = (device: Device, role: string): boolean => device.roles.includes(rol
  */
 const MODEM = "modem";
 
+/** What the modem is called where net tells none, as net names it once its pages answer. */
+const MODEM_NAMED = "Modem";
+
 /** The link between `a` and `b`, in either order. */
 function linkBetween(network: Network, a: string, b: string | undefined): Link | undefined {
   return b === undefined
@@ -250,4 +253,16 @@ function litBy(network: Network, house: House, device: Device): ReadonlySet<numb
 }
 
 export type { House, Medium, Storey };
-export { carried, carriedBy, endAt, houseOf, joinsOf, linkBetween, litBy, MODEM, mediumOf, via };
+export {
+  carried,
+  carriedBy,
+  endAt,
+  houseOf,
+  joinsOf,
+  linkBetween,
+  litBy,
+  MODEM,
+  MODEM_NAMED,
+  mediumOf,
+  via,
+};

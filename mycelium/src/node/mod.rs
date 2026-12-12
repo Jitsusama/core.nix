@@ -24833,33 +24833,6 @@ impl<S: Store> Shared<S> {
         Ok((held, holder))
     }
 
-    /// The folder a run `by` asks begins in here, whose home is `home`:
-    /// the one it `named`, else the `temporary` one it is told, else
-    /// home. An agent's run its launcher runs as another account is
-    /// held to the folder it names, refused before anything runs where
-    /// this machine hasn't it, and the log keeps the refusal. The
-    /// node's own home, which stood in for one that is gone, is closed
-    /// to that account and nothing the run asked for: it was refused as
-    /// unable to enter a folder it never named, or run there and
-    /// answered as run (a lead's order of 10 December 2026). Any other
-    /// still begins at home, as a start begun under its asker's own
-    /// home does ([`needs_here`]).
-    fn run_begins_in(
-        &self,
-        by: By,
-        named: Option<&Path>,
-        temporary: Option<&Path>,
-        home: &Path,
-    ) -> Result<PathBuf, String> {
-        let held = matches!(by, By::Agent(_)) && self.launches_as.is_some();
-        match named {
-            Some(named) if held => {
-                start::runs_in(named, home, &self.machine).inspect_err(|why| refused(why))
-            }
-            _ => Ok(start::begins_in(named.or(temporary), home)),
-        }
-    }
-
     /// Where a run `by` asks, from machine `far` where another asked it,
     /// starts in `folder`, and where it was judged to stand, if it was. A
     /// run an agent asked from another machine stands in a work tree here
@@ -25209,7 +25182,7 @@ impl<S: Store> Shared<S> {
         if let Some(person) = asked.asked_by {
             started["asked_by"] = serde_json::json!(person);
         }
-        let (input, taken) = run_asked::noted(fed, (&machine, &self.machine), &mut started)?;
+        let (input, taken) = run_asked::noted(fed, &mut started);
         // An agent's fence grants the work trees its session holds, and
         // the scratch of the quest it works, so the run is told the
         // session the kernel and pi's records prove asks, never one its
@@ -25275,7 +25248,7 @@ impl<S: Store> Shared<S> {
             // was counted; this stands behind that.
             return Err(begins_nowhere(&from, Some("it runs here or nowhere")));
         } else {
-            self.asks.run(&machine, asked).await?
+            run_asked::afar(&self.asks, (&machine, &self.machine), asked, input).await?
         };
         run::journal(&self.runs.journal, &started);
         let said = if bounds {
@@ -26931,8 +26904,8 @@ fn asked_by(recast: bool, judged: By, run: &Run) -> Option<By> {
 
 /// The shell a run here goes through: for the person's run sent here as
 /// an agent's ([`asked_by`]), one that reads no profile of `home`, the
-/// home it runs in, which the agent may have written, and finds no tool
-/// in it, whatever `HOME` its launcher gives it; the login shell for
+/// node's own, nor of the `HOME` its launcher gives it, which the agent
+/// may have written, and finds no tool in either; the login shell for
 /// every other.
 fn shell_for(asked_by: Option<By>, home: &Path) -> run::Shell<'_> {
     if asked_by == Some(By::Person) {
@@ -63209,7 +63182,10 @@ exec sleep 30 >/dev/null 2>&1
                 enters::CANT_BEGIN_IN,
                 closed.display()
             )) && why.contains(&format!("can't enter {};", resolved.display()))
-                && why.ends_with("ask for `--folder /` or a folder that account owns"),
+                && why.ends_with(
+                    "ask again naming a folder that account can enter: --folder /tmp names one \
+                     on every machine"
+                ),
             "naming the folder, the account and what stops it: {why}"
         );
         assert!(
@@ -63263,7 +63239,10 @@ exec sleep 30 >/dev/null 2>&1
                 enters::CANT_BEGIN_IN,
                 closed.display()
             )) && why.contains(&format!("can't enter {};", closed.display()))
-                && why.ends_with("ask for `--folder /` or a folder that account can enter too"),
+                && why.ends_with(
+                    "ask again naming a folder that account can enter too: --folder /tmp names \
+                     one on every machine"
+                ),
             "naming the folder, the account and what stops it: {why}"
         );
         assert!(
@@ -70752,7 +70731,8 @@ esac
             (
                 said(format!(
                     "wren{}{}, since its launcher runs it as account 1001, which can't enter \
-                     /home/kestrel; ask for `--folder /` or a folder that account owns",
+                     /home/kestrel; ask again naming a folder that account can enter: --folder \
+                     /tmp names one on every machine",
                     enters::CANT_BEGIN_IN,
                     folder.display()
                 )),

@@ -4,16 +4,28 @@
   them, opened in place by a press or a key and shut again, the ways out of what is open each
   taken by its key, focus on one kept through a drawing, the pointer giving the cursor to the
   row it moves onto, a machine's address opening it, one in the cloud inside its part, one only
-  counted or stopped said so in the window beside the cursor, where a scroll leaves it and a
-  key or a press puts it away, one still coming waited for, the address never left naming a
-  machine that isn't open, a machine turning, going out of reach with what it still carries
+  counted or stopped said so in the window beside the cursor, seen there as it is heard, where
+  a scroll leaves it, a key or a press on a row puts it away, that row still growing or
+  folding, and a reading that makes it untrue takes it away, one still true standing while a
+  machine is named before its record or the daemon is gone, one still coming waited for, the
+  wait running out said at the foot and moving no row, whatever the clock on the wall says,
+  a move before the page draws keeping the ask and the address, the address never left
+  naming a machine that isn't open, a reading that tells the machines in another order or
+  would fold the open row moving none, a drawing with nothing read folding none, a cloud
+  room the reader holds staying in its part while it takes a cell or goes out of reach, a
+  part's rows standing by name, a reading setting what changed in an open row in place,
+  taking no selection and no press with it, a machine turning,
+  going out of reach with what it still carries
   and going, broken while the daemon is away and live once it's back, stale once the server
   goes, shown at a reader's first key, press or Tab while it waits and at its cap unfed, still as
-  it draws, and at the scale it was drawn at, 107 machines, only the open rows drawn and each of
+  it draws, and at the scale it was drawn at, 107 machines, only the open rows drawn, a machine
+  at rest saying the room it has left with that reading the brightest, a part of the cloud on
+  the ground just under it, said in words on a phone, a room's fullest reading said in words
+  only where it is filling and seen whole, a room's processor said in cores, and each of
   the drawing's states, the line naming those stopped and a machine named before its record
   keeping the skill's rules at rest, its words' contrast, every mark on its words' first line
-  and every figure at one edge at a phone's width and a desk's, as do the eight rows and one
-  fold a fleet is against a daemon that doesn't tell the cloud's machines apart, the drawing's
+  and every figure at one edge at a phone's width and a desk's, as does the fold of a fleet
+  of more than eight at hand, opened, the drawing's
   measures kept, a row growing open and folding shut and nothing travelling with less motion
   asked for, the cursor's sprig coming in only where a key moved it, a long name inside its
   row, the web-design skill's page checks passing at both widths in both looks, a first visit

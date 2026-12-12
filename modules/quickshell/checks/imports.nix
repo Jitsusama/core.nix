@@ -48,6 +48,10 @@
   ];
   "KeyActs.js" = [ "QueryKeys.js" ];
   "KeyboardLayout.qml" = [ "launcher/Keyboards.js" ];
+  "Knocks.qml" = [
+    "Knock.js"
+    "SessionLines.js"
+  ];
   "Mark.qml" = [ "MarkSize.js" ];
   "ModeMarks.js" = [ "QueryKeys.js" ];
   "Niri.qml" = [ "NiriRecords.js" ];

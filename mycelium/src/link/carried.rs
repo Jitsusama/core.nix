@@ -44,6 +44,10 @@ use crate::lend::{BACKLOG, Hands, Lend, Lent};
 use crate::steer::Steer;
 use crate::wire::{Entered, Entries, Ran, Reply, Request, Response, Run, Start};
 
+mod says;
+
+use says::carries;
+
 /// How long a link waits before asking its node again once it can't reach
 /// it, as while the node restarts: short, since until it asks again the
 /// node reads its machine ready with no link to ask it through, and a
@@ -309,7 +313,7 @@ impl Carried {
             Asked::Lend(lend, answers) => {
                 return (Self::Lend(lend), Some(Askers::Lent(answers)));
             }
-            Asked::Run(run, said) => return (Self::Run(run), Some(Askers::Ran(said))),
+            Asked::Run(run, said, _) => return (Self::Run(run), Some(Askers::Ran(said))),
             Asked::Entries(entries, said) => {
                 return (Self::Entries(entries), Some(Askers::Entered(said)));
             }
@@ -401,7 +405,7 @@ impl Carried {
             }
             Self::Run(run) => {
                 let (sending, said) = mpsc::channel(crate::run::BACKLOG);
-                return (Asked::Run(run, sending), Some(Pieces::Ran(said)));
+                return (Asked::Run(run, sending, None), Some(Pieces::Ran(said)));
             }
             Self::Entries(entries) => {
                 let (sending, said) = mpsc::channel(crate::run::BACKLOG);
@@ -779,7 +783,8 @@ struct Handing<'a> {
 
 impl Handing<'_> {
     /// Hands the link `ask` under the next number, or answers it here
-    /// where the link is too old to read it.
+    /// where the link is too old to read it, or it is a run that is
+    /// fed, whose input no such link carries yet.
     async fn hand(&mut self, ask: Ask, writing: &mut (impl AsyncWrite + Unpin)) -> io::Result<()> {
         let Ask {
             asked,
@@ -788,6 +793,12 @@ impl Handing<'_> {
             ..
         } = ask;
         let machine = self.machine;
+        if matches!(asked, Asked::Run(_, _, Some(_))) {
+            // Its node names both machines to its asker, who may
+            // have given up waiting.
+            let _ = answer.send(Err(crate::run::fed::DIALLED_IN.to_owned()));
+            return Ok(());
+        }
         let (asked, askers) = match self.said.reads(Carried::of(asked), machine) {
             Ok(read) => read,
             Err(why) => {
@@ -1158,33 +1169,6 @@ pub(super) fn from_node(
     (asked, Carrying(task, taking), first_taken)
 }
 
-/// What a link of this build says to its node as it connects: that
-/// it carries its asks of `machine`, each kind added since the first
-/// links among them, and whether its end was started with the word
-/// that `machine` keeps `copies` of the quests shared with it.
-fn carries(machine: &str, copies: bool) -> Request {
-    Request::Carry {
-        machine: machine.to_owned(),
-        reopens: true,
-        hyphae: true,
-        senses: true,
-        runs: true,
-        takes: true,
-        stood: true,
-        stays: true,
-        held: true,
-        beside: true,
-        braked: true,
-        copies,
-        unbegun: true,
-        weighs: true,
-        stands: true,
-        stops: true,
-        starts_of: true,
-        entries: true,
-    }
-}
-
 /// Tells the log, where it wasn't told since a node last answered,
 /// that the node this link asks for `machine` is away
 /// ([`from_node`]): that it went away, or, of a link no node has
@@ -1526,6 +1510,8 @@ async fn write(writing: &mut (impl AsyncWrite + Unpin), said: &impl Serialize) -
 
 #[cfg(test)]
 mod tests {
+    mod fed;
+
     use std::pin::Pin;
     use std::sync::{Arc, OnceLock};
     use std::task::{Context, Poll};
@@ -3816,7 +3802,7 @@ mod tests {
     /// what it says goes, once the link heard that it runs.
     async fn run_asked(asked: &mut mpsc::UnboundedReceiver<Ask>) -> (Run, mpsc::Sender<Ran>) {
         let Some(Ask {
-            asked: Asked::Run(run, ran),
+            asked: Asked::Run(run, ran, None),
             answer,
             ..
         }) = tokio::time::timeout(PATIENCE, asked.recv())

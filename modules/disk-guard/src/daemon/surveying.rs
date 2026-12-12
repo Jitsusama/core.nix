@@ -15,7 +15,7 @@ use crate::pass::{Acted, End, Goal, Outcome, Report};
 use crate::plan::Class;
 use crate::survey::{Action, Offer, World, survey};
 use crate::{finished, garbage};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 use std::{fs, io};
@@ -69,15 +69,28 @@ pub(super) fn snapshot_spends(
     offered.chain(busy).reduce(f64::min)
 }
 
+/// Each of `here`'s offers under what tells its candidate from every
+/// other, its path and its kind, the first of a key standing: what a
+/// pass did is found among them at once. Searched for each action, a
+/// pass over tens of thousands of offers was quadratic as it ended.
+fn by_key(here: &[Offer]) -> HashMap<crate::plan::Key, &Offer> {
+    let mut offers = HashMap::with_capacity(here.len());
+    for offer in here {
+        offers.entry(offer.candidate.key()).or_insert(offer);
+    }
+    offers
+}
+
 /// How many replaced builds a pass took from each target among `here`'s
 /// offers, and their bytes.
 pub(super) fn replaced_taken(here: &[Offer], actions: &[Acted]) -> BTreeMap<PathBuf, (u64, u64)> {
+    let offers = by_key(here);
     let mut taken: BTreeMap<PathBuf, (u64, u64)> = BTreeMap::new();
     for acted in actions {
         if acted.outcome != Outcome::Reclaimed {
             continue;
         }
-        let offered = here.iter().find(|offer| acted.is_of(&offer.candidate));
+        let offered = offers.get(&acted.key()).copied();
         if let Some(Offer {
             candidate,
             action: Action::Build { target, .. },
@@ -312,9 +325,9 @@ impl Guard {
                 process.pid == pid && (!process.readable || (since - started).abs() <= 2.0)
             })
         };
-        let trees = spent_trees(&self.config, running, (&tick.boot, &boot), &parks);
-        self.said.quests.found(&trees.unread);
-        self.said.records.found(trees.unlisted.clone());
+        let listed = &mut self.memory.quests_listed;
+        let trees = spent_trees(&self.config, running, (&tick.boot, &boot), &parks, listed);
+        self.said.surveyed(&trees);
         let held = held_trees(&self.config, running, &parks);
         let snapshots = pinned_trees(&self.config);
         // A build's checkout is its sources' git top, which is the path a
@@ -324,7 +337,7 @@ impl Guard {
             if held.iter().any(|tree| dir.starts_with(tree)) {
                 return false;
             }
-            if trees.spent.iter().any(|tree| dir.starts_with(tree)) {
+            if trees.spends(dir) {
                 return true;
             }
             let Some(checkout) = finished::read(dir) else {
@@ -625,16 +638,17 @@ impl Guard {
         (wall, given_up): (f64, &[String]),
         held: &BTreeSet<crate::plan::Key>,
     ) {
+        let offers = by_key(here);
         for acted in actions {
             let (taken, outcome) = (&acted.path, &acted.outcome);
             let key = acted.key();
             let held = held.contains(&key);
+            // By its class too: an entry may lie at a command's name.
+            let offered = offers.get(&key).copied();
             self.tried.insert(key);
             if held {
                 continue;
             }
-            // By its class too: an entry may lie at a command's name.
-            let offered = here.iter().find(|offer| acted.is_of(&offer.candidate));
             if outcome.took() {
                 self.remeasure.took(&Taken::of(acted.kind, taken), wall);
             }
@@ -687,5 +701,37 @@ impl Guard {
                 _ => {}
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Nothing holds two sources to offering a path as one kind only
+    // once. Searched in turn, the first told what a pass did there,
+    // and it does still: by the last, a build taken was counted
+    // under the target offered second.
+    #[test]
+    fn what_a_pass_took_is_told_by_the_first_offer_of_its_path_and_kind() {
+        let offer = |target: &str, size| Offer {
+            candidate: crate::git::candidate(PathBuf::from("/t/built"), size),
+            action: Action::Build {
+                root: PathBuf::from("/t"),
+                target: PathBuf::from(target),
+            },
+            device: 1,
+        };
+        let here = [offer("/t/first", 5), offer("/t/second", 7)];
+        let took = Acted {
+            path: PathBuf::from("/t/built"),
+            kind: here[0].candidate.class.kind(),
+            outcome: Outcome::Reclaimed,
+        };
+        assert_eq!(
+            replaced_taken(&here, &[took]),
+            BTreeMap::from([(PathBuf::from("/t/first"), (1, 5))]),
+            "a build taken was counted under another offer than the first of its key"
+        );
     }
 }

@@ -69,23 +69,14 @@ function linkedTo(network: Network, hash: string): string | null {
 }
 
 /**
- * What a device's name may be to be said back: letters, digits and the few marks a host's
- * name or net's id holds. Anything else a link put there is never said in the page's voice.
- */
-const SAYABLE = /^[\w.:-]{1,63}$/u;
-
-/**
- * What the page says, once, of an address asking for `name` where it lands on no device: that
- * none answers to it, or that more than one does, as when a device names itself after another,
- * so its name opens neither.
+ * What the page says, while it is so, of an address asking for `name` where it lands on no
+ * device: that none has the name, or that more than one does, as when a device names itself
+ * after another, so its name opens neither. The name itself is never said back: it is a
+ * link's own words, which the address bar shows, and the foot's voice is the page's.
  */
 function notThere(name: string, network: Network): string {
-  if (!SAYABLE.test(name)) {
-    return "No device here now has the name this address gives.";
-  }
-  return named(network, slug(name)).length > 1
-    ? `More than one device here now is called ${name}.`
-    : `No device here now is called ${name}.`;
+  const some = named(network, slug(name)).length > 1 ? "More than one" : "No";
+  return `${some} device here now has the name this address gives.`;
 }
 
 /**
@@ -102,6 +93,30 @@ function opening(id: string, house: House): readonly string[] | undefined {
       : [idOf("storey", storey.point.id), idOf("device", id)];
   }
   return id === house.modem?.id ? [LINE_IN] : undefined;
+}
+
+/** What landing on an address does: the rows it opens, and what the foot says of it. */
+interface Landing {
+  readonly opens: readonly string[] | undefined;
+  readonly says: string;
+}
+
+/**
+ * What landing on `hash` does as the house stands, or nothing while that
+ * can't be known yet. Until the mesh has told a storey, net tells the
+ * modem and the switch alone, as in the round before eero's daemon has
+ * written its record: no device of the house is known to be there or not,
+ * so only what is there to open, the modem's line in, is landed on, and
+ * any other address waits, to be tried once the house is told.
+ */
+function landingOn(hash: string, network: Network, house: House): Landing | undefined {
+  const id = linkedTo(network, hash);
+  const opens = id === null ? undefined : opening(id, house);
+  if (opens === undefined && house.storeys.length === 0) {
+    return undefined;
+  }
+  const asked = askedOf(hash);
+  return { opens, says: id === null && asked !== undefined ? notThere(asked, network) : "" };
 }
 
 /**
@@ -127,4 +142,15 @@ function addressed(path: readonly string[], network: Network): string {
   return device === undefined ? "" : addressOf(network, device);
 }
 
-export { addressed, addressOf, askedOf, following, fragment, linkedTo, notThere, opening };
+export type { Landing };
+export {
+  addressed,
+  addressOf,
+  askedOf,
+  following,
+  fragment,
+  landingOn,
+  linkedTo,
+  notThere,
+  opening,
+};

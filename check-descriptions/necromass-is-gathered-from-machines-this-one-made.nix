@@ -1,22 +1,27 @@
 ''
-  the gatherer writes, under its machine's name, the line of each cell that ended on a machine
-  this one made, from the log, record and presence it fetches over the node's run and lets go,
+  the gatherer keeps, under its machine's name, the line of each cell that ended on a machine
+  this one made, as that machine's own necromass answers it of the log read where it lies
+  and writes it into that machine's own humus, a log an ask, at the lowest priority there and
+  stopped at the seconds given, takes no more of a log than its line, says
+  what a pass took of a machine in asks and bytes,
   begins each run in a folder every account enters, takes a machine whose fence hides its
   logs as one out of reach,
-  asks nothing of a machine another made, leaves a running, a parked and an unsettled session
-  alone, writes none where a session moved from, though one carried from this machine ended
-  where it went, judging another machine's word of a move each pass, says a later log's
-  carrying on as a septum, gets past a machine out of reach and a log one fails to send,
-  reads what a machine answers as a stranger's, unpacking what it sends a piece at a time,
-  passes over a log necromass fails on at no other's cost, takes away what a stopped gatherer
-  left and never what one going on holds, asks about many sessions in runs the node carries,
+  asks nothing of a machine another made or of one named as this one is, leaves a running, a
+  parked and an unsettled session alone, takes none where a session moved from, though one
+  carried from this machine ended where it went, judging another machine's word of a move
+  each pass, says a later log's carrying on beside it as a septum, gets past a machine out of
+  reach and a log one fails to answer for, has eight logs read in a pass unless told,
+  reads what a machine answers as a stranger's, an answer past its bytes or lines left unread,
+  takes a line only as the line it asked for, by its known fields and up to its length, under
+  the machine the node's run reached, asks a machine with no necromass nothing more and says
+  it once, passes over a log a machine's necromass fails on at no other's cost, asks about
+  many sessions a few at a time and machines one at a time, a pause apart, says each machine
+  as it is done where it watches,
   gathers from that machine alone when the node says a session on it ended, tries an end it
-  couldn't fetch and a machine a pass wasn't done with so often and says each it gives up,
+  couldn't read and a machine a pass wasn't done with so often and says each it gives up,
   watches on past a pass that fails, soon again and said once where the node didn't answer,
-  says once a pass of every machine that reaches none, lays each line back once, whole or not
-  said to be, in a day of its own in the humus of the machine its cell ended on, under that
-  folder's lock and past no link, saying why and counting the one it couldn't, and writes
+  says once a pass of every machine that reaches none, and has
   every log's line for a machine being let go, ending as one owed a line where it couldn't,
   where the node lists a log's session on no machine it names, where a machine known
-  to hold a log lists none, and though nobody reads its answer
+  to hold a log lists none, where it has no necromass, and though nobody reads its answer
 ''

@@ -156,6 +156,7 @@ impl<S: Store> End<S> {
             RunningHere {
                 window: window.clone(),
                 _stop: stop,
+                fed: None,
             },
         );
         let back = (ask, self.runs.saying.clone());

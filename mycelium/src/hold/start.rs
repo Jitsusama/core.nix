@@ -618,8 +618,8 @@ pub fn no_folder(machine: &str, folder: &Path) -> String {
 /// What `machine` answers a run held to the `folder` it names, which
 /// it hasn't or can't look at, as [`runs_in`] refuses it, before
 /// anything runs. One named from home says the `home` it was looked
-/// for under, which is the node's own and not that of the account its
-/// launcher runs it as.
+/// for under, which is that of the account its launcher runs it as
+/// where the machine's records give it one, and else the node's own.
 #[must_use]
 pub fn no_run_folder(machine: &str, folder: &Path, home: &Path) -> String {
     let under = if folder.is_absolute() {

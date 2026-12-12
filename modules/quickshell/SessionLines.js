@@ -76,6 +76,19 @@ function keptNoLonger(addresses, shown) {
     return addressLines("sessions: kept so no longer, in reach again or its minute over: ",
         addresses, shown);
 }
+// A session with a thing asked beside its first that rides so (Sessions.qml's
+// riddenBeside), said as that begins and as it ends: its first may ride nothing, a look
+// to read or one he put off, and then no line above says a row of it stood. It says the
+// thing rides, not that a row is kept: For You gives a look raised beside no row, and
+// the ride ends as he answers it or puts it off too, so the ending names no cause.
+function ridesBeside(addresses, shown) {
+    return addressLines("sessions: what it asks beside its first rides its machine's link "
+        + "being made again: ", addresses, shown);
+}
+function ridesBesideNoLonger(addresses, shown) {
+    return addressLines("sessions: what it asks beside its first rides no longer: ",
+        addresses, shown);
+}
 
 // What of a session's record's `env` it's started with again (Sessions's
 // startedWith): each name in `passed` whose value is a plain word, as
@@ -316,12 +329,15 @@ function wantBellHeld(address, kind, shown, bell) {
 // own word for it.
 const UNRUNG = {
     "put off": "since he put its ask off",
+    "put off, last": "since he put its ask off, the last line said for that ask",
     shown: "since the window with his keys shows it",
     beneath: "since an ask raised after it was heard first",
 };
 
 // The want bell not rung for a session whose want the daemon says rings,
-// said as one rung is, with why: he put its ask off (`why` "put off"),
+// said as one rung is, with why: he put its ask off (`why` "put off",
+// and "put off, last" for the last of the few lines said for one ask,
+// WantRaisings.js's wantHushed),
 // the window with his keys shows it ("shown"), or it came up from
 // beneath an ask heard before it ("beneath", WantRaisings.js). Without it a
 // want that asked for him and made no sound left no line, and a bell

@@ -6646,12 +6646,23 @@ Singleton {
                 || besideNotReached(session, one) > 0);
     }
     // The sessions with a thing asked beside their first that rides a redial, by address:
-    // while one does, each is weighed again every ten seconds (`riding`).
+    // while one does, each is weighed again every ten seconds (`riding`), and the journal
+    // is told as each begins to and as each no longer does, as it is of a first (ridden):
+    // of one whose first only shows him something it said "left off" while a row stood.
     readonly property string riddenBeside: running.concat(parked)
         .filter(session => session.reachable === false
             && (asksStanding[String(session.address ?? "").toUpperCase()] ?? [])
                 .some(one => one.beside === true && besideNotReached(session, one) > 0))
         .map(session => String(session.address)).sort().join(" ")
+    property string riddenBesideSaid: ""
+    onRiddenBesideChanged: {
+        const { left, back } = Waiting.moved(riddenBesideSaid, riddenBeside);
+        riddenBesideSaid = riddenBeside;
+        for (const line of SessionLines.ridesBeside(left, wordsShown))
+            console.info(line);
+        for (const line of SessionLines.ridesBesideNoLonger(back, wordsShown))
+            console.info(line);
+    }
     // The one of a session's the bell last rang for, while that stands, and otherwise its
     // oldest that rings: what its notice says (pieces/Pi.qml).
     function rang(session) {
@@ -6695,7 +6706,12 @@ Singleton {
             // raising (WantRaisings.js's wantHushed).
             const one = hushed[known].thing;
             const raising = WantRaisings.wantTold(one.address, one);
-            const rang = told[known] === true || (raising !== "" && told[raising] === true);
+            // Or it went by the bell itself, as the bell asks (below):
+            // its names are let go while another ask of its want stands
+            // over it, and come up again still put off it said this
+            // line, of an ask that had rung (a council, 2026-12-12).
+            const rang = told[known] === true || (raising !== "" && told[raising] === true)
+                || WantRaisings.wantWent(raisings, one.address, one);
             // One that stood before the shell began would have rung for
             // nothing, but not one raised over an ask heard here, as
             // the bell has it (below): asked of its want's stamp
@@ -6709,7 +6725,7 @@ Singleton {
             unrung = line.kept;
             if (line.says)
                 console.info(SessionLines.wantBellUnrung(one.address, one.wants, wordsShown,
-                    "put off"));
+                    line.last ? "put off, last" : "put off"));
         }
     }
     // What the daemon serves of each session's want, by its address, whether it rings or not.
@@ -6734,9 +6750,10 @@ Singleton {
         // What is kept of asks no record asks now is let go, the oldest
         // first, past the newest few; what one asks now is kept, and
         // the count of the lines said for each ask still put off.
-        let held = [];
-        for (const kept of Object.values(wantsLeft))
-            held = held.concat(WantsLeft.entriesOf(kept).map(entry => entry.known));
+        // Gathered in one pass: joined a session at a time, the list
+        // was copied whole for each, at every change of any want.
+        const held = [].concat(...Object.values(wantsLeft)
+            .map(kept => WantsLeft.entriesOf(kept).map(entry => entry.known)));
         raisings = WantRaisings.wantsKept(heard, standing);
         told = WantRaisings.wantsKept(told, standing);
         unrung = WantRaisings.wantLinesKept(unrung, standing, held);

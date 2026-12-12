@@ -869,7 +869,13 @@ named() {
 # of Rust, so a quote in a character's or a raw string's keeps the
 # wrong half of a line as written, on both sides alike; a line's
 # end or a tab kept so is told as a byte no source holds, since a
-# line of this is one test and a tab parts its fields. A file
+# line of this is one test and a tab parts its fields. A string a
+# backslash carries over a line's end is kept as Rust reads it, less
+# the backslash, the line's end and the blanks the next line opens
+# with, so one set in anew as its test moves reads the same; where
+# the line holds `//` those blanks stay, behind its end's byte, and
+# a string straight after an `r` or a `#`, which may be raw and so
+# hold all three as its own, is kept as written. A file
 # whose tests are read less surely says none, and a name a side
 # holds twice there is said once, its tests' lines one after
 # another.
@@ -881,36 +887,22 @@ named() {
 # its brackets run, and the `/* */` comments' lines with them:
 # `#[ignore]`, `#[should_panic]` and `#[cfg(...)]` may be laid
 # there, and a test that gains or loses one is another test
-# asked. Until the change after the one of 11 December 2026 that
-# read a case that only changed file, a test's lines began at its
-# test attribute: a case that gained `#[ignore]` over it as it
-# moved read as moved, in the same words, and a test that stood
-# and gained one stood unchanged. An attribute is one all the
-# same where a `/* */` comment stands before it on its line, or
-# shuts there with no `//` before the mark, and a line that opens
-# with one, or stands in one laid over lines, is read whole and
-# never from past a mark: until the change after the next,
-# `#[ignore] // why */` was read from past its mark and so was
-# none, and so was an attribute's own line whose string held one.
+# asked. An attribute is one all the same where a `/* */` comment
+# stands before it on its line, or shuts there with no `//` before
+# the mark, and a line that opens with one, or stands in one laid
+# over lines, is read whole and never from past a mark.
 # The first reading of them, raw lines and raw brackets, is run
 # beside this one, each run the lines since its reading last met
 # one that is no attribute's, and a test's words are kept twice,
 # once under each reading's run, each whole by itself: a test is
 # in the same words only where both keepings are, on BASE's side
 # as on the head's, so the two together let by nothing either
-# refuses. Until the change after the one that held both runs as
-# one word with a byte between, a quote the first's run left open
-# paired with one of this reading's, and a file that held the
-# byte could spell two runs with one. This reading's brackets are
-# counted on its lines less
+# refuses. This reading's brackets are counted on its lines less
 # their comments and the strings a line holds whole, never below
-# none, and anew in each file: until the change after that one, a
-# comment before `#[ignore]` on its line hid it, a `]` in a string
-# or a comment of an attribute over lines ended it early, and a
-# bracket one file left open was open still in the next. A file a
-# side of which holds one of the three bytes a test's words are
-# told with is read less surely and says none: written into a
-# comment, the byte a line's end is kept as would stand for one.
+# none, and anew in each file. A file a side of which holds one of
+# the three bytes a test's words are told with is read less surely
+# and says none: written into a comment, the byte a line's end is
+# kept as would stand for one.
 stood_by() {
   awk -v texts="${1:-}" '
   function bare(words) {
@@ -931,6 +923,7 @@ stood_by() {
     out = ""
     while (match(words, /"([^"\\\n]|\\.)*"/)) {
       kept = substr(words, RSTART, RLENGTH)
+      if (RSTART < 2 || substr(words, RSTART - 1, 1) !~ /[r#]/) gsub(/\\\n[ \t\r]*/, "", kept)
       gsub(/\n/, "\034", kept)
       gsub(/\t/, "\035", kept)
       out = out bare(substr(words, 1, RSTART - 1)) kept

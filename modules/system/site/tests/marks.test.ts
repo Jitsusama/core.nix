@@ -1,6 +1,7 @@
 // The outline's drawings: a heap of squares for a part of the cloud, a machine at hand as its
 // screen, a reading as a meter, cells as dots and days as bars, each drawn by class and a
-// reading that wasn't read drawn hollow, never empty.
+// reading that wasn't read drawn hollow, never empty; the ground just under its heap; and the
+// words a drawing says made safe for markup.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
@@ -60,23 +61,47 @@ it("lets a square stand for several machines past what a heap holds, drawn as th
   );
 });
 
+/** A reading's words as a test gives them: its name alone. */
+const named = (reading: string): string => reading;
+
 it("draws a machine at hand as a bar for each reading, as tall as it is in use", () => {
-  const drawn = laptop({ processor: 0.25, memory: 0.5, disk: 1 }, new Map([["disk", "look"]]));
+  const shares = { processor: 0.25, memory: 0.5, disk: 1, battery: undefined };
+  const drawn = laptop(shares, new Map([["disk", "look"]]), named);
   assert.deepEqual(
-    all(drawn, String.raw`class="(?:lit|look)" x="[\d.]+" y="[\d.]+" width="6" height="([\d.]+)"`),
+    all(
+      drawn,
+      String.raw`class="(?:lit|look)(?: near)?" x="[\d.]+" y="[\d.]+" width="6" height="([\d.]+)"`,
+    ),
     ["5", "10", "20"],
   );
-  assert.deepEqual(all(drawn, String.raw`<rect class="(lit|look|trouble)"`), [
-    "lit",
-    "lit",
-    "look",
-  ]);
+  assert.deepEqual(all(drawn, String.raw`<rect class="(lit|look|trouble)`), ["lit", "lit", "look"]);
+});
+
+it("draws the one of a machine's three nearest full the brightest, and says each in words", () => {
+  const shares = { processor: 0.25, memory: 0.7, disk: 0.5, battery: undefined };
+  const drawn = laptop(shares, new Map(), (reading) => `${reading} said`);
+  assert.deepEqual(
+    all(drawn, String.raw`<rect class="(lit(?: near)?)"`),
+    ["lit", "lit near", "lit"],
+    "the bar nearest full wasn't the one drawn brightest, so the three read alike",
+  );
+  assert.deepEqual(
+    all(drawn, String.raw`<title>([^<]*)</title>`),
+    ["processor said", "memory said", "disk said"],
+    "a bar didn't say which reading it is where the pointer rests on it",
+  );
+  assert.match(
+    meter(0.5, { near: true, said: "disk 50% full" }),
+    pattern(String.raw`<title>disk 50% full</title>.*class="lit near" x="0" y="1" width="30"`),
+  );
+  assert.doesNotMatch(meter(0.5), pattern(String.raw`<title>|near`), "a lone meter was marked");
 });
 
 it("draws a reading that wasn't read hollow, never as none in use", () => {
-  const unread = laptop({ processor: undefined, memory: 0.5, disk: undefined }, new Map());
+  const shares = { processor: undefined, memory: 0.5, disk: undefined, battery: undefined };
+  const unread = laptop(shares, new Map(), named);
   assert.equal(all(unread, String.raw`class="(unread)"`).length, 2, "a bar not read wasn't hollow");
-  assert.equal(all(unread, String.raw`class="(lit)"`).length, 1);
+  assert.equal(all(unread, String.raw`class="(lit near)"`).length, 1);
   assert.match(meter(undefined), pattern(String.raw`class="unread"`));
   assert.doesNotMatch(
     meter(undefined),
@@ -87,18 +112,82 @@ it("draws a reading that wasn't read hollow, never as none in use", () => {
 
 it("fills a meter as far as the share in use, in a look's tone where one names it", () => {
   assert.match(meter(0.5), pattern(String.raw`class="lit" x="0" y="1" width="30"`));
-  assert.match(meter(1, "trouble"), pattern(String.raw`class="trouble" x="0" y="1" width="60"`));
-  assert.match(meter(0.96, "look"), pattern(String.raw`class="look"`));
+  assert.match(
+    meter(1, { tone: "trouble" }),
+    pattern(String.raw`class="trouble" x="0" y="1" width="60"`),
+  );
+  assert.match(meter(0.96, { tone: "look" }), pattern(String.raw`class="look"`));
   assert.match(
     meter(0),
     pattern(String.raw`class="lit" x="0" y="1" width="1.5"`),
     "none in use still shows it was read",
   );
   assert.match(
-    meter(0.2, "well"),
+    meter(0.2, { tone: "well" }),
     pattern(String.raw`class="lit"`),
     "a reading no look names is lit",
   );
+});
+
+it("stands a heap on a ground filled as far as its machines hold the cells they could", () => {
+  const kinds: Square[] = ["lit", "lit", "dim"];
+  assert.doesNotMatch(
+    heap(kinds),
+    pattern(String.raw`ground|held`),
+    "a heap whose machines declare no most drew a ground",
+  );
+  const half = heap(kinds, 0.5, "one of the two they hold at most");
+  assert.match(half, pattern(String.raw`<path class="ground" d="M1 [\d.]+H79"/>`));
+  assert.match(
+    half,
+    pattern(String.raw`<title>one of the two they hold at most</title>`),
+    "the ground doesn't say what it shows where the pointer rests on it",
+  );
+  assert.match(
+    half,
+    pattern(String.raw`<path class="held" d="M1 [\d.]+h39"/>`),
+    "the ground wasn't filled as far as the cells held of those it could hold",
+  );
+  assert.equal(all(half, String.raw`(<rect )`).length, 3, "the ground was drawn as a square");
+  assert.doesNotMatch(heap(kinds, 0), pattern(String.raw`held`), "none held drew a mark");
+  assert.match(heap(kinds, 3), pattern(String.raw`class="held" d="M1 [\d.]+h78"`), "past its most");
+});
+
+it("lays the ground just under its heap, however short the heap stands", () => {
+  for (const count of [1, 3, 15, 59, HEAP_MOST]) {
+    const kinds = squares(count);
+    const foot = Math.max(...heapOf(kinds).map(({ y, side }) => y + side));
+    const drawn = heap(kinds, 0.5, "half");
+    const [ground] = all(drawn, String.raw`class="ground" d="M1 ([\d.]+)H`).map(Number);
+    const [held] = all(drawn, String.raw`class="held" d="M1 ([\d.]+)h`).map(Number);
+    assert.ok(ground !== undefined, `a heap of ${count} drew no ground`);
+    const clear = ground - foot;
+    assert.ok(
+      clear >= 2 && clear <= 3,
+      `the ground lies ${clear.toFixed(2)} under a heap of ${count}, not just under it`,
+    );
+    assert.equal(held, ground, "the ground's fill is drawn off its rail");
+  }
+});
+
+it("makes the words a drawing says safe, though only figures are handed it today", () => {
+  const words = `<b title="x">&'`;
+  const safe = "&#60;b title=&#34;x&#34;&#62;&#38;&#39;";
+  for (const [drawn, what] of [
+    [heap(squares(3), 0.5, words), "a heap's ground"],
+    [meter(0.5, { said: words }), "a meter"],
+    [
+      laptop(
+        { processor: 0.5, memory: 0.5, disk: 0.5, battery: undefined },
+        new Map(),
+        () => words,
+      ),
+      "a bar",
+    ],
+  ] as const) {
+    assert.ok(drawn.includes(`<title>${safe}</title>`), `${what} wrote its words as markup`);
+    assert.doesNotMatch(drawn, pattern(String.raw`<b `), `${what} let a tag through`);
+  }
 });
 
 it("draws cells as dots, filled busy and hollow idle, sixty at most", () => {

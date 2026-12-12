@@ -25,6 +25,17 @@ fn a_slip_over_a_cell_is_said_in_neovim_s_own_letters() {
         ("bd 9", ":bd<Space>9<CR>"),
         ("b 0", ":b<Space>0<CR>"),
         ("bd 0", ":bd<Space>0<CR>"),
+        // A count before `:b` that no buffer has, nought among
+        // them, is said otherwise than the same number after it.
+        ("9b", ":9b<CR>"),
+        ("0b", ":0b<CR>"),
+        // And so is one before `:bd`.
+        ("9bd", ":9bd<CR>"),
+        ("0bd", ":0bd<CR>"),
+        // Nought after `:bn`, and what is no number.
+        ("bn 0", ":bn<Space>0<CR>"),
+        ("bn x", ":bn<Space>x<CR>"),
+        ("bn 2 3", ":bn<Space>2<Space>3<CR>"),
     ];
     for (line, keys) in lines {
         runs(&mut among, line);
@@ -55,7 +66,19 @@ fn a_slip_over_a_cell_is_said_in_neovim_s_own_letters() {
     opened.type_in("/zz");
     opened.press(KeyCode::Enter, KeyModifiers::NONE);
     assert_eq!(under(&opened), neovim("/zz<CR>"), "/zz");
-    assert_eq!(REFUSALS.lines().count(), 20, "a line no case reads");
+    // A count before `:b` that a buffer has opens it, as `:b`
+    // with the number after it does.
+    let mut among = among_turns();
+    buffered(&mut among, &["MIRROR", "NEARBY"]);
+    runs(&mut among, "2b");
+    assert_eq!(among.asked(), ["join MIRROR"], "what :2b asks");
+    // And one before `:bd` takes that buffer off the list, as
+    // `:bd` with the number after it does.
+    let mut among = among_turns();
+    buffered(&mut among, &["MIRROR", "NEARBY"]);
+    runs(&mut among, "2bd");
+    notes(&among, &["buffer 2 deleted", "its cell runs on"]);
+    assert_eq!(REFUSALS.lines().count(), 31, "a line no case reads");
 }
 
 #[test]
@@ -163,7 +186,9 @@ fn a_count_before_capital_g_or_g_g_goes_to_the_line_of_that_number_in_its_column
     assert_eq!(stands(&opened), (6, 0), "g g");
     // A number alone on the command line is its line too, and `$`
     // the last, as his editor's: nought is the first, and a number
-    // no line has is the last.
+    // no line has is the last. A sign and a number is that many
+    // lines on or back, in the column `j` and `k` keep, and of
+    // two with a comma between it is the second.
     let lines = [
         ("3", (3, 2)),
         ("4", (8, 3)),
@@ -171,6 +196,11 @@ fn a_count_before_capital_g_or_g_g_goes_to_the_line_of_that_number_in_its_column
         ("0", (6, 0)),
         ("$", (0, 6)),
         ("1", (6, 0)),
+        ("+2", (3, 2)),
+        ("-", (9, 1)),
+        ("2,4", (8, 3)),
+        ("-99", (6, 0)),
+        ("1,$", (0, 6)),
     ];
     for (line, stood) in lines {
         runs(&mut opened, line);

@@ -11,6 +11,11 @@ use std::io;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
+use super::{Shared, refused};
+use crate::hold::start;
+use crate::store::Store;
+use crate::wire::By;
+
 /// Where the machine keeps its accounts, and its groups with their
 /// members.
 const ACCOUNTS: &str = "/etc/passwd";
@@ -67,7 +72,8 @@ pub(super) fn held_refusal(machine: &str, folder: &Path, barred: &Path) -> Strin
     };
     format!(
         "{machine}{CANT_BEGIN_IN}{}, since its node holds it as account {account}, which can't \
-         enter {}; ask for `--folder /` or a folder that account can enter too",
+         enter {}; ask again naming a folder that account can enter too: --folder /tmp names \
+         one on every machine",
         folder.display(),
         barred.display()
     )
@@ -209,10 +215,58 @@ impl Account {
         };
         format!(
             "{machine}{CANT_BEGIN_IN}{}, since its launcher runs it as account {account}, which \
-             can't enter {}; ask for `--folder /` or a folder that account owns",
+             can't enter {}; ask again naming a folder that account can enter: --folder /tmp \
+             names one on every machine",
             folder.display(),
             barred.display()
         )
+    }
+}
+
+impl<S: Store> Shared<S> {
+    /// The folder a run `by` asks begins in here, whose home is `home`:
+    /// the one it `named`, else the `temporary` one it is told, else
+    /// home. An agent's run its launcher runs as another account is
+    /// held to the folder it names, refused before anything runs where
+    /// this machine hasn't it, and the log keeps the refusal. The
+    /// node's own home, which stood in for one that is gone, is closed
+    /// to that account and nothing the run asked for: it was refused as
+    /// unable to enter a folder it never named, or run there and
+    /// answered as run. Any other still begins at home, as a start
+    /// begun under its asker's own home does ([`super::needs_here`]).
+    ///
+    /// The home of such a run is the one the machine's records give
+    /// that account, where they give one, as a start's is: a folder it
+    /// names from home is found under it, and one naming none, and
+    /// told no temporary folder, begins in it. The node's own is
+    /// closed to that account and keeps none of its checkouts: read
+    /// as the run's home, one naming no folder,
+    /// as the person's plain run sent to a room, an agent's there, is
+    /// refused as unable to enter a home it never asked for, and a
+    /// checkout named from home is looked for where the account keeps
+    /// none. Where the records give that account no home the node's
+    /// stands in still: refused so where that account can't enter
+    /// it, and begun in where it can, or where the records don't
+    /// hold the account, whose way to a folder is never judged.
+    pub(super) fn run_begins_in(
+        &self,
+        by: By,
+        named: Option<&Path>,
+        temporary: Option<&Path>,
+        home: &Path,
+    ) -> Result<PathBuf, String> {
+        let held = matches!(by, By::Agent(_)) && self.launches_as.is_some();
+        let home = self
+            .launches_home
+            .as_deref()
+            .filter(|_| held)
+            .unwrap_or(home);
+        match named {
+            Some(named) if held => {
+                start::runs_in(named, home, &self.machine).inspect_err(|why| refused(why))
+            }
+            _ => Ok(start::begins_in(named.or(temporary), home)),
+        }
     }
 }
 
@@ -409,8 +463,8 @@ mod tests {
         assert_eq!(
             said,
             "skiff can't begin this in /home/kestrel/src, since its launcher runs it as account \
-             1001 (worker), which can't enter /home/kestrel; ask for `--folder /` or a folder \
-             that account owns"
+             1001 (worker), which can't enter /home/kestrel; ask again naming a folder that \
+             account can enter: --folder /tmp names one on every machine"
         );
     }
 }

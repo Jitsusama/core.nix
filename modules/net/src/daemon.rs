@@ -205,7 +205,10 @@ fn last_sources(record: &Path) -> Vec<Kept> {
         .unwrap_or_default()
 }
 
-fn read_eero(file: &Path) -> Result<Value, String> {
+/// What eero's daemon wrote at `file`, or why it can't be read, in the
+/// words its source then says; one not there yet is the first round's
+/// after a login, which the page's made-up house is held to (serve.rs).
+pub(crate) fn read_eero(file: &Path) -> Result<Value, String> {
     let text = fs::read_to_string(file).map_err(|error| match error.kind() {
         io::ErrorKind::NotFound => {
             "eero hasn't written what it read; see systemctl --user status eero-daemon".to_owned()

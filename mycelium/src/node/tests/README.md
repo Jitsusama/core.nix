@@ -518,6 +518,9 @@ areas sharing one would hide one from a reader:
 - `runs_where.rs`: a run that names a folder this machine hasn't. An
   agent's that its launcher runs as another account is refused as
   naming a folder that isn't there; any other still begins at home.
+  Such a run reads the home of the account its launcher runs it as:
+  it begins there naming no folder and told no scratch, and a folder
+  it names from home is found under it.
 - `nowhere.rs`: a line that reached nobody. Its sender is told a minute
   after the node kept it, and which it is; one that reached a session
   here or a far end, a group's and the node's own are never told; a
@@ -568,6 +571,14 @@ areas sharing one would hide one from a reader:
   wait ends last, a session's own in its own carry's words, and a
   look nobody ordered, the person's, or one of sessions below their
   count is answered as with nothing counted.
+  `came_back_paced/among.rs` holds whom a look of several names:
+  in its own carry's words where the asker's own wait ends last
+  and an order's where another's does, and of two whose waits end
+  at one minute the one whose id sorts last.
+  `came_back_paced/unnoted.rs` holds what a session's own carry is
+  answered after its own holder took it back from a third failed
+  carry and before its node saw it run and noted the return: it is
+  let past the count, and waits once the return is noted.
 - `carry_failed.rs`: what a node does of a carry it carried on that
   failed. It keeps the failure beside the carry's line. At its push
   or share it leaves the word in the handover, before any start, for
@@ -657,7 +668,10 @@ areas sharing one would hide one from a reader:
   with the whole minute the limits said there is room; a look
   before then asks nothing and tells nobody; the look at it brings
   the session back and asks it to go on; and one paced again as it
-  is asked is kept owed again and told to nobody twice.
+  is asked is kept owed again and told to nobody twice, as is one
+  the person's stop refuses as it is asked. What whoever ordered
+  the carry is told of a return the limits paced, and of one the
+  stop held, is held whole.
 - `back_listed.rs`: where a session its node still lists comes
   back after its carry failed. A carry's line kept before it kept
   the folder its session ran in names none, so the start that

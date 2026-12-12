@@ -48,9 +48,15 @@ on it.
 - **A source that stopped answering is said once, where you are looking.**
   While eero doesn't answer, net keeps the devices it last told: a quiet
   line under the house says it is as eero last read it, how long ago and
-  why, and no figure is said as now. While the modem's pages don't
-  answer, the line in says so, and opened, for how long and why. Any
-  other source is named at the foot with net's reason.
+  why, and no figure is said as now. Before eero has been read at all, as
+  in the first minute after a login, the house's place says so and why,
+  over the line in. While the modem's pages don't answer, the line in
+  says so, and opened, for how long and why. Any other source is named
+  at the foot with net's reason, and so is each of them while a name is
+  being found.
+- **Now means read now.** While net is stopped or the sites' server can't
+  be reached, the house stays as it last stood, the foot says since when,
+  and no figure is said as now.
 - **Find** in the head turns into what is typed, and the outline becomes
   the devices that match by name, address or maker, wherever they are.
 - **Where the reader is:** the row's name in the page's colour and a sprig
@@ -62,8 +68,9 @@ opens the page on it, its floor opened and the device inside it:
 `#device=kitchen-printer` opens the printer. Where two devices share a
 name, it takes net's id instead, and a link by id opens the device too,
 as the launcher's do. An address naming a device that isn't there now,
-as one that is off isn't, or a name two devices share, says so once at
-the foot, and opens nothing later unasked.
+as one that is off isn't, or a name two devices share, says so at the
+foot for as long as it is so, and opens nothing later unasked. In the
+minute before eero has been read, an address waits for the house.
 
 ## Keys
 

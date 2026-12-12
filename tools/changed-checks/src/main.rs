@@ -94,6 +94,7 @@ mod first;
 mod gathered;
 mod gating;
 mod keep;
+mod outcome;
 mod pressure;
 mod quarantine;
 mod reads;
@@ -115,6 +116,7 @@ use std::thread;
 use building::{built, clean_commit, passed_at, unpassed};
 use checks::Derivations;
 use evaluating::{derivations, evaluated, evaluated_refusing, names, pure};
+use outcome::Compared;
 use quarantine::Held;
 use runs::Run;
 use sent::Went;
@@ -351,28 +353,11 @@ fn changed(options: &Options, out: &Pen) -> Result<(), Failure> {
     if let Err(why) = noted.record(&log) {
         eprintln!("changed-checks: couldn't log the run: {why}");
     }
-    match compared.map_err(refusing::stopped)? {
-        Compared::Passed => Ok(()),
-        Compared::Broken => Err(Failure::new(
-            Exit::Failed,
-            "a check the change touched no longer evaluates",
-        )),
-        Compared::Failed => Err(Failure::new(
-            Exit::Failed,
-            "a check the change touched failed",
-        )),
-    }
+    compared.map_err(refusing::stopped)?.ended()
 }
 
-/// How a comparison ended.
-enum Compared {
-    /// Every check it named evaluates, and each built passed.
-    Passed,
-    /// A check no longer evaluates, so nothing was built.
-    Broken,
-    /// A check it built failed.
-    Failed,
-}
+/// What is said of a build beside the evaluation that panicked.
+const BESIDE_PANICKED: &str = "the build beside the evaluation panicked";
 
 /// Keep `head`'s checks where runs are sent, from the keeper's own clone,
 /// as a run on a branch cut from it would send them. Nothing that took it
@@ -531,7 +516,7 @@ fn compare(
             began.map(|build| {
                 build
                     .join()
-                    .unwrap_or_else(|_| Err("the build beside the evaluation panicked".to_owned()))
+                    .unwrap_or_else(|_| Err(BESIDE_PANICKED.to_owned().into()))
             })
         });
         (before.ended(noted), after, building, took)
@@ -542,31 +527,19 @@ fn compare(
     noted.named(named(&comparison, out));
     let whole = comparison.broken.is_empty();
     let build = match building {
-        Some(began) => began.transpose()?,
+        Some(began) => began.transpose(),
         None if whole && options.build => {
             let targets = unbuilt(&comparison);
             if targets.is_empty() {
-                None
+                Ok(None)
             } else {
                 say_vm_tests(&targets);
-                Some(built(flake, compared, system, held, &targets, &after)?)
+                built(flake, compared, system, held, &targets, &after).map(Some)
             }
         }
-        None => None,
+        None => Ok(None),
     };
-    if let Some(build) = &build {
-        noted.built(build.checks, build.took, build.sent.passed);
-        if build.sent.there {
-            noted.lent(build.sent.bytes);
-        }
-    }
-    Ok(if !whole {
-        Compared::Broken
-    } else if build.as_ref().is_none_or(|build| build.sent.passed) {
-        Compared::Passed
-    } else {
-        Compared::Failed
-    })
+    Compared::by(build, whole, noted)
 }
 
 /// The working side of a comparison: the tree at `root`, the commit it
