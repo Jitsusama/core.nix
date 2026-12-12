@@ -9733,6 +9733,7 @@ mod tests {
     mod copies_named;
     mod dialled;
     mod entries;
+    mod guards_again;
     mod here_mark;
     mod holds_before;
     mod judged_alike;

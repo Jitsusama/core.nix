@@ -20,7 +20,7 @@ use super::*;
 
 /// When kestrel's node heard each start relayed to it, on the link's
 /// clock.
-type Relayed = mpsc::UnboundedReceiver<tokio::time::Instant>;
+pub(super) type Relayed = mpsc::UnboundedReceiver<tokio::time::Instant>;
 
 /// A node at `socket` that takes a link's asks and keeps them, as
 /// kestrel's does, and answers each start relayed to it as started
@@ -33,13 +33,13 @@ fn node_at(socket: &std::path::Path) -> (tokio::task::JoinHandle<()>, Relayed) {
 
 /// Each time a node of these tests took a link's asks, told once it
 /// had answered so.
-type Took = mpsc::UnboundedReceiver<()>;
+pub(super) type Took = mpsc::UnboundedReceiver<()>;
 
 /// A node at `socket` as [`node_at`] makes one, but one that refuses
 /// a link's asks unless it `carries`, as a node does of an end it
 /// can't prove its own, and that hangs up on a start relayed to it,
 /// answering nothing, unless it `answers`.
-fn node_that(
+pub(super) fn node_that(
     socket: &std::path::Path,
     carries: bool,
     answers: bool,
@@ -94,7 +94,7 @@ fn node_that(
 
 /// Ends `node`, whose socket goes with it, as a node that restarts
 /// leaves none for the seconds it is away.
-async fn goes(node: tokio::task::JoinHandle<()>, socket: &std::path::Path) {
+pub(super) async fn goes(node: tokio::task::JoinHandle<()>, socket: &std::path::Path) {
     node.abort();
     let _ = node.await;
     std::fs::remove_file(socket).expect("its socket goes with it");

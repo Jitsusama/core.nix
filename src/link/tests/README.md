@@ -29,6 +29,15 @@ grow no further:
   node's reader says, no more than a window past what its asker took
   and two asks at once. An end no key proved, a worker, and a node
   that answers amiss are each refused or failed in this end's words.
+- `guards_again.rs`: what a dialled end keeps of the networks its node
+  guards. It asks as it is made and again each time a node answers
+  its asking, one that refuses it among them, so a node that comes
+  back guarding another is read, and the machine it next hears is
+  judged by that. An ask that reads none
+  leaves the answer it held, and the end then asks once more at each
+  keep of its link, one ask at a time, until one reads an answer. It
+  says in its log when an ask reads none and when one after reads an
+  answer.
 - `here_mark.rs`: whether the person is at a machine, as it says with
   its machine. It is kept only of the machine that made this one, over
   a link a key proved, with when this end heard it. A word its node
