@@ -117,18 +117,23 @@
   his next opening, a picture then opening nothing, answered nothing and said so on the
   foot with which it was, its session told once as the machine's own line that its file
   opened nothing and stands unseen, ending by what brings it from where the session stands,
-  each with where it holds, or who is told, its next Open asking the copy again and, none
+  each with where it holds, or who is told, one his machine couldn't copy asking no other
+  look of it, a path holding more than names said as its file, its row ending with Put It
+  Off, its next Open asking the copy again and, none
   here still, leading nowhere, answering nothing and telling its session nothing more, and
-  the one after opening the file that has come and answering it as seen, a second Open
+  the one after opening the file that has come and answering it as seen, its session told
+  once for each way its copy ended and again where its line wasn't taken, a second Open
   while a copy runs asking no second, one lowered while its copy ran
-  answered nothing, and a walk's opening of one answering nothing, telling his foot
+  answered nothing and its session told nothing, and a walk's opening of one answering
+  nothing, telling his foot
   nothing and told itself that the file is being copied out, its
   drawer saying which opens and how its words begin; a file a session's presence says,
   naming its whole copy under that session's quest, has the copy copied out and opened the
   same way, its session told he saw it only once it has opened and only by his own Open,
   a walk's telling it nothing and its failed copy holding back no Open of his, his own
-  that finds no file opening nothing, his next asking again and leading to its session
-  where none is here still, and the one after opening the file that has come, its drawer
+  that finds no file opening nothing, saying nothing seen and telling its session once,
+  his next asking again and saying nothing more where none is here still, and the one
+  after opening the file that has come, its drawer
   saying its file opens; a look that asks nothing, or that takes no
   choice and no words of his, blocks no session and its side says none, read from a
   presence or the looks folder, where one that takes a choice or his words blocks the

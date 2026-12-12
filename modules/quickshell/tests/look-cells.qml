@@ -809,7 +809,8 @@ QtObject {
                 "it isn't in the quest's folder here yet",
                 "a part of its path is a link, or it is no plain file",
                 "it is past 5 MiB, or its bytes aren't the ones the look named",
-                "its copy couldn't be written", "the copier was asked wrongly",
+                "it isn't this account's to read, or its copy couldn't be made",
+                "the copier was asked wrongly",
                 "its copy took too long and was ended", "the copier ended 3",
                 "the copier ended -1"]);
         expect("he's told a file isn't here yet only where none was found, and any other "

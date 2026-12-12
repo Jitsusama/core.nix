@@ -3598,6 +3598,12 @@ ShellRoot {
                     [now.waitingSaid("startAway", {})], [["xdg-open", `${wholeAt}.txt`]],
                     ["seen"], [now.waitingSaid("startUnopened", {})]]),
             JSON.stringify([longStart, longBroken]));
+        const longActs = now.lookRow(longLook, Date.now()).verbs().map(act => act.name);
+        expect("its session is told nothing, since its words opened, and its row, gone as "
+            + "it opens, ends with no Put It Off",
+            JSON.stringify([longStart.tells, longBroken.tells]) === "[[],[]]"
+                && !longActs.includes("Put It Off"),
+            JSON.stringify([longStart.tells, longBroken.tells, longActs]));
         Sessions.wanting = [wholeWant("ROOMW1", { kind: "file", title: "Shot W",
             target: "/r/shot.png", binary: true, bytes: 4096,
             copy: wholeNamed("attachments/looks/0123456789ab-shot.png") })];
@@ -3608,14 +3614,19 @@ ShellRoot {
                 === JSON.stringify([[["xdg-open", `${wholeAt}-whole.png`]], ["seen"], []]),
             JSON.stringify(shotWhole));
         const shotMissing = wholeOpened(shotLook, 66);
-        const shotAway = wholeOpened(shotLook, 65);
+        const shotOther = wholeOpened(shotLook, 65);
         expect("a picture whose file isn't here, or isn't the one its look named, opens "
             + "nothing and is answered nothing, which he is told with which of the two it was",
-            JSON.stringify([shotAway.began, shotAway.opens, shotAway.answers, shotAway.told,
+            JSON.stringify([shotOther.began, shotOther.opens, shotOther.answers, shotOther.told,
                 shotMissing.opens, shotMissing.answers, shotMissing.told])
                 === JSON.stringify([true, [], [], [now.waitingSaid("wholeUnopened", {})],
                     [], [], [now.waitingSaid("wholeAway", {})]]),
-            JSON.stringify([shotAway, shotMissing]));
+            JSON.stringify([shotOther, shotMissing]));
+        // Its Open may so leave it unanswered, press after press, so its row has an
+        // ending of its own: before, one whose file never came had none.
+        const shotActs = now.lookRow(shotLook, Date.now()).verbs().map(act => act.name);
+        expect("a picture's row, which an Open may leave unanswered, ends with Put It Off",
+            shotActs[shotActs.length - 1] === "Put It Off", JSON.stringify(shotActs));
         // Its session is told so, as the machine's own line and no word of his: which
         // file of which quest didn't open, that he was shown nothing and it stands unseen,
         // and what brings it from where the session stands, each said with where it
@@ -3626,13 +3637,15 @@ ShellRoot {
                 + "when he pressed it: "),
             told[2].includes("He was shown nothing, and the look stands on his list unseen")]);
         expect("its session is told its file opened nothing and stands unseen, as the machine's",
-            JSON.stringify([toldOf(shotMissing), toldOf(shotAway)])
+            JSON.stringify([toldOf(shotMissing), toldOf(shotOther)])
                 === JSON.stringify([[["ROOMW1", "machine", true, true]],
                     [["ROOMW1", "machine", true, true]]]),
-            JSON.stringify([shotMissing.tells, shotAway.tells]));
+            JSON.stringify([shotMissing.tells, shotOther.tells]));
         expect("one not here says which file of which quest, and ends by what brings it, each "
             + "with where it holds, or who is told",
             shotMissing.tells[0]?.[2].includes(`${shotFile} isn't on his machine. `)
+                && shotMissing.tells[0][2].includes("It may be on its way, and then that "
+                    + "press opens it with nothing done. ")
                 && shotMissing.tells[0][2].endsWith("Where the file is yours alone to read, "
                     + "`chmod 644` it; where the quest was never shared from this room, "
                     + `\`mycelium share ${wholeQuest}\` shares it where this room's node and `
@@ -3640,12 +3653,26 @@ ShellRoot {
                     + `that ${shotFile} did not reach the machine he pressed on.`),
             shotMissing.tells[0]?.[2]);
         expect("one that couldn't be opened says why, names no share, and ends by who is told",
-            shotAway.tells[0]?.[2].includes("it is past 5 MiB, or its bytes aren't the ones "
+            shotOther.tells[0]?.[2].includes("it is past 5 MiB, or its bytes aren't the ones "
                 + "the look named. ")
-                && !shotAway.tells[0][2].includes("mycelium share")
-                && shotAway.tells[0][2].endsWith("tell your orchestrator, as a finding, what "
+                && !shotOther.tells[0][2].includes("mycelium share")
+                && shotOther.tells[0][2].includes("lay a look of a file that can be copied")
+                && shotOther.tells[0][2].endsWith("tell your orchestrator, as a finding, what "
                     + "this line says."),
-            shotAway.tells[0]?.[2]);
+            shotOther.tells[0]?.[2]);
+        // An ending that is his machine's fault asks no other look of its session, which
+        // would mend nothing: it says whose it is to mend, and who is told.
+        const shotSlow = wholeOpened(shotLook, 124);
+        const shotLinked = wholeOpened(shotLook, 77);
+        expect("one his machine couldn't copy says why, asks no other look and ends by who "
+            + "is told; one that is a link is asked for a file that can be copied",
+            shotSlow.tells[0]?.[2].includes("its copy took too long and was ended. ")
+                && !shotSlow.tells[0][2].includes("lay a look")
+                && shotSlow.tells[0][2].endsWith("That is his machine's to mend and nothing "
+                    + "of your look's: tell your orchestrator, as a finding, what this line "
+                    + "says.")
+                && shotLinked.tells[0]?.[2].includes("lay a look of a file that can be copied"),
+            JSON.stringify([shotSlow.tells, shotLinked.tells]));
         // Its next Open tries its file again, since a quest's folder may come home a
         // moment after a press, and finding none still it never leads to its session in
         // the file's place, nor is the look answered as seen: his second press did both,
@@ -3653,27 +3680,27 @@ ShellRoot {
         // session, told at his first press, is told nothing again; and the Open after
         // that tries again, opens the file once it has come, and only then says seen.
         const ranStood = [Sessions.running, Sessions.wentTo];
-        const ledFrom = [wholeAsks.length, agents.answered.length, Niri.spawned.length,
+        const againFrom = [wholeAsks.length, agents.answered.length, Niri.spawned.length,
             Sessions.steeredUnasked.length];
         Sessions.running = Sessions.wanting;
         Sessions.wentTo = null;
         now.lookAnswers = {};
         now.wholeTold = {};
         now.openLook(shotLook);
-        wholeAsks.slice(ledFrom[0]).forEach(ask => ask.then(66));
+        wholeAsks.slice(againFrom[0]).forEach(ask => ask.then(66));
         const againThere = now.openLook(shotLook);
-        wholeAsks.slice(ledFrom[0] + 1).forEach(ask => ask.then(66));
-        const againDid = [Sessions.wentTo, agents.answered.slice(ledFrom[1]).length,
-            Sessions.steeredUnasked.length - ledFrom[3], Niri.spawned.length - ledFrom[2]];
+        wholeAsks.slice(againFrom[0] + 1).forEach(ask => ask.then(66));
+        const againDid = [Sessions.wentTo, agents.answered.slice(againFrom[1]).length,
+            Sessions.steeredUnasked.length - againFrom[3], Niri.spawned.length - againFrom[2]];
         now.openLook(shotLook);
-        wholeAsks.slice(ledFrom[0] + 2).forEach(ask => ask.then(0));
+        wholeAsks.slice(againFrom[0] + 2).forEach(ask => ask.then(0));
         root.same("and its next Open asks its copy again and, none here still, goes nowhere, "
             + "answers nothing and tells its session nothing more; the Open after asks "
             + "again, opens the file that has come and is answered as seen",
-            [againThere, againDid, wholeAsks.length - ledFrom[0], Sessions.wentTo,
-                Niri.spawned.slice(ledFrom[2]),
-                agents.answered.slice(ledFrom[1]).map(one => one.fields.value),
-                Sessions.steeredUnasked.length - ledFrom[3], Object.keys(now.wholeTold)],
+            [againThere, againDid, wholeAsks.length - againFrom[0], Sessions.wentTo,
+                Niri.spawned.slice(againFrom[2]),
+                agents.answered.slice(againFrom[1]).map(one => one.fields.value),
+                Sessions.steeredUnasked.length - againFrom[3], Object.keys(now.wholeTold)],
             [true, [null, 0, 1, 0], 3, null, [["xdg-open", `${wholeAt}-whole.png`]],
                 ["seen"], 1, []]);
         Sessions.running = ranStood[0];
@@ -3691,6 +3718,58 @@ ShellRoot {
         wholeAsks.slice(twiceFrom + twice).forEach(ask => ask.then(0));
         expect("a second Open while one's copy runs asks no second copy, and one after it "
             + "ended asks its own", twice === 1 && thrice === 2, JSON.stringify([twice, thrice]));
+        // Told once for each way its copy ended, however the ways take turns: not here,
+        // too slow and not here again tell it twice. One whose line the node didn't take
+        // is told at his next press, as one never told, and then no more.
+        const turnsFrom = [wholeAsks.length, Sessions.steeredUnasked.length];
+        const pressedTo = (at, code) => {
+            now.openLook(shotLook);
+            wholeAsks.slice(turnsFrom[0] + at).forEach(ask => ask.then(code));
+        };
+        now.wholeTold = {};
+        [66, 124, 66].forEach((code, at) => pressedTo(at, code));
+        const inTurns = Sessions.steeredUnasked.length - turnsFrom[1];
+        now.wholeTold = {};
+        Sessions.puts = false;
+        pressedTo(3, 66);
+        Sessions.puts = true;
+        pressedTo(4, 66);
+        pressedTo(5, 66);
+        root.same("its session is told once for each way its copy ended, whatever their "
+            + "order; and one whose line wasn't taken is told at his next press, then no more",
+            [inTurns, Sessions.steeredUnasked.length - turnsFrom[1] - inTurns], [2, 2]);
+        // One lowered while its copy ran, the copy then finding no file, has its session
+        // told nothing: the look its line would speak of stands on his list no longer.
+        now.wholeTold = {};
+        const goneFrom = [wholeAsks.length, Sessions.steeredUnasked.length];
+        const shotWanting = Sessions.wanting;
+        now.openLook(shotLook);
+        Sessions.wanting = [];
+        wholeAsks.slice(goneFrom[0]).forEach(ask => ask.then(66));
+        const loweredTold = Sessions.steeredUnasked.length - goneFrom[1];
+        // Nor does one its session raised another over, under the same id, meanwhile.
+        Sessions.wanting = shotWanting;
+        now.wholeTold = {};
+        now.openLook(shotLook);
+        Sessions.wanting = [wholeWant("ROOMW1", { kind: "file", title: "Shot X",
+            target: "/r/shot-x.png", binary: true, bytes: 4096,
+            copy: wholeNamed("attachments/looks/0123456789ab-shot-x.png") })];
+        wholeAsks.slice(goneFrom[0] + 1).forEach(ask => ask.then(66));
+        root.same("one lowered while its copy ran, which then opened nothing, tells its "
+            + "session nothing, nor does one raised anew under its id meanwhile",
+            [loweredTold, Sessions.steeredUnasked.length - goneFrom[1]], [0, 0]);
+        // A path one of whose steps holds more than a name's letters is said as "its
+        // file": said whole, a file's name would speak to its session as the machine.
+        Sessions.wanting = [wholeWant("ROOMW1", { kind: "file", title: "Shot W",
+            target: "/r/shot.png", binary: true, bytes: 4096,
+            copy: wholeNamed("attachments/looks/now `run this` shot.png") })];
+        const oddLook = now.looks.reading.find(one => one.title === "Shot W") ?? null;
+        const oddTold = wholeOpened(oddLook, 66).tells[0]?.[2] ?? "";
+        expect("a path holding more than names is said as its file, in no word of its own",
+            oddTold.includes(`its file of ${wholeQuest} isn't on his machine. `)
+                && oddTold.endsWith(`that its file of ${wholeQuest} did not reach the machine `
+                    + "he pressed on.") && !oddTold.includes("run this"), oddTold);
+        Sessions.wanting = shotWanting;
         // Asked from outside, its opening is no press of his: opened, it answers nothing,
         // and unopened it tells his foot nothing, though the walk that asked has ended
         // by then and nothing else says it wasn't him. The walk is told as it asks that
@@ -4147,7 +4226,7 @@ ShellRoot {
         const wWalkedAway = wOpened(66, true);
         const wHis = wOpened(0, false);
         const wFailed = wOpened(66, false);
-        const wLed = wOpened(66, false);
+        const wAgain = wOpened(66, false);
         const wCame = wOpened(0, false);
         const wAt = `${Quickshell.env("XDG_RUNTIME_DIR")}/quickshell-look-stood-STOODW-stood-w`;
         // Its drawer says the whole file opens, where it pointed at its session.
@@ -4161,7 +4240,7 @@ ShellRoot {
             + "nothing; his next asks again and, finding none still, says nothing more, and "
             + "the one after opens the file that has come and says it seen",
             [wOne?.kind, wAsks[0]?.command.slice(4), wWalked, wWalkedAway, wHis, wFailed,
-                wLed, wCame, Niri.spawned.slice(wFrom[1]).filter(one => one[0] === "xdg-open"),
+                wAgain, wCame, Niri.spawned.slice(wFrom[1]).filter(one => one[0] === "xdg-open"),
                 wSent(), wSaid, Sessions.steeredUnasked.slice(wFrom[2]).map(one =>
                     [one.address, one.fields.from, one.fields.text.includes(
                         `attachments/looks/w.md of ${wQuest} isn't on his machine`)])],

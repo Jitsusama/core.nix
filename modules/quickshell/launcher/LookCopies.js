@@ -30,6 +30,11 @@ const LINES_SHOWN = 6;
 const LETTERS_SHOWN = 480;
 // How look-whole ends where the quest's folder or the file isn't here yet (its help).
 const NOT_HERE = 66;
+// How look-whole ends where the file itself can't be copied: a link or no plain file
+// (77), past 5 MiB or of other bytes than its look named (65).
+const OWN_FAULT = [65, 77];
+// A step of a path that a line said as the machine's may hold whole.
+const SAID_STEP = /^[\w.-]+$/u;
 // A page of this machine's own sites (modules/local-sites/home.nix's host and port, which
 // serve only on loopback): its address, naming no account and holding no backslash, as a
 // page on the web is held to, and no path that begins with a second slash, which the sites
@@ -144,7 +149,8 @@ function whySaid(code) {
     return { 66: "it isn't in the quest's folder here yet",
         77: "a part of its path is a link, or it is no plain file",
         65: "it is past 5 MiB, or its bytes aren't the ones the look named",
-        1: "its copy couldn't be written", 64: "the copier was asked wrongly",
+        1: "it isn't this account's to read, or its copy couldn't be made",
+        64: "the copier was asked wrongly",
         124: "its copy took too long and was ended" }[code]
         ?? `the copier ended ${code}`;
 }
@@ -156,23 +162,34 @@ function whySaid(code) {
 // press led him to the session and answered the look as seen, so a session was told he
 // saw a picture that never reached his screen (2026-12-12). No one call brings a file
 // home from every room, so each is said with where it holds (G2E0EI, the same day).
+// The path is said only where each of its steps is letters, digits, dots, dashes and
+// underscores, else as "its file": whole's rule lets a step hold backticks, spaces and
+// whole sentences, which would speak to a session in the machine's voice (HBZALA, the
+// same day). Only an ending that is the file's own (OWN_FAULT) tells its session to lay
+// another: any other is a fault of his machine, which no look of its mends.
 function unopenedTold(title, named, code) {
-    const file = `${named?.path ?? "its file"} of ${named?.quest ?? "its quest"}`;
+    const plain = String(named?.path ?? "").split("/").every(step => SAID_STEP.test(step));
+    const file = `${plain ? named.path : "its file"} of ${named?.quest ?? "its quest"}`;
+    const tell = "tell your orchestrator, as a finding,";
     const opened = `The launcher couldn't open the file of your look ${JSON.stringify(
         String(title ?? ""))} when he pressed it: `;
     const stands = "He was shown nothing, and the look stands on his list unseen; his next "
         + "press tries it again.";
     if (code === NOT_HERE) {
-        return `${opened}${file} isn't on his machine. ${stands} Where the file is yours `
+        return `${opened}${file} isn't on his machine. ${stands} It may be on its way, `
+            + "and then that press opens it with nothing done. Where the file is yours "
             + "alone to read, `chmod 644` it; where the quest was never shared from this room, "
             + `\`mycelium share ${named?.quest ?? "QUEST"}\` shares it where this room's node and `
-            + "program are new enough; else tell your orchestrator, as a finding, that "
-            + `${file} did not reach the machine he pressed on.`;
+            + `program are new enough; else ${tell} that ${file} did not reach the machine he `
+            + "pressed on.";
+    }
+    if (!OWN_FAULT.includes(code)) {
+        return `${opened}${whySaid(code)}. ${stands} That is his machine's to mend and `
+            + `nothing of your look's: ${tell} what this line says.`;
     }
     return `${opened}${whySaid(code)}. ${stands} If it opens at none of his presses, lay a `
         + "look of a file that can be copied there, plain, through no link, 5 MiB at most "
-        + "and of the bytes the look names; if that can't be, tell your orchestrator, as a "
-        + "finding, what this line says.";
+        + `and of the bytes the look names; if that can't be, ${tell} what this line says.`;
 }
 
 // Which of the launcher's words tell him what an Open that fell short did (`fell`, as
