@@ -44,6 +44,10 @@ use crate::lend::{BACKLOG, Hands, Lend, Lent};
 use crate::steer::Steer;
 use crate::wire::{Entered, Entries, Ran, Reply, Request, Response, Run, Start};
 
+mod says;
+
+use says::carries;
+
 /// How long a link waits before asking its node again once it can't reach
 /// it, as while the node restarts: short, since until it asks again the
 /// node reads its machine ready with no link to ask it through, and a
@@ -1156,33 +1160,6 @@ pub(super) fn from_node(
         }
     });
     (asked, Carrying(task, taking), first_taken)
-}
-
-/// What a link of this build says to its node as it connects: that
-/// it carries its asks of `machine`, each kind added since the first
-/// links among them, and whether its end was started with the word
-/// that `machine` keeps `copies` of the quests shared with it.
-fn carries(machine: &str, copies: bool) -> Request {
-    Request::Carry {
-        machine: machine.to_owned(),
-        reopens: true,
-        hyphae: true,
-        senses: true,
-        runs: true,
-        takes: true,
-        stood: true,
-        stays: true,
-        held: true,
-        beside: true,
-        braked: true,
-        copies,
-        unbegun: true,
-        weighs: true,
-        stands: true,
-        stops: true,
-        starts_of: true,
-        entries: true,
-    }
 }
 
 /// Tells the log, where it wasn't told since a node last answered,
