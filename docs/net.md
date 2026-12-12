@@ -117,15 +117,20 @@ moved the script is still one; nothing signs the folder
 
 Such a head is held to mycelium's counts as well, which no pass carries:
 `ready` runs main's copy of `mycelium/scripts/merge-gate.sh --lists`, in
-the `mycelium` folder of a tree at origin's main, on the commit the head
-lands as. It ends 0 where no held count rises and no waiting list grows.
+the `mycelium` folder of the checkout it is asked in, on the commit the
+head lands as, saying each ask as it begins and stopping one past fifteen
+minutes. It ends 0 where no held count rises and no waiting list grows.
 It ends 1 where one does, and 1 as well where it judged nothing of the
 commit, its last line saying which; any other end judged nothing. So where
-it says no yes, `ready` asks the same of main itself. A yes there says the
-machine and the checkout can judge, so what ended the first ask is the
-head's, and the head is refused in the script's own line. Where main gets
-no yes either, as in a checkout that isn't whole or while main itself
-holds a rise, that is said and holds nothing. Where a head brings its own
+it says no yes, `ready` asks the same of main itself. A yes there leaves
+the head's line its own, and the head is refused in the script's words,
+with the lines it said above its last. A main that ends on the same line
+is main's own red, and nothing judged of either is the machine's or the
+checkout's, as where it holds no `mycelium` folder: each is said and holds
+nothing. Where one ask judged and the other judged nothing, as one failed
+fetch makes them, that one is asked once more; still so, the head gets a no
+that learnt nothing of it, to ask again. A yes of a head that moves
+`nix/counts.sh` or the script reads nothing of that move, and says so. Where a head brings its own
 `nix/counts.sh` the script may build the head's reader, for ten minutes
 unless `MERGE_GATE_BUILD_SECONDS` says otherwise
 (`tools/merge-net/src/ready/lists.rs`).
