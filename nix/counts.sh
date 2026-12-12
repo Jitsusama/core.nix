@@ -11,19 +11,34 @@
 # head it merges, with whatever bash and awk the machine has, so this keeps
 # to what a Mac's bash 3.2 and its awk do too.
 #
-#   counts.sh [--name-lines]
+#   counts.sh [--name-lines | --name-grown FOLDER]
 #
 # With --name-lines it compares nothing and says each line it reads as
 # turning a linter off, as `PATH LINE`, so the gate can see which lines a
-# new reader counts that main's doesn't.
+# new reader counts that main's doesn't. With --name-grown it compares
+# nothing with the lists and says each code file past 800 lines that is
+# longer than the file of its path under FOLDER, a copy of the tree as it
+# was, as `PATH: N before, M after`, with 0 before where FOLDER has no
+# such file: whether it says why or waits in a list is not asked, so the
+# gate can keep every long file from growing and a new one from arriving.
 set -euo pipefail
 
-naming=0
+naming=""
+was=""
 case ${1:-} in
   "") ;;
-  --name-lines) naming=1 ;;
+  --name-lines) naming=lines ;;
+  --name-grown)
+    naming=grown
+    was=${2:-}
+    if [[ ! -d ${was} ]]; then
+      echo "counts.sh: --name-grown FOLDER compares with a copy of the tree as it" \
+        "was, and ${was:-nothing} is no folder" >&2
+      exit 64
+    fi
+    ;;
   *)
-    echo "counts.sh: say nothing, or --name-lines, not $1" >&2
+    echo "counts.sh: say nothing, --name-lines or --name-grown FOLDER, not $1" >&2
     exit 64
     ;;
 esac
@@ -158,8 +173,9 @@ function last(text,    at) {
 }
 AWK
 
-# Each code file past 800 lines that doesn't say why, as `long PATH`, and
-# each line turning a linter off, as `suppression PATH LINE`.
+# Each code file past 800 lines as `length PATH LINES`, and again as
+# `long PATH` where it doesn't say why, and each line turning a linter
+# off, as `suppression PATH LINE`.
 # A mark opens a comment only where no quote before it is left open, and
 # the next is looked for past the whole of this one, as Rust's
 # match_indices steps.
@@ -233,8 +249,11 @@ function suppresses(path, line,    extension, trimmed, terraform) {
   return 0
 }
 function ended() {
-  if (file != "" && lines > 800 && !said) {
-    print "long " file
+  if (file != "" && lines > 800) {
+    print "length " file " " lines
+    if (!said) {
+      print "long " file
+    }
   }
 }
 FNR == 1 {
@@ -261,8 +280,25 @@ if ((${#code[@]} > 0)); then
   measured="$(awk "${characters}
 ${measure}" "${code[@]}")"
 fi
-if ((naming)); then
+if [[ ${naming} == lines ]]; then
   sed -n 's/^suppression //p' <<< "${measured}" | sort -k 1,1 -k 2,2n
+  exit 0
+fi
+# Each long file's lines as it was, counted as above: a last line with
+# no newline is one, and a path that was no file had none.
+if [[ ${naming} == grown ]]; then
+  sed -n 's/^length //p' <<< "${measured}" | sort | awk -v was="${was}" '
+    {
+      before = 0
+      path = was "/" $1
+      while ((getline line < path) > 0) {
+        before++
+      }
+      close(path)
+      if ($2 > before) {
+        print $1 ": " before " before, " $2 " after"
+      }
+    }'
   exit 0
 fi
 
