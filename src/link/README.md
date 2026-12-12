@@ -61,11 +61,11 @@ note names it. What else a move must see to:
   link left behind in `mod.rs` to a name that moved, and that `mod.rs`
   no longer names in a `use`, is given its path the same way.
 - Cases of `tests/sources/` open `dial.rs`, `copies.rs`,
-  `hyphae.rs`, `hyphae/counted.rs` and `mod.rs` by path, and fail
-  when one is gone: the head that moves one, or moves out of `mod.rs`
-  what a case there reads it for, renames it there. One case reads
-  every file under this folder but its tests, so a piece is held to
-  `said!` wherever it moves.
+  `frames/kinds.rs`, `hyphae.rs`, `hyphae/counted.rs` and `mod.rs` by
+  path, and fail when one is gone: the head that moves one, or moves
+  out of `mod.rs` what a case there reads it for, renames it there.
+  One case reads every file under this folder but its tests, so a
+  piece is held to `said!` wherever it moves.
 - Comments and notes name files here by path too, in
   `tests/sources/`, `RETRIES.md` and the node's tests, and nothing
   fails when one goes stale: the head that moves a file greps the
