@@ -107,7 +107,7 @@ pub(super) async fn skiff_orchestrated(dir: &Path) -> (Shared<Memory>, PathBuf) 
 
 /// What skiff's node answers OSPREY's order of the carry to `to` of
 /// the session going by `address`.
-async fn orders(skiff: &Shared<Memory>, address: &str, to: &str) -> Answer {
+pub(super) async fn orders(skiff: &Shared<Memory>, address: &str, to: &str) -> Answer {
     let steer = json!({"act": ordered::ACT, "to": to, "why": "skiff is short of memory"});
     let order = Request::Steer {
         address: address.to_owned(),
