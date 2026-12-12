@@ -298,6 +298,8 @@ function left(was, address, ask, at) {
 // Any thing asked that is it by name or by kind keeps it: where its
 // name stands there the name keeps it, so what else is asked needn't
 // be weighed as it is for which ask is the one put off (sameAmong).
+// One kept with no sum takes the sum of the ask standing under its
+// own name (summedBy).
 function standing(was, records) {
     const next = {};
     for (const at of Object.keys(was ?? {})) {
@@ -305,14 +307,27 @@ function standing(was, records) {
         const all = askedBy(now);
         const entries = entriesOf(was[at]);
         const stand = entries.filter(entry => now === undefined
-            || all.some(one => same(entry, one)));
-        if (stand.length === entries.length && stand.length > 0) {
+            || all.some(one => same(entry, one))).map(entry => summedBy(entry, all));
+        const asWas = stand.length === entries.length
+            && stand.every((entry, index) => entry === entries[index]);
+        if (asWas && stand.length > 0) {
             next[at] = was[at];
         } else if (stand.length > 0) {
             next[at] = keptAs(stand);
         }
     }
     return next;
+}
+
+// `entry` with the sum of the ask standing under its own name among
+// `all`, where it was kept with none and he hasn't been there since:
+// put off before the daemon served sums, the ask raised anew was only
+// held to be it, and Agents' row stood in alert with For You quiet (a
+// council, 2026-12-12). The name is the very ask he put off.
+function summedBy(entry, all) {
+    const stood = entry.visited || isSum(entry.sum) ? undefined
+        : all.find(one => String(one?.known ?? "") === entry.known);
+    return isSum(stood?.sum) ? Object.assign({}, entry, { sum: stood.sum }) : entry;
 }
 
 // The same once Joel has been to the session at `address`, `record` what
