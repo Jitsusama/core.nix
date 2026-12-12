@@ -1226,7 +1226,8 @@ in
             # any slice beside it was asked, and off its programs only
             # for what is left. If that doesn't bring it back, the rest
             # of a gibibyte of idle cache the same way, and off agents'
-            # programs no more than the node is short of by then; and a
+            # programs no more than what the node is short of by then
+            # is sized to, twice it and 64 MiB at the least; and a
             # gibibyte as it comes if that doesn't either. Otherwise
             # every program reclaims for itself until the OOM killer
             # ends one. The sorter takes that service to be the parent
