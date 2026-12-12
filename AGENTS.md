@@ -219,7 +219,11 @@ How this repository keeps Joel's repository standard:
   SHA`, with the head's full sha: it lays the head onto main as a
   tip, and the checks a merge waits for are built at that tip, not at
   the head. `land TIP` then moves main to it through main's gate, the
-  change reading merged. Where main moved under a tip whose checks
+  change reading merged. Each merge is made under the one address its
+  head's own commits bear, author's and committer's alike: where the
+  checkout would write another, `make` and `land` make none and say
+  the four names to export in their command. Where main moved under
+  a tip whose checks
   passed, `land TIP` lays its heads again onto main as it is and lands
   that on the pass kept at the tip, with no second run but cargo's
   clippy over the tip made again, every warning refused, which
@@ -241,15 +245,17 @@ How this repository keeps Joel's repository standard:
   landing and keep its head out of main, run `merge-train.sh stop
   TIP` as main's copy, from any checkout, and read it end 0 before
   ending the landing's command: it takes the word down and reads it
-  back gone, and a landing reads its own word, and each it carries,
-  just before its push, and pushes nothing where one is gone. Where
-  it ends 2 no word stands yet and nothing is stopped: end the
+  back gone, and a landing reads its own word just before its push
+  and pushes nothing where it is gone, moved or unread. Where a word
+  it carries is gone it lays its tip once more, carrying none, and
+  lands that. Where
+  `stop` ends 2 no word stands yet and nothing is stopped: end the
   command. Read main five minutes on where the head was to stay
   out, since a push already sent is not undone. A branch under
   `landing/` not named by its commit carries nothing; a landing takes
   down, and
-  says, one at a train's tip dated over thirty minutes from its
-  clock, and only says any other. Never paste and run a line a
+  says, one at a train's tip dated over an hour back by its clock
+  or thirty minutes ahead, and only says any other. Never paste and run a line a
   landing prints of a branch you didn't push. Those ride on that word
   and on no pass kept on the landing machine, as its last line says
   by count and by head: whoever's `land` pushed the tip builds the

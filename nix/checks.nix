@@ -96,6 +96,7 @@ let
         scripts/merge-gate-back-test.sh scripts/merge-gate-lists-test.sh \
         scripts/merge-train-lints-test.sh scripts/crate-under-kit.sh \
         scripts/merge-train-stop.sh scripts/merge-train-stop-test.sh \
+        scripts/merge-train-address-test.sh \
         scripts/writers-gate.sh scripts/writers-gate-test.sh scripts/red-first-names-test.sh \
         scripts/merge-gate-grows-test.sh
       under() {
@@ -118,6 +119,8 @@ let
             nix/counts.sh &&
           under scripts/merge-train-stop-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
             nix/counts.sh scripts/merge-train-stop.sh &&
+          under scripts/merge-train-address-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
+            nix/counts.sh &&
           under scripts/merge-gate-rise-test.sh scripts/merge-gate.sh nix/counts.sh &&
           under scripts/writers-gate-test.sh scripts/writers-gate.sh
       ) > "$TMPDIR/under-a-folder" 2>&1 &
@@ -137,6 +140,8 @@ let
         nix/counts.sh
       bash scripts/merge-train-stop-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
         nix/counts.sh scripts/merge-train-stop.sh
+      bash scripts/merge-train-address-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
+        nix/counts.sh
       bash scripts/merge-gate-rise-test.sh scripts/merge-gate.sh nix/counts.sh
       bash scripts/writers-gate-test.sh scripts/writers-gate.sh
       mkdir "$TMPDIR/bwk"

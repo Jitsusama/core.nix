@@ -138,72 +138,10 @@
 # landing/TIP. What says that word, what rides on it and how it is
 # taken down are told at the head of merge-train-stop.sh.
 #
-# The push is held to the main the tip was made on, which this
-# checkout keeps beside each tip it made, in merge-trains-on in its
-# git folder, or, where main has gone on since to a commit the tip
-# holds, to main as the landing last read it: the remote takes the
-# push only where its main is still that. A main set back meanwhile
-# to a commit the tip holds refuses it, and land says main was set
-# back and that nothing landed. Until the change after 10 December
-# 2026's seventh the push was held to nothing: a tip made on the
-# newer main moved main forward again, and what had been taken out
-# of main was back in it under a line saying main is now the tip. A
-# main that moved on refuses the push as it always did, and the
-# heads are laid again, but not where it no longer holds the main
-# the tip was made on: it was set back and has moved
-# on since, the heads to lay are every rider from the tip back to
-# main's line, those of each main taken out among them, and land
-# says main was set back and lays nothing. Until the change after
-# 10 December 2026's eighth it laid them, and they landed. The
-# making fetches main again before it lays, so it asks the same of
-# the main it read: one set back and moved on since the landing's
-# read has no head laid onto it either, where until the change
-# after 11 December 2026's fourth the tip's own heads were laid
-# and a train of them pushed to be built and landed, one cut on
-# what was taken out among them, with no word that main had been
-# set back.
-#
-# The main a tip was made on is read from the tip itself. Every
-# merge of a train is authored and committed at one time, the tip's,
-# has two parents and is worded by the making, naming its rider, so
-# down the tip's first parents the first commit that is no such
-# merge lies under them all, and the main the tip was made on is that
-# commit or one of the merges above it. The record picks among those
-# where it names one. Where it names none of them, or says nothing
-# of the tip, the commit under them all is taken: the oldest the
-# main could be, so a main that was never set back always holds it.
-# Until the change after 11 December 2026's fifth the record alone
-# said it: a tip this checkout had no record of making was held to
-# main as the landing last read it, so a main set back before that
-# read was not seen and the tip put back what was taken out; and a
-# line written into the record by another hand, naming a commit main
-# held longer ago, made a main set back read as sound. Only where
-# main's own tip is itself a train's merge of the tip's very second
-# is the commit under them all older than the main the tip was made
-# on: with no record of that main, a main set back no further than
-# that commit is not seen. No making dates a tip so since the change
-# after 11 December 2026's eighth, which dates a train past its
-# main; until it one did wherever main's clock was at or ahead of
-# the maker's, and a tip made before it may still read so. A tip
-# that is no such merge says nothing of itself and is read by the
-# record alone. A hand merge of main into a branch is none, though
-# git dates it at one time and gives it two parents: it isn't worded
-# as the making words its own, and where it was read as one, main
-# was said to be set back under it when nothing was.
-#
-# The record's word for a tip is a commit's own id. One that names
-# a commit this checkout lacks, or one that isn't among those the
-# tip itself says, is no record. Any other word, a tag's id or a
-# name or the id of what is no commit, ends the landing before
-# anything is laid or pushed: make the train again, which records
-# its main. On a main that has
-# not moved that is the same tip, and it lands on its pass; on one
-# that has, it is another tip, and its checks are built there. Until
-# the change after 11 December 2026's fourth a tag's id was read as
-# the commit it names and any other such word as no record, so this
-# is tighter than the copy before in one way: a landing whose record
-# read such a word went on, one reading a tag's id that names the
-# very main the tip was made on among them, and is now refused.
+# The push is held to the main the tip was made on, read from the
+# tip itself and from what this checkout keeps beside each tip it
+# made, so a main set back meanwhile lands nothing and has nothing
+# laid onto it: merge-train-held.md tells it whole.
 #
 # Heads are laid again so for as long as a pass carries, thirty
 # minutes from the landing's start, which MERGE_TRAIN_LASTS, a number
@@ -302,16 +240,59 @@ merged() {
   esac
 }
 
+# Why this checkout may not write the merge of head `$2` onto `$1`,
+# as `amiss`, or nothing where it may. A merge is made under the one
+# address its head's own commits bear, author's and committer's
+# alike, so main's merges bear the address of the heads they land:
+# on 11 and 12 December 2026 two landings, run where the machine's
+# own git names another address, put their merges on main under it.
+# No address is said, only the call that reads one.
+amiss=""
+addressed() {
+  local bears author committer writes
+  amiss=""
+  bears=$(git log --no-show-signature --format='%ae%n%ce' "$1..$2" | sort -u)
+  # A head `$1` holds brings no commit, so no address to hold it to.
+  [[ -n ${bears} ]] || return 0
+  if [[ ${bears} == *$'\n'* ]]; then
+    amiss="the commits of ${2:0:12} bear more than one address, author's"
+    amiss+=" and committer's together, and a head lands under one. \`git log"
+    amiss+=" --format='%h %ae %ce' ${1:0:12}..${2:0:12}\` names each:"
+    amiss+=" write its commits again under one"
+    return 0
+  fi
+  # An address git can't say is one it can't write: the merge's own
+  # making says so, in git's words.
+  author=$(git var GIT_AUTHOR_IDENT 2> /dev/null) || return 0
+  committer=$(git var GIT_COMMITTER_IDENT 2> /dev/null) || return 0
+  author=${author%>*}
+  committer=${committer%>*}
+  writes=$(printf '%s\n' "${author##*<}" "${committer##*<}" | sort -u)
+  [[ ${writes} != "${bears}" ]] || return 0
+  amiss="this checkout would write the merge of ${2:0:12} under another"
+  amiss+=" address than its own commits bear. Run this again with"
+  amiss+=" GIT_AUTHOR_NAME, GIT_AUTHOR_EMAIL, GIT_COMMITTER_NAME and"
+  amiss+=" GIT_COMMITTER_EMAIL exported in its command, each as the head's"
+  amiss+=" commits bear it: \`git log -1 --format='%an <%ae>' $2\` says them"
+}
+
 # The merge of rider `sha` onto `tip`, holding `tree` and dated `stamp`,
 # made as whatever follows asks of git, as -S does to sign it. Its words
 # are the rider's subject, read without what git would say of the
 # rider's own signature where the checkout has it shown
 # (log.showSignature), which until 4 December 2026 became part of them.
-# A merge git can't make, as where its signer fails, ends the train
-# saying so, before anything is pushed.
+# A merge git can't make, as where its signer fails, or one this
+# checkout would write under another address than its head's, ends
+# the train saying so, before anything is pushed.
 merge_of() {
   local tree=$1 tip=$2 sha=$3 stamp=$4 code=0 how=make
   shift 4
+  addressed "${tip}" "${sha}"
+  [[ -z ${amiss} ]] || {
+    echo "merge-train: no merge of ${sha:0:12} is made and nothing is" \
+      "pushed: ${amiss}." >&2
+    exit 1
+  }
   [[ " $* " != *" -S "* ]] || how=sign
   local -a trailer=()
   # Each merge ends with the trailer the one making the train names, as
@@ -945,6 +926,13 @@ carried_heads=()
 # a moment later and would refuse the whole tip for one that aged
 # out between the two reads.
 rides_within=1500
+# A word is spent, and taken down by whichever landing reads it so,
+# once no landing of it can still stand: a landing's gate last reads
+# its pass within thirty minutes of its tip's date and only its
+# type-check follows, so an hour. Until the change after 12 December
+# 2026's that reads a merge's address it was thirty minutes, and a
+# landing type-checking past them lost its word and pushed nothing.
+spent_after=3600
 takes_down() {
   local was=${said_begun}
   trap - EXIT
@@ -971,11 +959,11 @@ says_begun() {
 # This landing's own word is read just before its push, as each word
 # it carries is: `stop` takes it down, from any checkout, to keep the
 # landing's heads out of main, and a landing whose word is gone, or
-# can't be read, pushes nothing and says which last. One that said
+# moved, or can't be read, pushes nothing and says which last. One that said
 # no word isn't asked, and `stop` doesn't reach it. Another landing
-# whose clock reads the word over thirty minutes old takes it down
-# too, as spent, and this one then pushes nothing either: its pass
-# no longer carries. Until 12 December 2026 a landing read only the
+# whose clock reads the word over `spent_after` seconds old takes it
+# down too, as spent, and this one then pushes nothing either: its
+# pass no longer carries. Until 12 December 2026 a landing read only the
 # words it carried, and one stopped by its word landed all the same.
 reads_own_word() {
   local word=${said_begun} listed at name stands="" ended=0
@@ -993,8 +981,10 @@ reads_own_word() {
   done <<< "${listed}"
   [[ ${stands} != "${word}" ]] || return 0
   said_begun=""
+  local how="was taken down, by a stop or as spent"
+  [[ -z ${stands} ]] || how="no longer stands at its tip"
   echo "merge-train: this landing's word, origin's branch" \
-    "landing/${word:0:12}, was taken down, by a stop or as spent, so" \
+    "landing/${word:0:12}, ${how}, so" \
     "nothing landed and nothing was pushed to main. Where its heads are" \
     "still to land, make the train again." >&2
   exit 1
@@ -1036,9 +1026,10 @@ word_gone() {
 #
 # - isn't named by its own whole id, or is this landing's own;
 # - is dated ahead of this clock or more than `rides_within` seconds
-#   back (over thirty minutes either way its word is taken down as
-#   spent: one dated further ahead would stand until its date came,
-#   and ride then on a pass older than any clock here says);
+#   back (over `spent_after` back, or thirty minutes ahead, its
+#   word is taken down as spent: one dated further ahead would stand
+#   until its date came, and ride then on a pass older than any
+#   clock here says);
 # - lays no head onto a main of main's own line, or one main holds
 #   or that rides already (where main holds them all, its own
 #   landing says so and takes its word down, and nothing is said);
@@ -1055,14 +1046,14 @@ word_gone() {
 # branch under landing/ not named by the commit it stands at is no
 # word: it is said, with how to take it down where its name holds
 # no more than letters, digits and . _ / -, and where it stands
-# at a train's merge dated over thirty minutes from this clock it
-# is taken down as a spent word is, and said so, as each word taken
+# at a train's merge dated as far from this clock as a spent word
+# is, it is taken down as one is, and said so, as each word taken
 # down is; any other commit may be its writer's only copy, and is
 # left. A read of origin that fails
 # leaves this landing riding alone for this making.
 rides_with() {
   local own_tip=$1 at try tree head heads sha ref now made age gate owed
-  local held why words spent under own on name shown how when plain
+  local held why words spent under own on name shown how when plain far
   local -a theirs
   shift
   carried_tips=()
@@ -1095,6 +1086,9 @@ rides_with() {
     name=${ref#refs/remotes/origin/}
     when="${age} seconds back by this clock"
     ((age >= 0)) || when="$((-age)) seconds ahead of this clock"
+    far=""
+    ((age <= spent_after)) || far="over the hour a landing of it can stand"
+    ((age >= -1800)) || far="over thirty minutes"
     if [[ ${name} != "landing/${sha}" ]]; then
       # A name is its pusher's to choose, and the line that says it
       # is read by whoever lands, a seat that may run what it reads.
@@ -1111,9 +1105,9 @@ rides_with() {
         how="Whoever pushed it takes it down."
       fi
       under=$(laid_on "${sha}")
-      if [[ -n ${under} ]] && ((age > 1800 || age < -1800)); then
+      if [[ -n ${under} && -n ${far} ]]; then
         echo "merge-train: ${shown} stands at ${sha:0:12}, a train's" \
-          "tip dated ${when}, over thirty minutes from it, so it is" \
+          "tip dated ${when}, ${far}, so it is" \
           "taken down as a spent word is." >&2
         drop "${name}" "${sha}" "merge-train: couldn't delete it."
         continue
@@ -1123,13 +1117,13 @@ rides_with() {
         "and nothing rides on it. ${how}" >&2
       continue
     fi
-    if ((age > 1800 || age < -1800)); then
+    if [[ -n ${far} ]]; then
       # Said as it is taken down, with what this clock read: one
-      # lander's clock over thirty minutes off takes down every live
+      # lander's clock over thirty minutes slow takes down every live
       # word, and until the change after 11 December 2026's eighth it
       # said nothing, so no writer could read who took its word.
       echo "merge-train: origin's branch landing/${sha:0:12}, a landing's" \
-        "word, is dated ${when}, over thirty minutes from it, so it is" \
+        "word, is dated ${when}, ${far}, so it is" \
         "taken down as spent." >&2
       spent="merge-train: couldn't delete landing/${sha:0:12}."
       drop "landing/${sha}" "${sha}" "${spent}"
@@ -1182,6 +1176,12 @@ rides_with() {
         if [[ -z ${tree} ]]; then
           why="${head:0:12}, a head of its, doesn't merge clean after"
           why+=" those before it"
+          break
+        fi
+        addressed "${try}" "${head}"
+        if [[ -n ${amiss} ]]; then
+          why="${head:0:12}, a head of its, bears more than one address"
+          why+=" or another than this checkout writes"
           break
         fi
         try=$(merge_of "${tree}" "${try}" "${head}" "${now}")

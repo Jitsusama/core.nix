@@ -4010,9 +4010,9 @@ fi
 in_main "${left_head}" no "a landing told to ride alone carries no head"
 
 # None rides that shouldn't, each left out and said, and the rest
-# ride: a word dated over thirty minutes from this clock, back or
-# ahead, is taken down as spent, and so is a train's tip that old
-# under a name not its own; one dated further back than a tip may
+# ride: a word dated over an hour back by this clock, or thirty
+# minutes ahead, is taken down as spent, and so is a train's tip so
+# dated under a name not its own; one dated further back than a tip may
 # ride at, one whose head clashes with a head before it, and one
 # whose head owes tests kept where its writer built them are said;
 # a branch not named by the tip it stands at is said, with how to
@@ -4042,14 +4042,12 @@ owing=$(trained "${many_on}" "${owing_head}")
 # landing's own, some pushes and a train's making later: the word
 # ahead stays over thirty minutes ahead for an hour of that, and
 # the spent one only ages. The one too old to ride is dated by a
-# read of its own, below. Until the change after 11 December
-# 2026's twelfth the word ahead was dated 1900 ahead and the one
-# too old to ride 1600 back, so the case went red, by a room's
-# load alone, where 100 seconds passed between the two reads.
+# read of its own, below: until the change after 11 December
+# 2026's twelfth both were dated 100 seconds from their bounds.
 many_at=$(date +%s)
 aged_head=$(adds_more "${many_on}" aged)
 spent_head=$(adds_more "${many_on}" spent)
-spent=$(trained "${many_on}" "${spent_head}" "$((many_at - 1900))")
+spent=$(trained "${many_on}" "${spent_head}" "$((many_at - 3700))")
 ahead_head=$(adds_more "${many_on}" dated-ahead)
 ahead_word=$(trained "${many_on}" "${ahead_head}" "$((many_at + 5400))")
 misnamed_head=$(adds_more "${many_on}" misnamed)
@@ -4092,17 +4090,17 @@ peer_moves > /dev/null
 # The word too old to ride is dated last, by a clock read of its
 # own, with its making, its one push and the landing's opening
 # between that read and the landing's own: it rides at 1500
-# seconds or under and is spent past 1800, so dated 1650 back it
-# is said for 150 seconds from the read, and where this clock is
-# set back by under 150 in them. Until the change after 11
-# December 2026's fourteenth it was dated with the rest, so the
-# pushes, the making, its pass and a peer's move ran inside its
-# seconds, and the case went red by a room's load alone where
-# they took them. Until the change after that day's sixteenth it
-# was dated 1510 back: said for 290 seconds from the read, and
-# red where the clock was set back 10.
+# seconds or under and is spent past 3600, so dated 1900 back it
+# is said for 1700 seconds from the read, and where this clock is
+# set back by under 400 in them, and it stands after: its landing
+# may be type-checking yet. Until the change after 11 December
+# 2026's fourteenth it was dated with the rest, and until the one
+# after its sixteenth 1510 back, so the case went red by a room's
+# load, or a clock set back 10, alone. Until the change after 12
+# December 2026's that reads a merge's address a word was spent
+# past 1800, and a live landing's was taken down from under it.
 aged_at=$(date +%s)
-aged=$(trained "${many_on}" "${aged_head}" "$((aged_at - 1650))")
+aged=$(trained "${many_on}" "${aged_head}" "$((aged_at - 1900))")
 says "${aged}"
 PATH="${work}/odd-held:${PATH}" \
   rode goes "1 riders on passes said on origin, not kept here: ${left_head}, of" \
@@ -4138,14 +4136,14 @@ if [[ ${said} == *"${theirs:0:12}"* || ${said} == *"${spent:0:12}, whose"* ]]; t
   failed=1
 fi
 # Each word taken down is said as it is, with what this clock read
-# of it: one lander's clock over thirty minutes off takes down every
+# of it: one lander's clock over thirty minutes slow takes down every
 # live word, and until the change after 11 December 2026's eighth it
 # said nothing, so no writer could read who took its word, or why.
 for each in \
   "origin's branch landing/${spent:0:12}, a landing's word, is dated " \
-  "seconds back by this clock, over thirty minutes from it, so it is taken down as spent." \
+  "seconds back by this clock, over the hour a landing of it can stand, so it is taken down as spent." \
   "origin's branch landing/${ahead_word:0:12}, a landing's word, is dated " \
-  "seconds ahead of this clock, over thirty minutes from it, so it is taken down as spent." \
+  "seconds ahead of this clock, over thirty minutes, so it is taken down as spent." \
   "origin's branch landing/old-and-misnamed stands at ${spent:0:12}, a train's tip dated "; do
   if [[ ${said} != *"${each}"* ]]; then
     echo "FAIL and says each word it takes down, and what its clock read" \
@@ -4177,9 +4175,11 @@ if [[ ${said} != *"${ahead_said} "[1-5][0-9][0-9][0-9]" seconds ahead of"* ]]; t
   failed=1
 fi
 points "refs/heads/landing/${spent}" "" \
-  "a word past the thirty minutes a pass carries for is taken down"
+  "a word past the hour a landing of it can stand is taken down"
 points "refs/heads/landing/${ahead_word}" "" \
   "and so is one dated over thirty minutes ahead of the clock"
+points "refs/heads/landing/${aged}" "${aged}" \
+  "and one too old to ride, its landing perhaps alive yet, is left"
 points refs/heads/landing/old-and-misnamed "" \
   "and so is a train's tip that old under a name not its own"
 words="origin's branch landing/not-its-id isn't named by the id of the"
