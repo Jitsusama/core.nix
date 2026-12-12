@@ -1,7 +1,9 @@
 //! The cases of a row left out for a cause its node says: its seconds
 //! apart in no shape, or a key no row holds. What the node's log keeps
 //! of it, once for what the row holds and not at each read, and what
-//! whoever asks that act is told in place of «declares no act named».
+//! whoever asks that act is told in place of «declares no act named»;
+//! and what an ask for a name the machine doesn't declare is told of
+//! the rows left out, since the names it is told are all it can ask.
 
 use serde_json::json;
 
@@ -127,11 +129,78 @@ fn an_ask_for_an_act_whose_row_is_left_out_is_told_the_cause_and_whose_it_is_to_
         asked(&file, "says-so", &declarers(), "kestrel"),
         Err(
             "kestrel declares no act named says-so; it declares: frees; ask one of those \
-             by its name, as `mycelium act NAME --on MACHINE`"
+             by its name, as `mycelium act NAME --on MACHINE`. It declares these too, in \
+             rows its node doesn't read, so none of them is run, and an ask for one says \
+             what its row holds: mend-clock, wake-watcher"
                 .to_owned()
         ),
         "and a row left out for its `runs`, a cause the node says of no row, is told as \
          a name the machine doesn't declare"
+    );
+}
+
+// «Declares no acts» is false of a machine whose every row is left
+// out for a cause its node says: it declares some, and its node reads
+// none. An ask there for a name it doesn't declare is told so, with
+// the names, what would mend it and whose that is, since no ask runs
+// any; and that an ask for one of them says what its row holds.
+#[test]
+fn an_ask_for_a_name_not_declared_where_every_row_is_left_out_is_told_the_rows_unread() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let file = declaring(
+        folder.path(),
+        &json!({
+            "wake-watcher": {"runs": ["/bin/true"], "apart_s": 0},
+            "mend-clock": {"runs": ["/bin/true"], "apart": 600},
+        }),
+    );
+    assert_eq!(
+        asked(&file, "wake", &declarers(), "kestrel"),
+        Err(format!(
+            "kestrel declares no act named wake, and its node reads none of the acts it \
+             does declare: mend-clock, wake-watcher. What mends it is kestrel's \
+             configuration declaring each as its node reads it, which is for whoever \
+             keeps kestrel to bring about; an ask for one of those by its name says what \
+             its row holds. No ask runs an act there until then: {TELLS}"
+        )),
+        "a machine whose every row is left out declares acts its node doesn't read, and \
+         is never said to declare none"
+    );
+}
+
+// Where some rows are read and some left out, the names an ask for
+// another name is told were only those read: all it can ask, and not
+// all the machine declares. Those left out are said after them, the
+// first 16 as they sort then how many more, apart from the ask that
+// works, so nobody takes a row left out for a name never declared.
+#[test]
+fn an_ask_for_a_name_not_declared_is_told_the_rows_left_out_after_the_acts_it_may_ask() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let rows = |count: usize| {
+        let mut acts = json!({"frees": {"runs": ["/bin/true"]}});
+        for at in 0..count {
+            acts[format!("held-{at:02}")] = json!({"runs": ["/bin/true"], "apart_s": 0});
+        }
+        let file = declaring(folder.path(), &acts);
+        asked(&file, "wake", &declarers(), "kestrel").expect_err("it declares no wake")
+    };
+    assert_eq!(
+        rows(2),
+        "kestrel declares no act named wake; it declares: frees; ask one of those by its \
+         name, as `mycelium act NAME --on MACHINE`. It declares these too, in rows its \
+         node doesn't read, so none of them is run, and an ask for one says what its row \
+         holds: held-00, held-01",
+        "the rows left out are said after the ask that works, by their names as they sort"
+    );
+    let seventeen = rows(17);
+    assert!(
+        seventeen.ends_with(
+            "what its row holds: held-00, held-01, held-02, held-03, \
+             held-04, held-05, held-06, held-07, held-08, held-09, held-10, held-11, \
+             held-12, held-13, held-14, held-15, and 1 more"
+        ),
+        "of seventeen rows left out, sixteen are said and the one left is counted: \
+         {seventeen}"
     );
 }
 
