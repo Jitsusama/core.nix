@@ -36,6 +36,19 @@ fn quest(quests: &Path, id: &str, frontmatter: &str) {
     fs::write(quests.join(id).join("README.md"), readme).unwrap();
 }
 
+// The trees nobody holds, in order, with nothing parked.
+fn unheld(
+    records: &Path,
+    quests: &Path,
+    rosters: Option<&Path>,
+    running: impl Fn(u32, f64) -> bool,
+) -> Vec<PathBuf> {
+    let rests = (rosters, &Parks::default());
+    let mut over = unheld_trees(records, &Quests::read(quests), rests, running);
+    over.sort();
+    over
+}
+
 fn workspace(status: &str, finished: f64, born: f64) -> Workspace {
     Workspace {
         path: PathBuf::from("/home/u/ws/QEST-20260101-ABC123"),
@@ -265,13 +278,7 @@ fn a_tree_whose_holders_have_all_ended_is_over_unless_a_live_quest_lists_it() {
         300 => (started - 1_060.0).abs() <= 2.0,
         _ => false,
     };
-    let mut over = unheld_trees(
-        &records,
-        &Quests::read(&quests),
-        (None, &Parks::default()),
-        running,
-    );
-    over.sort();
+    let over = unheld(&records, &quests, None, running);
     assert_eq!(
         over,
         ["/t/ended", "/t/nobody", "/t/worn"].map(PathBuf::from),
@@ -441,13 +448,7 @@ fn a_tree_is_held_while_a_hosts_roster_holds_its_session() {
     )
     .unwrap();
     let running = |_: u32, _: f64| false;
-    let mut over = unheld_trees(
-        &records,
-        &Quests::read(&quests),
-        (Some(&rosters), &Parks::default()),
-        running,
-    );
-    over.sort();
+    let over = unheld(&records, &quests, Some(&rosters), running);
     assert_eq!(
         over,
         ["/t/ended", "/t/unsaid"].map(PathBuf::from),
@@ -530,13 +531,7 @@ fn a_parked_quests_tree_is_over_once_its_holders_have_ended() {
     listing("QEST-20261002-CCC333", "bench", "held");
     listing("QEST-20261002-DDD444", "queued", "queued");
     let running = |pid: u32, started: f64| pid == 100 && (started - 1_000.0).abs() <= 2.0;
-    let mut over = unheld_trees(
-        &records,
-        &Quests::read(&quests),
-        (None, &Parks::default()),
-        running,
-    );
-    over.sort();
+    let over = unheld(&records, &quests, None, running);
     assert_eq!(
         over,
         ["/t/bench", "/t/someday"].map(PathBuf::from),
