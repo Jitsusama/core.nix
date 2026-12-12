@@ -15854,20 +15854,25 @@ a link fails with a reason when no link reaches the machine, its
 mycelium is too old to start sessions, or it doesn't answer within
 the wait its asker gives it: what is left of the node's, said above,
 or 90 seconds of a lend asked through a worker socket.
-An ask a cell makes that is refused because the other machine's
-mycelium is too old for it (a start, a reopening, a steer, a carry, a
-lend, a session's entries, a run of its own, an end of a hold by its
-starter or that starter's orchestrator, a quest's view) is refused in
-those words and then: that no ask of a cell's lifts that, that it
-isn't the person's to do by hand, and that its asker tells its
-orchestrator, as a finding, naming the machine. Every other is refused
-in the first words alone. Four of them the asking node reads whole or
-by how they end and answers in its own: an ask how a session stands,
-of a room's starts, of a stop's record, and for a quest by no view's
-name. The rest only a node or the person asks: an update, a take, a
-stay, how a take went, whether an arrival began a session, how a start
-weighs, what a room senses, a run the person asked, and an end of a
-hold by the person's own login.
+An ask that says a cell made it and that is refused because the other
+machine's mycelium is too old for it (a start or a reopening its node
+counted as a cell's, a steer no node saw the person ask, a carry
+neither the person nor a program asked, a run an agent asked for
+itself, an end of a hold by its starter or that starter's
+orchestrator, a quest's view) is refused in those words and then: that
+no ask of a cell's lifts that, that it isn't the person's to do by
+hand, and that its asker tells its orchestrator, as a finding, naming
+the machine. Every other is refused in the first words alone. Four of
+them the asking node reads whole or by how they end and answers in its
+own: an ask how a session stands, of a room's starts, of a stop's
+record, and for a quest by no view's name. The rest a node or the
+person asks, or may, and the person has no orchestrator to tell: an
+update, a take, a stay, how a take went, whether an arrival began a
+session, how a start weighs, what a room senses, a start or a
+reopening its node counted as the person's, a steer or a carry a node
+saw the person ask, a carry a program asks, a run the person asked, an
+end of a hold by the person's own login, and the three that don't say
+who asks: a start no node counted, a lend and a session's entries.
 
 A start that no machine of the realm takes first has a machine the
 node made and its provider stopped started again, where being stopped
