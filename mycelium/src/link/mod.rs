@@ -22720,7 +22720,7 @@ mod tests {
 
     /// What a carry ends saying once skiff's node refused its takes,
     /// as the node in [`carry_asked_of_skiff`] refuses each.
-    const UNTAKEN: &str = "isn't carried to wren now: it takes none now";
+    const UNTAKEN: &str = "wasn't carried to wren: its find failed: it takes none now";
 
     // VTE40Q's 321731d6 and KP0L6A's 45a01eb2, 6 December 2026: a room
     // carried nothing the person ordered at home, since its unattended
@@ -22730,7 +22730,7 @@ mod tests {
     async fn a_carry_the_machine_that_made_this_one_asks_is_said_proven_to_its_node() {
         let before = crate::lines::said().len();
         let (why, marked) = carry_asked_of_skiff(Carrier::Maker).await;
-        assert!(why.ends_with(UNTAKEN), "the carry reached the node: {why}");
+        assert_eq!(why.split_once(' '), Some(("QEST-20261115-HARBOR", UNTAKEN)));
         assert_eq!(marked, [true], "and its takes say a link proved them");
         assert_eq!(
             carry_said("kestrel", before),

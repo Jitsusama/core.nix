@@ -1719,7 +1719,7 @@ fn carried(mut hands: Through, (quest, here, to): (&str, &str, &str)) -> Result<
     Err(format!(
         "{}{}",
         failed_at(quest, to, &said("step")),
-        said("said")
+        super::untaken::behind_a_frame(&said("said"), quest, to)
     ))
 }
 
