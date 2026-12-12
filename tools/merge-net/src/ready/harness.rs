@@ -10,16 +10,20 @@
 //! the gate would be kept only by a writer remembering it.
 //!
 //! The gate leaves what mycelium's writers' gate does (`writers.rs`),
-//! in the folder its `HARNESS_GATE_OUT` named: `rc.txt`, one line
-//! `rc=N`, and `gate-HEAD8.log`, whose line `head FULLSHA base SHA tip
-//! none` names the head whole and whose last `rc=N` is that run's own
-//! end. A pass is held to all of it. The gate writes a log only on a
-//! pass and clears what an earlier run left as it begins.
+//! in the folder its `HARNESS_GATE_OUT` named: `gate-HEAD8.log`, whose
+//! line `head FULLSHA base SHA tip none` names the head whole and
+//! whose last `rc=N` is that run's own end. A pass is held to all of
+//! it, and to nothing of the `rc.txt` beside it, which is the
+//! folder's last run's whatever its head. The gate writes a log only
+//! on a pass and clears what an earlier run left as it begins, so a
+//! run that failed leaves no log: what `rc.txt` says is then told
+//! beside the refusal, as the folder's last run's end.
 //!
 //! Three things differ. The folder is not carried: it lies where the
 //! run named it, and `ready` is asked on the room that ran the gate.
-//! The gate that runs is the head's own copy, so no line of the log is
-//! held to main's. And the base the run named is read, which is
+//! The gate that runs is main's copy, called from a tree at origin's
+//! main inside the head's harness folder, but its log names no copy,
+//! so no line of it is held to main's. And the base the run named is read, which is
 //! origin's main as the run's last step read it: where main's
 //! `harness` is no longer that base's, the pass is over a harness main
 //! no longer has, and is refused, and a run at the same head names
@@ -49,7 +53,7 @@
 //! at checkout, and lands only by an owner's hand.
 //!
 //! Nothing signs the folder. It keeps a writer from forgetting the
-//! gate, not from writing the two files by hand.
+//! gate, not from writing the log by hand.
 
 use std::ffi::OsStr;
 use std::path::Path;
@@ -196,10 +200,12 @@ fn uncut(repo: &Path, commit: &str, main: &str) -> Result<(), String> {
 fn refusal(commit: &str, moved: &str, why: &str) -> String {
     format!(
         "{} moves {}, which merges on the harness's gate passed at the head, and {why}; \
-         on a cloud room, from a tree of this repository at the head with the harness's \
+         on a cloud room, in a tree of this repository at the head with the harness's \
          packages installed in its harness folder (`pnpm install --frozen-lockfile` \
-         there), run `{FOLDER}=FOLDER bash {PROGRAM} {commit}`, FOLDER a whole path that \
-         is this head's alone, and ask again on that same room as `{FOLDER}=FOLDER \
+         there), run main's copy of the gate from that folder, `cd harness && \
+         {FOLDER}=FOLDER bash MAINTREE/{PROGRAM} {commit}`, MAINTREE the whole path of \
+         a tree of this repository at origin's main and FOLDER a whole path that is \
+         this head's alone, and ask again on that same room as `{FOLDER}=FOLDER \
          merge-net ready {commit}`: the folder is read where it lies, and nothing is \
          carried",
         short(commit),
@@ -241,16 +247,20 @@ pub fn judged(
         ));
     };
     let shown = super::plainly(&folder.display().to_string());
-    match passed(commit, &left_in(folder, commit), stands) {
+    let left = left_in(folder, commit);
+    match passed(commit, &left, stands) {
         Ok(()) => Ok(Some(format!(
             "the harness's gate passed at {}, over a base whose {JUDGED}/ is main's still \
-             ({shown}); that the head's own copy of the gate ran is its writer's word",
+             ({shown}); that main's copy of the gate ran is its writer's word",
             short(commit)
         ))),
         Err(wrong) => Err(refusal(
             commit,
             moved,
-            &format!("the folder {FOLDER} names, {shown}, is no pass of it: {wrong}"),
+            &format!(
+                "the folder {FOLDER} names, {shown}, is no pass of it: {wrong}{}",
+                super::writers::without(folder, &left)
+            ),
         )),
     }
 }
