@@ -4,11 +4,14 @@
 //! is asked of the history, never of the disk.
 
 use super::tests::{HEADER, TURN, hours, own, turn_at, turns, write_fork};
+
+#[path = "ingest_forks_tests.rs"]
+mod forks_tests;
 use super::*;
 
 /// The path a fork named `id` gives for the snapshot taken for it, in
 /// `project`. No file is ever there.
-fn snapshot_for(project: &Path, id: &str) -> String {
+pub(super) fn snapshot_for(project: &Path, id: &str) -> String {
     project
         .join(format!(".fork-{id}.jsonl"))
         .to_string_lossy()
@@ -16,7 +19,7 @@ fn snapshot_for(project: &Path, id: &str) -> String {
 }
 
 /// A project folder under `dir` holding s1's log: one turn of a half.
-fn with_parent(dir: &Path) -> PathBuf {
+pub(super) fn with_parent(dir: &Path) -> PathBuf {
     let project = dir.join("project");
     std::fs::create_dir_all(&project).unwrap();
     let parent = project.join("2026_s1.jsonl");
@@ -38,13 +41,13 @@ fn owed(history: &History) -> i64 {
 
 /// What is held: the turns, what the hours hold, and the marks of
 /// sessions owed their turns.
-fn held(history: &History) -> (i64, f64, i64) {
+pub(super) fn held(history: &History) -> (i64, f64, i64) {
     (turns(history), hours(history), owed(history))
 }
 
 /// What is held once this machine's own logs under `mine` were read
 /// `times` over.
-fn held_after(history: &History, mine: &Path, times: u32) -> (i64, f64, i64) {
+pub(super) fn held_after(history: &History, mine: &Path, times: u32) -> (i64, f64, i64) {
     for _ in 0..times {
         scan(history, &own(mine), Reading::default()).unwrap();
     }
@@ -379,6 +382,33 @@ fn two_forks_carried_in_one_of_the_other_count_the_oldest_turn_once() {
     );
 }
 
+/// Writes s9's log under `mine`, a session of 6 January 2027 with one
+/// turn of a half, reads every log there but the fork's, and lets go
+/// what is older than the days kept, counted back from that turn:
+/// how many turns went. A fork that waits keeps its own.
+fn gone_by_a_later_session(history: &History, mine: &Path) -> Result<usize, String> {
+    let new = [
+        HEADER.replace("s1", "s9"),
+        TURN.replace("2026-10-14", "2027-01-06"),
+    ];
+    std::fs::write(mine.join("project/2027_s9.jsonl"), new.join("\n") + "\n").unwrap();
+    let others: Vec<Found> = own(mine)
+        .into_iter()
+        .filter(|found| !found.path.ends_with("2026_s2.jsonl"))
+        .collect();
+    scan(history, &others, Reading::default()).unwrap();
+    crate::aged::let_go(history, crate::time::parse("2027-01-06T12:00:00Z").unwrap())
+}
+
+/// Writes s1's log under `dir` as one that went on after the fork: its
+/// turn of a half the fork copied, and one more at 10:45. Let go, its
+/// latest turn is no copy of the fork's, so only a twin held or the
+/// earlier rule can say what the fork copied is counted.
+fn with_parent_gone_on(dir: &Path) {
+    let parent = with_parent(dir).join("2026_s1.jsonl");
+    std::fs::write(parent, format!("{HEADER}\n{TURN}\n{}\n", turn_at(45))).unwrap();
+}
+
 /// Says every log the history holds was read under the earlier rule, as
 /// a spend-watch of 12 December 2026 left them: what it kept of a log
 /// names no rule at all, so the word is taken out, not changed.
@@ -418,17 +448,9 @@ fn read_under_the_earlier_rule(history: &History) {
 fn a_fork_of_a_session_whose_turns_all_went_counts_what_it_copied_once() {
     let dir = tempfile::tempdir().unwrap();
     let project = with_parent(dir.path());
-    // A session of 6 January 2027, which the days are counted back from.
-    let new = [
-        HEADER.replace("s1", "s9"),
-        TURN.replace("2026-10-14", "2027-01-06"),
-    ];
-    std::fs::write(project.join("2027_s9.jsonl"), new.join("\n") + "\n").unwrap();
     let history = History::memory();
-    held_after(&history, dir.path(), 1);
-    let now = crate::time::parse("2027-01-06T12:00:00Z").unwrap();
     assert_eq!(
-        crate::aged::let_go(&history, now),
+        gone_by_a_later_session(&history, dir.path()),
         Ok(1),
         "the old turn of the session to be forked didn't go"
     );
@@ -470,7 +492,8 @@ fn a_brought_fork_that_waited_under_the_earlier_rule_still_waits() {
 // what it copied let go while it waited, as home's fourteen had been
 // waiting eleven days. The history can no longer say its copies are
 // counted, so it is settled by the rule it was read under, once: its
-// snapshot's folder is here, so it gives back what it copied.
+// snapshot's folder is here, so it gives back what it copied, and the
+// hours keep what the log it was taken of cost.
 #[test]
 fn a_fork_that_waited_under_the_earlier_rule_is_settled_by_that_rule_once() {
     let dir = tempfile::tempdir().unwrap();
@@ -482,12 +505,25 @@ fn a_fork_that_waited_under_the_earlier_rule_is_settled_by_that_rule_once() {
         (2, 1.0, 2),
         "a fork read with no log to count what it copied doesn't wait"
     );
+    with_parent_gone_on(dir.path());
+    assert_eq!(
+        gone_by_a_later_session(&history, dir.path()),
+        Ok(2),
+        "the turns of the log the fork was taken of didn't go while it waited"
+    );
+    assert_eq!(
+        held(&history),
+        (3, 2.5, 2),
+        "a fork that waits, the twin of what it copied let go, doesn't hold its two \
+         turns and the later session's, with its copy counted beside the hours"
+    );
     read_under_the_earlier_rule(&history);
     assert_eq!(
         held_after(&history, dir.path(), 3),
-        (1, 0.5, 0),
+        (2, 2.0, 0),
         "a fork that waited under the earlier rule, its snapshot's folder here, doesn't \
-         hold its own turn alone, a half in the hours and no session owed"
+         hold its own turn and the later session's, two dollars in the hours and no \
+         session owed"
     );
 }
 
@@ -530,34 +566,37 @@ fn a_fork_settled_by_the_earlier_rule_is_asked_of_no_folder_again() {
 #[test]
 fn a_fork_the_earlier_rule_took_as_made_here_counts_no_copy_when_read_again() {
     let dir = tempfile::tempdir().unwrap();
-    let project = with_parent(dir.path());
+    with_parent_gone_on(dir.path());
+    let project = dir.path().join("project");
     let gone = dir.path().join("gone-since");
     write_fork(&project, &snapshot_for(&gone, "s2"), &[]);
     let history = History::memory();
     assert_eq!(
         held_after(&history, dir.path(), 3),
-        (2, 1.0, 0),
+        (3, 1.5, 0),
         "a fork made here doesn't count what it copied once"
     );
     // As the earlier rule left it: no word kept for the session, and the
-    // twin of what it copied let go since.
+    // twin of what it copied let go since, its own turn with it.
     history
         .db
-        .execute_batch(
-            "DELETE FROM meta WHERE key LIKE 'copies_counted:%';
-             DELETE FROM turns WHERE session = 's1';",
-        )
+        .execute("DELETE FROM meta WHERE key LIKE 'copies_counted:%'", [])
         .unwrap();
+    assert_eq!(
+        gone_by_a_later_session(&history, dir.path()),
+        Ok(3),
+        "the old turns didn't go"
+    );
     read_under_the_earlier_rule(&history);
     held_after(&history, dir.path(), 1);
     let log = project.join("2026_s2.jsonl");
     history.forget_file(&log.to_string_lossy()).unwrap();
-    held_after(&history, dir.path(), 3);
     assert_eq!(
-        (turns(&history), owed(&history)),
-        (1, 0),
+        held_after(&history, dir.path(), 3),
+        (1, 2.0, 0),
         "a fork the earlier rule took as made here, read again from its start, doesn't \
-         hold its own turn alone and no session owed: it counted what it copied again"
+         hold the later session's turn alone, two dollars in the hours and no session \
+         owed: it counted what it copied again, or waits for good"
     );
 }
 

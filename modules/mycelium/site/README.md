@@ -151,7 +151,10 @@ though a find or its address still goes to it and the arrows walk on from
 there.
 
 Machines and builders are not drawn. One of them in trouble is said in
-the foot's line, which opens the outline at its row; the realm out of
+the foot's line, which opens the outline at its row; more than two are
+counted in one phrase that opens it at the first, so the foot stays one
+line. A machine that isn't answering and holds no cell is no trouble: a
+lent machine whose time ran out stays in the node's record. The realm out of
 balance is one word beside it. The realm's balance and what was spent
 today are the last two rows of the outline, closed, each opening in place.
 Those two rows and that word are not in the drawing Joel said yes to: no

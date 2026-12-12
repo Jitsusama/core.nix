@@ -17,7 +17,8 @@ onLinux {
   # when it was read, and tells each field the guard's list names; what
   # it serves of an account that says every field, its key, its kind
   # and when it was read among it, is the record the disk's page's
-  # tests draw (../disk-guard/site/tests); asks
+  # tests draw (../disk-guard/site/tests), which says none only as
+  # nothing and a budget for each thing the guard holds to one; asks
   # in a burst, or soon after a slow read ended, read the disk once; a kept
   # file that moved, by its time, its size or which file it is, is read
   # at the next look and told to a watch, as a tenth of a GiB on a disk

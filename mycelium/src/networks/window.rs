@@ -5,7 +5,8 @@
 //! parts so that a viewer drawing the session lays them out in a line
 //! of its own: `drawn`, whether the session still draws the line
 //! itself, and the parts on its `left` and its `right`, each a `text`
-//! and the `rank` it gives way by where the line is too narrow. A
+//! and the `rank` it gives way by where the line is too narrow, and
+//! its `tone` where it wants the person. A
 //! presence is a stranger's words, so a footer is held to its shape
 //! here, where every cell is made, and said whole or not at all: a
 //! reader of a cell never meets one cut short, one wider than
@@ -87,15 +88,51 @@ pub struct Part {
     /// The order it gives way in where its line is too narrow, the
     /// greatest first.
     pub rank: u8,
+    /// How much it wants the person, where it does. Written out only
+    /// where said, so a part that says none reads as it always did.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tone: Option<Tone>,
+}
+
+/// How much a part wants the person. It names no ink: which a
+/// viewer draws it in is the viewer's to choose.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Tone {
+    /// A look when the person can.
+    Warning,
+    /// A look now.
+    Alert,
+}
+
+impl Tone {
+    /// The tone `said` names, or none where it is neither.
+    fn said(said: &Value) -> Option<Self> {
+        match said.as_str()? {
+            "warning" => Some(Self::Warning),
+            "alert" => Some(Self::Alert),
+            _ => None,
+        }
+    }
 }
 
 impl Part {
     /// The part `said` is, or none where it is anything but an object
     /// of `text`, a string of at most [`TEXT_MOST`] characters a
-    /// terminal draws as plain text, as a cell's subjects are, and
-    /// `rank`, a whole number from 0 to 255, and no other key.
+    /// terminal draws as plain text, as a cell's subjects are,
+    /// `rank`, a whole number from 0 to 255, and, where it says one,
+    /// `tone`, `warning` or `alert`, and no other key. A tone that is
+    /// neither is no part, as a key the shape doesn't name is none.
     fn said(said: &Value) -> Option<Self> {
-        let fields = said.as_object().filter(|fields| fields.len() == 2)?;
+        let fields = said.as_object()?;
+        let tone = match fields.get("tone") {
+            Some(tone) => Some(Tone::said(tone)?),
+            None => None,
+        };
+        let keys = if tone.is_some() { 3 } else { 2 };
+        if fields.len() != keys {
+            return None;
+        }
         let text = fields.get("text")?.as_str()?;
         let rank = u8::try_from(fields.get("rank")?.as_u64()?).ok()?;
         // Read no further than a character past the bound, so a long
@@ -110,6 +147,7 @@ impl Part {
         fits.then(|| Self {
             text: text.into(),
             rank,
+            tone,
         })
     }
 }

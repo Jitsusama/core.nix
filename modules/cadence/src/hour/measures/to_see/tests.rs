@@ -459,6 +459,25 @@ fn a_merge_whose_note_doesnt_say_what_it_gave_him_is_unsaid_until_who_landed_it_
     );
 }
 
+// What a landings row says it counts is passed on in a sentence of a
+// session's own, with no line of the card around it, and that sentence
+// must claim no rule of his: on 12 December the row of landings that
+// didn't say spoke of «his rule», and the session that read the card
+// out was asked for his dated words for it. The row of landings in a
+// row never did, and is held so.
+#[test]
+fn what_the_landings_rows_say_they_count_claims_no_rule_of_his() {
+    for row in [in_a_row(&[], "OWNER"), didnt_say(&[], "OWNER")] {
+        let passed_on = format!("The card counts {}, and today that is 90.", row.says);
+        assert_eq!(
+            super::super::ruled::unbacked(&passed_on),
+            None,
+            "the row's own words, passed on in a sentence, read as a claim of his rule: {}",
+            row.says
+        );
+    }
+}
+
 // Passed over by his rule, a session none of whose landings say what
 // they gave him is in no run, so the hour counts them where it is seen.
 #[test]

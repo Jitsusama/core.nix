@@ -823,6 +823,15 @@ QtObject {
                 "the copier was asked wrongly",
                 "its copy took too long and was ended", "the copier ended 3",
                 "the copier ended -1"]);
+        expect("a session whose look's file opened nothing is told a sum to check its file "
+            + "against only where its bytes may be other than its look named, the one it "
+            + "named where that is a sum",
+            [66, 77, 65, 1, 64, 124, -1].map(code => LookCopies.unopenedTold("T",
+                { quest: "QEST-20261109-XY9H5C", path: "a.md", sum: "ab".repeat(32) }, code)
+                .includes(`The look names sha256 ${"ab".repeat(32)}. `))
+                .concat([LookCopies.unopenedTold("T", { path: "a.md", sum: "`rm`" }, 65)
+                    .includes("The look names a sha256 of its file as it was laid. ")]),
+            [false, false, true, false, false, false, false, true]);
         expect("he's told a file isn't here yet only where none was found, and any other "
             + "ending as one that couldn't be opened, for the start opened or for nothing",
             [[66, "none"], [65, "none"], [124, "none"], [66, "start"], [77, "start"],

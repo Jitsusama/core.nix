@@ -28,7 +28,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 import pytest
 from playwright.sync_api import (
@@ -45,7 +45,7 @@ from playwright.sync_api import (
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator, Mapping
+    from collections.abc import Callable, Iterator, Mapping, Sequence
 
 # How long the sites' server has to start listening.
 STARTING_S = 5
@@ -109,6 +109,18 @@ globalThis.capHeld = true;"""
 # whether it still waited and when, read before the page's own listeners hear the key, then on
 # the frame after, once focus has moved, the body's opacity, what took focus, whether its ring
 # is drawn and whether it stands in the window.
+# The way home's width as it stands, and with the key it says taken off it, as before the
+# kit's script says one: the two are one where the key's room is held from the first paint.
+WIDE_WITH_AND_WITHOUT_ITS_KEY = """(way) => {
+  const wide = () => way.getBoundingClientRect().width;
+  const key = way.getAttribute("aria-keyshortcuts");
+  const withKey = wide();
+  way.removeAttribute("aria-keyshortcuts");
+  const without = wide();
+  way.setAttribute("aria-keyshortcuts", key);
+  return [withKey, without];
+}"""
+
 TABBED = """addEventListener("keydown", (event) => {
   if (event.key !== "Tab" || globalThis.tabbed !== undefined) {
     return;
@@ -591,6 +603,52 @@ def first_press_only_shows(page: Page, pressed: str, acted: str) -> None:
     assert page.url == address, f"the press that showed the page went to {page.url} unseen"
     page.locator(pressed).click()
     page.wait_for_function(acted)
+
+
+def goes_up_on_minus(page: Page, layers: Sequence[str]) -> None:
+    """Press minus on `page` once for each of `layers` and once more, finding the sites' home.
+
+    Each of `layers` is a selector that matches while one thing the reader can
+    step out of is there, deepest first: a row open, a name being found. Each
+    minus takes the next away and leaves the page where it is; with none left
+    a minus still held, Escape and the left arrow leave it there too, and a
+    minus pressed anew follows the way home, which says its key and draws it
+    after its words in room it held before the key came. The sites' root is
+    answered here with a bare page, since a page's test keeps no home there.
+    """
+    root = urljoin(page.url, "../")
+    bare = "<!doctype html>\n<title>Your Sites</title>\n"
+    page.route(root, lambda route: route.fulfill(status=200, content_type="text/html", body=bare))
+    way = page.locator(".page-head a.way-home")
+    expect(way, "the way home doesn't say the key that follows it").to_have_attribute(
+        "aria-keyshortcuts", "-"
+    )
+    drawn = way.evaluate("(way) => getComputedStyle(way, '::after').content")
+    assert drawn == '"-"', f"the way home draws {drawn} after its words, not its key"
+    wide, bare_wide = way.evaluate(WIDE_WITH_AND_WITHOUT_ITS_KEY)
+    assert wide == bare_wide, f"the way home is {wide} wide with its key and {bare_wide} before it"
+    # A way followed is a click on it, made as the key goes down: counted in the page, a key
+    # that left is seen at once, and a page left answers no count at all.
+    way.evaluate("(way) => way.addEventListener('click', () => (way.dataset.followed = '1'))")
+    followed = "(way) => way.dataset.followed ?? ''"
+    for layer in layers:
+        expect(
+            page.locator(layer).first, f"nothing matched {layer} to step out of"
+        ).to_be_attached()
+        page.keyboard.up("-")
+        page.keyboard.down("-")
+        expect(page.locator(layer), f"minus left {layer} as it was").to_have_count(0)
+        assert way.evaluate(followed) == "", f"minus went up with {layer} still to step out of"
+    if layers:
+        # The key is still held from the last layer: another down of it is the keyboard's repeat.
+        page.keyboard.down("-")
+        assert way.evaluate(followed) == "", "a minus held past the last layer went up"
+    page.keyboard.up("-")
+    for key in ("Escape", "ArrowLeft"):
+        page.keyboard.press(key)
+        assert way.evaluate(followed) == "", f"{key}, which only steps out, followed the way home"
+    page.keyboard.press("-")
+    expect(page, "minus, with nothing left to step out of, didn't go up").to_have_url(root)
 
 
 def a_press_with_no_click_lets_a_key_act(page: Page, still: str, link: str, acted: str) -> None:

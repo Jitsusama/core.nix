@@ -3,15 +3,16 @@
 //! turns on are read so, its lend, its cuts, the day's tally and
 //! spend-watch's word, since the lend is read at every ask and every
 //! `health`; and so is what a machine declares, which its node reads
-//! on the thread that serves it, and the tables a node reads as it
-//! starts, of what speaks and of what is open to sense.
+//! at most asks, and the tables a node reads as it starts, of what
+//! speaks and of what is open to sense.
 //!
 //! A reader takes the file into its own memory, so none longer than
 //! [`MOST`] is taken, and no more of one is read than a byte past
 //! that. Nothing here bounds how long an open or a
 //! read takes that its kernel doesn't end: a plain file on a mount
 //! that never answers holds its reader for as long as that mount
-//! does.
+//! does, so a node asks what its machine declares on a thread it
+//! can give up on (`crate::declared::kept`).
 
 use std::fs;
 use std::io::{self, Read as _};
@@ -120,8 +121,8 @@ mod tests {
     }
 
     // A file is read whole into its reader's own memory, a node's
-    // among them, on the thread that serves it where the file is
-    // what its machine declares. Read with no bound, a file was as
+    // among them, where the file is what its machine declares. Read
+    // with no bound, a file was as
     // much as whoever laid it chose. The files read here are what a
     // machine's configuration lays, what a lend keeps and what is
     // written for a lend to read, so sixteen mebibytes is past any.

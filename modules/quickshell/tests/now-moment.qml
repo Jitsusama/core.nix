@@ -3631,7 +3631,9 @@ ShellRoot {
         // Its session is told so, as the machine's own line and no word of his: which
         // file of which quest didn't open, that he was shown nothing and it stands unseen,
         // and what brings it from where the session stands, each said with where it
-        // holds, or who is told. One whose bytes are others is told why, and no share.
+        // holds, or who is told. One whose bytes are others is told why, and no share:
+        // the sum its look names, and what summing its file says of each of that ending's
+        // three causes; no other ending names a sum.
         const shotFile = `attachments/looks/0123456789ab-shot.png of ${wholeQuest}`;
         const toldOf = one => one.tells.map(told => [told[0], told[1],
             told[2].startsWith("The launcher couldn't open the file of your look \"Shot W\" "
@@ -3649,31 +3651,47 @@ ShellRoot {
                 && shotMissing.tells[0][2].includes("It may have been on its way, and then that "
                     + "press opens it with nothing done. ")
                 && shotMissing.tells[0][2].endsWith("Where the file is yours alone to read, "
-                    + "`chmod 644` it; where the quest was never shared from this room, "
-                    + `\`mycelium share ${wholeQuest}\` shares it where this room's node and `
+                    + "`chmod 644` it; where the quest was never shared from your machine, "
+                    + `\`mycelium share ${wholeQuest}\` shares it where your machine's node and `
                     + "program are new enough; else tell your orchestrator, as a finding, "
-                    + `that ${shotFile} did not reach the machine he pressed on.`),
+                    + `that ${shotFile} did not reach the machine he pressed on.`)
+                && !shotMissing.tells[0][2].includes("sha256"),
             shotMissing.tells[0]?.[2]);
-        expect("one that couldn't be opened says why, names no share, and ends by who is told",
+        expect("one whose bytes are others, or too many, says why, names no share, says the "
+            + "sum its look names and what summing its file says of each cause, and ends by "
+            + "who is told",
             shotOther.tells[0]?.[2].includes("it is past 5 MiB, or its bytes aren't the ones "
                 + "the look named. ")
                 && !shotOther.tells[0][2].includes("mycelium share")
-                && shotOther.tells[0][2].includes("lay a look of a file that can be copied")
-                && shotOther.tells[0][2].endsWith("tell your orchestrator, as a finding, what "
-                    + "this line says."),
+                && shotOther.tells[0][2].endsWith(`list unseen; a later press of his tries it `
+                    + `again. The look names sha256 ${wholeSum}. Where \`sha256sum\` of the `
+                    + "file on your machine gives another, the file was written after the "
+                    + "look was laid, and no press opens it: once it reads as he should read "
+                    + "it, lay the look again, so the look names the bytes that stand now. "
+                    + "Where it gives the same and the file is past 5 MiB, no press opens it "
+                    + "either: lay a look of a smaller file. Where it gives the same and the "
+                    + "file is smaller, his machine holds an older copy, which the quest's "
+                    + "share brings by itself, and a later press opens it; if none does, "
+                    + "tell your orchestrator, as a finding, what this line says."),
             shotOther.tells[0]?.[2]);
         // An ending that is his machine's fault asks no other look of its session, which
         // would mend nothing: it says whose it is to mend, and who is told.
         const shotSlow = wholeOpened(shotLook, 124);
         const shotLinked = wholeOpened(shotLook, 77);
         expect("one his machine couldn't copy says why, asks no other look and ends by who "
-            + "is told; one that is a link is asked for a file that can be copied",
+            + "is told; one that is a link is asked for a file that can be copied; neither "
+            + "names a sum",
             shotSlow.tells[0]?.[2].includes("its copy took too long and was ended. ")
                 && !shotSlow.tells[0][2].includes("lay a look")
                 && shotSlow.tells[0][2].endsWith("That is his machine's to mend and nothing "
                     + "of your look's: tell your orchestrator, as a finding, what this line "
                     + "says.")
-                && shotLinked.tells[0]?.[2].includes("lay a look of a file that can be copied"),
+                && !shotSlow.tells[0][2].includes("sha256")
+                && shotLinked.tells[0]?.[2].endsWith(" If it opens at none of his presses, "
+                    + "lay a look of a file that can be copied there, plain, through no "
+                    + "link, 5 MiB at most and of the bytes the look names; if that can't "
+                    + "be, tell your orchestrator, as a finding, what this line says.")
+                && !shotLinked.tells[0][2].includes("sha256"),
             JSON.stringify([shotSlow.tells, shotLinked.tells]));
         // Its next Open tries its file again, since a quest's folder may come home a
         // moment after a press, and finding none still it never leads to its session in
@@ -4253,6 +4271,20 @@ ShellRoot {
                     ["xdg-open", `${wAt}-whole.txt`]],
                 [["STOODW", "stood-w", "seen"], ["STOODW", "stood-w", "seen"]], true,
                 [["STOODW", "machine", true]]]);
+        // The plan its session wrote again after laying its look: its bytes are no longer
+        // the ones the look named, so no press opens it, and nothing told its session why
+        // (his press of 2026-12-12 on a 5 KB plan). It is told the sum its look names, to
+        // sum its file against, and to lay the look again where they differ.
+        const wTold = Sessions.steeredUnasked.length;
+        const wRewritten = wOpened(65, false);
+        root.same("a plan a presence says, written again since its look was laid, opens "
+            + "nothing and tells its session the sum its look names and to lay it again",
+            [wRewritten.slice(0, 2), Sessions.steeredUnasked.slice(wTold).map(one =>
+                [one.address, one.fields.from, one.fields.text.includes(
+                    `The look names sha256 ${"cd".repeat(32)}. Where \`sha256sum\` of the file`),
+                    one.fields.text.includes("lay the look again, so the look names the bytes "
+                        + "that stand now.")])],
+            [[true, 1], [["STOODW", "machine", true, true]]]);
         now.copiesWhole = wStood[0];
         theLauncher.toldShut = wStood[1];
         theLauncher.hereTold = wStood[2];

@@ -258,7 +258,10 @@ fn spawned(
             match (ending, exited) {
                 (None, None) if stop.load(Ordering::Relaxed) => {
                     signal(&child, libc::SIGTERM);
-                    ending = Some(now + grace);
+                    // From the ask itself: `now` was read before the
+                    // flag, so a grace counted from it ended that much
+                    // short of the one whoever set the flag was promised.
+                    ending = Some(Instant::now() + grace);
                 }
                 (Some(by), None) if now >= by => {
                     kill(child)?;

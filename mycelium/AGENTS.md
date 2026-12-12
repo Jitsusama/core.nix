@@ -89,12 +89,15 @@ How this repository keeps Joel's repository standard:
   Asked `--lists SHA`, the script says whether a commit that holds
   main keeps the counts that only fall, by main's copy of
   `nix/counts.sh`: no list of what waits gains a line, and no code
-  file past 800 lines grows or arrives. No program asks that of a
-  head yet. Until `merge-net ready` does, a head that touches
-  `nix/counts.sh` or a list of what waits lands only with the yes, by
-  sha, of whoever builds the checks left for main, and its landing
-  line says, of each code file past 800 lines it touches, the lines
-  before and after.
+  file past 800 lines grows or arrives. `merge-net ready` asks that
+  of every head that moves a path under this folder, on the commit
+  the head lands as, and refuses, in the script's words, one that
+  doesn't keep them where main itself does (`docs/net.md`). Its yes
+  reads nothing of a move of `nix/counts.sh` or of the script itself,
+  and says so: a head that touches either lands only with the yes, by
+  sha, of whoever builds the checks left for main. Every head's
+  landing line says, of each code file past 800 lines it touches, the
+  lines before and after.
   Among the checks a merge does wait for, `mycelium-passes-clippy` also
   runs the command's own tests, those in `src/main.rs` and under
   `src/main/`, those of

@@ -68,8 +68,8 @@ pub fn resume_owed(state: &Path) -> (Vec<String>, Option<String>) {
         let file = format!("{name}.json");
         let unsaid = match crate::record::in_place(&stops, &name) {
             _ if note::unread(state, &name) => Some(folder.join(&file)),
-            Ok(Some(kept)) if kept.is_object() && stands(&kept) => None,
-            Ok(Some(kept)) if kept.is_object() => {
+            Ok(Some(kept)) if stands(&kept) => None,
+            Ok(Some(_)) => {
                 machines.extend(holding(state, &name));
                 None
             }

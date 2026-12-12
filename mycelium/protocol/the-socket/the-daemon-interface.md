@@ -251,9 +251,13 @@ presence says in parts for a viewer to draw, said whole and only
 where it holds its shape: `drawn`, a boolean, whether the session
 still draws the line itself, and `left` and `right`, each a list of
 at most 12 parts of `text`, at most 80 characters a terminal draws as
-plain text, and `rank`, a whole number from 0 to 255, the greatest
-giving way first where the line is too narrow; one with any other
-key, or past a bound, is not said at all, and its cell says the rest
+plain text, `rank`, a whole number from 0 to 255, the greatest
+giving way first where the line is too narrow, and, only where the
+part wants the person, `tone`, how much it does: `warning`, a look
+when the person can, or `alert`, a look now; it names no ink, which
+is the viewer's to choose, and buys no place, a part giving way by
+its rank alone; one with any other key or any other tone, or past a
+bound, is not said at all, and its cell says the rest
 as it would), `standing` (`needs-you`, `stuck`,
 `moving`, `quiet` or `dormant`), `doing`, `asks`, `asked` (the whole
 text its want asks in, where the session says one: its lines and

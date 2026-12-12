@@ -49,7 +49,7 @@ pub use made::{
 pub use shown::{cell, cells, network, overview};
 pub use subjects::Subjects;
 pub use unpicked::read_asked;
-pub use window::{Footer, PARTS_MOST, Part, TEXT_MOST, Window};
+pub use window::{Footer, PARTS_MOST, Part, TEXT_MOST, Tone, Window};
 
 /// The machines' own network's name.
 pub const MACHINES: &str = "machines";

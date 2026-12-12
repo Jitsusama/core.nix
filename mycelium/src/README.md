@@ -47,7 +47,8 @@ reader finds the file before reading any.
 - `sprout.rs`, `sprout/`: one act that starts a cell on a piece of work.
 - `run.rs`, `run/`: a command run on a machine for someone waiting
   on it.
-- `acts.rs`: the commands a machine declares by name, run by that name.
+- `acts.rs`, `acts/`: the commands a machine declares by name, run by
+  that name, and how far apart the runs of one are held.
 - `timings.rs`: how long each act on a session took.
 
 ## Sessions
