@@ -15762,8 +15762,12 @@ fence runs it as that account. So a folder such a start names from
 home, as `src/reef`, is found under that account's home as
 `/etc/passwd` gives it, where the checkouts it works in are, not the
 node's own, which is closed to it; with no home recorded, the node's
-own is used. An agent's `"Run"` still finds its folder under the
-node's home. A start within that launcher is refused
+own is used. An agent's `"Run"` there reads the same home: a folder
+it names from home is found under it, and one naming no folder, and
+told no scratch of its quest, begins in it. The person's run sent to
+a room not booked here for him is run there as an agent's, so his
+plain run naming no folder begins in that home too.
+A start within that launcher is refused
 too, before anything starts, where that account can't enter its
 folder: each folder from `/` down to it must let the account search
 it, by its owner's bits where the account owns it, by its group's
@@ -15771,15 +15775,16 @@ where its group is the account's primary group or one naming it in
 `/etc/group`, and else by everyone's. The refusal names the folder,
 the account and the first folder that stops it, as `` tern can't begin
 this in /home/kestrel/src, since its launcher runs it as account 1001
-(worker), which can't enter /home/kestrel; ask for `--folder /` or a
-folder that account owns ``. An account its machine's records don't
+(worker), which can't enter /home/kestrel; ask again naming a folder
+that account can enter: --folder /tmp names one on every machine ``.
+An account its machine's records don't
 hold is never judged so, since its groups are unknown, and a node
 given no worker account, or its own, judges no folder. An agent's
 `"Run"` there is held to the same. And one naming a `folder` that
 machine hasn't, or its node can't look at, is refused before anything
 runs, as `tern has no folder /srv/reef, which the run names`, or of
 one named from home as `tern has no folder src/reef under
-/home/mycelium, which the run names`, saying the home it was looked
+/home/worker, which the run names`, saying the home it was looked
 for under. The node's own home once
 stood in for such a folder, so the run was refused as unable to enter
 a home it never named, or ran there where that account could. Any
@@ -15792,8 +15797,9 @@ same way, launcher or none, where the node's own account can't enter
 its folder, as the kernel answers the node, a list of who may enter a
 folder counted with its bits: `` tern can't begin this in
 /home/worker, since its node holds it as account 1000 (mycelium),
-which can't enter /home/worker; ask for `--folder /` or a folder that
-account can enter too ``. A worker machine opens its worker's home to
+which can't enter /home/worker; ask again naming a folder that
+account can enter too: --folder /tmp names one on every machine ``.
+A worker machine opens its worker's home to
 the node's account, or a start naming no folder is refused so there.
 The answer is the `machine`, the `held`
 id, the `folder` it began in, and `attach`, the words that join it from
@@ -16336,7 +16342,7 @@ plain one, and `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS` and `_JAVA_OPTIONS`.
 Perl reads `PERLLIB` only where `PERL5LIB` is unset, so taking one away and not
 the other would wake it. The list is what the node takes away, not every way a
 program may come to load code. A program that needs one there sets it itself.
-The home is the one the node runs it in, and the `HOME` its launcher gives
+The home is the node's own, and the `HOME` its launcher gives
 it too, so a launcher that takes `HOME` away or points it elsewhere
 leaves neither on the path. `HOME` still names that home, so a
 program the command runs that reads its own files from there reads
