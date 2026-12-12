@@ -102,6 +102,31 @@ import ./host-checks.nix args
         && !(mac.systemd.user.sockets ? pi-verbs)
       );
 
+  # Every pi reads how to write for Joel from the account's own notes, on
+  # a Linux machine and a Mac alike: the declared text is the file beside
+  # the module, whole, and that file is the standard as it was handed
+  # over, by its hash, so neither moves alone. It proves the file is
+  # declared with those bytes, not that a pi reads it or heeds it. The
+  # file is written over one a hand laid there, so no switch stops on it.
+  pi-reads-how-to-speak-to-joel =
+    let
+      notes = home: home.home.file.".pi/agent/AGENTS.md";
+      declared = home: (notes home).text;
+      kept = builtins.readFile ./speaking-to-joel.txt;
+    in
+    holds "pi-reads-how-to-speak-to-joel"
+      "The notes pi reads in the account's own folder, on a Linux machine or a Mac, aren't the standard for speaking to Joel as speaking-to-joel.txt keeps it, or aren't written over a file a hand laid there, or that file is no longer the standard by its hash."
+      (
+        declared (account workstation) == kept
+        && declared (account macWorkstation) == kept
+        && (notes (account workstation)).force
+        && (notes (account macWorkstation)).force
+        && lib.hasPrefix "## Speaking to Joel\n" kept
+        &&
+          builtins.hashString "sha256" kept
+          == "25427a80b5c68ab18af1cbe59d21aaf136ff6f059e2d551fedeaea807706f3a0"
+      );
+
   # pi's theme is the machine's: its text, its code and its thinking levels
   # are the theme's colours, and every colour it names is one pi reads.
   pi-wears-the-theme =

@@ -362,6 +362,19 @@ in
 
     home.file.".pi/agent/themes/jitsusama.json".text = builtins.toJSON theme;
 
+    # What every pi of the account reads before any project's own notes:
+    # how to write for Joel. The text is the standard's, byte for byte,
+    # kept whole in a file of its own so a change to it is one diff, and
+    # pi-reads-how-to-speak-to-joel pins its hash, so it moves only with
+    # the pin. It is declared so that no hand lays it, and it is written
+    # over whatever stands there: a file a hand laid before this would
+    # otherwise stop the first switch that carries it, on every machine
+    # that hand reached, and the account's notes are this text alone.
+    home.file.".pi/agent/AGENTS.md" = {
+      text = builtins.readFile ./speaking-to-joel.txt;
+      force = true;
+    };
+
     # What pi compiles its TypeScript into, shared by every pi here. Each
     # install of a package compiles its changed files afresh and nothing
     # removes the old ones: by 6 November it held 265,000 files in 2.1 GB.
