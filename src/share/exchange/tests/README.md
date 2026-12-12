@@ -21,3 +21,5 @@ an area, each a module of that `tests` that shares its helpers:
   folder; a look that fails has the next ask for nothing it watched;
   a quest withheld is put to no watcher; and a quest the link said
   before asks as it is looked at.
+- `watcher_failed.rs`: after a look that failed, the next asks the
+  watcher nothing for a quest whose record a batch had watched.

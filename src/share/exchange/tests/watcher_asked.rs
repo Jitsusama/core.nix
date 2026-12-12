@@ -10,7 +10,7 @@ use crate::watching::counting::Counting;
 /// `count` quests shared on `machine`, each a README, and its end
 /// of a talk with `other`, whose watch is the counting watcher
 /// `counting`.
-fn watched_counting(
+pub(super) fn watched_counting(
     machine: &Machine,
     other: &Machine,
     count: usize,
@@ -29,7 +29,7 @@ fn watched_counting(
 }
 
 /// The quests `says` holds a README of.
-fn readmes_said(says: &[Say]) -> BTreeSet<String> {
+pub(super) fn readmes_said(says: &[Say]) -> BTreeSet<String> {
     let readme = |say: &Say| match say {
         Say::Holds { quest, files } if files.contains_key(README) => Some(quest.clone()),
         _ => None,
