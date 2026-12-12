@@ -19,7 +19,8 @@ none as that and a socket that refuses as a daemon not answering, with why and
 no path, stand live and as it opens once a daemon answers there with no disk
 yet, and draw the account once it tells one, keep what it said
 of a machine that runs none while the server is away, say why with no path
-where the server comes back to a daemon gone, say a record it can't
+where the server comes back to a daemon gone, having moved nothing under its
+standing line as that went stale and then broken, say a record it can't
 read and name the disk it shows beside one, name a disk that stands where the
 root's would, say a line of the feed it couldn't take until the records come
 whole again, draw a record's words as words and never as markup, say a record
@@ -199,6 +200,12 @@ MOVED_IN_THE_ADDRESS = (
   () => location.href,
 )"""
 )
+# Where what lies under the standing line's words stands on the page: the line of
+# stamps and the hold. A sentence that takes more lines than the one before it must
+# move neither.
+UNDER_THE_STANDING = """() => ["#stamps", "#hull"].map(
+  (under) => document.querySelector(under).getBoundingClientRect().top + scrollY,
+)"""
 # What the page counts of its own layout shift from when this runs, in a tab whose
 # clock a test moves, where the skill's own probe would wait on that clock.
 SHIFT_WATCHED = """() => {
@@ -676,14 +683,23 @@ def test_a_server_back_while_the_daemon_is_away_says_why_over_the_account_withou
     try:
         opened.first(drawn)
         page = opened.page
+        under = page.evaluate(UNDER_THE_STANDING)
         # The sites' server restarts while the daemon is gone, as a switch may leave them:
         # the page keeps its account, and the server, never having reached the daemon,
         # says why with the socket's whole path first.
         opened.loses(server)
         the_page_stands(page, "stale")
+        # The stale sentence is the longest the kit says and takes lines the live one
+        # doesn't at a phone's width. The head keeps their room, so nothing under moves:
+        # held by where things stand, which no timing decides, where the probe below
+        # counts moves a second apart and passed or failed by how the frames fell.
+        stale = page.evaluate(UNDER_THE_STANDING)
+        assert stale == under, f"going stale moved what lies under the standing line: {stale}"
         accounting_daemon.leave()
         with serving_again(tmp_path, root):
             the_page_stands(page, "broken", BACK_MS)
+            broken = page.evaluate(UNDER_THE_STANDING)
+            assert broken == under, f"coming back broken moved what lies under: {broken}"
             the_page_says(page, SAID, "the page lost its disk as the server came back")
             expect(page.locator("#manifest > li"), "the page lost its rows").to_have_count(ROWS)
             expect(

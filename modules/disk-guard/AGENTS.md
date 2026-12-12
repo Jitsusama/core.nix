@@ -1312,7 +1312,12 @@ or launchd, and [`home.nix`][2] the account's.
   says since when that isn't live and why. No reason reaches the
   standing line with the socket's whole path, which takes lines the
   head keeps no room for: the page cuts the server's line for a socket
-  it couldn't reach to why, over a disk drawn as over none. A page
+  it couldn't reach to why, over a disk drawn as over none. The room
+  the head does keep, from a narrow window down, is the lines the kit's
+  longest sentence takes, the one for a server that can't be reached,
+  with the words held beside their glyph: so a page going stale, trying
+  again and coming back broken moves nothing under its standing line,
+  where on a phone those were three moves inside a second. A page
   holding no account says why on its standing line in its own words,
   and never that this is how it stood then, since nothing stood: not
   while its daemon doesn't answer, and not while the sites' server is

@@ -224,11 +224,13 @@ html:not([data-theme="light"]) body {
 }
 
 /* The standing line's glyph is the load line's disc: its line drawn whole
-   while the page is live, the disc alone and dashed once it has stopped. */
+   while the page is live, the disc alone and dashed once it has stopped. It
+   stands at the first line of the words beside it, however many they take. */
 .glyph {
   inline-size: 1rem;
   block-size: 1rem;
   flex: none;
+  align-self: start;
   fill: none;
   stroke: var(--tint);
   stroke-width: 1.5;
@@ -260,6 +262,13 @@ html:not([data-theme="light"]) body {
   inline-size: 100%;
 }
 
+/* How live the page is stays beside its glyph, wrapping within itself: a
+   sentence too long for the line would otherwise drop under the glyph whole,
+   a line more than its own. The 2rem is the glyph and the gap after it. */
+#standing {
+  max-inline-size: calc(100% - 2rem);
+}
+
 #stamps {
   flex-basis: 100%;
   /* Its line stays while it has nothing to say, as of a disk asked for and not told. */
@@ -270,15 +279,21 @@ html:not([data-theme="light"]) body {
 /* Their words lengthen as their moments age, "at 14:04" to "on 10 Dec at 14:04" and
    then the count's nights, and they are said again each minute. So a narrow page
    keeps the lines the longest of them takes, and nothing under them moves at
-   midnight. */
+   midnight. How live the page is lengthens too, from "Live since 14:04." to the
+   kit's sentence for a server that can't be reached, and keeps the lines that one
+   takes beside the glyph, so going stale, trying again and coming back broken
+   move nothing: three moves inside a second otherwise, on a phone. A reason the
+   server gives in more words than that still moves the page, once. */
 @media (max-width: 40rem) {
-  #stamps {
+  #stamps,
+  #standing {
     min-block-size: 2lh;
   }
 }
 
 @media (max-width: 22.5rem) {
-  #stamps {
+  #stamps,
+  #standing {
     min-block-size: 3lh;
   }
 }
