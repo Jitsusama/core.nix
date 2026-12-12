@@ -1,0 +1,23 @@
+{
+  "refused": [
+    "example.org",
+    "example.org/",
+    "example.org/.git",
+    "example.org/.git.git",
+    "example.org/..git",
+    "example.org/./.."
+  ],
+  "unnamed": [
+    "example.org/someone/../larger",
+    "example.org/./larger",
+    "example.org//larger",
+    "/example.org/larger"
+  ],
+  "taken": [
+    "example.org/larger",
+    "example.org/larger.git",
+    "example.org/someone/larger",
+    "example.org/someone/larger.git",
+    "example.org/someone/larger/"
+  ]
+}

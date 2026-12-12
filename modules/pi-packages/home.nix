@@ -94,8 +94,9 @@ let
   # of a repository (src/config.rs, `Package::new`), which reads past
   # every `.git` it ends with and counts no `.` or `..` left by that: a
   # host alone would cost every package its update, since the program
-  # refuses the whole of its settings (tests/folder.rs holds it to the
-  # same spellings).
+  # refuses the whole of its settings. Both are held to the one list of
+  # spellings (tests/repositories.json), read by tests/folder.rs and by
+  # checks.nix.
   hostAndPath =
     path:
     let
@@ -117,6 +118,17 @@ let
       || !named held.folder
     ) cfg.folders
   );
+  # The `git:` sources the program refuses: one that names no host and a
+  # path under it, as `folders`' repositories are, or isn't names alone,
+  # since a package is kept under its source as it is said (`installed`,
+  # and src/config.rs, `Package::kept_at`).
+  unplaced = builtins.filter (
+    source:
+    let
+      key = lib.removePrefix "git:" source;
+    in
+    !named key || !hostAndPath key
+  ) gitPackages;
   # Where each package's pis say what they loaded (src/loaded.rs).
   loadedDirs = map (source: "${cfg.root}/${lib.removePrefix "git:" source}/loaded") gitPackages;
   # Where pnpm keeps what the versions install, what it read of the
@@ -249,7 +261,8 @@ in
         description = ''
           The agent harness as pi's settings name it. Every module that
           loads, runs or reads the harness takes it from here, so a move of
-          the harness to another repository turns this line and no other.
+          the harness to another repository turns this line, or its entry
+          in `folders` where it keeps its name, and no module's own.
         '';
         type = lib.types.str;
         default = "git:github.com/Jitsusama/agentic-harness.pi";
@@ -262,7 +275,7 @@ in
         type = lib.types.str;
         readOnly = true;
         default = "${cfg.root}/${lib.removePrefix "git:" cfg.harness.source}";
-        defaultText = lib.literalExpression ''"''${config.jitsusama.pi-packages.root}/github.com/Jitsusama/agentic-harness.pi"'';
+        defaultText = lib.literalExpression ''"''${config.jitsusama.pi-packages.root}/''${lib.removePrefix "git:" config.jitsusama.pi-packages.harness.source}"'';
       };
     };
     links = lib.mkOption {
@@ -288,6 +301,11 @@ in
       {
         # The program refuses these as it starts, which would stop every
         # package's update and not this one's alone.
+        assertion = unplaced == [ ];
+        message = "jitsusama.pi-packages.sources names ${lib.concatStringsSep ", " unplaced}, which is no host and a path of names under it.";
+      }
+      {
+        # As above: one refused stops every package's update.
         assertion = misnamed == [ ];
         message = "jitsusama.pi-packages.folders gives ${lib.concatStringsSep ", " misnamed} a repository that isn't a host and path alone, or a folder that isn't names inside it.";
       }

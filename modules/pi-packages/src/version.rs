@@ -11,7 +11,7 @@ use std::time::SystemTime;
 use serde_json::Value;
 
 use crate::check;
-use crate::config::{Config, Package};
+use crate::config::{Config, Package, repository};
 use crate::environment::run;
 use crate::{inuse, jiti, loaded};
 
@@ -208,18 +208,25 @@ pub fn fetch(
         // is read as the mirror was set it: `git remote get-url` says
         // it as an account's `insteadOf` rewrites it, which would read
         // as a move on every run, and stop an update whose fetch failed.
+        // It is read from the mirror's own settings alone (`--local`),
+        // so a url an account's settings give a remote of that name is
+        // never taken for the mirror's, and git's refusal to open the
+        // mirror is said in git's words. A url that names the same host
+        // and path another way is the same repository, not a move.
         let last = run(
             &config.git,
-            &["config", "--get", "remote.origin.url"],
+            &["config", "--local", "--get", "remote.origin.url"],
             &mirror,
             env,
         )
         .map_err(|why| {
             format!(
-                "{} says no url it was fetched from: {why}",
+                "{} could not be asked where it was last fetched from, \
+                 so nothing was fetched or built: {why}",
                 mirror.display()
             )
         })?;
+        let moved = repository(&last) != repository(&package.url);
         let fetched = run(
             &config.git,
             &["fetch", "--quiet", "--prune", &package.url, EVERY_REF],
@@ -236,7 +243,7 @@ pub fn fetch(
                 )?;
             }
             Ok(_) => {}
-            Err(why) if last != package.url => {
+            Err(why) if moved => {
                 return Err(format!(
                     "{} has not been fetched yet, and the mirror still holds {last}, \
                      so nothing was built: {why}",

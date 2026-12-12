@@ -32,6 +32,22 @@ fn named_folders(path: &str) -> Option<PathBuf> {
     named.then(|| parts.iter().collect())
 }
 
+/// The host and path `url` names, as pi names a git package's folder:
+/// read past its scheme, a slash after it and a `.git` it ends with,
+/// and counting no `.` or `..` left by that. Two urls naming the same
+/// are one repository said two ways, not a package whose repository
+/// moved (version.rs, `fetch`).
+#[must_use]
+pub fn repository(url: &str) -> PathBuf {
+    url.split_once("://")
+        .map_or(url, |(_, rest)| rest)
+        .trim_end_matches('/')
+        .trim_end_matches(".git")
+        .split('/')
+        .filter(|part| !part.is_empty() && *part != "." && *part != "..")
+        .collect()
+}
+
 impl Package {
     /// A package from its url, on `branch`.
     ///
@@ -39,15 +55,7 @@ impl Package {
     ///
     /// Says so when the url names no host and path to keep it under.
     pub fn new(url: &str, branch: &str) -> Result<Self, String> {
-        let bare = url
-            .split_once("://")
-            .map_or(url, |(_, rest)| rest)
-            .trim_end_matches('/')
-            .trim_end_matches(".git");
-        let key: PathBuf = bare
-            .split('/')
-            .filter(|part| !part.is_empty() && *part != "." && *part != "..")
-            .collect();
+        let key = repository(url);
         if key.components().count() < 2 {
             return Err(format!("{url} names no host and path to keep it under"));
         }
