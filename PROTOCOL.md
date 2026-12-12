@@ -1474,7 +1474,7 @@ The lines are:
    "parks", "plain_runs", "hands", "patches", "takes", "hyphae",
    "senses", "views", "ways", "many", "seats", "stood", "stays",
    "brakes", "homes", "lists", "unbegun", "secrets", "stops",
-   "weighs", "stands", "starts_of", "entries"}}`,
+   "weighs", "stands", "starts_of", "entries", "unattended"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -1600,6 +1600,12 @@ The lines are:
    (`Entries`, below), or refuses it saying why; an end older than
    it would skip the frame, and its asker would wait on an answer
    that never comes, so it is asked none.
+   `unattended` says its node keeps a start as one nobody attends
+   where the start says so (a start's `unattended`, The Socket); a
+   node older than it reads such a start without the word and starts
+   a session that asks as an attended one does, so an end that
+   doesn't say it is asked no start and no reopening that says the
+   word, and their asker is told what would mend that.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -16533,7 +16539,11 @@ JSON line, `{"at", "by", "started_by", "folder", "program",
 "machine", "held",
 "relayed_from", "relay_proven", "failed", "refused", "title",
 "owner", "quest",
-"sprouted_from", "made_by", "asked"}`: `at` in milliseconds, `asked` who
+"sprouted_from", "made_by", "asked", "unattended"}`: `at` in
+milliseconds, `unattended` true where the start said nobody attends
+its session or this node said so of it itself (see `"Start"`), and
+left out of every other line, so one an older node wrote, or wrote
+again, says none, `asked` who
 its maker's node said asked it, kept of that machine's relay, or what
 this node said asked a sprout it counted for a session of its own,
 with how the asking hold stood, and of no other start (see
@@ -17005,6 +17015,64 @@ no arrival of a session from the machine relaying it, or a hold it
 kept as ended. The machine and the session, being the asker's words,
 are said quoted. A start that says nothing of its joins
 has no such line.
+
+A start may say `"unattended": true`: nobody attends the session it
+starts, so that session is to put nothing to the person. It is asked
+of the node that keeps the session, not of the machine it starts on:
+that node keeps the word on its book's line (`unattended`, above),
+and the session reads it there as it reads who started its hold
+(`StartedOwn`, The Worker Socket), by nothing it was handed as it
+started. A start that leaves it out says nothing, and it is left
+out wherever it is not true, so a start somebody attends reads the
+same to a node of any build. The word is true or false and nothing
+else: a start that says it in another shape is no start at all,
+refused as `a start's unattended is true or false and this one says
+a string: ...`, by what it says and ending on what a start says
+there instead, since a start read without the word would begin a
+session somebody attends. The word only ever makes a start
+stricter, so a node keeps it of any asker and of any relay, proved
+or not, and never drops it as it drops a `starter` or a
+`none_joined` it can't prove. A node says the word itself, whatever
+the ask said or left out, of each start it counts, relayed by no
+other node, whose asker runs in a hold its book keeps so: a sprout
+at either socket, a fork of a session in such a hold, and a start
+such a session asks; a start relayed to it keeps what its relay
+said, which the node that counted it judged. Its log says each
+start it so marked. It says nothing of a start whose command is
+exactly a gate's or a lend's (`nix-offload answer` or `nix-offload
+lend`, a quest's id and forty lowercase hex digits) where its asker left
+the word out: one begins no session and asks nobody, and the machine
+that answers it may be from before the word, whose end would be
+asked no start that says it.
+
+No road by which a node itself starts a session anew or moves one
+drops the word. A reopening somebody asks is no such road: it says
+the word only where its asker says it or runs in a hold kept so, so
+a session nobody attended that ended, reopened from a hold somebody
+attends, is attended from then.
+As a node keeps a carry of a session from its machine it keeps the
+word on the carry's line (`"unattended": true`), as its book says it
+of the hold that session runs in then, read as that line's `starter`
+is, and never as a caller's word: one handed in makes no session
+unattended and takes the word from none. The arrival that carry asks
+says it off that line, and so does the start by which the node
+brings the session back where the carry failed with nothing
+started. The line a node keeps of a hold for what comes back after a
+boot keeps it too (A Held Session), and the start that begins the
+session again says it. A start or a reopening that says the word
+crosses a link only to an end whose hello says `unattended`: any
+other is asked nothing and its asker is refused, as `<machine>'s
+mycelium is too old to keep a start as one nobody attends: ...`, in
+words that say what mends it, a build of mycelium there that keeps
+the word, and where such a start is kept so meanwhile, the machine
+whose link refused by its name, and that end on who is told. So a
+carry of such a session to a machine whose end is older fails as its
+arrival is relayed, and the session is brought back where it left,
+kept so still. A node from before the word reads a line that holds
+it, a start's, its book's or one kept of a hold, as it reads any
+word it doesn't know, and writes the line again without it: a
+machine taken back to such a build keeps the word of no session, and
+a session that reads `StartedOwn` there is told nothing of it.
 
 A session's record says `asked_by`, who the node that counted its
 start found asking it, in the shape a `made_by` is said: `"person"` or
@@ -22228,7 +22296,12 @@ start this node's `starts.jsonl` keeps as that hold on this machine,
 one it let go ahead: `{"Ok": {"StartedOwn": {"held": "<id>", "by":
 {"cell": "<address>"}, "at": <milliseconds>, "relayed_from":
 "<machine>"}}}`, with `at` as the book keeps it and `relayed_from`
-only where another machine's node relayed the start here. `by` names
+only where another machine's node relayed the start here. Beside
+them it says `"unattended": true` where that line keeps the start as
+one nobody attends (a start's `unattended`, The Socket), and leaves
+it out of every other answer: it is the line's own word, no part of
+who asked the start, so the answer of a marked hold (below) says it
+still, and a node from before the word never says it. `by` names
 the cell an agent's start counted toward, by a claim that proves
 nothing, and is `"unknown"` of every other: a hold the book keeps no
 start of, which has no `at` either, an agent's start no session
@@ -29763,6 +29836,18 @@ The quest its starter worked on and who asked for its cell are
 not kept: a session begun again says neither, as one a failed
 carry brought back says neither. A node of an older build reads
 a line that keeps the word, and begins its session naming none.
+
+A line keeps `"unattended": true` where this node's book of starts
+keeps the start of its hold as one nobody attends (a start's
+`unattended`, The Socket), or the line before said so of the same
+session; a line laid as a hold resumes a session keeps it where the
+old line or the book's line of that hold says it. It is read from
+the book by the hold and never from what a session's presence says
+of itself, and it is left out wherever it is not so. The start that
+begins the session again says the word, so the book keeps the hold
+it runs in again as one nobody attends and the line of that hold
+keeps it in turn. A node of an older build reads a line that keeps
+the word and begins its session as one somebody attends.
 
 Where the folder a session is to be begun in is gone, as one a boot
 empties is, the node makes it again before it asks the start: empty,
