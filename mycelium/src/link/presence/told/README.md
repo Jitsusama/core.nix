@@ -3,6 +3,10 @@
 What one end of a link tells the other of the sessions that live on
 its own machine, a file for each part of it.
 
+- `built.rs`: counts, in tests alone, the work a link does as
+  presence wakes it, so a test holds a wake to what moved.
+- `held_once.rs`: the holds each session has taken, read once for
+  each reading of presence and not once by each link that reads it.
 - `interest.rs`: what of this machine's sessions a worker reads, so
   a worker's link sends only that. The fields only the person's
   launcher reads, which go to no worker; which sessions a worker or
@@ -10,8 +14,17 @@ its own machine, a file for each part of it.
   goes as; and what is kept from a worker of a session on a quest
   kept home. Its tests are in `interest/`, as that folder's note
   says.
+- `left_out.rs`: what a link's log says of the sessions living
+  elsewhere that its other end is left untold of: they are counted,
+  and one line says how many and why.
+- `patch.rs`: a presence sent as what moved of it since the link
+  last sent it, and the making whole of one heard.
+- `returns.rs`: what this machine's node says of each held
+  session's return after a boot and of the holds it stood in
+  before, asked of the node and said beside the presences.
+- `started.rs`: who started each of this machine's held sessions,
+  as the node's book of starts says, asked of the node the same way.
 
 The rest of what is told has not moved in: the telling itself is in
-the end's file, and its pace, its patches, its stubs and what is left
-out are in the files the map in the folder two above names for this
-one.
+the end's file, and its pace and its stubs are in the files the map
+in the folder two above names for this one.

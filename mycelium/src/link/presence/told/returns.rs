@@ -52,14 +52,14 @@ type Held = (String, String);
 /// with the hold that kept it then, and what the node said of each it
 /// said anything of, or why it said nothing.
 #[derive(Debug)]
-pub(super) struct Learned {
+pub(in crate::link) struct Learned {
     due: Vec<Held>,
     answer: Result<BTreeMap<String, Returned>, Unasked>,
 }
 
 /// What an end knows its node to say of its machine's held sessions.
 #[derive(Debug)]
-pub(super) struct Returns {
+pub(in crate::link) struct Returns {
     /// What the node last said of each session it said anything of.
     said: BTreeMap<String, Returned>,
     /// When each held session was last asked about, answered or not,
@@ -82,7 +82,7 @@ pub(super) struct Returns {
 
 impl Returns {
     /// Nothing known yet, and where the answers to asks come out.
-    pub(super) fn new() -> (Self, mpsc::UnboundedReceiver<Learned>) {
+    pub(in crate::link) fn new() -> (Self, mpsc::UnboundedReceiver<Learned>) {
         let (learning, learned) = mpsc::unbounded_channel();
         let returns = Self {
             said: BTreeMap::new(),
@@ -129,7 +129,7 @@ impl Returns {
     /// sessions that are due an ask, each there with the hold that keeps
     /// it, in a task of its own, unless an ask is out already; its
     /// answer comes out where [`Self::new`] said.
-    pub(super) fn ask(&mut self, node: &Path, held: &BTreeMap<&str, &str>) {
+    pub(in crate::link) fn ask(&mut self, node: &Path, held: &BTreeMap<&str, &str>) {
         if self.asking {
             return;
         }
@@ -158,7 +158,11 @@ impl Returns {
     /// An ask the node didn't answer moves nothing: what it last said
     /// stands. A session the node names with neither word this end
     /// reads is one it said nothing of ([`Self::kept`]).
-    pub(super) fn learned(&mut self, learned: Learned, now: Instant) -> (Option<Told>, bool) {
+    pub(in crate::link) fn learned(
+        &mut self,
+        learned: Learned,
+        now: Instant,
+    ) -> (Option<Told>, bool) {
         self.asking = false;
         let Learned { due, answer } = learned;
         let (mut said, told) = match answer {
@@ -202,14 +206,14 @@ impl Returns {
     /// couldn't read, with that session: handed over once, the first
     /// time this is asked after such a word came, and never again
     /// while the link stands.
-    pub(super) fn unread(&mut self) -> Option<(String, Unread)> {
+    pub(in crate::link) fn unread(&mut self) -> Option<(String, Unread)> {
         let unread = self.unread.take()?;
         self.unread_said = true;
         Some(unread)
     }
 
     /// What the node last said of `session`, where it said anything.
-    pub(super) fn of(&self, session: &str) -> Option<&Returned> {
+    pub(in crate::link) fn of(&self, session: &str) -> Option<&Returned> {
         self.said.get(session)
     }
 }

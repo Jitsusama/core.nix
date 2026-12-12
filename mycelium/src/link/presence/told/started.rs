@@ -33,13 +33,13 @@ const ASKED_AGAIN_AFTER: Duration = Duration::from_secs(30);
 /// How long an ask waits for the node to answer. The node answers from the
 /// book it holds, so one slower than this is stuck, and the ids asked of it
 /// wait to be asked again.
-pub(super) const ANSWERED_WITHIN: Duration = Duration::from_secs(5);
+pub(in crate::link) const ANSWERED_WITHIN: Duration = Duration::from_secs(5);
 
 /// Why the node named no starters for an ask, each told once by an end so
 /// a machine whose records say none can be told apart from one whose node
 /// can't say.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub(super) enum Unasked {
+pub(in crate::link) enum Unasked {
     /// Nothing answered on the node's socket, as while it restarts, or the
     /// node let the ask go without a word.
     NoNode,
@@ -73,7 +73,7 @@ impl fmt::Display for Unasked {
 /// asks found nothing, the first time they do, or that its node names
 /// starters again after one was told.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Told {
+pub(in crate::link) enum Told {
     /// Asks found nothing this way, for the first time since the node
     /// last answered.
     Unasked(Unasked),
@@ -84,14 +84,14 @@ pub(super) enum Told {
 /// What one ask of the node found: the held ids it asked about, and the
 /// starter of each the node named one for, or why none were named.
 #[derive(Debug)]
-pub(super) struct Learned {
+pub(in crate::link) struct Learned {
     due: Vec<String>,
     answer: Result<BTreeMap<String, String>, Unasked>,
 }
 
 /// The starters an end knows of its machine's held sessions.
 #[derive(Debug)]
-pub(super) struct Starters {
+pub(in crate::link) struct Starters {
     /// The starter of each held id the node named one for.
     named: BTreeMap<String, String>,
     /// When each held id the node named none for was last answered.
@@ -107,7 +107,7 @@ pub(super) struct Starters {
 
 impl Starters {
     /// None known yet, and where the answers to asks come out.
-    pub(super) fn new() -> (Self, mpsc::UnboundedReceiver<Learned>) {
+    pub(in crate::link) fn new() -> (Self, mpsc::UnboundedReceiver<Learned>) {
         let (learning, learned) = mpsc::unbounded_channel();
         let starters = Self {
             named: BTreeMap::new(),
@@ -141,7 +141,7 @@ impl Starters {
     /// Asks the node on `node` who started the sessions held as `living`
     /// that are due an ask, in a task of its own, unless an ask is out
     /// already; its answer comes out where [`Self::new`] said.
-    pub(super) fn ask(&mut self, node: &Path, living: &[&str]) {
+    pub(in crate::link) fn ask(&mut self, node: &Path, living: &[&str]) {
         self.ask_at(node, living, Instant::now());
     }
 
@@ -167,7 +167,7 @@ impl Starters {
     /// Keeps what one ask found, at `now`, saying what the end tells of
     /// it: why it found nothing, the first time asks find nothing that way
     /// since the node last answered, or that the node answers again.
-    pub(super) fn learned(&mut self, learned: Learned, now: Instant) -> Option<Told> {
+    pub(in crate::link) fn learned(&mut self, learned: Learned, now: Instant) -> Option<Told> {
         self.asking = false;
         let Learned { due, answer } = learned;
         let (named, told) = match answer {
@@ -196,7 +196,7 @@ impl Starters {
     }
 
     /// The starter of the session held as `held`, as the node last named.
-    pub(super) fn of(&self, held: &str) -> Option<&str> {
+    pub(in crate::link) fn of(&self, held: &str) -> Option<&str> {
         self.named.get(held).map(String::as_str)
     }
 }
@@ -214,7 +214,7 @@ async fn asked(node: &Path, held: Vec<String>) -> Result<BTreeMap<String, String
 /// What the node on `node` answers `ask` with, as `read` takes it from
 /// an answer, or why it gave none: an answer `read` takes nothing from is
 /// one no node answers that ask with.
-pub(super) async fn answered<T>(
+pub(in crate::link) async fn answered<T>(
     node: &Path,
     ask: &Request,
     read: impl FnOnce(Response) -> Option<T>,
