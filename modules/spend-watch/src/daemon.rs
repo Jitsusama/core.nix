@@ -1051,6 +1051,8 @@ fn opened(path: &Path) -> Result<History, String> {
 }
 
 pub fn run(config: &Config) -> Result<(), String> {
+    // When this start began, until the first pass that works is said.
+    let mut started = Some(Instant::now());
     let by = Instant::now() + TURN;
     let _lock = waited(&config.state, by)?;
     config.runtime()?;
@@ -1110,12 +1112,10 @@ pub fn run(config: &Config) -> Result<(), String> {
                 desk: &mut desk,
                 hub: &hub,
             };
-            match pass(&history, config, told, &mut kept, now, &mut steps) {
-                Ok(shown) => steps.cleared(&mut last_status, shown),
-                Err(error) => eprintln!("a pass failed: {error}"),
-            }
+            let came = pass(&history, config, told, &mut kept, now, &mut steps);
+            let first = ended(came, &mut steps, &mut last_status, &mut started);
             last_pass = Instant::now();
-            took = timed(&steps);
+            took = timed(&steps, first);
             dirty = false;
             refresh.owed.clear();
             for reply in refresh.waiting.drain(..) {
@@ -1237,21 +1237,68 @@ fn repace(history: &History, feeds: &mut [Feed], pace: Pace, now: f64) -> Pace {
     paced
 }
 
-/// How long the pass `steps` followed took, journalled when it ran past
-/// the busiest wait, the most the pacing promises a warning is late by,
-/// with what each of its steps cost.
-fn timed(steps: &Steps) -> Duration {
+/// What `came` of a pass: one that worked lets go of what the pass
+/// before it said and keeps what it `shown`; one that failed says why.
+/// Where it is the first to work since the daemon `started`, how long
+/// after the start it ended, asked once: a pass that failed leaves the
+/// start for the next to answer.
+fn ended<T>(
+    came: Result<T, String>,
+    steps: &mut Steps,
+    kept: &mut Option<(T, Instant, Instant)>,
+    started: &mut Option<Instant>,
+) -> Option<Duration> {
+    match came {
+        Ok(shown) => {
+            steps.cleared(kept, shown);
+            started.take().map(|at| at.elapsed())
+        }
+        Err(error) => {
+            eprintln!("a pass failed: {error}");
+            None
+        }
+    }
+}
+
+/// How long the pass `steps` followed took, journalled as `told` says:
+/// `first` is how long after the daemon's start it ended, where it is the
+/// first since then to work.
+fn timed(steps: &Steps, first: Option<Duration>) -> Duration {
     let took = steps.began.elapsed();
-    if took > BUSIEST {
-        eprintln!(
-            "a pass took {:.1} s, past the {} s a busy wait is capped at, so its warnings came \
-             late: {}",
-            took.as_secs_f64(),
-            BUSIEST.as_secs(),
-            steps.said(Instant::now())
-        );
+    if let Some(line) = told(took, first, || steps.said(Instant::now())) {
+        eprintln!("{line}");
     }
     took
+}
+
+/// What the journal is told of a pass that took `took`, with what each
+/// of its `steps` cost: nothing of most. A pass that ran past the busiest
+/// wait is said, that being the most the pacing promises a warning is
+/// late by. So is the first pass to work after a start, `first` being how
+/// long after the start it ended, however quick: until it ends the daemon
+/// writes no status and no heartbeat, and on 12 December three reads of a
+/// start at home could say only that its first pass took under two
+/// minutes, the journal holding nothing of it.
+fn told(took: Duration, first: Option<Duration>, steps: impl FnOnce() -> String) -> Option<String> {
+    let late = took > BUSIEST;
+    let mut said = match first {
+        Some(since) => format!(
+            "the first pass after the start worked {:.1} s after it and took {:.1} s",
+            since.as_secs_f64(),
+            took.as_secs_f64()
+        ),
+        None if late => format!("a pass took {:.1} s", took.as_secs_f64()),
+        None => return None,
+    };
+    if late {
+        let _ = write!(
+            said,
+            ", past the {} s a busy wait is capped at, so its warnings came late",
+            BUSIEST.as_secs()
+        );
+    }
+    let _ = write!(said, ": {}", steps());
+    Some(said)
 }
 
 /// The steps of one pass as it goes, each with what it cost: its time, the
@@ -2420,3 +2467,7 @@ mod tests {
         assert_eq!(left, ["history.db"], "a mark set the history aside");
     }
 }
+
+#[cfg(test)]
+#[path = "daemon_first_pass_tests.rs"]
+mod first_pass_tests;
