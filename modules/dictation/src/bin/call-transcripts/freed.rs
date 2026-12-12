@@ -159,16 +159,17 @@ pub struct Made {
 /// short is no failure: what loads into it takes the rest as it would
 /// have taken it all.
 pub fn make(needed: u64, before: u64, memory: &mut dyn Memory) -> Made {
+    let steps = needed.saturating_sub(before).div_ceil(STEP);
     // Twice what the room needs when nothing else takes memory, since
     // what else runs takes some of what each ask frees; past that the
     // asks would only race it, at the cost of its cache.
-    let allowed = u32::try_from(
-        needed
-            .saturating_sub(before)
-            .div_ceil(STEP)
-            .saturating_mul(2),
-    )
-    .unwrap_or(u32::MAX);
+    let twice = steps.saturating_mul(STEP).saturating_mul(2);
+    // Four asks for each step of it, since an ask is for no more than
+    // its group has idle as it's weighed, which may be well under a
+    // step, and each costs a pause whatever it gives. On 12 December a
+    // measured summary's asks, counted as two for each step, were all
+    // met at 459 MiB apiece and spent with the room 1753 MiB short.
+    let allowed = u32::try_from(steps.saturating_mul(4)).unwrap_or(u32::MAX);
     let mut made = Made {
         asks: 0,
         given: 0,
@@ -183,6 +184,13 @@ pub fn make(needed: u64, before: u64, memory: &mut dyn Memory) -> Made {
     let mut out = BTreeSet::new();
     let mut gave = BTreeSet::new();
     while made.after < needed {
+        if made.given >= twice {
+            made.short = Some(format!(
+                "twice what it was short given for its asks, {} MiB",
+                made.given >> 20
+            ));
+            break;
+        }
         if made.asks == allowed {
             made.short = Some(format!(
                 "the asks it's allowed spent, {} MiB given for them",
@@ -1090,24 +1098,45 @@ mod tests {
                 idle: Some(40 * GIB),
                 before: 14 * GIB,
                 after: 14 * GIB,
-                short: Some("the asks it's allowed spent, 4096 MiB given for them".to_owned()),
+                short: Some("twice what it was short given for its asks, 4096 MiB".to_owned()),
                 out: Vec::new()
             },
-            "two gibibytes short allows four asks"
+            "two gibibytes short is asked for four at most"
         );
     }
 
     #[test]
-    fn asks_of_a_little_idle_at_a_time_stop_at_as_many_and_say_what_they_were_given() {
+    fn asks_of_a_little_idle_at_a_time_go_on_until_the_room_is_made() {
+        // As a measured summary's did on 12 December: each ask met, and
+        // each for well under a step, since a group is asked for no more
+        // than it has idle as it's weighed.
         let mut memory = Stood::with(14 * GIB, 300 * MIB);
         memory.idles = 300 * MIB;
         let made = made(16 * GIB, &mut memory);
-        assert_eq!(memory.asked, [300 * MIB; 4]);
+        let mut asked = vec![300 * MIB; 6];
+        asked.push(248 * MIB);
+        assert_eq!(
+            memory.asked, asked,
+            "asks that were each met stopped short of the room, or went on past it"
+        );
+        assert_eq!((made.after, made.short.as_deref()), (16 * GIB, None));
+    }
+
+    #[test]
+    fn asks_of_too_little_idle_at_a_time_stop_at_four_for_each_step_short() {
+        let mut memory = Stood::with(14 * GIB, 100 * MIB);
+        memory.idles = 100 * MIB;
+        let made = made(16 * GIB, &mut memory);
+        assert_eq!(
+            memory.asked,
+            [100 * MIB; 8],
+            "two gibibytes short allows eight asks"
+        );
         assert_eq!(
             (made.after, made.short.as_deref()),
             (
-                14 * GIB + 1200 * MIB,
-                Some("the asks it's allowed spent, 1200 MiB given for them")
+                14 * GIB + 800 * MIB,
+                Some("the asks it's allowed spent, 800 MiB given for them")
             ),
             "asks that were each given, and kept, are said as other programs' taking"
         );
