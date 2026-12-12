@@ -27,3 +27,22 @@ of. This is what it gives the person, and what it costs:
   time, not the pull request. Which one it was is on GitHub, where the
   pull request's timeline shows the mark at that time, and
   `gh pr ready --undo` outside the fence makes it a draft again.
+
+One REST write is let through for a program outside any skill too: the
+commit status `merge-net ready` writes its answer as. A POST to a
+repository's `statuses/SHA` passes where its body says the context
+`merge-net/ready`, a state of success or failure and at most a description,
+each once; another name, another state, a link or a doubled key is refused,
+as is every other write under `statuses`. This is what it gives the person,
+and what it costs:
+
+- With it a head asked about from inside the fence carries ready's yes at
+  GitHub as one asked about outside does, so a rule on main asking for that
+  status doesn't refuse every merge a fenced session makes, and a later no
+  can be written over the yes.
+- The door judges the call's words, not who sends it: a fenced command can
+  write a yes on any commit of any repository the token reaches with no ask
+  of `ready`, as any login that may push can outside the fence. The journal
+  names the call, the session and the time; the commit's statuses at GitHub
+  name the login and the minute, and a status of the same name written
+  after it takes its place.

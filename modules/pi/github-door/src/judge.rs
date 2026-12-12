@@ -8,6 +8,14 @@
 //! comments, labels and reactions, pull requests other than their
 //! opening, their pending or commenting reviews and review comments,
 //! GraphQL mutations on the list (src/graphql.rs), and git's fetch.
+//! One commit status passes: merge-net's answer on a head, a POST to a
+//! repository's `statuses/SHA` whose body says the context
+//! `merge-net/ready`, a state of success or failure and at most a
+//! description, each once. `merge-net ready` writes its yes so, and a
+//! rule on main may ask for it; without this a head merged from inside
+//! the fence would carry none. The door can't tell an answer `ready`
+//! gave from one written by hand, so a session that can reach the door
+//! can say a yes `ready` never said, as any login that may push can.
 //! Branch protection and rulesets may be read, never written. A
 //! repository's own label is never deleted, since that takes it off every
 //! issue. A push, a pull request opened, a merge and a review's verdict
@@ -28,6 +36,10 @@ const VERDICT_ROUTE: &str = "review through the review tools (review_draft), out
 /// The one event a review sent from inside may carry, beside none at all,
 /// which leaves it pending.
 const COMMENTING: &str = "COMMENT";
+/// The one name a commit status may be written under: the one
+/// `merge-net ready` writes its answer as
+/// (`tools/merge-net/src/ready/stamped.rs`).
+const READY: &str = "merge-net/ready";
 
 /// The segments that mark credentials wherever a resource is named.
 const CREDENTIALS: [&str; 19] = [
@@ -366,7 +378,59 @@ fn repo_write(call: &Call<'_>, rest: &[String]) -> Result<(), Refusal> {
     if is(first, "pulls") {
         return pull_write(call, &rest[1..]);
     }
+    if is(first, "statuses") {
+        return status_write(call, &rest[1..]);
+    }
     Err(not_allowed(call))
+}
+
+/// The verdict on a REST write under a repository's `statuses`, given
+/// the segments after it: one commit's status, posted as merge-net's
+/// answer and nothing wider. Its body says the context [`READY`] and a
+/// state of success or failure, each once and as a string, and beside
+/// them at most a description: a link, another name, a state still
+/// pending, or a key given twice, which GitHub might read either way,
+/// is refused.
+fn status_write(call: &Call<'_>, rest: &[String]) -> Result<(), Refusal> {
+    if call.method != "POST" || rest.len() != 1 {
+        return Err(not_allowed(call));
+    }
+    let fields = fields_in(call.body).ok_or_else(|| {
+        Refusal::new(
+            Why::Unreadable,
+            "a commit status whose body isn't a JSON object",
+        )
+    })?;
+    let said = |key: &str| {
+        let mut values = fields.iter().filter(|(name, _)| name == key);
+        match (values.next(), values.next()) {
+            (Some((_, value)), None) => value.as_str(),
+            _ => None,
+        }
+    };
+    let known = fields
+        .iter()
+        .all(|(name, _)| matches!(name.as_str(), "context" | "state" | "description"));
+    let described = fields
+        .iter()
+        .filter(|(name, _)| name == "description")
+        .count();
+    let answer = known
+        && said("context") == Some(READY)
+        && matches!(said("state"), Some("success" | "failure"))
+        && (described == 0 || said("description").is_some());
+    if answer {
+        Ok(())
+    } else {
+        Err(Refusal::new(
+            Why::NotAllowed,
+            format!(
+                "a commit status other than merge-net's answer: the door carries one \
+                 whose context is {READY}, whose state is success or failure, and \
+                 that says nothing more but a description"
+            ),
+        ))
+    }
 }
 
 /// The verdict on a REST write under a repository's `pulls`, given the
@@ -472,25 +536,35 @@ fn passing(call: &Call<'_>, passes: bool) -> Result<(), Refusal> {
 /// guess. Nothing, for an empty body; `None`, for one that isn't an
 /// object.
 fn events_in(body: &[u8]) -> Option<Vec<serde_json::Value>> {
+    let fields = fields_in(body)?;
+    Some(
+        fields
+            .into_iter()
+            .filter_map(|(key, value)| (key == "event").then_some(value))
+            .collect(),
+    )
+}
+
+/// Every key a JSON body's top level gives with its value, in the
+/// body's order, each one where a key is given twice. Nothing, for an
+/// empty body; `None`, for one that isn't an object.
+fn fields_in(body: &[u8]) -> Option<Vec<(String, serde_json::Value)>> {
     use serde::de::{Deserializer, MapAccess, Visitor};
 
-    struct Events;
-    impl<'de> Visitor<'de> for Events {
-        type Value = Vec<serde_json::Value>;
+    struct Fields;
+    impl<'de> Visitor<'de> for Fields {
+        type Value = Vec<(String, serde_json::Value)>;
 
         fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
             formatter.write_str("a JSON object")
         }
 
         fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
-            let mut events = Vec::new();
+            let mut fields = Vec::new();
             while let Some(key) = map.next_key::<String>()? {
-                let value = map.next_value::<serde_json::Value>()?;
-                if key == "event" {
-                    events.push(value);
-                }
+                fields.push((key, map.next_value::<serde_json::Value>()?));
             }
-            Ok(events)
+            Ok(fields)
         }
     }
 
@@ -498,9 +572,9 @@ fn events_in(body: &[u8]) -> Option<Vec<serde_json::Value>> {
         return Some(Vec::new());
     }
     let mut reader = serde_json::Deserializer::from_slice(body);
-    let events = (&mut reader).deserialize_map(Events).ok()?;
+    let fields = (&mut reader).deserialize_map(Fields).ok()?;
     reader.end().ok()?;
-    Some(events)
+    Some(fields)
 }
 
 /// The verdict on a call to github.com: git's fetch and every read pass,

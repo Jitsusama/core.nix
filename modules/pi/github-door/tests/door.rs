@@ -412,6 +412,67 @@ fn a_refused_call_never_reaches_github_and_names_its_route() {
 }
 
 #[test]
+fn merge_nets_answer_reaches_github_and_another_status_never_does() {
+    let running = door("good");
+    let (socket, bundle) = running.open("s1");
+    let head = "0123456789abcdef0123456789abcdef01234567";
+    let path = format!("/repos/o/r/statuses/{head}");
+    let other = json!({"state": "success", "context": "ci/build"}).to_string();
+    let answer = call(
+        &socket,
+        &bundle,
+        "api.github.com",
+        &post(&path, "api.github.com", &other),
+    );
+    assert_eq!(
+        answer.status, 403,
+        "a status under another name wasn't refused: {answer:?}"
+    );
+    assert!(
+        answer.body.contains("merge-net/ready"),
+        "the refusal doesn't name the one status the door carries: {}",
+        answer.body
+    );
+    assert!(
+        running.seen().is_empty(),
+        "a refused status reached GitHub: {:?}",
+        running.seen()
+    );
+    let yes = json!({
+        "state": "success",
+        "context": "merge-net/ready",
+        "description": "ready said yes to 0123456789ab, with main at fedcba987654",
+    })
+    .to_string();
+    let answer = call(
+        &socket,
+        &bundle,
+        "api.github.com",
+        &post(&path, "api.github.com", &yes),
+    );
+    assert_eq!(
+        answer.status, 200,
+        "merge-net's answer on a commit was refused: {answer:?}"
+    );
+    let seen = running.seen();
+    assert_eq!(
+        seen.len(),
+        1,
+        "GitHub saw something other than the one answer: {seen:?}"
+    );
+    assert_eq!(
+        seen[0].body,
+        yes.as_bytes(),
+        "the answer reached GitHub changed"
+    );
+    let journal = running.journal();
+    assert!(
+        journal.contains("refused why=not-allowed "),
+        "the journal doesn't say the other status was refused: {journal}"
+    );
+}
+
+#[test]
 fn a_mutation_named_for_another_is_refused_by_its_field() {
     let running = door("good");
     let (socket, bundle) = running.open("s1");
