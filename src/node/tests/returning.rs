@@ -735,8 +735,11 @@ async fn a_session_two_lines_keep_says_the_strictest_fence_either_ran_in() {
         (json!("none"), json!("strict"), "strict"),
         (json!("strict"), json!("none"), "strict"),
         (json!("none"), json!("fence"), "fence"),
+        (json!("fence"), json!("none"), "fence"),
         (json!("fence"), json!("strict"), "strict"),
+        (json!("strict"), json!("fence"), "strict"),
         (Value::Null, json!("none"), "strict"),
+        (json!("none"), Value::Null, "strict"),
     ];
     for (first, second, strictest) in &pairs {
         let dir = tempfile::tempdir().expect("a temporary folder");
