@@ -302,8 +302,8 @@ pub struct Carrier {
     begun: note::Begun,
     /// Each line the journal is told once, aside from what a look
     /// gave, since it was last told ([`Carrier::take_aside`]): of a
-    /// machine let go unasked, and of one asked a stop whose record
-    /// couldn't be read once it answered.
+    /// machine let go unasked, and of one asked a stop whose records
+    /// left it unsure, once it answered, that a resume undoes it.
     aside: Vec<String>,
 }
 
@@ -340,7 +340,7 @@ impl Carrier {
         // Before anything ends the look, so a stop kept here no longer
         // is forgotten though it was the last.
         self.ask_again(&state.join("stops"), at);
-        self.passed_still(&stops);
+        self.passed_still(&state.join("stops"));
         let mut gone = gone(state);
         // A stop whose note couldn't be written is taken away as one
         // noted is, once it is kept here no longer.

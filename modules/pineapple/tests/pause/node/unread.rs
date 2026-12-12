@@ -1,5 +1,5 @@
-//! A machine the press's later road asked whose stop's records don't
-//! say, once it has answered, whether the stop was resumed: one that
+//! A machine the press's later road asked whose stop's records leave
+//! it unsure, once it has answered, that a resume undoes it: one that
 //! is there and can't be read, or a pause that isn't there or names
 //! the stop no longer. It is told once, aside from the look's gives,
 //! its waits set as its ask fared, and the road asks no machine of
@@ -17,8 +17,8 @@ use super::meanwhile::{Meanwhile, look_through, shut};
 use super::{look, naming, runs_on};
 
 /// How the line the journal is told once of `bare`, asked a stop
-/// whose record here can't be read once it answers, opens where it
-/// took the stop.
+/// whose records leave it unsure, once it answers, that a resume
+/// undoes it, opens where it took the stop.
 const HELD_THERE: &str = "<4>asked bare the stop stop-all-1, which it answered that it holds";
 
 /// How that line opens where the ask failed.
@@ -27,10 +27,20 @@ const FAILED_THERE: &str = "<4>asked bare the stop stop-all-1, an ask that faile
 /// What that line closes with, however the records fail to say.
 const ASKS_NONE: &str = ", and the press's road asks no machine of the stop while that is so";
 
-/// What that line says next of the `record` that can't be read.
-fn unread(record: &Path) -> String {
+/// Why a record that is torn can't be read, in the reader's words.
+const TORN: &str = "it holds no record: EOF while parsing an object at line 1 column 1";
+
+/// Why a folder in a record's place can't, in the machine's.
+const A_FOLDER: &str = "Is a directory (os error 21)";
+
+/// Why one that is JSON and no object can't.
+const NO_RECORD: &str = "it is JSON and no record";
+
+/// What that line says next of the `record` that can't be read, and
+/// `why`.
+fn unread(record: &Path, why: &str) -> String {
     format!(
-        ", and couldn't note that: {} can't be read now{ASKS_NONE}",
+        ", and couldn't note that: {} can't be read now ({why}){ASKS_NONE}",
         record.display()
     )
 }
@@ -92,13 +102,14 @@ fn a_record_that_cant_be_read_once_a_machine_answers_is_told_once_and_as_no_fail
         });
         let named = naming(&["bare"]);
         let minute = Some(1_000 + AGAIN_MS);
+        let unread = unread(&record, if torn { TORN } else { A_FOLDER });
         let (line, waited) = if fails {
             (
-                format!("{FAILED_THERE}{}{NEVER_RAN}", unread(&record)),
+                format!("{FAILED_THERE}{unread}{NEVER_RAN}"),
                 (minute, minute),
             )
         } else {
-            (format!("{HELD_THERE}{}", unread(&record)), (minute, None))
+            (format!("{HELD_THERE}{unread}"), (minute, None))
         };
 
         let gives = look_through(&mut carrier, &named, &state, 1_000, &mut here);
@@ -121,7 +132,8 @@ fn a_record_that_cant_be_read_once_a_machine_answers_is_told_once_and_as_no_fail
             ),
             (vec![], vec![line], waited, vec![], vec![], 1),
             "{case}: a record that is torn, or there and not to be opened, says \
-             nothing of whether the stop was resumed, so it is told once by its path, \
+             nothing of whether the stop was resumed, so it is told once by its path \
+             and with why, \
              with the lock had or not and with how the ask fared, and as no give, failed or \
              not, at that look or the next: a failed one would say it is tried \
              again, and the machine is asked no run more while the record reads \
@@ -179,7 +191,10 @@ fn a_pause_that_cant_be_read_is_told_though_its_stop_was_resumed_meanwhile() {
 
     assert_eq!(
         (gives, carrier.take_aside()),
-        (vec![], vec![format!("{HELD_THERE}{}", unread(&pause))]),
+        (
+            vec![],
+            vec![format!("{HELD_THERE}{}", unread(&pause, TORN))]
+        ),
         "the machine was named as asked in what the press paused, and a resume \
          undoes by that, so its going unread is told whatever the stop's own \
          record reads as"
@@ -191,23 +206,42 @@ fn a_pause_that_cant_be_read_is_told_though_its_stop_was_resumed_meanwhile() {
 fn a_pause_that_names_the_machine_no_longer_once_it_answers_is_told_as_one_no_resume_undoes() {
     let gone = "is kept here no longer";
     let nameless = "names the stop no longer";
-    let rows: [(&str, Option<&str>, &str); 4] = [
-        ("gone", None, gone),
-        ("no-id", Some(r#"{"at": 1, "machines": []}"#), nameless),
+    let rows: [(&str, &str, Option<&str>, &str); 7] = [
+        ("gone", "stands", None, gone),
+        (
+            "no-id",
+            "stands",
+            Some(r#"{"at": 1, "machines": []}"#),
+            nameless,
+        ),
         (
             "anothers",
+            "stands",
             Some(r#"{"id": "stop-all-2", "at": 1}"#),
             nameless,
         ),
-        ("empty", Some("{}"), nameless),
+        ("empty", "stands", Some("{}"), nameless),
+        ("gone-resumed", "resumed", None, gone),
+        ("empty-resumed", "resumed", Some("{}"), nameless),
+        ("gone-with-the-stop", "gone", None, gone),
     ];
-    for (case, left, how) in rows {
+    for (case, stop, left, how) in rows {
         let state = scratch(&format!("node-unread-pause-{case}"));
         let pause = state.join(format!("paused/{ALL}.json"));
         let (fake, mut carrier) = pressed_alone(&state, 1);
-        let mut here = doing(fake, || match left {
-            Some(text) => fs::write(&pause, text).expect("the pause written over"),
-            None => fs::remove_file(&pause).expect("the pause taken away"),
+        let mut here = doing(fake, || {
+            match stop {
+                "resumed" => resumed(&state, 2_000),
+                "gone" => {
+                    fs::remove_file(state.join(format!("stops/{ALL}.json")))
+                        .expect("the stop taken away");
+                }
+                _ => {}
+            }
+            match left {
+                Some(text) => fs::write(&pause, text).expect("the pause written over"),
+                None => fs::remove_file(&pause).expect("the pause taken away"),
+            }
         });
         let named = naming(&["bare"]);
 
@@ -222,19 +256,23 @@ fn a_pause_that_names_the_machine_no_longer_once_it_answers_is_told_as_one_no_re
                 told,
                 again,
                 carrier.take_aside(),
-                runs_on(&here.machine, "bare")
+                runs_on(&here.machine, "bare"),
+                left.is_none() && pause.exists()
             ),
             (
                 vec![],
                 vec![format!("{HELD_THERE}{}", lost(&pause, how))],
                 vec![],
                 vec![],
-                1
+                1,
+                false
             ),
             "{case}: the press named the machine as asked in what it paused before \
-             it asked, and a resume undoes by that, so a pause that isn't there or \
-             names the stop no longer once the machine answers is told once by its \
-             path, as no give, and the machine is asked no run more while it is so"
+             it asked, and a resume undoes by that, marking the stop as resumed \
+             first, so a pause that isn't there or names the stop no longer once \
+             the machine answers is told once by its path, as no give, whatever \
+             the stop's own record reads as by then, the machine is asked no run \
+             more while it is so, and nothing writes the pause anew"
         );
         let _ = fs::remove_dir_all(&state);
     }
@@ -256,41 +294,57 @@ fn a_record_that_is_no_object_once_a_machine_answers_is_told_as_one_that_cant_be
             (
                 gives,
                 carrier.take_aside(),
-                holding(&state).contains(&"bare".to_owned())
+                holding(&state).contains(&"bare".to_owned()),
+                fs::read_to_string(&record).ok()
             ),
             (
                 vec![],
-                vec![format!("{HELD_THERE}{}", unread(&record))],
-                false
+                vec![format!("{HELD_THERE}{}", unread(&record, NO_RECORD))],
+                false,
+                Some("[]".to_owned())
             ),
             "{folder}: a record that is JSON and no object is read as none wherever \
              stops are acted on, so here too: nothing is noted of the machine by \
-             it, and it is told by its path as one that can't be read"
+             it, in what the press paused or over the record itself, and it is \
+             told by its path as one that can't be read"
         );
         let _ = fs::remove_dir_all(&state);
     }
 }
 
 #[test]
-fn a_pause_gone_under_a_stop_resumed_meanwhile_is_its_resumes_and_told_of_no_more() {
-    let state = scratch("node-unread-pause-gone-resumed");
-    let pause = state.join(format!("paused/{ALL}.json"));
-    let (fake, mut carrier) = pressed_alone(&state, 1);
-    let mut here = doing(fake, || {
-        resumed(&state, 2_000);
-        fs::remove_file(&pause).expect("the pause taken away");
-    });
+fn records_that_turn_unsure_while_one_machine_is_asked_have_the_next_asked_nothing() {
+    let rows: [(&str, &str, Option<&str>); 3] = [
+        ("no-object", "stops", Some("[]")),
+        ("torn", "stops", Some("{")),
+        ("pause-gone", "paused", None),
+    ];
+    for (case, folder, left) in rows {
+        let state = scratch(&format!("node-unread-next-{case}"));
+        let record = state.join(format!("{folder}/{ALL}.json"));
+        let (fake, mut carrier) = pressed_alone(&state, 1);
+        let mut here = doing(fake, || match left {
+            Some(text) => fs::write(&record, text).expect("the record written over"),
+            None => fs::remove_file(&record).expect("the record taken away"),
+        });
 
-    let gives = look_through(&mut carrier, &naming(&["bare"]), &state, 1_000, &mut here);
+        let named = naming(&["bare", "odd"]);
+        let gives = look_through(&mut carrier, &named, &state, 1_000, &mut here);
 
-    assert_eq!(
-        (gives, carrier.take_aside()),
-        (vec![], Vec::<String>::new()),
-        "a stop resumed while the machine was asked is its resume's, which read \
-         the pause as it undid by it: what became of the pause after is told of \
-         no more, where nothing there can't be read"
-    );
-    let _ = fs::remove_dir_all(&state);
+        assert_eq!(
+            (
+                gives,
+                carrier.take_aside().len(),
+                runs_on(&here.machine, "bare"),
+                runs_on(&here.machine, "odd")
+            ),
+            (vec![], 1, 1, 0),
+            "{case}: the machine asked as the records turned is told once, and the \
+             one after it in the same look is asked no run under records that \
+             name no stop to send it"
+        );
+        let _ = fs::remove_dir_all(&state);
+    }
 }
 
 #[test]

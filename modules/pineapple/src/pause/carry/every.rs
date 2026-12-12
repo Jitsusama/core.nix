@@ -28,10 +28,10 @@
 //! and whose run then fails, which waits twice as long each time, up
 //! to an hour ([`Carrier::slowed`]), as a room another machine made
 //! does for as long as it is listed. One asked whose stop's records
-//! don't say, once it answers, whether the stop was resumed is told
-//! once, aside from the look's gives, and the road asks no machine
-//! of that stop while they read so (src/pause/both.rs). A machine
-//! the press's record
+//! leave it unsure, once it answers, that a resume undoes it is
+//! told once, aside from the look's gives, and the road asks no
+//! machine of that stop while they read so (src/pause/both.rs). A
+//! machine the press's record
 //! names as holding the stop is the road's as well in each other
 //! realm it is listed in, for as long as the stop stands: the
 //! carrier's own give leaves such a machine to the press, so nothing
@@ -432,15 +432,15 @@ impl Carrier {
     /// answered in another is in reach, and its run failed there.
     /// Answers each it asked, but one whose stop stood no longer
     /// once it answered, which is its resume's, and one whose
-    /// stop's records didn't say by then whether it was resumed
-    /// (`both.rs`): nothing is noted of how that one took the
+    /// stop's records left it unsure by then that a resume undoes
+    /// it (`both.rs`): nothing is noted of how that one took the
     /// stop, so it is told aside ([`unsure::told`]), its waits set
     /// as its ask fared and the stop alone waiting the minute for
     /// it, should the records say again within that. A look that then
     /// finds the stop's own record unread keeps the road's longer
-    /// wait for it, and each machine left out of it: only a stop
-    /// kept here no longer lets them go ([`Carrier::ask_again`]). A
-    /// look that finds the folder held by
+    /// wait for it, and each machine left out of it, which a look
+    /// lets go for a stop kept here no longer
+    /// ([`Carrier::ask_again`]). A look that finds the folder held by
     /// another asks none it finds so, and is counted as one that left
     /// the stop alone (`passed.rs`). A heard stop has no press, so
     /// nothing is asked for one.
@@ -481,7 +481,11 @@ impl Carrier {
                     self.hold_alone(&one.machine, name, answered);
                     Some(why)
                 }
-                Ok(Asked { took, fell, unsure }) => {
+                Ok(Asked {
+                    took,
+                    fell,
+                    unsure: unnoted,
+                }) => {
                     let away = fell
                         .as_ref()
                         .is_some_and(|fell| fell.how.never_ran && !fell.by_run);
@@ -490,7 +494,7 @@ impl Carrier {
                     let at = (here.at, answered);
                     let fared = (&took, fell.as_ref());
                     let failed = self.asked_later(&one.machine, name, at, fared, &mut missed);
-                    if let Some(why) = unsure {
+                    if let Some(why) = unnoted {
                         self.hold_alone(&one.machine, name, answered);
                         let told = unsure::told(name, one, failed.as_deref(), &why);
                         self.aside.push(told);

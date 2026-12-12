@@ -33,8 +33,9 @@
 //! daemon's own that asks no node; one that asks a node which hangs,
 //! a stop pressed and a resume typed hold the lock for longer, and
 //! the ask is then told as not noted, but where the stop reads by
-//! then as standing no longer, which is left to its resume and told
-//! of no more. Records that don't say by then whether it does
+//! then as standing no longer beside a pause that names it still,
+//! which is left to its resume and told of no more. Records that
+//! leave it unsure by then that a resume undoes the machine
 //! (src/pause/both.rs), one that can't be read or a pause that is
 //! there no longer or names the stop no longer, leave nothing to
 //! note it in, so the machine is told once, aside from the look's
@@ -95,16 +96,16 @@ pub(super) struct Asked {
     pub took: Took,
     /// How the ask fell, where it did.
     pub fell: Option<Fell>,
-    /// Why the stop's records didn't say, once the machine had
-    /// answered, whether the stop was resumed, where they didn't:
-    /// nothing is noted then of how the machine took it.
+    /// Why the stop's records left it unsure, once the machine had
+    /// answered, that a resume undoes it, where they did: nothing
+    /// is noted then of how the machine took the stop.
     pub unsure: Option<Unsure>,
 }
 
 /// Why how a machine took the stop wasn't noted once it answered.
 enum Unnoted {
-    /// The stop's records don't say whether it was resumed, and
-    /// why.
+    /// The stop's records leave it unsure that a resume undoes
+    /// the machine, and why.
     Unsure(Unsure),
     /// What the machine's line says of it ([`UNNOTED`]).
     Told(String),
@@ -127,8 +128,8 @@ struct Begun {
 /// Asks `machine` to take the stop on everything kept under `name`
 /// beneath `state`, as its press would have, and answers how it took
 /// it, with how it failed where it did, and why that went unnoted
-/// where the stop's records didn't say by then whether it was
-/// resumed ([`Asked`]).
+/// where the stop's records left it unsure by then that a resume
+/// undoes the machine ([`Asked`]).
 ///
 /// # Errors
 ///
@@ -220,15 +221,16 @@ const UNNOTED: &str = "couldn't note how it took the stop, so it stays named as 
 /// now. Answers whether it was noted: not where the stop stands no
 /// longer, which nothing more is noted of, whether or not the lock
 /// could be had, since a resume holds it through each machine it
-/// asks. Records that don't say whether it stands ([`Unsure`]) are
-/// told, whether or not the lock could be had: one that can't be
-/// read, the pause's so whatever the stop's own reads as, and a
-/// pause that isn't there or names the stop no longer, which named
-/// the machine as asked before the ask.
+/// asks, where its pause names it still. Records that leave it
+/// unsure that a resume undoes the machine ([`Unsure`]) are told,
+/// whether or not the lock could be had: one that can't be read,
+/// and a pause that isn't there or names the stop no longer, which
+/// named the machine as asked before the ask, each whatever the
+/// stop's own reads as.
 ///
 /// # Errors
 ///
-/// That the records don't say, which its caller tells apart
+/// That the records leave that unsure, which its caller tells apart
 /// ([`Asked`]); else what the machine's line says of why it couldn't
 /// be noted ([`UNNOTED`]), the lock being still held by another or
 /// not to be asked for, or the record not to be written.
@@ -241,8 +243,9 @@ fn end(
 ) -> Result<bool, Unnoted> {
     let retaken = retake(&mut || try_lock(state), &mut || runs.rest(RETAKE_EVERY));
     // Read before the lock is told: a stop resumed meanwhile has
-    // nothing more noted of it, whatever became of the lock. One
-    // whose records don't say isn't known to be, so that is told.
+    // nothing more noted of it, whatever became of the lock, where
+    // its pause names it still. Records that leave a resume unsure
+    // of the machine are told.
     let mut paused = match both::read(state, name) {
         Ok((_, paused)) => paused,
         Err(NoStop::Ended) => return Ok(false),

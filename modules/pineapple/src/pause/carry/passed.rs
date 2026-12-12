@@ -37,11 +37,12 @@
 //! tries do, is told of hourly and not at each turn.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use serde_json::Value;
 
 use super::every::{self, Left};
-use super::{AGAIN_MS, Carrier, Gift, Here, answered_at, stands};
+use super::{AGAIN_MS, Carrier, Gift, Here, answered_at, kept_no_longer, stands};
 use crate::pause::reach::Reached;
 use crate::pause::tending::TELL_AGAIN_MS;
 use crate::pause::{Runs, one_line};
@@ -291,12 +292,15 @@ impl Carrier {
         self.passed.free(name);
     }
 
-    /// Forgets each stop left alone that is kept here no longer,
-    /// `stops` being those that are.
-    pub(super) fn passed_still(&mut self, stops: &[(String, Value)]) {
+    /// Forgets each stop left alone that is kept in `stops` no
+    /// longer. One whose record is there is kept, whatever it reads
+    /// as: a record that can't be read says nothing of the stop
+    /// being taken away, and its looks counted afresh once it reads
+    /// would be told of again within the hour.
+    pub(super) fn passed_still(&mut self, stops: &Path) {
         self.passed
             .counts
-            .retain(|name, _| stops.iter().any(|(kept, _)| kept == name));
+            .retain(|name, _| !kept_no_longer(stops, name));
     }
 
     /// Each stop on everything left alone for a minute since this was
@@ -498,18 +502,29 @@ mod tests {
     #[test]
     fn a_stop_since_gone_is_forgotten_with_when_it_was_told() {
         let mut carrier = Carrier::default();
-        let kept = [("stop-all-2".to_owned(), Value::Null)];
+        let stops =
+            std::env::temp_dir().join(format!("pineapple-passed-still-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&stops);
+        std::fs::create_dir_all(&stops).expect("a folder of stops");
+        let record = stops.join(format!("{NAME}.json"));
+        std::fs::write(&record, "{").expect("the stop's record, torn");
 
         let first = told_at(&mut carrier.passed, Gift::Stop, [0, 30_000, 60_000]);
-        carrier.passed_still(&kept);
-        let again = told_at(&mut carrier.passed, Gift::Stop, [70_000, 100_000, 130_000]);
+        carrier.passed_still(&stops);
+        let torn = told_at(&mut carrier.passed, Gift::Stop, [70_000, 100_000, 130_000]);
+        std::fs::remove_file(&record).expect("the stop taken away");
+        carrier.passed_still(&stops);
+        let again = told_at(&mut carrier.passed, Gift::Stop, [140_000, 170_000, 200_000]);
 
         assert_eq!(
-            (first, again),
-            (vec![60_000], vec![130_000]),
-            "a stop kept here no longer is forgotten, so the name left alone again \
-             counts afresh and is told within the hour"
+            (first, torn, again),
+            (vec![60_000], vec![], vec![200_000]),
+            "a stop whose record is there and can't be read is kept with when it \
+             was told, so it is told no second time in the hour; one kept here no \
+             longer is forgotten, so the name left alone again counts afresh and \
+             is told within the hour"
         );
+        let _ = std::fs::remove_dir_all(&stops);
     }
 
     #[test]

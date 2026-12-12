@@ -5,7 +5,8 @@
 //! carrier reads by them whom that road is to ask
 //! (src/pause/carry/every.rs), so each takes a record's state the same
 //! way: a stop to ask of, one that is its resume's and nothing more
-//! is noted of, or records that don't say which ([`Unsure`]).
+//! is noted of, or records that leave it unsure a resume undoes a
+//! machine asked under them ([`Unsure`]).
 
 use std::fs;
 use std::io;
@@ -16,40 +17,52 @@ use serde_json::{Value, json};
 use super::carry::stands;
 use super::{PAUSED, file_of};
 
-/// Why the two records don't say whether a stop was resumed, or
-/// leave a resume no machine to undo by them.
+/// Why it isn't sure that a resume undoes a machine asked under a
+/// stop's two records: they don't say whether the stop was resumed,
+/// or hold no pause that names the machine for a resume of the stop
+/// to undo by.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Unsure {
-    /// The record at this path is there and can't be read: not to be
-    /// opened, no JSON, or JSON that is no object, as the stops'
-    /// keeper reads one (src/record.rs). The stop's own is said ahead
-    /// of what its press paused, and either whatever the other reads
-    /// as: a machine named as asked in a pause that can't be read is
-    /// undone by nothing, though the stop beside it was resumed.
-    Unread(PathBuf),
-    /// What the press paused, kept at this path, isn't there beside
-    /// a stop's record that stands. As a look begins that is a stop
-    /// pressed on another machine, or one whose press kept none, so
-    /// nothing here asks by it. Once a machine was named in it as
-    /// asked, no resume has that machine to undo.
+    /// The record at `path` is there and can't be read, and `why`:
+    /// it isn't to be opened, is no JSON, or is JSON that is no
+    /// object, as the stops' keeper reads one (src/record.rs). The
+    /// stop's own is said ahead of what its press paused, and either
+    /// whatever the other reads as.
+    Unread {
+        /// Where the record is kept.
+        path: PathBuf,
+        /// Why it couldn't be read, in the machine's words or the
+        /// reader's.
+        why: String,
+    },
+    /// What the press paused, kept at this path, isn't there,
+    /// whatever the stop's own record reads as. As a look begins
+    /// that is a stop pressed on another machine, or one whose press
+    /// kept none, so nothing here asks by it. Once a machine was
+    /// named in it as asked, no resume has that machine to undo: a
+    /// resume marks the stop's record first and undoes by the pause
+    /// after (`settle`), so a stop that reads as resumed doesn't say
+    /// its pause was read before it went.
     Gone(PathBuf),
-    /// What the press paused, kept at this path, gives no id, or
-    /// another than its file is named by, beside a stop's record
-    /// that stands: no resume reads such a pause (`read_paused`), so
-    /// a machine asked under it would be stopped with nothing to
-    /// undo it, and what is noted of it is written by that id.
+    /// What the press paused, kept at this path, gives no id, which
+    /// no resume reads (`read_paused`), or another than its file is
+    /// named by, which a resume reads as that other stop's: either
+    /// way no resume of this stop finds a machine by it, whatever
+    /// the stop's own record reads as, and what is noted of it is
+    /// written by that id.
     Nameless(PathBuf),
 }
 
 /// Why there is no stop to ask of under a name.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum NoStop {
-    /// Both records read, and the stop's own isn't there, is resumed
-    /// or gives another id than the pause's, which is none of this
-    /// stop as a resume reads it (src/pause/undoing.rs), or its pause
-    /// is undone: what follows is its resume's.
+    /// Both records read and the pause names this stop, and the
+    /// stop's own isn't there, is resumed or gives another id than
+    /// the pause's, which is none of this stop as a resume reads it
+    /// (src/pause/undoing.rs), or its pause is undone: what follows
+    /// is its resume's, which has the pause to undo by.
     Ended,
-    /// The records don't say.
+    /// The records leave that unsure.
     Unsure(Unsure),
 }
 
@@ -66,20 +79,25 @@ pub(super) fn read(state: &Path, name: &str) -> Result<(Value, Value), NoStop> {
     let at = |folder: &str| state.join(folder).join(format!("{name}.json"));
     let (stop, pause) = (at("stops"), at(PAUSED));
     let unsure = |why: Unsure| Err(NoStop::Unsure(why));
-    let Ok(said) = kept(&stop) else {
-        return unsure(Unsure::Unread(stop));
+    let said = match kept(&stop) {
+        Ok(said) => said,
+        Err(why) => return unsure(Unsure::Unread { path: stop, why }),
     };
-    let Ok(paused) = kept(&pause) else {
-        return unsure(Unsure::Unread(pause));
+    let paused = match kept(&pause) {
+        Ok(paused) => paused,
+        Err(why) => return unsure(Unsure::Unread { path: pause, why }),
     };
-    let Some(mut said) = said.filter(stands) else {
-        return Err(NoStop::Ended);
-    };
+    // The pause ahead of whether the stop stands: a stop that reads
+    // as resumed, or isn't there, says nothing of a machine named in
+    // a pause no resume of it can read.
     let Some(paused) = paused else {
         return unsure(Unsure::Gone(pause));
     };
     let Some(id) = paused["id"].as_str().filter(|id| file_of(id) == name) else {
         return unsure(Unsure::Nameless(pause));
+    };
+    let Some(mut said) = said.filter(stands) else {
+        return Err(NoStop::Ended);
     };
     match said["id"].as_str() {
         Some(own) if own != id => return Err(NoStop::Ended),
@@ -107,18 +125,20 @@ pub(super) fn standing(state: &Path, name: &str) -> Option<(Value, Value)> {
 ///
 /// # Errors
 ///
-/// That what is there can't be read as a record: it isn't to be
-/// opened, is no JSON, or is JSON that is no object.
-fn kept(path: &Path) -> Result<Option<Value>, ()> {
+/// Why what is there can't be read as a record: it isn't to be
+/// opened, in the machine's words, is no JSON, in the reader's, or
+/// is JSON that is no object.
+fn kept(path: &Path) -> Result<Option<Value>, String> {
     // One not there holds no record, and its caller says what that
     // comes to; any other failure is said as one that can't be read.
     match fs::read_to_string(path) {
         Ok(text) => match serde_json::from_str::<Value>(&text) {
             Ok(record) if record.is_object() => Ok(Some(record)),
-            _ => Err(()),
+            Ok(_) => Err("it is JSON and no record".to_owned()),
+            Err(why) => Err(format!("it holds no record: {why}")),
         },
         Err(why) if why.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(_) => Err(()),
+        Err(why) => Err(why.to_string()),
     }
 }
 
@@ -132,134 +152,163 @@ mod tests {
     use super::{NoStop, Unsure, read, standing};
     use crate::pause::PAUSED;
 
+    /// Why a record that is torn can't be read, in the reader's words.
+    const TORN: &str = "it holds no record: EOF while parsing an object at line 1 column 1";
+
+    /// Why one that is JSON and no object can't.
+    const NO_RECORD: &str = "it is JSON and no record";
+
     /// A state folder of this test's own, named after `test`, holding
-    /// a pause's folder and one of stops.
+    /// a pause's folder and one of stops and nothing a run cut short
+    /// left.
     fn state_of(test: &str) -> PathBuf {
         let state = std::env::temp_dir().join(format!("pineapple-{test}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&state);
         fs::create_dir_all(state.join(PAUSED)).expect("a pause's folder");
         fs::create_dir_all(state.join("stops")).expect("a folder of stops");
         state
     }
 
     /// Keeps `record` in `folder` beneath `state` under the name
-    /// `n-1`, as its text where it is a string.
+    /// `n-1`, as its text where it is a string, and nothing there
+    /// where it is null.
     fn keep(state: &Path, folder: &str, record: &Value) {
+        let path = state.join(folder).join("n-1.json");
+        if record.is_null() {
+            let _ = fs::remove_file(path);
+            return;
+        }
         let text = record
             .as_str()
             .map_or_else(|| record.to_string(), str::to_owned);
-        fs::write(state.join(folder).join("n-1.json"), text).expect("a record");
+        fs::write(path, text).expect("a record");
+    }
+
+    /// What is read of the stop kept under `n-1` beneath `state`,
+    /// without the records.
+    fn found(state: &Path) -> Result<(), NoStop> {
+        read(state, "n-1").map(|_| ())
+    }
+
+    /// That the record at `path` couldn't be read, and `why`.
+    fn unread(path: &Path, why: &str) -> Result<(), NoStop> {
+        Err(NoStop::Unsure(Unsure::Unread {
+            path: path.to_owned(),
+            why: why.to_owned(),
+        }))
     }
 
     #[test]
-    fn a_record_under_a_stops_name_that_gives_another_stops_id_is_no_stop_to_ask() {
+    fn a_stop_is_one_to_ask_of_where_it_stands_as_its_pauses_own_with_no_pause_undone() {
         let state = state_of("both-standing");
+        let whole = json!({"id": "n-1", "at": 1, "machines": []});
+        let resumed = json!({"id": "n-1", "at": 1, "resumed": {"at": 2, "by": "joel"}});
+        let rows = [
+            (
+                "its own",
+                json!({"id": "n-1", "at": 1}),
+                whole.clone(),
+                Ok(()),
+            ),
+            ("no id", json!({"at": 1}), whole.clone(), Ok(())),
+            (
+                "another's",
+                json!({"id": "n-2", "at": 1}),
+                whole.clone(),
+                Err(NoStop::Ended),
+            ),
+            ("resumed", resumed, whole.clone(), Err(NoStop::Ended)),
+            ("not there", Value::Null, whole, Err(NoStop::Ended)),
+            (
+                "flattened",
+                json!({"id": "n-1", "at": 1}),
+                json!({"id": "n:1", "at": 1, "machines": []}),
+                Err(NoStop::Ended),
+            ),
+            (
+                "undone",
+                json!({"id": "n-1", "at": 1}),
+                json!({"id": "n-1", "at": 1, "undone": 3}),
+                Err(NoStop::Ended),
+            ),
+        ];
+
+        for (case, said, paused, wanted) in rows {
+            keep(&state, "stops", &said);
+            keep(&state, PAUSED, &paused);
+            assert_eq!(
+                found(&state),
+                wanted,
+                "{case}: the stop's own record, and one that gives no id, is the stop \
+                 to ask of; another stop's under its name is none of it, as a resume \
+                 reads it, nor is one resumed, one that isn't there, one whose id is \
+                 the pause's only as a file's name flattens it, or one whose pause \
+                 is undone: each is its resume's, which has the pause to undo by"
+            );
+        }
+        keep(&state, "stops", &json!({"at": 1}));
         keep(
             &state,
             PAUSED,
             &json!({"id": "n-1", "at": 1, "machines": []}),
         );
-        let mut found = Vec::new();
-
-        for said in [
-            json!({"id": "n-1", "at": 1}),
-            json!({"at": 1}),
-            json!({"id": "n-2", "at": 1}),
-            json!({"id": "n-1", "at": 1, "resumed": {"at": 2, "by": "joel"}}),
-        ] {
-            keep(&state, "stops", &said);
-            found.push(read(&state, "n-1").map(|_| ()));
-        }
-
-        assert_eq!(
-            found,
-            vec![Ok(()), Ok(()), Err(NoStop::Ended), Err(NoStop::Ended)],
-            "the stop's own record, and one that gives no id, is the stop to ask; \
-             another stop's under its name is none of it, as a resume reads it, \
-             and neither is one resumed"
-        );
-        keep(&state, "stops", &json!({"at": 1}));
         assert_eq!(
             standing(&state, "n-1").map(|(said, _)| said["id"].clone()),
             Some(json!("n-1")),
             "one that gives no id is given the stop's, so what a machine is \
              sent names the stop"
         );
-        keep(
-            &state,
-            PAUSED,
-            &json!({"id": "n:1", "at": 1, "machines": []}),
-        );
-        keep(&state, "stops", &json!({"id": "n-1", "at": 1}));
-        assert_eq!(
-            read(&state, "n-1").map(|_| ()),
-            Err(NoStop::Ended),
-            "and one whose id is the pause's only as a file's name flattens it \
-             is none of this stop, as its resume would read it"
-        );
-        keep(&state, PAUSED, &json!({"id": "n-1", "at": 1, "undone": 3}));
-        assert_eq!(
-            read(&state, "n-1").map(|_| ()),
-            Err(NoStop::Ended),
-            "nor is a stop whose pause is undone one to ask"
-        );
-        fs::remove_file(state.join("stops/n-1.json")).expect("the stop taken away");
-        keep(
-            &state,
-            PAUSED,
-            &json!({"id": "n-1", "at": 1, "machines": []}),
-        );
-        assert_eq!(
-            read(&state, "n-1").map(|_| ()),
-            Err(NoStop::Ended),
-            "nor one whose own record isn't there, the machine itself saying so"
-        );
         let _ = fs::remove_dir_all(&state);
     }
 
     #[test]
-    fn a_pause_no_resume_reads_beside_a_stop_that_stands_is_said_by_its_path() {
+    fn a_pause_no_resume_of_the_stop_reads_is_said_by_its_path_whatever_the_stop_reads_as() {
         let state = state_of("both-nameless");
         let pause = state.join(PAUSED).join("n-1.json");
-        keep(&state, "stops", &json!({"id": "n-1", "at": 1}));
-        let nameless = [
-            json!({"at": 1, "machines": []}),
-            json!({"id": "n-2", "at": 1, "machines": []}),
-            json!({}),
+        let stands = json!({"id": "n-1", "at": 1});
+        let resumed = json!({"id": "n-1", "at": 1, "resumed": {"at": 2, "by": "joel"}});
+        let nameless = || Err(NoStop::Unsure(Unsure::Nameless(pause.clone())));
+        let gone = || Err(NoStop::Unsure(Unsure::Gone(pause.clone())));
+        let rows = [
+            (
+                "no id",
+                stands.clone(),
+                json!({"at": 1, "machines": []}),
+                nameless(),
+            ),
+            (
+                "another's id",
+                stands.clone(),
+                json!({"id": "n-2", "at": 1, "machines": []}),
+                nameless(),
+            ),
+            ("empty", stands.clone(), json!({}), nameless()),
+            (
+                "another's id, the stop's too",
+                json!({"id": "n-2", "at": 1}),
+                json!({"id": "n-2", "at": 1, "machines": []}),
+                nameless(),
+            ),
+            ("empty, resumed", resumed.clone(), json!({}), nameless()),
+            ("empty, no stop", Value::Null, json!({}), nameless()),
+            ("gone", stands, Value::Null, gone()),
+            ("gone, resumed", resumed, Value::Null, gone()),
+            ("gone, no stop", Value::Null, Value::Null, gone()),
         ];
 
-        let found: Vec<_> = nameless
-            .iter()
-            .map(|paused| {
-                keep(&state, PAUSED, paused);
-                read(&state, "n-1").map(|_| ())
-            })
-            .collect();
-
-        assert_eq!(
-            found,
-            vec![Err(NoStop::Unsure(Unsure::Nameless(pause.clone()))); 3],
-            "a pause that gives no id, or another than its file is named by, is \
-             one no resume reads, so nothing is asked under it and it is said by \
-             its path"
-        );
-        keep(
-            &state,
-            PAUSED,
-            &json!({"id": "n-2", "at": 1, "machines": []}),
-        );
-        keep(&state, "stops", &json!({"id": "n-2", "at": 1}));
-        assert_eq!(
-            read(&state, "n-1").map(|_| ()),
-            Err(NoStop::Unsure(Unsure::Nameless(pause.clone()))),
-            "though the stop's record beside it gives that pause's id"
-        );
-        fs::remove_file(&pause).expect("the pause taken away");
-        assert_eq!(
-            read(&state, "n-1").map(|_| ()),
-            Err(NoStop::Unsure(Unsure::Gone(pause))),
-            "and a pause that isn't there beside a stop that stands is said so, \
-             as of a stop pressed on another machine"
-        );
+        for (case, said, paused, wanted) in rows {
+            keep(&state, "stops", &said);
+            keep(&state, PAUSED, &paused);
+            assert_eq!(
+                found(&state),
+                wanted,
+                "{case}: a pause that gives no id, or another than its file is named \
+                 by, and one that isn't there, is one no resume of the stop finds a \
+                 machine by, so nothing is asked under it and it is said by its \
+                 path, though the stop's own record reads as resumed or isn't there: \
+                 a resume marks the stop first and undoes by the pause after"
+            );
+        }
         let _ = fs::remove_dir_all(&state);
     }
 
@@ -272,46 +321,79 @@ mod tests {
         );
         let whole = json!({"id": "n-1", "at": 1, "machines": []});
         let resumed = json!({"id": "n-1", "at": 1, "resumed": {"at": 2, "by": "joel"}});
-        let unread = |path: &Path| Err(NoStop::Unsure(Unsure::Unread(path.to_owned())));
+        let torn = json!("{");
         let rows = [
-            ("a torn stop", json!("{"), whole.clone(), unread(&stop)),
-            ("a stop no object", json!([]), whole.clone(), unread(&stop)),
-            ("a stop no object", json!(1), whole.clone(), unread(&stop)),
-            ("a torn pause", whole.clone(), json!("{"), unread(&pause)),
             (
-                "a pause no object",
+                "a torn stop",
+                torn.clone(),
+                whole.clone(),
+                unread(&stop, TORN),
+            ),
+            (
+                "a stop that is a list",
+                json!([]),
+                whole.clone(),
+                unread(&stop, NO_RECORD),
+            ),
+            (
+                "a stop that is a number",
+                json!(1),
+                whole.clone(),
+                unread(&stop, NO_RECORD),
+            ),
+            (
+                "a torn pause",
+                whole.clone(),
+                torn.clone(),
+                unread(&pause, TORN),
+            ),
+            (
+                "a pause that is a list",
                 whole.clone(),
                 json!([]),
-                unread(&pause),
+                unread(&pause, NO_RECORD),
             ),
-            ("both torn", json!("{"), json!("{"), unread(&stop)),
-            ("a torn pause, resumed", resumed, json!("{"), unread(&pause)),
+            ("both torn", torn.clone(), torn.clone(), unread(&stop, TORN)),
+            (
+                "a torn pause, resumed",
+                resumed,
+                torn.clone(),
+                unread(&pause, TORN),
+            ),
+            (
+                "a torn pause, no stop",
+                Value::Null,
+                torn.clone(),
+                unread(&pause, TORN),
+            ),
+            (
+                "a torn stop, no pause",
+                torn,
+                Value::Null,
+                unread(&stop, TORN),
+            ),
         ];
 
         for (case, said, paused, wanted) in rows {
             keep(&state, "stops", &said);
             keep(&state, PAUSED, &paused);
             assert_eq!(
-                read(&state, "n-1").map(|_| ()),
+                found(&state),
                 wanted,
                 "{case}: a record that is there and no JSON, or JSON and no object, \
-                 says nothing of its stop, so it is said by its path, the stop's own \
-                 first, and the pause's though the stop beside it reads as resumed"
+                 says nothing of its stop, so it is said by its path with why, the \
+                 stop's own first, and the pause's though the stop beside it reads \
+                 as resumed or isn't there"
             );
         }
-        fs::remove_file(&stop).expect("the stop taken away");
-        assert_eq!(
-            read(&state, "n-1").map(|_| ()),
-            unread(&pause),
-            "and the pause's though the stop's own isn't there"
-        );
-        fs::remove_file(&pause).expect("the pause taken away");
+        keep(&state, PAUSED, &Value::Null);
         fs::create_dir(&pause).expect("a folder in its place");
         keep(&state, "stops", &whole);
         assert_eq!(
-            read(&state, "n-1").map(|_| ()),
-            unread(&pause),
-            "as is one there that isn't to be opened as a record"
+            found(&state),
+            unread(&pause, "Is a directory (os error 21)"),
+            "as is one there that isn't to be opened as a record, in the \
+             machine's words"
         );
         let _ = fs::remove_dir_all(&state);
     }

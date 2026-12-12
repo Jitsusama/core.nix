@@ -1,8 +1,8 @@
 //! What the journal is told of a machine the press's road asked a
-//! stop on everything whose records, once it had answered, didn't
-//! say whether the stop was resumed (src/pause/both.rs): nothing is
-//! noted of how it took the stop, so one line says it, aside from
-//! the look's gives.
+//! stop on everything whose records, once it had answered, left it
+//! unsure that a resume undoes the machine (src/pause/both.rs):
+//! nothing is noted of how it took the stop, so one line says it,
+//! aside from the look's gives.
 
 use super::super::both::Unsure;
 use super::super::one_line;
@@ -10,15 +10,16 @@ use super::super::reach::Reached;
 use super::look::BROKE;
 
 /// What the journal is told, once, of the machine `one` asked the
-/// stop kept under `name` whose records didn't say, once the machine
-/// had answered, whether the stop was resumed, and `why`: the realm
-/// it was asked in, as a failed give says it, and, ahead of the
-/// machine's own words of how it failed, that it answered that it
-/// holds the stop or that the ask `failed`. An ask fares one way or
-/// the other (`Took::recorded`), and nothing else tells which once
-/// nothing is noted. The record is said by its path, and of a pause
-/// that isn't there or names the stop no longer, that no resume of
-/// the stop has the machine to undo by it. It is no failed give,
+/// stop kept under `name` whose records left it unsure, once the
+/// machine had answered, that a resume undoes it, and `why`: the
+/// realm it was asked in, as a failed give says it, and, ahead of
+/// the machine's own words of how it failed, that it answered that
+/// it holds the stop or that the ask `failed`. An ask fares one way
+/// or the other (`Took::recorded`), and nothing else tells which
+/// once nothing is noted. The record is said by its path: one that
+/// can't be read with why, and a pause that isn't there or names
+/// the stop no longer with what that costs, that no resume of the
+/// stop has the machine to undo by it. It is no failed give,
 /// which is told as tried again: the road reads whom to ask from
 /// both records, so it asks no machine of the stop while they read
 /// so. What the carrier itself gives then is its own to tell.
@@ -30,15 +31,19 @@ pub(super) fn told(name: &str, one: &Reached, failed: Option<&str>, why: &Unsure
         .unwrap_or_default();
     let (fared, how) = match failed {
         None => ("which it answered that it holds", String::new()),
-        Some(why) => (
+        Some(said) => (
             "an ask that failed",
-            format!("; it failed so: {}", one_line(why, BROKE)),
+            format!("; it failed so: {}", one_line(said, BROKE)),
         ),
     };
     let record = |path: &std::path::Path| one_line(&path.display().to_string(), " ");
     let lost = "so no resume of the stop has the machine to undo by it";
     let unsure = match why {
-        Unsure::Unread(path) => format!("{} can't be read now", record(path)),
+        Unsure::Unread { path, why } => format!(
+            "{} can't be read now ({})",
+            record(path),
+            one_line(why, " ")
+        ),
         Unsure::Gone(path) => format!(
             "what its press paused, {}, is kept here no longer, {lost}",
             record(path)
@@ -70,8 +75,13 @@ mod tests {
             asked: true,
         };
         let kept = PathBuf::from("/state/stops/stop\nall-1.json");
-        let unread = "and couldn't note that: /state/stops/stop all-1.json can't be read now, \
-                      and the press's road asks no machine of the stop while that is so";
+        let unread = "and couldn't note that: /state/stops/stop all-1.json can't be read now \
+                      (no record here), and the press's road asks no machine of the stop \
+                      while that is so";
+        let why = Unsure::Unread {
+            path: kept,
+            why: "no record\nhere".to_owned(),
+        };
         let rows = [
             (None, "which it answered that it holds", ""),
             (
@@ -82,12 +92,12 @@ mod tests {
         ];
         for (failed, fared, how) in rows {
             assert_eq!(
-                told("stop\nall-1", &one, failed, &Unsure::Unread(kept.clone())),
+                told("stop\nall-1", &one, failed, &why),
                 format!("<4>asked room 1 in work 2 the stop stop all-1, {fared}, {unread}{how}"),
                 "the realm it was asked in and how the ask fared are told ahead of \
                  anything the machine said, and how it failed last, on the one line, \
-                 with the record that went unread by its path, since nothing else \
-                 tells them once nothing is noted"
+                 with the record that went unread by its path and why, each made \
+                 plain, since nothing else tells them once nothing is noted"
             );
         }
     }
