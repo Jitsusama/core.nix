@@ -136,7 +136,7 @@ impl<Out: Write> Window<Out> {
             self.finding.lines = Some(sessions);
             self.found_again();
         } else if came.as_deref() == Some(&self.cell.address) {
-            self.opens_what_it_came_for(&sessions);
+            self.sees_what_it_came_for(&sessions);
         }
     }
 

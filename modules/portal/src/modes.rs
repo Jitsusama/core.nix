@@ -384,6 +384,9 @@ pub enum Does {
     /// What was last selected on the cell's screen is selected again,
     /// as his editor's `gv` selects its last area again.
     Reselect,
+    /// What the look next came to the cell shown for points at is
+    /// opened, as his editor's `gx` opens what is under its cursor.
+    Opens,
     /// A selection of the finder's rows begins at its choice.
     Pick,
     /// The rows of the finder's list last selected are selected
@@ -1381,6 +1384,9 @@ impl Modes {
             // And its pair for the last selection again, which takes
             // no count there either: one typed is spent.
             (Some('g'), KeyCode::Char('v')) if plain => vec![Does::Reselect],
+            // And its pair for what is under the cursor, which here
+            // is what the cell shown points him at.
+            (Some('g'), KeyCode::Char('x')) if plain => vec![Does::Opens],
             // Every key of Vim's that begins typing on a line types
             // here, since a cell has one place to type (`types`).
             _ if self.types(first, key) => self.gives(key.code, now),
