@@ -150,14 +150,15 @@ BACK_MS = 15000
 KINDS = ["reading", "repository", "checkout", "tree", "change", "using"]
 # What a first visit to Code may cost, drawn from the stand-in's repositories at rest, one
 # active repository's row and the fold of the one at rest, as measured on 12 December 2026:
-# 37 files, 467.0 KB (478,191 bytes) and 165 elements. Its files sit at what the page asks for
-# now, on purpose, since each module is one more file a first visit waits on: the page, three
-# faces, the theme's two sheets, the kit's two and the page's two, seven of the kit's modules
-# and Code's eighteen, and the two records the cells' homes are read from. The kilobytes are
-# those files' bodies, 332 of them the three faces, with one of room. The elements are 80 in
-# the list of keys and its switch, 24 in the document's head, 19 in the page's head, 28 in the
-# outline's two rows and their drawings and 14 round them, with two of room.
-BUDGET = Budget(files=37, kilobytes=468, elements=167)
+# 38 files, 465.0 KB (476,113 bytes) and 165 elements. Its files sit at what the page asks for now,
+# on purpose, since each module is one more file a first visit waits on: the page, three faces, the
+# theme's two sheets, the kit's two and the sprig its head masks with (a file since a site carried
+# off as a folder may hold no data: address), the page's two, seven of the kit's modules and Code's
+# eighteen, and the two records the cells' homes are read from. The kilobytes are those files'
+# bodies, 332 of them the three faces. The elements are 80 in the list of keys and its switch, 24
+# in the document's head, 19 in the page's head, 28 in the outline's two rows and their drawings
+# and 14 round them, with two of room.
+BUDGET = Budget(files=38, kilobytes=468, elements=167)
 CELLS_SITE = "cells/"
 
 

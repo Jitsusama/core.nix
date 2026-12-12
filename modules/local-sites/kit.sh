@@ -22,5 +22,7 @@ bash "${bare_sheet}" "${esbuild}" switch.css "${out}/kit/switch.css"
 bash "${bare_sheet}" "${esbuild}" first-head.css "${out}/kit/head.css"
 bash "${bare_sheet}" "${esbuild}" redrawn-head.css "${out}/kit/quiet-head.css"
 bash "${bare_sheet}" "${esbuild}" ask.css "${out}/kit/ask.css"
+# The redrawn head's sprig is a drawing its sheet masks with, served beside it.
+cp sprig.svg "${out}/kit/sprig.svg"
 
 bash "${kept_comments}" "${out}"/kit/*.js
