@@ -4,6 +4,11 @@
   draws it says the whole day, how the mark comes off and what it holds once each, in the
   shell's own words, and first that the node isn't answering where it isn't, hasn't yet
   answered this watch whole or is none; a mark just said is dated by the piece's own clock,
-  which runs while it is lit and only then; and where the machine sets no knock sound the note
-  says his safe word makes none either
+  which runs while it is lit and only then; where the machine sets no knock sound the note
+  says his safe word makes none either; and its row offers the press that says he is back only
+  once the machine's door for one is found there, says a press being asked and offers no
+  second, says the door's own line where it refused, that the fault is the launcher's where the
+  door was asked wrongly or the press couldn't be started, and that he is said back where the
+  door took it, offers no press again on a machine that keeps no mark, forgets the press as the
+  mark comes off, and writes each press's end in the journal, in the order they were made
 ''

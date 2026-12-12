@@ -868,6 +868,35 @@ let
     text = builtins.readFile ./lid-held.sh;
   };
 
+  # What a press on the Marked Away row runs: it marks someone at the keys,
+  # then asks the harness's door to say Joel is back (./say-back.sh).
+  sayBack = pkgs.writeShellApplication {
+    name = "say-back";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.nodejs
+    ];
+    text = builtins.readFile ./say-back.sh;
+  };
+  # The door is the harness's word that he is back at this machine, in its
+  # install, which pi-packages fetches as the account runs: the store holds
+  # no copy, so the press is offered only once a look finds it there.
+  backDoor =
+    let
+      door = "${config.jitsusama.pi-packages.harness.install}/current/scripts/pi-here.ts";
+    in
+    {
+      says = [
+        (lib.getExe sayBack)
+        door
+      ];
+      there = [
+        (lib.getExe sayBack)
+        "--there"
+        door
+      ];
+    };
+
   # Every file the shell reads, by its store path, and the list of them its
   # start links, so a switch that changes any is told from one that doesn't.
   # The list names the command the shell runs and its environment too, the
@@ -940,6 +969,9 @@ in
     ../camera/home.nix
     # The brightness bar shows the picks the backlight daemon tells it of.
     ../backlight/home.nix
+    # pi-packages says where the harness is installed, whose door a press
+    # on the Marked Away row asks.
+    ../pi-packages/home.nix
     # The pieces were named for niri's overview, where they first stood;
     # a machine that still sets the old name reaches the new one, warned.
     (lib.mkRenamedOptionModule
@@ -2183,6 +2215,11 @@ in
               // charger.
               readonly property bool lidSleeps: ${lib.boolToString lidSleeps}
               readonly property var margin: ${object config.jitsusama.quickshell.margin}
+              // What a press on the Marked Away row runs to say Joel is
+              // back (`says`), and what looks first whether the harness's
+              // door for it is there to run (`there`), each a command's
+              // words (./say-back.sh).
+              readonly property var backDoor: ${object backDoor}
               // What copies out the whole file a look from another machine
               // names (modules/looks), the one the account's path holds.
               readonly property string lookWhole: ${

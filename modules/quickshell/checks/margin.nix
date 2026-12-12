@@ -102,7 +102,9 @@
   # holds pieces/Drawers.js to what the disk guards, Notices, lag-watch, niri,
   # the recorder, Quiet and the mark of away say, and pieces/AwayMark.js to
   # what the Marked Away piece says at its side, a time a moment ahead said
-  # as now and the piece's own words where the vocabulary gives none.
+  # as now and the piece's own words where the vocabulary gives none, and
+  # to what a press that says he is back became, by the door's exit, with
+  # what the row's note and the drawer say through one.
   a-piece-says-all-it-knows =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -127,7 +129,12 @@
   # its drawer drawn as Now draws it, in the shell's own words
   # (modules/quickshell/tests/marked-away.qml), through Quickshell itself,
   # with the sessions, the node's mark and the machine's knock sound stood in
-  # for. That the clock turns the line at the minute is read, not run.
+  # for. That the clock turns the line at the minute is read, not run. Its
+  # row's press that says he is back is made over doors stood in, one that
+  # isn't there, one that refuses, one that takes it, one asked wrongly, a
+  # program that can't be started and a machine that keeps no mark, and
+  # modules/quickshell/tests/marked-away-said.sh reads what the journal holds
+  # of each. That the door is looked for again each minute is read, not run.
   marked-away-says-its-day =
     let
       sessions = singleton "Sessions.qml" ''
@@ -135,7 +142,10 @@
         property real markedSince: 0
       '';
       source = singleton "PiSource.qml" "property var markKind: null";
-      options = singleton "Options.qml" ''property var sounds: ({ addressed: "knock.oga" })'';
+      options = singleton "Options.qml" ''
+        property var sounds: ({ addressed: "knock.oga" })
+        property var backDoor: ({ says: [], there: [] })
+      '';
     in
     # Kept in Nix because each line copies a file Nix gives it beside the
     # cases, or sets what Quickshell runs with.
@@ -157,7 +167,24 @@
       export HOME=$TMPDIR XDG_RUNTIME_DIR=$PWD/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
-      timeout 60 ${qs} -p shell.qml
+      ${lib.getExe pkgs.bash} ${../tests/marked-away-said.sh} ${qs}
+      touch $out
+    '';
+
+  # What a press on the Marked Away row runs writes the desktop's mark of
+  # someone at the keys before it asks the harness's door, passes on what
+  # the door says and exits with, and runs no door that isn't there, as
+  # modules/quickshell/tests/say-back-marks-first.sh holds ../say-back.sh
+  # to, with a node stood in; and the Options an account writes name
+  # say-back and the door in the harness's install for the press.
+  a-press-marks-the-desk-before-it-asks =
+    let
+      options =
+        pkgs.writeText "Options.qml"
+          (account graphical).xdg.configFile."quickshell/Options.qml".text;
+    in
+    pkgs.runCommandLocal "a-press-marks-the-desk-before-it-asks" { } ''
+      ${lib.getExe pkgs.bash} ${../tests/say-back-marks-first.sh} ${../say-back.sh} ${options}
       touch $out
     '';
 

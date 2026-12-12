@@ -9,8 +9,17 @@
 // the node isn't answering where it isn't, or hasn't yet answered this
 // watch whole, or is none. A mark just said is dated by the piece's own
 // clock, which runs while the piece is lit and only then; and where the
-// machine sets no knock's sound the note promises his safe word none. It
-// exits 0 once every case holds, and otherwise 1, saying which didn't.
+// machine sets no knock's sound the note promises his safe word none.
+//
+// Its row offers a press that says he is back where the machine's door for
+// one is there, and only there: the cases press it over doors stood in,
+// one that refuses, one that marks him back, one asked wrongly and one on
+// a machine that keeps no mark, and hold what the row and its drawer say
+// through each, that a press being asked offers no second, that one whose
+// program can't be started ends as a fault, and that a machine that keeps
+// no mark is offered none again. What the journal
+// holds of each press is read by tests/marked-away-said.sh. It exits 0
+// once every case holds, and otherwise 1, saying which didn't.
 import qs
 import Quickshell
 import QtQuick
@@ -115,13 +124,160 @@ ShellRoot {
                     + "your safe word knocks."]);
     }
 
-    // The cases are done as they return, and the shell is left by a call
-    // that waits for the event loop, where Expect.run would exit as the
-    // cases return, before Quickshell is ready to.
+    // What the cases wait on, a door's answer, and what follows it: a
+    // stage is taken up as the piece says its look or its press ended,
+    // never after a time, so a slow machine only takes longer (the
+    // check's own bound ends a door that never answers).
+    property var waits: null
+    function after(until, then) {
+        root.waits = { until: until, then: then };
+        root.turn();
+    }
+    function turn() {
+        const one = root.waits;
+        if (one === null || !one.until())
+            return;
+        root.waits = null;
+        try {
+            one.then();
+        } catch (error) {
+            Expect.fail(Expect.thrown(error));
+        }
+    }
+    // Taken up once the event that told of the change is over, when
+    // everything the piece says of it has been made again: inside it the
+    // row's acts may still be those of a moment before.
+    Connections {
+        target: piece
+        function onLookedChanged() {
+            Qt.callLater(root.turn);
+        }
+        function onAskingChanged() {
+            Qt.callLater(root.turn);
+        }
+        function onPressChanged() {
+            Qt.callLater(root.turn);
+        }
+    }
+
+    // A door stood in: whether it is there, and the line and the exit a
+    // press over it ends with.
+    function door(there, code, line) {
+        return {
+            there: ["sh", "-c", `exit ${there ? 0 : 1}`],
+            says: ["sh", "-c", 'echo "pi-here: $1" >&2; exit "$2"', "door", line, String(code)]
+        };
+    }
+    // The row's acts as Now lists them, and what it and its drawer say.
+    function offers() {
+        return piece.actions.map(act => `${act.name} | ${act.verb} | ${act.stays}`);
+    }
+    function told() {
+        return [offers(), piece.context, shown()[5]];
+    }
+    // A press over `stood`, then `then` once the door has answered.
+    function press(stood, then) {
+        Options.backDoor = stood;
+        piece.actions[0].run();
+        const asking = [piece.asking, offers(), piece.context];
+        piece.say();
+        root.after(() => piece.press !== null && !piece.asking, () => then(asking));
+    }
+
+    readonly property string act: "Say You're Back | say | true"
+    readonly property string usual: "The usual way to take the mark off is to tell a session on "
+        + "this machine you're back."
+    readonly property string holding: "No bell rings and no message knocks, but for your safe word."
+    readonly property string still: "still on: the press didn't take it off"
+    readonly property var answers: ({ state: "answering", answeredThisWatch: true })
+
+    // The press is offered only where the door is there, which the piece
+    // looks for as it is lit and again when asked (each minute, on a
+    // desktop): a row that could do nothing is never offered.
+    function looks() {
+        Options.sounds = { addressed: "knock.oga" };
+        marked(false, 0, answers);
+        Options.backDoor = door(false, 1, "");
+        marked(true, 0, answers);
+        root.after(() => piece.looked === 1, () => {
+            Expect.same("a machine whose door for the press isn't there is offered none, and "
+                + "is told the usual way", told(),
+                [[], "no bell rings and no message knocks, but for your safe word",
+                    `${usual} ${holding}`]);
+            Options.backDoor = door(true, 1, "nothing was marked: nobody is there");
+            piece.look();
+            root.after(() => piece.looked === 2, refuses);
+        });
+    }
+
+    function refuses() {
+        Expect.same("once the door is there the row offers the press, and its drawer says "
+            + "what it does", told(),
+            [[act], "no bell rings and no message knocks, but for your safe word",
+                "Say You're Back takes the mark off for every session on this machine. "
+                    + holding]);
+        press(Options.backDoor, asking => {
+            Expect.same("a press being asked says so and offers no second; refused, the row "
+                + "says it is still on, its drawer the door's own line, and the press is "
+                + "offered again", [asking, told()],
+                [[true, [], "saying you're back"], [[act], still,
+                    "Nothing was marked: nobody is there. Still on: the press didn't take "
+                        + "it off."]]);
+            marks();
+        });
+    }
+
+    function marks() {
+        press(door(true, 0, "marked here at 2026-12-12T21:00:00.000Z"), () => {
+            const said = "said back, waiting for this machine's node to say so";
+            Expect.same("a press the door took says he is said back while the mark still "
+                + "stands, and offers no second", told(),
+                [[], said, "Said back, waiting for this machine's node to say so."]);
+            Expect.same("the mark coming off forgets the press, and the next mark is offered "
+                + "one afresh", [marked(false, 0, answers)[0], piece.press,
+                    marked(true, 0, answers)[0], offers()], [false, null, true, [act]]);
+            faults();
+        });
+    }
+
+    function faults() {
+        const ours = "The press went wrong by the launcher's own fault, which its journal "
+            + `names. ${usual} Still on: the press didn't take it off.`;
+        press(door(true, 2, "back takes nothing after it"), () => {
+            Expect.same("a press asked wrongly says the fault is the launcher's, then the "
+                + "usual way, and never the line a fault left", told(), [[act], still, ours]);
+            // A program that isn't there ends no stream and tells no exit,
+            // so a press that waited on those was asked for ever.
+            press({ there: [], says: ["/stood/no-such/say-back", "door"] }, () => {
+                Expect.same("a press whose program can't be started is a fault of the "
+                    + "launcher's too, and is offered again", told(), [[act], still, ours]);
+                keepsNone();
+            });
+        });
+    }
+
+    function keepsNone() {
+        const cloud = "this is a cloud machine: press it there";
+        press(door(true, 3, cloud), () => {
+            Expect.same("a machine that keeps no mark says so in the door's words and is "
+                + "offered no press again, through the next mark too",
+                [told(), marked(false, 0, answers)[0], marked(true, 0, answers)[0], told()],
+                [[[], still, "This is a cloud machine: press it there. Still on: the press "
+                    + "didn't take it off."], false, true,
+                    [[], "no bell rings and no message knocks, but for your safe word",
+                        `${usual} ${holding}`]]);
+            Qt.callLater(Qt.exit, 0);
+        });
+    }
+
+    // The cases that wait on nothing are done as they return; the press's
+    // follow them, each stage taken up as a door answers, and the shell is
+    // left by a call that waits for the event loop, where Expect.run would
+    // exit as the cases return, before Quickshell is ready to.
     Component.onCompleted: {
         try {
             cases();
-            Qt.callLater(Qt.exit, 0);
+            looks();
         } catch (error) {
             Expect.fail(Expect.thrown(error));
         }

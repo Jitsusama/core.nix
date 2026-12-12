@@ -9,6 +9,8 @@
 .import "../FileFacts.js" as FileFacts
 
 const FIELD = /\{(\w+)\}/g;
+// How a line that is a sentence already ends.
+const ENDED = /[.!?]$/;
 const SIGNIFICANT = 3;
 // A stall shorter than this share of lag-watch's window, in percent, is
 // too little to say, and gives way as none at all does (VKCF3Z, 2026-11-08).
@@ -201,9 +203,34 @@ function away(state, told) {
     return {
         eyebrow: said.eyebrow,
         facts: drawn([fact(named, "on:away:since", state.since)]),
-        body: [state.unheard ? tells.unheard : "", tells.off]
+        body: [state.unheard ? tells.unheard : ""].concat(awayComesOff(state, tells))
             .filter(one => typeof one === "string" && one !== "").join(" ")
     };
+}
+
+// How the mark comes off, as the drawer's sentences. Where the row
+// offers the press that says he is back (`state.offered`) that is the
+// way, and otherwise telling a session is. Once a press was made
+// (`state.press`, AwayMark.js's pressed) what it became stands there
+// instead: nothing more where it said him back; the door's own line
+// where it refused or the machine keeps no mark, since that line names
+// what stopped it and the other way back, or the usual way where the
+// door said nothing; and for a fault of ours that it was one, then the
+// usual way, never the line a fault left, which is the journal's.
+function awayComesOff(state, tells) {
+    const press = state.press ?? {};
+    if (press.kind === "back") {
+        return [];
+    }
+    if (press.kind === "fault") {
+        return [tells.fault, tells.off];
+    }
+    if (press.kind === "refused" || press.kind === "never") {
+        const line = String(press.line ?? "").trim();
+        const whole = ENDED.test(line) ? line : `${line}.`;
+        return [line === "" ? tells.off : whole.charAt(0).toUpperCase() + whole.slice(1)];
+    }
+    return [state.offered ? tells.press : tells.off];
 }
 
 // Do not disturb: since when, how many notices it has held, and why it's
