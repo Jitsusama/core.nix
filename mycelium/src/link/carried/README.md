@@ -6,8 +6,11 @@ What `../carried.rs` keeps apart from itself for its length:
   once. How long it waits after a node that wasn't there or hung
   up, and after one that refused it, and that it asks no more once
   its end let its machine's claim go.
-
+- `feeds.rs`: a fed run's input as the node hands it to the link, a
+  piece each time the link's process says it takes one.
 - `readers.rs`: a link's reading, for its node, of what each lend,
-  each run and each ask for a session's entries answers.
+  each run and each ask for a session's entries answers; and its
+  taking, from its node, of the input of each fed run among them,
+  one piece ahead of its end at most.
 - `says.rs`: what a link of this build says to its node as it
   connects, each kind of ask it carries among it.
