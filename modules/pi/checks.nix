@@ -156,7 +156,7 @@ import ./host-checks.nix args
         && lib.hasPrefix "## Speaking to Joel\n" kept
         &&
           builtins.hashString "sha256" kept
-          == "47fbc428bb6bf958e589d9d669d4dcd3ac363f28f731aae23d66019de2f517d8"
+          == "a9d766641492733ea8623f9cda615b80675d55005e02f2f8676d9e33e10f4795"
       );
 
   # The step a switch runs before it lays pi's declared notes, run over
