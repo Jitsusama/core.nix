@@ -72,21 +72,42 @@ nothing and clears nothing.
   mount is `/` or one the kernel lists (`/proc/self/mountinfo`), and
   the key is the kernel's spelling of it. A folder within a mount is
   refused as usage: a path in a home is never a key. So is a mount
-  whose path holds a `:`, where whoever reads keys ends a key's place.
+  whose path holds a `:`, where whoever reads keys ends a key's place,
+  and the mounts named with it go unserved too: mount it at a path
+  with none, or leave it unnamed.
   A mount's own path
   is its key and is said in health, so name none after the socket whose
   path says more than a page may read; the unit names none.
+  A mount named by hand that the kernel no longer lists has no record
+  from the next whole read on, and health says it `is no mount now`:
+  its folder is then of the disk beneath, which a read there would say
+  under this one's key. Mounted again, it's read at the next look.
+  Where the list itself won't read, each such disk has no record
+  either, and health says its `mount couldn't be checked`, with the
+  kernel's number. A mount that is still listed and hidden by one over
+  its parent is read as the folder now at its path: nothing checks for
+  that yet. The list is read before the disks are, so a disk unmounted
+  while they're read may be said once as the disk beneath: the next
+  look, or the next ask a second on, takes its record away.
 - **Health:** daemon-serve's own fields, `sources` keyed by each disk's
   path (`answering`, or `not answering` with the kind of failure and
   the kernel's number for it; a disk that won't read has no record that
-  round), with `read_at`, `looked_at`, `watched` and `disks`. `watched`
+  round), with `read_at`, `reading_since`, `looked_at`, `watched` and
+  `disks`. `reading_since` is when the read of its disks under way
+  began, a look's glance at them or a whole read, and null while none
+  is: asks wait on a read, so one stuck on a disk that went shows here
+  as a read minutes old. Nothing reads the field yet, so only an ask
+  of health by hand sees such a read, and a clock that says no time
+  says it as null throughout. `watched`
   is of the disks it serves: a watch of another disk's key is none. The
   guard's own words for a failure may name a file or a folder, so they
-  go to the daemon's log and never to health.
+  go to the daemon's log and never to health. A kept file that won't
+  load is outside what health says: the guard reads it as none kept,
+  the record says what the command says, and no source stops answering.
 - **Its log:** `disk-account: ready in N ms` once it accepts asks on
   its socket, which systemd hands it or it binds by hand. That is all
   a start takes, since it reads no disk until asked; the first get,
-  list or watch after it still waits on a whole read, which no line
+  list or watch of a disk it serves still waits on a whole read, which no line
   times. The machine's health times each restart to that line; a
   daemon that says none is timed only to its start.
 
@@ -94,10 +115,14 @@ nothing and clears nothing.
 
 It reads as much as it's asked ([`src/serve.rs`][serve]):
 
-- Before a get, a list or a watch is answered it reads each disk whole,
-  as the command does, though at most once a second however many ask.
+- Before a get, a list or a watch that names a disk it serves is
+  answered it reads each disk whole, as the command does, though at
+  most once a second however many ask. An ask that names none of its
+  disks, by key or by place, reads nothing.
 - While a watch of a disk it serves is open it looks once a minute: one
-  `statvfs` a disk, the kernel's list of swap files, and the time, size
+  `statvfs` a disk, the kernel's list of mounts where it serves a disk
+  that isn't `/` (once a look, and once more a whole read), its list of
+  swap files, and the time, size
   and identity of the nine files the answer reads (what the guards
   kept, the account's own guard's config, and the machine's declared
   classes, a link into a store where every file is dated the same),
