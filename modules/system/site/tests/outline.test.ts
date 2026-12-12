@@ -1,7 +1,10 @@
 // Which row of the outline a machine falls in and what its row draws of it: at hand or one of
 // the cloud's three rows by the word its node passes, its cells and whether it's reached; the
-// eight at hand drawn whole and the rest folded into one row; the order of the rows and which
-// aren't listed when empty; each machine's square; and which of the idle are named.
+// eight at hand drawn whole and the rest folded into one row, every one not told from the
+// cloud's among them; rows standing by name through a reading, at hand and in each part of
+// the cloud, and the row the reader has open or is on left where they have it, whole, folded
+// or in its part; the order of the rows and which aren't listed when empty; each machine's
+// square; and which of the idle and of those out of reach are named.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
@@ -12,6 +15,7 @@ import {
   HAND_WHOLE,
   IDLE,
   idleNamed,
+  type Listed,
   listedOf,
   MORE,
   namedAway,
@@ -19,9 +23,11 @@ import {
   rowsOf,
   STOPPED,
   squaresOf,
-  tailOf,
+  staysOf,
+  untold,
   WORK,
 } from "../outline.ts";
+import { tailOf } from "../readings.ts";
 import {
   CLOUD,
   cloudFigures,
@@ -30,6 +36,7 @@ import {
   lentUntold,
   machineTold,
   NEARLY_FULL,
+  own,
   systemTold,
   type Told,
   thingOf,
@@ -40,19 +47,59 @@ it("a machine is the cloud's where its node's entry says it is lent, and at hand
     [{ lent: true }, WORK, "one lent that says nothing of what it costs"],
     [{ lent: true, costs_money: false }, WORK, "a worker that declares no cost"],
     [{ lent: false }, "hand", "one its node's entry says is his own"],
-    [{ lent: false, costs_money: false }, "hand", "one that declares no cost and isn't lent"],
-    [{ lent: null }, "hand", "one whose word is no yes or no"],
-    [{ costs_money: true }, "hand", "one from a daemon that tells no such word yet"],
-    [{}, "hand", "one whose figures say nothing"],
+    [{ lent: false, costs_money: true }, "hand", "one told his own, whatever it costs"],
+    [{ lent: null }, "hand", "one whose entry can't say"],
+    [{ lent: null, costs_money: false }, "hand", "one whose entry can't say, declaring no cost"],
+    [{ lent: undefined }, "hand", "one whose figures say nothing"],
   ] as const) {
     const thing = thingOf({ cells: [1, 0], figures });
     assert.equal(placeOf(thing, "kestrel"), place, `${what} fell elsewhere`);
   }
   const lost = thingOf({ reached: false, health: "bad", figures: { lent: true } });
+  assert.equal(placeOf(lost, "kestrel"), AWAY, "a cloud room out of reach stood as a laptop's row");
+});
+
+it("a record that says it costs money is the cloud's where the daemon tells no such word", () => {
+  const old = thingOf({ cells: [1, 0], figures: { costs_money: true, lent: undefined } });
   assert.equal(
-    placeOf(lost, "kestrel"),
-    AWAY,
-    "a cloud room whose entry lost what it declared with its link stood as a laptop's row",
+    placeOf(old, "kestrel"),
+    WORK,
+    "a room that declares its cost stood at hand against a daemon too old to say it is lent",
+  );
+  assert.equal(untold(old, "kestrel"), false, "and was said not told from the cloud's");
+  const listed = listedOf(systemTold(fleetTold().map(lentUntold)));
+  assert.deepEqual(
+    [listed.hand.length, listed.more.length, listed.work.length, listed.idle.length],
+    [1, 0, 15, 32],
+    "the drawing's fleet fell elsewhere against such a daemon than against one that tells it",
+  );
+  assert.equal(listed.away.length, 59);
+});
+
+it("folds every machine not told from the cloud's, however few, and never draws one whole", () => {
+  const gone = { reached: false, health: "bad", side: ["out of reach"] };
+  const told = [
+    machineTold("kestrel"),
+    machineTold("osprey"),
+    machineTold("wren", { ...gone, figures: { lent: null } }),
+    machineTold("gull", { figures: { lent: undefined } }),
+  ];
+  const listed = listedOf(systemTold(told));
+  assert.deepEqual(
+    [listed.hand.map((each) => each.name), listed.more.map((each) => each.name)],
+    [
+      ["kestrel", "osprey"],
+      ["gull", "wren"],
+    ],
+    "a machine its node's entry can't tell from the cloud's stood whole, as one of his own",
+  );
+  assert.deepEqual(rowsOf(listed), ["machine:kestrel", "machine:osprey", MORE, ACROSS]);
+  assert.ok(listed.more.every((each) => untold(each, "kestrel")));
+  const here = listedOf(systemTold([machineTold("kestrel", { figures: { lent: null } })]));
+  assert.deepEqual(
+    [here.hand.length, here.more.length],
+    [1, 0],
+    "the machine the page is read on was folded for want of the word",
   );
 });
 
@@ -74,23 +121,171 @@ it("draws eight machines at hand whole and folds the rest into one row", () => {
   assert.deepEqual(
     listed.more.map((each) => each.name),
     ["gull0", "gull1", "gull2", "tern7", "tern8"],
-    "the rest weren't folded, in the order they were told",
+    "the rest weren't folded, by name",
   );
   assert.deepEqual(rowsOf(listed), [...listed.hand.map((each) => each.key), MORE, ACROSS]);
   const few = listedOf(systemTold(told.slice(0, 8)));
   assert.deepEqual(
     [few.hand.map((each) => each.name).slice(0, 4), few.more],
     [["gull0", "gull1", "gull2", "tern0"], []],
-    "eight or fewer weren't all drawn whole, in the order they were told",
+    "eight or fewer weren't all drawn whole, by name",
   );
 });
 
-it("holds a fleet whose daemon tells no such word yet to nine rows, never one a machine", () => {
-  const listed = listedOf(systemTold(fleetTold().map(lentUntold)));
+it("stands each row by its name, so a reading that tells them in another order moves none", () => {
+  const names = ["wren", "osprey", "kestrel", "gull", "tern"];
+  const told = names.map((name) => machineTold(name));
+  const rows = (machines: readonly { readonly key: string }[]) =>
+    listedOf(systemTold(machines)).hand.map((each) => each.name);
+  const order = ["kestrel", "gull", "osprey", "tern", "wren"];
+  assert.deepEqual(rows(told), order, "the rows weren't this machine and then the rest by name");
+  // As the daemon tells them once tern turns: the worst first, then by name.
+  const turned = [
+    machineTold("tern", { health: "watch", side: ["on battery at 9%"] }),
+    ...told.filter((each) => each.key !== "machine:tern").reverse(),
+  ];
+  assert.deepEqual(rows(turned), order, "a machine whose health turned moved the rows under it");
+});
+
+/** The names of the machines `listed` folds, in order. */
+function folded(listed: Listed): string[] {
+  return listed.more.map((each) => each.name);
+}
+
+it("leaves the row the reader has open or is on where they have it, through a reading", () => {
+  const gone = { reached: false, health: "bad", side: ["out of reach"] };
+  const terns = Array.from({ length: 8 }, (_, at) => machineTold(`tern${at}`));
+  const before = listedOf(
+    systemTold([machineTold("kestrel"), machineTold("gull", gone), ...terns]),
+  );
+  assert.deepEqual([before.hand.at(-1)?.name, folded(before)], ["tern6", ["gull", "tern7"]]);
+  // gull comes back in reach, and by name it stands ahead of every tern.
+  const after = systemTold([machineTold("kestrel"), machineTold("gull"), ...terns]);
+  assert.deepEqual(
+    folded(listedOf(after)),
+    ["tern6", "tern7"],
+    "with nobody on it, the eighth row isn't folded by the one that came back",
+  );
+  for (const [rows, what] of [
+    [["machine:tern6"], "the row the reader has open"],
+    [[null, "machine:tern6"], "the row the cursor is on"],
+  ] as const) {
+    const kept = listedOf(after, staysOf(before, rows));
+    assert.ok(
+      kept.hand.some((each) => each.name === "tern6"),
+      `${what} was folded away under them by another machine coming back`,
+    );
+    assert.equal(kept.hand.length, HAND_WHOLE + 1, "and another row gave way for it");
+  }
+  // gull and tern6 go, so eight are at hand and tern7 would stand whole.
+  const fewer = systemTold([machineTold("kestrel"), ...terns.filter((_, at) => at !== 6)]);
+  assert.deepEqual(folded(listedOf(fewer)), [], "with nobody on it, eight at hand fold none");
+  assert.deepEqual(
+    folded(listedOf(fewer, staysOf(before, [MORE, "machine:tern7"]))),
+    ["tern7"],
+    "a machine open inside the fold was lifted out of it, beside the fold still open",
+  );
+  assert.deepEqual(
+    [...listedOf(fewer, staysOf(before, [MORE, "machine:tern7"])).strays],
+    [],
+    "a machine at hand kept in the fold was said kept away from where it falls",
+  );
+  assert.deepEqual(staysOf(undefined, ["machine:tern6"]), new Map());
+});
+
+/** The last six digits of each machine of `machines`, in order. */
+function tails(machines: readonly Thing[]): string[] {
+  return machines.map((each) => tailOf(each.name).said);
+}
+
+it("stands a part's rows by name, so another room's cells or its trouble moves none", () => {
+  const rooms = (cells: readonly number[], told: Told = {}) => [
+    cloudTold("000003", { cells: [cells[0] ?? 0, 0] }),
+    cloudTold("000001", { cells: [cells[1] ?? 0, 0] }),
+    cloudTold("000002", { cells: [cells[2] ?? 0, 0], ...told }),
+  ];
+  const order = ["000001", "000002", "000003"];
+  assert.deepEqual(tails(listedOf(systemTold(rooms([1, 2, 3]))).work), order);
+  const moved = rooms([9, 1, 1], { health: "bad", side: [NEARLY_FULL.side] });
+  assert.deepEqual(
+    tails(listedOf(systemTold(moved)).work),
+    order,
+    "a room that took cells, or one whose disk filled, moved the rows around it",
+  );
+  assert.deepEqual(tails(listedOf(systemTold(rooms([0, 0, 0]))).idle), order);
+  const gone = { reached: false, health: "bad", side: ["out of reach"] };
+  const away = [cloudTold("000002", gone), cloudTold("000001", { ...gone, cells: [0, 4] })];
+  assert.deepEqual(tails(listedOf(systemTold(away)).away), ["000001", "000002"]);
+});
+
+it("leaves a cloud room the reader has open or is on in the part it was in", () => {
+  const key = `machine:${CLOUD}000002`;
+  const told = (room: Told) =>
+    systemTold([machineTold("kestrel"), cloudTold("000001"), cloudTold("000002", room)]);
+  const before = listedOf(told({}));
+  assert.deepEqual(tails(before.idle), ["000001", "000002"]);
+  // It takes its first cell, which makes it one at work.
+  const busy = told({ cells: [1, 0] });
+  assert.deepEqual(tails(listedOf(busy).work), ["000002"], "with nobody on it, it is at work");
+  for (const [rows, what] of [
+    [[IDLE, key], "the room the reader has open"],
+    [[IDLE, null, key], "the room the cursor is on"],
+  ] as const) {
+    const kept = listedOf(busy, staysOf(before, rows));
+    assert.deepEqual(
+      [tails(kept.idle), tails(kept.work)],
+      [["000001", "000002"], []],
+      `${what} left its part under them when it took a cell`,
+    );
+    assert.deepEqual(
+      [[...kept.held], [...kept.strays]],
+      [[key], [key]],
+      "and the listing doesn't say which it holds, away from where it falls",
+    );
+  }
+  const lost = told({ reached: false, health: "bad", side: ["out of reach"] });
+  const out = listedOf(lost, staysOf(before, [IDLE, key]));
+  assert.deepEqual(
+    [tails(out.idle), tails(out.away)],
+    [["000001", "000002"], []],
+    "a room the reader has open left its part when it went out of reach",
+  );
+  assert.deepEqual(
+    tails(namedAway(listedOf(lost).away, new Set([key]))),
+    ["000002"],
+    "one out of reach the reader holds, asking nothing, was only counted",
+  );
+  const halted = listedOf(told({ reached: false, stopped: true }), staysOf(before, [IDLE, key]));
+  assert.deepEqual(
+    [tails(halted.idle), tails(halted.stopped)],
+    [["000001"], ["000002"]],
+    "one stopped on purpose is named with those stopped, held or not",
+  );
+  const his = listedOf(told({ figures: { lent: false } }), staysOf(before, [IDLE, key]));
+  assert.deepEqual(
+    [his.hand.map((each) => each.name), tails(his.idle)],
+    [["kestrel"], ["000001", "000002"]],
+    "a room told his own while the reader is on it left its part for a row at hand",
+  );
+  const lent = listedOf(
+    systemTold([machineTold("kestrel"), machineTold("osprey", { figures: cloudFigures() })]),
+    staysOf(listedOf(systemTold([machineTold("kestrel"), machineTold("osprey")])), [
+      "machine:osprey",
+    ]),
+  );
+  assert.deepEqual(
+    lent.hand.map((each) => each.name),
+    ["kestrel", "osprey"],
+    "a machine at hand told lent while the reader has it open left for the cloud",
+  );
+});
+
+it("keeps the drawing's fleet, told all his own, to eight rows and one fold", () => {
+  const listed = listedOf(systemTold(fleetTold().map(own)));
   assert.deepEqual(
     [listed.hand.length, listed.more.length, listed.work.length, listed.away.length],
     [8, 99, 0, 0],
-    "107 machines the daemon doesn't tell apart weren't eight rows and one fold",
+    "107 machines at hand weren't eight rows and one fold",
   );
   assert.equal(listed.hand[0]?.name, "kestrel");
   assert.ok(
@@ -143,11 +338,10 @@ it("sorts a hundred machines into the drawing's rows", () => {
   const listed = listedOf(systemTold(fleetTold()));
   const counts = [listed.hand, listed.work, listed.idle, listed.away].map((each) => each.length);
   assert.deepEqual(counts, [1, 15, 32, 59], "107 machines fell in other rows");
-  assert.equal(listed.work[0]?.name, `${CLOUD}417287`, "what is worth a look didn't lead");
   assert.deepEqual(
-    listed.work.slice(1, 4).map((each) => tailOf(each.name).said),
-    ["531904", "602118", "588340"],
-    "the rest weren't in order of the cells they hold",
+    tails(listed.work.slice(0, 4)),
+    ["417287", "498213", "531904", "574026"],
+    "the machines at work weren't in order of their names",
   );
   assert.equal(namedAway(listed.away).length, 6, "only those still holding cells are named");
 });

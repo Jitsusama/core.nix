@@ -12,6 +12,7 @@ import {
   lasted,
   linkSpeed,
   listed,
+  momentsOf,
   rank,
   rate,
   slug,
@@ -100,15 +101,27 @@ it("two drawings that differ only in what their ages say are one drawing without
   const drawn = (at: number): string => `<dd>${age(now - 60, at)}, by eero</dd><dd>12</dd>`;
   assert.notEqual(drawn(now), drawn(now + 600), "ten minutes on, the age said the same");
   assert.equal(ageless(drawn(now)), ageless(drawn(now + 600)));
-  assert.equal(
-    ageless(drawn(now)),
-    `<dd><span class="age" data-at="${now - 60}"></span>, by eero</dd><dd>12</dd>`,
-  );
+  assert.equal(ageless(drawn(now)), '<dd><span class="age"></span>, by eero</dd><dd>12</dd>');
+});
+
+it("two drawings that differ only in the moments their ages are told from are one too", () => {
+  // Each round of net reads the modem anew, and each of eero's reads its devices, so the
+  // moment an age is told from moves though nothing else a row says does.
+  const now = 1_700_000_000;
+  const read = (at: number): string =>
+    `<dd>${age(at, at + 30)}, by eero</dd><dd>on for ${age(now - 900, at + 30, "for")}</dd>`;
+  assert.equal(ageless(read(now)), ageless(read(now + 60)));
+  assert.deepEqual(momentsOf(read(now)), [String(now), String(now - 900)]);
+  assert.deepEqual(momentsOf(read(now + 60)), [String(now + 60), String(now - 900)]);
+  // What an age is, how long ago or how long since, is the drawing's own, and a word beside
+  // it is too.
   assert.notEqual(
     ageless(`<dd>${age(now - 60, now)}</dd>`),
-    ageless(`<dd>${age(now - 90, now)}</dd>`),
-    "two ages told from different moments read as one",
+    ageless(`<dd>${age(now - 60, now, "for")}</dd>`),
+    "an age said as how long ago read as one said as how long since",
   );
+  assert.notEqual(ageless(read(now)), ageless(read(now).replace("by eero", "by the modem")));
+  assert.deepEqual(momentsOf("<dd>12</dd>"), []);
 });
 
 it("a signal's minus is a minus sign, and a list ends on and", () => {

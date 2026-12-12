@@ -194,3 +194,30 @@ it("a concern about the modem that names no channel is said in net's words", () 
   );
   assert.deepEqual([...losing(network, house)], []);
 });
+
+it("a slow cable to a modem whose pages don't answer is still said on the line in", () => {
+  // net files the router's cable to the modem on the modem, by its id, read or not
+  // (modules/net/src/room.rs), and names a modem it didn't read by that id.
+  const slow = concern("slow", "modem", {
+    on: "ethernet",
+    other: IDS.basement,
+    says: "modem's cable to Basement runs at 100 Mb/s.",
+  });
+  const unanswered = records.filter(
+    (record) => record.key !== "device:modem" && record.kind !== "concern",
+  );
+  const { network, house } = read([...unanswered, slow]);
+  assert.equal(house.modem, undefined, "net tells no modem while its pages don't answer");
+  assert.deepEqual(
+    onLine(network, house).map((each) => each.kind),
+    ["slow"],
+  );
+  assert.equal(saidOf(onLine(network, house), house), "Modem is on a slow cable");
+  assert.deepEqual(
+    lineLooks(network, house).map((look) => [look.name, look.says]),
+    [["The modem", "modem's cable to Basement runs at 100 Mb/s"]],
+  );
+  // With the modem read, the same concern is said the same way.
+  const read_ = read([...records.filter((record) => record.kind !== "concern"), slow]);
+  assert.equal(saidOf(onLine(read_.network, read_.house), read_.house), "Modem is on a slow cable");
+});

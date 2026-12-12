@@ -3,18 +3,8 @@
 // row the cursor lands on, and the address that says what is open, so a reload opens it again.
 
 import { keyOf, mapName, type System, type Thing } from "./model.ts";
-import {
-  AWAY,
-  asking,
-  cellsOn,
-  IDLE,
-  type Listed,
-  MORE,
-  placeOf,
-  STOPPED,
-  STOPPED_NAMED,
-  WORK,
-} from "./outline.ts";
+import { AWAY, asking, IDLE, type Listed, MORE, STOPPED, STOPPED_NAMED, WORK } from "./outline.ts";
+import { cellsOn } from "./readings.ts";
 import { lost } from "./ties.ts";
 
 /** The page's address for a machine, its name still encoded. */
@@ -116,11 +106,12 @@ function unknown(name: string, records: Records): Landing {
 
 /**
  * Where a machine of a row that names only some of its machines lands: on its own row inside
- * `row` where it has one, in reach or asking, and otherwise on `row` itself, opened, saying why
- * it is only counted there, and of cells that weren't read only that they weren't.
+ * `row` where it has one, in reach, asking or `held` by the reader, and otherwise on `row`
+ * itself, opened, saying why it is only counted there, and of cells that weren't read only
+ * that they weren't.
  */
-function inRow(row: string, thing: Thing, name: string): Landing {
-  if (!lost(thing.ties) || asking(thing)) {
+function inRow(row: string, thing: Thing, name: string, held: boolean): Landing {
+  if (!lost(thing.ties) || asking(thing) || held) {
     return { path: [row, thing.key], row: thing.key };
   }
   const holds = cellsOn(thing) === undefined ? ", its cells not read," : " and holds no cells,";
@@ -132,8 +123,8 @@ function inRow(row: string, thing: Thing, name: string): Landing {
 }
 
 /**
- * Where the cursor lands for `name` among the machines `listed`, read on the machine `here`
- * names, as the `records` that may name it stand. The name is the node's own, as the map and
+ * Where the cursor lands for `name` among the machines `listed`, in the row that lists it,
+ * as the `records` that may name it stand. The name is the node's own, as the map and
  * the launcher link by, so it finds the machine by its key: one shown alike, by the same plain
  * name or unnamed, is never taken for it. Failing that, the name is taken as a key past its
  * kind, as the home of the second given one name names it (`kite#2`, the daemon's keys.rs).
@@ -143,7 +134,7 @@ function inRow(row: string, thing: Thing, name: string): Landing {
  * for it. One that is only counted, out of reach and asking nothing, lands on the row that
  * counts it, opened, and one stopped on the line that names those stopped, each saying why.
  */
-function landingOf(listed: Listed, here: string, name: string, records: Records): Landing {
+function landingOf(listed: Listed, name: string, records: Records): Landing {
   const all = [
     ...listed.hand,
     ...listed.more,
@@ -158,24 +149,25 @@ function landingOf(listed: Listed, here: string, name: string, records: Records)
     return unknown(name, records);
   }
   const { key } = thing;
-  switch (placeOf(thing, here)) {
-    case STOPPED: {
-      const how = listed.stopped.indexOf(thing) < STOPPED_NAMED ? "named" : "counted";
-      const who = called(name, "That machine");
-      return {
-        row: STOPPED,
-        note: `${who} is stopped on purpose, so it is only ${how} here; the map has it.`,
-      };
-    }
-    case WORK:
-      return { path: [WORK, key], row: key };
-    case IDLE:
-      return { path: [IDLE, key], row: key };
-    case AWAY:
-      return inRow(AWAY, thing, name);
-    default:
-      return listed.more.includes(thing) ? inRow(MORE, thing, name) : { path: [key], row: key };
+  const held = listed.held.has(key);
+  if (listed.stopped.includes(thing)) {
+    const how = listed.stopped.indexOf(thing) < STOPPED_NAMED ? "named" : "counted";
+    const who = called(name, "That machine");
+    return {
+      row: STOPPED,
+      note: `${who} is stopped on purpose, so it is only ${how} here; the map has it.`,
+    };
   }
+  if (listed.work.includes(thing)) {
+    return { path: [WORK, key], row: key };
+  }
+  if (listed.idle.includes(thing)) {
+    return { path: [IDLE, key], row: key };
+  }
+  if (listed.away.includes(thing)) {
+    return inRow(AWAY, thing, name, held);
+  }
+  return listed.more.includes(thing) ? inRow(MORE, thing, name, held) : { path: [key], row: key };
 }
 
 /** This page's path from the sites' root, where a machine's home address starts. */

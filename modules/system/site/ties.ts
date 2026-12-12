@@ -56,10 +56,14 @@ interface Figures {
   readonly updateWhy: string | undefined;
   /**
    * Whether it is lent or paid for and none of Joel's own, as its node's entry says by any of
-   * three signs (the daemon's ties.rs): the cloud's machines are. None from a daemon that
-   * doesn't tell the word yet, which the page takes for a machine at hand until it does.
+   * three signs (the daemon's ties.rs): the cloud's machines are. None where the daemon says
+   * the entry can't tell, as of one out of reach since its node began, and from a daemon too
+   * old to tell the word, unless the record says it costs money, the one of the three signs
+   * such a daemon does pass. One not told is at hand, and said not told from the cloud's.
    */
   readonly lent: boolean | undefined;
+  /** The most cells it declares it holds, or none where it declares none and takes any number. */
+  readonly cellsAtMost: number | undefined;
 }
 
 /**
@@ -159,12 +163,16 @@ function figuresOf(said: Fields): Figures {
     updateStep: text(said, "update_step"),
     // An empty why is none, as the daemon has it, so no sentence ends on a colon.
     updateWhy: text(said, "update_why") || undefined,
-    lent: flag(said, "lent"),
+    lent: flag(said, "lent") ?? (flag(said, "costs_money") === true ? true : undefined),
+    cellsAtMost: counted(said, "cells_at_most"),
   };
 }
 
-/** A machine's ties as its record says them, each none that the record doesn't say. */
-function tiesOf(value: unknown): Ties {
+/**
+ * A machine's ties as its record says them, each none that the record doesn't say; `name` is
+ * the name its row is drawn with, which its way into the launcher must name.
+ */
+function tiesOf(value: unknown, name?: string): Ties {
   const said = isObject(value) ? value : EMPTY;
   const acts = object(said, "acts") ?? EMPTY;
   const kept = object(said, "kept") ?? EMPTY;
@@ -180,7 +188,7 @@ function tiesOf(value: unknown): Ties {
     network: placesOf(said["network"]),
     code: codeOf(object(said, "code")),
     figures: figuresOf(object(said, "figures") ?? EMPTY),
-    launcher: launcherLink(text(acts, "link")),
+    launcher: launcherLink(text(acts, "link"), name),
     kept: {
       cells: text(kept, "cells"),
       network: text(kept, "network"),
@@ -189,19 +197,22 @@ function tiesOf(value: unknown): Ties {
   };
 }
 
-/**
- * How the launcher's link to a machine's row opens, as the daemon builds one (its ties.rs), the
- * only form a machine's act may take: the scheme answers links that start or wake a session
- * too, which the way named for the launcher isn't to follow.
- */
-const LAUNCHER = "mycelium:machine/";
+/** A name mycelium-link takes for a machine, the only kind the daemon builds a link for. */
+const LINKED = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;
 
 /**
- * `link`, when it goes to a machine's row in the launcher; none otherwise, so a record can't
- * send Joel elsewhere.
+ * `link`, when it is the launcher's link to the row of the machine shown as `name`, as the
+ * daemon builds one (its ties.rs), the only form a machine's act may take; none otherwise.
+ * The daemon links only a name mycelium-link takes, which is shown as its node says it, so the
+ * link is held to the name its row is drawn with and to that shape: no other word of the
+ * record, the name its node is said to call it by among them, can point it elsewhere. The
+ * scheme answers links that start or wake a session too, and another machine's row is where
+ * Return acts on another machine, so a record can't send Joel to either.
  */
-function launcherLink(link: string | undefined): string | undefined {
-  return link?.startsWith(LAUNCHER) === true ? link : undefined;
+function launcherLink(link: string | undefined, name: string | undefined): string | undefined {
+  return name !== undefined && LINKED.test(name) && link === `mycelium:machine/${name}?from=system`
+    ? link
+    : undefined;
 }
 
 /** Whether a machine is out of reach and not stopped on purpose. */

@@ -224,6 +224,31 @@ fn a_process_started_since_the_answer_has_the_system_asked_again() {
     assert_eq!(asked.try_iter().count(), 2);
 }
 
+// A start that went unread is keyed by its pid alone on every scan,
+// whichever process holds it: a kept answer taken as its own gave a
+// process started since under that pid the files of the one before,
+// or none.
+#[test]
+fn a_process_whose_start_went_unread_has_the_system_asked_at_every_scan() {
+    let proc = tempfile::tempdir().unwrap();
+    fs::create_dir_all(proc.path().join("300/stat")).unwrap();
+    let socket = proc.path().join("socket");
+    let asked = vouching_each(
+        &socket,
+        vec![vec![building(300, 77)], vec![]],
+        Duration::ZERO,
+    );
+    let mut scan = vouched_scan(proc.path(), &socket, Duration::from_secs(3600));
+    assert_eq!(scan.judge(Path::new(TARGET), None).unwrap(), Use::Busy(300));
+    scan.moved();
+    assert_eq!(
+        scan.judge(Path::new(TARGET), None).unwrap(),
+        Use::Unknown(300),
+        "judged by an answer about whatever held its pid before"
+    );
+    assert_eq!(asked.try_iter().count(), 2, "asked at each scan");
+}
+
 #[test]
 fn a_process_the_system_cant_vouch_for_has_it_asked_only_once() {
     let proc = tempfile::tempdir().unwrap();

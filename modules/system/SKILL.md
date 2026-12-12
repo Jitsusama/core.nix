@@ -81,13 +81,19 @@ names for it, whatever the name's case: `by` its band or `wired`, the
 `device` id; null when the network wasn't read), `code` (repositories,
 checkouts, trees, checkouts behind and open changes, for this machine
 only, since repos reads only its own; null for another), `figures` as
-the node says them, bytes to the gigabyte and `cpu_busy` to the tenth,
-so a record moves only when what it says moves, with `costs_money`, true
-where the machine declares that it costs money, as the cloud's do, false
-where it declares that it doesn't, and null where it declares neither,
-and `lent`, true where the node reached it as a worker or it declares a
-cost or a time it leaves, as the launcher and cadence read it, and
-false where its entry says none of the three, and `acts`, the
+the node says them, bytes to the gigabyte and `cpu_busy` to the core
+(a share in steps of one core, of a tenth on a machine of ten cores
+or fewer, and of 1,024 at the finest, whatever count of cores a
+machine says), so a record moves only when what it says moves, with
+`costs_money`, true where the machine declares that it costs money, as
+the cloud's do, false where it declares that it doesn't, and null where
+it declares neither, `lent`, true where the node reached it as a worker
+or it declares a cost or a time it leaves, as the launcher and cadence
+read it, false where its entry says none of the three and can say so,
+and null where it can't: one out of reach or stopped that no link has
+spoken of since the node began, whose mark of a worker went with the
+node's memory, and `cells_at_most`, the sessions it declares it holds at
+most, or null where it declares none and takes any number, and `acts`, the
 launcher `link` and the `commands`, or null for a name mycelium-link
 wouldn't take;
 empty for the other parts, for now) and `deeper`: the `command` that says more, the

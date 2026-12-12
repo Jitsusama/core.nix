@@ -623,8 +623,13 @@ Programs run beside the repository rather than built into the command:
   awk.
 - `writers-gate.sh`: a writer's own run of a head before it lands, on
   a room lent for builds, as `writers-gate.sh HEAD [TIP]`, each a
-  whole sha. The quick lints come first, one after another, and a red
-  one ends the run. Then, beside one another: clippy, `red-first.sh`,
+  whole sha. Before any step the head's commits must bear one
+  address, author's and committer's alike, and that one the address
+  most of main's last 200 commits that are not merges bear: a head
+  that doesn't, or a main the run can't tell an address by, ends the
+  run in a line that opens `ADDRESS IS RED`, says no address and
+  names the call that does. The quick lints come first, one after
+  another, and a red one ends the run. Then, beside one another: clippy, `red-first.sh`,
   a type-check for a Mac, the library's tests and the rest of the
   tests; the checks a merge waits for, as main's gate names them, at
   the tip, or with no tip those the head's own gate names, but
@@ -700,12 +705,20 @@ Programs run beside the repository rather than built into the command:
   It lays the head
   in the checkout it stands in, so it refuses one standing on a
   branch at another commit. Run main's copy, as the gate is run;
-  its opening comment says the rest.
+  its opening comment says the rest, and `writers-gate.md` where the
+  tests run and what the Mac's type-check reads.
 - `writers-gate-test.sh`: its cases, with stand-ins for nix,
   nix-offload, cargo, rumdl and rustc that keep what they were asked,
   which `merge-gate-holds` runs
 - `writers-gate-stand-ins.sh`: those stand-ins, sourced by each suite
-  of the writers' gate's cases once the kit has named its folder
+  of the writers' gate's cases once the kit has named its folder,
+  with what empties a case's orders and a repository whose main holds
+  the twenty commits the run tells main's address by
+- `writers-gate-address-test.sh`: its cases of the address a head's
+  commits bear, each refusal read whole, in repositories and with a
+  stand-in git of their own, run beside them
+- `writers-gate.md`: where the writers' gate runs its tests and what
+  the Mac's type-check reads, moved out of the gate's opening comment
 - `red-first-test.sh`: its cases, with a stand-in cargo and flock, which
   `merge-gate-holds` runs, and runs again under the one true awk
 - `red-first-names-test.sh`: its cases of a test whose function's line

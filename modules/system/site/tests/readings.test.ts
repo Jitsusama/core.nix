@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { asksOf, goldOf, heardOf, readingsOf, sharedOf, tailOf } from "../outline.ts";
+import { asksOf, goldOf, heardOf, readingsOf, sharedOf, tailOf } from "../readings.ts";
 import { CLOUD, cloudFigures, GB, inZone, NEARLY_FULL, thingOf } from "./told.ts";
 
 it("puts a machine's readings on one scale, none to all", () => {

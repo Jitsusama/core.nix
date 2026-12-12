@@ -2392,7 +2392,10 @@ works the same way everywhere.
   is asked which it was (`notices.senders.<name>.posted`); a reply, or no
   answer within 3 seconds, is to him. What's to him knocks once, a soft, short knock on
   wood (`sounds.addressed`), once for a burst, never while notices are held
-  or a call is on, and never taken for the bell. Someone stopping his
+  or a call is on, nor while what holds the bell below holds (he's away,
+  his screen is locked or his keys have been still an hour), when the
+  journal says why none was made, and never taken for the bell. Someone
+  stopping his
   agents with his safe word (a critical notice in `pineapple.stop`)
   knocks the same way even then, since it can't wait. The desktop
   makes one other sound, softly, and it means something needs him now: when a

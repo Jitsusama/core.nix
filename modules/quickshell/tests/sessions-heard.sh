@@ -17,7 +17,8 @@
 # and each sound that sounded, and none that was held, says under its own line which window
 # had the keys and what its portal's file gave, with why where its line wasn't believed;
 # and a want that keeps its place while its machine's link is made again is said once as
-# it begins to and once as it no longer does.
+# it begins to and once as it no longer does; and a thing asked beside a first that rides
+# so is said once as it begins to and once, after, as it no longer does.
 # Every count that's off is said before the log, and
 # a log that can't be read fails as that, not as an empty count.
 set -euo pipefail
@@ -41,11 +42,29 @@ heard() {
   fi
 }
 
+# $1 names what's held: the first line holding $2 is said before the first holding $3.
+before() {
+  local first later
+  first=$(grep -a -n -m 1 -F -- "$2" "$said" | cut -d: -f1) || true
+  later=$(grep -a -n -m 1 -F -- "$3" "$said" | cut -d: -f1) || true
+  if [ -z "$first" ] || [ -z "$later" ] || [ "$first" -ge "$later" ]; then
+    echo "$1: the one is at line ${first:-none}, the other at line ${later:-none}"
+    off=1
+  fi
+}
+
 kept="sessions: kept in what waits on Joel, its machine's link being made again: "
 heard "a want kept in what waits on him as its machine's link is made again" 1 "${kept}OUTRCH"
 heard "a want kept so, that one and no other" 1 "${kept}"
 heard "the same kept so no longer, once its minute was over" 1 \
   "sessions: kept so no longer, in reach again or its minute over: OUTRCH"
+beside="sessions: what it asks beside its first rides "
+heard "a thing asked beside a first riding as its machine's link is made again" 1 \
+  "${beside}its machine's link being made again: OUTSHW"
+heard "that thing riding no longer, once its minute was over" 1 "${beside}no longer: OUTSHW"
+heard "a thing beside a first riding or no longer, those two and no other" 2 "${beside}"
+before "a thing beside a first is said riding before it is said to ride no longer" \
+  "${beside}its machine's link" "${beside}no longer"
 heard "one begun held by its hand-over's word" 1 \
   "sessions: reopening s-windowless without a window, since it was handed over to open none"
 heard "one begun held as the boot kept no window for it" 1 \
