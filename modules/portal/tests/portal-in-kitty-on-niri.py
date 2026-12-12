@@ -613,11 +613,12 @@ THOUGHT = "The stutter may be the shadow, or the list."
 PRINTED = "bench: stutter 0 of 1000 frames"
 # What else that log holds, a row of each other kind a record has: the
 # moment he typed it, noon UTC, which is that day wherever the clock is less
-# than twelve hours from UTC, as the walk's is, and the day its row says; what a call ran; what a call that failed printed; who
-# said a message on the mesh and its row; a job that passed and one that
-# failed, each as the harness reports it and as its row reads; and what a
-# summary was made from, with its note. None holds a word the walk searches
-# a record or the cells for, and the harness's own sentences are on no row.
+# than twelve hours from UTC, as the walk's is, and the day its row says;
+# what a call ran; what a call that failed printed; who said a message on the
+# mesh and its row; a job that passed and one that failed, each as the
+# harness reports it and as its row reads; and what a summary was made from,
+# with its note. None holds a word the walk searches a record or the cells
+# for, and the harness's own sentences are on no row.
 TYPED_AT = 1_796_817_600_000
 TYPED_ON = "Wed 9 Dec "
 RAN = "cargo bench --bench drawer"
