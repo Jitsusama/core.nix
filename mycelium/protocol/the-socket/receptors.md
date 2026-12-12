@@ -1068,6 +1068,15 @@ read to at most 8 MiB and parsed once each time it changes: its
 `wanting` list is walked whole, and only the first 128 wants of the
 kind are read.
 
+What a cell can cost the other cells' senses at a source is not
+bounded by the node. A receptor paces its own asks of its source, so
+each unit a cell adds to the cover lengthens the wait between every
+wanted unit's readings, its own and the other cells' alike, for as
+long as it stands. How long is its reader's to say: Slack's receptor
+reads six units a round, a round each 30 seconds, so a unit of a cover
+of N waits about 5N seconds between its readings, some five minutes
+where one cell holds 64.
+
 A receptor says each field of its source by a name a term's key can
 be, 1 to 16 lowercase letters, so a source whose own names hold a
 digit or an underscore is given names of letters by its receptor.
