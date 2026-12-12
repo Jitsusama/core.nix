@@ -14,7 +14,9 @@
 # ends, to what it leaves in the folder it copies to, which is the copy
 # alone where it copied and the copy an earlier Open made, untouched,
 # where it didn't, with no file of its own run's beside either, and to
-# saying why in a line where it copied nothing.
+# saying why in a line where it copied nothing, with one line under it
+# that ends by what works for that ending: the call that does, or that
+# no call here does and who is told (ends_by).
 # usage: look-whole-doors.sh <look-whole>
 set -euo pipefail
 
@@ -31,6 +33,27 @@ failed=0
 fail() {
     echo "FAIL $1" >&2
     failed=1
+}
+
+# ends_by NAME ENDS: what the run just said of why is two lines, the
+# second saying what works from where its asker stands, by how it ended:
+# its help where it was asked wrongly; that the same call works once the
+# quest is shared where the file isn't here yet; that nothing copies
+# through a link, on purpose; a DEST that takes a copy where one couldn't
+# be laid; and, wherever no call here works, who is told.
+ends_by() {
+    local name=$1 ends=$2 lines tell="tell your orchestrator, as a finding"
+    mapfile -t lines < "$work/said"
+    [ "${#lines[@]}" = 2 ] \
+        || fail "$name: it said ${#lines[@]} lines of why, where two are wanted"
+    case "$ends:${lines[1]:-}" in
+    "64:  try  look-whole --help") ;;
+    66:*"this same call works once it has; if it never comes, $tell") ;;
+    77:*"refused on purpose, and no call copies through it: $tell") ;;
+    65:*"no call"*"$tell") ;;
+    1:*"this same call works with a DEST "*) ;;
+    *) fail "$name: under its why, no call that works and nobody to tell: ${lines[1]:-}" ;;
+    esac
 }
 
 # A file's sum, as the harness says one.
@@ -81,6 +104,7 @@ door() {
         [ "$(< "$to/out")" = "an earlier copy" ] \
             || fail "$name: the earlier copy was changed, though nothing was copied"
         [ -n "$said" ] || fail "$name: it said nothing of why"
+        ends_by "$name" "$ends"
     fi
     rm -f "$to/out"
 }
@@ -112,6 +136,7 @@ env PATH=/nowhere "$program" "$quests" "$quest" attachments/looks/a.md "$whole" 
     2> "$work/said" || code=$?
 [ "$code" = 1 ] || fail "a folder where the copy goes: it ended $code, where 1 is wanted"
 [ -s "$work/said" ] || fail "a folder where the copy goes: it said nothing of why"
+ends_by "a folder where the copy goes" 1
 laid=$(ls -A "$to")
 within=$(ls -A "$to/stands")
 [ "$laid" = stands ] || fail "a folder where the copy goes: it left $laid beside it"
@@ -133,6 +158,7 @@ miscounted() {
     env PATH=/nowhere "$program" "$@" 2> "$work/said" || code=$?
     [ "$code" = 64 ] || fail "$# words: it ended $code, where 64 is wanted"
     [ -s "$work/said" ] || fail "$# words: it said nothing of why"
+    ends_by "$# words" 64
     laid=$(ls -A "$to")
     [ -z "$laid" ] || fail "$# words: $laid was laid"
 }
@@ -147,6 +173,7 @@ env PATH=/nowhere "$program" "$quests" "$quest" attachments/looks/a.md "$whole" 
     "$work/shut/out" 2> "$work/said" || code=$?
 [ "$code" = 1 ] || fail "a folder that can't be written: it ended $code, where 1 is wanted"
 [ -s "$work/said" ] || fail "a folder that can't be written: it said nothing of why"
+ends_by "a folder that can't be written" 1
 laid=$(ls -A "$work/shut")
 [ -z "$laid" ] || fail "a folder that can't be written: $laid was laid there"
 chmod 700 "$work/shut"

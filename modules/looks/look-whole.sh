@@ -29,7 +29,9 @@
 #
 # It is a command as any of ours (docs/commands.md), by hand: its help
 # says how it ends, each ending but 0 says why on its error stream,
-# which the launcher's journal keeps, and leaves DEST as it was: a copy
+# and under it what works from where its asker stands or that nothing
+# asked here does and who is told (said), which the launcher's journal
+# keeps, and leaves DEST as it was: a copy
 # an earlier Open made is replaced only by a whole one, since its viewer
 # may be opening it yet. Nothing of this run's is left behind, whatever
 # ends it but a kill. It bounds no time of its own, so a caller that
@@ -81,11 +83,24 @@ dest=$5
 most=5242880
 part=
 
+# said WHY WORKS: why this run copies nothing, and under it what works from
+# where its asker stands, or that nothing asked here does and who is told,
+# so no ending leaves a session or a hand guessing at the next call.
+said() {
+    printf '%s\n' "look-whole: $1" "  $2" >&2
+}
+help="try  look-whole --help"
+tell="tell your orchestrator, as a finding"
+later="no call here brings it: the machine that made the quest shares it, and"
+later="$later this same call works once it has; if it never comes, $tell"
+never="that is refused on purpose, and no call copies through it: $tell"
+again="this same call may work asked again; if it fails again, $tell"
+
 # The quest is one name within the quests' folder, never a way out of
 # it: LookCopies.js holds it to an id's shape, and this stands alone.
 case $quest in
 '' | . | .. | */*)
-    echo "look-whole: the quest's id is no folder's name" >&2
+    said "the quest's id is no folder's name" "$help"
     exit 64
     ;;
 *) ;;
@@ -93,13 +108,13 @@ esac
 # A sum of another shape names no bytes, so none are read for it.
 case $sum in
 *[!0-9a-f]*)
-    echo "look-whole: the sum isn't 64 small hex letters" >&2
+    said "the sum isn't 64 small hex letters" "$help"
     exit 64
     ;;
 *) ;;
 esac
 if [ "${#sum}" -ne 64 ]; then
-    echo "look-whole: the sum isn't 64 small hex letters" >&2
+    said "the sum isn't 64 small hex letters" "$help"
     exit 64
 fi
 
@@ -109,53 +124,58 @@ trap 'exit 130' INT
 trap 'exit 1' HUP TERM
 
 folder=$(realpath -e -- "$quests/$quest" 2> /dev/null) || {
-    echo "look-whole: the quest's folder isn't here" >&2
+    said "the quest's folder isn't here yet" "$later"
     exit 66
 }
 if [ -L "$quests/$quest" ] || [ ! -d "$folder" ]; then
-    echo "look-whole: the quest's folder is a link, or no folder" >&2
+    said "the quest's folder is a link, or no folder" "$never"
     exit 77
 fi
 [ -e "$folder/$path" ] || [ -L "$folder/$path" ] || {
-    echo "look-whole: the file isn't in the quest's folder here" >&2
+    said "the file isn't in the quest's folder here yet" "$later"
     exit 66
 }
 real=$(realpath -e -- "$folder/$path" 2> /dev/null) || real=
 if [ "$real" != "$folder/$path" ] || [ -L "$real" ] || [ ! -f "$real" ]; then
-    echo "look-whole: a part of the file's path is a link, or it is no plain file" >&2
+    said "a part of the file's path is a link, or it is no plain file" "$never"
     exit 77
 fi
 
 # A file of this run's own, his alone as mktemp makes one.
 part=$(mktemp -- "$dest.XXXXXX" 2> /dev/null) || {
     part=
-    echo "look-whole: the copy couldn't be begun" >&2
+    said "the copy couldn't be begun beside DEST" \
+        "this same call works with a DEST whose folder is there and the asker's to write"
     exit 1
 }
 # One byte past the most, so a file that grew past it is seen as too big
 # rather than opened short.
 head -c "$((most + 1))" -- "$real" > "$part" || {
-    echo "look-whole: the file couldn't be copied" >&2
+    said "the file couldn't be copied" "$again"
     exit 1
 }
 size=$(stat -c %s -- "$part") || {
-    echo "look-whole: the copy couldn't be measured" >&2
+    said "the copy couldn't be measured" "$again"
     exit 1
 }
 if [ "$size" -gt "$most" ]; then
-    echo "look-whole: the file is past 5 MiB" >&2
+    said "the file is past 5 MiB, the most a look's file may be" \
+        "no call copies one that big: its session lays a look of a smaller file; $tell"
     exit 65
 fi
 found=$(sha256sum -- "$part") || {
-    echo "look-whole: the copy couldn't be summed" >&2
+    said "the copy couldn't be summed" "$again"
     exit 1
 }
 if [ "${found%% *}" != "$sum" ]; then
-    echo "look-whole: the file's bytes aren't the ones its look named" >&2
+    said "the file's bytes aren't the ones its look named" \
+        "it changed after its look was laid, so no call here copies it: $tell"
     exit 65
 fi
-# Named DEST itself, never laid inside a folder standing there.
-mv -fT -- "$part" "$dest" || {
-    echo "look-whole: the copy couldn't be put in place" >&2
+# Named DEST itself, never laid inside a folder standing there. What mv
+# says of it is left unsaid: the two lines below say why and what works.
+mv -fT -- "$part" "$dest" 2> /dev/null || {
+    said "the copy couldn't be put in place" \
+        "this same call works with a DEST that is a file's name and no folder"
     exit 1
 }

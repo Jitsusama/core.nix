@@ -9,7 +9,9 @@
   yet, linked, linked to nothing, too big, of other bytes, a folder, under a quest that steps
   out of the quests' folder, asked by a sum of no sum's shape or with a wrong count of words,
   bound for a folder standing there or one that can't be written ends by its code in the
-  table every command of ours shares, says why, lays nothing of its own run's down and leaves
+  table every command of ours shares, says why and under it what works from where its asker
+  stands, the call that does or that no call here does and who is told, lays nothing of its
+  own run's down and leaves
   a copy an earlier Open made as it was, each with no tool on its path but what it brings;
   and asked for its help it answers on its output alone
 ''
