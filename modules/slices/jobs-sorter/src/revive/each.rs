@@ -13,12 +13,24 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-/// The most groups asked at one ask. The unit's tree has three that
-/// may be asked, agents', background's and jobs', beside the
-/// manager's own; a fourth is for one a machine adds. The kernel
-/// answered an ask of 256 MiB in a tenth of a second on 11 December
-/// and may take a second over a larger, and the plain part of the
-/// ask and the next look both wait on every one.
+/// The most groups asked at one ask. The module declares six slices
+/// right under the user's service that may be asked
+/// (modules/slices/nixos.nix): the agents' (`agents.slice`), the
+/// background's (`background.slice`), the jobs' (`jobs.slice`), the
+/// one for work other sessions wait on (`shared.slice`), the
+/// account's containers' (`user.slice`) and its machines'
+/// (`machine.slice`). The apps' and the session's it declares there
+/// too, and the unit names them as never asked. Beside those sit the
+/// manager's own `init.scope` and any slice another module or a
+/// machine adds, the offloads' and the call probes' among them, each
+/// asked like any other. So more groups than this may hold idle
+/// cache at one ask, and four holds all the same: the groups are
+/// asked most first, so those left unasked hold the least above
+/// their floors, and all are weighed anew at the next ask, which a
+/// give-up that stands gets. The kernel answered an ask of 256 MiB
+/// in a tenth of a second on 11 December and may take a second over
+/// a larger, and the plain part of the ask and the next look both
+/// wait on every one.
 pub(super) const AT_ONCE: usize = 4;
 
 /// One group's ask, as the kernel took it.

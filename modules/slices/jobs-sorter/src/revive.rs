@@ -109,10 +109,12 @@
 //! from that answer, and how long from then the cache is left alone.
 //!
 //! The idle cache is asked of each group right under the user's
-//! service: the group that holds the jobs slice and every slice
-//! beside it, the agents', the background's, the apps' and the
-//! session's, whose `memory.reclaim` the user may write as the jobs
-//! slice's. At first it was asked of the jobs slice alone. On 11
+//! service, the group that holds the jobs slice and every slice
+//! beside it, but the two the unit names as never asked: of the
+//! agents', the background's and each other that `AT_ONCE`'s note
+//! in `src/revive/each.rs` names, whose `memory.reclaim` the user
+//! may write as the jobs slice's. At first it was asked of the jobs
+//! slice alone. On 11
 //! December, between 14:45 and 14:57 UTC, kswapd gave up nine times
 //! on one machine, with about 30 GB of idle file cache on it each
 //! time. Each slice's idle cache, in MiB, as read before the first of
