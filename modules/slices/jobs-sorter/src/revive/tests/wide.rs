@@ -592,12 +592,14 @@ fn the_jobs_slices_own_ask_is_sized_by_its_own_count_whatever_its_floors() {
             )
             .as_str(),
             NONE,
-            "kswapd gave up reclaiming, 285 MiB short of its high marks, so the jobs slice \
-             gave back 400 MiB of idle cache and 170 MiB more off cache and programs alike \
-             to bring it back.",
+            "kswapd gave up reclaiming, 285 MiB short of its high marks, and no ask is made \
+             of the jobs slice as a group, whose idle cache above the floors or count of \
+             floors taken from can't be read, and it is asked by its own count all the \
+             same, so the jobs slice gave back 400 MiB of idle cache and 170 MiB more off \
+             cache and programs alike to bring it back.",
         ],
-        "why the one group isn't asked is said, then that none may be, then the ask as it \
-         was"
+        "why the one group isn't asked is said, then that none may be, then the ask, whose \
+         line says it is left out as a group and asked as it was"
     );
 }
 
@@ -683,8 +685,10 @@ fn a_group_that_cannot_be_asked_after_giving_is_told_apart_in_the_give_ups_endin
              which is said once.",
             NONE,
             "kswapd gave up reclaiming and stayed so 1 s after agents.slice was asked for \
-             400 MiB and the jobs slice for 170 MiB, so the jobs slice gave back 300 MiB of \
-             idle cache and 153 MiB more off cache and programs alike to bring it back.",
+             400 MiB and the jobs slice for 170 MiB, and no ask is made of agents.slice, \
+             whose idle cache above the floors or count of floors taken from can't be read, \
+             so the jobs slice gave back 300 MiB of idle cache and 153 MiB more off cache \
+             and programs alike to bring it back.",
             "kswapd came back 2 s after giving up, 285 MiB short of its high marks: the groups \
              under the user's service were asked for idle cache and the jobs slice for the \
              rest 2 times, for 1024 MiB in all, 870 MiB of it of idle cache alone, 470 MiB of \

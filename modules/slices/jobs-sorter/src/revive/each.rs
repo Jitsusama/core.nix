@@ -4,14 +4,16 @@
 //! which group is asked for how much, in what order, and what takes
 //! one out of the asking. `src/revive.rs` says why;
 //! `src/revive/floors.rs` reads the figures, `src/revive/rows.rs`
-//! keeps a group's time alone, and `src/revive/once.rs` words what is
-//! said of each once.
+//! keeps a group's time alone, `src/revive/once.rs` words what is
+//! said of each once, and `src/revive/out.rs` what each ask's line
+//! says of a group it left out.
 
-use super::asked::{JOBS, joined};
+use super::asked::JOBS;
 use super::asks::{Clock, Tell};
 use super::floors::{self, Unread, WIDEST};
 use super::mib;
 use super::once::Once;
+use super::out::{Left, REFUSED, UNREAD, cut_short, nothing};
 use super::rows::{Floor, Row};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
@@ -133,30 +135,6 @@ impl Each {
     }
 }
 
-/// What an ask's line says where no group was looked at, for `why`:
-/// the floors over the groups left nothing to ask any of them for,
-/// or more folders sit right under the user's service than one
-/// ask's walk may look at.
-fn nothing(why: &str) -> String {
-    format!("{why}, which leaves idle cache to be asked of the jobs slice by its own count")
-}
-
-/// What an ask's line says of the groups it calls `named`, into
-/// which the walk read no further than what each may spend of
-/// [`WIDEST`], begun «and»: so no line reads as if a group not read
-/// to its end had held too little to ask for.
-fn cut_short(named: &[String]) -> String {
-    let (their, each) = match named.len() {
-        1 => ("its", "it"),
-        _ => ("their", "each"),
-    };
-    format!(
-        "and the look at the groups read no further into {} than {their} share of the \
-         {WIDEST} one ask reads, which leaves {each} asked for none above its floors",
-        joined(named, "and")
-    )
-}
-
 /// The kernel as an ask reaches it: what it is told through, the
 /// clock its answer is timed by, and when the ask began by that
 /// clock.
@@ -181,8 +159,8 @@ enum Took {
     /// Less than was asked, with what to say of that.
     Less(String),
     /// No ask: the group doesn't say its floors taken from by now,
-    /// or is gone, or its write failed, with what to say of that
-    /// failure in this ask's line, begun «and».
+    /// or is gone, or its write failed, with what to say in this
+    /// ask's line of all but a group gone, begun «and».
     None(Option<String>),
 }
 
@@ -215,6 +193,10 @@ struct Weighed {
     /// [`WIDEST`], by what a line calls it, in the order of their
     /// names: asked for none at this ask.
     cut: Vec<String>,
+    /// Those passed over unread for having refused a write for good.
+    refused: Left,
+    /// Those not weighed for files that can't be read.
+    unread: Left,
 }
 
 /// The groups directly under the user's service, as they are asked.
@@ -407,15 +389,22 @@ impl Groups {
     ) -> Weighed {
         let mut alone = Vec::new();
         let mut read = Vec::new();
+        let (mut refused, mut unread) = (Left::default(), Left::default());
         for (name, path) in under {
-            if self.never.contains(&name) || self.refused.contains(&name) {
+            if self.never.contains(&name) {
+                continue;
+            }
+            // Asked for none, which this ask's line says of it as
+            // the line said once did: that one is long gone.
+            let of_jobs = self.jobs == name;
+            if self.refused.contains(&name) {
+                refused.add(&name, of_jobs);
                 continue;
             }
             // An ask this soon after the group gave less, or a floor
             // in it was taken from, would wait on the kernel for the
             // same answer. Of the jobs slice, its short answers' row
             // first: that leaves its cache alone both ways.
-            let of_jobs = self.jobs == name;
             let short = self.lent.as_ref().filter(|_| of_jobs);
             let alone_still = |row: &&Row| now.saturating_duration_since(row.then) < row.alone;
             let mut rows = short.into_iter().chain(self.rows.get(&name));
@@ -449,13 +438,17 @@ impl Groups {
                 Err(Unread::Gone) => continue,
                 Err(Unread::Why(why)) => {
                     self.once.mute(&name, &why, said);
+                    unread.add(&name, of_jobs);
                     continue;
                 }
             }
             match floors::own(&path) {
                 Ok(own) => read.push((name, path, own)),
                 Err(Unread::Gone) => {}
-                Err(Unread::Why(why)) => self.once.unread(&name, &why, said),
+                Err(Unread::Why(why)) => {
+                    self.once.unread(&name, &why, said);
+                    unread.add(&name, of_jobs);
+                }
             }
         }
         let mut groups = Vec::new();
@@ -482,14 +475,31 @@ impl Groups {
                     });
                 }
                 Err(Unread::Gone) => {}
-                Err(Unread::Why(why)) => self.once.unread(&name, &why, said),
+                Err(Unread::Why(why)) => {
+                    self.once.unread(&name, &why, said);
+                    unread.add(&name, self.jobs == name);
+                }
             }
         }
         groups.sort_by(|one, other| {
             let by_name = || one.name.cmp(&other.name);
             other.figure.cmp(&one.figure).then_with(by_name)
         });
-        Weighed { groups, alone, cut }
+        Weighed {
+            groups,
+            alone,
+            cut,
+            refused,
+            unread,
+        }
+    }
+
+    /// What an ask's line says of the group named `name`, whose
+    /// files can't be read by its own write, begun «and».
+    fn unread(&self, name: &str) -> Option<String> {
+        let mut left = Left::default();
+        left.add(name, self.jobs == name);
+        left.leads(UNREAD).pop()
     }
 
     /// Asks the group named `name`, at `path`, for `bytes` of idle
@@ -506,11 +516,10 @@ impl Groups {
     ) -> Took {
         let before = match floors::taken(path) {
             Ok(before) => before,
-            Err(unread) => {
-                if let Unread::Why(why) = unread {
-                    self.once.mute(name, &why, said);
-                }
-                return Took::None(None);
+            Err(Unread::Gone) => return Took::None(None),
+            Err(Unread::Why(why)) => {
+                self.once.mute(name, &why, said);
+                return Took::None(self.unread(name));
             }
         };
         let began = (through.clock)();
@@ -651,17 +660,22 @@ impl Groups {
         if mib(over.bytes) == 0 {
             return Ok(Each::unasked(nothing(&over.held), through.since()));
         }
-        let Weighed { groups, alone, cut } = self.weighed(under, pot, now, said);
+        let weighed = self.weighed(under, pot, now, said);
         let looked = through.since();
+        let (groups, cut) = (weighed.groups, weighed.cut);
         // How many groups may be asked, now or once left alone no
         // more or read to their end, and how many of those read are
         // left unasked for want of a mebibyte.
-        let mut askable = groups.len() + alone.len() + cut.len();
+        let mut askable = groups.len() + weighed.alone.len() + cut.len();
         let mut little = groups.len();
-        let mut leads = alone;
+        let mut leads = weighed.alone;
         if !cut.is_empty() {
             leads.push(cut_short(&cut));
         }
+        // Each group left out unweighed is named too, so the line
+        // says how little the others hold of those it read alone.
+        leads.extend(weighed.refused.leads(REFUSED));
+        leads.extend(weighed.unread.leads(UNREAD));
         let mut asked: Vec<Of> = Vec::new();
         let mut given = 0u64;
         let mut left = None;
@@ -693,6 +707,7 @@ impl Groups {
                 Err(unread) => {
                     if let Unread::Why(why) = unread {
                         self.once.unread(&name, &why, said);
+                        leads.extend(self.unread(&name));
                     }
                     askable -= 1;
                     little -= 1;

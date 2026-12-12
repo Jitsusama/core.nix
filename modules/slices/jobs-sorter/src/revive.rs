@@ -277,7 +277,10 @@
 //! all the same, as it is at that very ask.
 //! A write that failed is said in the line of each ask it failed at
 //! too, so no ask's line reads as if that group had held too little
-//! to ask for, long after the line said once.
+//! to ask for, long after the line said once. A group out for as
+//! long as the sorter runs, and one whose files can't be read, is
+//! named in the line of each ask that leaves it out, for the same
+//! reason (`src/revive/out.rs`).
 //! What is asked the plain way is asked of the jobs slice and of no
 //! other group, so no ask of this takes a page of a program's own
 //! memory, which no file backs and which goes to swap, outside the
@@ -374,6 +377,7 @@ mod asks;
 mod each;
 mod floors;
 mod once;
+mod out;
 mod rows;
 mod zones;
 

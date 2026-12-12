@@ -206,13 +206,20 @@ fn a_jobs_slice_out_of_the_groups_asking_is_asked_by_its_own_count_all_the_same(
             said,
             [
                 once,
-                "kswapd gave up reclaiming, 90 MiB short of its high marks, and under a \
-                 mebibyte of each group's cache reads as surely idle above its floors, so \
-                 the jobs slice gave back 180 MiB of idle cache to bring it back.",
+                "kswapd gave up reclaiming, 90 MiB short of its high marks, and no ask is \
+                 made of the jobs slice as a group, whose idle cache above the floors or \
+                 count of floors taken from can't be read, and it is asked by its own count \
+                 all the same, and under a mebibyte of each other group's cache reads as \
+                 surely idle above its floors, so the jobs slice gave back 180 MiB of idle \
+                 cache to bring it back.",
             ],
             "why the jobs slice is no group to ask is said once, in words that don't say \
              none of its idle cache is asked for a line before the line that says it gave \
-             180 MiB of it, and the ask's line says its idle cache gave"
+             180 MiB of it; and the ask's line said under a mebibyte of each group's \
+             cache reads as surely idle above its floors, the jobs slice's 400 MiB among \
+             them, which was not read as a group: it says the jobs slice is left out as \
+             one, that it is asked by its own count all the same, how little each other \
+             group holds, and that its idle cache gave"
         );
     }
 }

@@ -45,7 +45,7 @@ fn of_cache(
 /// Asks `reviver` at each of `seconds` after `began`, of a give-up
 /// 285 MiB short that stands throughout, and says each line it said
 /// last as it was asked.
-fn asked_at(reviver: &mut Reviver, began: Instant, seconds: &[u64]) -> Vec<String> {
+pub(super) fn asked_at(reviver: &mut Reviver, began: Instant, seconds: &[u64]) -> Vec<String> {
     let asked = seconds.iter().map(|seconds| {
         let at = began + Duration::from_secs(*seconds);
         assert!(reviver.step(&laptop(23_044, 1), at), "asked {seconds} s in");

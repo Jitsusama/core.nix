@@ -436,7 +436,8 @@ fn a_group_that_refuses_the_write_is_said_once_and_asked_no_more() {
              after"
         );
         let error = io::Error::from_raw_os_error(kernel);
-        let [first, second] = background_alone(&took_no_ask(&error), "");
+        let out = ", and no ask is made of agents.slice until the sorter starts again";
+        let [first, second] = background_alone(&took_no_ask(&error), out);
         assert_eq!(
             said,
             [
@@ -448,7 +449,8 @@ fn a_group_that_refuses_the_write_is_said_once_and_asked_no_more() {
                 second,
             ],
             "the kernel's own word is in the one line, said once across the two asks, and \
-             in the line of the ask it failed at, and of no ask after"
+             in the line of the ask it failed at; the line of the ask after says the \
+             group is left out, and until when"
         );
     }
 }
@@ -571,6 +573,16 @@ fn a_group_whose_files_cannot_be_read_is_said_once_and_asked_for_none() {
          files first, which are read of every group before any is walked inside"
     );
     assert_eq!(
+        reviver.said[2],
+        "kswapd gave up reclaiming, 285 MiB short of its high marks, and no ask is made of \
+         agents.slice and extra.slice, whose idle cache above the floors or count of floors \
+         taken from can't be read, so background.slice gave back 200 MiB of idle cache \
+         above its floors and the jobs slice 370 MiB more off cache and programs alike to \
+         bring it back.",
+        "the ask's own line names both groups it left out, in the order of their names, \
+         whichever was found so first and wherever in it"
+    );
+    assert_eq!(
         reviver.said.len(),
         4,
         "each is said once, not again at the second ask: {:?}",
@@ -648,12 +660,16 @@ fn a_group_that_cannot_be_read_by_its_own_write_is_asked_for_none_and_said_once(
              write was asked all the same, for a figure nothing read then stands behind: \
              it is asked for none, and the ask goes on to the jobs slice's own cache"
         );
-        let of_agents = said.iter().filter(|line| line.contains("agents.slice"));
+        let of_agents = said.iter().map(String::as_str);
+        let of_agents = of_agents.filter(|line| line.contains("agents.slice"));
+        let (in_asks, once_said): (Vec<_>, Vec<_>) =
+            of_agents.partition(|line| line.starts_with("kswapd"));
         assert_eq!(
-            of_agents.collect::<Vec<_>>(),
-            once.iter().collect::<Vec<_>>(),
+            (once_said, in_asks.len()),
+            (once.into_iter().collect(), 2 * once.iter().len()),
             "a group whose {file} can't be read by its own write is said once across two \
-             asks, as one found so at the walk is, and one gone by then not at all"
+             asks, as one found so at the walk is, and named in the line of each of the \
+             two as left out; one gone by then is said in neither"
         );
     }
 }
