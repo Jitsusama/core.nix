@@ -6612,7 +6612,7 @@ fn run_as_asked(
             attach(&place::held(&realm), &id, Joining::OverALink).map(|()| ExitCode::SUCCESS)
         }
         Ok(KeyAsked::AttachHosted { host, session }) => {
-            attach_hosted(&realm, None, &host, &session)
+            attach_hosted(&realm, &socket, &host, &session)
         }
         Ok(KeyAsked::AttachOn { machine, id }) => {
             // Told to any key alike, before the record is read, so it
@@ -10810,7 +10810,7 @@ fn join(socket: &Path, realm: &str, held: &Path, joined: Joined) -> io::Result<E
             hosted_attach::host_of(realm, &host).map_err(|why| {
                 not_found(format!("{name} says a pi host that isn't joined: {why}"))
             })?;
-            attach_hosted(realm, Some(socket), &host, &conversation)
+            attach_hosted(realm, socket, &host, &conversation)
         }
         By::Words(words) => join_started(&words)
             .map(|()| ExitCode::SUCCESS)
@@ -11510,13 +11510,8 @@ fn break_journalled(
 /// ([`hold::say_gone`]), and told whether the host was ever here since it
 /// started ([`hold::say_reached`]), so the window says which. While it
 /// joins, the node at `node` is told of the join whenever somebody is at
-/// it ([`mycelium::viewed::told_while`]); a link key's ask names none.
-fn attach_hosted(
-    realm: &str,
-    node: Option<&Path>,
-    host: &str,
-    session: &str,
-) -> io::Result<ExitCode> {
+/// it ([`mycelium::viewed::told_while`]), a link key's ask as any.
+fn attach_hosted(realm: &str, node: &Path, host: &str, session: &str) -> io::Result<ExitCode> {
     let runtime_dir = place::login_runtime().ok_or_else(|| {
         io::Error::new(io::ErrorKind::NotFound, "this login has no runtime folder")
     })?;
@@ -11639,7 +11634,7 @@ fn attach_asked(realm: &str, socket: &Path, asked: Attaching) -> io::Result<Exit
             attach_on(realm, socket, &on, target, words, waits)
         }
         (None, rejoin::Target::Hosted { host, conversation }) => {
-            attach_hosted(realm, Some(socket), &host, &conversation)
+            attach_hosted(realm, socket, &host, &conversation)
         }
         (None, rejoin::Target::Held(_)) => unreachable!("a held session here is read as its tree"),
     }
