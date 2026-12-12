@@ -72,7 +72,8 @@ pub(super) fn held_refusal(machine: &str, folder: &Path, barred: &Path) -> Strin
     };
     format!(
         "{machine}{CANT_BEGIN_IN}{}, since its node holds it as account {account}, which can't \
-         enter {}; ask for `--folder /` or a folder that account can enter too",
+         enter {}; ask again naming a folder that account can enter too: --folder /tmp names \
+         one on every machine",
         folder.display(),
         barred.display()
     )
@@ -214,7 +215,8 @@ impl Account {
         };
         format!(
             "{machine}{CANT_BEGIN_IN}{}, since its launcher runs it as account {account}, which \
-             can't enter {}; ask for `--folder /` or a folder that account owns",
+             can't enter {}; ask again naming a folder that account can enter: --folder /tmp \
+             names one on every machine",
             folder.display(),
             barred.display()
         )
