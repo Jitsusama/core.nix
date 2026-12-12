@@ -48,6 +48,7 @@ use crate::view::{self, Bare};
 use crate::watched::Watched;
 use crate::words::{self, Word};
 
+mod beneath;
 mod jumped;
 mod placed;
 mod read;
