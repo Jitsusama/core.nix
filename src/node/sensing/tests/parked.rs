@@ -1,6 +1,7 @@
 //! The node's parked cells, each a case of `super`: what a cell parked
 //! by its pi host keeps of its senses, at which fence, and when what it
-//! senses wakes it, moved here whole from `../../sensing.rs`.
+//! senses wakes it, the first six moved here whole from
+//! `../../sensing.rs`.
 
 use super::*;
 
@@ -86,6 +87,47 @@ async fn a_parked_cell_keeps_its_senses_at_its_fence_while_its_host_runs() {
         covered(&shared.sensing),
         [""; 0],
         "once its host is gone, nothing it said stands"
+    );
+}
+
+// A fence seen of a cell after the gathering that last judged it
+// must still hold it once it parks: its process is gone, so no look
+// tells its fence again, and the looser one it was judged at would
+// let it sense what that fence refuses.
+#[tokio::test]
+async fn a_parked_cell_is_held_at_a_fence_seen_after_it_was_last_judged() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its real path");
+    let dir = dir.as_path();
+    let shared = sensing_node(dir);
+    let (open, why) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+    assert_eq!(why, None, "the node's table is taken");
+    let both = [&format!("{TERN}/12")[..], &format!("{SKIFF}/3")];
+    let host = (70, 700);
+    hosts_above_a_bubblewrap(dir, host, "work-background", "cccccc", 71);
+    fs::remove_dir_all(dir.join("proc").join("71")).expect("no fence runs below it");
+    let mut running = presence("CCCCCC", Some(host), &both);
+    running["owner"]["host"] = json!("work-background");
+    running["fence"] = json!("none");
+    shared.store.start_here("cccccc", running, true);
+    shared.gather_senses_once(&open).await;
+    assert_eq!(
+        covered(&shared.sensing),
+        [format!("wanted:{SKIFF}/3"), format!("wanted:{TERN}/12")],
+        "running, it is judged unfenced"
+    );
+
+    shared
+        .fences
+        .raise(&BTreeMap::from([("cccccc".to_owned(), Kind::Fence)]));
+    let (parked, _) = parked_by_host(dir, "CCCCCC", "work-background", &both);
+    shared.store.start_here("cccccc", parked, false);
+    shared.gather_senses_once(&open).await;
+    assert_eq!(
+        covered(&shared.sensing),
+        [format!("wanted:{TERN}/12")],
+        "parked, it is held at the fence seen of it since, not the looser one it \
+         was judged at"
     );
 }
 
