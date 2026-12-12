@@ -257,32 +257,35 @@ function twinNamed(one) {
         : `${one.want.address}\n${told(one.title, NAME_MOST)}`;
 }
 
-// `answered` (each a name of twinNamed's with when he answered, in milliseconds) with the
-// answer he just gave look `one` at `at` laid in, and each let go that no look of `split`
-// a presence says is named by any more, so it never holds more than the presences say.
-function answeredAs(answered, split, one, at) {
-    const names = split.waiting.concat(split.reading).filter(stood)
-        .map(look => `${look.address}\n${look.title}`);
-    const still = {};
-    for (const kept of Object.keys(answered ?? {}).filter(name => names.includes(name))) {
-        still[kept] = answered[kept];
-    }
+// `answered` (each look a presence says that he answered as its session's want, by its id
+// with the instant its session said it as) with each look of `split` a presence says that
+// is the look `one` he just answered (twinNamed) laid in, and each let go that no presence
+// says as it stood any more, so it never holds more than the presences say. By the
+// presence's own id and instant, never his answer's: his clock and its session's are two
+// machines', and another look of that session under the same title is another id.
+function answeredAs(answered, split, one) {
     const twin = twinNamed(one ?? null);
-    return twin === "" ? still : Object.assign(still, { [twin]: at });
+    const still = {};
+    for (const look of split.waiting.concat(split.reading).filter(stood)) {
+        if (twin !== "" && `${look.address}\n${look.title}` === twin) {
+            still[look.id] = look.since;
+        } else if (answered?.[look.id] === look.since) {
+            still[look.id] = look.since;
+        }
+    }
+    return still;
 }
 
 // A split with each look a presence says left out where he answered it already as its
 // session's want (`answered`, answeredAs's): its session lowers the want at his answer
 // and may say the look in its presence long after, where it read as one unanswered, its
 // choices his to press a second time (2026-12-12: one stood so 48 minutes after his
-// answer). One its session said anew since his answer is another showing, and stays.
+// answer). One its session said anew since, at another instant or under another id, is
+// another showing, and stays.
 function besideAnswers(split, answered) {
     const given = answered ?? {};
-    const done = one => {
-        const named = `${one.address}\n${one.title}`;
-        return stood(one) && Object.keys(given).includes(named)
-            && !(one.since > given[named]);
-    };
+    const done = one => stood(one) && Object.keys(given).includes(one.id)
+        && given[one.id] === one.since;
     const kept = list => list.filter(one => !done(one));
     return { waiting: kept(split.waiting), reading: kept(split.reading),
         history: split.history };

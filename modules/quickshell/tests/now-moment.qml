@@ -3612,22 +3612,31 @@ ShellRoot {
                 === JSON.stringify([true, [], [], [now.waitingSaid("wholeUnopened", {})],
                     [], [], [now.waitingSaid("wholeAway", {})]]),
             JSON.stringify([shotAway, shotMissing]));
-        // Its next Open leads to its session, as one did before a look named its file,
-        // so no ending of the copier leaves a row he can't clear.
+        // Its next Open tries its file again, since a quest's folder may come home a
+        // moment after a press, and finding none still leads to its session, as one did
+        // before a look named its file, so no ending of the copier leaves a row he can't
+        // clear; and the Open after that tries again, and opens the file once it has come.
         const ranStood = [Sessions.running, Sessions.wentTo];
-        const ledFrom = [wholeAsks.length, agents.answered.length];
+        const ledFrom = [wholeAsks.length, agents.answered.length, Niri.spawned.length];
         Sessions.running = Sessions.wanting;
         Sessions.wentTo = null;
         now.lookAnswers = {};
         const ledThere = now.openLook(shotLook);
-        expect("and its next Open asks no copy again: it leads to its session and is answered "
-            + "as seen, as a picture's look was before it named its file",
-            ledThere === true && wholeAsks.length === ledFrom[0]
-                && Sessions.wentTo?.address === "ROOMW1"
-                && agents.answered.slice(ledFrom[1]).map(one => one.fields.value).join()
-                    === "seen",
-            JSON.stringify([ledThere, wholeAsks.length - ledFrom[0],
-                Sessions.wentTo?.address ?? null, agents.answered.slice(ledFrom[1])]));
+        const ledBefore = Sessions.wentTo;
+        wholeAsks.slice(ledFrom[0]).forEach(ask => ask.then(66));
+        const ledTo = Sessions.wentTo?.address ?? null;
+        const ledSeen = agents.answered.slice(ledFrom[1]).map(one => one.fields.value);
+        Sessions.wentTo = null;
+        now.lookAnswers = {};
+        now.openLook(shotLook);
+        wholeAsks.slice(ledFrom[0] + 1).forEach(ask => ask.then(0));
+        root.same("and its next Open asks its copy again and, none here still, leads to its "
+            + "session and is answered as seen; the Open after asks again and opens the "
+            + "file that has come, leading nowhere",
+            [ledThere, ledBefore, ledTo, ledSeen, wholeAsks.length - ledFrom[0],
+                Sessions.wentTo, Niri.spawned.slice(ledFrom[2]), Object.keys(now.wholeShort)],
+            [true, null, "ROOMW1", ["seen"], 2, null,
+                [["xdg-open", `${wholeAt}-whole.png`]], []]);
         Sessions.running = ranStood[0];
         Sessions.wentTo = ranStood[1];
         // A second Open while the first's copy runs, as a press that showed nothing yet
@@ -4090,12 +4099,14 @@ ShellRoot {
         };
         // In turn: a walk's Open; a walk's whose copy isn't here yet, which holds
         // nothing against his own Open after it; his own, opened; his own whose copy
-        // isn't here; and his next, which asks no copy and leads to its session.
+        // isn't here; his next, which asks again and, none here still, leads to its
+        // session; and the one after, which asks again and opens the file come since.
         const wWalked = wOpened(0, true);
         const wWalkedAway = wOpened(66, true);
         const wHis = wOpened(0, false);
         const wFailed = wOpened(66, false);
-        const wLed = wOpened(0, false);
+        const wLed = wOpened(66, false);
+        const wCame = wOpened(0, false);
         const wAt = `${Quickshell.env("XDG_RUNTIME_DIR")}/quickshell-look-stood-STOODW-stood-w`;
         // Its drawer says the whole file opens, where it pointed at its session.
         const wSaid = wOne !== null && now.lookDrawer(wOne).facts.map(each => each.value)
@@ -4103,16 +4114,19 @@ ShellRoot {
         root.same("a file a presence says, naming its whole copy here, has that copied out "
             + "of its quest's folder and opened: a walk's Open tells its session nothing, "
             + "nor does its failed copy hold his own Open back, which tells its session he "
-            + "saw it once it has opened; his own that finds no file opens nothing, and "
-            + "his next asks no copy and leads to its session",
+            + "saw it once it has opened; his own that finds no file opens nothing, his "
+            + "next asks again and, finding none still, leads to its session, and the one "
+            + "after opens the file that has come",
             [wOne?.kind, wAsks[0]?.command.slice(4), wWalked, wWalkedAway, wHis, wFailed,
-                wLed, Niri.spawned.slice(wFrom[1]).filter(one => one[0] === "xdg-open"),
+                wLed, wCame, Niri.spawned.slice(wFrom[1]).filter(one => one[0] === "xdg-open"),
                 wSent(), wSaid],
             ["file", [wQuest, "attachments/looks/w.md", "cd".repeat(32), `${wAt}-whole.txt`],
                 [true, 1, 0, 0], [true, 1, 0, 0], [true, 1, 0, 1], [true, 1, 1, 1],
-                [true, 0, 2, 2],
-                [["xdg-open", `${wAt}-whole.txt`], ["xdg-open", `${wAt}-whole.txt`]],
-                [["STOODW", "stood-w", "seen"], ["STOODW", "stood-w", "seen"]], true]);
+                [true, 1, 1, 2], [true, 1, 2, 3],
+                [["xdg-open", `${wAt}-whole.txt`], ["xdg-open", `${wAt}-whole.txt`],
+                    ["xdg-open", `${wAt}-whole.txt`]],
+                [["STOODW", "stood-w", "seen"], ["STOODW", "stood-w", "seen"],
+                    ["STOODW", "stood-w", "seen"]], true]);
         now.copiesWhole = wStood[0];
         theLauncher.toldShut = wStood[1];
         theLauncher.hereTold = wStood[2];
@@ -4856,23 +4870,43 @@ ShellRoot {
         const twinsListed = () => now.looks.waiting.filter(one => one.title === "Read R4")
             .map(one => one.id.split(":")[0]);
         const twinRaised = Date.now() - 60000;
-        Sessions.running = twinned(true, twinRaised);
-        Sessions.wanting = Sessions.running;
-        const twinOnce = twinsListed();
-        const twinAnswered = agents.answered.length;
-        now.answerLook(now.looks.waiting.find(one => one.title === "Read R4") ?? null,
-            { value: "yes", label: "Yes" });
-        Sessions.wanting = [];
-        Sessions.running = twinned(false, twinRaised);
-        const twinLowered = twinsListed();
-        Sessions.running = twinned(false, Date.now() + 60000);
+        // What his answer to the want's row left listed once its session lowered the want
+        // and went on saying the look as it stood, with what was kept off his list.
+        const twinAnsweredAs = () => {
+            Sessions.running = twinned(true, twinRaised);
+            Sessions.wanting = Sessions.running;
+            now.lookAnswers = {};
+            now.looksAnsweredAs = {};
+            const [once, from] = [twinsListed(), agents.answered.length];
+            now.answerLook(now.looks.waiting.find(one => one.title === "Read R4") ?? null,
+                { value: "yes", label: "Yes" });
+            Sessions.wanting = [];
+            Sessions.running = twinned(false, twinRaised);
+            return [once, agents.answered.length - from, twinsListed(),
+                Object.keys(now.looksAnsweredAs)];
+        };
+        const twinTaken = twinAnsweredAs();
+        // Said anew by its session, earlier or later than it stood: his clock is read
+        // nowhere, so a session whose clock runs behind his is listed all the same.
+        Sessions.running = twinned(false, twinRaised - 5000);
         const twinAnew = twinsListed();
+        // One the node refused, or that its session took nothing of, was never answered:
+        // the look its presence says stays his to answer.
+        const twinTold = [theLauncher.said, theLauncher.saidLoose, theLauncher.toldShut];
+        agents.refuses = "its ask moved";
+        const twinRefused = twinAnsweredAs();
+        agents.refuses = "";
+        agents.untakes = "it took nothing";
+        const twinUntaken = twinAnsweredAs();
+        agents.untakes = "";
+        [theLauncher.said, theLauncher.saidLoose, theLauncher.toldShut] = twinTold;
         root.same("a look raised as a want and said in its presence is one row, the want's; "
-            + "answered, it stays off his list while its presence says it still, and one "
-            + "said anew since is listed",
-            [twinOnce, agents.answered.length - twinAnswered, twinLowered, twinAnew,
-                Object.keys(now.looksAnsweredAs)],
-            [["want"], 1, [], ["stood"], ["ROOMC1\nRead R4"]]);
+            + "answered, it stays off his list while its presence says it as it stood, and "
+            + "one said anew is listed; one refused, or that its session took nothing of, "
+            + "is kept off nothing",
+            [twinTaken, twinAnew, twinRefused.slice(1), twinUntaken.slice(2)],
+            [[["want"], 1, [], ["stood:ROOMC1:r4"]], ["stood"], [0, ["stood"], []],
+                [["stood"], []]]);
         Sessions.running = ranBefore;
         now.lookAnswers = {};
         now.looksAnsweredAs = {};
@@ -5295,8 +5329,8 @@ ShellRoot {
     }
 
     // What needs Joel now stands under the cell behind each (What Needs Me,
-    // 2026-11-18): a look a session left under that session's heading,
-    // beside what it wants, and each heading saying its cell as Agents'
+    // 2026-11-18): what a session wants under that session's heading, the
+    // look it left loose by its own title, and each heading saying its cell as Agents'
     // row for it does, its name and how the agents daemon says it stands.
     // Every cell's heading and rows stand inside Agents, and Joel's
     // own to-dos loose at For You's top under no heading (Joel, 2026-11-25
@@ -5791,6 +5825,9 @@ ShellRoot {
         expect("no session's heading or ask stands at For You's top: Agents among his own, and "
             + "the look a session left, by its own title",
             top() === JSON.stringify(ownTop), top());
+        // Home's row leads with what For You's top does, laid out by the one grouping.
+        expect("and home's row names that look, the first of what needs him",
+            now.homeSays() === "Read C \u00b7 2 more", now.homeSays());
         // What its session asks stands in Agents under its heading, alone:
         // the look it left is under no heading, where he didn't find one
         // (2026-12-12), and Joel's own to-do is loose after, under none.

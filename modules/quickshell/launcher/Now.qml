@@ -1248,11 +1248,24 @@ Provider {
     readonly property var looks: Looks.taken(LookWants.joined(LookStands.besideAnswers(
         LookStands.besideWants(looksSplit, wantLooksHeard), looksAnsweredAs), wantLooks),
         lookAnswers, label => waitingSaid("answering", { choice: label }))
-    // Each want's look he answered that the node took, by its session and title, with
-    // when (LookStands.js's answeredAs): what a presence still saying it is left out by.
-    // In memory alone, so a shell started again lists such a one until its session lets
-    // it go.
+    // Each look a presence said beside a want's look he answered that the node took, by
+    // its id with the instant its session said it as (LookStands.js's answeredAs): what
+    // a presence still saying it so is left out by. In memory alone, so a shell started
+    // again lists such a one until its session lets it go; and by the node's word, so
+    // one whose session never acted on his answer is off his list until its session
+    // says it anew.
     property var looksAnsweredAs: ({})
+    // Lays the looks a presence says that are want's look `one`, just answered, among
+    // those kept off his list, and tells the journal each newly kept.
+    function twinsAnswered(one) {
+        const kept = LookStands.answeredAs(looksAnsweredAs, looksSplit, one);
+        const fresh = Object.keys(kept).filter(id => looksAnsweredAs[id] !== kept[id]);
+        looksAnsweredAs = kept;
+        if (fresh.length > 0)
+            console.info(`Now: answered as look ${Presented.quoted(one.id)}, `
+                + `${fresh.map(id => Presented.quoted(id)).join(", ")} is kept off his `
+                + "list while its session's presence says it as it stood");
+    }
     readonly property var looksParsed: ({})
     // The hour the looks were last listed in, which a look that has waited
     // three days goes quiet by (Looks.js's quieted): set as the launcher
@@ -1450,15 +1463,17 @@ Provider {
             const at = `${Quickshell.env("XDG_RUNTIME_DIR")}/${copy.name}`;
             // One that names its whole file in a quest's folder here has that copied
             // out and opened instead, off the shell's own thread, and is answered as
-            // that ends (wholeAsked): he asked for it opened, which it is being.
-            if (one.whole && !wholeLeads(one)) {
+            // that ends (wholeAsked): he asked for it opened, which it is being. Every
+            // Open asks, one whose file wasn't here at his last too, since a quest's
+            // folder may come home seconds after a press (2026-12-12: three, and his
+            // next Open led to the session past the file).
+            if (one.whole) {
                 wholeAsked(one, copy, at);
                 return true;
             }
-            // A picture carries no words to open in its file's place: one whose file
-            // couldn't be opened at his last Open leads to its session, as it did before
-            // a look named its file, and is answered as seen below, so it is never a row
-            // he can't clear.
+            // A picture that names no file here carries no words to open in its place:
+            // it leads to its session, as it did before a look named its file, and is
+            // answered as seen below, so it is never a row he can't clear.
             if (one.text === "") {
                 if (!goToCell(one))
                     return false;
@@ -1471,6 +1486,11 @@ Provider {
         } else {
             Niri.spawn(["xdg-open", one.target]);
         }
+        return lookSeenOpened(one);
+    }
+
+    // What follows look `one` opening before him, or leading him to its session.
+    function lookSeenOpened(one) {
         // One raised as a want has no file to settle: one asking nothing back is answered as
         // seen, which lowers it, and one with choices waits for one of them. One whose
         // session's machine is out of reach is seen all the same: he has read it, so it
@@ -1573,8 +1593,9 @@ Provider {
     // copiers write one look's file at once.
     property var wholeGoing: ({})
     // The wordless looks whose file couldn't be opened at his last Open, each by id to
-    // the sum it named: its next Open leads to its session (openLook). One naming
-    // another sum since is tried afresh.
+    // the sum it named: its next Open tries the file again and, finding none still,
+    // leads to its session (wholeEnded). One naming another sum since, or opened
+    // since, is as one never tried.
     property var wholeShort: ({})
     function wholeLeads(one) {
         return one.text === "" && wholeShort[one.id] === one.whole.sum;
@@ -1633,7 +1654,7 @@ Provider {
             return;
         wholeGoing[one.id] = true;
         const whole = LookCopies.wholeCopied(one, copy.name, readerProgram);
-        const to = { copy, at, whole, his,
+        const to = { copy, at, whole, his, short: wholeLeads(one),
             dest: `${Quickshell.env("XDG_RUNTIME_DIR")}/${whole.name}` };
         copiesWhole(["timeout", String(wholePatience), wholeCopier, questsFolder,
             one.whole.quest, one.whole.path, one.whole.sum, to.dest], code => {
@@ -1648,21 +1669,32 @@ Provider {
     // journal says why the whole didn't, and he's told at his next opening that only
     // its start opened, where its drawer said the whole would; and with no words, as
     // a picture has none, nothing opens, which he's told with why, only a file not
-    // found said as not here yet, and its next Open leads to its session (wholeLeads),
-    // so no ending leaves a look he can't clear. Opened either way, one asking nothing
+    // found said as not here yet, and his next Open that finds none still leads to its
+    // session (`to.short`), so no ending leaves a look he can't clear. Opened either
+    // way, one asking nothing
     // back is answered as seen, where the press was his. A walk's copy that fails holds
     // nothing against his own next Open: he was told nothing of it, so that Open would
     // have led to the session, and told it he saw a file that never opened (#9754's round).
     function wholeEnded(one, to, code) {
         const fell = LookCopies.fellTo(code, one.text !== "");
         const leads = fell === "none" && to.his;
+        const led = leads && to.short;
+        const next = led ? ", and it led to its session, his last Open having found none too"
+            : ", and his next Open tries it again, leading to its session if none is here";
         if (fell !== "whole")
             console.warn(`Now: look ${Presented.quoted(one.id)}'s whole file wasn't opened, `
                 + `since ${LookCopies.whySaid(code)}, so `
                 + (fell === "start" ? "the words its want carried open in its place"
-                    : `nothing opened${leads ? ", and its next Open leads to its session" : ""}`));
+                    : `nothing opened${leads ? next : ""}`));
         if (leads)
             wholeShort[one.id] = one.whole.sum;
+        else if (fell === "whole")
+            delete wholeShort[one.id];
+        if (led) {
+            if (goToCell(one))
+                lookSeenOpened(one);
+            return;
+        }
         if (fell === "none" || (fell === "start" && !lookCopied(one, to.at))) {
             // Told only where the press was his: a walk from outside has ended by now,
             // and a word told then would open his launcher for a press he never made.
@@ -2251,8 +2283,7 @@ Provider {
                 left[one.id] = Object.assign({}, left[one.id], { taken: true });
                 provider.lookAnswers = left;
                 if (one.want !== undefined)
-                    provider.looksAnsweredAs = LookStands.answeredAs(provider.looksAnsweredAs,
-                        provider.looksSplit, one, at);
+                    provider.twinsAnswered(one);
                 return;
             }
             const failed = provider.answerFailed(reached, answer);
