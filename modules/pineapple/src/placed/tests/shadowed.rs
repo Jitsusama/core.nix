@@ -23,7 +23,7 @@ fn wordless(mut stop: Value) -> Value {
 }
 
 #[test]
-fn a_stop_said_live_is_kept_over_one_in_shadow_that_nobody_resumed_and_no_other() {
+fn a_stop_said_live_is_kept_over_one_in_shadow_nobody_resumed_and_any_over_no_record() {
     let folder = scratch("shadowed");
     let path = folder.join("slack-C1-1.0.json");
     // What is there, what is said, and whether the stop said takes
@@ -58,9 +58,10 @@ fn a_stop_said_live_is_kept_over_one_in_shadow_that_nobody_resumed_and_no_other(
              and so is a live one, and whatever record is there under a stop said in \
              shadow, with nothing synced; a record that doesn't say whether it is in \
              shadow holds no agent back either, and gives way as one in shadow does; \
-             what reads and is no record stands for no stop, and any stop said is \
-             kept over it; a stop that doesn't say it is live is kept over no \
-             record, and one \
+             what reads and is no record, as null or a list, stands for no stop, and \
+             a stop said is kept over it whether or not it is said live; over one \
+             that is a record, a stop that doesn't say it is live is kept over \
+             none; and one \
              said live that Joel resumed before it was heard is kept as one that \
              stands is: {there} under {said} gave {kept:?}, {left}, {synced:?}"
         );
@@ -101,13 +102,15 @@ fn a_stop_said_live_holds_the_folder_and_reads_again_what_it_is_kept_over() {
          leaves it as Joel left it, so no resume answered as done is brought back \
          standing: {kept:?} {warned:?} {synced:?}"
     );
-    fs::write(&path, "").expect("what reads as no record");
-    let (kept, held) = hold::tests::held(keep);
-    assert!(
-        kept.as_ref().is_ok_and(|kept| *kept) && held == [false, false],
-        "and where nothing reads there a stop said is kept with no hold taken, \
-         waiting on nobody's syncs: {kept:?} {held:?}"
-    );
+    for none in ["", "[]", "null"] {
+        fs::write(&path, none).expect("what reads as no record");
+        let (kept, held) = hold::tests::held(keep);
+        assert!(
+            kept.as_ref().is_ok_and(|kept| *kept) && held == [false, false],
+            "and where no record reads there, {none:?}, a stop said is kept with no \
+             hold taken, waiting on nobody's syncs: {kept:?} {held:?}"
+        );
+    }
     // Another holds the folder while a stop is said over a live one.
     fs::write(&path, stop(false, false, 1).to_string()).expect("the live record");
     let other = alone(&folder).sure();

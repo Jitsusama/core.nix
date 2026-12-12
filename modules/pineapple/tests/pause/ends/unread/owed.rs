@@ -172,8 +172,8 @@ fn a_record_standing_unlisted_that_gives_no_id_leaves_its_pause_owed_on_this_mac
     };
     // With no id, and with one that is no string: each is its file's
     // stop to a listing, which finds no resume in it. What is no
-    // record's fields at all is no stop's, as one torn is
-    // (`a_stops_record_gone_torn_or_anothers_is_undone_here_and_asks_no_machine_it_reached`).
+    // record's fields at all is no stop's, as one torn is, listed or
+    // not (`unlisted.rs`).
     let ways: [(&str, Spoils); 2] = [
         ("owed-no-id-alone", nameless),
         ("owed-numbered-alone", numbered),

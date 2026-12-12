@@ -455,6 +455,8 @@ fn resume_among(
         };
         // What reads there as no object is no record, so not the stop
         // listed: nothing of it is marked, and it isn't said ended.
+        // A stop listed that says when it was heard is told from it
+        // by `same` above; this holds for one that gives no such time.
         let Some(fields) = record.as_object_mut() else {
             continue;
         };

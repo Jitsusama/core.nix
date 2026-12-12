@@ -16,6 +16,7 @@ use super::super::{FORKS, Machine, asked_with, json, machine, plan, resumed, run
 use super::{FROZEN_AGAIN, told};
 
 mod owed;
+mod unlisted;
 
 /// What is said once each stop's own record reads.
 const READ_AGAIN: &str = "no stop's own record is left unread";
