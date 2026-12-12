@@ -14,9 +14,14 @@
 # takes as none read, so it says the host unread rather than an old head
 # as a new one, and the next read waits twice the last wait, the first a
 # round's minute, so two minutes, then four and eight, and ten at most,
-# kept in `$STATE_DIRECTORY/waits`, so a repository that can't be read is
-# not asked each minute by every machine at once. A read that comes
-# before its wait is over ends 75 the same way, asking nothing.
+# kept in `$STATE_DIRECTORY` under a name made of the URL, so a repository
+# that can't be read is not asked each minute by every machine at once.
+# The reader hands each of its hosts a folder of its own (sense-reader's
+# round.rs) and refs.nix makes each word a host, so a word's wait is
+# already its own; the URL in its name keeps it so where one folder is
+# handed more than one repository, as a host of two programs would be.
+# A read that comes before its wait is over ends 75 the same way,
+# asking nothing.
 #
 # A unit of the word alone, `refs/WORD`, names every branch beneath it,
 # which the reader's table holds as `main` alone, so it is read as that.
@@ -48,8 +53,9 @@ mycelium-refs-git  read the heads of branches cells sense
   JSON line a unit as refs/WORD/BRANCH, from the
   repository at URL with one git ls-remote, and says
   each as a JSON line. After a read that fails it waits
-  twice as long as before, two minutes to ten. The
-  refs reader runs it.
+  twice as long as before, two minutes to ten, before
+  it asks that repository again. The refs reader runs
+  it.
 
 USAGE
   mycelium-refs-git read URL
@@ -72,7 +78,9 @@ if [[ $# -ne 2 || $1 != read || -z $2 ]]; then
 	exit 64
 fi
 url=$2
-waits="${STATE_DIRECTORY:?refs-git keeps its waits in STATE_DIRECTORY}/waits"
+waits="${STATE_DIRECTORY:?refs-git keeps its waits in STATE_DIRECTORY}/waits-$(
+	printf '%s' "$url" | sha256sum | cut -c1-16
+)"
 now=$(date +%s)
 
 # The wait kept by the last failed read, as its seconds and the time it

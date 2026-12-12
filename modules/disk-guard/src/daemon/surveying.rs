@@ -314,7 +314,7 @@ impl Guard {
         };
         let listed = &mut self.memory.quests_listed;
         let trees = spent_trees(&self.config, running, (&tick.boot, &boot), &parks, listed);
-        self.said.quests.found(&trees.unread, &trees.refused);
+        self.said.surveyed(&trees);
         let held = held_trees(&self.config, running, &parks);
         let snapshots = pinned_trees(&self.config);
         // A build's checkout is its sources' git top, which is the path a

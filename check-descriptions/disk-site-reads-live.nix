@@ -10,22 +10,31 @@
   far edge, the page no wider than its window and no word of the hull cut; the hold opening
   on the whole disk to one scale with a crate named where its name fits, a class on its
   meter and its folders as bars with no name, the store on its roots with what no root
-  keeps first, the drive on its days as bars; the fold opening its rows at its own level,
-  nine listed, and the second fold the rest; the keys stepping the cursor through every
+  keeps first, and past its line on its line before them, the drive on its days as bars, a
+  class of three hundred folders on thirty bars no thinner at any width; the fold opening
+  its rows at its own level, nine listed, and the second fold the rest, the fold shut taking
+  an open row inside it with the cursor left on the fold, and leaving the store's own row
+  open; the keys stepping the cursor through every
   row, a going to the next row past a line, Return opening and shutting, the right arrow
   only opening, the minus, the left arrow and Escape stepping out, m following the hold's
   way out, Tab reaching the outline once, ? and the head's Keys opening the list and ? and
   Escape closing it, a tap on j, k, a, g or G in that list doing what typing it does with
   no digit offered to a tap; a pointer giving the cursor as a key does, painting nothing
   and drawing nothing again; every row but the open one stepping back, its words in the
-  quiet role and never faded by opacity, and an opened fold sending nothing back; nothing
-  travelling or fading where less motion is asked for; the disk's use moving as the daemon
+  quiet role and never faded by opacity, and an opened fold sending nothing back; a shutting
+  row still open while its travel is held halfway, and nothing travelling or fading where
+  less motion is asked for; the disk's use moving as the daemon
   reads it while the reader's row stays open under the cursor and the fold unfolded, what
   is written since the count said as not yet counted and what is cleared as gone since it
   with no crate over the water, the moments said again as the clock passes midnight and the
   count turns old with nothing told and nothing shifting, a class counted anew moving to
-  the rows past a line while it stays open under the cursor, a window narrowed naming the
-  crates the room left holds, no disk drawn once its record goes, broken while the daemon
+  the rows past a line while it stays open under the cursor, classes held to no line never
+  said as within one, behind a fold that says so with budgets unread and as rows of their
+  own where two are set none, a window narrowed naming the crates the room left holds, a
+  name the face cut shown again once the room is back, a reading keeping focus on the
+  hold's way out whatever its key holds, no disk drawn once its record goes and the
+  outline's keys walking nothing meanwhile, a page whose only disk came unread saying so
+  and promising no first account, broken while the daemon
   is away with the account kept and live once it's back, stale once the server goes with it
   kept through its next try, the server back while the daemon is gone said broken over the
   account kept with why and no socket's path, a daemon the server never reached said
@@ -39,9 +48,11 @@
   older daemon tells drawn nowhere with each field the feed declares sent and none it holds
   back, a record's words drawn as words wherever the page writes them with each mount it
   says back isolated, a record keyed by a mount that opens on no slash said unread and
-  offered as no place, a second disk a place to go, one told after the page is drawn moving
-  nothing, its row on the page's left edge with its words under the head's and its foot
-  over the outline's first ink, a press on the first row under it still opening that row,
+  offered as no place, a second disk a place to go with nothing open on its outline that was
+  open on the first's, one told after the page is drawn moving nothing, its row on the
+  page's left edge with its words under the head's and its foot over the outline's first
+  ink, a press on a place's foot showing its disk and one on the first row just under it
+  still opening that row,
   at a phone's width and a desk's in both looks under the skill's probes and page checks,
   nine disks staying on that one line, which scrolls within itself and brings the place of
   the disk shown into it, a middle disk's to the row's middle, the first's to its start and

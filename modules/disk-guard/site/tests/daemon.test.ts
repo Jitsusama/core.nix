@@ -299,8 +299,8 @@ it("every part of the page the daemon's record feeds is drawn from it", () => {
       "the drive",
       opened(DRIVE),
       [
-        "The drive 11 B a day · 3 in 100 of its life 99 B",
-        "Written a day 10 Dec 11 B",
+        "The drive 11 B on 10 Dec, the one day kept · 3 in 100 of its life 99 B",
+        "Written on 10 Dec, the one day kept 11 B",
         "Rated life used 3 in 100",
         "Swapped out on 10 Dec 2 B",
         "written in all 99 B, in 12 hours on",

@@ -55,10 +55,11 @@ interface Figures {
   /** Why its last update didn't go ahead, as its node says, when it says. */
   readonly updateWhy: string | undefined;
   /**
-   * Whether it costs money, as it declares of itself: the cloud's machines do. None where it
-   * declares neither, which the page takes for a machine at hand.
+   * Whether it is lent or paid for and none of Joel's own, as its node's entry says by any of
+   * three signs (the daemon's ties.rs): the cloud's machines are. None from a daemon that
+   * doesn't tell the word yet, which the page takes for a machine at hand until it does.
    */
-  readonly costsMoney: boolean | undefined;
+  readonly lent: boolean | undefined;
 }
 
 /**
@@ -158,7 +159,7 @@ function figuresOf(said: Fields): Figures {
     updateStep: text(said, "update_step"),
     // An empty why is none, as the daemon has it, so no sentence ends on a colon.
     updateWhy: text(said, "update_why") || undefined,
-    costsMoney: flag(said, "costs_money"),
+    lent: flag(said, "lent"),
   };
 }
 
@@ -188,10 +189,17 @@ function tiesOf(value: unknown): Ties {
   };
 }
 
-/** The scheme the launcher answers, the only one a machine's act may go by. */
-const LAUNCHER = "mycelium:";
+/**
+ * How the launcher's link to a machine's row opens, as the daemon builds one (its ties.rs), the
+ * only form a machine's act may take: the scheme answers links that start or wake a session
+ * too, which the way named for the launcher isn't to follow.
+ */
+const LAUNCHER = "mycelium:machine/";
 
-/** `link`, when it goes to the launcher; none otherwise, so a record can't send Joel elsewhere. */
+/**
+ * `link`, when it goes to a machine's row in the launcher; none otherwise, so a record can't
+ * send Joel elsewhere.
+ */
 function launcherLink(link: string | undefined): string | undefined {
   return link?.startsWith(LAUNCHER) === true ? link : undefined;
 }

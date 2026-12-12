@@ -163,6 +163,11 @@ pub struct Joined {
     /// `HISTORY` for a cell, and what it was started with for a
     /// join that says its own, as a session's record does.
     keeps: usize,
+    /// The ground of the boxes that head the screen's parts, where
+    /// what is joined says one is its headings' alone, as a
+    /// session's record says of what he typed: none for a cell,
+    /// whose screen parts by its rows' grounds.
+    heads: Option<Said>,
 }
 
 /// Where he stood as the window was made another width: there every
@@ -461,7 +466,15 @@ impl Joined {
             selected: Mutex::new(Selected::default()),
             jumps: Mutex::new(Jumps::default()),
             keeps,
+            heads: None,
         })
+    }
+
+    /// Says the ground of the boxes that head the screen's parts,
+    /// which the list of its parts and the keys that go from part
+    /// to part then go by (src/outline/heads.rs).
+    pub fn heads(&mut self, ground: Said) {
+        self.heads = Some(ground);
     }
 
     /// Sends bytes to the cell, as its terminal would send what's typed.
@@ -1706,7 +1719,11 @@ impl Joined {
     /// down from the first the screen keeps as a part says its own.
     pub fn outline(&self) -> (Vec<Part>, usize) {
         let screen = self.screen.lock();
-        (outline::of(&screen), outline::stands(&screen))
+        let parts = match self.heads {
+            Some(ground) => outline::heads::of(&screen, ground),
+            None => outline::of(&screen),
+        };
+        (parts, outline::stands(&screen))
     }
 
     /// Takes the window's own cursor to a row of the outline's, the
@@ -1737,7 +1754,10 @@ impl Joined {
         self.wanted.store(NOWHERE, Ordering::Relaxed);
         seat(&mut screen);
         let from = jumps::place(&screen);
-        let row = outline::along(&screen, back, times);
+        let row = match self.heads {
+            Some(ground) => outline::heads::along(&screen, ground, back, times),
+            None => outline::along(&screen, back, times),
+        };
         let back = screen.grid().display_offset();
         outline::go(&mut screen, row);
         self.settles(&mut screen, back);

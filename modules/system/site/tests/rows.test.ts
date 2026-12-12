@@ -1,6 +1,7 @@
 // The words of the rows that stand for many machines: each part of the cloud and what asks
-// among its machines, the one quiet sentence naming those stopped on purpose, what the machines
-// of a row share, and the days those out of reach were heard over.
+// among its machines, those at hand past the eight drawn whole, the one quiet sentence naming
+// those stopped on purpose, what the machines of a row share, and the days those out of reach
+// were heard over. Nothing is said of cells that weren't read but that they weren't.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
@@ -10,7 +11,10 @@ import {
   cellsAmong,
   daysSaid,
   eachSaid,
+  holdingSaid,
   idlePhrase,
+  morePhrase,
+  stoppedAsks,
   stoppedSaid,
   workPhrase,
 } from "../rows.ts";
@@ -18,6 +22,7 @@ import {
   cloudFigures,
   cloudTold,
   fleetTold,
+  lentUntold,
   machineTold,
   NEARLY_FULL,
   systemTold,
@@ -73,6 +78,86 @@ it("says so where an idle machine's cells weren't read, since it may hold some",
   assert.equal(idlePhrase(none).said, "1 ready, their cells not read");
   const one = listedOf(systemTold([cloudTold("000003", { reached: false, cells: [0, 1] })])).away;
   assert.equal(awayPhrase(one).asks, "one still holds cells");
+  assert.equal(holdingSaid(idle), "one with cells not read");
+  assert.equal(holdingSaid([]), "holding nothing");
+});
+
+it("says of those out of reach that their cells weren't read, never that they hold none", () => {
+  const gone = { reached: false, health: "bad", side: ["out of reach"] };
+  const unread = [
+    cloudTold("000001", { ...gone, cells: null }),
+    cloudTold("000002", { ...gone, cells: null }),
+  ];
+  assert.deepEqual(awayPhrase(listedOf(systemTold(unread)).away), {
+    said: "2 machines, their cells not read",
+    asks: "",
+    tone: "well",
+  });
+  const mixed = [...unread, cloudTold("000003", { ...gone, cells: [0, 2] })];
+  assert.deepEqual(awayPhrase(listedOf(systemTold(mixed)).away), {
+    said: "3 machines, 2 with cells not read",
+    asks: "one still holds cells",
+    tone: "look",
+  });
+});
+
+it("says what else those out of reach and those stopped carry, beside the cells left", () => {
+  const gone = { reached: false, health: "bad", side: ["out of reach", NEARLY_FULL.side] };
+  const away = [
+    cloudTold("000001", gone),
+    cloudTold("000002", { ...gone, side: ["out of reach"], cells: [1, 0] }),
+    cloudTold("000003", { ...gone, side: ["out of reach"] }),
+  ];
+  assert.deepEqual(
+    awayPhrase(listedOf(systemTold(away)).away),
+    { said: "3 machines", asks: "one still holds cells · one disk nearly full", tone: "trouble" },
+    "a disk nearly full on one out of reach went unsaid on the row that counts it",
+  );
+  const halted = listedOf(
+    systemTold([
+      machineTold("kite", { reached: false, stopped: true }),
+      machineTold("wren", {
+        reached: false,
+        stopped: true,
+        health: "bad",
+        side: [NEARLY_FULL.side],
+        looks: [NEARLY_FULL],
+      }),
+    ]),
+  ).stopped;
+  assert.deepEqual(
+    stoppedAsks(halted),
+    { asks: "one disk nearly full among them", tone: "trouble" },
+    "stopped, its disk is still his to know of",
+  );
+  assert.deepEqual(
+    stoppedAsks(halted.slice(1)),
+    { asks: "nearly full disk, 20 GB free", tone: "trouble" },
+    "one stopped alone didn't say its own look",
+  );
+  assert.deepEqual(stoppedAsks(halted.slice(0, 1)), { asks: "", tone: "well" });
+});
+
+it("says how many at hand are folded past the eight, and what asks among them", () => {
+  const gone = { reached: false, health: "bad", side: ["out of reach"] };
+  const fine = (name: string, told = {}) =>
+    machineTold(name, { figures: { lent: false }, ...told });
+  const many = [
+    machineTold("kestrel"),
+    ...Array.from({ length: 9 }, (_, at) => fine(`tern${at}`)),
+    fine("wren", { health: "watch", side: ["on battery at 9%"] }),
+    fine("gull", { ...gone, cells: [1, 0] }),
+  ];
+  assert.deepEqual(morePhrase(listedOf(systemTold(many)).more), {
+    said: "4 machines",
+    asks: "one out of reach still holds cells · one worth a look",
+    tone: "look",
+  });
+  assert.equal(
+    morePhrase(listedOf(systemTold(many.map(lentUntold))).more).said,
+    "4 machines, not yet told from the cloud's",
+    "machines the daemon doesn't tell from the cloud's were said to be at hand, no more",
+  );
 });
 
 it("names those stopped on purpose in one sentence, nine by name and the rest counted", () => {
@@ -90,6 +175,11 @@ it("names those stopped on purpose in one sentence, nine by name and the rest co
     count: "Two machines stopped",
     names: "kite and \u2026000000",
   });
+  assert.equal(
+    stoppedSaid(stopped(3)).names,
+    "kite, \u2026000000 and \u2026000001",
+    "three stopped weren't named with a comma and an and",
+  );
   const many = stoppedSaid(stopped(12));
   assert.equal(many.count, "12 machines stopped");
   assert.ok(

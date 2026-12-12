@@ -128,19 +128,24 @@ it("a part's side and what it holds are read apart", () => {
   );
 });
 
-it("reads the word that says a machine costs money, and none where its node says neither", () => {
-  const costs = (figures: object) => tiesOf({ figures }).figures.costsMoney;
-  assert.equal(costs({ costs_money: true }), true, "a cloud machine wasn't read as one");
-  assert.equal(costs({ costs_money: false }), false);
+it("reads the word that says a machine is lent, and none where the daemon tells none", () => {
+  const lent = (figures: object) => tiesOf({ figures }).figures.lent;
+  assert.equal(lent({ lent: true }), true, "a cloud machine wasn't read as one");
+  assert.equal(lent({ lent: false }), false);
   for (const [said, what] of [
-    [null, "a machine that says neither"],
-    ["yes", "a cost that is no yes or no"],
-    [1, "a cost said as a number"],
+    [null, "a word that says neither"],
+    ["yes", "a word that is no yes or no"],
+    [1, "a word said as a number"],
   ] as const) {
-    assert.equal(costs({ costs_money: said }), undefined, `${what} was read as a cost`);
+    assert.equal(lent({ lent: said }), undefined, `${what} was read as lent or not`);
   }
-  assert.equal(costs({}), undefined, "a daemon too old to pass the word says neither");
-  assert.equal(tiesOf(undefined).figures.costsMoney, undefined, "a machine with no ties");
+  assert.equal(lent({ costs_money: true }), undefined, "its cost was read as whether it is lent");
+  assert.equal(lent({}), undefined, "a daemon too old to pass the word says neither");
+  assert.equal(tiesOf(undefined).figures.lent, undefined, "a machine with no ties");
+  assert.ok(
+    !("costsMoney" in tiesOf({ figures: { costs_money: true } }).figures),
+    "the page still reads a cost that nothing on it says",
+  );
 });
 
 it("reads a machine's cores and its system's own name, and its way into the launcher alone", () => {
@@ -157,7 +162,49 @@ it("reads a machine's cores and its system's own name, and its way into the laun
     undefined,
     "a record sent the reader somewhere that isn't the launcher",
   );
+  // The launcher answers more than a machine's row by its scheme: a link that starts or
+  // wakes a session is none the way named "the launcher" may follow.
+  for (const other of ["mycelium:cell/kestrel.1/go", "mycelium:sprout?words=x", "mycelium:"]) {
+    assert.equal(
+      tiesOf({ acts: { link: other } }).launcher,
+      undefined,
+      `${other} was taken for a machine's row in the launcher`,
+    );
+  }
   assert.ok(!("commands" in ties), "the commands a record carries are no longer the page's");
+});
+
+it("a machine is counted once: in reach unless its record says otherwise, stopped only out of it", () => {
+  const stands = (ties: object) => [tiesOf(ties).reached, tiesOf(ties).stopped];
+  assert.deepEqual(stands({}), [true, false], "a daemon that says neither left it out of reach");
+  assert.deepEqual(tiesOf(undefined).reached, true, "a machine with no ties isn't drawn whole");
+  assert.deepEqual(stands({ reached: false }), [false, false], "one lost was taken for stopped");
+  assert.deepEqual(stands({ stopped: true }), [false, true], "one stopped is no more in reach");
+  assert.deepEqual(
+    stands({ reached: true, stopped: true }),
+    [true, false],
+    "a link up is the last word on one said both, so it is counted once",
+  );
+});
+
+it("counts no builder among the machines, told or still to come", () => {
+  const things = ["machine:kestrel", "machine:wren", "builder:heron", "builder:gull"];
+  const heron = { key: "builder:heron", kind: "builder", name: "heron", health: "good" };
+  const named = records.map((each) => (each.key === "part:machines" ? { ...each, things } : each));
+  const { summary, part, machine } = told([...named, heron]);
+  const [machines] = systemOf(summary, part, machine)?.parts ?? [];
+  assert.deepEqual(
+    [machines?.untold, machines?.machinesUntold],
+    [2, 1],
+    "a builder named before its record kept an address waiting, as a machine does",
+  );
+  assert.deepEqual(
+    machines?.things.map((each) => [each.kind, each.name]),
+    [
+      ["machine", "kestrel"],
+      ["builder", "heron"],
+    ],
+  );
 });
 
 it("draws once every watch has told its records, or can't", () => {

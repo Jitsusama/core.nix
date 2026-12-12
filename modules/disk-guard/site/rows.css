@@ -49,7 +49,7 @@
 }
 
 /* The 16px marks an opened row's lines open with, and the small crate of a
-   row inside its line: its box its line, drawn faint where it has none. */
+   row past no line: its box its line, and no box where it is held to none. */
 .mk {
   inline-size: 1.05rem;
   block-size: 1.05rem;
@@ -71,13 +71,6 @@
   stroke: none;
 }
 
-.small .edge {
-  stroke: color-mix(in oklab, var(--muted) 45%, transparent);
-}
-
-.small .edge.held-to {
-  stroke: var(--lit);
-}
 
 /* ---- Inside a row: the same grid, a step in. One line for marks, each on
    the first line of its words, and one edge for figures. ---- */
@@ -255,9 +248,9 @@
 
 /* ---- The hold, large: the hull's height is the whole disk, each class a
    crate placed by its share of it, what is past a crate's own line gold at
-   its top, and the line Joel set dashed across it. A crate's name is cut
-   rather than spilt should it ever outrun its crate; hold.ts names only
-   the crates a name fits. ---- */
+   its top, and the line Joel set dashed across it. hold.ts names only the
+   crates it reckons a name fits, and one the face then outruns is hidden
+   whole rather than drawn cut. ---- */
 
 .plate {
   grid-column: 1 / -1;
@@ -297,6 +290,12 @@
   color: var(--background);
   font: italic 400 var(--step-small) / 1.2 var(--serif);
   white-space: nowrap;
+}
+
+/* A name the face as drawn would cut is not shown: its crate's row names it
+   (page.ts). It keeps its place, so it is tried again whenever the room is. */
+.crate b.cut {
+  visibility: hidden;
 }
 
 .load-line {

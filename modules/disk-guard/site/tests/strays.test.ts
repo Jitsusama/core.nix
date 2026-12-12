@@ -1,8 +1,9 @@
 // What a record may never put on the disk's page, tried over everything
 // the page draws of an account, every fold unfolded and each row opened in
-// turn: words as markup, something that is no size reckoned with as one, a
-// scale with nothing to divide by, and a path or a folder's name, which the
-// daemon leaves out and an older one might tell. What site.ts writes of its
+// turn: words as markup, a word every object answers to read as one of the
+// page's own, something that is no size reckoned with as one, a scale with
+// nothing to divide by, and a path or a folder's name, which the daemon
+// leaves out and an older one might tell. What site.ts writes of its
 // own, the disks' row and what stands for a disk not told, is the live
 // test's to hold, with a hostile mount among the disks.
 
@@ -11,7 +12,7 @@ import { test as it } from "node:test";
 import { caveatOf, outline } from "../draw.ts";
 import { holdOf } from "../hold.ts";
 import type { Account } from "../model.ts";
-import { MORE, WITHIN } from "../outline.ts";
+import { RESTS } from "../outline.ts";
 import { GIB, laced, read, theDay, told } from "./day.ts";
 import { NOW, withDrive, written } from "./drawn.ts";
 
@@ -33,16 +34,21 @@ const ROOMS = [
   { wide: 254, rem: 15 },
 ];
 
+/** Every fold there is, and the second fold of each: unfolded, no row stands behind one. */
+const UNFOLDED = new Set([...RESTS.keys(), ...RESTS.values()]);
+
 /** Everything the page draws of `account`: each row opened in turn, at both widths. */
 function everything(account: Account): string {
-  const unfolded = new Set([WITHIN, MORE]);
-  const opened = ["hold", "store", "drive", ...account.cargo.map((row) => row.key)];
-  return [
-    ...ROOMS.flatMap((room) =>
-      opened.map((id) => outline(account, { path: [id], unfolded }, { now: NOW, room })),
-    ),
-    caveatOf(account, NOW),
-  ].join("\n");
+  const rows = account.cargo.map((row) => row.key);
+  const all = ROOMS.flatMap((room) =>
+    ["hold", "store", "drive", ...rows].map((id) => {
+      const drawn = outline(account, { path: [id], unfolded: UNFOLDED }, { now: NOW, room });
+      // A row behind a fold left shut would be drawn nowhere, and so hold nothing to find.
+      assert.ok(!rows.includes(id) || drawn.includes('role="group"'), `${id} wasn't drawn open`);
+      return drawn;
+    }),
+  );
+  return [...all, caveatOf(account, NOW)].join("\n");
 }
 
 /** What the row keyed `id` opens on, in `account`'s outline. */
@@ -50,7 +56,7 @@ function inside(account: Account, id: string): string {
   const [room] = ROOMS;
   const drawn = outline(
     account,
-    { path: [id], unfolded: new Set([WITHIN, MORE]) },
+    { path: [id], unfolded: UNFOLDED },
     { now: NOW, room: room ?? { wide: 0, rem: 0 } },
   );
   const from = drawn.indexOf('<div class="in" role="group">');
@@ -105,6 +111,26 @@ it("every word a record gave is drawn as words, never as markup", () => {
       `the words themselves should still be said in ${where}`,
     );
   }
+});
+
+it("a kind of root said to be for a word every object answers to is drawn as any other kind", () => {
+  const store = theDay()["store"] as { kinds: object[] };
+  const inherited = ["constructor", "toString", "valueOf", "hasOwnProperty", "__proto__"];
+  const kinds = inherited.map((word) => ({
+    name: "a kind",
+    for: word,
+    roots: 1,
+    alone_bytes: GIB,
+  }));
+  const account = read(told({ store: { ...store, kinds } }));
+  const said = inside(account, "class:Nix store");
+  for (const word of ["Constructor", "ToString", "ValueOf", "HasOwnProperty", "__proto__"]) {
+    assert.ok(
+      said.includes(`<span class="what">${word}</span>`),
+      `a kind for ${word} should be said by that word, as its machine says it`,
+    );
+  }
+  assert.ok(!MARKUP.test(everything(account)), "and nothing of it is drawn as markup");
 });
 
 it("a size that is no number is never drawn, as words or as markup", () => {

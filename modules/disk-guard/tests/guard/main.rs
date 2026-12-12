@@ -13,6 +13,8 @@ mod caches;
 #[cfg(target_os = "linux")]
 mod cli;
 #[cfg(target_os = "linux")]
+mod cli_marks;
+#[cfg(target_os = "linux")]
 mod cli_odd;
 mod clock;
 #[cfg(target_os = "linux")]
@@ -130,6 +132,8 @@ mod scratch;
 #[cfg(target_os = "linux")]
 mod serve;
 mod session_keeps;
+#[cfg(target_os = "linux")]
+mod session_keeps_beside;
 mod shared_scratch;
 mod sizes;
 mod snapshots;

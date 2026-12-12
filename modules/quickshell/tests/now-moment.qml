@@ -226,7 +226,8 @@ ShellRoot {
             }
             answered = answered.concat([Object.assign({ address: address, fields: fields,
                 label: chose.label, want: chose.answers.want },
-            chose.answers.says === undefined ? {} : { says: chose.answers.says })]);
+            chose.answers.says === undefined ? {} : { says: chose.answers.says },
+            chose.beside === undefined ? {} : { beside: chose.beside })]);
             if (!puts && unheard)
                 unheardAt = Object.assign({}, unheardAt, { [address]: Date.now() });
             if (untakes !== "") {
@@ -5534,12 +5535,12 @@ ShellRoot {
             + "what it says, says its line and whole question, and puts off that ask alone",
             [answersRow?.note, actsOf(answersRow ?? { verbs: () => [] }),
                 agents.answered.slice(answersFrom).map(one =>
-                    [one.address, one.fields, one.want, one.says]),
+                    [one.address, one.fields, one.want, one.says, one.beside]),
                 Sessions.putOffAsked, answersRow?.drawer().body],
             ["Push it?", ["verb:on:waiting:answer:0", "verb:on:waiting:answer:1",
                 "verb:on:waiting:deal", "verb:on:waiting:go", "verb:on:waiting:notNow"],
                 [["WANTB", { want: "want-push", raised: 7, value: "yes" }, "want-push",
-                    "{\"raised\":7}"]],
+                    "{\"raised\":7}", "Push it?"]],
                 ["WANTB WANTB approval@2"], "Push it?\n\nTo main."]);
         agents.answered = agents.answered.slice(0, answersFrom);
         theLauncher.said = answersFoot;
@@ -5710,7 +5711,7 @@ ShellRoot {
         if (askedLook !== null)
             now.answerLook(askedLook, { value: "keep", label: "Keep It" });
         const keptBeside = agents.answered.slice(keptFrom)
-            .map(one => [one.address, one.fields.want, one.fields.value]);
+            .map(one => [one.address, one.fields.want, one.fields.value, one.beside]);
         agents.answered = agents.answered.slice(0, keptFrom);
         now.lookAnswers = keptAnswers;
         theLauncher.said = keptFoot;
@@ -5726,7 +5727,7 @@ ShellRoot {
         root.same("a look raised beside a first with choices of its own is no look out of his "
             + "reach, is counted among what For You holds, and is put off and answered by its "
             + "own name", [asksFar, countsLook, offBeside, keptBeside], [[], [besideId],
-                ["WANTB WANTB approval@2"], [["WANTB", `approval@${besideAt}`, "keep"]]]);
+                ["WANTB WANTB approval@2"], [["WANTB", `approval@${besideAt}`, "keep", "A Page"]]]);
         Sessions.running = [];
         // Two asking stand together in Agents, never loose among the
         // to-dos (Joel, 2026-11-18 10:18), ahead of them, since each blocks

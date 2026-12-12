@@ -136,6 +136,31 @@ it("a row's state is a word with by how much", () => {
   assert.equal(caches && standingSaid(caches), "over by 0.4", "a row newly past its line is over");
 });
 
+it("a class with folders past their line says how many, held to a line itself or to none", () => {
+  const budgets = theDay()["budgets"] as { on: string; class: string | null }[];
+  const trees = (held: { on: string; class: string | null }): boolean =>
+    held.class === "the yard's trees";
+  const said = (held: readonly object[]): string | undefined => {
+    const row = day({ budgets: held }).cargo.find((each) => each.name === "the yard's trees");
+    return row && standingSaid(row);
+  };
+  assert.equal(
+    said(budgets.filter((held) => !(trees(held) && held.on === "class"))),
+    "one folder is past its own line",
+    "a folder is held to its line where its class is held to none, and that is said first",
+  );
+  const one = budgets.find((held) => trees(held) && held.on === "item");
+  assert.equal(
+    said([...budgets, { ...one, bytes: 1.2 * GIB }]),
+    "two folders are past their own lines",
+  );
+  assert.equal(
+    said(budgets.filter((held) => !trees(held))),
+    "no line set",
+    "and with no line on it or its folders it says so",
+  );
+});
+
 it("a row nearer its line than a tenth can say is at it, never over or within by under 0.1", () => {
   const holds = holdsOf("caches");
   assert.deepEqual(
@@ -166,6 +191,19 @@ it("a row on a line far under a GiB says by how much in a unit that can", () => 
 it("a class told with no name says no line is told, whether or not one is set", () => {
   const row = day(nameless(["rest of home"])).cargo.find((each) => !each.named);
   assert.equal(row && standingSaid(row), "no line told", "its budget names no class to match");
+});
+
+it("a class whose line couldn't be read is not judged, and a line beside the classes still has none", () => {
+  const unread = { budgets: null, budgets_unread: true };
+  const account = day({ ...nameless(["rest of home"]), ...unread });
+  const said = (name: string): string | undefined => {
+    const row = account.cargo.find((each) => each.name === name);
+    return row && standingSaid(row, account.unjudged);
+  };
+  assert.equal(said("caches"), "not judged", "it is held to a line the page couldn't read");
+  const unnamed = account.cargo.find((each) => each.kind === "class" && !each.named);
+  assert.equal(unnamed && standingSaid(unnamed, account.unjudged), "not judged");
+  assert.equal(said("the filesystem's own"), "no line set", "which can have no line");
 });
 
 it("a line passed says since when, as far as the days kept say", () => {

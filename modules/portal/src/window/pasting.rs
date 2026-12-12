@@ -17,6 +17,15 @@
 //!
 //! Over a cell on this machine, or in a portal that can read no
 //! clipboard, the key stays the cell's, as every other key is.
+//!
+//! His editor's `p` in Normal goes the same road over any cell,
+//! here or on another machine: in a terminal's buffer it types the
+//! register into what runs there, and his register is the
+//! clipboard where he is. So the clipboard is read and its words
+//! go in as a paste, a count before the key that often as one
+//! paste, as his editor sends them; a picture goes as Ctrl+V's
+//! does. Over a record, which is a page nothing changes, it says
+//! what his editor says of a put there.
 
 use std::io::Write;
 use std::sync::mpsc::Sender;
@@ -41,6 +50,10 @@ const NOTHING: &str = "nothing pasted";
 /// words for `"+p` then (0.12.6), `+` being the register his
 /// editor names the clipboard by.
 const EMPTY: &str = "E353: Nothing in register +";
+
+/// Why a put puts nothing in a portal that can read no clipboard:
+/// one through ssh, or on no Wayland desktop (clipboard.rs).
+const UNREAD: &str = "the portal reads no clipboard where it runs";
 
 /// What it says while a picture is on its way to a cell's machine.
 const SENDING: &str = "sending the picture";
@@ -104,14 +117,44 @@ impl<Out: Write> Window<Out> {
         let Some(with) = reads.filter(|_| self.runs_afar().is_some()) else {
             return Some(Does::Send(sent));
         };
+        if pressed {
+            self.asks(with, 1);
+        }
+        None
+    }
+
+    /// Asks what the clipboard here holds for the cell shown, its
+    /// words `times` over, by the program that reads it.
+    fn asks(&mut self, with: &'static str, times: u32) {
         let address = self.cell.address.clone();
-        let ask = clipboard::Ask { with, address };
-        if pressed && self.clipboard.asks.send(ask).is_err() {
+        let ask = clipboard::Ask {
+            with,
+            address,
+            times,
+        };
+        if self.clipboard.asks.send(ask).is_err() {
             // A thread that has gone reads nothing.
             let why = "the thread that reads the clipboard has gone".to_owned();
             self.modes.note = Some(vec![NOTHING.to_owned(), why]);
         }
-        None
+    }
+
+    /// Puts what is copied where he is into the cell shown, `times`
+    /// over, as his editor's `p` puts a register into what runs in
+    /// a terminal's buffer: the clipboard is asked, and what it
+    /// held is handed over as Ctrl+V's is (`pasted`), wherever the
+    /// cell runs. Over a record it says his editor's words for a
+    /// put into a page that takes no change, and in a portal that
+    /// reads no clipboard that nothing was pasted and why.
+    pub(super) fn puts(&mut self, times: u32) {
+        if self.reads_a_record() {
+            self.modes.changes_nothing();
+            return;
+        }
+        match self.clipboard.with {
+            Some(with) => self.asks(with, times),
+            None => self.modes.note = Some(vec![NOTHING.to_owned(), UNREAD.to_owned()]),
+        }
     }
 
     /// Sends a picture the clipboard held on its way to the machine

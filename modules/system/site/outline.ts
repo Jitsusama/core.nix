@@ -1,9 +1,9 @@
 // Which row of the outline each machine falls in, and what each row says before it's opened. A
-// machine at hand is a row of its own; the cloud's machines, the ones that cost money, are three
-// rows between them: at work (holding cells), idle (ready, holding none) and out of reach. Those
-// stopped on purpose are one quiet line, and the parts across the machines the last row. A row
-// with nothing in it isn't listed. Nothing here touches the page, so each case is tried in Node
-// (tests/outline.test.ts).
+// machine at hand is a row of its own, eight of them at most and the rest folded into one; the
+// cloud's machines, the ones lent or paid for, are three rows between them: at work (holding
+// cells), idle (ready, holding none) and out of reach. Those stopped on purpose are one quiet
+// line, and the parts across the machines the last row. A row with nothing in it isn't listed.
+// Nothing here touches the page, so each case is tried in Node (tests/outline.test.ts).
 
 import { type Health, isHere, type System, type Thing, type ThingLook, thingsOf } from "./model.ts";
 import { lost } from "./ties.ts";
@@ -12,6 +12,7 @@ import { lost } from "./ties.ts";
 type Tone = "well" | "look" | "trouble" | "unread";
 
 /** The rows that stand for many machines, and the two that stand for none, as each is named. */
+const MORE = "more";
 const WORK = "work";
 const IDLE = "idle";
 const AWAY = "away";
@@ -21,6 +22,9 @@ const ACROSS = "across";
 /** The most idle machines named, the rest counted, and the most stopped ones said by name. */
 const IDLE_NAMED = 9;
 const STOPPED_NAMED = 9;
+
+/** The most machines at hand drawn whole, the rest folded into one row, so thousands stay short. */
+const HAND_WHOLE = 8;
 
 /** A day's milliseconds, and the most days out of reach drawn a bar each. */
 const DAY = 86_400_000;
@@ -62,15 +66,17 @@ type InRow = "hand" | typeof WORK | typeof IDLE | typeof AWAY | typeof STOPPED;
 /**
  * The row `thing` falls in, read on the machine `here` names. One stopped on purpose is named
  * with the others stopped, whatever it is. The machine the page is read on is at hand, and so
- * is any that doesn't say it costs money: one that says neither is taken for a machine at hand
- * rather than counted into the cloud. The cloud's fall by whether the node reaches them and
- * whether they hold cells; one whose cells weren't read is with the idle, said not read there.
+ * is any its node's entry doesn't say is lent: the daemon reads that by the three signs the
+ * launcher and cadence read, so the three say one thing of a machine, and one from a daemon
+ * that tells no such word yet is at hand until it does. The cloud's fall by whether the node
+ * reaches them and whether they hold cells; one whose cells weren't read is with the idle, said
+ * not read there.
  */
 function placeOf(thing: Thing, here: string): InRow {
   if (thing.ties.stopped) {
     return STOPPED;
   }
-  if (thing.ties.figures.costsMoney !== true || isHere(thing, here)) {
+  if (thing.ties.figures.lent !== true || isHere(thing, here)) {
     return "hand";
   }
   if (lost(thing.ties)) {
@@ -81,8 +87,10 @@ function placeOf(thing: Thing, here: string): InRow {
 
 /** The machines as the outline lists them, each in one row and in the order it's drawn there. */
 interface Listed {
-  /** The machines at hand, the one the page is read on first. */
+  /** The machines at hand drawn whole, eight at most, the one the page is read on first. */
   readonly hand: readonly Thing[];
+  /** The machines at hand past those, folded into one row, in the order they were told. */
+  readonly more: readonly Thing[];
   /** The cloud's machines holding cells: what is worth a look first, then the most cells. */
   readonly work: readonly Thing[];
   /** The cloud's machines ready and holding none, what is worth a look first. */
@@ -105,8 +113,21 @@ function listedOf(system: System): Listed {
     (cellsOn(other) ?? 0) - (cellsOn(one) ?? 0) || one.name.localeCompare(other.name);
   const byTone = (one: Thing, other: Thing): number =>
     RANK.indexOf(toneOf(one.health)) - RANK.indexOf(toneOf(other.health));
+  const hereFirst = (one: Thing, other: Thing): number =>
+    Number(isHere(other, here)) - Number(isHere(one, here));
+  const hand = of("hand").sort(hereFirst);
+  // Past eight at hand, those drawn whole are this machine and then those in reach, since the
+  // daemon tells the worst first and a fleet gone quiet would take every row.
+  const whole = new Set(
+    [...hand]
+      .sort(
+        (one, other) => hereFirst(one, other) || Number(lost(one.ties)) - Number(lost(other.ties)),
+      )
+      .slice(0, HAND_WHOLE),
+  );
   return {
-    hand: of("hand").sort((one, other) => Number(isHere(other, here)) - Number(isHere(one, here))),
+    hand: hand.filter((each) => whole.has(each)),
+    more: hand.filter((each) => !whole.has(each)),
     work: of(WORK).sort((one, other) => byTone(one, other) || byCells(one, other)),
     idle: of(IDLE).sort((one, other) => byTone(one, other) || byCells(one, other)),
     away: of(AWAY).sort(byCells),
@@ -114,9 +135,10 @@ function listedOf(system: System): Listed {
   };
 }
 
-/** The rows the outline draws at its first level, in order: a row with nothing in it is left out. */
+/** The rows the outline draws at its first level, in order: one with nothing in it is left out. */
 function rowsOf(listed: Listed): readonly string[] {
   const groups: readonly (readonly [string, readonly Thing[]])[] = [
+    [MORE, listed.more],
     [WORK, listed.work],
     [IDLE, listed.idle],
     [AWAY, listed.away],
@@ -129,46 +151,63 @@ function rowsOf(listed: Listed): readonly string[] {
   ];
 }
 
-/** The idle machines named once their row is open: nine, and any in `kept`, which are open. */
-function idleNamed(idle: readonly Thing[], kept: ReadonlySet<string>): readonly Thing[] {
-  return idle.filter((each, at) => at < IDLE_NAMED || kept.has(each.key));
+/**
+ * Whether `thing` asks something of Joel: a look of its own, or cells left on it out of reach.
+ * What the tab counts, so a row says each one that does.
+ */
+function asking(thing: Thing): boolean {
+  return asksOf(thing).length > 0 || (lost(thing.ties) && (cellsOn(thing) ?? 0) > 0);
 }
 
-/** The machines out of reach that still hold cells, which alone are named. */
-function strandedOf(away: readonly Thing[]): readonly Thing[] {
-  return away.filter((each) => (cellsOn(each) ?? 0) > 0);
+/**
+ * The idle machines named once their row is open: nine, any in `kept`, which are open, and any
+ * that asks, so none worth a look is only counted.
+ */
+function idleNamed(idle: readonly Thing[], kept: ReadonlySet<string>): readonly Thing[] {
+  return idle.filter((each, at) => at < IDLE_NAMED || kept.has(each.key) || asking(each));
+}
+
+/**
+ * The machines out of reach that are named, the rest only counted: those that still hold cells
+ * and those that carry a look of their own, a disk nearly full when they went quiet.
+ */
+function namedAway(away: readonly Thing[]): readonly Thing[] {
+  return away.filter(asking);
 }
 
 /** How one machine's square is drawn in its row's heap. */
 type Square = "trouble" | "look" | "busy" | "lit" | "dim" | "hollow";
 
 /**
- * The square of `thing` in the row `place`: hollow out of reach, gold there when it still holds
- * cells; in reach, its trouble or its look before anything, then bright when its processor is
- * busy, lit when it holds cells and dim when it holds none.
+ * The square of `thing` in its row's heap. Out of reach it is hollow, gold when it still holds
+ * cells, and in the tone of any look of its own it still carries. In reach it is its trouble or
+ * its look before anything, then dim when it holds no cells, bright when its processor is busy
+ * and lit otherwise.
  */
-function squareOf(thing: Thing, place: InRow): Square {
-  if (place === AWAY) {
-    return (cellsOn(thing) ?? 0) > 0 ? "look" : "hollow";
-  }
-  const tone = toneOf(thing.health);
+function squareOf(thing: Thing): Square {
+  const away = lost(thing.ties);
+  const tone = away
+    ? asksOf(thing).reduce<Tone>((worst, each) => worse(worst, each.tone), "well")
+    : toneOf(thing.health);
   if (tone === "trouble" || tone === "look") {
     return tone;
   }
-  if (place === IDLE) {
+  const held = (cellsOn(thing) ?? 0) > 0;
+  if (away) {
+    return held ? "look" : "hollow";
+  }
+  if (!held) {
     return "dim";
   }
   return (thing.ties.figures.cpuBusy ?? 0) > BUSY ? "busy" : "lit";
 }
 
-/** The squares of the machines of one row, by name, so a machine keeps its place between readings. */
-function squaresOf(machines: readonly Thing[], place: InRow): readonly Square[] {
-  return [...machines]
-    .sort((one, other) => one.key.localeCompare(other.key))
-    .map((each) => squareOf(each, place));
+/** The squares of the machines of one row, by name, so each keeps its place between readings. */
+function squaresOf(machines: readonly Thing[]): readonly Square[] {
+  return [...machines].sort((one, other) => one.key.localeCompare(other.key)).map(squareOf);
 }
 
-/** A machine's three readings as shares of the whole, each none where its node didn't say. */
+/** A machine's readings as shares of the whole, each none where its node didn't say. */
 interface Readings {
   /** How busy its processor is. */
   readonly processor: number | undefined;
@@ -176,6 +215,13 @@ interface Readings {
   readonly memory: number | undefined;
   /** How much of its disk is full. */
   readonly disk: number | undefined;
+  /** How far its battery is charged, where it has one. */
+  readonly battery: number | undefined;
+}
+
+/** `share` held to what a meter can draw: none to all. */
+function onScale(share: number): number {
+  return Math.max(0, Math.min(1, share));
 }
 
 /** The share of `whole` that isn't `free`, held to what a meter can draw. */
@@ -183,16 +229,17 @@ function usedOf(whole: number | undefined, free: number | undefined): number | u
   if (whole === undefined || free === undefined || whole <= 0) {
     return undefined;
   }
-  return Math.max(0, Math.min(1, 1 - free / whole));
+  return onScale(1 - free / whole);
 }
 
-/** The three readings of `thing`, each on the one scale every meter is drawn to: none to all. */
+/** The readings of `thing`, each on the one scale every meter is drawn to: none to all. */
 function readingsOf(thing: Thing): Readings {
-  const { cpuBusy, memory, memoryAvailable, disk, diskFree } = thing.ties.figures;
+  const { cpuBusy, memory, memoryAvailable, disk, diskFree, charge } = thing.ties.figures;
   return {
-    processor: cpuBusy === undefined ? undefined : Math.max(0, Math.min(1, cpuBusy)),
+    processor: cpuBusy === undefined ? undefined : onScale(cpuBusy),
     memory: usedOf(memory, memoryAvailable),
     disk: usedOf(disk, diskFree),
+    battery: charge === undefined ? undefined : onScale(charge / 100),
   };
 }
 
@@ -326,6 +373,15 @@ function dayOf(time: number): number {
 }
 
 /**
+ * The start of the local day `ago` days before the one starting at `today`, or after it for a
+ * day to come: half a day past the step, so a day of 23 or 25 hours still lands on its own. The
+ * one place the page steps by the local day, for the times it says and the bars it draws.
+ */
+function daysBack(today: number, ago: number): number {
+  return dayOf(today - ago * DAY + DAY / 2);
+}
+
+/**
  * When each of `away` was last heard, a count for each day up to `now`, fourteen at most: a
  * machine heard before the first of them is counted on it. A machine never heard is counted
  * apart.
@@ -336,11 +392,11 @@ function heardOf(away: readonly Thing[], now: number): Heard {
     .filter((time) => !Number.isNaN(time));
   const today = dayOf(now);
   const oldest = times.length === 0 ? undefined : Math.min(...times);
-  // Half a day past each step, so a day of 23 or 25 hours still lands on its own.
-  const back = (ago: number): number => dayOf(today - ago * DAY + DAY / 2);
+  // Rounded, since the days between two midnights are an hour short or long of whole ones
+  // across a day of 23 or 25 hours.
   const span = oldest === undefined ? 0 : Math.round((today - dayOf(oldest)) / DAY);
   const drawn = Math.min(DAYS_DRAWN, Math.max(0, span) + 1);
-  const starts = Array.from({ length: drawn }, (_, at) => back(drawn - 1 - at));
+  const starts = Array.from({ length: drawn }, (_, at) => daysBack(today, drawn - 1 - at));
   const days = starts.map(() => 0);
   for (const time of times) {
     const at = starts.findLastIndex((start) => time >= start);
@@ -359,13 +415,19 @@ export type { Asked, Heard, Listed, InRow, Reading, Readings, Shared, Square, Ta
 export {
   ACROSS,
   AWAY,
+  asking,
   asksOf,
   cellsOn,
+  dayOf,
+  daysBack,
   goldOf,
+  HAND_WHOLE,
   heardOf,
   IDLE,
   idleNamed,
   listedOf,
+  MORE,
+  namedAway,
   placeOf,
   readingsOf,
   rowsOf,
@@ -373,7 +435,6 @@ export {
   STOPPED_NAMED,
   sharedOf,
   squaresOf,
-  strandedOf,
   tailOf,
   toneOf,
   WORK,

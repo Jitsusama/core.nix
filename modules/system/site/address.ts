@@ -5,14 +5,17 @@
 import { keyOf, mapName, type System, type Thing } from "./model.ts";
 import {
   AWAY,
+  asking,
+  cellsOn,
   IDLE,
   type Listed,
+  MORE,
   placeOf,
   STOPPED,
   STOPPED_NAMED,
-  strandedOf,
   WORK,
 } from "./outline.ts";
+import { lost } from "./ties.ts";
 
 /** The page's address for a machine, its name still encoded. */
 const ASKED = /^#machine=(?<name>.+)$/u;
@@ -92,7 +95,7 @@ function called(name: string, otherwise: string): string {
   return SAYABLE.test(name) ? name : otherwise;
 }
 
-/** Where the address of a machine that isn't here lands, as the `records` that may name it stand. */
+/** Where the address of a machine that isn't here lands, as the `records` that may name it are. */
 function unknown(name: string, records: Records): Landing {
   if (records === "coming") {
     return { waits: true };
@@ -112,19 +115,43 @@ function unknown(name: string, records: Records): Landing {
 }
 
 /**
+ * Where a machine of a row that names only some of its machines lands: on its own row inside
+ * `row` where it has one, in reach or asking, and otherwise on `row` itself, opened, saying why
+ * it is only counted there, and of cells that weren't read only that they weren't.
+ */
+function inRow(row: string, thing: Thing, name: string): Landing {
+  if (!lost(thing.ties) || asking(thing)) {
+    return { path: [row, thing.key], row: thing.key };
+  }
+  const holds = cellsOn(thing) === undefined ? ", its cells not read," : " and holds no cells,";
+  return {
+    path: [row],
+    row,
+    note: `${called(name, "That machine")} is out of reach${holds} so it is only counted here; the map has it.`,
+  };
+}
+
+/**
  * Where the cursor lands for `name` among the machines `listed`, read on the machine `here`
  * names, as the `records` that may name it stand. The name is the node's own, as the map and
  * the launcher link by, so it finds the machine by its key: one shown alike, by the same plain
  * name or unnamed, is never taken for it. Failing that, the name is taken as a key past its
  * kind, as the home of the second given one name names it (`kite#2`, the daemon's keys.rs).
  *
- * A machine at hand opens as its own row; a cloud machine with a row of its own opens inside
- * its part of the cloud, which opens for it. One that is only counted, out of reach and
- * holding nothing, lands on the row that counts it, opened, and one stopped on the line that
- * names those stopped, each saying why.
+ * A machine at hand opens as its own row, or inside the row folding those past the eight drawn
+ * whole; a cloud machine with a row of its own opens inside its part of the cloud, which opens
+ * for it. One that is only counted, out of reach and asking nothing, lands on the row that
+ * counts it, opened, and one stopped on the line that names those stopped, each saying why.
  */
 function landingOf(listed: Listed, here: string, name: string, records: Records): Landing {
-  const all = [...listed.hand, ...listed.work, ...listed.idle, ...listed.away, ...listed.stopped];
+  const all = [
+    ...listed.hand,
+    ...listed.more,
+    ...listed.work,
+    ...listed.idle,
+    ...listed.away,
+    ...listed.stopped,
+  ];
   const keys = [keyOf("machine", name), `machine:${name}`];
   const thing = keys.map((named) => all.find((each) => each.key === named)).find(Boolean);
   if (thing === undefined) {
@@ -145,15 +172,9 @@ function landingOf(listed: Listed, here: string, name: string, records: Records)
     case IDLE:
       return { path: [IDLE, key], row: key };
     case AWAY:
-      return strandedOf(listed.away).includes(thing)
-        ? { path: [AWAY, key], row: key }
-        : {
-            path: [AWAY],
-            row: AWAY,
-            note: `${called(name, "That machine")} is out of reach and holds no cells, so it is only counted here; the map has it.`,
-          };
+      return inRow(AWAY, thing, name);
     default:
-      return { path: [key], row: key };
+      return listed.more.includes(thing) ? inRow(MORE, thing, name) : { path: [key], row: key };
   }
 }
 

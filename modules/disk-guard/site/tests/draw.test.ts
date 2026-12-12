@@ -1,16 +1,18 @@
 // The outline as markup: the hold first, the rows past a line, the fold
 // and the drive last; a row's drawing, name, phrase and figure, what is
 // past a line in gold after its diamond; the fold opened to rows at the
-// same level and the second fold after nine; one row opened under itself
-// with nothing in the markup of where the cursor is; what stands under the
-// outline of a disk not judged, not counted, or with classes told no name;
-// and the disks as places to go, each mount isolated.
+// same level and the second fold after nine; the classes held to no line
+// apart from those within theirs, behind a fold that says so or as rows;
+// one row opened under itself with nothing in the markup of where the
+// cursor is; what stands under the outline of a disk not judged, not
+// counted, or with classes told no name; and the disks as places to go,
+// each mount isolated.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { caveatOf, outline, placesOf } from "../draw.ts";
 import type { Account } from "../model.ts";
-import { DRIVE, HOLD, MORE, STORE, WITHIN } from "../outline.ts";
+import { DRIVE, HOLD, MORE, STORE, UNHELD, UNHELD_MORE, WITHIN } from "../outline.ts";
 import { nameless, read, theDay, told } from "./day.ts";
 import { NOW, words } from "./drawn.ts";
 
@@ -131,6 +133,105 @@ it("the fold opens to rows at the same level, nine listed and the rest behind a 
   const all = rows(drawn(read(), [], [WITHIN, MORE]));
   assert.equal(all.length, shut.length + 17, "the second fold gives way to the rows it stood for");
   assert.ok(!all.some(([id]) => id === MORE));
+});
+
+it("lines beside the classes held to a line stand before the fold of classes held to none", () => {
+  // No class is held to a line, so no fold of those within theirs is drawn; what classes
+  // share and what none has counted still are, and are no rows of the fold of those that aren't.
+  const beside = (theDay()["budgets"] as { on: string }[]).filter((held) => held.on !== "class");
+  const open = drawn(read(told({ budgets: beside })), [], [UNHELD]);
+  const ids = rows(open).map(([id]) => id);
+  const fold = ids.indexOf(UNHELD);
+  assert.ok(lineOf(open, UNHELD).startsWith("Held to no line 18 classes"), "lines that read");
+  for (const id of ["between", "uncounted"]) {
+    const at = ids.indexOf(id);
+    assert.ok(
+      at > 0 && at < fold,
+      `${id}, held to a line, stood after the open fold as if the fold had opened to it`,
+    );
+  }
+  assert.deepEqual(
+    ids.slice(-2),
+    [UNHELD_MORE, DRIVE],
+    "nothing but the drive follows the fold's own rows",
+  );
+});
+
+it("classes whose lines couldn't be read stand behind a fold that says not judged, and no row says within", () => {
+  const account = read(told({ budgets: null, budgets_unread: true }));
+  const shut = drawn(account);
+  assert.deepEqual(
+    rows(shut).map(([id, classes]) => [id, classes]),
+    [
+      [HOLD, "hold"],
+      [UNHELD, "fold group"],
+      [DRIVE, "drive"],
+    ],
+    "nothing is past a line and nothing within one, where none could be read",
+  );
+  assert.equal(
+    lineOf(shut, UNHELD),
+    "Not judged 19 classes, the largest the yard's git store 659.4 GiB",
+    "they are held to lines the page couldn't read, so it says none is set for none of them",
+  );
+  const open = drawn(account, [], [UNHELD]);
+  assert.equal(rows(open).length, 3 + 9 + 1, "nine rows and a second fold of its own");
+  assert.equal(
+    lineOf(open, "class:the yard&#39;s git store"),
+    "the yard's git store not judged 143.3 GiB",
+  );
+  const judged = rows(open).filter(([id]) => id.startsWith("class:"));
+  assert.ok(judged.length > 0, "the fold lists classes");
+  for (const [id] of judged) {
+    assert.ok(lineOf(open, id).includes(" not judged "), `${id} was said to have no line set`);
+  }
+  assert.equal(lineOf(open, UNHELD_MORE), "and 13 more, each under 19 GiB");
+  assert.equal(rows(drawn(account, [], [UNHELD, UNHELD_MORE])).length, 3 + 22);
+  for (const markup of [shut, open]) {
+    assert.ok(!markup.includes("Within their lines"), "no row is said as within a line");
+    assert.ok(!markup.includes('class="asks"'), "and none is gold");
+  }
+});
+
+it("more than a few classes truly held to no line stand behind a fold that says so", () => {
+  const none = new Set(["caches", "checkouts", "logs and journal", "the yard's tools"]);
+  const budgets = (theDay()["budgets"] as { class: string | null }[]).filter(
+    (held) => held.class === null || !none.has(held.class),
+  );
+  const account = read(told({ budgets }));
+  assert.ok(
+    lineOf(drawn(account), UNHELD).startsWith("Held to no line 4 classes, the largest "),
+    "the budgets read, so a class with none has none",
+  );
+  assert.equal(lineOf(drawn(account, [], [UNHELD]), "class:caches"), "caches no line set 19.4 GiB");
+});
+
+it("a few classes held to no line stand as rows of their own, before the fold of those within", () => {
+  const budgets = (theDay()["budgets"] as { class: string | null }[]).filter(
+    (held) => held.class !== "caches" && held.class !== "checkouts",
+  );
+  const markup = drawn(read(told({ budgets })));
+  assert.deepEqual(
+    rows(markup).slice(-4),
+    [
+      ["class:caches", "cargo resting"],
+      ["class:checkouts", "cargo resting"],
+      [WITHIN, "fold group"],
+      [DRIVE, "drive"],
+    ],
+    "over the fold, so neither reads as a row it has opened to",
+  );
+  assert.equal(
+    lineOf(markup, WITHIN),
+    "Within their lines 12 classes, the largest swap files 306.4 GiB",
+  );
+  assert.equal(lineOf(markup, "class:caches"), "caches no line set 19.4 GiB");
+  const open = rows(drawn(read(told({ budgets })), [], [WITHIN])).map(([id]) => id);
+  assert.deepEqual(
+    [open.indexOf("class:checkouts") + 1, open.length - open.indexOf(WITHIN)],
+    [open.indexOf(WITHIN), 1 + 9 + 1 + 1],
+    "and open, the fold's own rows are all that stand between it and the drive",
+  );
 });
 
 it("a row on the open path holds what it opens on under itself, and is the one open deepest", () => {

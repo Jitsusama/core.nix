@@ -1,7 +1,9 @@
 # shellcheck shell=bash
 # A live site laid out as a folder that stands alone has its page at the
 # root, whole, reading the theme and the kit from its own web/ and kit/,
-# with no strip. A site that still loads something from outside the folder
+# with no strip, and a redrawn page, laid out as it ships, with no way home
+# on its mark's line, which leads out of the folder as the strip does. A
+# site that still loads something from outside the folder
 # fails its build, saying which file and which address, and leaves no folder
 # behind: a page's link, image, object, poster, background or xlink:href, in
 # any case, quoted or not, past a quoted > or after a link's open quote; a
@@ -13,17 +15,17 @@
 # another host, of data: or built whole as it runs; a file the folder lacks,
 # a tag's ${ taken as written; a srcset, an import map or an image-set().
 # So does a strip whose ends don't pair, share a line or no longer read, a
-# site with no index.html, and a folder laid over one already there, which
-# stays. A link to another of the sites is followed rather than loaded, so
+# way home that no longer reads as a redrawn page writes it, a site with no
+# index.html, and a folder laid over one already there, which stays. A link to another of the sites is followed rather than loaded, so
 # it stays, as do a data-src, an address with a query or naming a folder,
 # one a module builds from a start as it runs in its file or inline, by a
 # template or by adding to it, a page's new URL(), another object's fetch
 # method and words that only read like an import.
 # usage: a-live-site-stands-alone-as-a-folder.sh <folder> <standalone.sh> <site>
-#   <kit> <web kit>
+#   <kit> <web kit> <redrawn folder>
 set -euo pipefail
 
-folder=$1 standalone=$2 site=$3 kit=$4 web=$5
+folder=$1 standalone=$2 site=$3 kit=$4 web=$5 redrawn=$6
 
 fail() {
   echo "a-live-site-stands-alone-as-a-folder: $*" >&2
@@ -41,6 +43,24 @@ grep -qF '<main' "${folder}/index.html" || fail "the page lost its main part wit
 if grep -qF 'sites-strip' "${folder}/index.html"; then
   fail "the page still opens with the strip, whose home isn't in the folder"
 fi
+
+# The machines' page as it ships, redrawn: it wears no strip and draws its
+# own way home, which is taken out as the strip is, the rest of its mark's
+# line staying.
+[[ -f ${redrawn}/index.html ]] || fail "the redrawn page's folder has no index.html at its root"
+grep -qF 'href="./kit/quiet-head.css"' "${redrawn}/index.html" ||
+  fail "the redrawn page doesn't read its head from the folder's own kit/"
+if grep -qF 'way-home' "${redrawn}/index.html"; then
+  fail "the redrawn page still draws its way home, which leads out of the folder"
+fi
+if grep -qF 'sites-strip' "${redrawn}/index.html"; then
+  fail "the redrawn page opens with a strip it never wore"
+fi
+grep -qF 'class="way-keys"' "${redrawn}/index.html" ||
+  fail "the redrawn page lost its list of keys with its way home"
+grep -qF '</html>' "${redrawn}/index.html" || fail "the redrawn page lost its end with its way home"
+grep -qF '<main' "${redrawn}/index.html" ||
+  fail "the redrawn page lost its main part with its way home"
 
 work=$(mktemp -d)
 
@@ -108,6 +128,9 @@ refuses renamed index.html \
   "index.html: the strip is still here"
 refuses one-line index.html "s|${opens}|${opens}${closes}|" \
   "index.html: the strip's ends don't pair"
+refuses way-home-reworded index.html \
+  's|<a class="home" href="../">|<a class="way-home" id="home" href="../">|' \
+  "index.html: the way home is still here"
 refuses past-a-quote index.html \
   's|</head>|<link title="a > b" rel="stylesheet" href="../past.css"></head>|' \
   "index.html: ../past.css, outside the folder"

@@ -174,8 +174,10 @@ function missedSaid(countedAt: number | null, now: number): string {
  * A row's state in words, with by how much: never a colour alone. A class within its line
  * with folders past theirs says the folders, which the row then draws once opened. A
  * class told with no name is told no line either, whether or not its machine set one.
+ * Where the lines went unread, as `unjudged` says, a class is held to one the page
+ * couldn't read: it is not judged, and never said to have none.
  */
-function standingSaid(row: Cargo): string {
+function standingSaid(row: Cargo, unjudged = false): string {
   if (row.over > 0) {
     return `over by ${margin(row.over)}`;
   }
@@ -187,6 +189,9 @@ function standingSaid(row: Cargo): string {
       : `${inWords(past)} folders are past their own lines`;
   }
   if (row.may === null) {
+    if (unjudged && row.kind === "class") {
+      return "not judged";
+    }
     return row.named ? "no line set" : "no line told";
   }
   // Nearer its line than a tenth can say, to either side, is at it: never "under 0.1".

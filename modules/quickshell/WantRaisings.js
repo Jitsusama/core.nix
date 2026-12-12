@@ -2,7 +2,14 @@
 // raisings the bell has heard (Sessions.qml keeps them, the first heard
 // of each want and the newest). It hears every thing a session's record
 // asks, whether it rings here or not, and what is heard and what rings
-// come in no set order, so no answer here leans on which came first.
+// come in no set order, so no answer here leans on which of those two
+// came first. One does lean on what was heard first of a want: an ask
+// that offers no answers says no count, so heard before any count of
+// its want it is taken for that want's floor (wantHeard), which it is
+// not where it was raised over a counted ask that stood before the
+// shell began. That one then rings as it comes up, once and for
+// nothing; only its session saying an answerless raising's count
+// would tell the two apart.
 // The harness keeps every ask of a kind under one want and
 // counts each raising on across its session's every want, from the
 // clock at each start (`answers.raised`, its internal/session/wants.ts),
@@ -14,26 +21,69 @@
 // here.
 .pragma library
 
+// How many names or wants of asks no record asks now are kept, the
+// newest of them: a presence replaced by rename leaves its folder for
+// a moment, so what is kept of an ask outlasts its record, and not for
+// the shell's life (wantsKept).
+const KEPT = 256;
+
+// How many names of one ask he put off its line is said for, where
+// they count no raising: as many as the daemon is asked of for it
+// (WantsLeft.js's dueFor).
+const HUSHED_AT_MOST = 8;
+
+// An address as the daemon serves one: letters and digits, twelve at
+// most (modules/agents's address.rs).
+const ADDRESS = /^[A-Za-z0-9]{1,12}$/u;
+
+// A session's address in capitals, "" where it has no address's shape.
+// The daemon serves none out of shape, and that is not leaned on here:
+// a letter that capitals turn into another's (the long s reads as S)
+// would put one session's asks under another's name.
+function addressed(address) {
+    const given = String(address ?? "");
+    return ADDRESS.test(given) ? given.toUpperCase() : "";
+}
+
 // The want a thing a session asks is one ask of, as the harness names
 // one (`answers.want`, its kind and when it began, served with what the
 // ask offers), under its session's address in capitals: "" where it
-// offers nothing and so names none.
+// offers nothing and so names none, or its session's address is none.
 function wantOf(address, thing) {
     const want = String(thing?.answers?.want ?? "");
-    return want === "" ? "" : `${String(address).toUpperCase()} ${want}`;
+    const whose = addressed(address);
+    return want === "" || whose === "" ? "" : `${whose} ${want}`;
 }
 
-// Whether a thing asked came up from beneath an ask heard before it;
-// `heard` is the raisings heard of each want (wantHeard). The
-// harness says the topmost ask of a want, so an ask answered gives the
-// want back to the one beneath it, which the daemon serves under that
-// ask's own name (modules/agents's wants.rs). He has just answered
-// there, and a pile of asks he works through would ring once for each
-// as it came up, where it rang once while they shared a name. One that
-// says no count, as an older harness's, is none from beneath.
+// The want an ask that offers no answers is the topmost of, named as
+// the daemon names one for an ask that does (its wants.rs's `want_id`:
+// the kind and the start to the millisecond), under its session's
+// address in capitals: "" where it says no kind or no time one can
+// read, or its session's address is none.
+function wantUncounted(address, thing) {
+    const kind = String(thing?.wants ?? "");
+    const since = Date.parse(String(thing?.since ?? ""));
+    const whose = addressed(address);
+    return kind === "" || whose === "" || !Number.isFinite(since) ? ""
+        : `${whose} ${kind}@${new Date(since).toISOString()}`;
+}
+
+// Whether a thing asked came up from beneath an ask that went by the
+// bell before it; `heard` is the raisings kept of each want (wantHeard
+// and wantBelled). The harness says the topmost ask of a want, so an
+// ask answered gives the want back to the one beneath it, which the
+// daemon serves under that ask's own name (modules/agents's wants.rs).
+// He has just answered there, and a pile of asks he works through
+// would ring once for each as it came up, where it rang once while
+// they shared a name. One that says no count, as an older harness's,
+// is none from beneath. Asked of what went by the bell and never of
+// what was only heard: an ask raised over this one that never rang
+// here, being put off or out of reach, and then went, left this one
+// read as answered there, silent on a session nothing had sounded
+// for (a council, 2026-12-12).
 function wantBeneath(heard, address, thing) {
     const raised = thing?.answers?.raised;
-    return Number.isFinite(raised) && heard?.[wantOf(address, thing)]?.newest > raised;
+    return Number.isFinite(raised) && heard?.[wantOf(address, thing)]?.belled > raised;
 }
 
 // Whether a thing asked was raised over one heard here: the first
@@ -49,15 +99,41 @@ function wantOver(heard, address, thing) {
 }
 
 // The first raising heard of each want and the newest, once this thing
-// is heard too.
+// is heard too. An ask that offers no answers counts nothing, yet it
+// is the topmost of its want: heard before any count of that want, it
+// is kept as a floor beneath every count (-1), so a question with
+// choices raised over a kept question from before the shell is raised
+// over one heard and rings. Unheard, that ask was the first heard of
+// its want, read as having stood before the shell, and rang for
+// nothing with no line (a council, 2026-12-12).
 function wantHeard(heard, address, thing) {
     const raised = thing?.answers?.raised;
     const want = wantOf(address, thing);
     const was = heard?.[want];
-    if (want === "" || !Number.isFinite(raised) || was?.newest >= raised) {
+    if (want === "") {
+        const floor = wantUncounted(address, thing);
+        return floor === "" || heard?.[floor] !== undefined ? heard ?? {}
+            : Object.assign({}, heard, { [floor]: { first: -1, newest: -1 } });
+    }
+    if (!Number.isFinite(raised) || was?.newest >= raised) {
         return heard ?? {};
     }
-    return Object.assign({}, heard, { [want]: { first: was?.first ?? raised, newest: raised } });
+    return Object.assign({}, heard,
+        { [want]: Object.assign({}, was, { first: was?.first ?? raised, newest: raised }) });
+}
+
+// The raisings kept of each want once this thing has gone by the bell,
+// rung or not: the highest raising of its want that did (`belled`),
+// which from beneath is asked of (wantBeneath), kept beside what was
+// heard of it.
+function wantBelled(heard, address, thing) {
+    const raised = thing?.answers?.raised;
+    const want = wantOf(address, thing);
+    const was = wantHeard(heard, address, thing);
+    if (want === "" || !Number.isFinite(raised) || was[want]?.belled >= raised) {
+        return was;
+    }
+    return Object.assign({}, was, { [want]: Object.assign({}, was[want], { belled: raised }) });
 }
 
 // What a raising is told by beside the daemon's name for its ask: its
@@ -65,9 +141,95 @@ function wantHeard(heard, address, thing) {
 // no want. The daemon's name for an ask has changed with the daemon,
 // and a shell kept up beside one started again, as at every switch,
 // rang once more for each ask standing under a name it had not told (a
-// council, 2026-12-12). A raising is one ask whatever it is named.
+// council, 2026-12-12). A raising is one ask whatever it is named, and
+// whatever it says: one worded anew at the raising it had rings for
+// nothing, by design. The harness says an ask anew in place under the
+// count it had and counts no standing ask twice (the file's head), and
+// the daemon holds an answer to the want and the count, never to the
+// words (its wants.rs's answer_of), so the bell is no looser than
+// the answer.
 function wantTold(address, thing) {
     const raised = thing?.answers?.raised;
     const want = wantOf(address, thing);
     return want === "" || !Number.isFinite(raised) ? "" : `${want} raised:${raised}`;
+}
+
+// What the ask the bell last rang for is kept by: its raising, and the
+// daemon's name for it where it says no count. Kept by the name alone,
+// the notice of an ask that rang was taken back as the daemon named it
+// anew, the ask standing and he not yet at its window, and never said
+// again (a council, 2026-12-12).
+function wantKeptBy(address, thing) {
+    const raising = wantTold(address, thing);
+    return raising === "" ? String(thing?.known ?? "") : raising;
+}
+
+// Every name a thing a session asks is kept under here: the daemon's
+// name for it, its raising and its want, counted or not.
+function wantNames(address, thing) {
+    const want = wantOf(address, thing);
+    return [String(thing?.known ?? ""), wantTold(address, thing),
+        want === "" ? wantUncounted(address, thing) : want].filter(name => name !== "");
+}
+
+// What is kept by name of the asks heard (`kept`: what was told, what
+// a put-off line was said for, the raisings of each want), less the
+// oldest of what no record asks now (`standing`, the names of what
+// one does), past the `most` newest of those. Each was kept for the
+// shell's life, a key more for every turn's end of every session and
+// the whole copied for each (two councils, 2026-12-12). What stands is
+// kept whatever its age, since an ask let go while it stood would
+// ring again, and is put last: so the oldest is what stood longest
+// ago, and an ask whose record left for a moment is the newest of
+// what is gone, the last to be let go. With nothing asked at all
+// nothing is let go: the daemon serves no record while it doesn't
+// answer, as each time it starts again, and every ask standing read
+// as gone at once, so past the most names of them the oldest were let
+// go and rang again as the records came back (a reading of this,
+// 2026-12-12). What is kept grows only by asks that stand, so the
+// bound holds through it.
+function wantsKept(kept, standing, most = KEPT) {
+    if (standing.length === 0) {
+        return Object.assign({}, kept);
+    }
+    const stands = Object.create(null);
+    for (const name of standing) {
+        stands[name] = true;
+    }
+    const names = Object.keys(kept ?? {});
+    const gone = names.filter(name => stands[name] !== true);
+    const next = {};
+    for (const name of gone.slice(Math.max(0, gone.length - most))
+        .concat(names.filter(each => stands[each] === true))) {
+        next[name] = kept[name];
+    }
+    return next;
+}
+
+// Whether the line for an ask he put off is said for `thing` (`says`),
+// a thing of its session's record with its address, and what is kept
+// of the lines said once it is (`kept`). `said` is what was kept
+// before, `held` the name of the ask he put off that this one is held
+// to be (WantsLeft.js's leftAs), and `rang` whether the bell told it.
+// Said once by its name and its raising, and never for one that rang
+// and was put off after. One that counts no raising and stands under
+// another name than the ask he put off says it for a few names of
+// that ask: a session naming its ask anew at each making left a line
+// for every one, with nothing to end it (a council, 2026-12-12).
+function wantHushed(said, thing, held, rang) {
+    const known = String(thing?.known ?? "");
+    const raising = wantTold(thing?.address, thing);
+    const names = raising === "" ? [known] : [known, raising];
+    const was = rang || names.some(name => said?.[name] === true);
+    const kept = Object.assign({}, said);
+    for (const name of names) {
+        kept[name] = true;
+    }
+    const anew = raising === "" && held !== "" && held !== known ? `\n${held}` : "";
+    if (was || anew === "") {
+        return { kept, says: !was };
+    }
+    const count = Number.isFinite(kept[anew]) ? kept[anew] : 0;
+    return count >= HUSHED_AT_MOST ? { kept, says: false }
+        : { kept: Object.assign(kept, { [anew]: count + 1 }), says: true };
 }

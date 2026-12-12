@@ -609,7 +609,7 @@ fn catch_up_kept(
 /// Reads what pi's logs added and tells the watch where they are, then
 /// lets old turns go, saying in the journal how many went or, once while
 /// it stands, why none could. After the logs, so a log forgotten and read
-/// again in this pass has its turns back before the floor rises. A
+/// again in this pass has its turns back before old ones go. A
 /// folder the watch can't follow leaves its run unsettled, walked each
 /// pass as before, since nothing would say a log was made there.
 fn read_logs(

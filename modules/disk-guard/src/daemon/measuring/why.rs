@@ -170,7 +170,8 @@ impl Asks<'_> {
 mod tests {
     use super::{Asks, Hour, Why, rest};
     use crate::band::Band;
-    use crate::holders::{LastMeasure, RESTS};
+    use crate::holders::owed::{Cleared, Owed};
+    use crate::holders::{LastMeasure, MEASURED_AT_LEAST, MEASURED_EVERY, RESTS};
     use crate::hours::Hours;
     use std::collections::BTreeMap;
 
@@ -360,6 +361,55 @@ mod tests {
             why(Some(&last(spaced)), Hour::Any, &read),
             None,
             "a measure begun since a clear's was owed began another for it"
+        );
+    }
+
+    // With no hours a clear kept is unread until a measure begins
+    // after it, and one whose thread ended without a word began after
+    // it: the clear stands as read, and the next measure goes by the
+    // disks or the hours as that one's line says. Unread still, it
+    // began the measure again as the least spacing ended, and whatever
+    // felled the thread would again each half hour, at a walk of every
+    // place a try. No case held which way it went.
+    #[test]
+    fn with_no_hours_a_clears_measure_whose_thread_failed_is_made_again_as_any_is() {
+        // Why one begins now, the measure of a clear made a minute
+        // before it having begun `ago` seconds back and failed.
+        let after = |ago: f64| {
+            let failed = LastMeasure {
+                took: 0.0,
+                ..last(ago)
+            };
+            let mut owed = Owed {
+                asked: true,
+                cleared: vec![Cleared {
+                    path: "/a".into(),
+                    at: failed.at - 60.0,
+                }],
+                ..Owed::default()
+            };
+            owed.notes(false, failed.at - 60.0);
+            owed.begins(failed.at);
+            owed.fails(failed.at + 5.0);
+            assert_eq!(
+                (owed.asked, owed.cleared.len()),
+                (false, 1),
+                "a measure that failed asks still, or let go of the folder it never sized"
+            );
+            let of_it = |asks: &mut Asks<'_>| {
+                (asks.cleared, asks.kept) = (owed.clear_unread(), owed.clear_kept());
+            };
+            why(Some(&failed), Hour::Any, &of_it)
+        };
+        assert_eq!(
+            after(MEASURED_EVERY + 60.0),
+            None,
+            "a clear's measure whose thread failed began again as the least spacing ended"
+        );
+        assert_eq!(
+            after(MEASURED_AT_LEAST),
+            Some(Why::Moved),
+            "a clear's measure whose thread failed isn't made again once hours passed"
         );
     }
 

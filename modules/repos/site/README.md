@@ -34,9 +34,12 @@ note behind.
 What any outline does is not Code's own but the kit's, which `site.ts`
 reads. [`outline.ts`][rows] finds a row and marks the one the cursor is on.
 [`walk.ts`][walk] holds the cursor and what is open, opens a row in place
-while the others step back, and says the keys that walk it; `site.ts` hands
-it Code's own drawing, its folds, its address and its find.
+while the others step back, holds the order of a drawing and says the keys
+that walk it; `site.ts` hands it Code's own writing of the rows, its folds,
+its address and its find. The port between the two is said whole in the
+[kit's README][port].
 
+[port]: ../../local-sites/kit/README.md#a-page-drawn-as-an-outline
 [rows]: ../../local-sites/kit/outline.ts
 [site]: ../../local-sites/site.nix
 [walk]: ../../local-sites/kit/walk.ts

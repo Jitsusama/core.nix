@@ -546,7 +546,10 @@ impl Carrier {
         name: &str,
         machines: &[Reached],
     ) -> Vec<Reached> {
-        let Some((_, pressed)) = both::standing(state, name) else {
+        let Some(both::Stop {
+            paused: pressed, ..
+        }) = both::standing(state, name)
+        else {
             return Vec::new();
         };
         let held = held_in(&pressed);

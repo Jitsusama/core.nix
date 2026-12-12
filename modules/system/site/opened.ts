@@ -1,13 +1,18 @@
-// What a machine's row holds once it's opened in place: a line for each of its readings, a
-// meter with what is free at the far edge, its cells as dots, where it meets the network and
-// its code; then a line for each thing worth a look that names no reading, its label and value
+// What every row of the outline is made of, a machine's row inside a row of many, and what a
+// machine's row holds once it's opened in place: a line for each of its readings, a meter with
+// what is free at the far edge, its cells as dots, where it meets the network and its code;
+// then a line for each thing worth a look that no reading's line says, its label and value
 // pairs, and on the row open deepest the ways out of it, words wearing a key each. A reading a
-// look names is drawn in that look's tone and says its words. The outline's rows are draw.ts's;
-// what each line says is machine.ts's and how it's drawn marks.ts's.
+// look names is drawn in that look's tone and says its words. The outline's first level is
+// draw.ts's; what each line says is machine.ts's and how it's drawn marks.ts's. Every word
+// read from a record is escaped before it reaches the page.
 
+import { HERE, ownAddress } from "./address.ts";
 import {
+  asksSaid,
   batterySaid,
   cellsLine,
+  cellsSaid,
   codeLine,
   type Fact,
   factsOf,
@@ -15,10 +20,22 @@ import {
   processorSaid,
   roomSaid,
   type Said,
+  whenSaid,
 } from "./machine.ts";
 import { dots, dottedOf, MARK, meter, standing } from "./marks.ts";
-import { isHere, mapName, type Thing } from "./model.ts";
-import { asksOf, goldOf, type Reading, readingsOf, type Tone } from "./outline.ts";
+import { isHere, mapName, type System, type Thing } from "./model.ts";
+import {
+  asksOf,
+  cellsOn,
+  goldOf,
+  type Listed,
+  type Reading,
+  readingsOf,
+  type Tone,
+  tailOf,
+  toneOf,
+  worse,
+} from "./outline.ts";
 import { lost } from "./ties.ts";
 
 /** `words` made safe to put in markup, as text or an attribute's value. */
@@ -27,6 +44,88 @@ function escaped(words: string): string {
     /[&<>"']/gu,
     (character) => `&#${character.codePointAt(0)?.toString() ?? ""};`,
   );
+}
+
+/** What the reader has made of the outline: the rows opened in place, the outermost first. */
+type Path = readonly string[];
+
+/** What the last landing from an address had to say, and the row whose line it stands under. */
+interface Noted {
+  readonly under: string;
+  readonly words: string;
+}
+
+/** What a drawing reads all the way down. */
+interface Drawing {
+  readonly system: System;
+  readonly listed: Listed;
+  readonly path: Path;
+  /** The time it's drawn at, which every time said is told against. */
+  readonly now: number;
+  readonly noted?: Noted | undefined;
+}
+
+/** What a row is, for `node` to draw: its name among the rows, its line and what it opens to. */
+interface Row {
+  readonly id: string;
+  readonly level: 1 | 2;
+  readonly classes: string;
+  /** Where it's home, when it has an address a link can carry; else it's pressed, not followed. */
+  readonly href?: string | undefined;
+  /** The machine it is the row of, which it says it is the home of where the sites say so. */
+  readonly home?: Thing;
+  readonly cells: string;
+  /** What it holds once open, told whether it's the row open deepest. */
+  readonly inside: (deepest: boolean) => string;
+}
+
+/**
+ * A landing's note as the outline stands it, where the reader's eye is: seen, and unheard
+ * there, since the foot's line says it to a screen reader.
+ */
+function landed(words: string): string {
+  return `<p class="empty landed" aria-hidden="true">${escaped(words)}</p>`;
+}
+
+/**
+ * `rows`, the outline's, with what the last landing had to say first of all where no row
+ * drawn is the one it stands under, so a note is never left unseen.
+ */
+function underNote(rows: string, noted: Noted | undefined): string {
+  const note = noted === undefined ? "" : landed(noted.words);
+  return note === "" || rows.includes(note) ? rows : `${note}${rows}`;
+}
+
+/**
+ * One row of the outline, under its line the note of a landing on it, and under that what it
+ * holds when it's on the open path.
+ */
+function node(row: Row, { path, noted }: Pick<Drawing, "path" | "noted">): string {
+  const open = path.includes(row.id);
+  const deepest = path.at(-1) === row.id;
+  const [pressed, inner] = row.level === 1 ? ["line", "in"] : ["kid", "deep"];
+  const lineOf =
+    row.href === undefined
+      ? `<button type="button" class="${pressed}" tabindex="-1">${row.cells}</button>`
+      : `<a class="${pressed}" href="${escaped(row.href)}" tabindex="-1">${row.cells}</a>`;
+  const note = noted?.under === row.id ? landed(noted.words) : "";
+  const group = open ? `<div class="${inner}" role="group">${row.inside(deepest)}</div>` : "";
+  const marks = `${open ? " open" : ""}${deepest ? " deepest" : ""}`;
+  const home = row.home === undefined ? "" : homeHere(row.home);
+  return `<div class="node ${row.classes}${marks}" role="treeitem" data-id="${escaped(row.id)}" aria-level="${row.level}" aria-expanded="${open}" aria-selected="false"${home}>${lineOf}${note}${group}</div>`;
+}
+
+/**
+ * The row's `data-home`, when the sites say this page is the machine's home: its address as
+ * the daemon read it from the rows. A machine homed elsewhere, or nowhere, claims none.
+ */
+function homeHere(thing: Thing): string {
+  return thing.address?.startsWith(HERE) === true ? ` data-home="${escaped(thing.address)}"` : "";
+}
+
+/** The cells a row carries, as its far edge says them, or nothing where none was read. */
+function carried(count: number | undefined): string {
+  return count === undefined ? "" : cellsSaid(count);
 }
 
 /** A way out of a thing: where it goes, the words for it and the key that follows it. */
@@ -90,10 +189,16 @@ function lookWords(thing: Thing, reading: Reading): string {
   return words.endsWith(` ${reading}`) ? words.slice(0, -reading.length - 1) : words;
 }
 
-/** `said`, with the words of the look naming its reading after its own. */
+/**
+ * `said`, with the words of the look naming its reading after its own; a look that opens with
+ * the line's own words, as "on battery at 9%" does beside "on battery" and the charge, adds
+ * none, so each thing is said once.
+ */
 function asked(said: Said, thing: Thing, reading: Reading): Said {
   const words = lookWords(thing, reading);
-  return words === "" ? said : { ...said, quiet: [said.quiet, words].filter(Boolean).join(" · ") };
+  return words === "" || (said.quiet !== "" && words.startsWith(said.quiet))
+    ? said
+    : { ...said, quiet: [said.quiet, words].filter(Boolean).join(" · ") };
 }
 
 /** A machine's three readings, and its battery where it has one, a line each. */
@@ -114,10 +219,20 @@ function readingLines(thing: Thing): string {
     metered("processor", "Processor", shares.processor, processorSaid(figures)),
     metered("memory", "Memory", shares.memory, roomSaid(figures.memory, figures.memoryAvailable)),
     metered("disk", "Disk", shares.disk, roomSaid(figures.disk, figures.diskFree)),
-    battery === undefined || figures.charge === undefined
-      ? ""
-      : metered("battery", "Battery", figures.charge / 100, battery),
+    battery === undefined ? "" : metered("battery", "Battery", shares.battery, battery),
   ].join("");
+}
+
+/**
+ * The readings `thing` has a line for once it's opened: none where the node doesn't reach it,
+ * and its battery only where it has one.
+ */
+function linesOf(thing: Thing): ReadonlySet<Reading> {
+  if (!thing.ties.reached) {
+    return new Set();
+  }
+  const lines: readonly Reading[] = ["processor", "memory", "disk"];
+  return new Set(thing.ties.figures.charge === undefined ? lines : [...lines, "battery"]);
 }
 
 /**
@@ -136,13 +251,19 @@ function cellsOf(thing: Thing): string {
   });
 }
 
-/** Each look of a machine that names no reading, a line of its own saying why it matters. */
-function looksOf(thing: Thing): string {
+/**
+ * Each look of a machine that no reading's line says, a line of its own saying why it matters:
+ * one that names no reading, and every one of a machine out of reach or stopped, which has no
+ * reading's line to say it. Said after `whose`, the machine's name, where the row holds several.
+ */
+function looksOf(thing: Thing, whose = ""): string {
+  const lines = linesOf(thing);
+  const lead = whose === "" ? "" : `<span translate="no">${escaped(whose)}</span> · `;
   return asksOf(thing)
-    .filter((each) => each.reading === undefined)
+    .filter((each) => each.reading === undefined || !lines.has(each.reading))
     .map(
       ({ side, matters, tone }) =>
-        `<p class="kid worth ${tone}"><span class="g">${standing(tone)}</span><span class="says wide">${escaped(side)} ${quiet(matters)}</span></p>`,
+        `<p class="kid worth ${tone}"><span class="g">${standing(tone)}</span><span class="says wide">${lead}${escaped(side)} ${quiet(matters)}</span></p>`,
     )
     .join("");
 }
@@ -165,23 +286,27 @@ function inTheLauncher(thing: Thing): Way | undefined {
   return launcher === undefined ? undefined : { href: launcher, words: "the launcher", key: "l" };
 }
 
+/** How a machine at hand is opened: where and when it's read, and how its row shows it. */
+interface Opening {
+  readonly here: string;
+  readonly now: number;
+  readonly deepest: boolean;
+  /** Whether its row shows only the end of its name, so its pairs say it whole. */
+  readonly tailed?: boolean;
+}
+
 /**
  * A machine at hand, opened, read on the machine `here` names: its readings, its cells, where
  * it meets the network and its code, what else is worth a look, its pairs, and its ways out
- * where it's the row open `deepest`. One out of reach has only its cells and its pairs to say.
+ * where it's the row open `deepest`. One out of reach has its cells, what it still carries and
+ * its pairs to say.
  */
-function handOpened(
-  thing: Thing,
-  {
-    here,
-    now,
-    deepest,
-  }: { readonly here: string; readonly now: number; readonly deepest: boolean },
-): string {
+function handOpened(thing: Thing, { here, now, deepest, tailed }: Opening): string {
   const itself = isHere(thing, here);
+  const pairs = facts(factsOf(thing, now, tailed));
   if (lost(thing.ties)) {
     const out = deepest ? ways([inTheLauncher(thing), onTheMap(thing)]) : "";
-    return `${cellsOf(thing)}${facts(factsOf(thing, now))}${out}`;
+    return `${cellsOf(thing)}${looksOf(thing)}${pairs}${out}`;
   }
   const network = networkLine(thing.ties);
   const code = codeLine(thing.ties, thing.name, itself);
@@ -204,7 +329,7 @@ function handOpened(
     line({ mark: MARK.network, name: "Network", drawn: "", said: network }),
     line({ mark: MARK.code, name: "Code", drawn: "", said: code }),
     looksOf(thing),
-    facts(factsOf(thing, now)),
+    pairs,
     deepest ? ways(out) : "",
   ].join("");
 }
@@ -212,17 +337,95 @@ function handOpened(
 /**
  * A cloud machine, opened inside its row: the same readings and its cells, what else is worth
  * a look, its whole name among its pairs, and the ways into the launcher and the map. One out
- * of reach has no readings to draw.
+ * of reach has no readings to draw, so each look it still carries is a line of its own.
  */
 function cloudOpened(thing: Thing, now: number, deepest: boolean): string {
   return [
     lost(thing.ties) ? "" : readingLines(thing),
     cellsOf(thing),
     looksOf(thing),
-    facts(factsOf(thing, now)),
+    facts(factsOf(thing, now, true)),
     deepest ? ways([inTheLauncher(thing), onTheMap(thing)]) : "",
   ].join("");
 }
 
-export type { Way };
-export { cloudOpened, escaped, facts, handOpened, line, quiet, ways };
+/** What a machine goes by in a row inside a row of many: the end of its name, in the mono face. */
+function tail(thing: Thing): string {
+  const { said: digits, cut } = tailOf(thing.name);
+  return `<span class="what tail${cut ? " cut" : ""}" translate="no">${escaped(digits)}</span>`;
+}
+
+/** A share as a screen reader hears it, or that it wasn't read. */
+function heard(share: number | undefined, of: string): string {
+  return share === undefined ? `${of} not read` : `${of} ${Math.round(share * 100)}%`;
+}
+
+/** A machine's three readings in three columns, each on the one scale, and said in words. */
+function columns(thing: Thing): string {
+  const shares = readingsOf(thing);
+  const tones = goldOf(thing);
+  const spoken = [
+    heard(shares.processor, "processor busy"),
+    heard(shares.memory, "memory in use"),
+    heard(shares.disk, "disk full"),
+  ].join(", ");
+  return `<span class="tri">${meter(shares.processor, tones.get("processor"))}${meter(shares.memory, tones.get("memory"))}${meter(shares.disk, tones.get("disk"))}</span><span class="sr">${spoken}</span>`;
+}
+
+/** The one line of heads over the three columns. */
+const HEADS =
+  '<p class="kid heads" aria-hidden="true"><span class="g"></span><span class="what"></span><span class="says"><span class="tri"><i>processor</i><i>memory</i><i>disk</i></span></span><span class="num"></span></p>';
+
+/** What a machine's row inside a row of many opens to, told whether it's the row open deepest. */
+type Inside = (thing: Thing, deepest: boolean) => string;
+
+/**
+ * A machine as a row inside a row of many. In reach: its columns and its cells. Out of reach:
+ * when it was last heard, what it still carries, in its tone, and the cells left on it.
+ */
+function machineRow(thing: Thing, drawing: Drawing, inside: Inside): string {
+  const away = lost(thing.ties);
+  const { heardAt } = thing.ties;
+  const cells = cellsOn(thing);
+  const left = away && (cells ?? 0) > 0;
+  const carries = asksSaid(thing);
+  const tone = away ? worse(left ? "look" : "well", carries.tone) : toneOf(thing.health);
+  const asks = tone === "look" || tone === "trouble";
+  const last =
+    heardAt === undefined ? "not heard here yet" : `last heard ${whenSaid(heardAt, drawing.now)}`;
+  const also =
+    carries.asks === ""
+      ? ""
+      : ` · <span class="asks ${carries.tone}">${escaped(carries.asks)}</span>`;
+  const says = away ? `${quiet(last)}${also}` : columns(thing);
+  const figure = cells === 0 ? "" : carried(cells);
+  return node(
+    {
+      id: thing.key,
+      level: 2,
+      classes: `cloud${left ? " stranded" : ""}${!away && asks ? ` ${tone}` : ""}`,
+      href: ownAddress(thing),
+      home: thing,
+      cells: `<span class="g">${asks ? standing(tone) : MARK.machine}</span>${tail(thing)}<span class="says">${says}</span><span class="num">${figure}</span>`,
+      inside: (deepest) => inside(thing, deepest),
+    },
+    drawing,
+  );
+}
+
+export type { Drawing, Noted, Path, Way };
+export {
+  carried,
+  cloudOpened,
+  escaped,
+  facts,
+  HEADS,
+  handOpened,
+  line,
+  looksOf,
+  machineRow,
+  node,
+  quiet,
+  underNote,
+  ways,
+};

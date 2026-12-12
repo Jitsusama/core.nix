@@ -21,6 +21,16 @@ it("in an empty list a step stays at the first place, which holds nothing", () =
   assert.equal(stepped(0, 1, 0), 0);
 });
 
+it("an endless step lands on an end, from any place, from an end and from above the first", () => {
+  const [on, back] = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
+  assert.equal(stepped(1, on, 3), 2, "G from the middle goes to the last");
+  assert.equal(stepped(2, on, 3), 2, "G from the last stays there");
+  assert.equal(stepped(-1, on, 3), 2, "G from above the first goes to the last");
+  assert.equal(stepped(1, back, 3), 0, "g from the middle goes to the first");
+  assert.equal(stepped(0, back, 3), 0, "g from the first stays there");
+  assert.equal(stepped(0, on, 0), 0, "G in an empty list stays at the first place");
+});
+
 it("g counts as twice only when its second press comes soon after the first", () => {
   assert.equal(twice(1000, 1500), true, "half a second on is twice");
   assert.equal(twice(1000, 1700), false, "most of a second on is a fresh first press");

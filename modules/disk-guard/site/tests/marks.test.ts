@@ -101,10 +101,10 @@ it("the small crate of a row inside its line is filled as far as its line, its b
   const [held] = shapes(small(row(account, "Nix store")), "held");
   // 67.7 of the 72 GiB it may hold, of a box 11 tall.
   assert.equal(held?.["height"], 10.3);
-  assert.ok(small(row(account, "Nix store")).includes('class="edge held-to"'));
+  assert.ok(small(row(account, "Nix store")).includes('class="edge"'));
   const own = small(row(account, "the filesystem's own"));
-  assert.equal(shapes(own, "held")[0]?.["height"], 11, "a row held to no line is filled whole");
-  assert.ok(own.includes('class="edge"'), "and its box is drawn faint, as no line");
+  assert.equal(shapes(own, "held")[0]?.["height"], 11, "a row held to no line is its cargo, whole");
+  assert.ok(!own.includes("edge"), "with no box round it: the box is a line, and it has none");
 });
 
 it("the drive lights as many of its slots as its rated life is used, one at the least", () => {

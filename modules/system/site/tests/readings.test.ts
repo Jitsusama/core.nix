@@ -1,26 +1,29 @@
-// What the outline reads of one machine: its three readings on one scale and which of them a
-// look names, each look's own tone, the digits a cloud machine goes by and the part their names
-// share, and when those out of reach were last heard, counted by the day.
+// What the outline reads of one machine: its readings on one scale and which of them a look
+// names, each look's own tone, the digits a cloud machine goes by and the part their names
+// share, and when those out of reach were last heard, counted by the day, the days of 23 and
+// 25 hours among them.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { asksOf, goldOf, heardOf, readingsOf, sharedOf, tailOf } from "../outline.ts";
-import { CLOUD, cloudFigures, GB, NEARLY_FULL, thingOf } from "./told.ts";
+import { CLOUD, cloudFigures, GB, inZone, NEARLY_FULL, thingOf } from "./told.ts";
 
-it("puts a machine's three readings on one scale, none to all", () => {
+it("puts a machine's readings on one scale, none to all", () => {
   const thing = thingOf({ figures: cloudFigures([0.4, 0.25, 0.96]) });
   const { processor, memory, disk } = readingsOf(thing);
   assert.equal(processor, 0.4);
   assert.ok(Math.abs((memory ?? 0) - 0.25) < 0.01, `memory in use read as ${memory}`);
   assert.ok(Math.abs((disk ?? 0) - 0.96) < 0.01, `disk full read as ${disk}`);
   const over = thingOf({
-    figures: { costs_money: true, cpu_busy: 3, disk: GB, disk_free: 2 * GB },
+    figures: { lent: true, cpu_busy: 3, disk: GB, disk_free: 2 * GB, charge: 5000 },
   });
   assert.deepEqual(
     readingsOf(over),
-    { processor: 1, memory: undefined, disk: 0 },
-    "a share is held to the scale, and one its node didn't say is none",
+    { processor: 1, memory: undefined, disk: 0, battery: 1 },
+    "a share is held to the scale, the battery's too, and one its node didn't say is none",
   );
+  assert.equal(readingsOf(thingOf({ figures: { lent: true, charge: 9 } })).battery, 0.09);
+  assert.equal(readingsOf(thing).battery, undefined, "a machine with no battery read as one");
 });
 
 it("draws in a look's tone the reading its words name, and only that one", () => {
@@ -101,4 +104,33 @@ it("counts when those out of reach were last heard by the day, today last", () =
     "one heard before the fourteen days drawn isn't counted on the first of them",
   );
   assert.deepEqual(heardOf([never], now).days, [], "none heard draws no bar");
+});
+
+it("counts a day of 23 hours and one of 25 as a bar each, a machine on the day it was heard", () => {
+  inZone("America/Toronto", () => {
+    const heard = (...times: readonly string[]) =>
+      times.map((heardAt) => thingOf({ reached: false, heardAt }));
+    // 8 March 2026 runs 23 hours there: its start is 05:00Z and the 9th's is 04:00Z.
+    const spring = heardOf(
+      heard("2026-03-07T17:00:00Z", "2026-03-08T04:30:00Z", "2026-03-09T03:30:00Z"),
+      Date.parse("2026-03-10T16:00:00Z"),
+    );
+    assert.deepEqual(
+      spring.days,
+      [2, 1, 0, 0],
+      "23:30 on the 7th and 23:30 on the 8th fell on other days than their own",
+    );
+    assert.equal(spring.from, Date.parse("2026-03-07T05:00:00Z"), "the first bar isn't the 7th");
+    // 1 November 2026 runs 25 hours: its start is 04:00Z and the 2nd's is 05:00Z.
+    const autumn = heardOf(
+      heard("2026-10-31T16:00:00Z", "2026-11-02T04:30:00Z", "2026-11-02T05:30:00Z"),
+      Date.parse("2026-11-03T17:00:00Z"),
+    );
+    assert.deepEqual(
+      autumn.days,
+      [1, 1, 1, 0],
+      "23:30 on the 1st and 00:30 on the 2nd fell on other days than their own",
+    );
+    assert.equal(autumn.from, Date.parse("2026-10-31T04:00:00Z"), "the first bar isn't the 31st");
+  });
 });

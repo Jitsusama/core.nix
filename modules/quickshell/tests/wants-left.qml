@@ -50,6 +50,15 @@ QtObject {
                 WantsLeft.isLeft(leftOff, "SKIFF", raisedAt("")),
                 WantsLeft.standing(leftOff, { SKIFF: raisedAt("2026-12-07T09:10:00Z") })],
             [true, true, true, false, false, {}]);
+        // Which ask he put off one is held to be, by that ask's name:
+        // the bell's line for an ask put off is counted by it, a few
+        // names an ask (WantRaisings.js's wantHushed).
+        expect("an ask held to be one he put off says which, by that one's name, and one "
+            + "held to be none says none",
+            [WantsLeft.leftAs(leftOff, "Skiff", first), WantsLeft.leftAs(leftOff, "SKIFF", again),
+                WantsLeft.leftAs(leftOff, "SKIFF", raisedAt("2026-12-07T09:10:00Z")),
+                WantsLeft.leftAs({}, "SKIFF", first), WantsLeft.leftAs(undefined, "SKIFF", first)],
+            [first.known, first.known, "", "", ""]);
         const kindless = WantsLeft.left({}, "REEF", ask("REEF 1", "", first.since), putAt);
         expect("an ask of no kind is held to its name alone",
             [WantsLeft.isLeft(kindless, "REEF", ask("REEF 1", "", first.since)),
@@ -312,12 +321,13 @@ QtObject {
     // put off, by the name it stands under. And what an ask says in whole
     // is weighed beside its line: two calls of one line and the same
     // answers that ran other commands were one ask here, so the second
-    // rang for nothing.
+    // rang for nothing. Each call is served with the daemon's sum of it,
+    // which is what shows one to be another raised anew.
     function putOffReachesTheAskRaisedAnew(expect) {
         const call = (raised, whole, putOff) => ({
             known: `SKIFF approval@pile raised:${raised}`, wants: "approval",
             since: "2026-12-12T07:00:00.000Z", said: "Run it", whole: whole,
-            rings: !putOff, putOff: putOff,
+            sum: Qt.md5(whole).slice(0, 16), rings: !putOff, putOff: putOff,
             answers: { want: "approval@pile", raised: raised, choices: [
                 { value: "yes", label: "Yes" }, { value: "no", label: "No" }] } });
         const record = first => Object.assign({ key: "want:agents:SKIFF", kind: "want",
@@ -374,19 +384,20 @@ QtObject {
     }
 
     // The daemon is asked to put off an ask under another name only
-    // where that ask is shown to be the one he put off, by what both
-    // ask in whole. Held to be it by its kind alone, as one that offers
-    // no answers is, or one kept before the whole was weighed, or one
-    // whose whole the daemon held back, it stays quiet on the bell and
-    // in For You as it was and Agents' row says it: asked for too, a
-    // new question at a turn's end, or a call that would run another
+    // where that ask is shown to be the one he put off, by the daemon's
+    // sum of each (putOffIsShownByTheDaemonsSum). Held to be it by its
+    // kind alone, as one that offers no answers and says no sum is, or
+    // one kept before sums were, it stays quiet on the bell and in For
+    // You as it was and Agents' row says it: asked for too, a new
+    // question at a turn's end, or a call that would run another
     // command, needed him on no surface at all (a council, 2026-12-12).
     function putOffAsksOnlyOfWhatIsShown(expect) {
         const choices = [{ value: "yes", label: "Yes" }, { value: "no", label: "No" }];
+        const SUM = "00000000000000a1";
         const call = (raised, more) => Object.assign({
             known: `SKIFF approval@pile raised:${raised}`, wants: "approval",
             since: "2026-12-12T07:00:00.000Z", said: "Run it", whole: "git push",
-            rings: true, putOff: false,
+            sum: SUM, rings: true, putOff: false,
             answers: { want: "approval@pile", raised: raised, choices: choices } }, more);
         const record = (first, also = []) => Object.assign({ key: "want:agents:SKIFF",
             kind: "want", address: "SKIFF", also: also }, first);
@@ -416,20 +427,38 @@ QtObject {
         expect("one kept before the whole was weighed, or before marks were, holds the call "
             + "asked anew as it did, and the daemon is asked nothing of it",
             [asked(before, ninth), asked(unmarked, ninth)], [[true, none], [true, none]]);
+        // The daemon sums what an ask's session wrote, held back or
+        // not, so one held back is shown by its sum as any is. Served
+        // by a daemon from before sums it says none, and is only held
+        // to be the one put off, by its line and answers.
         const held = more => call(8, Object.assign({ whole: "", withheld: true }, more));
         const long = WantsLeft.left({}, "SKIFF", held({}), putAt);
-        // One that said nothing in whole is kept by a whole that is its
-        // line's own sum, which one held back sums to as well.
-        const bare = WantsLeft.left({}, "SKIFF", call(8, { whole: "" }), putAt);
-        expect("an ask whose whole the daemon held back is kept by its line and answers "
-            + "alone, and one asked anew is held to be it and asked of nothing at the daemon; "
-            + "nor is one held back that stands where a whole was kept, or where one that "
-            + "said nothing in whole was",
-            ["whole" in long.SKIFF, long.SKIFF.mark === off.SKIFF.mark,
-                asked(long, held({ known: ninth.known })),
-                WantsLeft.again(off, { SKIFF: record(held({ known: ninth.known })) }, {}),
-                WantsLeft.again(bare, { SKIFF: record(held({ known: ninth.known })) }, {})],
-            [false, true, [true, none], none, none]);
+        const again = held({ known: ninth.known });
+        expect("an ask whose whole the daemon held back is kept by its line and answers, "
+            + "with no whole, and with the daemon's sum: one asked anew that sums the same "
+            + "is shown to be it and asked for, and one that says no sum is only held to "
+            + "be it and asked of nothing at the daemon",
+            ["whole" in long.SKIFF, long.SKIFF.mark === off.SKIFF.mark, long.SKIFF.sum,
+                asked(long, again), asked(long, held({ known: ninth.known, sum: undefined }))],
+            [false, true, SUM, [true, { ask: [{ address: "SKIFF", known: again.known,
+                standsFor: eighth.known }], asked: { [again.known]: "SKIFF" },
+                stood: { [`SKIFF\n${eighth.known}`]: [again.known] } }], [true, none]]);
+        // The daemon says `withheld` of a held line too, beside a whole
+        // it serves: that whole is then all the shell can weigh of an
+        // ask that says no sum, so it is kept with it. Kept without,
+        // the next ask of the kind with a held line and the same answers
+        // was the one put off whatever it asked in whole (a council,
+        // 2026-12-12). Each here is as a daemon from before sums serves.
+        const lineHeld = more => call(8, Object.assign({ said: "", withheld: true,
+            sum: undefined }, more));
+        const lined = WantsLeft.left({}, "SKIFF", lineHeld({}), putAt);
+        expect("an ask whose line alone the daemon held back is kept with what it asks in "
+            + "whole: one asked anew that asks another thing is a new ask, and one that "
+            + "asks the same is held to be it and asked of nothing at the daemon",
+            ["whole" in lined.SKIFF, lined.SKIFF.whole !== lined.SKIFF.mark,
+                asked(lined, lineHeld({ known: ninth.known, whole: "git push --force" })),
+                asked(lined, lineHeld({ known: ninth.known }))],
+            [true, true, [false, none], [true, none]]);
         const tenth = call(10, {});
         const two = WantsLeft.again(off, { SKIFF: record(ninth, [tenth]) }, {});
         expect("two asks standing that are each shown to be the one he put off are both "
@@ -474,6 +503,73 @@ QtObject {
             [before, { SKIFF: Object.assign({}, before.SKIFF, { at: 0 }) }]);
     }
 
+    // The shell weighed an ask by a mark of its own making, its line,
+    // whole and each answer's value and label, which is less than an
+    // ask says: a look whose file was revised and raised again, and a
+    // call whose answers were described to do another thing, were "the
+    // same in whole", quiet on the bell, in For You and in Agents' row
+    // (a council, 2026-12-12). The daemon holds all an ask says and
+    // serves a sum of it (`sum`), so where both say one that alone
+    // tells: the same sum is the ask he put off, shown, and another is
+    // a new ask where it offers answers. Where either says none, as an
+    // entry kept before sums and an ask a daemon from before them
+    // serves, the marks hold it as they did and nothing is shown.
+    function putOffIsShownByTheDaemonsSum(expect) {
+        const [SUM, OTHER] = ["00000000000000a1", "00000000000000b2"];
+        const call = (raised, more) => Object.assign({
+            known: `SKIFF approval@pile raised:${raised}`, wants: "approval",
+            since: "2026-12-12T07:00:00.000Z", said: "Read the report",
+            whole: "It is short.", sum: SUM, rings: true, putOff: false,
+            answers: { want: "approval@pile", raised: raised, choices: [
+                { value: "seen", label: "Seen" }] } }, more);
+        const record = first => Object.assign({ key: "want:agents:SKIFF", kind: "want",
+            address: "SKIFF", also: [] }, first);
+        const putAt = Date.parse("2026-12-12T07:05:00Z");
+        const none = { ask: [], asked: {}, stood: {} };
+        const due = (was, now) => ({
+            ask: [{ address: "SKIFF", known: now.known, standsFor: was.known }],
+            asked: { [now.known]: "SKIFF" },
+            stood: { [`SKIFF\n${was.known}`]: [now.known] } });
+        const asked = (was, now) => [WantsLeft.isLeft(was, "SKIFF", now, record(now)),
+            WantsLeft.again(was, { SKIFF: record(now) }, {})];
+        const eighth = call(8, {});
+        const ninth = call(9, {});
+        const off = WantsLeft.left({}, "SKIFF", eighth, putAt);
+        expect("an ask put off is kept with the daemon's sum of it, and read back as it "
+            + "was written",
+            [off.SKIFF.sum, WantsLeft.read(JSON.stringify(off), putAt + 1)], [SUM, off]);
+        expect("an ask raised anew that the daemon sums as the one put off is shown to be "
+            + "it and asked for; one alike in line, whole, values and labels that sums "
+            + "otherwise is a new ask, and the daemon is asked nothing of it",
+            [asked(off, ninth), asked(off, call(9, { sum: OTHER }))],
+            [[true, due(eighth, ninth)], [false, none]]);
+        const unsummed = WantsLeft.left({}, "SKIFF", call(8, { sum: undefined }), putAt);
+        const worded = { SKIFF: Object.assign({}, off.SKIFF, { sum: "its words" }) };
+        expect("one kept before sums were holds the ask raised anew by its marks, as it "
+            + "did, and so does one kept with a sum where the ask says none or says words "
+            + "for one: the daemon is asked nothing of any; and words where a sum is kept "
+            + "are never kept nor read",
+            ["sum" in unsummed.SKIFF, asked(unsummed, ninth),
+                asked(off, call(9, { sum: undefined })), asked(off, call(9, { sum: "words" })),
+                "sum" in WantsLeft.left({}, "SKIFF", call(8, { sum: "words" }), putAt).SKIFF,
+                WantsLeft.read(JSON.stringify(worded), putAt + 1)],
+            [false, [true, none], [true, none], [true, none], false, unsummed]);
+        // An ask that offers no answers is held by its kind whatever it
+        // says, so a question worded anew at a turn's end rings for
+        // nothing; it is shown to be the one put off only where the
+        // daemon sums it the same.
+        const question = (name, sum) => ({ known: `SKIFF question@${name}`,
+            wants: "question", since: "2026-12-12T07:00:00.000Z", said: "Which?",
+            whole: "Which tide, of the two?", sum: sum, rings: true, putOff: false });
+        const first = question("one", SUM);
+        const turn = WantsLeft.left({}, "SKIFF", first, putAt);
+        expect("an ask that offers no answers, raised anew, is shown to be the one put off "
+            + "where the daemon sums it the same and asked for; summed otherwise it is "
+            + "held to be it by its kind, and asked of nothing",
+            [asked(turn, question("two", SUM)), asked(turn, question("two", OTHER))],
+            [[true, due(first, question("two", SUM))], [true, none]]);
+    }
+
     function run() {
         const failures = [];
         const expect = (name, got, want) => {
@@ -486,6 +582,7 @@ QtObject {
         eachThingIsPutOffByItself(expect);
         putOffReachesTheAskRaisedAnew(expect);
         putOffAsksOnlyOfWhatIsShown(expect);
+        putOffIsShownByTheDaemonsSum(expect);
         for (const failure of failures)
             console.warn(`FAIL ${failure}`);
         Qt.exit(failures.length === 0 ? 0 : 1);

@@ -22,9 +22,12 @@
 # reads that machine's ended logs over the node's run and writes each one's
 # line here, under that machine's name. It gathers as it starts and once a
 # day besides, so an end the node never told is still found, and `omni
-# necromass gather` does it when asked, as before such a machine is let go.
-# It lays nothing on the machine it reads, starts no session and asks
-# nothing of a person.
+# necromass gather` does it when asked. Each line it writes it lays back,
+# once, in that machine's own humus, where the next cell on its quest there
+# reads it. Whatever lets such a machine go for good runs the realm's
+# gatherer first, by `jitsusama.necromass.gathers`, since the logs go with
+# the machine. It lays no program on the machine it reads, starts no
+# session and asks nothing of a person.
 { omni, mycelium }:
 {
   config,
@@ -91,13 +94,52 @@ let
     };
     Install.WantedBy = [ "default.target" ];
   };
+  # The gatherer as whatever lets a machine go runs it: of this realm's
+  # node, with that node's command and necromass by their store paths,
+  # this account's humus, what it keeps and its logs by their places, so
+  # a run with another home set writes the humus that is read or fails on
+  # one it can't, and the words it is given after them.
+  gathers =
+    realm:
+    pkgs.writeShellScript "necromass-gather-${realm}" ''
+      export MYCELIUM_REALM=${lib.escapeShellArg realm}
+      exec ${package}/bin/necromass-gather --mycelium ${node} --necromass ${lib.getExe package} \
+        --humus ${lib.escapeShellArg "${config.xdg.stateHome}/humus"} \
+        --state ${lib.escapeShellArg "${config.xdg.stateHome}/necromass/gathered"} \
+        --sessions ${lib.escapeShellArg "${config.home.homeDirectory}/.pi/agent/sessions"} \
+        "$@"
+    '';
 in
 {
   imports = [ omni ];
 
-  jitsusama.omni.behind = lib.mkIf pkgs.stdenv.hostPlatform.isLinux [ package ];
+  options.jitsusama.necromass.gathers = lib.mkOption {
+    type = lib.types.attrsOf lib.types.package;
+    readOnly = true;
+    default = lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux (lib.genAttrs makes gathers);
+    defaultText = lib.literalMD "a program for each realm whose node here may make machines";
+    description = ''
+      The gatherer of each realm whose node here may make machines, as a
+      program a unit or a script of this account runs with no path or
+      realm set for it: `once <machine>` before one is stopped, and
+      `once --leaving <machine> --by <who>` before one is let go for
+      good, which takes its logs with it, naming who lets it go. It finds
+      the humus, what it keeps and this machine's own logs where this
+      account keeps them, so it is run as this account, as the account's
+      unit runs it. Letting a machine go, it ends 0 only where every log
+      there has its line here or needs none, and 75 where one is still
+      owed, saying which; any other end says nothing of the machine, so
+      only 0 says it may go. A pass gives a
+      machine an hour and a log half of one, and nothing here holds a
+      machine back, so whoever runs it says how long it waits and
+      whether the machine goes all the same. Read it rather than setting
+      it; a realm whose node makes none has no entry.
+    '';
+  };
 
-  systemd.user = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+  config.jitsusama.omni.behind = lib.mkIf pkgs.stdenv.hostPlatform.isLinux [ package ];
+
+  config.systemd.user = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     services =
       lib.listToAttrs (map (realm: lib.nameValuePair "necromass-gather-${realm}" (gatherer realm)) makes)
       // {

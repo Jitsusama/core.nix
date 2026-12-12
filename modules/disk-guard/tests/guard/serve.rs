@@ -714,16 +714,13 @@ fn a_clear_asked_for_takes_its_folder_s_share_at_once_on_a_healthy_disk() {
     }
     let asked = fs::canonicalize(root.join("files/asked.txt")).unwrap();
     disk_guard::clears::ask(root, &asked, 1.0).unwrap();
-    assert_eq!(
-        disk_guard::clears::clearing(root),
-        std::slice::from_ref(&asked)
-    );
+    assert_eq!(crate::cli_marks::asked(root), std::slice::from_ref(&asked));
     let mut guard = guard_at(root, "0%");
     stepped(&mut guard, 2, &mut Fake::default());
     assert!(!asked.exists(), "what was asked for goes");
     assert!(root.join("files/other.txt").exists(), "nothing else does");
     assert_eq!(
-        disk_guard::clears::clearing(root),
+        crate::cli_marks::asked(root),
         Vec::<std::path::PathBuf>::new(),
         "the ask ends with its pass"
     );

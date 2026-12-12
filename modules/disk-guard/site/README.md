@@ -4,9 +4,10 @@ The disk's page, served at `http://sites.localhost:8484/disk/` and drawn
 live from the disk-account daemon's records through the local sites'
 `/feed/disk`. It shows where every gigabyte on a disk is, as one outline:
 the hold, which is the whole disk against Joel's line; each class past
-the line set for it, the furthest past first; the classes inside their
-lines folded into one row; and the drive. Each row opens in place, under
-itself. It reads and never acts. It is built on the local sites' kit by
+the line set for it, the furthest past first; any class held to no line,
+apart from those within theirs; the classes inside their lines folded
+into one row; and the drive. Each row opens in place, under itself. It
+reads and never acts. It is built on the local sites' kit by
 [`site.nix`][site], which leaves this note behind.
 
 | File          | What it holds                                               |

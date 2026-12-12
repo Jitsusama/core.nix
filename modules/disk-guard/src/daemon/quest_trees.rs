@@ -7,6 +7,7 @@ use crate::config::{Config, Source};
 use crate::parks::Parks;
 use crate::plan::Class;
 use crate::survey::Offer;
+use crate::workspaces::Began;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -25,6 +26,9 @@ pub(super) struct Trees {
     /// Each entry a finished or an idle quest lists that is no tree
     /// to clear by, as its README spells it.
     pub(super) refused: BTreeSet<PathBuf>,
+    /// Why each folder of sessions' records that wouldn't list
+    /// didn't: its source's every going quest is among the lived.
+    pub(super) unlisted: Vec<String>,
 }
 
 impl Trees {
@@ -70,11 +74,19 @@ pub(super) fn spent_trees(
     parks: &Parked,
     listed: &mut BTreeSet<PathBuf>,
 ) -> Trees {
-    // A session keeps when it started in clock ticks since boot.
-    let alive =
-        |pid: u32, ticks: u64| running(pid, clock.wall + crate::units::float(ticks) / clock.ticks);
+    // A session keeps when it started in clock ticks since boot, or
+    // the second it noted.
+    let alive = |pid: u32, began: Began| {
+        running(
+            pid,
+            match began {
+                Began::Ticks(ticks) => clock.wall + crate::units::float(ticks) / clock.ticks,
+                Began::Wall(wall) => wall,
+            },
+        )
+    };
     let (mut spent, mut left, mut unread) = (Vec::new(), Vec::new(), Vec::new());
-    let mut lived = Vec::new();
+    let (mut lived, mut unlisted) = (Vec::new(), Vec::new());
     let (walked, searched) = (walked(config, false), walked(config, true));
     let mut refused = BTreeSet::new();
     let mut cut = |listed: Vec<PathBuf>| -> Vec<PathBuf> {
@@ -117,15 +129,15 @@ pub(super) fn spent_trees(
         if let Some(sessions) = sessions.as_deref() {
             let idle = crate::workspaces::idle_trees(&quests, sessions, resting, boot, alive);
             left.extend(cut(idle));
-            let keeps = session_keeps.0.as_secs_f64();
-            let worked = crate::workspaces::session_trees(&quests, sessions, resting, boot, alive);
-            lived.extend(
-                worked
-                    .into_iter()
-                    .filter_map(worked_in)
-                    .map(|tree| (tree, keeps)),
-            );
         }
+        // A source may name its hosts' rosters or its parks and no
+        // folder of records, and what they hold lives all the same.
+        let keeps = session_keeps.0.as_secs_f64();
+        let sessions = sessions.as_deref();
+        let worked = crate::workspaces::session_trees(&quests, sessions, resting, boot, alive);
+        unlisted.extend(worked.unlisted);
+        let worked = worked.trees.into_iter().filter_map(worked_in);
+        lived.extend(worked.map(|tree| (tree, keeps)));
         unread.extend_from_slice(quests.unread());
     }
     // A quest that says nothing may list a tree another source's
@@ -140,6 +152,7 @@ pub(super) fn spent_trees(
         lived,
         over,
         refused,
+        unlisted,
     }
 }
 
@@ -148,7 +161,10 @@ pub(super) fn spent_trees(
 /// (`plan::windows`): a tree of `lived`, and one of `held`, which a
 /// broker's record names a running holder of, kept the longest any
 /// source of `config` says, since a record is of no one source. A
-/// build is its checkout's, as a finished tree's is.
+/// held tree is held to the folders walked and searched as a lived
+/// one is: a record that named a home folder, or the root, would
+/// keep every build beneath it. A build is its checkout's, as a
+/// finished tree's is.
 pub(super) fn mark_lived(
     config: &Config,
     offers: &mut [Offer],
@@ -160,12 +176,11 @@ pub(super) fn mark_lived(
         _ => None,
     });
     let longest = longest.reduce(f64::max);
-    let held = held.iter().filter_map(|tree| Some((tree, longest?)));
-    let trees: Vec<(&PathBuf, f64)> = lived
-        .iter()
-        .map(|(tree, keeps)| (tree, *keeps))
-        .chain(held)
-        .collect();
+    let searched = walked(config, true);
+    let fenced = |tree: &PathBuf| crate::workspaces::cut_under(tree, &searched);
+    let held = held.iter().filter_map(fenced);
+    let held = held.filter_map(|tree| Some((tree, longest?)));
+    let trees: Vec<(PathBuf, f64)> = lived.iter().cloned().chain(held).collect();
     for offer in offers {
         let candidate = &mut offer.candidate;
         let place: &Path = match candidate.class {
@@ -274,6 +289,7 @@ mod tests {
                 .collect(),
             over: Vec::new(),
             refused: std::collections::BTreeSet::new(),
+            unlisted: Vec::new(),
         };
         let spends = |spent: &[&str], lived: &[&str]| {
             trees(spent, lived).spends(Path::new("/t/group/app/crate"))

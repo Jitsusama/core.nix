@@ -20,6 +20,7 @@ use super::realms::LINK_DOWN;
 use super::{FORKS, Machine, asked_with, json, machine, plan, scratch};
 
 mod all;
+mod counted;
 mod each_realm;
 mod ended;
 mod every;
