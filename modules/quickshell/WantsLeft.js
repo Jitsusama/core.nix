@@ -224,9 +224,15 @@ function sameAmong(entry, ask, all) {
 // `record` is the daemon's want record of that session, for what else it
 // asks, where the caller has it.
 function isLeft(was, address, ask, record) {
+    return leftAs(was, address, ask, record) !== "";
+}
+
+// Which ask he put off `ask` is held to be, by that one's name: ""
+// where it is held to be none.
+function leftAs(was, address, ask, record) {
     const all = askedBy(record);
     return entriesOf(was?.[String(address).toUpperCase()])
-        .some(entry => sameAmong(entry, ask, all));
+        .find(entry => sameAmong(entry, ask, all))?.known ?? "";
 }
 
 // Each thing a session asks him, as the daemon's want record says them:
