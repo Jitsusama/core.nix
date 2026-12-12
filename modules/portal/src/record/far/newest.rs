@@ -430,8 +430,8 @@ mod tests {
             let node = Node::of(&format!("record-far-block-cut-{at}"), answers);
             let mut far = read(&node.socket()).expect("the node says the record's newest");
             let why = far.more().expect_err("no whole block was read").to_string();
-            let none = "the node said none of the entries before those read";
-            assert_eq!(why, none, "cut {at}: the block is none");
+            let unread = "the node said none of the entries before those read";
+            assert_eq!(why, unread, "cut {at}: the block is none");
             let coming = format!("Missing : {COMING}");
             let newest = [&coming, "Model e3: Three", "Person e4: Four"];
             assert_eq!(said(far.page()), newest, "cut {at}: the page stands");
