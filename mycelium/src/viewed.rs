@@ -22,16 +22,15 @@ use crate::wire::{Reply, Request, Response};
 /// Runs `joining`, a join here of `conversation` through the pi
 /// host `host` of this machine, to its end, and answers what it
 /// ended as; while it runs, the node at `node` is told of the join
-/// whenever somebody is at it ([`tells`]). With no node named,
-/// `joining` runs untold.
+/// whenever somebody is at it ([`tells`]). A join another
+/// machine's link key asks is told so too: it is a view of the
+/// conversation from that machine, counted by this machine's
+/// node, where the conversation is.
 pub async fn told_while<T>(
-    node: Option<&Path>,
+    node: &Path,
     (host, conversation): (&str, &str),
     joining: impl Future<Output = T>,
 ) -> T {
-    let Some(node) = node else {
-        return joining.await;
-    };
     let telling = tells(node, host, conversation);
     tokio::pin!(joining, telling);
     tokio::select! {

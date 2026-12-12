@@ -27870,8 +27870,8 @@ async fn be_present<S: Store>(
 
 /// Keeps the window a join here says it runs in, of the session it joins
 /// on another machine or through a pi host here, until the join hangs up,
-/// judging the sessions again as it comes and as it goes. Only the
-/// person's own login says one: an agent names no window of the person's.
+/// judging the sessions again as it comes and as it goes. Only a process judged
+/// the person's own here says one: a link key's command is, whoever ran it on the far machine.
 async fn be_joined<S: Store>(
     shared: &Shared<S>,
     (on, joins, window): (String, Result<joins::Joins, String>, crate::record::Window),
@@ -27907,7 +27907,7 @@ async fn be_joined<S: Store>(
         // process's is.
         let _ = tokio::io::copy(&mut lines.into_inner(), &mut tokio::io::sink()).await;
     }
-    (shared.lock().joins).leaves(key);
+    (shared.lock().joins).leaves(key, &shared.machine, jiff::Timestamp::now());
     shared.judge_sessions_apart();
 }
 
