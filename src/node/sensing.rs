@@ -4334,6 +4334,24 @@ mod tests {
              cell here that senses",
             "one whose session no cell that senses stands as is told no call"
         );
+        // A pi whose session lists a name that is no address, so its
+        // cell goes by the session's own id, which holds a letter no
+        // address does.
+        let fourth = (68, 800);
+        runs_pi(dir.path(), fourth, "dddd-dddd", "HOME=/home/jsama\0");
+        let mut unshaped = presence("DDDDDD", Some(fourth), &[&tern]);
+        unshaped["session"] = json!("dddd-dddd");
+        unshaped["addresses"] = json!(["two words"]);
+        store.start_here("dddd-dddd", unshaped, true);
+        shared.gather_senses_once(&open).await;
+        (shared.client, shared.client_started) = (Some(fourth.0), Some(fourth.1));
+        assert_eq!(
+            unheld(shared.sensed("AAAAAA".to_owned(), 0).await),
+            "the session that asks isn't the cell it names, and its own cell goes by no address \
+             a call can carry, so no call here names it, nor is it the person's to do by hand: \
+             tell your orchestrator, as a finding, that this session's cell goes by no address",
+            "one whose cell goes by no address is told no call, and none of its own letters"
+        );
         (shared.client, shared.client_started) = (Some(4), None);
         let stranger = unheld(shared.sensed("AAAAAA".to_owned(), 0).await);
         assert!(stranger.contains("no session"), "{stranger}");
