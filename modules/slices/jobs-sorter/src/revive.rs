@@ -229,20 +229,38 @@
 //! the jobs slice.
 //!
 //! The user's service is the jobs slice's parent, read off the
-//! slice's path ([`Reviver::wide`] says why). Where no group under it
-//! may be asked, or they can't be listed, the ask for cache falls
-//! back to the jobs slice's own, by its own count, as it was at
-//! first, and that is said once. Groups that can't be listed for want
-//! of leave are looked for no more while the sorter runs; for any
-//! other reason, they are looked for again at the next ask. It falls
-//! back the same way, at that ask, where the user's service or a
-//! group over it holds under a mebibyte above its own floors before
-//! any group is asked: what is asked the plain way is asked inside
-//! the service too, so an ask sent whole that way would keep nothing
-//! those floors keep, and would take programs where cache might do.
-//! The ask's own line says so, and whose floors. Each ask's line
-//! names each group that gave and what was asked of it, in the order
-//! asked, and the jobs slice for the rest: by the one name every line
+//! slice's path ([`Reviver::wide`] says why). Groups that can't be
+//! listed for want of leave are looked for no more while the sorter
+//! runs; for any other reason, they are looked for again at the next
+//! ask.
+//!
+//! No ask is less for cache first than one made of the jobs slice
+//! alone, as every ask was at first: that one asked for all the jobs
+//! slice's own `memory.stat` counts as idle, whatever its floors,
+//! before anything came off its programs. So once the groups have
+//! been asked, whatever came of it, what is still wanted is asked of
+//! the jobs slice's own idle cache by that count, and only what that
+//! leaves is asked the plain way. That is so where the groups gave a
+//! part, where the floors over them cut their asks or left nothing to
+//! ask them for, where one answered short, where each had under a
+//! mebibyte above its floors, where the jobs slice was no group to
+//! ask, and where no group may be asked or they can't be listed,
+//! which is said once. What the jobs slice gave as a group at that
+//! ask comes off its own count first, so the same cache is not asked
+//! for twice. Twice it was not so over a part of that, and there an
+//! ask took programs where one made before any group was asked took
+//! cache. Declining the ask for cache alone kept nothing a floor
+//! keeps: the plain ask is made of the jobs slice too, inside the
+//! user's service, and sees none of them. Where the floors over the
+//! groups leave under a mebibyte as an ask begins, no group is looked
+//! at, and the ask's own line says so, and whose floors. A floor in
+//! the jobs slice taken from across an ask of it as a group leaves it
+//! unasked for what it holds above its floors, and asked by its own
+//! count all the same.
+//!
+//! Each ask's line names each group that gave and what was asked of
+//! it, in the order asked, then what the jobs slice gave by its own
+//! count, and the jobs slice for the rest: by the one name every line
 //! has for it where it gave as a group too, being one cgroup. Cache
 //! charged to no group under the root, 11.7 GiB of it idle on that
 //! machine at 19:13 UTC, is out of the reach of any group's ask, and
@@ -281,8 +299,8 @@
 //! left out of the count of sized asks that were enough. Each ask's
 //! own line says which way it went and, where it wasn't for cache
 //! first, why. The ending says where groups under the user's
-//! service were asked, and where none could be after one had given,
-//! how much of the idle cache was the jobs slice's own.
+//! service were asked, and how much of the idle cache the jobs slice
+//! gave by its own count.
 //!
 //! After that a give-up is asked at most once every [`SPACED`],
 //! so one that lasts doesn't empty the jobs slice, and each ask the
@@ -454,12 +472,15 @@ impl GaveUp {
             0 => String::new(),
             bytes => format!(", {} MiB of it of idle cache alone", mib(bytes)),
         };
-        // Where no group under the user's service could be asked
-        // after one had given, the jobs slice's own idle cache gave
-        // some of that too.
+        // What the jobs slice gave of that by its own count, after
+        // the groups or where none could be asked: apart from what it
+        // gave as a group, above its floors.
         let own = match self.of_cache.saturating_sub(self.in_all.of_groups()) {
             bytes if self.wide && bytes > 0 => {
-                format!(", {} MiB of that the jobs slice's own", mib(bytes))
+                format!(
+                    ", {} MiB of that the jobs slice's by its own count",
+                    mib(bytes)
+                )
             }
             _ => String::new(),
         };

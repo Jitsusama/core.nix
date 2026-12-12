@@ -1220,7 +1220,9 @@ in
             # what the node is short of off its idle cache, the slice
             # with the most first and none for more than it holds above
             # its own floors and those inside it; then agents' work gives
-            # what that leaves, off its programs too. If that doesn't
+            # what that leaves, off the idle cache its own count holds
+            # first, as it did before any slice beside it was asked, and
+            # off its programs only for what is left. If that doesn't
             # bring it back, the rest of a gibibyte of idle cache the
             # same way, and off agents' programs no more than the node
             # is short of by then; and a gibibyte as it comes if that

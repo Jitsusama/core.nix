@@ -307,9 +307,10 @@ fn a_groups_time_alone_counts_from_its_answer_which_its_line_says_the_seconds_of
              high marks, and agents.slice's idle cache gave less 58 s ago and is left alone \
              for 60 s from then, and a floor in background.slice was taken from 58 s ago and \
              its idle cache is left alone for 60 s from then, and under a mebibyte of each \
-             other group's cache reads as surely idle above its floors, so the jobs slice \
-             gave back 570 MiB off cache and programs alike to bring it back, 570 MiB being \
-             what a shortfall of 285 MiB is sized to.",
+             other group's cache reads as surely idle above its floors, and under a mebibyte \
+             of the jobs slice's cache reads as surely idle, so the jobs slice gave back \
+             570 MiB off cache and programs alike to bring it back, 570 MiB being what a \
+             shortfall of 285 MiB is sized to.",
         ],
         "the short answer's line says the seconds the kernel took over it, and each \
          group's time alone is said from the look and the time its own write took"

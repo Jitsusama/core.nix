@@ -1,9 +1,10 @@
 //! How one ask of the reviver's is put to the kernel: for idle cache
 //! alone first, of each group under the user's service where one may
-//! be asked (`src/revive/each.rs`) and of the jobs slice's own where
-//! none may, then of the jobs slice the plain way for what that
-//! leaves, and the line that says which group gave what.
-//! `src/revive.rs` says why each is so, and when an ask is made.
+//! be asked (`src/revive/each.rs`), then of the jobs slice's own, by
+//! its own count, for what is still wanted; then of the jobs slice
+//! the plain way for what that leaves, and the line that says which
+//! group gave what. `src/revive.rs` says why each is so, and when an
+//! ask is made.
 
 use super::asked::{JOBS, joined};
 use super::each::{Each, Groups, Of, Through};
@@ -78,26 +79,14 @@ pub(super) struct Gave {
     pub(super) groups: Vec<Of>,
 }
 
-/// Who gave idle cache at an ask for it alone.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Who {
-    /// No one: none was asked for, or none given whole.
-    None,
-    /// The jobs slice, of its own.
-    Jobs,
-    /// Groups under the user's service, above their floors.
-    Groups,
-}
-
 /// What came of the ask for idle cache alone, which the plain part
 /// follows and the ask's line says first.
 struct First {
     /// Why the ask wasn't for cache first, or what befell it, each in
     /// a line's words, begun «and».
     leads: Vec<String>,
-    who: Who,
-    /// The bytes idle cache gave, all told.
-    cache: u64,
+    /// The bytes the jobs slice gave of idle cache by its own count.
+    own: u64,
     /// The bytes asked of idle cache that gave less.
     short: u64,
     /// Each group under the user's service that was asked.
@@ -110,8 +99,7 @@ impl First {
     fn none(lead: Option<String>) -> First {
         First {
             leads: lead.into_iter().collect(),
-            who: Who::None,
-            cache: 0,
+            own: 0,
             short: 0,
             groups: Vec::new(),
         }
@@ -119,17 +107,12 @@ impl First {
 
     /// What the groups under the user's service made of an ask.
     fn of(each: Each) -> First {
-        let sum = |gave: bool| -> u64 {
-            let of = each.asked.iter().filter(|of| of.gave == gave);
-            of.map(|of| of.bytes).sum()
-        };
-        let cache = sum(true);
+        let short = each.asked.iter().filter(|of| !of.gave);
         First {
-            who: if cache > 0 { Who::Groups } else { Who::None },
-            cache,
-            short: sum(false),
+            short: short.map(|of| of.bytes).sum(),
             leads: each.leads,
             groups: each.asked,
+            ..First::none(None)
         }
     }
 
@@ -139,13 +122,30 @@ impl First {
         self.leads.iter().fold(String::new(), led)
     }
 
-    /// Who gave idle cache, and how much, for a line: the jobs slice
-    /// `bytes` of its own, or each group what was asked of it, in the
-    /// order asked.
-    fn gave(&self, bytes: u64) -> String {
-        if self.who != Who::Groups {
-            return format!("{JOBS} gave back {} MiB of idle cache", mib(bytes));
-        }
+    /// What the groups under the user's service gave, in bytes.
+    fn of_groups(&self) -> u64 {
+        let gave = self.groups.iter().filter(|of| of.gave);
+        gave.map(|of| of.bytes).sum()
+    }
+
+    /// The bytes idle cache gave, all told.
+    fn cache(&self) -> u64 {
+        self.of_groups().saturating_add(self.own)
+    }
+
+    /// Whether the last group that gave is the jobs slice, so that
+    /// what a line says next is of the one it has just named.
+    fn ends_on_jobs(&self) -> bool {
+        let last = self.groups.iter().rfind(|of| of.gave);
+        last.is_some_and(|of| of.name == JOBS)
+    }
+
+    /// Who gave idle cache, and how much, for a line that counts
+    /// `cache` bytes of it given: each group what was asked of it,
+    /// in the order asked, then the jobs slice what is left of that
+    /// by its own count.
+    fn gave(&self, cache: u64) -> String {
+        let own = cache.saturating_sub(self.of_groups());
         let gave = self.groups.iter().filter(|of| of.gave);
         let gave: Vec<String> = gave
             .enumerate()
@@ -154,29 +154,44 @@ impl First {
                 _ => format!("{} {} MiB", of.name, mib(of.bytes)),
             })
             .collect();
+        if gave.is_empty() {
+            return format!("{JOBS} gave back {} MiB of idle cache", mib(own));
+        }
         let floors = if gave.len() == 1 { "its" } else { "their" };
-        format!(
+        let groups = format!(
             "{} of idle cache above {floors} floors",
             joined(&gave, "and")
-        )
+        );
+        // Told apart from what it gave above its floors, where it
+        // gave as a group too.
+        match (mib(own), self.ends_on_jobs()) {
+            (0, _) => groups,
+            (own, true) => format!("{groups} and {own} MiB of idle cache by its own count"),
+            (own, false) => {
+                format!("{groups} and {JOBS} {own} MiB of idle cache by its own count")
+            }
+        }
     }
 
     /// Who gave the plain part, said after what this gave of idle
     /// cache: no one new where the jobs slice itself was the last
-    /// named there, of its own or as the last group that gave.
+    /// named there, by its own count or as the last group that gave.
     fn then(&self) -> &'static str {
-        let last = self.groups.iter().rfind(|of| of.gave);
-        match self.who {
-            Who::Groups if last.is_none_or(|of| of.name != JOBS) => "the jobs slice ",
-            _ => "",
+        if self.own > 0 || self.of_groups() == 0 || self.ends_on_jobs() {
+            ""
+        } else {
+            "the jobs slice "
         }
     }
 
-    /// What the groups under the user's service gave, in bytes.
-    fn of_groups(&self) -> u64 {
-        match self.who {
-            Who::Groups => self.cache,
-            _ => 0,
+    /// Who was asked for nothing the plain way, said after what this
+    /// gave of idle cache: no one new where the jobs slice alone
+    /// gave.
+    fn spared(&self) -> &'static str {
+        let gave = |of: &&Of| of.gave && of.name != JOBS;
+        match self.groups.iter().find(gave) {
+            Some(_) => "the jobs slice ",
+            None => "",
         }
     }
 }
@@ -282,7 +297,7 @@ impl Slice {
             }
         }
         let first = self.cache(bytes, now, said);
-        let cache = first.cache;
+        let cache = first.cache();
         let rest = bytes.saturating_sub(cache);
         // A short answer doesn't say what the cache gave, so it takes
         // nothing off what the shortfall is sized to.
@@ -294,15 +309,15 @@ impl Slice {
         };
         // The plain part follows, but where idle cache was given and
         // under a mebibyte is left to ask for.
-        if first.who == Who::None || mib(rest) > 0 {
+        if cache == 0 || mib(rest) > 0 {
             return self.plainly(rest, held, first, why, said);
         }
-        // Under a mebibyte is left of an ask of the jobs slice's own
-        // cache that nothing held, which no line could count, so the
-        // cache gave it all. The groups are counted at what each was
-        // asked.
-        let of_cache = match (first.who, held) {
-            (Who::Jobs, None) => bytes,
+        // Under a mebibyte is left of an ask that nothing held and
+        // the jobs slice's own cache gave the last of, which no line
+        // could count, so that cache gave it all. The groups are
+        // counted at what each was asked.
+        let of_cache = match held {
+            None if first.own > 0 => bytes,
             _ => cache,
         };
         let (led, gave) = (first.led(), first.gave(of_cache));
@@ -311,7 +326,7 @@ impl Slice {
             Some(held) => format!(
                 "{why}{led}, so {gave} to bring it back, and {}was asked for nothing off \
                  cache and programs alike{}.",
-                first.then(),
+                first.spared(),
                 held.said()
             ),
         });
@@ -327,41 +342,35 @@ impl Slice {
 
     /// Asks for as much of `bytes` as reads as idle cache, alone, and
     /// says what came of it, or why no such ask was made at `now`: of
-    /// the groups under the user's service, each above its floors, or
-    /// of the jobs slice's own where there are no such groups or none
-    /// may be asked, which it adds a line to `said` for, or where the
-    /// floors over the groups leave nothing to ask them for, which
-    /// the ask's own line says.
+    /// the groups under the user's service first, each above its
+    /// floors, where there are such groups, then of the jobs slice by
+    /// its own count for all that is still wanted, whatever became of
+    /// the groups' asks. It adds each line said once to `said`.
     fn cache(&mut self, bytes: u64, now: Instant, said: &mut Vec<String>) -> First {
         if !self.cache_alone {
             return First::none(Some(
                 "and the kernel takes no ask for cache alone".to_owned(),
             ));
         }
-        // Why the jobs slice's own cache is asked for where groups
-        // might have been, for the ask's own line.
-        let mut leads = Vec::new();
+        let mut first = First::none(None);
+        // What is left of the jobs slice's own count where it gave as
+        // a group at this ask.
+        let mut left = None;
         if let Some(mut groups) = self.groups.take() {
             let through = Through {
                 tell: &mut self.tell,
                 clock: &mut self.clock,
             };
             match groups.ask(bytes, now, through, said) {
-                Ok(each) if each.askable && !each.held => {
-                    self.groups = Some(groups);
-                    return First::of(each);
-                }
-                // The floors over the groups left nothing to ask any
-                // of them for, or no group may be asked, each having
-                // said why once as it was found. This ask goes on to
-                // the jobs slice's own cache, as every ask did before,
-                // and the groups are looked at again at the next.
                 Ok(each) => {
-                    if each.held {
-                        leads = each.leads;
-                    } else {
+                    // Where no group may be asked, each has said why
+                    // once as it was found; the groups are looked at
+                    // again at the next ask.
+                    if !each.askable {
                         groups.none(said);
                     }
+                    left = each.left;
+                    first = First::of(each);
                     self.groups = Some(groups);
                 }
                 // What can't be listed for want of leave can't be
@@ -381,15 +390,36 @@ impl Slice {
                 }
             }
         }
-        let mut first = self.own(bytes, now);
-        leads.append(&mut first.leads);
-        First { leads, ..first }
+        // No ask is less for cache first than one made of the jobs
+        // slice alone, which asked for all its own memory.stat counts
+        // as idle before anything came off its programs. So whatever
+        // the groups made of their asks, met in part, short, held by
+        // the floors over them, each with little, refused, gone or
+        // none to ask, what is still wanted is asked of the jobs
+        // slice's own cache before any of it goes the plain way: the
+        // plain ask is made of the jobs slice too, and sees no floor
+        // the ask for cache alone would have crossed.
+        let of_groups = first.of_groups();
+        let wanted = bytes.saturating_sub(of_groups);
+        if mib(wanted) > 0 {
+            let mut own = self.own(wanted, left, of_groups > 0, now);
+            first.own = own.own;
+            first.short = first.short.saturating_add(own.short);
+            first.leads.append(&mut own.leads);
+        }
+        first
     }
 
     /// Asks the jobs slice for as much of `bytes` as its own
     /// `memory.stat` counts as idle cache, alone, and says what came
-    /// of it, or why no such ask was made at `now`.
-    fn own(&mut self, bytes: u64, now: Instant) -> First {
+    /// of it, or why no such ask was made at `now`. Where it gave as
+    /// a group at this ask, no more is asked than is `left` of what
+    /// it counted as it was weighed once that is taken off, so the
+    /// same cache is not asked for twice; the count as it reads now
+    /// may be the less, the kernel having taken what was given off
+    /// it, and then holds. Where a group `gave`, little left of the
+    /// jobs slice's own is not said: the ask was for cache first.
+    fn own(&mut self, bytes: u64, left: Option<u64>, gave: bool, now: Instant) -> First {
         // An ask this soon after the cache gave less would wait on the
         // kernel for the same answer.
         if let Some((then, alone)) = self.left_alone {
@@ -411,13 +441,12 @@ impl Slice {
             Err(error) => return First::none(Some(unread(&error.to_string()))),
         };
         let cache = match idle(&stat) {
-            Ok(idle) => idle.min(bytes),
+            Ok(idle) => left.map_or(idle, |left| idle.min(left)).min(bytes),
             Err(why) => return First::none(Some(unread(&why))),
         };
         if mib(cache) == 0 {
-            return First::none(Some(
-                "and under a mebibyte of the jobs slice's cache reads as surely idle".to_owned(),
-            ));
+            let little = "and under a mebibyte of the jobs slice's cache reads as surely idle";
+            return First::none((!gave).then(|| little.to_owned()));
         }
         let reclaim = self.cgroup.join("memory.reclaim");
         let asked = (self.clock)();
@@ -425,8 +454,7 @@ impl Slice {
             Ok(()) => {
                 self.left_alone = None;
                 First {
-                    who: Who::Jobs,
-                    cache,
+                    own: cache,
                     ..First::none(None)
                 }
             }
@@ -490,36 +518,36 @@ impl Slice {
         let size = mib(bytes);
         let held = held.map(Held::said).unwrap_or_default();
         // Why the ask wasn't for cache first, and what the cache gave.
-        let (led, then) = (first.led(), first.then());
-        said.push(match (first.who, led.is_empty(), &told) {
-            (Who::None, true, Ok(())) => {
+        let (led, then, cache) = (first.led(), first.then(), first.cache());
+        said.push(match (cache > 0, led.is_empty(), &told) {
+            (false, true, Ok(())) => {
                 format!("{why}, so the jobs slice gave back {size} MiB to bring it back{held}.")
             }
-            (Who::None, true, Err(error)) => {
+            (false, true, Err(error)) => {
                 format!("{why}, and the jobs slice gave back less than {size} MiB{held}: {error}")
             }
-            (Who::None, false, Ok(())) => format!(
+            (false, false, Ok(())) => format!(
                 "{why}{led}, so the jobs slice gave back {size} MiB off cache and programs \
                  alike to bring it back{held}."
             ),
-            (Who::None, false, Err(error)) => format!(
+            (false, false, Err(error)) => format!(
                 "{why}{led}, and the jobs slice gave back less than {size} MiB off cache and \
                  programs alike{held}: {error}"
             ),
-            (_, _, Ok(())) => format!(
+            (true, _, Ok(())) => format!(
                 "{why}{led}, so {} and {then}{size} MiB more off cache and programs alike to \
                  bring it back{held}.",
-                first.gave(first.cache)
+                first.gave(cache)
             ),
-            (_, _, Err(error)) => format!(
+            (true, _, Err(error)) => format!(
                 "{why}{led}, so {}, and {then}less than {size} MiB more off cache and programs \
                  alike{held}: {error}",
-                first.gave(first.cache)
+                first.gave(cache)
             ),
         });
         Gave {
             met: told.is_ok(),
-            of_cache: first.cache,
+            of_cache: cache,
             of_groups: first.of_groups(),
             short_cache: first.short,
             plainly: bytes,

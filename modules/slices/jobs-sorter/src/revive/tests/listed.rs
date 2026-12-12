@@ -84,10 +84,10 @@ fn groups_that_cannot_be_listed_for_a_reason_that_may_pass_are_looked_for_at_the
         "still standing at the next look: asked for the rest"
     );
     // The service is there by the third ask, with a group to ask:
-    // one that counts 8 GiB as idle and holds 300 MiB above its floor.
+    // one that counts 300 MiB as idle, all of it above its floor.
     group(&service, 0, 1 << 40, 0);
     let jobs = service.join("jobs.slice");
-    group(&jobs, 8 * WHOLE, 8 * WHOLE, 8 * WHOLE - 300 * MIB);
+    group(&jobs, 300 * MIB, 8 * WHOLE, 8 * WHOLE - 300 * MIB);
     assert!(reviver.step(&laptop(23_044, 1), at(6)), "and SPACED after");
     assert_eq!(
         *heard.lock().unwrap(),
@@ -98,8 +98,9 @@ fn groups_that_cannot_be_listed_for_a_reason_that_may_pass_are_looked_for_at_the
             plain(WHOLE - 300 * MIB)
         ],
         "a service with no folder is looked for again at each ask, and a group under it \
-         asked for the idle cache it holds above its floors once it is there, not for the \
-         gibibyte of what its own memory.stat counts"
+         asked for the idle cache it holds above its floors once it is there; the jobs \
+         slice, having given as a group all its own memory.stat counts as idle, is not \
+         asked for that cache again by its own count"
     );
     let gone = io::Error::from_raw_os_error(2);
     assert_eq!(

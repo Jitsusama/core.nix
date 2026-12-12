@@ -21,7 +21,7 @@ fn held(folder: &Path) -> u64 {
 /// A kernel that meets every ask and takes what a group gives of idle
 /// cache off what each of the groups `over` it holds, as the kernel's
 /// own counts do.
-fn gives(over: Vec<PathBuf>) -> Answer {
+pub(super) fn gives(over: Vec<PathBuf>) -> Answer {
     Box::new(move |_, words| {
         if let Some(bytes) = words.strip_suffix(" swappiness=0") {
             let bytes: u64 = bytes.parse().unwrap();
@@ -183,25 +183,29 @@ fn a_group_over_the_users_service_that_holds_nothing_above_its_floors_has_no_gro
 }
 
 #[test]
-fn floors_over_groups_with_under_a_mebibyte_each_held_no_asking_and_say_nothing() {
+fn floors_over_groups_with_under_a_mebibyte_each_leave_the_jobs_slices_own_cache_asked() {
     let own = service("under-its-own-little");
     floors(&own.0, WHOLE, "0", &(2 * WHOLE).to_string());
     let (heard, said) = with_nothing_above(&own.0, MIB / 2);
     assert_eq!(
         heard,
-        [plain(180 * MIB)],
-        "where no group has a mebibyte above its own floors the floors over the groups held \
-         nothing, so the jobs slice's own cache is not asked for in the groups' place, as \
-         it is not where the user's service holds plenty"
+        [cache("jobs.slice", 100 * MIB), plain(80 * MIB)],
+        "where no group has a mebibyte above its own floors under a user's service that \
+         holds nothing above its own, the whole ask went the plain way beside the 100 MiB \
+         the jobs slice's own memory.stat counts as idle: its own cache is asked for \
+         first there too, as it is wherever bytes are still wanted of idle cache"
     );
     assert_eq!(
         said,
         [
-            "kswapd gave up reclaiming, 90 MiB short of its high marks, and under a mebibyte \
-             of each group's cache reads as surely idle above its floors, so the jobs slice \
-             gave back 180 MiB off cache and programs alike to bring it back."
+            "kswapd gave up reclaiming, 90 MiB short of its high marks, and the asking was \
+             held to what the user's service holds above its own floors, which leaves idle \
+             cache to be asked of the jobs slice by its own count, so the jobs slice gave \
+             back 100 MiB of idle cache and 80 MiB more off cache and programs alike to \
+             bring it back."
         ],
-        "the line says why no group was asked, and nothing of floors that held no ask"
+        "the line says whose floors held every ask of a group to nothing, whatever the \
+         groups hold: none is looked at under them"
     );
 }
 

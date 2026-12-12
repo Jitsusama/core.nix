@@ -15,9 +15,10 @@ use crate::revive::floors::{Unread, failed};
 const DEEPEST: usize = 8;
 
 /// The line of a give-up 90 MiB short that finds no group with a
-/// mebibyte to ask for.
+/// mebibyte to ask for, nor the jobs slice by its own count.
 const LITTLE: &str = "kswapd gave up reclaiming, 90 MiB short of its high marks, and under a \
-                      mebibyte of each group's cache reads as surely idle above its floors, so \
+                      mebibyte of each group's cache reads as surely idle above its floors, \
+                      and under a mebibyte of the jobs slice's cache reads as surely idle, so \
                       the jobs slice gave back 180 MiB off cache and programs alike to bring \
                       it back.";
 
@@ -42,13 +43,14 @@ fn a_group_that_holds_nothing_above_its_own_floors_is_asked_for_none() {
             *heard.lock().unwrap(),
             [plain(180 * MIB)],
             "a group with {name} is asked for none of its idle cache, which an ask of it \
-             would take from under that floor, and the jobs slice's own is not asked for \
-             in its place"
+             would take from under that floor, and the jobs slice, which counts none as \
+             idle, is asked the plain way alone"
         );
         assert_eq!(
             reviver.said,
             [LITTLE],
-            "the line says no group had a mebibyte above its floors, of a group with {name}"
+            "the line says no group had a mebibyte above its floors, of a group with \
+             {name}, nor the jobs slice by its own count"
         );
     }
 }

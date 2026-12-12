@@ -141,7 +141,7 @@ fn idle_cache_is_asked_of_a_group_by_what_it_holds_above_its_floors_and_the_rest
     let agents = own.0.join("agents.slice");
     loose(&agents, 400 * MIB);
     // The jobs slice's own count is the larger, and all under its
-    // floor, so the ask shows whose figure sized it.
+    // floor, so the ask shows whose figure sized each part.
     group(&own.0.join("jobs.slice"), 8 * WHOLE, 8 * WHOLE, 8 * WHOLE);
     let (mut reviver, heard) = asking(&own.0, &[], meets());
     let began = Instant::now();
@@ -165,29 +165,29 @@ fn idle_cache_is_asked_of_a_group_by_what_it_holds_above_its_floors_and_the_rest
         *heard.lock().unwrap(),
         [
             cache("agents.slice", 400 * MIB),
-            plain(ASKED - 400 * MIB),
+            cache("jobs.slice", ASKED - 400 * MIB),
             cache("agents.slice", REST),
             cache("agents.slice", WHOLE),
             cache("agents.slice", WHOLE),
         ],
-        "the ask for cache alone goes to the group beside the jobs slice, sized by the \
-         400 MiB it holds above its floors and not the 8 GiB the jobs slice's memory.stat \
-         counts under its own; only what that leaves of the ask goes to the jobs slice, the \
-         plain way"
+        "the ask for cache alone goes to the group beside the jobs slice first, sized by \
+         the 400 MiB it holds above its floors and not the 8 GiB the jobs slice's \
+         memory.stat counts under its own; what that leaves of the ask is asked of the \
+         jobs slice's idle cache by that count, and nothing the plain way"
     );
     assert_eq!(
         reviver.said,
         [
             "kswapd gave up reclaiming, 285 MiB short of its high marks, so agents.slice gave \
-             back 400 MiB of idle cache above its floors and the jobs slice 170 MiB more off \
-             cache and programs alike to bring it back.",
+             back 400 MiB of idle cache above its floors and the jobs slice 170 MiB of idle \
+             cache by its own count to bring it back.",
             "kswapd gave up reclaiming and stayed so 1 s after agents.slice was asked for \
              400 MiB and the jobs slice for 170 MiB, so agents.slice gave back 453 MiB of \
              idle cache above its floors to bring it back.",
             "kswapd came back 3 s after giving up, 285 MiB short of its high marks: the groups \
              under the user's service were asked for idle cache and the jobs slice for the \
-             rest 2 times, for 1024 MiB in all, 853 MiB of it of idle cache alone, last 2 s \
-             before.",
+             rest 2 times, for 1024 MiB in all, 1024 MiB of it of idle cache alone, 170 MiB \
+             of that the jobs slice's by its own count, last 2 s before.",
             "kswapd gave up reclaiming again 1 s after it came back with agents.slice asked \
              for 853 MiB and the jobs slice for 170 MiB in all, 285 MiB short of its high \
              marks, so agents.slice gave back 1024 MiB of idle cache above its floors to bring \
@@ -196,7 +196,8 @@ fn idle_cache_is_asked_of_a_group_by_what_it_holds_above_its_floors_and_the_rest
              1024 MiB, so agents.slice gave back 1024 MiB of idle cache above its floors to \
              bring it back.",
         ],
-        "each line says which group gave what"
+        "each line says which group gave what, and what the jobs slice gave by its own \
+         count apart from what a group gave above its floors"
     );
 }
 
@@ -365,15 +366,17 @@ fn short_twice(name: &str, later: &[usize]) -> (OwnDir, Reviver, Heard, impl Fn(
 
 /// The lines of a give-up's first two asks, a second apart, where
 /// `agents.slice` answers the first short and is the one group with
-/// a mebibyte.
+/// a mebibyte, and the jobs slice counts none as idle.
 const SHORT_THEN_ALONE: [&str; 2] = [
     "kswapd gave up reclaiming, 285 MiB short of its high marks, and agents.slice gave back \
-     less than 570 MiB of idle cache in 0.0 s, so the jobs slice gave back 570 MiB off cache \
-     and programs alike to bring it back.",
+     less than 570 MiB of idle cache in 0.0 s, and under a mebibyte of the jobs slice's cache \
+     reads as surely idle, so the jobs slice gave back 570 MiB off cache and programs alike \
+     to bring it back.",
     "kswapd gave up reclaiming and stayed so 1 s after the jobs slice was asked for 570 MiB, \
      and agents.slice's idle cache gave less 1 s ago and is left alone for 60 s from then, \
      and under a mebibyte of each other group's cache reads as surely idle above its floors, \
-     so the jobs slice gave back 453 MiB off cache and programs alike to bring it back.",
+     and under a mebibyte of the jobs slice's cache reads as surely idle, so the jobs slice \
+     gave back 453 MiB off cache and programs alike to bring it back.",
 ];
 
 #[test]
@@ -617,12 +620,13 @@ fn a_group_that_cannot_be_asked_after_giving_is_told_apart_in_the_give_ups_endin
         *heard.lock().unwrap(),
         [
             cache("agents.slice", 400 * MIB),
-            plain(ASKED - 400 * MIB),
+            cache("jobs.slice", ASKED - 400 * MIB),
             cache("jobs.slice", 300 * MIB),
             plain(REST - 300 * MIB),
         ],
-        "the group's idle cache at the first ask, and the jobs slice's own at the second, \
-         which finds the group's figures unreadable"
+        "the group's idle cache at the first ask, then the jobs slice's own for the rest \
+         of it, and the jobs slice's own alone at the second, which finds the group's \
+         figures unreadable"
     );
     assert_eq!(
         reviver.said[1..],
@@ -636,11 +640,11 @@ fn a_group_that_cannot_be_asked_after_giving_is_told_apart_in_the_give_ups_endin
              idle cache and 153 MiB more off cache and programs alike to bring it back.",
             "kswapd came back 2 s after giving up, 285 MiB short of its high marks: the groups \
              under the user's service were asked for idle cache and the jobs slice for the \
-             rest 2 times, for 1024 MiB in all, 700 MiB of it of idle cache alone, 300 MiB of \
-             that the jobs slice's own, last 1 s before.",
+             rest 2 times, for 1024 MiB in all, 870 MiB of it of idle cache alone, 470 MiB of \
+             that the jobs slice's by its own count, last 1 s before.",
         ],
-        "the ending says how much of the idle cache the jobs slice gave of its own, so the \
-         rest reads as the groups'"
+        "the ending says how much of the idle cache the jobs slice gave by its own count, \
+         so the rest reads as what the groups gave above their floors"
     );
 }
 
