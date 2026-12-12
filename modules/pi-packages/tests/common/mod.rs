@@ -172,7 +172,7 @@ impl Fixture {
 
     /// Run pnpm in `folder` as an update would, failing the test if it fails.
     fn pnpm(&self, folder: &Path, args: &[&str]) {
-        let env = pi_packages::version::build_env(&self.config);
+        let env = pi_packages::environment::build_env(&self.config);
         let status = Command::new(&self.config.pnpm)
             .args(args)
             .current_dir(folder)

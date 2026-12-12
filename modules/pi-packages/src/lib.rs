@@ -20,11 +20,11 @@
 //! branch has moved, builds the new commit into a hidden folder beside
 //! the versions: a clone sharing the mirror's objects, and its production
 //! dependencies, installed with this machine's pnpm and node in an
-//! environment of their own, so no shell's pnpm or settings leak in. The
-//! build is checked whole (check.rs) and only then renamed into
-//! `versions/<commit>`, and `current` is pointed at it by renaming a new
-//! link over the old one, which a reader sees as the old version or the new,
-//! never half of either (version.rs).
+//! environment of their own (environment.rs), so no shell's pnpm or
+//! settings leak in. The build is checked whole (check.rs) and only then
+//! renamed into `versions/<commit>`, and `current` is pointed at it by
+//! renaming a new link over the old one, which a reader sees as the old
+//! version or the new, never half of either (version.rs).
 //!
 //! A package may be one folder of a repository that holds more. Its
 //! version is then named by the last commit on its branch's own line to
@@ -75,6 +75,7 @@
 pub mod ask;
 pub mod check;
 pub mod config;
+pub mod environment;
 pub mod hold;
 pub mod inuse;
 pub mod jiti;
