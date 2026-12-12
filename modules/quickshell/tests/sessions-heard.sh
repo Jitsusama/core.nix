@@ -60,23 +60,32 @@ heard "one parked here handed over to open none" 1 "${woken}woken as it is, its 
 heard "a hand-over's word to open none left, for the one above and no other" 1 \
   "was handed over to open no window, but"
 # Twice with his keys in use, and once with them an hour still too, where
-# the mark's words are the ones said.
+# the mark's words are the ones said. The session's presence says no want
+# through these, as one a pace behind the daemon's record does, so each
+# line's kind is the record's, a question.
 heard "the want bell held each time his desktop marks him away" 3 \
-  "sessions: held the want bell for LIVE01 (a want), since his desktop marks him away"
+  "sessions: held the want bell for LIVE01 (question), since his desktop marks him away"
 # Once as it was first heard, his keys an hour still from this run's
 # start, and once with his mark saying here and his keys still again.
 heard "the want bell held each time his keys alone are an hour still" 2 \
-  "sessions: held the want bell for LIVE01 (a want), since his desktop's keys have been still"
+  "sessions: held the want bell for LIVE01 (question), since his desktop's keys have been still"
 # Once, marked here with his keys not still.
 heard "the want bell held while his screen is locked" 1 \
-  "sessions: held the want bell for LIVE01 (a want), since his screen is locked"
+  "sessions: held the want bell for LIVE01 (question), since his screen is locked"
 heard "a sound held by the lock, the one above and no other" 1 \
   ", since his screen is locked"
 # Four with his keys in use or under an hour still and as he's marked
 # here again, and four where the window with the keys shows another cell,
-# no running portal's, or none.
-heard "the want bell rung, his keys not an hour still, marked here again and not looked at" 8 \
-  "sessions: rang the want bell for LIVE01 (a want)"
+# no running portal's, or none. Then three for a want marked no answer,
+# which rings as any does, and for an answer whose presence speaks of
+# another moment than the want that rang.
+heard "the want bell rung: eight by his keys, mark and window, three marked no answer" 11 \
+  "sessions: rang the want bell for LIVE01 (question)"
+# The record that rings says a kind for LIVE01 throughout, so no line of
+# its bell says none, whatever its presence said as it rang (18 of 443
+# ring lines on his desktop from 4 to 12 December said none).
+heard "a bell's line saying no kind for a want whose record says one" 0 \
+  "the want bell for LIVE01 (a want)"
 # Two for a call held until he's back, one for an ask for his yes
 # that says an answer's mark, which only a question is believed on, and
 # one for a look its session laid while its question stood, rung for by
@@ -90,9 +99,8 @@ heard "the want bell held for an ask for his yes marked an answer, him marked aw
 heard "the want bell held for a call held for him, his keys an hour still" 1 \
   "sessions: held the want bell for LIVE01 (approval), since his desktop's keys have been still"
 # An answer he didn't wait for is said by its own words, sounded and held,
-# so the two sounds are counted apart; a want marked no answer rings, as
-# does an answer whose presence speaks of another moment than the want
-# that rang.
+# so the two sounds are counted apart; a want marked no answer rings
+# (counted with the question's rings above).
 heard "an answer he didn't wait for sounded in the bell's place, him marked here" 1 \
   "sessions: sounded an answer for LIVE01, in the want bell's place"
 heard "the answer's sound held while his desktop marks him away" 1 \
@@ -105,8 +113,6 @@ heard "a sound held by his mark, the five above and no other" 5 \
   ", since his desktop marks him away"
 heard "a sound held by an hour of still keys, the four above and no other" 4 \
   ", since his desktop's keys have been still"
-heard "the want bell rung for a want that is marked no answer, its kind said" 3 \
-  "sessions: rang the want bell for LIVE01 (question)"
 # A want the daemon says rings that rang for nothing here says why, so a
 # bell that failed can be told from one kept quiet: twice where the window
 # with his keys showed it, its own and a portal on its cell, and once for

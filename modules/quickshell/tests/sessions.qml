@@ -384,12 +384,14 @@ ShellRoot {
         // (2026-12-10), and away is asked of his mark and of his keys, never of what a
         // want says of itself. So the same call heard while his keys are an hour still is
         // held as any want is. Each want is put on the session's presence as it stands
-        // here, where the ring reads it, and taken off after.
+        // here, where the ring reads it, and taken off after; it bears the stamp of the
+        // daemon's record, as a presence in pace with it does, since one bearing another
+        // is read as a pace behind and the record's own kind is said.
         const wanting = wants => {
             live.presence.wants = wants;
             return heardAnew();
         };
-        const asked = new Date().toISOString();
+        const asked = Sessions.wants.LIVE01.since;
         const callHeld = { kind: "approval", since: asked, said: "Allow bash?", held: true };
         const callsHeard = [wanting(callHeld),
             wanting({ kind: "approval", since: asked, said: "Holds a call for you: bash" })];
