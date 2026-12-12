@@ -16,8 +16,8 @@
 //! is held to the mark a picture of that kind opens with, and to a
 //! size, before anything is done with it. The size is held as it is
 //! read: a byte past the most is the last one read, and the reader
-//! is let go there, so a clipboard of any size costs the most and
-//! no more.
+//! is let go there, so of a clipboard of any size the most is kept
+//! and no more, and a few times the most is held while it is read.
 
 use std::process::Command;
 use std::sync::mpsc::{self, Sender};

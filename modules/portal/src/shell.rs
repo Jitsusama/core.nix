@@ -199,8 +199,8 @@ pub(crate) fn answered(shell: Command, within: Duration) -> Result<Output, Unans
 /// Runs a command as [`answered`] does, and reads no more than
 /// `most` bytes of what it writes to each of its pipes. A pipe read
 /// that far is closed, which ends a command that writes on, so an
-/// answer someone else sizes, as a clipboard's is, costs this much
-/// memory and no more. An answer `most` long may have been longer,
+/// answer someone else sizes, as a clipboard's is, is kept to this
+/// and held to a few times it as read. One `most` long may be cut,
 /// and how a command cut off ended is no word on what it wrote.
 pub(crate) fn bounded(
     mut shell: Command,
