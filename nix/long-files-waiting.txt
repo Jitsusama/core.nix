@@ -31,7 +31,6 @@ src/node/mod.rs
 src/node/starts.rs
 src/placement.rs
 src/receptor.rs
-src/run.rs
 src/served/mod.rs
 src/share/exchange.rs
 src/sprout.rs
