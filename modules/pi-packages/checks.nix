@@ -139,7 +139,8 @@ in
         "pi-verbs"
       ];
       follows =
-        home: install: lib.all (name: lib.hasInfix "${install}/current/scripts/" (script home name)) runners;
+        home: install:
+        lib.all (name: lib.hasInfix "${install}/current/scripts/" (script home name)) runners;
       first = "${plain.jitsusama.pi-packages.root}/github.com/Jitsusama/agentic-harness.pi";
     in
     holds "harness-install-is-said-once"
