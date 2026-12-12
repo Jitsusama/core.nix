@@ -319,7 +319,9 @@ fn the_daemons_socket_lets_no_one_but_the_shell_lift_the_stop() {
         .expect("an answer");
     let answer: Value = serde_json::from_str(&line).expect("one line of JSON");
     assert_eq!(
-        answer["error"]["message"], "agents start again only from your own Return in the launcher",
+        answer["error"]["message"],
+        "agents start again only by your own Return on Let Them Start in the launcher · \
+         nothing asked from outside starts them",
         "refused in its own words, whatever the kernel lets be told of who asked: {answer}"
     );
     assert!(
