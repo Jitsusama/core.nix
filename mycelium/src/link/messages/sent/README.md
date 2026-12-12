@@ -16,7 +16,9 @@ back from it, a file for each part of it.
 - `held_back.rs`: the messages held back from the other end. How
   long one stays held, what a link keeps of each and judges it by,
   the sending of those the other end can use now, and the keeping
-  of the rest for the next link. The rules a message is judged
+  of the rest for the next link. The count of those that wait on
+  what a machine is known for, read again each minute, and their
+  keeping as a link ends. The rules a message is judged
   usable by are in `usable.rs` in the folder above the one above
   until it moves in.
 - `owed.rs`: the lines sent ahead of their sayer's presence, which

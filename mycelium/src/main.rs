@@ -24,7 +24,7 @@ use mycelium::carry::through::Through;
 use mycelium::client::Client;
 use mycelium::flow::Flows;
 use mycelium::group::{Group, Pattern};
-use mycelium::guarded::{Guarded, Kept};
+use mycelium::guarded::{Guarded, Guards, Kept};
 use mycelium::hold::attach::{ended_line, gone_before_joining};
 use mycelium::hold::environment::ServiceManager;
 use mycelium::hold::journal::{Broke, SystemJournal};
@@ -5428,7 +5428,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         logs: place::logs(),
         words: mycelium::words::Book::at(state.join("said.jsonl")),
         declared: declared.clone(),
-        guards: Guarded::started_with(node.guards),
+        guards: Guards::started_with(node.guards),
         receptors: Some(mycelium::receptor::folder(&state)),
         stimuli: node.stimuli,
         senses: node.senses,
@@ -10928,7 +10928,7 @@ fn guarded_by(socket: &Path) -> Guarded {
 /// asked nothing and read as none answered. The ask is waited on whole
 /// no longer than `each` or a look at its health, its answer as long again.
 fn guarded_by_its_node(socket: &Path, account: u32, each: std::time::Duration) -> Guarded {
-    Guarded::asked(|request| {
+    Guarded::read_by(|request| {
         let within = each.min(HEALTH_WITHIN);
         let mut node = Client::connect_whole_within(socket, within, GUARDED_AT_MOST).ok()?;
         runs_as(&node, account).ok()?;

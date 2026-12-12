@@ -2333,9 +2333,16 @@ The lines are:
     is asked of it`. Until its node has said whether it is a
     worker the refusal opens
     `<machine> has yet to say whether it is a worker, and` in place
-    of its first words, and ends `yet; ask again`.
+    of its first words, and ends `yet; ask again`. Where its
+    machine is held by its reach, its node having given no answer
+    of the networks it guards, the refusal opens
+    `<machine> is held by its reach until <machine>'s node answers
+    what networks it guards, which <machine>'s end asks of it at
+    each keep of the link, and where none comes ask whoever started
+    <machine>'s node; and` in place of those first words, and ends
+    the same.
     The node knows each by its last words
-    ([The Worker Socket](the-socket/the-worker-socket.md#the-worker-socket)), so neither is
+    ([The Worker Socket](the-socket/the-worker-socket.md#the-worker-socket)), so none is
     reworded without it. So a worker whose maker's link came in by
     no key reads no quest from that maker, and a lasting machine
     asks as it did. What an end answers is read as its machine's
@@ -2354,7 +2361,11 @@ The lines are:
     answering machine's own node has said what it declares, it
     refuses a machine beside it as one to `ask again`, as it does
     one a ways line's place alone reached, in the one refusal said
-    above to end so. So a room
+    above to end so. One held by its reach, its node having given
+    no answer of the networks it guards, refuses a machine beside
+    it for as long as it is held, in words of its own that say
+    whose answer is waited on and who to ask, and end `ask again`
+    too. So a room
     reads a quest it was given, and one under a quest it was
     given, from a room beside it that holds it while the machine
     that made them both can't be reached. Any other end is

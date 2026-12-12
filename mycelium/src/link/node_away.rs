@@ -45,7 +45,9 @@ use tokio::sync::{Semaphore, watch};
 
 use super::carried::{Left, Node};
 use super::starts::Starting;
+use super::{End, successor};
 use crate::guarded::{Guarded, Kept};
+use crate::store::Store;
 
 /// How long a start is held for its node to come back, at the
 /// most, and how long one that names itself is held whose asker
@@ -297,6 +299,52 @@ pub(super) struct GuardsAgain(tokio::task::JoinHandle<()>);
 impl Drop for GuardsAgain {
     fn drop(&mut self) {
         self.0.abort();
+    }
+}
+
+/// The most a link waits before it leaves to begin again because an
+/// answer of the networks its node guards moved what a machine held
+/// by its reach is taken for ([`End::leave_spread`]): ten seconds.
+pub(super) const LEAVES_WITHIN: Duration = Duration::from_secs(10);
+
+/// How a link leaves where it ends to begin again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Leaves {
+    /// In the keep that ends it.
+    AtOnce,
+    /// After its part of [`LEAVES_WITHIN`]: a machine at either end
+    /// left the hold its reach put it in as this end came to hold an
+    /// answer of the networks its node guards, and the judging that
+    /// followed ends the link, so it is one of as many as that
+    /// answer reached. A judging that ends no link takes the mark
+    /// back, and so an ending for any other cause leaves at once.
+    Spread,
+}
+
+impl<S: Store> End<S> {
+    /// Waits, as the link leaves to begin again, where it leaves
+    /// spread ([`Leaves::Spread`]): a
+    /// part of [`LEAVES_WITHIN`] read from the other machine's name,
+    /// whole seconds ([`successor::spread`]), which the log is told.
+    /// One answer of a node reaches every link another machine
+    /// dialled into its machine, and links begun together keep
+    /// together, so each would leave in the second the others do and
+    /// be dialled again in one second too.
+    pub(super) async fn leave_spread(&mut self) {
+        if self.homed.leaves != Leaves::Spread {
+            return;
+        }
+        let after = successor::spread(&self.other).as_secs() % LEAVES_WITHIN.as_secs();
+        said!(
+            "{}'s link to {other} leaves in {after} s, a part of {} s read from {other}'s \
+             name, so the links that one answer of {}'s node ends aren't all dialled again \
+             in one second",
+            self.here,
+            LEAVES_WITHIN.as_secs(),
+            self.here,
+            other = self.other
+        );
+        tokio::time::sleep(Duration::from_secs(after)).await;
     }
 }
 

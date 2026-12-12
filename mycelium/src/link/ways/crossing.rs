@@ -177,9 +177,10 @@ impl<S: Store> End<S> {
                 let ways = self.ways.as_deref_mut();
                 if ways.is_some_and(|ways| ways.wait(said)) {
                     said!(
-                        "{} said ways it holds, which wait until this machine's node \
-                         says what it declares",
-                        self.other
+                        "{} said ways it holds, which wait until {here}'s node has \
+                         said whether {here} is a worker",
+                        self.other,
+                        here = self.here
                     );
                 }
                 return Ok(());

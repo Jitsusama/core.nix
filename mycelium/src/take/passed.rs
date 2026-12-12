@@ -75,7 +75,7 @@ use tokio::sync::{mpsc, watch};
 use super::{Given, Kind, Onward, Take, told, word};
 use crate::declared::Declared;
 use crate::facts::Machine;
-use crate::guarded::Guarded;
+use crate::guarded::Guards;
 use crate::wire::Reply;
 
 /// The mark beside a node's link that holds the build it proves to its
@@ -296,7 +296,7 @@ pub struct Here<'a> {
     pub built_for: (&'a str, &'a str),
     /// The networks its node guards, by which it and each machine
     /// beside it is judged a room or not.
-    pub guarded: &'a Guarded,
+    pub guarded: &'a Guards,
 }
 
 /// How a take of mycelium a room beside this one passed on ended where

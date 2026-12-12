@@ -764,15 +764,15 @@ impl Watching for Node {
             return self.withheld.unwrap_or(false);
         };
         let guarded = self.guarded.get_or_insert_with(|| {
-            Guarded::asked(|request| {
+            Guarded::read_by(|request| {
                 let mut node = Client::connect_within(&self.socket, ANSWERS_WITHIN).ok()?;
                 node.ask(request).ok()?.ok()
             })
         });
-        // As the link judges it: unknown, or a worker, is withheld.
+        // Unknown, or given a worker's standing by its reach, is withheld.
         let withheld = !machines.iter().skip(1).any(|one| {
             one.name == machine
-                && (one.declared.as_ref()).is_some_and(|said| !said.is_worker(guarded))
+                && (one.declared.as_ref()).is_some_and(|said| !said.given_as_worker(guarded))
         });
         self.withheld = Some(withheld);
         withheld
