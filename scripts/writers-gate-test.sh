@@ -1154,7 +1154,8 @@ orders
 touch "${STUB}/offload-unread"
 ran "${work}/origin" "${plain}" "${tip}"
 check 1 has "${log}" "at-tip-rc=1" "a tip the repository's address can't hand over is red"
-check 1 has "${log}" "/${tip} and named no check that failed: at-tip-${tip:0:8}.log keeps its words. This run is red, and nothing is built from this checkout in its place, where the keeper keeps no pass. If nix says it can't have the commit, push ${tip} to a branch of the repository that flake names, then run this again." \
+check 1 has "${log}" "nix-offload ended 1 at " "and its end is said as nix-offload's, with its code"
+check 1 has "${log}" "/${tip} and named no check that failed: at-tip-${tip:0:8}.log keeps its words. This run is red, and nothing is built from this checkout in its place, where the keeper keeps no pass. If its words say nix can't have the commit, push ${tip} to a branch of its own, never main, of the repository that flake names, then run this again." \
   "and the log says so, and what its asker does"
 check 1 lacks "${asked}" "git+file" "and nothing is built from the checkout"
 

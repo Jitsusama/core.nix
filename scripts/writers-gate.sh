@@ -591,7 +591,7 @@ built() {
   nix-offload there --here --keep-going "${flake}/${sha}" "$@" \
     >> "${log}" 2>&1 9>&- || code=$?
   if ((code != 0)) && ! grep -q 'Cannot build\|test result' "${log}"; then
-    echo "nix ended ${code} at ${flake}/${sha} and named no check that failed: ${log##*/} keeps its words. This run is red, and nothing is built from this checkout in its place, where the keeper keeps no pass. If nix says it can't have the commit, push ${sha} to a branch of the repository that flake names, then run this again." |
+    echo "nix-offload ended ${code} at ${flake}/${sha} and named no check that failed: ${log##*/} keeps its words. This run is red, and nothing is built from this checkout in its place, where the keeper keeps no pass. If its words say nix can't have the commit, push ${sha} to a branch of its own, never main, of the repository that flake names, then run this again." |
       tee -a "${log}" >> "${L}"
   fi
   if ((code != 0)); then
