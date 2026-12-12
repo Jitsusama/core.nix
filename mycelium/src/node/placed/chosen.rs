@@ -58,7 +58,7 @@ impl<S: Store> Shared<S> {
             Placement::Pending { misses } | Placement::Refused { misses } => Err(format!(
                 "{}{DECLINED_NOW}{}",
                 self.machine,
-                placement::said(&misses)
+                placement::said_to(&asked.work, &misses)
             )),
         };
         drop(begins);
@@ -285,10 +285,11 @@ impl<S: Store> Shared<S> {
             let screen = held_or_run(unfenced.is_some(), *by);
             answer = match self.place(&placed_as(one), Counts::Never, fence, screen, &admits) {
                 placed @ Placement::Placed { .. } => Ok(Response::Placement(placed)),
-                Placement::Pending { misses } => return Err(nowhere_now(&misses)),
+                Placement::Pending { misses } => return Err(nowhere_now(&one.work, &misses)),
                 Placement::Refused { misses } => {
-                    return Err(fenced_out(&one.work, &misses, fence)
-                        .unwrap_or_else(|| format!("nowhere: {}", placement::said(&misses))));
+                    return Err(fenced_out(&one.work, &misses, fence).unwrap_or_else(|| {
+                        format!("nowhere: {}", placement::said_to(&one.work, &misses))
+                    }));
                 }
             };
         }
@@ -572,17 +573,19 @@ impl<S: Store> Shared<S> {
                     .await;
             }
             Placement::Pending { misses } => {
-                let nowhere = nowhere_now(&misses);
+                let nowhere = nowhere_now(&asked.work, &misses);
                 (misses, nowhere)
             }
             Placement::Refused { misses } => {
                 if let Some(why) = fenced_out(&asked.work, &misses, fence) {
                     return Err(why);
                 }
-                let nowhere = format!("nowhere: {}", placement::said(&misses));
+                let nowhere = format!("nowhere: {}", placement::reasons_to(&asked.work, &misses));
                 (misses, nowhere)
             }
         };
+        // Said last, whatever road refuses it after this one.
+        let ending = placement::ending_to(&asked.work, &misses);
         // Placement here gave it no machine: unless what follows
         // sends it on, nothing of it left this one.
         if let Some(starts) = &self.carry_starts {
@@ -594,7 +597,7 @@ impl<S: Store> Shared<S> {
         // December 2026 each ask of a return this machine didn't
         // take ran every provider's program for its offers.
         if reopens || self.brings_back.is_some() {
-            return Err(nowhere);
+            return Err(nowhere + &ending);
         }
         // A machine kept stopped is started again before another is made.
         let stopped = match self.start_on_stopped(&asked, &misses, fence, who).await {
@@ -612,6 +615,6 @@ impl<S: Store> Shared<S> {
         };
         // Whatever road refused it, the machines only the word kept
         // it from are named last, with what mends that.
-        made.map_err(|why| word_alone::ended(why, &misses, &self.machine))
+        made.map_err(|why| word_alone::ended(why + &ending, &misses, &self.machine))
     }
 }
