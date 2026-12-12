@@ -343,7 +343,6 @@
       "tells": {
         "fault": "The press went wrong by the launcher's own fault, which its journal names.",
         "off": "The usual way to take the mark off is to tell a session on this machine you're back.",
-        "outside": "the launcher says you're back only at your own Return on Say You're Back \u00b7 no call from outside does: a session takes the mark off when you tell it you're back",
         "press": "Say You're Back takes the mark off for every session on this machine.",
         "unheard": "This machine's node hasn't answered, so the mark is as it was last read and may have come off since."
       }
@@ -1124,7 +1123,10 @@
       "in": "on",
       "name": "Say You're Back",
       "verb": "say",
-      "glyph": "done"
+      "glyph": "done",
+      "said": {
+        "outside": "the launcher says you're back only at your own Return on Say You're Back \u00b7 no call from outside does: a session takes the mark off when you tell it you're back"
+      }
     },
     {
       "id": "verb:on:sharing:stop",

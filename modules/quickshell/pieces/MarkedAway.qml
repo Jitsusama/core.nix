@@ -31,6 +31,9 @@ Piece {
     // a machine sets whole may not: the piece still says the mark stands.
     readonly property var said: Words.of("on:away").said ?? ({})
     readonly property var tells: Words.of("on:away").tells ?? ({})
+    // What the press's own thing says of it, beside the other acts a walk
+    // from outside is refused: what such a walk is told.
+    readonly property var pressSaid: Words.of("verb:on:away:back").said ?? ({})
     // Whether the node that says the mark hasn't answered this watch
     // whole: its socket gone, its hello said and its answer not yet here,
     // or no node at all. The mark is kept as last read through each of
@@ -164,7 +167,7 @@ Piece {
             return;
         if (!Sprouting.fromJoel(launcher)) {
             if (launcher)
-                launcher.walkRefused?.(AwayMark.own(tells, "outside"));
+                launcher.walkRefused?.(AwayMark.own(pressSaid, "outside"));
             else
                 console.warn("launcher: Say You're Back came with no launcher to say whose "
                     + "Return it was, so the door wasn't asked");
