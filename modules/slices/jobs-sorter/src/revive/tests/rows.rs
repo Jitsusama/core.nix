@@ -1,9 +1,10 @@
-//! The rows the jobs slice keeps while its idle cache is left alone:
-//! one for its short answers, whichever way it was asked, as a group
-//! under the user's service or by its own count, and one for a floor
-//! in it taken from, which leaves it unasked as a group alone. What
-//! begins each, what doubles it and what ends it, with each line the
-//! reviver says of them held word for word.
+//! The rows a group keeps while its idle cache is left alone, and the
+//! two the jobs slice keeps: one for its short answers, whichever
+//! way it was asked, as a group under the user's service or by its
+//! own count, and one for a floor in it taken from, which leaves it
+//! unasked as a group alone. What begins each, what doubles it and
+//! what ends it, with each line the reviver says of them held word
+//! for word.
 
 use super::cache::{ASKED, MIB, REST, short};
 use super::wide::{Answer, asking, cache, events, floors, loose, plain, service};
@@ -183,5 +184,44 @@ fn met_as_a_group_and_short_by_its_own_count(from_under_a_floor: bool) {
         "a short answer after an ask the jobs slice met by its own count was taken for \
          the third of the old row, four minutes alone: such an ask ends the row, so the \
          next short answer is the first of a new one, a minute: {last}"
+    );
+}
+
+#[test]
+fn a_groups_short_answer_after_a_floor_in_it_was_taken_from_is_the_first_of_its_row() {
+    let own = service("floor-then-short-group");
+    loose(&own.0.join("agents.slice"), 8 * WHOLE);
+    // The kernel meets the group's first ask from under a floor in
+    // it, and counts that, and answers each after it short.
+    let answer = of_cache(|agents, _, asks| {
+        if asks == 1 {
+            fs::write(agents.join("memory.events"), events(1))
+        } else {
+            short()
+        }
+    });
+    let (mut reviver, heard) = asking(&own.0, &[], answer);
+    let lines = asked_at(&mut reviver, Instant::now(), &[0, 1, 6, 16, 36, 76, 156]);
+    assert_eq!(
+        heard.lock().unwrap()[1..],
+        [
+            vec![plain(REST), plain(WHOLE), plain(WHOLE), plain(WHOLE)],
+            vec![cache("agents.slice", WHOLE), plain(WHOLE)],
+            vec![cache("agents.slice", WHOLE), plain(WHOLE)],
+        ]
+        .concat(),
+        "a group's first short answer, 76 s after a floor in it was taken from as it \
+         met an ask, left its cache alone for two minutes, the floor's minute doubled, \
+         so it was not asked 80 s on: a floor taken from says nothing of how often a \
+         group's answers fall short, and a short answer doubles only a short answer's \
+         row"
+    );
+    assert!(
+        lines[6].contains(
+            ", and agents.slice gave back less than 1024 MiB of idle cache in 0.0 s, and \
+             under a mebibyte of the jobs slice's cache reads as surely idle, so the jobs "
+        ),
+        "the group is asked again once the minute its first short answer began is out: {}",
+        lines[6]
     );
 }
