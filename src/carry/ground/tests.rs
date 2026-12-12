@@ -322,8 +322,8 @@ fn a_worker_takes_a_carry_only_where_it_declares_it_does() {
             ),
             Err(
                 "tern is a worker that doesn't declare it takes carries, so nothing is \
-                     carried there (a worker is lent by a provider's link, reaches aquifer, or \
-                     leaves within 30 days)"
+                     carried there (a worker is lent by a provider's link, reaches a guarded \
+                     network, or leaves within 30 days)"
                     .to_owned()
             ),
             "a worker saying nothing takes no {kind} session"
