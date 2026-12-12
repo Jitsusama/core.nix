@@ -370,11 +370,10 @@ pub fn group(candidate: &Candidate, band: Band) -> Option<Group> {
 /// nothing it wouldn't anyway.
 pub fn windows(candidate: &Candidate) -> (Group, Windows) {
     let (group, mut windows) = unheld(candidate);
-    let kept = match candidate.class {
-        Class::Target => !candidate.spent,
-        Class::StoreRoot { .. } => true,
-        _ => false,
-    };
+    // A spent build's healthy clock is no time, so the bound below
+    // keeps nothing of it, unless someone sits in it, when it goes
+    // only as a build sat in does, however finished its quest is.
+    let kept = matches!(candidate.class, Class::Target | Class::StoreRoot { .. });
     if let Some(keeps) = candidate.session_keeps.filter(|_| kept) {
         let longest = windows[Band::Healthy as usize].unwrap_or(f64::INFINITY);
         for band in [Band::Filling, Band::NearlyFull] {

@@ -81,9 +81,18 @@ fn a_live_sessions_build_waits_its_day_on_a_disk_that_fills_and_no_other() {
 // trash keep their own clocks, and so does a crate's incremental
 // directory, as in a tree someone sits in: a session that iterates
 // on a crate writes it, and its last write is its clock. Two days
-// tell where a day couldn't: the trash's own clock is a day.
+// tell where a day couldn't: the trash's own clock is a day. A
+// spent build someone sits in goes only as one sat in, however
+// finished its quest is, so a session keeps it as it keeps that.
 #[test]
 fn a_session_keeps_nothing_of_what_is_spent_or_no_build() {
+    let mut sat_in = kept(Class::Target, 0.0, Some(48.0));
+    (sat_in.spent, sat_in.occupied) = (true, true);
+    assert_eq!(
+        waits(&sat_in),
+        [None, None, Some(48.0), Some(0.0)],
+        "a spent build someone sits in wasn't kept as any build sat in is"
+    );
     let mut spent = kept(Class::Target, 0.0, Some(48.0));
     spent.spent = true;
     let others = [Class::Install, Class::Temp, Class::Variant, Class::Trash];
