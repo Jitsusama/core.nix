@@ -50,7 +50,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
 | `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach"}}` |
 | `{"Takes": {"starts", "ordered", "proven", "told"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
-| `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "model", "typed", "quest", "unattended"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
+| `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "tolerates", "model", "typed", "quest", "unattended"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
@@ -5855,7 +5855,30 @@ node's own; with `-o json` it prints that as `{"Err": WORDS}`. A
 node from before `"Sprout"` is asked no `"Start"` in the sprout's
 stead where the word was said, since it would read that start
 without it, and the command says the same of it. Any other refusal
-of such a sprout is said as the node said it. The person's sprout
+of such a sprout is said as the node said it. `tolerates` is the
+taints of the machine it starts on that its work doesn't mind, each
+by its key, as a start's work says them (`mycelium sprout --tolerate
+KEY`, given again for each), and is left out where it says none. The
+start the node makes of the sprout tolerates each, so a machine that
+takes only work tolerating a key, which refuses the sprout that
+names it ending `ask again with --tolerate KEY`, takes the one that
+says the key; a key lifts nothing that no toleration lifts. A node
+from before `tolerates` refuses a sprout that says one, as any field
+it doesn't know, naming the field, and begins nothing; `mycelium
+sprout --tolerate` then asks nothing more, since the same ask
+without its keys is weighed as work that tolerates nothing, and no
+call sprouts such a lane there, so it ends `the node here is older
+than a sprout's --tolerate, so nothing was started: without the word
+it would weigh each machine as for work that tolerates nothing. What
+mends it is a build of mycelium here that reads the word, this
+command's build or a later, which is for whoever keeps this machine
+to bring about. No call sprouts a lane that tolerates a taint from
+this machine until then: a session that meets this tells its
+orchestrator, as a finding`, at a worker socket as at the node's
+own; with `-o json` it prints that as `{"Err": WORDS}`. A node from
+before `"Sprout"` is asked the `"Start"` the command judged, as it
+is of any sprout, and that start's work tolerates the same keys,
+which every node reads. The person's sprout
 needing `cloud`, which names no fence, declares the agent fence,
 `{"kind": "fence", "from": "spawn"}`. A room takes the start
 relayed to it as an agent's, and
