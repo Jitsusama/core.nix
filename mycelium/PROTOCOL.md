@@ -7045,7 +7045,25 @@ quest only to read is sent none of its scratch unasked. A quest is
 shared while its ledger,
 `~/.local/state/mycelium/shared/<QUEST>.json`, says so; the ledger keeps
 each file's version, counted per machine, and its content's hash.
-It is written whole at each change but two, which come once a file
+Two of its parts, the journey a merge is taken against and each
+deletion forgotten, may stand in a file beside it. A ledger so
+written names that file by its key `apart`, `1` or `2`, for
+`<QUEST>.apart1` or `<QUEST>.apart2`, and its two parts are wholly
+what the file holds; a ledger with no such key is whole, and no file
+beside it is opened. This build writes none: it reads a ledger so
+written, writes the ledger whole with no such key, taking no file
+away, and takes both files away once the ledger is gone at a stop or
+an end. Its read of a ledger fails, saying which, where the ledger
+names a file that is gone, can't be read, is no object of those two
+parts or holds any other key, or names any but 1 or 2: read without
+them it would take a deleted file's stale copy as new. A read of a
+ledger that names a file, finding the
+ledger written again once that file is read, is made again, four
+times at most; written under each, it fails that read alone, saying
+so, and the next is made as any is. A stop's mark holds the ledger
+whole and names no file.
+The ledger is written whole, on one line, at each change but two,
+which come once a file
 for each worker a quest is given to: which copy a worker was sent,
 and what a worker says it holds. Those the node keeps in its own
 memory, reads from there, and writes once two seconds have passed,
