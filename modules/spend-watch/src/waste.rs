@@ -16,7 +16,9 @@ use std::collections::HashMap;
 /// with sums alike but for rounding. Where the zone is a whole number of
 /// hours from UTC a day's start is a whole hour, so most spans read only
 /// their last, unfinished hour from the turns. Each edge is its own
-/// branch, so each is a range on `turns_at` alone.
+/// branch, so each is a range on `turns_at` alone. Turns are kept a
+/// week, so an edge further back has none to read and its span is read
+/// from that edge's hour (`Span::read`).
 const SPAN: &str = "WITH span AS (
     SELECT session, quest, model, kind, cause, turns, cost, cost_cache_write, rebuilt_cost,
         cache_read, prompt FROM waste_hours WHERE hour >= :first AND hour < :last
@@ -42,6 +44,23 @@ struct Span {
 }
 
 impl Span {
+    /// The span from `from` to before `to` as `history` can read it: an
+    /// edge from before the turns it surely still holds is moved back to
+    /// the start of its hour, which the hours kept answer whole. Left
+    /// ragged, it would read turns let go and so leave its part of an
+    /// hour out.
+    fn read(history: &History, from: f64, to: f64) -> Result<Span, String> {
+        let held = crate::aged::held_from(history)?;
+        let whole = |at: f64| {
+            if at < held {
+                hour_start(hour_of(at))
+            } else {
+                at
+            }
+        };
+        Ok(Span::of(whole(from), whole(to)))
+    }
+
     fn of(from: f64, to: f64) -> Span {
         let first = hour_of(from) + i64::from(hour_start(hour_of(from)) < from);
         let last = hour_of(to);
@@ -105,7 +124,7 @@ pub fn share(history: &History, from: f64, to: f64) -> Result<Option<f64>, Strin
                 "SELECT COALESCE(SUM(cost),0), COALESCE(SUM(CASE WHEN cause IS NOT NULL
                  AND cause != 'fresh' THEN rebuilt_cost ELSE 0 END),0) FROM span",
             ),
-            &Span::of(from, to).named()[..],
+            &Span::read(history, from, to)?.named()[..],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .map_err(fail)?;
@@ -132,7 +151,7 @@ pub fn rebuilt_by_session(
         ))
         .map_err(fail)?;
     statement
-        .query_map(&Span::of(from, to).named()[..], |row| {
+        .query_map(&Span::read(history, from, to)?.named()[..], |row| {
             Ok((row.get::<_, String>(0)?, row.get::<_, f64>(1)?))
         })
         .map_err(fail)?
@@ -146,7 +165,7 @@ pub fn rebuilt_by_session(
 
 pub fn waste(history: &History, from: f64, to: f64) -> Result<Waste, String> {
     let db = &history.db;
-    let span = Span::of(from, to);
+    let span = Span::read(history, from, to)?;
     let (spent, cache_write, rebuilt): (f64, f64, f64) = db
         .query_row(
             &over(
@@ -217,7 +236,7 @@ pub fn work(history: &History, from: f64, to: f64) -> Result<Vec<Work>, String> 
         ))
         .map_err(fail)?;
     let rows = statement
-        .query_map(&Span::of(from, to).named()[..], |row| {
+        .query_map(&Span::read(history, from, to)?.named()[..], |row| {
             // A count of turns is an integer, which rusqlite reads as an
             // f64 just as a cast would.
             let turns: f64 = row.get(2)?;
@@ -615,6 +634,47 @@ mod tests {
             split(Span::of(whole + 60.0, whole + 2000.0)),
             (0, 0, whole + 2000.0, whole + 2000.0),
             "a span within one hour read an hour kept"
+        );
+    }
+
+    /// Turns are kept days, so a span that starts inside an hour from
+    /// before them has no turns to read its first part hour from. It is
+    /// read from that hour's start, and reads the same before those
+    /// turns are let go as after.
+    #[test]
+    fn a_span_starting_inside_an_hour_older_than_the_turns_kept_reads_that_hour_whole() {
+        let old = hour_start(hour_of(BASE));
+        let now = old + 30.0 * crate::time::DAY;
+        let turns: Vec<Kept> = [(old + 600.0, 2.0), (old + 2400.0, 4.0), (now, 8.0)]
+            .into_iter()
+            .map(|(at, cost)| Kept {
+                session: "s0".into(),
+                quest: None,
+                model: "opus",
+                kind: "agent",
+                cause: Some("gap"),
+                at,
+                cost,
+                cache_read: 1.0,
+            })
+            .collect();
+        let history = stored(&turns);
+        let spent = || {
+            waste(&history, old + 1800.0, now + 1.0)
+                .expect("the waste reads")
+                .spent
+        };
+        let before = spent();
+        assert_eq!(
+            crate::aged::let_go(&history, now),
+            Ok(2),
+            "the two turns of a month back stayed"
+        );
+        assert_eq!(
+            (before, spent()),
+            (14.0, 14.0),
+            "a span from half past an hour a month back didn't read that hour whole, \
+             before its turns were let go and after"
         );
     }
 

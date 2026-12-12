@@ -1,14 +1,17 @@
 //! Letting old turns go, so the history stops growing: on 12 December 2026
 //! it was 3 GB, nearly all of it 6.6 million turns, and nothing had ever
-//! taken one out. What reads a turn itself reads the last weeks alone: the
-//! burn by the minute over `detect::BURN_DAYS`, yesterday's notice, a
-//! span's unfinished hour. Everything older is read from the hours the
-//! history sums as turns are added (`turn_hours`, `waste_hours`), and
-//! those keep what a turn let go cost: where pi's old logs have been
-//! cleared away the history is the only record of that spend, and it must
-//! not get cheaper with age. The backtest alone replays every minute
-//! there ever was, so each minute's spend is kept for it as its turns go
-//! (`aged_minutes`).
+//! taken one out. Nine weeks of turns were kept at first, and nine tenths
+//! of those 6.6 million were inside them, so nearly nothing went. What
+//! reads a turn itself reads the last week alone: yesterday's notice, a
+//! refusal's provider, the ragged first hour of this week's span.
+//! Everything older is read from the hours the history sums as turns are
+//! added (`turn_hours`, `waste_hours`), and those keep what a turn let go
+//! cost: where pi's old logs have been cleared away the history is the
+//! only record of that spend, and it must not get cheaper with age. The
+//! burn over `detect::BURN_DAYS` and the backtest read spend by the
+//! minute, further back than turns are kept, so each minute's spend is
+//! kept for them as its turns go (`aged_minutes`). A span with a ragged
+//! edge further back than that starts at its hour (`held_from`).
 //!
 //! A turn let go must never be counted again. A log read again from its
 //! start says every turn it ever held, and the hours would take an old one
@@ -18,8 +21,9 @@
 //! trigger on its turns (`CUT`), so a spend-watch from before cut-offs,
 //! opening this history after a system is taken back, counts none twice
 //! either. A cut-off is its session's alone: a log met late, one brought
-//! from another machine say, is counted however old its turns are, and
-//! they go at the next letting-go.
+//! from another machine say, whose session has let nothing go here, is
+//! counted however old its turns are, and they go at the next
+//! letting-go.
 //!
 //! A spend-watch of 12 December 2026 kept one floor for every session
 //! instead (`FLOOR`), the latest time it had let go up to, and refused
@@ -58,10 +62,11 @@ use crate::history::{History, sql};
 use crate::time::DAY;
 use rusqlite::OptionalExtension;
 
-/// How many days of turns are kept as turns: the eight weeks the burn
-/// reads by the minute, and a week more, so a burn judged late or a clock
-/// set back still finds its weeks whole.
-pub const KEPT_DAYS: usize = crate::detect::BURN_DAYS + 7;
+/// How many days of turns are kept as turns: the week a span reads from
+/// its first day's start, which in a zone not a whole number of hours
+/// from UTC is a ragged hour read from the turns, and a day more, so a
+/// clock set back an hour or a log read late still finds that week whole.
+pub const KEPT_DAYS: usize = 8;
 
 /// The most turns one pass lets go, so a history bounded for the first
 /// time, with months to let go, lets them go over hundreds of passes and
@@ -137,6 +142,13 @@ const NEWEST: &str = "SELECT MAX(at) FROM turns";
 /// What takes a turn's cost out of the hours as it's forgotten, and says
 /// its hour moved: off while old turns go, since their hours keep them.
 const TAKES: [&str; 3] = ["turn_hours_take", "waste_hours_take", "hour_moves_take"];
+
+/// The index of turns by their session alone, which a history from
+/// before 12 December 2026 holds: 344 MB of 3 GB then, and nothing reads
+/// by it that `turns_once`, which begins with the session, doesn't
+/// serve. It goes as old turns are first looked for, and no history is
+/// built with one.
+const BY_SESSION: &str = "turns_session";
 
 /// Each minute's spend of the turns let go, added to as more go.
 const MINUTES: &str = "CREATE TABLE IF NOT EXISTS aged_minutes \
@@ -300,7 +312,9 @@ pub fn told(history: &History, now: f64) -> Option<String> {
 /// Makes what refuses a turn from a session's cut-off or before, and one
 /// from before the one floor, each where the history lacks it or holds
 /// another text of it, and the cut-offs' table with them: the trigger
-/// that reads it fails every insert where it is missing.
+/// that reads it fails every insert where it is missing. The index of
+/// turns by session alone goes here too, where a history holds one
+/// (`BY_SESSION`).
 fn guarded(history: &History) -> Result<(), String> {
     let mut made = Vec::new();
     for (name, text) in [("turns_floor", GUARD), ("turns_aged", CUT)] {
@@ -309,6 +323,9 @@ fn guarded(history: &History) -> Result<(), String> {
                 "DROP TRIGGER IF EXISTS {name}; CREATE TRIGGER {name} {text};"
             ));
         }
+    }
+    if holds(history, "index", BY_SESSION)? {
+        made.push(format!("DROP INDEX IF EXISTS {BY_SESSION};"));
     }
     if made.is_empty() {
         return Ok(());
@@ -407,6 +424,46 @@ pub fn parent_landed(history: &History, session: &str) -> Result<(), String> {
         .map_err(sql)
 }
 
+/// The instant from which every turn there was is still held as a turn:
+/// a day inside `KEPT_DAYS` back from the newest held, since the days
+/// are counted back from that turn or from a clock that reads earlier.
+/// Where no turn is held, no instant is.
+///
+/// # Errors
+///
+/// When the history can't be read.
+pub fn held_from(history: &History) -> Result<f64, String> {
+    let newest: Option<f64> = history
+        .db
+        .query_row(NEWEST, [], |row| row.get(0))
+        .map_err(sql)?;
+    Ok(newest.map_or(f64::INFINITY, |newest| {
+        newest - crate::stats::count(KEPT_DAYS - 1) * DAY
+    }))
+}
+
+/// Whether the history holds a table or an index, `kind`, named `name`.
+fn holds(history: &History, kind: &str, name: &str) -> Result<bool, String> {
+    history
+        .db
+        .query_row(
+            "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = ?1 AND name = ?2)",
+            [kind, name],
+            |row| row.get(0),
+        )
+        .map_err(sql)
+}
+
+/// Whether any minute's spend is kept for turns let go: a history that
+/// has let nothing go has no table of them.
+///
+/// # Errors
+///
+/// When the history can't be read.
+pub fn keeps_minutes(history: &History) -> Result<bool, String> {
+    holds(history, "table", "aged_minutes")
+}
+
 /// Each minute anything was spent in by pi's logs, with what was spent,
 /// in order: the turns held, and the turns let go by their kept minutes.
 ///
@@ -414,14 +471,7 @@ pub fn parent_landed(history: &History, session: &str) -> Result<(), String> {
 ///
 /// When the history can't be read.
 pub fn minutes(history: &History) -> Result<Vec<(i64, f64)>, String> {
-    let aged: bool = history
-        .db
-        .query_row(
-            "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE name = 'aged_minutes')",
-            [],
-            |row| row.get(0),
-        )
-        .map_err(sql)?;
+    let aged = keeps_minutes(history)?;
     let held = "SELECT CAST(at / 60 AS INTEGER) AS minute, cost FROM turns";
     let read = if aged {
         format!(
@@ -456,3 +506,7 @@ fn made_by(history: &History, name: &str) -> Result<Option<String>, String> {
 #[cfg(test)]
 #[path = "aged_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "aged_kept_tests.rs"]
+mod kept_tests;

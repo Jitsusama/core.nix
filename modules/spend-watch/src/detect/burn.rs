@@ -162,14 +162,25 @@ fn moved_since(history: &History, since: i64, first: i64, to: i64) -> Result<Vec
     rows.collect::<Result<_, _>>().map_err(fail)
 }
 
-/// Spend by minute from the logs, at list prices, from `from` to before `to`.
+/// Spend by minute from the logs, at list prices, from `from` to before
+/// `to`, each the start of a minute. Turns are kept a week and the burn
+/// is judged on eight, so a minute whose turns were let go is read from
+/// what was kept of it as they went, `aged_minutes`, under no session:
+/// only the last hour's sessions are ever named.
 fn minutes(history: &History, from: f64, to: f64) -> Result<ByMinute, String> {
+    let held = "SELECT CAST(at / 60 AS INTEGER) AS minute, session, cost FROM turns
+                WHERE at >= ?1 AND at < ?2";
+    let gone = if crate::aged::keeps_minutes(history)? {
+        "UNION ALL SELECT minute, '', cost FROM aged_minutes
+         WHERE minute >= CAST(?1 / 60 AS INTEGER) AND minute < CAST(?2 / 60 AS INTEGER)"
+    } else {
+        ""
+    };
     let mut statement = history
         .db
-        .prepare(
-            "SELECT CAST(at / 60 AS INTEGER), session, SUM(cost) FROM turns
-             WHERE at >= ?1 AND at < ?2 GROUP BY 1, 2",
-        )
+        .prepare(&format!(
+            "SELECT minute, session, SUM(cost) FROM ({held} {gone}) GROUP BY 1, 2"
+        ))
         .map_err(fail)?;
     let rows = statement
         .query_map([from, to], |row| {

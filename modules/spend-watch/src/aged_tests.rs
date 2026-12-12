@@ -4,11 +4,11 @@ use rusqlite::params;
 
 /// A time the tests call now: far enough on that days before it are
 /// times too.
-const NOW: f64 = 400.0 * DAY;
+pub(super) const NOW: f64 = 400.0 * DAY;
 
 /// A turn of `session` `days` before now, a minute on for each turn
 /// held already, costing `cost`, as a log's reading adds one.
-fn turn(history: &History, session: &str, days: f64, cost: f64) {
+pub(super) fn turn(history: &History, session: &str, days: f64, cost: f64) {
     let at = NOW - days * DAY + sum(history, "SELECT COUNT(*) * 60.0 FROM turns");
     history
         .add_event(&Event::Turn(logged(session, at, cost)))
@@ -37,7 +37,7 @@ fn logged(session: &str, at: f64, cost: f64) -> Turn {
     }
 }
 
-fn count(history: &History, read: &str) -> i64 {
+pub(super) fn count(history: &History, read: &str) -> i64 {
     history
         .db
         .query_row(read, [], |row| row.get(0))
@@ -52,7 +52,7 @@ fn sum(history: &History, read: &str) -> f64 {
 }
 
 /// The cut-off kept for `session`, or none where no turn of its went.
-fn cut_off(history: &History, session: &str) -> Option<f64> {
+pub(super) fn cut_off(history: &History, session: &str) -> Option<f64> {
     history
         .db
         .query_row(
@@ -82,13 +82,14 @@ fn let_go_under_one_floor(history: &History, now: f64) -> Result<usize, String> 
     Ok(gone)
 }
 
-/// Three turns from seventy days back, one from ten and one from now.
+/// Three turns from seventy days back, one from a day back and one from
+/// now.
 fn old_and_new() -> History {
     let history = History::memory();
     turn(&history, "old", 70.0, 1.0);
     turn(&history, "old", 70.0, 2.0);
     turn(&history, "older", 71.0, 4.0);
-    turn(&history, "new", 10.0, 8.0);
+    turn(&history, "new", 1.0, 8.0);
     turn(&history, "new", 0.0, 16.0);
     history
 }
@@ -221,8 +222,8 @@ fn the_one_floor_of_an_earlier_spend_watch_stays_where_it_stood() {
     turn(&history, "new", -60.0, 32.0);
     assert_eq!(
         let_go(&history, NOW + 60.0 * DAY),
-        Ok(1),
-        "the turn from ten days back, seventy by now, stayed"
+        Ok(2),
+        "the turns from a day back and from then, two months old by now, stayed"
     );
     assert_eq!(
         history.meta(FLOOR),
@@ -234,7 +235,7 @@ fn the_one_floor_of_an_earlier_spend_watch_stays_where_it_stood() {
 #[test]
 fn nothing_goes_until_a_day_of_turns_has_aged() {
     let history = History::memory();
-    turn(&history, "a", 63.5, 1.0);
+    turn(&history, "a", 8.5, 1.0);
     turn(&history, "a", 0.0, 2.0);
     let gone = let_go(&history, NOW).expect("the history is read");
     assert_eq!(gone, 0, "a turn went before a day's worth had aged");
@@ -391,7 +392,7 @@ fn a_minute_whose_turns_go_in_two_passes_keeps_both() {
 #[test]
 fn a_clock_read_ahead_lets_nothing_go() {
     let history = History::memory();
-    turn(&history, "a", 30.0, 1.0);
+    turn(&history, "a", 5.0, 1.0);
     turn(&history, "a", 0.0, 2.0);
     let gone = let_go(&history, NOW + 3650.0 * DAY).expect("the history is read");
     assert_eq!(
@@ -725,7 +726,7 @@ fn a_reason_that_stands_is_told_once_and_what_went_is_told() {
         .expect("the trigger is made again");
     assert_eq!(
         told(&history, NOW).as_deref(),
-        Some("let go of 3 turns older than 63 days; their hours keep what they cost"),
+        Some("let go of 3 turns older than 8 days; their hours keep what they cost"),
         "what went wasn't told"
     );
 }
@@ -740,7 +741,7 @@ fn the_journal_says_what_went_and_a_reason_once_while_it_stands() {
     );
     assert_eq!(
         said(Ok(3), &mut last).as_deref(),
-        Some("let go of 3 turns older than 63 days; their hours keep what they cost"),
+        Some("let go of 3 turns older than 8 days; their hours keep what they cost"),
         "what went wasn't said, with the days kept"
     );
     let first = said(Err("no trigger".into()), &mut last);
