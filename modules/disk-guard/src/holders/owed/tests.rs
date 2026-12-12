@@ -470,6 +470,23 @@ fn a_folder_cleared_is_kept_until_a_measure_begun_after_ends_whole() {
         ),
         "a folder cleared again lost its place, or was let go as the one cleared longest ago"
     );
+    // The clock set back as a measure reads, every folder kept is
+    // dated ahead of the next cleared: let go as the one cleared
+    // longest ago, its holder showed its old size as current.
+    owed.clears(Path::new("/many/set-back"), 100.0);
+    assert_eq!(
+        (
+            owed.cleared.len(),
+            owed.cleared.first(),
+            owed.cleared.last()
+        ),
+        (
+            CLEARED,
+            Some(&cleared("/many/1", 600.0)),
+            Some(&cleared("/many/set-back", 100.0))
+        ),
+        "a folder cleared with every kept one dated ahead of it was let go itself"
+    );
 }
 
 // A clear noted while the clock ran ahead was dated above every
@@ -571,6 +588,13 @@ fn what_is_owed_is_kept_only_where_there_is_any() {
     assert_eq!(serde_json::from_value::<Owed>(kept).unwrap(), owed);
     let none: Owed = serde_json::from_value(serde_json::json!({})).unwrap();
     assert!(none.is_nothing(), "nothing kept reads as something owed");
+    // That the week's line was said is kept under the name a guard
+    // from before it was `week_said` wrote and reads.
+    let said = serde_json::json!({"since": 1.0, "for_clear": true, "aged": true});
+    let read: Owed = serde_json::from_value(said.clone()).unwrap();
+    assert!(read.week_said, "an older guard's memory reads as not said");
+    let kept = serde_json::to_value(&read).unwrap();
+    assert_eq!(kept, said, "and is kept under another name");
 }
 
 // On a machine asleep through its hours each night a clear by hand
@@ -620,7 +644,7 @@ fn a_holder_cleared_says_what_its_measure_waits_for_once_owed_two_days_for_the_c
     assert!(
         unkept.ends_with(
             "isn't sized since: its measure keeps to no hours and none began, kept by a \
-             writers' hold or by the least spacing between measures."
+             writers' hold."
         ) && !unkept.contains("waits for the measure's hours"),
         "a guard with no hours says hours keep its clear waiting, or nothing of a hold: \
          {unkept}"

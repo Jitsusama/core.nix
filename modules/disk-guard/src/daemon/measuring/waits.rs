@@ -40,7 +40,9 @@ impl Waiting<'_> {
     /// last begun: one begun and cut short each night, by a call that
     /// falls in its hours, kept the last begun under a day old while
     /// no size was newer than the week. Only the last two are mended
-    /// by other hours: said of a thread that fails each night, any
+    /// by other hours, and are offered those: offered hours the
+    /// machine is awake in, one that began a measure each night was
+    /// told to mend what it had. Said of a thread that fails each night, any
     /// hour has the measure that falls over tried every half hour the
     /// disks move, by day. A failure says when it was, and one a day
     /// old or more says that none began since and is offered the
@@ -99,8 +101,7 @@ impl Waiting<'_> {
         );
         let days = owed_for / RESTS;
         let mends = if mended {
-            ": a machine never awake in its hours needs `holders.hours` set to hours it is \
-             awake in, or to null for any hour"
+            ": other hours in `holders.hours`, or null for any hour, have it measured"
         } else {
             ""
         };
@@ -152,9 +153,8 @@ impl Waiting<'_> {
     /// since any process of the account may name the folder of a
     /// clear. Said to wait for hours in which none began whatever
     /// was tried, a measure cut short each night, or a thread that
-    /// failed, was told to mend hours it was awake in. One cut short
-    /// in its hours is offered other hours, and not ones the machine
-    /// is awake in, which it was.
+    /// failed, was told to mend hours it was awake in. What hours
+    /// mend is offered other hours, as the warning offers them.
     fn week_line(&self, now: f64) -> String {
         let cleared = &self.owed.cleared;
         let folder = cleared
@@ -165,13 +165,10 @@ impl Waiting<'_> {
             more => format!(" and {more} more"),
         };
         let (why, mended) = self.tried(now);
-        let cut_short = matches!(self.owed.tried(), (None, Some(_)));
-        let mends = match (mended, cut_short) {
-            (false, _) => "",
-            (true, true) => "; other hours, or null for any hour, have it measured",
-            (true, false) => {
-                "; hours the machine is awake in, or null for any hour, have it measured"
-            }
+        let mends = if mended {
+            "; other hours, or null for any hour, have it measured"
+        } else {
+            ""
         };
         format!(
             "what a clear asked for changed in {folder}{more} hasn't been measured in the \
@@ -190,6 +187,9 @@ mod tests {
     use crate::hours::Hours;
 
     const NOW: f64 = 1_796_900_000.0;
+
+    /// How the week's line ends where other hours mend it.
+    const OTHER_HOURS: &str = "Said this once; other hours, or null for any hour, have it measured";
 
     /// What a guard says at `NOW` of a measure owed since `owed` seconds
     /// before, the last whole one begun `whole` seconds before and the
@@ -382,8 +382,7 @@ mod tests {
     // once a day, rather than each holder's size ageing unsaid.
     #[test]
     fn a_measure_owed_two_days_is_a_warning_that_says_whether_any_began() {
-        let mends = "a machine never awake in its hours needs `holders.hours` set to hours it \
-                     is awake in, or to null for any hour";
+        let mends = "other hours in `holders.hours`, or null for any hour, have it measured";
         let days = 3.0 * RESTS;
         assert_eq!(
             says(Some(days), Some(days + 60.0), Some(days + 60.0), None),
@@ -470,7 +469,9 @@ mod tests {
         assert!(
             idle.contains(&tried)
                 && idle.contains("and none began in its hours, 01:30-07:00, since, so")
-                && idle.contains("needs `holders.hours` set"),
+                && idle.ends_with(
+                    ": other hours in `holders.hours`, or null for any hour, have it measured"
+                ),
             "a failure days old with none tried since is said as: {idle}"
         );
         // One begun since the last failure was cut short, and one that
@@ -481,7 +482,7 @@ mod tests {
         ] {
             let said = waits(&owed(began, Some(at)), None).unwrap_or_default().1;
             assert!(
-                said.contains(says) && said.contains("needs `holders.hours` set"),
+                said.contains(says) && said.contains(": other hours in `holders.hours`, or"),
                 "a failure {at} s ago, the last begun {began:?} s ago, is said as: {said}"
             );
         }
@@ -552,7 +553,7 @@ mod tests {
         assert!(
             line.contains(oldest)
                 && line.contains("`holders.hours`, and none began in its hours, 01:30-07:00,")
-                && line.ends_with("or null for any hour, have it measured"),
+                && line.ends_with(OTHER_HOURS),
             "the week's line names no folder, the newest, or not its hours: {line}"
         );
         // Tried since, it says how that went, as the warning does: a
@@ -569,9 +570,7 @@ mod tests {
         assert!(
             cut.contains("and each begun in its hours, 01:30-07:00, was cut short")
                 && !cut.contains("none began")
-                && cut.ends_with(
-                    "Said this once; other hours, or null for any hour, have it measured"
-                )
+                && cut.ends_with(OTHER_HOURS)
                 && failed.contains("and the last tried failed on")
                 && failed.ends_with("Said this once"),
             "the week's line says none began where one did, or offers hours the machine \

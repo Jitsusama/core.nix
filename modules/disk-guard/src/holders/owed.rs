@@ -208,23 +208,27 @@ impl Owed {
     /// is kept as sized before it. One cleared again keeps its place
     /// among the kept, which the week's line reads for the folder
     /// that has waited longest; moved to the end, a folder cleared
-    /// again minutes ago was named as the one a week unmeasured.
+    /// again minutes ago was named as the one a week unmeasured. Past
+    /// the most kept, the one cleared longest ago before this one
+    /// goes, and never this one: with the clock set back as a measure
+    /// reads, every folder kept is dated ahead of it.
     pub fn clears(&mut self, path: &Path, now: f64) {
         self.asked = true;
-        match self.cleared.iter_mut().find(|kept| kept.path == path) {
-            Some(kept) => kept.at = now,
-            None => self.cleared.push(Cleared {
-                path: path.to_owned(),
-                at: now,
-            }),
+        if let Some(kept) = self.cleared.iter_mut().find(|kept| kept.path == path) {
+            kept.at = now;
+            return;
         }
-        if self.cleared.len() > CLEARED {
-            let longest_ago = self.cleared.iter().enumerate();
-            let longest_ago = longest_ago.min_by(|one, other| one.1.at.total_cmp(&other.1.at));
+        if self.cleared.len() >= CLEARED {
+            let kept = self.cleared.iter().enumerate();
+            let longest_ago = kept.min_by(|one, other| one.1.at.total_cmp(&other.1.at));
             if let Some((longest_ago, _)) = longest_ago {
                 self.cleared.remove(longest_ago);
             }
         }
+        self.cleared.push(Cleared {
+            path: path.to_owned(),
+            at: now,
+        });
     }
 
     /// Marks each of `holders` a clear was asked of, or of part of,
@@ -240,8 +244,10 @@ impl Owed {
     /// the guard not up or a writers' hold: said only to wait for
     /// them, a machine awake each night under a hold was told of
     /// hours and nothing of the hold. A guard with no hours begins
-    /// one at its first step up, so it is late with none begun only
-    /// under a hold, or inside the spacing after it. Where one was
+    /// one at its first step up, and the least spacing between
+    /// measures is twelve hours at most, so it is late with none
+    /// begun only under a hold: named beside the spacing, the hold
+    /// was one of two causes, and the other never the true one. Where one was
     /// tried since, begun or failed, it says that none ended whole:
     /// said to wait for its hours, a measure reading in them, or cut
     /// short each night, was told as one that never came. Under two
@@ -263,9 +269,9 @@ impl Owed {
                  began in them, the guard not up in them or a writers' hold lasting \
                  through them"
             ),
-            (None, None) => "its measure keeps to no hours and none began, kept by a \
-                             writers' hold or by the least spacing between measures"
-                .to_owned(),
+            (None, None) => {
+                "its measure keeps to no hours and none began, kept by a writers' hold".to_owned()
+            }
         });
         for holder in holders {
             holder.cleared = self

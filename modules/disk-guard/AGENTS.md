@@ -2165,8 +2165,9 @@ or launchd, and [`home.nix`][2] the account's.
   with its date, and where no holder is sized, so none is there to
   mark, the plain line below goes on each day. Owed two days, the
   mark says what the measure waits for, its hours and what kept one
-  from beginning in them, the guard not up or a writers' hold, or
-  that none tried since has ended whole, and no longer that it
+  from beginning in them, the guard not up or a writers' hold (with
+  no hours a hold alone: the least spacing is twelve hours at most),
+  or that none tried since has ended whole, and no longer that it
   comes: on a machine asleep through its hours each night that stood
   untrue on the one line the account and the page show. A disk short
   of room is not among them: by day it begins none, and owes its
@@ -2176,11 +2177,11 @@ or launchd, and [`home.nix`][2] the account's.
   folder first cleared of those kept, quoted, and how the tries
   since went, as the warning says them; a folder cleared again keeps
   its place, so one cleared an hour ago is not named for another's
-  week. Hours are offered only where they mend it: ones the machine
-  is awake in where none began, other hours where each begun was cut
-  short. That it was said is kept (`week_said`, `aged` in the
-  memory) until what is owed changes, or reads under a week old on a
-  clock set right. Neither warns, raises a band or begins a measure.
+  week. Other hours are offered only where hours mend it, where
+  none began or each begun was cut short. That it was said is kept
+  (`week_said`, `aged` in the memory) until what is owed changes,
+  or reads under a week old on a clock set right. Neither warns,
+  raises a band or begins a measure.
   With `holders.hours` null, as a Mac has it, which sleeps through its
   night, a measure goes by the disks' movement instead: at most every
   half hour, never sooner than a hundred times as long as the last
@@ -2219,8 +2220,9 @@ or launchd, and [`home.nix`][2] the account's.
   warning once a day, with which it is: the last tried failed, its
   thread refused or ended without a word, and when; each begun was
   cut short; or none began. For the last two it says what mends it:
-  a machine never awake in the hours needs `holders.hours` set to
-  hours it is awake in, or to null. A thread that fails each night is
+  other hours in `holders.hours`, or null: offered hours it is awake
+  in, a machine that began a measure each night was told to mend
+  what it had. A thread that fails each night is
   mended by no other hours, which would have it fail by day; a
   failure a day old or more, none tried since, says so and is offered
   the hours too. The memory keeps

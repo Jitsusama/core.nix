@@ -14,7 +14,6 @@ use disk_guard::cli::{Env, owed_at_a_glance};
 use disk_guard::clock::stamp;
 use disk_guard::daemon::Guard;
 use disk_guard::hours::Hours;
-use std::fs;
 
 /// Steps `guard` in its hours, half a day past `NIGHT`, until a
 /// measure is journalled, and gives when the one kept began, how
@@ -559,20 +558,20 @@ fn a_clear_alone_never_read_in_its_hours_says_so_on_its_holder_and_once_in_the_l
     );
     // The command line marks the file anew as well, each holder read
     // back from it: a wait the file doesn't carry both ways is said
-    // over as a measure that comes.
+    // over as a measure that comes. The keep is on the late holder
+    // itself, so its words show the command wrote the file: one that
+    // left it alone reads as the heartbeat wrote it.
     let mut machine = Machine::new();
     machine.env.state = home.root.join("state");
     machine.env.status = home.root.join("status.json");
-    let apart = home.root.join("scratch/kept-apart");
-    fs::create_dir_all(&apart).unwrap();
-    for act in ["add the only", "remove"] {
-        let (code, _, err) = machine.run(&format!("keeps {} {act}", apart.display()));
+    for (act, kept) in [("add the only", true), ("remove", false)] {
+        let (code, _, err) = machine.run(&format!("keeps {} {act}", path.display()));
         assert_eq!(code, 0, "keeps {act}: {err}");
         let marked = beaten_says(&home, Box::new(|| ()), path);
         assert!(
-            marked.ends_with(&waits),
+            marked.ends_with(&waits) && marked.contains("you keep it: the only.") == kept,
             "after `keeps {act}` the status says the measure of a clear owed its hours \
-             two days comes: {marked}"
+             two days comes, or nothing of the keep: {marked}"
         );
     }
     // Awake by day alone, a week on, and started again the day after.
