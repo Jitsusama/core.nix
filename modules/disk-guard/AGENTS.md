@@ -211,10 +211,15 @@ or launchd, and [`home.nix`][2] the account's.
   guard's memory, by its last write as it was first found and no
   later than the look, so the account can say how long, and it keeps
   the trees found spent before as found, so only a tree that ended
-  meanwhile is walked once all read. A finished quest's entry that
-  names no folder under the root, one left empty or the root itself,
-  lists no tree, since every build lies under those
-  (`src/workspaces/quests.rs`, `survey_says::Unread`). A build in
+  meanwhile is walked once all read, and a tree held again since
+  isn't. A tree a README lists is cleared by only where it lies
+  strictly inside a folder walked for builds and holds none of them,
+  as it is spelled and as it leads: an entry left empty, the root, a
+  home folder or a link to one would make every build beneath it its
+  quest's, for a finished quest and an idle one alike. A tree a
+  broker's record names is the broker's word, taken as it stands
+  (`src/workspaces/quests.rs`, `src/daemon/quest_trees.rs`,
+  `survey_says::Unread`). A build in
   a snapshot the broker pinned at a commit, its record shareable and its
   path the build's git top, goes an hour after it was last built in,
   unless a session sits in its tree, whoever holds it and whatever the
@@ -386,7 +391,9 @@ or launchd, and [`home.nix`][2] the account's.
   vouches for it or it has exited since the scan, as most of a build's do
   within a second. A process whose stat or status is there and won't
   read is one it can't read, and holds a tree its broker's record
-  names it for, where one whose stat is gone has ended; a mapped
+  names it for, where one whose stat is gone has ended; one whose
+  start won't read is vouched for and found exited by its pid alone,
+  the scan having no start to hold it to; a mapped
   file's name is read as the bytes it is. An entry of Go's build cache
   isn't judged: Go trims it
   by age alone, and a process reading one keeps reading it once it's gone.
@@ -1932,13 +1939,18 @@ or launchd, and [`home.nix`][2] the account's.
   lists it, and `not said` of any other, of a quest whose README won't
   read and of a tree while one won't. A README reads only whole,
   between its two fences, so one cut short as it was written is
-  unread, as is one whose frontmatter holds no line, for the guard
-  and the account alike. Only a folder, or a link to one, is a quest,
+  unread, as is one whose frontmatter holds no line or isn't text,
+  for the guard and the account alike; its body is read as the
+  bytes it is, and says nothing of its quest. Only a folder, or a
+  link to one, is a quest,
   asked of the
   entry itself: one whose folder or README won't read is unread,
   whatever reading it said. A folder of quests that is there and won't
   list, a link to one that is gone among them, leaves every quest and
-  tree short of `yes`; one that isn't there holds none. What went
+  tree short of `yes`; one that isn't there holds none, unless its
+  parent is gone too where the harness has worked, a broker's
+  records or its sessions' folder being there, which is a folder
+  lost and not one never made. What went
   unread is said under the owners, a sentence each, each with the path
   that wouldn't read and why: the account's config, each folder once
   however many sources name it, and the quests by their count with

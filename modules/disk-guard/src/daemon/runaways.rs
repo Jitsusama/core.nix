@@ -2,7 +2,7 @@
 //! once there is room.
 
 use super::put_off::{Silences, Turn, forget, owed_since, turn_for};
-use super::quest_trees::{pinned_trees, spent_trees};
+use super::quest_trees::{held_trees, pinned_trees, spent_trees};
 use super::steps::save_memory;
 use super::{Guard, WRITING_WINDOW, Watched};
 use crate::band::Band;
@@ -554,6 +554,12 @@ impl Guard {
         let processes = &self.processes;
         let running = |pid: u32, started: f64| boot.runs(processes, pid, started);
         let (spent, unread) = spent_trees(&self.config, running, (&tick.boot, &boot), &parks);
+        // What a record's holder keeps now, read by the same processes
+        // where a quest says nothing, for what is carried below.
+        let held = match unread.as_slice() {
+            [] => Vec::new(),
+            _ => held_trees(&self.config, running, &parks),
+        };
         // The look is where a quest that says nothing first stops a
         // tree's builds going, so it dates the quest and says so: a
         // survey may be hours off, and none comes for a tree that
@@ -565,12 +571,15 @@ impl Guard {
         // While a quest says nothing, the trees found spent before it
         // stay as found: once every quest reads, only a tree that ended
         // meanwhile is new, where each one still there would be walked
-        // again for a README read part way through its writing.
+        // again for a README read part way through its writing. One a
+        // record's holder has taken up since isn't spent: kept as found,
+        // its holder's end during the stop would never be new.
         if let Some(before) = self.memory.owners.as_ref()
             && !unread.is_empty()
             && before.boot == tick.boot
         {
-            spent.extend(before.spent.iter().filter(|tree| tree.exists()).cloned());
+            let still = |tree: &&PathBuf| tree.exists() && !held.contains(*tree);
+            spent.extend(before.spent.iter().filter(still).cloned());
         }
         let seen = Owners {
             boot: tick.boot.clone(),

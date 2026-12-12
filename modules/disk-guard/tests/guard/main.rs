@@ -166,6 +166,7 @@ mod waiting;
 mod wont_run;
 mod words;
 mod workspaces;
+mod workspaces_listed;
 #[cfg(target_os = "linux")]
 mod writers;
 mod written;

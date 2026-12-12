@@ -44,7 +44,7 @@ fn unheld(
     running: impl Fn(u32, f64) -> bool,
 ) -> Vec<PathBuf> {
     let rests = (rosters, &Parks::default());
-    let mut over = unheld_trees(records, &Quests::read(quests), rests, running);
+    let mut over = unheld_trees(records, &Quests::read(quests, true), rests, running);
     over.sort();
     over
 }
@@ -224,14 +224,7 @@ fn the_trees_a_finished_quest_lists_are_over_with_it() {
             trees(&["/t/four"])
         ),
     );
-    // An entry left empty, or the root, names no tree: every build
-    // lies under those, and would be the finished quest's.
-    quest(
-        &quests,
-        "JKL012",
-        "status: concluded\ntrees:\n  - path:\n  - path: /\n  - path: /.\n  - path: t/five\n",
-    );
-    let mut over = finished_trees(&Quests::read(&quests));
+    let mut over = finished_trees(&Quests::read(&quests, true));
     over.sort();
     assert_eq!(
         over,
@@ -310,7 +303,7 @@ fn while_a_quest_wont_read_no_tree_is_cleared_as_nobodys_or_an_idle_quests() {
     // A file named as a quest doesn't stop the folder being read.
     fs::write(quests.join("ABC123"), "kept by a hand\n").unwrap();
     let cleared = || {
-        let read = Quests::read(&quests);
+        let read = Quests::read(&quests, true);
         let rests = (None, &Parks::default());
         let unheld = unheld_trees(&records, &read, rests, |_, _| false);
         let idle = idle_trees(&read, &sessions, rests, "boot", |_, _| false);
@@ -352,36 +345,16 @@ fn while_a_quest_wont_read_no_tree_is_cleared_as_nobodys_or_an_idle_quests() {
     }
     fs::write(&readme, "---\nstatus: concluded\n---\n").unwrap();
     assert_eq!(cleared(), all, "once it reads again");
-}
-
-// A folder of quests that is a link to one gone is there and holds
-// quests nobody can read, where one that isn't there holds none.
-#[test]
-fn a_folder_of_quests_that_wont_list_clears_no_tree_and_one_not_there_holds_no_quest() {
-    let root = tempfile::tempdir().unwrap();
-    let (records, quests) = (root.path().join("cut"), root.path().join("quests"));
-    fs::create_dir_all(&records).unwrap();
-    let body = r#"{"identity":{"key":"other"},"path":"/t/other","owners":[]}"#;
-    fs::write(records.join("other.json"), body).unwrap();
-    let unheld = || {
-        let read = Quests::read(&quests);
-        let rests = (None, &Parks::default());
-        let unheld = unheld_trees(&records, &read, rests, |_, _| false);
-        let unread: Vec<String> = read
-            .unread()
-            .iter()
-            .map(|quest| quest.why.clone())
-            .collect();
-        (unheld, unread)
-    };
-    let all = (vec![PathBuf::from("/t/other")], Vec::new());
-    assert_eq!(unheld(), all, "with no folder of quests");
-    std::os::unix::fs::symlink(root.path().join("gone"), &quests).unwrap();
-    let why = format!(
-        "{}: No such file or directory (os error 2)",
-        disk_guard::quoted(&quests)
-    );
-    assert_eq!(unheld(), (Vec::new(), vec![why]), "with a link to one gone");
+    // A body says nothing of its quest's trees: a byte no text has,
+    // pasted far down one, stopped every source clearing until a hand
+    // mended it. In the frontmatter it still does.
+    fs::write(&readme, b"---\nstatus: concluded\n---\nsaid \xff\n").unwrap();
+    assert_eq!(cleared(), all, "with a body that isn't text");
+    fs::write(&readme, b"---\nstatus: \xff\n---\n").unwrap();
+    let why = " has a frontmatter that isn't text";
+    let named = vec![format!("{}{why}", disk_guard::quoted(&readme))];
+    let none = (Vec::new(), Vec::new(), named);
+    assert_eq!(cleared(), none, "with a frontmatter that isn't text");
 }
 
 // A quest over whose README is cut short isn't over yet: the lines
@@ -401,7 +374,7 @@ fn a_quest_whose_readme_is_cut_short_is_not_over() {
     };
     readme("GHI789", "---\n");
     readme("MNO345", "");
-    let read = Quests::read(&quests);
+    let read = Quests::read(&quests, true);
     assert_eq!(
         finished_trees(&read),
         [PathBuf::from("/t/GHI789")],
@@ -578,7 +551,7 @@ fn a_quests_trees_are_over_once_none_of_its_sessions_lives() {
     // 100 runs as the process that started at tick 500; 200 is gone.
     let alive = |pid: u32, ticks: u64| pid == 100 && ticks == 500;
     let over = idle_trees(
-        &Quests::read(&quests),
+        &Quests::read(&quests, true),
         &sessions,
         (None, &Parks::default()),
         "this",
@@ -633,7 +606,7 @@ fn a_quest_a_hosts_roster_holds_is_worked_on_while_its_host_is_down() {
         "status: active\ntrees:\n  - path: /t/ended\n",
     );
     let over = idle_trees(
-        &Quests::read(&quests),
+        &Quests::read(&quests, true),
         &sessions,
         (Some(&rosters), &Parks::default()),
         "this",
@@ -656,7 +629,7 @@ fn with_no_session_records_no_quest_is_idle() {
         "status: active\ntrees:\n  - path: /t/a\n",
     );
     let over = idle_trees(
-        &Quests::read(&quests),
+        &Quests::read(&quests, true),
         &root.path().join("absent"),
         (None, &Parks::default()),
         "this",
