@@ -45,6 +45,7 @@ import "SessionWindows.js" as SessionWindows
 import "SessionStarts.js" as SessionStarts
 import "Viewers.js" as Viewers
 import "Waiting.js" as Waiting
+import "WantRaisings.js" as WantRaisings
 import "WantsLeft.js" as WantsLeft
 import "launcher/Order.js" as Order
 import "launcher/Shows.js" as Shows
@@ -6522,7 +6523,7 @@ Singleton {
     readonly property real began: Date.now()
     property var told: ({})
     // The newest raising heard of each want, so an ask that comes up from
-    // beneath one heard before it rings for nothing (SessionLines'
+    // beneath one heard before it rings for nothing (WantRaisings.js's
     // wantBeneath).
     property var raisings: ({})
     // The newest want the bell rang for, by its key, while it stands and
@@ -6634,8 +6635,8 @@ Singleton {
                 if (told[known])
                     continue;
                 told[known] = true;
-                const beneath = SessionLines.wantBeneath(raisings, session.address, thing);
-                raisings = SessionLines.wantHeard(raisings, session.address, thing);
+                const beneath = WantRaisings.wantBeneath(raisings, session.address, thing);
+                raisings = WantRaisings.wantHeard(raisings, session.address, thing);
                 if (Date.parse(thing.since ?? "") < began)
                     continue;
                 if (beneath) {

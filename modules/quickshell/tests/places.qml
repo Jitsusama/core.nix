@@ -1,8 +1,8 @@
 // Where Reopen Them All puts each session back, run in Qt's own JavaScript
 // engine, the one the shell runs it in, and how fast it may go. The
 // `reopening-finds-each-screen` check copies modules/quickshell/Places.js,
-// Reopening.js, GivingBack.js, Viewers.js, SessionLines.js, SessionReturns.js and
-// SessionStarts.js beside this file and runs `qml -platform offscreen places.qml`. Each case is one a
+// Reopening.js, GivingBack.js, Viewers.js, SessionLines.js, SessionReturns.js,
+// SessionStarts.js and WantRaisings.js beside this file and runs `qml -platform offscreen places.qml`. Each case is one a
 // boot or a dock can make: the same monitor on another connector, a screen gone, and
 // a place kept before screens were named by what they are. Long because
 // every case runs in the one engine the check starts, so splitting it
@@ -16,6 +16,7 @@ import "SessionLines.js" as SessionLines
 import "SessionReturns.js" as SessionReturns
 import "SessionStarts.js" as SessionStarts
 import "Viewers.js" as Viewers
+import "WantRaisings.js" as WantRaisings
 
 QtObject {
     // A test that throws ends as a failure, rather than leaving qml running.
@@ -1729,7 +1730,7 @@ QtObject {
         const raisings = [piled("approval@pile", 6), piled("approval@pile", 9),
             piled("approval@pile", 7),
             piled("question@one", 3), piled("question@one", null), { answers: null }]
-            .reduce((heard, one) => SessionLines.wantHeard(heard, "live01", one), undefined);
+            .reduce((heard, one) => WantRaisings.wantHeard(heard, "live01", one), undefined);
         expect("the newest raising heard of each want is kept, by its session and its want",
             raisings, { "LIVE01 approval@pile": 9, "LIVE01 question@one": 3 });
         expect("an ask is from beneath only where one raised after it was heard of its "
@@ -1739,8 +1740,8 @@ QtObject {
                 ["LIVE01", "approval@pile", 10], ["LIVE01", "approval@pile", null],
                 ["LIVE01", "question@one", 2], ["LIVE01", "approval@else", 2]]
                 .map(([address, want, raised]) =>
-                    SessionLines.wantBeneath(raisings, address, piled(want, raised)))
-                .concat([SessionLines.wantBeneath(undefined, "LIVE01",
+                    WantRaisings.wantBeneath(raisings, address, piled(want, raised)))
+                .concat([WantRaisings.wantBeneath(undefined, "LIVE01",
                     piled("approval@pile", 8))]),
             [true, true, false, false, false, false, true, false, false]);
         expect("an ask is raised over one heard only where a lower raising was heard of its "
@@ -1750,10 +1751,10 @@ QtObject {
                 ["LIVE01", "approval@pile", null], ["OTHER1", "approval@pile", 10],
                 ["LIVE01", "approval@else", 10]]
                 .map(([address, want, raised]) =>
-                    SessionLines.wantOver(raisings, address, piled(want, raised)))
-                .concat([SessionLines.wantOver(undefined, "LIVE01",
+                    WantRaisings.wantOver(raisings, address, piled(want, raised)))
+                .concat([WantRaisings.wantOver(undefined, "LIVE01",
                     piled("approval@pile", 10)),
-                    SessionLines.wantOver(raisings, "LIVE01", { answers: null })]),
+                    WantRaisings.wantOver(raisings, "LIVE01", { answers: null })]),
             [true, true, false, false, false, false, false, false, false]);
         // He's marked away only by the word "away" on this machine's own
         // record, which the node says as here or the shell knows by name:
