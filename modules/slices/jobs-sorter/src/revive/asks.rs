@@ -7,14 +7,14 @@
 //! ask is made.
 
 use super::asked::{JOBS, joined};
-use super::each::{Each, Groups, Of, Through};
+use super::each::{Each, Groups, Of, Row, Through};
 use super::floors;
-use super::{AGAIN, ALONE, mib};
+use super::mib;
 use crate::leftovers;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 /// What the kernel is told through a cgroup's `memory.reclaim`: the
 /// file and the words written to it.
@@ -202,8 +202,8 @@ pub(super) struct Slice {
     cgroup: PathBuf,
     /// The groups under the cgroup that holds it, the user's service,
     /// while they are asked for idle cache: none where the slice's
-    /// path names nothing over it, or once they can't be listed for
-    /// want of leave.
+    /// path names nothing over it or no name for it there, or once
+    /// they can't be listed for want of leave.
     groups: Option<Groups>,
     /// The groups never asked for their idle cache, by name, whether
     /// or not any group is asked.
@@ -212,12 +212,14 @@ pub(super) struct Slice {
     /// Whether the kernel takes an ask for cache alone, as far as is
     /// known: it is until the kernel refuses one as no ask at all.
     cache_alone: bool,
-    /// When the kernel last said the jobs slice's own idle cache gave
-    /// less than was asked of it, and how long from then the cache is
-    /// left alone: [`AGAIN`], doubled by each short answer in a row,
-    /// up to [`ALONE`]. Counted on a clock that stops while the
-    /// machine sleeps, so a sleep is no part of it.
-    left_alone: Option<(Instant, Duration)>,
+    /// When the kernel last said the jobs slice's idle cache gave
+    /// less than was asked of it, as a group or by its own count, and
+    /// how long from then the cache is left alone: `AGAIN`, doubled
+    /// by each short answer in a row, up to `ALONE`. Counted on a
+    /// clock that stops while the machine sleeps, so a sleep is no
+    /// part of it. The groups take this row while they are asked, so
+    /// it is one, whichever way an ask reaches the jobs slice.
+    left_alone: Option<Row>,
     pub(super) clock: Clock,
 }
 
@@ -246,7 +248,8 @@ impl Slice {
             .cgroup
             .parent()
             .filter(|over| !over.as_os_str().is_empty())
-            .map(|over| Groups::new(over.to_path_buf(), jobs, &self.never));
+            .zip(jobs)
+            .map(|(over, jobs)| Groups::new(over.to_path_buf(), jobs, &self.never));
         self.unasked()
     }
 
@@ -356,12 +359,18 @@ impl Slice {
         // What is left of the jobs slice's own count where it gave as
         // a group at this ask.
         let mut left = None;
+        // When the jobs slice's row began, to tell one begun by this
+        // ask's own short answer, which its line has said.
+        let stood = self.left_alone.as_ref().map(|row| row.then);
         if let Some(mut groups) = self.groups.take() {
             let through = Through {
                 tell: &mut self.tell,
                 clock: &mut self.clock,
             };
-            match groups.ask(bytes, now, through, said) {
+            groups.lend(self.left_alone.take());
+            let each = groups.ask(bytes, now, through, said);
+            self.left_alone = groups.back();
+            match each {
                 Ok(each) => {
                     // Where no group may be asked, each has said why
                     // once as it was found; the groups are looked at
@@ -401,10 +410,17 @@ impl Slice {
         // the ask for cache alone would have crossed.
         let of_groups = first.of_groups();
         let wanted = bytes.saturating_sub(of_groups);
-        if mib(wanted) > 0 {
+        // But where the jobs slice answered short as a group at this
+        // very ask: the same file would give the same answer.
+        let row = self.left_alone.as_ref();
+        let short_now = row.is_some_and(|row| row.short && Some(row.then) != stood);
+        if mib(wanted) > 0 && !short_now {
             let mut own = self.own(wanted, left, of_groups > 0, now);
             first.own = own.own;
             first.short = first.short.saturating_add(own.short);
+            // The groups have said so where they found the jobs slice
+            // left alone among them.
+            own.leads.retain(|lead| !first.leads.contains(lead));
             first.leads.append(&mut own.leads);
         }
         first
@@ -421,17 +437,10 @@ impl Slice {
     /// jobs slice's own is not said: the ask was for cache first.
     fn own(&mut self, bytes: u64, left: Option<u64>, gave: bool, now: Instant) -> First {
         // An ask this soon after the cache gave less would wait on the
-        // kernel for the same answer.
-        if let Some((then, alone)) = self.left_alone {
-            let since = now.saturating_duration_since(then);
-            if since < alone {
-                return First::none(Some(format!(
-                    "and the jobs slice's idle cache gave less {} s ago and is left alone \
-                     for {} s from then",
-                    since.as_secs(),
-                    alone.as_secs()
-                )));
-            }
+        // kernel for the same answer, whichever way that ask was made.
+        let row = self.left_alone.as_ref().filter(|row| row.short);
+        if let Some(alone) = row.and_then(|row| row.gave_less(JOBS, now)) {
+            return First::none(Some(alone));
         }
         let stat = match fs::read_to_string(self.cgroup.join("memory.stat")) {
             Ok(stat) => stat,
@@ -452,7 +461,10 @@ impl Slice {
         let asked = (self.clock)();
         match (self.tell)(&reclaim, &format!("{cache} swappiness=0")) {
             Ok(()) => {
-                self.left_alone = None;
+                // An ask the cache meets ends the row a short answer
+                // began. One kept for a floor in the jobs slice taken
+                // from stands: this ask read no floor.
+                self.left_alone.take_if(|row| row.short);
                 First {
                     own: cache,
                     ..First::none(None)
@@ -468,10 +480,7 @@ impl Slice {
                 // this ask was made, however long ago that ran out: an
                 // ask of other trouble has ended it by here, and one of
                 // the same that made no ask for cache has not.
-                let alone = self
-                    .left_alone
-                    .map_or(AGAIN, |(_, alone)| (alone * 2).min(ALONE));
-                self.left_alone = Some((now + took, alone));
+                self.left_alone = Some(Row::short(now + took, self.left_alone.as_ref()));
                 First {
                     short: cache,
                     ..First::none(Some(format!(

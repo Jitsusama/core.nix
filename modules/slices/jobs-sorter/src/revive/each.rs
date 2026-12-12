@@ -169,14 +169,50 @@ enum Floor {
 }
 
 /// A group left alone after an ask of it.
-struct Row {
+pub(super) struct Row {
     /// When the kernel answered.
-    then: Instant,
+    pub(super) then: Instant,
     /// How long from then its cache is left alone.
-    alone: Duration,
+    pub(super) alone: Duration,
     /// What its count of floors taken from said, where it wasn't a
     /// short answer alone that left it so.
     floor: Option<Floor>,
+    /// Whether the answer was short. That leaves the jobs slice's
+    /// cache alone whichever way it is asked, as a group or by its
+    /// own count; a floor in it taken from across an ask it met
+    /// leaves it unasked as a group alone.
+    pub(super) short: bool,
+}
+
+impl Row {
+    /// A row begun by a short answer that came at `then`, with
+    /// nothing read of a floor, after the row `before` it where the
+    /// group was left alone as the ask was made, however long ago
+    /// that ran out: each in a row doubles the time alone, from
+    /// [`AGAIN`] up to [`ALONE`].
+    pub(super) fn short(then: Instant, before: Option<&Row>) -> Row {
+        Row {
+            then,
+            alone: before.map_or(AGAIN, |row| (row.alone * 2).min(ALONE)),
+            floor: None,
+            short: true,
+        }
+    }
+
+    /// What a line says at `now` of the cache of the group it calls
+    /// `name` being left alone since a short answer, begun «and»,
+    /// where it still is.
+    pub(super) fn gave_less(&self, name: &str, now: Instant) -> Option<String> {
+        let since = now.saturating_duration_since(self.then);
+        (since < self.alone).then(|| {
+            format!(
+                "and {name}'s idle cache gave less {} s ago and is left alone for {} s \
+                 from then",
+                since.as_secs(),
+                self.alone.as_secs()
+            )
+        })
+    }
 }
 
 /// The groups directly under the user's service, as they are asked.
@@ -187,7 +223,7 @@ pub(super) struct Groups {
     /// an ask's line calls what every line calls it: the plain part
     /// is asked of the same cgroup, and a line that had two names for
     /// it would read as of two.
-    jobs: Option<String>,
+    jobs: String,
     /// The groups never asked, by name.
     never: Vec<String>,
     /// Each group left alone, by name: for [`AGAIN`] after a short
@@ -206,7 +242,7 @@ impl Groups {
     /// The groups under `service`, the one named `jobs` among them
     /// the jobs slice, none of them left alone yet, and those named
     /// `never` never asked.
-    pub(super) fn new(service: PathBuf, jobs: Option<String>, never: &[String]) -> Groups {
+    pub(super) fn new(service: PathBuf, jobs: String, never: &[String]) -> Groups {
         Groups {
             service,
             jobs,
@@ -224,9 +260,10 @@ impl Groups {
 
     /// What an ask's line calls the group named `name`.
     fn called(&self, name: &str) -> String {
-        match &self.jobs {
-            Some(jobs) if jobs == name => JOBS.to_owned(),
-            _ => name.to_owned(),
+        if self.jobs == name {
+            JOBS.to_owned()
+        } else {
+            name.to_owned()
         }
     }
 
@@ -236,7 +273,7 @@ impl Groups {
     /// slice, what it holds above its floors alone, since by its own
     /// count it is asked all the same.
     fn kept(&self, name: &str, now: bool) -> &'static str {
-        match (self.jobs.as_deref() == Some(name), now) {
+        match (self.jobs == name, now) {
             (false, true) => "leaves its idle cache alone",
             (false, false) => "its idle cache is left alone",
             (true, true) => "leaves it asked for none above its floors",
@@ -286,19 +323,35 @@ impl Groups {
         );
     }
 
-    /// Leaves the group named `name` alone from `then`, after a short
-    /// answer or for what its count of floors taken from said, and
-    /// says for how many seconds.
-    fn leave(&mut self, name: &str, then: Instant, floor: Option<Floor>) -> u64 {
-        // The next of a row where the group was left alone as this
-        // ask was made, however long ago that ran out.
-        let alone = self
-            .rows
-            .get(name)
-            .map_or(AGAIN, |row| (row.alone * 2).min(ALONE));
-        self.rows
-            .insert(name.to_owned(), Row { then, alone, floor });
-        alone.as_secs()
+    /// Leaves the group named `name` alone from `then`, after a
+    /// `short` answer or for what its count of floors taken from
+    /// said, and says for how many seconds.
+    fn leave(&mut self, name: &str, then: Instant, floor: Option<Floor>, short: bool) -> u64 {
+        let row = Row {
+            floor,
+            short,
+            ..Row::short(then, self.rows.get(name))
+        };
+        let alone = row.alone.as_secs();
+        self.rows.insert(name.to_owned(), row);
+        alone
+    }
+
+    /// Takes the jobs slice's `row` for the time the groups are
+    /// asked, where it has one. Its cache is asked for two ways, as a
+    /// group here and by its own count after, through the one file,
+    /// so the two keep one row: a short answer through either leaves
+    /// it alone for both, and doubles the time the other began.
+    pub(super) fn lend(&mut self, row: Option<Row>) {
+        if let Some(row) = row {
+            self.rows.insert(self.jobs.clone(), row);
+        }
+    }
+
+    /// Hands the jobs slice's row back, as the asks of the groups
+    /// left it.
+    pub(super) fn back(&mut self) -> Option<Row> {
+        self.rows.remove(&self.jobs)
     }
 
     /// The least the user's service and the groups over it hold above
@@ -371,20 +424,23 @@ impl Groups {
                 if since < row.alone {
                     let (since, left) = (since.as_secs(), row.alone.as_secs());
                     let kept = self.kept(&name, false);
+                    let of_jobs = self.jobs == name;
                     let name = self.called(&name);
-                    let why = match row.floor {
-                        None => {
-                            format!("{name}'s idle cache gave less {since} s ago and is left alone")
-                        }
-                        Some(Floor::Taken) => {
-                            format!("a floor in {name} was taken from {since} s ago and {kept}")
-                        }
-                        Some(Floor::Unread) => format!(
-                            "whether a floor in {name} was taken from couldn't be read \
-                             {since} s ago and {kept}"
+                    // A short answer leaves the jobs slice's cache
+                    // alone both ways it is asked, which its line
+                    // says whatever was read of a floor besides.
+                    let floor = row.floor.filter(|_| !(of_jobs && row.short));
+                    alone.push(match floor {
+                        None => row.gave_less(&name, now).unwrap_or_default(),
+                        Some(Floor::Taken) => format!(
+                            "and a floor in {name} was taken from {since} s ago and {kept} \
+                             for {left} s from then"
                         ),
-                    };
-                    alone.push(format!("and {why} for {left} s from then"));
+                        Some(Floor::Unread) => format!(
+                            "and whether a floor in {name} was taken from couldn't be read \
+                             {since} s ago and {kept} for {left} s from then"
+                        ),
+                    });
                     continue;
                 }
             }
@@ -503,7 +559,7 @@ impl Groups {
         let called = self.called(name);
         match (told, floor) {
             (Ok(()), Some(floor)) => {
-                let alone = self.leave(name, now + took, Some(floor));
+                let alone = self.leave(name, now + took, Some(floor), false);
                 let kept = self.kept(name, true);
                 let name = called;
                 let what = match floor {
@@ -525,7 +581,7 @@ impl Groups {
             (Err(error), floor) if error.kind() == io::ErrorKind::WouldBlock => {
                 // From the answer, not the look that asked, so a slow
                 // answer takes nothing off the time it buys.
-                self.leave(name, now + took, floor);
+                self.leave(name, now + took, floor, true);
                 Took::Less(format!(
                     "and {called} gave back less than {} MiB of idle cache in {:.1} s{}",
                     mib(bytes),
@@ -678,7 +734,7 @@ impl Groups {
                 Took::All(lead) => {
                     leads.extend(lead);
                     given = given.saturating_add(ask);
-                    if self.jobs.as_ref() == Some(&name) {
+                    if self.jobs == name {
                         left = Some(group.idle.saturating_sub(ask));
                     }
                     true

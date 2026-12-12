@@ -233,3 +233,88 @@ fn a_jobs_slice_left_alone_as_a_group_for_a_floor_in_it_is_asked_by_its_own_coun
          its idle cache gave all the same"
     );
 }
+
+/// Has the user's service at `service` hold nothing above its own
+/// floors, so no group under it may be asked and the jobs slice is
+/// asked by its own count, or (`loosely`) a tebibyte above none, so
+/// the jobs slice is asked as a group.
+fn floored(service: &Path, loosely: bool) {
+    let low = if loosely { 0 } else { 2u64 << 40 };
+    floors(service, 1 << 40, "0", &low.to_string());
+}
+
+#[test]
+fn a_short_answer_leaves_the_jobs_slices_cache_alone_whichever_way_it_is_asked_next() {
+    // Whether the jobs slice is asked as a group first, and by its own
+    // count after the floors over it move, or the other way round;
+    // and what the second ask's line says before why its cache is
+    // left alone.
+    let held =
+        format!(", {HELD}, which leaves idle cache to be asked of the jobs slice by its own count");
+    for (as_a_group_first, led) in [(true, held.as_str()), (false, "")] {
+        let own = service("one-clock");
+        loose(&own.0.join("jobs.slice"), 8 * WHOLE);
+        // The kernel gives less of every ask for cache alone.
+        let shortly: Answer = Box::new(|_, words| {
+            if words.ends_with("swappiness=0") {
+                short()
+            } else {
+                Ok(())
+            }
+        });
+        let (mut reviver, heard) = asking(&own.0, &[], shortly);
+        let began = Instant::now();
+        let mut ask = |seconds, as_a_group| {
+            floored(&own.0, as_a_group);
+            let at = began + Duration::from_secs(seconds);
+            assert!(reviver.step(&laptop(23_044, 1), at), "asked {seconds} s in");
+            reviver.said.last().unwrap().clone()
+        };
+        ask(0, as_a_group_first);
+        // The floors over the jobs slice have moved by each look
+        // that follows, until its cache is asked for again.
+        let second = ask(1, !as_a_group_first);
+        for seconds in [6, 16, 36, 76] {
+            ask(seconds, !as_a_group_first);
+        }
+        let last = ask(156, as_a_group_first);
+        assert_eq!(
+            *heard.lock().unwrap(),
+            [
+                cache("jobs.slice", ASKED),
+                plain(ASKED),
+                plain(WHOLE - ASKED),
+                plain(WHOLE),
+                plain(WHOLE),
+                plain(WHOLE),
+                cache("jobs.slice", WHOLE),
+                plain(WHOLE),
+                plain(WHOLE),
+            ],
+            "the jobs slice's memory.reclaim was asked for cache alone inside the time its \
+             cache is left alone, by the other of the two ways it is asked (as a group \
+             first: {as_a_group_first}): a short answer through either leaves it alone \
+             for both, a minute after the first and two after the second in the row, \
+             since both guard the one file"
+        );
+        assert_eq!(
+            second,
+            format!(
+                "kswapd gave up reclaiming and stayed so 1 s after the jobs slice was asked \
+                 for 570 MiB{led}, and the jobs slice's idle cache gave less 1 s ago and is \
+                 left alone for 60 s from then, so the jobs slice gave back 453 MiB off \
+                 cache and programs alike to bring it back."
+            ),
+            "the line says once why the jobs slice's cache wasn't asked for, whichever way \
+             the short answer came (as a group first: {as_a_group_first})"
+        );
+        assert!(
+            last.contains(
+                ", and the jobs slice's idle cache gave less 80 s ago and is left alone for \
+                 120 s from then, so the jobs slice gave back 1024 MiB off cache and programs"
+            ),
+            "the second short answer in the row, which came the other way, doubles the time \
+             alone (as a group first: {as_a_group_first}): {last}"
+        );
+    }
+}
