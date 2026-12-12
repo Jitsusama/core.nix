@@ -277,7 +277,7 @@ impl<Out: Write> Window<Out> {
             return Some(shown(self));
         };
         let Some(address) = self.buffers.numbered(number).map(str::to_owned) else {
-            let none = format!("buffer {number} does not exist");
+            let none = format!("E86: Buffer {number} does not exist");
             self.modes.stand(&[&none, ":ls lists them"]);
             return None;
         };

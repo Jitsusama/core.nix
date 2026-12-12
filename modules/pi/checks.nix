@@ -102,6 +102,73 @@ import ./host-checks.nix args
         && !(mac.systemd.user.sockets ? pi-verbs)
       );
 
+  # The account's own notes for pi are the standard for writing to Joel,
+  # on a Linux machine and a Mac alike: the declared text is the file
+  # beside the module, whole, and that file is the standard as it was
+  # handed over, by its hash, so an edit to either fails here until the
+  # pin moves with it. A machine that says notes of its own has them
+  # first, a blank line after them however many blank lines they begin
+  # or end with, and the standard whole after that; notes of blank lines
+  # alone are none. The file is written over what stands there, and the
+  # step that keeps a hand's notes (pi-keeps-the-notes-a-hand-laid runs
+  # it) is handed the declared file, after the switch's checks and
+  # before its links. It proves what a switch lays, not that a pi reads
+  # the file or heeds it.
+  pi-s-own-notes-are-the-speaking-standard =
+    let
+      notes = home: home.home.file.".pi/agent/AGENTS.md";
+      keeps = home: home.home.activation.piKeepsNotesLaidByHand;
+      kept = builtins.readFile ./speaking-to-joel.txt;
+      own = "Source lives under ~/src here.\nA second line of its own.";
+      # The account of `machine` saying `said` as its own notes.
+      saying =
+        machine: said:
+        account (
+          machine.extendModules {
+            modules = [ { home-manager.users.someone.jitsusama.pi.notes = said; } ];
+          }
+        );
+      # What the keeping step is handed: the program the other check
+      # runs, the account's notes file and the file the switch declares.
+      handed =
+        home:
+        builtins.unsafeDiscardStringContext "${./keeps-notes.sh} \\\n  ${lib.escapeShellArg "${home.home.homeDirectory}/.pi/agent/AGENTS.md"} \\\n  ${lib.escapeShellArg (notes home).source}\n";
+      # A switch that lays `text` whole, over what stands there, having
+      # first run the keeping step on the file it declares, once its
+      # checks have passed and before its links are laid.
+      lays =
+        home: text:
+        (notes home).text == text
+        && (notes home).force
+        && lib.hasSuffix (handed home) (builtins.unsafeDiscardStringContext (keeps home).data)
+        && (keeps home).before == [ "linkGeneration" ]
+        && (keeps home).after == [ "writeBoundary" ];
+    in
+    holds "pi-s-own-notes-are-the-speaking-standard"
+      "The account's own notes for pi, on a Linux machine or a Mac, aren't the standard for writing to Joel as speaking-to-joel.txt keeps it, with a machine's own notes first and one blank line between where it says any; or they aren't written over a file a hand laid there, with the keeping step handed the declared file between the switch's checks and its links; or the standard's file is no longer the one handed over, by its hash."
+      (
+        lays (account workstation) kept
+        && lays (account macWorkstation) kept
+        && lays (saying workstation own) (own + "\n\n" + kept)
+        && lays (saying macWorkstation (own + "\n")) (own + "\n\n" + kept)
+        && lays (saying workstation ("\n\n" + own + "\n\n\n")) (own + "\n\n" + kept)
+        && lays (saying macWorkstation "\n \n") kept
+        && lib.hasPrefix "## Speaking to Joel\n" kept
+        &&
+          builtins.hashString "sha256" kept
+          == "25427a80b5c68ab18af1cbe59d21aaf136ff6f059e2d551fedeaea807706f3a0"
+      );
+
+  # The step a switch runs before it lays pi's declared notes, run over
+  # each thing it can meet there: a file a hand wrote is moved beside
+  # itself, the earlier one numbered, and a line says where it went and
+  # the option that takes it; no file, the declared bytes and a link are
+  # left alone with nothing said. It runs the program, not a switch.
+  pi-keeps-the-notes-a-hand-laid = pkgs.runCommandLocal "pi-keeps-the-notes-a-hand-laid" { } ''
+    ${lib.getExe pkgs.bash} ${./tests/pi-keeps-the-notes-a-hand-laid.sh} ${./keeps-notes.sh}
+    touch $out
+  '';
+
   # pi's theme is the machine's: its text, its code and its thinking levels
   # are the theme's colours, and every colour it names is one pi reads.
   pi-wears-the-theme =

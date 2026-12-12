@@ -115,7 +115,14 @@ by its deadline:
   set apart is gone with no key pressed; it stands a second and a half,
   which a busy builder can miss, so it is pictured where a look comes in
   time and held to nothing else here, the crate's own tests holding it to
-  its moment; and after i the keys are that cell's;
+  its moment; once the stand-in node is told the cell that needs him wants
+  its page seen again, Space and n have the window titled by that cell and
+  the row under the line say its session is told he saw it and that g and x
+  open that page, by its address whole, nothing handed to the desktop's
+  opener until g and x hand it that page once, and Ctrl and 6 go back,
+  which takes the portal telling a look seen as the key to the next cell
+  that needs him comes to it, and opening nothing by a key that only goes
+  on; and after i the keys are the chosen cell's;
 - after niri is told to go to the workspace below and back, the name is
   pictured again where a look comes in time, the window having heard the
   desktop's focus come back to it, and is gone with no key pressed, the
@@ -310,14 +317,15 @@ SOUGHT = "waits on"
 # That line from its second word, with the end of line a yank by letters
 # takes where it ends on the square past the line's last letter.
 TO_ITS_END = "on  rooms link to rooms\n"
-# What the portal's line opens with while whole lines are selected and while
-# letters are, in the words his editor's line names those modes by. In Normal
-# it names none, as his editor's names none, and while a command is typed it
-# is the row under the line that says so, by the colon it opens with.
-NORMAL = ""
+# What the portal's line names a mode by after the cell's name, three
+# capitals each: Normal, whatever is typed on the row under the line, a
+# selection of whole lines and one of letters. Which thing is typed that row
+# says by what it opens with, a command by its colon.
+NORMAL = "NOR"
 COMMANDING = ":"
-LINES = "visual line"
-LETTERS = "visual"
+TYPING = "CMD"
+LINES = "V-L"
+LETTERS = "VIS"
 # What the stand-in node says the cell that needs Joel does now: the first
 # when the finder comes to rest on it, and the second a few seconds on.
 DOES = ("Reading what the build said", "Cutting the next build")
@@ -444,6 +452,15 @@ POINTED_AT = "The mirror's plan for the hour"
 ITS_PAGE = "https://tern.example/mirror/plan"
 PAGES = "pages-opened"
 SAW_IT = "The Mirror Builds Every Hour is told you saw it"
+# What the stand-in node is told so that cell wants its page seen once
+# more, by an ask no node has; the key after Space that goes to the next
+# cell that needs him; the keys that open what the look he came to points
+# at; and how the row under the line says what they open, beside what it
+# says of the look.
+WANTS_AGAIN = "standing-in-wants-again"
+TO_THE_NEXT = "n"
+OPENS_ITS_LOOK = "gx"
+OPENED_BY = f"g x opens {ITS_PAGE}"
 # What `:Looks` lists of a session that needs nothing of him and says a look
 # in its presence alone, which is the title of a file in his home; that
 # file's name and what it says, words a desktop opens and runs none of; and
@@ -503,17 +520,14 @@ RECORD_SAYS = ("record", ":q goes back")
 LAST_HOLDS = "shadow"
 UNTYPED = ">"
 NO_LOOK = "no look has come from the node"
-# What the portal's line opens with while the keys are the cell's, and the
-# word that heads the finder's list.
-CELL = "insert"
+# What the portal's line names the mode by while the keys are the cell's,
+# and the word that heads the finder's list.
+CELL = "INS"
 FINDER = "Cells"
 # The other keys his editor begins typing with on a line, each as it is typed.
 TYPES = ("I", "A", "gi", "gI")
-# Every mode the portal's line names, and what the row under it opens with
-# while something is typed there: a command, a search either way, or a place
-# asked for.
-NAMES = (CELL, LETTERS, LINES)
-PROMPTS = (COMMANDING, "/", "?", PLACING)
+# Every mode the portal's line names. Under the finder it names none.
+NAMES = (NORMAL, TYPING, CELL, LETTERS, LINES)
 # The list a level out names the list of what needs Joel by this, and in
 # that list the stand-in node's one cell that needs him asks this.
 NEEDING = "Needs you"
@@ -741,17 +755,14 @@ class Desk:
     def opens(self, word: str) -> bool:
         """Say whether the window reads as in a mode.
 
-        His editor's line names a mode only while the keys aren't going to Normal, and its
-        command line says its own, and so does the portal's. Normal is told by what isn't
-        there: the window drawn, no mode named, and nothing typed on the row under the line.
-        A command being typed is told by that row's colon, and the rest by the mode the line
-        names.
+        The portal's line names every mode but the finder's, Normal among them, and what
+        is typed on the row under it is one mode to it whatever is typed. So a command
+        being typed is told by that mode named over the row's colon, and every other mode
+        by the name the line gives it. A window not drawn yet names none.
         """
         told = placed(self.listening)
         if word == COMMANDING:
-            return told[-1].startswith(COMMANDING)
-        if word == NORMAL:
-            return any(told[:-1]) and not mode(told[-2]) and not told[-1].startswith(PROMPTS)
+            return mode(told[-2]) == TYPING and told[-1].startswith(COMMANDING)
         return mode(told[-2]) == word
 
     def shows(self, words: str) -> bool:
@@ -823,8 +834,8 @@ def height(listening: str) -> int:
 def placed(listening: str) -> list[str]:
     """Give each row of kitty's screen by its place, without the blanks a row ends in.
 
-    The portal's line names no mode in Normal, so no word tells it from the row under it,
-    and the two are read by where they are: the last row but one and the last. `kitty @`
+    A note under the portal's line may hold any words, so no word tells the two rows
+    apart, and they are read by where they are: the last row but one and the last. `kitty @`
     drops the newlines its answer ends in, so the blank rows a screen ends in aren't told,
     and the row under the line is blank but for a moment. So what it tells is counted from
     the top, and the rows it left out are blank ones, up to as many as kitty says the window
@@ -1007,8 +1018,12 @@ def waited_for(desk: Desk, pictures: Path, socket: Path, title: str) -> None:
     node_told(socket, BEGUN)
 
 
-def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
-    """Type into the portal's window, holding it to each step and picturing each."""
+def typed_into(desk: Desk, pictures: Path, socket: Path, cells: tuple[str, str]) -> None:
+    """Type into the portal's window, holding it to each step and picturing each.
+
+    `cells` are the titles of the cell it opens on and of the one chosen in it.
+    """
+    title, left = cells
     held, opens, shows = desk.held, desk.opens, desk.shows
     held(lambda: titles() == [title], f"no window was titled by the cell opened, {title!r}")
     held(lambda: not shows(NONE_YET), "a portal that opened still said it waits for a session")
@@ -1041,6 +1056,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     through_folds(desk, pictures)
     through_his_looks(desk, pictures)
     to_a_cell_chosen(desk, pictures, left)
+    by_the_next_key(desk, pictures, socket, title)
     press("i")
     held(lambda: opens(CELL), "i hadn't given the chosen cell the keys")
     held(lambda: desk.names(CHOSEN_NAMED), "the line hadn't opened with the chosen cell's name")
@@ -1067,6 +1083,47 @@ def to_a_cell_chosen(desk: Desk, pictures: Path, left: str) -> None:
     held(lambda: opens(NORMAL), "Return in the finder hadn't left the keys the window's")
     held(lambda: not shows(LARGE), "the chosen cell's name was still over its screen")
     shot(pictures, "29-a-cell-chosen")
+
+
+def by_the_next_key(desk: Desk, pictures: Path, socket: Path, came_to: str) -> None:
+    """Come by the key to the next cell that needs him to a look that asks only to be seen.
+
+    The cell that needed him wants its page seen again, so the key comes to it
+    from the cell he chose: its session is told he saw the look, and nothing is
+    handed to the opener until `g x` asks for it. Ctrl and 6 then go back.
+    """
+    held, opens = desk.held, desk.opens
+    pages = Path(os.environ["HOME"]) / PAGES
+    left, handed = titles(), pages.read_text().splitlines()
+    node_told(socket, WANTS_AGAIN)
+    press(" ")
+    press(TO_THE_NEXT)
+    held(lambda: titles() == [came_to], "Space and n hadn't gone to the cell that needs him")
+
+    def told() -> bool:
+        said = under(desk.listening)
+        return SAW_IT in said and OPENED_BY in said
+
+    held(
+        told,
+        "a look the next-cell key came to wasn't told seen, or the row under the line didn't "
+        "say so with the keys that open it and the page they open",
+    )
+    held(
+        lambda: pages.read_text().splitlines() == handed,
+        "coming to a look by the next-cell key handed it to the desktop's opener",
+    )
+    shot(pictures, "29a-next-came-to-a-look")
+    press(OPENS_ITS_LOOK)
+    held(
+        lambda: pages.read_text().splitlines() == [*handed, ITS_PAGE],
+        "g x hadn't handed the page of the look he came to, once, to the desktop's opener",
+    )
+    press(*CTRL_6)
+    held(
+        lambda: titles() == left and opens(NORMAL),
+        "Ctrl and 6 hadn't gone back from the look's cell to the cell he chose",
+    )
 
 
 def through_his_looks(desk: Desk, pictures: Path) -> None:
@@ -1289,8 +1346,9 @@ def by_what_fits(desk: Desk, pictures: Path) -> None:
     held(lambda: not shows(FITS), "the list of buffers outlived the line it was over")
     held(lambda: desk.opens(NORMAL), "Escape on the command line hadn't given Normal")
     # While a command is typed the line says of the cells what it says
-    # in Normal, and names no command.
-    of_cells = line(desk.listening).split()
+    # in Normal, with the mode it names the one thing changed.
+    in_normal = line(desk.listening).split()
+    of_cells = [TYPING if word == NORMAL else word for word in in_normal]
     press(":")
     held(lambda: under(desk.listening) == ":", ": hadn't opened the command line")
     said = "the line said otherwise of the cells while a command was typed than in Normal"
@@ -2511,7 +2569,7 @@ def main() -> None:
 
         def after_a_boot(desk: Desk) -> None:
             waited_for(desk, pictures, socket, named)
-            typed_into(desk, pictures, named, left)
+            typed_into(desk, pictures, socket, (named, left))
 
         # The first window is opened as the launcher's row opens one, into
         # a node that has begun no session yet.

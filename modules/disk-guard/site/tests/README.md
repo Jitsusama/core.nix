@@ -31,8 +31,9 @@ say where anything is:
   its `owners`, and no `store`, the store's own path;
 - no `item` of a budget, the folder it is on;
 - `count_notes` as how many notes the count had, and `budgets_unread`
-  and the store's `quests_unread` as true or false, where the command's
-  answer holds sentences that open on a path.
+  and the store's `quests_unread` and `trees_unread` as true or false,
+  where the command's answer holds sentences that name a config, a
+  folder, a quest's README or a tree's record.
 
 It keeps each class's name with who makes it and what it's for, each
 kind of root's name, and the kernel's name for each drive in `written`.
@@ -203,7 +204,10 @@ Each of those needs no browser and no daemon.
   once that disk goes, the page of a machine that runs none
   keeping what it said while the sites' server is away and back, never
   as how it stood, the server back while the daemon is gone said over
-  the account with why and no socket's path, a record it can't read
+  the account with why and no socket's path, with nothing under the
+  standing line moved as it went stale and then broken, nor at 344 px
+  as it went stale, and the glyph at its words' first line, a record
+  it can't read
   with the disk
   shown named beside it, a disk named where it stands in place of the
   root's, a line of the feed the page couldn't take said until the

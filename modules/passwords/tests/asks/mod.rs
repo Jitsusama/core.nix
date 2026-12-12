@@ -22,6 +22,7 @@ mod docker;
 mod fence;
 mod grants;
 mod history;
+mod managers;
 mod watch;
 
 /// The one reference listed, and one that isn't.
@@ -29,14 +30,16 @@ const LISTED: &str = "op://Test/Throwaway/password";
 const UNLISTED: &str = "op://Private/Something Real/password";
 
 /// Why an ask for a reference that isn't listed is refused, to its end:
-/// no ask lists one, so it names who hears of it.
+/// no ask lists one, so it names who hears of it, and whose the listing
+/// is, so the daemon's words are no leave to ask for more.
 const NOT_LISTED: &str = "not listed: passwords releases only the references its settings \
-     name, and no ask adds one; tell your orchestrator, as a finding, which one you need";
+     name, and no ask adds one; listing one is the person's decision, so tell your \
+     orchestrator, as a finding, which one you need";
 
-/// Why a yes is refused where no ask is answered at all.
+/// Why a yes is refused where no ask is answered at all, as the shell
+/// hears it for the person: what is wrong and where it is said.
 const ASKS_OFF: &str = "no secret ask is answered here: none is listed to release, or \
-     passwords' journal says what it lacks, and no ask changes either; tell your \
-     orchestrator, as a finding";
+     passwords' journal says what it lacks";
 
 /// Why an ask naming a program by a path root didn't choose is refused,
 /// to its end: the two ways to name one root did.

@@ -64,7 +64,9 @@ here, by two more asks no node has, that the machine has just booted, from
 when a watch of cells is answered the receptors alone, as a node holds no
 session's cell until it has begun one again, and then that the sessions are
 begun: every watch of cells still open is told each cell, all at once,
-which a node that begins them one at a time isn't held to. It serves until
+which a node that begins them one at a time isn't held to. By one more
+such ask it says that the cell that needs him wants its page seen again,
+as a session raises a want anew once he has answered it. It serves until
 it's ended.
 """
 
@@ -223,6 +225,8 @@ LOOKED = dt.datetime.now(dt.UTC) - WAITED
 LOOK_SINCE = LOOKED.strftime("%Y-%m-%dT%H:%M:%SZ")
 LOOK_WANT = LOOKED.strftime("look@%Y-%m-%dT%H:%M:%S.000Z")
 LOOK_SEEN: set[str] = set()
+# What the walk says here so that page is wanted seen once more.
+WANTS_AGAIN = "standing-in-wants-again"
 # The file another session points him at in its presence alone, raising no
 # want: the session, the look as its entry says it, older than the page so
 # it is listed under it, and the ids of such looks he has seen. The file is
@@ -644,6 +648,10 @@ def recalled(sessions: object) -> dict[str, object]:
     return {"recalled": found, "unread": unread}
 
 
+# What the walk says of the node itself, by asks no node has, and what each does here.
+TOLD = {BOOTED: HOLDS.clear, BEGUN: HOLDS.set, WANTS_AGAIN: LOOK_SEEN.clear}
+
+
 def besides(asked: dict[str, object]) -> dict[str, object]:
     """Give the answer to what is asked of no cell: a recall, or what the stand-in shell says."""
     if asked.get("ask") == "recall":
@@ -652,12 +660,9 @@ def besides(asked: dict[str, object]) -> dict[str, object]:
         return {"reopened": len(shut(asked.get("sessions")))}
     if asked.get("ask") == SPROUTED and isinstance(asked.get("work"), str):
         return {"sprouted": {"machine": MACHINE, "held": f"h-{SPROUT}"}}
-    if asked.get("ask") == BOOTED:
-        HOLDS.clear()
-        return {BOOTED: True}
-    if asked.get("ask") == BEGUN:
-        HOLDS.set()
-        return {BEGUN: True}
+    if (does := TOLD.get(str(asked.get("ask")))) is not None:
+        does()
+        return {str(asked.get("ask")): True}
     return {"error": "not here"}
 
 
