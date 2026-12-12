@@ -160,6 +160,18 @@ pub struct Memory {
         skip_serializing_if = "BTreeSet::is_empty"
     )]
     pub ended: BTreeSet<PathBuf>,
+    /// Since when each quest whose README says nothing has, and each
+    /// folder of quests that won't list, by its folder, in wall
+    /// seconds: its last write as the look that first found it so
+    /// saw it, which a later write doesn't move. Kept for the
+    /// account, which says a quest unread for more than a day as a
+    /// failure, and so a guard started again dates none anew.
+    #[serde(
+        default,
+        with = "paths::keys",
+        skip_serializing_if = "std::collections::BTreeMap::is_empty"
+    )]
+    pub quests_unread: std::collections::BTreeMap<PathBuf, f64>,
     /// When what holds the disks was last measured, how full each disk
     /// was then and how long it took. Kept, so a guard started again waits
     /// for the next measure as the last guard would have: on 3 December
@@ -210,6 +222,7 @@ impl Default for Memory {
             emptied_bands: std::collections::BTreeMap::new(),
             spent_due: false,
             ended: BTreeSet::new(),
+            quests_unread: std::collections::BTreeMap::new(),
             holders_measured: None,
             holders_owed: crate::holders::owed::Owed::default(),
             rest: serde_json::Map::new(),
@@ -377,22 +390,66 @@ fn write_text(path: &Path, text: &[u8], mode: u32, flushed: bool) -> io::Result<
     let writing = dir.join(".writing");
     fs::create_dir_all(&writing)?;
     let beside = writing.join(beside);
-    let mut file = fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(mode)
-        .open(&beside)?;
-    file.write_all(text)?;
-    if flushed {
-        file.sync_all()?;
-    }
-    drop(file);
-    fs::rename(&beside, path)?;
+    let written = || -> io::Result<()> {
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(mode)
+            .open(&beside)?;
+        file.write_all(text)?;
+        if flushed {
+            file.sync_all()?;
+        }
+        drop(file);
+        fs::rename(&beside, path)
+    };
+    written().inspect_err(|_| {
+        // A folder with no room left refuses part way through, and the
+        // part written held the room each later write there needed. One
+        // that won't go is left for the next write to begin over: the
+        // failure said is the write's.
+        let _ = fs::remove_file(&beside);
+    })?;
     if flushed {
         fs::File::open(dir)?.sync_all()?;
     }
     Ok(())
+}
+
+/// Clears from `folder` what a writer that ended part way through a
+/// write left there: a writer killed mid-write leaves its file under
+/// its own process's name, which no later writer begins over, and a
+/// folder that lasts the boot kept each until the next. One named for
+/// a process still running may be a write under way, so it stays.
+pub fn forget_part_written(folder: &Path) {
+    // A folder never written in, or one that won't list, has nothing
+    // this can clear: a write there makes it or says why it can't.
+    let Ok(entries) = fs::read_dir(folder.join(".writing")) else {
+        return;
+    };
+    for entry in entries.filter_map(Result::ok) {
+        let name = entry.file_name();
+        let writer = name
+            .to_str()
+            .and_then(|name| name.strip_suffix(".new"))
+            .and_then(|name| name.rsplit_once('.'))
+            .and_then(|(_, pid)| pid.parse::<libc::pid_t>().ok())
+            .filter(|pid| *pid > 0);
+        if writer.is_some_and(ended) {
+            // One that won't go only stays as it was.
+            let _ = fs::remove_file(entry.path());
+        }
+    }
+}
+
+/// Whether no process `pid` runs, one this account can't signal
+/// counting as running.
+fn ended(pid: libc::pid_t) -> bool {
+    // SAFETY: signal 0 is sent to nobody; it only asks whether the
+    // process is there.
+    let asked = unsafe { libc::kill(pid, 0) };
+    asked != 0 && io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH)
 }
 
 /// Reads what `path` holds, or nothing when there's no file. A file that

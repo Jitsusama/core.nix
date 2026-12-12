@@ -213,7 +213,8 @@ fn sound(call: &Call) -> Vec<Measure> {
 /// journalctl skips is skipped each hour until it's removed, and a
 /// figure unread for as long would hold a mended launcher's ask open.
 /// Lines journalctl gave that the reader took for no opening's are
-/// counted in both notes, so a figure of part of them says so.
+/// counted in the notes of both times and of a viewer's hangs, so a
+/// figure of part of them says so.
 fn launcher(read: &Opened) -> [Measure; 4] {
     let p99 = |took: &[f64]| crate::figures::percentile(took, 99);
     let noted = |mut behind: Vec<String>| {
@@ -272,7 +273,9 @@ fn launcher(read: &Opened) -> [Measure; 4] {
 /// second, so what hung shows, and how many of a viewer's lines the
 /// reader couldn't read, which are counted with the lines not timed.
 /// A journal not read whole that shows none can't say there were
-/// none, and reads as unread; why is said by the launcher's notes.
+/// none, nor can an hour where one of a viewer's lines didn't read,
+/// and each reads as unread; why the journal wasn't read whole is
+/// said by the launcher's notes.
 fn viewers_hung(read: &Opened) -> Measure {
     let timed = read.viewer_hangs();
     let count = timed.len() + read.viewer_slow;
@@ -310,7 +313,7 @@ fn viewers_hung(read: &Opened) -> Measure {
             read.viewer_unread
         ));
     }
-    let told = count > 0 || read.unread.is_none();
+    let told = count > 0 || (read.unread.is_none() && read.viewer_unread == 0);
     let now = told.then(|| f64::from(u32::try_from(count).unwrap_or(u32::MAX)));
     measure(VIEWER_HANGS, now, 0.0, true, behind)
 }

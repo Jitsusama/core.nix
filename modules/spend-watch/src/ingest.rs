@@ -702,6 +702,7 @@ fn scan_slice(
         used
     };
     let carried = serde_json::to_string(&carry).map_err(|error| error.to_string())?;
+    let behind = offset + (used as u64) < metadata.len() && want == slice;
     let turns = history.within(|| {
         let mut turns = 0;
         for event in &events {
@@ -715,12 +716,17 @@ fn scan_slice(
             &carried,
             carry.session.as_deref(),
         )?;
+        // Read to its end, a log forgotten before has said every turn it
+        // holds again: its session is owed none any more (`aged`).
+        if let Some(session) = carry.session.as_deref().filter(|_| !behind) {
+            crate::aged::returned(history, session, &name)?;
+        }
         Ok(turns)
     })?;
     Ok(Pass {
         bytes: used as u64,
         turns,
-        behind: offset + (used as u64) < metadata.len() && want == slice,
+        behind,
         waiting: !carry.copies_known,
     })
 }
@@ -1243,6 +1249,151 @@ mod tests {
         assert_eq!(
             scan_slice(&history, &found, Reading::default(), slice).unwrap(),
             Pass::default()
+        );
+    }
+
+    // A session whose only log was forgotten is owed its turns back until
+    // the log has said them all again, and not a slice sooner: old turns
+    // in the part not yet read would be refused under a floor that rose.
+    #[test]
+    fn a_forgotten_session_is_owed_its_turns_until_its_log_is_read_to_its_end() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("2026_s1.jsonl");
+        let lines = [HEADER.into(), turn_at(1), turn_at(2), turn_at(3)].join("\n");
+        std::fs::write(&path, format!("{lines}\n")).unwrap();
+        let history = History::memory();
+        let found = Found {
+            path: path.clone(),
+            ..Found::default()
+        };
+        scan_slice(&history, &found, Reading::default(), SLICE).unwrap();
+        let owed = || history.meta(&format!("{}s1", crate::aged::OWED));
+        assert_eq!(owed(), None, "a session never forgotten is owed turns");
+        // Written anew beside the old and moved over it, so it is another
+        // file and forgotten; then read a slice at a time.
+        let beside = dir.path().join("2026_s1.jsonl.new");
+        std::fs::write(&beside, format!("{lines}\n{}\n", turn_at(4))).unwrap();
+        std::fs::rename(&beside, &path).unwrap();
+        let first = scan_slice(&history, &found, Reading::default(), 400).unwrap();
+        assert!(first.behind, "a slice of 400 bytes read the log whole");
+        assert_eq!(
+            owed().as_deref(),
+            Some("0"),
+            "a forgotten session's log, read part of the way, is owed nothing"
+        );
+        while scan_slice(&history, &found, Reading::default(), 400)
+            .unwrap()
+            .behind
+        {}
+        assert_eq!(
+            (turns(&history), owed()),
+            (4, None),
+            "read to its end, the log's session is still owed turns"
+        );
+    }
+
+    /// A log of the session `s1` at `path` holding `turns` turns a minute
+    /// apart, written beside it and moved over it so it is another file.
+    fn s1_log_anew(path: &Path, turns: u32) {
+        let mut lines = vec![HEADER.to_string()];
+        lines.extend((1..=turns).map(turn_at));
+        let beside = path.with_extension("new");
+        std::fs::write(&beside, lines.join("\n") + "\n").unwrap();
+        std::fs::rename(&beside, path).unwrap();
+    }
+
+    // Another log of a forgotten session, a copy brought say, reads to
+    // its end while the forgotten one is part read: the session is owed
+    // its turns still, since the forgotten log has not said them all.
+    #[test]
+    fn a_session_s_other_log_ending_leaves_the_forgotten_one_owed() {
+        let dir = tempfile::tempdir().unwrap();
+        let found = |name: &str| Found {
+            path: dir.path().join(name),
+            ..Found::default()
+        };
+        let history = History::memory();
+        s1_log_anew(&found("2026_s1.jsonl").path, 3);
+        scan_slice(&history, &found("2026_s1.jsonl"), Reading::default(), SLICE).unwrap();
+        s1_log_anew(&found("2026_s1.jsonl").path, 4);
+        let first = scan_slice(&history, &found("2026_s1.jsonl"), Reading::default(), 400);
+        assert!(
+            first.unwrap().behind,
+            "a slice of 400 bytes read the log whole"
+        );
+        s1_log_anew(&found("copy_s1.jsonl").path, 2);
+        let other = scan_slice(&history, &found("copy_s1.jsonl"), Reading::default(), SLICE);
+        assert!(
+            !other.unwrap().behind,
+            "the session's other log wasn't read whole"
+        );
+        let owed = || history.meta(&format!("{}s1", crate::aged::OWED));
+        assert_eq!(
+            owed().as_deref(),
+            Some("0"),
+            "another log of its session read to its end, and the forgotten log, part read, \
+             is owed nothing"
+        );
+        while scan_slice(&history, &found("2026_s1.jsonl"), Reading::default(), 400)
+            .unwrap()
+            .behind
+        {}
+        assert_eq!(
+            (turns(&history), owed()),
+            (4, None),
+            "the forgotten log read to its end, and its session is still owed turns"
+        );
+    }
+
+    // The fault itself, through the reader: a log replaced is forgotten
+    // and part read, old turns of another session go meanwhile and the
+    // floor rises past this one's, and the rest of the log is read. Its
+    // turns are all counted, once.
+    #[test]
+    fn a_forgotten_log_read_on_under_a_floor_that_rose_counts_every_turn() {
+        let dir = tempfile::tempdir().unwrap();
+        let found = |name: &str| Found {
+            path: dir.path().join(name),
+            ..Found::default()
+        };
+        let history = History::memory();
+        s1_log_anew(&found("2026_s1.jsonl").path, 3);
+        scan_slice(&history, &found("2026_s1.jsonl"), Reading::default(), SLICE).unwrap();
+        // Another session's log: a turn older than this one's, and one
+        // twelve weeks on, which the days are counted back from.
+        let other = [
+            HEADER.replace("s1", "s2"),
+            TURN.replace("2026-10-14", "2026-10-01"),
+            TURN.replace("2026-10-14", "2027-01-06"),
+        ];
+        std::fs::write(found("2026_s2.jsonl").path, other.join("\n") + "\n").unwrap();
+        scan_slice(&history, &found("2026_s2.jsonl"), Reading::default(), SLICE).unwrap();
+        s1_log_anew(&found("2026_s1.jsonl").path, 4);
+        let first = scan_slice(&history, &found("2026_s1.jsonl"), Reading::default(), 400);
+        assert!(
+            first.unwrap().behind,
+            "a slice of 400 bytes read the log whole"
+        );
+        let now = crate::time::parse("2027-01-06T12:00:00Z").unwrap();
+        assert_eq!(
+            crate::aged::let_go(&history, now),
+            Ok(1),
+            "the other session's old turn didn't go, or one of the forgotten log's did"
+        );
+        while scan_slice(&history, &found("2026_s1.jsonl"), Reading::default(), 400)
+            .unwrap()
+            .behind
+        {}
+        let hours: f64 = history
+            .db
+            .query_row("SELECT SUM(cost) FROM turn_hours", [], |row| row.get(0))
+            .unwrap();
+        assert!(
+            turns(&history) == 5 && (hours - 3.0).abs() < 1e-9,
+            "{} turns are held and the hours hold {hours}, not 5 turns and the 3 that six \
+             turns of a half cost: a forgotten log's turns were refused under a floor that \
+             rose as it was read",
+            turns(&history)
         );
     }
 

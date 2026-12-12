@@ -1,18 +1,11 @@
-// What the system page says of each machine: the words its ties to the
-// other three parts (ties.ts) are said in, over all the machines and for
-// each one. A machine is the bridge between the others (Joel, 2026-11-17),
-// so the page leads with them. Nothing here touches the page.
+// The words one machine is said in: the phrase after its name in its own row, what asks set
+// apart from the rest, each of its readings once it's opened with its figure, and its label
+// and value pairs. What is worth a look is said on the row it belongs to, never in a list of
+// its own. What the rows that stand for many say is rows.ts's. Nothing here touches the page,
+// and nothing is said of what wasn't read but that it wasn't.
 
-import {
-  capital,
-  type Health,
-  isHere,
-  numbered,
-  type System,
-  type Thing,
-  thingsOf,
-  WORDS,
-} from "./model.ts";
+import { isHere, type Thing } from "./model.ts";
+import { asksOf, cellsOn, type Tone, tailOf, worse } from "./outline.ts";
 import { type Figures, lost, type Place, type Ties } from "./ties.ts";
 
 /** A gigabyte and a terabyte, as a node counts bytes. */
@@ -23,11 +16,8 @@ const TERABYTE = 1e12;
 const STRONG_BARS = 4;
 const FAIR_BARS = 3;
 
-/** A full charge. */
+/** A full charge, and a whole as a share of a hundred. */
 const FULL = 100;
-
-/** How a sentence ends. */
-const ENDED = /[.?!\u2026]$/u;
 
 /** How each system a node names is said. */
 const SYSTEMS: { readonly [system: string]: string } = {
@@ -35,301 +25,38 @@ const SYSTEMS: { readonly [system: string]: string } = {
   macos: "macOS",
 };
 
-/** How a machine's health is said in the headline, worst first. */
-const STANDS: readonly (readonly [Health, string])[] = [
-  ["bad", "in trouble"],
-  ["watch", "worth a look"],
-  ["unread", "not read"],
-];
+/** What a reading its node didn't say is said as. */
+const NOT_READ = "not read";
 
-/** How each health ranks, the worst last, as the daemon orders them. */
-const WORSE: readonly Health[] = ["good", "watch", "bad", "unread"];
-
-/** The worst health among `things`, as the daemon ranks them, good for none. */
-function worstOf(things: readonly Thing[]): Health {
-  return things.reduce<Health>(
-    (worst, thing) => (WORSE.indexOf(thing.health) > WORSE.indexOf(worst) ? thing.health : worst),
-    "good",
-  );
-}
-
-/** Where `health` ranks in the headline, as STANDS orders them, good after all. */
-function headlineRank(health: Health): number {
-  const at = STANDS.findIndex(([each]) => each === health);
-  return at < 0 ? STANDS.length : at;
-}
-
-/** A tie said: its main words and what goes beside them. */
-interface Said {
+/** What a row says after its name: what asks of Joel, apart, and the rest. */
+interface Phrase {
+  /** What follows the name in the row's own voice; empty when what asks says it all. */
   readonly said: string;
-  readonly aside: string;
+  /** What is worth a look in it, drawn in its tone; empty when nothing is. */
+  readonly asks: string;
+  /** How what asks stands: worth a look, or in trouble. */
+  readonly tone: Tone;
 }
 
-/** The headline over the machines: how many, then how they stand. */
-interface MachineHeadline {
-  readonly machines: string;
-  readonly stand: string;
-  /** The worst of them, which the way they stand is drawn in. */
-  readonly health: Health;
+/** One line of an opened row: what goes beside its drawing, and its figure at the far edge. */
+interface Said {
+  readonly quiet: string;
+  readonly figure: string;
 }
 
-/** `count` of `one`, its plural `many` past one, as a sentence says it. */
+/** `count` of `one`, its plural `more` past one, as a row says it. */
 function many(count: number, one: string, more = `${one}s`): string {
   return `${count.toLocaleString("en-CA")} ${count === 1 ? one : more}`;
 }
 
-/** How many of `all` `count` is, as the headline says it: both, all, or the count. */
-function howMany(count: number, all: number): string {
-  if (count === all && all === 2) {
-    return "both";
-  }
-  return count === all && all > 2 ? "all" : numbered(count);
+/** `count` as the phrase of a row counts a few of its machines: one in a word, more in figures. */
+function few(count: number): string {
+  return count === 1 ? "one" : count.toLocaleString("en-CA");
 }
 
-/**
- * The headline over the machines: how many there are, then how they stand.
- * The builders they send builds to are no machines, so it counts none.
- */
-function machineHeadline(system: System): MachineHeadline {
-  const part = system.parts.find((each) => each.part === "machines");
-  const things = thingsOf(part, "machine");
-  // A part not told, or naming machines whose records haven't come, isn't none.
-  const awaited = part === undefined || (things.length === 0 && part.machinesUntold > 0);
-  if (awaited || part.health === "unread") {
-    return { machines: "Your machines", stand: "not read", health: "unread" };
-  }
-  // Those named whose records haven't come are counted, as not read.
-  const all = things.length + part.machinesUntold;
-  const machines = capital(`${numbered(all)} ${all === 1 ? "machine" : "machines"}`);
-  if (all === 0) {
-    return { machines, stand: "none known", health: "unread" };
-  }
-  // Those out of reach are counted apart, last, in the worst health among
-  // them, so "seven in trouble" never hides that six are only gone quiet,
-  // and the few in reach that need Joel are said first; the stopped, last,
-  // in the worst health among them, which being stopped never lowers, so
-  // one stopped with a failing disk isn't called good.
-  const away = things.filter((thing) => lost(thing.ties));
-  const reached = things.filter((thing) => thing.ties.reached);
-  const halted = things.filter((thing) => thing.ties.stopped);
-  const outOfReach = { health: worstOf(away), count: away.length, words: "out of reach" };
-  const stoppedOnPurpose = { health: worstOf(halted), count: halted.length, words: "stopped" };
-  const stands = [
-    ...STANDS.map(([health, words]) => {
-      const untold = health === "unread" ? part.machinesUntold : 0;
-      const count = reached.filter((thing) => thing.health === health).length + untold;
-      return { health, count, words };
-    }),
-    outOfReach,
-    stoppedOnPurpose,
-  ].filter((each) => each.count > 0);
-  // The headline's colour is the worst it says, in the order STANDS ranks them.
-  const [worst] = [...stands].sort(
-    (one, other) => headlineRank(one.health) - headlineRank(other.health),
-  );
-  if (worst === undefined) {
-    return { machines, stand: "all ready", health: "good" };
-  }
-  const stand = stands.map((each) => `${howMany(each.count, all)} ${each.words}`).join(" and ");
-  return { machines, stand, health: worst.health };
-}
-
-/** `words` ended as a sentence, once. */
-function stopped(words: string): string {
-  return ENDED.test(words) ? words : `${words}.`;
-}
-
-/** How a node's system is said, its own word for one the page doesn't know. */
-function systemSaid(system: string | undefined): string | undefined {
-  if (system === undefined) {
-    return undefined;
-  }
-  return Object.hasOwn(SYSTEMS, system) ? SYSTEMS[system] : system;
-}
-
-/** What kind of machine it is: its model and its system, and whether it's this one. */
-function kindOf(thing: Thing, here: string): string | undefined {
-  const { model, system } = thing.ties.figures;
-  const words = [model, systemSaid(system)];
-  const said = words.filter((word) => word !== undefined);
-  const itself = isHere(thing, here);
-  if (said.length === 0) {
-    return itself ? "This machine" : undefined;
-  }
-  return [...said, ...(itself ? ["this machine"] : [])].join(", ");
-}
-
-/** How a machine stands, in a line: its health's word, then what is worth a look. */
-function standing(thing: Thing, items = thing.side.length): string {
-  const side = thing.side.slice(0, items);
-  if (side.length === 0) {
-    return thing.health === "good" ? `${WORDS.good}: ready` : WORDS[thing.health];
-  }
-  return `${WORDS[thing.health]}: ${side.join("; ")}`;
-}
-
-const NOT_READ = "Not read";
-
-/** `said`, with `note` beside it when the tie was read from an owner's kept answer. */
-function keptSaid<T extends Said>(said: T, note: string | undefined): T {
-  if (note === undefined || note === "") {
-    return said;
-  }
-  const told = stopped(capital(note));
-  return { ...said, aside: said.aside === "" ? told : `${said.aside} ${told}` };
-}
-
-/** A machine's cells, busy and idle, with those that have ended aside. */
-function cellsSaid(ties: Ties): Said {
-  return keptSaid(cellsNow(ties), ties.kept.cells);
-}
-
-function cellsNow(ties: Ties): Said {
-  const { cells } = ties;
-  if (cells === undefined) {
-    return { said: NOT_READ, aside: "The mycelium's health couldn't be had." };
-  }
-  const counted = (count: number): string => (count === 0 ? "none" : count.toLocaleString("en-CA"));
-  const said =
-    cells.busy === 0 && cells.idle === 0
-      ? "None busy or idle"
-      : capital(`${counted(cells.busy)} busy and ${counted(cells.idle)} idle`);
-  return {
-    said,
-    aside:
-      cells.ended === 0
-        ? "None has ended."
-        : `And ${cells.ended.toLocaleString("en-CA")} that ${cells.ended === 1 ? "has" : "have"} ended.`,
-  };
-}
-
-/**
- * Where `place` meets the network, as a clause, its first word a capital
- * when it `leads`; Wi-Fi is a name, so it keeps its own either way.
- */
-function meets(place: Place, leads: boolean): string {
-  const point = pointSaid(place);
-  if (place.by === "wired") {
-    return `${leads ? "Wired" : "wired"} to ${point}`;
-  }
-  if (place.by === undefined) {
-    return `${leads ? "On" : "on"} ${point}`;
-  }
-  return `Wi-Fi to ${point}, on ${place.by}`;
-}
-
-/** A radio's signal, said from its bars. */
-function signal(bars: number): string {
-  if (bars >= STRONG_BARS) {
-    return "a strong signal";
-  }
-  return bars >= FAIR_BARS ? "a fair signal" : "a weak signal";
-}
-
-/**
- * How well one place reaches, as far as it's measured: a radio's signal,
- * then its room, as a clause.
- */
-function reach(place: Place): string | undefined {
-  const how = place.by === "wired" || place.bars === undefined ? undefined : signal(place.bars);
-  const room = place.room === undefined ? undefined : `${Math.round(place.room)} Mb/s of room`;
-  const said = how === undefined ? room : `${how}${room === undefined ? "" : `, with ${room}`}`;
-  if (said === undefined) {
-    return undefined;
-  }
-  return said;
-}
-
-/** A place's point, by its name, or unnamed where its path names none. */
-function pointSaid(place: Place): string {
-  return place.point === undefined ? "an unnamed point" : `the ${place.point} point`;
-}
-
-/**
- * Where one place meets the network, leading its figures as a sentence
- * of their own: its point as the said line names it, then its band or wire.
- */
-function placeLeads(place: Place): string {
-  const point = pointSaid(place);
-  return place.by === undefined ? `At ${point}` : `At ${point}, ${place.by}`;
-}
-
-/** Where one place meets the network, in a few words, as the bridge labels it. */
-function placeWords(place: Place): string {
-  const point = place.point ?? "a point";
-  return place.by === undefined ? point : `${point}, ${place.by}`;
-}
-
-/**
- * Where a machine meets the network, a clause for each place in the order
- * its record lists them, and how well each reaches, in the same order,
- * so no place's figure is said as another's. Two places or more each lead
- * their figures with their name, since two alike read as one said twice.
- * Its device is the first place's, to go to.
- */
-function networkSaid(ties: Ties): Said & { readonly device: string | undefined } {
-  return keptSaid(networkNow(ties), ties.kept.network);
-}
-
-function networkNow(ties: Ties): Said & { readonly device: string | undefined } {
-  const places = ties.network;
-  if (places === undefined) {
-    return { said: NOT_READ, aside: "The network's answer couldn't be had.", device: undefined };
-  }
-  if (places.length === 0) {
-    return {
-      said: "Not seen on the home network",
-      aside: "No device on it carries this machine's name.",
-      device: undefined,
-    };
-  }
-  const said = places.map((place, at) => meets(place, at === 0)).join(", and ");
-  // A place not measured keeps its turn among those that are, so each
-  // figure stays beside the place it was said after.
-  const reaches = places.map(reach);
-  const byPlace = places.map((place, at) => {
-    const reached = reaches[at] ?? "not measured";
-    return places.length === 1 ? reached : `${placeLeads(place)}: ${reached}`;
-  });
-  const aside = reaches.every((reached) => reached === undefined)
-    ? "How much room it has isn't measured."
-    : stopped(capital(byPlace.join(". ")));
-  return { said, aside, device: places[0]?.device };
-}
-
-/** `count` of a thing as `many` says it, and no `one` for none. */
-function noneOr(count: number, one: string, more = `${one}s`): string {
-  return count === 0 ? `no ${one}` : many(count, one, more);
-}
-
-/**
- * A machine's code, counted where it was read, and said not read from
- * another; on the machine it's read on, `here`, no code is a read that
- * failed.
- */
-function codeSaid(ties: Ties, name: string, here: boolean): Said & { readonly read: boolean } {
-  return keptSaid(codeNow(ties, name, here), ties.kept.code);
-}
-
-function codeNow(ties: Ties, name: string, here: boolean): Said & { readonly read: boolean } {
-  const { code } = ties;
-  if (code === undefined) {
-    return here
-      ? { said: NOT_READ, aside: "Repos couldn't be had.", read: false }
-      : { said: "Not read from here", aside: `Its code is read on ${name} itself.`, read: false };
-  }
-  const behind =
-    code.behind <= 1
-      ? `${noneOr(code.behind, "checkout")} behind its upstream`
-      : `${many(code.behind, "checkout")} behind their upstreams`;
-  const aside = [noneOr(code.trees, "tree"), behind, noneOr(code.changes, "open change")].join(
-    "; ",
-  );
-  return {
-    said: `${noneOr(code.checkouts, "checkout")} of ${noneOr(code.repositories, "repository", "repositories")}`,
-    aside: stopped(capital(aside)),
-    read: true,
-  };
+/** The cells a row carries, as its far edge says them. */
+function cellsSaid(count: number): string {
+  return many(count, "cell");
 }
 
 /** A size in bytes, in gigabytes, or terabytes from a thousand of them. */
@@ -339,79 +66,6 @@ function size(bytes: number): string {
     return `${terabytes.toLocaleString("en-CA")} TB`;
   }
   return `${Math.round(bytes / GIGABYTE).toLocaleString("en-CA")} GB`;
-}
-
-/** A machine's power, as a clause. */
-function power(charge: number, onBattery: boolean | undefined): string {
-  if (onBattery === true) {
-    return `${charge}% charged, on battery`;
-  }
-  const charged = charge >= FULL ? "fully charged" : `${charge}% charged`;
-  return onBattery === false ? `${charged} and plugged in` : charged;
-}
-
-/**
- * A machine's last update, as a sentence, when its node says one, with why
- * when it didn't all go ahead: beside a refusal, a failure, or a done or
- * unchanged update whose system isn't the one it boots, as the system command says it
- * (said.rs `updated`), so a why beside a step a newer node knows, which an
- * earlier attempt may have left, is never said as this one's. A why may end
- * in its own mark, so the sentence ends once.
- */
-function updated(figures: Figures, when: (at: string) => string): string | undefined {
-  if (figures.updatedAt === undefined) {
-    return undefined;
-  }
-  const at = when(figures.updatedAt);
-  const why = figures.updateWhy;
-  switch (figures.updateStep) {
-    case "done":
-      return why === undefined ? `Updated ${at}.` : stopped(`Updated ${at}, but ${why}`);
-    case "unchanged":
-      return why === undefined
-        ? `Unchanged at its update ${at}.`
-        : stopped(`Unchanged at its update ${at}, but ${why}`);
-    // A node too old to say its step, or one whose step couldn't be read,
-    // which the daemon leaves out: either way, not known to have gone ahead.
-    case undefined:
-      return `Its last update was ${at}.`;
-    case "refused":
-    case "failed":
-      return why === undefined
-        ? `Its update ${at} says ${figures.updateStep}.`
-        : stopped(`Its update ${at} says ${figures.updateStep}: ${why}`);
-    default:
-      return `Its update ${at} says ${figures.updateStep}.`;
-  }
-}
-
-/**
- * A machine itself: its disk's room, then its processor, memory and power,
- * then its last update, each said only when its node says it. `when` says
- * a time, as "at 02:19".
- */
-function itselfSaid(ties: Ties, when: (at: string) => string): Said {
-  const { figures } = ties;
-  const said =
-    figures.diskFree === undefined
-      ? "Its disk not said"
-      : `${size(figures.diskFree)}${figures.disk === undefined ? "" : ` of ${size(figures.disk)}`} free`;
-  const clauses: string[] = [];
-  if (figures.cpuBusy !== undefined) {
-    clauses.push(`processor ${Math.round(figures.cpuBusy * FULL)}% busy`);
-  }
-  if (figures.memoryAvailable !== undefined && figures.memory !== undefined) {
-    const free = Math.round(figures.memoryAvailable / GIGABYTE);
-    clauses.push(`${free} of ${size(figures.memory)} of memory free`);
-  }
-  if (figures.charge !== undefined) {
-    clauses.push(power(figures.charge, figures.onBattery));
-  }
-  const sentences = [
-    clauses.length === 0 ? undefined : stopped(capital(clauses.join(", "))),
-    updated(figures, when),
-  ].filter((sentence) => sentence !== undefined);
-  return { said, aside: sentences.join(" ") };
 }
 
 /** The months as a date says them, short. */
@@ -427,42 +81,313 @@ function dayOf(time: number): number {
   return day.getTime();
 }
 
+/** The day of `time` as a date says it, with its year when that isn't `now`'s. */
+function daySaid(time: number, now: number): string {
+  const day = new Date(time);
+  const year = day.getFullYear() === new Date(now).getFullYear() ? "" : ` ${day.getFullYear()}`;
+  return `${day.getDate()} ${MONTHS[day.getMonth()] ?? ""}${year}`;
+}
+
 /**
- * A time as the ties say it, seen from `now`, locally: "at 02:19" today,
- * "yesterday at 23:05", or "on 12 Nov at 09:00" on any other day, so an
- * update from days ago never reads as this morning's. A day of another
- * year says its year.
+ * A time as a row says it, seen from `now`, locally: "today, 02:19", "yesterday, 23:05", or
+ * "12 Nov, 09:00" on any other day, so an update from days ago never reads as this morning's.
  */
 function whenSaid(at: string, now: number): string {
   const time = Date.parse(at);
   if (Number.isNaN(time)) {
-    return "at an unknown time";
+    return "an unknown time";
   }
   const when = new Date(time);
   const clock = `${String(when.getHours()).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")}`;
   const today = dayOf(now);
   // Half a day past a day, so a day of 23 or 25 hours still lands on the next.
-  const tomorrow = dayOf(today + DAY + DAY / 2);
-  if (time >= today && time < tomorrow) {
-    return `at ${clock}`;
+  if (time >= today && time < dayOf(today + DAY + DAY / 2)) {
+    return `today, ${clock}`;
   }
   if (time < today && time >= dayOf(today - DAY / 2)) {
-    return `yesterday at ${clock}`;
+    return `yesterday, ${clock}`;
   }
-  const year = when.getFullYear() === new Date(now).getFullYear() ? "" : ` ${when.getFullYear()}`;
-  return `on ${when.getDate()} ${MONTHS[when.getMonth()] ?? ""}${year} at ${clock}`;
+  return `${daySaid(time, now)}, ${clock}`;
 }
 
-export type { MachineHeadline, Said };
+/** How a node's system is said, its own word for one the page doesn't know. */
+function systemSaid(figures: Figures): string | undefined {
+  const { os, system } = figures;
+  if (os !== undefined || system === undefined) {
+    return os;
+  }
+  return Object.hasOwn(SYSTEMS, system) ? SYSTEMS[system] : system;
+}
+
+/** A machine's power, in a few words, or none where its node says nothing of it. */
+function powerSaid(figures: Figures): string {
+  if (figures.onBattery === true) {
+    return "on battery";
+  }
+  return figures.onBattery === false ? "plugged in" : "";
+}
+
+/** What asks in a machine, as its row says it: the first, and how many more. */
+function asksSaid(thing: Thing): Pick<Phrase, "asks" | "tone"> {
+  const asks = asksOf(thing);
+  const [first] = asks;
+  if (first === undefined) {
+    return { asks: "", tone: "well" };
+  }
+  const more = asks.length > 1 ? `, and ${asks.length - 1} more` : "";
+  return {
+    asks: `${first.side}${more}`,
+    tone: asks.reduce<Tone>((tone, each) => worse(tone, each.tone), "well"),
+  };
+}
+
+/**
+ * What the row of a machine at hand says: that it's this machine, or what it is, then what
+ * asks, else how it's powered. One out of reach says so and when it was last heard, with the
+ * cells still on it as what asks; one not read says so.
+ */
+function handPhrase(thing: Thing, here: string, now: number): Phrase {
+  const { figures, heardAt } = thing.ties;
+  const lead = isHere(thing, here) ? "this machine" : (figures.model ?? systemSaid(figures) ?? "");
+  if (lost(thing.ties)) {
+    const heard =
+      heardAt === undefined ? "not heard here yet" : `last heard ${whenSaid(heardAt, now)}`;
+    const cells = cellsOn(thing) ?? 0;
+    return {
+      said: `out of reach · ${heard}`,
+      asks: cells === 0 ? "" : `${cellsSaid(cells)} still on it`,
+      tone: cells === 0 ? "well" : "look",
+    };
+  }
+  const asked = asksSaid(thing);
+  const rest = thing.health === "unread" ? NOT_READ : powerSaid(figures);
+  return {
+    said: [lead, asked.asks === "" ? rest : ""].filter(Boolean).join(" · "),
+    ...asked,
+  };
+}
+
+/** A share as a figure says it: a whole number in a hundred. */
+function percent(share: number): string {
+  return `${Math.round(share * FULL)}%`;
+}
+
+/** A machine's processor: how many cores, and how busy they are. */
+function processorSaid(figures: Figures): Said {
+  const cores = figures.cores === undefined ? "" : many(figures.cores, "core");
+  if (figures.cpuBusy === undefined) {
+    return { quiet: [cores, NOT_READ].filter(Boolean).join(" · "), figure: "" };
+  }
+  return { quiet: cores, figure: percent(figures.cpuBusy) };
+}
+
+/** Something held by the byte: how much there is of it, and how much is free. */
+function roomSaid(whole: number | undefined, free: number | undefined): Said {
+  return {
+    quiet: whole === undefined ? NOT_READ : `of ${size(whole)}`,
+    figure: free === undefined ? "" : `${size(free)} free`,
+  };
+}
+
+/** A machine's battery, or none where its node says it has none. */
+function batterySaid(figures: Figures): Said | undefined {
+  return figures.charge === undefined
+    ? undefined
+    : { quiet: powerSaid(figures), figure: `${Math.min(FULL, figures.charge)}%` };
+}
+
+/** `said`, with `note` after it when the tie was read from an owner's kept answer. */
+function keptSaid(said: Said, note: string | undefined): Said {
+  return note === undefined || note === ""
+    ? said
+    : { ...said, quiet: [said.quiet, note].filter(Boolean).join(" · ") };
+}
+
+/** A machine's cells: how many are busy and how many have ended, and all of them as a figure. */
+function cellsLine(ties: Ties): Said {
+  const { cells } = ties;
+  if (cells === undefined) {
+    return keptSaid(
+      { quiet: `${NOT_READ}: the mycelium's health couldn't be had`, figure: "" },
+      ties.kept.cells,
+    );
+  }
+  const ended = cells.ended === 0 ? "" : `${cells.ended.toLocaleString("en-CA")} ended`;
+  const busy = cells.busy + cells.idle === 0 ? "none busy or idle" : `${cells.busy} busy`;
+  return keptSaid(
+    {
+      quiet: [busy, ended].filter(Boolean).join(", "),
+      figure: (cells.busy + cells.idle).toLocaleString("en-CA"),
+    },
+    ties.kept.cells,
+  );
+}
+
+/** A radio's signal, said from its bars. */
+function signal(bars: number): string {
+  if (bars >= STRONG_BARS) {
+    return "strong";
+  }
+  return bars >= FAIR_BARS ? "fair" : "weak";
+}
+
+/** Where one place meets the network: its wire or its band, its point and its signal. */
+function meets(place: Place): string {
+  const point = place.point === undefined ? "an unnamed point" : `the ${place.point} point`;
+  if (place.by === "wired") {
+    return `wired to ${point}`;
+  }
+  if (place.by === undefined) {
+    return `on ${point}`;
+  }
+  const strength = place.bars === undefined ? [] : [signal(place.bars)];
+  return [`Wi-Fi to ${point}`, place.by, ...strength].join(", ");
+}
+
+/** The room one place has, as a figure. */
+function roomOf(place: Place): string {
+  return place.room === undefined ? "" : `${Math.round(place.room)} Mb/s`;
+}
+
+/**
+ * Where a machine meets the network: each place the network names for it, in its order, and
+ * the room of the one place as the figure; two places or more each say their own room, since
+ * one figure would be said of both. Its device is the first place's, to go to.
+ */
+function networkLine(ties: Ties): Said & { readonly device: string | undefined } {
+  const places = ties.network;
+  if (places === undefined) {
+    return {
+      ...keptSaid(
+        { quiet: `${NOT_READ}: the network's answer couldn't be had`, figure: "" },
+        ties.kept.network,
+      ),
+      device: undefined,
+    };
+  }
+  const [only] = places;
+  if (only === undefined) {
+    return { quiet: "not seen on the home network", figure: "", device: undefined };
+  }
+  const said =
+    places.length === 1
+      ? { quiet: meets(only), figure: roomOf(only) }
+      : {
+          quiet: places
+            .map((place) => [meets(place), roomOf(place)].filter(Boolean).join(", "))
+            .join("; "),
+          figure: "",
+        };
+  return { ...keptSaid(said, ties.kept.network), device: only.device };
+}
+
+/** `count` of a thing as `many` says it, and no `one` for none. */
+function noneOr(count: number, one: string, more = `${one}s`): string {
+  return count === 0 ? `no ${one}` : many(count, one, more);
+}
+
+/**
+ * A machine's code, counted where it was read, and said to be read on the machine itself from
+ * another; on the machine it's read on, `here`, no code is a read that failed.
+ */
+function codeLine(ties: Ties, name: string, here: boolean): Said & { readonly read: boolean } {
+  const { code } = ties;
+  if (code === undefined) {
+    const quiet = here ? `${NOT_READ}: repos couldn't be had` : `read on ${name} itself`;
+    return { ...keptSaid({ quiet, figure: "" }, ties.kept.code), read: false };
+  }
+  const quiet = [
+    `${noneOr(code.checkouts, "checkout")} of ${noneOr(code.repositories, "repository", "repositories")}`,
+    code.behind === 0 ? "" : `${code.behind} behind`,
+    code.changes === 0 ? "" : many(code.changes, "open change"),
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return {
+    ...keptSaid({ quiet, figure: many(code.trees, "tree") }, ties.kept.code),
+    read: true,
+  };
+}
+
+/**
+ * A machine's last update, when its node says one, with why when it didn't all go ahead: beside
+ * a refusal, a failure, or a done or unchanged update whose system isn't the one it boots, as
+ * the system command says it, so a why beside a step a newer node knows is never said as this
+ * one's.
+ */
+function updatedSaid(figures: Figures, now: number): string | undefined {
+  if (figures.updatedAt === undefined) {
+    return undefined;
+  }
+  const at = whenSaid(figures.updatedAt, now);
+  const why = figures.updateWhy;
+  switch (figures.updateStep) {
+    case "done":
+      return why === undefined ? at : `${at}, but ${why}`;
+    case "unchanged":
+      return why === undefined ? `${at}, unchanged` : `${at}, unchanged, but ${why}`;
+    // A node too old to say its step, or one whose step couldn't be read, which the daemon
+    // leaves out: either way, not known to have gone ahead.
+    case undefined:
+      return `${at}, its step not said`;
+    case "refused":
+    case "failed":
+      return why === undefined
+        ? `${at}, ${figures.updateStep}`
+        : `${at}, ${figures.updateStep}: ${why}`;
+    default:
+      return `${at}, ${figures.updateStep}`;
+  }
+}
+
+/** A label and its value, as an opened row's pairs hold them; a value in code is a name. */
+interface Fact {
+  readonly label: string;
+  readonly value: string;
+  readonly code?: true;
+}
+
+/**
+ * The pairs of a machine opened: its whole name where its row shows only the end of it, its
+ * model, its system, when it was last heard where the node can't reach it, and its last update.
+ */
+function factsOf(thing: Thing, now: number): readonly Fact[] {
+  const { figures, heardAt } = thing.ties;
+  const pairs: readonly (Fact | undefined)[] = [
+    tailOf(thing.name).cut && figures.costsMoney === true
+      ? { label: "whole name", value: thing.name, code: true }
+      : undefined,
+    figures.model === undefined ? undefined : { label: "model", value: figures.model },
+    pair("system", systemSaid(figures)),
+    lost(thing.ties)
+      ? pair("last heard", heardAt === undefined ? "not here yet" : whenSaid(heardAt, now))
+      : undefined,
+    pair("updated", updatedSaid(figures, now)),
+  ];
+  return pairs.filter((each) => each !== undefined);
+}
+
+/** A pair, where it has a value to say. */
+function pair(label: string, value: string | undefined): Fact | undefined {
+  return value === undefined ? undefined : { label, value };
+}
+
+export type { Fact, Phrase, Said };
 export {
+  asksSaid,
+  batterySaid,
+  cellsLine,
   cellsSaid,
-  codeSaid,
-  itselfSaid,
-  kindOf,
-  machineHeadline,
-  networkSaid,
-  placeWords,
-  standing,
+  codeLine,
+  daySaid,
+  factsOf,
+  few,
+  handPhrase,
+  many,
+  NOT_READ,
+  networkLine,
+  processorSaid,
+  roomSaid,
+  size,
   whenSaid,
-  worstOf,
 };

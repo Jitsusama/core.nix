@@ -114,12 +114,10 @@ onLinux {
   # shows only with the account's own systemd starting it, and a boot.
   vm-pi-conversations-come-back =
     let
-      # pi's build names its folder with a word only a checks.nix may say.
-      folder = "pi-monorepo";
-      hostedPi = import ../../../modules/pi/hosted-pi.nix { inherit pkgs folder; };
+      hostedPi = import ../../../modules/pi/hosted-pi.nix { inherit pkgs; };
     in
     import ./pi-conversations-come-back.nix {
       inherit self pkgs hostedPi;
-      packageDir = "${hostedPi}/lib/node_modules/${folder}";
+      packageDir = "${hostedPi}/lib/node_modules/pi-monorepo";
     };
 }

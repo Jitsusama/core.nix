@@ -85,7 +85,7 @@ pub(super) mod tests {
         // A y whose pair never comes copies nothing: another key
         // after it is said not to be here, and Escape lets it go.
         assert_eq!(pressed(&mut modes, &[letter('y'), letter('j')]), []);
-        assert_eq!(noted(&modes), ["y j not here", "i types", ":q closes"]);
+        assert_eq!(noted(&modes), ["y j not here"], "what y j says");
         let let_go = [letter('y'), key(KeyCode::Esc, NONE), letter('y')];
         assert_eq!(pressed(&mut modes, &let_go), []);
         assert_eq!(noted(&modes), [""; 0], "the y after Escape was said");
@@ -150,7 +150,7 @@ pub(super) mod tests {
         let mut modes = over_the_list();
         let pressed = pressed(&mut modes, &[key(KeyCode::Char('c'), CONTROL)]);
         assert_eq!(pressed, [], "Ctrl+C copied with nothing selected");
-        assert_eq!(noted(&modes), ["Ctrl+c not here", "i types", ":q closes"]);
+        assert_eq!(noted(&modes), ["Ctrl+c not here"], "what Ctrl+C says");
         assert!(!modes.flashes(), "it lit rows");
     }
 
@@ -225,11 +225,11 @@ pub(super) mod tests {
         let mut held = over_the_list();
         let other = [letter('g'), key(KeyCode::Char('v'), CONTROL)];
         assert_eq!(pressed(&mut held, &other), []);
-        assert_eq!(noted(&held), ["g Ctrl+v not here", "i types", ":q closes"]);
+        assert_eq!(noted(&held), ["g Ctrl+v not here"], "with Ctrl held");
         assert!(!held.selects_rows(), "g and Ctrl+V selected rows");
         // Over rows selected the pair is no key, and they stay so.
         assert_eq!(pressed(&mut modes, &[letter('g'), letter('v')]), []);
-        assert_eq!(noted(&modes), ["g v not here", "i types", ":q closes"]);
+        assert_eq!(noted(&modes), ["g v not here"], "over rows selected");
         assert!(modes.selects_rows(), "g v over rows selected ended them");
         // Where the window found none to select again, none are.
         modes.selects_no_rows();

@@ -45,6 +45,7 @@ import "SessionWindows.js" as SessionWindows
 import "SessionStarts.js" as SessionStarts
 import "Viewers.js" as Viewers
 import "Waiting.js" as Waiting
+import "WantRaisings.js" as WantRaisings
 import "WantsLeft.js" as WantsLeft
 import "launcher/Order.js" as Order
 import "launcher/Shows.js" as Shows
@@ -1772,8 +1773,8 @@ Singleton {
         const named = everyAsked(address)
             .find(one => String(one.known ?? "") === String(known ?? "")) ?? null;
         wantsLeave(WantsLeft.left(wantsLeft, address, { known: known,
-            wants: named?.wants ?? "", said: named?.said, answers: named?.answers },
-            wantsClock()));
+            wants: named?.wants ?? "", said: named?.said, whole: named?.whole,
+            withheld: named?.withheld, answers: named?.answers }, wantsClock()));
     }
     // The asks he put off that the daemon was asked to put off and hasn't
     // yet said are, each name with its session's address: once its hour
@@ -1782,16 +1783,27 @@ Singleton {
     // as quiet as For You is (WantsLeft.js's again says why). Looked for
     // as the daemon's records move and as the asks put off do, though
     // not while it's away with one unheard, which its next words ask.
+    // An ask shown to be one he put off raised anew is asked for too, by
+    // the name it stands under, and the names asked for so are kept, so
+    // no more than a few are for one ask he put off (wantsStood).
     property var wantsAgain: ({})
+    property var wantsStood: ({})
     function wantsRenew() {
         if (wantsUnheard)
             return;
-        const due = WantsLeft.again(wantsLeft, wantRecords, wantsAgain);
+        const due = WantsLeft.again(wantsLeft, wantRecords, wantsAgain, wantsStood);
         wantsAgain = due.asked;
+        wantsStood = due.stood;
         for (const one of due.ask) {
-            // Said as it's asked: whether the daemon heard isn't known yet.
-            console.info(`sessions: asking the agents daemon to put off again the ask he `
-                + `put off of ${Viewers.idSaid(one.address, wordsShown)}`);
+            // Said as it's asked: whether the daemon heard isn't known
+            // yet. And said as what it is: his own ask said again, or a
+            // name he never saw, which the journal else told as his.
+            const whose = Viewers.idSaid(one.address, wordsShown);
+            const asking = "sessions: asking the agents daemon to put off";
+            console.info(one.standsFor === undefined
+                ? `${asking} again the ask he put off of ${whose}`
+                : `${asking} an ask of ${whose} raised anew, the same in whole as the one he `
+                    + `put off there`);
             wantsAsk(one.address, one.known);
         }
     }
@@ -1804,6 +1816,16 @@ Singleton {
             answer => root.wantsHeard(address, known, answer));
     }
     function wantsHeard(address, known, answer) {
+        // One it won't do is said, by its code where that is one: read
+        // for nothing, a row left in alert said nowhere why. It is asked
+        // no more while that ask stands (WantsLeft.js's again).
+        if (answer?.error !== undefined) {
+            const code = String(answer.error?.code ?? "");
+            console.info(`sessions: the agents daemon wouldn't put off an ask of `
+                + `${Viewers.idSaid(String(address).toUpperCase(), wordsShown)} (`
+                + `${/^[a-z][a-z-]{0,31}$/u.test(code) ? code : "no code said"}), so it is asked `
+                + `no more while that ask stands`);
+        }
         if (answer !== null)
             return;
         wantsAgain = WantsLeft.unheard(wantsAgain, address, known);
@@ -1879,7 +1901,8 @@ Singleton {
         // this once: read behind the shell's back, every ask put off needed
         // him again until it landed, and one put off before then was
         // written over what the file held.
-        Component.onCompleted: root.wantsLeft = WantsLeft.read(wantsLeftFile.text())
+        Component.onCompleted: root.wantsLeft = WantsLeft.read(wantsLeftFile.text(),
+            Date.now())
         // As the shell stops, a write still going or owed is written
         // before it goes.
         Component.onDestruction: {
@@ -1988,8 +2011,23 @@ Singleton {
         return Places.connected(screens, Object.values(Niri.workspaces ?? {}));
     }
     property var screensWaiting: []
-    function lookAtScreens(then) {
+    // Those of the looks waiting that begin a walk (reopenAll), answered
+    // before the rest, in the order they asked. The looks waiting are let go
+    // before any is answered, so a look begun before his press, as the
+    // windows settling ask one, was answered ahead of the walk's own with
+    // nothing held (placingNow), and put the windows open then back before a
+    // session was placed: a chat kept on a workspace of its own landed on
+    // the one the sessions were then asked onto
+    // (vm-desktop-launcher-finds-sessions, 2026-12-12). Answered first, a
+    // walk has begun, and holds, before any other look's answer moves a
+    // thing. Kept beside the list rather than as a count of walks to begin,
+    // which a throw between its rise and its fall would leave holding every
+    // move until the shell started again.
+    property var walksWaiting: []
+    function lookAtScreens(then, walk) {
         screensWaiting = screensWaiting.concat([then]);
+        if (walk === true)
+            walksWaiting = walksWaiting.concat([then]);
         if (screensWaiting.length > 1)
             return;
         screensPatience.restart();
@@ -2003,8 +2041,10 @@ Singleton {
     function screensLooked() {
         screensPatience.stop();
         const waiting = screensWaiting;
+        const walks = walksWaiting;
         screensWaiting = [];
-        waiting.forEach(then => then());
+        walksWaiting = [];
+        walks.concat(waiting.filter(then => !walks.includes(then))).forEach(then => then());
     }
     // Looks in a row niri has left unanswered. A screen that came while
     // niri lagged, as at a redock on 2026-11-15, was never seen, so the
@@ -3477,8 +3517,9 @@ Singleton {
         const here = worded.filter(one => one.machine === undefined);
         // Those joined again at once count among those reopened too.
         const counted = tell === undefined ? null : { ids: worded.map(one => one.id), tell };
+        // Answered before any other look waiting, so its walk holds first.
         lookAtScreens(() => reopenHere(here, gone, kept, told ?? "", momentOf, arranged,
-            counted));
+            counted), true);
     }
     // One the walk begins, joins or wakes telling it nothing, as a boot's
     // own walk does each, is kept by id for his press to tell, should it
@@ -6521,6 +6562,16 @@ Singleton {
     // the day).
     readonly property real began: Date.now()
     property var told: ({})
+    // The raisings heard of each want, its first and its newest, so an
+    // ask that comes up from beneath one heard before it rings for
+    // nothing and one raised over a want older than the shell rings
+    // (WantRaisings.js's wantBeneath and wantOver). Heard of every thing
+    // a session's record asks (onWantsChanged), never only of what rings
+    // here: with the ask beneath put off, held by the daemon's hour or
+    // out of reach, the one raised over it found nothing lower heard,
+    // read as having stood before the shell and rang for nothing, with
+    // no line (a council, 2026-12-12).
+    property var raisings: ({})
     // The newest want the bell rang for, by its key, while it stands and
     // Joel hasn't gone to its window.
     property string rung: ""
@@ -6589,6 +6640,14 @@ Singleton {
         }
         return by;
     }
+    onWantsChanged: {
+        let heard = raisings;
+        for (const record of Object.values(wants)) {
+            for (const thing of WantsLeft.everyAsked(record))
+                heard = WantRaisings.wantHeard(heard, record.address, thing);
+        }
+        raisings = heard;
+    }
     // Whether Joel can act on a session's want from here (Waiting.js's reachable): one he
     // can't neither waits on him nor rings.
     function reachable(session) {
@@ -6627,11 +6686,27 @@ Singleton {
         for (const session of stopped) {
             for (const thing of things(session)) {
                 const known = String(thing.known ?? "");
-                if (told[known])
-                    continue;
+                // A raising told is the same ask under whatever name the
+                // daemon serves it (WantRaisings.js's wantTold).
+                const raising = WantRaisings.wantTold(session.address, thing);
+                const beneath = WantRaisings.wantBeneath(raisings, session.address, thing);
+                const over = WantRaisings.wantOver(raisings, session.address, thing);
+                const was = told[known] || (raising !== "" && told[raising]);
                 told[known] = true;
-                if (Date.parse(thing.since ?? "") < began)
+                if (raising !== "")
+                    told[raising] = true;
+                if (was)
                     continue;
+                // One that stood before the shell began rings for nothing,
+                // but not one raised over a want that did: it bears that
+                // want's stamp and came since (WantRaisings.js's wantOver).
+                if (Date.parse(thing.since ?? "") < began && !over)
+                    continue;
+                if (beneath) {
+                    console.info(SessionLines.wantBellUnrung(session.address, thing.wants,
+                        wordsShown, "beneath"));
+                    continue;
+                }
                 // He's looking at it: in its own window, or in a portal that
                 // shows its cell, which a session of a room has no other way
                 // to be looked at here (Joel, 2026-12-10: "cloud machines and

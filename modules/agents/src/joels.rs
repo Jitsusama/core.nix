@@ -134,9 +134,15 @@ pub fn asks_a_secret(wants: &Value) -> bool {
 /// already its verdict, and the rule on who orchestrates a session that
 /// once stood here too put every such question to its orchestrator
 /// alone (Joel, 2026-12-10: "we should have those cells speaking to us
-/// instead of you"). The mark is the harness's alone to set: nothing
-/// here reads it, so a presence written by a harness older than it that
-/// leads with a question is asked of him too. A secret a session
+/// instead of you"). The mark is the harness's alone to set: this
+/// reads none on the want a presence leads with, so a presence written
+/// by a harness older than it that leads with a question is asked of
+/// him too. What a presence lists beside its lead (`wanting`) is taken
+/// by the mark alone (wants.rs's `also`), since that list holds what
+/// is its orchestrator's and what it waits on from outside as well,
+/// and the harness that writes the list marks each entry of it (its
+/// lib/mesh/peer.ts), so a listed want with no mark isn't his. A
+/// secret a session
 /// asks for is never his as a want: the ask itself is put to him where his
 /// yes releases it, a session here's as one of For You's things to do
 /// (modules/secret-asks' Asks.qml) and one on another machine's by a node

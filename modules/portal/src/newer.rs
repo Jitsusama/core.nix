@@ -10,7 +10,12 @@
 //! read as the window opens and again no oftener than each minute
 //! he does something in it, and where it has come to be another
 //! file the line says so at its right for as long as it is so
-//! ([`crate::line`]). Nothing is asked of the node, and no folder
+//! ([`crate::line`]). A folder the login names from wherever he
+//! stands, as `.` or an empty step does, is passed over: what is
+//! found there is whatever the folder a window was opened from
+//! holds, which is no installed program, and a window that begins
+//! again of itself would run it with nobody looking
+//! ([`crate::again`]). Nothing is asked of the node, and no folder
 //! of any one system is named: a login that finds no `portal` in
 //! its folders, as a program run from where it was built, is told
 //! nothing.
@@ -22,7 +27,7 @@ use std::time::{Duration, Instant};
 
 /// How long what was read stands before it is read again: an update
 /// is minutes in the making, and a read is a few folders looked in.
-const EVERY: Duration = Duration::from_secs(60);
+pub(crate) const EVERY: Duration = Duration::from_secs(60);
 
 /// The name the program is found by in the login's folders.
 const NAME: &str = "portal";
@@ -84,10 +89,13 @@ impl Newer {
 }
 
 /// The file `portal` names in the first of `folders` that holds one,
-/// every link followed, as an update moves a link and no file.
+/// every link followed, as an update moves a link and no file. A
+/// folder named from wherever he stands is none of them.
 pub(crate) fn installed(folders: &OsStr) -> Option<PathBuf> {
-    let named = env::split_paths(folders).map(|folder| folder.join(NAME));
-    let file = named.into_iter().find(|file| file.is_file())?;
+    let whole = env::split_paths(folders).filter(|folder| folder.is_absolute());
+    let file = whole
+        .map(|folder| folder.join(NAME))
+        .find(|file| file.is_file())?;
     // A link that leads nowhere is an update half made, which is
     // read as nothing found and is no fault to tell.
     file.canonicalize().ok()
@@ -100,7 +108,7 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::time::Instant;
 
-    use super::{EVERY, Newer};
+    use super::{EVERY, Newer, installed};
     use crate::last::State;
 
     /// A folder of programs under `state` whose `portal` is a link to
@@ -153,6 +161,28 @@ mod tests {
         updated(&bin, &store, "one");
         assert_eq!(newer.read(later + EVERY * 2), None, "told of its own again");
         assert!(!newer.stands(), "it stood past the one it opened with");
+    }
+
+    #[test]
+    fn a_folder_named_from_where_he_stands_is_passed_over() {
+        let state = State::of("newer-relative");
+        let (bin, store) = profile(&state, "one");
+        let stood = std::env::current_dir().expect("a folder the tests run in");
+        // The same folder of programs, named from here: up to the
+        // root, and down from it.
+        let up = "../".repeat(stood.components().count());
+        let down = bin.strip_prefix("/").expect("a whole path");
+        let from_here = PathBuf::from(up).join(down);
+        assert!(from_here.join("portal").is_file(), "it names no program");
+        let found = |folders: &[&Path]| {
+            let folders = std::env::join_paths(folders).expect("a list of folders");
+            installed(&folders)
+        };
+        assert_eq!(found(&[&from_here]), None, "found from where he stands");
+        let built = store.join("one/portal").canonicalize().ok();
+        assert_eq!(found(&[&from_here, &bin]), built, "the whole one unfound");
+        let none = Path::new("");
+        assert_eq!(found(&[none, Path::new(".")]), None, "found in no folder");
     }
 
     #[test]

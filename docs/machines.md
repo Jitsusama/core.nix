@@ -506,7 +506,10 @@ docs-name-what-exists = core.lib.docsNameWhatExists pkgs {
 
 It fails on a relative link that resolves to nothing, and on a backticked
 path starting with one of the repository's own top folders that names
-nothing, read from the root or the doc's folder. Code blocks aren't read.
+nothing, read from the root, the doc's folder, or the top of a crate the doc
+lies in. What follows a `#` in such a path is a place on a page and isn't looked
+for, though an exemption names the path as the doc writes it, so one whose path
+is there without it is stale. Code blocks aren't read.
 
 Its code comments are held the same way, through another:
 

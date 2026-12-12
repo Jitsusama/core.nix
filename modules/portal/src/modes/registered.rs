@@ -19,7 +19,7 @@ use std::time::Instant;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::{Does, Modes, named};
+use super::{Does, Modes, named, not_here};
 use crate::keys;
 
 /// The registers that are the clipboard here.
@@ -71,7 +71,7 @@ impl Modes {
             (name, _) => {
                 let waiting = name.map_or_else(|| "\"".to_owned(), |name| format!("\" {name}"));
                 let pressed = named(key);
-                self.note = Some(self.not_here(&format!("{waiting} {pressed}")));
+                self.note = Some(not_here(&format!("{waiting} {pressed}")));
                 return Some(vec![]);
             }
         }
@@ -147,7 +147,7 @@ mod tests {
             [],
             "\"+j while selecting"
         );
-        assert_eq!(noted(&modes), ["\" + j not here", "y yanks", "Esc ends"]);
+        assert_eq!(noted(&modes), ["\" + j not here"], "while selecting");
         assert_eq!(modes.selects(), Some(Span::Lines), "a spent key ended it");
     }
 
@@ -182,7 +182,7 @@ mod tests {
         );
         // A 0 with no count typed after the name is no figure.
         assert_eq!(pressed(&mut modes, &typed("2\"+0")), []);
-        assert_eq!(noted(&modes), ["\" + 0 not here", "i types", ":q closes"]);
+        assert_eq!(noted(&modes), ["\" + 0 not here"], "a 0 after the name");
         assert_eq!(
             pressed(&mut modes, &typed("yy")),
             [Does::Yanks(Taken::Lines, 1)],
@@ -198,14 +198,14 @@ mod tests {
             [],
             "a register of his own"
         );
-        assert_eq!(noted(&modes), ["\" a not here", "i types", ":q closes"]);
+        assert_eq!(noted(&modes), ["\" a not here"], "a register of his own");
         // The mark is spent with it: the y after is the first of two.
         assert_eq!(pressed(&mut modes, &typed("y")), [], "y after it");
         assert_eq!(noted(&modes), [""; 0], "y was said while it waits");
         pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
         // After a name, a key that would move the cursor moves none.
         assert_eq!(pressed(&mut modes, &typed("\"+j")), [], "\"+j");
-        assert_eq!(noted(&modes), ["\" + j not here", "i types", ":q closes"]);
+        assert_eq!(noted(&modes), ["\" + j not here"], "a key that moves");
         assert_eq!(
             pressed(&mut modes, &typed("j")),
             [Does::Go(Motion::Down, 1)],
@@ -229,11 +229,12 @@ mod tests {
         assert_eq!(pressed(&mut modes, &[held]), [], "a name with Ctrl held");
         assert_eq!(
             noted(&modes),
-            ["\" Ctrl++ not here", "i types", ":q closes"]
+            ["\" Ctrl++ not here"],
+            "a name with Ctrl held"
         );
         // And a mark is no key after another's first.
         assert_eq!(pressed(&mut modes, &typed("g\"")), [], "g and the mark");
-        assert_eq!(noted(&modes), ["g \" not here", "i types", ":q closes"]);
+        assert_eq!(noted(&modes), ["g \" not here"], "the mark after a g");
     }
 
     #[test]

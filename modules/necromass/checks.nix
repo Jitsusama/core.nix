@@ -31,6 +31,166 @@ onLinux {
         touch $out
       '';
 
+  # The gatherer writes, under its machine's name, the line of each cell
+  # that ended on a machine this one made, from the log, record and
+  # presence it fetches and lets go, asks nothing of a machine another
+  # made, leaves a running, a parked and an unsettled session alone, writes
+  # none where a session moved from, though one carried from this machine
+  # ended where it went, judging another machine's word of a move each
+  # pass, says a later log's carrying on as a septum, gets past
+  # a machine out of reach and a log one fails to send, fetches only so
+  # many in a pass, counting only logs fetched, passes a log too long over
+  # until its bound moves, reads what a machine answers as a stranger's,
+  # unpacking what it sends a piece at a time, keeping only the end of
+  # what its run complains of and pinning no header on a log it doesn't
+  # follow, passes over a log necromass fails on at no other's cost, for
+  # as long as that necromass is the one run, takes away what a stopped
+  # gatherer left and never what one going on holds, lets go what it
+  # fetched when asked to stop, asks about many sessions in runs the node
+  # carries, gathers from that machine alone, once its log has settled,
+  # when the node says a session on it ended, one the node alone vouches
+  # for included, tries an end it couldn't fetch and a machine a pass
+  # wasn't done with so often and says each it gives up, says an end on a machine
+  # since let go, and watches on past a pass that fails, soon again and
+  # said once where the node didn't answer, and a node that refuses
+  # (tests/gather-test.py), as the commands themselves, built, with
+  # tests/node-stand-in.sh for the node. The stand-in runs what a machine
+  # is asked with GNU's stat, as such a machine's login does, so it runs on
+  # Linux.
+  necromass-is-gathered-from-machines-this-one-made =
+    let
+      package = pkgs.callPackage ./package.nix { };
+      node = pkgs.writeShellScript "mycelium" ''exec ${pkgs.runtimeShell} ${./tests/node-stand-in.sh} "$@"'';
+    in
+    pkgs.runCommandLocal "necromass-is-gathered-from-machines-this-one-made"
+      {
+        nativeBuildInputs = [
+          pkgs.python3
+          pkgs.zstd
+        ];
+      }
+      ''
+        python3 ${./tests/gather-test.py} ${package}/bin/necromass-gather ${package}/bin/necromass ${node}
+        touch $out
+      '';
+
+  # What the gatherer counts a run's command against is what core's locked
+  # mycelium holds one asked at its worker socket to, read from its source,
+  # so a lock that moves the node's bound fails here rather than at a
+  # machine, where an ask past it is refused before it leaves. It is
+  # counted there as here: each word and the space before the next.
+  # tests/node-stand-in.sh counts so too, and on one made machine's own
+  # node a run of 8,192 bytes was taken and one of 8,193 refused.
+  necromass-asks-no-more-than-a-run-carries =
+    let
+      figures =
+        pattern: file:
+        lib.concatMap (
+          line:
+          let
+            found = builtins.match pattern line;
+          in
+          lib.optional (found != null) (lib.head found)
+        ) (lib.splitString "\n" (builtins.readFile file));
+      run = "${self.inputs.mycelium}/src/node/worker/run.rs";
+      carried = figures "const COMMAND_MOST: usize = ([0-9]+);" run;
+      over = figures " *if command\\.iter\\(\\)\\.map\\(\\|word\\| word\\.len\\(\\) \\+ 1\\)\\.sum::<usize>\\(\\) > (COMMAND_MOST \\+ 1) \\{" run;
+      counted = figures "RUN_AT_MOST = ([0-9]+)" ./gather.py;
+    in
+    holds "necromass-asks-no-more-than-a-run-carries"
+      "The gatherer counts a run's command against another bound than the one core's locked mycelium holds a run asked at its worker socket to, or that node no longer counts a run as its words joined by spaces, so an ask the gatherer takes to fit is refused before it leaves, or one that fits is never made."
+      (lib.length carried == 1 && carried == counted && over == [ "COMMAND_MOST + 1" ]);
+
+  # What the gatherer reads by name is still named so by who says it: the
+  # machine that made one, in the row core's locked mycelium answers of a
+  # machine, without which it would take every machine for another's and
+  # say it made none; and what necromass says first of a humus it couldn't
+  # read or write and of a log it couldn't read, by which a failure that
+  # is this machine's to mend is told from one log's.
+  necromass-gathers-by-words-still-said =
+    let
+      saying = file: words: lib.all (some: lib.hasInfix some (builtins.readFile file)) words;
+      ours = [
+        "the humus couldn't be read"
+        "its necromass couldn't be written"
+        "the log couldn't be read"
+      ];
+    in
+    holds "necromass-gathers-by-words-still-said"
+      "Core's locked mycelium no longer names the machine that made one `made_by` in what it answers of a machine, or necromass no longer says of a humus or a log it failed on what the gatherer tells that failure by, so the gatherer finds no machine it made, or files a failure of this machine's own as one log's."
+      (
+        saying "${self.inputs.mycelium}/src/facts.rs" [ "    pub made_by: Option<String>," ]
+        && saying ./necromass.py (map (said: "fail(FAILED, \"${said}\"") ours)
+        && saying ./necromass.py [ "NOT_FOUND = 66" ]
+        && saying ./gather.py (map (said: "\"x ${said}\"") ours ++ [ "NOT_FOUND = 66" ])
+      );
+
+  # A machine whose node may make others, by a provider of its realm,
+  # watches that node and gathers as cells end on them, in the background
+  # under a bound on its memory, which ends a necromass that overruns it
+  # and never the gatherer, with the node's own command and necromass
+  # by their store paths, started with the account and again where it
+  # fails, more slowly each time, a stop it was asked for being no
+  # failure, and with no fence of its own, which the
+  # node would take for an agent's, and one for each further realm it
+  # joins whose node may; a machine whose node makes none, in a realm or
+  # in none, runs no gatherer.
+  necromass-is-gathered-as-cells-end-elsewhere =
+    let
+      making = account (bareNixos [
+        self.nixosModules.workstation
+        {
+          home-manager.users.someone.jitsusama.mycelium = {
+            realm = "harbour";
+            providers = [ "/bin/cell" ];
+            alsoJoins.strand.providers = [ "/bin/cell" ];
+            alsoJoins.shoal = { };
+          };
+        }
+      ]);
+      joining = account (bareNixos [
+        self.nixosModules.workstation
+        { home-manager.users.someone.jitsusama.mycelium.realm = "harbour"; }
+      ]);
+      inherit (making.systemd.user) services;
+      gatherer = services.necromass-gather-harbour;
+      further = services.necromass-gather-strand.Service;
+      started = lib.concatStringsSep " " (lib.toList gatherer.Service.ExecStart);
+      none = name: lib.all (unit: !lib.hasPrefix "necromass-gather" unit) (lib.attrNames name);
+      fences = [
+        "NoNewPrivileges"
+        "PrivateTmp"
+        "PrivateMounts"
+        "ProtectSystem"
+        "ProtectHome"
+      ];
+    in
+    holds "necromass-is-gathered-as-cells-end-elsewhere"
+      "A machine whose node makes others doesn't watch that node for cells ending on them, or a further realm's node that does, runs its gatherer outside background.slice, with no bound or no ceiling on its memory, ended with a necromass that ceiling ends, unstarted, restarted as fast each time, failed by a stop it was asked for or in a fence of its own, which the node takes for an agent's, or a machine whose node makes none, in a realm or in none, runs one."
+      (
+        lib.hasInfix "/bin/necromass-gather watch --node %t/mycelium/harbour.sock" started
+        && lib.hasInfix " --mycelium /nix/store/" started
+        && lib.hasInfix " --necromass /nix/store/" started
+        && gatherer.Service.Environment == [ "MYCELIUM_REALM=harbour" ]
+        && gatherer.Service.Slice == "background.slice"
+        && gatherer.Service.MemoryHigh == "256M"
+        && gatherer.Service.MemoryMax == "1G"
+        && gatherer.Service.OOMPolicy == "continue"
+        && lib.all (fence: !(gatherer.Service ? ${fence})) fences
+        && gatherer.Service.Restart == "on-failure"
+        && gatherer.Service.SuccessExitStatus == 143
+        && gatherer.Service.RestartSteps == 6
+        && gatherer.Service.RestartMaxDelaySec == "1h"
+        && gatherer.Install.WantedBy == [ "default.target" ]
+        && lib.hasInfix " watch --node %t/mycelium/strand.sock" (
+          lib.concatStringsSep " " (lib.toList further.ExecStart)
+        )
+        && further.Environment == [ "MYCELIUM_REALM=strand" ]
+        && !(services ? necromass-gather-shoal)
+        && none (account workstation).systemd.user.services
+        && none joining.systemd.user.services
+      );
+
   # A machine Joel writes code on sweeps every quarter of an hour, in the
   # background, held to a bound on what it and its reading may keep in
   # memory, catching up on one slept through, by a timer that starts with

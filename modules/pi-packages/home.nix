@@ -32,6 +32,13 @@
 # before it. A pi says which version it loaded in the package's `loaded/`
 # folder, and each change there starts `pi-packages sweep`, which removes
 # what no pi runs any more, so a version goes with its last pi.
+#
+# A package may be one folder of a repository that holds more (`folders`):
+# only that folder's files are installed, with no repository among them,
+# and only a merge on the branch's own line that moves the folder is a new
+# version. It keeps the place its own name gives it, so a package whose
+# repository moved into another's folder is, to every pi following its
+# link, one more version.
 {
   config,
   lib,
@@ -57,6 +64,45 @@ let
   ];
   gitPackages = builtins.filter (source: lib.hasPrefix "git:" source) cfg.sources;
   urlOf = source: "https://${lib.removePrefix "git:" source}";
+  # What an update is told of one package: where it is fetched from, the
+  # place it is kept under, which is its own name's whatever repository
+  # holds it, and the folder of that repository it is, when it is one.
+  installed =
+    source:
+    let
+      held = cfg.folders.${source} or null;
+    in
+    {
+      url = urlOf (if held == null then source else "git:${held.repository}");
+      key = lib.removePrefix "git:" source;
+    }
+    // lib.optionalAttrs (held != null) { inherit (held) folder; };
+  # The names in `folders` that are no git package of `sources`: each
+  # would turn nothing, and its package go on being fetched whole from
+  # where it was.
+  strays = builtins.filter (source: !builtins.elem source gitPackages) (
+    builtins.attrNames cfg.folders
+  );
+  # What a name here must be for the program to take it, held to the one
+  # list of spellings the program's own test reads (checks.nix,
+  # `a-source-names-its-repository`).
+  names = import ./names.nix { inherit lib; };
+  # The names in `folders` whose repository or folder the program would
+  # refuse, or fetch from somewhere other than was meant.
+  misnamed = builtins.attrNames (
+    lib.filterAttrs (
+      _: held:
+      lib.hasPrefix "git:" held.repository
+      || lib.hasInfix "://" held.repository
+      || !names.placed held.repository
+      || !names.named held.folder
+    ) cfg.folders
+  );
+  # The `git:` sources the program refuses: one that names no host and a
+  # path under it, as `folders`' repositories are, or isn't names alone,
+  # since a package is kept under its source as it is said (`installed`,
+  # and src/config.rs, `Package::kept_at`).
+  unplaced = builtins.filter (source: !names.placed (lib.removePrefix "git:" source)) gitPackages;
   # Where each package's pis say what they loaded (src/loaded.rs).
   loadedDirs = map (source: "${cfg.root}/${lib.removePrefix "git:" source}/loaded") gitPackages;
   # Where pnpm keeps what the versions install, what it read of the
@@ -70,7 +116,7 @@ let
   configFile = pkgs.writeText "pi-packages.json" (
     builtins.toJSON {
       inherit (cfg) root;
-      packages = map (source: { url = urlOf source; }) gitPackages;
+      packages = map installed gitPackages;
       git = lib.getExe pkgs.git;
       node = lib.getExe cfg.node;
       pnpm = lib.getExe pkgs.pnpm;
@@ -120,6 +166,41 @@ in
       type = lib.types.listOf lib.types.str;
       default = [ ];
     };
+    folders = lib.mkOption {
+      description = ''
+        The `git:` sources that are one folder of a repository holding
+        more, each by its name in `sources`. Only that folder's files are
+        installed, a commit that moves the rest of the repository is no
+        new version, and the package keeps the place and the link its own
+        name gives it, so one whose repository moved into a folder of
+        another turns only this.
+
+        The mirror kept at that place is the holding repository's from
+        then on, so what reads it as the package's own history turns
+        with this. A commit an update is told to take is weighed against
+        the one installed, so the holding repository must hold the
+        package's history, as one that merged it in does. One folder
+        turned to another of the same repository is installed at the
+        new folder's next move.
+      '';
+      type = lib.types.attrsOf (
+        lib.types.submodule {
+          options = {
+            repository = lib.mkOption {
+              description = "The repository holding the folder, as a `git:` source names one, less the `git:`.";
+              type = lib.types.str;
+              example = "github.com/someone/larger";
+            };
+            folder = lib.mkOption {
+              description = "The folder of that repository that is the package.";
+              type = lib.types.str;
+              example = "inside";
+            };
+          };
+        }
+      );
+      default = { };
+    };
     root = lib.mkOption {
       description = "Where each package's mirror, versions and current link are kept.";
       type = lib.types.str;
@@ -154,7 +235,10 @@ in
         description = ''
           The agent harness as pi's settings name it. Every module that
           loads, runs or reads the harness takes it from here, so a move of
-          the harness to another repository turns this line and no other.
+          the harness to another repository turns this line, or its entry
+          in `folders` where it keeps its name, and no module's own, but
+          for cadence's, whose program reads the harness's mirror at a
+          path it was built with.
         '';
         type = lib.types.str;
         default = "git:github.com/Jitsusama/agentic-harness.pi";
@@ -167,7 +251,7 @@ in
         type = lib.types.str;
         readOnly = true;
         default = "${cfg.root}/${lib.removePrefix "git:" cfg.harness.source}";
-        defaultText = lib.literalExpression ''"''${config.jitsusama.pi-packages.root}/github.com/Jitsusama/agentic-harness.pi"'';
+        defaultText = lib.literalExpression ''"''${config.jitsusama.pi-packages.root}/''${lib.removePrefix "git:" config.jitsusama.pi-packages.harness.source}"'';
       };
     };
     links = lib.mkOption {
@@ -185,6 +269,24 @@ in
   };
 
   config = lib.mkIf (gitPackages != [ ]) {
+    assertions = [
+      {
+        assertion = strays == [ ];
+        message = "jitsusama.pi-packages.folders names ${lib.concatStringsSep ", " strays}, which jitsusama.pi-packages.sources has no git: source of.";
+      }
+      {
+        # The program refuses these as it starts, which would stop every
+        # package's update and not this one's alone.
+        assertion = unplaced == [ ];
+        message = "jitsusama.pi-packages.sources names ${lib.concatStringsSep ", " unplaced}. Say a git package as git:, a host and a path of plain names under it, as git:example.org/someone/package is; the harness's is said in jitsusama.pi-packages.harness.source.";
+      }
+      {
+        # As above: one refused stops every package's update.
+        assertion = misnamed == [ ];
+        message = "jitsusama.pi-packages.folders gives ${lib.concatStringsSep ", " misnamed} a repository that isn't a host and path alone, or a folder that isn't names inside it.";
+      }
+    ];
+
     home.packages = [ configured ];
 
     # Before pi's settings name the links: a package with no version yet is

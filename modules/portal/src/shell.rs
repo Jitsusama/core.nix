@@ -192,12 +192,26 @@ pub(crate) enum Unanswered {
 /// asked on the same thread waited minutes behind them (Joel, 11
 /// December 2026: "there was no completion help of any sort", "it
 /// also took forever to get feedback").
-pub(crate) fn answered(mut shell: Command, within: Duration) -> Result<Output, Unanswered> {
+pub(crate) fn answered(shell: Command, within: Duration) -> Result<Output, Unanswered> {
+    bounded(shell, within, usize::MAX)
+}
+
+/// Runs a command as [`answered`] does, and reads no more than
+/// `most` bytes of what it writes to each of its pipes. A pipe read
+/// that far is closed, which ends a command that writes on, so an
+/// answer someone else sizes, as a clipboard's is, is kept to this
+/// and held to a few times it as read. One `most` long may be cut,
+/// and how a command cut off ended is no word on what it wrote.
+pub(crate) fn bounded(
+    mut shell: Command,
+    within: Duration,
+    most: usize,
+) -> Result<Output, Unanswered> {
     shell.stdin(Stdio::null());
     shell.stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut asked = shell.spawn().map_err(Unanswered::Unrun)?;
-    let wrote = read_whole(asked.stdout.take());
-    let erred = read_whole(asked.stderr.take());
+    let wrote = read_whole(asked.stdout.take(), most);
+    let erred = read_whole(asked.stderr.take(), most);
     let since = Instant::now();
     let status = loop {
         if let Ok(Some(status)) = asked.try_wait() {
@@ -220,13 +234,19 @@ pub(crate) fn answered(mut shell: Command, within: Duration) -> Result<Output, U
     })
 }
 
-/// Reads all a command writes to one of its pipes, on a thread of
-/// its own, until the command closes it: nothing for no pipe.
-fn read_whole<Pipe: Read + Send + 'static>(pipe: Option<Pipe>) -> thread::JoinHandle<Vec<u8>> {
+/// Reads what a command writes to one of its pipes, on a thread of
+/// its own, until the command closes it or `most` bytes are read,
+/// and then lets the pipe go, which closes it: nothing for no pipe.
+fn read_whole<Pipe: Read + Send + 'static>(
+    pipe: Option<Pipe>,
+    most: usize,
+) -> thread::JoinHandle<Vec<u8>> {
+    // A most past what a pipe's reader counts to is none at all.
+    let most = u64::try_from(most).unwrap_or(u64::MAX);
     thread::spawn(move || {
         let mut read = Vec::new();
-        if let Some(mut pipe) = pipe {
-            let _ = pipe.read_to_end(&mut read);
+        if let Some(pipe) = pipe {
+            let _ = pipe.take(most).read_to_end(&mut read);
         }
         read
     })
@@ -747,5 +767,33 @@ pub(crate) mod tests {
             "a command ended as late was waited on: it {}",
             started.said(soon)
         );
+    }
+
+    #[test]
+    fn a_command_read_to_a_most_is_read_no_further_and_is_ended_by_its_closed_pipe() {
+        // One that would write for ever, to each pipe: it is read a
+        // thousand bytes of each and no more, and ends in its time
+        // since nothing reads it on, not as one given up on as late.
+        let endless = "yes y >&2 & exec yes x";
+        let never = Duration::from_secs(20);
+        let started = Timed::start().short_of(never);
+        let Ok(said) = bounded(stand_in(endless), never, 1_000) else {
+            panic!("a command read to its most was waited on as one that never ends");
+        };
+        let soon = Duration::from_secs(10);
+        assert!(
+            started.within(soon),
+            "a command read to its most was waited on: it {}",
+            started.said(soon)
+        );
+        let read = (said.stdout.len(), said.stderr.len());
+        assert_eq!(read, (1_000, 1_000), "more or less was read than the most");
+        assert!(!said.status.success(), "a command cut off ended well");
+        // A short answer is read whole, and ends as it ends.
+        let Ok(short) = bounded(stand_in("printf abc"), never, 1_000) else {
+            panic!("a short answer wasn't read");
+        };
+        assert_eq!(short.stdout, b"abc", "a short answer was cut");
+        assert!(short.status.success(), "it ended {:?}", short.status);
     }
 }

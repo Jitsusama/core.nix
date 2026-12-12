@@ -262,6 +262,11 @@ fn outcome_lines(name: &str, outcome: &Outcome, now: SystemTime, named: bool) ->
             "{name}: {} built again, since its dependencies lay outside pi-packages' own store",
             short(commit)
         ),
+        Done::Relaid { commit } => format!(
+            "{name}: {} made again, since its settings turned it between a whole repository \
+             and a folder of one",
+            short(commit)
+        ),
         Done::Busy => format!("{name}: another update holds it, so this one left it"),
         Done::OnHold { commit, hold } => format!(
             "{name}: {} waits, since swaps are held {}: {}; `pi-packages release` ends the hold",
@@ -307,7 +312,10 @@ fn outcome_fact(name: &str, outcome: &Outcome) -> Value {
             let done = if from.is_some() { "moved" } else { "installed" };
             (done, Some(to), from.as_ref(), None, None, None)
         }
-        Done::Rebuilt { commit } => ("rebuilt", Some(commit), None, None, None, None),
+        // Either way `current` holds the same commit in a folder made anew.
+        Done::Rebuilt { commit } | Done::Relaid { commit } => {
+            ("rebuilt", Some(commit), None, None, None, None)
+        }
         Done::Busy => ("busy", None, None, None, None, None),
         Done::Held { commit, until } => (
             "spaced",

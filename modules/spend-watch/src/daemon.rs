@@ -606,16 +606,28 @@ fn catch_up_kept(
     }
 }
 
-/// Reads what pi's logs added and tells the watch where they are. A
+/// Reads what pi's logs added and tells the watch where they are, then
+/// lets old turns go, saying in the journal how many went or, once while
+/// it stands, why none could. After the logs, so a log forgotten and read
+/// again in this pass has its turns back before the floor rises. A
 /// folder the watch can't follow leaves its run unsettled, walked each
 /// pass as before, since nothing would say a log was made there.
-fn read_logs(history: &History, config: &Config, walks: &mut Walks, watches: Option<&Watches>) {
+fn read_logs(
+    history: &History,
+    config: &Config,
+    walks: &mut Walks,
+    watches: Option<&Watches>,
+    now: f64,
+) {
     match catch_up_kept(history, config, walks) {
         Ok(logs) => {
             if let Some(watches) = watches {
                 for folder in watches.follow(crate::ingest::followed_directories(config, &logs)) {
                     walks.touched(&folder);
                 }
+            }
+            if let Some(line) = crate::aged::told(history, now) {
+                eprintln!("{line}");
             }
         }
         Err(error) => eprintln!("reading pi's logs: {error}"),
@@ -1052,7 +1064,8 @@ pub fn run(config: &Config) -> Result<(), String> {
     // A log that can't be read is said and passed over, never a reason to
     // stop: the loop tries again each pass.
     let mut walks = Walks::default();
-    read_logs(&history, config, &mut walks, watches.as_deref());
+    let start = time::now();
+    read_logs(&history, config, &mut walks, watches.as_deref(), start);
     let mut writer = Writer::new();
     let mut desk = Buses::default();
     let mut kept = crate::picture::Kept::default();
@@ -1088,7 +1101,7 @@ pub fn run(config: &Config) -> Result<(), String> {
             || (!refresh.waiting.is_empty() && answered);
         if due {
             let mut steps = Steps::begun();
-            read_logs(&history, config, &mut walks, watches.as_deref());
+            read_logs(&history, config, &mut walks, watches.as_deref(), now);
             steps.ended("logs");
             let told = Told {
                 writer: &mut writer,
@@ -1731,6 +1744,7 @@ mod tests {
             &config,
             &mut Walks::default(),
             Some(&watches),
+            time::now(),
         );
         assert!(watches.follows(&session), "the pass's folder isn't watched");
         let held: Vec<i32> = watches.held().keys().copied().collect();
@@ -1745,6 +1759,75 @@ mod tests {
         assert!(
             !watches.follows(dir.path()),
             "a watch given up took a folder"
+        );
+    }
+
+    /// A history holding a turn of eighty days before `now` and one of
+    /// `now`, and a config whose logs are under `root`.
+    fn an_old_turn_and_logs_under(root: &Path, now: f64) -> (History, Config) {
+        use crate::logs::{Cost, Event, Kind, Tokens, Turn};
+        let history = History::memory();
+        for (session, at) in [("old", now - 80.0 * time::DAY), ("new", now)] {
+            history
+                .add_event(&Event::Turn(Turn {
+                    session: session.into(),
+                    at,
+                    model: "m".into(),
+                    provider: "p".into(),
+                    kind: Kind::Agent,
+                    tokens: Tokens::default(),
+                    cost: Cost::default(),
+                    quest: None,
+                    budget: None,
+                    gap: None,
+                    rebuilt: 0.0,
+                    rebuilt_cost: 0.0,
+                    cause: None,
+                }))
+                .unwrap();
+        }
+        let config: Config = serde_json::from_value(serde_json::json!({
+            "sessions": root.join("sessions"), "runs": "/r", "registry": "/g",
+            "quests": "/q", "state": "/t",
+        }))
+        .unwrap();
+        (history, config)
+    }
+
+    // The watch's reading of the logs is what lets old turns go.
+    #[test]
+    fn reading_the_logs_lets_old_turns_go() {
+        let dir = tempfile::tempdir().unwrap();
+        let now = 400.0 * time::DAY;
+        let (history, config) = an_old_turn_and_logs_under(dir.path(), now);
+        read_logs(&history, &config, &mut Walks::default(), None, now);
+        assert!(
+            !history.holds_turns("old", now),
+            "the turn of eighty days back wasn't let go as the logs were read"
+        );
+        assert!(
+            history.holds_turns("new", now),
+            "the turn of now was let go with the old one"
+        );
+    }
+
+    // A log that can't be read at any pass must not stop old turns going
+    // for good: the history would grow again and nothing would say so.
+    #[test]
+    fn a_log_that_can_t_be_read_holds_no_other_session_s_turns() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let now = 400.0 * time::DAY;
+        let (history, config) = an_old_turn_and_logs_under(dir.path(), now);
+        let project = dir.path().join("sessions/project");
+        std::fs::create_dir_all(&project).unwrap();
+        let log = project.join("2026_a.jsonl");
+        std::fs::write(&log, "{}\n").unwrap();
+        std::fs::set_permissions(&log, std::fs::Permissions::from_mode(0o000)).unwrap();
+        read_logs(&history, &config, &mut Walks::default(), None, now);
+        assert!(
+            !history.holds_turns("old", now),
+            "a log that couldn't be read kept another session's old turn from going"
         );
     }
 

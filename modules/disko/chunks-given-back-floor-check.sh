@@ -19,10 +19,12 @@ set -euo pipefail
 # What a night that ends under the floor says of the room it last read.
 under="GiB was in no chunk when the night last read it, under the"
 
-# The stand-ins are handed in by their store path; shellcheck reads
-# them from here.
+# The stand-ins, and what a case expects of a run after them, are
+# handed in by their store paths; shellcheck reads them from here.
 # shellcheck source=SCRIPTDIR/chunks-given-back-stand-ins.sh
 source "$2" "$1"
+# shellcheck source=SCRIPTDIR/chunks-given-back-expects.sh
+source "$3"
 
 # Under a fifth of the room wanted, data chunks are balanced with
 # someone there: a chunk a step, a rest after each, until a GiB past

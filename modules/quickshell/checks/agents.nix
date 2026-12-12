@@ -590,6 +590,7 @@
       cp ${../tests/talk-answers.qml} talk-answers.qml
       ${copied [
         "launcher/AnswerIds.js"
+        "launcher/ForYouAsks.js"
         "launcher/TalkAnswers.js"
       ]}
       cp ${../../../tests/lib/Expect.js} Expect.js

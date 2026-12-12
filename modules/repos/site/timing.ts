@@ -1,15 +1,14 @@
-// The page through time: what opens arrives over a moment and what closes
-// leaves, the ages are told again each minute, a burst of records is drawn
-// at a pace the reader can bear, and the last visit's room is held until
-// this one's repositories draw. Nothing here knows what the cursor is or
-// what is open, which stay with site.ts.
+// The page through time: the ages are told again each minute, a burst of
+// records is drawn at a pace the reader can bear, and the last visit's room
+// is held until this one's repositories draw. Nothing here knows what the
+// cursor is or what is open, which stay with site.ts; a row arriving as it
+// opens and leaving as it shuts is the kit's outline.ts.
 //
 // A paced draw waits its turn. The grove is drawn whole from every record, which costs more
 // the more trees there are, and records come faster than that while a reload reads them all and
 // while cells write. So the next draw waits for the pacing gap once the feeds have arrived, and
 // always for a few times what the last draw took, so the reader keeps most of each second.
 
-import { rowOf, rowsOf } from "./page.ts";
 import { ago } from "./words.ts";
 
 /**
@@ -41,105 +40,6 @@ const UNDRAWN: Drawn = { end: Number.NEGATIVE_INFINITY, cost: 0 };
 function waitBeforeDrawing(drawn: Drawn, now: number, gap: number, pacing: boolean): number {
   const rest = Math.max(pacing ? gap : 0, Math.min(drawn.cost * IDLE_PER_DRAW, MOST_IDLE_MS));
   return Math.max(0, drawn.end + rest - now);
-}
-
-/** Whether the reader asks for less motion, so nothing travels or fades. */
-function still(): boolean {
-  return globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-/** How long a thing takes to arrive and on what curve, as the kit's theme says. */
-function arrival(): KeyframeAnimationOptions {
-  const theme = getComputedStyle(document.documentElement);
-  const duration = Number.parseFloat(theme.getPropertyValue("--arrive"));
-  const easing = theme.getPropertyValue("--ease").trim();
-  return { duration: Number.isFinite(duration) ? duration : 0, easing: easing || "ease" };
-}
-
-/** How strongly each row of `outline` is drawn, by the id it's named by. */
-function strengths(outline: HTMLElement): Map<string, string> {
-  const drawn = new Map<string, string>();
-  for (const each of rowsOf(outline)) {
-    const line = each.firstElementChild;
-    if (line !== null) {
-      drawn.set(each.dataset["id"] ?? "", getComputedStyle(line).opacity);
-    }
-  }
-  return drawn;
-}
-
-/**
- * Lets what an opening or a closing changed arrive, once `outline` is drawn again: the block
- * under the row named `opened` grows from nothing to its own height while its lines come to
- * full strength, and each row drawn stronger or fainter than `before` says goes there over
- * the same time. The page scrolls only where the opened row's first line or its ways out
- * would be outside the window, and only that far. With less motion asked for nothing travels
- * or fades, and a scroll that is needed jumps.
- */
-function arrive(outline: HTMLElement, opened: string | null, before: Map<string, string>): void {
-  const quiet = still();
-  const row = rowOf(outline, opened);
-  const block = row?.querySelector<HTMLElement>(":scope > [role=group]") ?? undefined;
-  if (row !== undefined && block !== undefined) {
-    const line = row.firstElementChild?.getBoundingClientRect();
-    const last = (block.querySelector(":scope > .ways") ?? block).getBoundingClientRect();
-    const under = Math.max(0, last.bottom - globalThis.innerHeight);
-    const over = Math.max(0, line?.top ?? 0);
-    if (under > 0) {
-      globalThis.scrollBy({ top: Math.min(under, over), behavior: quiet ? "instant" : "smooth" });
-    }
-  }
-  if (quiet) {
-    return;
-  }
-  const timing = arrival();
-  if (block !== undefined) {
-    const tall = `${block.getBoundingClientRect().height}px`;
-    block.animate(
-      [
-        { blockSize: "0px", opacity: 0, overflow: "clip" },
-        { blockSize: tall, opacity: 1, overflow: "clip" },
-      ],
-      timing,
-    );
-  }
-  for (const each of rowsOf(outline)) {
-    const line = each.firstElementChild;
-    const was = before.get(each.dataset["id"] ?? "");
-    if (line !== null && was !== undefined && was !== getComputedStyle(line).opacity) {
-      line.animate([{ opacity: was }, { opacity: getComputedStyle(line).opacity }], timing);
-    }
-  }
-}
-
-/**
- * Folds the block under `row` away, from its own height to nothing, then does `then`, which
- * draws the outline without it; at once where there is no block or less motion is asked for.
- */
-function leave(row: HTMLElement | undefined, then: () => void): void {
-  const block = row?.querySelector<HTMLElement>(":scope > [role=group]") ?? undefined;
-  if (block === undefined || still()) {
-    then();
-    return;
-  }
-  const tall = `${block.getBoundingClientRect().height}px`;
-  const going = block.animate(
-    [
-      { blockSize: tall, opacity: 1, overflow: "clip" },
-      { blockSize: "0px", opacity: 0, overflow: "clip" },
-    ],
-    { ...arrival(), fill: "forwards" },
-  );
-  // A drawing that comes meanwhile takes the block away, which ends it as well.
-  let ended = false;
-  const end = (): void => {
-    if (!ended) {
-      ended = true;
-      then();
-    }
-  };
-  going.addEventListener("finish", end);
-  going.addEventListener("cancel", end);
 }
 
 /**
@@ -287,15 +187,12 @@ function keepRoom(outline: HTMLElement, forgets: () => boolean): (heard: Heard) 
 }
 
 export {
-  arrive,
   type Drawn,
   IDLE_PER_DRAW,
   keepRoom,
   keepTime,
-  leave,
   MOST_IDLE_MS,
   paced,
-  strengths,
   UNDRAWN,
   waitBeforeDrawing,
 };

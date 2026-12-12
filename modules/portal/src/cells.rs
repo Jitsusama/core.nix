@@ -135,6 +135,14 @@ pub fn titled(held: &Held, address: &str) -> Option<String> {
         .filter(|title| !title.is_empty())
 }
 
+/// What a cell's program says of the line it would draw under
+/// itself, as the node holds it: the line reads its shape
+/// (line/footer.rs). None where the node holds no cell there or the
+/// program says nothing of its line.
+pub fn footer<'a>(held: &'a Held, address: &str) -> Option<&'a Value> {
+    held.get(&format!("cell:{address}"))?.get("footer")
+}
+
 /// The cell an address names, as the node now says it.
 pub fn at(held: &Held, address: &str) -> Option<Cell> {
     held.get(&format!("cell:{address}")).and_then(cell)

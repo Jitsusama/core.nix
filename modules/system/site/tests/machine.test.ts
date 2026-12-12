@@ -1,455 +1,201 @@
-// What the page says of each machine and its ties to the other parts, read
-// from a machine record's ties as the daemon writes them
-// (modules/system/src/parts/ties.rs): the headline over all of them, and
-// each tie's words, every one of them without a browser.
+// The words one machine is said in: the phrase after its name, what asks apart from the rest,
+// each of its readings with its figure, its pairs, and its times, today, yesterday or a date.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import {
-  cellsSaid,
-  codeSaid,
-  itselfSaid,
-  kindOf,
-  machineHeadline,
-  networkSaid,
+  batterySaid,
+  cellsLine,
+  codeLine,
+  factsOf,
+  handPhrase,
+  networkLine,
+  processorSaid,
+  roomSaid,
   whenSaid,
 } from "../machine.ts";
-import { tiesOf } from "../ties.ts";
-import { keyOf, type System, type Thing } from "../model.ts";
-import { systemMade } from "./told.ts";
+import type { Thing } from "../model.ts";
+import { listedOf } from "../outline.ts";
+import { CLOUD, cloudTold, GB, machineTold, NEARLY_FULL, systemTold, type Told } from "./told.ts";
 
-const ties = {
-  cells: { busy: 45, idle: 27, ended: 50 },
-  network: [
-    {
-      device: "mac:a8",
-      by: "2.4 GHz",
-      point: "Hall",
-      bars: 5,
-      signal_dbm: -36,
-      room_mbps: 183.7,
-    },
-  ],
-  code: { repositories: 18, checkouts: 20, trees: 2174, behind: 8, changes: 127 },
-  figures: {
-    model: "Example 14",
-    system: "linux",
-    disk: 1_023_117_623_296,
-    disk_free: 218_676_555_776,
-    cores: 16,
-    cpu_busy: 0.39,
-    memory: 66_898_141_184,
-    memory_available: 25_340_307_046,
-    charge: 79,
-    on_battery: false,
-    updated_at: "2026-11-18T02:19:50Z",
-    update_step: "done",
-  },
-  acts: {
-    link: "mycelium:machine/kestrel?from=system",
-    commands: ["mycelium sprout --on kestrel", "mycelium update kestrel"],
-  },
-};
+const NOW = new Date(2026, 11, 12, 2, 47).getTime();
 
-function machine(name: string, health: Thing["health"], side: string[] = []): Thing {
-  return {
-    kind: "machine",
-    key: keyOf("machine", name),
-    name,
-    health,
-    says: "",
-    side,
-    looks: undefined,
-    address: undefined,
-    ties: tiesOf(ties),
-  };
+/** A machine at hand named `name`, told as `told`, as the page makes it. */
+function hand(told: Told = {}, name = "kestrel"): Thing {
+  const [thing] = listedOf(systemTold([machineTold(name, told)])).hand;
+  assert.ok(thing, "the record made no machine at hand");
+  return thing;
 }
 
-function system(things: Thing[]): System {
-  return systemMade({
-    machine: "kestrel",
-    readAt: "2026-11-18T02:20:00Z",
-    health: "watch",
-    things,
+it("says a machine at hand is this one and how it's powered", () => {
+  const plugged = hand({ figures: { on_battery: false, charge: 74 } });
+  assert.deepEqual(handPhrase(plugged, "kestrel", NOW), {
+    said: "this machine · plugged in",
+    asks: "",
+    tone: "well",
   });
-}
+  const other = hand(
+    { figures: { model: "Example 14", system: "macos", on_battery: true } },
+    "osprey",
+  );
+  assert.equal(handPhrase(other, "kestrel", NOW).said, "Example 14 · on battery");
+  const bare = hand({ figures: { system: "macos" } }, "osprey");
+  assert.equal(
+    handPhrase(bare, "kestrel", NOW).said,
+    "macOS",
+    "a machine with no model says its system",
+  );
+});
 
-it("the headline counts the machines, then how they stand", () => {
-  const two = [
-    machine("kestrel", "watch", ["on battery at 12%"]),
-    machine("osprey", "watch", ["on battery at 9%"]),
+it("says what asks on the row it belongs to, in its tone, in place of its power", () => {
+  const looks = [
+    NEARLY_FULL,
+    { side: "booted 3 hours ago after a firmware error", matters: "", health: "watch" },
   ];
-  assert.deepEqual(machineHeadline(system(two)), {
-    machines: "Two machines",
-    stand: "both worth a look",
-    health: "watch",
+  const thing = hand({ health: "bad", side: looks.map((look) => look.side), looks });
+  assert.deepEqual(handPhrase(thing, "kestrel", NOW), {
+    said: "this machine",
+    asks: "nearly full disk, 20 GB free, and 1 more",
+    tone: "trouble",
   });
-  const mixed = [machine("kestrel", "bad", ["out of reach"]), machine("osprey", "watch")];
-  assert.equal(machineHeadline(system(mixed)).stand, "one in trouble and one worth a look");
-  assert.equal(machineHeadline(system(mixed)).health, "bad");
-  const three = [machine("a", "watch"), machine("b", "watch"), machine("c", "watch")];
-  assert.equal(machineHeadline(system(three)).stand, "all worth a look");
-  const ready = [machine("kestrel", "good"), machine("osprey", "good")];
-  assert.deepEqual(machineHeadline(system(ready)), {
-    machines: "Two machines",
-    stand: "all ready",
-    health: "good",
-  });
-  assert.equal(machineHeadline(system([machine("kestrel", "good")])).machines, "One machine");
-  assert.equal(machineHeadline(system([])).stand, "none known");
-});
-
-it("a machine's kind is its model and its system, and says which is this one", () => {
-  const here = machine("kestrel", "good");
-  assert.equal(kindOf(here, "kestrel"), "Example 14, Linux, this machine");
-  assert.equal(kindOf(here, "osprey"), "Example 14, Linux");
-  const mac = { ...here, ties: tiesOf({ figures: { system: "macos" } }) };
-  assert.equal(kindOf(mac, "osprey"), "macOS");
-  assert.equal(kindOf({ ...here, ties: tiesOf(undefined) }, "osprey"), undefined);
-  assert.equal(kindOf({ ...here, ties: tiesOf(undefined) }, "kestrel"), "This machine");
-});
-
-it("its cells are counted busy and idle, with those ended aside", () => {
-  assert.deepEqual(cellsSaid(tiesOf(ties)), {
-    said: "45 busy and 27 idle",
-    aside: "And 50 that have ended.",
-  });
-  assert.deepEqual(cellsSaid(tiesOf({ cells: { busy: 0, idle: 1, ended: 0 } })), {
-    said: "None busy and 1 idle",
-    aside: "None has ended.",
-  });
-  assert.equal(
-    cellsSaid(tiesOf({ cells: { busy: 4, idle: 0, ended: 0 } })).said,
-    "4 busy and none idle",
-  );
-  assert.deepEqual(cellsSaid(tiesOf({ cells: { busy: 0, idle: 0, ended: 1 } })), {
-    said: "None busy or idle",
-    aside: "And 1 that has ended.",
-  });
-  assert.equal(cellsSaid(tiesOf({ cells: null })).said, "Not read");
-});
-
-it("a tie read from an owner's last good answer says when and why", () => {
-  const note = "as read at 11:54; just now mycelium health gave no answer in 20 s";
-  const told = "As read at 11:54; just now mycelium health gave no answer in 20 s.";
-  const kept = tiesOf({ ...ties, kept: { cells: note } });
+  const watch = hand({ health: "watch", side: ["code wants a look"] });
   assert.deepEqual(
-    cellsSaid(kept),
-    {
-      said: "45 busy and 27 idle",
-      aside: `And 50 that have ended. ${told}`,
-    },
-    "cells read from a kept health say when it was read",
-  );
-
-  assert.deepEqual(
-    networkSaid(kept),
-    networkSaid(tiesOf(ties)),
-    "a tie read from its own answer says nothing of another's",
+    [handPhrase(watch, "kestrel", NOW).asks, handPhrase(watch, "kestrel", NOW).tone],
+    ["code wants a look", "look"],
+    "a side with no looks listed is what asks, as its machine stands",
   );
 });
 
-it("each tie says its own owner's note, stopped once", () => {
-  const net = "as read at 11:54; just now net --json ended with 1: no route.";
-  const repos = "as read at 11:55; just now repos --json gave no answer in 20 s";
-  const kept = tiesOf({ ...ties, kept: { network: net, code: repos } });
-  const netTold = "As read at 11:54; just now net --json ended with 1: no route.";
-  const reposTold = "As read at 11:55; just now repos --json gave no answer in 20 s.";
-  assert.equal(
-    networkSaid(kept).aside,
-    `A strong signal, with 184 Mb/s of room. ${netTold}`,
-    "the network read from a kept net says so, its owner's stop kept once",
+it("says a machine at hand out of reach, when it was heard and the cells left on it", () => {
+  const lost = hand(
+    { health: "bad", side: ["out of reach"], reached: false, cells: [1, 0] },
+    "wren",
+  );
+  assert.deepEqual(handPhrase(lost, "kestrel", NOW), {
+    said: "out of reach · not heard here yet",
+    asks: "1 cell still on it",
+    tone: "look",
+  });
+  const heard = hand(
+    { reached: false, heardAt: new Date(2026, 11, 11, 23, 5).toISOString() },
+    "wren",
   );
   assert.equal(
-    codeSaid(kept, "kestrel", true).aside,
-    `2,174 trees; 8 checkouts behind their upstreams; 127 open changes. ${reposTold}`,
-    "the code read from a kept repos says so",
-  );
-  assert.deepEqual(
-    cellsSaid(kept),
-    cellsSaid(tiesOf(ties)),
-    "cells read from their own answer say nothing of the others",
+    handPhrase(heard, "kestrel", NOW).said,
+    "out of reach · last heard yesterday, 23:05",
   );
 });
 
-it("its network says where it meets it, by band or by wire, and how well", () => {
-  assert.deepEqual(networkSaid(tiesOf(ties)), {
-    said: "Wi-Fi to the Hall point, on 2.4 GHz",
-    aside: "A strong signal, with 184 Mb/s of room.",
-    device: "mac:a8",
-  });
-  const both = tiesOf({
-    network: [
-      { device: "mac:d0", by: "wired", point: "Den", bars: null, room_mbps: 369.85 },
-      { device: "mac:66", by: "5 GHz", point: "Hall", bars: 3, room_mbps: 120 },
-    ],
-  });
-  assert.deepEqual(
-    networkSaid(both),
-    {
-      said: "Wired to the Den point, and Wi-Fi to the Hall point, on 5 GHz",
-      aside:
-        "At the Den point, wired: 370 Mb/s of room. " +
-        "At the Hall point, 5 GHz: a fair signal, with 120 Mb/s of room.",
-      device: "mac:d0",
-    },
-    "each place's figures stay with it, named, in the order the places are said",
-  );
-  const unnamed = tiesOf({
-    network: [
-      { device: "mac:66", by: "5 GHz", point: "Hall", bars: 4, room_mbps: 370 },
-      { device: "mac:d0", by: "wired", point: null, bars: null, room_mbps: 941 },
-    ],
-  });
-  assert.equal(
-    networkSaid(unnamed).aside,
-    "At the Hall point, 5 GHz: a strong signal, with 370 Mb/s of room. " +
-      "At an unnamed point, wired: 941 Mb/s of room.",
-    "a place with no point opens its own sentence, named as the said line names it",
-  );
-  const unmeasured = tiesOf({
-    network: [
-      { device: "mac:66", by: null, point: "Hall", bars: null, room_mbps: null },
-      { device: "mac:d0", by: "wired", point: "Den", bars: null, room_mbps: 941 },
-    ],
-  });
-  assert.equal(
-    networkSaid(unmeasured).aside,
-    "At the Hall point: not measured. At the Den point, wired: 941 Mb/s of room.",
-    "a place not measured keeps its turn, so the next one's figure stays its own",
-  );
-  assert.deepEqual(networkSaid(tiesOf({ network: [] })), {
-    said: "Not seen on the home network",
-    aside: "No device on it carries this machine's name.",
-    device: undefined,
-  });
-  assert.equal(networkSaid(tiesOf({ network: null })).said, "Not read");
+it("says a machine that wasn't read is not read", () => {
+  const unread = hand({ health: "not read" });
+  assert.equal(handPhrase(unread, "kestrel", NOW).said, "this machine · not read");
+  assert.deepEqual(processorSaid(unread.ties.figures), { quiet: "not read", figure: "" });
+  assert.deepEqual(roomSaid(undefined, undefined), { quiet: "not read", figure: "" });
+  assert.equal(batterySaid(unread.ties.figures), undefined, "a machine with no battery drew one");
 });
 
-it("its code is counted on this machine and said not read from another", () => {
-  assert.deepEqual(codeSaid(tiesOf(ties), "kestrel", true), {
-    said: "20 checkouts of 18 repositories",
-    aside: "2,174 trees; 8 checkouts behind their upstreams; 127 open changes.",
+it("says each reading with what is free at its far edge", () => {
+  const { figures } = hand({
+    figures: { cores: 16, cpu_busy: 0.1, charge: 74, on_battery: false },
+  }).ties;
+  assert.deepEqual(processorSaid(figures), { quiet: "16 cores", figure: "10%" });
+  assert.deepEqual(roomSaid(67 * GB, 31 * GB), { quiet: "of 67 GB", figure: "31 GB free" });
+  assert.deepEqual(roomSaid(1023 * GB, 369 * GB), { quiet: "of 1 TB", figure: "369 GB free" });
+  assert.deepEqual(batterySaid(figures), { quiet: "plugged in", figure: "74%" });
+});
+
+it("says a machine's cells, and that they weren't read when the mycelium's health wasn't", () => {
+  assert.deepEqual(cellsLine(hand({ cells: [6, 12] }).ties), { quiet: "6 busy", figure: "18" });
+  assert.deepEqual(cellsLine(hand({ cells: [0, 0] }).ties), {
+    quiet: "none busy or idle",
+    figure: "0",
+  });
+  const ended = hand({ ties: { cells: { busy: 4, idle: 5, ended: 2 } } });
+  assert.deepEqual(cellsLine(ended.ties), { quiet: "4 busy, 2 ended", figure: "9" });
+  const kept = hand({ cells: null, ties: { kept: { cells: "as read at 00:19" } } });
+  assert.deepEqual(cellsLine(kept.ties), {
+    quiet: "not read: the mycelium's health couldn't be had · as read at 00:19",
+    figure: "",
+  });
+});
+
+it("says where a machine meets the network, a figure for one place and each its own for two", () => {
+  const wifi = { device: "mac:0a", by: "5 GHz", point: "Hall", bars: 4, room_mbps: 180 };
+  const wired = { device: "mac:0b", by: "wired", point: "Den", room_mbps: 900 };
+  assert.deepEqual(networkLine(hand({ ties: { network: [wifi] } }).ties), {
+    quiet: "Wi-Fi to the Hall point, 5 GHz, strong",
+    figure: "180 Mb/s",
+    device: "mac:0a",
+  });
+  assert.deepEqual(networkLine(hand({ ties: { network: [wifi, wired] } }).ties), {
+    quiet: "Wi-Fi to the Hall point, 5 GHz, strong, 180 Mb/s; wired to the Den point, 900 Mb/s",
+    figure: "",
+    device: "mac:0a",
+  });
+  assert.equal(networkLine(hand().ties).quiet, "not seen on the home network");
+  assert.equal(
+    networkLine(hand({ ties: { network: null } }).ties).quiet,
+    "not read: the network's answer couldn't be had",
+  );
+  const weak = { by: "2.4 GHz", bars: 1 };
+  assert.equal(
+    networkLine(hand({ ties: { network: [weak] } }).ties).quiet,
+    "Wi-Fi to an unnamed point, 2.4 GHz, weak",
+  );
+});
+
+it("counts a machine's code where it was read, and says where it's read from another", () => {
+  const code = { repositories: 5, checkouts: 6, trees: 40, behind: 2, changes: 0 };
+  assert.deepEqual(codeLine(hand({ ties: { code } }).ties, "kestrel", true), {
+    quiet: "6 checkouts of 5 repositories, 2 behind",
+    figure: "40 trees",
     read: true,
   });
-  const few = tiesOf({
-    code: { repositories: 1, checkouts: 1, trees: 0, behind: 1, changes: 0 },
-  });
-  assert.deepEqual(codeSaid(few, "kestrel", true), {
-    said: "1 checkout of 1 repository",
-    aside: "No tree; 1 checkout behind its upstream; no open change.",
-    read: true,
-  });
-  assert.deepEqual(codeSaid(tiesOf({ code: null }), "osprey", false), {
-    said: "Not read from here",
-    aside: "Its code is read on osprey itself.",
+  assert.deepEqual(codeLine(hand().ties, "osprey", false), {
+    quiet: "read on osprey itself",
+    figure: "",
     read: false,
   });
+  assert.equal(codeLine(hand().ties, "kestrel", true).quiet, "not read: repos couldn't be had");
+});
+
+it("says a time by its day: today, yesterday, or a date, with its year when it's another", () => {
+  const at = (...when: [number, number, number, number, number]): string =>
+    new Date(...when).toISOString();
+  assert.equal(whenSaid(at(2026, 11, 12, 2, 26), NOW), "today, 02:26");
+  assert.equal(whenSaid(at(2026, 11, 11, 13, 27), NOW), "yesterday, 13:27");
+  assert.equal(whenSaid(at(2026, 11, 5, 8, 32), NOW), "5 Dec, 08:32");
+  assert.equal(whenSaid(at(2025, 11, 5, 8, 32), NOW), "5 Dec 2025, 08:32");
+  assert.equal(whenSaid("soon", NOW), "an unknown time");
+});
+
+it("pairs a machine's model, system and update, and a cloud machine's whole name", () => {
+  const updated = new Date(2026, 11, 12, 2, 26).toISOString();
+  const figures = { model: "Example 14", os: "NixOS 26.11", system: "linux", updated_at: updated };
+  const said = (extra: object): readonly unknown[] =>
+    factsOf(hand({ figures: { ...figures, ...extra } }), NOW).map((each) => [
+      each.label,
+      each.value,
+    ]);
+  assert.deepEqual(said({ update_step: "done" }), [
+    ["model", "Example 14"],
+    ["system", "NixOS 26.11"],
+    ["updated", "today, 02:26"],
+  ]);
+  assert.deepEqual(said({}).at(-1), ["updated", "today, 02:26, its step not said"]);
   assert.deepEqual(
-    codeSaid(tiesOf({ code: null }), "kestrel", true),
-    { said: "Not read", aside: "Repos couldn't be had.", read: false },
-    "on the machine it's read on, an unread code is a read that failed",
+    said({ update_step: "refused", update_why: "the Mac is over its room" }).at(-1),
+    ["updated", "today, 02:26, refused: the Mac is over its room"],
   );
-});
-
-it("itself says its disk, then its processor, memory, power and update", () => {
-  assert.deepEqual(
-    itselfSaid(tiesOf(ties), (at) => `at ${at.slice(11, 16)}`),
-    {
-      said: "219 GB of 1 TB free",
-      aside:
-        "Processor 39% busy, 25 of 67 GB of memory free, 79% charged and plugged in. Updated at 02:19.",
-    },
-  );
-  const mac = tiesOf({
-    figures: {
-      disk: 994_662_584_320,
-      disk_free: 184_893_198_336,
-      charge: 100,
-      on_battery: false,
-      updated_at: "2026-11-18T02:38:03Z",
-      update_step: "unchanged",
-    },
-  });
-  assert.deepEqual(
-    itselfSaid(mac, (at) => `at ${at.slice(11, 16)}`),
-    {
-      said: "185 GB of 995 GB free",
-      aside: "Fully charged and plugged in. Unchanged at its update at 02:38.",
-    },
-  );
-  const refused = tiesOf({
-    figures: {
-      updated_at: "2026-11-18T02:40:03Z",
-      update_step: "refused",
-      update_why: "the Mac is over its room",
-    },
-  });
-  assert.deepEqual(
-    itselfSaid(refused, (at) => `at ${at.slice(11, 16)}`),
-    {
-      said: "Its disk not said",
-      aside: "Its update at 02:40 says refused: the Mac is over its room.",
-    },
-    "an update put off says why",
-  );
-  const asideOf = (figures: Record<string, unknown>): string =>
-    itselfSaid(
-      tiesOf({ figures: { updated_at: "2026-11-18T02:40:03Z", ...figures } }),
-      (at) => `at ${at.slice(11, 16)}`,
-    ).aside;
-  assert.equal(
-    asideOf({}),
-    "Its last update was at 02:40.",
-    "an update whose step isn't known, or couldn't be read, isn't said to have gone ahead",
-  );
-  assert.equal(
-    asideOf({ update_step: "done", update_why: "the boot check failed" }),
-    "Updated at 02:40, but the boot check failed.",
-    "a done update that didn't all go ahead says why",
-  );
-  assert.equal(
-    asideOf({ update_step: "unchanged", update_why: "the boot check failed" }),
-    "Unchanged at its update at 02:40, but the boot check failed.",
-    "an unchanged update after one that didn't all go ahead still says why",
-  );
-  assert.equal(
-    asideOf({ update_step: "building" }),
-    "Its update at 02:40 says building.",
-    "an update with no why says how it stands",
-  );
-  assert.equal(
-    asideOf({ update_step: "building", update_why: "left over" }),
-    "Its update at 02:40 says building.",
-    "a why beside a step that carries none is left unsaid, as the system command leaves it",
-  );
-  assert.equal(
-    asideOf({ update_step: "refused", update_why: "" }),
-    "Its update at 02:40 says refused.",
-    "an empty why is none",
-  );
-  assert.equal(
-    asideOf({ update_step: "failed", update_why: "attribute 'x' missing" }),
-    "Its update at 02:40 says failed: attribute 'x' missing.",
-    "a failed update says its error",
-  );
-  assert.equal(
-    asideOf({ update_step: "refused", update_why: "make /run/given and\u2026" }),
-    "Its update at 02:40 says refused: make /run/given and\u2026",
-    "a why cut short keeps its mark and gains no stop",
-  );
-  assert.equal(
-    asideOf({ update_step: "refused", update_why: "is the modem on?" }),
-    "Its update at 02:40 says refused: is the modem on?",
-    "a why ending in its own mark ends once",
-  );
-  const away = tiesOf({ figures: { charge: 12, on_battery: true } });
-  assert.deepEqual(
-    itselfSaid(away, (at) => at),
-    {
-      said: "Its disk not said",
-      aside: "12% charged, on battery.",
-    },
-  );
-  assert.deepEqual(
-    itselfSaid(tiesOf({ figures: { charge: 40 } }), (at) => at),
-    { said: "Its disk not said", aside: "40% charged." },
-    "a charge whose node doesn't say its plug says no plug",
-  );
-});
-
-it("a machines part that wasn't read says so over the machines", () => {
-  const read = system([]);
-  const unread: System = {
-    ...read,
-    parts: read.parts.map((each) =>
-      each.part === "machines"
-        ? { ...each, health: "unread", says: "the mycelium couldn't be reached" }
-        : each,
-    ),
-  };
-  assert.deepEqual(machineHeadline(unread), {
-    machines: "Your machines",
-    stand: "not read",
-    health: "unread",
-  });
-});
-
-it("machines not told yet are said not read, never none known", () => {
-  const notRead = { machines: "Your machines", stand: "not read", health: "unread" };
-  const read = system([]);
-  const noPart: System = { ...read, parts: [], untold: ["machines"] };
-  assert.deepEqual(machineHeadline(noPart), notRead);
-  const awaited: System = {
-    ...read,
-    parts: read.parts.map((each) => ({ ...each, untold: 2, machinesUntold: 2 })),
-  };
-  assert.deepEqual(machineHeadline(awaited), notRead);
-});
-
-it("counts machines whose records haven't come, and says them not read", () => {
-  const read = system([machine("kestrel", "good")]);
-  const partial: System = {
-    ...read,
-    parts: read.parts.map((each) => ({ ...each, untold: 1, machinesUntold: 1 })),
-  };
-  assert.deepEqual(machineHeadline(partial), {
-    machines: "Two machines",
-    stand: "one not read",
-    health: "unread",
-  });
-});
-
-it("offers only commands that hold no shell's punctuation", () => {
-  const commands = [
-    "mycelium sprout --on kestrel",
-    "mycelium sprout; rm -rf ~",
-    "echo $(id)",
-    "mycelium update kestrel | sh",
-    "mycelium update kestrel\nrm",
-  ];
-  const read = tiesOf({ ...ties, acts: { ...ties.acts, commands } });
-  assert.deepEqual(read.acts.commands, ["mycelium sprout --on kestrel"]);
-});
-
-it("counts thousands of machines with their digits grouped", () => {
-  const many = Array.from({ length: 1200 }, (_, at) => machine(`m${at}`, "good"));
-  assert.equal(machineHeadline(system(many)).machines, "1,200 machines");
-});
-
-it("says a time on its clock today, yesterday by name, and earlier by its date", () => {
-  const now = new Date(2026, 10, 18, 13, 40).getTime();
-  const at = (day: number, hour: number, minute: number) =>
-    new Date(2026, 10, day, hour, minute).toISOString();
-  assert.equal(whenSaid(at(18, 2, 19), now), "at 02:19");
-  assert.equal(whenSaid(at(17, 23, 5), now), "yesterday at 23:05");
-  assert.equal(whenSaid(at(12, 9, 0), now), "on 12 Nov at 09:00");
-  assert.equal(whenSaid("soon", now), "at an unknown time");
-  // A clock ahead of this one says its day, and another year says its year.
-  assert.equal(whenSaid(at(19, 1, 0), now), "on 19 Nov at 01:00");
-  assert.equal(
-    whenSaid(new Date(2025, 10, 12, 9, 0).toISOString(), now),
-    "on 12 Nov 2025 at 09:00",
-  );
-});
-
-it("says today and yesterday true across days of 25 and 23 hours", () => {
-  const zone = process.env["TZ"];
-  process.env["TZ"] = "America/Toronto";
-  try {
-    // 1 Nov 2026 runs 25 hours there, and 8 Mar 2026 runs 23.
-    const late = "2026-11-02T04:30:00Z";
-    assert.equal(whenSaid(late, Date.parse("2026-11-01T14:00:00Z")), "at 23:30");
-    assert.equal(whenSaid(late, Date.parse("2026-11-02T17:00:00Z")), "yesterday at 23:30");
-    assert.equal(
-      whenSaid("2026-03-08T04:30:00Z", Date.parse("2026-03-09T16:00:00Z")),
-      "on 7 Mar at 23:30",
-    );
-  } finally {
-    if (zone === undefined) {
-      delete process.env["TZ"];
-    } else {
-      process.env["TZ"] = zone;
-    }
-  }
+  assert.deepEqual(said({ update_step: "done", update_why: "it boots another" }).at(-1), [
+    "updated",
+    "today, 02:26, but it boots another",
+  ]);
+  const [cloud] = listedOf(systemTold([cloudTold("417287", { reached: false })])).away;
+  assert.ok(cloud, "the record made no cloud machine");
+  assert.deepEqual(factsOf(cloud, NOW), [
+    { label: "whole name", value: `${CLOUD}417287`, code: true },
+    { label: "system", value: "NixOS 26.11" },
+    { label: "last heard", value: "not here yet" },
+  ]);
 });

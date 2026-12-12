@@ -1,0 +1,79 @@
+#!/bin/sh
+# Stands in for the node's command in gather-test.py: it answers `machines`
+# and `sessions` with the files the test wrote under $STAND_IN, and runs
+# what `run --need machine=<name> --` is given as that machine's login, in
+# the folder the test made for it, $STAND_IN/far/<name>, or ends 75 where
+# the test made none, as the node does for a machine out of reach. A run
+# whose command is past the 8,192 bytes the node carries is refused in the
+# node's words, as its worker socket refuses one asked from a hold. Each
+# other run is written to $STAND_IN/ran, so a test can see what was asked
+# of whom, and the script it was sent to $STAND_IN/sent.
+# Where the test left `<what>.says` in a machine's folder, that is answered
+# in place of running anything: what a machine that isn't to be trusted says.
+# Where it left `<what>.dies` beside it, the run then fails with those words,
+# as one that died part-way through its answer does.
+# `<what>.once` is answered so too, and taken away as it is, so the next
+# ask is answered as it would be without it.
+# Where it left `complaint` there, the run fails saying that, as a run does
+# whose last words were the machine's. Where it left `machines.fails` or
+# `sessions.fails` under $STAND_IN, that is answered as a node that isn't
+# there answers, as many times as the file says, and then taken away.
+set -eu
+: "${STAND_IN:?the test says where its realm is}"
+
+case "$1" in
+  machines | sessions)
+    if [ -e "$STAND_IN/$1.fails" ]; then
+      left=$(cat "$STAND_IN/$1.fails")
+      if [ "$left" -gt 1 ]; then
+        echo "$((left - 1))" > "$STAND_IN/$1.fails"
+      else
+        rm "$STAND_IN/$1.fails"
+      fi
+      echo "mycelium: no node answers" >&2
+      exit 1
+    fi
+    cat "$STAND_IN/$1.json"
+    ;;
+  run)
+    machine="${3#machine=}"
+    # Past `run --need machine=<name> --` and `sh -c <script> far`.
+    shift 4
+    asked="$5"
+    command="$*"
+    if [ "${#command}" -gt 8192 ]; then
+      most="a run's command may be 8192 bytes at most, its words joined by spaces"
+      echo "mycelium: $most, so nothing was asked" >&2
+      exit 255
+    fi
+    echo "$machine $asked" >> "$STAND_IN/ran"
+    printf '%s' "$3" > "$STAND_IN/sent"
+    if [ ! -d "$STAND_IN/far/$machine" ]; then
+      echo "mycelium: no machine $machine is in reach" >&2
+      exit 75
+    fi
+    if [ -e "$STAND_IN/far/$machine/complaint" ]; then
+      cat "$STAND_IN/far/$machine/complaint" >&2
+      exit 75
+    fi
+    if [ -e "$STAND_IN/far/$machine/$asked.once" ]; then
+      # Taken away before it is said, since whoever hears enough stops this.
+      once=$(cat "$STAND_IN/far/$machine/$asked.once")
+      rm "$STAND_IN/far/$machine/$asked.once"
+      printf '%s\n' "$once"
+      exit 0
+    fi
+    if [ -e "$STAND_IN/far/$machine/$asked.says" ]; then
+      cat "$STAND_IN/far/$machine/$asked.says"
+      if [ -e "$STAND_IN/far/$machine/$asked.dies" ]; then
+        cat "$STAND_IN/far/$machine/$asked.dies" >&2
+        exit 75
+      fi
+      exit 0
+    fi
+    HOME="$STAND_IN/far/$machine" XDG_STATE_HOME='' exec "$@"
+    ;;
+  *)
+    exit 64
+    ;;
+esac

@@ -348,6 +348,33 @@ in
       ]
     )
   )
+  # The portal's carrying of a pasted picture to its cell's machine: a
+  # run of `sh` there, in a folder every machine has, after the socket
+  # and the realm the window was given. The script and what it is handed
+  # follow a `--`, which help doesn't read.
+  (holds ../portal/src/crossing.rs
+    [
+      "socket.map(|socket| [\"--socket\", socket])"
+      "realm.map(|realm| [\"--realm\", realm])"
+      "let node = socket.into_iter().chain(realm).flatten();"
+      "const FOLDER: &str = \"/tmp\";"
+      "let need = format!(\"machine={}\", self.machine);"
+      "let run = [\"run\", \"--need\", &need, \"--folder\", FOLDER, \"--\"];"
+      "let words = node.chain(run).chain(shell).chain(values.iter().copied());"
+    ]
+    "run"
+    (
+      socket
+      ++ realm
+      ++ [
+        "run"
+        "--need"
+        "machine=somewhere"
+        "--folder"
+        "/tmp"
+      ]
+    )
+  )
   # The shell's sessions: a hold, a join, a placing and a start.
   (holds ../quickshell/Sessions.qml [ "\"holds\", \"add\", \"--\"" ] "holds" (
     realm

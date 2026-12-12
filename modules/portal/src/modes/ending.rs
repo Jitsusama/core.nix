@@ -115,7 +115,7 @@ mod tests {
         // A d whose pair never comes ends nothing: another key after
         // it is said not to be here, and Escape lets it go.
         assert_eq!(pressed(&mut modes, &[letter('d'), letter('j')]), []);
-        assert_eq!(noted(&modes), ["d j not here", "i types", ":q closes"]);
+        assert_eq!(noted(&modes), ["d j not here"], "what d j says");
         let let_go = [letter('d'), key(KeyCode::Esc, NONE), letter('d')];
         assert_eq!(pressed(&mut modes, &let_go), []);
         assert_eq!(noted(&modes), [""; 0], "the d after Escape was said");
@@ -230,7 +230,7 @@ mod tests {
         // Over rows selected it is no key, and they stay selected.
         pressed(&mut modes, &[letter('V')]);
         assert_eq!(pressed(&mut modes, &[letter('.')]), []);
-        assert_eq!(noted(&modes), [". not here", "i types", ":q closes"]);
+        assert_eq!(noted(&modes), [". not here"], "what a dot says over rows");
         assert!(modes.selects_rows(), "a dot ended the selection");
     }
 }

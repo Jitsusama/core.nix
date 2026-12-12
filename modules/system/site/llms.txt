@@ -1,21 +1,23 @@
 # Your Machines, Now
 
-> A live, read-only view of how Joel's machines stand and what each
-> carries: the mycelium's cells on it, where it meets his home network,
-> the code it holds and its own figures. Then the mycelium, the network
-> and the code across them, each judged from its own owner's answer.
+> A live, read-only view of every machine Joel has as one outline: each
+> machine at hand with what it carries and the room it has left, the
+> cloud's machines at work, idle and out of reach, and the mycelium, the
+> network, the code and the builders across them, each judged from its
+> own owner's answer.
 
-- [The page](index.html): a headline counting the machines and how they
-  stand, the machines drawn as the piers of a bridge, a section for
-  each machine in reach with its four ties and what can be done with it
-  through the launcher, those out of reach named together with when each
-  was last heard, then the other three parts across them and the
-  builders the machines send Nix builds to, each with its health (good,
-  watch, bad or not read), walked by keyboard or pointer.
-- [The page as text](index.md): how each is judged, the keys, and what
-  the data holds.
+- [The page](index.html): a row for each machine at hand, drawn as a
+  screen with its processor, memory and disk; the cloud's machines as
+  three rows, each a heap of squares; those stopped on purpose in one
+  line; and the parts across them. Each row opens in place: a machine
+  to its readings, its cells, where it meets the network, its code and
+  its ways into the launcher and the other pages; a part of the cloud
+  to a row for each machine in it. What is worth a look is said on the
+  row it belongs to. Walked by keyboard or pointer.
+- [The page as text](index.md): how to read it, how each is judged, the
+  keys, and what the data holds.
 - A machine's address on the page: `#machine=` and its name, which
-  opens the page with the cursor on that machine.
+  opens the page with that machine's row open and the cursor on it.
 - The data: the system daemon's records, which the page watches live
   over the sites' server at /feed/system. An agent on the machine runs
   `system status --json` itself.

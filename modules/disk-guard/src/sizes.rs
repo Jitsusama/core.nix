@@ -61,12 +61,15 @@ pub const REMEASURE_FOR: Duration = Duration::from_secs(60);
 
 /// The least between two keepings of the record in the file, in wall
 /// seconds: a size a survey learned is kept at the first whole survey
-/// an hour or more after the last keeping, which is up to the surveys'
-/// longest spacing later. The record was written whole after every
-/// whole survey: on 11 December a workstation's was 12.8 MB and its
-/// guard surveyed 24 to 208 times a day. A stop keeps nothing, by
-/// choice: it has seconds before it is killed, and how long the
-/// record takes to write then is unmeasured. A guard started again
+/// an hour or more after the last keeping, which waits on that survey
+/// and not on the hour: a pressed disk's comes no sooner than the
+/// surveys' spacing, up to three hours, and a disk with room has none
+/// until upkeep, six hours on. The record was written whole after
+/// every whole survey: on 11 December a workstation's was 12.8 MB and
+/// its guard surveyed 24 to 208 times a day. A stop keeps nothing, by
+/// choice: the guard leaves whatever it is doing a quarter of a second
+/// after one (`crate::serve::STOP_PATIENCE`), and how long the record
+/// takes to write then is unmeasured. A guard started again
 /// walks once more what changed since the last keeping, and its
 /// first whole survey counts and says the part of that it can tell.
 pub const KEEP_EVERY: f64 = 3_600.0;
@@ -107,8 +110,10 @@ pub struct Sizes {
 
 /// The entries walked again whose newest change lies after the survey
 /// the file's sizes are of began and no later than the last survey of
-/// the guard before began: that guard sized each at the stamp it has
-/// now, and stopped before its hour to keep it came.
+/// the guard before began: at most what that guard sized at the stamp
+/// each has now and stopped before keeping. One it never sized is
+/// among them where it changed in that time, as a build in use then
+/// or an entry of scratch too young to offer was.
 #[derive(Clone, Copy, Debug)]
 struct Unkept {
     after: f64,
@@ -197,8 +202,9 @@ impl Sizes {
     /// its sizes are of. It counts an entry whose stamp moved between
     /// the survey kept and `began`, so it is a part of what the wait
     /// costs and not the whole: a size walked again for its age and
-    /// lost unkept isn't in it, and where `began` is of a survey a stop
-    /// cut short, an entry that one never reached is.
+    /// lost unkept isn't in it, and an entry that guard never sized is,
+    /// one in use or too young to offer then, or one a survey a stop
+    /// cut short never reached, where `began` is of that survey.
     pub fn after_a_guard_surveyed(&mut self, began: f64) {
         self.unkept = self.read_of.map(|after| Unkept {
             after,

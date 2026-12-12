@@ -180,7 +180,23 @@ filled them was runs that told nobody anything new.
   `there --takes` ends with `builds-itself` on such a machine, so
   changed-checks, turned away there, says nothing was run and leaves
   nix-offload's word on where to take it standing, where it once said
-  to run it here. What changed-checks
+  to run it here. Each run that waits for a turn or is turned away
+  for want of one writes into `stood`, beside the turns' files: in
+  `nix-offload-there` under the account's runtime folder, which goes
+  at a restart or with the last session of an account that doesn't
+  linger, and where there is
+  none, as on a Mac, in `nix-offload-there-UID` under the temporary
+  folder. A line is the second the run came, the seconds it had stood,
+  how it stands, the turns (`here` for the machine's own four,
+  `changed` for the eight it sends at once, `changed-HOST` for a
+  builder's four) and its pid. A run turned away at once writes
+  `away`; one that waits writes `waits` as it begins and `ran` or
+  `left` as it ends, so a `waits` with nothing after it still stands
+  or was ended as it stood. The runs that stood are the `waits` and
+  `away` lines. One that moves on from a full builder to ask the next
+  writes none.
+  Until 12 December nothing counted them, each said only into its own
+  run's log. Past 256 KiB the file becomes `stood.1`. What changed-checks
   keeps of each run's time joins the runs brought home from builders,
   for the daily read. A run it starts ends with it, however it ends,
   and takes its checkout with it.

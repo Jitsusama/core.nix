@@ -369,10 +369,10 @@ fn open(
         )
         .because(why.to_string())
     })?;
-    if ended == Ended::Again {
+    if let Some(began) = ended.starts_another() {
         // The window and all it held have gone: the portal comes
         // back from this only where the next couldn't be run.
-        return Err(again::here(options, &address));
+        return Err(again::here(options, &address, began));
     }
     if let Some(note) = ended_as(ended, &address)? {
         // Said the kit's way, which lets no control in a cell's name
@@ -475,7 +475,7 @@ fn held_until_return((tell, told): Heard) {
 fn ended_as(ended: Ended, address: &str) -> Result<Option<String>, Failure> {
     let cell = shell_word(address);
     match ended {
-        Ended::Left | Ended::Again => Ok(None),
+        Ended::Left | Ended::Again | Ended::Renewed { .. } => Ok(None),
         Ended::Went { code: Some(0), .. } => Ok(Some(format!(
             "{address}'s join ended, as a session that ended ends one"
         ))),

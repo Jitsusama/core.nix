@@ -14,11 +14,12 @@ use std::process::Command;
 use std::time::{Duration, Instant, SystemTime};
 
 use common::{Fixture, program};
+use pi_packages::environment;
 use pi_packages::hold::{self, Hold};
 use pi_packages::jiti;
 use pi_packages::loaded::Pi;
 use pi_packages::run::Done;
-use pi_packages::version::{self, Place};
+use pi_packages::version::Place;
 use pi_packages::warm;
 use running::Running;
 use serde_json::{Value, json};
@@ -113,7 +114,7 @@ fn warm_current(fixture: &Fixture, pi: &FakePi) -> Vec<String> {
         &fixture.config.packages[0],
         &version,
         &[pi.pi()],
-        &version::build_env(&fixture.config),
+        &environment::build_env(&fixture.config),
     )
 }
 

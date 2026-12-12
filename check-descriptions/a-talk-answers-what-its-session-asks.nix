@@ -13,6 +13,9 @@
   stands, and which refusal an answer meets read once for both its words and what's kept;
   and where its session counts each raising, the count alone tells its asks apart and his
   answer names the one drawn, a row that read the ask by its id and count held to it the same;
+  an answer to a thing its session asks beside its first is held to what that thing says, so
+  it goes with the first answered or not, is refused as moved once that thing is raised anew
+  or gone, and as answered already at a second;
   and an answer names a talk of its own, and one its session says it took nothing of reads
   not delivered, with why, its words never given back, and holds no second answer; what
   its session said of an answer stands whichever of its word and the node's came first,

@@ -15,10 +15,20 @@
 //! terminal given back and its join let go: the next takes the
 //! terminal anew and joins the cell itself, the keys the window's
 //! as any window opens.
+//!
+//! A window does the same of itself where a newer portal is
+//! installed and he has been away from it (window/focus.rs). The
+//! next is then told so, by a word in its environment, since no
+//! terminal says where the focus is as a program starts in it: it
+//! is without the focus until its terminal says otherwise, and it
+//! says that it began again, so he isn't left to wonder where his
+//! marks went. The word also says whose the keys were, so one left
+//! typing to its cell is typing to it still: his next key goes
+//! where it would have gone.
 
 use std::ffi::OsStr;
 use std::os::unix::process::CommandExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use terminal_kit::failure::shell_word;
@@ -27,6 +37,45 @@ use terminal_kit::{Exit, Failure};
 
 use crate::newer;
 use crate::node::Named;
+
+/// The word in a portal's environment that says it took the place
+/// of one that began again of itself while he was away from it.
+pub const AWAY: &str = "PORTAL_BEGAN_AWAY";
+
+/// How a portal came to be started in another's place, which the
+/// next is told by [`AWAY`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Began {
+    /// At his own `:restart`, or not in another's place at all.
+    Asked,
+    /// Of itself while he was away, the keys the window's.
+    Standing,
+    /// Of itself while he was away, the keys the cell's.
+    Typing,
+}
+
+impl Began {
+    /// What [`AWAY`] says of this to the next, where anything.
+    fn word(self) -> Option<&'static str> {
+        match self {
+            Self::Asked => None,
+            Self::Standing => Some("window"),
+            Self::Typing => Some("cell"),
+        }
+    }
+
+    /// What `word`, as [`AWAY`] holds it in this one's environment,
+    /// says of how it began. A word that names neither is taken as
+    /// the keys the window's, where nothing is typed by mistake.
+    #[must_use]
+    pub fn read(word: Option<&OsStr>) -> Self {
+        match word {
+            None => Self::Asked,
+            Some(word) if Self::Typing.word().is_some_and(|typing| word == typing) => Self::Typing,
+            Some(_) => Self::Standing,
+        }
+    }
+}
 
 /// The options a line gave beside its cell, as typed again: the ones
 /// every command shares, which are taken from a line before its own
@@ -70,12 +119,45 @@ pub fn program(folders: Option<&OsStr>, own: Option<PathBuf>) -> Option<PathBuf>
     folders.and_then(newer::installed).or(own)
 }
 
+/// A build's name short enough for the line under the bar: the
+/// first letters of the folder `program` was installed whole in,
+/// which is where one build's files are kept apart from another's.
+/// None where it is in no such folder.
+#[must_use]
+pub fn build(program: &Path) -> Option<String> {
+    let whole = program.parent()?.parent()?.file_name()?;
+    let name: String = whole.to_string_lossy().chars().take(8).collect();
+    (!name.is_empty()).then_some(name)
+}
+
+/// `program` as it is run with `options` and the cell at `address`
+/// named after them, told how this one `began` it or told nothing:
+/// a word that said so to this one is its own, and isn't passed
+/// on.
+fn next(program: &Path, mut options: Vec<String>, address: &str, began: Began) -> Command {
+    // After the words that end a line's options, so an address is
+    // never read as one.
+    options.extend(["--".to_owned(), address.to_owned()]);
+    let mut next = Command::new(program);
+    next.args(options).env_remove(AWAY);
+    if let Some(word) = began.word() {
+        next.env(AWAY, word);
+    }
+    next
+}
+
 /// Starts `program` in this one's place, with `options` and the cell
-/// at `address` named after them. Where it starts, nothing comes
-/// back: this program is no more. It gives why where it couldn't be
+/// at `address` named after them, and told how this one `began` it
+/// where that was of itself. Where it starts, nothing comes back:
+/// this program is no more. It gives why where it couldn't be
 /// started, and how the cell is opened by hand.
 #[must_use]
-pub fn start(program: Option<PathBuf>, mut options: Vec<String>, address: &str) -> Failure {
+pub fn start(
+    program: Option<PathBuf>,
+    options: Vec<String>,
+    address: &str,
+    began: Began,
+) -> Failure {
     let refused = |why: String| {
         Failure::new(Exit::Failed, "portal couldn't be started again")
             .because(why)
@@ -89,24 +171,22 @@ pub fn start(program: Option<PathBuf>, mut options: Vec<String>, address: &str) 
     if !program.is_file() {
         return refused(format!("{} is no file", program.display()));
     }
-    // After the words that end a line's options, so an address is
-    // never read as one.
-    options.extend(["--".to_owned(), address.to_owned()]);
-    let why = Command::new(&program).args(options).exec();
+    let why = next(&program, options, address, began).exec();
     refused(format!("{} wouldn't run: {why}", program.display()))
 }
 
 /// Starts the program this login finds as `portal`, or where it
 /// finds none this one's own, in this one's place ([`start`]).
 #[must_use]
-pub fn here(options: Vec<String>, address: &str) -> Failure {
+pub fn here(options: Vec<String>, address: &str, began: Began) -> Failure {
     let folders = std::env::var_os("PATH");
     let own = std::env::current_exe().ok();
-    start(program(folders.as_deref(), own), options, address)
+    start(program(folders.as_deref(), own), options, address, began)
 }
 
 #[cfg(test)]
 mod tests {
+    use std::ffi::OsStr;
     use std::fs;
     use std::os::unix::fs::symlink;
     use std::path::PathBuf;
@@ -114,7 +194,7 @@ mod tests {
     use terminal_kit::Exit;
     use terminal_kit::flags::{Colour, Shared};
 
-    use super::{options, program, start};
+    use super::{AWAY, Began, build, next, options, program, start};
     use crate::last::State;
     use crate::node::Named;
 
@@ -164,15 +244,64 @@ mod tests {
     }
 
     #[test]
+    fn the_next_is_told_it_began_away_only_by_one_that_began_again_of_itself() {
+        let program = PathBuf::from("/built/here/portal");
+        let told = |began: Began| {
+            let next = next(&program, vec!["--hold".to_owned()], "GATE01", began);
+            let words: Vec<_> = next.get_args().map(OsStr::to_os_string).collect();
+            assert_eq!(words, ["--hold", "--", "GATE01"], "its words");
+            let set: Vec<_> = next.get_envs().collect();
+            let [(name, value)] = set[..] else {
+                panic!("more or less than the one word is set or taken: {set:?}");
+            };
+            assert_eq!(name, AWAY, "another word than its own");
+            value.map(OsStr::to_os_string)
+        };
+        assert_eq!(told(Began::Standing), Some("window".into()), "not told");
+        assert_eq!(told(Began::Typing), Some("cell".into()), "not told");
+        // One he started again himself is at it, whatever the one
+        // before was told: the word is taken from what it's given.
+        assert_eq!(told(Began::Asked), None, "told by one he started again");
+    }
+
+    #[test]
+    fn the_word_is_read_as_it_was_said_and_one_that_names_neither_gives_no_keys() {
+        let read = |word: &str| Began::read(Some(OsStr::new(word)));
+        assert_eq!(Began::read(None), Began::Asked, "told by no word");
+        assert_eq!(read("window"), Began::Standing, "the keys the window's");
+        assert_eq!(read("cell"), Began::Typing, "the keys the cell's");
+        // An older word, or one mistyped, never has a key go to a
+        // cell he didn't give them to.
+        for other in ["1", "", "Cell", "cell "] {
+            assert_eq!(read(other), Began::Standing, "{other:?} gave the keys");
+        }
+    }
+
+    #[test]
+    fn a_build_is_named_by_the_folder_it_was_installed_whole_in() {
+        let installed = PathBuf::from("/store/0a1b2c3d4e5f-portal-1/bin/portal");
+        assert_eq!(build(&installed).as_deref(), Some("0a1b2c3d"));
+        let short = PathBuf::from("/opt/bin/portal");
+        assert_eq!(build(&short).as_deref(), Some("opt"));
+        assert_eq!(build(&PathBuf::from("/bin/portal")), None, "in no folder");
+        assert_eq!(build(&PathBuf::from("portal")), None, "a bare name");
+    }
+
+    #[test]
     fn a_program_that_can_t_be_started_says_why_and_how_the_cell_is_opened() {
         let state = State::of("again-refused");
         let gone = state.0.join("gone/portal");
-        let refused = start(Some(gone.clone()), vec!["--hold".to_owned()], "GATE01");
+        let refused = start(
+            Some(gone.clone()),
+            vec!["--hold".to_owned()],
+            "GATE01",
+            Began::Asked,
+        );
         assert_eq!(refused.exit, Exit::Failed);
         let why = refused.why.unwrap_or_default();
         assert_eq!(why, format!("{} is no file", gone.display()));
         assert_eq!(refused.then.as_deref(), Some("portal GATE01"));
-        let unknown = start(None, Vec::new(), "GATE01");
+        let unknown = start(None, Vec::new(), "GATE01", Began::Typing);
         assert_eq!(
             unknown.why.as_deref(),
             Some("nothing says where its program is")

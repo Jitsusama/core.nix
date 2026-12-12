@@ -170,7 +170,11 @@ pub fn or_ungated(
     let refusal = match judged(stands, commit, files, &asks) {
         Judged::Passes(said) => return passes(&said),
         Judged::Refused(why) => why,
-        Judged::Ungated => super::passes::ungated(&State::from_env().root, commit),
+        // No run of the head is kept here, so nothing is learnt of it:
+        // another machine's may have passed.
+        Judged::Ungated => {
+            super::stands::unjudged(super::passes::ungated(&State::from_env().root, commit))
+        }
     };
     eprintln!("merge-net: {refusal}");
     ExitCode::FAILURE

@@ -143,6 +143,82 @@ function wantNamed(address, kind, since) {
     return [`${WANT}${String(address).toUpperCase()}`, kind ?? "", since ?? ""].join(":");
 }
 
+// Those of the things a session asks him beside what it leads with (`things`,
+// Sessions.qml's, each one the agents daemon serves in its want record's
+// `also`, marked `beside`) that For You lists as rows of their own: every
+// one but a thing that lays a look its session lists among its looks, which
+// stands there as that look's row already (LookStands.js), and but the one
+// its presence now leads with, which is its first's row, as it is for the
+// moment the daemon's record trails the presence. A look is told by the
+// want it came in, as the session's `presence` lists everything standing
+// (`wanting`), found by its kind and since when, and by its target among
+// `presence.looks`: one its session lists nowhere there has no look's row,
+// so it keeps this one, with none of the answers served of it: its row
+// opens nothing, and an answer given there would say he saw what he was
+// never shown. A session that asked a question while a look of its own
+// stood first rang for the question and listed it nowhere, and so did one
+// whose first ask he had put off (Y2YBTS's council on the bell,
+// 2026-12-12).
+function beside(things, presence) {
+    const standing = Array.isArray(presence?.wanting) ? presence.wanting : [];
+    const looks = one => standing.filter(want => sameAsk(want, one) && lookOf(want) !== null);
+    const lays = one => looks(one).some(want => lookListed(want, presence));
+    return (Array.isArray(things) ? things : [])
+        .filter(one => one?.beside === true && String(one.known ?? "") !== ""
+            && !sameAsk(presence?.wants, one) && !lays(one))
+        .map(one => (looks(one).length > 0 ? Object.assign({}, one, { answers: null }) : one));
+}
+
+// Whether a presence's want and a thing the daemon serves are one ask: of
+// one kind, since one instant.
+function sameAsk(want, one) {
+    return String(want?.kind ?? "") === String(one.wants ?? "")
+        && String(want?.since ?? "") === String(one.since ?? "");
+}
+
+// The look a want lays, or null where it lays none.
+function lookOf(want) {
+    const look = want?.ask?.look;
+    return typeof look === "object" && look !== null ? look : null;
+}
+
+// Whether a want lays a look that its session's presence lists among its
+// looks, by the look's target.
+function lookListed(want, presence) {
+    const look = lookOf(want);
+    return look !== null && (Array.isArray(presence?.looks) ? presence.looks : [])
+        .some(listed => String(listed?.target ?? "") === String(look.target ?? ""));
+}
+
+// The thing an answer naming `want` is to, among what a session asks as the
+// agents daemon serves it (`record`, its want record): one beside its first
+// (`also`) where that one's answers say that want, else its first, as the
+// daemon finds what an answer is for (wants.rs's offered). His answer is
+// held to what that thing asks: held to the first's, one given on a row
+// beside it was refused as asking something else than he was shown.
+function answersTo(record, want) {
+    const also = Array.isArray(record?.also) ? record.also : [];
+    return also.find(one => typeof want === "string" && one?.answers?.want === want)
+        ?? record ?? null;
+}
+
+// What his answer, drawn as `drawn` (TalkAnswers.js's asked, or a row's), is
+// held to, of what its session asks as the daemon serves it (`record`): the
+// want it names, what the thing so named says now (`asksNow`, by `asksOf`,
+// TalkAnswers.js's, handed in since this file imports nothing), what it was
+// drawn saying, and where it says none, what that thing says now.
+function heldTo(record, drawn, asksOf) {
+    const asksNow = asksOf(answersTo(record, drawn?.want));
+    return { want: drawn?.want, says: drawn?.says ?? asksNow, drawn, asksNow };
+}
+
+// The key such a row stands under: its session's, then the kind of ask and
+// since when, as a look's id says its want, so two from one session never
+// share one and neither shares the first's.
+function besideKey(address, one) {
+    return `on:waiting:want:${address}:${one.wants ?? ""}@${one.since ?? ""}`;
+}
+
 // A name as it's kept once he cleared it at `at`, in milliseconds: an
 // ask's says when, anything else's is itself, and so is an ask's where
 // no time is said.

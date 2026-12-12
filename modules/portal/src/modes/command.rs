@@ -591,10 +591,11 @@ impl Modes {
         match runs {
             _ if line.is_empty() => vec![],
             None => {
-                // Vim's own words for it, letter for letter: what he
-                // reads in his editor for the same slip.
+                // Vim's own words for it, letter for letter, and
+                // nothing after them: what he reads in his editor
+                // for the same slip.
                 let unknown = format!("E492: Not an editor command: {line}");
-                self.note = Some(parts(&[&unknown, ":q closes"]));
+                self.note = Some(parts(&[&unknown]));
                 vec![]
             }
             // As `:b` alone stays on the buffer he's in, and `:e`
@@ -792,7 +793,11 @@ mod tests {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), [], "what :{line} does");
             let unknown = format!("E492: Not an editor command: {line}");
-            assert_eq!(noted(&modes), [unknown.as_str(), ":q closes"]);
+            assert_eq!(
+                noted(&modes),
+                [unknown.as_str()],
+                "his editor's words alone"
+            );
         }
     }
 
@@ -889,7 +894,7 @@ mod tests {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), [], "what :{line} does");
             let unknown = format!("E492: Not an editor command: {line}");
-            assert_eq!(noted(&modes), [unknown.as_str(), ":q closes"]);
+            assert_eq!(noted(&modes), [unknown.as_str()], "what :{line} says");
         }
         let mut modes = normal();
         pressed(&mut modes, &[letter(':'), letter('s')]);
@@ -938,7 +943,7 @@ mod tests {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), [], "what :{line} does");
             let unknown = format!("E492: Not an editor command: {line}");
-            assert_eq!(noted(&modes), [unknown.as_str(), ":q closes"]);
+            assert_eq!(noted(&modes), [unknown.as_str()], "what :{line} says");
         }
     }
 
@@ -981,7 +986,7 @@ mod tests {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), [], "what :{line} does");
             let unknown = format!("E492: Not an editor command: {line}");
-            assert_eq!(noted(&modes), [unknown.as_str(), ":q closes"]);
+            assert_eq!(noted(&modes), [unknown.as_str()], "what :{line} says");
         }
     }
 
@@ -1671,6 +1676,6 @@ mod tests {
         let mut modes = normal();
         assert_eq!(ran(&mut modes, "w"), []);
         let unknown = "E492: Not an editor command: w";
-        assert_eq!(noted(&modes), [unknown, ":q closes"]);
+        assert_eq!(noted(&modes), [unknown], "what :w says");
     }
 }

@@ -375,12 +375,7 @@ impl Guard {
         self.say_survey();
         self.say_ledgers();
         self.say_unoffered();
-        // Kept for a plan to read; one that can't be kept only means the
-        // next plan surveys for itself.
-        let kept = crate::surveyed::Surveyed::new(tick.wall, &offers);
-        if let Err(error) = crate::surveyed::save(self.boot.as_deref(), self.state(), &kept) {
-            say!("disk-guard: keeping the survey: {error}");
-        }
+        self.keep_survey(tick.wall, &offers);
         // Kept for the guard after a restart; one that can't be kept only
         // means its first survey walks what changed since the last kept.
         let state = self.state().to_owned();
@@ -431,6 +426,10 @@ impl Guard {
         // held these passes off until now, if one did.
         let spaced_until = spacing_ended(self.memory.surveyed, tick);
         let (mut scan, offers, surveyed) = self.offers_due(tick, due)?;
+        // The last a step surveys, after those for an ask, a producer
+        // and a tree ended, a part as much as the whole: each survey
+        // reads every quest.
+        self.say_quests();
         for &(device, decision, thresholds) in due {
             if !self.watched.contains_key(&device) {
                 continue;

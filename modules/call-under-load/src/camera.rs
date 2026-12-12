@@ -1519,17 +1519,31 @@ mod tests {
     #[test]
     fn asks_with_no_answer_say_the_last_word_of_the_program_and_end_by_their_time() {
         let (budget, pause) = (Duration::from_millis(500), Duration::from_millis(10));
-        let started = Instant::now();
         let mut asks = 0;
         assert_eq!(
-            asked_until(budget, pause, |_| {
+            asked_until(Duration::ZERO, pause, |_| {
                 asks += 1;
+                Err(Unheard::Refused)
+            }),
+            Err(Unheard::Cut),
+            "a budget with no time in it wasn't told as cut"
+        );
+        assert_eq!(asks, 0, "an ask was begun with no time left for it");
+        let started = Instant::now();
+        let mut lefts = Vec::new();
+        assert_eq!(
+            asked_until(budget, pause, |left| {
+                lefts.push(left);
                 Err(Unheard::Refused)
             }),
             Err(Unheard::Refused),
             "an ask refused every time was taken for an answer, or for a slow one"
         );
-        assert!(asks > 1, "an ask refused wasn't asked again");
+        assert!(lefts.len() > 1, "an ask refused wasn't asked again");
+        assert!(
+            lefts[0] <= budget && lefts.windows(2).all(|pair| pair[1] < pair[0]),
+            "an ask was given more than the time left: {lefts:?}"
+        );
         assert!(
             started.elapsed() < Duration::from_secs(3),
             "asks went on past their time"

@@ -10,6 +10,7 @@
 import QtQuick
 import "Expect.js" as Expect
 import "launcher/AnswerIds.js" as AnswerIds
+import "launcher/ForYouAsks.js" as Asks
 import "launcher/TalkAnswers.js" as Answers
 
 QtObject {
@@ -335,6 +336,34 @@ QtObject {
                     Answers.answeredAlready([unsent[0]], answers.want, at + 1000, asksNow)],
                 [["failed", "answered"], "it asked else", "Partly", ["failed"],
                     "not delivered \u00b7 it asked else", [], false]);
+            // A session may ask a second thing while its first stands (the daemon's `also`),
+            // and For You gives it a row whose answers name that thing's own want. His answer
+            // is held to what that thing says (ForYouAsks.js's heldTo, as Agents.qml's
+            // answerKept asks it): held to the first's, as it was, every answer from such a
+            // row was refused as answering an ask he was never shown.
+            const pushAsk = { said: "Push it?", answers: { want: "approval@2", raised: 6,
+                choices: [{ value: "yes", label: "Push" }] } };
+            const twoAsks = { said: "Delete the branch?", answers: { want: "question@1",
+                raised: 4, choices: [{ value: "yes", label: "Delete" }] }, also: [pushAsk] };
+            const pushDrew = Object.assign({}, pushAsk.answers, { says: Answers.asksOf(pushAsk) });
+            const firstDrew = Object.assign({}, twoAsks.answers,
+                { says: Answers.asksOf(twoAsks) });
+            const goes = (record, drew, list) => Answers.refusal(true, Object.assign(
+                { list, nowMs: at + 1000 }, Asks.heldTo(record, drew, Answers.asksOf)));
+            const putOn = drew => [Object.assign(Answers.said("Yes", at, drew.want),
+                { says: drew.says, stage: "answered" })];
+            const raisedAnew = Object.assign({}, twoAsks, { also: [Object.assign({}, pushAsk,
+                { answers: Object.assign({}, pushAsk.answers, { raised: 7 }) })] });
+            Expect.same("an answer to a thing asked beside the first is held to that thing: it"
+                + " goes while that thing says what he was shown, the first answered or not,"
+                + " as one to the first goes with the thing beside answered; raised anew or"
+                + " gone it is refused as moved, and a second to it as answered already",
+                [goes(twoAsks, pushDrew, []), goes(twoAsks, pushDrew, putOn(firstDrew)),
+                    goes(twoAsks, firstDrew, putOn(pushDrew)), goes(raisedAnew, pushDrew, []),
+                    goes(Object.assign({}, twoAsks, { also: [] }), pushDrew, []),
+                    goes(twoAsks, pushDrew, putOn(pushDrew)),
+                    Asks.heldTo(twoAsks, { want: "approval@2" }, Answers.asksOf).says],
+                [null, null, null, "moved", "moved", "already", Answers.asksOf(pushAsk)]);
             // Each press of a stale row is refused again: one is kept a session, the newest,
             // so a run of them never pushes out the answers that hold a second Return.
             const earlier = stamp => Object.assign({}, putTo,

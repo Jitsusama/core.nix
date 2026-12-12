@@ -168,13 +168,7 @@ impl Scan {
         if stale {
             let local = crate::sys::processes(&self.proc)?;
             let mut processes = self.vouched(local);
-            // A process the system couldn't vouch for may have exited before
-            // it looked, as most of a build's do within a second, and one
-            // that's gone holds nothing. Kept, it would keep every candidate.
-            processes.retain(|process| {
-                process.readable
-                    || crate::sys::started(&self.proc, process.pid) == Some(process.start_ticks)
-            });
+            processes.retain(|process| !process.exited(&self.proc));
             self.seen = Some((Instant::now(), processes));
             self.judged.clear();
         }

@@ -45,14 +45,13 @@ pub(super) fn daemon(
 ) -> Result<(), Failure> {
     // Before any thread starts, so every thread blocks them too.
     let mut wait = stopping(STOPS).map_err(failed)?;
-    let (default_config, default_state, name) = match scope {
-        Scope::User => (&env.config, &env.state, "user"),
-        Scope::System => (&env.system_config, &env.system_state, "system"),
+    let (default_config, name) = match scope {
+        Scope::User => (&env.config, "user"),
+        Scope::System => (&env.system_config, "system"),
     };
     let config_path = config.unwrap_or_else(|| default_config.clone());
     let config = config_of(&config_path, scope, name)?;
-    let boot = env.boot_of(scope, state.as_deref());
-    let state = state.unwrap_or_else(|| default_state.clone());
+    let (state, boot) = env.kept_by(scope, state);
     make_state(&state, scope).map_err(|error| {
         Failure::new(
             Exit::Failed,
@@ -110,6 +109,7 @@ pub(super) fn daemon(
     // Written before the first survey, so nothing the configuration keeps
     // is ever offered, and under the daemon's hold on its state.
     crate::keeps::declare(&places.state, &config.keep, super::wall()).map_err(failed)?;
+    clear_what_was_left(scope, &places);
     let mut guard = Guard::new(config, &places).map_err(failed)?;
     guard.beat_always().map_err(failed)?;
     // A stop waits, blocked, until a step ends, and a survey's walks once
@@ -151,6 +151,30 @@ pub(super) fn daemon(
     Ok(())
 }
 
+/// Clears, as a guard of `scope` starts over `places`, what one
+/// before it left that nothing reads. What a guard killed part way
+/// through a write left is nobody's now, wherever it writes: in its
+/// state, in its folder for the boot, and beside its status, which is
+/// another folder for the machine's guard, for an account's on a Mac
+/// and for one whose state is named by hand. The machine's guard
+/// keeps no survey, which no plan reads, so what a guard before it
+/// kept goes too: from beside its memory, and from beside its status,
+/// where one was kept for the boot and held in memory until the next.
+fn clear_what_was_left(scope: Scope, places: &Places) {
+    let beside_status = places.status.as_deref().and_then(Path::parent);
+    let written = [
+        Some(places.state.as_path()),
+        places.boot.as_deref(),
+        beside_status,
+    ];
+    for folder in written.into_iter().flatten() {
+        crate::state::forget_part_written(folder);
+    }
+    if scope == Scope::System {
+        crate::surveyed::forget(std::iter::once(places.state.as_path()).chain(beside_status));
+    }
+}
+
 /// Makes a daemon's state folder. The system daemon's lets any account
 /// through to its journal, but not list it: every other file there is
 /// saved as root's alone, and what an earlier guard saved readable is made
@@ -171,6 +195,74 @@ fn make_state(state: &Path, scope: Scope) -> io::Result<()> {
         Scope::System => {
             crate::state::private(state)?;
             fs::set_permissions(state, fs::Permissions::from_mode(mode))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Places, Scope, clear_what_was_left};
+    use std::fs;
+    use std::path::Path;
+
+    /// Whether what was seeded in `folder` is there still: the part a
+    /// writer that ended left, the survey kept, and the status.
+    fn left(folder: &Path, part: &str) -> [bool; 3] {
+        let part = folder.join(".writing").join(part);
+        ["survey.json", "status.json"]
+            .map(|name| folder.join(name).exists())
+            .into_iter()
+            .chain([part.exists()])
+            .collect::<Vec<_>>()
+            .try_into()
+            .unwrap_or_default()
+    }
+
+    // The choices are made where a guard starts and nowhere else: an
+    // account's guard that forgot its own survey there would have
+    // each first plan after a restart survey for itself, and the
+    // machine's left the part of the survey it no longer keeps
+    // beside its status, held in memory until the next boot.
+    #[test]
+    fn a_guard_starting_clears_each_part_left_and_only_the_machines_its_surveys() {
+        let mut ended = std::process::Command::new("true").spawn().unwrap();
+        let part = format!("survey.json.{}.new", ended.id());
+        ended.wait().unwrap();
+        for (scope, boot, surveys) in [
+            (Scope::User, Some("run"), [true, true, true]),
+            (Scope::User, None, [true, true, true]),
+            (Scope::System, None, [false, true, false]),
+        ] {
+            let home = tempfile::tempdir().unwrap();
+            let folders = ["state", "run", "shown"].map(|name| home.path().join(name));
+            for folder in &folders {
+                fs::create_dir_all(folder.join(".writing")).unwrap();
+                for name in ["survey.json", "status.json"] {
+                    fs::write(folder.join(name), "{}").unwrap();
+                }
+                fs::write(folder.join(".writing").join(&part), "part").unwrap();
+            }
+            let [state, run, shown] = folders;
+            let places = Places {
+                state: state.clone(),
+                status: Some(shown.join("status.json")),
+                boot: boot.map(|_| run.clone()),
+                processes: home.path().join("proc"),
+                system: None,
+                running: Vec::new(),
+            };
+            clear_what_was_left(scope, &places);
+            let found = [&state, &run, &shown].map(|folder| left(folder, &part));
+            let meant = [
+                [surveys[0], true, false],
+                [surveys[1], true, boot.is_none()],
+                [surveys[2], true, false],
+            ];
+            assert_eq!(
+                found, meant,
+                "survey, status and part, in the state, the folder for the boot and \
+                 beside the status, as a guard of {scope:?} starts with {boot:?} for the boot"
+            );
         }
     }
 }

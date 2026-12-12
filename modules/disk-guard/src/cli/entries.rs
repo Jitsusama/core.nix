@@ -160,7 +160,8 @@ pub(super) fn said(entry: &Value) -> [String; 4] {
 
 /// How a survey went, as its row says: the roots it walked, the folders
 /// it spared, those it couldn't read where there were any, and, of a
-/// guard's first, what it sized again that the guard before never kept.
+/// guard's first, what it sized again that changed after the sizes it
+/// read were kept, which the guard before may have sized and not kept.
 fn surveyed_how(entry: &Value) -> String {
     let also = |key: &str, said: &str| {
         entry[key]
@@ -172,6 +173,9 @@ fn surveyed_how(entry: &Value) -> String {
         entry["walked"].as_u64().unwrap_or(0),
         entry["spared"].as_u64().unwrap_or(0),
         also("unread", "unread"),
-        also("sized_unkept", "sized again for want of a kept size"),
+        also(
+            "sized_unkept",
+            "sized again that changed since the sizes were kept"
+        ),
     )
 }

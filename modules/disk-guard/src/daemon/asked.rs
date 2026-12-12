@@ -371,9 +371,13 @@ impl Guard {
     /// session's end brought a survey of every source, 12 GB read in
     /// minutes to free nothing, six of them in three hours, and kept the
     /// disk busy beside everything Joel ran. Like a producer's pass, it
-    /// plans as upkeep would and leaves upkeep due when it was.
+    /// plans as upkeep would and leaves upkeep due when it was. While a
+    /// quest says nothing the trees stay noted and none is surveyed: a
+    /// survey then offers nothing of a tree nobody holds, and a tree
+    /// taken from the note would be owed no pass once every quest read.
     pub(super) fn clear_ended(&mut self, tick: &Tick, spare: bool) -> io::Result<bool> {
-        if self.memory.ended.is_empty() || self.writers_held || !spare {
+        let unread = self.said.quests.any();
+        if self.memory.ended.is_empty() || self.writers_held || !spare || unread {
             return Ok(false);
         }
         // A tree gone since its owner ended holds nothing more to take.
@@ -388,14 +392,17 @@ impl Guard {
         // A pass a stop cut short leaves them noted for the next guard,
         // which reads them from memory, saved now as a stop ends the step
         // before it saves; not over a damaged one, which the next full save
-        // sets aside first.
-        if (self.stop)() {
+        // sets aside first. So does one whose own survey was the first to
+        // find a quest saying nothing, which the step saves as it ends.
+        let stopped = (self.stop)();
+        if stopped || self.said.quests.any() {
             self.memory.ended.extend(trees);
-            if !self.damaged
-                && let Err(error) = crate::state::save(&self.memory_path, &self.memory)
-            {
-                say!("disk-guard: saving the trees whose owners ended: {error}");
-            }
+        }
+        if stopped
+            && !self.damaged
+            && let Err(error) = crate::state::save(&self.memory_path, &self.memory)
+        {
+            say!("disk-guard: saving the trees whose owners ended: {error}");
         }
         // A failure is said rather than ending the step, so the passes the
         // bands ask for still come, and leaves the trees to upkeep, as one

@@ -1,23 +1,24 @@
-/* Your machines, now: each machine Joel runs, and what it carries. A
-   night ground, the sun's gold for what the page speaks in, and the accent
-   only where something can be done. The first screen is the kit's head
-   and one drawing: its lede counts the machines and says how they stand,
-   and the bridge stands each machine as a pier, its cells over it and the
-   network under it, its name and health above. Each machine's section and
-   the parts across them follow (parts.css). The display serif names and
-   is read; the mono is only for commands. A health is told by its mark's
-   shape and its word, never by hue alone. An interface to keep open, so
-   it sits at the interface size, as the sites it leads to do. */
+/* Your machines, now: a night ground, and one outline under a short head (the
+   kit's quiet-head.css). A machine at hand is a row of its own, drawn as a
+   screen holding what it has in use; the cloud is three rows, each a heap of
+   squares, a square a machine; the parts across them are the last row. Each
+   opens in place, under itself. No bar, no pane, no rule, no band: rows are set
+   apart by their space, and where the reader is by ink and a sprig in the
+   margin. Rose is the page's own, so gold is left to say one thing here: worth
+   a look. The serif names and is read; the mono face counts. */
 
 :root {
-  /* Night: the grounds turned a little toward blue, no further,
-     so the ink stays the cream the sun's gold sits beside. */
+  /* Night: the grounds turned a little toward blue, no further. */
   --turn: 30;
-  /* Gold marks the site's emphasis: the action's hue, the sun's. */
-  --tint: var(--action);
-  --column: 64rem;
-  /* The tint deepened toward the strong ink, so words in it clear 7:1. */
-  --said: color-mix(in oklab, var(--tint) 62%, var(--strong));
+  /* Each pigment has one job, taken from the kit's roles so both looks hold. */
+  --tint: var(--person); /* Rose: the page's own, its title's turn and its cursor */
+  --look: var(--action); /* Gold: what is worth a look, and nothing else */
+  --trouble: var(--alert); /* What is in trouble */
+  --lit: var(--strong); /* Cream: what is in use, the brighter the busier */
+  /* Words in the alert's hue are deepened toward the strong ink, so they read
+     as words and not as a signal lamp. */
+  --trouble-words: color-mix(in oklab, var(--trouble) 55%, var(--strong));
+  --faint: color-mix(in oklab, var(--muted) 38%, transparent);
 }
 
 /* The page stays unseen until it first draws (site.ts), and a second at most, so a script
@@ -35,11 +36,11 @@
   }
 }
 
-/* In the dark, the last of the light still sits over the deck. */
+/* In the dark, the last of the light still sits over the page's top. */
 html:not([data-theme="light"]) body {
   background-image: radial-gradient(
     ellipse 70rem 28rem at 50% -6rem,
-    color-mix(in oklab, var(--tint) 9%, transparent),
+    color-mix(in oklab, var(--lit) 5%, transparent),
     transparent 70%
   );
   background-repeat: no-repeat;
@@ -51,345 +52,467 @@ html:not([data-theme="light"]) body {
   }
 }
 
-.stage code {
-  font-size: inherit;
-}
+/* The page's one column, the column each row's drawing stands in, and the
+   room a drawing takes in it. */
+.page {
+  --col: 7rem;
+  --wide: 92px;
 
-/* ---- The masthead: the page's mark and each machine, kept in view. ---- */
-
-.mast {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--mark) var(--groups);
-  padding: var(--mark) max(var(--screen), (100% - var(--column)) / 2);
-  background: var(--background);
-  border-block-end: 1px solid var(--rule);
-}
-
-.wordmark {
-  display: flex;
-  align-items: center;
-  gap: var(--apart);
-  margin: 0 auto 0 0;
-  color: var(--strong);
-  font: var(--title-weight) var(--step-large) / 1.2 var(--serif);
-  font-variation-settings: "SOFT" var(--title-soft), "WONK" var(--title-wonk);
-}
-
-/* The mark is the page's world in small: a deck on two piers over the
-   water. */
-.wordmark .mark {
-  color: var(--tint);
-  flex: none;
-}
-
-.wordmark em {
-  color: var(--said);
-}
-
-/* Each machine, a word in the serif after its mark, then the parts across
-   them. The one the cursor is in is underlined, so moving changes colour
-   and never width. */
-.places {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--items);
-}
-
-.place {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--mark);
-  min-block-size: 44px;
-  color: var(--text);
-  font: var(--words-weight) var(--step-body) / 1.4 var(--serif);
-  font-variation-settings: "SOFT" var(--words-soft), "WONK" var(--words-wonk);
-  text-decoration: underline 1px transparent;
-  text-underline-offset: 0.3em;
-}
-
-.place:hover {
-  color: var(--strong);
-  text-decoration-color: var(--rule);
-}
-
-.place[aria-current] {
-  color: var(--strong);
-  text-decoration-color: var(--said);
-  text-decoration-thickness: 2px;
-}
-
-.place:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: var(--radius);
-}
-
-/* The switch acts only through the page's script, so the list of keys of
-   a page without one doesn't offer it. */
-html:not(.js) .keypanel .look {
-  display: none;
-}
-
-/* ---- The stage. ---- */
-
-/* The stage fills the screen before anything is drawn, so the foot starts
-   below it and the first drawing moves nothing in view. */
-.stage {
-  min-block-size: 100svh;
-  max-inline-size: calc(var(--column) + 2 * var(--screen));
+  box-sizing: border-box;
+  inline-size: min(100%, 46rem);
   margin-inline: auto;
-  padding: var(--frames) var(--screen) var(--huge);
+  padding: var(--items) var(--inset) var(--frames);
 }
 
-.stage:focus {
+/* The mark is the bridge the machines once stood on, in the page's tint, its
+   ink on the page's one left edge. */
+.page-head .crest-mark .crest {
+  inline-size: 36px;
+  block-size: 36px;
+  margin-inline-start: -2px;
+  fill: none;
+  stroke: var(--tint);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.crest .water {
+  opacity: 0.5;
+}
+
+.code,
+.num,
+.when,
+.tail {
+  font-family: var(--mono);
+  font-feature-settings: var(--mono-features);
+}
+
+/* ---- The outline. One grid: the drawings' column, the names', the phrases'
+   and the figures'. Each row is a row of it and what it holds a grid a step in,
+   so every level's marks sit on the words' edge of the level above. ---- */
+
+.ol {
+  display: grid;
+  grid-template-columns: var(--col) fit-content(18rem) minmax(0, 1fr) auto;
+  margin-block-start: calc(var(--groups) - var(--tie));
+}
+
+/* The outline holds focus and the row the reader is on shows it, below. */
+.ol:focus-visible {
   outline: none;
 }
 
-/* ---- The kit's head (head.css), on the stage's own column, so its title
-   lines up with the work under it. ---- */
-
-:root .page-head {
-  max-inline-size: calc(var(--column) + 2 * var(--screen));
-  margin: 0 auto;
-  padding: var(--frames) var(--screen) 0;
-  box-sizing: border-box;
-  inline-size: 100%;
+/* Each row, and its line, takes the columns of the grid holding it: the grid's
+   own tracks where a browser draws subgrids, and otherwise a copy of them. */
+.node,
+.line,
+.kid,
+.facts > div {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: inherit;
 }
 
-/* The lede's turn says how the machines stand in the worst health's own
-   colour, the words saying it too, and in the page's own when all is well:
-   the lede is italic already, so the colour is what sets the turn apart. */
-.page-head .lede em {
-  color: var(--said);
-}
-
-.page-head .lede em.watch {
-  color: var(--warning);
-}
-
-.page-head .lede em.bad {
-  color: var(--alert);
-}
-
-.page-head .lede em.unread {
-  color: var(--muted);
-}
-
-@supports (text-wrap: pretty) {
-  .look .words,
-  .tie .aside {
-    text-wrap: pretty;
+@supports (grid-template-columns: subgrid) {
+  .node,
+  .line,
+  .kid,
+  .facts > div {
+    grid-template-columns: subgrid;
   }
 }
 
-/* ---- The bridge: each machine a pier, its words over and under it. ---- */
-
-.bridge {
-  margin: var(--items) 0 var(--frames);
+/* A row's line is pressed whole and draws no box: a link where the machine has
+   an address, a button where the row stands for many. */
+.line,
+.kid {
+  position: relative;
+  align-items: baseline;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
-/* Drawn wide and narrow; the one that fits is shown, and the other,
-   never displayed, is kept from a screen reader too. */
-.bridge .variant.narrow {
-  display: none;
+.line {
+  padding: 13px 0;
+  cursor: pointer;
 }
 
-.bridge .over,
-.bridge .under {
+.line .sap {
+  align-self: center;
+}
+
+/* A name with nowhere to wrap, wider than the room it has, breaks wherever it
+   must rather than spill past its row or widen the page. */
+.line .name {
+  padding-inline-end: var(--items);
+  overflow-wrap: anywhere;
+  font-family: var(--serif);
+  font-weight: 480;
+  font-size: var(--step-section);
+  font-variation-settings:
+    "SOFT" 100,
+    "WONK" 0,
+    "opsz" 48;
+  color: var(--strong);
+}
+
+/* A row that stands for many is named aside. */
+.group .name {
+  font-style: italic;
+  font-weight: 400;
+}
+
+.says {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: var(--step-body);
+  color: var(--text);
+}
+
+.says.wide {
+  grid-column: 2 / -1;
+}
+
+/* What asks something of the reader, behind its mark: gold for what is worth a
+   look, the alert's hue for what is in trouble. */
+.asks {
+  color: var(--look);
+}
+
+.asks.trouble {
+  color: var(--trouble-words);
+}
+
+.when,
+.num {
+  justify-self: end;
+  padding-inline-start: var(--items);
+  font-size: var(--step-small);
+  white-space: nowrap;
+}
+
+.when {
+  line-height: 1;
+  color: var(--muted);
+  text-align: end;
+}
+
+/* What no row draws is said where its row would stand, in the names' column. */
+.ol > .empty {
+  grid-column: 2 / -1;
+  font-size: var(--step-small);
+}
+
+/* The line naming those stopped on purpose is quiet, since stopped is nothing
+   wrong. */
+.stopped > .line .says {
+  font-size: var(--step-small);
+  color: var(--muted);
+}
+
+/* ---- Inside an opened row, and inside a cloud machine in it: the same grid,
+   a step in, with one line for marks and one edge for figures. ---- */
+
+.in,
+.deep {
+  grid-column: 2 / -1;
   display: grid;
-  grid-template-columns: repeat(var(--piers), minmax(0, 1fr));
+  grid-template-columns: 1.75rem fit-content(20rem) minmax(0, 1fr) auto;
+  padding-block-end: var(--items);
+}
+
+.deep {
+  grid-template-columns: 1.75rem fit-content(14rem) minmax(0, 1fr) auto;
+  padding-block: var(--tie) var(--mark);
+}
+
+.kid {
+  padding: 0.3rem 0;
+  line-height: 1.5rem;
+}
+
+a.kid,
+button.kid {
+  cursor: pointer;
+}
+
+/* A mark sits on the first line of its words, however many lines they run to. */
+.kid .g {
+  align-self: start;
+  display: grid;
+  place-items: center start;
+  block-size: 1.5rem;
+}
+
+.kid .g .dia {
+  margin: 0 0.2rem;
+}
+
+.kid .what {
+  padding-inline-end: var(--items);
+  overflow-wrap: anywhere;
+  font-family: var(--serif);
+  font-size: var(--step-body);
+  color: var(--strong);
+}
+
+/* A cloud machine goes by the digits that tell it from the rest, after a mark
+   saying more of its name came before them. */
+.kid .tail {
+  font-family: var(--mono);
+  font-size: var(--step-small);
+}
+
+.tail.cut::before {
+  content: "\2026";
+}
+
+.num {
+  line-height: 1.5rem;
+  color: var(--text);
+}
+
+/* A figure is in its line's tone where that line is what asks: a reading a
+   look names, or the cells left on a machine out of reach. */
+.look > .num {
+  color: var(--look);
+}
+
+.trouble > .num {
+  color: var(--trouble-words);
+}
+
+.stranded > .kid > .num {
+  color: var(--look);
+}
+
+.quiet {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.code {
+  font-size: var(--step-small);
+  font-style: normal;
+}
+
+/* Three readings a machine, in three columns under one line of heads. */
+.tri {
+  display: inline-grid;
+  grid-template-columns: repeat(3, 5rem);
+  column-gap: 0.75rem;
+  align-items: center;
+}
+
+.tri .meter {
+  inline-size: 100%;
+  margin: 0;
+}
+
+.kid.heads {
+  padding-block: 0;
+}
+
+.heads i {
+  font: italic var(--step-small) / 1.5rem var(--serif);
+  color: var(--muted);
+}
+
+/* A quiet line under an opened row's own, and its label and value pairs. */
+.fact {
+  grid-column: 2 / -1;
+  margin: var(--tie) 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: var(--step-small);
+  color: var(--muted);
+}
+
+.page .facts {
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--items);
+  margin: var(--mark) 0 var(--tie);
+  padding: 0;
+}
+
+.page .facts :is(dt, dd) {
   margin: 0;
   padding: 0;
-  list-style: none;
-  text-align: center;
-}
-
-.bridge .over li {
-  display: grid;
-  justify-items: center;
-  align-content: end;
-  gap: var(--tie);
-  padding-inline: var(--mark);
-}
-
-.bridge .over .name {
-  color: var(--strong);
-  font: var(--title-weight) var(--step-title) / 1.05 var(--serif);
-  font-variation-settings: "SOFT" var(--title-soft), "WONK" var(--title-wonk);
+  border: 0;
+  font: var(--step-small) / 1.5rem var(--serif);
+  font-variant: normal;
+  letter-spacing: 0;
+  text-transform: none;
   overflow-wrap: anywhere;
-}
-
-.bridge .under li {
-  display: grid;
-  gap: var(--tie);
-  padding-inline: var(--mark);
   color: var(--text);
-  font: var(--words-weight) var(--step-body) / 1.35 var(--serif);
 }
 
-/* A narrow pier carries only its name and mark; under the bridge each
-   machine then says how it stands and where it meets the network, a
-   machine to a line. */
-.bridge .narrow .over li {
-  grid-auto-flow: column;
-  justify-content: center;
-  align-items: center;
-  gap: var(--mark);
+.page .facts dt {
+  font-style: italic;
+  color: var(--muted);
 }
 
-.bridge .narrow .under {
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--tie);
-  margin-block-start: var(--items);
-  text-align: start;
-}
-
-.bridge .narrow .under li {
+/* The ways out of the row open deepest: words, each wearing its key. */
+.ways {
+  grid-column: 2 / -1;
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--mark);
+  align-items: center;
+  gap: 0 var(--items);
+  margin: var(--mark) 0 var(--tie);
+  font-family: var(--serif);
+  font-size: var(--step-body);
 }
 
-.bridge .narrow .under .name {
+.deep > :is(.ways, .facts) {
+  grid-column: 1 / -1;
+}
+
+.ways a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mark);
+  min-block-size: 2rem;
   color: var(--strong);
-  font-weight: var(--title-weight);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--tint) 70%, transparent);
+  text-underline-offset: 0.2em;
 }
 
-.bridge .under .unread {
+.ways i {
   color: var(--muted);
-  font-style: italic;
 }
 
-.bridge svg {
-  display: block;
-  inline-size: 100%;
-  block-size: auto;
-  margin-block: calc(-1 * var(--mark)) 0;
+/* Under a finger each way out is a whole target tall. */
+@media (pointer: coarse) {
+  .ways a {
+    min-block-size: var(--target);
+  }
 }
 
-.bridge .thread path {
-  fill: none;
-  stroke: var(--said);
-  stroke-width: 1;
-  stroke-dasharray: 2 5;
-  opacity: 0.7;
+/* ---- Where the reader is: the row's name in the page's tint and the sprig in
+   the margin, whichever hand put them there. The kit's outline.ts marks the
+   row once it's drawn, so a drawing replays nothing: the sprig comes in only
+   when a key or the pointer moved it, and stands still on a row that kept
+   the cursor. It is the kit's file, named here since an address is read
+   from the sheet that uses it. ---- */
+
+.here > .line .name,
+.here > .kid .what {
+  color: var(--tint);
 }
 
-.bridge .cells .busy {
-  fill: var(--strong);
+@supports (mask: none) {
+  .here > .line::before,
+  .here > .kid::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: -1.5rem;
+    inset-block-start: calc(50% - 0.35rem);
+    inline-size: 1.1rem;
+    block-size: 0.7rem;
+    background: var(--tint);
+    mask: url("../local-sites/kit/sprig.svg") center / contain no-repeat;
+  }
+
+  .here > .kid::before {
+    inset-block-start: 0.7rem;
+  }
+
+  .here:not(.still) > :is(.line, .kid)::before {
+    animation: sprig-in var(--arrive) var(--ease);
+  }
 }
 
-.bridge .cells .idle {
-  fill: none;
-  stroke: var(--muted);
-  stroke-width: 1.2;
+@keyframes sprig-in {
+  from {
+    opacity: 0;
+    translate: -0.4rem 0;
+  }
 }
 
-.bridge .deck {
-  stroke: var(--strong);
-  stroke-width: 2.5;
-  stroke-linecap: round;
+@media (prefers-reduced-motion: reduce) {
+  .here > :is(.line, .kid)::before {
+    animation: none;
+  }
 }
 
-.bridge .deck.under {
-  stroke: var(--rule);
-  stroke-width: 1;
-}
+/* ---- Once something is open, everything that isn't on the way to it steps
+   back: its words into the quiet role, which still reads, and its drawings to
+   45%, since a word faded by opacity falls under the contrast every word here
+   keeps. The row the reader is on keeps its name's ink. ---- */
 
-.bridge .span path {
-  fill: none;
-  stroke: var(--rule);
-  stroke-width: 1.5;
-}
-
-.bridge .pier {
-  --hue: var(--success);
-}
-
-.bridge .pier.watch {
-  --hue: var(--warning);
-}
-
-.bridge .pier.bad {
-  --hue: var(--alert);
-}
-
-.bridge .pier.unread {
-  --hue: var(--muted);
-}
-
-.bridge .pier rect {
-  fill: color-mix(in oklab, var(--hue) 14%, var(--background));
-  stroke: var(--hue);
-  stroke-width: 1.5;
-}
-
-.bridge .pier.unread rect {
-  stroke-dasharray: 4 3;
-}
-
-.bridge .pier .fill {
-  fill: color-mix(in oklab, var(--hue) 45%, var(--background));
-  stroke: none;
-}
-
-.bridge .water path {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 1.2;
-  opacity: 0.55;
-}
-
-.bridge .more,
-.bridge .key {
-  max-inline-size: var(--measure);
-  margin: var(--mark) 0 0;
+.ol.has-open > .node:not(.open) > .line :is(.says, .asks, .when),
+.ol.has-open > .node:not(.open, .here) > .line .name,
+.in:has(> .node.open) > .node:not(.open) > .kid :is(.says, .num, .quiet),
+.in:has(> .node.open) > .node:not(.open, .here) > .kid .what,
+.in:has(> .node.open) > :is(.fact, .heads i) {
   color: var(--muted);
-  font: var(--note-weight) var(--step-small) / 1.5 var(--serif);
-  font-style: italic;
 }
 
-.bridge .more {
-  color: var(--text);
+.ol.has-open > .node:not(.open) > .line :is(.sap, .dia),
+.in:has(> .node.open) > .node:not(.open) > .kid :is(.g, .meter),
+.in:has(> .node.open) > p.kid :is(.g, .meter, .chan) {
+  opacity: 0.45;
 }
 
-/* ---- A phone: the narrow bridge, and a masthead that scrolls away. ---- */
+/* ---- A phone: the phrase goes under the name, and what a line says under its
+   own name, its figure staying at the far edge of its first line. ---- */
 
 @media (max-width: 40rem) {
-  .mast {
-    position: static;
+  .page {
+    --col: 5rem;
+    --wide: 66px;
+
+    padding-block-start: var(--tie);
   }
 
-  .bridge .variant.wide {
-    display: none;
+  .ol {
+    grid-template-columns: var(--col) minmax(0, 1fr) auto;
   }
 
-  .bridge .variant.narrow {
-    display: block;
+  .line {
+    padding-block: 12px;
   }
 
-  .bridge .over .name {
-    font-size: var(--step-large);
-  }
-}
-
-@media (forced-colors: active) {
-  .place:focus-visible {
-    outline: 2px solid Highlight;
+  .line .says,
+  .kid .says {
+    grid-column: 2 / span 2;
+    grid-row: 2;
   }
 
-  .place[aria-current] {
-    text-decoration-color: Highlight;
+  .stopped > .line .says {
+    grid-row: 1;
   }
 
-  :root .page-head .standing .glyph {
-    border-color: CanvasText;
-    background: CanvasText;
+  .in,
+  .deep {
+    grid-template-columns: 1.6rem minmax(0, 1fr) auto;
+  }
+
+  .kid .num {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .tri {
+    grid-template-columns: repeat(3, minmax(0, 4.6rem));
+  }
+
+  .here > .line::before,
+  .here > .kid::before {
+    inset-inline-start: -1.25rem;
+    inline-size: 1rem;
   }
 }

@@ -433,6 +433,59 @@ fn a_machine_owed_the_stop_by_the_presss_road_under_a_lock_held_for_a_minute_is_
 }
 
 #[test]
+fn a_look_that_cant_read_the_stops_record_ends_the_looks_on_end_that_left_it_alone() {
+    let state = scratch("node-meanwhile-passed-unread");
+    let (mut here, mut carrier) = pressed_alone(&state, 1);
+    let named = naming(&["bare"]);
+    let stop = state.join(format!("stops/{ALL}.json"));
+    let whole = fs::read_to_string(&stop).expect("the stop's record");
+    let lock = lock_of(&state);
+    lock.lock().expect("held as by a holder that hangs");
+
+    look(&mut carrier, &named, &state, 1_000, &mut here);
+    look(&mut carrier, &named, &state, 31_000, &mut here);
+    fs::write(&stop, "{").expect("the stop's record, torn");
+    let torn = look(&mut carrier, &named, &state, 45_000, &mut here);
+    fs::write(&stop, whole).expect("the stop's record, whole again");
+    let third = look(&mut carrier, &named, &state, 1_001 + AGAIN_MS, &mut here);
+    let untold = carrier.take_passed_over();
+    look(&mut carrier, &named, &state, 31_001 + AGAIN_MS, &mut here);
+    let early = carrier.take_passed_over();
+    look(
+        &mut carrier,
+        &named,
+        &state,
+        1_001 + 2 * AGAIN_MS,
+        &mut here,
+    );
+
+    assert_eq!(
+        (
+            (torn, third),
+            (untold, early),
+            runs_on(&here, "bare"),
+            carrier.take_passed_over()
+        ),
+        (
+            (vec![], vec![]),
+            (vec![], vec![]),
+            0,
+            vec![PassedOver {
+                name: ALL.to_owned(),
+                gift: Gift::Stop,
+            }]
+        ),
+        "a look that can't read the stop's record asks no lock for it, so the \
+         two held looks before it and the one after aren't three on end: the \
+         look a minute in, which is told of where the record reads throughout, \
+         tells nothing, and the looks after the record reads again count their \
+         own three and minute"
+    );
+    drop(lock);
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn a_machine_the_road_owes_under_a_lock_held_over_a_press_cut_off_is_told_of() {
     let state = scratch("node-meanwhile-cut-off-held");
     let (mut here, mut carrier) = pressed_alone(&state, 1);

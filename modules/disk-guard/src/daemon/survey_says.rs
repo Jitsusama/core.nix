@@ -1,10 +1,14 @@
 //! What a daemon's own whole survey says once it ends: what it walked
 //! and read, in the journal, and in the log what it noted of the ledgers
-//! and why a command it offered nothing won't run.
+//! and why a command it offered nothing won't run. And what a daemon's
+//! passes say of the quests whose READMEs said nothing, as they change.
 
 use super::Guard;
+use crate::WARNING_LEVEL;
 use crate::journal::Line;
 use crate::survey::World;
+use std::collections::BTreeMap;
+use std::path::PathBuf;
 
 /// What the survey of `world`, begun at `at`, has to say in the journal,
 /// taking from it what it read and couldn't.
@@ -17,6 +21,95 @@ pub(super) fn line(world: &mut World, at: f64) -> Line {
         unread: std::mem::take(&mut world.unread),
         parked: std::mem::take(&mut world.parked),
         unkept: None,
+    }
+}
+
+/// What a daemon has said and not seen mended, so each is said once.
+#[derive(Default)]
+pub(super) struct Said {
+    /// Of the ledgers, each note when it's first noted.
+    pub(super) ledgers: BTreeMap<PathBuf, crate::survey::LedgerNote>,
+    /// Of the quests whose READMEs said nothing, each change of them.
+    pub(super) quests: Unread,
+    /// Of keeping the whole survey for a plan, each change of how it went.
+    pub(super) keeping: Keeping,
+}
+
+/// What went wrong keeping the last whole survey, as last said.
+#[derive(Default)]
+pub(super) struct Keeping(Option<String>);
+
+impl Keeping {
+    /// The line that says how keeping a whole survey went, `kept`,
+    /// where that isn't what was last said. A folder for the boot
+    /// that refuses does so at every whole survey, up to hundreds a
+    /// day, and is one fact while its reason stands. It asks for a
+    /// hand, since until the folder takes one each survey is written
+    /// to the disk, and says so once more when one is kept as meant.
+    pub(super) fn changed(&mut self, kept: std::io::Result<()>) -> Option<String> {
+        let wrong = kept.err().map(|error| error.to_string());
+        if wrong == self.0 {
+            return None;
+        }
+        let line = match &wrong {
+            Some(wrong) => format!("{WARNING_LEVEL}disk-guard: keeping the survey: {wrong}"),
+            None => "disk-guard: the survey is kept as it's meant to be again".to_owned(),
+        };
+        self.0 = wrong;
+        Some(line)
+    }
+}
+
+/// Why each quest that says nothing does, in order: as last said, and
+/// as the last survey found them.
+#[derive(Default)]
+pub(super) struct Unread {
+    said: Vec<String>,
+    found: Vec<String>,
+}
+
+impl Unread {
+    /// Keeps why each of the quests `unread` says nothing, as a look
+    /// or a survey found them.
+    pub(super) fn found(&mut self, unread: &[crate::workspaces::Unread]) {
+        let mut whys: Vec<String> = unread.iter().map(|quest| quest.why.clone()).collect();
+        whys.sort();
+        whys.dedup();
+        self.found = whys;
+    }
+
+    /// Whether the last look or survey found a quest saying nothing.
+    pub(super) fn any(&self) -> bool {
+        !self.found.is_empty()
+    }
+
+    /// The line the guard's log wants of the quests the last survey
+    /// found saying nothing, and none while they are as last said: a
+    /// survey reads them every time, and a quest unread for days is
+    /// one fact. It asks for a hand while any is unread, since until
+    /// each reads no tree's builds go as nobody's or as an idle
+    /// quest's, and says so once more when all read again.
+    pub(super) fn changed(&mut self) -> Option<String> {
+        if self.found == self.said {
+            return None;
+        }
+        let line = match self.found.as_slice() {
+            [] => "disk-guard: every quest's README reads again, so a tree's builds are \
+                   cleared as nobody's or as an idle quest's once more"
+                .to_owned(),
+            [first, more @ ..] => {
+                let more = match more.len() {
+                    0 => String::new(),
+                    others => format!(", and {others} more won't read"),
+                };
+                format!(
+                    "{WARNING_LEVEL}disk-guard: {first}{more}, so no tree's builds are cleared \
+                     as nobody's or as an idle quest's until every quest's README reads"
+                )
+            }
+        };
+        self.said.clone_from(&self.found);
+        Some(line)
     }
 }
 
@@ -82,6 +175,51 @@ impl Guard {
         }
     }
 
+    /// Keeps the whole survey that offered `offers` at `wall` for a
+    /// plan to read, where one reads it: an account's plan reads its
+    /// own guard's, and nothing reads the machine's, whose guard keeps
+    /// none. One the folder for the boot refuses is kept beside the
+    /// memory, where a plan reads it, and one nothing takes leaves a
+    /// plan the last kept, or to survey for itself: either is said
+    /// once, while it stands.
+    pub(super) fn keep_survey(&mut self, wall: f64, offers: &[crate::survey::Offer]) {
+        if self.config.scope != crate::config::Scope::User {
+            return;
+        }
+        let kept = crate::surveyed::Surveyed::new(wall, offers);
+        let kept = crate::surveyed::save(self.boot.as_deref(), self.state(), &kept);
+        if let Some(line) = self.said.keeping.changed(kept) {
+            say!("{line}");
+        }
+    }
+
+    /// Says what the last look or survey found of the quests that say
+    /// nothing, where that isn't what was last said. Only a daemon's
+    /// looks and passes say so, as with the ledgers: a plan's guard
+    /// would say it each run, a level mark and all, to a terminal.
+    pub(super) fn say_quests(&mut self) {
+        if let Some(line) = self.said.quests.changed() {
+            say!("{line}");
+        }
+    }
+
+    /// Dates each of the quests `unread` in the guard's memory, for
+    /// its account to say how long nothing has been cleared for it:
+    /// by its last write as the look that first found it unread saw
+    /// it, and no later than that look, at `now`. A README written
+    /// again and still unread keeps its date, where its last write
+    /// would begin the account's day anew each time, and one dated
+    /// ahead of the clock is unread from the look. One that reads
+    /// again is forgotten.
+    pub(super) fn date_quests(&mut self, unread: &[crate::workspaces::Unread], now: f64) {
+        let dated = &mut self.memory.quests_unread;
+        dated.retain(|at, _| unread.iter().any(|quest| &quest.at == at));
+        for quest in unread {
+            let since = quest.since.map_or(now, |since| since.min(now));
+            dated.entry(quest.at.clone()).or_insert(since);
+        }
+    }
+
     /// Says what the last whole survey noted of mycelium's ledgers that is
     /// new, as `LedgerNotes::anew` judges it: a quest kept whole for a
     /// ledger that can't be read stays until someone sees why, and nothing
@@ -92,8 +230,68 @@ impl Guard {
     /// again.
     pub(super) fn say_ledgers(&mut self) {
         let notes = std::mem::take(&mut self.ledgers_noted);
-        for (path, note) in notes.anew(&mut self.ledgers_said) {
+        for (path, note) in notes.anew(&mut self.said.ledgers) {
             say!("{}", note.line(&path));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Keeping, Unread};
+
+    #[test]
+    fn how_keeping_the_survey_went_is_said_as_it_changes_and_once() {
+        let mut said = Keeping::default();
+        let refused = |why: &str| Err(std::io::Error::other(why.to_owned()));
+        assert_eq!(said.changed(Ok(())), None, "kept, and said");
+        let line = said
+            .changed(refused("/run/1: no room"))
+            .expect("refused, unsaid");
+        let wants_a_hand = format!("{}disk-guard: keeping the survey: ", crate::WARNING_LEVEL);
+        assert_eq!(line, format!("{wants_a_hand}/run/1: no room"), "the line");
+        assert_eq!(said.changed(refused("/run/1: no room")), None, "said twice");
+        let other = said.changed(refused("/run/1: not a folder"));
+        assert!(other.is_some(), "another reason, unsaid");
+        let again = said.changed(Ok(())).expect("kept again, unsaid");
+        assert!(
+            again.starts_with("disk-guard: ") && again.ends_with(" again"),
+            "kept again asks for a hand, or isn't said as mended: {again}"
+        );
+        assert_eq!(said.changed(Ok(())), None, "kept again, said twice");
+    }
+
+    #[test]
+    fn the_quests_that_wont_read_are_said_as_they_change_and_once() {
+        let mut said = Unread::default();
+        let mut changed = |unread: Vec<String>| {
+            let unread = unread.into_iter().map(|why| crate::workspaces::Unread {
+                at: std::path::PathBuf::new(),
+                why,
+                since: None,
+            });
+            said.found(&unread.collect::<Vec<_>>());
+            said.changed()
+        };
+        assert_eq!(changed(Vec::new()), None, "with every quest read");
+        let (one, two) = (
+            "\"/q/B/README.md\" opens".to_owned(),
+            "\"/q/A\": gone".to_owned(),
+        );
+        let line = changed(vec![one.clone()]).expect("a quest unread is said");
+        let wants_a_hand = format!("{}disk-guard: {one}, so no tree's", crate::WARNING_LEVEL);
+        assert!(line.starts_with(&wants_a_hand), "{line}");
+        assert_eq!(changed(vec![one.clone()]), None, "said once");
+        // Two are said by the least, however a folder lists them.
+        let both = changed(vec![one.clone(), two.clone(), one.clone()]);
+        let both = both.expect("another unread is a change");
+        let counted = format!("disk-guard: {two}, and 1 more won't read, so no tree's");
+        assert!(both.contains(&counted), "{both}");
+        assert_eq!(changed(vec![two, one]), None, "in any order");
+        let again = changed(Vec::new()).expect("that all read again is said");
+        assert!(
+            again.starts_with("disk-guard: every quest's README reads again"),
+            "{again}"
+        );
     }
 }

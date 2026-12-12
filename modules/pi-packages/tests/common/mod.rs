@@ -25,8 +25,9 @@ pub fn program(name: &str) -> PathBuf {
         .unwrap_or_else(|| panic!("{name} is not on the PATH"))
 }
 
-fn git(dir: &Path, args: &[&str]) {
-    let status = Command::new("git")
+/// Git in `dir`, as an author of its own, and what it said.
+pub fn git(dir: &Path, args: &[&str]) -> String {
+    let out = Command::new("git")
         .args([
             "-c",
             "user.name=someone",
@@ -41,9 +42,17 @@ fn git(dir: &Path, args: &[&str]) {
         ])
         .args(args)
         .current_dir(dir)
-        .status()
+        .output()
         .expect("git runs");
-    assert!(status.success(), "git {args:?} failed");
+    assert!(
+        out.status.success(),
+        "git {args:?} failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8(out.stdout)
+        .expect("git's words")
+        .trim()
+        .to_owned()
 }
 
 /// A scratch home, a package repository at its first commit, and the
@@ -163,7 +172,7 @@ impl Fixture {
 
     /// Run pnpm in `folder` as an update would, failing the test if it fails.
     fn pnpm(&self, folder: &Path, args: &[&str]) {
-        let env = pi_packages::version::build_env(&self.config);
+        let env = pi_packages::environment::build_env(&self.config);
         let status = Command::new(&self.config.pnpm)
             .args(args)
             .current_dir(folder)

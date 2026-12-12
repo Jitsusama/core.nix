@@ -241,7 +241,7 @@ fn pieces(lead: &str, said: &str, room: Option<usize>) -> Vec<Piece> {
 
 /// A day as the page names it: its weekday, its number and its
 /// month.
-fn dated(when: &Local) -> String {
+pub(super) fn dated(when: &Local) -> String {
     let named = |names: &[&'static str], at: u32| {
         let name = usize::try_from(at).ok().and_then(|at| names.get(at));
         name.copied().unwrap_or("?")

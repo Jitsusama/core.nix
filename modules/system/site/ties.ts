@@ -1,18 +1,12 @@
 // What ties a machine to the other three parts, as its record carries them
 // (modules/system/src/parts/ties.rs): the mycelium's cells on it, where it
-// meets the network, the code it holds, its own figures and what Joel can
-// do with it. Read leniently, each tie none that the record doesn't say,
-// so a machine from a daemon before ties draws with each tie not read,
-// and no act. How each is said is machine.ts's; this only reads.
+// meets the network, the code it holds, its own figures and where the
+// launcher has it. Read leniently, each tie none that the record doesn't
+// say, so a machine from a daemon before ties draws with each tie not
+// read, and no way to the launcher. How each is said is machine.ts's; this
+// only reads.
 
-import {
-  type Fields,
-  isObject,
-  number,
-  object,
-  text,
-  texts,
-} from "../../local-sites/kit/records.ts";
+import { type Fields, isObject, number, object, text } from "../../local-sites/kit/records.ts";
 
 const EMPTY: Fields = {};
 
@@ -46,6 +40,9 @@ interface Code {
 interface Figures {
   readonly model: string | undefined;
   readonly system: string | undefined;
+  /** Its system's own name and release, as "NixOS 26.11 (Zokor)". */
+  readonly os: string | undefined;
+  readonly cores: number | undefined;
   readonly disk: number | undefined;
   readonly diskFree: number | undefined;
   readonly cpuBusy: number | undefined;
@@ -57,12 +54,11 @@ interface Figures {
   readonly updateStep: string | undefined;
   /** Why its last update didn't go ahead, as its node says, when it says. */
   readonly updateWhy: string | undefined;
-}
-
-/** What Joel can do with a machine: the launcher's link and the commands. */
-interface Acts {
-  readonly link: string | undefined;
-  readonly commands: readonly string[];
+  /**
+   * Whether it costs money, as it declares of itself: the cloud's machines do. None where it
+   * declares neither, which the page takes for a machine at hand.
+   */
+  readonly costsMoney: boolean | undefined;
 }
 
 /**
@@ -90,7 +86,8 @@ interface Ties {
   readonly network: readonly Place[] | undefined;
   readonly code: Code | undefined;
   readonly figures: Figures;
-  readonly acts: Acts;
+  /** Its row in the launcher, the one way a page hands a machine over. */
+  readonly launcher: string | undefined;
   readonly kept: Kept;
 }
 
@@ -148,6 +145,8 @@ function figuresOf(said: Fields): Figures {
   return {
     model: text(said, "model"),
     system: text(said, "system"),
+    os: text(said, "os"),
+    cores: counted(said, "cores"),
     disk: counted(said, "disk"),
     diskFree: counted(said, "disk_free"),
     cpuBusy: counted(said, "cpu_busy"),
@@ -159,6 +158,7 @@ function figuresOf(said: Fields): Figures {
     updateStep: text(said, "update_step"),
     // An empty why is none, as the daemon has it, so no sentence ends on a colon.
     updateWhy: text(said, "update_why") || undefined,
+    costsMoney: flag(said, "costs_money"),
   };
 }
 
@@ -179,10 +179,7 @@ function tiesOf(value: unknown): Ties {
     network: placesOf(said["network"]),
     code: codeOf(object(said, "code")),
     figures: figuresOf(object(said, "figures") ?? EMPTY),
-    acts: {
-      link: launcherLink(text(acts, "link")),
-      commands: (texts(acts, "commands") ?? []).filter(copyable),
-    },
+    launcher: launcherLink(text(acts, "link")),
     kept: {
       cells: text(kept, "cells"),
       network: text(kept, "network"),
@@ -199,22 +196,10 @@ function launcherLink(link: string | undefined): string | undefined {
   return link?.startsWith(LAUNCHER) === true ? link : undefined;
 }
 
-/**
- * A command y may copy: a program's name and plain words after it, none of a
- * shell's punctuation, so a record can't hand Joel a pipe, a second command
- * or a substitution to paste into his terminal.
- */
-const COPYABLE = /^[a-z][a-z0-9-]*(?: [\w@%+=:,./-]+)*$/u;
-
-/** Whether `command` is one y may copy. */
-function copyable(command: string): boolean {
-  return COPYABLE.test(command);
-}
-
 /** Whether a machine is out of reach and not stopped on purpose. */
 function lost(ties: Ties): boolean {
   return !(ties.reached || ties.stopped);
 }
 
-export type { Acts, Cells, Code, Figures, Place, Ties };
-export { copyable, lost, tiesOf };
+export type { Cells, Code, Figures, Place, Ties };
+export { lost, tiesOf };

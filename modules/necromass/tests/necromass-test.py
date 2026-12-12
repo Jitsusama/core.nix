@@ -1356,6 +1356,31 @@ def a_log_from_elsewhere_is_carried_on_by_one_beside_it(machine: Machine) -> Non
     assert line["how"] == "septum", line
 
 
+def a_log_fetched_to_be_read_says_where_it_lies(machine: Machine) -> None:
+    elsewhere = "a-cloud-machine"
+    lies = "/home/far/.pi/agent/sessions/2026-11-29T19-50-00-000Z_far.jsonl"
+    turn = assistant("2026-11-29T20:00:00.000Z", 0.1)
+    log = machine.log("far", turn)
+    wrote = machine.run("write", str(log), f"--lies={lies}", "--json", machine=elsewhere)
+    assert wrote.returncode == 0, wrote.stderr
+    line = json.loads(wrote.stdout)["line"]
+    assert (line["log"], line["log_bytes"]) == (lies, log.stat().st_size), line
+    # Fetched again to somewhere else once its session has gone on, it is the same log by
+    # where it lies, so its line names the one before.
+    machine.log("far", turn, assistant("2026-11-29T20:30:00.000Z", 0.1))
+    again = log.rename(log.with_name("2026-11-29T19-50-00-000Z_far-again.jsonl"))
+    assert machine.run("write", str(again), f"--lies={lies}", machine=elsewhere).returncode == 0
+    longer = machine.humus(elsewhere)[-1]
+    assert (longer["log"], longer["earlier"]) == (lies, {"ended": line["ended"], "how": None})
+    # Where it lies is a whole path, and only a log from elsewhere lies anywhere else.
+    for wrong in (
+        machine.run("write", str(again), "--lies=sessions/far.jsonl", machine=elsewhere),
+        machine.run("write", str(again), "--lies=/a\nb", machine=elsewhere),
+        machine.run("sweep", f"--lies={lies}"),
+    ):
+        assert wrong.returncode == USAGE, wrong
+
+
 def a_log_holding_what_it_shouldnt_still_gets_its_line(machine: Machine) -> None:
     # A spore whose figure is too long to be a number of dollars, and work brought as a
     # kind that isn't a word.
@@ -1524,6 +1549,7 @@ def main() -> None:
         a_days_count_is_of_cells_that_left_their_own_words,
         a_log_from_elsewhere_gets_its_line_when_asked,
         a_log_from_elsewhere_is_carried_on_by_one_beside_it,
+        a_log_fetched_to_be_read_says_where_it_lies,
         a_log_holding_what_it_shouldnt_still_gets_its_line,
         a_wrong_ask_for_a_log_from_elsewhere_writes_nothing,
         a_state_file_nothing_can_read_costs_no_other_its_line,

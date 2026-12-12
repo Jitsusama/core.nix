@@ -341,9 +341,9 @@ in
         name = "system";
         src = ../system/site;
         inherit webKit;
-        # Its emphasis, as its styles mark it, in the action's gold, the
-        # page's one accent.
-        tint = "action";
+        # Its emphasis, as its styles mark it, in the person's rose: gold
+        # says only that something is worth a look there.
+        tint = "person";
       };
       network = sites.localSite {
         name = "network";
@@ -388,13 +388,13 @@ in
       system = {
         name = "Your machines, now";
         what = lib.concatStrings [
-          "Every machine you have, drawn as a bridge: how each stands, and what it "
-          "carries of your mycelium, your home network and your code, with the way "
-          "deeper into each."
+          "Every machine you have as one outline: each machine at hand with what it "
+          "carries and the room it has left, and the cloud's at work, idle and out of "
+          "reach, each opened in place to its figures."
         ];
         asks = lib.concatStrings [
-          "Step through the machines with j and k; say whether the first screen tells "
-          "you which machine is which and how each is doing."
+          "Step through the rows with j and k and open one with Return; say whether "
+          "the first screen tells you what is at work, what is idle and what asks."
         ];
         # Each machine's address on the page, which every other site links to:
         # opened there, its cursor starts on that machine.

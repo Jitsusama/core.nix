@@ -19,7 +19,7 @@ use std::time::Instant;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::{Does, Mode, Modes, Seek, named, parts};
+use super::{Does, Mode, Modes, Seek, named, not_here, parts};
 use crate::keys;
 use crate::language;
 use crate::words::Word;
@@ -190,7 +190,7 @@ impl Modes {
                 return vec![];
             }
             KeyCode::Enter if plain => {
-                self.note = Some(self.not_here(&named(key)));
+                self.note = Some(not_here(&named(key)));
                 // A count typed before it is spent with it.
                 self.count = None;
                 return vec![];
@@ -532,10 +532,7 @@ mod tests {
         ] {
             let typed = [letter('2'), letter('i'), second];
             assert_eq!(pressed(&mut modes, &typed), [], "{said}");
-            assert_eq!(
-                noted(&modes),
-                [&format!("{said} not here"), "y yanks", "Esc ends"]
-            );
+            assert_eq!(noted(&modes), [&format!("{said} not here")], "{said}");
             assert_eq!(modes.mode, Mode::Normal, "{said} left normal");
             assert_eq!(modes.selects(), Some(Span::Letters), "{said} ended it");
         }
@@ -555,7 +552,7 @@ mod tests {
         pressed(&mut modes, &[letter('i')]);
         modes.unselected();
         assert_eq!(pressed(&mut modes, &[letter('w')]), []);
-        assert_eq!(noted(&modes), ["i w not here", "i types", ":q closes"]);
+        assert_eq!(noted(&modes), ["i w not here"], "with nothing selected");
         assert_eq!(modes.mode, Mode::Normal, "the w went to the cell");
     }
 
@@ -596,7 +593,7 @@ mod tests {
                 "g {second} did something"
             );
             let said = format!("g {second} not here");
-            assert_eq!(noted(&modes), [said.as_str(), "y yanks", "Esc ends"]);
+            assert_eq!(noted(&modes), [said.as_str()], "what g {second} says");
             assert_eq!(
                 modes.mode,
                 Mode::Normal,
@@ -621,7 +618,7 @@ mod tests {
         pressed(&mut modes, &[letter('v')]);
         let enter = key(KeyCode::Enter, NONE);
         assert_eq!(pressed(&mut modes, &[letter('2'), enter]), []);
-        assert_eq!(noted(&modes), ["Return not here", "y yanks", "Esc ends"]);
+        assert_eq!(noted(&modes), ["Return not here"], "what Return says");
         assert_eq!(modes.mode, Mode::Normal, "Return left normal");
         assert_eq!(modes.selects(), Some(Span::Letters), "Return ended it");
         // The count typed before it was spent with it.
@@ -629,9 +626,10 @@ mod tests {
             pressed(&mut modes, &[letter('j')]),
             [Does::Go(Motion::Down, 1)]
         );
-        // A key normal doesn't know says what selecting takes instead.
+        // A key normal doesn't know says so while selecting as it
+        // does with nothing selected.
         pressed(&mut modes, &[letter('p')]);
-        assert_eq!(noted(&modes), ["p not here", "y yanks", "Esc ends"]);
+        assert_eq!(noted(&modes), ["p not here"], "what p says, selecting");
     }
 
     #[test]

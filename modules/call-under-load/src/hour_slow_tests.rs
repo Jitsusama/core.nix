@@ -733,16 +733,27 @@ fn a_viewers_time_past_the_longest_is_read_as_that_and_said() {
         "presented 70000 ms from the chord",
         "not usable 90000 ms from the chord, its longest stall 0 ms; not usable before \
          80000 ms",
+        // On screen past the longest and usable at once: one more past
+        // it on screen than until usable, so each note's count is its own.
+        &viewer,
+        "presented 65000 ms from the chord",
+        "usable 20 ms from the chord, its longest stall 0 ms",
     ]);
     let read = crate::launcher::from(Some(0), &lines, "");
-    let over = ", 1 of them saying a time past 60 s, a hang's or a stepped clock's, each \
-                read as that";
+    let past = |many: u8| {
+        format!(
+            ", {many} of them saying a time past 60 s, a hang's or a stepped clock's, each \
+             read as that"
+        )
+    };
+    let over = past(1);
     let shown = figure_of(&read, "launcher open ms p99");
     assert_eq!(
         shown.behind[1..],
         [format!(
-            "1 more were a viewer's command line, not his chord's, and are counted apart, \
-             held to no bar here: the slowest on screen in 60000 ms{over}"
+            "2 more were a viewer's command line, not his chord's, and are counted apart, \
+             held to no bar here: the slowest on screen in 60000 ms{}",
+            past(2)
         )],
         "a viewer's time on screen past the longest was cut to it with no word"
     );

@@ -1,6 +1,7 @@
 //! Surveys: walking a disk's sources for offers, and learning from what
 //! a pass did with them.
 
+use super::quest_trees::{held_trees, pinned_trees, spent_trees};
 use super::revived::{GaveUp, judged};
 use super::{Guard, Why};
 use crate::band::Thresholds;
@@ -10,7 +11,6 @@ use crate::disk_reads::{Walk, Walked};
 use crate::holders::Taken;
 use crate::host::{Elsewhere, FRESH, Scan};
 use crate::journal::Line;
-use crate::parks::Parks;
 use crate::pass::{Acted, End, Goal, Outcome, Report};
 use crate::plan::Class;
 use crate::survey::{Action, Offer, World, survey};
@@ -32,95 +32,6 @@ pub(super) const PASS_WEIGHT: f64 = 0.3;
 /// source as any upkeep does, so it waits out a survey's spacing too,
 /// coming later than this when the last survey walked for long.
 pub(super) const UNHEARD_AGAIN: f64 = 600.0;
-
-/// The trees whose builds are spent: every tree a finished quest lists,
-/// every tree whose broker record names no holder still `running`, unless a
-/// quest at work lists it, and every tree a quest lists while none of its
-/// sessions is `running` in this boot, `boot`, whose clock is `clock`, nor
-/// parked, as `parks` read the markers of each source that names them.
-pub(super) fn spent_trees(
-    config: &Config,
-    running: impl Fn(u32, f64) -> bool + Copy,
-    (boot, clock): (&str, &crate::snapshots::Boot),
-    parks: &Parked,
-) -> Vec<PathBuf> {
-    // A session keeps when it started in clock ticks since boot.
-    let alive =
-        |pid: u32, ticks: u64| running(pid, clock.wall + crate::units::float(ticks) / clock.ticks);
-    config
-        .sources
-        .iter()
-        .filter_map(|(name, source)| match source {
-            Source::Workspaces {
-                quests,
-                trees,
-                sessions,
-                rosters,
-                ..
-            } => Some((quests, trees, sessions, rosters, parks.get(name))),
-            _ => None,
-        })
-        .flat_map(|(quests, trees, sessions, rosters, parks)| {
-            let none = Parks::default();
-            let resting = (rosters.as_deref(), parks.unwrap_or(&none));
-            let unheld = trees.as_deref().map_or_else(Vec::new, |records| {
-                crate::workspaces::unheld_trees(records, quests, resting, running)
-            });
-            let idle = sessions.as_deref().map_or_else(Vec::new, |sessions| {
-                crate::workspaces::idle_trees(quests, sessions, resting, boot, alive)
-            });
-            crate::workspaces::finished_trees(quests)
-                .into_iter()
-                .chain(unheld)
-                .chain(idle)
-        })
-        .collect()
-}
-
-/// The trees a broker's record names a holder of still `running`, which
-/// nothing finishes while it holds them: on 12 November a session merged
-/// its branch and went on in the tree its broker recorded it holding, and
-/// twice the guard took the tree's packages within the half hour after.
-pub(super) fn held_trees(
-    config: &Config,
-    running: impl Fn(u32, f64) -> bool + Copy,
-    parks: &Parked,
-) -> Vec<PathBuf> {
-    config
-        .sources
-        .iter()
-        .filter_map(|(name, source)| match source {
-            Source::Workspaces {
-                trees: Some(records),
-                rosters,
-                ..
-            } => Some((records, rosters, parks.get(name))),
-            _ => None,
-        })
-        .flat_map(|(records, rosters, parks)| {
-            let none = Parks::default();
-            let resting = (rosters.as_deref(), parks.unwrap_or(&none));
-            crate::workspaces::held_trees(records, resting, running)
-        })
-        .collect()
-}
-
-/// What the markers of parked sessions say, by the workspaces source
-/// that names them.
-pub(super) type Parked = BTreeMap<String, Parks>;
-
-impl Guard {
-    /// What the harness's markers say is parked at `tick`, in the boot
-    /// whose clock is `boot`, with what they held within the last few
-    /// minutes: read once for each look at who holds what, beside its
-    /// reading of the processes.
-    pub(super) fn parks(&mut self, boot: &crate::snapshots::Boot, tick: &Tick) -> Parked {
-        let clock = (boot.wall, tick.wall);
-        let mut read = crate::parks::read_each(&self.config, clock, &self.memory.awake);
-        self.lingering.hold(&mut read, tick.monotonic);
-        read
-    }
-}
 
 /// When the soonest build offered in a pinned snapshot, not yet spent, or
 /// the soonest older build there, will have gone an hour unused. One a
@@ -156,23 +67,6 @@ pub(super) fn snapshot_spends(
         .filter(|(tree, _)| snapshots.iter().any(|snapshot| tree.starts_with(snapshot)))
         .map(|_| now + hour);
     offered.chain(busy).reduce(f64::min)
-}
-
-/// The trees a broker's records name as snapshots pinned at a commit,
-/// whose builds a gate or a reader made and nobody edits.
-pub(super) fn pinned_trees(config: &Config) -> Vec<PathBuf> {
-    config
-        .sources
-        .values()
-        .filter_map(|source| match source {
-            Source::Workspaces {
-                trees: Some(records),
-                ..
-            } => Some(records),
-            _ => None,
-        })
-        .flat_map(|records| crate::workspaces::pinned_trees(records))
-        .collect()
 }
 
 /// How many replaced builds a pass took from each target among `here`'s
@@ -418,7 +312,8 @@ impl Guard {
                 process.pid == pid && (!process.readable || (since - started).abs() <= 2.0)
             })
         };
-        let quests_over = spent_trees(&self.config, running, (&tick.boot, &boot), &parks);
+        let (quests_over, unread) = spent_trees(&self.config, running, (&tick.boot, &boot), &parks);
+        self.said.quests.found(&unread);
         let held = held_trees(&self.config, running, &parks);
         let snapshots = pinned_trees(&self.config);
         // A build's checkout is its sources' git top, which is the path a

@@ -12,6 +12,13 @@
   workstation,
   ...
 }:
+let
+  # Spellings of a repository the program refuses and takes, which its
+  # own test reads too (tests/folder.rs).
+  spellings = lib.importJSON ./tests/repositories.json;
+  # What the module takes a name to be (home.nix reads the same).
+  names = import ./names.nix { inherit lib; };
+in
 {
   # Each of pi's git packages is installed at a switch, before pi's
   # settings name its link. On Linux it updates only at a switch, which
@@ -55,10 +62,60 @@
         && mac.launchd.agents.pi-packages-sweep.config.WatchPaths != [ ]
       );
 
+  # The program refuses a source that names no host and a path under it
+  # as it starts (src/config.rs, `Package::new`), or isn't names alone
+  # (`Package::kept_at`), which stops every package's update and not
+  # that one's alone, so an account naming one is refused as it is
+  # built. What the module takes a name to be (names.nix) is held to the
+  # spellings the program's own test reads, each a reading of one string
+  # that needs no machine, so the module takes none of those the program
+  # refuses and refuses none of those it takes; one account is built to
+  # show the reading is what refuses it.
+  a-source-names-its-repository =
+    let
+      # Whether an account is refused for the sources it names.
+      refused =
+        home:
+        lib.any (
+          check: !check.assertion && lib.hasInfix "jitsusama.pi-packages.sources" check.message
+        ) home.assertions;
+      # An account whose harness is the first spelling the program
+      # refuses.
+      mistaken = account (
+        workstation.extendModules {
+          modules = [
+            {
+              home-manager.users.someone.jitsusama.pi-packages.harness.source =
+                "git:${lib.head spellings.refused}";
+            }
+          ];
+        }
+      );
+      taken = builtins.filter names.placed (spellings.refused ++ spellings.unnamed);
+      turnedAway = builtins.filter (source: !names.placed source) spellings.taken;
+    in
+    holds "a-source-names-its-repository"
+      "The module takes ${lib.concatStringsSep ", " taken} for a repository, or refuses ${lib.concatStringsSep ", " turnedAway}, or an account naming ${lib.head spellings.refused} as a source is built, or one naming none is refused."
+      (
+        spellings.refused != [ ]
+        && spellings.unnamed != [ ]
+        && spellings.taken != [ ]
+        && taken == [ ]
+        && turnedAway == [ ]
+        && refused mistaken
+        && !refused (account workstation)
+      );
+
   # Where the harness comes from is said once. An account told another
   # source loads it first, and every unit of the workstation's that runs
   # or reads the harness's install follows it there: none still names the
-  # old one. The Agents daemon's check holds its own flag to the same.
+  # old one, and neither does a script written onto the account's path:
+  # the two that run the harness's programs each name the new one, by
+  # name, so one built some way this can't read fails here and doesn't
+  # go unread. The Agents daemon's check holds its own flag to the same.
+  # A path a program was built with is none of this check's: cadence
+  # reads the harness's mirror at one (its `landings.rs`), and turns
+  # with the move itself.
   harness-install-is-said-once =
     let
       source = "git:example.org/someone/elsewhere";
@@ -68,10 +125,26 @@
       installed = home: "${home.jitsusama.pi-packages.root}/${lib.removePrefix "git:" source}";
       # Every user unit as it is written.
       units = home: builtins.toJSON home.systemd.user;
+      # Every command on the path that is a script written here, as it
+      # is written.
+      commands = home: lib.concatMapStrings (package: package.text or "") home.home.packages;
+      # The script on the path called `name`, as it is written: nothing
+      # where none is, or where it is built some other way.
+      script =
+        home: name:
+        (lib.findFirst (package: (package.name or "") == name) { } home.home.packages).text or "";
+      # The commands that run one of the harness's programs.
+      runners = [
+        "pi-carry"
+        "pi-verbs"
+      ];
+      follows =
+        home: install:
+        lib.all (name: lib.hasInfix "${install}/current/scripts/" (script home name)) runners;
       first = "${plain.jitsusama.pi-packages.root}/github.com/Jitsusama/agentic-harness.pi";
     in
     holds "harness-install-is-said-once"
-      "An account told another source for the harness doesn't load it first, or a unit still runs or reads the harness where it was."
+      "An account told another source for the harness doesn't load it first, or a unit or a script on the path still runs or reads the harness where it was, or pi-carry or pi-verbs is no script this can read."
       (
         plain.jitsusama.pi-packages.harness.install == first
         && lib.hasInfix "${first}/current/scripts/" (units plain)
@@ -80,6 +153,9 @@
         && lib.head moved.jitsusama.pi.settings.packages == "${installed moved}/current"
         && lib.hasInfix "${installed moved}/current/scripts/" (units moved)
         && !lib.hasInfix "${first}/" (units moved)
+        && follows plain first
+        && follows moved (installed moved)
+        && !lib.hasInfix "${first}/" (commands moved)
       );
 }
 // onLinux {
@@ -103,6 +179,99 @@
           root
           held
           start
+        ]
+      }
+      touch $out
+    '';
+
+  # A package said to be a folder of another repository is fetched from
+  # that repository and installed from that folder, and stays under its own
+  # name: pi's link to it, and so every pi following that link, is where it
+  # was. The program's own tests (tests/folder.rs) prove what it then does.
+  # A name that is none of the account's packages, which would turn
+  # nothing, and a repository or a folder the program would refuse, which
+  # would stop every package's update, are refused as the account is built.
+  a-folder-keeps-its-packages-place =
+    let
+      source = "git:example.org/someone/package";
+      held = {
+        repository = "example.org/someone/larger";
+        folder = "inside";
+      };
+      # An account whose harness is that package, saying `folders` of it.
+      saying =
+        folders:
+        account (
+          workstation.extendModules {
+            modules = [
+              {
+                home-manager.users.someone.jitsusama.pi-packages = {
+                  harness = { inherit source; };
+                  inherit folders;
+                };
+              }
+            ];
+          }
+        );
+      home = saying { ${source} = held; };
+      refused =
+        folders:
+        lib.any (
+          check: !check.assertion && lib.hasInfix "jitsusama.pi-packages.folders" check.message
+        ) (saying folders).assertions;
+      # Each mistake is one account built. A repository's spellings are
+      # held with no machine (`a-source-names-its-repository`), so one
+      # refused and one taken here show `folders` reads the same.
+      mistaken = {
+        "a name with no git: before it"."example.org/someone/package" = held;
+        "a repository with git: before it".${source} = held // {
+          repository = "git:${held.repository}";
+        };
+        "a repository with a scheme before it".${source} = held // {
+          repository = "https://${held.repository}";
+        };
+        "a repository the program refuses".${source} = held // {
+          repository = lib.head spellings.refused;
+        };
+        "a folder outside its repository".${source} = held // {
+          folder = "../elsewhere";
+        };
+        "a folder from the root".${source} = held // {
+          folder = "/inside";
+        };
+      };
+      taken = lib.attrNames (lib.filterAttrs (_: folders: !refused folders) mistaken);
+      # The same repository said a way the program takes.
+      spelled."a repository with .git and a slash after it".${source} = held // {
+        repository = "${held.repository}.git/";
+      };
+      turnedAway = lib.attrNames (lib.filterAttrs (_: refused) spelled);
+      start = lib.concatStringsSep " " (
+        lib.toList home.systemd.user.services.pi-packages.Service.ExecStart
+      );
+      key = lib.removePrefix "git:" source;
+      link = "${home.jitsusama.pi-packages.root}/${key}/current";
+    in
+    assert lib.assertMsg
+      (
+        lib.head home.jitsusama.pi-packages.links == link
+        && home.jitsusama.pi-packages.harness.install == "${home.jitsusama.pi-packages.root}/${key}"
+      )
+      "A package said to be a folder of another repository is given to pi somewhere other than under its own name.";
+    assert lib.assertMsg (
+      !refused { ${source} = held; }
+    ) "An account is refused a folder said as the option's description says one.";
+    assert lib.assertMsg (taken == [ ])
+      "An account is built though jitsusama.pi-packages.folders says ${lib.concatStringsSep ", " taken}.";
+    assert lib.assertMsg (turnedAway == [ ])
+      "An account is refused though jitsusama.pi-packages.folders says only ${lib.concatStringsSep ", " turnedAway}.";
+    pkgs.runCommandLocal "a-folder-keeps-its-packages-place" { nativeBuildInputs = [ pkgs.jq ]; } ''
+      bash ${./tests/a-folder-keeps-its-packages-place.sh} ${
+        lib.escapeShellArgs [
+          start
+          "https://${held.repository}"
+          held.folder
+          key
         ]
       }
       touch $out

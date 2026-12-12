@@ -14,7 +14,6 @@
 //! Long because what the screen does under Vim's keys is tested here
 //! beside it, each case against a shell that draws on it.
 
-use std::collections::HashMap;
 use std::io;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -56,6 +55,12 @@ mod read;
 /// The lines a cell's screen keeps once they've scrolled off its top.
 /// A join told no other count keeps as many (`Joined::start`).
 const HISTORY: usize = 10_000;
+
+/// What a cell's join says of itself to the host of its session: the
+/// variable `mycelium attach` reads a viewer's features from, and the
+/// feature of a viewer that draws the session's own line itself
+/// (line.rs), so its program needn't draw one above it.
+const DRAWS_ITS_LINE: (&str, &str) = ("MYCELIUM_VIEWER_FEATURES", "status");
 
 /// The room a cell's screen has: its squares, and each square's size in
 /// dots where the window's terminal says it, for a cell that asks.
@@ -362,7 +367,10 @@ const REDRAWN: Duration = Duration::from_secs(3);
 
 impl Joined {
     /// Joins a cell by running `words` on a pseudo-terminal of `size`,
-    /// handing everything its screen says to `hear`.
+    /// handing everything its screen says to `hear`. The words alone
+    /// are told that this viewer draws the session's line itself:
+    /// it's said to nothing else the portal runs, and a shell would
+    /// hand it on to every program under it.
     ///
     /// # Errors
     ///
@@ -373,7 +381,7 @@ impl Joined {
         size: Size,
         hear: impl Fn(Event) + Send + Sync + 'static,
     ) -> io::Result<Self> {
-        Self::start_keeping(words, size, HISTORY, hear)
+        Self::joins(words, size, HISTORY, Some(DRAWS_ITS_LINE), hear)
     }
 
     /// Joins as `start` does, on a screen that keeps `keeps` lines
@@ -381,7 +389,8 @@ impl Joined {
     /// first line, as a session's record is, where a cell's screen
     /// is read at its newest. A line is held only once it has
     /// scrolled off, so a screen costs what it has kept and not
-    /// what it may.
+    /// what it may. Such a join is no viewer of a session, and says
+    /// nothing of any line.
     ///
     /// # Errors
     ///
@@ -390,6 +399,18 @@ impl Joined {
         words: &[String],
         size: Size,
         keeps: usize,
+        hear: impl Fn(Event) + Send + Sync + 'static,
+    ) -> io::Result<Self> {
+        Self::joins(words, size, keeps, None, hear)
+    }
+
+    /// Joins by `words` on a screen that keeps `keeps` lines, the
+    /// words run with `says` in their environment where there is one.
+    fn joins(
+        words: &[String],
+        size: Size,
+        keeps: usize,
+        says: Option<(&str, &str)>,
         hear: impl Fn(Event) + Send + Sync + 'static,
     ) -> io::Result<Self> {
         let (program, arguments) = words
@@ -411,7 +432,11 @@ impl Joined {
             // is the window's terminal's to say, since every colour the
             // cell draws is drawn there, so `COLORTERM` is left as the
             // portal was given it.
-            env: HashMap::from([("TERM".to_owned(), "xterm-256color".to_owned())]),
+            env: [("TERM", "xterm-256color")]
+                .into_iter()
+                .chain(says)
+                .map(|(name, value)| (name.to_owned(), value.to_owned()))
+                .collect(),
         };
         let pty = Patient::new(tty::new(&options, size.window(), 0)?)?;
         let reading = EventLoop::new(screen.written(), listener, pty, true, false)?;
@@ -2464,6 +2489,31 @@ mod tests {
             }
             let _ = told.recv_timeout(Duration::from_millis(200));
         }
+    }
+
+    #[test]
+    fn a_cell_s_join_alone_says_its_viewer_draws_the_session_s_line() {
+        // What the words find in their own environment, and whether
+        // the screen is said to be an xterm's, which every join is.
+        let script = "printf '%s as %s.' \"${MYCELIUM_VIEWER_FEATURES-nothing}\" \"$TERM\"; \
+                      sleep 30";
+        let (_cell, frame, _) = shown(script, ".");
+        assert_eq!(
+            frame.row_text(0),
+            "status as xterm-256color.",
+            "what a cell's join says of its viewer"
+        );
+        let words = ["sh".to_owned(), "-c".to_owned(), script.to_owned()];
+        let record = Joined::start_keeping(&words, SIZE, HISTORY, |_| {});
+        let record = record.expect("a shell joins");
+        awaits(&record, "it never drew", |record| {
+            row(record, 0).contains('.')
+        });
+        assert_eq!(
+            row(&record, 0),
+            "nothing as xterm-256color.",
+            "a join that is no session's viewer said it draws a line"
+        );
     }
 
     #[test]

@@ -67,7 +67,8 @@
         for check in ${./chunks-given-back-check.sh} ${./chunks-given-back-floor-check.sh} \
           ${./chunks-given-back-packing-check.sh}; do
           PATH=${pkgs.gawk}/bin:$PATH ${pkgs.bash}/bin/bash \
-            "$check" ${./chunks-given-back.sh} ${./chunks-given-back-stand-ins.sh}
+            "$check" ${./chunks-given-back.sh} ${./chunks-given-back-stand-ins.sh} \
+            ${./chunks-given-back-expects.sh}
         done
         ${lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
           grep -qaF 'had to relocate %llu out of' ${pkgs.btrfs-progs}/bin/btrfs || {

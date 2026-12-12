@@ -88,15 +88,18 @@
           "figures": {
             "model": "Example 14",
             "system": "linux",
+            "os": "NixOS 26.11 (Zokor)",
             "disk": 1000000000000,
             "disk_free": 135000000000,
+            "cores": 16,
             "cpu_busy": 0.9,
             "memory": 64000000000,
             "memory_available": 20000000000,
             "charge": 80,
             "on_battery": false,
             "updated_at": "2026-11-16T12:00:00Z",
-            "update_step": "done"
+            "update_step": "done",
+            "costs_money": false
           },
           "acts": {
             "link": "mycelium:machine/kestrel?from=system",
@@ -123,7 +126,8 @@
             "system": "macos",
             "disk": 500000000000,
             "disk_free": 178000000000,
-            "cpu_busy": 0.2
+            "cpu_busy": 0.2,
+            "costs_money": null
           },
           "acts": {
             "link": "mycelium:machine/osprey?from=system",

@@ -57,5 +57,9 @@
     # Since when that guard has owed such a measure: the same status's,
     # and nothing this page draws either.
     "holders_owed_since"
+    # Whether a quest's README has been unread for more than a day,
+    # which stops the account's guard clearing a tree's builds: the
+    # page draws nothing from it yet.
+    "quests_unread_long"
   ];
 }

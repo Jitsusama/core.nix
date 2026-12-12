@@ -467,18 +467,6 @@ function worthOf(repositories: readonly Repository[]): readonly Worth[] {
   return found.sort((one, other) => other.weight - one.weight).slice(0, WORTH_SHOWN);
 }
 
-/** The index `by` steps to from `at` among `count`, kept inside them; an infinite step goes
- * to the first or the last. */
-function stepped(at: number, by: number, count: number): number {
-  if (by === Number.POSITIVE_INFINITY) {
-    return count - 1;
-  }
-  if (by === Number.NEGATIVE_INFINITY) {
-    return 0;
-  }
-  return Math.max(0, Math.min(count - 1, at + by));
-}
-
 /** The repositories that grew today: a tree of each written since midnight. */
 function growing(grove: Grove): readonly Repository[] {
   return grove.repositories.filter((each) => each.seasons.today > 0);
@@ -505,7 +493,6 @@ export {
   KINDS,
   plural,
   seasonOf,
-  stepped,
   treeAddress,
   USING,
   WAITING,

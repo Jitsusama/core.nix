@@ -57,6 +57,7 @@ pub mod cells;
 pub mod chords;
 pub mod clipboard;
 pub mod coming;
+pub mod crossing;
 pub mod far;
 pub mod finder;
 pub mod folders;

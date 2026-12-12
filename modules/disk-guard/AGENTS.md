@@ -126,17 +126,26 @@ or launchd, and [`home.nix`][2] the account's.
   `sized_unkept` on its `survey` line in the journal, none said as 0,
   each entry whose stamp moved between the survey kept and the
   beginning of that guard's last: a part of what the wait costs, which
-  leaves out a size walked again for its age and takes in what a
-  survey a stop cut short never reached. A file of
+  leaves out a size walked again for its age and takes in what that
+  guard never sized, a build in use then, scratch too young to offer
+  or what a survey a stop cut short never reached. A file of
   another version, or one that can't be read, starts it empty. A size
   walked more than six hours ago is walked again, oldest first, a tenth
   of the record or a minute of walking per survey at most, which is what
   counts a change deeper than the stamp reads. The last whole survey,
   which only `disk-guard plan` reads, is kept where it lasts until the
   next boot and takes no write to the disk, in the folder under `/run`
-  each guard keeps its status in, and beside the memory on a Mac, which
-  has none, or where that folder refuses the write. An account's lasts
-  while the account has a session or lingers.
+  an account's guard keeps its status in, and beside the memory on a
+  Mac, which has none, or where that folder refuses the write: the
+  one the folder took before goes and the write is made once more,
+  so a folder with room for one survey and not two keeps each; one
+  that refuses still is said once while it stands, and no write
+  that fails leaves a part of itself behind. What a writer killed
+  mid-write left is cleared as a guard starts, from its state, its
+  folder for the boot and beside its status. An
+  account's lasts while the account has a session or lingers. The
+  machine's guard keeps none, since no plan reads it, and clears those
+  a guard before it kept beside its memory and its status.
   A plan reads the later of that and one beside the memory, as a guard
   from before leaves after a rollback, and surveys for itself where
   neither is there, as after a boot. A guard whose `--state` is named by
@@ -200,7 +209,26 @@ or launchd, and [`home.nix`][2] the account's.
   for (a restarted host resumes its sessions under a new process, while
   the record goes on naming the old one), unless a quest at work lists
   it (a quest parked on the bench or for someday isn't: its builds are a
-  cache). A build in
+  cache). A quest's README is read whole, between its two fences, or
+  not at all, and one that won't read may be going and may list any
+  tree: while one in any source's folder of quests won't read, or a
+  folder won't list, no tree's builds are cleared as nobody's or as
+  an idle quest's, and the daemon's log says which won't, once, in a
+  line that wants a hand, and again once all read, at the look each
+  minute that finds it and after the surveys of a step that passes;
+  a plan's guard says nothing of it. The look dates each in the
+  guard's memory, by its last write as it was first found and no
+  later than the look, so the account can say how long, and it keeps
+  the trees found spent before as found, so only a tree that ended
+  meanwhile is walked once all read, and a tree held again since
+  isn't. A tree a README lists is cleared by only where it lies
+  strictly inside a folder walked for builds and holds none of them,
+  as it is spelled and as it leads: an entry left empty, the root, a
+  home folder or a link to one would make every build beneath it its
+  quest's, for a finished quest and an idle one alike. A tree a
+  broker's record names is the broker's word, taken as it stands
+  (`src/workspaces/quests.rs`, `src/daemon/quest_trees.rs`,
+  `survey_says::Unread`). A build in
   a snapshot the broker pinned at a commit, its record shareable and its
   path the build's git top, goes an hour after it was last built in,
   unless a session sits in its tree, whoever holds it and whatever the
@@ -370,7 +398,13 @@ or launchd, and [`home.nix`][2] the account's.
   naming it. Busy stays; a target only sat in waits for critically full; a process
   it can't read keeps everything it might use, unless the system daemon
   vouches for it or it has exited since the scan, as most of a build's do
-  within a second. An entry of Go's build cache isn't judged: Go trims it
+  within a second. A process whose stat or status is there and won't
+  read is one it can't read, and holds a tree its broker's record
+  names it for, where one whose stat is gone has ended; one whose
+  start won't read is vouched for and found exited by its pid alone,
+  the scan having no start to hold it to; a mapped
+  file's name is read as the bytes it is. An entry of Go's build cache
+  isn't judged: Go trims it
   by age alone, and a process reading one keeps reading it once it's gone.
   Judging each cost two scans of every process.
 - **Measuring.** A pass reclaims a batch, lets it settle and measures it. A
@@ -1914,24 +1948,38 @@ or launchd, and [`home.nix`][2] the account's.
   lists it, and `not said` of any other, of a quest whose README won't
   read and of a tree while one won't. A README reads only whole,
   between its two fences, so one cut short as it was written is
-  unread, and one whose frontmatter holds no line is read and says
-  nothing. Only a folder, or a link to one, is a quest, asked of the
+  unread, as is one whose frontmatter holds no line or isn't text,
+  for the guard and the account alike; its body is read as the
+  bytes it is, and says nothing of its quest. Only a folder, or a
+  link to one, is a quest,
+  asked of the
   entry itself: one whose folder or README won't read is unread,
   whatever reading it said. A folder of quests that is there and won't
   list, a link to one that is gone among them, leaves every quest and
-  tree short of `yes`; one that isn't there holds none. What went
+  tree short of `yes`; one that isn't there holds none, unless its
+  parent is gone too where the harness has worked, a broker's
+  records or its sessions' folder being there, which is a folder
+  lost and not one never made. What went
   unread is said under the owners, a sentence each, each with the path
   that wouldn't read and why: the account's config, each folder once
   however many sources name it, and the quests by their count with
   the README of the least of their ids. Those sentences are a list as
-  `store.quests_unread` in the JSON, null where nothing went unread,
-  where the account has no config and where no owner is a quest or a
-  tree, so nothing was asked of the quests; `budgets_unread` beside it
-  is one sentence, left out where the budgets were read.
-  The guard, which clears by the same READMEs, reads each as far as
-  it goes: one cut short up to the cut, and one whose frontmatter
-  holds no line on into its body, as it reads a workspace's quest, so
-  a going quest keeps the trees it lists there.
+  `store.quests_unread` in the JSON, null where nothing went unread
+  and where the account has no config; `budgets_unread` beside it
+  is one sentence, left out where the budgets were read. The quests
+  are read whoever owns the store's roots, since the guard clears by
+  the same READMEs. A quest unread for more than a day, and a folder
+  of quests that hasn't listed for as long, is said above the owners
+  in a line of its own that wears a failure's mark, alone where
+  nothing of the store was kept: since when, that no tree's builds
+  are cleared as nobody's or as idle until it reads, and its path
+  with why. It is dated by the guard's memory, which keeps the date
+  its look first found it by through every later write, and by its
+  last write, its folder's where it has no README, where the guard
+  has dated none. Those lines are a list
+  as `quests_unread_long` at the answer's top, null where there are
+  none; under a day a README may be one a session is part way through
+  mending, and stays the sentence under the owners.
   A tree someone holds reads `no` whatever its quests say, since a
   session goes on in the tree of a quest it concluded: one the
   broker's records name a holder of, as the guard reads them before
@@ -2137,19 +2185,24 @@ or launchd, and [`home.nix`][2] the account's.
   or the status, however long it waits: its folder's mark says it,
   with its date, and where no holder is sized, so none is there to
   mark, the plain line below goes on each day. Owed two days, the
-  mark says what the measure waits for, its hours, or that none
-  tried since has ended whole, and no longer that it comes: on a
-  machine asleep through its hours each night that stood untrue on
-  the one line the account and the page show. A disk short of room
-  is not among them: by day it begins none, and owes its own. The
-  holder keeps the words (`late`), so the heartbeat and the command
-  line, which mark each holder anew, say them as the step did. Owed
-  a week, the log says so the once, plainly, with the oldest folder
-  cleared, quoted, and how the tries since went, as the warning says
-  them; other hours are offered only where they mend it. That it was
-  said is kept (`aged`) until what is owed changes, or reads under a
-  week old on a clock set right. Neither warns, raises a band or
-  begins a measure.
+  mark says what the measure waits for, its hours and what kept one
+  from beginning in them, the guard not up or a writers' hold (with
+  no hours a hold alone: the least spacing is twelve hours at most),
+  or that none tried since has ended whole, and no longer that it
+  comes: on a machine asleep through its hours each night that stood
+  untrue on the one line the account and the page show. A disk short
+  of room is not among them: by day it begins none, and owes its
+  own. The holder keeps the words (`late`), so the heartbeat and the
+  command line, which mark each holder anew, say them as the step
+  did. Owed a week, the log says so the once, plainly, with the
+  folder first cleared of those kept, quoted, and how the tries
+  since went, as the warning says them; a folder cleared again keeps
+  its place, so one cleared an hour ago is not named for another's
+  week. Other hours are offered only where hours mend it, where
+  none began or each begun was cut short. That it was said is kept
+  (`week_said`, `aged` in the memory) until what is owed changes,
+  or reads under a week old on a clock set right. Neither warns,
+  raises a band or begins a measure.
   With `holders.hours` null, as a Mac has it, which sleeps through its
   night, a measure goes by the disks' movement instead: at most every
   half hour, never sooner than a hundred times as long as the last
@@ -2188,8 +2241,9 @@ or launchd, and [`home.nix`][2] the account's.
   warning once a day, with which it is: the last tried failed, its
   thread refused or ended without a word, and when; each begun was
   cut short; or none began. For the last two it says what mends it:
-  a machine never awake in the hours needs `holders.hours` set to
-  hours it is awake in, or to null. A thread that fails each night is
+  other hours in `holders.hours`, or null: offered hours it is awake
+  in, a machine that began a measure each night was told to mend
+  what it had. A thread that fails each night is
   mended by no other hours, which would have it fail by day; a
   failure a day old or more, none tried since, says so and is offered
   the hours too. The memory keeps
@@ -2601,6 +2655,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/store_holders/owners.rs` | who owns each root no kind names, by its link's shape |
 | `src/store_kept.rs`       | the store's holders as read of Nix, kept for every account |
 | `src/surveyed.rs`         | the last pass's survey, kept a boot long for `disk-guard plan` |
+| `src/surveyed/tests.rs`   | its cases of a folder short of room and a plan's reads   |
 | `src/state.rs`            | what the guard keeps between runs, each file written whole |
 | `src/state/paths.rs`      | a path as those files keep it, and as the status tells it |
 | `src/sizes.rs`            | what surveys sized, by each entry's stamp, kept on disk  |
@@ -2642,6 +2697,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/host.rs`, `linux.rs`, `macos.rs` | the machine the guard runs on, through `crate::sys` |
 | `src/collected.rs`        | what a pass's Nix deletes came to, kept past the pass    |
 | `src/linux/pool.rs`       | the Btrfs pool and subvolume a file lies in              |
+| `src/linux/procs.rs`      | what `/proc` says of each process and what it holds      |
 | `src/procargs.rs`, `pmset.rs`, `memorystatus.rs` | what macOS says, parsed for Linux's tests |
 | `src/daemon.rs`, `serve.rs` | a daemon's step and its loop                           |
 | `src/daemon/asked.rs`     | the clears asked for, and the collects run for them      |
@@ -2659,6 +2715,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/measuring/again.rs` | what the next measure goes by, and what starts its thread |
 | `src/daemon/nix_garbage.rs` | Nix's garbage, generations and linking as the guard runs them |
 | `src/daemon/passes.rs`    | which passes are due, how each runs, and a disk's rest after one |
+| `src/daemon/quest_trees.rs` | the trees the workspaces sources say are spent, held or pinned |
 | `src/daemon/runaways.rs`  | freezing a runaway writer until there is room, and its owners |
 | `src/daemon/short.rs`     | which disks a survey walks as for one short of room, and which are calm |
 | `src/daemon/spacing.rs`   | how a long survey spaces the next, and when a held pass could go |

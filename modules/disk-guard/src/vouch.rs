@@ -201,6 +201,7 @@ pub fn answer(processes: &[Process], roots: &[PathBuf], reaches: impl Fn(&Path) 
             pid: process.pid,
             uid: process.uid,
             start_ticks: process.start_ticks,
+            start_unread: false,
             name: process.name.clone(),
             exe,
             cwd,
@@ -218,7 +219,9 @@ pub fn answer(processes: &[Process], roots: &[PathBuf], reaches: impl Fn(&Path) 
 
 /// The asker's scan with what the system daemon vouched for in place of
 /// what it couldn't read. A process it never mentioned, or whose pid now
-/// belongs to a process started since, stays unreadable.
+/// belongs to a process started since, stays unreadable. One whose start
+/// the asker never read is the one the system daemon read under its pid
+/// a moment later, and takes the start that one read.
 pub fn merge(local: Vec<Process>, answer: &Answer) -> Vec<Process> {
     local
         .into_iter()
@@ -226,17 +229,19 @@ pub fn merge(local: Vec<Process>, answer: &Answer) -> Vec<Process> {
             if process.readable {
                 return process;
             }
-            let same = |seen: &&Process| {
-                seen.pid == process.pid && seen.start_ticks == process.start_ticks
+            let same = |pid: u32, start_ticks: u64| {
+                pid == process.pid && (process.start_unread || start_ticks == process.start_ticks)
             };
-            if let Some(seen) = answer.touching.iter().find(same) {
+            let told = |seen: &&Process| same(seen.pid, seen.start_ticks);
+            if let Some(seen) = answer.touching.iter().find(told) {
                 return seen.clone();
             }
-            if answer.vouched.contains(&(process.pid, process.start_ticks)) {
+            let vouched = |&&(pid, start_ticks): &&(u32, u64)| same(pid, start_ticks);
+            if let Some(&(_, start_ticks)) = answer.vouched.iter().find(vouched) {
                 return Process {
                     pid: process.pid,
                     uid: process.uid,
-                    start_ticks: process.start_ticks,
+                    start_ticks,
                     name: process.name,
                     readable: true,
                     ..Default::default()

@@ -20,15 +20,8 @@ pub fn burn_days(
     picture: &Picture,
 ) -> Result<BTreeMap<i64, (f64, f64)>, String> {
     let zone = &picture.zone;
-    let mut statement = history
-        .db
-        .prepare("SELECT CAST(at / 60 AS INTEGER), SUM(cost) FROM turns GROUP BY 1 ORDER BY 1")
-        .map_err(fail)?;
-    let minutes: Vec<(i64, f64)> = statement
-        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
-        .map_err(fail)?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(fail)?;
+    // Every minute there ever was: those of turns since let go are kept.
+    let minutes = crate::aged::minutes(history)?;
     let (Some(first), Some(last)) = (minutes.first().map(|m| m.0), minutes.last().map(|m| m.0))
     else {
         return Ok(BTreeMap::new());
@@ -263,10 +256,9 @@ mod tests {
             .unwrap();
     }
 
-    // A burn is listed, never told, so the backtest counts the days it
-    // would have been found, not notices against the few a week.
-    #[test]
-    fn a_burn_is_counted_as_found_not_asked() {
+    /// Eighty-nine working days of even spend, and three hours of a
+    /// night's burn on the last of them.
+    fn a_quarter_with_one_burn() -> History {
         let history = History::memory();
         let today = (NOW / DAY).floor() * DAY;
         for back in 1..90 {
@@ -282,22 +274,50 @@ mod tests {
                 10.0,
             );
         }
+        history
+    }
+
+    /// What the backtest says of the burn over `history`.
+    fn burn_said(history: &History) -> String {
         let config: Config = serde_json::from_value(serde_json::json!({
             "sessions": "/none", "runs": "/none", "registry": "/none", "quests": "/none",
             "state": "/none", "zone": "UTC",
         }))
         .unwrap();
-        let picture = Picture::read(&history, &config, NOW).unwrap();
-        let report = backtest(&history, &picture, &config).unwrap();
-        let burn = report
+        let picture = Picture::read(history, &config, NOW).unwrap();
+        let report = backtest(history, &picture, &config).unwrap();
+        report
             .notes
             .iter()
             .find(|note| note.starts_with("The burn"))
-            .unwrap();
+            .unwrap_or_else(|| panic!("no note of the burn among {:?}", report.notes))
+            .clone()
+    }
+
+    // A burn is listed, never told, so the backtest counts the days it
+    // would have been found, not notices against the few a week.
+    #[test]
+    fn a_burn_is_counted_as_found_not_asked() {
+        let history = a_quarter_with_one_burn();
         assert_eq!(
-            burn, "The burn would have been found on 1 day in 9 weeks, at most 1 in a week.",
-            "{:?}",
-            report.notes
+            burn_said(&history),
+            "The burn would have been found on 1 day in 9 weeks, at most 1 in a week.",
+            "the burn's days weren't counted as found"
+        );
+    }
+
+    // The backtest replays every minute there ever was: the minutes of
+    // turns since let go are kept for it, so its weeks don't shrink to
+    // the days of turns still held.
+    #[test]
+    fn the_replay_reads_the_minutes_of_turns_let_go() {
+        let history = a_quarter_with_one_burn();
+        let gone = crate::aged::let_go(&history, NOW).unwrap();
+        assert!(gone > 1000, "only {gone} turns of a quarter's were let go");
+        assert_eq!(
+            burn_said(&history),
+            "The burn would have been found on 1 day in 9 weeks, at most 1 in a week.",
+            "the replay lost the weeks whose turns were let go"
         );
     }
 }

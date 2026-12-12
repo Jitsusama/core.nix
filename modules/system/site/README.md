@@ -1,23 +1,35 @@
-# The System Page
+# The Machines' Page
 
-The system page, served at `http://sites.localhost:8484/system/` and drawn
+The machines' page, served at `http://sites.localhost:8484/system/` and drawn
 live from the system daemon through the local sites' `/feed/system`. It is
 built on the local sites' kit by [`site.nix`][site], which leaves this note
 behind.
 
-| File         | What it holds                                                |
-| ------------ | ------------------------------------------------------------ |
-| `site.ts`    | the page: its watches, its keys and what it says             |
-| `cursor.ts`  | the row the keys are on, kept across a redraw                |
-| `model.ts`   | the daemon's records read as the system's parts and machines |
-| `looks.ts`   | everything worth a look, across machines and parts, listed   |
-| `ties.ts`    | a machine's ties to the other parts, read from its record    |
-| `machine.ts` | the words each machine and its ties are said in              |
-| `bridge.ts`  | the machines drawn as the piers of a bridge                  |
-| `draw.ts`    | the marks, the headline, each machine and the parts, drawn   |
-| `address.ts` | the page's address for a machine, and where it lands         |
-| `index.html` | the page; `site.css`, `parts.css` and `keys.css` its styles  |
-| `index.md`   | its Markdown twin, with `llms.txt` for a model               |
-| `tests/`     | the reading tried, and the page read live in Chromium        |
+| File          | What it holds                                                   |
+| ------------- | --------------------------------------------------------------- |
+| `site.ts`     | the page: its watches, its own keys, its address and its foot   |
+| `page.ts`     | the page's parts: an element found, the outline written         |
+| `model.ts`    | the daemon's records read as the system's parts and machines    |
+| `ties.ts`     | a machine's ties to the other parts, read from its record       |
+| `outline.ts`  | which row a machine falls in, its square, readings and name     |
+| `machine.ts`  | the words one machine is said in: its phrase, readings, pairs   |
+| `rows.ts`     | the words of the rows for many, and of the parts across them    |
+| `marks.ts`    | the drawings: a screen, a heap of squares, meters, dots, bars   |
+| `draw.ts`     | the outline drawn, each row opened in place under itself        |
+| `opened.ts`   | a machine opened: a line a reading, its pairs and its ways out  |
+| `address.ts`  | the page's address for a machine, and where it lands            |
+| `index.html`  | the page; `site.css` its styles and `marks.css` its drawings'   |
+| `index.md`    | its Markdown twin, with `llms.txt` for a model                  |
+| `favicon.svg` | its mark, a sun over the horizon                                |
+| `tests/`      | each reading tried in Node, and the page read live in Chromium  |
 
+What any outline does is the kit's, not this page's, and `site.ts` reads it.
+The kit's [`outline.ts`][rows] finds a row and marks the one the cursor is
+on. Its [`walk.ts`][walk] holds the cursor and what is open, opens a row in
+place and folds it away again, and says the keys that walk it; `site.ts`
+hands it the page's drawing and its address, and leaves Escape out of those
+keys, since nothing here is let go of by it.
+
+[rows]: ../../local-sites/kit/outline.ts
 [site]: ../../local-sites/site.nix
+[walk]: ../../local-sites/kit/walk.ts

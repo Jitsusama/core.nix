@@ -189,6 +189,24 @@ fn a_package_naming_another_pnpm_installs_with_this_one() {
 }
 
 #[test]
+fn a_fetch_that_fails_goes_on_with_the_last_commit_seen() {
+    // The mirror still knows the last commit it saw of its repository.
+    let fixture = Fixture::new();
+    fixture.update();
+    let last = fixture.place().current_commit().expect("a version");
+    fs::rename(&fixture.upstream, fixture.upstream.with_file_name("away"))
+        .expect("the repository goes away");
+
+    let outcome = fixture.update();
+
+    assert_eq!(outcome.done, Done::Current { commit: last });
+    assert!(
+        outcome.unfetched.is_some(),
+        "a fetch from a repository that is gone was not said to fail"
+    );
+}
+
+#[test]
 fn a_branch_already_current_is_left_alone() {
     let fixture = Fixture::new();
     fixture.update();

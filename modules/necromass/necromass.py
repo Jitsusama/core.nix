@@ -43,7 +43,9 @@ cell for want of growth.
 A log from elsewhere, as a cloud machine's cell leaves, gets its line from `write`, which is
 told the machine and may be told the cell, the hypha, who asked it to end and when, and
 doesn't ask whether the session still runs here. It reads the harness's state only where
-it is given the state brought from that machine, never this machine's own.
+it is given the state brought from that machine, never this machine's own. A log fetched
+only to be read, as gather.py fetches one from a machine that keeps its own, is told where
+it lies there, which its line says as its log in place of where it was read.
 
 A line written again for an end the humus already holds, as each is once by a newer version
 of this program, keeps what the older line held that the harness's state has since let go.
@@ -118,6 +120,9 @@ OPTIONS
   --ended-by <who>           write: who asked it to end
   --ended <time>             write: when, where its log's
                              last write isn't it
+  --lies <path>              write: where the log lies on
+                             its own machine, which its
+                             line then says as its log
   --format text|json         the form; --json is json
   -h, --help                 this
   --version                  its version
@@ -800,6 +805,8 @@ class Told:
     ended: datetime | None = None
     dropped: Dropped | None = None
     before: object = None
+    # Where the log lies on its own machine, for one fetched here only to be read.
+    lies: str | None = None
 
 
 def ending(
@@ -1027,7 +1034,7 @@ def necromass(
         "title": reading.title
         or words(within(presence, "title"))
         or words(within(before, "title")),
-        "log": str(log),
+        "log": told.lies or str(log),
         # The size it was found at, which the next run holds it against: a log that grew
         # while it was read is read again.
         "log_bytes": found.st_size,
@@ -1270,9 +1277,16 @@ def a_machine(named: str) -> str:
     return named
 
 
+def a_place(named: str) -> str:
+    """Read where a log lies on its own machine: a whole path, on one line."""
+    if not named.startswith("/") or not named.isprintable():
+        raise ValueError(named)
+    return named
+
+
 # What only `write` takes, as the command line says each.
 OF_WRITE = {"log": "<log>", "cell": "--cell", "hypha": "--hypha", "ended_by": "--ended-by"}
-OF_WRITE |= {"ended": "--ended"}
+OF_WRITE |= {"ended": "--ended", "lies": "--lies"}
 
 
 def asked(arguments: list[str]) -> argparse.Namespace:
@@ -1292,6 +1306,7 @@ def asked(arguments: list[str]) -> argparse.Namespace:
     ask.add_argument("--hypha")
     ask.add_argument("--ended-by")
     ask.add_argument("--ended", type=a_time)
+    ask.add_argument("--lies", type=a_place)
     ask.add_argument("--proc", type=Path, default=Path("/proc"), help=argparse.SUPPRESS)
     ask.add_argument("--format", choices=["text", "json"], default="text")
     ask.add_argument("--json", dest="format", action="store_const", const="json")
@@ -1329,11 +1344,12 @@ def write(ask: argparse.Namespace, places: Places, standing: Standing) -> int:
     except OSError as why:
         fail(NOT_FOUND, "the log isn't there", str(why))
     try:
-        kept = already(places).get(str(log), Kept())
+        # The humus knows a log by what its line says it is, which is where it lies.
+        kept = already(places).get(ask.lies or str(log), Kept())
     except OSError as why:
         fail(FAILED, "the humus couldn't be read", str(why))
     before = kept.ends.get(found.st_size)
-    told = Told(ask.cell, ask.hypha, ask.ended_by, ask.ended, before=before)
+    told = Told(ask.cell, ask.hypha, ask.ended_by, ask.ended, before=before, lies=ask.lies)
     try:
         line = necromass(log, found, places, standing, told)
         line["earlier"] = kept.earlier(found.st_size)

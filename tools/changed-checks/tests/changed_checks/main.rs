@@ -44,7 +44,10 @@ fn starting() -> MutexGuard<'static, ()> {
 
 /// git as changed-checks asks it: where the repository is, the merge base
 /// with origin's main, with `older`, a commit origin's main holds, and with
-/// `unpushed`, one it doesn't, and no untracked files. Main's quarantine
+/// `unpushed`, one it doesn't, and no untracked files. Asked with
+/// `rev-list` for at most 512 commits of a base's own line, it lists the
+/// base and then `RECORDED`, or after origin's merge base what a test
+/// writes `behind`, nearest first; it knows no line of `unpushed`'s. Main's quarantine
 /// list is `quarantine.json`, once a test writes it, listed as `ls-tree
 /// -z` lists it, ended by a NUL. The working
 /// tree has a change in it, until a test writes `clean`, and then it's its
@@ -87,8 +90,16 @@ case "$1" in
           "HEAD older") echo 1a96207100000000000a ;;
           "HEAD unpushed") echo abcdef0123456789abcd ;;
           "--is-ancestor 0123456789abcdef0123"|"--is-ancestor 1a96207100000000000a") ;;
-          "--is-ancestor 9876543210fedcba9876") ;;
           *) exit 1 ;;
+        esac ;;
+      rev-list)
+        if [ "$4 $5" != "--first-parent --max-count=512" ]; then exit 129; fi
+        case "$6" in
+          0123456789abcdef0123)
+            echo "$6"
+            cat "$STAND_IN/behind" 2>/dev/null || echo 9876543210fedcba9876 ;;
+          1a96207100000000000a) printf '%s\n' "$6" 9876543210fedcba9876 ;;
+          *) echo "fatal: bad object $6" >&2; exit 128 ;;
         esac ;;
       log)
         if [ "$5" != --no-show-signature ]; then echo "gpg: Signature made"; fi

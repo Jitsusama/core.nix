@@ -14,7 +14,10 @@
 //!
 //! What the clipboard calls a picture is a word from outside, so it
 //! is held to the mark a picture of that kind opens with, and to a
-//! size, before anything is done with it.
+//! size, before anything is done with it. The size is held as it is
+//! read: a byte past the most is the last one read, and the reader
+//! is let go there, so of a clipboard of any size the most is kept
+//! and no more, and a few times the most is held while it is read.
 
 use std::process::Command;
 use std::sync::mpsc::{self, Sender};
@@ -115,25 +118,24 @@ fn opens_as(bytes: &[u8], (start, later): Mark) -> bool {
     bytes.starts_with(start) && later.is_none_or(further)
 }
 
-/// Why what is copied isn't pasted where it is `long` bytes and
-/// that is past [`MOST`]: it is never cut to fit.
-fn past_the_most(long: usize) -> Result<(), String> {
-    if long <= MOST {
-        return Ok(());
-    }
-    let (is, most) = (long >> 20, MOST >> 20);
-    Err(format!(
-        "what is copied is {is} MiB, and {most} MiB at most is pasted"
-    ))
+/// Why what is copied isn't pasted where it is past [`MOST`]: it is
+/// never cut to fit. How long it is whole isn't said, since it was
+/// read no further than a byte past.
+fn past_the_most() -> String {
+    let most = MOST >> 20;
+    format!("what is copied is past {most} MiB, the most that is pasted")
 }
 
 /// What `reader` gives when asked with `words`, where it ended well
 /// `within` its time; nothing where it ended otherwise, which is
-/// how it says the clipboard is empty.
+/// how it says the clipboard is empty. It is read a byte past
+/// [`MOST`] and no further, and one read that far is past the most
+/// however it then ended, cut off as it was.
 fn asked(mut reader: Command, words: &[&str], within: Duration) -> Result<Option<Vec<u8>>, String> {
     let name = reader.get_program().to_string_lossy().into_owned();
     reader.args(words);
-    match shell::answered(reader, within) {
+    match shell::bounded(reader, within, MOST.saturating_add(1)) {
+        Ok(said) if said.stdout.len() > MOST => Err(past_the_most()),
         Ok(said) if said.status.success() => Ok(Some(said.stdout)),
         Ok(_) => Ok(None),
         Err(Unanswered::Late) => Err(format!(
@@ -172,7 +174,6 @@ pub fn read(reader: impl Fn() -> Command, within: Duration) -> Result<Held, Stri
         if bytes.is_empty() {
             return Ok(Held::Nothing);
         }
-        past_the_most(bytes.len())?;
         if !opens_as(&bytes, mark) {
             return Err(format!(
                 "what is copied says it is a {ends} and opens as none"
@@ -190,7 +191,6 @@ pub fn read(reader: impl Fn() -> Command, within: Duration) -> Result<Held, Stri
         return Ok(Held::Nothing);
     }
     let words = asked(reader(), &["--no-newline"], within)?.unwrap_or_default();
-    past_the_most(words.len())?;
     let words = String::from_utf8_lossy(&words).into_owned();
     Ok(if words.is_empty() {
         Held::Nothing
@@ -202,6 +202,8 @@ pub fn read(reader: impl Fn() -> Command, within: Duration) -> Result<Held, Stri
 #[cfg(test)]
 mod tests {
     use std::sync::mpsc::channel;
+
+    use test_pace::Timed;
 
     use super::*;
 
@@ -307,22 +309,54 @@ mod tests {
 
     #[test]
     fn what_is_past_the_most_is_refused_whole_and_never_cut() {
-        assert_eq!(past_the_most(MOST), Ok(()));
-        assert_eq!(
-            past_the_most(MOST + 1),
-            Err("what is copied is 16 MiB, and 16 MiB at most is pasted".to_owned())
-        );
-        // A reader that writes a megabyte more than the most.
-        let much = || {
+        let past = Err("what is copied is past 16 MiB, the most that is pasted".to_owned());
+        // A reader that writes `long` bytes of words, or of a
+        // picture that opens as a png does.
+        let writing = |kind: &'static str, long: &'static str| {
+            move || {
+                let mut shell = Command::new("sh");
+                let script = "if test \"$1\" = --list-types; then echo \"$KIND\"; \
+                              else printf '\\211PNG\\r\\n\\032\\n'; \
+                              head -c \"$LONG\" /dev/zero; fi";
+                shell.args(["-c", script, "sh"]);
+                shell.env("KIND", kind).env("LONG", long);
+                shell
+            }
+        };
+        // The most to the byte is pasted, a png's eight and the rest.
+        let whole = read(writing("image/png", "16777208"), SOON);
+        let Ok(Held::Picture { bytes, .. }) = whole else {
+            panic!("a picture of the most to the byte wasn't read: {whole:?}");
+        };
+        assert_eq!(bytes.len(), MOST, "the most to the byte was cut");
+        // A byte more is refused, a picture and words alike.
+        assert_eq!(read(writing("image/png", "16777209"), SOON), past);
+        assert_eq!(read(writing("text/plain", "16777209"), SOON), past);
+    }
+
+    #[test]
+    fn a_clipboard_that_never_ends_is_read_a_byte_past_the_most_and_let_go() {
+        // One that writes for ever: read whole it would be waited on
+        // to its time and take all the memory it was given. It is
+        // refused as past the most, well inside its time.
+        let endless = || {
             let mut shell = Command::new("sh");
             let script = "if test \"$1\" = --list-types; then echo text/plain; \
-                          else head -c 17825792 /dev/zero; fi";
+                          else exec yes; fi";
             shell.args(["-c", script, "sh"]);
             shell
         };
+        let never = Duration::from_secs(60);
+        let started = Timed::start().short_of(never);
         assert_eq!(
-            read(much, SOON),
-            Err("what is copied is 17 MiB, and 16 MiB at most is pasted".to_owned())
+            read(endless, never),
+            Err("what is copied is past 16 MiB, the most that is pasted".to_owned())
+        );
+        let soon = Duration::from_secs(20);
+        assert!(
+            started.within(soon),
+            "a clipboard that never ends was waited on: it {}",
+            started.said(soon)
         );
     }
 

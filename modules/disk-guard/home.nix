@@ -392,8 +392,10 @@ in
         # of 4 December and over 2 s for the 1,024 it may hold, which 1 s
         # cut short. So the kill is a fallback (src/serve.rs).
         # Killing it is safe: what it learns is saved as it goes, but for
-        # the sizes of an hour at most, which the next guard walks again,
-        # and its commands are killed the same way.
+        # the sizes learned since they were last kept, at a whole survey
+        # an hour or more after the keeping before (`KEEP_EVERY` in
+        # src/sizes.rs), which the next guard walks again, and its
+        # commands are killed the same way.
         TimeoutStopSec = "3s";
         # The high mark reclaims what the guard's walks fill, the kernel's
         # records of the entries walked and the pages read, and no mark

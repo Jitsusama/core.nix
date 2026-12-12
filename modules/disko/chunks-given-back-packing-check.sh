@@ -13,10 +13,12 @@
 # other can't be had.
 set -euo pipefail
 
-# The stand-ins are handed in by their store path; shellcheck reads
-# them from here.
+# The stand-ins, and what a case expects of a run after them, are
+# handed in by their store paths; shellcheck reads them from here.
 # shellcheck source=SCRIPTDIR/chunks-given-back-stand-ins.sh
 source "$2" "$1"
+# shellcheck source=SCRIPTDIR/chunks-given-back-expects.sh
+source "$3"
 
 # A locale whose letters reach past the plain ones, where bash finds
 # one: glibc's own, which a machine the unit runs on holds, or the
@@ -256,6 +258,7 @@ give
 expect "" 1 "packing with nowhere to keep a step's words runs no step and fails"
 expect_unsaid "was written" "packing whose first step never started says no cost"
 expect_unsaid "a copy" "packing whose first step never started says nothing of the chunks"
+expect_unsaid "waits for the step" "packing whose first step never started waits for no step"
 
 disk 950 0 "0 50" "m10 20"
 metadata 48 22
@@ -337,24 +340,34 @@ expect_said_once "what packing left metadata chunks taking couldn't be read, and
 expect_said "under / was written 1.0 GiB during its steps" \
   "a night ended with a metadata step under way counts the step it ended"
 expect_unsaid "a copy" "a night ended with a metadata step under way says no figure of the chunks"
+expect_said_once "and waits for the step to die so that what it writes until then is counted" \
+  "a night ended with a metadata step under way says that it waits for the step"
 
 # A step the signal ends may write on until it dies: the night waits
 # for it, so what it wrote to its end is counted. Under the real
 # timeout, which the script's signal passes through on a machine and
-# which is what the script waits for there.
+# which is what the script waits for there. The step is held until
+# the night is seen to wait, so no night that didn't wait reads the
+# same by being slow.
 disk 950 50 "m10 lasts"
 metadata 48 22
 : >"$work/writes-on"
 : >"$work/real-timeout"
+echo forgotten >"$work/dies-slowly"
 give_ended
+expect_released "a night ended with a step that writes on waits for it under the real timeout"
 expect "m10 " 143 "a night ended with a step that writes on as it dies ends by the signal"
 expect_said "under / was written 2.1 GiB during its steps" \
   "a night ended with a step that writes on as it dies counts what it wrote to its end"
+expect_unsaid "was cut short" "a night that waited its step out says no wait was cut short"
 
 # The word of a night before is forgotten while the step is still
 # dying, since a unit killed in the wait for it does nothing more.
+# The night before is seen to leave one: the case waits for it to go.
 disk 950 0 "0 0xmost"
 give
+expect_kept '{"ended":864010800,"free":0,"floor":10737418240}' \
+  "a night that ended short leaves the word a night slow to die is to forget"
 KEPT=1 disk 950 50 "m10 lasts"
 metadata 48 22
 : >"$work/writes-on"
@@ -366,20 +379,45 @@ expect_kept "" "a night ended with a step slow to die keeps no word of the night
 expect_said "under / was written 2.1 GiB during its steps" \
   "a night ended with a step slow to die counts what it wrote to its end"
 
-# Signalled again as it waits, the night waits no longer and says
-# what was written by then, with the step still dying.
-disk 950 0 "0 0xmost"
-give
-KEPT=1 disk 950 50 "m10 lasts"
-metadata 48 22
-: >"$work/writes-on"
-echo hurried >"$work/dies-slowly"
-give_ended
-expect_released "a night signalled again as it waits for a step ends before the step dies"
-expect "m10 " 143 "a night signalled again as it waits for a step ends by the signal"
-expect_kept "" "a night signalled again as it waits for a step keeps no word of the night before"
-expect_said "under / was written 1.0 GiB during its steps" \
-  "a night signalled again as it waits for a step says what was written by then"
+# Signalled again as it waits, by a stop's signal, a hang-up or an
+# interrupt, the night waits no longer and says what was written by
+# then, with the step still dying, and that the wait was cut short.
+# The wait once said is how the case knows the trap is past where a
+# second signal would end bash. Killed there, as a unit is whose
+# time to stop is up, it says no more, having forgotten the word and
+# taken away what the step said already. Ended by an interrupt, as
+# a hand at a terminal ends it, the night does the same and ends as
+# one interrupted does. An interrupt after a stop's signal isn't
+# tried: bash was seen to let it end the wait in four runs of five,
+# and a case that passes four times in five proves nothing.
+for signals in "TERM TERM" "TERM HUP" "TERM KILL" "INT INT" "INT TERM" "INT HUP"; do
+  read -r first again <<<"$signals"
+  ends=143
+  if [ "$first" = INT ]; then
+    ends=130
+  fi
+  disk 950 0 "0 0xmost"
+  give
+  expect_kept '{"ended":864010800,"free":0,"floor":10737418240}' \
+    "a night that ended short leaves the word a night signalled again is to forget"
+  KEPT=1 disk 950 50 "m10 lasts"
+  metadata 48 22
+  : >"$work/writes-on"
+  echo "hurried $again" >"$work/dies-slowly"
+  ENDED_BY=$first give_ended
+  expect_released "a night signalled again ($signals) as it waits ends before the step dies"
+  expect_kept "" "a night signalled again ($signals) as it waits keeps no word of the night before"
+  if [ "$again" = KILL ]; then
+    expect "m10 " 137 "a night killed as it waits ends by the kill"
+    expect_unsaid "during its steps" "a night killed as it waits says nothing of what was written"
+    continue
+  fi
+  expect "m10 " "$ends" "a night signalled again ($signals) as it waits ends by the first signal"
+  expect_said "under / was written 1.0 GiB during its steps" \
+    "a night signalled again ($signals) as it waits for a step says what was written by then"
+  expect_said_once "the wait for the last step was cut short, so what it wrote after that" \
+    "a night signalled again ($signals) as it waits says the figure is short"
+done
 
 # The mount's device is found however a hand names the mount, as
 # btrfs takes it: with a blank, a tab, a line break or a backslash in
@@ -388,22 +426,17 @@ expect_said "under / was written 1.0 GiB during its steps" \
 # a link to it, and under another mount, whose device isn't its own.
 # The table names each mount point resolved, as the kernel's does,
 # and its device's name in octal too. It holds a mount this one was
-# mounted over, the mounts around it after it, and one whose name
-# only starts as a folder's under it does; the last name is tried
-# with the table in the kernel's own order as well, each mount after
-# the one it is mounted in.
+# mounted over, the mounts around it after it, which is the order
+# that asks most of the reading, and one whose name only starts as a
+# folder's under it does. A name that ends in a line break is among
+# them, which a shell drops from what a command says.
 real=$(readlink -f "$work")
 mkdir -p "$work/mnt/a b/sub" "$work/mnt/a"$'\t'"b" "$work/mnt/a\\b"
-mkdir -p "$work/mnt/a"$'\n'"b" "$work/mnt/a\\040b"
+mkdir -p "$work/mnt/a"$'\n'"b" "$work/mnt/a\\040b" "$work/mnt/a"$'\n'
 ln -s "a b" "$work/mnt/link"
 for named in "a b|a\\040b" "a b/sub|a\\040b" "a b/|a\\040b" "link|a\\040b" \
   "a"$'\t'"b|a\\011b" "a\\b|a\\134b" "a"$'\n'"b|a\\012b" "a\\040b|a\\134040b" \
-  "a b/sub|a\\040b|kernel"; do
-  order=given
-  if [[ $named == *"|kernel" ]]; then
-    order=kernel
-    named=${named%|kernel}
-  fi
+  "a"$'\n'"|a\\012"; do
   disk 950 50 "m10 6" "m25 15"
   metadata 48 22
   ln -s ../dm-3 "$work/devices/mapper/my root"
@@ -413,13 +446,10 @@ for named in "a b|a\\040b" "a b/sub|a\\040b" "a b/|a\\040b" "link|a\\040b" \
     "33 29 8:2 / $real/mnt rw,relatime shared:3 - ext4 /dev/sda2 rw" \
     "45 41 8:2 / $real/mnt/${named#*|}/su rw shared:5 - ext4 /dev/sda2 rw" \
     >"$work/mounts"
-  if [ "$order" = kernel ]; then
-    sort -n -o "$work/mounts" "$work/mounts"
-  fi
   AT="$work/mnt/${named%|*}" give
-  expect "m10 m25 " 0 "a night on a mount named '${named%|*}' ($order) packs as any other"
+  expect "m10 m25 " 0 "a night on a mount named '${named%|*}' packs as any other"
   expect_said "was written 2.1 GiB during its steps" \
-    "a night on a mount named '${named%|*}' ($order) says what its own device was written"
+    "a night on a mount named '${named%|*}' says what its own device was written"
 done
 
 # A device whose sectors can't be read, named by no line, no device

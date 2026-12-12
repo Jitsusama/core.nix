@@ -1,7 +1,7 @@
 //! What the machine tells the reader of each host: the programs that read
 //! it, the credential they are handed and how often it may be read. It is
 //! a file of the Nix store the unit names, written from
-//! `jitsusama.mycelium.readers` (../readers.nix), never one the account
+//! `jitsusama.mycelium.readers` (../readers/default.nix), never one the account
 //! could change.
 
 use std::collections::BTreeMap;

@@ -222,6 +222,25 @@ fn a_session_s_log_is_written_as_a_page_and_written_on_as_it_grows() {
 }
 
 #[test]
+fn when_he_typed_a_thing_is_said_over_it_as_the_machine_s_zone_reads_the_moment() {
+    let folder = Folder::of("when");
+    let entries = [
+        json!({"type": "session", "version": 3, "cwd": "/src"}),
+        json!({"type": "message", "id": "e1", "message": {"role": "user",
+            "content": "Run the gate", "timestamp": 1_733_234_401_000_i64}}),
+    ];
+    logged(&folder, &entries);
+    // Two in the afternoon at Greenwich on Tuesday the third of
+    // December 2024, read five hours behind it: a zone said whole by
+    // its name, so the case reads no file of zones.
+    let mut asked = asked(&folder, "s1");
+    asked.env("TZ", "EST5");
+    let mut running = Running::start(asked);
+    running.until("Tue 3 Dec 09:00");
+    running.until("Run the gate");
+}
+
+#[test]
 fn a_terminal_resized_at_the_width_it_had_isn_t_written_the_page_again() {
     let folder = Folder::of("resized");
     let (mut running, log) = begun(&folder);

@@ -16,4 +16,4 @@ session's fence and passes on what it prints.
 |               | session's log, which the portal's `:Record` asks for       |
 
 The readers of outside sources that the cells sense are another thing,
-and stay in `../readers.nix`.
+and stay in `../readers/`.

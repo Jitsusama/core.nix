@@ -1,5 +1,6 @@
 ''
-  the system page, built on the real web kit and laid out as a folder that stands alone, has
+  the machines' page, built on the real web kit as one not yet redrawn is, its way home taken
+  off so the build writes the strip, and laid out as a folder that stands alone, has
   its page at the root, reading the theme and the kit from its own web/ and kit/ with no strip
   and the page whole; a site that still loads something from outside fails its build, naming
   the file and the address, whether a page's link, image, object, poster, background or

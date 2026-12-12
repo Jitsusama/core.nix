@@ -289,13 +289,20 @@ pub(crate) mod said {
     /// and the broker's records of its trees, of which there are
     /// none, on a machine whose kernel says when it booted.
     fn reading(machine: &Machine, folders: &[&str]) {
-        let source = |(nth, folder): (usize, &&str)| {
+        let recorded: Vec<(&str, bool)> = folders.iter().map(|folder| (*folder, true)).collect();
+        reading_some_recorded(machine, &recorded);
+    }
+
+    /// `reading`, each folder's source naming the broker's records or
+    /// not.
+    fn reading_some_recorded(machine: &Machine, folders: &[(&str, bool)]) {
+        let source = |(nth, (folder, recorded)): (usize, &(&str, bool))| {
+            let records = format!(r#", "trees": "{}""#, machine.root.join("cut").display());
             format!(
-                r#""source-{nth}": {{ "kind": "workspaces", "path": "{}", "quests": "{}",
-                    "trees": "{}" }}"#,
+                r#""source-{nth}": {{ "kind": "workspaces", "path": "{}", "quests": "{}"{} }}"#,
                 machine.root.join("workspaces").display(),
                 machine.root.join(folder).display(),
-                machine.root.join("cut").display()
+                if *recorded { &records } else { "" }
             )
         };
         let stat = "cpu  1 2 3\nbtime 1760000000\n";
@@ -332,7 +339,7 @@ pub(crate) mod said {
     }
 
     /// What the account's JSON says went unread of the quests.
-    fn unread(machine: &Machine) -> Value {
+    pub(crate) fn unread(machine: &Machine) -> Value {
         let (_, out, _) = machine.run(&format!("account --json {}", machine.root.display()));
         let answer: Value = serde_json::from_str(&out).unwrap();
         answer["store"]["quests_unread"].clone()
@@ -352,7 +359,7 @@ pub(crate) mod said {
     pub(crate) const NOT_THERE: &str = "No such file or directory (os error 2)";
 
     /// The sentence of one quest unread for `why`, and of `many`.
-    fn one_unread(why: &str) -> String {
+    pub(crate) fn one_unread(why: &str) -> String {
         format!(
             "One of this account's quests couldn't be read, so it isn't said to have \
              ended, nor is any tree: {why}."
@@ -528,22 +535,22 @@ pub(crate) mod said {
         }
     }
 
-    // A frontmatter of no lines read as one cut short, so a README
-    // whole between its fences was said unread; and with a rule lower
-    // down, its body above the rule read as its frontmatter.
+    // A frontmatter of no lines says nothing of its quest, and what is
+    // under it is a body: read as its frontmatter, a rule lower down
+    // made the lines above the rule say the quest was over.
     #[test]
-    fn a_readme_whose_frontmatter_is_empty_is_read_whole_and_its_body_says_nothing() {
+    fn a_readme_whose_frontmatter_is_empty_is_unread_and_its_body_says_nothing() {
         let machine = keeping(&kept(&[(Shape::Quest, "AAAAAA")]));
-        for body in ["# A quest\n", "status: retired\n---\n"] {
-            let empty = format!("---\n---\n{body}");
-            write_file(&machine.root.join("quests/AAAAAA/README.md"), &empty);
-            assert_eq!(told(&machine)[0].1, "no", "with {body:?} under it");
-            assert_eq!(unread(&machine), Value::Null, "with {body:?} under it");
-        }
+        let readme = quoted(&machine, "quests/AAAAAA/README.md");
+        let one = one_unread(&format!("{readme} has a frontmatter of no lines"));
         // The fence that closes it may end the file.
-        write_file(&machine.root.join("quests/AAAAAA/README.md"), "---\n---");
-        assert_eq!(told(&machine)[0].1, "no", "with nothing under it");
-        assert_eq!(unread(&machine), Value::Null, "with nothing under it");
+        for body in ["# A quest\n", "status: retired\n---\n", ""] {
+            let empty = format!("---\n---\n{body}");
+            let empty = if body.is_empty() { "---\n---" } else { &empty };
+            write_file(&machine.root.join("quests/AAAAAA/README.md"), empty);
+            assert_eq!(told(&machine)[0].1, "not said", "with {body:?} under it");
+            assert_eq!(unread(&machine), json!([one]), "with {body:?} under it");
+        }
         // Only a fence alone on its line closes it there: a line that
         // goes on is the frontmatter's first.
         let titled = "---\n--- a title\nstatus: retired\n---\n";
@@ -632,6 +639,31 @@ pub(crate) mod said {
         assert!(said.contains(&why) && said.contains(&one), "{said}");
     }
 
+    // A folder of quests whose parent is gone too, as a volume that
+    // didn't mount leaves it, held quests where the harness has
+    // worked, by any source that names it: read as a folder never
+    // made, it left the others' quests to end every owner.
+    #[test]
+    fn a_folder_of_quests_lost_with_its_parent_is_unread_where_any_source_says_it_worked() {
+        let machine = keeping(&kept(&owners()));
+        let lost = format!(
+            "A folder of this account's quests couldn't be listed, so no owner is said to \
+             have ended: {}: its parent isn't there.",
+            quoted(&machine, "volume/more")
+        );
+        let adrift = [
+            ("quests", false),
+            ("volume/more", false),
+            ("volume/more", true),
+        ];
+        reading_some_recorded(&machine, &adrift);
+        assert_eq!(unread(&machine), Value::Null, "with no record ever kept");
+        std::fs::create_dir_all(machine.root.join("cut")).unwrap();
+        assert_eq!(unread(&machine), json!([lost]), "with records beside it");
+        reading_some_recorded(&machine, &[("quests", false), ("volume/more", false)]);
+        assert_eq!(unread(&machine), Value::Null, "with no source naming them");
+    }
+
     // A quest whose folder is a link was read through it, and one
     // taken for no quest would leave its tree to the others.
     #[test]
@@ -697,14 +729,14 @@ pub(crate) mod said {
                 "an owner was said ended or not by quests nobody read"
             );
         }
-        // A store whose owners are folders asks nothing of the quests,
-        // so it has nothing to say of a config that names them.
+        // A store whose owners are folders asks it of the quests all
+        // the same: one unread stops any tree's builds clearing.
         let folders = kept(&[(Shape::Folder, "/var/lib/updater/evaluated")]);
         let text = serde_json::to_string(&folders).unwrap();
         write_file(&machine.env.system_state.join(FILE), &text);
         let said = account(&machine);
         assert!(said.contains("OWNER OF OTHER ROOTS"), "{said}");
-        assert!(!said.contains("couldn't be read"), "{said}");
+        assert!(said.contains("quests couldn't be read"), "{said}");
     }
 
     // In a terminal a long owner's name took the room, and the last

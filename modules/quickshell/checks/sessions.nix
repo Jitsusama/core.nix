@@ -228,8 +228,9 @@ in
   # modules/quickshell/tests/places.qml holds Places.js, Reopening.js and
   # Viewers.js to it in Qt's own engine, GivingBack.js to which window is
   # Joel's as sessions join a walk, SessionLines.js to journal lines
-  # that keep outside words in them, and SessionReturns.js to who brings
-  # back each session a boot ended.
+  # that keep outside words in them, SessionReturns.js to who brings
+  # back each session a boot ended, and WantRaisings.js to which raising
+  # of its want an ask is.
   reopening-finds-each-screen =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -244,6 +245,7 @@ in
         "SessionReturns.js"
         "SessionStarts.js"
         "Viewers.js"
+        "WantRaisings.js"
       ]}
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}
@@ -504,6 +506,8 @@ in
   # the screen in use as its walk began, and a window noted away from a
   # screen named for a prototype's key is noted as any other. A boot's own
   # walk puts windows back without the keys, and his press spends its once.
+  # A look at the screens begun before his press puts no window back ahead
+  # of the walk.
   twin-screens-each-take-their-own-windows-back =
     let
       inherit (reopenStandIns)

@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { cellsOf, groveOf, growing, seasonOf, stepped } from "../model.ts";
+import { cellsOf, groveOf, growing, seasonOf } from "../model.ts";
 import { told } from "./told.ts";
 
 // A season is told by the reader's own day, so the cases are read in one zone, wherever they run.
@@ -398,13 +398,4 @@ it("counts as growing only a repository with a tree written today", () => {
 it("reads no cell from a map it can't read", () => {
   assert.deepEqual(cellsOf({ cells: "none" }), []);
   assert.deepEqual(cellsOf(null), []);
-});
-
-it("steps the cursor within the rows, an endless step to the first or the last", () => {
-  assert.equal(stepped(2, 1, 5), 3, "j didn't step one down");
-  assert.equal(stepped(4, 1, 5), 4, "j stepped past the last row");
-  assert.equal(stepped(0, -1, 5), 0, "k stepped above the first row");
-  assert.equal(stepped(-1, 1, 5), 0, "j from no cursor didn't land on the first");
-  assert.equal(stepped(2, Number.POSITIVE_INFINITY, 5), 4, "G didn't go to the last");
-  assert.equal(stepped(2, Number.NEGATIVE_INFINITY, 5), 0, "g didn't go to the first");
 });

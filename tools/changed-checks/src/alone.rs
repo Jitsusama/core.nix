@@ -23,10 +23,10 @@
 //! Every few hours a keep traces every check again, so a copy misjudged
 //! is carried no further than that.
 //!
-//! A gate's base is most often a head of main past the newest recorded one:
+//! A gate's base is most often a head of main past the nearest recorded one:
 //! in four hours on 12 November, 80 of 183 runs evaluated their base, 50 of
 //! them within three minutes of it landing. So a gate judges reach from the
-//! newest recorded head the base came after: at the base, it evaluates only
+//! nearest recorded head the base came after: at the base, it evaluates only
 //! the checks main's change from that head reaches, and in the tree only
 //! those the change from that head to the tree reaches. Each other check
 //! keeps the head's derivation, which is the same wherever nothing it read
@@ -541,35 +541,38 @@ fn from_kept(text: &str, tree: &str) -> Option<BTreeMap<String, Reads>> {
     Some(each)
 }
 
-/// How many of the newest records a gate asks git about: one further back
-/// than these has more of main between it and the base, so reaches no fewer.
-const NEWEST: usize = 8;
+/// How far back along the base's own line a gate looks for a record: main
+/// lands some twenty merges an hour, and a record a day of them behind has
+/// so much of main between it and the base that it spares next to nothing.
+const BACK: [&str; 2] = ["--first-parent", "--max-count=512"];
 
-/// The newest head of main whose checks' reads were recorded alone, and
-/// its derivations: the base itself, or a head it came after.
+/// The head of main nearest the base whose checks' reads were recorded
+/// alone, and its derivations: the base itself, or the last recorded commit
+/// on its own line of first parents, and not the one a keep wrote last. On
+/// 12 December a gate 17 merges past one recorded head judged from another
+/// 25 behind, whose keep had ended later.
 pub fn recorded(root: &str, base: &str, system: &str) -> Option<(String, Derivations)> {
     let named = format!("-{system}.alone.reads.json");
-    let mut found: Vec<(SystemTime, String)> = fs::read_dir(crate::cache().join("changed-checks"))
+    let found: BTreeSet<String> = fs::read_dir(crate::cache().join("changed-checks"))
         .ok()?
         .flatten()
         .filter_map(|entry| {
-            let head = entry
-                .file_name()
-                .to_string_lossy()
-                .strip_suffix(&named)?
-                .to_owned();
-            Some((entry.metadata().ok()?.modified().ok()?, head))
+            let name = entry.file_name();
+            Some(name.to_string_lossy().strip_suffix(&named)?.to_owned())
         })
         .collect();
-    found.sort_unstable_by(|one, other| other.cmp(one));
-    found.into_iter().take(NEWEST).find_map(|(_, head)| {
-        let asked = ["-C", root, "merge-base", "--is-ancestor", &head, base];
-        if head != base && crate::run("git", &asked).is_err() {
-            return None;
-        }
-        let derivations = checks::read_kept(&checks::keeping(&crate::cache(), &head, system));
-        Some((head, derivations.ok().flatten()?))
-    })
+    if found.is_empty() {
+        return None;
+    }
+    let behind = crate::run("git", &["-C", root, "rev-list", BACK[0], BACK[1], base]).ok()?;
+    behind
+        .lines()
+        .map(str::trim)
+        .filter(|head| found.contains(*head))
+        .find_map(|head| {
+            let kept = checks::read_kept(&checks::keeping(&crate::cache(), head, system));
+            Some((head.to_owned(), kept.ok().flatten()?))
+        })
 }
 
 /// Note in the run the head `recorded` judges from and how many files moved

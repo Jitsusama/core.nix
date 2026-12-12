@@ -459,7 +459,7 @@ fn compare(
     // asks the base of one it meets (`refusing.rs`).
     let refusing = options.build.then(|| format!("{flake}?rev={base}"));
     let tree = &Working::of(flake, root, compared, refusing);
-    // What each check read at the newest head of main recorded, the base or
+    // What each check read at the nearest head of main recorded, the base or
     // one it came after, spares evaluating at the base and in the tree each
     // check neither change reaches (`alone.rs`).
     let recorded = alone::recorded(root, base, system);

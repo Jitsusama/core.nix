@@ -131,7 +131,7 @@ impl Guard {
             damaged: kept.damaged,
             kept: Vec::new(),
             ledgers_noted: crate::survey::LedgerNotes::default(),
-            ledgers_said: BTreeMap::new(),
+            said: super::survey_says::Said::default(),
             unoffered: BTreeMap::new(),
             survey_said: None,
             lingering: crate::parks::Lingering::default(),

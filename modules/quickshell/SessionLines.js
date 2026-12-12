@@ -312,16 +312,25 @@ function wantBellHeld(address, kind, shown, bell) {
         + `(${wantSaid(kind, shown)}), ${heldSince(bell)}`;
 }
 
+// Why a want the daemon says rings rang for nothing here, by the shell's
+// own word for it.
+const UNRUNG = {
+    "put off": "since he put its ask off",
+    shown: "since the window with his keys shows it",
+    beneath: "since an ask raised after it was heard first",
+};
+
 // The want bell not rung for a session whose want the daemon says rings,
 // said as one rung is, with why: he put its ask off (`why` "put off"),
-// or the window with his keys shows it ("shown"). Without it a want that
-// asked for him and made no sound left no line, and a bell that failed
-// read as one kept quiet on purpose. A want of no kind is "a want".
+// the window with his keys shows it ("shown"), or it came up from
+// beneath an ask heard before it ("beneath", WantRaisings.js). Without it a
+// want that asked for him and made no sound left no line, and a bell
+// that failed read as one kept quiet on purpose. A want of no kind is
+// "a want".
 function wantBellUnrung(address, kind, shown, why) {
-    const since = why === "shown" ? "since the window with his keys shows it"
-        : "since he put its ask off";
     return `sessions: rang no want bell for ${Viewers.idSaid(address, shown)} `
-        + `(${wantSaid((kind ?? "") === "" ? null : kind, shown)}), ${since}`;
+        + `(${wantSaid((kind ?? "") === "" ? null : kind, shown)}), `
+        + (UNRUNG[why] ?? UNRUNG["put off"]);
 }
 
 // Whether a want is an answer Joel didn't wait for: a reply to a line he
@@ -351,18 +360,26 @@ function wantRung(wants, since) {
 }
 
 // What a session's presence says of one thing it asks him, as the bell
-// takes them (WantsLeft.js's everyAsked): of what it leads with, its `wants`,
-// as ever; of one standing beside that, the one it lists with that
-// thing's stamp and kind (`wanting`), and where it lists none such, as
-// when the daemon's record is a pace ahead of the presence read here,
-// the kind and stamp alone, which sounds as an ask does.
+// takes them (WantsLeft.js's everyAsked): of what it leads with, its
+// `wants` where that bears the thing's stamp; of one standing beside
+// that, the one it lists as his with that thing's stamp and kind
+// (`wanting`); and where it says no such, as when the daemon's record is
+// a pace ahead of the presence read here, the thing's own kind and stamp
+// alone, which sounds as an ask does. The record rang and the presence
+// read here still said no want, or the one before, so the bell's line
+// named no kind, "(a want)", or another's (his desktop, 18 of 443 ring
+// lines from 4 to 12 December). A thing that says no kind is left to the
+// presence, as ever.
 function wantStood(presence, thing) {
+    const asked = { kind: thing?.wants, since: thing?.since };
     if (thing?.beside !== true) {
-        return presence?.wants;
+        const leads = presence?.wants ?? null;
+        const behind = leads === null || leads.since !== asked.since;
+        return behind && typeof asked.kind === "string" ? asked : presence?.wants;
     }
     const standing = Array.isArray(presence?.wanting) ? presence.wanting : [];
-    return standing.find(one => one?.since === thing.since && one?.kind === thing.wants)
-        ?? { kind: thing.wants, since: thing.since };
+    return standing.find(one => one?.forPerson === true && one.since === asked.since
+        && one.kind === asked.kind) ?? asked;
 }
 
 // The sound a new want makes, of those the machine sets (`sounds`): the

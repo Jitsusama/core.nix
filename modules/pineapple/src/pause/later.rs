@@ -33,11 +33,14 @@
 //! daemon's own that asks no node; one that asks a node which hangs,
 //! a stop pressed and a resume typed hold the lock for longer, and
 //! the ask is then told as not noted, but where the stop reads by
-//! then as standing no longer, which is left to its resume and told
-//! of no more. A record that can't be read by then says nothing of
-//! that, so the machine is told once, aside from the look's gives,
-//! as asked with nothing noted of how it took it, and the stop waits
-//! the minute for it as after a give that failed
+//! then as standing no longer beside a pause that names it still,
+//! which is left to its resume and told of no more. Records that
+//! leave it unsure by then that a resume undoes the machine
+//! (src/pause/both.rs), one that can't be read or a pause that is
+//! there no longer or names the stop no longer, have nothing noted
+//! under them, so the machine is told once, aside from the look's
+//! gives, as asked with nothing noted of how it took it, and the
+//! stop waits the minute for it as after a give that failed
 //! (src/pause/carry/every.rs).
 //!
 //! A machine once named as asked stays so while the stop stands,
@@ -46,7 +49,6 @@
 //! named as asked whose answer couldn't be noted, though nothing may
 //! have been sent it: what the record can't say, its resume asks.
 
-use std::fs;
 use std::io;
 use std::path::Path;
 use std::time::Duration;
@@ -54,9 +56,9 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::beyond::{self, Fell, HELD, HOLDS};
-use super::carry::{stands, unread_there};
+use super::both::{self, NoStop, Unsure};
 use super::reach::{self, Reached};
-use super::{PAUSED, Plan, Runs, Took, file_of, one_line, try_lock, write_paused};
+use super::{Plan, Runs, Took, one_line, try_lock, write_paused};
 
 /// How many times the pause folder's lock is asked for once a machine
 /// has answered, and how long is waited between two: half a second
@@ -94,18 +96,17 @@ pub(super) struct Asked {
     pub took: Took,
     /// How the ask fell, where it did.
     pub fell: Option<Fell>,
-    /// Whether the stop's record, or what its press paused, was
-    /// there and couldn't be read once the machine had answered:
-    /// that says nothing of whether the stop was resumed, so nothing
-    /// is noted of how the machine took it.
-    pub unread: bool,
+    /// Why the stop's records left it unsure, once the machine had
+    /// answered, that a resume undoes it, where they did: nothing
+    /// is noted then of how the machine took the stop.
+    pub unsure: Option<Unsure>,
 }
 
 /// Why how a machine took the stop wasn't noted once it answered.
 enum Unnoted {
-    /// The stop's record, or what its press paused, is there and
-    /// can't be read.
-    Unread,
+    /// The stop's records leave it unsure that a resume undoes
+    /// the machine, and why.
+    Unsure(Unsure),
     /// What the machine's line says of it ([`UNNOTED`]).
     Told(String),
 }
@@ -126,8 +127,9 @@ struct Begun {
 
 /// Asks `machine` to take the stop on everything kept under `name`
 /// beneath `state`, as its press would have, and answers how it took
-/// it, with how it failed where it did, and whether that went unnoted
-/// over a record that couldn't be read by then ([`Asked`]).
+/// it, with how it failed where it did, and why that went unnoted
+/// where the stop's records left it unsure by then that a resume
+/// undoes the machine ([`Asked`]).
 ///
 /// # Errors
 ///
@@ -149,73 +151,20 @@ pub(super) fn asked(
         begun.since,
         begun.sent,
     );
-    let unread = match end(state, name, (machine, &one), &begun, runs) {
-        Ok(true) => false,
+    let unsure = match end(state, name, (machine, &one), &begun, runs) {
+        Ok(true) => None,
         Ok(false) => return Err(Unasked::Nothing),
-        Err(Unnoted::Unread) => true,
+        Err(Unnoted::Unsure(why)) => Some(why),
         Err(Unnoted::Told(why)) => {
             one.failed.push(why);
-            false
+            None
         }
     };
     Ok(Asked {
         took: one,
         fell,
-        unread,
+        unsure,
     })
-}
-
-/// The stop kept under `name` beneath `state` and what its press
-/// paused, where the stop stands, is this machine's own press and has
-/// no pause undone; none otherwise. A record that isn't there or
-/// can't be read is no stop to ask of anyone: the look that reads it
-/// asks then. Neither is one whose pause gives no id, or another
-/// than its file is named by: no resume reads such a pause
-/// (`read_paused`), so a machine asked under it would be stopped
-/// with nothing to undo it, and what is noted of it is written by
-/// that id. A stop's record under this name that gives another id
-/// than the pause's is none of this stop, as a resume reads it
-/// (src/pause/undoing.rs). One that gives no id is given the
-/// pause's, as a resume gives it, so a machine asked is sent the
-/// stop by its name. The carrier reads whom the road is to ask by
-/// this too (src/pause/carry/every.rs), so it counts and tells of
-/// none the road would ask nothing.
-pub(super) fn standing(state: &Path, name: &str) -> Option<(Value, Value)> {
-    let read = |folder: &str| -> Option<Value> {
-        // One not there holds no stop to ask, and one that can't be
-        // read is told by the look that reads it (`resume::read`).
-        let kept = fs::read_to_string(state.join(folder).join(format!("{name}.json"))).ok()?;
-        serde_json::from_str(&kept).ok()
-    };
-    let (mut said, paused) = (read("stops")?, read(PAUSED)?);
-    let id = paused["id"].as_str().filter(|id| file_of(id) == name)?;
-    let own = said["id"].as_str().is_none_or(|said| said == id);
-    if said["id"].as_str().is_none()
-        && let Some(fields) = said.as_object_mut()
-    {
-        fields.insert("id".to_owned(), json!(id));
-    }
-    (own && stands(&said) && paused["undone"].is_null()).then_some((said, paused))
-}
-
-/// Whether the stop kept under `name` beneath `state`, or what its
-/// press paused, is there and can't be read, so that [`standing`]
-/// finding no stop to ask of says nothing of whether it was resumed.
-/// What its press paused that is JSON and no record, which no
-/// writer here leaves, is taken as [`standing`] reads it, no stop
-/// to ask of; the stop's own that is JSON and no object reads there
-/// as one that stands (`stands`), so what the machine said is
-/// noted. The
-/// pause's record unread counts whatever the stop's own reads as,
-/// resumed or gone among it: the machine was named as asked in that
-/// record before the ask, and a resume undoes by it. A pause's
-/// record gone beside a stop that stands is taken as [`standing`]
-/// reads it, no stop to ask of, no writer here removing one.
-fn unread(state: &Path, name: &str) -> bool {
-    let record = |folder: &&str| state.join(folder).join(format!("{name}.json"));
-    ["stops", PAUSED]
-        .iter()
-        .any(|folder| unread_there(&record(folder)))
 }
 
 /// Notes `machine` under the lock as asked the stop kept under `name`,
@@ -225,7 +174,7 @@ fn begin(state: &Path, name: &str, machine: &Reached, runs: &dyn Runs) -> Result
     // this stop, and a resume typed while a machine before this one
     // was asked holds the lock through each machine it asks. A stop
     // resumed so is none to ask, and its look left no stop alone.
-    if standing(state, name).is_none() {
+    if both::standing(state, name).is_none() {
         return Err(Unasked::Nothing);
     }
     let held = match try_lock(state) {
@@ -233,7 +182,7 @@ fn begin(state: &Path, name: &str, machine: &Reached, runs: &dyn Runs) -> Result
         Ok(None) => return Err(Unasked::Held),
         Err(why) => return Err(Unasked::Shut(why.to_string())),
     };
-    let Some((said, mut paused)) = standing(state, name) else {
+    let Some((said, mut paused)) = both::standing(state, name) else {
         return Err(Unasked::Nothing);
     };
     let id = said["id"].as_str().unwrap_or(name).to_owned();
@@ -272,13 +221,16 @@ const UNNOTED: &str = "couldn't note how it took the stop, so it stays named as 
 /// now. Answers whether it was noted: not where the stop stands no
 /// longer, which nothing more is noted of, whether or not the lock
 /// could be had, since a resume holds it through each machine it
-/// asks. A record that can't be read says nothing of that, so it
-/// is told, whether or not the lock could be had, and the pause's
-/// so whatever the stop's own reads as ([`unread`]).
+/// asks, where its pause names it still. Records that leave it
+/// unsure that a resume undoes the machine ([`Unsure`]) are told,
+/// whether or not the lock could be had: one that can't be read,
+/// and a pause that isn't there or names the stop no longer, which
+/// named the machine as asked before the ask, each whatever the
+/// stop's own reads as.
 ///
 /// # Errors
 ///
-/// That the record can't be read, which its caller tells apart
+/// That the records leave that unsure, which its caller tells apart
 /// ([`Asked`]); else what the machine's line says of why it couldn't
 /// be noted ([`UNNOTED`]), the lock being still held by another or
 /// not to be asked for, or the record not to be written.
@@ -291,14 +243,13 @@ fn end(
 ) -> Result<bool, Unnoted> {
     let retaken = retake(&mut || try_lock(state), &mut || runs.rest(RETAKE_EVERY));
     // Read before the lock is told: a stop resumed meanwhile has
-    // nothing more noted of it, whatever became of the lock. One
-    // whose record can't be read isn't known to be, so that is told.
-    let Some((_, mut paused)) = standing(state, name) else {
-        return if unread(state, name) {
-            Err(Unnoted::Unread)
-        } else {
-            Ok(false)
-        };
+    // nothing more noted of it, whatever became of the lock, where
+    // its pause names it still. Records that leave a resume unsure
+    // of the machine are told.
+    let mut paused = match both::read(state, name) {
+        Ok((_, paused)) => paused,
+        Err(NoStop::Ended) => return Ok(false),
+        Err(NoStop::Unsure(why)) => return Err(Unnoted::Unsure(why)),
     };
     let unnoted = |why: String| Unnoted::Told(format!("{UNNOTED}: {why}"));
     let _held = match retaken {
@@ -440,24 +391,12 @@ fn hold(paused: &mut Value, machine: &str) {
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
-    use std::fs;
     use std::io;
-    use std::path::PathBuf;
 
     use serde_json::json;
 
-    use super::{RETAKES, hold, holds, lacking, note, retake, standing};
-    use crate::pause::PAUSED;
+    use super::{RETAKES, hold, holds, lacking, note, retake};
     use crate::pause::reach::Reached;
-
-    /// A state folder of this test's own, named after `test`, holding
-    /// a pause's folder and one of stops.
-    fn state_of(test: &str) -> PathBuf {
-        let state = std::env::temp_dir().join(format!("pineapple-{test}-{}", std::process::id()));
-        fs::create_dir_all(state.join(PAUSED)).expect("a pause's folder");
-        fs::create_dir_all(state.join("stops")).expect("a folder of stops");
-        state
-    }
 
     #[test]
     fn a_lock_another_holds_is_asked_for_until_it_is_let_go_and_no_more_than_its_times() {
@@ -510,81 +449,6 @@ mod tests {
             (Err("shut".to_owned()), 0),
             "and one that can't be asked for is waited on no more"
         );
-    }
-
-    #[test]
-    fn a_record_under_a_stops_name_that_gives_another_stops_id_is_no_stop_to_ask() {
-        let state = state_of("later-standing");
-        let keep = |folder: &str, record: &serde_json::Value| {
-            fs::write(state.join(folder).join("n-1.json"), record.to_string()).expect("a record");
-        };
-        keep(PAUSED, &json!({"id": "n-1", "at": 1, "machines": []}));
-        let mut read = Vec::new();
-
-        for said in [
-            json!({"id": "n-1", "at": 1}),
-            json!({"at": 1}),
-            json!({"id": "n-2", "at": 1}),
-            json!({"id": "n-1", "at": 1, "resumed": {"at": 2, "by": "joel"}}),
-        ] {
-            keep("stops", &said);
-            read.push(standing(&state, "n-1").is_some());
-        }
-
-        assert_eq!(
-            read,
-            vec![true, true, false, false],
-            "the stop's own record, and one that gives no id, is the stop to ask; \
-             another stop's under its name is none of it, as a resume reads it, \
-             and neither is one resumed"
-        );
-        keep("stops", &json!({"at": 1}));
-        assert_eq!(
-            standing(&state, "n-1").map(|(said, _)| said["id"].clone()),
-            Some(json!("n-1")),
-            "one that gives no id is given the stop's, so what a machine is \
-             sent names the stop"
-        );
-        keep(PAUSED, &json!({"id": "n:1", "at": 1, "machines": []}));
-        keep("stops", &json!({"id": "n-1", "at": 1}));
-        assert!(
-            standing(&state, "n-1").is_none(),
-            "and one whose id is the pause's only as a file's name flattens it \
-             is none of this stop, as its resume would read it"
-        );
-        keep("stops", &json!({"id": "n-1", "at": 1}));
-        let unread: Vec<bool> = [
-            json!({"at": 1, "machines": []}),
-            json!({"id": "n-2", "at": 1, "machines": []}),
-            json!([]),
-            json!(1),
-        ]
-        .iter()
-        .map(|paused| {
-            keep(PAUSED, paused);
-            standing(&state, "n-1").is_some()
-        })
-        .collect();
-        assert_eq!(
-            unread,
-            vec![false; 4],
-            "a pause that gives no id, or another than its file is named by, or \
-             is no record at all, is one no resume reads, so nothing is asked \
-             under it"
-        );
-        keep(PAUSED, &json!({"id": "n-1", "at": 1, "undone": 3}));
-        assert!(
-            standing(&state, "n-1").is_none(),
-            "nor is a stop whose pause is undone"
-        );
-        keep(PAUSED, &json!({"id": "n-2", "at": 1, "machines": []}));
-        keep("stops", &json!({"id": "n-2", "at": 1}));
-        assert!(
-            standing(&state, "n-1").is_none(),
-            "nor one under a pause its file isn't named by, though the stop's \
-             record beside it gives that pause's id"
-        );
-        let _ = fs::remove_dir_all(&state);
     }
 
     /// The machine `machine` as listed in the realm `realm`.

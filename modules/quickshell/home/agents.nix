@@ -37,6 +37,7 @@
   "Viewers.js"
   "WaitingOnYou.qml"
   "Waiting.js"
+  "WantRaisings.js"
   "WantsLeft.js"
   "launcher/SessionRow.js"
   "launcher/Shows.js"

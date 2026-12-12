@@ -10,7 +10,10 @@
 # in a listed file as another is taken out passes. The day is given, as
 # the rows are, by what runs this, which Nix writes from a folder of them
 # (stands-alone.nix); a row that isn't four fields is refused all the same.
-# usage: stands-alone-dated.sh <tree> <rows> <day> <word>...
+# Each word is given as a pattern of PCRE2's, so what gives it can have a
+# word read past inside a longer name of something else, and says a plain
+# word letter for letter itself.
+# usage: stands-alone-dated.sh <tree> <rows> <day> <pattern>...
 # A row is `<day>\t<lines>\t<head>\t<path>`, each day as YYYY-MM-DD.
 set -euo pipefail
 
@@ -64,7 +67,7 @@ while IFS=$'\t' read -r by lines head path; do
   fi
   # ripgrep answers 0 for a match, 1 for none and 2 when it can't search.
   status=0
-  says=$(rg --ignore-case --fixed-strings --count --text "${words[@]}" -- "${path}") ||
+  says=$(rg --ignore-case --pcre2 --count --text "${words[@]}" -- "${path}") ||
     status=$?
   if [[ ${status} != 0 && ${status} != 1 ]]; then
     echo "stands-alone-dated: ripgrep couldn't search ${path}, and answered ${status}."

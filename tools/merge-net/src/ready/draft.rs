@@ -429,10 +429,12 @@ impl Lift {
                  of the head it has now"
             )),
             Ok(Draft::Held(said)) => Err(said),
-            Err(why) => Err(format!(
+            // Nothing was learnt of the draft, so no no is written
+            // over a yes GitHub holds on its head.
+            Err(why) => Err(super::stands::unjudged(format!(
                 "#{number} is a draft, and it couldn't be read again before it was marked \
                  ready, so it is left one: {why}; ask merge-net ready again"
-            )),
+            ))),
         };
         match still.and_then(|()| lift(number)) {
             Ok(said) => {

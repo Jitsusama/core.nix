@@ -82,7 +82,10 @@ names for it, whatever the name's case: `by` its band or `wired`, the
 checkouts, trees, checkouts behind and open changes, for this machine
 only, since repos reads only its own; null for another), `figures` as
 the node says them, bytes to the gigabyte and `cpu_busy` to the tenth,
-so a record moves only when what it says moves, and `acts`, the
+so a record moves only when what it says moves, with `costs_money`, true
+where the machine declares that it costs money, as the cloud's do, false
+where it declares that it doesn't, and null where it declares neither,
+and `acts`, the
 launcher `link` and the `commands`, or null for a name mycelium-link
 wouldn't take;
 empty for the other parts, for now) and `deeper`: the `command` that says more, the

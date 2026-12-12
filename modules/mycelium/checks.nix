@@ -366,6 +366,15 @@ let
     }
   );
   tellingStart = toString telling.systemd.user.services.tells-paid-machines.Service.ExecStart;
+  # A machine whose cells may sense the main branch of a repository it
+  # names.
+  refsReading = linux (
+    both
+    // {
+      senses.open = [ "refs/library" ];
+      readers.refs.repositories.library = "https://git.example/someone/library.git";
+    }
+  );
   bothLinux = bothOn.systemd.user.services;
   otherNode = toString bothLinux.mycelium-other.Service.ExecStart;
   otherApart = [
@@ -582,6 +591,42 @@ onLinux {
     pkgs.runCommandLocal "mycelium-tells-paid-reads-then-sends" { }
       ''
         bash ${./tests/tells-paid.sh} ${lib.head (lib.splitString " " tellingStart)}
+        touch "$out"
+      '';
+
+  # Each wanted branch is read with one ls-remote of its repository and
+  # said with its head, a branch the repository doesn't hold is left
+  # unsaid, and a read that fails says nothing and waits twice its last
+  # wait, asking nothing until it is over (readers/refs-git.sh). The script is
+  # held to each case in tests/refs-git.sh with a stand-in git, which
+  # the program the unit runs would put behind its own, so the script
+  # is run as it is kept. Then the program a machine's reader is told
+  # for its word, with the real git, reads a repository made here, at
+  # the path the machine named for it, as that branch's commit
+  # (tests/refs-reads-a-repository.sh).
+  mycelium-refs-git-reads-each-head =
+    let
+      # Read by a path from where the program runs, so the repository
+      # made in the build's own folder is the one the machine names.
+      running = linux (
+        both
+        // {
+          senses.open = [ "refs/library" ];
+          readers.refs.repositories.library = "library.git";
+        }
+      );
+    in
+    pkgs.runCommandLocal "mycelium-refs-git-reads-each-head"
+      {
+        nativeBuildInputs = [
+          pkgs.git
+          pkgs.jq
+        ];
+        reader = toString running.systemd.user.services.sense-reader-refs.Service.ExecStart;
+      }
+      ''
+        bash ${./tests/refs-git.sh} ${./readers/refs-git.sh}
+        bash ${./tests/refs-reads-a-repository.sh} "$reader"
         touch "$out"
       '';
 }
@@ -5623,7 +5668,7 @@ onLinux {
   # ends a round in flight before the off is said, and a switch that only
   # changes the unit keeps it standing, so a reader that stays is never
   # said off. That is what systemd and sd-switch do given those words,
-  # which nothing here runs (readers.nix says where each was read), so
+  # which nothing here runs (readers/default.nix says where each was read), so
   # the unit is held to what they rest on: no word of its own lets
   # another unit's stop or restart take it down, its stop is given at
   # least as long as saying the reader off can take, by the reader's own
@@ -5877,6 +5922,89 @@ onLinux {
         # A Mac runs no reader, so GitHub's program isn't named on one.
         && (mac sensing).jitsusama.mycelium.readers.changes.hosts."github.com".programs == [ forge ]
         && !((mac sensing).launchd.agents ? sense-reader-changes)
+      );
+
+  # A machine naming a repository says the `refs` source to its node, a
+  # unit for each word with `main` its one branch and the head its one
+  # field, and reads it with the changes reader's rounds while a cell
+  # may sense it; their timer begins each round on the second of the
+  # minute the machine's identity sets rather than on the minute's edge,
+  # so many machines reading one repository don't ask it at once. One
+  # naming none says and reads nothing, so no machine's units change
+  # until it names one.
+  mycelium-refs-reader-reads-the-heads-named =
+    holds "mycelium-refs-reader-reads-the-heads-named"
+      "A Linux machine naming a repository and opening it to its cells' senses doesn't say the refs source as a unit for each word with main its branch and a hex head, has no reader of its own state on a timer each minute at a second its identity sets, or one naming none says the source or has a reader, one opening none has a reader, a Mac has one, a word no table takes or a URL holding a password or token isn't refused, or an ssh user or a plain URL is, or a minute isn't the least between reads."
+      (
+        let
+          inherit (refsReading.systemd.user) services timers;
+          named = settings: linux (both // settings);
+          library.readers.refs.repositories.library = "https://git.example/someone/library.git";
+          hasReader =
+            home:
+            home.systemd.user.services ? sense-reader-refs
+            || home.systemd.user.services ? sense-reader-refs-stands
+            || (home.systemd.user.timers or { }) ? sense-reader-refs;
+          refusesWord =
+            word:
+            lib.any (
+              check:
+              !check.assertion
+              && lib.hasPrefix "jitsusama.mycelium.readers.refs.repositories names a word no table takes: ${word}. " check.message
+            ) (named { readers.refs.repositories.${word} = "https://git.example/a.git"; }).assertions;
+          refusesSecret =
+            url:
+            lib.any (
+              check:
+              !check.assertion
+              && lib.hasPrefix "jitsusama.mycelium.readers.refs.repositories gives a URL holding a password or token for library:" check.message
+            ) (named { readers.refs.repositories.library = url; }).assertions;
+          typeRefuses =
+            refs:
+            let
+              read = (named { readers.refs = refs; }).jitsusama.mycelium.readers.refs;
+            in
+            !(builtins.tryEval (builtins.deepSeq read read)).success;
+        in
+        refsReading.jitsusama.mycelium.senses.sources.refs.units == [
+          [
+            [ "library" ]
+            [ "main" ]
+          ]
+        ]
+        && refsReading.jitsusama.mycelium.senses.sources.refs.fields == { head = "hex"; }
+        && services.sense-reader-refs.Service.StateDirectory == "sense-reader/refs"
+        && lib.hasInfix "sense-reader-refs.json" (toString services.sense-reader-refs.Service.ExecStart)
+        && services ? sense-reader-refs-stands
+        &&
+          timers.sense-reader-refs.Timer == {
+            OnCalendar = "*:*:00";
+            RandomizedOffsetSec = "59s";
+            AccuracySec = "1s";
+          }
+        && lib.all (check: check.assertion) refsReading.assertions
+        # Naming none says nothing and reads nothing; naming one that no
+        # cell may sense says it and reads nothing.
+        && !(bothOn.jitsusama.mycelium.senses.sources ? refs)
+        && !hasReader bothOn
+        && (named library).jitsusama.mycelium.senses.sources ? refs
+        && !hasReader (named library)
+        && !(
+          (mac (both // library // { senses.open = [ "refs/library" ]; })).launchd.agents ? sense-reader-refs
+        )
+        && refusesWord "Library"
+        && lib.all refusesSecret [
+          "https://someone:secret@git.example/library.git"
+          "https://TOKEN@git.example/library.git"
+          "http://someone@git.example/library.git"
+          "ssh://git:secret@git.example/library.git"
+        ]
+        && !refusesSecret "ssh://git@git.example/library.git"
+        && !refusesSecret "git@git.example:library.git"
+        && !refusesSecret "https://git.example/someone/library.git"
+        && refusesWord "lib.rary"
+        && !refusesWord "library-2"
+        && typeRefuses { every = 59; }
       );
 
   # The owners a machine names for it are read through gh's own sign-in,

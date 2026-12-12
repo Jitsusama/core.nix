@@ -116,6 +116,11 @@
               "name": "new",
               "runs": ["necromass", "write"],
               "about": "writes the one of a log from elsewhere"
+            },
+            {
+              "name": "gather",
+              "runs": ["necromass-gather", "once"],
+              "about": "brings home those of machines this one made"
             }
           ]
         },

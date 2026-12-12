@@ -156,13 +156,14 @@ mod look;
 pub(super) mod node;
 mod note;
 mod passed;
+mod unsure;
 mod waits;
 
 use every::Put;
 pub(super) use failed::Failed;
 pub use kept::resume_owed;
+pub(super) use kept::stands;
 use kept::{gone, kept_no_longer, live};
-pub(super) use kept::{stands, unread_there};
 pub use left::LeftOut;
 pub use look::Looking;
 use node::Act;
@@ -301,8 +302,8 @@ pub struct Carrier {
     begun: note::Begun,
     /// Each line the journal is told once, aside from what a look
     /// gave, since it was last told ([`Carrier::take_aside`]): of a
-    /// machine let go unasked, and of one asked a stop whose record
-    /// couldn't be read once it answered.
+    /// machine let go unasked, and of one asked a stop whose records
+    /// left it unsure, once it answered, that a resume undoes it.
     aside: Vec<String>,
 }
 
@@ -338,8 +339,8 @@ impl Carrier {
         self.begun.look(state, read, &self.unwritten);
         // Before anything ends the look, so a stop kept here no longer
         // is forgotten though it was the last.
-        self.ask_again(&stops, at);
-        self.passed_still(&stops);
+        self.ask_again(&state.join("stops"), at);
+        self.passed_still(&state.join("stops"), &stops);
         let mut gone = gone(state);
         // A stop whose note couldn't be written is taken away as one
         // noted is, once it is kept here no longer.

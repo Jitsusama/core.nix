@@ -63,7 +63,8 @@ fn say_parked(line: &mut Value, (held, untold): &(usize, Vec<PathBuf>)) {
 }
 
 /// Adds to a survey's `line`, where it's a guard's first whole one, how
-/// many entries were sized again that the guard before never kept.
+/// many entries were sized again that changed since the sizes it read
+/// were kept and before the guard before it last surveyed.
 fn say_unkept(line: &mut Value, unkept: Option<usize>) {
     if let Some(unkept) = unkept {
         line["sized_unkept"] = json!(unkept);
@@ -250,11 +251,13 @@ pub enum Line {
         /// few.
         parked: (usize, Vec<PathBuf>),
         /// On a guard's first whole survey, how many entries it and the
-        /// surveys before it since the start walked again that the guard
-        /// before had sized and not yet kept, as sizes are kept once an
-        /// hour: the part of what that wait costs in walks that can be
-        /// counted (`Sizes::after_a_guard_surveyed`), none among them
-        /// said as none.
+        /// surveys before it since the start walked again that changed
+        /// after the sizes read were kept and before the guard before
+        /// last surveyed, as sizes are kept once an hour at most: at
+        /// most what that guard sized and never kept, the part of what
+        /// the wait costs in walks that can be counted
+        /// (`Sizes::after_a_guard_surveyed`), none among them said as
+        /// none.
         unkept: Option<usize>,
     },
     /// A filling disk mounted at `path` left with nothing to clear twice

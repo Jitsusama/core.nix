@@ -809,7 +809,8 @@ QtObject {
                 "it isn't in the quest's folder here yet",
                 "a part of its path is a link, or it is no plain file",
                 "it is past 5 MiB, or its bytes aren't the ones the look named",
-                "its copy couldn't be written", "the copier was asked wrongly",
+                "it isn't this account's to read, or its copy couldn't be made",
+                "the copier was asked wrongly",
                 "its copy took too long and was ended", "the copier ended 3",
                 "the copier ended -1"]);
         expect("he's told a file isn't here yet only where none was found, and any other "
@@ -834,8 +835,8 @@ QtObject {
                 shippedOn.wholeOpening],
             ["its whole file once its quest has brought it here, else its start",
                 "its picture, once its quest has brought it here",
-                "its file isn't on this machine yet; Open again goes to its session",
-                "its file couldn't be opened here; Open again goes to its session",
+                "its file isn't on this machine yet; its session is told, and Open tries again",
+                "its file couldn't be opened here; its session is told why",
                 "only its start opened, since its whole file isn't on this machine yet",
                 "only its start opened, since its whole file couldn't be opened here",
                 "its whole file is being copied out here, and opens once that's done"]);
