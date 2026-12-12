@@ -1,9 +1,10 @@
 /* The machines' marks: a machine at hand as its screen on its base, holding a
    bar for what it has in use; a part of the cloud as a heap of squares, a
    square a machine, brighter when busier, hollow when out of reach, gold when
-   worth a look; and inside an opened row, a reading as a meter, cells as dots
-   and days as bars. Each is drawn by class, in the roles site.css names, which
-   is loaded after this. */
+   worth a look, on a ground filled as far as it holds the cells it could; and
+   inside an opened row, a reading as a meter, cells as dots and days as bars.
+   Of a machine's three readings the one nearest full is the brightest. Each is
+   drawn by class, in the roles site.css names, which is loaded after this. */
 
 .storey {
   display: block;
@@ -28,8 +29,21 @@
   fill: color-mix(in oklab, var(--lit) 48%, transparent);
 }
 
-.storey .busy {
+.storey .busy,
+:is(.storey, .meter) .lit.near {
   fill: var(--lit);
+}
+
+/* The ground a heap stands on: a meter's rail, and its fill. */
+.storey :is(.ground, .held) {
+  fill: none;
+  stroke: color-mix(in oklab, var(--muted) 35%, transparent);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.storey .held {
+  stroke: color-mix(in oklab, var(--lit) 70%, transparent);
 }
 
 /* Out of reach, or not read: there, and nothing known of it. */
@@ -95,6 +109,34 @@
 
 .meter .lit {
   fill: color-mix(in oklab, var(--lit) 70%, transparent);
+}
+
+/* Three readings a machine, in three columns under one line of heads. */
+.tri {
+  display: inline-grid;
+  grid-template-columns: repeat(3, 5rem);
+  column-gap: 0.75rem;
+  align-items: center;
+}
+
+.tri .meter {
+  inline-size: 100%;
+  margin: 0;
+}
+
+/* After the three, the room the machine has left, in words, where its line has
+   the room for them: the line holds one line, so words that would take a
+   second are let go whole, as on a phone, where the heads and the brightest
+   meter say it. */
+.says:has(> .tri) {
+  block-size: 1.5rem;
+  overflow: hidden;
+}
+
+.short {
+  margin-inline-start: var(--items);
+  font-size: var(--step-small);
+  white-space: nowrap;
 }
 
 /* A machine's cells as dots: a filled one busy, a hollow one idle. */

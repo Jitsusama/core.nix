@@ -3,8 +3,13 @@
 // itself. It watches the system daemon's summary, parts and things over the sites' server, so
 // a row redraws the moment its owner's answer moves, and the one line at the foot says whether
 // what it shows is live and since when. Nothing under the reader moves unless they moved it:
-// what is open and the cursor stay put through every drawing. What a landing from an address
-// has to say stands in the outline, under the row it landed on, and is heard at the foot.
+// what is open and the cursor stay put through every drawing, a row they have open or are on
+// stays where they have it through a reading, and a row stands by its name, not by how the
+// machines were told. What a landing from an address has to say stands in the outline, under
+// the row it landed on, and is heard at the foot; one that comes with no act of the reader's
+// and no row, as when the wait for a machine runs out, stands at the foot, where it moves
+// nothing. It goes at the reader's next key or press on a row, or once a reading makes it
+// untrue, and stays through a scroll.
 
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
 import { type Actions, listen } from "../../local-sites/kit/keys.ts";
@@ -15,8 +20,7 @@ import { Walk } from "../../local-sites/kit/walk.ts";
 import { addressed, askedOf, landingOf, recordsOf, type Watch } from "./address.ts";
 import { outline } from "./draw.ts";
 import { allTold, type System, systemOf, thingsHeld, thingsOf } from "./model.ts";
-import type { Noted } from "./opened.ts";
-import { type Listed, listedOf } from "./outline.ts";
+import { type Listed, listedOf, type Stays, staysOf } from "./outline.ts";
 import { element, write } from "./page.ts";
 import { acrossOf, machinesKept, tabOf, worthOf } from "./rows.ts";
 
@@ -67,6 +71,10 @@ const heard = new Map<string, string>();
 
 let system: System | undefined;
 let listed: Listed | undefined;
+// The machines at hand the last reading left where the reader had them (outline.ts's staysOf).
+let stays: Stays | undefined;
+// Whether the page has drawn, so there is something under the reader for a move to be made on.
+let drawn = false;
 // The row the reader is on and the rows opened in place are the walk's, the kit's, as every
 // outline's are: the machines' hands it their drawing and what the address follows.
 const walk = new Walk(tree, { draw: drawRows, follows });
@@ -75,8 +83,16 @@ let asked: string | undefined;
 // When the page began waiting for the machine asked for, so the wait for records that never
 // come ends in a note rather than in silence.
 let askedSince = 0;
-// What the last landing from an address had to say, and the row it stands under.
-let noted: Noted | undefined;
+/** What the last landing from an address had to say. */
+interface Note {
+  readonly words: string;
+  /** The row whose line it stands under in the outline, or none where it stands at the foot. */
+  readonly under: string | undefined;
+  /** The machine it was asked of, and whether the wait for its records had run out. */
+  readonly name: string;
+  readonly overdue: boolean;
+}
+let noted: Note | undefined;
 
 /** A minute's milliseconds, how often the times the outline says are told again. */
 const MINUTE = 60_000;
@@ -117,23 +133,40 @@ function sayWhen(): void {
 }
 
 /**
- * Takes `words` as what the last landing had to say, or none: heard in the foot's live region,
- * and seen once the outline is drawn again, under the line of the row `under` names, the one
- * the cursor is on where the landing found no row. Says whether they changed.
+ * Takes `next` as what the last landing had to say, or none: heard in the foot's live region,
+ * and seen once the outline is drawn again, under the line of the row it names, or seen at the
+ * foot where it names none. Says whether its words changed.
  */
-function note(words: string, under = walk.cursor ?? ""): boolean {
-  if (words === (noted?.words ?? "")) {
+function note(next: Note | undefined): boolean {
+  if ((next?.words ?? "") === (noted?.words ?? "")) {
     return false;
   }
-  noted = words === "" ? undefined : { under, words };
-  heardNote.textContent = words === "" ? "" : ` ${words}`;
+  noted = next;
+  heardNote.textContent = next === undefined ? "" : ` ${next.words}`;
+  heardNote.classList.toggle("sr", next?.under !== undefined);
   return true;
 }
 
 /** Puts away what the last landing had to say, the outline drawn again without it. */
 function putAway(): void {
-  if (note("")) {
+  const stood = noted?.under !== undefined;
+  if (note(undefined) && stood) {
     walk.redraw({ arriving: false, scroll: false });
+  }
+}
+
+/**
+ * Takes away what the last landing said once it is no longer so: the machine it was asked of
+ * weighed again against what is read now, as the records that may name it then stood. The
+ * drawing that follows writes the outline without it, so it costs no drawing of its own.
+ */
+function weigh(): void {
+  if (noted === undefined || system === undefined || listed === undefined) {
+    return;
+  }
+  const records = recordsOf(system, machineWatch(), noted.overdue);
+  if (landingOf(listed, system.machine, noted.name, records).note !== noted.words) {
+    note(undefined);
   }
 }
 
@@ -145,7 +178,9 @@ function drawRows(): boolean {
   if (system === undefined) {
     return false;
   }
-  write(tree, outline(system, walk.path, Date.now(), noted));
+  const under = noted?.under;
+  const stood = noted === undefined || under === undefined ? undefined : { ...noted, under };
+  write(tree, outline(system, walk.path, Date.now(), { noted: stood, stays }));
   return true;
 }
 
@@ -159,10 +194,15 @@ function draw(): void {
   if (system === undefined) {
     return;
   }
-  listed = listedOf(system);
+  // A row the reader has open, or is on, stays whole or folded as they have it.
+  stays = staysOf(listed, [...walk.path, walk.cursor]);
+  listed = listedOf(system, stays);
   document.title = tabOf(worthOf(listed, acrossOf(system)));
+  weigh();
   walk.redraw({ arriving: false, scroll: false });
-  landAsked();
+  // The first drawing is the page the reader arrives to, so what it says may stand in it.
+  landAsked(!drawn);
+  drawn = true;
   show();
 }
 
@@ -197,7 +237,7 @@ function ask(): void {
   setTimeout(() => {
     // Only for the ask it was set for; a later one keeps its own patience.
     if (askedSince === since) {
-      landAsked(true);
+      landAsked(false);
     }
   }, PATIENCE);
 }
@@ -208,14 +248,18 @@ function ask(): void {
  * its record may yet come waits for a later draw, and past the page's patience says so and
  * still lands if it comes before the reader moves. An ask that is answered, by a row or by a
  * note alone, leaves the address saying what is open, so it never names a machine that isn't
- * and following it again is heard.
+ * and following it again is heard. A note with no row of its own stands under the cursor's
+ * row where the reader's own act asked, `theirs`, and at the foot otherwise, since a paragraph
+ * written into the outline by a timer or a record moves every row under it.
  */
-function landAsked(overdue = Date.now() - askedSince >= PATIENCE): void {
+function landAsked(theirs: boolean): void {
   if (asked === undefined || system === undefined || listed === undefined) {
     return;
   }
+  const name = asked;
+  const overdue = Date.now() - askedSince >= PATIENCE;
   const records = recordsOf(system, machineWatch(), overdue);
-  const landing = landingOf(listed, system.machine, asked, records);
+  const landing = landingOf(listed, system.machine, name, records);
   if (landing.waits) {
     return;
   }
@@ -223,15 +267,21 @@ function landAsked(overdue = Date.now() - askedSince >= PATIENCE): void {
   if (!(landing.row === undefined && records === "overdue")) {
     asked = undefined;
   }
+  const answer = { words: landing.note ?? "", name, overdue: records === "overdue" };
   if (landing.row === undefined) {
+    const under = theirs ? (walk.cursor ?? "") : undefined;
     // Said once: a later draw that finds the same answer moves nothing.
-    if (!note(landing.note ?? "")) {
+    if (!note({ ...answer, under })) {
+      return;
+    }
+    if (under === undefined) {
+      follows();
       return;
     }
   } else {
     walk.path = landing.path ?? [];
     walk.putOn(landing.row);
-    note(landing.note ?? "", landing.row);
+    note(answer.words === "" ? undefined : { ...answer, under: landing.row });
   }
   walk.redraw({ arriving: false, scroll: true });
   follows();
@@ -290,7 +340,7 @@ setInterval(draw, MINUTE);
 // A link to another machine's address, once the page is open, opens for it too.
 globalThis.addEventListener("hashchange", () => {
   ask();
-  landAsked();
+  landAsked(true);
 });
 
 // ---- Keys. ----
@@ -325,7 +375,9 @@ function rowAt(target: EventTarget | null): string | undefined {
 /**
  * Opens or shuts the row whose line was pressed, keeping the keys with the outline, since the
  * line pressed is drawn again. A press with a key held is the browser's own, which opens a
- * machine's address in a tab of its own.
+ * machine's address in a tab of its own. A press on a row answers what the last landing said,
+ * which is put away in the one drawing the press makes, so the row still grows or folds; a
+ * press anywhere else, the note's own words among them, leaves it standing.
  */
 function pressed(event: MouseEvent): void {
   const id = rowAt(event.target);
@@ -335,6 +387,10 @@ function pressed(event: MouseEvent): void {
   }
   event.preventDefault();
   tree.focus({ preventScroll: true });
+  // Taken out at the press, so a row that folds shut isn't followed by its note going.
+  if (note(undefined)) {
+    tree.querySelector(".landed")?.remove();
+  }
   walk.toggle(id);
 }
 tree.addEventListener("click", pressed);
@@ -374,12 +430,14 @@ const MODIFIERS = new Set([
 const PAGING = new Set(["PageDown", "PageUp", " "]);
 
 /**
- * The reader's own move, by key, pointer, wheel or touch, ends a landing still waiting, so a
- * record arriving late never takes the page from under them, and the address stops naming a
- * machine that won't open. Read from their input, not from focus, which the page moves itself.
- * A modifier held alone, or a chord meant for the browser or the desktop, isn't a move, and nor
- * is an event a script made. A key puts away what the last landing said too, but for one that
- * only scrolls: a scroll, by key, wheel or touch, is how a note is reached, never what takes it
+ * The reader's own move on the drawn page, by key, pointer, wheel or touch, ends a landing
+ * still waiting, so a record arriving late never takes the page from under them, and the
+ * address stops naming a machine that won't open. Before the page has drawn there is nothing
+ * under them to take, so a move then, as the key that shows a waiting page, keeps the ask and
+ * the address. Read from their input, not from focus, which the page moves itself. A modifier
+ * held alone, or a chord meant for the browser or the desktop, isn't a move, and nor is an
+ * event a script made. A key puts away what the last landing said too, but for one that only
+ * scrolls: a scroll, by key, wheel or touch, is how a note is reached, never what takes it
  * away.
  */
 function readerMoved(event: Event): void {
@@ -392,7 +450,7 @@ function readerMoved(event: Event): void {
   ) {
     return;
   }
-  if (asked !== undefined) {
+  if (asked !== undefined && drawn) {
     asked = undefined;
     follows();
   }
@@ -404,12 +462,5 @@ for (const input of ["keydown", "pointerdown", "wheel", "touchstart"]) {
   // Caught first, so what a key itself says comes after.
   document.addEventListener(input, readerMoved, { capture: true, passive: true });
 }
-// A press puts the note away as a key does, once it has made its click and what it pressed has
-// answered: a touch that only scrolls makes none.
-document.addEventListener("click", (event) => {
-  if (event.isTrusted) {
-    putAway();
-  }
-});
 
 themeSwitch();

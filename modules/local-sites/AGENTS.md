@@ -173,7 +173,9 @@ A live site can also leave this machine as one folder that stands alone:
 modules still load from outside it, by what it can read, and its header
 says what it can't: an address handed to fetch by a name, as Code reads
 its rows, is one. It takes the strip out, and the way home a redrawn page
-draws in its place, since both lead out of the folder. The page still asks
+draws in its place, since both lead out of the folder, and refuses a page
+that still links to the sites' home under any name. A link to another of
+the sites stays, as the ways out a module draws do. The page still asks
 its feeds at `/feed/` on the host it's served from, and draws what answers
 there, where its ways out lead among it, so a folder belongs only on a
 host whose feed the reader trusts. Deploying it stays outside core.

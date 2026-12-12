@@ -1,11 +1,15 @@
 // The outline's drawings, each the thing itself: a machine at hand as a screen holding what it
-// has in use, a part of the cloud as a heap of squares, a square a machine, and the parts across
-// them as a mark each. Inside an opened row a reading is a meter, a machine's cells are dots, and
-// when machines were last heard is a bar a day. Every one is drawn by class, so the sheet alone
-// names a role, and a reading that wasn't read is drawn hollow, never empty, since an empty meter
-// reads as none in use. Nothing here touches the page (tests/marks.test.ts).
+// has in use, a part of the cloud as a heap of squares, a square a machine, on a ground filled
+// as far as it holds the cells it could, and the parts across them as a mark each. Inside an
+// opened row a reading is a meter, a machine's cells are dots, and when machines were last
+// heard is a bar a day. Every one is drawn by class, so the sheet alone names a role, and a
+// reading that wasn't read is drawn hollow, never empty, since an empty meter reads as none in
+// use. Of a machine's three, the one nearest full is drawn brightest, and each says itself in
+// words where the pointer rests on it, so none needs a legend. Nothing here touches the page
+// (tests/marks.test.ts).
 
-import type { Readings, Square, Tone } from "./outline.ts";
+import type { Square } from "./outline.ts";
+import { nearestOf, type Readings, THREE, type Tone } from "./readings.ts";
 
 /** A number as markup holds it: to two places, with no trailing zeros. */
 function at(value: number): string {
@@ -96,40 +100,63 @@ function storey(inside: string): string {
   return `<svg class="storey" viewBox="0 0 ${WIDE} ${TALL}" aria-hidden="true">${inside}</svg>`;
 }
 
-/** A part of the cloud drawn as its heap. */
-function heap(kinds: readonly Square[]): string {
-  return storey(
-    heapOf(kinds)
-      .map(
-        ({ x, y, side, kind }) =>
-          `<rect class="${kind}" x="${at(x)}" y="${at(y)}" width="${at(side)}" height="${at(side)}" rx="1"/>`,
-      )
-      .join(""),
-  );
+/** Where a heap's ground is drawn: under the drawing's room, and as wide. */
+const GROUND = TALL + 3;
+
+/**
+ * A part of the cloud drawn as its heap, on its ground where `full` is told: a line as wide as
+ * the drawing, drawn over as far as the share of the cells its machines could hold that they
+ * do hold, which `said` says in words where the pointer rests on the drawing.
+ */
+function heap(kinds: readonly Square[], full?: number, said = ""): string {
+  const squares = heapOf(kinds)
+    .map(
+      ({ x, y, side, kind }) =>
+        `<rect class="${kind}" x="${at(x)}" y="${at(y)}" width="${at(side)}" height="${at(side)}" rx="1"/>`,
+    )
+    .join("");
+  if (full === undefined) {
+    return storey(squares);
+  }
+  const far = at(Math.min(1, full) * (WIDE - 2));
+  const held = full > 0 ? `<path class="held" d="M1 ${GROUND}h${far}"/>` : "";
+  const ground = `<path class="ground" d="M1 ${GROUND}H${WIDE - 1}"/>${held}`;
+  return storey(`<title>${said}</title>${squares}${ground}`);
 }
 
-/** How a reading's fill is classed: in its tone where a look names it, lit otherwise. */
-function filled(tone: Tone | undefined): string {
-  return tone === "look" || tone === "trouble" ? tone : "lit";
+/**
+ * How a reading's fill is classed: in its tone where a look names it, else lit, and `near`
+ * beside it where it is the one of its machine's three nearest full.
+ */
+function filled(tone: Tone | undefined, near = false): string {
+  const kind = tone === "look" || tone === "trouble" ? tone : "lit";
+  return near ? `${kind} near` : kind;
 }
 
 /**
  * A machine at hand drawn as itself: a screen on its base, holding a bar for its processor, its
  * memory and its disk, each filled as far as it's in use and drawn in its tone where a look
- * names it. A reading its node didn't say is a hollow bar.
+ * names it, the one nearest full the brightest. Each says itself in `words` where the pointer
+ * rests on it. A reading its node didn't say is a hollow bar.
  */
-function laptop(readings: Readings, tones: ReadonlyMap<string, Tone>): string {
-  const bar = (name: keyof Readings, column: number): string => {
+function laptop(
+  readings: Readings,
+  tones: ReadonlyMap<string, Tone>,
+  words: (reading: (typeof THREE)[number]) => string,
+): string {
+  const nearest = nearestOf(readings);
+  const three = THREE.map((name, column) => {
     const x = at(18.7 + column * 10);
     const share = readings[name];
-    if (share === undefined) {
-      return `<rect class="unread" x="${x}" y="9" width="6" height="20" rx="1"/>`;
-    }
-    const tall = 20 * share;
-    return `<rect class="dim" x="${x}" y="9" width="6" height="20" rx="1"/><rect class="${filled(tones.get(name))}" x="${x}" y="${at(29 - tall)}" width="6" height="${at(tall)}" rx="1"/>`;
-  };
+    const tall = 20 * (share ?? 0);
+    const drawn =
+      share === undefined
+        ? `<rect class="unread" x="${x}" y="9" width="6" height="20" rx="1"/>`
+        : `<rect class="dim" x="${x}" y="9" width="6" height="20" rx="1"/><rect class="${filled(tones.get(name), name === nearest)}" x="${x}" y="${at(29 - tall)}" width="6" height="${at(tall)}" rx="1"/>`;
+    return `<g><title>${words(name)}</title>${drawn}</g>`;
+  });
   return storey(
-    `<rect class="wall" x="8.7" y="4" width="46" height="30" rx="2.5"/><path class="wall" d="M0.7 39h62"/>${bar("processor", 0)}${bar("memory", 1)}${bar("disk", 2)}`,
+    `<rect class="wall" x="8.7" y="4" width="46" height="30" rx="2.5"/><path class="wall" d="M0.7 39h62"/>${three.join("")}`,
   );
 }
 
@@ -150,16 +177,27 @@ function across(tones: readonly Tone[]): string {
 /** The least of a meter that is filled, so a reading near none still shows it was read. */
 const LEAST = 1.5;
 
+/** What a meter is drawn with besides its share. */
+interface Metered {
+  /** The tone of the look that names its reading, where one does. */
+  readonly tone?: Tone | undefined;
+  /** Whether it is the one of its machine's three nearest full, drawn brightest. */
+  readonly near?: boolean;
+  /** What it shows, in words, said where the pointer rests on it. */
+  readonly said?: string;
+}
+
 /**
  * How much of a thing is in use, as a meter: a rail, filled as far as `share` of it, in its
- * `tone` where a look names the reading. One not read is a hollow rail.
+ * tone where a look names the reading. One not read is a hollow rail.
  */
-function meter(share: number | undefined, tone?: Tone): string {
+function meter(share: number | undefined, { tone, near, said }: Metered = {}): string {
   const inside =
     share === undefined
       ? '<rect class="unread" x="0.4" y="1.4" width="59.2" height="5.2" rx="2"/>'
-      : `<rect class="rail" x="0" y="2.5" width="60" height="3" rx="1.5"/><rect class="${filled(tone)}" x="0" y="1" width="${at(Math.max(LEAST, 60 * share))}" height="6" rx="2"/>`;
-  return `<svg class="meter" viewBox="0 0 60 8" aria-hidden="true">${inside}</svg>`;
+      : `<rect class="rail" x="0" y="2.5" width="60" height="3" rx="1.5"/><rect class="${filled(tone, near)}" x="0" y="1" width="${at(Math.max(LEAST, 60 * share))}" height="6" rx="2"/>`;
+  const title = said === undefined ? "" : `<title>${said}</title>`;
+  return `<svg class="meter" viewBox="0 0 60 8" aria-hidden="true">${title}${inside}</svg>`;
 }
 
 /** The most dots a machine's cells are drawn as: past it, a dot stands for several. */

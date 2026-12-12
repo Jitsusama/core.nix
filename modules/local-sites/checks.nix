@@ -88,15 +88,17 @@ let
   };
 
   # The machines' page as one not yet redrawn is built: its own way home
-  # taken off its mark's line, so the build writes the strip over it, which
+  # taken off its mark's line whole, since such a page draws none and the
+  # strip is its one link home, so the build writes the strip over it, which
   # the strip's checks read. It stands in for a page still wearing the
   # first head, whichever those are as each is redrawn, and goes with the
   # strip once none is left.
   stripSource = pkgs.runCommandLocal "system-site-without-its-way-home" { } ''
     cp -r ${../system/site} $out
     chmod -R u+w $out
-    sed -i 's|<a class="way-home" href="../">|<a class="home" href="../">|' $out/index.html
-    grep -q '<a class="home" href="../">' $out/index.html
+    sed -i 's|<a class="way-home" href="../">[^<]*</a>||' $out/index.html
+    ! grep -q 'href="../"' $out/index.html
+    grep -q 'class="way-keys"' $out/index.html
   '';
   stripSite = sites.localSite {
     name = "system";
@@ -662,12 +664,15 @@ import ./ask-checks.nix args
   );
 
   # The machines' page, laid out as a folder that stands alone, loads
-  # nothing from outside it and leads nowhere out of it: as it ships,
-  # redrawn, with no way home on its mark's line, and as one not yet redrawn
-  # (stripSource), with no strip. A site that still loads something from
-  # outside fails its build, saying which file and address; and a link to
-  # another site stays (tests/a-live-site-stands-alone-as-a-folder.sh). Its
-  # web kit is the Linux workstation's, so it builds only here too.
+  # nothing from outside it and holds no link to the sites' home: as it
+  # ships, redrawn, with no way home on its mark's line, and as one not yet
+  # redrawn (stripSource), with no strip. A site that still loads something
+  # from outside, or links home under any name, fails its build, saying
+  # which file and address. A link to another of the sites stays, as do the
+  # ways out the modules draw, which lead where the host serving the folder
+  # says (tests/a-live-site-stands-alone-as-a-folder.sh, and standalone.sh's
+  # header for what it doesn't read). Its web kit is the Linux workstation's,
+  # so it builds only here too.
   a-live-site-stands-alone-as-a-folder =
     let
       # Built on the real web kit, as a folder that leaves would be, so the

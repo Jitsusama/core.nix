@@ -128,37 +128,60 @@ it("a part's side and what it holds are read apart", () => {
   );
 });
 
-it("reads the word that says a machine is lent, and none where the daemon tells none", () => {
+it("reads the word that says a machine is lent, and none where its entry can't say", () => {
   const lent = (figures: object) => tiesOf({ figures }).figures.lent;
   assert.equal(lent({ lent: true }), true, "a cloud machine wasn't read as one");
   assert.equal(lent({ lent: false }), false);
   for (const [said, what] of [
-    [null, "a word that says neither"],
+    [null, "the daemon's word for an entry that can't say"],
     ["yes", "a word that is no yes or no"],
     [1, "a word said as a number"],
   ] as const) {
     assert.equal(lent({ lent: said }), undefined, `${what} was read as lent or not`);
   }
-  assert.equal(lent({ costs_money: true }), undefined, "its cost was read as whether it is lent");
+  assert.equal(lent({ lent: null, costs_money: false }), undefined, "no cost was read as his own");
   assert.equal(lent({}), undefined, "a daemon too old to pass the word says neither");
   assert.equal(tiesOf(undefined).figures.lent, undefined, "a machine with no ties");
-  assert.ok(
-    !("costsMoney" in tiesOf({ figures: { costs_money: true } }).figures),
-    "the page still reads a cost that nothing on it says",
+});
+
+it("takes a record that says it costs money for the cloud's where the daemon tells no such word", () => {
+  const lent = (figures: object) => tiesOf({ figures }).figures.lent;
+  assert.equal(
+    lent({ costs_money: true }),
+    true,
+    "the one sign an older daemon does pass was thrown away, so a cloud room read as his own",
+  );
+  assert.equal(lent({ costs_money: false }), undefined, "a worker may declare no cost");
+  assert.equal(lent({ costs_money: null }), undefined);
+  assert.equal(
+    lent({ lent: false, costs_money: true }),
+    false,
+    "the daemon's own word is the last",
   );
 });
 
+it("reads the most cells a machine declares it holds, and none where it declares none", () => {
+  const most = (figures: object) => tiesOf({ figures }).figures.cellsAtMost;
+  assert.equal(most({ cells_at_most: 8 }), 8);
+  assert.equal(most({ cells_at_most: null }), undefined, "one that takes any number has no most");
+  assert.equal(most({ cells_at_most: -1 }), undefined);
+  assert.equal(most({}), undefined, "a daemon too old to pass it");
+});
+
 it("reads a machine's cores and its system's own name, and its way into the launcher alone", () => {
-  const ties = tiesOf({
-    figures: { cores: 96, os: "NixOS 26.11 (Zokor)", system: "linux" },
-    acts: { link: "mycelium:machine/kestrel?from=system", commands: ["mycelium update kestrel"] },
-  });
+  const ties = tiesOf(
+    {
+      figures: { cores: 96, os: "NixOS 26.11 (Zokor)", system: "linux" },
+      acts: { link: "mycelium:machine/kestrel?from=system", commands: ["mycelium update kestrel"] },
+    },
+    "kestrel",
+  );
   assert.deepEqual(
     [ties.figures.cores, ties.figures.os, ties.launcher],
     [96, "NixOS 26.11 (Zokor)", "mycelium:machine/kestrel?from=system"],
   );
   assert.equal(
-    tiesOf({ acts: { link: "https://elsewhere.example/" } }).launcher,
+    tiesOf({ acts: { link: "https://elsewhere.example/" } }, "kestrel").launcher,
     undefined,
     "a record sent the reader somewhere that isn't the launcher",
   );
@@ -166,12 +189,54 @@ it("reads a machine's cores and its system's own name, and its way into the laun
   // wakes a session is none the way named "the launcher" may follow.
   for (const other of ["mycelium:cell/kestrel.1/go", "mycelium:sprout?words=x", "mycelium:"]) {
     assert.equal(
-      tiesOf({ acts: { link: other } }).launcher,
+      tiesOf({ acts: { link: other } }, "kestrel").launcher,
       undefined,
       `${other} was taken for a machine's row in the launcher`,
     );
   }
   assert.ok(!("commands" in ties), "the commands a record carries are no longer the page's");
+});
+
+it("takes the launcher's link only to the row of the machine whose record carries it", () => {
+  const way = (link: string, called?: string) => tiesOf({ acts: { link } }, called).launcher;
+  for (const [link, what] of [
+    ["mycelium:machine/osprey?from=system", "another machine's row"],
+    ["mycelium:machine/kestrel/update?from=system", "a step past its row"],
+    ["mycelium:machine/kestrel", "a link the daemon doesn't build"],
+    ["mycelium:machine/kestrel?from=system#x", "a link with more after it"],
+  ] as const) {
+    assert.equal(way(link, "kestrel"), undefined, `kestrel's row offered ${what} as the launcher`);
+  }
+  assert.equal(
+    way("mycelium:machine/kestrel?from=system"),
+    undefined,
+    "a link was taken with no machine to hold it to",
+  );
+  const held = new Held();
+  const swapped = {
+    key: "machine:kestrel",
+    name: "kestrel",
+    ties: { acts: { link: "mycelium:machine/osprey?from=system" } },
+  };
+  const shown = {
+    key: "machine:kite%E2%80%8B",
+    name: "kite",
+    called: "kite\u200b",
+    ties: { acts: { link: "mycelium:machine/kite\u200b?from=system" } },
+  };
+  held.took({ records: [swapped, shown] });
+  const part = new Held();
+  part.took({
+    records: [{ key: "part:machines", part: "machines", things: [swapped.key, shown.key] }],
+  });
+  const summary = new Held();
+  summary.took({ records: [{ key: "summary", machine: "kestrel", parts: ["machines"] }] });
+  const things = systemOf(summary, part, thingsHeld(held, new Held()))?.parts[0]?.things ?? [];
+  assert.deepEqual(
+    things.map((each) => each.ties.launcher),
+    [undefined, "mycelium:machine/kite\u200b?from=system"],
+    "a record's link wasn't held to the name its own node gave it",
+  );
 });
 
 it("a machine is counted once: in reach unless its record says otherwise, stopped only out of it", () => {
