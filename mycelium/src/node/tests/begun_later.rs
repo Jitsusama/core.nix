@@ -238,8 +238,9 @@ async fn thirty_returns_held_back_are_all_begun_at_the_look_that_finds_the_cause
 
 // A return no machine takes now, here a machine that holds as many
 // sessions as it holds at most, is asked again while the boot lasts.
-// Its line keeps the opening of the refusal and how many times it
-// was refused, and the log says it once for the cause. It is asked
+// Its line keeps the refusal, which is of its own machine and no
+// other, and how many times it was refused, and the log says it once
+// for the cause. It is asked
 // again once its wait is over, which doubles, and at once at the
 // look that finds what the machine declares changed; a node started
 // again in the same boot reads the pace from the line.
@@ -247,10 +248,8 @@ async fn thirty_returns_held_back_are_all_begun_at_the_look_that_finds_the_cause
 async fn a_return_no_machine_takes_now_is_asked_again_at_the_pace_its_line_keeps() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let skiff = booted(dir.path());
-    for far in 0..40 {
-        let far = placement::tests::machine(&format!("far-room-{far:02}"), "linux", 8, &[]);
-        skiff.store.put_machine(&far).expect("a machine is kept");
-    }
+    let far = placement::tests::machine("far-room", "linux", 8, &[]);
+    skiff.store.put_machine(&far).expect("a machine is kept");
     declares(&skiff, |said| said.sessions_at_most = Some(0));
     let before = crate::lines::said().len();
     let none = json!({"ran": "none"});
@@ -259,11 +258,10 @@ async fn a_return_no_machine_takes_now_is_asked_again_at_the_pace_its_line_keeps
     skiff.settle_carries();
     let again = waits(dir.path(), "w1", 1).await;
     let why = again["why"].as_str().expect("why nothing began is kept");
-    assert!(
-        why.contains("holds the 0 sessions it holds at most")
-            && why.chars().count() < 300
-            && why.ends_with("more characters)"),
-        "its line keeps the opening of the refusal and a count of the rest: {why}"
+    assert_eq!(
+        why, "nowhere: skiff holds the 0 sessions it holds at most",
+        "its line keeps the refusal, which says why skiff takes it and nothing of the machine \
+         beside, which the return never named"
     );
     let waiting = format!(
         "s-full, which the boot before this one ended in the hold w1, isn't begun again \
