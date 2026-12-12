@@ -1,0 +1,286 @@
+// The web the map draws of one reading: a mark for each cell, one line for
+// each pair that talks, one for each making and one for each cell a receptor
+// fed. No group, quest or machine is in it, since none is drawn. A mark is as
+// large as the number of cells it talks with, filled when at work and hollow
+// when it waits; a pair's line is as wide as the pair is strong and as bright
+// as the two heard each other lately; a maker that has ended is still a
+// mark, a husk, so its making has somewhere to start.
+
+import { cellsOf } from "./cells.ts";
+import type { Body, Spring } from "./layout.ts";
+import type { Now, Tie } from "./model.ts";
+import type { Cell } from "./words.ts";
+
+/** How a mark is drawn: at work, waiting, talking with no one, ended, or a receptor. */
+type Drawn = "moving" | "idle" | "silent" | "husk" | "receptor";
+
+/** One mark of the web: a cell, a receptor, or the husk of a maker that has ended. */
+interface Mark {
+  readonly id: string;
+  readonly drawn: Drawn;
+  /** How many cells it talks with, or a receptor feeds. */
+  readonly degree: number;
+  /** The cell it is, or none for a husk, of which the node holds no record. */
+  readonly cell: Cell | null;
+}
+
+/** Two marks that talk: how strong the pair is, from 0 to 1, and how fresh. */
+interface Pair {
+  readonly a: string;
+  readonly b: string;
+  readonly share: number;
+  readonly fresh: number;
+  readonly tie: Tie;
+}
+
+/** One making: the mark that made, the cell made, and how the node knows. */
+interface Making {
+  readonly by: string;
+  readonly cell: string;
+  readonly how: "made" | "asked" | "split";
+}
+
+/** A receptor and a cell that took what it heard. */
+interface Want {
+  readonly receptor: string;
+  readonly cell: string;
+}
+
+/** The web of one reading. */
+interface Web {
+  readonly at: string;
+  readonly marks: ReadonlyMap<string, Mark>;
+  /** Every pair that talks, the faintest and lightest first, as they are painted. */
+  readonly pairs: readonly Pair[];
+  readonly makings: readonly Making[];
+  readonly wants: readonly Want[];
+}
+
+/** A strength this great or greater is drawn at a line's full width: a busy hour's talk. */
+const FULL_STRENGTH = 32;
+
+/**
+ * How strong a pair is drawn, from 0 to 1. The node's strength is a
+ * message's worth for each one sent, halving every two hours, so it has no
+ * ceiling; each doubling of it adds the same to the line, and a busy hour's
+ * talk fills it.
+ */
+function shareOf(strength: number): number {
+  return Math.min(1, Math.log2(1 + Math.max(0, strength)) / Math.log2(1 + FULL_STRENGTH));
+}
+
+const MINUTE_MS = 60_000;
+
+/** How bright a line is by how long ago its pair last heard each other, the freshest first. */
+const FRESHNESS: readonly (readonly [number, number])[] = [
+  [15 * MINUTE_MS, 1],
+  [60 * MINUTE_MS, 0.75],
+  [240 * MINUTE_MS, 0.4],
+];
+
+/** The brightness of a pair that last heard each other longer ago than any of those. */
+const FAINTEST = 0.16;
+
+/** How fresh a pair is, from 0.16 to 1: how lately the two heard each other, at `at`. */
+function freshOf(heard: string, at: string): number {
+  const ago = Date.parse(at) - Date.parse(heard);
+  return FRESHNESS.find(([within]) => ago <= within)?.[1] ?? FAINTEST;
+}
+
+/** A mark's radius: a receptor's square is one size, a cell grows with those it talks with. */
+function radiusOf(mark: Pick<Mark, "drawn" | "degree">, phone: boolean): number {
+  if (mark.drawn === "receptor") {
+    return phone ? 2.6 : 4;
+  }
+  return phone ? 1.5 + 0.62 * Math.sqrt(mark.degree) : 2.3 + 1.12 * Math.sqrt(mark.degree);
+}
+
+/** How wide a pair's line is drawn, a phone's a little thinner. */
+function widthOf(share: number, phone: boolean): number {
+  return (0.55 + 2.7 * share ** 1.7) * (phone ? 0.7 : 1);
+}
+
+/** How a cell is drawn, by how it stands and whether it talks with anyone. */
+function drawnAs(cell: Cell, degree: number): Drawn {
+  if (cell.receptor) {
+    return "receptor";
+  }
+  if (degree === 0) {
+    return "silent";
+  }
+  return cell.standing === "moving" ? "moving" : "idle";
+}
+
+/** How the node knows a making. */
+function howOf(made: { readonly asked?: true; readonly split?: true }): Making["how"] {
+  if (made.asked) {
+    return "asked";
+  }
+  return made.split ? "split" : "made";
+}
+
+/** The makings of `now`, one a cell: its book's maker before one only said to have asked. */
+function makingsOf(now: Pick<Now, "made">): Making[] {
+  const by = new Map<string, Making>();
+  for (const made of now.made) {
+    if (!by.has(made.cell)) {
+      by.set(made.cell, { by: made.by, cell: made.cell, how: howOf(made) });
+    }
+  }
+  return [...by.values()];
+}
+
+/** The web `now` draws, or none until the node has said who talks with whom. */
+function webOf(now: Now): Web | undefined {
+  if (now.ties === null) {
+    return undefined;
+  }
+  const cells = new Map(cellsOf(now).map((cell) => [cell.address, cell]));
+  const makings = makingsOf(now);
+  // A maker the node holds no cell for has ended: it is still a mark.
+  const husks = new Set(makings.map((each) => each.by).filter((by) => !cells.has(by)));
+  const drawn = (id: string): boolean => cells.has(id) || husks.has(id);
+  const degrees = new Map<string, number>();
+  const count = (id: string): void => {
+    degrees.set(id, (degrees.get(id) ?? 0) + 1);
+  };
+  const pairs: Pair[] = [];
+  for (const tie of now.ties) {
+    const [a, b] = tie.ends;
+    const talks = !(cells.get(a)?.receptor || cells.get(b)?.receptor);
+    if (a !== b && talks && drawn(a) && drawn(b)) {
+      pairs.push({ a, b, share: shareOf(tie.strength), fresh: freshOf(tie.at, now.at), tie });
+      count(a);
+      count(b);
+    }
+  }
+  const fed = new Map<string, Want>();
+  for (const { receptor, cell } of now.fed ?? []) {
+    if (cells.get(receptor)?.receptor === true && cells.has(cell) && receptor !== cell) {
+      fed.set(`${receptor}~${cell}`, { receptor, cell });
+    }
+  }
+  const wants = [...fed.values()];
+  for (const want of wants) {
+    count(want.receptor);
+  }
+  const marks = new Map<string, Mark>();
+  for (const [id, cell] of cells) {
+    const degree = degrees.get(id) ?? 0;
+    marks.set(id, { id, drawn: drawnAs(cell, degree), degree, cell });
+  }
+  for (const id of husks) {
+    marks.set(id, { id, drawn: "husk", degree: degrees.get(id) ?? 0, cell: null });
+  }
+  pairs.sort((one, other) => one.fresh - other.fresh || one.share - other.share);
+  return { at: now.at, marks, pairs, makings, wants };
+}
+
+/** The pairs of `web` that `id` is an end of, each with the mark at its other end. */
+function talkOf(web: Web, id: string): readonly { readonly pair: Pair; readonly with: string }[] {
+  return web.pairs.flatMap((pair) => {
+    if (pair.a === id) {
+      return [{ pair, with: pair.b }];
+    }
+    return pair.b === id ? [{ pair, with: pair.a }] : [];
+  });
+}
+
+/**
+ * The marks `id` is drawn with once it is opened: itself, each it talks
+ * with, each it made or was made by, and each a receptor feeds or is fed by.
+ */
+function nearOf(web: Web, id: string): Set<string> {
+  const near = new Set([id]);
+  for (const each of talkOf(web, id)) {
+    near.add(each.with);
+  }
+  for (const making of web.makings) {
+    if (making.by === id) {
+      near.add(making.cell);
+    }
+    if (making.cell === id) {
+      near.add(making.by);
+    }
+  }
+  for (const want of web.wants) {
+    if (want.receptor === id) {
+      near.add(want.cell);
+    }
+    if (want.cell === id) {
+      near.add(want.receptor);
+    }
+  }
+  return near;
+}
+
+/** How a standing ranks among those the keys rest on first: needing him, then stuck. */
+const RESTS_FIRST: readonly string[] = ["asks", "stuck"];
+
+/** The cells of `web` that need him, by name, as the page steps through them. */
+function needing(web: Web): string[] {
+  return [...web.marks.values()]
+    .filter((mark) => mark.cell?.standing === "asks" && !mark.cell.receptor)
+    .sort((one, other) => {
+      const [a, b] = [one.cell?.short ?? "", other.cell?.short ?? ""];
+      return a < b ? -1 : Number(a > b) || (one.id < other.id ? -1 : 1);
+    })
+    .map((mark) => mark.id);
+}
+
+/**
+ * The mark the keys rest on until a hand moves them: the first cell that
+ * needs him, else the first stuck, else the busiest, so the page opens on
+ * what is worth a look.
+ */
+function restOf(web: Web): string | null {
+  const rank = (mark: Mark): number => {
+    const at = RESTS_FIRST.indexOf(mark.cell?.standing ?? "");
+    return at === -1 || mark.cell?.receptor ? RESTS_FIRST.length : at;
+  };
+  const [first] = [...web.marks.values()]
+    .filter((mark) => mark.cell !== null)
+    .sort(
+      (one, other) =>
+        rank(one) - rank(other) || other.degree - one.degree || (one.id < other.id ? -1 : 1),
+    );
+  return first?.id ?? null;
+}
+
+/** What the layout reads of each mark of `web`: its id, its radius and how many it talks with. */
+function bodiesOf(web: Web, phone: boolean): Body[] {
+  return [...web.marks.values()].map((mark) => ({
+    id: mark.id,
+    r: radiusOf(mark, phone),
+    degree: mark.degree,
+  }));
+}
+
+/** How hard a receptor is pulled to each cell it fed. */
+const WANT_PULL = 0.5;
+
+/**
+ * The pulls of `web`: a talking pair's, the stronger the pair, and a
+ * receptor's to each cell it fed. A making pulls nothing.
+ */
+function springsOf(web: Web): Spring[] {
+  return [
+    ...web.pairs.map((pair) => ({ a: pair.a, b: pair.b, weight: 0.35 + pair.share })),
+    ...web.wants.map((want) => ({ a: want.receptor, b: want.cell, weight: WANT_PULL })),
+  ];
+}
+
+export type { Drawn, Making, Mark, Pair, Want, Web };
+export {
+  bodiesOf,
+  freshOf,
+  nearOf,
+  needing,
+  radiusOf,
+  restOf,
+  shareOf,
+  springsOf,
+  talkOf,
+  webOf,
+  widthOf,
+};

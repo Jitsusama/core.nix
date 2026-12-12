@@ -176,13 +176,12 @@ PHONE, DESK = SIZES[0][0], SIZES[-1][0]
 # review alone catches.
 # Code left the list when it was redrawn as one outline, the first page to wear that look,
 # and the machines' page, mounted as system, the disk's and the network's when each was
-# redrawn to the same.
+# redrawn to the same, and the mycelium map when it was redrawn by its cells' talk.
 _FORAGE = frozenset({EXPLAINS, TWICE, HEAD_TALL, EDGES, BAND})
 AT_REST_STILL: dict[str, dict[int, frozenset[str]]] = {
     # The home: its title is centred, and at a desk's width starts where its rows do.
     "": {PHONE: frozenset({HEAD_TALL, EDGES}), DESK: frozenset({HEAD_TALL})},
     "forage": {PHONE: _FORAGE, DESK: _FORAGE},
-    "mycelium": {PHONE: frozenset({TWICE, HEAD_TALL}), DESK: frozenset({TWICE})},
 }
 # A rule a page breaks only at times, which it may show and doesn't owe, so its test is
 # neither red by the clock nor excused for good. None does now. The network's map did: it

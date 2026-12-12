@@ -1,0 +1,160 @@
+// The one small line at the map's foot, and the page's one live region: how
+// many cells there are and how many pairs talk, how many need him, and when
+// it was read; reaching, until the node has said who talks with whom, or
+// that it never will, where the node is too old to; and, only while it is
+// so, a machine or a builder in trouble, in the words that say why, and
+// that the realm is out of balance. Machines and builders are
+// not drawn on the map, so this line is where their trouble shows. Decided
+// from the reading alone, apart from the drawing, so each can be tried alone.
+
+import type { Standing } from "../../local-sites/kit/feed.ts";
+import { clockTime, said } from "../../local-sites/kit/status.ts";
+import { heldFlags, type MachineFacts, machineTrouble } from "./health.ts";
+import type { Now } from "./model.ts";
+import type { Web } from "./web.ts";
+import { type Builder, builderFails, NUMBER, plural } from "./words.ts";
+
+/** A machine or a builder in trouble: its row's key in the outline, its name and why. */
+interface Trouble {
+  readonly key: string;
+  readonly name: string;
+  readonly why: string;
+}
+
+/** What the foot says, each part apart, so the page can set its links among them. */
+interface Foot {
+  /** How the line stands, for its dot. */
+  readonly state: Standing["state"];
+  /** What it says first: the cells, or that it is reaching, or that it isn't live. */
+  readonly lead: string;
+  /** How many pairs talk, which a phone leaves out. */
+  readonly pairs: string;
+  /** How many cells need him, or none. */
+  readonly needs: number;
+  /** When it was read, or how it stands where it isn't live; a phone leaves it out. */
+  readonly read: string;
+  readonly troubles: readonly Trouble[];
+  /** Whether the realm is out of balance. */
+  readonly unbalanced: boolean;
+  /** What the page last had to say of an act: a way with nothing along it, new work sent. */
+  readonly note: string;
+}
+
+/** What the foot is told of. */
+interface Told {
+  readonly now: Now | undefined;
+  /** The web as drawn: none until it is laid out. */
+  readonly web: Web | undefined;
+  /** The worst of the watches' standings. */
+  readonly standing: Standing | undefined;
+  /** The machine whose node is read, where the page is told. */
+  readonly home: string | undefined;
+  /** What the watches couldn't read. */
+  readonly unread: readonly string[];
+  /** Whether the node tells its cells and refused to tell its ties, as one too old does. */
+  readonly tieless: boolean;
+  readonly note: string;
+}
+
+/** A machine as the reading holds one, read as the facts its health is judged by. */
+function machinesOf(now: Now): readonly MachineFacts[] {
+  return now.machines.filter(
+    (machine): machine is MachineFacts & Now["machines"][number] =>
+      typeof machine["name"] === "string",
+  );
+}
+
+/**
+ * The machines and builders of `now` in trouble, the machines first: a
+ * machine that wants tending, with why in a few words, and a builder that
+ * didn't answer when last reached. Each one's row in the outline says the
+ * rest of how it stands.
+ */
+function troublesOf(now: Now): Trouble[] {
+  const machines = machinesOf(now).flatMap((machine) => {
+    const why = machineTrouble(machine);
+    return why.length > 0
+      ? [{ key: `m:${machine.name}`, name: machine.name, why: why.join("; ") }]
+      : [];
+  });
+  const builders = now.builders.filter(builderFails).map((builder: Builder) => ({
+    key: `b:${builder.name}`,
+    name: builder.name,
+    why: "a builder, not answering",
+  }));
+  return [...machines, ...builders];
+}
+
+/** Whose node the page reads: the machine's, by name once the page is told it. */
+function nodeOf(home: string | undefined): string {
+  return home ? `${home}'s node` : "this machine's node";
+}
+
+/** How many of `web`'s marks are cells, husks and receptors left out, and how many need him. */
+function countsOf(web: Web): { cells: number; needs: number } {
+  const cells = [...web.marks.values()].filter((mark) => mark.cell?.receptor === false);
+  return {
+    cells: cells.length,
+    needs: cells.filter((mark) => mark.cell?.standing === "asks").length,
+  };
+}
+
+/** What the foot says of `told`. */
+function footOf(told: Told): Foot {
+  const { now, web, standing } = told;
+  const trouble = told.unread.length > 0 ? ` Couldn't read: ${told.unread.join("; ")}.` : "";
+  const state = standing?.state ?? "connecting";
+  const quiet = { pairs: "", needs: 0, troubles: [], unbalanced: false, note: told.note };
+  if (web === undefined && told.tieless) {
+    // The web is laid out by who talks with whom, so a node that will never say draws none:
+    // said once, as a thing that has stopped, and no longer as reaching.
+    const lead = `No map can be drawn: ${nodeOf(told.home)} is too old to say who talks with whom.`;
+    return { ...quiet, state: "broken", lead: `${lead}${trouble}`, read: "" };
+  }
+  if (now === undefined || web === undefined) {
+    // Nothing drawn yet: reaching the node, or why it can't be.
+    const lead =
+      standing === undefined || state === "connecting" || state === "live"
+        ? `Reaching ${nodeOf(told.home)}.`
+        : said(standing);
+    return { ...quiet, state, lead: `${lead}${trouble}`, read: "" };
+  }
+  const counts = countsOf(web);
+  const stopped = standing !== undefined && (state === "stale" || state === "broken");
+  return {
+    state,
+    lead: plural(counts.cells, "cell"),
+    pairs: `${NUMBER.format(web.pairs.length)} ${web.pairs.length === 1 ? "pair" : "pairs"} talking`,
+    needs: counts.needs,
+    read: `${stopped ? said(standing) : `read ${clockTime(Date.parse(web.at))}`}${trouble}`,
+    troubles: troublesOf(now),
+    unbalanced: heldFlags(now.balance).length > 0,
+    note: told.note,
+  };
+}
+
+/** How many need him, as the foot's link says it. */
+function needsWords(needs: number): string {
+  return `${NUMBER.format(needs)} ${needs === 1 ? "needs" : "need"} you`;
+}
+
+/**
+ * The foot's words in one line, as a screen reader hears them and as the
+ * page knows whether they moved.
+ */
+function footWords(foot: Foot): string {
+  return [
+    foot.lead,
+    foot.pairs,
+    foot.needs > 0 ? needsWords(foot.needs) : "",
+    foot.read,
+    ...foot.troubles.map((each) => `${each.name}: ${each.why}`),
+    foot.unbalanced ? "unbalanced" : "",
+    foot.note,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+export type { Foot, Told, Trouble };
+export { footOf, footWords, needsWords, troublesOf };

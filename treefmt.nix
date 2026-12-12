@@ -109,13 +109,6 @@ in
     # which home-builds-from-its-rows reads and the web skill's probes walk
     # in a browser, as every site's page is.
     "modules/local-sites/home/index.html"
-    # The mycelium map's drawing, its page and its styles, served as they
-    # were written by hand before the map was fed live: they come under
-    # biome as the drawing is rewritten in TypeScript on the kit, as the
-    # system page was, and their lines go then.
-    "modules/mycelium/site/view.js"
-    "modules/mycelium/site/index.html"
-    "modules/mycelium/site/site.css"
     # Word lists, one per line: a dictionary, glyphs, paths and check names.
     "*.txt"
     "*.add"
@@ -167,14 +160,17 @@ in
   # beside niri's own checks. And the nested niri's driver, which the
   # shell's niri cases import, and the tests folder's glossary reader and
   # its replaced names, which the shell's cases import as their checks copy
-  # them in beside them. And what the sites' VM tests share, which each
-  # imports as its driver's plugin, and what the desktop test's areas share,
-  # with how they wait on what's reported, which those in its launcher and
-  # looks folders import from the folder above. And what the shaper's VM
-  # tests share of their rigs, which each imports from its driver.
+  # them in beside them. And what stands the mycelium map's page up for its
+  # live test, which imports it from beside it. And what the sites' VM tests
+  # share, which each imports as its driver's plugin, and what the desktop
+  # test's areas share, with how they wait on what's reported, which those
+  # in its launcher and looks folders import from the folder above. And what
+  # the shaper's VM tests share of their rigs, which each imports from its
+  # driver.
   # Each is named alone, so an edit to a file beside them rebuilds no mypy.
   jitsusama.mypy.paths = [
     ./modules/local-sites/tests
+    ./modules/mycelium/site/tests/map_live.py
     ./modules/mycelium/surfaces
     ./modules/niri/tests
     ./modules/quickshell/tests/launcher_on_niri.py

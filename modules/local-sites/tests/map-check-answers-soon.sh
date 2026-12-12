@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Checks mycelium-map-check, given as $1, built on a stand-in for its browser
 # test that records what was beside the test and what had been said on the
-# way when it was opened, and answers as the layout by quest does. Before
+# way when it was opened, and answers as the layout by talk does. Before
 # the browser opens, it says what the kept reading found and when, here
 # rather than in UTC, with the day when it wasn't today, then that it's
 # looking again; it keeps each answer whole; it hands pytest the test alone
@@ -36,7 +36,7 @@ opens() {
 printf '%s' '{"at":"2026-01-02T13:05:22.164Z","cells":5,"count":2,"failures":[]}' > "${kept}"
 opens "At 08:05 on 2 January the map missed 2 of 5 cells."$'\n'"${looking}" \
   "it didn't say the last answer, here and with its day, then that it's looking"
-[[ $(< out) == "The map, laid out by quest, reaches all 3 cells." ]] || {
+[[ $(< out) == "The map, laid out by talk, reaches all 3 cells." ]] || {
   echo "its answer was: $(< out)" >&2
   exit 1
 }
@@ -83,7 +83,7 @@ env -u XDG_STATE_HOME -u HOME "${check}" > out 2> err || {
   echo "with no home, it broke: $(< err)" >&2
   exit 1
 }
-[[ $(< out) == "The map, laid out by quest, reaches all 3 cells." ]] || {
+[[ $(< out) == "The map, laid out by talk, reaches all 3 cells." ]] || {
   echo "with no home it said: $(< out)" >&2
   exit 1
 }
@@ -95,7 +95,7 @@ env -u XDG_STATE_HOME -u HOME "${check}" > out 2> err || {
 refuses() {
   local what=$1 said=$2 status=0 cells half
   shift 2
-  jq -n '{at:"2026-01-02T13:05:22Z",by:"quests",cells:9,count:0,failures:[]}' > "${kept}"
+  jq -n '{at:"2026-01-02T13:05:22Z",by:"talk",cells:9,count:0,failures:[]}' > "${kept}"
   "${check}" "$@" > out 2> err || status=$?
   [[ ${status} == 70 ]] || {
     echo "${what} ended ${status}, not 70: $(< out) $(< err)" >&2
@@ -105,7 +105,7 @@ refuses() {
     echo "${what} was still said: $(< out)" >&2
     exit 1
   }
-  grep -q "laid out by ${said}, not by quests" err || {
+  grep -q "laid out by ${said}, not by talk" err || {
     echo "${what} wasn't said to be laid out by ${said}: $(< err)" >&2
     exit 1
   }
@@ -121,12 +121,12 @@ refuses() {
   }
 }
 
-# A page that answers for the layout by its cells reaches every cell too,
-# so only the layout's name tells it from the answer asked for. The hour
-# asks as JSON, where an answer still said would be counted.
-export MAP_CHECK_BY=cells
-refuses "an answer for another layout" "cells"
-refuses "an answer for another layout, asked as JSON" "cells" --json
+# A page that answers for the layout by quest the map had first reaches
+# every cell too, so only the layout's name tells it from the answer asked
+# for. The hour asks as JSON, where an answer still said would be counted.
+export MAP_CHECK_BY=quests
+refuses "an answer for another layout" "quests"
+refuses "an answer for another layout, asked as JSON" "quests" --json
 unset MAP_CHECK_BY
 # A page served from before the map said which layout it read names none:
 # the answer a machine meets after a switch that left the old page up.

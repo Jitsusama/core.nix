@@ -380,12 +380,12 @@ holding a space, as one broken across two lines does, is counted too.
 ## The Node's Site Coming Live
 
 - Measures: `site:live`
-- Target: 2 seconds, the hour's median wait for the four watches the site's page waits on to
-  answer.
+- Target: 2 seconds, the hour's median wait for the three watches the site's page waits on to
+  answer: its cells, its machines and the ties it lays its map by.
 - Joel, 26 Nov 16:42: "we need some set of cells maintaining the health of mycelium at all
   timees"
 - Over costs him: the page he reads the mycelium by lays no map until the slowest of those
-  answers, as at 22:40 on 26 November, when the message watch took 3.5 s.
+  answers, as at 22:40 on 26 November, when the message watch, waited on then, took 3.5 s.
 
 ## Broken on Main
 

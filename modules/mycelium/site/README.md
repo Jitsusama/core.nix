@@ -5,123 +5,166 @@ live from the machine's mycelium node through the local sites'
 `/feed/node`. It is built on the local sites' kit by [`site.nix`][site],
 which leaves this note behind.
 
+Every cell sits where its talk puts it: talk pulls two cells together and
+every cell pushes every other away. No group, quest, machine or hub is
+drawn. It was redrawn so on 12 December 2026, to a drawing Joel said yes to
+that day, in the look he took for Code (the web-design skill's
+`interface.md`, The Look He Accepted).
+
 | File           | What it holds                                               |
 | -------------- | ----------------------------------------------------------- |
-| `site.ts`      | the page's watches, handing each reading to the drawing     |
-| `model.ts`     | the node's records made into what the map draws             |
-| `ties.ts`      | which ties each network of ties draws, read by cell         |
-| `view.js`      | the drawing, as it was written by hand before the feed      |
-| `layout.ts`    | where everything stands, kept in place while the page is up |
-| `canvas.ts`    | what the ground layer paints, says, and a pointer touches   |
-| `shape.ts`     | a reading's shape, which says when the map draws whole      |
-| `keys.ts`      | what each key asks of the drawing, decided apart from it    |
-| `outline.ts`   | the tree beside the map: what hangs from what, and its walk |
-| `words.ts`     | what each cell, network and machine is, in words            |
-| `labels.ts`    | each network's name and label, told apart where alike       |
-| `names.ts`     | what each cell is called, and where one in no network goes  |
+| `site.ts`      | the page: its state, its keys and pointer, what is open     |
+| `feeds.ts`     | the watches of the node, handing each reading on            |
+| `model.ts`     | the node's records made into a reading, the one reader      |
+| `cells.ts`     | each cell's record read into what the page holds of it      |
+| `lineage.ts`   | which cell made which, as far as the node knows             |
+| `names.ts`     | what each cell is called, and its repository and tree       |
+| `web.ts`       | the web of a reading: marks, pairs, makings, receptors      |
+| `layout.ts`    | the web laid out whole once, by pushes and pulls            |
+| `kept.ts`      | every place kept after: one that comes, one resized         |
+| `placing.ts`   | the laying run in slices, and the places the page keeps     |
+| `view.ts`      | the whole map, or in on one cell, and where its outline is  |
+| `glide.ts`     | the view going in to a cell and back out                    |
+| `scene.ts`     | what is drawn of the web as it stands, lines and names      |
+| `said.ts`      | which names are said, and each one's least-cost spot        |
+| `lines.ts`     | a line knocked out round a name, and the lines as said      |
+| `paint.ts`     | the lines painted on the canvas                             |
+| `stage.ts`     | the map written into the page: marks, names, what is open   |
+| `opened.ts`    | what a cell opens to: rows, facts and ways out              |
+| `rows.ts`      | an opened cell and the outline's rows as markup             |
+| `walk.ts`      | how the arrows walk the marks in sight                      |
+| `address.ts`   | where the address lands, and what it says as a cell opens   |
+| `foot.ts`      | the foot's one line, and a machine or builder in trouble    |
+| `footing.ts`   | that line written into the page, its links among its words  |
+| `outline.ts`   | the same cells as an outline, with balance and spend last   |
+| `outlining.ts` | the outline view on the kit's walk: its folds, its drawing  |
+| `tree.ts`      | the outline written into the page, and a row read back      |
+| `finder.ts`    | the find's line                                             |
+| `work.ts`      | new work's line, handing words to the launcher              |
+| `sprout.ts`    | the link new work hands the launcher, and what it offers    |
+| `page.ts`      | the page's parts, and the window the web is laid out in     |
+| `reach.ts`     | whether the map reaches every cell, said when asked         |
+| `health.ts`    | how a machine stands, and the balance in words              |
+| `balance.ts`   | the balance service's latest reading                        |
+| `spend.ts`     | what the cells spent today, most first                      |
 | `when.ts`      | each time, said against the reading's own                   |
-| `health.ts`    | how each set of cells and each machine stands, and why      |
-| `doing.ts`     | what each is doing, and how much of the talk asks something |
-| `spend.ts`     | what each spent today, most first, as the drawer lists it   |
-| `waits.ts`     | what waits on each cell and what holds stand, in words      |
-| `reach.ts`     | whether the drawing reaches every cell, said when asked     |
-| `lineage.ts`   | who started each cell, what it split from, and its branches |
-| `weave.ts`     | which cell each stands by: its maker, else its most talk    |
-| `found.ts`     | which cells a line joins to the one found asking for them   |
-| `windows.ts`   | whether a terminal is joined to a cell, or the last left    |
-| `balance.ts`   | the realm's balance, and each machine's share of the work   |
-| `sprout.ts`    | new work handed to the Launcher: link, words, offer, Return |
-| `acts.ts`      | what a cell's drawer offers, in order, and what it asks     |
-| `lines.ts`     | how wide a line is drawn as the map steps in and out        |
-| `strands.ts`   | which talk gathers into one strand between two grounds      |
-| `motion.ts`    | how the map's motion is timed, the legend's samples' too    |
+| `words.ts`     | a cell, a machine and a builder, and the counts' words      |
 | `map-check.sh` | `mycelium-map-check`, asking the page this machine serves   |
-| `index.html`   | the page, and `site.css` its styles                         |
+| `index.html`   | the page, with `site.css` and `rows.css` its styles         |
 | `index.md`     | its Markdown twin, with `llms.txt` for a model              |
 | `favicon.svg`  | its icon, tinted by the theme as the page is built          |
-| `tests/`       | the making of the map from the records, and the page, tried |
+| `tests/`       | each reading tried in Node, and the page tried live         |
 
-`view.js`, `index.html` and `site.css` are the drawing as it was written
-by hand; the build writes the script and the sheet again without their
-comments, as it does the TypeScript, their statements and rules as
-written (site.sh). Then its seams: site.ts hands it each reading, layout.ts says where everything
-stands, canvas.ts what the ground layer touches and says, shape.ts when
-a reading draws the whole map again, keys.ts what each key it hears asks,
-outline.ts which rows the tree shows and where its keys go, words.ts what
-each thing is in words, labels.ts how networks named alike are told apart,
-names.ts what each cell is called, what each kind of
-network its cells share is called and found by, and where one in
-no network gathers, when.ts how a time is said, health.ts how each
-thing stands, doing.ts what each is doing, spend.ts what each spent,
-waits.ts what waits and what holds, sprout.ts what new work hands the
-Launcher, from where, and what Return on its line does, acts.ts what a
-cell's drawer offers and asks, lines.ts how wide a line is drawn,
-strands.ts which talk gathers between two grounds and how wide, and
-motion.ts how the map's motion is timed, so
-those decisions are typed and unit-tested while the drawing carries them out. They come under
-the linters as the drawing is rewritten in TypeScript on the kit, and
-until then `treefmt.nix` names them as kept out.
+Many entries because a live site is flat: the sites' build ships only a
+site's top-level files and the modules its TypeScript compiles to
+([`AGENTS.md`][agents], Adding a Live Page), so each part the page is
+made of is a file here beside the others, each decided apart from the
+drawing so it can be tried alone.
 
-The map lays its cells out by two kinds of edge and nothing else
-(weave.ts): which cell made which, as the node's book of starts says,
-as a cell's start says of the cell that asked for it,
-and as a cell says itself of what it split from, and which cells talk,
-as its ties say. Who a cell's node found asking for it, read off that
-node's own book (`asked_by`), lays out nothing: it is said in the cell's
-drawer, and drawn as a thin line in short dashes where both are drawn
-and the cell doesn't hang from that one on a made line, a split's among
-them (found.ts). The line is faint until one of its two cells is chosen,
-keeps the hypha's ink when it is, and neither opens anything nor keeps
-a name off it. Whether anybody has a terminal on a cell is its holder's
-count (`joined`, `unjoined_since`), read by windows.ts: a cell that had
-one joined and has none now wears a small empty ring and is listed in
-Now, and one whose record says no count is said as not known, never as
-having none. A hold nobody has joined says its holder's start as when
-the last left, so a session taken up again under a new holder and not
-joined since reads as lost, whether or not it had a window before. A
-cell stands
-by the cell that made it, else by the one it talks with most where that
-one carries more talk, else by none; a ring is drawn round a cell others
-stand by, every making is one solid line, and a tie is an arc where a
-cell stands by it, where it is the strongest of a cell that only talks,
-or where it is among the 400 strongest still warm (`drawnOf`), the one
-other line being a receptor's feeding while it lasts, and a cell that
-made none, was made by none drawn and talks with none stands with the
-others alone. A quest, an orchestration,
-a repository and a machine place nothing: each is a word in a cell's
-drawer. Where the node says only that a cell's orchestrator started it,
-the map never takes that for a making, so Now says of how many cells the
-node names a maker, and apart from those how many only name a cell as
-having asked for them and how many only say what they split from. The layout by quest
-that came before still answers at `?by=quests`, linked from nowhere, only
-until the page's older tests are carried over to the layout by cells;
-then it goes.
+## How It Is Laid Out
 
-The `tests/` folder's `map-reads-live-test.py` reads the page as Nix builds
-it in headless Chromium, through the real server beside a stand-in node holding
-`node.json`'s small realm: live, moving, broken and stale, a key of each
-kind keys.ts decides answering, and passing the web-design skill's page checks
-(`mycelium-site-reads-live`). It also opens the map with `?reach`, on that
-realm and on a twin of 10,000 cells, and holds it to missing none: no cell
-of an orchestration or receptor drawn in no network, no network named only
-by its address, none the map holds nowhere, no session named only by where
-it runs, and none drawn in no network of the node's with only its machine's
-cells, since one gathered by its repository is grouped by its work. Laid
-out by its cells, where a cell stands alone because it is, the misses are
-of the laying out instead: a cell the node says a cell drawn made that
-stands elsewhere, and a cell alone that the node ties to a cell drawn.
-Each miss names whom to tell (reach.ts's `ownerOf`): for a session named
-only by where it runs or drawn with only its machine's cells, its starter,
-else the lead of its orchestration, and nobody where that would be the
-session itself; for any other cell, the lead of its orchestration, else
-the cell itself, and nobody for a cell with no name in no orchestration.
-`live-reach-test.py` asks it of the page this machine serves, for
-`mycelium-map-check`, and of the layout by quest (`?by=quests`) until that
-goes: the hour counts that layout's misses, and laid out by its cells the
-map can't say two of them, a cell alone and one ungrouped, since a cell
-stands alone there because it is. It still says a cell unreachable or a
-session unnamed, beside the misses of its own laying out. The answer says
-which layout judged it (`by`), and the test takes only the layout by
-quest's for one.
+The web is laid out whole once, when the node has first said who talks
+with whom, seeded by the cells' addresses, so the same record gives the
+same picture on a reload. Each talking pair is a spring, the stronger the
+pair the harder it pulls; every mark pushes every other within a reach;
+the pull to the middle is weaker along the window's long side; and the web
+is stretched to the window by no more than a half. A mark that talks with
+no one is set in the open ground the web leaves. The whole laying is 582
+steps, run in slices between frames, and the pushes read a grid as wide
+as their reach, so a thousand cells lay out in about a second without
+freezing the page.
 
+After that every mark keeps its place. A cell that comes is settled alone
+among the rest, by its talk where it talks with a cell drawn and else in
+open ground; one that ends frees its place; a tie only changes its line;
+and a window resized keeps the picture, each mark its share of the ground.
+Until the node has said its ties the page draws no web: its head, its
+sentence and its foot, which says it is reaching. A node too old to tell
+them refuses the watch, and the foot says so once, in plain words, as a
+thing that has stopped.
+
+## What Is Drawn
+
+- A mark for each cell, as large as the number of cells it talks with:
+  filled when it is at work, hollow when it waits, small and faint when it
+  talks with no one. A receptor is a square. A maker that has ended, which
+  the node holds no cell for, is still a mark, a husk.
+- One green line for each pair that talks, on a canvas: as wide as the
+  pair is strong and as bright as the two heard each other lately. The
+  node's strength has no ceiling, so each doubling of it widens the line
+  alike, up to a busy hour's talk. The ties of the cell the keys are on
+  are drawn in the page's tint.
+- One gold curve for each making, which pulls nothing.
+- A dotted line from a receptor to each cell it fed in the last ten
+  minutes: the node's `fed` kind is its one record of a cell taking what a
+  receptor hears.
+- Rings: a cell that needs him, a cell that is stuck, and where the keys
+  are.
+- Names only beside the cell the keys are on, each cell that needs him or
+  is stuck, and the eight busiest others; a phone names three. Each takes
+  the least-cost of 24 spots, and one with no clear spot is not said until
+  the keys are on its cell. Every line is knocked out round a name.
+
+Opening a cell goes in to it and the cells it talks with, 1.9 times at a
+desk and 1.5 on a phone; the rest recedes, the ground clears under its
+outline, and the outline hangs from it by a thread: its name, what it
+says and when; a row for who made it, for its strongest tie, for how many
+more it talks with and for its repository and tree; a line of facts; and
+its ways out, each a word with its key.
+
+With a cell open the arrows land only on those of its own a person can
+see: one the map pushed off the window as it went in, or that lies under
+the outline or the head's words where the ground is cleared, is passed by,
+though a find or its address still goes to it and the arrows walk on from
+there.
+
+Machines and builders are not drawn. One of them in trouble is said in
+the foot's line, which opens the outline at its row; the realm out of
+balance is one word beside it. The realm's balance and what was spent
+today are the last two rows of the outline, closed, each opening in place.
+Those two rows and that word are not in the drawing Joel said yes to: no
+other page says either yet, so they stay here until one does. The foot's
+line never cuts what it says at a desk: what one line can't hold wraps to
+a second and a third, inside the room the map leaves it.
+
+## The Outline
+
+The same cells as rows are walked by the kit's walk
+(`modules/local-sites/kit/walk.ts`), as Code's outline is, so the two
+answer the same keys the same way: j, k and the arrows step a row, Home
+goes to the first and End and G to the last, Return opens the cursor's row
+in place or shuts it, the right arrow opens it, and minus, the left arrow
+and Escape step out a level. One row is open at each level; a fold opens to rows at
+its own level and stays where it is. The walk holds where the reader is
+and what is open; `outlining.ts` hands it the drawing, what a fold's press
+does, the mark that fades on a row as another opens, and what stepping out
+does with nothing open, which lets go of a name being found. Two things
+are the map's own: h and l are its left and right arrows, as on the map;
+and g is the key its window's way out wears on an opened cell, as the
+drawing has it, so here g goes to no first row. The cursor's sprig is the
+kit's file, masked from `rows.css`.
+
+## What the Page Says to a Test
+
+- `#web` is the map, `data-map`, its `data-state` `settled` once a
+  drawing has come to rest and `gliding` while the view moves, and its
+  `data-marks` how many marks it drew. It is a listbox, and takes the
+  keys, once it holds a mark.
+- Each mark is a `g[data-key="c:<address>"]` with `data-level="cell"`,
+  an `option` named by what it is; `data-here` is on the one the keys
+  rest on, and `data-within` on those of an opened cell's own the arrows
+  reach, the ones in sight; the rest of its own are the marks without
+  the class `recedes`.
+- `#lines` is the canvas, `data-lines`: its `lines()` answers every
+  line as a polyline of `{x, y}` in the viewport's CSS px, a line knocked
+  out round a name said as two; `data-strokes` is how many it painted and
+  `data-paint-ms` how long the last painting took.
+- Each name is a `text[data-name]`; the opened cell's outline is
+  `#opened`; the outline view is `#outline`, a tree, shown while the root
+  says `data-view="outline"`; the foot's line is `#asof`, the page's one
+  live region.
+- Opened with `?reach`, the page writes whether it reaches every cell on
+  the root as `data-reach` (reach.ts), which `mycelium-map-check` reads.
+
+[agents]: ../../local-sites/AGENTS.md
 [site]: ../../local-sites/site.nix

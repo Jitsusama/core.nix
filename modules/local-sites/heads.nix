@@ -213,6 +213,7 @@ let
     "Machines"
     "Disk"
     "Network"
+    "Map"
   ];
 in
 pkgs.runCommandLocal "heads-are-the-kits"

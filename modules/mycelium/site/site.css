@@ -1,1848 +1,522 @@
-/* Your mycelium, now: the network drawn as it is, on one screen. The map
-   takes the room the screen has and moves under the hand (drag, wheel,
-   keys); the panel beside it says what is chosen, or how things stand. An
-   interface to keep open, so its words sit at the interface size.
+/* The Forest Floor, seen from above: loam for the ground, and on it every
+   cell at work, set where its talk puts it. Leaf green joins two cells that
+   talk, wider where the pair is stronger and brighter where the two heard
+   each other lately; spore gold runs from a cell to the one it made. No
+   group, quest or machine is drawn: a cell's work is a word on it and
+   places nothing.
 
-   Its world is forage's, the forest floor seen from above: loam for the
-   ground (--background), fresh-cap cream for what speaks (--strong and
-   --text), hyphae in their own pale ink for who hangs from what, and one
-   glow of foxfire, the kit's accent, only where the keys are. The serif
-   names and tells, its italic turning a sentence; the mono only counts
-   and keeps time. */
+   The whole window is the map's ground. The head (the kit's
+   quiet-head.css) stands in its corner, one small line lies at its foot,
+   and a cell opens where it lies: the map goes in to it, the rest falls
+   back, and its outline hangs beside it. No bar, no pane, no rule, no
+   band: where the reader is shows by ink, a ring and the sprig. The serif
+   names and is read; the mono counts. */
 
 :root {
-  /* The hyphae's ink: most of the way from the rule to the muted ink, so
-     a line of them still clears 3:1 as a mark against the map. */
-  --hyphae: color-mix(in oklab, var(--muted) 70%, var(--rule));
-  /* Sea glass marks the site's emphasis, since gold is a session here and
-     vermilion a machine: each glyph hue keeps the one meaning the map
-     gives it. */
+  /* Sea glass marks the page's emphasis and where the keys are, since gold
+     is a making here: each hue keeps the one meaning the map gives it. */
   --tint: var(--program);
-  /* The panel is wide enough for a title in two lines and a fact on one,
-     and never more than a third of the screen. */
-  --panel: min(27rem, 34vw);
+  /* Talk is leaf green, away from the page's own teal; a making is gold. */
+  --talk: color-mix(in oklab, var(--success) 72%, var(--strong));
+  --gold: var(--action);
+  /* Text clears 7:1 where it is drawn small, so a hue set as words is
+     deepened toward the strong ink, as the other sites' tints are. */
+  --tint-words: color-mix(in oklab, var(--tint) 80%, var(--strong));
+  --asks-words: color-mix(in oklab, var(--person) 75%, var(--strong));
+  --alert-words: color-mix(in oklab, var(--alert) 75%, var(--strong));
 }
 
-/* One screen: the strip, the head, then the stage taking what's left, so
-   the page itself never scrolls; only the panel's list does. Where the
-   screen is too small for both side by side, they stack and the page
-   scrolls as any page does. */
+/* One window: the map takes all of it and the page never scrolls, but as
+   an outline, which is read down as any page is. */
 html,
 body {
   block-size: 100%;
-}
-
-body {
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
-  min-block-size: 100dvh;
-}
-
-@media (min-width: 60rem) and (min-height: 34rem) {
-  body {
-    block-size: 100dvh;
-    overflow: hidden;
-  }
-}
-
-/* ---- The head: the kit's (head.css), its lede the one sentence of how
-   things stand, its standing line under it and its "?" in the page's corner, so
-   the map keeps the screen. The page's own ground, never a bar. */
-.head {
-  display: flex;
-  align-items: start;
-  gap: var(--mark) var(--items);
-  padding: var(--mark) var(--inset) 0;
-}
-
-:root .head .page-head {
-  display: grid;
-  flex: 1;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: center;
   margin: 0;
 }
 
-:root .head .page-head h1 {
-  font-size: var(--step-large);
-}
-
-/* The sentence keeps its own width as it's written again, so the counts
-   it leads to never move under the hand. */
-:root .head .page-head .lede {
-  max-inline-size: none;
-  text-wrap: balance;
-}
-
-/* The mark stands beside the head in the tint: a network round its hub,
-   one cell of it dormant. */
-.head .mark {
-  inline-size: 2rem;
-  block-size: 2rem;
-  flex: none;
-  margin-block-start: var(--tie);
-  color: var(--tint);
-}
-
-/* Every word on the page clears 7:1, the enhanced contrast, so words a
-   step back are told apart by size and face rather than by fading: the
-   muted ink is kept for marks. The turn's tint is deepened toward the
-   strong ink for the same reason. */
-.page-head em {
-  color: color-mix(in oklab, var(--tint) 60%, var(--strong));
-  font-style: italic;
-}
-
-/* A count is a way to what it counts: the sentence's own words, with an
-   underline that thickens under the hand, so the sentence never changes
-   width; its target is padded out to 44px without moving a letter. */
-.sentence .clause,
-.count {
-  white-space: nowrap;
-}
-
-.count {
-  position: relative;
-  display: inline;
-  min-block-size: 0;
-  padding: 0;
-  background: none;
-  border: 0;
-  color: inherit;
-  font: inherit;
-  text-decoration: underline 1px;
-  text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
-  text-underline-offset: 0.14em;
-  cursor: pointer;
-}
-
-.count::after {
-  content: "";
-  position: absolute;
-  inset: min(0px, calc(50% - 22px)) 0;
-}
-
-.count:hover {
-  text-decoration-color: currentColor;
-  text-decoration-thickness: 2px;
-}
-
-/* The switch, small in the list of keys: three marks, the chosen one in full
-   ink with a rule under it, so a choice changes colour and never width. */
-.switch {
-  display: flex;
-}
-
-.switch button {
-  inline-size: 36px;
-  block-size: 44px;
-  display: grid;
-  place-items: center;
-  background: none;
-  border: 0;
-  color: var(--muted);
-}
-
-.switch button[aria-checked="true"] {
-  color: var(--strong);
-}
-
-.switch svg {
-  inline-size: 16px;
-  block-size: 16px;
-  padding-block-end: 3px;
-  border-block-end: 1.5px solid transparent;
-  box-sizing: content-box;
-}
-
-.switch [aria-checked="true"] svg {
-  border-block-end-color: currentColor;
-}
-
-.sr {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
+:root:not([data-view="outline"]) body {
   overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
-/* ---- The stage: the map and its panel. ---- */
-
-/* The heading line over the whole width, then the map, with the drawer
-   laid over the map's right side: shut, the map has the whole width, and
-   opening or shutting it fits a map following the whole of itself again,
-   clear of the drawer. */
-.stage {
+.page {
   position: relative;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  grid-template-columns: minmax(0, 1fr);
-  min-block-size: 0;
-  overflow: clip;
+  box-sizing: border-box;
+  min-block-size: 100dvh;
+  padding: var(--items) var(--inset) 0;
 }
 
-.headline {
-  grid-area: 1 / 1;
+:root:not([data-view="outline"]) .page {
+  block-size: 100dvh;
 }
 
-.map,
-.panel {
-  grid-area: 2 / 1;
+code,
+.code,
+.when {
+  font-family: var(--mono);
+  font-feature-settings: var(--mono-features);
 }
 
-@media (max-width: 60rem), (max-height: 34rem) {
-  .map {
-    block-size: max(26rem, 70dvh);
+/* Keys stand at the scale's small step, level with the small words they sit in. */
+kbd {
+  font-size: var(--step-small);
+}
+
+/* What is hidden stays hidden, whatever lays it out when it is shown. */
+:is(.asking, .asking .from, .web, .opened, .ol)[hidden] {
+  display: none;
+}
+
+/* ---- The head, over the map's corner: its words take no press that isn't
+   theirs, so a mark under its room is still reached. ---- */
+
+.page-head {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.page-head :is(a, button) {
+  pointer-events: auto;
+}
+
+/* The map's mark is square, its ink three of its units in, as the kit's
+   head sets every mark's. */
+.page-head .crest-mark svg {
+  inline-size: 40px;
+  color: var(--voice);
+}
+
+.page-head > .purpose {
+  max-inline-size: 31rem;
+}
+
+/* The sentence is the key to the lines: its two words are set in their inks. */
+.k-talk {
+  color: var(--talk);
+}
+
+.k-made {
+  color: var(--gold);
+}
+
+/* ---- A line that stands only while it is asked for: the find's, and new
+   work's. One line under the field, on the page's own ground so no mark
+   shows through its words. ---- */
+
+.asking {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tie) var(--items);
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin: calc(-1 * var(--mark)) 0 0;
+  background: var(--background);
+}
+
+.asking input:is([type="search"], [type="text"]) {
+  inline-size: min(100%, 22rem);
+  min-block-size: var(--target);
+  padding-inline: 0;
+  border: 0;
+  border-block-end: 1px solid var(--edge);
+  border-radius: 0;
+  background: transparent;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: var(--step-body);
+  color: var(--text);
+}
+
+.asking .from {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mark);
+  min-block-size: var(--target);
+  font-family: var(--serif);
+  font-style: italic;
+  color: var(--text);
+}
+
+/* More contrast draws a placeholder in the text's ink and slants it, which on
+   an italic field reads as typed words, so there it stands upright, and the
+   field's one edge is drawn in the rule. */
+@media (prefers-contrast: more) {
+  .asking input {
+    --placeholder-slant: normal;
+
+    border-block-end-color: var(--rule);
   }
 }
 
-.map {
-  position: relative;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr);
-  min-block-size: 0;
-  margin: 0;
-  background: var(--sunken);
+/* ---- The map: the whole window is its ground. ---- */
+
+.web {
+  position: absolute;
+  inset: 0;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.map-view {
-  min-block-size: 0;
-  position: relative;
+/* The ground thins out under the foot's line, so no mark runs behind its words. */
+@supports (mask-image: linear-gradient(black, black)) {
+  .web {
+    mask-image: linear-gradient(to top, transparent 34px, black 84px);
+  }
 }
 
-.map-view:focus-visible {
-  outline-offset: -3px;
+.web:focus-visible {
+  outline: none;
 }
 
-/* The grounds and every line are painted on a canvas under the marks,
-   from the same inks as below, so thousands of them cost one element. */
-.map-ground {
+.web :is(.lines, .drawn) {
   position: absolute;
   inset: 0;
   inline-size: 100%;
   block-size: 100%;
-  pointer-events: none;
 }
 
-/* A peek: three short lines on a plate of the map's own paper, edged by a
-   hairline, never a card; it follows the pointer and takes no clicks. */
-.peek {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-start: 0;
-  z-index: 2;
-  max-inline-size: min(22rem, 80vw);
-  padding: var(--tie) var(--items);
-  background: var(--background);
-  border: 1px solid var(--rule);
-  border-radius: 3px;
-  pointer-events: none;
-  color: var(--text);
-  font-size: var(--step-small);
+/* The lines' inks, read off these by the canvas so it follows the look. */
+.ink-talk {
+  color: var(--talk);
 }
 
-.peek[hidden] {
-  display: none;
+.ink-tint {
+  color: var(--tint);
 }
 
-.peek p {
-  margin: 0;
+.ink-gold {
+  color: var(--gold);
 }
 
-.peek .peek-name {
-  color: var(--strong);
-  font-weight: 600;
-}
-
-.peek .mono {
-  font-family: var(--mono);
-  font-feature-settings: var(--mono-features);
-}
-
-.map-draw {
-  position: relative;
-  display: block;
-  inline-size: 100%;
-  block-size: 100%;
-  touch-action: none;
-  cursor: grab;
-  user-select: none;
-}
-
-.map-draw:active {
-  cursor: grabbing;
-}
-
-/* Over a line, which opens what it carries. */
-.map-draw.on-line {
+/* A mark: filled when its cell is at work, hollow when it waits, small and
+   faint when it talks with no one, a dashed gold ring for a maker that has
+   ended, and a square for a receptor. */
+.mark {
   cursor: pointer;
 }
 
-/* ---- The line over the map: where the keys are, read from the machine
-   down, in quiet italic place words, and the map's own words at its end.
-   Find and new work each take the trail's place while open, so the line
-   never grows a second row of controls. The trail keeps its room unseen
-   under them, so opening either moves nothing round it. Its rule is the
-   map's top edge. ---- */
-
-.headline {
-  display: flex;
-  align-items: center;
-  gap: var(--items);
-  min-block-size: 48px;
-  padding: 0 var(--mark) 0 var(--inset);
-  border-block-end: 1px solid var(--rule);
-  background: var(--background);
-}
-
-.lines {
-  position: relative;
-  flex: 1 1 auto;
-  align-self: stretch;
-  min-inline-size: 0;
-  container-type: inline-size;
-  display: grid;
-  align-items: center;
-}
-
-.lines > * {
-  grid-area: 1 / 1;
-  min-inline-size: 0;
-}
-
-.trail[inert] {
-  visibility: hidden;
-}
-
-.trail ol {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.trail li {
-  display: flex;
-  align-items: center;
-  min-inline-size: 0;
-}
-
-.trail li + li::before {
-  content: "\203A";
-  padding-inline: var(--tie);
-  color: var(--muted);
-  font-family: var(--serif);
-}
-
-.trail .step {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--mark);
-  min-block-size: 44px;
-  min-inline-size: 0;
-  padding: 0 var(--tie);
-  background: none;
-  border: 0;
-  color: var(--text);
-  font: italic 400 var(--step-body) / 1.25 var(--serif);
-  text-align: start;
-  overflow-wrap: break-word;
-  cursor: pointer;
-}
-
-.trail .step:hover {
-  color: var(--strong);
-  text-decoration: underline 1px;
-  text-underline-offset: 0.2em;
-}
-
-.trail .step[aria-current] {
-  color: var(--strong);
-}
-
-.trail .glyph {
-  flex: none;
-  inline-size: 16px;
-  block-size: 16px;
-}
-
-/* The map's own words, zoom, the whole map and Now: quiet words, the
-   open one in full ink and underlined, so it changes colour and never
-   width. */
-.zoom {
-  flex: none;
-  display: flex;
-}
-
-.zoom button {
-  min-block-size: 44px;
-  padding: 0 var(--mark);
-  background: none;
-  border: 0;
-  color: var(--text);
-  font: italic 400 var(--step-small) / 1 var(--serif);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.zoom button:hover,
-.zoom button[aria-expanded="true"] {
-  color: var(--strong);
-  text-decoration: underline 1px;
-  text-underline-offset: 0.25em;
-}
-
-/* The lines take a row of their own under the map's words until beside
-   them they'd have room for new work's line in one row, as said short
-   (below): the words take about 22rem, the short line about 20rem. */
-@media (max-width: 48rem) {
-  .headline {
-    flex-wrap: wrap;
-    row-gap: 0;
-  }
-
-  .lines {
-    flex-basis: 100%;
-    order: 2;
-  }
-}
-
-/* ---- The drawing's inks, all roles, so it follows the look. ---- */
-
-/* A hub's ground: the faint disc its cells are sown in. */
-.m-colony {
-  fill: color-mix(in oklab, var(--background) 55%, transparent);
-  stroke: var(--rule);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-}
-
-/* A folded network's ground holds its cells unseen, so it reads fuller. */
-.m-colony.folded {
-  fill: color-mix(in oklab, var(--muted) 22%, var(--background));
-  stroke: var(--muted);
-}
-
-/* Three kinds of line, each with a look of its own: what hangs from what
-   is solid and neutral, what is shared is dotted in its hue, and talk is
-   the one solid colour, so messaging reads as the live layer over a calm
-   structure. */
-
-/* Cords carry a hub's weight from its machine, so they read as the
-   network's trunk lines, wider with more cells on them, in an ink
-   between the strongest and the muted so structure never outshouts talk. */
-.m-cord {
+.mark .hit {
   fill: none;
-  stroke: color-mix(in oklab, var(--strong) 62%, var(--muted));
-  stroke-width: var(--w, 2px);
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
+  pointer-events: all;
 }
 
-.m-link {
-  fill: none;
-  stroke: var(--machine);
-  stroke-width: 2;
-  stroke-dasharray: 5 4;
-  vector-effect: non-scaling-stroke;
-}
-
-/* Hyphae say which hub a cell hangs from, so they are marks to read and
-   need 3:1 against the map, which the rule's colour doesn't reach; most
-   of the way to the muted ink does. */
-.m-hypha {
-  fill: none;
-  stroke: var(--hyphae);
-  stroke-width: 1.25;
-  vector-effect: non-scaling-stroke;
-}
-
-/* The line from a cell to one it made: solid in the strongest ink, since
-   who made whom is one of the two things the map is laid out by, and it
-   reads apart from talk, which is the voice's. */
-.m-cord.m-made,
-.m-hypha.m-made {
-  stroke: var(--strong);
-  stroke-width: 2.25;
-  stroke-linecap: round;
-}
-
-.m-cord.m-made.quiet {
-  stroke: var(--muted);
-}
-
-/* A split is what a cell says of itself, where a making is the node's
-   own knowledge, so its line is the making's in long dashes: the same
-   ink and weight, told apart by its run, and from quiet talk's short
-   dashes by its length and its straightness. */
-.m-cord.m-made.m-split,
-.m-hypha.m-made.m-split {
-  stroke-dasharray: 11 5;
-  stroke-linecap: butt;
-}
-
-/* Who a cell's node found asking for it, where both are drawn and the
-   cell doesn't hang from that one on a made line already: the node's
-   reading of its own book, which the
-   map lays nothing out by, so its line is a hypha's, thin in the
-   hypha's own ink, in short even dashes: told from a split's long
-   dashes and a made line by its weight and ink, from quiet talk by its
-   ink, and faint until one of its two cells is chosen. Chosen, it
-   keeps the hypha's ink (below, after the lit hypha's rule): in a
-   making's strong ink it would read as one. */
-.m-hypha.m-found {
-  stroke-dasharray: 3 3;
-  stroke-linecap: butt;
-}
-
-.m-hypha.m-found.faint:not(.far) {
-  opacity: 0.4;
-}
-
-/* Cross-hyphae are the web under the network: what's shared, drawn as
-   a run of round dots, a texture no other line has, so sharing is never
-   read as talk or as hanging from. A repository's are sea glass, a
-   group's the voice hue, a project's gold, a network of ties' the person
-   hue, since ties are woven from who messages whom, and each is named in
-   words in the panel too. */
-.m-cross {
-  fill: none;
-  stroke-width: 2;
-  stroke-dasharray: 0 5;
-  stroke-linecap: round;
-  opacity: 0.85;
-  vector-effect: non-scaling-stroke;
-}
-
-.m-repository {
-  stroke: var(--program);
-}
-
-.m-group {
-  stroke: var(--voice);
-}
-
-.m-project {
-  stroke: var(--action);
-}
-
-.m-ties {
-  stroke: var(--person);
-}
-
-.m-bridge {
-  stroke: var(--strong);
-}
-
-.m-hit {
-  fill: transparent;
-}
-
-.m-hub {
-  fill: var(--background);
-  stroke: var(--strong);
-  stroke-width: 2.5;
-}
-
-.m-hub-shape {
+.cell.moving {
   fill: var(--strong);
 }
 
-/* A network's spokes: what makes its hub a knot, so it never reads as a
-   cell's membrane however small the map draws it. */
-.m-spokes {
-  fill: none;
+.cell.idle {
+  fill: var(--background);
   stroke: var(--strong);
-  stroke-width: 2.5;
-  stroke-linecap: round;
+  stroke-width: 1.25;
 }
 
-.m-hub-dish {
+.cell.silent {
   fill: none;
-  stroke: var(--voice);
-  stroke-width: 3;
-  stroke-linecap: round;
+  stroke: var(--muted);
+  stroke-width: 1;
+  opacity: 0.55;
 }
 
-/* A family's ring stands round its head, which is drawn in it as the cell
-   it is: thin and empty, so it reads as a cell others hang from and
-   never as a mark of its own. */
-.hub.family .m-hub {
+.cell.husk {
+  fill: var(--background);
+  stroke: var(--gold);
+  stroke-width: 1;
+  stroke-dasharray: 1.5 1.5;
+}
+
+.cell.receptor {
+  fill: var(--background);
+  stroke: var(--gold);
+  stroke-width: 1.25;
+}
+
+/* Rings: a cell that needs him, one that is stuck, and where the keys are. */
+.asks-ring {
   fill: none;
+  stroke: var(--person);
+  stroke-width: 2.25;
+}
+
+.stuck-ring {
+  fill: none;
+  stroke: var(--alert);
+  stroke-width: 2.25;
+}
+
+.on-ring {
+  fill: none;
+  stroke: var(--tint);
   stroke-width: 1.5;
 }
 
-.hub.quiet .m-spokes,
-.knot.quiet .m-spokes {
-  stroke: var(--muted);
-  stroke-width: 1.75;
+/* The keys rest on a mark, so the ring round it is the map's focus. */
+.web:focus-visible .on-ring {
+  stroke: var(--accent);
+  stroke-width: 2.25;
 }
 
-/* A network with no cell at work: its hub, cord and ground in the muted
-   ink, which still clears 3:1 as a mark, so the live ones lead. */
-.hub.quiet .m-hub,
-.knot.quiet .m-hub {
-  stroke: var(--muted);
-  stroke-width: 1.75;
+/* What isn't among an opened cell's own, or wasn't found, steps back: a
+   drawing fades, where a word would go quiet instead. */
+.mark.recedes {
+  opacity: 0.3;
 }
 
-.hub.quiet .m-hub-shape {
+.lbl,
+.sub {
+  pointer-events: none;
+}
+
+/* A name lies over lines, so it carries the ground round its letters. */
+@supports (paint-order: stroke) {
+  .lbl,
+  .sub {
+    paint-order: stroke;
+    stroke: var(--background);
+    stroke-width: 5px;
+    stroke-linejoin: round;
+  }
+}
+
+.lbl {
+  font: 500 15px / 1 var(--serif);
+  font-variation-settings:
+    "SOFT" 100,
+    "WONK" 1;
+  fill: var(--text);
+}
+
+.lbl.minor {
+  font-size: 14px;
+  font-weight: 400;
   fill: var(--muted);
 }
 
-.m-cord.quiet {
-  stroke: var(--muted);
-}
-
-/* A twig fans out of a trunk to one network, so fifty of them side by
-   side must still read as lines and not a wedge: the hyphae's ink, which
-   still clears 3:1 as a mark. */
-.m-cord.m-twig {
-  stroke: var(--hyphae);
-}
-
-.m-colony.quiet {
-  fill: none;
-  stroke-dasharray: 3 4;
-}
-
-.m-membrane {
-  fill: var(--background);
-  stroke: var(--muted);
-  stroke-width: 1.5;
-}
-
-.m-nucleus {
-  fill: var(--action);
-}
-
-.m-quiet {
-  fill: none;
-  stroke: var(--action);
-  stroke-width: 2;
-}
-
-.m-dormant {
-  fill: var(--background);
-  stroke: var(--action);
-  stroke-width: 1.5;
-  stroke-dasharray: 3.5 3;
-}
-
-/* A receptor: a dish open to the outside, in the strongest ink so its
-   shape reads beside the membranes, which it never resembles. */
-.m-receptor {
-  fill: none;
-  stroke: var(--strong);
-  stroke-width: 2.5;
-  stroke-linecap: round;
-}
-
-/* A receptor's dot is its dish's cream, never a session's gold, so at
-   the whole map's size, where a cell is a few pixels across and its dot
-   is most of what shows, a sensor still reads apart from a session. */
-.m-sensing {
-  fill: var(--strong);
-}
-
-.m-sensed {
-  fill: none;
-  stroke: var(--strong);
-  stroke-width: 2;
-}
-
-/* A cell that leads a network: its membrane in the ink of its dot, and
-   heavier, so who holds a network reads before its name does. It is the
-   membrane itself rather than a ring round it, since a cell's strokes
-   keep their width as the map steps out while the cell shrinks, and a
-   second ring would run into the first a few pixels across. A cell that
-   asks or is stuck keeps that ring, which comes after. */
-.m-leads {
-  stroke: var(--action);
-  stroke-width: 2.5;
-}
-
-.m-off {
-  stroke: var(--machine);
-}
-
-.m-machine {
-  fill: var(--machine);
-}
-
-.m-asks {
-  stroke: var(--person);
-  stroke-width: 3;
-}
-
-.m-stuck {
-  stroke: var(--alert);
-  stroke-width: 3;
-}
-
-.m-waits {
-  fill: none;
-  stroke: var(--person);
-  stroke-width: 2;
-  stroke-dasharray: 3 3;
-  pointer-events: none;
-}
-
-.m-held {
-  stroke-width: 2.5;
-  stroke-dasharray: 6 5;
-  vector-effect: non-scaling-stroke;
-}
-
-/* A hold standing: a wall across the cell, in the strongest ink, since it
-   is told by its shape and must read beside any ring. */
-.m-holds {
-  fill: none;
-  stroke: var(--strong);
-  stroke-width: 3;
-}
-
-/* A lost window: a small empty ring at a cell's shoulder, over its
-   membrane, in the strongest ink since it is told by where it sits. */
-.m-unwindowed {
-  fill: var(--background);
-  stroke: var(--strong);
-  stroke-width: 1.5;
-}
-
-.m-changed {
-  fill: none;
-  stroke: var(--rule);
-  stroke-width: 3;
-  opacity: 0.8;
-}
-
-.cell,
-.hub,
-.knot {
-  cursor: pointer;
-}
-
-/* The accent ring is only ever where the keys are; what is open is
-   drawn in the strongest ink, so the two never read as one. */
-.cell.hover .m-membrane,
-.cell.hover .m-dormant,
-.cell.hover .m-receptor,
-.hub:hover .m-hub,
-.knot:hover .m-hub {
-  stroke: var(--strong);
-  stroke-width: 2.5;
-}
-
-.cell.chosen .m-membrane,
-.cell.chosen .m-dormant,
-.cell.chosen .m-receptor,
-.hub.chosen .m-hub,
-.knot.chosen .m-hub {
-  stroke: var(--strong);
-  stroke-width: 4;
-}
-
-/* What the chosen thing doesn't touch steps back, and what it does is
-   drawn strong, so its neighbourhood stands out without anything moving. */
-.focused .far {
-  opacity: 0.22;
-}
-
-/* A cross-hypha the choice doesn't touch, drawn faint beneath the cells;
-   with something open, it steps back with the rest. */
-.m-cross.faint:not(.far) {
-  opacity: 0.4;
-}
-
-.m-cross.lit {
-  opacity: 1;
-  stroke-width: 3;
-  stroke-dasharray: 0 6;
-}
-
-.m-hypha.lit {
-  stroke: var(--strong);
-  stroke-width: 2;
-}
-
-.m-hypha.m-found.lit {
-  stroke: var(--hyphae);
-  stroke-width: 1.75;
-}
-
-/* Talk of the last ten minutes stays drawn: an arc straight from one
-   cell to another that messaged, bowed off the hyphae so it is never
-   read as one of them, thickening in three steps the more was said.
-   It is the voice ink let down toward the ground, still past 3:1, so a
-   dot in the full ink stands out on the very arc it travels. */
-.m-talk {
-  fill: none;
-  stroke: color-mix(in oklab, var(--voice) 88%, var(--sunken));
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-
-/* A tie gone nearly quiet, drawn only because a cell hangs by it. */
-.m-talk.warm0 {
-  stroke-width: 1;
-  stroke-dasharray: 6 4;
-}
-
-.m-talk.warm1 {
-  stroke-width: 1.5;
-}
-
-.m-talk.warm2 {
-  stroke-width: 2.5;
-}
-
-.m-talk.warm3 {
-  stroke-width: 4;
-}
-
-/* A strand: the talk between two grounds gathered into one line from the
-   edge of one to the edge of the other, as wide as all it carries
-   (strands.ts). It always carries a tie warm enough to be drawn whole, so
-   it is never dashed as the quietest talk is. In the legend it is drawn
-   at a width the map might carry, since there the canvas sets it by what
-   the strand holds. */
-.legend .m-talk.m-strand {
-  stroke-width: 5;
-}
-
-/* Talk the choice doesn't touch: faint and thinner, still as thick as it
-   is warm, so the cells read first and no talk is lost. */
-.m-talk.faint {
-  opacity: 0.3;
-}
-
-.m-talk.faint.warm0 {
-  stroke-width: 0.5;
-}
-
-.m-talk.faint.warm1 {
-  stroke-width: 0.75;
-}
-
-.m-talk.faint.warm2 {
-  stroke-width: 1.25;
-}
-
-.m-talk.faint.warm3 {
-  stroke-width: 2;
-}
-
-/* The talk opened: the full voice ink, as thick as the most said. */
-.m-talk.lit {
-  stroke: var(--voice);
-  stroke-width: 4;
-}
-
-/* A receptor's feeding: a dot-and-dash arc in the receptor's own ink,
-   from its dish to the cell it fed something, so it reads as what came
-   in from outside: never as talk, which is solid in the voice ink, nor
-   as a bridge's cross-hypha, whose round dots share that ink. */
-.m-fed {
-  fill: none;
-  stroke: var(--strong);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-dasharray: 0.5 4 7 4;
-  vector-effect: non-scaling-stroke;
-}
-
-/* A feeding the choice doesn't touch steps back, as talk does. */
-.m-fed.faint {
-  opacity: 0.3;
-}
-
-/* A message on its way: a bead of the voice ink travelling the hyphae,
-   ringed in the map's ground so it stands off whatever it crosses, and a
-   ring opening where it lands. */
-.pulse {
-  fill: var(--voice);
-  stroke: var(--background);
-  stroke-width: 2.5;
-  vector-effect: non-scaling-stroke;
-}
-
-.trail {
-  fill: none;
-  stroke: var(--voice);
-  stroke-width: 6;
-  stroke-linecap: round;
-  stroke-dasharray: 1 1;
-  vector-effect: non-scaling-stroke;
-}
-
-.ripple {
-  fill: none;
-  stroke: var(--voice);
-  stroke-width: 2;
-  vector-effect: non-scaling-stroke;
-}
-
-/* A cell being born: a hypha drawing itself out of its hub in the
-   working ink. One ending: a ghost of its membrane, dashed, shrinking
-   back toward where it hung from. */
-.birth {
-  fill: none;
-  stroke: var(--action);
-  stroke-width: 3;
-  stroke-linecap: round;
-}
-
-.birth.sensor {
-  stroke: var(--strong);
-}
-
-.ghost {
-  fill: none;
-  stroke: var(--muted);
-  stroke-width: 1.5;
-  stroke-dasharray: 3 3;
-}
-
-/* An ended cell in Now is a fact, not a way anywhere: a row with no
-   button, its mark the ghost's. */
-.row.gone,
-.row.still {
-  margin: 0;
-  cursor: default;
-}
-
-.row.gone:hover,
-.row.still:hover {
-  background: none;
-}
-
-/* At a glance: purpose, doing and health, the same three heads at the top
-   of every drawer, the labels in a column and the words in strong ink. */
-.glance {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--tie) var(--items);
-  margin: 0;
-}
-
-.glance div {
-  display: contents;
-}
-
-/* A label names, so it is set in the serif's italic, a step back by size
-   and face rather than by fading. */
-.glance dt {
-  color: var(--text);
-  font: italic 400 var(--step-small) / 1.5 var(--serif);
-  padding-block-start: 0.15em;
-}
-
-.glance dd {
-  margin: 0;
-  color: var(--strong);
-}
-
-.glance .doing {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--mark);
-}
-
-.glance .doing .glyph {
-  flex: none;
-  inline-size: 1.1em;
-  block-size: 1.1em;
-  margin-block-start: 0.15em;
-}
-
-.glance .health-line {
-  margin: 0;
-}
-
-/* The verdict leads each level by weight alone; the accent is never text. */
-.verdict {
-  color: var(--strong);
-  font-weight: 700;
-}
-
-.verdict.v0 {
+.lbl .asks {
+  fill: var(--asks-words);
+  font-style: italic;
   font-weight: 400;
 }
 
-@media (forced-colors: active) {
-  .pulse {
-    fill: Highlight;
-  }
-
-  .birth,
-  .birth.sensor,
-  .ghost,
-  .ripple,
-  .trail,
-  .m-talk {
-    stroke: Highlight;
-  }
-
-  .m-fed {
-    stroke: CanvasText;
-  }
+.lbl .stuck {
+  fill: var(--alert-words);
+  font-style: italic;
+  font-weight: 400;
 }
 
-/* Words on the map, at reading size whatever the zoom, each with a halo
-   of the map's ground so lines under it never cut a letter. */
-/* Each name sits on a plate of the map's own ground, so no line or mark
-   runs under its letters. */
-.t-plate {
-  fill: var(--sunken);
-  opacity: 0.92;
+/* What the keys are on: its name in the page's colour, the sprig before it. */
+.lbl.here {
+  fill: var(--tint-words);
 }
 
-.tag text {
-  paint-order: stroke;
-  stroke: var(--sunken);
-  stroke-width: 4px;
-  stroke-linejoin: round;
-}
-
-.t-name {
-  fill: var(--strong);
-  font: 600 16px / 1 var(--serif);
-  font-variation-settings: "SOFT" 100, "WONK" 1;
-}
-
-.t-cell .t-name {
-  font-size: 14px;
-  font-weight: 500;
-  font-variation-settings: "SOFT" 50, "WONK" 0;
-}
-
-.t-cell.strong .t-name {
-  font-weight: 700;
-}
-
-.t-name.mono {
-  font: 600 14px / 1 var(--mono);
+.sub {
+  font: 12.5px / 1 var(--mono);
   font-feature-settings: var(--mono-features);
+  fill: var(--muted);
 }
 
-/* A machine's mark is its name in a hairline box, standing on its point:
-   its cords leave the box's edge, nothing else sits inside it, and it
-   takes the pointer as a disc does. Dashed while the machine is off. */
-.m-box,
-.t-box {
+.sprig {
+  fill: var(--tint);
+  stroke: var(--tint);
+}
+
+.leader {
   fill: none;
-  stroke: var(--strong);
-  stroke-width: 1px;
-  vector-effect: non-scaling-stroke;
+  stroke: var(--tint);
+  stroke-width: 1.25;
+  stroke-linecap: round;
 }
 
-.m-box {
-  fill: var(--background);
+/* ---- A cell opened: the same outline as any other page's, hung from the cell. ---- */
+
+.opened {
+  position: absolute;
+  z-index: 1;
+  overflow-y: auto;
+  inline-size: min(33rem, calc(100% - 2 * var(--inset)));
+  font-family: var(--serif);
+  color: var(--text);
 }
 
-.m-box.m-lent {
-  stroke-width: 2px;
+.opened > .line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--items);
+  margin: 0;
+  font: inherit;
 }
 
-.t-mark .t-plate {
-  opacity: 1;
+.opened .name {
+  font-size: 1.5rem;
+  font-weight: 520;
+  font-variation-settings:
+    "SOFT" 100,
+    "WONK" 1;
+  color: var(--tint);
+  white-space: nowrap;
 }
 
-.t-mark.off .t-box {
-  stroke-dasharray: 4 3;
+/* ---- The foot: one small line, and the page's two acts as words. ---- */
+
+.foot {
+  position: absolute;
+  z-index: 1;
+  inset: auto var(--inset) 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--items);
+  margin: 0;
+  min-block-size: var(--target);
+  pointer-events: none;
+  /* What its pressed words draw behind themselves stays inside it (below). */
+  isolation: isolate;
 }
 
-/* A lent machine keeps only its box's corners, and a machine from a
-   cloud pool is a basin, open at the top; both drawn heavier, so the gaps read as meant. */
-.t-lent .t-box,
-.t-basin .t-box {
-  stroke-width: 2px;
+.foot .said {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--mark);
+  min-inline-size: 0;
 }
 
-/* A builder's box has rounded corners, the one mark among the machines
-   that isn't one, so its name reads apart from theirs at any size. */
-.t-builder .t-box,
-.t-builder .t-plate {
-  rx: 7px;
+/* The line never loses the end of what it says: what one line can't hold
+   wraps to a second, and a third, set tight so the three stand inside the
+   room the map leaves the foot (layout.ts's groundOf). */
+.foot [role="status"] {
+  line-height: 1.4;
 }
 
-.t-mark.strong .t-box {
-  stroke-width: 2px;
-}
-
-/* Where the keys rest, on a machine: the focus ring round its box. */
-.t-mark.here .t-box {
-  stroke: var(--accent);
-  stroke-width: 3px;
-}
-
-.labels .t-mark {
+/* The words at the foot draw no box: each is its words and its key. */
+.foot :is(a, button) {
   pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mark);
+  min-block-size: var(--target);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  text-decoration: none;
   cursor: pointer;
 }
 
-/* Where the keys have walked to: a ring in the accent with a halo of the
-   map's ground, so it reads over hyphae and cells alike. */
-.p-halo,
-.p-ring {
-  fill: none;
-  vector-effect: non-scaling-stroke;
-  pointer-events: none;
-}
-
-.p-halo {
-  stroke: var(--sunken);
-  stroke-width: 7;
-}
-
-.p-ring {
-  stroke: var(--accent);
-  stroke-width: 3;
-}
-
-.t-sub {
-  fill: var(--text);
-  font: 400 14px / 1 var(--mono);
-  font-feature-settings: var(--mono-features);
-}
-
-.labels {
-  pointer-events: none;
-}
-
-/* ---- The panel. ---- */
-
-/* The drawer: what's chosen, or Now, then the network as a tree, in one
-   column that scrolls as one, so nothing in it scrolls inside anything
-   else. Closed, it is out of sight and out of reach, keys included. */
-.panel {
+/* A word that is pressed stands in its line as a link in a sentence does,
+   so a line it is on is no taller than one it isn't; the press it takes is
+   still a whole target tall, round it and behind the words of the lines
+   beside it, so a press on those words is theirs. */
+.foot [role="status"] :is(a, button) {
   position: relative;
-  z-index: 2;
-  justify-self: end;
-  inline-size: var(--panel);
   min-block-size: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border-inline-start: 1px solid var(--rule);
-  background: var(--background);
-  transform: translateX(100%);
-  visibility: hidden;
-  transition:
-    transform 180ms ease-in,
-    visibility 0s linear 180ms;
 }
 
-.panel.open {
-  transform: none;
-  visibility: visible;
-  transition:
-    transform 220ms ease-out,
-    visibility 0s;
+.foot [role="status"] :is(a, button)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc((100% - var(--target)) / 2) 0;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .panel,
-  .panel.open {
-    transition: none;
-  }
+.foot .needs {
+  color: var(--asks-words);
 }
 
-.network {
-  border-block-start: 1px solid var(--rule);
+.foot .trouble {
+  color: var(--alert-words);
 }
 
-.tree-title {
-  padding: var(--items) var(--inset) var(--tie);
+.foot .acts {
+  display: flex;
+  flex: none;
+  gap: var(--groups);
+}
+
+.foot .acts button,
+.asking .go {
+  font-family: var(--serif);
+  font-style: italic;
   font-size: var(--step-body);
 }
 
-/* Too narrow for a gutter, the drawer takes the map's whole width. */
-@media (max-width: 60rem), (max-height: 34rem) {
-  .panel {
-    inline-size: 100%;
-    border-inline-start: 0;
-  }
-}
-
-.tree {
-  list-style: none;
-  margin: 0;
-  padding: 0 var(--inset) var(--groups);
-}
-
-.tree ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.tree [role="treeitem"] {
-  outline: none;
-}
-
-/* A row of the tree: its turn, its mark and its words, stepped in by
-   its depth. Focus rings the row alone, never the branch under it. */
-.ti {
-  display: grid;
-  grid-template-columns: 1rem 1.4rem minmax(0, 1fr);
-  gap: var(--mark);
-  align-items: start;
-  min-block-size: 44px;
-  padding: var(--mark) var(--tie) var(--mark) calc(var(--tie) + var(--level) * 1.25rem);
-  border-block-start: 1px solid var(--edge);
-  color: var(--text);
-  cursor: pointer;
-  /* A big network lists hundreds of rows; those out of sight skip layout,
-     each kept at a two-line row's height until it comes into view. */
-  content-visibility: auto;
-  contain-intrinsic-size: auto 62px;
-}
-
-/* Rows are parted by hairlines and never filled: the hand underlines a
-   row's name, and what is open is told by its weight. */
-.ti:hover .name {
-  text-decoration: underline 1px;
-  text-underline-offset: 0.2em;
-}
-
-.ti.opened .name {
-  font-weight: 800;
-}
-
-.tree [role="treeitem"]:focus-visible > .ti {
-  outline: 3px solid var(--accent);
-  outline-offset: -3px;
-}
-
-.ti .twisty {
-  inline-size: 10px;
-  block-size: 10px;
-  margin-block-start: 0.45em;
-  fill: none;
-  stroke: var(--strong);
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: rotate var(--arrive) var(--ease);
-}
-
-[aria-expanded="true"] > .ti .twisty {
-  rotate: 90deg;
-}
-
-.ti .glyph {
-  inline-size: 1.1rem;
-  block-size: 1.1rem;
-  margin-block-start: 0.2em;
-  color: var(--strong);
-  overflow: visible;
-}
-
-.ti .what {
-  display: grid;
-  gap: 2px;
-}
-
-.ti .name {
-  color: var(--strong);
-  font-weight: 600;
-}
-
-.ti .name.mono {
-  font-family: var(--mono);
-  font-feature-settings: var(--mono-features);
-}
-
-.ti .fact {
-  font-size: var(--step-small);
-  overflow-wrap: anywhere;
-}
-
-.find {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--mark);
-}
-
-.find[hidden],
-.sprout[hidden],
-.sprout-from[hidden] {
-  display: none;
-}
-
-/* New work's line stands where find's does, its words the widest part,
-   then the cell it starts from, then the hand-off in full ink, so the
-   one act on the line reads as the one to press. Laid over the trail's
-   room from its top. Where the room is narrow, as on a phone, the line
-   says less so it still holds one row (below), since a second row can
-   go nowhere that neither covers the drawer nor moves it. Only a screen
-   too narrow even for that, under about 22rem, hangs a row over what's
-   under it, as a sheet would, rather than pushing the map down; its
-   rule lies on the line's own while it holds one row, and under the
-   sheet when it hangs. */
-.sprout {
-  position: absolute;
-  z-index: 3;
-  inset-block-start: 0;
-  inset-inline: 0;
-  min-block-size: calc(100% + 1px);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--mark);
-  border-block-end: 1px solid var(--rule);
-  background: var(--background);
-}
-
-.sprout svg {
-  flex: none;
-  inline-size: 18px;
-  block-size: 18px;
-  fill: none;
-  stroke: var(--muted);
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.sprout input[type="text"] {
-  flex: 1 1 12rem;
-  min-inline-size: 0;
-  min-block-size: 44px;
-}
-
-.sprout-from {
+.asking .go {
   display: inline-flex;
   align-items: center;
-  gap: var(--tie);
-  min-block-size: 44px;
-  color: var(--text);
-  font: italic 400 var(--step-small) / 1 var(--serif);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-/* An agent names its cell, at any length, so the name is cut to fit. */
-.sprout-from span {
-  max-inline-size: 12rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.sprout-go {
-  flex: none;
-  min-block-size: 44px;
-  padding: 0 var(--mark);
-  background: none;
+  gap: var(--mark);
+  min-block-size: var(--target);
+  padding: 0;
   border: 0;
-  color: var(--strong);
-  font: italic 400 var(--step-small) / 1 var(--serif);
-  text-decoration: underline 1px;
-  text-underline-offset: 0.25em;
-  white-space: nowrap;
+  background: none;
+  color: var(--muted);
   cursor: pointer;
 }
 
-.go-short {
-  display: none;
+:is(.foot, .asking) kbd {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-inline-size: 1.5em;
+  block-size: 1.5em;
+  padding-inline: 0.35em;
+  border: 1px solid color-mix(in oklab, var(--muted) 55%, transparent);
+  border-radius: 0.4em;
+  color: var(--muted);
+  font: normal var(--step-small) / 1 var(--mono);
 }
 
-/* Narrow, the line keeps its field and the cell it starts from, cut
-   shorter, and its button says only Start, its whole name still said.
-   Said in full, the line takes about 38rem. */
-@container (max-width: 40rem) {
-  .sprout input[type="text"] {
-    flex-basis: 6rem;
+/* As an outline the page is read down, so its foot follows the rows. */
+:root[data-view="outline"] .foot {
+  position: static;
+  margin-block-start: var(--groups);
+}
+
+/* ---- A phone: the head a step smaller, and the foot's line shorter. ---- */
+
+@media (max-width: 40rem) {
+  .page {
+    padding-block-start: var(--tie);
   }
 
-  .sprout-from span {
-    max-inline-size: 7rem;
-  }
-
-  .go-long {
+  .foot .wide {
     display: none;
   }
 
-  .go-short {
-    display: inline;
+  /* A phone's line is short, so what it must say of trouble takes a second,
+     and a third at the most, cut there, so the foot stays inside the room
+     the map leaves it (layout.ts's groundOf) and no mark or opened row lies
+     under its words. */
+  .foot [role="status"] {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
   }
-}
 
-.find-count {
-  color: var(--text);
-  font: 400 var(--step-small) / 1.4 var(--mono);
-  font-feature-settings: var(--mono-features);
-  white-space: nowrap;
-}
-
-/* Finding: what matches keeps its ink, everything else recedes to a
-   ghost of itself, so the matches read as the map. */
-.world.finding .links,
-.world.finding .talk,
-.world.finding .colonies,
-.world.finding g[data-key]:not(.match),
-.labels.finding .tag:not(.match) {
-  opacity: 0.22;
-}
-
-.find svg {
-  inline-size: 18px;
-  block-size: 18px;
-  fill: none;
-  stroke: var(--muted);
-  stroke-width: 1.6;
-  stroke-linecap: round;
-}
-
-.find input {
-  inline-size: 100%;
-  min-block-size: 44px;
-}
-
-.panel-body {
-  display: grid;
-  align-content: start;
-  gap: var(--apart);
-  padding: var(--items) var(--inset) var(--groups);
-}
-
-.panel-body h2 {
-  font-size: var(--step-large);
-  line-height: 1.2;
-}
-
-.panel-body h2.with-glyph {
-  display: flex;
-  gap: var(--mark);
-  align-items: start;
-}
-
-/* A talk's two ends, each a title of its own, with the "and" between them
-   a step back, so two long titles never run together. */
-.panel-body h2.ends {
-  display: grid;
-  gap: var(--tie);
-}
-
-.panel-body h2.ends .and {
-  color: var(--text);
-  font-size: var(--step-small);
-  font-weight: 400;
-  font-style: italic;
-}
-
-.panel-body h2 .glyph {
-  flex: none;
-  inline-size: 0.8em;
-  block-size: 0.8em;
-  margin-block-start: 0.22em;
-  color: var(--strong);
-}
-
-.panel-body h3 {
-  margin-block-start: var(--groups);
-  font-size: var(--step-body);
-}
-
-.panel-body .mono,
-.panel-body .counts,
-.lately .when {
-  font-family: var(--mono);
-  font-feature-settings: var(--mono-features);
-}
-
-.carries,
-.hint {
-  color: var(--text);
-}
-
-.counts {
-  color: var(--text);
-  font-size: var(--step-small);
-}
-
-.standing,
-.talk-line {
-  color: var(--text);
-}
-
-.asks-line {
-  color: var(--strong);
-}
-
-.asks-line.quiet {
-  color: var(--text);
-}
-
-/* What a cell asks, whole, in its drawer, straight after the acts that
-   reach it, since those are what Joel came for. A rule in the person's
-   ink down its start ties it to the ring his cells wear on the map, and its
-   words are set in strong ink at the reading size, a paragraph apart,
-   since they are read rather than scanned. */
-.asked {
-  display: grid;
-  gap: var(--tie);
-  padding-inline-start: var(--items);
-  border-inline-start: 2px solid var(--person);
-}
-
-.panel-body .asked h3 {
-  margin: 0;
-  color: var(--text);
-  font: italic 400 var(--step-small) / 1.5 var(--serif);
-}
-
-/* Its lines keep the indentation a nested list or code is said in. */
-.asked p {
-  margin: 0;
-  color: var(--strong);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.asked p + p {
-  margin-block-start: var(--tie);
-}
-
-.says {
-  color: var(--strong);
-  font-style: italic;
-}
-
-.cell-standing {
-  display: flex;
-  align-items: center;
-  gap: var(--mark);
-  color: var(--strong);
-}
-
-.cell-standing .glyph {
-  inline-size: 22px;
-  block-size: 22px;
-}
-
-/* A list to choose from: each row a whole button, its mark in a column
-   of its own so the words start on one edge. */
-.rows {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-}
-
-.rows li + li {
-  border-block-start: 1px solid var(--edge);
-}
-
-.rows .branch .row {
-  padding-inline-start: var(--groups);
-}
-
-.row {
-  display: grid;
-  grid-template-columns: 1.4rem minmax(0, 1fr);
-  gap: var(--mark);
-  align-items: start;
-  inline-size: 100%;
-  min-block-size: 44px;
-  padding: var(--mark) var(--tie);
-  background: none;
-  border: 0;
-  color: var(--text);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.row:hover .name {
-  text-decoration: underline 1px;
-  text-underline-offset: 0.2em;
-}
-
-/* A health row has no glyph, so its words take the whole row. */
-.rows.health .row {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.row .glyph {
-  inline-size: 1.1rem;
-  block-size: 1.1rem;
-  margin-block-start: 0.2em;
-  color: var(--strong);
-  overflow: visible;
-}
-
-.row .what {
-  display: grid;
-  gap: 2px;
-}
-
-.row .name {
-  color: var(--strong);
-  font-weight: 600;
-}
-
-.row .fact {
-  color: var(--text);
-  font-size: var(--step-small);
-  overflow-wrap: anywhere;
-}
-
-.back,
-.inline {
-  justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--mark);
-  min-block-size: 44px;
-  padding: 0 var(--tie);
-  background: none;
-  border: 0;
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-}
-
-.back svg {
-  inline-size: 12px;
-  block-size: 12px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.inline {
-  display: inline;
-  min-block-size: 0;
-  padding: 0;
-  color: var(--strong);
-  text-decoration: underline;
-  text-decoration-color: var(--rule);
-  text-underline-offset: 0.2em;
-}
-
-/* Who leads stands on a line of its own, so its name can be a whole
-   target rather than a word's height. */
-.led .inline {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: 44px;
-  text-align: start;
-}
-
-/* Facts as a label and its value on one line, the labels in a column. */
-.facts,
-.machine-facts dl {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--tie) var(--items);
-  margin: 0;
-}
-
-.facts div,
-.machine-facts dl div {
-  display: contents;
-}
-
-.facts dt,
-.machine-facts dt {
-  color: var(--text);
-  font-size: var(--step-small);
-  padding-block-start: 0.15em;
-}
-
-.facts dd,
-.machine-facts dd {
-  margin: 0;
-  color: var(--text);
-}
-
-.machines {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  gap: var(--items);
-}
-
-.machine-facts h4 {
-  color: var(--strong);
-  margin-block-end: var(--tie);
-}
-
-.lately {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  gap: var(--tie);
-}
-
-.lately li,
-.lately .said {
-  display: grid;
-  grid-template-columns: 3.5rem minmax(0, 1fr);
-  gap: var(--mark);
-}
-
-/* A message with one other end opens the talk between the two. */
-.lately li:has(> .said) {
-  display: block;
-}
-
-.lately .said {
-  /* Its words line up with the rows beside it; only the target is wider. */
-  box-sizing: border-box;
-  inline-size: calc(100% + 2 * var(--tie));
-  min-block-size: 44px;
-  align-items: start;
-  padding: var(--mark) var(--tie);
-  margin-inline-start: calc(-1 * var(--tie));
-  background: none;
-  border: 0;
-  color: var(--text);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.lately .said:hover {
-  color: var(--strong);
-  text-decoration: underline 1px;
-  text-underline-offset: 0.2em;
-}
-
-.lately .when {
-  color: var(--text);
-  font-size: var(--step-small);
-  padding-block-start: 0.15em;
-}
-
-.legend {
-  margin-block-start: var(--groups);
-}
-
-/* A disclosure: the legend, and a sum that opens on what it counts. */
-.fold summary {
-  display: flex;
-  align-items: center;
-  gap: var(--mark);
-  min-block-size: 44px;
-  color: var(--strong);
-  font-weight: 600;
-  cursor: pointer;
-  list-style: none;
-}
-
-.fold summary::-webkit-details-marker {
-  display: none;
-}
-
-.fold .turn {
-  inline-size: 10px;
-  block-size: 10px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: rotate var(--arrive) var(--ease);
-}
-
-.fold[open] .turn {
-  rotate: 90deg;
-}
-
-.spend .sum {
-  margin-inline-start: auto;
-  font-weight: 400;
-}
-
-.spend .hint {
-  margin-block: var(--tie) var(--apart);
-}
-
-/* Its parts sit under the sum, so they read smaller than it. */
-.panel-body .spend h3 {
-  color: var(--text);
-  font-size: var(--step-small);
-  font-weight: 600;
-  margin-block: var(--apart) var(--tie);
-}
-
-.legend dl {
-  display: grid;
-  grid-template-columns: 1.8rem minmax(0, 1fr);
-  gap: var(--mark) var(--items);
-  margin: var(--apart) 0 0;
-}
-
-.legend dl div {
-  display: contents;
-}
-
-.legend dt svg {
-  inline-size: 1.6rem;
-  block-size: 1.6rem;
-  overflow: visible;
-}
-
-.legend dd {
-  margin: 0;
-}
-
-/* ---- Keys. ---- */
-
-.keypanel {
-  max-inline-size: min(30rem, calc(100vw - 2 * var(--items)));
-  background: var(--raised);
-  color: var(--text);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  padding: var(--groups) var(--inset);
-}
-
-.keypanel::backdrop {
-  background: color-mix(in srgb, var(--shadow) 60%, transparent);
-}
-
-.keypanel h2 {
-  margin-block-end: var(--apart);
-}
-
-.keypanel dl {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--mark) var(--groups);
-}
-
-.keypanel dl div {
-  display: contents;
-}
-
-.keypanel dd {
-  margin: 0;
-}
-
-.keypanel .close {
-  margin-block-start: var(--groups);
-  padding: var(--mark) var(--apart);
-  background: none;
-  border: 1px solid var(--field);
-  border-radius: var(--radius);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fold .turn,
-  .ti .twisty {
-    transition: none;
+  /* The dot before a word that is pressed stays on its line. */
+  .foot .part:has(> :is(a, button)) {
+    white-space: nowrap;
+  }
+
+  .lbl {
+    font-size: 13px;
+  }
+
+  .opened .name {
+    font-size: 1.25rem;
+  }
+
+  .opened > .line {
+    flex-wrap: wrap;
+    row-gap: var(--tie);
+  }
+
+  .opened > .line .when {
+    margin-inline-start: auto;
+  }
+
+  .opened > .line .says {
+    order: 3;
+    flex-basis: 100%;
   }
 }

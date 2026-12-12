@@ -12,7 +12,7 @@ const AT = Date.parse("2026-11-16T07:30:00Z");
 
 /** The watches, the machines' told `these` whole, in the order given. */
 function told(these: readonly { readonly key: string; readonly kind: string }[]) {
-  const heard = { network: new Held(), cell: new Held(), machine: new Held(), message: new Held() };
+  const heard = { cell: new Held(), machine: new Held() };
   heard.machine.took({ records: these });
   return heard;
 }

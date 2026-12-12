@@ -1,58 +1,24 @@
-// What each thing on the map is, in words: a cell, a network, a machine and
-// a builder, as the tree's rows show them under their names and as their
-// labels read them aloud, and the counts and sums those words are made of,
-// which the panel says too. Decided from the reading alone, apart from the
-// drawing (view.js), so each can be tried alone.
+// What the page reads of a cell, a machine and a builder, and the counts and
+// sums its words are made of: a count with its noun, dollars, what a cell
+// spent today and in how many turns, and how a builder stands. Decided from
+// the reading alone, apart from the drawing, so each can be tried alone.
 
-/** How a cell stands, worst first: the order the map lists and counts them in. */
+import type { NamedFrom } from "./names.ts";
+
+/** How a cell stands, worst first: the order the page lists and counts them in. */
 export const STANDINGS = ["asks", "stuck", "moving", "quiet", "dormant"] as const;
 
 /** How a cell stands. */
 export type Standing = (typeof STANDINGS)[number];
 
-/** Each standing as the map says it. */
+/** Each standing as the page says it. */
 export const STANDING_WORD: Readonly<Record<Standing, string>> = {
   asks: "needs you",
   stuck: "stuck",
-  moving: "moving",
-  quiet: "quiet",
-  dormant: "dormant",
+  moving: "at work",
+  quiet: "waiting",
+  dormant: "parked",
 };
-
-/** A cell as the map's reading holds it, of what its words read. */
-export interface Cell {
-  readonly address: string;
-  readonly short: string;
-  readonly standing: Standing;
-  /** What it needs of the person, when it asks. */
-  readonly wants?: string | null | undefined;
-  /** What its turn is doing, when it moves. */
-  readonly doing?: string | null | undefined;
-  /** The questions waiting on it, oldest first, and the holds it has standing. */
-  readonly owes: readonly Owed[];
-  readonly holds: readonly Hold[];
-  readonly usage?: Usage | null | undefined;
-  readonly machine?: string | null | undefined;
-  /** The network it is drawn in, or the group it gathers in where it is in none. */
-  readonly hub?: Network | null | undefined;
-  readonly loose?: Network | null | undefined;
-}
-
-/** A question waiting on a cell: who asked it, and when. */
-export interface Owed {
-  readonly from: string;
-  readonly at: string;
-}
-
-/**
- * A hold a cell has standing: where it went, as the mesh writes it, since
- * when, and until when at most.
- */
-export interface Hold {
-  readonly to: readonly string[];
-  readonly at: string;
-  readonly until?: string | null | undefined;
-}
 
 /** What a cell's session says it has used: today's turns and spend, and its context. */
 export interface Usage {
@@ -67,20 +33,32 @@ export interface Usage {
     | undefined;
 }
 
-/** A network as the map's reading holds it: its own cells, and its branches. */
-export interface Network {
-  readonly key: string;
-  readonly name: string;
-  /** The network it is a branch of, by key. */
-  readonly within: string | null;
-  readonly machine?: string | null | undefined;
-  /**
-   * What it is, where the map draws something else in a network's place: a
-   * cell and those standing by it, or the cells standing alone.
-   */
-  readonly said?: string | undefined;
-  readonly children: readonly Network[];
-  readonly cells: readonly Cell[];
+/** A cell as the page holds it, read off its record once (cells.ts). */
+export interface Cell {
+  /** Its address on the mesh, which every link names it by and no line shows. */
+  readonly address: string;
+  /** What it is called, and which of its words that was read from (names.ts). */
+  readonly short: string;
+  readonly named: NamedFrom;
+  /** Whether it is a receptor, which hears the outside and is never talked to. */
+  readonly receptor: boolean;
+  readonly standing: Standing;
+  /** What it needs of the person, when it asks. */
+  readonly wants: string | null;
+  /** What its turn is doing, when it is at work. */
+  readonly doing: string | null;
+  /** The machine it runs on, as a basin's stand where it is one of a basin's. */
+  readonly machine: string | null;
+  /** The machine itself, which a link to it names. */
+  readonly host: string | null;
+  /** When it began. */
+  readonly since: string | null;
+  /** Its repository, whole where a tree it holds says it whole, and that tree's branch. */
+  readonly repository: string | null;
+  readonly branch: string | null;
+  /** The folder it works in. */
+  readonly cwd: string | null;
+  readonly usage: Usage | null;
 }
 
 /** A machine, or a basin standing for the machines in it. */
@@ -113,20 +91,9 @@ export interface Builder {
   readonly said: string | null;
 }
 
-/** The map's reading, of what the words read. */
-export interface Reading {
-  readonly hubs: ReadonlyMap<string, Network>;
-  readonly byAddress: ReadonlyMap<string, Cell>;
-  readonly machines: readonly Machine[];
-  readonly builders?: readonly Builder[] | undefined;
-  readonly cells: readonly Cell[];
-  /** Whether the machines stand beside the map, placing and holding nothing. */
-  readonly aside?: boolean | undefined;
-}
-
 /**
  * One formatter for every count, made once: toLocaleString makes a new one
- * on every call, which at 10k cells was most of what a tree row cost.
+ * on every call, which at 10k cells was most of what a row cost.
  */
 export const NUMBER = new Intl.NumberFormat("en-CA");
 // Dollars to the cent below a hundred, where cents still tell cells
@@ -156,9 +123,7 @@ export const spentBy = (s: Cell): number => s.usage?.cost_today || 0;
 /**
  * What follows a sum of what cells spent wherever one is said in a line
  * of words: it is the sessions' own count, which can run well over the
- * bill, so no line says a figure a reader would take for the bill. The
- * rows of the Spent Today fold say bare figures under its heading, which
- * says it for them.
+ * bill, so no line says a figure a reader would take for the bill.
  */
 export const AT_LIST = "at list prices";
 
@@ -179,10 +144,6 @@ export const spentOf = (cells: readonly Cell[]): number => {
   return sum;
 };
 
-/** What the cells spent today, as words to follow theirs, or nothing where none says. */
-export const spentWords = (cells: readonly Cell[]): string =>
-  spends(cells) ? `, ${money(spentOf(cells))} today ${AT_LIST}` : "";
-
 /**
  * A cell's turns today and what they cost, as its own line says them, or
  * nothing where it says neither; a cost of nothing is left out.
@@ -196,172 +157,30 @@ export const turnedWords = (u: Usage | null | undefined): string => {
   return said.length ? `${said.join(" and ")} today${u?.cost_today ? ` ${AT_LIST}` : ""}` : "";
 };
 
-/**
- * How many questions wait on a cell, in words said of the cell: the answers
- * it owes. Said as a question waiting, it read as one waiting on the reader,
- * when it is another cell's question and the cell's to answer.
- */
-export const waitingWords = (owes: readonly Owed[]): string =>
-  `owes ${owes.length === 1 ? "an answer" : `${owes.length} answers`}`;
-
-/** How many of the cells stand each way. */
-export const countsOf = (cells: readonly Cell[]): Record<Standing, number> => {
-  const n: Record<Standing, number> = { asks: 0, stuck: 0, moving: 0, quiet: 0, dormant: 0 };
-  for (const s of cells) {
-    n[s.standing] += 1;
-  }
-  return n;
-};
-
-/**
- * The cells, how they stand, and how many answers they owe between them. The answers are
- * counted rather than the cells owing them, as a network's health counts them, so one cell
- * owing three never reads as one answer beside a drawer saying three.
- */
-export const countsWords = (cells: readonly Cell[]): string => {
-  const n = countsOf(cells);
-  const bits = STANDINGS.filter((s) => n[s]).map((s) => `${n[s]} ${STANDING_WORD[s]}`);
-  const owed = cells.reduce((sum, s) => sum + s.owes.length, 0);
-  return (
-    `${plural(cells.length, "cell")}${bits.length > 0 ? `: ${bits.join(", ")}` : ""}` +
-    (owed ? `; ${plural(owed, "answer")} owed` : "")
-  );
-};
-
-/** How a cell stands, in words: what it needs or does where it says. */
-const standingWords = (s: Cell): string => {
-  if (s.standing === "asks") {
-    return s.wants ? `needs you: ${s.wants}` : STANDING_WORD.asks;
-  }
-  if (s.standing === "moving") {
-    return `moving: ${s.doing || "in a turn"}`;
-  }
-  return STANDING_WORD[s.standing];
-};
-
-/** What a cell is doing, and what waits on it or it holds. */
-export const cellWords = (s: Cell): string => {
-  const holds = s.holds.length === 1 ? "a hold" : `${s.holds.length} holds`;
-  return (
-    standingWords(s) +
-    (s.owes.length > 0 ? `; ${waitingWords(s.owes)}` : "") +
-    (s.holds.length > 0 ? `; ${holds} standing` : "")
-  );
-};
-
-// A network with its branches, every cell under it, one list per network.
-const ALL_CELLS = new WeakMap<Network, readonly Cell[]>();
-
-/** Every cell of a network, its branches' included. */
-export const allCells = (h: Network): readonly Cell[] => {
-  let cells = ALL_CELLS.get(h);
-  if (cells === undefined) {
-    cells = h.children.length > 0 ? [...h.cells, ...h.children.flatMap(allCells)] : h.cells;
-    ALL_CELLS.set(h, cells);
-  }
-  return cells;
-};
-
-/**
- * What a network's own cells are doing, and what it spent, with what is
- * under it where it has any: its branches, or, of a cell others stand by,
- * the cells standing by its own in turn.
- */
-export const hubWords = (h: Network): string => {
-  const every = allCells(h);
-  const under = h.said === undefined ? "its branches" : "those standing by them in turn";
-  const spent =
-    h.children.length > 0 && spends(every)
-      ? `, ${money(spentOf(every))} today ${AT_LIST} with ${under}`
-      : spentWords(h.cells);
-  return `${countsWords(h.cells)}${spent}`;
-};
-
-/**
- * A basin's machines, or none where the node gave anything but a list, since
- * a machine with no basin reaches the reading as the node's own record.
- */
-const membersOf = (x: Machine | null | undefined): readonly Machine[] =>
-  Array.isArray(x?.members) ? x.members : [];
-
-/** How many of a basin's machines are off while it runs, in words, or nothing where none is. */
-export const offWords = (x: Machine | null | undefined): string => {
-  const off = membersOf(x).filter((y) => y.state !== "ready").length;
-  return off ? `${plural(off, "machine")} off` : "";
-};
-
-/** Each reading's cells by machine, so one list serves a reading and its sum is summed once. */
-const ON = new WeakMap<readonly Cell[], Map<string, readonly Cell[]>>();
-
-/** A machine's cells, as the reading lists them, the same list for the whole reading. */
-export const cellsOn = (reading: Reading, id: string): readonly Cell[] => {
-  let by = ON.get(reading.cells);
-  if (by === undefined) {
-    by = new Map();
-    ON.set(reading.cells, by);
-  }
-  let cells = by.get(id);
-  if (cells === undefined) {
-    cells = reading.cells.filter((s) => s.machine === id);
-    by.set(id, cells);
-  }
-  return cells;
-};
-
-/** Whether a machine is ready, and what its cells spent. */
-export const machineWords = (
-  reading: Reading,
-  id: string,
-  cells = cellsOn(reading, id),
-): string => {
-  const x = reading.machines.find((y) => y.name === id);
-  const off = offWords(x);
-  let state = "ready";
-  if (x?.state !== "ready") {
-    state = "off";
-  } else if (off) {
-    state = `ready, ${off}`;
-  }
-  return `${state}, ${plural(cells.length, "cell")}${spentWords(cells)}`;
-};
-
-/** How a builder stands, as the map says it: each as the node says, but one heard by nobody. */
+/** How a builder stands, as the page says it: each as the node says, but one heard by nobody. */
 const BUILDER_STATE_WORD: Readonly<Record<string, string>> = { unknown: "unheard" };
 
-/** Whether a builder takes builds now: reached and answering, or run by its lender. */
-export const builds = (b: Builder): boolean => b.state === "answering" || b.state === "running";
-
 /**
- * How much a builder asks of the reader, as the peek grades it: nothing while
- * it takes builds or rests (a lent builder its lender doesn't run, which is
- * how it waits for work), most when it didn't answer, and between for one
- * nobody heard or in a state the map doesn't know.
+ * Whether a builder is in trouble: it didn't answer when last reached. One
+ * that takes builds, one its lender rests, which is how a lent builder waits
+ * for work, and one nobody has heard of are none of them trouble.
  */
-export const builderTone = (b: Builder): 0 | 1 | 2 => {
-  if (builds(b) || b.state === "not running") {
-    return 0;
-  }
-  return b.state === "not answering" ? 2 : 1;
-};
+export const builderFails = (b: Builder): boolean => b.state === "not answering";
 
-/**
- * What a builder's mark and row say under its name: lent or not, how it
- * stands, how much at once.
- */
-export const builderParts = (b: Builder): readonly string[] =>
+/** What a builder's row says beside its name: lent or not, how it stands, how much at once. */
+export const builderWords = (b: Builder): string =>
   [
     b.lent ? "lent" : "",
     BUILDER_STATE_WORD[b.state] ?? b.state,
     b.jobs > 0 ? `${plural(b.jobs, "build")} at once` : "",
-  ].filter(Boolean);
-
-/** A builder's parts, as a row's words. */
-export const builderWords = (b: Builder): string => builderParts(b).join(", ");
+  ]
+    .filter(Boolean)
+    .join(", ");
 
 /**
- * How a builder stands, as its drawer says it: who said so, and why where
- * the node gave a reason, since a builder nobody could hear is told apart
- * from one that didn't answer.
+ * How a builder stands, in a sentence: who said so, and why where the node
+ * gave a reason, since a builder nobody could hear is told apart from one
+ * that didn't answer.
  */
 export const builderSays = (b: Builder): string => {
   const why = b.said ? `: ${b.said}` : "";
@@ -381,37 +200,4 @@ export const builderSays = (b: Builder): string => {
     default:
       return `The node says it is ${b.state}${why}.`;
   }
-};
-
-/**
- * What a thing on the map is, in words, by its key (`c:` a cell, `h:` a
- * network, `m:` a machine, `b:` a builder): the name a tree row goes by, and what the keys
- * say as they land on it. Its name, then the words its row shows under it,
- * so what's read aloud holds what's seen; a thing the reading no longer
- * holds goes by its id.
- */
-export const described = (reading: Reading, key: string): string => {
-  const id = key.slice(2);
-  if (key[0] === "c") {
-    const s = reading.byAddress.get(id);
-    return s ? `${s.short}, ${cellWords(s)}` : id;
-  }
-  if (key[0] === "h") {
-    const h = reading.hubs.get(id);
-    if (!h) {
-      return id;
-    }
-    const under = h.children.length;
-    const stood = `, ${NUMBER.format(under)} of them stood by in turn`;
-    const branches = ` with ${plural(under, "branch", "branches")}`;
-    const more = h.said === undefined ? branches : stood;
-    return `${h.name}, ${hubWords(h)}, ${h.said ?? "a network"}${under > 0 ? more : ""}`;
-  }
-  if (key[0] === "b") {
-    const b = reading.builders?.find((y) => y.name === id);
-    return b ? `${id}, ${builderWords(b)}, a builder` : id;
-  }
-  const x = reading.machines.find((y) => y.name === id);
-  const what = x?.members ? `a basin of ${plural(x.members.length, "machine")}` : "a machine";
-  return `${id}, ${machineWords(reading, id)}, ${what}`;
 };

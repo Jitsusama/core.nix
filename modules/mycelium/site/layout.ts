@@ -1,508 +1,462 @@
-// Where the map puts everything, in its own units, which zoom scales: the
-// machines in a column at the middle, each network's hub round them in a
-// share of a ring as wide as its family, its branches further out, the
-// receptors above and the builders below, and each cell packed round its
-// hub like a seed in a sunflower. Places never move while the page is
-// open: a cell keeps its seed, a disc keeps room for more cells than it
-// holds, and an ended cell's seed waits for the next to arrive.
+// Where each mark of the web sits: talk pulls two cells together, every
+// cell pushes every other away within a reach, and the window's shape holds
+// them in. The web is laid out whole once, seeded by its marks' ids, so the
+// same record gives the same picture; after that every mark keeps its place
+// (kept.ts). A mark that talks with no one is pushed by all and pulled by
+// none, so it rests in the open ground the web leaves.
+//
+// The whole laying is a count of steps, each cheap, so the page can run it
+// in slices between frames and never freezes; the pushes read a grid as wide
+// as their reach, so a thousand cells cost each round what their neighbours
+// do, not their square.
 
-/** A place on the map, in its units. */
-export type Point = readonly [number, number];
+/** A place, in CSS px of the window. */
+interface Place {
+  readonly x: number;
+  readonly y: number;
+}
 
-/** A cell's membrane, in map units. */
-export const R = 11;
-/** A network's hub. */
-export const HUB_R = 21;
-/** A machine's mark, half its height. */
-export const MACHINE_R = 19;
-/** A sunflower's spacing: seeds about 29 apart. */
-export const SEED = 16.5;
-/** Seeds left empty round a hub, so it has room. */
-export const HOLE = 5;
-/** Between two neighbouring discs. */
-export const GAP = 54;
-/** Between a hub's disc and a branch's, so each colony reads as its own. */
-export const BRANCH_GAP = 2.4 * GAP;
-/** Between the furthest network and the receptors at the edge. */
-export const EDGE_GAP = 2 * GAP;
-/** The least distance from the machines to a hub. */
-export const RING_MIN = 190;
-/** The least the ring is across where nothing stands at its middle. */
-export const RING_LEAST = GAP;
-/** Between two machines in the column, and two builders under the ring. */
-export const MACHINE_STEP = 96;
-/** The least distance between machines, as a share of the ring. */
-export const MACHINE_SPREAD = 0.4;
-/** Networks on a machine, past which its cords bundle. */
-export const CORD_BUNDLE_OVER = 24;
-/** Between two columns of machines standing beside the map: room for a name. */
-export const MACHINE_COLUMN = 3 * MACHINE_STEP;
-/** How far out a bundling machine sits, as a share of the ring. */
-export const MACHINE_ORBIT = 0.3;
-/** The turn between one seed and the next, so none falls behind another. */
-const GOLDEN = Math.PI * (3 - Math.sqrt(5));
-
-/** A disc keeps room in steps of this many cells. */
-const ROOM_STEP = 8;
-/** Room kept past what a disc holds, as a share of it. */
-const ROOM_SPARE = 1.15;
-/** Room kept past that, whatever a disc holds. */
-const ROOM_MORE = 3;
-
-/** A cell as the layout reads it: what it is, when it came and where it hangs. */
-export interface Seeded {
+/** What is laid out of a mark: its id, its radius and how many it talks with. */
+interface Body {
   readonly id: string;
-  readonly since?: string | null;
-  readonly hub?: { readonly key: string } | null;
-  readonly loose?: { readonly key: string } | null;
+  readonly r: number;
+  readonly degree: number;
 }
 
-/** A network's hub as the layout reads it. */
-export interface Hub {
-  readonly key: string;
-  readonly name: string;
-  /** The machine most of its cells run on, whose arc it sits in. */
-  readonly machine?: string | null;
-  /** The network it branches from, or none for one on the ring. */
-  readonly within?: string | null;
-  /** The receptors', standing at the edge. */
-  readonly edge?: boolean;
-  /** A group of cells in no network, which stands after the networks. */
-  readonly gathered?: boolean;
-  /**
-   * The cell its others hang from, by id, which stands at its middle where
-   * a network's own mark would and takes no seed (weave.ts).
-   */
-  readonly head?: string | null;
-  /**
-   * Where it stands among the hubs on the ring, or among the branches of
-   * the hub it is within, the least first, ahead of its machine and name.
-   */
-  readonly rank?: number;
-  readonly children: readonly Hub[];
-  readonly cells: readonly Seeded[];
+/** A pull between two marks: a talking pair's, or a receptor's to a cell it fed. */
+interface Spring {
+  readonly a: string;
+  readonly b: string;
+  readonly weight: number;
 }
-
-/** What the layout reads of a reading. */
-export interface Realm {
-  readonly hubs: ReadonlyMap<string, Hub>;
-  readonly cells: readonly Seeded[];
-  readonly byId: ReadonlyMap<string, unknown>;
-  readonly machines: readonly { readonly name: string }[];
-  readonly builders: readonly { readonly name: string }[];
-  /**
-   * Whether the machines stand beside the map and place nothing, as they
-   * do where cells are laid out by who made whom and who talks with whom.
-   */
-  readonly aside?: boolean;
-}
-
-/** Each hub's seeds, in the order its cells first came: an id, or null where one ended. */
-export type Seeds = Map<string, (string | null)[]>;
-
-/** Where everything sits. */
-export interface Layout {
-  readonly at: ReadonlyMap<string, Point>;
-  /** The way each hub faces out from the middle, in radians. */
-  readonly angle: ReadonlyMap<string, number>;
-  /** How far each hub's disc reaches, with the room it keeps. */
-  readonly disc: ReadonlyMap<string, number>;
-  readonly machines: ReadonlyMap<string, Point>;
-  readonly builders: ReadonlyMap<string, Point>;
-  /** How far the top hubs stand from the middle. */
-  readonly ring: number;
-}
-
-const collate = new Intl.Collator("en-CA").compare;
 
 /**
- * Sows a reading into `seeds`: a cell that left its hub frees its seed, and
- * a cell new to a hub takes its first free seed, or one past the last, the
- * oldest first, so every other cell keeps its place. A hub's head takes
- * none, since it stands at the middle.
+ * The window the web is laid out in: its size, whether it is a phone's, and
+ * where the head's words start and end, left, right and bottom, since no
+ * mark may lie under them and what opens hangs from their left edge.
  */
-export const sow = (seeds: Seeds, realm: Realm): void => {
-  const where = new Map<string, string | undefined>();
-  for (const s of realm.cells) {
-    where.set(s.id, (s.hub ?? s.loose)?.key);
+interface Frame {
+  readonly width: number;
+  readonly height: number;
+  readonly phone: boolean;
+  readonly words: { readonly left: number; readonly right: number; readonly bottom: number };
+}
+
+/** A box, by two corners. */
+interface Box {
+  readonly x0: number;
+  readonly y0: number;
+  readonly x1: number;
+  readonly y1: number;
+}
+
+/** How many rounds the pushes and pulls run, cooling. */
+const ROUNDS = 520;
+/** How many rounds part marks that touch. */
+const APART_ROUNDS = 60;
+/** How many places are tried for a mark that talks with no one. */
+const SAMPLES = 90;
+/** How far a push reaches, in the web's own spacing. */
+const REACH = 4.5;
+/** How strongly every talking mark is pulled to the middle. */
+const PULL = 0.07;
+/** The most steps a whole laying takes: its rounds, its stretch, its parting and the silent. */
+const MOST_STEPS = ROUNDS + APART_ROUNDS + 2;
+
+/** A seeded generator of numbers from 0 to 1, the same run for the same seed. */
+function seeded(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state + 0x6d_2b_79_f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+  };
+}
+
+/** Orders two ids as text does, the same on every machine, which a locale's order is not. */
+function inOrder(one: string, other: string): number {
+  return one < other ? -1 : Number(one > other);
+}
+
+/** A seed from `ids`, whatever order they come in: the same marks give the same picture. */
+function seedOf(ids: readonly string[]): number {
+  let hash = 0x81_1c_9d_c5;
+  for (const id of [...ids].sort(inOrder)) {
+    for (let at = 0; at < id.length; at += 1) {
+      hash = Math.imul(hash ^ id.charCodeAt(at), 0x01_00_01_93);
+    }
+    hash = Math.imul(hash ^ 0x0a, 0x01_00_01_93);
   }
-  for (const [key, list] of seeds) {
-    const head = realm.hubs.get(key)?.head;
-    for (let i = 0; i < list.length; i++) {
-      const id = list[i];
-      if (id && (where.get(id) !== key || id === head)) {
-        list[i] = null;
+  return hash | 0;
+}
+
+/** Where no mark may lie: the head's words, with room round them. */
+function keepOf(frame: Frame): Box {
+  return frame.phone
+    ? { x0: 0, y0: 0, x1: frame.width, y1: frame.words.bottom + 14 }
+    : { x0: 0, y0: 0, x1: frame.words.right + 30, y1: frame.words.bottom + 26 };
+}
+
+/** The ground marks are held in: the window less its edges, the head on a phone and the foot. */
+function groundOf(frame: Frame): Box {
+  const edge = frame.phone ? 12 : 30;
+  return {
+    x0: edge,
+    y0: frame.phone ? keepOf(frame).y1 : 58,
+    x1: frame.width - edge,
+    y1: frame.height - 56,
+  };
+}
+
+/** The web's own spacing: how far apart its marks would sit were the free ground shared evenly. */
+function spacingOf(frame: Frame, count: number): number {
+  const [box, keep] = [groundOf(frame), keepOf(frame)];
+  const head = frame.phone ? 0 : (keep.x1 - box.x0) * (keep.y1 - box.y0);
+  const free = Math.max(1, (box.x1 - box.x0) * (box.y1 - box.y0) - head);
+  return (frame.phone ? 0.62 : 0.74) * Math.sqrt(free / Math.max(1, count));
+}
+
+/** A mark as it is moved: its place, its force and what is laid out of it. */
+interface Moving {
+  readonly id: string;
+  readonly r: number;
+  readonly degree: number;
+  x: number;
+  y: number;
+  fx: number;
+  fy: number;
+}
+
+/** Holds `mark` inside the ground and out from under the head's words. */
+function hold(mark: Moving, frame: Frame): void {
+  const [box, keep] = [groundOf(frame), keepOf(frame)];
+  mark.x = Math.min(box.x1 - mark.r, Math.max(box.x0 + mark.r, mark.x));
+  mark.y = Math.min(box.y1 - mark.r, Math.max(box.y0 + mark.r, mark.y));
+  if (!frame.phone && mark.x - mark.r < keep.x1 && mark.y - mark.r < keep.y1) {
+    const right = keep.x1 - (mark.x - mark.r);
+    const down = keep.y1 - (mark.y - mark.r);
+    if (right < down) {
+      mark.x += right;
+    } else {
+      mark.y += down;
+    }
+  }
+}
+
+/** Every pair of `marks` no further apart than `reach`, each once, read off a grid. */
+function eachNear(
+  marks: readonly Moving[],
+  reach: number,
+  touch: (one: Moving, other: Moving) => void,
+): void {
+  const grid = new Map<number, Moving[]>();
+  // A bucket's key is its row and column, each set far from nought, so a
+  // mark pushed past the window's edge for a round still has neighbours.
+  const Columns = 4096;
+  const Half = Columns / 2;
+  for (const mark of marks) {
+    const column = Math.floor(mark.x / reach) + Half;
+    const row = Math.floor(mark.y / reach) + Half;
+    const key = row * Columns + column;
+    const held = grid.get(key);
+    if (held === undefined) {
+      grid.set(key, [mark]);
+    } else {
+      held.push(mark);
+    }
+  }
+  // Each bucket against itself, then against the four after it, so no pair is met twice.
+  const After: readonly (readonly [number, number])[] = [
+    [1, 0],
+    [-1, 1],
+    [0, 1],
+    [1, 1],
+  ];
+  for (const [key, held] of grid) {
+    for (let i = 0; i < held.length; i += 1) {
+      for (let j = i + 1; j < held.length; j += 1) {
+        touch(held[i] as Moving, held[j] as Moving);
+      }
+    }
+    for (const [across, down] of After) {
+      const beside = grid.get(key + down * Columns + across);
+      for (const one of beside === undefined ? [] : held) {
+        for (const other of beside ?? []) {
+          touch(one, other);
+        }
       }
     }
   }
-  for (const h of realm.hubs.values()) {
-    const list = seeds.get(h.key) ?? [];
-    const have = new Set(list);
-    const fresh = h.cells
-      .filter((s) => !have.has(s.id) && s.id !== h.head)
-      .sort((a, b) => (a.since ?? "").localeCompare(b.since ?? "") || a.id.localeCompare(b.id));
-    for (const s of fresh) {
-      const empty = list.indexOf(null);
-      if (empty >= 0) {
-        list[empty] = s.id;
-      } else {
-        list.push(s.id);
-      }
-    }
-    seeds.set(h.key, list);
-  }
-};
-
-/**
- * A map's seeds, how much of what places a cell the node had said when
- * they were last sown, a count that only rises as who talks with whom and
- * who split from whom are each first heard (weave.ts `saidOf`), and where
- * each cell stood then.
- */
-export interface Sown {
-  readonly seeds: Seeds;
-  said: number;
-  /** Each cell's hub when last sown, by its id, marked where it heads that hub. */
-  stood: ReadonlyMap<string, string>;
 }
 
-/** Where each cell of `realm` stands: its hub's key, marked where it heads that hub. */
-const standing = (realm: Realm): Map<string, string> =>
-  new Map(
-    realm.cells.map((s) => {
-      const key = (s.hub ?? s.loose)?.key ?? "";
-      return [s.id, realm.hubs.get(key)?.head === s.id ? `${key} (head)` : key];
-    }),
-  );
-
-/**
- * Sows a reading that has `said` so much, and says whether it sowed every
- * hub afresh. A map laid out by its cells is drawn before the node has
- * said who talks with whom or who split from whom, so a cell either moves
- * comes to its ground a reading late, where it would take the seat after
- * the last while a load that heard it all at once seats it by its age. So
- * the reading that first says more of either, where that moved a cell the
- * reading before held, forgets every seat: each cell then stands where it
- * would have had all of it been said at once, and which socket answered
- * first seats none. A cell moved is one that stands in another hub, or
- * that headed a hub and now sits in one, or sat and now heads: a head
- * holds no seat, so the seats alone would miss it. It happens at most
- * twice a page, since what is said only rises; a late word that moves no
- * cell moves nothing, whatever seats stand empty or cells came or ended
- * with it, and neither does any reading that says no more.
- */
-export const sowSaid = (sown: Sown, realm: Realm, said: number): boolean => {
-  const stands = standing(realm);
-  const moved = [...stands].some(([id, at]) => (sown.stood.get(id) ?? at) !== at);
-  const afresh = realm.aside === true && said !== sown.said && moved;
-  sown.said = said;
-  sown.stood = stands;
-  if (afresh) {
-    sown.seeds.clear();
-  }
-  sow(sown.seeds, realm);
-  return afresh;
-};
-
-/**
- * The room a disc keeps for `n` seeds, in steps, so a cell arriving doesn't
- * move the hubs round it.
- */
-export const roomFor = (n: number): number =>
-  Math.max(ROOM_STEP, Math.ceil((n * ROOM_SPARE + ROOM_MORE) / ROOM_STEP) * ROOM_STEP);
-
-/** How far a disc keeping `room` seeds reaches from its hub. */
-export const discRadius = (room: number): number => SEED * Math.sqrt(room + HOLE) + R;
-
-/** Where seed `i` sits from its hub. */
-export const seedAt = (i: number): Point => {
-  const k = i + HOLE;
-  const r = SEED * Math.sqrt(k);
-  const a = k * GOLDEN;
-  return [r * Math.cos(a), r * Math.sin(a)];
-};
-
-const roomOf = (realm: Realm, seeds: Seeds): Map<string, number> =>
-  new Map([...realm.hubs.keys()].map((key) => [key, roomFor(seeds.get(key)?.length ?? 0)]));
-
-/**
- * What the layout of a reading depends on, which is the same while nothing
- * would move. It is JSON, since the node names the networks, and a name
- * holding a separator must not make two realms read as one.
- */
-export const layoutKeyOf = (realm: Realm, seeds: Seeds): string => {
-  const room = [...roomOf(realm, seeds)].map(([key, r]) => {
-    const h = realm.hubs.get(key);
-    // A machine places nothing where the machines stand aside.
-    return [key, r, realm.aside ? "" : (h?.machine ?? ""), h?.within ?? "", h?.rank ?? 0];
-  });
-  const machines = realm.machines.map((x) => x.name);
-  const builders = realm.builders.map((b) => b.name);
-  return JSON.stringify([room, machines, builders, Boolean(realm.aside)]);
-};
-
-/** A hub's family's width along the ring: its own disc, or its branches side by side. */
-const familyWidthOf = (disc: ReadonlyMap<string, number>) => {
-  const familyWidth = (h: Hub): number => {
-    const kids = h.children.reduce((sum, c) => sum + familyWidth(c) + GAP, 0);
-    return Math.max(2 * (disc.get(h.key) ?? 0), kids - GAP);
-  };
-  return familyWidth;
-};
-
-/** Where every hub stands, and the way it faces out. */
-interface Placing {
-  readonly at: Map<string, Point>;
-  readonly angle: Map<string, number>;
-}
-
-/** Places a hub and, fanned out beyond it, its branches and theirs. */
-const placerOf = (disc: ReadonlyMap<string, number>, placing: Placing) => {
-  const familyWidth = familyWidthOf(disc);
-  const radius = (h: Hub): number => disc.get(h.key) ?? 0;
-  const place = (h: Hub, [x, y]: Point, a: number): void => {
-    placing.at.set(h.key, [x, y]);
-    placing.angle.set(h.key, a);
-    // By their rank where they have one, as the ring is: a name is a
-    // title a cell writes itself, and a new one must move nothing.
-    const kids = [...h.children].sort(
-      (p, q) => (p.rank ?? 0) - (q.rank ?? 0) || p.name.localeCompare(q.name),
-    );
-    if (!kids.length) {
-      return;
-    }
-    const reach = radius(h) + BRANCH_GAP + Math.max(...kids.map(radius));
-    const spans = kids.map((c) => (familyWidth(c) + GAP) / reach);
-    let from = a - spans.reduce((p, q) => p + q, 0) / 2;
-    kids.forEach((c, i) => {
-      const span = spans[i] ?? 0;
-      const ca = from + span / 2;
-      from += span;
-      const d = radius(h) + BRANCH_GAP + radius(c);
-      place(c, [x + Math.cos(ca) * d, y + Math.sin(ca) * d], ca);
-    });
-  };
-  return place;
-};
-
-/**
- * The networks on the ring, in turn: by their rank where they have one,
- * then the top machine's first, groups of cells in no network last.
- */
-const topsOf = (realm: Realm): Hub[] => {
-  const machineAt = new Map(realm.machines.map((x, i) => [x.name, i]));
-  const arc = (h: Hub): number => machineAt.get(h.machine ?? "") ?? realm.machines.length;
-  return [...realm.hubs.values()]
-    .filter((h) => !(h.within || h.edge))
-    .sort(
-      (a, b) =>
-        Number(Boolean(a.gathered)) - Number(Boolean(b.gathered)) ||
-        (a.rank ?? 0) - (b.rank ?? 0) ||
-        arc(a) - arc(b) ||
-        collate(a.name, b.name),
-    );
-};
-
-/**
- * Once a machine's cords bundle, the ring is too wide for a column of
- * machines at its middle to be told apart: each machine carrying networks
- * moves out to the middle of its own arc, so its trunks start from it and
- * two machines' arcs read as two.
- */
-const orbit = (
-  tops: readonly Hub[],
-  angle: ReadonlyMap<string, number>,
-  ring: number,
-  machines: Map<string, Point>,
-): void => {
-  const carried = new Map<string, Hub[]>();
-  for (const h of tops) {
-    if (h.machine) {
-      carried.set(h.machine, [...(carried.get(h.machine) ?? []), h]);
-    }
-  }
-  if (![...carried.values()].some((hs) => hs.length > CORD_BUNDLE_OVER)) {
+/** Adds to `one` and `other` the push each gives the other, where `reach` lets it. */
+function push(one: Moving, other: Moving, spacing: number, reach: number): void {
+  const dx = other.x - one.x;
+  const dy = other.y - one.y;
+  const d2 = dx * dx + dy * dy + 0.01;
+  // A push reaches only so far, so a mark with no talk rests in open
+  // ground and is not driven to the window's edge.
+  if (d2 > reach * reach) {
     return;
   }
-  for (const [name, hs] of carried) {
-    const [cx, cy] = hs.reduce(
-      ([x, y], h) => [x + Math.cos(angle.get(h.key) ?? 0), y + Math.sin(angle.get(h.key) ?? 0)],
-      [0, 0],
-    );
-    const a = Math.atan2(cy, cx);
-    machines.set(name, [Math.cos(a) * ring * MACHINE_ORBIT, Math.sin(a) * ring * MACHINE_ORBIT]);
+  const force = (spacing * spacing) / d2;
+  one.fx -= dx * force;
+  one.fy -= dy * force;
+  other.fx += dx * force;
+  other.fy += dy * force;
+}
+
+/** How hard a spring of `weight` pulls two marks `d` apart, by how many each talks with. */
+function pullOf(d: number, weight: number, spacing: number, degrees: readonly [number, number]) {
+  // A mark that talks with many holds each of them a little further off,
+  // so a knot is a knot and not a blot.
+  const [least, most] = [Math.min(...degrees), Math.max(...degrees)];
+  return (d * weight) / (spacing * (1 + 0.16 * Math.sqrt(least) + 0.05 * Math.sqrt(most)));
+}
+
+/** Moves `mark` along its force, no further than `heat`. */
+function move(mark: Moving, heat: number): void {
+  const force = Math.hypot(mark.fx, mark.fy) || 1;
+  const step = Math.min(force, heat);
+  mark.x += (mark.fx / force) * step;
+  mark.y += (mark.fy / force) * step;
+}
+
+/** Parts `one` and `other` where they touch, each by half, or `other` alone when it is `only`. */
+function part(one: Moving, other: Moving, gap: number, only?: Moving): void {
+  const dx = other.x - one.x;
+  const dy = other.y - one.y;
+  const d = Math.hypot(dx, dy) || 0.01;
+  const least = one.r + other.r + gap;
+  if (d >= least) {
+    return;
   }
-};
+  const by = (least - d) / d / (only === undefined ? 2 : 1);
+  if (only === undefined || only === other) {
+    other.x += dx * by;
+    other.y += dy * by;
+  }
+  if (only === undefined || only === one) {
+    one.x -= dx * by;
+    one.y -= dy * by;
+  }
+}
 
 /**
- * The machines beside a map reaching `outer` from its middle: in columns
- * to the left of everything within `past` of it, each as tall as the map,
- * the first nearest it, so asking
- * for the machines never makes the map many times taller than its cells.
+ * The best open ground for `mark` among `placed`: of `SAMPLES` places, the
+ * one furthest from every mark, up to a distance past which all are open.
  */
-const beside = (
-  machines: readonly { readonly name: string }[],
-  outer: number,
-  past: number,
-): [string, Point][] => {
-  const tall = Math.max(1, Math.floor((2 * outer) / MACHINE_STEP));
-  const columns = Math.ceil(machines.length / tall);
-  return machines.map((x, i) => {
-    const column = Math.floor(i / tall);
-    const held = column < columns - 1 ? tall : machines.length - column * tall;
-    const row = i - column * tall;
-    return [
-      x.name,
-      [-(past + EDGE_GAP + column * MACHINE_COLUMN), (row - (held - 1) / 2) * MACHINE_STEP],
-    ];
-  });
-};
-
-/**
- * Where everything in `realm` sits, its cells sown as `seeds` says: the
- * machines at the middle, each top hub round them in a share of the ring
- * as wide as its family, each branch further out from its parent, the
- * receptors above everything and the builders below.
- */
-export const layOut = (realm: Realm, seeds: Seeds): Layout => {
-  const disc = new Map([...roomOf(realm, seeds)].map(([key, r]) => [key, discRadius(r)]));
-  const familyWidth = familyWidthOf(disc);
-  // Each machine's networks take one arc of the ring, clockwise from the
-  // top, the top machine's first, so its cords never cross the middle
-  // and a machine opened is the arc it carries.
-  // Laid out by its cells, what stands apart from them is no part of
-  // the ring: the cells alone stand to one side of it.
-  const apart = realm.aside ? topsOf(realm).filter((h) => h.gathered) : [];
-  const tops = topsOf(realm).filter((h) => !apart.includes(h));
-  const widths = tops.map((h) => familyWidth(h) + GAP);
-  const total = widths.reduce((a, b) => a + b, 0);
-  const column = realm.machines.length;
-  // Machines standing aside take no room at the middle, however many.
-  const machineSpan = realm.aside ? 0 : ((column - 1) * MACHINE_STEP) / 2 + MACHINE_R;
-  // With nothing at the middle the ring is only as wide as its hubs need.
-  const least = realm.aside ? RING_LEAST : RING_MIN + machineSpan;
-  const ring = Math.max(least, total / (2 * Math.PI));
-  const placing: Placing = { at: new Map(), angle: new Map() };
-  const place = placerOf(disc, placing);
-  // The machines stand in a column, so the first machine's arc is turned
-  // to sit over it, at the top, and the last one's comes round below.
-  // Standing aside they turn nothing: the first hub sits at the top.
-  const firstRun = realm.aside ? 1 : tops.findIndex((h) => h.machine !== tops[0]?.machine);
-  const lead = widths.slice(0, firstRun < 0 ? widths.length : firstRun).reduce((a, b) => a + b, 0);
-  let used = -lead / 2;
-  tops.forEach((h, i) => {
-    const width = widths[i] ?? 0;
-    const a = -Math.PI / 2 + ((used + width / 2) / total) * 2 * Math.PI;
-    used += width;
-    const d = ring + (disc.get(h.key) ?? 0);
-    place(h, [Math.cos(a) * d, Math.sin(a) * d], a);
-  });
-  // The receptors stand at the edge, above everything the ring and its
-  // branches reach, since they are where the outside comes in.
-  const reaches = [...placing.at].map(([k, [x, y]]) => Math.hypot(x, y) + (disc.get(k) ?? 0));
-  const outer = Math.max(ring, ...reaches);
-  const edge = [...realm.hubs.values()].find((h) => h.edge);
-  const edgeReach = outer + EDGE_GAP + (edge ? (disc.get(edge.key) ?? 0) : 0);
-  if (edge && realm.aside) {
-    // A ring is as tall as it is wide and a view is wider than tall, so
-    // beside the ring is room the map has and above it room it hasn't.
-    place(edge, [-edgeReach, 0], Math.PI);
-  } else if (edge) {
-    place(edge, [0, -edgeReach], -Math.PI / 2);
+function openGround(
+  mark: Moving,
+  placed: readonly Moving[],
+  frame: Frame,
+  random: () => number,
+): void {
+  const [box, keep] = [groundOf(frame), keepOf(frame)];
+  const open = frame.phone ? 26 : 44;
+  let best = { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2, score: -1 };
+  for (let sample = 0; sample < SAMPLES; sample += 1) {
+    const x = box.x0 + 6 + random() * (box.x1 - box.x0 - 12);
+    const y = box.y0 + 6 + random() * (box.y1 - box.y0 - 12);
+    if (x < keep.x1 + 10 && y < keep.y1 + 10) {
+      continue;
+    }
+    let nearest = Number.POSITIVE_INFINITY;
+    for (const other of placed) {
+      nearest = Math.min(nearest, Math.hypot(other.x - x, other.y - y) - other.r);
+    }
+    const score = Math.min(nearest, open) + random() * 6;
+    if (score > best.score) {
+      best = { x, y, score };
+    }
   }
-  let beyond = outer + EDGE_GAP;
-  for (const h of apart) {
-    const r = disc.get(h.key) ?? 0;
-    place(h, [beyond + r, 0], 0);
-    beyond += 2 * r + GAP;
-  }
-  // Machines stand in a column, apart in proportion to the ring, since a
-  // machine's mark is its name, wide and short: a row of them would need
-  // several times the room to keep their boxes apart.
-  const step = Math.max(MACHINE_STEP, ring * MACHINE_SPREAD);
-  const machines = new Map<string, Point>(
-    realm.aside
-      ? beside(realm.machines, outer, edge ? edgeReach + (disc.get(edge.key) ?? 0) : outer)
-      : realm.machines.map((x, i) => [x.name, [0, (i - (column - 1) / 2) * step]]),
-  );
-  // A builder carries no cord, and inside the ring a mark of words would
-  // stand on the hubs once the map is zoomed out to its whole, so the
-  // builders stand under the ring, below everything it and its branches
-  // reach, as the receptors stand above it: under the machines' column, a
-  // step apart, kept there when the machines move out to their arcs.
-  const foot = outer + EDGE_GAP + MACHINE_R;
-  const builders = new Map<string, Point>(
-    realm.builders.map((b, j) => [b.name, [0, foot + j * MACHINE_STEP]]),
-  );
-  if (!realm.aside) {
-    orbit(tops, placing.angle, ring, machines);
-  }
-  return { at: placing.at, angle: placing.angle, disc, machines, builders, ring };
-};
+  mark.x = best.x;
+  mark.y = best.y;
+}
 
-/** How far a hub's cells reach from it as sown now, so its ground fits the colony it holds. */
-export const colonyRadius = (seeds: Seeds, key: string): number => {
-  const n = seeds.get(key)?.length ?? 0;
-  return n ? SEED * Math.sqrt(n - 1 + HOLE) + R : HUB_R;
-};
+/** The web being laid out whole, a step at a time. */
+class Laying {
+  readonly #frame: Frame;
+  readonly #random: () => number;
+  readonly #every: readonly Moving[];
+  readonly #talking: Moving[];
+  readonly #springs: readonly (readonly [Moving, Moving, number])[];
+  readonly #spacing: number;
+  #steps = 0;
 
-/** Each cell's place: its hub's, plus its seed's, and a hub's head at the hub's own. */
-export const placeCells = (realm: Realm, layout: Layout, seeds: Seeds): Map<string, Point> => {
-  const pos = new Map<string, Point>();
-  for (const h of realm.hubs.values()) {
-    const [hx, hy] = layout.at.get(h.key) ?? [0, 0];
-    (seeds.get(h.key) ?? []).forEach((id, i) => {
-      if (!(id && realm.byId.has(id))) {
-        return;
+  /** Starts laying `bodies` out in `frame`, pulled by `springs`. */
+  constructor(bodies: readonly Body[], springs: readonly Spring[], frame: Frame) {
+    const box = groundOf(frame);
+    const [wide, tall] = [box.x1 - box.x0, box.y1 - box.y0];
+    this.#frame = frame;
+    this.#random = seeded(seedOf(bodies.map((body) => body.id)));
+    this.#spacing = spacingOf(frame, bodies.length);
+    const [cx, cy] = this.#middle();
+    // In the order of their ids, so the order the node told them in moves nothing.
+    this.#every = [...bodies]
+      .sort((one, other) => inOrder(one.id, other.id))
+      .map((body) => ({
+        ...body,
+        x: cx + (this.#random() - 0.5) * wide * 0.9,
+        y: cy + (this.#random() - 0.5) * tall * 0.9,
+        fx: 0,
+        fy: 0,
+      }));
+    const byId = new Map(this.#every.map((mark) => [mark.id, mark]));
+    this.#springs = [...springs]
+      .sort((one, other) => inOrder(one.a + one.b, other.a + other.b))
+      .flatMap((spring): (readonly [Moving, Moving, number])[] => {
+        const [one, other] = [byId.get(spring.a), byId.get(spring.b)];
+        return one === undefined || other === undefined ? [] : [[one, other, spring.weight]];
+      });
+    this.#talking = this.#every.filter((mark) => mark.degree > 0);
+  }
+
+  /** Whether the web is laid out. */
+  get done(): boolean {
+    return this.#steps >= MOST_STEPS;
+  }
+
+  /** Where each mark sits, once the web is laid out. */
+  get places(): Map<string, Place> {
+    return new Map(this.#every.map((mark) => [mark.id, { x: mark.x, y: mark.y }]));
+  }
+
+  /** Takes the next step of the laying; nothing once it is done. */
+  step(): void {
+    if (this.#steps < ROUNDS) {
+      this.#round(this.#steps);
+    } else if (this.#steps === ROUNDS) {
+      this.#stretch();
+    } else if (this.#steps <= ROUNDS + APART_ROUNDS) {
+      this.#apart();
+    } else if (this.#steps === ROUNDS + APART_ROUNDS + 1) {
+      this.#silent();
+    }
+    this.#steps = Math.min(MOST_STEPS, this.#steps + 1);
+  }
+
+  /** The middle the web is pulled to: the ground's, a little right and down of the head. */
+  #middle(): readonly [number, number] {
+    const box = groundOf(this.#frame);
+    const phone = this.#frame.phone;
+    return [(box.x0 + box.x1) / 2 + (phone ? 0 : 50), (box.y0 + box.y1) / 2 + (phone ? 0 : 34)];
+  }
+
+  /** One round of pushes and pulls, cooler the later it comes. */
+  #round(at: number): void {
+    const spacing = this.#spacing;
+    const reach = spacing * REACH;
+    const heat = spacing * 0.9 * (1 - at / ROUNDS) ** 1.4 + 0.4;
+    for (const mark of this.#talking) {
+      mark.fx = 0;
+      mark.fy = 0;
+    }
+    eachNear(this.#talking, reach, (one, other) => push(one, other, spacing, reach));
+    for (const [one, other, weight] of this.#springs) {
+      const dx = other.x - one.x;
+      const dy = other.y - one.y;
+      const pull = pullOf(Math.hypot(dx, dy) || 1, weight, spacing, [one.degree, other.degree]);
+      one.fx += dx * pull;
+      one.fy += dy * pull;
+      other.fx -= dx * pull;
+      other.fy -= dy * pull;
+    }
+    const box = groundOf(this.#frame);
+    const wide = (box.x1 - box.x0) / (box.y1 - box.y0) > 1;
+    const [cx, cy] = this.#middle();
+    // The pull to the middle is weaker along the window's long side, so the web fills it.
+    const [gx, gy] = wide ? [PULL * 0.4, PULL] : [PULL * 1.3, PULL * 0.22];
+    for (const mark of this.#talking) {
+      mark.fx += (cx - mark.x) * gx;
+      mark.fy += (cy - mark.y) * gy;
+      move(mark, heat);
+    }
+  }
+
+  /**
+   * Draws the web to the window's shape: stretched along its long side by
+   * no more than a half, so a wide desk and a tall phone each get the whole
+   * of it.
+   */
+  #stretch(): void {
+    const marks = this.#talking;
+    if (marks.length === 0) {
+      return;
+    }
+    const [box, keep, phone] = [groundOf(this.#frame), keepOf(this.#frame), this.#frame.phone];
+    const xs = marks.map((mark) => mark.x);
+    const ys = marks.map((mark) => mark.y);
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const want = phone
+      ? { x0: box.x0 + 8, x1: box.x1 - 8, y0: keep.y1 + 10, y1: box.y1 - 16 }
+      : { x0: box.x0 + 70, x1: box.x1 - 60, y0: box.y0 + 50, y1: box.y1 - 14 };
+    const most = phone ? 1.7 : 1.5;
+    // A web of one mark, or of marks in a line, has no width to stretch.
+    let kx = x1 - x0 < 1 ? 1 : (want.x1 - want.x0) / (x1 - x0);
+    let ky = y1 - y0 < 1 ? 1 : (want.y1 - want.y0) / (y1 - y0);
+    kx = Math.min(kx, ky * most);
+    ky = Math.min(ky, kx * most);
+    for (const mark of marks) {
+      mark.x = (want.x0 + want.x1) / 2 + (mark.x - (x0 + x1) / 2) * kx;
+      mark.y = (want.y0 + want.y1) / 2 + (mark.y - (y0 + y1) / 2) * ky;
+      hold(mark, this.#frame);
+    }
+  }
+
+  /** One round parting the marks that touch, so each can be pointed at. */
+  #apart(): void {
+    const gap = this.#frame.phone ? 2 : 4;
+    const widest = this.#talking.reduce((most, mark) => Math.max(most, mark.r), 0);
+    eachNear(this.#talking, 2 * widest + gap, (one, other) => part(one, other, gap));
+    for (const mark of this.#talking) {
+      hold(mark, this.#frame);
+    }
+  }
+
+  /** Rests each mark that talks with no one in the open ground the web leaves. */
+  #silent(): void {
+    const placed = [...this.#talking];
+    for (const mark of this.#every) {
+      if (mark.degree === 0) {
+        openGround(mark, placed, this.#frame, this.#random);
+        placed.push(mark);
       }
-      const [dx, dy] = seedAt(i);
-      pos.set(id, [hx + dx, hy + dy]);
-    });
-    if (h.head && realm.byId.has(h.head)) {
-      pos.set(h.head, [hx, hy]);
     }
   }
-  return pos;
-};
+}
 
-/** The shortest tree joining `points` (Prim's), as pairs of indices: the hyphae a network grows. */
-export const shortestTree = (points: readonly Point[]): [number, number][] => {
-  const n = points.length;
-  const edges: [number, number][] = [];
-  if (n < 2) {
-    return edges;
+/** The web of `bodies` and `springs` laid out whole in `frame`, in one go. */
+function laidOut(
+  bodies: readonly Body[],
+  springs: readonly Spring[],
+  frame: Frame,
+): Map<string, Place> {
+  const laying = new Laying(bodies, springs, frame);
+  while (!laying.done) {
+    laying.step();
   }
-  const best = new Array<number>(n).fill(Number.POSITIVE_INFINITY);
-  const from = new Array<number>(n).fill(-1);
-  const done = new Array<boolean>(n).fill(false);
-  best[0] = 0;
-  for (let step = 0; step < n; step++) {
-    let u = -1;
-    for (let i = 0; i < n; i++) {
-      if (!done[i] && (u < 0 || (best[i] ?? 0) < (best[u] ?? 0))) {
-        u = i;
-      }
-    }
-    done[u] = true;
-    const parent = from[u] ?? -1;
-    if (parent >= 0) {
-      edges.push([parent, u]);
-    }
-    const [ux, uy] = points[u] ?? [0, 0];
-    for (let v = 0; v < n; v++) {
-      const [vx, vy] = points[v] ?? [0, 0];
-      const d = (vx - ux) ** 2 + (vy - uy) ** 2;
-      if (!done[v] && d < (best[v] ?? 0)) {
-        best[v] = d;
-        from[v] = u;
-      }
-    }
-  }
-  return edges;
-};
+  return laying.places;
+}
 
-/** The control point of a line from `p` to `q` bowed `by` of its length, as hyphae grow. */
-export const control = ([x1, y1]: Point, [x2, y2]: Point, by: number): Point => [
-  (x1 + x2) / 2 - (y2 - y1) * by,
-  (y1 + y2) / 2 + (x2 - x1) * by,
-];
+export type { Body, Box, Frame, Moving, Place, Spring };
+export {
+  APART_ROUNDS,
+  groundOf,
+  hold,
+  inOrder,
+  keepOf,
+  Laying,
+  laidOut,
+  MOST_STEPS,
+  move,
+  openGround,
+  part,
+  pullOf,
+  push,
+  REACH,
+  seeded,
+  seedOf,
+  spacingOf,
+};
