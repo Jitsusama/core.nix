@@ -817,6 +817,11 @@ areas sharing one would hide one from a reader:
   named none, and the log says no failure; eight are answered at
   once beside four reads and a ninth is refused in words of its
   own. Each time passes on a clock the case holds.
+- `entries_paged.rs`: a page of a session's entries asked of a
+  node. An ask for the last entries alone is handed the reader as
+  said, with no word it left out; a reader's first line that names
+  its page, and no entry, is said on first and unchanged; a page
+  before an entry that is cut ends with the command that reads on.
 - `recall_start.rs`: a recall on a connection whose asker's start
   the node read none of as it took it up. It is refused in words of
   its own, told to connect again, and a connection made again is

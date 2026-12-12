@@ -312,10 +312,12 @@ reader.
   node says the answer quiet
 - `entered_paged.rs`: `mycelium entries` asked for a page of a
   log, saying the node how many of its last entries, before which
-  and how light, each as it was given; and a follow that began
-  with a page asking again with no count of the last: after the
-  entry the node cut it at, for all that follows, and for the
-  whole where an answer said quiet held nothing
+  and how light, each as it was given; a page out of shape refused
+  before any node is asked, in a node's words, ending 64; and a
+  follow that began with a page asking again: after the entry the
+  node cut it at, with no count of the last, for all that follows,
+  and for its page again, the count with it, where an answer said
+  quiet passed no entry
 - `rests.rs`: `mycelium rests` asking the node, by a word of its
   own, which links it would let rest, and printing its answer as one
   line; and failing, printing no machine, at a node started before
@@ -498,8 +500,12 @@ reader.
   each of four streams of work ends, which `PROTOCOL.md` says in
   numbers
 - `written.rs`: what `PROTOCOL.md` says of the node's own words and
-  limits, read against what the crate makes public and running no
-  command: the fixed words a desk's cell is fed, a named folder's
+  limits, read against what the crate makes public, and running no
+  command but `mycelium entries` where no node listens: the
+  refusals of a page out of shape as the command says them, and
+  each command such a refusal names, typed back and refused for
+  its shape no more; the fixed words a desk's cell is fed, a named
+  folder's
   limits, a worker's largest scratch file, the words that open a
   refusal for cores taken now, what an end or a link too old to
   be asked a build by name answers, and how a stop's record asked

@@ -1691,8 +1691,13 @@ pub struct Entries {
     /// ask would be said, so a long log is read from its end back, a
     /// page at a time. The reader is handed the word and is what
     /// counts. Left out for all of them, so a node from before the
-    /// word reads an ask for the whole.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// word reads an ask for the whole. Any whole number is read
+    /// ([`Self::count`]).
+    #[serde(
+        default,
+        deserialize_with = "Entries::count",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub last: Option<u32>,
     /// The entry its asker wants only what was written before, by
     /// its id: the page before the one that began with it. Left out
@@ -1703,6 +1708,39 @@ pub struct Entries {
     /// form, which the reader alone knows. Left out when not.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub lean: bool,
+}
+
+impl Entries {
+    /// How many `said` says, any whole number of it held to what the
+    /// field holds: one below nought as nought and one past its most
+    /// as its most. Neither is a count a node takes, so a count out
+    /// of range is refused in the range's own words whatever its
+    /// size, and never as a line that couldn't be read.
+    ///
+    /// # Errors
+    ///
+    /// Where what is said is no number, or one written with a
+    /// fraction, an exponent or a sign that is neither below
+    /// nought nor past the field's most.
+    fn count<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<u32>, D::Error> {
+        let Some(said) = Option::<serde_json::Number>::deserialize(said)? else {
+            return Ok(None);
+        };
+        if let Some(count) = said.as_u64() {
+            return Ok(Some(u32::try_from(count).unwrap_or(u32::MAX)));
+        }
+        if said.as_i64().is_some() {
+            return Ok(Some(0));
+        }
+        // What is left is written with a fraction or an exponent,
+        // or is past what a whole number's own reading holds.
+        let most = f64::from(u32::MAX);
+        match said.as_f64() {
+            Some(count) if count < 0.0 => Ok(Some(0)),
+            Some(count) if count > most => Ok(Some(u32::MAX)),
+            _ => Err(serde::de::Error::custom("a count is a whole number")),
+        }
+    }
 }
 
 /// What a node says of a session's entries as its reader says them,

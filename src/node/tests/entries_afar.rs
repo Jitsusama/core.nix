@@ -433,11 +433,13 @@ async fn a_page_of_entries_asked_over_a_link_is_handed_the_reader_as_said_and_he
     for (asked, why) in [
         (
             json!({"session": "s-a", "last": 2001}),
-            "an ask for the last of a session's entries says how many, from 1 to 2000",
+            "an ask for the last of a session's entries says how many, from 1 to 2000: the \
+             most is `mycelium --realm work entries s-a --last 2000`",
         ),
         (
             json!({"session": "s-a", "before": "e9"}),
-            "an ask for the entries before one says how many of the last it wants",
+            "an ask for the entries before one says how many of the last it wants, from 1 to \
+             2000: the most is `mycelium --realm work entries s-a --last 2000 --before e9`",
         ),
     ] {
         let mut said = asks(&link, maker, asked.clone()).await;
@@ -459,6 +461,30 @@ async fn a_page_of_entries_asked_over_a_link_is_handed_the_reader_as_said_and_he
         asked,
         "its reader is handed each word as the far node said it"
     );
+}
+
+// A reader that pages says so in a first line of its own, which
+// names no entry. A room reads of a line only an entry's id, so
+// the machine that made it is said that line first and as it is,
+// and reads by it that a page follows.
+#[tokio::test]
+async fn a_readers_line_that_names_its_page_is_said_first_and_unchanged_over_a_link() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut link, _) = a_room(dir.path(), Keeps::AsAWorker, false);
+    asks_as(dir.path(), false);
+    let page = "{\"type\":\"page\",\"last\":2}\n";
+    let lines = format!("{page}{}{}", entry("e7"), entry("e8"));
+    reads(&mut link, dir.path(), "true", &lines);
+
+    let asked = json!({"session": "s-a", "last": 2});
+    let mut said = asks(&link, (MAKER, true, true), asked).await;
+    assert_eq!(next(&mut said).await, entering(), "the page is read");
+    let (text, ended) = rest(&mut said).await;
+    assert!(
+        text.starts_with(page),
+        "the page's line comes first: {text}"
+    );
+    assert_eq!((text, ended), (lines, json!("Ended")), "and all, unchanged");
 }
 
 /// The line an ask is refused by where its process isn't known to

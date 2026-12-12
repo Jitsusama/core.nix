@@ -62,8 +62,9 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 
+pub use super::entries_shape::{LAST_MOST, unasked};
 use super::secret_asks::Group;
-use super::{Shared, recall, write};
+use super::{Shared, entries_shape, recall, write};
 use crate::run::{BACKLOG, PIECE};
 use crate::store::Store;
 use crate::wire::{Entered, Entries, EntriesFor, Reply, Request, Response};
@@ -191,74 +192,6 @@ struct Begun {
     turn: Option<tokio::sync::OwnedSemaphorePermit>,
 }
 
-/// Why `asked` is none a reader is handed: a name in it is no id,
-/// or its page is out of shape ([`unpaged`]).
-fn unasked(asked: &Entries) -> Result<(), String> {
-    if !recall::plain(&asked.session) {
-        return Err(format!(
-            "a session is named by its id, of letters, digits, - and _, {} at most",
-            recall::ID_LONGEST
-        ));
-    }
-    for (entry, which) in [(&asked.after, "after"), (&asked.before, "before")] {
-        if entry.as_ref().is_some_and(|id| !recall::plain(id)) {
-            return Err(format!(
-                "the entry to read {which} is named by its id, of letters, digits, - and _, \
-                 {} at most",
-                recall::ID_LONGEST
-            ));
-        }
-    }
-    unpaged(asked)
-}
-
-/// The most of a log's last entries one ask says it wants
-/// ([`Entries::last`]): a page a portal shows at once, and few
-/// enough that a reader which holds them all to count them holds
-/// little.
-pub const LAST_MOST: u32 = 2000;
-
-/// Why the page `asked` says it wants is none: how many of the
-/// last entries is no count from one to [`LAST_MOST`]; it names an
-/// entry to read before and no count, which would ask for all a
-/// log held before it; it names one and follows, where what is
-/// written next comes after that entry and so is never in the page;
-/// or it names one and an entry to read on after, where a page is
-/// counted back from the one and so begins after none.
-fn unpaged(asked: &Entries) -> Result<(), String> {
-    if asked
-        .last
-        .is_some_and(|last| !(1..=LAST_MOST).contains(&last))
-    {
-        return Err(format!(
-            "an ask for the last of a session's entries says how many, from 1 to {LAST_MOST}"
-        ));
-    }
-    if asked.before.is_none() {
-        return Ok(());
-    }
-    if asked.last.is_none() {
-        return Err(
-            "an ask for the entries before one says how many of the last it wants".to_owned(),
-        );
-    }
-    if asked.follow {
-        return Err(
-            "an ask for the entries before one follows nothing: what is written next comes \
-             after it"
-                .to_owned(),
-        );
-    }
-    if asked.after.is_some() {
-        return Err(
-            "an ask for the entries before one reads on after none: its page is counted \
-             back from that one"
-                .to_owned(),
-        );
-    }
-    Ok(())
-}
-
 /// How the answer to `asked` that the node ended at `bound`, a
 /// bound of its own said whole, ends: cut after `last`, the last
 /// entry sent whole. Where none was, an ask that follows nothing
@@ -266,10 +199,20 @@ fn unpaged(asked: &Entries) -> Result<(), String> {
 /// naming none where it named none, since a session that wrote
 /// nothing is no failure and its asker asks again by this word
 /// alone. A line the node was sending then is cut short, which its
-/// asker drops.
-fn cut(last: Option<String>, asked: &Entries, bound: &str) -> Entered {
+/// asker drops. A page before an entry can't be asked on as it was,
+/// so its cut ends with the command that reads on
+/// ([`entries_shape::on_after`]), asked of this node's `realm`.
+fn cut(last: Option<String>, asked: &Entries, bound: &str, realm: &str) -> Entered {
     let named = || asked.after.clone().filter(|_| asked.follow);
     match last.or_else(named) {
+        Some(after) if asked.before.is_some() => Entered::Cut {
+            why: format!(
+                "{bound}: a page before an entry is asked on after none, so read on past \
+                 this entry, and past where the page was to end, with `{}`",
+                entries_shape::on_after(asked, &after, realm)
+            ),
+            after: Some(after),
+        },
         Some(after) => Entered::Cut {
             after: Some(after),
             why: format!("{bound}: ask again after this entry"),
@@ -301,10 +244,11 @@ enum Left {
 impl Left {
     /// How the answer to `asked` ends for it, `last` the last entry
     /// sent whole: cut at its time, or with nothing where there is
-    /// nobody to tell.
-    fn ended(self, last: Option<String>, asked: &Entries) -> Option<Entered> {
+    /// nobody to tell. `realm` is the node's own, which a cut that
+    /// names a command names.
+    fn ended(self, last: Option<String>, asked: &Entries, realm: &str) -> Option<Entered> {
         match self {
-            Self::Late => Some(cut(last, asked, &late())),
+            Self::Late => Some(cut(last, asked, &late(), realm)),
             Self::Gone => None,
         }
     }
@@ -380,7 +324,7 @@ impl Pace {
 /// process behind that its group holds.
 async fn tell(
     (program, rest): (&String, &[String]),
-    asked: &Entries,
+    (asked, realm): (&Entries, &str),
     said: &mpsc::Sender<Entered>,
 ) -> Option<Entered> {
     let spawned = tokio::process::Command::new(program)
@@ -396,7 +340,7 @@ async fn tell(
         Err(error) => return Some(Entered::Failed(format!("{program} didn't start: {error}"))),
     };
     let group = Group::of(&child);
-    let ended = follow(program, &mut child, asked, said).await;
+    let ended = follow(program, &mut child, (asked, realm), said).await;
     let _ = child.start_kill();
     drop(group);
     let _ = child.wait().await;
@@ -412,7 +356,7 @@ async fn tell(
 async fn follow(
     program: &str,
     child: &mut tokio::process::Child,
-    asked: &Entries,
+    (asked, realm): (&Entries, &str),
     said: &mpsc::Sender<Entered>,
 ) -> Option<Entered> {
     let (Some(mut input), Some(output)) = (child.stdin.take(), child.stdout.take()) else {
@@ -432,7 +376,7 @@ async fn follow(
         let reading = within.read_until(b'\n', &mut line);
         let read = match pace.wait(reading, said).await {
             Ok(read) => read,
-            Err(left) => return left.ended(last, asked),
+            Err(left) => return left.ended(last, asked, realm),
         };
         match read {
             Err(error) => {
@@ -453,7 +397,7 @@ async fn follow(
         for piece in line.chunks(PIECE) {
             let piece = Entered::Out(STANDARD.encode(piece));
             if let Err(left) = pace.tell(said, piece).await {
-                return left.ended(last, asked);
+                return left.ended(last, asked, realm);
             }
         }
         bytes = bytes.saturating_add(line.len());
@@ -463,12 +407,12 @@ async fn follow(
         last = Some(entry);
         if bytes >= SAID_MOST {
             let most = format!("an ask for entries is answered {SAID_MOST} bytes at most");
-            return Some(cut(last, asked, &most));
+            return Some(cut(last, asked, &most, realm));
         }
     }
     let ended = match pace.wait(child.wait(), said).await {
         Ok(ended) => ended,
-        Err(left) => return left.ended(last, asked),
+        Err(left) => return left.ended(last, asked, realm),
     };
     Some(match ended {
         Ok(ended) if ended.success() => Entered::Ended,
@@ -505,7 +449,7 @@ impl<S: Store> Shared<S> {
     /// or didn't answer that it was.
     async fn entries(&self, asked: Entries) -> Result<Begun, String> {
         self.persons_own_alone("read a session's entries").await?;
-        unasked(&asked)?;
+        unasked(&asked, &self.realm)?;
         let (turns, busy): (_, fn() -> String) = if asked.follow {
             (&self.follows_here, follows_here_busy)
         } else {
@@ -567,7 +511,7 @@ impl<S: Store> Shared<S> {
         } = asked;
         self.makers_alone("entries", (&from, proven && made))
             .await?;
-        unasked(&asked)?;
+        unasked(&asked, &self.realm)?;
         if let Some(machine) = self.runs_elsewhere(&asked.session) {
             return Err(format!(
                 "that session runs on {machine}: a node asked over a link says the entries \
@@ -615,12 +559,13 @@ impl<S: Store> Shared<S> {
         };
         let (said, heard) = mpsc::channel(BACKLOG);
         let words = Arc::clone(&self.entries);
+        let realm = self.realm.clone();
         tokio::spawn(async move {
             let _turn = turn;
             let Some((program, rest)) = words.split_first() else {
                 return;
             };
-            let Some(ended) = tell((program, rest), &asked, &said).await else {
+            let Some(ended) = tell((program, rest), (&asked, &realm), &said).await else {
                 return;
             };
             if let Entered::Failed(why) = &ended {

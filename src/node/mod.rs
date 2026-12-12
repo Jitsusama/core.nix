@@ -102,13 +102,16 @@ mod entries;
 /// The bounds of an ask for a session's entries, as PROTOCOL.md says
 /// them in numbers laid by hand, for a test outside the crate to
 /// hold the document to, and for the command that follows to hold
-/// an answer said quiet to a node's own quiet time.
+/// an answer said quiet to a node's own quiet time; and the shape
+/// an ask is held to, for the command to refuse one out of it, in
+/// a node's words, before it asks a node.
 pub mod entries_bounds {
     pub use super::entries::{
         AFAR_AT_ONCE, FOLLOWS_AFAR_AT_ONCE, FOLLOWS_HERE_AT_ONCE, HERE_AT_ONCE, LAST_MOST,
-        LAST_WITHIN, LINE_LONGEST, LONGEST, QUIET_EVERY, SAID_MOST,
+        LAST_WITHIN, LINE_LONGEST, LONGEST, QUIET_EVERY, SAID_MOST, unasked,
     };
 }
+mod entries_shape;
 mod feeding;
 mod fences;
 mod formed;
@@ -28409,6 +28412,8 @@ mod tests {
     mod entries_asked;
     // And those an ask follows, said as each is written.
     mod entries_followed;
+    // And a page of them, what its reader is handed and says of it.
+    mod entries_paged;
     // And what the node takes under its own name.
     mod vouched;
     // And a take whose word names its rooms, every room, or none.
