@@ -35,7 +35,15 @@ pub(super) fn unbegun_as_admitted(starts: Option<&CarryStarts>, refused: &str) {
 /// Whether `why`, this node's own refusal of an agent's start, was
 /// raised by the person's stop of agents' starts, or because whether
 /// it stands can't be told: the start is good again once the stop is
-/// let go, as one the limits pace is not known to be.
+/// let go.
 pub(super) fn stopped_for_an_agent(why: &str) -> bool {
     why.starts_with(starts::UNTOLD_FOR_AN_AGENT) || why.ends_with(starts::STOPPED_FOR_AN_AGENT)
+}
+
+/// Whether `why`, this node's own refusal of an agent's start, was
+/// raised by the limits pacing agents: the start is good again once
+/// they have room, which the book of starts says when asked
+/// ([`starts::Starts::room`]).
+pub(super) fn paced_for_an_agent(why: &str) -> bool {
+    why.ends_with(starts::PACED_FOR_AN_AGENT)
 }

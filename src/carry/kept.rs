@@ -448,6 +448,25 @@ pub fn held_back(id: &str, at: jiff::Timestamp) -> Value {
     serde_json::json!({ HELD: id, "said": at.to_string() })
 }
 
+/// The field of the node's own line that says a failed carry it told
+/// of is owed a start here that the limits pacing agents refused,
+/// naming the carry ([`paced_back`]).
+const PACED: &str = "paced";
+
+/// The line this machine's node keeps, beside the carries' own, once
+/// the start that would have brought the session of the failed carry
+/// `id` back here was refused by the limits pacing agents' starts,
+/// said at `at`: the carry is owed that start once there is `room`,
+/// which is when those limits said they would let it, so it reads as
+/// left untold again ([`untold`]) though whoever answers for it was
+/// told it failed. It holds no `session`, so a reader of the
+/// carries, of any age, takes it for no carry; a node from before it
+/// reads nothing of it, and the session rests closed there as it did.
+#[must_use]
+pub fn paced_back(id: &str, at: jiff::Timestamp, room: jiff::Timestamp) -> Value {
+    serde_json::json!({ PACED: id, "said": at.to_string(), "room": room.to_string() })
+}
+
 /// The field of the node's own line that names a start a carry asked
 /// which a link took and never answered ([`unanswered`]).
 const UNANSWERED: &str = "unanswered";

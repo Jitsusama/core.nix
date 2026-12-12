@@ -7,7 +7,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use super::{ASKED, FAILED, HELD, Kept, TOLD, WHY, carries, lines_kept};
+use super::{ASKED, FAILED, HELD, Kept, PACED, TOLD, WHY, carries, lines_kept};
 
 /// A carry this machine's node kept as failed, with why, and never
 /// said it told of.
@@ -25,6 +25,12 @@ pub struct Untold {
     /// Whether it was told of and is owed a start here that the
     /// person's stop of agents' starts refused ([`super::held_back`]).
     pub held: bool,
+    /// When there is room for the start it is owed here, where it
+    /// was told of and the limits pacing agents refused that start
+    /// ([`super::paced_back`]): none where they refused none. A line
+    /// whose time doesn't read says there is room already, so its
+    /// session is asked at the next look rather than left closed.
+    pub paced: Option<jiff::Timestamp>,
 }
 
 /// The carries `file` keeps, ordered since `since`, that this
@@ -33,8 +39,9 @@ pub struct Untold {
 /// stopped between keeping a failure and telling of it leaves, and
 /// what one still doing its part of a failed carry holds meanwhile.
 /// One told of and then kept as owed a start here
-/// ([`super::held_back`]) is among them again, marked so, until a line
-/// says it was told once more.
+/// ([`super::held_back`], [`super::paced_back`]) is among them again,
+/// marked by the newer of the two, until a line says it was told
+/// once more.
 ///
 /// # Errors
 ///
@@ -55,14 +62,21 @@ pub fn untold(file: &Path, since: jiff::Timestamp) -> io::Result<Vec<Untold>> {
         }
         let held = line.get(HELD).and_then(Value::as_str);
         if let Some((id, failed)) = held.and_then(|id| Some((id, failures.get(id)?))) {
-            owed.insert(id.to_owned(), (failed.0.clone(), true));
+            owed.insert(id.to_owned(), (failed.0.clone(), true, None));
+        }
+        let paced = line.get(PACED).and_then(Value::as_str);
+        if let Some((id, failed)) = paced.and_then(|id| Some((id, failures.get(id)?))) {
+            let room = line.get("room").and_then(Value::as_str);
+            let room = room.and_then(|room| room.parse().ok());
+            let room = room.unwrap_or(jiff::Timestamp::MIN);
+            owed.insert(id.to_owned(), (failed.0.clone(), false, Some(room)));
         }
         let failed = line.get(FAILED).and_then(Value::as_str);
         let why = line.get(WHY).and_then(Value::as_str);
         if let (Some(id), Some(why)) = (failed, why) {
             let said = line.get("said").and_then(Value::as_str).unwrap_or_default();
             let asked = line.get(ASKED).cloned();
-            let failed = ((said.to_owned(), why.to_owned(), asked), false);
+            let failed = ((said.to_owned(), why.to_owned(), asked), false, None);
             failures.insert(id.to_owned(), failed.clone());
             owed.insert(id.to_owned(), failed);
         }
@@ -70,18 +84,24 @@ pub fn untold(file: &Path, since: jiff::Timestamp) -> io::Result<Vec<Untold>> {
     Ok(carries(lines, since)
         .into_iter()
         .filter_map(|carry| {
-            let ((said, why, asked), held) = owed.get(&carry.id)?.clone();
+            let ((said, why, asked), held, paced) = owed.get(&carry.id)?.clone();
             Some(Untold {
                 carry,
                 said,
                 why,
                 asked,
                 held,
+                paced,
             })
         })
         .collect())
 }
 
 /// What a failure's line keeps for [`untold`]: when it was said, why,
-/// and who asked the carry; and whether it was held back since.
-type Failed = ((String, String, Option<Value>), bool);
+/// and who asked the carry; whether it was held back since; and
+/// when there is room for it, where it was paced since.
+type Failed = (
+    (String, String, Option<Value>),
+    bool,
+    Option<jiff::Timestamp>,
+);

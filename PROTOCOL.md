@@ -11945,8 +11945,15 @@ back: the node keeps beside the carry's line that its session is
 owed that start (`held`), and the first look once the stop is let
 go, by that node or one started since, brings the session back and
 asks it to go on, for as long as the carry is looked for, a week
-from when it was ordered. A bring-back the limits pace is not
-held: it is told as not brought back, and nothing asks it again.
+from when it was ordered. A bring-back the limits pace is kept so
+too (`paced`, with `room`, the whole minute at or after when the
+limits said there is room). It is told as not brought back, in
+words that say the node asks again by itself and after which
+minute, and the first look at or after that minute, by that node
+or one started since, asks its start again, unless a stop of the
+person's stands then. Paced again, it is kept with the minute the
+limits say then and told to nobody twice. Until 12 December 2026
+it was told as not brought back and nothing asked it again.
 One whose carry failed at its start is
 brought back so too
 where every start the carry asked began nowhere and its harness
@@ -16589,7 +16596,10 @@ keeps the presences once a carry closed the session, and from its
 second in the hour everywhere: the limits paced it where agents had
 filled the hour, and the session stayed closed. Past the 768 it
 counts as new work still, and one the limits then pace is asked
-nothing again. An
+again by the node itself once they have room, where it was
+bringing a session back after its carry failed (A Machine Easing
+Itself); a boot's return the limits hold is asked again as
+section 14 says. An
 agent's start bringing back a session on its own machine while
 another start of it is going, or within two minutes of one that
 didn't fail, counted or not, is refused, and kept as refused, as is

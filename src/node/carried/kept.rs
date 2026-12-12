@@ -104,18 +104,32 @@ impl<S: Store> Shared<S> {
     /// a term of the mover's turn-on names. What it gives: a stop
     /// holds such a session closed only while it stands. Where the
     /// line can't be kept the log says so, and the session rests.
+    ///
+    /// So too of each whose session's start the limits pacing agents
+    /// refused, kept with when they said there is room
+    /// ([`kept::paced_back`]): until 12 December 2026 nothing asked
+    /// again, and such a session rested closed for good. What it
+    /// gives: the limits hold it closed only until they have room.
     pub(in crate::node) fn keep_held(&self, carries: &[String], here: &FailedHere) {
         let now = jiff::Timestamp::now();
-        let held = |carry: &&String| {
-            (here.held.iter()).any(|id| {
-                (carry.strip_prefix(id.as_str())).is_some_and(|rest| rest.starts_with(':'))
-            })
+        let of = |carry: &str, id: &str| {
+            (carry.strip_prefix(id)).is_some_and(|rest| rest.starts_with(':'))
         };
-        for id in carries.iter().filter(held) {
-            if let Err(error) = ordered::keep(&self.carries, &kept::held_back(id, now)) {
+        for id in carries {
+            let Some((_, room)) = (here.held.iter()).find(|(session, _)| of(id, session)) else {
+                continue;
+            };
+            let (line, until) = match room {
+                None => (kept::held_back(id, now), "the person's stop is let go"),
+                Some(room) => (
+                    kept::paced_back(id, now, *room),
+                    "the limits pacing agents have room",
+                ),
+            };
+            if let Err(error) = ordered::keep(&self.carries, &line) {
                 said!(
-                    "that the failed carry {} is owed a start here once the person's stop \
-                     is let go couldn't be kept, so its session rests closed: {error}",
+                    "that the failed carry {} is owed a start here once {until} \
+                     couldn't be kept, so its session rests closed: {error}",
                     id.escape_debug()
                 );
                 continue;
@@ -125,13 +139,6 @@ impl<S: Store> Shared<S> {
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .remove(id);
         }
-    }
-
-    /// Stands in for the look the next commit hands its time, so
-    /// its cases build on the code they start from and are red there.
-    #[cfg(test)]
-    pub(in crate::node) fn failed_untold_at(&self, _: jiff::Timestamp) {
-        todo!()
     }
 
     /// Tells of each carry from here an earlier run of this node kept
@@ -157,11 +164,20 @@ impl<S: Store> Shared<S> {
     /// stop of agents' starts refused ([`Self::keep_held`]) is among
     /// the untold again, this run's own too: it is passed over while
     /// the stop stands, or whether it does can't be told, and done
-    /// so at the first look after.
+    /// so at the first look after. One kept as owed a start the
+    /// limits pacing agents refused is among them the same, and is
+    /// passed over until the minute they said there is room, and
+    /// while the stop stands.
     /// At most [`TOLD_STOPPED_EACH`] are told of at a look, the rest
     /// at later ones, so a record nobody trimmed can't flood a cell.
     pub(in crate::node) fn tell_failed_untold(&self) {
-        let now = jiff::Timestamp::now();
+        self.failed_untold_at(jiff::Timestamp::now());
+    }
+
+    /// [`Self::tell_failed_untold`], as a look at `now`: the time is
+    /// handed so that a case holds, either side of the minute a
+    /// paced start has room, which look asks it again.
+    pub(in crate::node) fn failed_untold_at(&self, now: jiff::Timestamp) {
         let since = now.checked_sub(settle::LOOKED_FOR).unwrap_or(now);
         let Ok(untold) = kept::untold(&self.carries, since) else {
             return;
@@ -171,7 +187,8 @@ impl<S: Store> Shared<S> {
         let stands = self.starts.stopped();
         let stopped = (untold.into_iter())
             .filter(|one| one.carry.said("from") == self.machine)
-            .filter(|one| !(one.held && stands))
+            .filter(|one| !((one.held || one.paced.is_some()) && stands))
+            .filter(|one| one.paced.is_none_or(|room| room <= now))
             .filter(|one| self.own_failed(&one.carry.id))
             .take(TOLD_STOPPED_EACH);
         let mut back = Vec::new();
