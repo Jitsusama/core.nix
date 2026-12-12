@@ -173,6 +173,35 @@ fn a_stub_keeps_what_routing_carries_and_wakes_read() {
     );
 }
 
+#[test]
+fn a_sessions_footer_goes_to_no_worker() {
+    // The status line a session says in parts for a viewer to draw
+    // moves as its step does, and no worker draws another machine's.
+    let saying = |meter: &str| {
+        let mut said = body();
+        said["footer"] = json!({"drawn": true, "left": [],
+                                "right": [{"text": meter, "rank": 10}]});
+        said
+    };
+    let each = [Reads::Whole, Reads::Beside, Reads::Stub, Reads::StubBeside];
+    for reads in each.into_iter().chain([Reads::Home]) {
+        assert_eq!(
+            cut(&saying("12%"), reads),
+            cut(&body(), reads),
+            "a footer went to a worker that reads its session as {reads:?}"
+        );
+    }
+
+    let mut cuts = Cuts::default();
+    let (said, ticked) = (Arc::new(saying("12%")), Arc::new(saying("13%")));
+    let before = cuts.of("s", &said, Reads::Whole);
+    let after = cuts.of("s", &ticked, Reads::Whole);
+    assert!(
+        Arc::ptr_eq(&before, &after),
+        "a footer that ticked alone made a new cut: {after}"
+    );
+}
+
 /// What a session's harness says of the code it runs, with why
 /// it waits, in the follower's own words.
 fn code() -> Value {
