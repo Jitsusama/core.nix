@@ -25,6 +25,7 @@ word="notices: knocked for Joel's safe word"
 if ! diff said - << LINES; then
 $knocked
 $knocked
+$knocked
 $held notices are held
 $held his desktop marks him away
 $held his screen is locked
@@ -32,14 +33,18 @@ $held his desktop's keys have been still
 $held his screen is locked
 $word
 $held his screen is locked
+$held his screen is locked
 $knocked
+$held his screen is locked
 $knocked
 $word
 $knocked
 $word
 $word
+$knocked
 $word
 $word
+$knocked
 $knocked
 $knocked
 LINES
