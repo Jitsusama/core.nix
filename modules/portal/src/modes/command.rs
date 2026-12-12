@@ -605,7 +605,9 @@ impl Modes {
             Some(Runs::Edits) if after == "." => self.floated(Does::Browse),
             Some(open @ (Runs::Opens | Runs::Edits)) => {
                 vec![match after {
-                    // `#` is the buffer he was in before this one.
+                    // `#` is the buffer he was in before this one, and
+                    // with none his editor says of each what is its own.
+                    "#" if open == Runs::Edits => Does::Alternate,
                     "#" => Does::Back,
                     _ if open == Runs::Edits => Does::Edit(after.to_owned()),
                     _ => Does::Named(after.to_owned()),
@@ -1022,8 +1024,8 @@ mod tests {
         assert_eq!(modes.mode, Mode::Normal);
         // Vim's name for the file he was in before, and `!`, which
         // has nothing to force here.
-        assert_eq!(ran(&mut modes, "e#"), [Does::Back]);
-        assert_eq!(ran(&mut modes, "e #"), [Does::Back]);
+        assert_eq!(ran(&mut modes, "e#"), [Does::Alternate]);
+        assert_eq!(ran(&mut modes, "e #"), [Does::Alternate]);
         let forced = Does::Edit("GATE01".to_owned());
         assert_eq!(ran(&mut modes, "e! GATE01"), [forced]);
         // Alone it reads the file again there, and does nothing here.
@@ -1658,7 +1660,8 @@ mod tests {
             let (keys, message) = said.split_once('\t').expect("keys, a tab, a message");
             // What is said of a buffer, a mark or a search is the
             // window's to say (window.rs), with the cells it holds.
-            let line = keys.strip_prefix(':').filter(|line| !line.starts_with('b'));
+            let theirs = |line: &&str| !line.starts_with('b') && !line.starts_with("e#");
+            let line = keys.strip_prefix(':').filter(theirs);
             let Some(line) = line.and_then(|line| line.strip_suffix("<CR>")) else {
                 continue;
             };

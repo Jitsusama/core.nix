@@ -820,6 +820,7 @@ impl<Out: Write> Window<Out> {
                         Does::Out => self.out(),
                         Does::Side(pages) => self.pages_side(pages),
                         Does::Back => self.back(),
+                        Does::Alternate => self.alternate(),
                         Does::Next => self.next(),
                         other => self.buffer(other),
                     }
