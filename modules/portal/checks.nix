@@ -53,11 +53,13 @@ onLinux {
     in
     holds "portal-is-listed-as-a-terminal-program"
       (
-        "An account with the portal should list it as a program, Portal, that runs in a "
-        + "terminal as `portal --hold --wait` with no cell named, and its entry runs: ${runs}"
+        "An account with the portal should list it as a program, Ostiole, found by portal "
+        + "too, that runs in a terminal as `portal --hold --wait` with no cell named, and "
+        + "its entry runs: ${runs}"
       )
       (
-        entry.name or "" == "Portal"
+        entry.name or "" == "Ostiole"
+        && entry.settings.Keywords or "" == "portal;"
         && entry.terminal or false
         && entry.noDisplay or null != true
         && lib.hasPrefix "${builtins.storeDir}/" runs

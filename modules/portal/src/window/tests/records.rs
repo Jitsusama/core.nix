@@ -401,7 +401,7 @@ fn messages_reads_back_what_the_line_told_him_and_goes_back_to_the_cell() {
     // in a cell he isn't reading.
     let rest = opened.window.recording(vec![Does::Send(vec![0x1b])]);
     assert_eq!(rest, [], "the cell was sent it");
-    let unsent = ["nothing cancelled", "these are the portal's messages"];
+    let unsent = ["nothing cancelled", "these are the ostiole's messages"];
     assert_eq!(
         opened.window.modes.note.as_deref(),
         Some(&unsent.map(str::to_owned)[..])

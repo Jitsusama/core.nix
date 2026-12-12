@@ -339,7 +339,7 @@ fn p_says_why_where_nothing_can_be_put() {
     // Through ssh, or on no desk, there is no clipboard to read.
     opened.window.clipboard.with = None;
     opened.type_in("p");
-    let unread = "the portal reads no clipboard where it runs";
+    let unread = "the ostiole reads no clipboard where it runs";
     notes(&opened, &["nothing pasted", unread]);
     // A thread that has gone reads nothing.
     opened.window.clipboard.with = Some("reads-it");

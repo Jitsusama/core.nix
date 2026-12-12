@@ -1462,7 +1462,7 @@ fn journalled(ended: &io::Result<Ended>) -> (Weight, String) {
             (Weight::Failed, how.to_owned())
         }
         Ok(Ended::Broke) => {
-            let how = "one of the portal's own threads broke";
+            let how = "one of the ostiole's own threads broke";
             (Weight::Failed, how.to_owned())
         }
         Ok(Ended::Went { code, said }) => {

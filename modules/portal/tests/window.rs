@@ -939,7 +939,7 @@ fn a_portal_told_it_began_away_says_so_and_one_he_starts_again_is_told_nothing()
     let socket = node.socket.display().to_string();
     let running = started("xterm-kitty", &["--socket", &socket, "gate"], node, home);
     let joined = |rows: &[String]| rows[0].starts_with("joined as ");
-    let began = "the portal began again on a newer build";
+    let began = "the ostiole began again on a newer build";
     let first = running.until("the cell over the line", joined);
     assert!(
         !first[24].contains(began),
@@ -1185,7 +1185,7 @@ fn minus_and_return_go_out_and_in_through_what_the_finder_lists_to_a_cell_that_n
     // thing the finder lists, and Return goes in to the one chosen.
     running.press(KeyCode::Esc, KeyModifiers::NONE);
     running.type_in("-");
-    let rows = running.until("the list a level out", lists("Portal  "));
+    let rows = running.until("the list a level out", lists("Ostiole  "));
     assert!(
         lists("Needs you  ")(&rows) && lists("Cells  ")(&rows),
         "a list the finder holds isn't named: {rows:#?}"
@@ -1225,7 +1225,7 @@ fn minus_and_return_go_out_and_in_through_what_the_finder_lists_to_a_cell_that_n
     running.type_in("-");
     running.until("the quests he narrowed", titled("Quests  ", "  1 of 2"));
     running.type_in("-");
-    running.until("the list a level out again", lists("Portal  "));
+    running.until("the list a level out again", lists("Ostiole  "));
     running.type_in("kk");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     running.until("what needs him again", titled("Needs you  ", "  1 of 1"));

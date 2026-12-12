@@ -254,7 +254,8 @@ fn made(folders: &Folders) -> Result<&Path, String> {
     // makes is looked at without being followed.
     let own = |folder: &Path| fs::symlink_metadata(folder).is_ok_and(|is| is.is_dir());
     if !(own(&folders.copies) && folders.copies.parent().is_some_and(own)) {
-        return Err("the folder to copy it into is a link, and none of the portal's".to_owned());
+        let linked = "the folder to copy it into is a link, and none of the ostiole's";
+        return Err(linked.to_owned());
     }
     Ok(&folders.copies)
 }
@@ -577,7 +578,7 @@ mod tests {
             ending: "md".to_owned(),
             words: "hello".to_owned(),
         };
-        let linked = "the folder to copy it into is a link, and none of the portal's";
+        let linked = "the folder to copy it into is a link, and none of the ostiole's";
         assert_eq!(written(&at, &carried), Err(linked.to_owned()));
         let left = fs::read_dir(&elsewhere).map(Iterator::count);
         assert_eq!(left.ok(), Some(0), "words were written through a link");
@@ -624,7 +625,7 @@ mod tests {
         let minute = Duration::from_secs(60);
         let elsewhere = folder.0.join("elsewhere");
         fs::create_dir_all(&elsewhere).expect("a folder is made");
-        let linked = "the folder to copy it into is a link, and none of the portal's";
+        let linked = "the folder to copy it into is a link, and none of the ostiole's";
         let writes = "printf 'The plan, whole.\\n' > \"$5\"";
         // The folder of copies itself, laid as a link beforehand.
         let portal = folder.0.join("portal");

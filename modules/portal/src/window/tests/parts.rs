@@ -177,7 +177,7 @@ fn help_lists_the_portal_s_keys_under_where_each_works_and_only_reads_them() {
     opened.type_in(":q");
     opened.returns(went + Duration::from_secs(8));
     let rows = opened.rows();
-    let floats = rows.iter().any(|row| row.contains("Portal"));
+    let floats = rows.iter().any(|row| row.contains("Ostiole"));
     assert!(!floats, "the finder still floats: {rows:#?}");
     assert!(in_normal(&opened), "{:?}", rows[23]);
 }
@@ -421,7 +421,7 @@ fn a_list_a_level_in_is_narrowed_by_what_s_typed_and_follows_the_node() {
     // and Return at the prompt goes in with the keys still the
     // prompt's, so what's typed on narrows the list gone into.
     opened.type_in("-/need");
-    assert!(listed(&opened, "Portal  "), "{:#?}", opened.rows());
+    assert!(listed(&opened, "Ostiole  "), "{:#?}", opened.rows());
     assert!(!listed(&opened, "Cells  "), "a title that doesn't answer");
     opened.press(KeyCode::Enter, KeyModifiers::NONE);
     assert!(listed(&opened, "Needs you  "), "{:#?}", opened.rows());
