@@ -20,7 +20,8 @@
   notice each named by its id and a stamp of what it says so one said anew is one that
   wasn't there and takes the place of what was kept of it, a name kept unstamped standing
   for its thing whatever it says until a whole read stamps it, a moment that is no
-  number none,
+  number none, an answer held to the thing its want names, one its session asks beside its
+  first or else the first,
   a session's ask he was never seen at out twelve hours from his d, one back after
   them left in as he's at its session, a d clearing a session's ask where it keeps one of
   its it didn't keep, u after links leaving no record that keeps nothing, and one that is a
