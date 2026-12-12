@@ -12,6 +12,10 @@
 //! from: a run that writes faster than its asker reads waits, as it
 //! does over a link this machine dialled, and the node never waits on
 //! a run's asker, so no run holds up the other asks of that machine.
+//! A run that is fed is handed to a link that says it feeds one, its
+//! input after it, a piece each time the link's process says it
+//! takes one ([`feeds`]); to a link from before that word the node
+//! answers the run itself, so none of its input leaves this machine.
 //! A take is carried, one a person asked and one the node passes on
 //! alike, so that a room's build reaches the rooms that dialled it.
 //!
@@ -48,6 +52,7 @@ use crate::steer::Steer;
 use crate::wire::{Entered, Entries, Ran, Reply, Request, Response, Run, Start};
 
 mod again;
+mod feeds;
 mod readers;
 mod says;
 
@@ -691,10 +696,13 @@ pub async fn to_link<R, W>(
         entering: HashMap::new(),
         gone,
         of_runs,
+        fed: feeds::Fed::default(),
         next: 0,
         said_why: None,
     };
     loop {
+        // A run that ended, was refused or was let go is fed no more.
+        handing.fed.still(&handing.running);
         let written = tokio::select! {
             ask = asked.recv() => {
                 // None once another link reaching the machine has taken
@@ -742,6 +750,8 @@ struct Handing<'a> {
     /// Where the handing of a run, or of a session's entries, says
     /// what its asker did.
     of_runs: mpsc::UnboundedSender<OfRun>,
+    /// What feeds each fed run among `running` its input.
+    fed: feeds::Fed,
     next: u64,
     /// Why what the link last handed wasn't taken, said once.
     said_why: Option<String>,
@@ -749,8 +759,9 @@ struct Handing<'a> {
 
 impl Handing<'_> {
     /// Hands the link `ask` under the next number, or answers it here
-    /// where the link is too old to read it, or it is a run that is
-    /// fed, whose input no such link carries yet.
+    /// where the link is too old to read it. A run that is fed is
+    /// handed apart from its input, which follows it a piece each
+    /// time the link says it takes one ([`feeds::Fed`]).
     async fn hand(&mut self, ask: Ask, writing: &mut (impl AsyncWrite + Unpin)) -> io::Result<()> {
         let Ask {
             asked,
@@ -759,12 +770,13 @@ impl Handing<'_> {
             ..
         } = ask;
         let machine = self.machine;
-        if matches!(asked, Asked::Run(_, _, Some(_))) {
+        if feeds::is_fed(&asked) && !self.said.feeds() {
             // Its node names both machines to its asker, who may
             // have given up waiting.
-            let _ = answer.send(Err(crate::run::fed::DIALLED_IN.to_owned()));
+            let _ = answer.send(Err(crate::run::fed::FROM_AN_OLDER_LINK.to_owned()));
             return Ok(());
         }
+        let (asked, fed) = feeds::apart(asked);
         let (asked, askers) = match self.said.reads(Carried::of(asked), machine) {
             Ok(read) => read,
             Err(why) => {
@@ -792,6 +804,9 @@ impl Handing<'_> {
             Some(Askers::Ran(ran)) => {
                 let handing = running_on((ask, machine), ran, self.of_runs.clone());
                 self.running.insert(ask, handing);
+                if let Some(pieces) = fed {
+                    self.fed.feed(ask, pieces, self.of_runs.clone());
+                }
             }
             Some(Askers::Entered(entered)) => {
                 let handing = running_on((ask, machine), entered, self.of_runs.clone());
@@ -818,8 +833,9 @@ impl Handing<'_> {
 
     /// Tells the link what the asker of a run, or of a session's
     /// entries, did: took a piece, so the link says one more, or
-    /// hung up, so the ask is let go there. One that ended or was
-    /// let go meanwhile is told none.
+    /// hung up, so the ask is let go there; and says the link a
+    /// piece of a fed run's input, which it said it takes. One that
+    /// ended or was let go meanwhile is told none.
     async fn of_run(
         &mut self,
         said: OfRun,
@@ -834,6 +850,11 @@ impl Handing<'_> {
             OfRun::Gone(unrun) => {
                 if self.running.remove(&unrun).is_some() || self.entering.remove(&unrun).is_some() {
                     write(writing, &ToLink::Unrun { unrun }).await?;
+                }
+            }
+            OfRun::Feed(feed, piece) => {
+                if self.running.contains_key(&feed) {
+                    write(writing, &ToLink::Feed { feed, piece }).await?;
                 }
             }
         }
@@ -898,7 +919,8 @@ impl Handing<'_> {
                     self.said_why = Some(why);
                 }
             },
-            Ok(FromLink::Fed { .. }) | Err(_) => {}
+            Ok(FromLink::Fed { fed }) => self.fed.takes(fed),
+            Err(_) => {}
         }
         Ok(())
     }
@@ -990,6 +1012,9 @@ enum OfRun {
     Took(u64),
     /// Its asker hung up.
     Gone(u64),
+    /// A piece of the input its asker feeds it, which the link said
+    /// it takes.
+    Feed(u64, Feed),
 }
 
 /// Hands the pieces the link says of the run `ask` asked of `machine`,
@@ -1284,14 +1309,8 @@ async fn carry(
     let (lending, mut lent) = mpsc::channel(BACKLOG);
     let (running, mut ran) = mpsc::channel(crate::run::BACKLOG);
     let (entering, mut entered) = mpsc::channel(crate::run::BACKLOG);
-    let mut readers = Readers {
-        reading: JoinSet::new(),
-        lends: HashMap::new(),
-        runs: HashMap::new(),
-        lending,
-        running,
-        entering,
-    };
+    let (wanting, mut wanted) = mpsc::channel(BACKLOG);
+    let mut readers = Readers::new(lending, running, entering, wanting);
     loop {
         tokio::select! {
             line = hearing.recv() => {
@@ -1300,6 +1319,7 @@ async fn carry(
                     .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
                 let Some(Handed { ask, asked, within }) = readers.told(said) else { continue };
                 let (asked, pieces) = asked.asked();
+                let asked = readers.feeding(ask, asked);
                 let (answer, answered) = oneshot::channel();
                 let asking = Ask::waited_on(asked, answer, within);
                 if asks.send(asking).is_err() {
@@ -1315,8 +1335,15 @@ async fn carry(
                 });
             }
             Some(answered) = answering.join_next() => {
-                let answered = FromLink::Answered(answered.map_err(io::Error::other)?);
-                write(&mut writing, &answered).await?;
+                let answered = answered.map_err(io::Error::other)?;
+                readers.answered(answered.ask, answered.reply.is_ok());
+                write(&mut writing, &FromLink::Answered(answered)).await?;
+            }
+            // Said only of a fed run that still stands here.
+            Some(fed) = wanted.recv() => {
+                if readers.takes(fed) {
+                    write(&mut writing, &FromLink::Fed { fed }).await?;
+                }
             }
             Some((ask, piece)) = lent.recv() => match piece {
                 Some(lent) => write(&mut writing, &FromLink::Lent { ask, lent }).await?,
@@ -1326,15 +1353,11 @@ async fn carry(
             },
             Some((ask, piece)) = ran.recv() => match piece {
                 Some(ran) => write(&mut writing, &FromLink::Ran { ask, ran }).await?,
-                None => {
-                    readers.runs.remove(&ask);
-                }
+                None => readers.ended(ask),
             },
             Some((ask, piece)) = entered.recv() => match piece {
                 Some(entered) => write(&mut writing, &FromLink::Entered { ask, entered }).await?,
-                None => {
-                    readers.runs.remove(&ask);
-                }
+                None => readers.ended(ask),
             },
             // A reading that ended, or was let go, has nothing more.
             Some(_) = readers.reading.join_next() => {}

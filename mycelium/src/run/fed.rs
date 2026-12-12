@@ -183,11 +183,6 @@ pub fn from_an_older_end(machine: &str) -> String {
 }
 
 /// What the node's end of a link another machine dialled answers a
-/// run that is fed: such a link carries no run's input yet. Its
-/// node says it to the run's asker naming both machines ([`afar`]).
-pub const DIALLED_IN: &str = "a link the other machine dialled carries no run's input";
-
-/// What the node's end of a link another machine dialled answers a
 /// fed run where that link's process didn't say it carries a run's
 /// input, being from before the word. Its node says it to the run's
 /// asker naming both machines ([`afar`]).
@@ -196,16 +191,17 @@ pub const FROM_AN_OLDER_LINK: &str =
 
 /// Why the node of `here` sent a fed run to `machine` no further, as
 /// its asker reads it: `why`, the link's own words, but where they
-/// are those of a link `machine` dialled ([`DIALLED_IN`]).
+/// are those of a link `machine` dialled that is from before a run's
+/// input ([`FROM_AN_OLDER_LINK`]).
 #[must_use]
 pub fn afar(why: String, (machine, here): (&str, &str)) -> String {
-    if why != DIALLED_IN {
+    if why != FROM_AN_OLDER_LINK {
         return why;
     }
     format!(
-        "{machine} is reached from {here} only by a link {machine} dialled, and such a link \
-         carries no run's input yet, so nothing was started and none of its input was sent: \
-         no call of mycelium's feeds a run there yet: {UNMENDED}"
+        "the link {machine} dialled to {here} was made by a build older than --input, so \
+         nothing was started and none of its input was sent: no call of mycelium's feeds a \
+         run on {machine} until that link is made again by a newer build: {UNMENDED}"
     )
 }
 

@@ -49,7 +49,10 @@ impl<S: Store> End<S> {
     pub(in crate::link) fn feeds(&mut self, ask: u64, pieces: Pieces) {
         let (turn, turns) = mpsc::channel(1);
         self.runs.feeding.insert(ask, turn);
-        tokio::spawn(feeding(ask, pieces, turns, self.runs.saying.clone()));
+        let saying = self.runs.saying.clone();
+        // The link outlives what it carries, or nobody needs this.
+        let says = move |feed| saying.send(RunSaid::Feed(ask, feed)).is_ok();
+        tokio::spawn(feeding(pieces, turns, says));
     }
 
     /// Takes `piece`, a piece of the input of the run the other end
@@ -69,16 +72,17 @@ impl<S: Store> End<S> {
     }
 }
 
-/// Says each of `pieces`, and then their end, to the other end as
-/// the input of the run asked of it as `ask`, one each time `turns`
-/// says that end takes one, the first too. Input that stops short
-/// of its end says nothing more: its asker has let the run go,
-/// which stops it there unfed an end.
-async fn feeding(
-    ask: u64,
+/// Says each of `pieces`, and then their end, through `says` as the
+/// input of a run asked of another machine, one each time `turns`
+/// says the end that takes it takes one, the first too, until
+/// `says` answers that nobody hears. Input that stops short of its
+/// end says nothing more: its asker has let the run go, which stops
+/// it there unfed an end. A link this machine dialled and the node's
+/// end of one the other machine dialled feed a run alike by it.
+pub(in crate::link) async fn feeding(
     mut pieces: Pieces,
     mut turns: mpsc::Receiver<()>,
-    saying: mpsc::UnboundedSender<RunSaid>,
+    says: impl Fn(Feed) -> bool + Send,
 ) {
     while turns.recv().await.is_some() {
         let Some(piece) = pieces.recv().await else {
@@ -86,8 +90,7 @@ async fn feeding(
         };
         let feed = piece.map_or(Feed::End, |bytes| Feed::Piece(STANDARD.encode(bytes)));
         let ends = feed == Feed::End;
-        // The link outlives what it carries, or nobody needs this.
-        if saying.send(RunSaid::Feed(ask, feed)).is_err() || ends {
+        if !says(feed) || ends {
             return;
         }
     }
