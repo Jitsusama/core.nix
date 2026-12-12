@@ -25,50 +25,14 @@ use alacritty_terminal::index::{Column, Line};
 use alacritty_terminal::term::Term;
 use alacritty_terminal::vte::ansi::{Color, NamedColor};
 
-use super::{Part, said, stepped};
+use super::{Part, said, stepped, worded};
 
 /// The parts a screen falls into at its headings, the boxes on the
 /// ground `heads`, from the first row it keeps to its last: each
 /// said by the row over its box, where one stands on it, and then
 /// the box's first line, and holding every line down to the next.
 pub fn of<T>(screen: &Term<T>, heads: Color) -> Vec<Part> {
-    let grid = screen.grid();
-    let plain = Color::Named(NamedColor::Background);
-    let mut parts: Vec<Part> = Vec::new();
-    // Whether each part's first line is a row that stood on its box.
-    let mut topped: Vec<bool> = Vec::new();
-    // The row over this one where it holds words on the plain
-    // ground: whose it is, the row under it says.
-    let mut held: Option<(usize, String)> = None;
-    let mut boxed = false;
-    let kept = screen.topmost_line().0..=screen.bottommost_line().0;
-    for (down, line) in kept.enumerate() {
-        let squares = &grid[Line(line)];
-        let ground = squares[Column(0)].bg;
-        let begins = ground == heads && !boxed;
-        boxed = ground == heads;
-        let over = held.take();
-        if begins {
-            let from = over.as_ref().map_or(down, |(at, _)| *at);
-            parts.push(Part::begun(from, false));
-            topped.push(over.is_some());
-        }
-        if let Some((at, text)) = over {
-            taken(&mut parts, &mut topped, at, &text);
-        }
-        let text = said(squares, grid.columns());
-        if text.is_empty() {
-            continue;
-        }
-        if ground == plain {
-            held = Some((down, text));
-        } else {
-            taken(&mut parts, &mut topped, down, &text);
-        }
-    }
-    if let Some((at, text)) = held {
-        taken(&mut parts, &mut topped, at, &text);
-    }
+    let (mut parts, topped) = scan(screen, heads, true);
     let mut begun: HashMap<String, usize> = HashMap::new();
     for (part, topped) in parts.iter_mut().zip(topped) {
         let mut lines = part.lines.iter().map(|(_, line)| line.as_str());
@@ -85,16 +49,80 @@ pub fn of<T>(screen: &Term<T>, heads: Color) -> Vec<Part> {
     parts
 }
 
-/// Takes a row of words into the last part, or into a part begun at
-/// that row where there is none yet: what stands over the first
-/// heading.
-fn taken(parts: &mut Vec<Part>, topped: &mut Vec<bool>, down: usize, text: &String) {
-    if parts.is_empty() {
-        parts.push(Part::begun(down, false));
-        topped.push(false);
+/// Those parts not yet named, each with every line it holds where
+/// `whole` and with its first alone where not, and whether each
+/// one's first line is a row that stood on its box. A row's words are
+/// read only where a part keeps them: a record keeps a hundred
+/// thousand rows, and a key that goes to a part's first line asks at
+/// every press.
+fn scan<T>(screen: &Term<T>, heads: Color, whole: bool) -> (Vec<Part>, Vec<bool>) {
+    let grid = screen.grid();
+    let plain = Color::Named(NamedColor::Background);
+    let mut taking = Taking {
+        screen,
+        whole,
+        parts: Vec::new(),
+        topped: Vec::new(),
+    };
+    // The row over this one where it holds words on the plain
+    // ground: whose it is, the row under it says.
+    let mut held: Option<usize> = None;
+    let mut boxed = false;
+    let kept = screen.topmost_line().0..=screen.bottommost_line().0;
+    for (down, line) in kept.enumerate() {
+        let squares = &grid[Line(line)];
+        let ground = squares[Column(0)].bg;
+        let begins = ground == heads && !boxed;
+        boxed = ground == heads;
+        let over = held.take();
+        if begins {
+            taking.parts.push(Part::begun(over.unwrap_or(down), false));
+            taking.topped.push(over.is_some());
+        }
+        if let Some(at) = over {
+            taking.row(at);
+        }
+        if !worded(squares, grid.columns()) {
+            continue;
+        }
+        if ground == plain {
+            held = Some(down);
+        } else {
+            taking.row(down);
+        }
     }
-    if let Some(part) = parts.last_mut() {
-        part.takes(down, Some(text), true);
+    if let Some(at) = held {
+        taking.row(at);
+    }
+    (taking.parts, taking.topped)
+}
+
+/// The parts a screen is being read into, and how much of each.
+struct Taking<'a, T> {
+    screen: &'a Term<T>,
+    whole: bool,
+    parts: Vec<Part>,
+    topped: Vec<bool>,
+}
+
+impl<T> Taking<'_, T> {
+    /// Takes a row that holds words, as many down from the first the
+    /// screen keeps, into the last part, or into a part begun at that
+    /// row where there is none yet: what stands over the first
+    /// heading.
+    fn row(&mut self, down: usize) {
+        if self.parts.is_empty() {
+            self.parts.push(Part::begun(down, false));
+            self.topped.push(false);
+        }
+        let Some(part) = self.parts.last_mut() else {
+            return;
+        };
+        let grid = self.screen.grid();
+        let line = self.screen.topmost_line() + down;
+        let read = self.whole || part.lines.is_empty();
+        let text = read.then(|| said(&grid[line], grid.columns()));
+        part.takes(down, text.as_ref(), self.whole);
     }
 }
 
@@ -103,7 +131,7 @@ fn taken(parts: &mut Vec<Part>, topped: &mut Vec<bool>, down: usize, text: &Stri
 /// ground `heads`: as `along` says of a screen's parts by its rows'
 /// grounds, a count and the screen's two ends with it.
 pub fn along<T>(screen: &Term<T>, heads: Color, back: bool, times: u32) -> usize {
-    stepped(screen, &of(screen, heads), back, times)
+    stepped(screen, &scan(screen, heads, false).0, back, times)
 }
 
 #[cfg(test)]
@@ -189,6 +217,25 @@ mod tests {
             parts[2].row(""),
             13,
             "and the box's words where none is on it"
+        );
+    }
+
+    #[test]
+    fn the_keys_read_a_parts_first_line_alone_and_go_where_the_list_does() {
+        let talk = tall(&talked());
+        let (firsts, topped) = scan(&talk, HEADS, false);
+        let kept: Vec<usize> = firsts.iter().map(|part| part.lines.len()).collect();
+        assert_eq!(kept, [1, 1, 1], "the lines each part keeps for the keys");
+        assert_eq!(topped, [false, true, false], "which have a row on the box");
+        let rows = |parts: &[Part]| -> Vec<(usize, usize, usize)> {
+            let each = parts.iter();
+            each.map(|part| (part.down, part.rows, part.row("")))
+                .collect()
+        };
+        assert_eq!(
+            rows(&firsts),
+            rows(&of(&talk, HEADS)),
+            "where each part begins, how far it runs and the row a key goes to"
         );
     }
 
