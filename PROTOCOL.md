@@ -12693,7 +12693,10 @@ else. `hold` is there only while exactly one hold on its machine
 names the session by the very word: of one asked, the hold its node
 began it in; of one that waits or failed, a hold another began it
 in, so a reader that would begin it joins that hold and begins
-nothing.
+nothing. Where more lines than one keep a session, `was` and the
+rest are said by the line whose hold began last, and by the later
+id where they began at once, so a row says the same wherever its
+lines are read.
 `why` is one line a person reads cold, with no id and no path in
 it, at most 160 bytes, always there but for `asked`. `said` is the
 node's own sentence as its log has it, one line of at most 480
