@@ -2331,52 +2331,6 @@ unsaid from-here to-bare "Cases that only changed file" \
   "and it is no case moved"
 unsaid from-here to-there "left its file" \
   "a case that only changed file is not said to have left"
-# A blank a string holds is the test's own: a case that arrives
-# with one fewer between two quotes arrives in other words. One
-# whose string is as it was, the line around it laid again, moved.
-git checkout -q -b from-said main
-printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' '        assert_eq!(' \
-  '            said(), "no such cell",' '        );' '    }' '}' > tests/from.rs
-echo 'plain weak calm still spare upper twin' > src/lib.rs
-commit 'feat(tests): one stands that reads a string'
-git checkout -q -b to-unspaced from-said
-printf '%s\n' 'mod a {' '}' > tests/from.rs
-printf '%s\n' '#[test]' 'fn upper() {' '    assert_eq!(said(), "no suchcell");' '}' > tests/to.rs
-commit 'refactor(tests): move a case and close up its string'
-judged from-said to-unspaced "prove nothing of HEAD's change: upper" \
-  "a case whose string lost a blank as it moved is a test added"
-git checkout -q -b to-spaced from-said
-printf '%s\n' 'mod a {' '}' > tests/from.rs
-printf '%s\n' '#[test]' 'fn upper() {' '    assert_eq!(said(), "no such cell");' '}' > tests/to.rs
-commit 'refactor(tests): move a case that reads a string'
-expect 0 from-said to-spaced "Cases that only changed file: 1." \
-  "a case whose string kept its blanks, the line laid again, is moved"
-# A string a backslash carries over a line's end is the test's less
-# the blanks the next line opens with, as Rust reads it: a case
-# whose carried string is set in less as it moves is moved, and one
-# that lost a blank before the backslash arrives in other words. So
-# does one whose string is raw, which holds those blanks as its own.
-for raw in '' r; do
-  git checkout -q -b "from-carried${raw}" main
-  printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' "        let _ = ${raw}\"no such \\" \
-    '            cell";' '    }' '}' > tests/from.rs
-  echo 'plain weak calm still spare upper twin' > src/lib.rs
-  commit 'feat(tests): one stands that reads a carried string'
-  git checkout -q -b "to-carried${raw}" "from-carried${raw}"
-  printf '%s\n' 'mod a {' '}' > tests/from.rs
-  printf '%s\n' '#[test]' 'fn upper() {' "    let _ = ${raw}\"no such \\" '      cell";' '}' > tests/to.rs
-  commit 'refactor(tests): move a case that reads a carried string'
-done
-expect 0 from-carried to-carried "Cases that only changed file: 1." \
-  "a case whose carried string is set in less as it moves is moved"
-judged from-carriedr to-carriedr "prove nothing of HEAD's change: upper" \
-  "a case whose raw string holds a backslash at a line's end and is set in less is a test added"
-git checkout -q -b to-uncarried from-carried
-printf '%s\n' 'mod a {' '}' > tests/from.rs
-printf '%s\n' '#[test]' 'fn upper() {' $'    let _ = "no such\\' '      cell";' '}' > tests/to.rs
-commit 'refactor(tests): move a case and close up its carried string'
-judged from-carried to-uncarried "prove nothing of HEAD's change: upper" \
-  "a case whose carried string lost a blank as it moved is a test added"
 # Two of one name that leave two files, one of them taken by a
 # third in its words: one moved and one left.
 git checkout -q -b from-two from-here
@@ -2706,25 +2660,34 @@ printf '%s\n' '#[test]' 'fn upper() {' '    let it = 1; // why' '    assert!(it 
 commit 'refactor(tests): move a case that says why on a line'
 expect 0 from-why to-why "Cases that only changed file: 1." \
   "a case that keeps the end of its comment's line as it moves is moved"
+# A case moved out of a module to the top of another file, `held` there
+# and `laid` here, under `#[test]` or the lines given in its place:
+# `across` wants another test read, `along` the same.
+moves() {
+  local branch=$1 held=$2 laid=$3
+  git checkout -q -b "from-${branch}" main
+  printf '%s\n' 'mod a {' "${4:-    #[test]}" '    fn upper() {' "${held}" '    }' '}' > tests/from.rs
+  echo 'plain weak calm still spare upper twin' > src/lib.rs
+  commit 'feat(tests): one stands'
+  git checkout -q -b "to-${branch}" "from-${branch}"
+  printf '%s\n' 'mod a {' '}' > tests/from.rs
+  printf '%s\n' "${5:-#[test]}" 'fn upper() {' "${laid}" '}' > tests/to.rs
+  commit 'refactor(tests): move a case and lay it again'
+}
+across() {
+  moves "${1}" "${2}" "${3}" "${5:-}" "${6:-}"
+  judged "from-${1}" "to-${1}" "prove nothing of HEAD's change: upper" "${4}"
+  unsaid "from-${1}" "to-${1}" "moved, the same words in another file" "and it is not said as moved"
+}
+along() {
+  moves "${1}" "${2}" "${3}"
+  expect 0 "from-${1}" "to-${1}" "Cases that only changed file: 1." "${4}"
+}
 # The byte a kept line end is told as is one a file can hold, and so are
 # the two a string's line end and its tab are told as: a file that holds
 # one is read less surely and moves none, so a line joined onto a
 # comment across the first reads as no line's end, and a string that
 # holds one of the others as no string that held the end or the tab.
-across() {
-  local branch=$1 held=$2 laid=$3 why=$4
-  git checkout -q -b "from-${branch}" main
-  printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' "${held}" '    }' '}' > tests/from.rs
-  echo 'plain weak calm still spare upper twin' > src/lib.rs
-  commit 'feat(tests): one stands whose words a byte could stand in'
-  git checkout -q -b "to-${branch}" "from-${branch}"
-  printf '%s\n' 'mod a {' '}' > tests/from.rs
-  printf '%s\n' '#[test]' 'fn upper() {' "${laid}" '}' > tests/to.rs
-  commit 'refactor(tests): move a case and lay a byte in it'
-  judged "from-${branch}" "to-${branch}" "prove nothing of HEAD's change: upper" "${why}"
-  unsaid "from-${branch}" "to-${branch}" "moved, the same words in another file" \
-    "and it is not said as moved"
-}
 across ended $'        let it = 1; // why\n        assert!(it > 0); // sure' \
   $'    let it = 1; // why\036assert!(it > 0); // sure' \
   "a line joined onto a comment across the byte a line end is told as is lost"
@@ -2732,27 +2695,62 @@ across tabbed $'        let it = "a\tb";' $'    let it = "a\035b";' \
   "a string whose tab became the byte a tab is told as is another string"
 across strung $'        let it = "a \\\nb";' $'    let it = "a \\\034b";' \
   "a string whose line end became the byte one is told as is another string"
-# A carried string keeps its backslash and its line's end: one that
-# lost the backslash as it moved is another string to Rust, its
-# line's end and blanks now its own, and reads as one. A raw string
-# under a hash is kept as written, as one under an `r` is, and a
-# carrying line that holds `//` keeps the blanks under it. One that
-# lost its line's end and kept the backslash is another string too, and
-# a carried string that blanks part from an `r` never reads as the raw
-# string it would be without them. A string written over lines with no
-# backslash never reads as one that holds a blank where its line ended.
+# A test's words are read as Rust reads them: a string, a raw string, a
+# character and a comment each found as Rust finds it, a carried string
+# told by its value, and code by its tokens. Each case says which.
+across unspaced $'        assert_eq!(\n            said(), "no such cell",\n        );' \
+  '    assert_eq!(said(), "no suchcell");' "a string that lost a blank as it moved is another string"
+along spaced $'        assert_eq!(\n            said(), "no such cell",\n        );' \
+  '    assert_eq!(said(), "no such cell");' "a string that kept its blanks, its line laid again, moved"
+along carried $'        let it = "no such \\\n            cell";' $'    let it = "no such \\\n      cell";' \
+  "a carried string set in less as it moves is the same string"
+along wrapped $'        let it = "a \\\n\t\tb \\\n\t\tc";' $'    let it = "a b \\\n      c";' \
+  "a string carried over three lines under tabs, wrapped anew, is the same string"
+along marked $'        let it = "//a \\\n            b";' $'    let it = "//a \\\n      b";' \
+  "a carried string that holds the comment's mark, set in less, is the same string"
+across uncarried $'        let it = "no such \\\n            cell";' $'    let it = "no such\\\n      cell";' \
+  "a carried string that lost the blank before its backslash is another string"
 across unbacked $'        let it = "a\\\n            b";' $'    let it = "a\n      b";' \
   "a string that lost the backslash that carried it as it moved is another string"
-across hashed $'        let it = r#"a \\\n            b"#;' $'    let it = r#"a \\\n      b"#;' \
-  "a raw string under a hash that is set in less under its backslash is another string"
-across marked $'        let it = "//a \\\n            b";' $'    let it = "//a \\\n      b";' \
-  "a carried string set in less under a line that holds the comment's mark is another string"
 across unended $'        let it = "a\\\n            n";' $'    let it = "a\\n";' \
   "a carried string whose line end is lost and whose backslash stays is another string"
+across fed $'        let it = "a \\\n\fb";' $'    let it = "a \\\nb";' \
+  "a carried string that lost the form feed under its backslash is another string"
+across rawed $'        let it = r"a \\\n            b";' $'    let it = r"a \\\n      b";' \
+  "a raw string that is set in less under its backslash is another string"
+across hashed $'        let it = r#"a \\\n            b"#;' $'    let it = r#"a \\\n      b"#;' \
+  "a raw string under a hash that is set in less under its backslash is another string"
+across cornered $'        let it = r#"a" "b \\\n            c"#;' $'    let it = r#"a" "b \\\n      c"#;' \
+  "a raw string that holds a quote, set in less under a later backslash, is another string"
+across unshut $'        let it = m!(r#"a \\\n            b");' $'    let it = m!(r#"a \\\n      b");' \
+  "the string under a raw opening nothing shuts, set in less, is another string"
 across parted $'        let it = m!(r"a \\\nb");' $'    let it = m!(r "a \\\n      b");' \
   "a carried string that blanks part from an r is not the raw string it would be without them"
 across blanked $'        let it = "user\n".contains("z");' $'    let it = "user ".contains("z");' \
   "a string whose line end became a blank as it moved is another string"
+across lined $'        let it = "a\n\n// b\nc";' $'    let it = "a\nc";' \
+  "a string that lost its empty line and its line that opens with the comment's mark is another"
+across armed '        let it = 1;' '    let it = 1;' "an attribute's string that lost its empty line is another" \
+  $'    #[test]\n    #[should_panic(expected = "a\n\nb")]' $'#[test]\n#[should_panic(expected = "a\nb")]'
+across led '        let it = 1;' '    let it = 1;' "a string over the test attribute that lost its empty line is another" \
+  $'    #[cfg_attr(a, doc = "a\n\nb")]\n    #[test]' $'#[cfg_attr(a, doc = "a\nb")]\n#[test]'
+along aligned '        let it = m!(r#"a"b"#,   x, "c");' '    let it = m!(r#"a"b"#, x, "c");' \
+  "code after a raw string that holds a quote is code, its blanks laid again"
+along chared $'        let it = [\'"\',   1, \'"\'];' $'    let it = [\'"\', 1, \'"\'];' \
+  "code between two characters that hold a quote is code, its blanks laid again"
+across worded '        let it = a as u8;' '    let it = aas u8;' "a blank between two names is the test's own"
+across signed '        let it = 1 - -1;' '    let it = 1 --1;' "a blank between two marks is the test's own"
+across prefixed '        let it = m!(b "a");' '    let it = m!(b"a");' \
+  "a blank between a name and a string is the test's own"
+across suffixed '        let it = m!("a" b);' '    let it = m!("a"b);' \
+  "a blank between a string and a name is the test's own"
+across hatched '        let it = m!(r #a);' '    let it = m!(r#a);' "a blank between an r and its hash is the test's own"
+across unquoted $'        let it = "\\\n\\";' $'    let it = "\\\\\\\n";' \
+  "a quote nothing shuts is not the string its words would make"
+along tailed $'        let it = m!("a"r"b \\\n            c");' $'    let it = m!("a"r"b \\\n      c");' \
+  "a string after a name that ends a string is no raw one, and set in less is the same string"
+along noted '        let it = (/* " */ 1,   2 /* " */);' '    let it = (/* " */ 1, 2 /* " */);' \
+  "code between two comments that hold a quote is code, its blanks laid again"
 # A name is moved as often as it arrives in its own words, and no
 # oftener: one more test of that name, added in a file that held
 # the name already and so tells nothing of it, is a test added.

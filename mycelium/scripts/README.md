@@ -175,14 +175,26 @@ Programs run beside the repository rather than built into the command:
   attribute that stands straight over its test attribute to its
   end, an attribute a `/* */` comment stands before on its line
   among them and each as far as its own brackets run, a string's
-  or a comment's bracket ending none, with every blank out, and a
-  comma before
-  what closes a bracket out too, since rustfmt lays lines again
-  where the margin moves; what stands between two double quotes
-  on a line is kept as written, less the blanks that open a line a
-  `\` carries a plain string onto from a line that holds no `//`, and
-  a line that holds `//` keeps its end, since what follows a comment
-  on its line is the comment's. It is said on a line of its own,
+  or a comment's bracket ending none, read by Rust's tokens, since
+  rustfmt lays lines again where the margin moves: a comma before
+  what closes a bracket is out, and every blank but one that parts
+  two names, two marks, a name and a string, or an `r` and its
+  hash; a string a `\` carries over a line's end is told by its
+  value there; a raw string, a character and any other string are
+  kept as written, and a quote in a raw string, a character or a
+  `/* */` comment opens no string; a test keeps a string's empty
+  lines and its lines that open `//`; and a `//` comment after
+  code keeps its line's end, since a line joined onto it is lost,
+  and is read as code is, a quote in it opening no string. So two
+  kinds of pair read as one case moved that quotes paired as they
+  come would part, each, where both are Rust's, one stream of
+  tokens to Rust: a carried string and the same string wrapped at
+  another word, carried once more or laid on one line, a line of
+  it holding `//` or not, and whatever stands before its quote but
+  a raw string's opening; and code or a comment laid again between
+  two quotes that open no string to Rust: after a raw string or a
+  character that holds a quote, or in a comment. It is said on a
+  line of its own,
   asked of no run and counted last on those lines, `Cases that
   only changed file: N.`, where there is one. A name that arrives in
   other words, or more often than it left, or that the head adds
@@ -198,7 +210,7 @@ Programs run beside the repository rather than built into the command:
   a line that is no test's, as a helper beside the cases; and a
   file whose tests are read less surely, which moves none, as one
   that holds a byte a test's words are told with here, octal 034,
-  035 or 036. A run that ends 1 or 2
+  035, 036 or 037. A run that ends 1 or 2
   says no count of them in its last line, nor does a head that only
   takes main back or an ask of what is read. Each is said on a line
   of its own above: one a `test` commit changed as failing, passing
