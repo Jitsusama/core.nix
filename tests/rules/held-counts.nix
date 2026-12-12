@@ -316,11 +316,12 @@
 # nightly balance's unit finding the device under its mount and saying
 # what the night wrote there, which every check beside it handed the
 # script as stand-ins,
-# then raised by 29 that day to the 48609 counted, for the group a
+# then raised by 53 that day to the 48633 counted, for the group a
 # call's summarizer runs in: only a real user manager, asked by the
 # program the daemon is given, shows the model's process in a scope of
-# its own under background.slice, held to its soft bar and part of the
-# daemon's unit, which any other check would read as the program's text,
+# its own under background.slice, held to its soft bar, and that scope
+# ended with a process still in it when the daemon is started again,
+# which any other check would read as the program's text,
 # and suppressions raised by 2 on 12 December to the 566 counted, for the
 # necromass gatherer running the two programs its unit names to it, the
 # node's command and necromass, by their store paths and with words it
@@ -343,7 +344,7 @@
   held = {
     duplicated-lines = 10682;
     suppressions = 566;
-    vm-test-lines = 48609;
+    vm-test-lines = 48633;
   };
   setOn = {
     duplicated-lines = "2026-12-12";

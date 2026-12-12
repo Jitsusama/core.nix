@@ -52,9 +52,11 @@ HOW_MADE = "These are the lines a language model on this laptop picked"
 # Who holds a delay on sleep while a call is summed up, as systemd-inhibit lists it.
 HOLDER = "Summing up a call"
 # The soft bar the group the model's process runs in is held to, in bytes, and the unit
-# that group goes with.
+# whose stops are that group's too.
 BAR = 2 << 30
 DAEMON = "call-transcripts.service"
+# Where a process run as the model's is, that only waits, says its id.
+HELD_PID = "/home/joel/held-pid"
 
 
 class Joel:
@@ -126,13 +128,11 @@ class Joel:
         return HOLDER in self.run("systemd-inhibit --list --no-pager")
 
     def summarizers_group(self) -> dict[str, str]:
-        """Give the group the model's process runs in, its soft bar and what it goes with."""
+        """Give the group the model's process runs in and its soft bar."""
         group = self.run(f"cut -d: -f3 /proc/$(cat {SUMMARIZER_PID})/cgroup").strip()
-        unit = group.rsplit("/", 1)[-1]
         return {
             "group": group,
             "bar": self.machine.succeed(f"cat /sys/fs/cgroup{group}/memory.high").strip(),
-            "goes with": self.run(f"systemctl --user show -P PartOf {unit}").strip(),
         }
 
     def starts(self) -> int:
@@ -298,6 +298,30 @@ def stopped(joel: Joel, written: dict[str, Any]) -> dict[str, Any]:
     return joel.record("call:e2")
 
 
+@pytest.fixture(scope="module")
+def restarted(joel: Joel, stopped: dict[str, Any], values: dict[str, Any]) -> dict[str, Any]:
+    """Run a process that only waits as the model's is run, then start the daemon again."""
+    # Asked for only so every call is over before the daemon is started again.
+    del stopped
+    try:
+        joel.run(f"setsid -f {values['held']} > /dev/null 2>&1")
+        joel.wait_for(f"test -s {HELD_PID}", ANSWERS_WITHIN)
+        pid = joel.run(f"cat {HELD_PID}").strip()
+        group = joel.run(f"cut -d: -f3 /proc/{pid}/cgroup").strip()
+        joel.run(f"systemctl --user restart {DAEMON}")
+        # The daemon answering again is the daemon started again.
+        joel.wait_for(f"{joel.listing()} | grep -qF records", ANSWERS_WITHIN)
+        gone = f"while test -e /sys/fs/cgroup{group}; do sleep 0.2; done"
+        return {
+            "group": group,
+            "group left": joel.machine.execute(f"timeout 30 sh -c {shlex.quote(gone)}")[0] != 0,
+            "process left": joel.machine.execute(f"test -e /proc/{pid}")[0] == 0,
+        }
+    except Exception:
+        joel.explain()
+        raise
+
+
 def transcript(joel: Joel, call: dict[str, Any]) -> str:
     """Give the call's transcript as written."""
     written = joel.run(f"cat {shlex.quote(call['transcript'])}")
@@ -367,12 +391,11 @@ def test_an_ended_call_lets_the_machine_go_idle(joel: Joel, call: dict[str, Any]
 def test_the_model_runs_in_a_group_of_its_own_held_to_a_soft_bar(
     summing: dict[str, str],
 ) -> None:
-    """The model's process runs in a barred scope of background.slice that ends with the daemon."""
+    """The model's process runs in a scope of its own in background.slice, held to its bar."""
     group = summing["group"]
     assert "/background.slice/" in group, f"the model's process runs in {group}"
     assert group.endswith(".scope"), f"the model's process runs in {group}, no scope of its own"
     assert summing["bar"] == str(BAR), f"its group's soft bar is {summing['bar']}"
-    assert summing["goes with"] == DAEMON, f"its group goes with {summing['goes with']!r}"
 
 
 def test_a_summary_holds_off_sleep_while_it_runs(interrupted: dict[str, bool]) -> None:
@@ -503,3 +526,11 @@ def test_a_call_stopped_isnt_transcribed_again_once_rejoined(
         raise
     finally:
         joel.run("systemctl --user stop call || true")
+
+
+def test_the_daemon_started_again_ends_the_models_group(restarted: dict[str, Any]) -> None:
+    """A process run as the model's is, still going, ends with its group at the daemon's restart."""
+    group = restarted["group"]
+    assert group.endswith(".scope"), f"the process that waits runs in {group}, no scope of its own"
+    assert not restarted["group left"], f"{group} outlasted the daemon's restart"
+    assert not restarted["process left"], "the process in it outlasted the daemon's restart"

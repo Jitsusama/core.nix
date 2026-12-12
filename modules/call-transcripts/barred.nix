@@ -1,6 +1,7 @@
 # The program call-transcripts asks a summary's questions of, made of
-# `asks`, the command that loads the model and answers: that command run
-# in a group of its own under background.slice, held to a soft bar.
+# `asks`, the command that loads the model and answers, as a shell
+# reads it: that command run in a group of its own under
+# background.slice, held to a soft bar.
 #
 # A load reads the model's files, about 15 GB of them, while the
 # graphics driver takes the model's own memory, some 14 GB charged to no
@@ -24,15 +25,26 @@
 # It's wrong if a load ever fails to end. A soft bar only: a hard one
 # would end a load where this one slows it.
 #
-# The group goes with the daemon, which a group of its own otherwise
-# wouldn't: stopped or started again, the daemon takes its summary with
-# it, as it did when the model ran in the daemon's own group.
+# Both summaries loaded the compiled model kept. A load that compiles
+# first, as after the graphics driver changes, takes minutes and was
+# never measured under a bar, so the model's process lifts its group's
+# once a load has run half a minute and says so in the journal
+# (modules/dictation/src/bin/call-transcripts/bar.rs).
+#
+# The daemon's stops are the group's too, which a group of its own
+# otherwise outlasts: stopped or started again through systemd, as a
+# switch does, the daemon takes its summary with it. Not PartOf, which
+# carries a restart to the group as a restart and a stop as nothing,
+# and a scope, starting only once, takes no restart: the group stayed
+# (tests/vm/sound/call-transcripts.nix). A daemon that dies on its own
+# leaves the model's process to end no later than its next read of the
+# pipe the daemon held, where the daemon's own group ended it at once.
 { systemd, writeShellScript }:
 asks:
 writeShellScript "call-summarizer" ''
   exec ${systemd}/bin/systemd-run --user --scope --quiet --collect \
     --slice=background.slice \
     --property=MemoryHigh=2G \
-    --property=PartOf=call-transcripts.service \
+    --property=StopPropagatedFrom=call-transcripts.service \
     -- ${asks}
 ''
