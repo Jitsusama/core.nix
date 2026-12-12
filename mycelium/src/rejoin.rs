@@ -3245,7 +3245,10 @@ mod tests {
             to: to.map(str::to_owned),
             by,
         };
-        assert!(taken(Some("kestrel"), Some(7)).leads_to("kestrel", 7));
+        assert!(
+            taken(Some("kestrel"), Some(7)).leads_to("kestrel", 7),
+            "its own account's word of where they lead"
+        );
         assert!(
             !taken(Some("kestrel"), Some(8)).leads_to("kestrel", 7),
             "another account's word"
