@@ -776,6 +776,16 @@ impl Dial for Ssh {
     fn names(&self) -> bool {
         self.named.is_some()
     }
+
+    /// A TRIAL BUILD's, never main's: true for the one room the
+    /// trial hands a link on to, known here by the number its name
+    /// folds to, so every other way of the node reads as main reads
+    /// it and is never handed on.
+    fn ends_by_age(&self) -> bool {
+        self.machine().is_some_and(|machine| {
+            crate::link::successor::hashed(&machine) == 0x34a1_59b4_e2ed_eaba
+        })
+    }
 }
 
 /// The SSH options that choose which key the link signs with, the node's

@@ -84,11 +84,11 @@ use crate::store::Store;
 /// hours. A tunnel into a room ends at its twelfth, and what comes
 /// after this at most ([`SPREAD`], [`IDLE_WITHIN`] and
 /// [`STANDS_WITHIN`]) is done most of an hour before then.
-pub const SUCCEEDED_AT: Duration = Duration::from_secs(10 * 60 * 60);
+pub const SUCCEEDED_AT: Duration = Duration::from_secs(5 * 60);
 
 /// The most a link waits past [`SUCCEEDED_AT`] by its way's name
 /// ([`spread`]): forty minutes.
-pub const SPREAD: Duration = Duration::from_secs(40 * 60);
+pub const SPREAD: Duration = Duration::from_secs(1);
 
 /// How long a link due to be handed on is waited on while something
 /// crosses it: twenty minutes. Past that it is handed on all the
@@ -121,14 +121,18 @@ type Running<'a> = Pin<Box<dyn Future<Output = io::Result<Ending>> + Send + 'a>>
 /// and at each start of its node, and differs between ways.
 #[must_use]
 pub fn spread(name: &str) -> Duration {
+    Duration::from_secs(hashed(name) % SPREAD.as_secs())
+}
+
+/// The number `name` folds to, the same at each start and build.
+#[must_use]
+pub fn hashed(name: &str) -> u64 {
     // FNV-1a, which the standard library doesn't keep the same
     // between its versions as it does nothing it hashes by.
-    let hashed = name
-        .bytes()
+    name.bytes()
         .fold(0xcbf2_9ce4_8422_2325_u64, |hashed, byte| {
             (hashed ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
-        });
-    Duration::from_secs(hashed % SPREAD.as_secs())
+        })
 }
 
 /// What a link and the node that hands it on tell each other.
