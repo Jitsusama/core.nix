@@ -1,0 +1,14 @@
+:nonesuch<CR>	E492: Not an editor command: nonesuch
+:messages!<CR>	E477: No ! allowed
+:Record!<CR>	E477: No ! allowed
+:messages<Space>now<CR>	E474: Invalid argument
+:q<Space>and<Space>then<CR>	E488: Trailing characters: and then
+:Record<Space>3<Space>4<CR>	E488: Trailing characters: 3 4
+:Sprout<CR>	E471: Argument required
+:b<Space>9<CR>	E86: Buffer 9 does not exist
+:b<Space>zebra<CR>	E94: No matching buffer for zebra
+:bd<Space>zebra<CR>	E94: No matching buffer for zebra
+'a	E20: Mark not set
+y'a	E20: Mark not set
+n	E35: No previous regular expression
+/zz<CR>	E486: Pattern not found: zz

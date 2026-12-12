@@ -5676,7 +5676,7 @@ mod tests {
         runs(&mut opened, "bd nearby");
         said_in_normal(&opened, "buffer 3 deleted");
         runs(&mut opened, "b 3");
-        said_in_normal(&opened, "buffer 3 does not exist");
+        said_in_normal(&opened, "E86: Buffer 3 does not exist");
     }
 
     #[test]
@@ -6222,7 +6222,7 @@ mod tests {
         runs(&mut opened, "bn");
         said_in_normal(&opened, "no other buffer");
         runs(&mut opened, "b nearby");
-        said_in_normal(&opened, "no buffer matches nearby");
+        said_in_normal(&opened, "E94: No matching buffer for nearby");
         assert_eq!(opened.asked(), [""; 0], "a cell that is no buffer");
         // Opened by the leader's n, the mirror is one, as a cell is
         // whichever key opens it; `:e` opens the lanes as another.
@@ -6862,7 +6862,7 @@ mod tests {
         lanes["id"] = json!("01a24bc5-d650-77bd-8eba-c0d0b4a7ded3");
         node_says(&mut opened, std::slice::from_ref(&lanes));
         runs(&mut opened, "b B4A7DED3");
-        said_in_normal(&opened, "no buffer matches B4A7DED3");
+        said_in_normal(&opened, "E94: No matching buffer for B4A7DED3");
         runs(&mut opened, "e b4a7ded3");
         asked_for_and_shown(&mut opened, "LANES2");
         // A buffer by then, it is `:b`'s by that name as well.
@@ -6892,7 +6892,7 @@ mod tests {
         // A figure is a buffer's number: it opens no cell for having
         // it in its name, as Room 7 Holds does.
         runs(&mut opened, "b7");
-        said_in_normal(&opened, "buffer 7 does not exist");
+        said_in_normal(&opened, "E86: Buffer 7 does not exist");
         assert_eq!(opened.asked(), [""; 0], "a figure asked for a cell");
         runs(&mut opened, "b 3");
         asked_for_and_shown(&mut opened, "LANES2");
@@ -6903,12 +6903,12 @@ mod tests {
         runs(&mut opened, "b room");
         asked_for_and_shown(&mut opened, "ROOM07");
         runs(&mut opened, "b la");
-        said_in_normal(&opened, "more than one buffer matches la");
+        said_in_normal(&opened, "E93: More than one match for la");
         // A cell that is no buffer is none of `:b`'s to open.
         runs(&mut opened, "b builds");
-        said_in_normal(&opened, "no buffer matches builds");
+        said_in_normal(&opened, "E94: No matching buffer for builds");
         runs(&mut opened, "b mirror");
-        said_in_normal(&opened, "no buffer matches mirror");
+        said_in_normal(&opened, "E94: No matching buffer for mirror");
         // A whole name, though another buffer's name holds it too.
         runs(&mut opened, "b lanes");
         asked_for_and_shown(&mut opened, "LANES2");
@@ -6917,7 +6917,7 @@ mod tests {
         assert_eq!(opened.asked(), [""; 0], "the cell shown was asked for");
         shows_in_normal(&opened, "LANES2");
         runs(&mut opened, "b o");
-        said_in_normal(&opened, "more than one buffer matches o");
+        said_in_normal(&opened, "E93: More than one match for o");
         assert_eq!(
             opened.asked(),
             [""; 0],
@@ -7021,7 +7021,7 @@ mod tests {
         assert_eq!(opened.asked(), [""; 0], "a buffer unlisted asked");
         // Its number is no buffer's from then, and it is gone past.
         runs(&mut opened, "b 2");
-        said_in_normal(&opened, "buffer 2 does not exist");
+        said_in_normal(&opened, "E86: Buffer 2 does not exist");
         runs(&mut opened, "bn");
         asked_for_and_shown(&mut opened, "MIRROR");
         // By a name, of one that isn't shown.
@@ -7037,13 +7037,13 @@ mod tests {
         shows_in_normal(&opened, "ROOMS1");
         // What names no buffer, or more than one, unlists none.
         runs(&mut opened, "bd 9");
-        said_in_normal(&opened, "buffer 9 does not exist");
+        said_in_normal(&opened, "E86: Buffer 9 does not exist");
         runs(&mut opened, "bd zebra");
-        said_in_normal(&opened, "no buffer matches zebra");
+        said_in_normal(&opened, "E94: No matching buffer for zebra");
         runs(&mut opened, "bd lanes");
-        said_in_normal(&opened, "no buffer matches lanes");
+        said_in_normal(&opened, "E94: No matching buffer for lanes");
         runs(&mut opened, "bd o");
-        said_in_normal(&opened, "more than one buffer matches o");
+        said_in_normal(&opened, "E93: More than one match for o");
         runs(&mut opened, "bp");
         asked_for_and_shown(&mut opened, "MIRROR");
     }
@@ -7115,7 +7115,7 @@ mod tests {
         asked_for_and_shown(&mut opened, "GATE01");
         opened.pressed_at(KeyCode::Char('7'), after(8));
         opened.struck_at(KeyCode::Char('6'), KeyModifiers::CONTROL, after(8));
-        said_in_normal(&opened, "buffer 7 does not exist");
+        said_in_normal(&opened, "E86: Buffer 7 does not exist");
         assert_eq!(opened.asked(), [""; 0], "a number no buffer has asked");
         // And one that says the Shift the caret takes beside it.
         let both = KeyModifiers::CONTROL | KeyModifiers::SHIFT;
@@ -7163,7 +7163,7 @@ mod tests {
         // that opens none.
         opened.pressed_at(KeyCode::Char('7'), after(4));
         opened.struck_at(six, KeyModifiers::CONTROL, after(4));
-        notes(&opened, &["buffer 7 does not exist", ":ls lists them"]);
+        notes(&opened, &["E86: Buffer 7 does not exist", ":ls lists them"]);
         assert!(one_of_one(&opened), "{:?}", opened.rows());
         runs(&mut opened, "bn");
         notes(&opened, &["no other buffer", ":e opens a cell"]);
@@ -10728,7 +10728,7 @@ mod tests {
         let cases = [
             (
                 "/the gate that builds on a room was never here",
-                "Pattern not found: the gate that builds on a room was never\u{2026}",
+                "E486: Pattern not found: the gate that builds on a room was\u{2026}",
             ),
             (
                 "/a(nd a pattern too long to be read as one where it is said",
@@ -10736,11 +10736,11 @@ mod tests {
             ),
             (
                 ":write the whole of this screen down to a file somewhere",
-                "no command write the whole of this screen down to a file\u{2026}",
+                "E492: Not an editor command: write the whole of this screen\u{2026}",
             ),
             (
                 ":q and then a good deal more than fits on so narrow a line",
-                "trailing characters: and then a good deal more than fits\u{2026}",
+                "E488: Trailing characters: and then a good deal more than\u{2026}",
             ),
         ];
         for (typed, said) in cases {
@@ -10754,8 +10754,47 @@ mod tests {
         wide.press(KeyCode::Esc, KeyModifiers::NONE);
         wide.type_in(cases[0].0);
         wide.press(KeyCode::Enter, KeyModifiers::NONE);
-        let whole = "Pattern not found: the gate that builds on a room was never here";
+        let whole = "E486: Pattern not found: the gate that builds on a room was never here";
         assert_eq!(under(&wide), whole);
+    }
+
+    /// Neovim's own word on what it says of a slip: each line the
+    /// keys typed, a tab, and the message it then held, read from
+    /// Neovim 0.12.6 with no configuration and the keys fed as typed.
+    const REFUSALS: &str = include_str!("modes/refusals.neovim.txt");
+
+    #[test]
+    fn a_slip_over_a_cell_is_said_in_neovim_s_own_letters() {
+        let neovim = |keys: &str| {
+            let of = |line: &'static str| line.strip_prefix(keys)?.strip_prefix('\t');
+            let said = REFUSALS.lines().find_map(of);
+            said.unwrap_or_else(|| panic!("no line of the file is of {keys}"))
+        };
+        // A buffer no number has, and one no name answers.
+        let mut among = among_turns();
+        buffered(&mut among, &["MIRROR", "NEARBY"]);
+        let lines = [
+            ("b 9", ":b<Space>9<CR>"),
+            ("b zebra", ":b<Space>zebra<CR>"),
+            ("bd zebra", ":bd<Space>zebra<CR>"),
+        ];
+        for (line, keys) in lines {
+            runs(&mut among, line);
+            said_in_normal(&among, neovim(keys));
+        }
+        // A mark not set, nothing sought before, and a pattern the
+        // cell holds nowhere.
+        let mut opened = opened("printf 'one two\\ntwo one\\none end'; sleep 30");
+        opened.until("end");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        for keys in ["'a", "y'a", "n"] {
+            opened.type_in(keys);
+            assert_eq!(under(&opened), neovim(keys), "{keys}");
+        }
+        opened.type_in("/zz");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(under(&opened), neovim("/zz<CR>"), "/zz");
+        assert_eq!(REFUSALS.lines().count(), 14, "a line no case reads");
     }
 
     #[test]
@@ -10812,7 +10851,7 @@ mod tests {
         opened.type_in("?zz");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
         assert_eq!(stands(&opened), (0, 1));
-        assert_eq!(under(&opened), "Pattern not found: zz");
+        assert_eq!(under(&opened), "E486: Pattern not found: zz");
         // `:noh` puts the matches out until the pattern is sought again.
         opened.type_in("?tw");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -10876,7 +10915,7 @@ mod tests {
         // Past the last word of its line there's none to seek, said
         // as his editor says it.
         opened.type_in("*");
-        assert_eq!(under(&opened), "No string under cursor");
+        assert_eq!(under(&opened), "E348: No string under cursor");
         assert_eq!((stands(&opened), lit(&opened)), ((7, 3), vec![]));
         // On a word it's sought whole: the one in tones isn't lit.
         opened.type_in("bb*");
@@ -11144,7 +11183,7 @@ mod tests {
         // With no such place nothing is copied and why is said.
         let before = opened.window.aside.len();
         opened.type_in("y'a");
-        assert_eq!(under(&opened), "mark not set");
+        assert_eq!(under(&opened), "E20: Mark not set");
         opened.type_in("y``");
         assert_eq!(under(&opened), "no jump made here yet");
         let nothing = wrote(&opened, before);
@@ -11193,7 +11232,7 @@ mod tests {
         opened.until("five");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.type_in("'a");
-        assert_eq!(under(&opened), "mark not set");
+        assert_eq!(under(&opened), "E20: Mark not set");
         opened.type_in("makk");
         assert_eq!(lit_row(&mut opened), Some(0));
         opened.type_in("'a");
@@ -12970,7 +13009,8 @@ mod tests {
         // are the journal's once the frame that shows them is drawn,
         // however many frames show them after.
         runs(&mut opened, "nonesuch");
-        notes(&opened, &["no command nonesuch", ":q closes"]);
+        let unknown = "E492: Not an editor command: nonesuch";
+        notes(&opened, &[unknown, ":q closes"]);
         assert_eq!(
             journal::tests::next(&heard),
             None,
@@ -12980,7 +13020,7 @@ mod tests {
         opened.window.draw().expect("it draws");
         let said = journal::tests::next(&heard).expect("the note");
         assert!(
-            said.ends_with("\nPORTAL_SAID=no command nonesuch \u{b7} :q closes\n"),
+            said.ends_with(&format!("\nPORTAL_SAID={unknown} \u{b7} :q closes\n")),
             "the line's note was said as {said:?}"
         );
         assert_eq!(journal::tests::next(&heard), None, "a note said twice");
@@ -13403,7 +13443,7 @@ mod tests {
         opened.until("at GATE01");
         // No buffer has the number: said as `:b` says it.
         runs(&mut opened, "Record 9");
-        notes(&opened, &["buffer 9 does not exist", ":ls lists them"]);
+        notes(&opened, &["E86: Buffer 9 does not exist", ":ls lists them"]);
         assert_eq!(opened.window.record_says(), None, "a record of none");
         // The mirror's record stands over the gate, which stays the
         // cell shown, and the line says whose it is.
@@ -13525,9 +13565,10 @@ mod tests {
         opened.until("--notes of 9");
         // The page is whole once its last note is on it: the script
         // says how many it was given before it says the first.
-        let (rows, ended) = opened.until("Gate on a Room: invalid argument");
+        let (rows, ended) = opened.until("Gate on a Room: E474: Invalid argument");
         assert_eq!(ended, None, "the page ended the window");
-        for said in ["no command nonsense", "no ! allowed", "invalid argument"] {
+        let unknown = "E492: Not an editor command: nonsense";
+        for said in [unknown, "E477: No ! allowed", "E474: Invalid argument"] {
             let told = format!("Gate on a Room: {said}");
             assert!(rows.iter().any(|row| row.contains(&told)), "{rows:?}");
         }
