@@ -12,8 +12,6 @@ use test_pace::Timed;
 
 use super::*;
 use crate::cells::Standing;
-use crate::crossing;
-use crate::finder;
 use crate::frame::Looks;
 use crate::handed::{self, Closes, PART};
 use crate::language;
@@ -21,6 +19,7 @@ use crate::last::State;
 use crate::line::parted;
 use crate::node::Node;
 use crate::sprout::{Sprout, Started};
+use crate::{crossing, finder};
 
 mod answers;
 mod closing;
@@ -37,6 +36,7 @@ mod next;
 mod next_looks;
 mod normal;
 mod opening;
+mod pages;
 mod parts;
 mod pasted;
 mod pointed;
@@ -886,25 +886,6 @@ fn row_of(opened: &Opened, name: &str) -> String {
     let over = &rows[..rows.len().saturating_sub(2)];
     let found = over.iter().find(|row| row.contains(name));
     found.cloned().unwrap_or_default()
-}
-
-/// What the window hears as the opener handed the page at
-/// `target` ends: how it `went`, how the copier of its whole file
-/// ended where that is why, and why no copy was made where the
-/// words its look carried opened in a copy's place.
-fn page_ended(
-    target: &str,
-    went: Result<(), String>,
-    code: Option<i32>,
-    uncopied: Option<&str>,
-) -> Told {
-    let (target, uncopied) = (target.to_owned(), uncopied.map(str::to_owned));
-    Told::Opened(Pointed::Page(opener::Opened {
-        target,
-        went,
-        code,
-        uncopied,
-    }))
 }
 
 /// Holds the line to a note of these parts.

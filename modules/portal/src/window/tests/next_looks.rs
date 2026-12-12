@@ -1,6 +1,7 @@
 //! The look of the cell he comes to: told seen, said, and opened by its pair;
 //! and a look whose file his press opened nothing of, its session told so.
 
+use super::pages::page_ended;
 use super::*;
 use crate::looks::whole::told::{self, Steer, Steered};
 use crate::looks::whole::{Carried, Kept, Whole};

@@ -1,5 +1,6 @@
 //! The list of looks: what cells point him at, opened, answered and told seen.
 
+use super::pages::page_ended;
 use super::*;
 use crate::looks::whole::{Carried, Kept, Whole};
 
