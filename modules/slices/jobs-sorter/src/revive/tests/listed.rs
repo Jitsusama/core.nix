@@ -4,10 +4,11 @@
 //! before any group was asked, with each line the reviver says held
 //! word for word.
 
-use super::cache::{ASKED, MIB, REST};
-use super::wide::{Heard, cache, group, plain};
+use super::cache::{ASKED, MIB, REST, holds};
+use super::wide::{Heard, asking, cache, group, loose, made, meets, plain, service};
 use super::*;
 use crate::tests::own_dir;
+use std::os::unix::fs::PermissionsExt;
 use std::sync::Arc;
 
 /// A reviver on a kernel of 4 KiB pages asking of the jobs slice at
@@ -135,6 +136,77 @@ fn groups_that_cannot_be_listed_for_a_reason_that_may_pass_are_looked_for_at_the
         "what the jobs slice was asked as a group and what it was asked the plain way are \
          one sum of one cgroup's, under one name, in the line that looks back: {last}"
     );
+}
+
+/// The lines of a give-up's first two asks, a second apart, where no
+/// group is asked and the jobs slice counts 400 MiB as idle.
+const OWN_ALONE: [&str; 2] = [
+    "kswapd gave up reclaiming, 285 MiB short of its high marks, so the jobs slice gave back \
+     400 MiB of idle cache and 170 MiB more off cache and programs alike to bring it back.",
+    "kswapd gave up reclaiming and stayed so 1 s after the jobs slice was asked for 570 MiB, \
+     so the jobs slice gave back 400 MiB of idle cache and 53 MiB more off cache and \
+     programs alike to bring it back.",
+];
+
+#[test]
+fn the_jobs_slices_own_cache_is_asked_first_where_the_groups_cannot_be_listed() {
+    // Whether the groups can't be listed for good, the user's service
+    // being a folder that may be entered and not read, or for a
+    // while, the reviver looking for them under a folder that isn't
+    // there, which is handed to it: no real folder holds a jobs
+    // slice that reads and can't itself be listed for such a reason.
+    for for_good in [true, false] {
+        let own = service("unlisted-own");
+        holds(&own.0.join("jobs.slice"), 400 * MIB);
+        loose(&own.0.join("agents.slice"), 8 * WHOLE);
+        let (mut reviver, heard) = if for_good {
+            fs::set_permissions(&own.0, fs::Permissions::from_mode(0o111)).unwrap();
+            asking(&own.0, &[], meets())
+        } else {
+            let missing = Some(own.0.join("no-such-service"));
+            made(&own.0, meets(), |mut reviver| {
+                reviver.slice.under(missing);
+                reviver
+            })
+        };
+        let began = Instant::now();
+        let asked = [0, 1]
+            .map(|seconds| reviver.step(&laptop(23_044, 1), began + Duration::from_secs(seconds)));
+        // The folder is removed as the case ends, which wants it
+        // read.
+        fs::set_permissions(&own.0, fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(asked, [true, true], "asked at once, then for the rest");
+        let own_first = [
+            cache("jobs.slice", 400 * MIB),
+            plain(ASKED - 400 * MIB),
+            cache("jobs.slice", 400 * MIB),
+            plain(REST - 400 * MIB),
+        ];
+        assert_eq!(
+            *heard.lock().unwrap(),
+            own_first,
+            "at an ask where the groups can't be listed (for good: {for_good}) the whole \
+             ask went off cache and programs alike beside 400 MiB the jobs slice's own \
+             memory.stat counts as idle, which an ask of the jobs slice alone asked for \
+             first, and the line said once promises"
+        );
+        let (kernel, until) = if for_good {
+            (13, "until the sorter starts again")
+        } else {
+            (2, "while that is so, which is said once")
+        };
+        let once = format!(
+            "The groups under the user's service can't be listed ({}), so idle cache is \
+             asked of the jobs slice alone {until}.",
+            io::Error::from_raw_os_error(kernel)
+        );
+        assert_eq!(
+            reviver.said,
+            [once.as_str(), OWN_ALONE[0], OWN_ALONE[1]],
+            "that the groups can't be listed is said once across two asks, and each \
+             ask's line says what the jobs slice gave of idle cache by its own count"
+        );
+    }
 }
 
 #[test]

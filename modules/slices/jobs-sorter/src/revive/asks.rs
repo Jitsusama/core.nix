@@ -265,14 +265,21 @@ impl Slice {
     /// the jobs slice, where its path names one, but those it was
     /// told never to ask, and says which names took effect by that.
     pub(super) fn wide(&mut self) -> &[String] {
+        let over = self.cgroup.parent();
+        let over = over.filter(|over| !over.as_os_str().is_empty());
+        self.under(over.map(Path::to_path_buf))
+    }
+
+    /// The same, of the groups under `service`, where there is one:
+    /// the jobs slice's parent, but for a case that hands in a
+    /// folder that can't be listed while the jobs slice itself
+    /// reads, which no real folder is for a reason that may pass.
+    pub(super) fn under(&mut self, service: Option<PathBuf>) -> &[String] {
         let jobs = self.cgroup.file_name();
         let jobs = jobs.map(|name| name.to_string_lossy().into_owned());
-        self.groups = self
-            .cgroup
-            .parent()
-            .filter(|over| !over.as_os_str().is_empty())
+        self.groups = service
             .zip(jobs)
-            .map(|(over, jobs)| Groups::new(over.to_path_buf(), jobs, &self.never));
+            .map(|(over, jobs)| Groups::new(over, jobs, &self.never));
         self.unasked()
     }
 
