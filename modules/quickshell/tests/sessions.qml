@@ -927,29 +927,36 @@ ShellRoot {
     // did while they shared a name. Each is told by the count of its
     // raising (`answers.raised`), which the harness counts on across
     // its session's every want and from the clock at each start, so a
-    // later raising always counts higher. One that says or offers
-    // otherwise at the raising last heard is another ask and no ask from
-    // beneath, so it rings. One that says no count rings as any new ask
-    // does, and one told again rings no second time. What rang for
-    // nothing says so in the journal (sessions-heard.sh).
+    // later raising always counts higher. Each is named as the daemon
+    // names it, by its raising where it says one and else by a mark of
+    // what it asks. A raising told once is the same ask under whatever
+    // name it is served, so it rings no second time: the daemon has
+    // changed how it names an ask, and a shell kept up beside a daemon
+    // started again rang once more for every ask standing (a council,
+    // 2026-12-12). One that says no count rings as any new ask does,
+    // and one told again rings no second time. What rang for nothing
+    // says so in the journal (sessions-heard.sh).
     //
-    // An ask told again under a later raising, as the same call asked
-    // anew is, is heard as that raising though it rings for nothing, so
-    // one raised between the two comes up from beneath it: heard only
-    // as its name was first told, that one rang (a council, 2026-12-12).
-    // And a want that began before the shell did, whose asks all bear
-    // its stamp: the one standing as the shell began rings for nothing,
-    // as ever, and one raised over it since rings, being told by a
-    // raising after one heard here. It rang for nothing and left no
-    // line, every ask of an old want read as having stood before the
-    // shell (the same council).
+    // The same call asked anew under a later raising is another ask and
+    // rings, and one raised between the two comes up from beneath it
+    // for nothing. And a want that began before the shell did, whose
+    // asks all bear its stamp: the one standing as the shell began rings
+    // for nothing, as ever, and one raised over it since rings, being
+    // told by a raising after one heard here; one of its asks that
+    // comes up from beneath after that rings for nothing and says no
+    // line, having stood before the shell. The ask beneath is heard
+    // whether it rings here or not: with it one the daemon serves as
+    // put off, the one raised over it rang for nothing and left no
+    // line, a raising being heard only of what rang (the same council).
     function bellLeavesWhatCameUpFromBeneath(bells) {
         const first = Sessions.wants.LIVE01;
         const rungWas = Sessions.rung;
         const now = new Date().toISOString();
         const ask = (mark, raised, pile = "pile") => ({
-            known: `LIVE01 approval@${pile} asks:${mark}`, wants: "approval",
-            since: pile === "old" ? "2000-01-01T00:00:00.000Z" : now,
+            known: `LIVE01 approval@${pile} `
+                + (raised === null ? `asks:${mark}` : `raised:${raised}`),
+            wants: "approval",
+            since: pile === "pile" ? now : "2000-01-01T00:00:00.000Z",
             rings: true, putOff: false, said: `Allow ${mark}?`,
             answers: Object.assign({ want: `approval@${pile}`, own: false, choices: [
                 { value: "yes", label: "Yes", description: "", recommended: false }] },
@@ -957,22 +964,27 @@ ShellRoot {
         const told = also => Sessions.wantsKind.said(JSON.stringify({ id: "all",
             changed: [also === null ? first : Object.assign({}, first, { also: also })] }));
         const before = bells();
-        const heard = [ask("second", 8), ask("first", 7), ask("third", 9),
-            ask("reworded", 9), ask("uncounted", null), ask("second", 8),
-            ask("second", 12), ask("between", 10), ask("stood", 3, "old"),
-            ask("over", 4, "old"), ask("stood", 3, "old")].map(one => {
+        const renamed = Object.assign(ask("third", 9),
+            { known: "LIVE01 approval@pile asks:third" });
+        const left = Object.assign(ask("left", 3, "off"), { rings: false, putOff: true });
+        const heard = [ask("second", 8), ask("first", 7), ask("third", 9), renamed,
+            ask("uncounted", null), ask("second", 8), ask("second", 12),
+            ask("between", 10), ask("stood", 3, "old"), ask("over", 4, "old"),
+            ask("under", 2, "old"), left, ask("after", 4, "off")].map(one => {
             told([one]);
             return bells() - before;
         });
         told(null);
         Sessions.rung = rungWas;
-        expect("the bell rings for an ask raised after those heard of its want, for one said "
-            + "otherwise at the raising last heard and for one that says no count, and for "
-            + "nothing as one comes up from beneath or is told again; then for nothing as "
-            + "one is told again under a later raising and as one raised between comes up, "
-            + "for nothing for one of a want older than the shell, and for one raised over "
-            + "that since",
-            JSON.stringify(heard) === "[1,1,2,3,4,4,4,4,4,5,5]", JSON.stringify(heard));
+        expect("the bell rings for an ask raised after those heard of its want, for nothing "
+            + "for that raising under another name, for one that says no count, and for "
+            + "nothing as one comes up from beneath or is told again; then for the same "
+            + "call asked anew under a later raising and for nothing as one raised between "
+            + "comes up; for nothing for one of a want older than the shell, for one raised "
+            + "over that since and for nothing as another of it comes up from beneath; and "
+            + "for nothing for one of an old want served as put off, then for one raised "
+            + "over that",
+            JSON.stringify(heard) === "[1,1,2,2,3,3,4,4,4,5,5,5,6]", JSON.stringify(heard));
     }
 
     function bellAsksTheFocus(live, bells, heardAnew) {

@@ -1716,23 +1716,36 @@ QtObject {
                     + "it was heard first",
                 `sessions: rang no want bell for ${heldWord} (${heldWord}), since he put its `
                     + "ask off"]);
-        // The newest raising heard of each want is kept under its session's
-        // address in capitals and its want, so one session's pile is never
-        // another's: a lower raising heard after it, one that says no
-        // count and a thing that names no want change nothing, and a
-        // higher one heard after a lower takes its place, so the newest
-        // is kept and never the first. An ask is from beneath only where
-        // one raised after it was heard of that session's want; at the
-        // raising last heard it is none. And it is raised over one heard
-        // only where a lower raising of that session's want was.
+        // The first raising heard of each want and the newest are kept
+        // under its session's address in capitals and its want, so one
+        // session's pile is never another's: a lower raising heard after
+        // it, one that says no count and a thing that names no want
+        // change nothing, and a higher one heard after a lower takes the
+        // newest's place and never the first's. An ask is from beneath
+        // only where one raised after it was heard of that session's
+        // want; at the raising last heard it is none. And it is raised
+        // over one heard only where a lower raising of that session's
+        // want was the first heard, itself heard since or not: the shell
+        // hears what a session asks and rings for it in no set order.
+        // A raising is told by its session and its want too, as the
+        // daemon names one, so it is the same ask under another name.
         const piled = (want, raised) => ({ answers: Object.assign({ want: want },
             raised === null ? {} : { raised: raised }) });
         const raisings = [piled("approval@pile", 6), piled("approval@pile", 9),
             piled("approval@pile", 7),
             piled("question@one", 3), piled("question@one", null), { answers: null }]
             .reduce((heard, one) => WantRaisings.wantHeard(heard, "live01", one), undefined);
-        expect("the newest raising heard of each want is kept, by its session and its want",
-            raisings, { "LIVE01 approval@pile": 9, "LIVE01 question@one": 3 });
+        expect("the first raising heard of each want and the newest are kept, by its session "
+            + "and its want",
+            raisings, { "LIVE01 approval@pile": { first: 6, newest: 9 },
+                "LIVE01 question@one": { first: 3, newest: 3 } });
+        expect("a raising is told by its session and its want, and one that says no count "
+            + "or names no want by nothing",
+            [WantRaisings.wantTold("live01", piled("approval@pile", 9)),
+                WantRaisings.wantTold("LIVE01", piled("approval@pile", null)),
+                WantRaisings.wantTold("LIVE01", { answers: { raised: 9 } }),
+                WantRaisings.wantTold("LIVE01", { answers: null })],
+            ["LIVE01 approval@pile raised:9", "", "", ""]);
         expect("an ask is from beneath only where one raised after it was heard of its "
             + "session's want",
             [["LIVE01", "approval@pile", 8], ["live01", "approval@pile", 8],
@@ -1744,10 +1757,11 @@ QtObject {
                 .concat([WantRaisings.wantBeneath(undefined, "LIVE01",
                     piled("approval@pile", 8))]),
             [true, true, false, false, false, false, true, false, false]);
-        expect("an ask is raised over one heard only where a lower raising was heard of its "
-            + "session's want",
+        expect("an ask is raised over one heard only where a lower raising was the first "
+            + "heard of its session's want",
             [["LIVE01", "approval@pile", 10], ["live01", "approval@pile", 10],
-                ["LIVE01", "approval@pile", 9], ["LIVE01", "approval@pile", 8],
+                ["LIVE01", "approval@pile", 9], ["LIVE01", "approval@pile", 7],
+                ["LIVE01", "approval@pile", 6], ["LIVE01", "approval@pile", 5],
                 ["LIVE01", "approval@pile", null], ["OTHER1", "approval@pile", 10],
                 ["LIVE01", "approval@else", 10]]
                 .map(([address, want, raised]) =>
@@ -1755,7 +1769,7 @@ QtObject {
                 .concat([WantRaisings.wantOver(undefined, "LIVE01",
                     piled("approval@pile", 10)),
                     WantRaisings.wantOver(raisings, "LIVE01", { answers: null })]),
-            [true, true, false, false, false, false, false, false, false]);
+            [true, true, true, true, false, false, false, false, false, false, false]);
         // He's marked away only by the word "away" on this machine's own
         // record, which the node says as here or the shell knows by name:
         // another machine's mark, a word the node doesn't say, a record
