@@ -521,7 +521,7 @@ impl<Out: Write> Window<Out> {
         let reopening = reach::reopening(answers(&tell));
         let browses = opener::opening(pointed(&tell, Pointed::Page));
         let lowers = answer::telling(opens.reach.node.clone(), pointed(&tell, Pointed::Seen));
-        let sprouting = reach::sprouting(opens.reach, answers(&tell));
+        let sprouting = reach::sprouting(opens.reach.clone(), answers(&tell));
         let order = Order::of(&opens.held, opens.waits.clone());
         let waiting = Waiting::opened(opens.waits.map(|_| cells::wants(&opens.held)));
         let mut window = Self {
@@ -545,7 +545,7 @@ impl<Out: Write> Window<Out> {
             lapsed: Vec::new(),
             journal: Journal::default(),
             join: 0,
-            clipboard: pasting::Clipboard::telling(&tell),
+            clipboard: pasting::Clipboard::telling(&tell, &opens.reach),
             tell,
             asks,
             looks,
@@ -1675,6 +1675,7 @@ mod tests {
 
     use super::*;
     use crate::cells::Standing;
+    use crate::crossing;
     use crate::finder;
     use crate::frame::Looks;
     use crate::handed::{self, Closes, PART};
@@ -1718,6 +1719,8 @@ mod tests {
         browsed: Receiver<Open>,
         /// Each read of the clipboard it has asked, likewise.
         copied: Receiver<clipboard::Ask>,
+        /// Each picture it has had sent to a cell's machine, likewise.
+        sent: Receiver<crossing::Ask>,
         /// Each session it has had told he saw its look, likewise.
         lowered: Receiver<Tell>,
     }
@@ -1814,6 +1817,8 @@ mod tests {
         let (reads, copied) = mpsc::channel();
         window.clipboard.asks = reads;
         window.clipboard.with = None;
+        let (sends, sent) = mpsc::channel();
+        window.clipboard.sends = sends;
         let (lowers, lowered) = mpsc::channel();
         window.lowers = lowers;
         window.clock = || NOW;
@@ -1832,6 +1837,7 @@ mod tests {
             sprouted,
             browsed,
             copied,
+            sent,
             lowered,
         }
     }
@@ -14102,18 +14108,25 @@ mod tests {
         opened.until("ready");
         opened.gives();
         runs_afar_from_a_desk(&mut opened);
-        // A picture is not carried to the cell's machine yet, which
-        // is named as the node names it, on one line.
-        let (ends, bytes) = ("png", b"\x89PNG\r\n\x1a\n".to_vec());
-        let picture = clipboard::Held::Picture { ends, bytes };
-        held_for(&mut opened, "GATE01", Ok(picture));
-        let afar = "a picture doesn't cross to kestrel yet";
-        notes(&opened, &["nothing pasted", afar]);
+        // A picture that didn't reach the cell's machine says why,
+        // in the words of the thread that carried it, and what
+        // could be done is a part a row this narrow leaves out.
+        let (afar, again) = ("the picture wasn't taken in 15 s", "Ctrl+V sends it again");
+        held_for(&mut opened, "GATE01", Err(format!("{afar}; {again}")));
+        notes(&opened, &["nothing pasted", afar, again]);
         assert_eq!(
             under(&opened).trim(),
             format!("nothing pasted \u{b7} {afar}"),
             "the row under the bar"
         );
+        // Another's words passed on in a why stay whole, whatever
+        // they hold: only what follows the last `; ` is parted.
+        let (refused, unmended) = (
+            "its machine refused it: \"no room; say `df`\"",
+            "nothing you do here mends it",
+        );
+        held_for(&mut opened, "GATE01", Err(format!("{refused}; {unmended}")));
+        notes(&opened, &["nothing pasted", refused, unmended]);
         // Nothing copied is said as his editor says it.
         held_for(&mut opened, "GATE01", Ok(clipboard::Held::Nothing));
         notes(&opened, &["E353: Nothing in register +"]);
@@ -14139,6 +14152,66 @@ mod tests {
         opened.type_in("kept");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
         opened.until("got [kept]");
+    }
+
+    #[test]
+    fn a_picture_the_clipboard_held_is_sent_to_the_cell_s_machine_and_its_path_pasted() {
+        let mut opened = opened("echo ready; read -r a; echo got [$a]; sleep 30");
+        opened.until("ready");
+        opened.gives();
+        runs_afar_from_a_desk(&mut opened);
+        let (ends, bytes) = ("png", b"\x89PNG\r\n\x1a\n".to_vec());
+        let picture = || clipboard::Held::Picture {
+            ends,
+            bytes: bytes.clone(),
+        };
+        // It is sent for the session of the cell he pressed over,
+        // to the machine the node names on one line, and the row
+        // under the bar says it is on its way.
+        held_for(&mut opened, "GATE01", Ok(picture()));
+        let asked: Vec<crossing::Ask> = opened.sent.try_iter().collect();
+        let sent = crossing::Ask {
+            address: "GATE01".to_owned(),
+            session: "s1".to_owned(),
+            machine: "kestrel".to_owned(),
+            ends,
+            bytes: bytes.clone(),
+        };
+        assert_eq!(asked, [sent]);
+        notes(&opened, &["sending the picture"]);
+        assert_eq!(under(&opened).trim(), "sending the picture", "the row");
+        // The path it lies at there is typed as pi's paste types
+        // one, and the row says no more that it is on its way.
+        let lies = "/tmp/pi-pasted/s1/pi-clipboard-0c9d8b2e.png";
+        held_for(
+            &mut opened,
+            "GATE01",
+            Ok(clipboard::Held::Words(lies.to_owned())),
+        );
+        assert_eq!(opened.window.modes.note, None, "it still says it is sent");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        opened.until(&format!("got [{lies}]"));
+        // A picture for a cell he has since left is sent nowhere.
+        held_for(&mut opened, "MIRROR", Ok(picture()));
+        notes(
+            &opened,
+            &["nothing pasted", "MIRROR is no longer the cell shown"],
+        );
+        // Nor is one where the node no longer says the cell's
+        // session runs on another machine, or the thread has gone.
+        let session = json!({"key": "session:s1", "kind": "session", "here": true});
+        let heard = Told::Node(Heard::Answer(json!({"changed": [session]})));
+        opened.window.hear(heard).expect("it hears");
+        held_for(&mut opened, "GATE01", Ok(picture()));
+        let here = "the node names no other machine this cell runs on";
+        notes(&opened, &["nothing pasted", here, "Ctrl+V sends it again"]);
+        runs_afar_from_a_desk(&mut opened);
+        let (gone, _) = mpsc::channel();
+        opened.window.clipboard.sends = gone;
+        held_for(&mut opened, "GATE01", Ok(picture()));
+        let gone = "the thread that sends a picture has gone";
+        notes(&opened, &["nothing pasted", gone, ":restart starts it"]);
+        assert_eq!(opened.sent.try_iter().count(), 0, "a picture was sent");
     }
 
     #[test]
