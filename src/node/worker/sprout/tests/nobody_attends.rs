@@ -1,0 +1,72 @@
+//! What a sprout says of who attends its lane, as the worker socket
+//! takes it: the start it makes says nobody does only where its asker
+//! said so, below its own hold as on a room beside.
+
+use super::beside::{a_room, skiff_beside_rooms, sprouts};
+use super::*;
+
+/// A sprout of the words `hello`, named as `named` names it, that
+/// says nobody attends its lane where `said_so`.
+fn sprout_saying(mut named: Value, said_so: bool) -> Value {
+    named["words"] = json!(["hello"]);
+    if said_so {
+        named["unattended"] = json!(true);
+    }
+    named
+}
+
+// The lead's ruling of 12 December 2026: a cell that starts a lane to
+// work with nobody watching says so as it asks, and the lane's start
+// carries the word to the node that keeps its session. A sprout that
+// says nothing makes a start that says nothing, so every node from
+// before the word reads it as it always did.
+#[tokio::test]
+async fn a_sprout_beside_says_nobody_attends_its_lane_on_the_start_it_asks_and_only_then() {
+    for (said_so, kept) in [(true, Some(json!(true))), (false, None)] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (room, _given, _book) = skiff_beside_rooms(dir.path());
+        let tern = room.asks.starting_as("tern", "7e7e7e7e");
+        let asked = sprout_saying(json!({"on": "tern", "zone": "areas/rows"}), said_so);
+
+        let began = sprouts(&room, asked.clone()).await;
+
+        assert!(
+            began.is_ok(),
+            "the sprout {asked} begins on tern: {began:?}"
+        );
+        let starts = tern.lock().expect("what tern was asked").clone();
+        let [start] = starts.as_slice() else {
+            panic!("tern is asked one start: {starts:?}");
+        };
+        let start = serde_json::to_value(start).expect("a start is JSON");
+        assert_eq!(
+            start.get("unattended"),
+            kept.as_ref(),
+            "the start tern is asked of the sprout {asked}: {start}"
+        );
+    }
+}
+
+// Below its asker's hold the lane begins here, and this node's book
+// keeps the word of its start, where the lane's session reads it.
+#[tokio::test]
+async fn a_sprout_below_its_hold_is_booked_as_one_nobody_attends_only_where_it_said_so() {
+    for (said_so, kept) in [(true, Some(json!(true))), (false, None)] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (room, _given, _) = a_room(dir.path(), "skiff");
+        let book = dir.path().join("mycelium").join("starts.jsonl");
+        let asked = sprout_saying(json!({}), said_so);
+
+        let began = sprouts(&room, asked.clone()).await;
+
+        assert!(began.is_ok(), "the sprout {asked} begins here: {began:?}");
+        let kept_here = fs::read_to_string(&book).expect("a book");
+        let newest = kept_here.lines().last().expect("a start is booked");
+        let booked: Value = serde_json::from_str(newest).expect("a line of the book is JSON");
+        assert_eq!(
+            booked.get("unattended"),
+            kept.as_ref(),
+            "the line booked of the sprout {asked}: {booked}"
+        );
+    }
+}

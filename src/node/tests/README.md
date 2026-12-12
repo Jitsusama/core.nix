@@ -976,7 +976,10 @@ areas sharing one would hide one from a reader:
   session back after a failed carry and the one that begins it again
   after a boot each say it; a line without it reads as attended; and
   a start whose word is neither true nor false is no start, told the
-  two it takes.
+  two it takes. A sprout that says the word is booked so from a hold
+  somebody attends, is written again as it was said, with no such
+  key where it said nothing, and is no sprout where its word is of
+  another shape.
 - `secret.rs`: a secret's value handed to a node. A room takes one
   only from the end of its link with the machine its record says made
   it, refuses one past a bound in fixed words, and, having no place
