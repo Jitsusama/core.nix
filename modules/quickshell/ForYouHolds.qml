@@ -81,10 +81,18 @@ Singleton {
         return String((led ? askedBeside(led, one.shows) : undefined)?.known ?? "");
     }
     // What a session asks him beside its first that has a row of its own: each thing but
-    // the look that stands among his looks so (ForYouAsks.js's beside).
+    // the look it raised beside (ForYouAsks.js's beside), whether that look stands among
+    // his looks just now or left them with its machine's link, so a redial makes no row
+    // of a look that had none. Each says for how many `seconds` it rides that redial,
+    // weighed on the thing as the daemon serves it, which the row is made by: the copy
+    // `beside` hands on may have lost the answers it is reached by.
     function besideOf(session) {
-        return ForYouAsks.beside(Sessions.standingHere(session), session.presence,
-            ledBy(session)?.presence.wants ?? null);
+        const through = Sessions.standingThrough(session);
+        const led = ForYouAsks.ledByLook(session);
+        const laid = led !== null && LookWants.look(led) !== null ? led.presence.wants : null;
+        return ForYouAsks.beside(through, session.presence, laid)
+            .map(one => Object.assign({}, one, { seconds: Sessions.besideNotReached(session,
+                through.find(each => each.known === one.known) ?? one) }));
     }
     // Run as the notices' history is set while an opening listens, it says
     // what it took, so a stall keeping a line from notices names it

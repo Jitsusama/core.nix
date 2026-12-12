@@ -114,7 +114,8 @@
   session's heading, saying that ask's line, its acts naming that ask alone, and where
   answers are served of it giving them first, each to that ask's own want and what it says,
   a session reached by its answers alone having it too, made again as its whole question
-  is said anew,
+  is said anew, keeping its place under its own key while its machine's link is made
+  again, held still and saying for how long, its Put It Off naming that ask still,
   kept while it says the same and let go once off his list, standing though its
   first is off his list, counted as one in what needs him now, at For You's head and in
   what For You holds and nowhere once taken out with Agents, said by its own kind of ask

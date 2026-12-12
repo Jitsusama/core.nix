@@ -466,6 +466,14 @@ QtObject {
                 [alsoOf([pushAsk], false), alsoOf([], true), alsoOf([offAsk, unsaidAsk], true),
                     Answers.alsoAsked({ want: null, asking: true }, "Skiff", words)],
                 [null, null, null, null]);
+            const rowedOf = rowed => Answers.alsoAsked({ want: Object.assign({}, twoAsks,
+                { also: [Object.assign({}, pushAsk, { known: "push" }),
+                    Object.assign({}, shipAsk, { known: "ship" })] }), asking: true },
+                "Skiff", words, rowed);
+            Expect.same("where For You's rows are named, only a thing with a row is said, "
+                + "and nothing where none beside has one",
+                [rowedOf(["ship"])?.answers, rowedOf(["push", "ship"])?.answers, rowedOf([])],
+                [["Ship it?"], ["Push it?", "Ship it?"], null]);
             // Each press of a stale row is refused again: one is kept a session, the newest,
             // so a run of them never pushes out the answers that hold a second Return.
             const earlier = stamp => Object.assign({}, putTo,

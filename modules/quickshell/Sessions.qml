@@ -192,7 +192,7 @@ Singleton {
     }
     // Each record marked out of reach with its mark, as last heard (relive).
     property string redialMarks: ""
-    readonly property bool riding: running.concat(parked)
+    readonly property bool riding: riddenBeside !== "" || running.concat(parked)
         .some(session => asks(session) && notReached(session) > 0)
     Timer {
         interval: 10000
@@ -6626,6 +6626,32 @@ Singleton {
         return (asksStanding[String(session?.address ?? "").toUpperCase()] ?? [])
             .filter(one => Waiting.reachable(session, one.answers ?? null));
     }
+    // For how many seconds, in tens, a thing a session asks keeps its row while its machine's
+    // link is being made again, or 0: weighed as its first is (notReached), but by the
+    // answers the daemon serves of that thing, and whatever its first is, since a session
+    // whose first only shows him something may ask a question beside it.
+    function besideNotReached(session, one) {
+        if (session?.reachable !== false)
+            return 0;
+        const now = redialNow > 0 ? redialClock() : 0;
+        return Waiting.ridesOut(session, one?.answers ?? null, now,
+            joinedBy.held[String(session.address ?? "")] ?? null);
+    }
+    // Those he can act on from here and, for the minute of a redial, those he could before
+    // its machine was marked out of reach: what For You gives rows beside a session's first
+    // (ForYouHolds.qml's besideOf), so a link made again takes no such row and puts it back.
+    function standingThrough(session) {
+        return (asksStanding[String(session?.address ?? "").toUpperCase()] ?? [])
+            .filter(one => Waiting.reachable(session, one.answers ?? null)
+                || besideNotReached(session, one) > 0);
+    }
+    // The sessions with a thing asked beside their first that rides a redial, by address:
+    // while one does, each is weighed again every ten seconds (`riding`).
+    readonly property string riddenBeside: running.concat(parked)
+        .filter(session => session.reachable === false
+            && (asksStanding[String(session.address ?? "").toUpperCase()] ?? [])
+                .some(one => one.beside === true && besideNotReached(session, one) > 0))
+        .map(session => String(session.address)).sort().join(" ")
     // The one of a session's the bell last rang for, while that stands, and otherwise its
     // oldest that rings: what its notice says (pieces/Pi.qml).
     function rang(session) {
