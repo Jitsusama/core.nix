@@ -237,13 +237,17 @@ How this repository keeps Joel's repository standard:
   begun (the branch `landing/TIP`, which that landing pushes once its
   own gate has read its own pass, and takes down as it ends), so one
   push lands them all, each its own merge. A landing whose tip still
-  holds main says no such word and is carried by none. Stopping a
-  landing by INT or TERM takes its word down; one killed outright
-  leaves it, and its writer takes it down by hand, `git push origin
-  --delete landing/TIP`, and reads main five minutes on where the
-  head was to stay out: a carrier reads each word once more just
-  before its push, and not after. A branch under `landing/` not
-  named by its commit carries nothing; a landing takes down, and
+  holds main says no such word and is carried by none. To stop a
+  landing and keep its head out of main, run `merge-train.sh stop
+  TIP` as main's copy, from any checkout, and read it end 0 before
+  ending the landing's command: it takes the word down and reads it
+  back gone, and a landing reads its own word, and each it carries,
+  just before its push, and pushes nothing where one is gone. Where
+  it ends 2 no word stands yet and nothing is stopped: end the
+  command. Read main five minutes on where the head was to stay
+  out, since a push already sent is not undone. A branch under
+  `landing/` not named by its commit carries nothing; a landing takes
+  down, and
   says, one at a train's tip dated over thirty minutes from its
   clock, and only says any other. Never paste and run a line a
   landing prints of a branch you didn't push. Those ride on that word

@@ -11,6 +11,7 @@
 #
 #   merge-train.sh make SHA...
 #   merge-train.sh land TIP
+#   merge-train.sh stop TIP
 #
 # Each SHA is a head's full commit id, never a branch, so what rides is
 # the commit its writer named even if its branch moves on. Since 7
@@ -133,45 +134,9 @@
 # unreadable after it leaves the landing unknown, and land says so.
 #
 # A tip made again carries, after its own heads, those of every
-# other landing that has said on origin it has begun, which one
-# whose tip still holds main never does: on 11 December 2026 each main that
-# landed stopped every other landing's type-check, so one head
-# landed per check, the landing on the slowest room lost each time,
-# and two were made again six times, a quarter hour each. A landing
-# says it has begun as origin's branch landing/TIP, at its passed
-# tip and named by that tip's whole id, once the gate has said yes
-# to its own kept pass and before cargo is asked; it takes the
-# branch down as it ends. Each making reads those branches and lays
-# their tips' heads after its own, oldest tip first, each tip whole
-# or not at all: none dated ahead or more than twenty-five minutes
-# back, none with a head main holds, none made on a main that
-# main's line no longer holds, none the gate's --owes doesn't
-# answer for here, none that clashes with a head before it; each
-# left out is said, but one whose every head main holds, and of one
-# taken down as spent only that it was, and stops nothing. The gate
-# is asked of the tip
-# with each such tip named (--remade PASSED SHA RIDING...), and one
-# type-check answers for the join. What rides so rides on its own
-# landing's word, not on a pass kept here: the last line says so by
-# count and by head, and whoever pushed the tip builds its checks
-# once and says how they end to each rider's writer. Each merge is
-# made, and signed where the checkout signs, by the checkout that
-# lands it, a carried head's among them. A tip that carries and
-# gets no yes of the gate, or doesn't type-check, or can't be
-# type-checked, or one of whose words is gone from origin as it is
-# about to be pushed, is laid once more with none carried, as every
-# tip of that landing is from then on. A landing stopped by INT or
-# TERM takes its word down; one killed outright leaves it, and its
-# writer takes it down: git push origin --delete landing/TIP. Of
-# the mains one landing lays, only the tip it pushed has a check
-# built at it, so only that one is named for a machine.
-# A landing whose heads another carried finds main holding them and
-# ends well, naming the merge that laid each and the train it was
-# of: its writer's landing line is of that merge.
-# MERGE_TRAIN_RIDES_ALONE=1 has a landing neither say its word nor
-# carry another's. A landing ended outright leaves its word, which
-# the next landing to read it past thirty minutes takes down; until
-# then its heads may still be carried on it.
+# other landing that has said on origin it has begun, as the branch
+# landing/TIP. What says that word, what rides on it and how it is
+# taken down are told at the head of merge-train-stop.sh.
 #
 # The push is held to the main the tip was made on, which this
 # checkout keeps beside each tip it made, in merge-trains-on in its
@@ -264,7 +229,7 @@
 #       bash -s -- make SHA...
 set -euo pipefail
 
-usage="merge-train.sh make SHA... | merge-train.sh land TIP"
+usage="merge-train.sh make SHA... | merge-train.sh land TIP | merge-train.sh stop TIP"
 # Main as the remote has it, by its branch's whole name: a tag named
 # origin/main outranks the branch when asked for so, and until
 # 7 December 2026 a train was made on, and judged against, what such a
@@ -961,23 +926,9 @@ riders_of() {
   printf '%s' "${heads}"
 }
 
-# One landing carries every head whose own landing has begun. On 11
-# December 2026 each main that landed stopped every other landing's
-# type-check, so one head landed per check and the landing on the
-# slowest room lost each time: two were made again six times, a
-# quarter hour each. A landing that has had its own gate's yes of
-# its own kept pass, and is about to type-check a tip made again,
-# says so on origin: the branch landing/TIP, named by its passed
-# tip's whole id and standing at that tip, whose merges name its
-# heads. It takes the branch down as it ends, however it ends; one
-# ended outright leaves it, and it is taken down by whichever
-# landing next reads it past the thirty minutes a pass carries for.
+# What a landing says on origin as it begins, and what reads it,
+# are told at the head of merge-train-stop.sh.
 # `said_begun` is the tip so said, or nothing.
-#
-# The branch is a word and no pass: whoever can push it can push
-# main, so it gives nobody a power it lacks, but the pass it speaks
-# of is kept on another machine. `MERGE_TRAIN_RIDES_ALONE=1` has a
-# landing neither say it nor read another's.
 said_begun=""
 rides_alone=""
 [[ ${MERGE_TRAIN_RIDES_ALONE:-} != 1 ]] || rides_alone=1
@@ -1007,11 +958,46 @@ says_begun() {
   if git push -q origin "$1:refs/heads/landing/$1"; then
     said_begun=$1
     trap takes_down EXIT
+    echo "merge-train: this landing has said on origin that it has begun," \
+      "as the branch landing/${1:0:12}. To stop it and keep its heads out" \
+      "of main, run main's copy of this with: stop $1" >&2
     return 0
   fi
   echo "merge-train: origin wouldn't take landing/${1:0:12}, the word that" \
     "this landing has begun, as git says above, so no other landing" \
     "carries its heads. It goes on." >&2
+}
+
+# This landing's own word is read just before its push, as each word
+# it carries is: `stop` takes it down, from any checkout, to keep the
+# landing's heads out of main, and a landing whose word is gone, or
+# can't be read, pushes nothing and says which last. One that said
+# no word isn't asked, and `stop` doesn't reach it. Another landing
+# whose clock reads the word over thirty minutes old takes it down
+# too, as spent, and this one then pushes nothing either: its pass
+# no longer carries. Until 12 December 2026 a landing read only the
+# words it carried, and one stopped by its word landed all the same.
+reads_own_word() {
+  local word=${said_begun} listed at name stands="" ended=0
+  [[ -n ${word} ]] || return 0
+  listed=$(git ls-remote origin "refs/heads/landing/${word}" 2>&1) || ended=$?
+  if ((ended != 0)); then
+    takes_down
+    echo "merge-train: this landing's word, origin's branch" \
+      "landing/${word:0:12}, couldn't be read: ${listed//$'\n'/ }. Nothing" \
+      "landed and nothing was pushed to main: land ${word} again." >&2
+    exit 1
+  fi
+  while read -r at name; do
+    [[ ${name} != "refs/heads/landing/${word}" ]] || stands=${at}
+  done <<< "${listed}"
+  [[ ${stands} != "${word}" ]] || return 0
+  said_begun=""
+  echo "merge-train: this landing's word, origin's branch" \
+    "landing/${word:0:12}, was taken down, by a stop or as spent, so" \
+    "nothing landed and nothing was pushed to main. Where its heads are" \
+    "still to land, make the train again." >&2
+  exit 1
 }
 
 # The first word of a tip this one carries that origin no longer
@@ -2009,6 +1995,7 @@ land_train() {
       lay_once_more "${passed_at}" "${tip}" "" alone
       return
     fi
+    reads_own_word
     # Each word the tip carries on is read once more, here, just
     # before the push: the gate read it before the landing waited
     # its turn and cargo checked, minutes ago, and a landing that
@@ -2124,6 +2111,7 @@ land_train() {
 case ${verb} in
   make) make_train "$@" ;;
   land) land_train "$@" ;;
+  stop) git show "${main_ref}:${below}scripts/merge-train-stop.sh" | bash -s -- "$@" ;;
   *)
     echo "merge-train: no verb ${verb}: ${usage}" >&2
     exit 1
