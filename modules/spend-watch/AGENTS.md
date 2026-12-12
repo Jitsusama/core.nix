@@ -353,7 +353,13 @@ feed speaks.
   (700,000 turns), because the history keeps each hour's turns summed as
   they're added, and a pass reads those rather than the turns. The daemon
   keeps those sums in memory and rereads only the hours `hour_moves` says
-  moved since its last pass. The machine drops them from its cache within
+  moved since its last pass. A name those sums and a pass's pieces bear (a
+  session, a model, a quest, a budget) is held once and pointed at
+  (`src/name.rs`), and a window's turns are laid out once: with each row
+  holding text of its own, and the turns held twice while they were
+  labelled, a pass over 263,634 hour rows took a test's process on a Mac
+  to 372 MB at its first pass and 618 MB by its third on 2026-12-12, where
+  it now takes 210 MB and 248 MB. The machine drops them from its cache within
   30 seconds, so every pass used to read them back off the disk: about 60 MB a pass
   on 2026-11-24, 1.3 to 3.6 MB a second. Finding the
   logs is the other cost: on 2026-11-22 the reviewers' pattern read 36,295
