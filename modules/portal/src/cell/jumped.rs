@@ -11,7 +11,7 @@ use alacritty_terminal::term::Term;
 
 use super::{Joined, Listener, NOWHERE, seat, settle, step};
 use crate::jumps::{self, Jumps, Place};
-use crate::modes::{Jump, Motion, Taken};
+use crate::modes::{Jump, Motion, Put, Taken};
 use crate::select::Picked;
 use crate::{select, view};
 
@@ -148,6 +148,28 @@ impl Joined {
         self.jumps().lands(&jumps::place(&screen));
         Ok(took)
     }
+
+    /// What `y` takes from the line of the window's own cursor to a
+    /// row of the view, as his clipboard takes it, with how much
+    /// that is: the whole lines from one to the other, as his
+    /// editor's `y` before H, M or L takes them, to the row the
+    /// key names with no margin kept from the view's edges
+    /// (`view::line_onto`). A row before the cursor's is where the
+    /// cursor then rests, and going there is a jump from where it
+    /// stood, as Vim's is under `y` too.
+    pub fn operated_onto(&self, at: Put, times: u32) -> Option<(String, Picked)> {
+        let mut screen = self.screen.lock();
+        let owed = self.hold(&mut screen, Instant::now());
+        seat(&mut screen);
+        let (from, began) = (jumps::place(&screen), screen.vi_mode_cursor.point);
+        let hidden = self.hidden(&screen);
+        let line = view::line_onto(&screen, &hidden, &self.bare, at, times);
+        let took = self.takes(&mut screen, (Taken::Line, line), owed);
+        if screen.vi_mode_cursor.point != began {
+            self.jumped(&screen, from);
+        }
+        took
+    }
 }
 
 #[cfg(test)]
@@ -156,7 +178,7 @@ mod tests {
         CLOSED, GOES_ON, LAST, TALL, on_the_first_box, read, shown_in, stood, told_until,
     };
     use super::*;
-    use crate::modes::{Fold, Move, Put, Seek, Span};
+    use crate::modes::{Fold, Move, Seek, Span};
     use crate::seek::Found;
 
     const LINE: Jump = Jump::Before { square: false };
@@ -266,6 +288,33 @@ mod tests {
         assert_eq!(here(&joined), at(5, "line 42"));
         assert_eq!(joined.jump(BACK), Ok(()));
         assert_eq!(here(&joined), at(5, "line 45"));
+    }
+
+    #[test]
+    fn y_to_a_row_of_the_view_copies_whole_lines_to_it_and_is_a_jump_from_where_he_stood() {
+        let joined = on_line_58();
+        let copied = |text: &str, lines| Some((text.to_owned(), Picked::Lines(lines)));
+        // The screen shows from line 50 to `end` under line 60. To
+        // its last row, with no margin kept from it, the cursor
+        // stays, which leaves no place to go back to.
+        let under = copied("line 58\nline 59\nline 60\nend\n", 4);
+        assert_eq!(joined.operated_onto(Put::Bottom, 1), under, "y L");
+        assert_eq!(here(&joined), at(3, "line 58"), "y L moved the cursor");
+        assert_eq!(joined.jump(LINE), NONE_YET, "y L left a place");
+        // To the second row from its last it's a line fewer.
+        let fewer = copied("line 58\nline 59\nline 60\n", 3);
+        assert_eq!(joined.operated_onto(Put::Bottom, 2), fewer, "y 2 L");
+        // To its first row the cursor rests there, as far along the
+        // line as it stood, and that was a jump.
+        let over: Vec<String> = (50..=58).map(|line| format!("line {line}\n")).collect();
+        assert_eq!(
+            joined.operated_onto(Put::Top, 1),
+            copied(&over.concat(), 9),
+            "y H"
+        );
+        assert_eq!(here(&joined), at(3, "line 50"), "y H rests elsewhere");
+        assert_eq!(joined.jump(SQUARE), Ok(()), "y H left no place");
+        assert_eq!(here(&joined), at(3, "line 58"), "back from y H");
     }
 
     #[test]

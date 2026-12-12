@@ -811,7 +811,7 @@ impl<Out: Write> Window<Out> {
                         Does::Select(span) => self.selects(span, selecting),
                         Does::Yank => self.yanks()?,
                         Does::Yanks(taken, times) => self.yanks_from_normal(taken, times)?,
-                        Does::YanksTo(to) => self.yanks_to(to)?,
+                        Does::YanksTo(_) | Does::YanksOnto(..) => self.yanks_to(&does)?,
                         Does::OtherEnd | Does::Reselect | Does::Object(..) => self.reselects(&does),
                         Does::Opens => self.opens_what_it_beheld(),
                         Does::Pick => self.picks(),

@@ -515,6 +515,31 @@ fn y_and_a_mark_s_key_copies_up_to_the_mark_and_says_why_where_there_s_none() {
     assert_eq!(under(&opened), "nothing there to yank");
 }
 
+#[test]
+fn y_before_h_copies_the_lines_from_a_row_of_the_view_to_the_cursor_s() {
+    let mut opened = opened("printf 'one two\\nthree four\\nfive'; sleep 30");
+    opened.until("five");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    // The keys, what the clipboard is handed after them in OSC 52
+    // and where the cursor rests: from the second line's second
+    // letter the first two lines, whole, and the cursor a line up;
+    // from the third line to the view's second row the last two.
+    let copies = [
+        ("gg0jlyH", "b25lIHR3bwp0aHJlZSBmb3VyCg==", (1, 0)),
+        ("gg0jjy2H", "dGhyZWUgZm91cgpmaXZlCg==", (0, 1)),
+    ];
+    for (keys, copied, rests) in copies {
+        let before = opened.window.aside.len();
+        opened.type_in(keys);
+        let wrote = String::from_utf8_lossy(&opened.window.aside[before..]).into_owned();
+        let asked = format!("\u{1b}]52;c;{copied}\u{1b}\\");
+        assert!(wrote.contains(&asked), "{keys} wrote {wrote:?}");
+        let caret = opened.window.frame().caret.expect("a cursor is shown");
+        assert_eq!((caret.column, caret.row), rests, "after {keys}");
+        assert!(!lit(&opened).is_empty(), "{keys} lit nothing");
+    }
+}
+
 /// The row the cursor is on, by the line a V lights.
 fn lit_row(opened: &mut Opened) -> Option<u16> {
     opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
