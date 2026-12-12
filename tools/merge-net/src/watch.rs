@@ -12542,6 +12542,34 @@ mod tests {
     }
 
     #[test]
+    fn a_check_both_folders_are_owed_that_failed_is_told_once_and_refuses_each() {
+        // gate-b is on both lists. It is built once and is one finding,
+        // and each folder says its own refusal over it.
+        let state = state("gate-shared-of-two");
+        let world = both_folded_at("h").exits("h", "gate-b", &[1, 1]);
+        assert_eq!(
+            (round(&world, &state, "s"), unpassed(&state)),
+            (
+                Ok(Round::Failed("h".into())),
+                vec![("gate-b".to_owned(), "failed".to_owned())]
+            ),
+            "a check both folders are owed, failing, wasn't one finding of a failed round"
+        );
+        for row in folded::FOLDERS {
+            let refusal = format!(
+                "not calling h good: {} moved since s, whose {} names",
+                row.folder, row.list
+            );
+            assert!(
+                said(&state).contains(&refusal),
+                "{} didn't say its own refusal over the check it shares: {}",
+                row.folder,
+                said(&state)
+            );
+        }
+    }
+
+    #[test]
     fn a_main_that_moved_two_folders_waits_on_the_first_though_the_second_passed() {
         // gate-a is on the first list alone and no builder took it, so
         // the first row waits where the second passed. Beside a test that
