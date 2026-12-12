@@ -467,6 +467,68 @@ fn a_turned_package_whose_new_repository_is_not_fetched_stays_as_it_was() {
 }
 
 #[test]
+fn a_fetch_that_fails_of_the_repository_it_has_goes_on_with_what_it_saw() {
+    // The repository is the mirror's own, so the mirror still knows the
+    // last commit it saw: only a turn has nothing to go on.
+    let fixture = Fixture::new();
+    let last = moved_to(&fixture.update()).to_owned();
+    let away = fixture.upstream.with_file_name("away");
+    fs::rename(&fixture.upstream, &away).expect("the repository goes away");
+
+    let outcome = fixture.update();
+
+    assert_eq!(outcome.done, Done::Current { commit: last });
+    assert!(
+        outcome.unfetched.is_some(),
+        "a fetch from a repository that is gone was not said to fail"
+    );
+}
+
+#[test]
+fn a_url_git_rewrites_is_not_taken_for_a_turn() {
+    // An account's git may send a url elsewhere (`insteadOf`), and git
+    // answers a remote's url as rewritten. That is no other repository:
+    // the mirror holds what it was set, and the package says the same.
+    let fixture = Fixture::new();
+    let last = moved_to(&fixture.update()).to_owned();
+    let mirror = fixture.place().mirror();
+    let set = git(&mirror, &["config", "--get", "remote.origin.url"]);
+    let nowhere = format!(
+        "file://{}",
+        fixture.upstream.with_file_name("nowhere").display()
+    );
+    let rewrite = format!("url.{nowhere}.insteadOf");
+    git(&mirror, &["config", &rewrite, &set]);
+    assert_eq!(
+        git(&mirror, &["remote", "get-url", "origin"]),
+        nowhere,
+        "git did not rewrite the url, so the case proves nothing"
+    );
+
+    // Twice: the second run finds what the first left.
+    for run in ["first", "second"] {
+        let outcome = fixture.update();
+
+        assert_eq!(
+            outcome.done,
+            Done::Current {
+                commit: last.clone()
+            },
+            "{run}: a rewritten url was taken for another repository"
+        );
+        assert!(
+            outcome.unfetched.is_some(),
+            "{run}: the fetch was not sent where the url is rewritten to"
+        );
+        assert_eq!(
+            git(&mirror, &["config", "--get", "remote.origin.url"]),
+            set,
+            "{run}: the mirror's url was set again"
+        );
+    }
+}
+
+#[test]
 fn a_package_whose_repository_moved_keeps_its_place() {
     // Every reader was given the old place's `current`, and a running pi
     // follows that link: a move that kept the place is one more version

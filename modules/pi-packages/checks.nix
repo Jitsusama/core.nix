@@ -151,6 +151,12 @@
         "a repository with a scheme before it".${source} = held // {
           repository = "https://${held.repository}";
         };
+        "a repository that is a host alone".${source} = held // {
+          repository = "example.org";
+        };
+        "a repository that is a host and .git alone".${source} = held // {
+          repository = "example.org/.git.git";
+        };
         "a folder outside its repository".${source} = held // {
           folder = "../elsewhere";
         };

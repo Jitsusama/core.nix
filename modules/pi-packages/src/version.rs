@@ -281,8 +281,16 @@ pub fn fetch(
         // been fetched, and not before: until then its branches are
         // the repository's it left, and say nothing of this one. What
         // it held of the old repository stays reachable where the new
-        // one holds that history, as one merged in whole does.
-        let last = run(&config.git, &["remote", "get-url", "origin"], &mirror, env)?;
+        // one holds that history, as one merged in whole does. The url
+        // is read as the mirror was set it: `git remote get-url` says
+        // it as an account's `insteadOf` rewrites it, which would read
+        // as a move on every run, and stop an update whose fetch failed.
+        let last = run(
+            &config.git,
+            &["config", "--get", "remote.origin.url"],
+            &mirror,
+            env,
+        )?;
         let fetched = run(
             &config.git,
             &["fetch", "--quiet", "--prune", &package.url, EVERY_REF],
