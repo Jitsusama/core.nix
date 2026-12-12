@@ -1886,7 +1886,8 @@ QtObject {
         const listed = { kind: "approval", since: look.since, said: "Look: The tide table",
             forPerson: true };
         const presence = { wants: stamped, wanting: [stamped,
-            { kind: "approval", since: stamped.since }, { kind: "question", since: look.since },
+            { kind: "approval", since: stamped.since },
+            { kind: "question", since: look.since, forPerson: true },
             { kind: "approval", since: look.since, answer: true }, listed] };
         const ahead = { wants: "approval", since: look.since };
         expect("what a presence a pace behind says of the first isn't taken for it",
