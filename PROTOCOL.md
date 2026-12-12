@@ -25664,9 +25664,11 @@ and a `before` beside an `after`, as
 is counted back from that one; that page, read on after none, is
 `mycelium --realm REALM entries SESSION --last 50 --before ID` ``.
 An `after` that is no such `id`, in an ask that names no `before`,
-is refused as a `before` is, by its own name, in `mycelium --realm
-REALM entries SESSION --after ID`; beside a `before` it is held to
-no `id`, since such an ask is refused whatever its `after` names.
+is refused as a `before` is, by its own name, the command keeping
+the ask's `follow` and `lean`, and its `last` or, where that is out
+of range, the most: of an `after` alone, `mycelium --realm REALM
+entries SESSION --after ID`; beside a `before` it is held to no
+`id`, since such an ask is refused whatever its `after` names.
 A `last` that is a number below 0 or past 4294967295,
 however it is written, is refused in the range's words, as any
 count out of it is; one that is no number, one past what a 64-bit
