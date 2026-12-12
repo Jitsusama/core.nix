@@ -61,11 +61,20 @@ pub(super) fn summed(wants: &Value) -> String {
 /// give were each served with no word and no answer, and summed by
 /// their kind and those empty parts, alike (a council, 2026-12-12).
 /// A line held back is words, and is summed.
+///
+/// A word is a letter that takes a cell: one of letters of no width
+/// is drawn as nothing. And a look is one that says a title, which
+/// every reader of a look needs before it draws a thing. Either read
+/// by its shape alone summed by its kind and that empty part, alike
+/// (a third council, that day).
 fn says_nothing(wants: &Value) -> bool {
-    let blank = |part: &Value| part.as_str().unwrap_or("").trim().is_empty();
-    let look = wants["ask"]["look"]
-        .as_object()
-        .is_some_and(|look| !look.is_empty());
+    let blank = |part: &Value| {
+        let mut letter = [0; 4];
+        part.as_str().unwrap_or("").chars().all(|one| {
+            one.is_whitespace() || terminal_kit::layout::width(one.encode_utf8(&mut letter)) == 0
+        })
+    };
+    let look = !blank(&wants["ask"]["look"]["title"]);
     blank(&wants["said"]) && blank(&wants["asked"]) && super::answers(wants).is_null() && !look
 }
 
