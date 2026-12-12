@@ -33,11 +33,12 @@
 //! A link with an ask of its own unanswered, or a run, a lend or a
 //! session's entries crossing it, is waited on for [`IDLE_WITHIN`]
 //! first, since what crosses the older link as it lets go is dropped
-//! with it ([`End::say_idle`]), and the log says so once the way's
-//! second dial has answered. Where something begins to cross it
-//! while the dial waits its turn, the turn is let go and the link is
-//! tried again as after a successor that failed, and no later than
-//! [`IDLE_WITHIN`] after it fell due.
+//! with it ([`End::say_idle`]). Where something crosses it still
+//! once that wait is over, the log says so as each dial of its way
+//! answers, which a dial does once its program is started. Where
+//! something begins to cross it while the dial waits its turn, the
+//! turn is let go and the link is tried again as after a successor
+//! that failed, and no later than [`IDLE_WITHIN`] after it fell due.
 //!
 //! A successor whose dial fails, or that hasn't taken the link over
 //! within [`STANDS_WITHIN`], is let go, the first link standing as
