@@ -288,7 +288,12 @@ impl Far {
                 asked.whole = true;
                 break;
             } else if let Some(after) = entered["Cut"]["after"].as_str() {
-                self.last = Some(after.to_owned());
+                // A block of the talk before is cut at an entry older
+                // than every one read: what the record gains is still
+                // asked for after its newest.
+                if !matches!(wants, Wants::Before(_)) {
+                    self.last = Some(after.to_owned());
+                }
                 break;
             } else if let Some(failed) = entered["Failed"].as_str() {
                 asked.failed = Some(failed.to_owned());
