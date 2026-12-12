@@ -1189,6 +1189,58 @@ mod tests {
         );
     }
 
+    /// What two judges make of `network`, each handed in turn what a
+    /// node started to guard `moorage` says, what a node started to
+    /// guard nothing says, that no node stands behind it and that its
+    /// node gave no answer: whether a machine that declares it always
+    /// reaches `network`, and nothing else of itself, is a worker by
+    /// its own word ([`Declared::is_worker`]); and what a room its
+    /// node names for agents is ([`Lent::at`]) that reaches it
+    /// always, by a probe, and as its node last reached it.
+    fn judged(network: &str) -> Vec<(bool, [Lent; 3])> {
+        let now: jiff::Timestamp = "2026-12-11T17:00:00Z".parse().expect("a time");
+        let said = Declared {
+            reach: vec![network.to_owned()],
+            ..Declared::default()
+        };
+        let mut room = in_the_cloud(BTreeMap::new());
+        room.worker = true;
+        room.held_for = HeldFor::Agents;
+        let (mut always, mut probed, mut reached) = (room.clone(), room.clone(), room);
+        always.declared.as_mut().expect("declared").reach = vec![network.to_owned()];
+        probed.declared.as_mut().expect("declared").probes = BTreeMap::from([(
+            network.to_owned(),
+            crate::declared::Probe::Connect("192.0.2.7:443".to_owned()),
+        )]);
+        reached.reached = BTreeMap::from([(network.to_owned(), true)]);
+        let rooms = [always, probed, reached];
+        let lent = |room: &Machine| Lent::at(room, now);
+        vec![(said.is_worker(), rooms.each_ref().map(lent)); 4]
+    }
+
+    // The first step of a lead's ruling of 11 December 2026 hands each
+    // judge what its node guards and changes no judgement: the one
+    // name these two judges held a machine to a worker's rules for is
+    // held whatever a judge is handed, and no other name is, one a
+    // node was started to guard among them. Our councils on this
+    // change (000002 of that day, F1 and F14; 000005, F2 and F5): no
+    // case judged through no answer, and none handed a judge a list.
+    // Not run here: the other judges, which reach these two or are
+    // handed an empty list by every case that calls them.
+    #[test]
+    fn the_one_name_makes_a_worker_whatever_a_judge_is_handed_and_no_other_name_does() {
+        assert_eq!(
+            judged("aquifer"),
+            vec![(true, [Lent::TakesNone; 3]); 4],
+            "the one name: a worker by its word, and a room that stays a worker each way"
+        );
+        assert_eq!(
+            judged("moorage"),
+            vec![(false, [Lent::Not; 3]); 4],
+            "a name the first of the four was started to guard, which judges nothing yet"
+        );
+    }
+
     #[test]
     fn a_room_probing_for_aquifer_in_a_later_builds_way_stays_a_worker() {
         let now: jiff::Timestamp = "2026-11-26T17:00:00Z".parse().expect("a time");
