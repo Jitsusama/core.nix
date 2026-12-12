@@ -26,8 +26,8 @@ fail() {
 }
 
 # The crate's own: joined, cut again, and its links followed.
-"${pages}" join "${crate}" > "${work}/one.md"
-"${pages}" cut "${work}/one.md" "${work}/again"
+bash "${pages}" join "${crate}" > "${work}/one.md"
+bash "${pages}" cut "${work}/one.md" "${work}/again"
 if said=$(diff -r -x README.md "${crate}/protocol" "${work}/again/protocol" 2>&1) &&
   cmp -s "${crate}/PROTOCOL.md" "${work}/again/PROTOCOL.md"; then
   echo "PASS the crate's pages join to one page that cuts again to them, byte for byte"
@@ -35,7 +35,7 @@ else
   fail "the crate's pages, joined and cut again, aren't what they were; a word was laid by" \
     "hand where the cut wouldn't lay it, or the list's order isn't the pages': ${said}"
 fi
-if said=$("${pages}" links "${crate}" 2>&1); then
+if said=$(bash "${pages}" links "${crate}" 2>&1); then
   echo "PASS every link of the crate's PROTOCOL.md and its pages reaches what it names"
 else
   fail "a link of the crate's PROTOCOL.md or its pages reaches nothing: ${said}"
@@ -79,7 +79,7 @@ Back to [the opening](#the-socket) and [the retries](RETRIES.md).
 
 Of [nothing](#no-such-heading).
 EOF
-"${pages}" cut "${made}/one.md" "${made}/cut"
+bash "${pages}" cut "${made}/one.md" "${made}/cut"
 laid=$(cd "${made}/cut" && find . -type f | LC_ALL=C sort | tr '\n' ' ')
 want="./PROTOCOL.md ./protocol/first-part.md ./protocol/lasts-part.md ./protocol/the-socket.md "
 want+="./protocol/the-socket/far-part.md ./protocol/the-socket/near-part.md "
@@ -118,7 +118,7 @@ holds protocol/lasts-part.md "[nothing](#no-such-heading)" \
   "a link to an anchor no page holds is left as it was"
 holds PROTOCOL.md "  - [Far Part](protocol/the-socket/far-part.md)" \
   "PROTOCOL.md lists a page of The Socket's under The Socket's own"
-"${pages}" join "${made}/cut" > "${made}/joined.md"
+bash "${pages}" join "${made}/cut" > "${made}/joined.md"
 if cmp -s "${made}/joined.md" "${made}/one.md"; then
   echo "PASS a made page's pages join back to it byte for byte"
 else
@@ -127,7 +127,7 @@ fi
 
 # Each wrong `links` says.
 touch "${made}/cut/RETRIES.md"
-said=$("${pages}" links "${made}/cut" 2>&1) && fail "a link to no anchor passes: ${said}"
+said=$(bash "${pages}" links "${made}/cut" 2>&1) && fail "a link to no anchor passes: ${said}"
 want="protocol/lasts-part.md:3: \`#no-such-heading\` names an anchor its page lacks"
 if [[ ${said} == "${want}" ]]; then
   echo "PASS a link to an anchor its page lacks is said, with its page and line"
@@ -136,10 +136,10 @@ else
 fi
 sed -i.was 's/(#no-such-heading)/(#lasts-part)/' "${made}/cut/protocol/lasts-part.md"
 rm "${made}/cut/protocol/lasts-part.md.was"
-said=$("${pages}" links "${made}/cut" 2>&1) || fail "a made page's mended links fail: ${said}"
+said=$(bash "${pages}" links "${made}/cut" 2>&1) || fail "a made page's mended links fail: ${said}"
 sed -i.was 's/#far-part)/#far-away)/' "${made}/cut/protocol/first-part.md"
 rm "${made}/cut/protocol/first-part.md.was"
-said=$("${pages}" links "${made}/cut" 2>&1) && fail "a link to another page's lack passes: ${said}"
+said=$(bash "${pages}" links "${made}/cut" 2>&1) && fail "a link to another page's lack passes: ${said}"
 want="protocol/first-part.md:3: \`the-socket/far-part.md#far-away\` names an anchor "
 want+="protocol/the-socket/far-part.md lacks"
 if [[ ${said} == "${want}" ]]; then
@@ -149,14 +149,14 @@ else
 fi
 sed -i.was 's/#far-away)/#far-part)/' "${made}/cut/protocol/first-part.md"
 rm "${made}/cut/protocol/first-part.md.was" "${made}/cut/RETRIES.md"
-said=$("${pages}" links "${made}/cut" 2>&1) && fail "a link to a file that isn't there passes"
+said=$(bash "${pages}" links "${made}/cut" 2>&1) && fail "a link to a file that isn't there passes"
 if [[ ${said} == *"\`../RETRIES.md\` names a file that isn't there"* ]]; then
   echo "PASS a link to a file that isn't there is said"
 else
   fail "a link to a file that isn't there is said as: ${said}"
 fi
 touch "${made}/cut/RETRIES.md" "${made}/cut/protocol/stray.md"
-said=$("${pages}" links "${made}/cut" 2>&1) && fail "a page the list doesn't name passes"
+said=$(bash "${pages}" links "${made}/cut" 2>&1) && fail "a page the list doesn't name passes"
 want="protocol/stray.md: a page under protocol/ that PROTOCOL.md's list doesn't name"
 if [[ ${said} == "${want}" ]]; then
   echo "PASS a page the list doesn't name is said"
@@ -164,7 +164,7 @@ else
   fail "a page the list doesn't name is said as: ${said}"
 fi
 rm "${made}/cut/protocol/stray.md" "${made}/cut/protocol/the-socket/near-part.md"
-said=$("${pages}" links "${made}/cut" 2>&1) && fail "a page named that isn't there passes"
+said=$(bash "${pages}" links "${made}/cut" 2>&1) && fail "a page named that isn't there passes"
 if [[ ${said} == *"PROTOCOL.md: names protocol/the-socket/near-part.md, which isn't there"* ]]; then
   echo "PASS a page the list names that isn't there is said"
 else
@@ -172,7 +172,7 @@ else
 fi
 
 # A cut into a folder that holds pages.
-if said=$("${pages}" cut "${made}/one.md" "${made}/cut" 2>&1); then
+if said=$(bash "${pages}" cut "${made}/one.md" "${made}/cut" 2>&1); then
   fail "a cut into a folder that holds pages went ahead"
 elif [[ ${said} == *"already holds PROTOCOL.md or protocol/"* ]]; then
   echo "PASS a cut into a folder that holds pages is refused, saying why"
@@ -183,7 +183,7 @@ fi
 # A page whose heading has no blank line before it.
 awk '/^## Last.s Part$/ { blank = 0 } blank { print ""; blank = 0 } /^$/ { blank = 1; next } 1' \
   "${made}/one.md" > "${made}/tight.md"
-if said=$("${pages}" cut "${made}/tight.md" "${made}/tight" 2>&1); then
+if said=$(bash "${pages}" cut "${made}/tight.md" "${made}/tight" 2>&1); then
   fail "a page opened with no blank line before it was cut"
 elif [[ ${said} == *"line 27 opens a page with no blank line before it"* ]]; then
   echo "PASS a page opened with no blank line before it is refused, naming its line"
