@@ -45,6 +45,11 @@ pub(in crate::revive) struct Of {
     /// Whether it gave them all: the kernel doesn't say how much of
     /// an ask it met in part was given.
     pub(in crate::revive) gave: bool,
+    /// Whether what it gave reads as from above its floors: the ask
+    /// was sized to that, and its count of floors taken from stood
+    /// across it. Where the count rose, or couldn't be read, some may
+    /// have come from under one, and no line says otherwise.
+    pub(in crate::revive) above: bool,
 }
 
 /// What the groups made of one ask.
@@ -730,8 +735,10 @@ impl Groups {
                 stopped = held;
                 break;
             }
+            let mut above = true;
             let gave = match self.of((&name, &path), ask, now, &mut through, said) {
                 Took::All(lead) => {
+                    above = lead.is_none();
                     leads.extend(lead);
                     given = given.saturating_add(ask);
                     if self.jobs == name {
@@ -758,6 +765,7 @@ impl Groups {
                 name: self.called(&name),
                 bytes: ask,
                 gave,
+                above,
             });
         }
         let counts = (askable, little);

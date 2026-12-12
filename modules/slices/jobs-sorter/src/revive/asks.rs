@@ -143,25 +143,36 @@ impl First {
     /// Who gave idle cache, and how much, for a line that counts
     /// `cache` bytes of it given: each group what was asked of it,
     /// in the order asked, then the jobs slice what is left of that
-    /// by its own count.
+    /// by its own count. A group is said to have given «above its
+    /// floors» only where nothing read across its ask says
+    /// otherwise.
     fn gave(&self, cache: u64) -> String {
         let own = cache.saturating_sub(self.of_groups());
-        let gave = self.groups.iter().filter(|of| of.gave);
-        let gave: Vec<String> = gave
-            .enumerate()
-            .map(|(at, of)| match at {
-                0 => format!("{} gave back {} MiB", of.name, mib(of.bytes)),
-                _ => format!("{} {} MiB", of.name, mib(of.bytes)),
-            })
-            .collect();
+        let gave: Vec<&Of> = self.groups.iter().filter(|of| of.gave).collect();
         if gave.is_empty() {
             return format!("{JOBS} gave back {} MiB of idle cache", mib(own));
         }
-        let floors = if gave.len() == 1 { "its" } else { "their" };
-        let groups = format!(
-            "{} of idle cache above {floors} floors",
-            joined(&gave, "and")
-        );
+        // Those asked one after another that read alike share the
+        // words that say which.
+        let mut named = 0;
+        let mut alike = Vec::new();
+        for run in gave.chunk_by(|one, other| one.above == other.above) {
+            let each = run.iter().map(|of| {
+                named += 1;
+                match named {
+                    1 => format!("{} gave back {} MiB", of.name, mib(of.bytes)),
+                    _ => format!("{} {} MiB", of.name, mib(of.bytes)),
+                }
+            });
+            let each: Vec<String> = each.collect();
+            let above = match (run.first().is_some_and(|of| of.above), run.len()) {
+                (false, _) => "",
+                (true, 1) => " above its floors",
+                (true, _) => " above their floors",
+            };
+            alike.push(format!("{} of idle cache{above}", joined(&each, "and")));
+        }
+        let groups = joined(&alike, "and");
         // Told apart from what it gave above its floors, where it
         // gave as a group too.
         match (mib(own), self.ends_on_jobs()) {

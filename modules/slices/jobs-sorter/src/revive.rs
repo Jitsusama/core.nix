@@ -211,7 +211,11 @@
 //! and the rest of the ask goes the plain way sooner. How often it
 //! happens on a machine isn't known. The journal counts it: each
 //! line that says «a floor in X was taken from as it gave» is one
-//! rise, whoever's it was.
+//! rise, whoever's it was. Such a line, and one that says the count
+//! couldn't be read, says X «gave back» so much «of idle cache» and
+//! not «above its floors»: the ask was sized to what X held above
+//! them, and the one thing read after it says some of what it took
+//! may have come from under one.
 //!
 //! Only a refusal that can't pass takes a group out for as long as
 //! the sorter runs: a write refused for want of leave, or of words

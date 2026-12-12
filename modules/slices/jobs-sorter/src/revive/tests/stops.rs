@@ -137,16 +137,34 @@ fn a_floor_taken_from_across_a_groups_ask_takes_that_group_alone_out_and_names_i
         [
             "kswapd gave up reclaiming, 285 MiB short of its high marks, and a floor in \
              agents.slice was taken from as it gave, which leaves its idle cache alone for \
-             60 s, so agents.slice gave back 300 MiB and background.slice 200 MiB of idle \
-             cache above their floors and the jobs slice 70 MiB more off cache and programs \
-             alike to bring it back.",
+             60 s, so agents.slice gave back 300 MiB of idle cache and background.slice \
+             200 MiB of idle cache above its floors and the jobs slice 70 MiB more off cache \
+             and programs alike to bring it back.",
             "kswapd gave up reclaiming and stayed so 1 s after agents.slice was asked for \
              300 MiB, background.slice for 200 MiB and the jobs slice for 70 MiB, and a floor \
              in agents.slice was taken from 1 s ago and its idle cache is left alone for 60 s \
              from then, so background.slice gave back 200 MiB of idle cache above its floors \
              and the jobs slice 253 MiB more off cache and programs alike to bring it back.",
         ],
-        "each line names the group left alone and why, and no other"
+        "each line names the group left alone and why, and no other, and says «above its \
+         floors» of the group whose count stood alone: the one thing read of the other is \
+         that some of what it gave came from under a floor"
+    );
+    // The same of the group asked second, which the line names last.
+    let taken: Answer = Box::new(|group, _| {
+        let low = u64::from(group.ends_with("background.slice"));
+        fs::write(group.join("memory.events"), events(low))
+    });
+    let (_, said) = asked_twice("floor-last", taken);
+    assert_eq!(
+        said[0],
+        "kswapd gave up reclaiming, 285 MiB short of its high marks, and a floor in \
+         background.slice was taken from as it gave, which leaves its idle cache alone for \
+         60 s, so agents.slice gave back 300 MiB of idle cache above its floors and \
+         background.slice 200 MiB of idle cache and the jobs slice 70 MiB more off cache \
+         and programs alike to bring it back.",
+        "a line said a floor in a group was taken from as it gave and, in the same \
+         sentence, that the group gave idle cache above its floors"
     );
 }
 
@@ -178,9 +196,9 @@ fn a_count_of_floors_taken_from_that_cannot_be_read_after_an_ask_counts_as_risen
              is said once.",
             "kswapd gave up reclaiming, 285 MiB short of its high marks, and whether a floor \
              in agents.slice was taken from as it gave can't be read, which leaves its idle \
-             cache alone for 60 s, so agents.slice gave back 300 MiB and background.slice \
-             200 MiB of idle cache above their floors and the jobs slice 70 MiB more off \
-             cache and programs alike to bring it back.",
+             cache alone for 60 s, so agents.slice gave back 300 MiB of idle cache and \
+             background.slice 200 MiB of idle cache above its floors and the jobs slice \
+             70 MiB more off cache and programs alike to bring it back.",
             "kswapd gave up reclaiming and stayed so 1 s after agents.slice was asked for \
              300 MiB, background.slice for 200 MiB and the jobs slice for 70 MiB, and whether \
              a floor in agents.slice was taken from couldn't be read 1 s ago and its idle \
@@ -189,7 +207,8 @@ fn a_count_of_floors_taken_from_that_cannot_be_read_after_an_ask_counts_as_risen
              programs alike to bring it back.",
         ],
         "the group is said once as one that doesn't count its floors taken from, and each \
-         ask's line says what is not known, not that a floor was taken from"
+         ask's line says what is not known: not that a floor was taken from, nor that what \
+         the group gave was above its floors"
     );
 }
 
@@ -300,8 +319,8 @@ fn a_groups_time_alone_counts_from_its_answer_which_its_line_says_the_seconds_of
             "kswapd gave up reclaiming, 285 MiB short of its high marks, and agents.slice gave \
              back less than 300 MiB of idle cache in 7.5 s, and a floor in background.slice \
              was taken from as it gave, which leaves its idle cache alone for 60 s, so \
-             background.slice gave back 200 MiB of idle cache above its floors and the jobs \
-             slice 370 MiB more off cache and programs alike to bring it back.",
+             background.slice gave back 200 MiB of idle cache and the jobs slice 370 MiB \
+             more off cache and programs alike to bring it back.",
             "kswapd gave up reclaiming again 55 s after it came back with background.slice \
              asked for 200 MiB and the jobs slice for 370 MiB in all, 285 MiB short of its \
              high marks, and agents.slice's idle cache gave less 58 s ago and is left alone \

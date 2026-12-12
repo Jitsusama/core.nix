@@ -222,15 +222,22 @@ fn a_jobs_slice_left_alone_as_a_group_for_a_floor_in_it_is_asked_by_its_own_coun
          no floor, and asked for that cache first"
     );
     assert_eq!(
-        reviver.said[1],
-        "kswapd gave up reclaiming and stayed so 1 s after the jobs slice was asked for \
-         180 MiB, and a floor in the jobs slice was taken from 1 s ago and it is asked for \
-         none above its floors for 60 s from then, and under a mebibyte of each other \
-         group's cache reads as surely idle above its floors, so the jobs slice gave back \
-         400 MiB of idle cache to bring it back, and was asked for nothing off cache and \
-         programs alike, 180 MiB being what a shortfall of 90 MiB is sized to.",
-        "the line says what the jobs slice is left unasked for and for how long, and that \
-         its idle cache gave all the same"
+        reviver.said,
+        [
+            "kswapd gave up reclaiming, 90 MiB short of its high marks, and a floor in the \
+             jobs slice was taken from as it gave, which leaves it asked for none above its \
+             floors for 60 s, so the jobs slice gave back 180 MiB of idle cache to bring it \
+             back.",
+            "kswapd gave up reclaiming and stayed so 1 s after the jobs slice was asked for \
+             180 MiB, and a floor in the jobs slice was taken from 1 s ago and it is asked \
+             for none above its floors for 60 s from then, and under a mebibyte of each \
+             other group's cache reads as surely idle above its floors, so the jobs slice \
+             gave back 400 MiB of idle cache to bring it back, and was asked for nothing off \
+             cache and programs alike, 180 MiB being what a shortfall of 90 MiB is sized to.",
+        ],
+        "each line says what the jobs slice is left unasked for and for how long, and \
+         that its idle cache gave all the same; neither says «above its floors» of what \
+         it gave as a floor in it was taken from"
     );
 }
 
