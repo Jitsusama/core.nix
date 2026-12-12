@@ -73,7 +73,7 @@ onLinux {
       inherit (import ./stop-endings.nix { inherit lib; }) reading shorts;
       read = file: if builtins.pathExists file then builtins.readFile file else null;
       locked = shorts {
-        node = read "${self.inputs.mycelium}/src/stop_kept.rs";
+        node = read "${self.lib.mycelium}/src/stop_kept.rs";
         reader = read ./src/pause/carry/node.rs;
       };
       misread = import ./stop-endings-cases.nix { inherit lib reading; };
@@ -288,7 +288,7 @@ onLinux {
   # program and so waits for the net's run there.
   pineapple-hands-a-node-copies-its-client-takes =
     let
-      locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      locked = self.lib.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
     in
     pkgs.runCommandLocal "pineapple-hands-a-node-copies-its-client-takes" { } ''
       bash ${./holds-what-takes-each-kept-copy.sh} ${./takes-each-kept-copy.sh} \

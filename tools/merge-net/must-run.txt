@@ -14,13 +14,24 @@
 # names the few VM tests that input's lock still runs first, and the
 # input must be one lock-after.txt holds.
 #
-# Mycelium's lock is here though lock-after.txt lets it through, since a
-# revert mends it only after a person has typed into the wrong window:
-# on 4 December its bump to 966b4e1c (#8088) merged with every VM test
-# left for the net, which then failed the test of a session moving into
-# its host six runs of six, green the five before, because the window a
-# person types in was redrawn as the session moved. The lock was reverted
-# ninety minutes on (#8102), with a second bump held behind it.
+# Mycelium's source is here with one test, though every test machine
+# carries its node and so every VM test moves with it. Its nodes are the
+# account's own user services, wanted by the user manager's default
+# target; what else runs it runs it as the account, after sign-in; only
+# the links' own ssh keys are pinned to run it; and the slice sorter
+# counts a node it can't reach as no call. A broken node can hold off
+# sleep and refuse a reboot the account asks for, by polkit
+# (modules/slices/agents-ask-last.rules), until it is stopped. It can't
+# stop a machine booting, unlocking or signing in, and a revert's switch
+# needs no reboot. So the net runs its VM tests after the merge, about an
+# hour of a round. That audit was made on 4 December 2026 of the lock
+# that then held mycelium, and stood in lock-after.txt until the source
+# moved here. The one test runs first since a revert mends it only after
+# a person has typed into the wrong window: on 4 December a bump to
+# 966b4e1c (#8088) merged with every VM test left for the net, which then
+# failed the test of a session moving into its host six runs of six,
+# green the five before, because the window a person types in was redrawn
+# as the session moved. It was reverted ninety minutes on (#8102).
 #
 # The desktop's pace is here though a revert mends it, since a person
 # feels it at the next switch and the net says so only an hour on: on
@@ -48,5 +59,5 @@ install: modules/guide/* tests/vm/guide/* => vm-guide-* vm-secure-boot-installs
 greeter and lock: modules/greetd/* modules/swayidle/* modules/quickshell/Lock.qml tests/vm/boot/greeter* modules/quickshell/tests/sessions-behind-the-lock* => vm-greeter-signs-in vm-desktop-locks-and-asks
 desktop pace: modules/quickshell/* modules/chrome/*.qml modules/chrome/*.js modules/inkscape/*.qml modules/inkscape/*.js modules/neovim/*.qml modules/neovim/*.js modules/passwords/*.qml modules/passwords/*.js modules/people/*.qml modules/people/*.js modules/reader/*.qml modules/reader/*.js modules/slices/*.nix modules/nix-daemon/nixos.nix tests/desktop/desktop.nix tests/desktop/desktop_session.py tests/desktop/desktop-keeps-pace* tests/desktop/keeps_pace.py tests/desktop/stand-ins/keyboard.py tests/desktop/stand-ins/window-storm.py => vm-desktop-keeps-pace vm-desktop-keeps-pace-in-places
 flake.lock: flake.lock => vm-*
-mycelium's lock: lock:mycelium => vm-desktop-moves-keep-their-window
+mycelium: mycelium/* => vm-desktop-moves-keep-their-window
 nix-offload: modules/nix-offload/* => vm-* there

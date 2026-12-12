@@ -44,8 +44,9 @@ pub struct Floor {
     unsaid_after_unsaid: bool,
 }
 
-/// A build of mycelium's, which `nix/package.nix` writes its revision
-/// into, held against the build the node runs.
+/// A build of mycelium's, which `nix/outputs.nix` writes its revision
+/// beside where a machine names it, held against the build the node
+/// runs.
 pub const MYCELIUM: Floor = Floor {
     file: "share/mycelium/revision",
     holds: "this node runs",

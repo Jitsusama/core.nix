@@ -316,6 +316,11 @@
 # nightly balance's unit finding the device under its mount and saying
 # what the night wrote there, which every check beside it handed the
 # script as stand-ins.
+# On 12 December mycelium's tree joined core's under mycelium/, by
+# Joel's word that day for a shared core, and brought its own counts,
+# which no change of core's made: repeated lines rose to the 23563
+# counted with it, and suppressions to the 613, each the tree's as it
+# joined, so each only falls from there as mycelium's code is cleaned.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -330,13 +335,13 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 10682;
-    suppressions = 564;
+    duplicated-lines = 23563;
+    suppressions = 613;
     vm-test-lines = 48580;
   };
   setOn = {
     duplicated-lines = "2026-12-12";
-    suppressions = "2026-11-30";
+    suppressions = "2026-12-12";
     vm-test-lines = "2026-12-12";
   };
 }

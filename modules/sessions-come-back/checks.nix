@@ -26,7 +26,7 @@ let
   agentOf = home: home.launchd.agents.sessions-come-back or { enable = false; };
   agent = agentOf (mac realms);
   words = agent.config.ProgramArguments;
-  myceliumProgram = lib.getExe self.inputs.mycelium.packages.aarch64-darwin.default;
+  myceliumProgram = lib.getExe self.lib.mycelium.packages.aarch64-darwin.default;
 in
 # The program's tests and clippy run on Linux's builders, which a Mac's
 # build of it repeats.

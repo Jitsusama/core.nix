@@ -53,12 +53,10 @@ onLinux {
       # One whose repository put another mycelium in the lock's place:
       # the same source, so it reads the flag, under a revision the lock
       # doesn't name.
-      another = from (self.inputs.mycelium // { rev = "another"; });
+      another = from (self.lib.mycelium // { rev = "another"; });
       # One at the lock's revision whose source names no such flag, as
       # no lock of core's is, so each half of the bar is held apart.
-      flagless = from (
-        self.inputs.mycelium // { outPath = ../../mycelium/tests/stale-mycelium/without; }
-      );
+      flagless = from (self.lib.mycelium // { outPath = ../../mycelium/tests/stale-mycelium/without; });
       told = on workstation inRealm;
       started = home: toString home.systemd.user.services.mycelium.Service.ExecStart;
       hands = lib.hasInfix " --recalls-with ";

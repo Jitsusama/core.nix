@@ -784,23 +784,25 @@ in
     nodeFrom = lib.mkOption {
       type = lib.types.nullOr lib.types.raw;
       default = null;
-      example = lib.literalExpression "inputs.mycelium-for-nodes";
+      example = lib.literalExpression "inputs.core-for-nodes.lib.myceliumNamed";
       description = ''
         The mycelium this machine's nodes start as, a source with its
-        builds as a flake's input is, or null for the one core builds
-        everything else here from. Where it is set, a node's own build
+        builds as a flake's input is, or null for the one core holds
+        and builds everything else here from, which says no commit
+        and so is never taken. A core pinned for the nodes alone
+        gives its own as the build of that commit
+        (`lib.myceliumNamed`). Where it is set, a node's own build
         and what the switch reads of a node's source come from it: the
         guards a node carries by, the mark of the person's being here,
         its taints' file, the networks it guards and its two readers,
         each told only where that source names its flag. Every other word a node is told is the
-        one core's module writes, held to core's own lock alone, so a
+        one core's module writes, held to the mycelium core holds alone, so a
         build from before such a word ends as it starts: name a build
         that knows them. The command, each program that asks a node,
         the kit with its date and the end of a link stay core's. So a
         machine can hold its nodes at a build it has named while what
-        asks them moves with core. A node named at any commit but
-        core's lock is told no reader by default, as pi's module would
-        tell it one: the machine says `recallsWith` and `entriesWith`
+        asks them moves with core. A named node is told no reader by
+        default, as pi's module would tell it one: the machine says `recallsWith` and `entriesWith`
         itself. A Linux node takes it at its next start, since no
         switch restarts it, and one a take pointed at a build starts as
         that build whichever this is.

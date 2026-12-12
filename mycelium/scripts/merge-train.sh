@@ -178,13 +178,13 @@ main_ref=refs/remotes/origin/main
 # one word here that changes when it lies under a folder of a larger
 # one. Main's gate is read from that folder, and a tip made again is
 # laid whole and type-checked in that folder of it.
-crate=
+crate=mycelium
 # The same folder with the slash a path said from the top needs after
 # it, and nothing where the crate is the top.
 below=${crate:+${crate}/}
 # The dev shell whose cargo type-checks a tip, as the flake at the
 # top names it: nothing where it is the flake's own.
-shell=
+shell=mycelium
 verb=${1:?${usage}}
 shift
 

@@ -302,13 +302,13 @@ sha=${1:-}
 # one. The gate works from that folder, so each path below is said from
 # it, a list keeps its paths as it always has, and git is asked for a
 # file there as `SHA:./PATH`, which reads from the folder git runs in.
-crate=
+crate=mycelium
 # The same folder with the slash a path said from the top needs after
 # it, and nothing where the crate is the top.
 below=${crate:+${crate}/}
 # The flake a writer is told to build a check from, a commit's sha
 # after it.
-flake=github:Jitsusama/mycelium
+flake=github:Jitsusama/core.nix
 system=x86_64-linux
 # Every check the flake has on Linux is in one of these two lists;
 # nix/checks.nix fails when they and the flake's part ways. These a merge
@@ -343,7 +343,7 @@ after=(
 # has it is left in `as_flake`, and every name below is said that
 # way: the lists asked for, what is kept as passed, and what a writer
 # is told to build.
-ahead=
+ahead=mycelium-
 as_flake=
 flake_name() {
   as_flake=$1
@@ -365,7 +365,18 @@ done
 # that an empty one reads as no word: a bash before 4.4, a Mac's own
 # among them, ends under `set -u` at an empty list's every word as
 # at a name never set.
-around=()
+around=(
+  mycelium-link-key-reaches-what-core-names
+  mycelium-changes-reader-makes-its-rounds
+  mycelium-takes-the-changes-reader-s-words
+  mycelium-table-names-mycelium-s-own-sources
+  mycelium-kit-builds-here
+  mycelium-begins-none-after-a-boot-beside-the-shell
+  mycelium-carry-guards-match-its-lock
+  a-reopen-reads-its-lock-s-words
+  a-secret-ask-is-spelt-as-its-node-spells-it
+  pineapple-reads-an-ending-as-its-node-gives-it
+)
 checks+=(${around[@]+"${around[@]}"})
 # The check that names each line a reader counts, built at a head
 # that raises a list.

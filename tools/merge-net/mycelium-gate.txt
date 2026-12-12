@@ -16,7 +16,7 @@
 # the crate is here, no path under mycelium/ exists and nothing is owed.
 #
 # A line is a check's name, of letters, digits, dashes, dots and
-# underscores. The first seventeen are the crate's own, as the tree that
+# underscores. The first eighteen are the crate's own, as the tree that
 # brings it in names them; a name that tree doesn't give is refused at
 # its merge, so the two change together.
 mycelium
@@ -35,6 +35,7 @@ mycelium-counts-only-fall
 mycelium-counts-name-their-lines
 mycelium-tree-keeps-its-rules
 mycelium-merge-gate-holds
+mycelium-merge-gate-fits-the-tree
 mycelium-named-says-its-commit
 
 # The checks of this repository that read the crate's source by its

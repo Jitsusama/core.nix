@@ -121,7 +121,7 @@ How this repository keeps Joel's repository standard:
   A change under `src/share` is held by the gate to running those
   other tests: they must be kept as passed at the pull's own head
   before it merges,
-  built once as `nix-offload there github:Jitsusama/mycelium/HEAD
+  built once as `nix-offload there github:Jitsusama/core.nix/HEAD
   checks.x86_64-linux.mycelium-tests-pass-in-dev` with the head's full
   sha, about 16 minutes on a shared room. Start it at the head as it
   is pushed, and make the tip once the tests have passed: a pass of

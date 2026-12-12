@@ -1,7 +1,8 @@
 # Whether a mycelium source keeps a carry off the sessions the person writes
 # in and those leading others, as its #381 on does, so eases.nix tells the
-# node to carry only where it does. A machine on core's own lock always
-# has them; this is for one overriding core's mycelium input. It changes
+# node to carry only where it does. A machine whose nodes are the
+# mycelium core holds always has them; this is for one that names
+# another for them (`nodeFrom`). It changes
 # only when what marks those guards in mycelium's source does.
 { lib }:
 let
@@ -51,8 +52,8 @@ in
 
   # What the switch says where easesCarry is set and `mycelium` lacks
   # them: which mycelium it read and which guard each file lacks. Core's
-  # own check reads its lock's source, but a machine overriding the input
-  # to a newer mycelium that wrote either line in a form the patterns
+  # own check reads the source core holds, but a machine naming for its
+  # nodes a mycelium that wrote either line in a form the patterns
   # don't accept is warned here first, so the warning names what was
   # looked for.
   missing =
