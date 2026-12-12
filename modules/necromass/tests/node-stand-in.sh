@@ -10,19 +10,26 @@
 # of whom, and the script it was sent to $STAND_IN/sent.
 # Where the test left `<what>.says` in a machine's folder, that is answered
 # in place of running anything: what a machine that isn't to be trusted says.
+# Where it left `<what>.dies` beside it, the run then fails with those words,
+# as one that died part-way through its answer does.
 # `<what>.once` is answered so too, and taken away as it is, so the next
 # ask is answered as it would be without it.
 # Where it left `complaint` there, the run fails saying that, as a run does
 # whose last words were the machine's. Where it left `machines.fails` or
-# `sessions.fails` under $STAND_IN, that is answered once as a node that
-# isn't there answers, and taken away.
+# `sessions.fails` under $STAND_IN, that is answered as a node that isn't
+# there answers, as many times as the file says, and then taken away.
 set -eu
 : "${STAND_IN:?the test says where its realm is}"
 
 case "$1" in
   machines | sessions)
     if [ -e "$STAND_IN/$1.fails" ]; then
-      rm "$STAND_IN/$1.fails"
+      left=$(cat "$STAND_IN/$1.fails")
+      if [ "$left" -gt 1 ]; then
+        echo "$((left - 1))" > "$STAND_IN/$1.fails"
+      else
+        rm "$STAND_IN/$1.fails"
+      fi
       echo "mycelium: no node answers" >&2
       exit 1
     fi
@@ -58,6 +65,10 @@ case "$1" in
     fi
     if [ -e "$STAND_IN/far/$machine/$asked.says" ]; then
       cat "$STAND_IN/far/$machine/$asked.says"
+      if [ -e "$STAND_IN/far/$machine/$asked.dies" ]; then
+        cat "$STAND_IN/far/$machine/$asked.dies" >&2
+        exit 75
+      fi
       exit 0
     fi
     HOME="$STAND_IN/far/$machine" XDG_STATE_HOME='' exec "$@"
