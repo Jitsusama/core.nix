@@ -1,0 +1,351 @@
+//! A link its node keeps, handed on to a successor before the way
+//! under it grows old.
+//!
+//! A way into a room in a cloud runs through a tunnel its provider
+//! ends at the tunnel's twelfth hour, and the link ended with it:
+//! every room of a node whose links began together dropped
+//! together, and each was dialled again as a drop. These hold a
+//! node to dialling such a way a second time once its link is ten
+//! hours old, and to going on with the newer link as the older lets
+//! go, with no mark of a drop at either machine; to leaving the
+//! older link standing, unmarked, where the newer one can't be made
+//! or never says hello, and making another; to going on with the
+//! newer link, no drop marked at the node, where the older ends of
+//! itself as the newer is made; to never dialling a second time a
+//! way nothing ends by age; and hold the moment each way's link
+//! moves to the way's name.
+
+use std::collections::BTreeSet;
+use std::sync::Mutex;
+use std::sync::atomic::Ordering;
+
+use tokio::sync::watch;
+use tokio::task::JoinHandle;
+
+use super::taken_over::{carries, taken_over, watched};
+use super::*;
+use crate::link::dial::Dial;
+use crate::link::refused::Refusals;
+use crate::link::successor::{self, AGAIN_FIRST, SPREAD, SUCCEEDED_AT};
+
+/// How a dial of [`Piped`] goes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Goes {
+    /// Kestrel's end of a link runs at its far end.
+    Answered,
+    /// It fails, as a tunnel that won't open.
+    Refused,
+    /// It opens, and nothing is ever said at its far end.
+    Silent,
+}
+
+/// A way from skiff to kestrel over pipes: each dial makes a pipe of
+/// its own, as a fresh tunnel would be, and goes as `goes` says of
+/// it, by how many came before, or is answered where that says
+/// nothing.
+struct Piped {
+    kestrel: Memory,
+    goes: Vec<Goes>,
+    /// Whether what carries the way ends it at an age of its own.
+    ends: bool,
+    dialled: watch::Sender<usize>,
+    /// Kestrel's end of each dial answered, oldest first.
+    far: Mutex<Vec<JoinHandle<io::Result<()>>>>,
+    /// The far end of each dial left silent, held open.
+    silent: Mutex<Vec<DuplexStream>>,
+}
+
+impl Piped {
+    /// A way its provider ends by age, as a tunnel is.
+    fn to(kestrel: &Memory, goes: &[Goes]) -> Arc<Self> {
+        Self::ended(kestrel, goes, true)
+    }
+
+    /// A way nothing ends by age, as one over SSH alone is.
+    fn that_nothing_ends(kestrel: &Memory) -> Arc<Self> {
+        Self::ended(kestrel, &[], false)
+    }
+
+    /// A way whose dials go as `goes` says, and that something ends
+    /// by age or nothing does, as `ends` says.
+    fn ended(kestrel: &Memory, goes: &[Goes], ends: bool) -> Arc<Self> {
+        Arc::new(Self {
+            kestrel: kestrel.clone(),
+            goes: goes.to_vec(),
+            ends,
+            dialled: watch::channel(0).0,
+            far: Mutex::default(),
+            silent: Mutex::default(),
+        })
+    }
+
+    /// Whether the way is dialled `times` times in all, waited on
+    /// for two links' whole ages by the clock and no longer.
+    async fn is_dialled(&self, times: usize) -> bool {
+        let mut dialled = self.dialled.subscribe();
+        let enough = dialled.wait_for(|dialled| *dialled >= times);
+        matches!(
+            tokio::time::timeout(SUCCEEDED_AT * 2, enough).await,
+            Ok(Ok(_))
+        )
+    }
+
+    /// Waits until the way has been dialled `times` times in all.
+    async fn dialled(&self, times: usize) {
+        assert!(
+            self.is_dialled(times).await,
+            "the way wasn't dialled {times} times within {:?}: it was dialled {} times",
+            SUCCEEDED_AT * 2,
+            *self.dialled.borrow()
+        );
+    }
+
+    /// Kestrel's end of the way's first link.
+    fn first_far(&self) -> JoinHandle<io::Result<()>> {
+        self.far.lock().expect("the far ends").remove(0)
+    }
+
+    /// One dial of the way, gone as `goes` says of it.
+    fn reached(&self) -> io::Result<Connection> {
+        let mut before = 0;
+        self.dialled.send_modify(|dialled| {
+            before = *dialled;
+            *dialled += 1;
+        });
+        let goes = self.goes.get(before).copied().unwrap_or(Goes::Answered);
+        if goes == Goes::Refused {
+            return Err(io::Error::other("the tunnel wouldn't open"));
+        }
+        let (near, far) = tokio::io::duplex(1 << 16);
+        if goes == Goes::Silent {
+            self.silent.lock().expect("the silent ends").push(far);
+        } else {
+            let far = end(&self.kestrel, "kestrel", far);
+            self.far.lock().expect("the far ends").push(far);
+        }
+        let (reading, writing) = tokio::io::split(near);
+        Ok(connection(reading, writing))
+    }
+}
+
+impl Dial for Piped {
+    fn describe(&self) -> String {
+        "kestrel over a pipe".to_owned()
+    }
+
+    fn dial(&self, _realm: &str) -> impl Future<Output = io::Result<Connection>> + Send {
+        std::future::ready(self.reached())
+    }
+
+    fn ends_by_age(&self) -> bool {
+        self.ends
+    }
+
+    fn there(&self, words: &[String]) -> Vec<String> {
+        words.to_vec()
+    }
+
+    fn machine(&self) -> Option<String> {
+        Some("kestrel".to_owned())
+    }
+}
+
+/// Skiff and kestrel, each with a session of its own, and skiff's
+/// node keeping a link to kestrel over `way` from now on, in `dir`:
+/// the link stands, each carrying the other's session. The third is
+/// skiff's keeping of the way, which ends only as its last link does.
+async fn kept(way: &Arc<Piped>, dir: &std::path::Path) -> (Memory, Memory, Keeping) {
+    let (skiff, kestrel) = (Memory::default(), way.kestrel.clone());
+    skiff.start_here("harbor", json!({"session": "harbor"}), true);
+    kestrel.start_here("walgit", json!({"session": "walgit"}), true);
+    let (store, starting, way) = (skiff.clone(), starting_in(dir), Arc::clone(way));
+    let keeping = tokio::spawn(async move {
+        let first = way.dial("work").await.expect("the way's first dial");
+        let (skiff, refusals) = (member("skiff"), Refusals::default());
+        let (ended, _said) =
+            successor::run(&*way, (store, &skiff), first, (None, starting), &refusals).await;
+        ended.map(|_ending| ())
+    });
+    until(&skiff, |store| carries(store, "walgit", "kestrel")).await;
+    until(&kestrel, |store| carries(store, "harbor", "skiff")).await;
+    (skiff, kestrel, keeping)
+}
+
+/// Skiff's keeping of a way, as [`kept`] began it.
+type Keeping = JoinHandle<io::Result<()>>;
+
+/// Holds that skiff still keeps its way, `when` saying what has
+/// happened to its link.
+fn still_kept(keeping: &Keeping, when: &str) {
+    assert!(
+        !keeping.is_finished(),
+        "skiff's keeping of the way ended {when}, where a link of it should stand"
+    );
+}
+
+/// Holds that skiff and kestrel each carry the other's first
+/// session in reach and count no drop of their link, `when` saying
+/// what has happened to it.
+fn unmarked(skiff: &Memory, kestrel: &Memory, when: &str) {
+    assert_eq!(
+        (skiff.endings("kestrel", 0), kestrel.endings("skiff", 0)),
+        (0, 0),
+        "a drop of the link was counted, at skiff and at kestrel, {when}"
+    );
+    assert!(
+        carries(skiff, "walgit", "kestrel"),
+        "skiff no longer carries kestrel's session in reach, {when}: {:?}",
+        skiff.presences()
+    );
+    assert!(
+        carries(kestrel, "harbor", "skiff"),
+        "kestrel no longer carries skiff's session in reach, {when}: {:?}",
+        kestrel.presences()
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_link_ten_hours_old_is_handed_on_to_a_newer_one_with_no_drop_marked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let way = Piped::to(&Memory::default(), &[]);
+    let began = tokio::time::Instant::now();
+    let (skiff, kestrel, keeping) = kept(&way, dir.path()).await;
+    let at_skiff = watched(&skiff, "kestrel");
+    let at_kestrel = watched(&kestrel, "skiff");
+
+    way.dialled(2).await;
+    let (old, second) = (began.elapsed(), tokio::time::Instant::now());
+    let due = SUCCEEDED_AT + successor::spread(&way.describe());
+    assert!(
+        (due..=due + PATIENCE).contains(&old),
+        "the way was dialled a second time {old:?} after its link began, not in the \
+         {PATIENCE:?} that follow the {due:?} its name gives"
+    );
+    taken_over(way.first_far(), "skiff").await;
+    // A session begun since crosses only by the newer link, so once
+    // skiff holds it that link stands and every mark is as it stays.
+    kestrel.start_here("gannet", json!({"session": "gannet"}), true);
+    until(&skiff, |store| carries(store, "gannet", "kestrel")).await;
+
+    assert!(
+        !at_skiff.load(Ordering::Relaxed),
+        "skiff read kestrel out of reach while its link was handed on"
+    );
+    assert!(
+        !at_kestrel.load(Ordering::Relaxed),
+        "kestrel read skiff out of reach while its link was handed on"
+    );
+    unmarked(&skiff, &kestrel, "once the link was handed on");
+    still_kept(&keeping, "once the link was handed on");
+
+    way.dialled(3).await;
+    let newer = second.elapsed();
+    assert!(
+        newer >= SUCCEEDED_AT,
+        "the way was dialled a third time {newer:?} after its second link began, sooner \
+         than the {SUCCEEDED_AT:?} a link is handed on at"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_link_that_ends_of_itself_as_its_successor_is_made_marks_no_drop_at_its_node() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let way = Piped::to(&Memory::default(), &[]);
+    let (skiff, kestrel, keeping) = kept(&way, dir.path()).await;
+    let at_skiff = watched(&skiff, "kestrel");
+
+    way.dialled(2).await;
+    // The older link's tunnel dies under it as the newer is made.
+    way.first_far().abort();
+    kestrel.start_here("gannet", json!({"session": "gannet"}), true);
+    until(&skiff, |store| carries(store, "gannet", "kestrel")).await;
+
+    assert!(
+        !at_skiff.load(Ordering::Relaxed),
+        "skiff read kestrel out of reach as its link ended with a successor being made"
+    );
+    assert_eq!(
+        skiff.endings("kestrel", 0),
+        0,
+        "skiff counted a drop of a link that ended with its successor being made"
+    );
+    assert!(
+        carries(&skiff, "walgit", "kestrel"),
+        "skiff no longer carries kestrel's session in reach: {:?}",
+        skiff.presences()
+    );
+    still_kept(&keeping, "once its link ended with a successor being made");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_successor_that_cannot_be_made_leaves_the_link_standing_and_another_is_made() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let goes = [Goes::Answered, Goes::Refused, Goes::Silent];
+    let way = Piped::to(&Memory::default(), &goes);
+    let (skiff, kestrel, keeping) = kept(&way, dir.path()).await;
+
+    way.dialled(2).await;
+    let refused = tokio::time::Instant::now();
+    way.dialled(3).await;
+    let waited = refused.elapsed();
+    assert!(
+        waited >= AGAIN_FIRST,
+        "the way was dialled again {waited:?} after its dial was refused, sooner than \
+         {AGAIN_FIRST:?}"
+    );
+    unmarked(&skiff, &kestrel, "while a successor's far end said nothing");
+
+    way.dialled(4).await;
+    unmarked(
+        &skiff,
+        &kestrel,
+        "once a successor that said nothing was let go",
+    );
+    taken_over(way.first_far(), "skiff").await;
+    kestrel.start_here("gannet", json!({"session": "gannet"}), true);
+    until(&skiff, |store| carries(store, "gannet", "kestrel")).await;
+    unmarked(&skiff, &kestrel, "once the fourth dial's link took it over");
+    still_kept(&keeping, "once the fourth dial's link took it over");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_link_over_a_way_nothing_ends_by_age_is_never_handed_on() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let way = Piped::that_nothing_ends(&Memory::default());
+    let (skiff, kestrel, keeping) = kept(&way, dir.path()).await;
+
+    assert!(
+        !way.is_dialled(2).await,
+        "a way nothing ends by age was dialled {} times in the {:?} after its link began",
+        *way.dialled.borrow(),
+        SUCCEEDED_AT * 2
+    );
+    unmarked(&skiff, &kestrel, "at twice the age a link is handed on at");
+    still_kept(&keeping, "at twice the age a link is handed on at");
+}
+
+#[test]
+fn a_ways_name_alone_says_how_long_past_its_tenth_hour_its_link_is_handed_on() {
+    let ways: Vec<String> = (0..50)
+        .map(|room| format!("room-{room} over a tunnel"))
+        .collect();
+    let spreads: Vec<Duration> = ways.iter().map(|way| successor::spread(way)).collect();
+    let again: Vec<Duration> = ways.iter().map(|way| successor::spread(way)).collect();
+    assert_eq!(
+        spreads, again,
+        "a way's link moved at another moment when asked twice"
+    );
+    let latest = spreads.iter().max().copied().unwrap_or_default();
+    assert!(
+        latest < SPREAD,
+        "a way's link is handed on {latest:?} past its tenth hour, not inside {SPREAD:?}"
+    );
+    let (moments, most): (BTreeSet<Duration>, _) =
+        (spreads.into_iter().collect(), ways.len() * 4 / 5);
+    assert!(
+        moments.len() >= most,
+        "{} ways' links are handed on at {} moments, fewer than {most}, so many move together",
+        ways.len(),
+        moments.len()
+    );
+}

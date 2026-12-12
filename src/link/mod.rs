@@ -107,6 +107,7 @@ pub mod steers;
 mod stood;
 mod stops;
 pub(crate) mod stubs;
+pub mod successor;
 mod takeover;
 pub mod tally;
 pub mod too_old;
@@ -9802,6 +9803,7 @@ mod tests {
     mod starts_of;
     mod starts_read;
     mod stops_kept;
+    mod successor;
     mod taken_over;
     mod twice_kept;
     mod twice_said;
