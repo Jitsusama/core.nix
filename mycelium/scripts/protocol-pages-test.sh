@@ -1,0 +1,194 @@
+#!/usr/bin/env bash
+# The cases of protocol-pages.sh: the crate's PROTOCOL.md and its pages
+# join to one page that cuts again to them byte for byte, so no word was
+# moved or lost between pages, and every link of theirs reaches what it
+# names; and on a page made here, the cut names each page by its
+# heading, writes each link to reach what it reached, keeps a heading
+# in a fence of code where it lies, and joins back byte for byte; a
+# link to an anchor no page holds, a page the list doesn't name and a
+# page it names that isn't there are each said; and a cut into a folder
+# that holds pages, or of a page whose heading has no blank line before
+# it, is refused.
+#
+#   protocol-pages-test.sh SCRIPT CRATE
+set -euo pipefail
+
+usage="protocol-pages-test.sh SCRIPT CRATE"
+pages=$(realpath "${1:?Name the script: ${usage}}")
+crate=$(realpath "${2:?Name the crate: ${usage}}")
+work=$(mktemp -d)
+trap 'rm -rf "${work}"' EXIT
+failed=0
+
+fail() {
+  echo "FAIL $*" >&2
+  failed=1
+}
+
+# The crate's own: joined, cut again, and its links followed.
+"${pages}" join "${crate}" > "${work}/one.md"
+"${pages}" cut "${work}/one.md" "${work}/again"
+if said=$(diff -r -x README.md "${crate}/protocol" "${work}/again/protocol" 2>&1) &&
+  cmp -s "${crate}/PROTOCOL.md" "${work}/again/PROTOCOL.md"; then
+  echo "PASS the crate's pages join to one page that cuts again to them, byte for byte"
+else
+  fail "the crate's pages, joined and cut again, aren't what they were; a word was laid by" \
+    "hand where the cut wouldn't lay it, or the list's order isn't the pages': ${said}"
+fi
+if said=$("${pages}" links "${crate}" 2>&1); then
+  echo "PASS every link of the crate's PROTOCOL.md and its pages reaches what it names"
+else
+  fail "a link of the crate's PROTOCOL.md or its pages reaches nothing: ${said}"
+fi
+
+# A page made here: an opening, a part with a link into The Socket's
+# cut and one to a file beside PROTOCOL.md, The Socket with an opening
+# and two parts of its own, one holding a fence with a heading in it,
+# and a last part.
+made=${work}/made
+mkdir "${made}"
+cat > "${made}/one.md" << 'EOF'
+# Protocol
+
+The opening, which stays.
+
+## First Part
+
+See [the far part](#far-part), [this one](#first-part) and
+[the retries](RETRIES.md).
+
+## The Socket
+
+The socket's opening, of [the first part](#first-part).
+
+### Near Part
+
+Of [the far part](#far-part) and [a part's own](#a-deeper-heading).
+
+#### A Deeper Heading
+
+```text
+## Not a Part
+```
+
+### Far Part
+
+Back to [the opening](#the-socket) and [the retries](RETRIES.md).
+
+## Last's Part
+
+Of [nothing](#no-such-heading).
+EOF
+"${pages}" cut "${made}/one.md" "${made}/cut"
+laid=$(cd "${made}/cut" && find . -type f | LC_ALL=C sort | tr '\n' ' ')
+want="./PROTOCOL.md ./protocol/first-part.md ./protocol/lasts-part.md ./protocol/the-socket.md "
+want+="./protocol/the-socket/far-part.md ./protocol/the-socket/near-part.md "
+if [[ ${laid} == "${want}" ]]; then
+  echo "PASS a made page is cut into a page for each part, named by its heading"
+else
+  fail "a made page is cut into ${laid}, not ${want}"
+fi
+holds() {
+  local file=$1 words=$2 what=$3
+  if grep -qF -- "${words}" "${made}/cut/${file}"; then
+    echo "PASS ${what}"
+  else
+    fail "${what}: ${file} lacks «${words}»"
+  fi
+}
+holds protocol/first-part.md "[the far part](the-socket/far-part.md#far-part)" \
+  "a link to an anchor on a page under a folder names the folder and the page"
+holds protocol/first-part.md "[this one](#first-part)" \
+  "a link to an anchor on its own page stays as it was"
+holds protocol/first-part.md "[the retries](../RETRIES.md)" \
+  "a link to a file beside PROTOCOL.md climbs out of protocol/"
+holds protocol/the-socket.md "[the first part](first-part.md#first-part)" \
+  "a link between two pages of one folder names the page alone"
+holds protocol/the-socket/near-part.md "[the far part](far-part.md#far-part)" \
+  "a link between two pages under the-socket/ names the page alone"
+holds protocol/the-socket/near-part.md "[a part's own](#a-deeper-heading)" \
+  "a deeper heading is an anchor of the page it lies on"
+holds protocol/the-socket/near-part.md "## Not a Part" \
+  "a heading in a fence of code cuts nothing"
+holds protocol/the-socket/far-part.md "[the opening](../the-socket.md#the-socket)" \
+  "a link from under the-socket/ to a page above it climbs one folder"
+holds protocol/the-socket/far-part.md "[the retries](../../RETRIES.md)" \
+  "a link from under the-socket/ to a file beside PROTOCOL.md climbs two folders"
+holds protocol/lasts-part.md "[nothing](#no-such-heading)" \
+  "a link to an anchor no page holds is left as it was"
+holds PROTOCOL.md "  - [Far Part](protocol/the-socket/far-part.md)" \
+  "PROTOCOL.md lists a page of The Socket's under The Socket's own"
+"${pages}" join "${made}/cut" > "${made}/joined.md"
+if cmp -s "${made}/joined.md" "${made}/one.md"; then
+  echo "PASS a made page's pages join back to it byte for byte"
+else
+  fail "a made page's pages join to: $(< "${made}/joined.md")"
+fi
+
+# Each wrong `links` says.
+touch "${made}/cut/RETRIES.md"
+said=$("${pages}" links "${made}/cut" 2>&1) && fail "a link to no anchor passes: ${said}"
+want="protocol/lasts-part.md:3: \`#no-such-heading\` names an anchor its page lacks"
+if [[ ${said} == "${want}" ]]; then
+  echo "PASS a link to an anchor its page lacks is said, with its page and line"
+else
+  fail "a link to an anchor its page lacks is said as: ${said}"
+fi
+sed -i.was 's/(#no-such-heading)/(#lasts-part)/' "${made}/cut/protocol/lasts-part.md"
+rm "${made}/cut/protocol/lasts-part.md.was"
+said=$("${pages}" links "${made}/cut" 2>&1) || fail "a made page's mended links fail: ${said}"
+sed -i.was 's/#far-part)/#far-away)/' "${made}/cut/protocol/first-part.md"
+rm "${made}/cut/protocol/first-part.md.was"
+said=$("${pages}" links "${made}/cut" 2>&1) && fail "a link to another page's lack passes: ${said}"
+want="protocol/first-part.md:3: \`the-socket/far-part.md#far-away\` names an anchor "
+want+="protocol/the-socket/far-part.md lacks"
+if [[ ${said} == "${want}" ]]; then
+  echo "PASS a link to an anchor another page lacks is said, naming that page"
+else
+  fail "a link to an anchor another page lacks is said as: ${said}"
+fi
+sed -i.was 's/#far-away)/#far-part)/' "${made}/cut/protocol/first-part.md"
+rm "${made}/cut/protocol/first-part.md.was" "${made}/cut/RETRIES.md"
+said=$("${pages}" links "${made}/cut" 2>&1) && fail "a link to a file that isn't there passes"
+if [[ ${said} == *"\`../RETRIES.md\` names a file that isn't there"* ]]; then
+  echo "PASS a link to a file that isn't there is said"
+else
+  fail "a link to a file that isn't there is said as: ${said}"
+fi
+touch "${made}/cut/RETRIES.md" "${made}/cut/protocol/stray.md"
+said=$("${pages}" links "${made}/cut" 2>&1) && fail "a page the list doesn't name passes"
+want="protocol/stray.md: a page under protocol/ that PROTOCOL.md's list doesn't name"
+if [[ ${said} == "${want}" ]]; then
+  echo "PASS a page the list doesn't name is said"
+else
+  fail "a page the list doesn't name is said as: ${said}"
+fi
+rm "${made}/cut/protocol/stray.md" "${made}/cut/protocol/the-socket/near-part.md"
+said=$("${pages}" links "${made}/cut" 2>&1) && fail "a page named that isn't there passes"
+if [[ ${said} == *"PROTOCOL.md: names protocol/the-socket/near-part.md, which isn't there"* ]]; then
+  echo "PASS a page the list names that isn't there is said"
+else
+  fail "a page the list names that isn't there is said as: ${said}"
+fi
+
+# A cut into a folder that holds pages.
+if said=$("${pages}" cut "${made}/one.md" "${made}/cut" 2>&1); then
+  fail "a cut into a folder that holds pages went ahead"
+elif [[ ${said} == *"already holds PROTOCOL.md or protocol/"* ]]; then
+  echo "PASS a cut into a folder that holds pages is refused, saying why"
+else
+  fail "a cut into a folder that holds pages is refused as: ${said}"
+fi
+
+# A page whose heading has no blank line before it.
+awk '/^## Last.s Part$/ { blank = 0 } blank { print ""; blank = 0 } /^$/ { blank = 1; next } 1' \
+  "${made}/one.md" > "${made}/tight.md"
+if said=$("${pages}" cut "${made}/tight.md" "${made}/tight" 2>&1); then
+  fail "a page opened with no blank line before it was cut"
+elif [[ ${said} == *"line 27 opens a page with no blank line before it"* ]]; then
+  echo "PASS a page opened with no blank line before it is refused, naming its line"
+else
+  fail "a page opened with no blank line before it is refused as: ${said}"
+fi
+
+exit "${failed}"

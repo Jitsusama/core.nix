@@ -16,6 +16,9 @@ says what crosses between machines and how clients speak to a node.
 - `tests/`: the `mycelium` command tested as its own process
 - `nix/`: the package, the checks and the tree's own rules
 - `scripts/`: the merge gate, the merge train and their cases
+- `protocol/`: the protocol, a page for each subject, in the order
+  PROTOCOL.md's list gives; a change to what it says is a change to
+  the page of its subject
 
 ## Rules
 

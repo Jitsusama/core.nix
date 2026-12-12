@@ -509,6 +509,17 @@ Programs run beside the repository rather than built into the command:
   `GATE_TEST_UNDER` names the folder: a copy of the script it tries
   with that folder as its word and every other word of a repository's
   own as the cases take it, and the way into a repository it makes
+- `protocol-pages.sh`: the protocol by subject. As `cut PAGE FOLDER`
+  it cuts the protocol as one page into a `PROTOCOL.md` that lists its
+  pages and a page for each subject under `protocol/`, each link
+  written to reach what it reached; as `join FOLDER` it says the one
+  page those make again, byte for byte; as `links FOLDER` it says each
+  link of theirs that reaches nothing, and each page laid but not
+  listed or listed but not laid. A writer cuts again, after joining,
+  only to move a part between pages; its opening comment says the rest
+- `protocol-pages-test.sh`: its cases, over the crate's own pages and a
+  page made for them, which `nix/checks.nix` runs as
+  `protocol-reads-as-one` under both awks
 
 The gate, the red-first check and the writers' gate each hold, as a
 word of their own near their top, the folder the crate lies in,
