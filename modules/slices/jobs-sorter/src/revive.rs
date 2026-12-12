@@ -146,19 +146,26 @@
 //!
 //! So the ask for cache alone reaches the groups beside the jobs
 //! slice. It is not one write to the user's service, sized by that
-//! group's own count, for four reasons that are the kernel's shape
-//! and not measured here. An ask made of a group doesn't see that
+//! group's own count, for four reasons that are the kernel's shape.
+//! None was measured on a machine. Three shapes this stands on are
+//! asked of a real kernel, of the series modules/kernel builds, by
+//! tests/vm/admin/slices/asked-cache-vm-test.py, whose tests are
+//! named beside each here. An ask made of a group doesn't see that
 //! group's own `memory.min` and `memory.low`, which guard it only
-//! from reclaim that begins above it: the service and the slices
-//! over it keep floors, so such an ask can take what the machine's
-//! own reclaim would have left. A group's `memory.stat` sums all
-//! under it, the cache under floors nested inside it too, which is
-//! counted and can't be given, so an ask sized by it falls on mapped
-//! and active pages elsewhere. A soft floor right under the group
-//! asked is taken from once nothing unkept is left, and the kernel
-//! answers that as an ask met, not a short one. And the kernel takes
-//! from whichever group under the one asked it likes, so no line
-//! could say which gave.
+//! from reclaim that begins above it
+//! (`test_a_slices_own_floors_keep_nothing_from_an_ask_of_it`): the
+//! service and the slices over it keep floors, so such an ask can
+//! take what the machine's own reclaim would have left. A group's
+//! `memory.stat` sums all under it, the cache under floors nested
+//! inside it too, which is counted and can't be given, so an ask
+//! sized by it falls on mapped and active pages elsewhere: where
+//! such an ask falls, no test asks. A soft floor right under the
+//! group asked is taken from once nothing unkept is left, and the
+//! kernel answers that as an ask met, not a short one
+//! (`test_a_floor_inside_a_slice_keeps_its_cache_until_no_other_is_left`,
+//! which has the floor keep its cache until then). And the kernel
+//! takes from whichever group under the one asked it likes, so no
+//! line could say which gave: that one stays unmeasured.
 //!
 //! Each group is asked through its own `memory.reclaim`
 //! (`src/revive/each.rs`), for no more than its figure
@@ -169,7 +176,9 @@
 //! way, `DEEPEST` groups deep at the most, and no more than it holds
 //! above its own floors. A group's own count is used, not the sum of
 //! the groups inside, because cache that ended units left stays in it
-//! under no floor. A floor of `max` keeps all. Every group the
+//! under no floor, the third shape that test asks
+//! (`test_cache_an_ended_unit_left_stays_in_its_slices_count_and_is_given`).
+//! A floor of `max` keeps all. Every group the
 //! walk reaches is weighed at each ask, and the group with the most
 //! is asked first, each for what is still wanted or its figure,
 //! until the ask is met, no group has a mebibyte left, or `AT_ONCE`
