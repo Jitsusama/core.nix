@@ -257,9 +257,14 @@ read, by that session's name whole, and that `:q` goes back, and nothing
 else, since nothing else on the screen names the session, which takes the
 portal running the program beside it on a terminal of its own in the cell's
 place and that program reading the log; unless g twice, j twice, V and y put what
-he typed on the clipboard, and a search for a word of the model's last line,
-V and y put that line there, which takes Normal's keys going about the
-record as they go about a cell; unless `:q` and Return show the cell again
+he typed on the clipboard, and a search for a word only the second line its
+model wrote holds, V and y put that line there, which takes Normal's keys
+going about the record as they go about a cell; unless, from the record's
+top, ] twice, j twice, V and y put there what he typed next, four minutes
+on, past all that came of the first, g and O list those two things he typed
+and nothing else, each after the day and time over it, and Return on the
+first puts the list away and goes to the row over it, which takes a record's
+parts being the things he typed; unless `:q` and Return show the cell again
 in the window still open, its name not said over it, since he went to no
 other cell, its prompt as it was, no key pressed over the record having
 reached it; and unless Escape, `:q` and Return close that
@@ -515,14 +520,14 @@ PICKED_IT = 'Keys for Rooms, Cut by the Node is told you picked "The second room
 # what reads a session's record; the whole of what the row under the line
 # says while one is read, whose it is by its session's name, which is
 # shorter than the sixty squares a name is cut at, and what goes back; a
-# word only the last line of that record holds; and how the row of the cell's prompt
+# word only the second line its model wrote holds; and how the row of the cell's prompt
 # reads while nothing typed has reached the cell.
 RECORDED = "DRAWER"
 ITS_OWN = "\u03c0 - A Drawer Draws in Time While Joel Types - core.nix"
 ASKED_FOR = "A   D r a w e r   D r a w s   i n   T i m e   W h i l e   J o e l   T y p e s"
 RECORDS = ":Record"
 RECORD_SAYS = "record of A Drawer Draws in Time While Joel Types \u00b7 :q goes back"
-LAST_HOLDS = "shadow"
+ONE_HOLDS = "shadow"
 UNTYPED = ">"
 NO_LOOK = "no look has come from the node"
 # What the portal's line names the mode by while the keys are the cell's,
@@ -2460,7 +2465,7 @@ def through_a_record(desk: Desk, pictures: Path, title: str) -> None:
         lambda: copied() == [ASKED_IT],
         f"the record's third line, {ASKED_IT!r}, wasn't on the clipboard",
     )
-    press(f"/{LAST_HOLDS}")
+    press(f"/{ONE_HOLDS}")
     press("-k", "Return")
     held(lambda: opens(NORMAL), "Return hadn't ended the search of the record")
     press("V")

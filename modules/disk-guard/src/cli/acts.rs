@@ -86,7 +86,7 @@ pub(super) fn keep(
         Failure::new(Exit::Failed, format!("{} couldn't be kept", path.display()))
             .because(error.to_string())
     })?;
-    marked(env)?;
+    marked(env, None)?;
     if context.format().is_json() {
         let answer = json!({
             "schema": "disk-guard.keep/1",
@@ -116,7 +116,7 @@ pub(super) fn unkeep(
         )
         .because(error.to_string())
     })?;
-    marked(env)?;
+    marked(env, None)?;
     if context.format().is_json() {
         let answer = json!({
             "schema": "disk-guard.unkeep/1",
@@ -161,7 +161,7 @@ pub(super) fn clear(
         )
         .because(error.to_string())
     })?;
-    marked(env)?;
+    marked(env, Some(&path))?;
     if context.format().is_json() {
         let answer = json!({"schema": "disk-guard.clear/1", "path": said_path(&path)});
         return context.answer_to(out, &answer).map_err(failed);
@@ -286,10 +286,17 @@ pub(super) fn footprint(
     Ok(())
 }
 
-/// Marks the status file's holders with the keeps and clears as they are
-/// now. The daemon marks each status it writes the same way, so whichever
-/// writes last, the file says what's kept and what's clearing.
-fn marked(env: &Env) -> Result<(), Failure> {
+/// Marks the status file's holders with the keeps as they are now and
+/// with each clear asked since the guard wrote the file, leaving what
+/// the file says of a folder asked before it: the guard marks each
+/// status it writes with the asks it knows it made, which the command
+/// can't tell from their files (`holders::mark_beside`). A clear's
+/// own folder, `asked`, is one asked since whatever the times say:
+/// its ask is dated before its file is saved, so a status the guard
+/// wrote inside that save is later than the ask and holds no word of
+/// it, as one is after a clock set back, and the command ended
+/// saying it clears a folder its status said it didn't.
+fn marked(env: &Env, asked: Option<&Path>) -> Result<(), Failure> {
     let refused = |error: io::Error| {
         Failure::new(Exit::Failed, "the status couldn't be marked").because(error.to_string())
     };
@@ -303,8 +310,10 @@ fn marked(env: &Env) -> Result<(), Failure> {
     };
     let keeps = crate::keeps::load(&env.state).map_err(refused)?;
     let home = std::env::var_os("HOME").map(PathBuf::from);
-    let clearing = crate::clears::clearing(&env.state);
-    crate::holders::mark(&mut holders, &keeps, &clearing, home.as_deref());
+    let written = status["heartbeat"].as_f64();
+    let (mut since, before) = crate::clears::clearing_around(&env.state, written);
+    since.extend(asked.map(Path::to_owned));
+    crate::holders::mark_beside(&mut holders, &keeps, (&since, &before), home.as_deref());
     status["holders"] =
         serde_json::to_value(holders).map_err(|error| refused(io::Error::other(error)))?;
     crate::state::share(&env.status, &status).map_err(refused)

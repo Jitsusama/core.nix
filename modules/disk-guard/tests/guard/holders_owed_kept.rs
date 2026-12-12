@@ -553,6 +553,54 @@ fn a_clear_made_as_a_measure_read_that_no_step_noted_ended_is_left_to_its_hours(
     }
 }
 
+// The folder an older guard left cleared with nothing owed or asked
+// was asked for only where the ledger gave a whole measure dated at
+// or before now: a ledger lost since, or one dated ahead of a clock
+// set back, left the mark standing with no measure to come.
+#[test]
+fn a_folder_left_cleared_is_asked_for_though_the_ledger_gives_no_whole_measure_to_settle_by() {
+    for lost in [true, false] {
+        let home = Home::new();
+        stopped_as_its_measure_ended(&home, true);
+        let [_, day] = halves();
+        let mut noted = healthy(&home, day);
+        stepped(&mut noted, NIGHT + 120.0);
+        drop(noted);
+        // As the older guard left it: the folder kept, and no more.
+        let state = home.root.join("state");
+        let mut memory = home.memory();
+        let cleared = memory["holders_owed"]["cleared"].clone();
+        assert_eq!(
+            cleared.as_array().map(Vec::len),
+            Some(1),
+            "no folder is kept as cleared"
+        );
+        memory["holders_owed"] = serde_json::json!({ "cleared": cleared });
+        std::fs::write(state.join(disk_guard::state::MEMORY), memory.to_string()).unwrap();
+        // The measure began at `NIGHT + 5.0`: a step before then finds
+        // the ledger's whole one ahead of its clock.
+        let at = if lost {
+            std::fs::remove_file(state.join(disk_guard::ledger::FILE)).unwrap();
+            NIGHT + 180.0
+        } else {
+            NIGHT + 1.0
+        };
+        let mut again = healthy(&home, day);
+        step_at(&mut again, at).unwrap();
+        let owed = &home.memory()["holders_owed"];
+        assert_eq!(
+            (
+                owed["since"].as_f64(),
+                owed["for_clear"].as_bool(),
+                owed["cleared"].as_array().map(Vec::len)
+            ),
+            (Some(at), Some(true), Some(1)),
+            "a folder left cleared with nothing owed wasn't asked for at the first step, \
+             the ledger lost: {lost}"
+        );
+    }
+}
+
 // The same clear, a disk pressed at the first step of the guard
 // started next, is read at once: the disk is short of room now,
 // whatever it was as the measure read.

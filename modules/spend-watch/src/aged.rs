@@ -425,9 +425,12 @@ pub fn parent_landed(history: &History, session: &str) -> Result<(), String> {
 }
 
 /// The instant from which every turn there was is still held as a turn:
-/// a day inside `KEPT_DAYS` back from the newest held, since the days
-/// are counted back from that turn or from a clock that reads earlier.
-/// Where no turn is held, no instant is.
+/// a day inside `KEPT_DAYS` back from the newest held, or from the
+/// clock where it reads earlier, as the days old turns go by are
+/// counted. A turn stamped ahead of the clock is the newest for as long
+/// as it stands, and counted back from it alone this instant would be
+/// ahead of now, with no turn of today trusted. Where no turn is held,
+/// no instant is.
 ///
 /// # Errors
 ///
@@ -438,7 +441,7 @@ pub fn held_from(history: &History) -> Result<f64, String> {
         .query_row(NEWEST, [], |row| row.get(0))
         .map_err(sql)?;
     Ok(newest.map_or(f64::INFINITY, |newest| {
-        newest - crate::stats::count(KEPT_DAYS - 1) * DAY
+        newest.min(crate::time::now()) - crate::stats::count(KEPT_DAYS - 1) * DAY
     }))
 }
 

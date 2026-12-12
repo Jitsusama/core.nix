@@ -13,6 +13,8 @@ mod caches;
 #[cfg(target_os = "linux")]
 mod cli;
 #[cfg(target_os = "linux")]
+mod cli_marks;
+#[cfg(target_os = "linux")]
 mod cli_odd;
 mod clock;
 #[cfg(target_os = "linux")]

@@ -250,7 +250,7 @@ fn a_folder_left_cleared_with_nothing_owed_is_asked_for_at_a_guards_first_step()
         ..Owed::default()
     };
     assert!(
-        owed.settles(300.0),
+        owed.settles(300.0) && owed.asks_for_kept(),
         "settling a folder left cleared with nothing owed changed nothing to keep"
     );
     assert_eq!(
@@ -271,8 +271,12 @@ fn a_folder_left_cleared_with_nothing_owed_is_asked_for_at_a_guards_first_step()
         ..Owed::default()
     };
     assert!(
-        left.settles(300.0) && left.asked,
+        !left.settles(300.0) && left.asks_for_kept() && left.asked,
         "an ask raised for a folder left cleared, nothing owed before, isn't kept"
+    );
+    assert!(
+        !left.asks_for_kept() && left.asked,
+        "a folder asked for already is said to be asked for anew"
     );
     // One cleared before the last whole measure began was sized
     // by it, and one owed since is asked for no second time.
@@ -282,7 +286,7 @@ fn a_folder_left_cleared_with_nothing_owed_is_asked_for_at_a_guards_first_step()
         ..Owed::default()
     };
     assert!(
-        sized.settles(300.0) && sized.is_nothing(),
+        sized.settles(300.0) && !sized.asks_for_kept() && sized.is_nothing(),
         "a folder cleared before the last whole measure began is asked for"
     );
     let mut owing = Owed {
@@ -292,7 +296,7 @@ fn a_folder_left_cleared_with_nothing_owed_is_asked_for_at_a_guards_first_step()
         ..Owed::default()
     };
     assert!(
-        !owing.settles(300.0) && !owing.asked,
+        !owing.settles(300.0) && !owing.asks_for_kept() && !owing.asked,
         "a folder whose clear is owed its measure already is asked for again"
     );
 }
@@ -554,18 +558,27 @@ fn a_holder_is_marked_by_the_last_clear_of_it_or_within_it_or_around_it() {
     );
 }
 
-// A guard from before a staying ask was kept as made lowered the
-// ask while the file stayed, and its memory reaches the guard
-// started next: taken only from what was asked, the measure's end
-// left the folder marked with nothing owed.
+// On healthy disks the step after a clear made as the hours' measure
+// for a clear reads ends its ask for the hours' one, so the measure
+// ends with the folder kept and no ask: taken only from what was
+// asked, its end let go of what the hours were owed and left the
+// folder marked with no measure to come.
 #[test]
 fn a_folder_cleared_as_a_measure_read_is_owed_one_though_its_memory_asks_for_none() {
     let mut owed = Owed {
         since: Some(200.0),
+        for_clear: true,
         began: Some(300.0),
+        asked: true,
         cleared: vec![cleared("/a", 400.0)],
         ..Owed::default()
     };
+    owed.notes(false, 405.0);
+    assert_eq!(
+        (owed.asked, owed.for_clear),
+        (false, true),
+        "the step after a clear on healthy disks kept its ask, or not for the hours"
+    );
     owed.ends(500.0, HEALTHY);
     assert_eq!(
         (owed.since, owed.asked, owed.for_clear),

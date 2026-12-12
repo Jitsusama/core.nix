@@ -338,7 +338,7 @@ mod tests {
 
     /// A turn of the fixture: who, when, and what it cost.
     #[derive(Clone)]
-    struct Kept {
+    pub(super) struct Kept {
         session: String,
         quest: Option<String>,
         model: &'static str,
@@ -356,7 +356,7 @@ mod tests {
     }
 
     /// The first fixture turn's instant, 40 minutes into its hour.
-    const BASE: f64 = 1_763_700_000.0;
+    pub(super) const BASE: f64 = 1_763_700_000.0;
 
     /// Turns over three days at ragged instants, of every cause and kind,
     /// whose costs are sixteenths so every sum is exact, and one with no
@@ -412,7 +412,7 @@ mod tests {
         turns
     }
 
-    fn stored(turns: &[Kept]) -> History {
+    pub(super) fn stored(turns: &[Kept]) -> History {
         let history = History::memory();
         for turn in turns {
             history
@@ -637,45 +637,19 @@ mod tests {
         );
     }
 
-    /// Turns are kept days, so a span that starts inside an hour from
-    /// before them has no turns to read its first part hour from. It is
-    /// read from that hour's start, and reads the same before those
-    /// turns are let go as after.
-    #[test]
-    fn a_span_starting_inside_an_hour_older_than_the_turns_kept_reads_that_hour_whole() {
-        let old = hour_start(hour_of(BASE));
-        let now = old + 30.0 * crate::time::DAY;
-        let turns: Vec<Kept> = [(old + 600.0, 2.0), (old + 2400.0, 4.0), (now, 8.0)]
-            .into_iter()
-            .map(|(at, cost)| Kept {
-                session: "s0".into(),
-                quest: None,
-                model: "opus",
-                kind: "agent",
-                cause: Some("gap"),
-                at,
-                cost,
-                cache_read: 1.0,
-            })
-            .collect();
-        let history = stored(&turns);
-        let spent = || {
-            waste(&history, old + 1800.0, now + 1.0)
-                .expect("the waste reads")
-                .spent
-        };
-        let before = spent();
-        assert_eq!(
-            crate::aged::let_go(&history, now),
-            Ok(2),
-            "the two turns of a month back stayed"
-        );
-        assert_eq!(
-            (before, spent()),
-            (14.0, 14.0),
-            "a span from half past an hour a month back didn't read that hour whole, \
-             before its turns were let go and after"
-        );
+    /// An agent's turn of `session` at `at`, costing `cost`, half of it
+    /// spent rebuilding for `cause`.
+    pub(super) fn one(session: &str, at: f64, cause: &'static str, cost: f64) -> Kept {
+        Kept {
+            session: session.into(),
+            quest: None,
+            model: "opus",
+            kind: "agent",
+            cause: Some(cause),
+            at,
+            cost,
+            cache_read: 1.0,
+        }
     }
 
     /// Each session's work among `within`, summed from its agent turns.
@@ -740,3 +714,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "waste_aged_tests.rs"]
+mod aged_tests;

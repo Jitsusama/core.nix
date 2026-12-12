@@ -22,10 +22,13 @@ interface Step {
 
 // The forms the kit asks in: a tag, a class, an attribute bare or with a value, and :scope,
 // tied by a space or a `>`. A value holding a quote or a backslash ends its string early, as
-// it does in a browser, so a selector built from one is refused here too.
-const SAYS = String.raw`\[[\w-]+(?:=(?:"[^"\\]*"|[\w-]+))?\]`;
-const STEP = new RegExp(String.raw`\s*(>)?\s*((?::scope|[a-z]+|\.[\w-]+|${SAYS})+)`, "uy");
-const SIMPLE = /(:scope)|([a-z]+)|\.([\w-]+)|\[([\w-]+)(?:=(?:"([^"\\]*)"|([\w-]+)))?\]/gu;
+// it does in a browser, so a selector built from one is refused here too. A class, an
+// attribute's name and a value in no quotes are each a name as a browser takes one bare: it
+// opens with no digit and is no lone hyphen, so `[data-id=1]` is refused as it is there.
+const NAME = String.raw`-?[A-Za-z_][\w-]*`;
+const SAYS = String.raw`\[(${NAME})(?:=(?:"([^"\\]*)"|(${NAME})))?\]`;
+const SIMPLE = new RegExp(String.raw`(:scope)|([a-z]+)|\.(${NAME})|${SAYS}`, "gu");
+const STEP = new RegExp(String.raw`\s*(>)?\s*((?:${SIMPLE.source})+)`, "uy");
 
 /** The steps `selector` asks for, the outermost first; refused as a browser refuses a bad one. */
 function stepsOf(selector: string): Step[] {

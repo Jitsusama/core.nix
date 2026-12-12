@@ -96,6 +96,26 @@ it("a page with nothing to draw from yet leaves the way and the cursor as they s
   state.heard = true;
   again();
   assert.deepEqual([walk.path, walk.cursor, told], [[], "a", ["draws gone", "draws ", "follows "]]);
+  assert.equal(
+    marks.has("has-open"),
+    false,
+    "said a row is open before the one that went was shut",
+  );
+});
+
+it("a page that says nothing of hiding has a row drawn no more shut, as one that hides none", () => {
+  windowed(THEME, true);
+  const { there, told, walk, again } = walked(["a", "a/x", "b"], { hides: undefined });
+  walk.toggle("a");
+  walk.toggle("a/x");
+  there.splice(there.indexOf("a/x"), 1);
+  told.length = 0;
+  again();
+  assert.deepEqual(
+    [walk.path, told],
+    [["a"], ["draws a a/x", "draws a", "follows a"]],
+    "a row that went stayed open, unseen, on a page with no word on hiding",
+  );
 });
 
 it("an opening is followed, then drawn with its row in the window, and the rows off the way step back", () => {
@@ -159,6 +179,16 @@ it("a row pressed again while its block folds away opens again, whole", () => {
   assert.deepEqual(told, ["follows a", "draws a"], "the folding's end drew the outline again");
 });
 
+it("a row pressed inside a block folding away opens, and the row holding it with it, whole", () => {
+  windowed(THEME, false);
+  const { open, row, walk } = walked(["a", "a/x"]);
+  walk.toggle("a");
+  walk.toggle("a");
+  walk.toggle("a/x");
+  assert.deepEqual(open(), ["a", "a/x"], "the press didn't open the row and the one holding it");
+  assert.equal(row("a").block?.held, undefined, "the row holding it stood open, folded away");
+});
+
 it("a row opened while another's block folds away is drawn once, the folding left to no end", () => {
   windowed(THEME, false);
   const { open, row, told, walk } = walked(["a", "b"]);
@@ -194,6 +224,37 @@ it("a level stepped out of while the one inside it folds away is drawn once both
   assert.equal(inner?.stopped, 0, "the inner block sprang back whole as the outer folded");
   outer?.heard.get("finish")?.();
   assert.deepEqual([told, walk.path, open()], [["follows ", "draws "], [], []]);
+});
+
+it("a row opened again while it and each row holding it fold away stands whole, as they do", () => {
+  windowed(THEME, false);
+  const { open, row, told, walk } = walked(["a", "a/x", "a/x/y"]);
+  const ids = ["a", "a/x", "a/x/y"];
+  for (const id of ids) {
+    walk.toggle(id);
+  }
+  const blocks = ids.map((id) => row(id).block);
+  // Each level is stepped out of while the one inside it still folds, and nothing is drawn.
+  walk.stepOut();
+  walk.stepOut();
+  walk.stepOut();
+  assert.deepEqual([walk.path, blocks.filter((block) => block?.held === undefined)], [[], []]);
+  told.length = 0;
+  walk.toggle("a/x/y");
+  assert.deepEqual(open(), ids, "the press didn't open the row and each row holding it");
+  assert.deepEqual(
+    ids.filter((id) => row(id).block?.held !== undefined),
+    [],
+    "these rows stood open over a block folded away",
+  );
+  for (const block of blocks) {
+    block?.heard.get("finish")?.();
+  }
+  assert.deepEqual(
+    told,
+    ["follows a a/x a/x/y", "draws a a/x a/x/y"],
+    "a folding's end drew the outline again",
+  );
 });
 
 it("a drawing that comes while a block folds away draws without it, the folding left to no end", () => {

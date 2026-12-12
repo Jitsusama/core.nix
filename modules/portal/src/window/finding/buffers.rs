@@ -83,6 +83,9 @@ impl<Out: Write> Window<Out> {
             Does::Along { back } => self.along(back),
             Does::Edge { last } => self.edge(last),
             Does::Named(said) => self.named(&said),
+            Does::Numbered(number) if self.buffers.numbered(number).is_none() => {
+                self.opens_none(&[&format!("E92: Buffer {number} not found")]);
+            }
             Does::Numbered(number) => self.numbered(number),
             Does::Edit(said) => self.edits(&said),
             Does::Delete(said) => self.deletes(&said),
@@ -510,14 +513,13 @@ impl<Out: Write> Window<Out> {
         }
     }
 
-    /// Opens the buffer of a number, as `:b 3` and `3 Ctrl+^` do; a
-    /// number no buffer has is said in his editor's words for it, and
-    /// one the node holds no cell for is said by what it was called
-    /// and why there is none, or gone where nothing is known of it.
+    /// Opens the buffer of a number, as `:b 3` and `3 Ctrl+^` do. A
+    /// number no buffer has is said in his editor's words for `:b`
+    /// alone, a buffer the node holds no cell for by what it was
+    /// called and why, or as gone where nothing is known of it.
     fn numbered(&mut self, number: u32) {
         let Some(address) = self.buffers.numbered(number).map(str::to_owned) else {
-            let none = format!("E86: Buffer {number} does not exist");
-            self.opens_none(&[&none, ":ls lists them"]);
+            self.opens_none(&[&format!("E86: Buffer {number} does not exist")]);
             return;
         };
         if let Some(cell) = cells::at(&self.held, &address) {
@@ -593,7 +595,7 @@ impl<Out: Write> Window<Out> {
             }
             [] => {
                 let none = format!("E94: No matching buffer for {said_short}");
-                self.opens_none(&[&none, ":e opens any cell"]);
+                self.opens_none(&[&none]);
             }
             // By its number, so one with no cell says why, or is
             // waited for, as it is by any other key. Each of these
@@ -604,7 +606,7 @@ impl<Out: Write> Window<Out> {
             }
             _ => {
                 let many = format!("E93: More than one match for {said_short}");
-                self.opens_none(&[&many, ":ls lists them"]);
+                self.opens_none(&[&many]);
             }
         }
     }
@@ -772,8 +774,7 @@ impl<Out: Write> Window<Out> {
         if let Some(number) = figure(said) {
             let address = self.buffers.numbered(number).map(str::to_owned);
             if address.is_none() {
-                let none = format!("E86: Buffer {number} does not exist");
-                self.notes(&[&none, ":ls lists them"]);
+                self.notes(&[&format!("E86: Buffer {number} does not exist")]);
             }
             return address;
         }
@@ -791,7 +792,7 @@ impl<Out: Write> Window<Out> {
             [] => self.notes(&[&format!("E94: No matching buffer for {said_short}")]),
             _ => {
                 let many = format!("E93: More than one match for {said_short}");
-                self.notes(&[&many, ":ls lists them"]);
+                self.notes(&[&many]);
             }
         }
         None

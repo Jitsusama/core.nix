@@ -82,8 +82,12 @@ does, in this order and before it returns:
 1. `draw`; where that says `false`, nothing more.
 2. Unless the page `hides`: the way down is cut short of its first row drawn
    no more, `draw` again, then `follows`.
-3. A block still folding away is stood back whole where its row is open
-   again, and left to fold, with nothing done at its end, where it isn't.
+3. Each block still folding away, the row shut last and every row shut
+   inside it before the outline was next drawn, is stood back whole where
+   its row is open again, and left to fold, with nothing done at its end,
+   where it isn't. One left so is the walk's no more, and stays folded to
+   nothing for as long as its element lives, so `draw` leaves no block
+   under a row it draws shut.
 4. `has-open` is set on the outline while anything is open.
 5. The cursor stays on its row, or goes to the innermost open row still
    drawn, or the first, when its row is drawn no more or no hand has put it

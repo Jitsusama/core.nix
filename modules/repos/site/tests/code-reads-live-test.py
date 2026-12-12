@@ -155,7 +155,8 @@ BACK_MS = 15000
 KINDS = ["reading", "repository", "checkout", "tree", "change", "using"]
 # What a first visit to Code may cost, drawn from the stand-in's repositories at rest, one
 # active repository's row and the fold of the one at rest, as measured on 12 December 2026:
-# 40 files, 467.8 KB (479,067 bytes) and 165 elements. Its files sit at what the page asks for now,
+# 40 files, 467.8 KB (479,070 bytes) and 165 elements, which leaves 162 bytes of room under its
+# kilobytes, so a kit module grown by more raises them. Its files sit at what the page asks for now,
 # on purpose, since each module is one more file a first visit waits on: the page, three faces, the
 # theme's two sheets, the kit's two and the sprig its head masks with (a file since a site carried
 # off as a folder may hold no data: address), the page's two, nine of the kit's modules and Code's
@@ -566,21 +567,78 @@ WHOLE_BLOCK = """(block) => ({
 })"""
 
 
+# Presses the line of each row named, one after another in one turn of the page, so no folding
+# can end between two presses, and says which of those rows had a block still folding away as
+# each press landed: a move still running that keeps its last frame. It says too whether the
+# block under the last row pressed is the element it was before the first press, so that press
+# met the very block that folded.
+PRESSED_AT_ONCE = """(ids) => {
+  const row = (id) =>
+    [...document.querySelectorAll("#outline [role=treeitem]")].find(
+      (each) => each.dataset.id === id,
+    );
+  const block = (id) => row(id)?.querySelector(":scope > [role=group]") ?? null;
+  const folds = (id) =>
+    (block(id)?.getAnimations() ?? []).some(
+      (each) => each.playState === "running" && each.effect.getComputedTiming().fill === "forwards",
+    );
+  const last = block(ids.at(-1));
+  const folding = ids.map((id) => {
+    const still = [...new Set(ids)].filter(folds);
+    row(id)?.querySelector(":scope > :is(.line, .kid)")?.click();
+    return still;
+  });
+  return { folding, same: last !== null && last === block(ids.at(-1)) };
+}"""
+
+
+def pressed_mid_fold(page: Page, pressed: list[str], folding: list[list[str]]) -> None:
+    """Press the rows `pressed` at once, each press landing while the blocks `folding` says fold.
+
+    The page has settled first, and the case fails, saying so, where a press met other
+    foldings than those, or a block drawn anew: it would then pass whatever the walk did.
+    """
+    page.wait_for_function(SETTLED)
+    met = page.evaluate(PRESSED_AT_ONCE, pressed)
+    assert met == {"folding": folding, "same": True}, (
+        f"a press didn't land mid-fold on the block that folded, so nothing was shown: {met}"
+    )
+    page.wait_for_function(SETTLED)
+
+
 def test_a_row_pressed_again_while_its_block_folds_away_opens_again_whole(
     code_page: Page,
 ) -> None:
     """A second press landing while a row's block folds away opens it again, its block drawn."""
     core = opens(repository(code_page, CORE), "core")
-    code_page.wait_for_function(SETTLED)
-    # Two presses a moment apart: the first shuts core, and the second lands as its block folds.
-    line(core).dblclick()
-    code_page.wait_for_function(SETTLED)
+    name = named("repository", CORE)
+    # The first press shuts core, and the second lands as its block folds.
+    pressed_mid_fold(code_page, [name, name], [[], [name]])
     expect(core, "the second press didn't open core again").to_have_attribute(
         "aria-expanded", "true"
     )
     drawn = core.locator(":scope > .in[role=group]").evaluate(WHOLE_BLOCK)
     assert drawn == {"tall": True, "strength": "1"}, f"core stood open over nothing: {drawn}"
     expect(code_page, "the address didn't name core, open again").to_have_url(CORE_ADDRESS)
+
+
+def test_a_row_opened_again_while_it_and_the_row_holding_it_fold_away_is_whole(
+    code_page: Page, repos_daemon: StandIn
+) -> None:
+    """A row shut, then the row holding it, then pressed again, each mid-fold, opens whole."""
+    grove = opened_to(code_page, repos_daemon, "tree")
+    core = repository(code_page, CORE)
+    inner, outer = named("tree", GROVE), named("repository", CORE)
+    # The grove shuts, core shuts as the grove's block folds, and the grove's line, still drawn
+    # in core's folding block, is pressed as both fold.
+    pressed_mid_fold(code_page, [inner, outer, inner], [[], [inner], [inner, outer]])
+    for of, what in ((core, "core"), (grove, "the grove")):
+        expect(of, f"the last press didn't open {what} again").to_have_attribute(
+            "aria-expanded", "true"
+        )
+        drawn = of.locator(":scope > [role=group]").evaluate(WHOLE_BLOCK)
+        assert drawn == {"tall": True, "strength": "1"}, f"{what} stood open over nothing: {drawn}"
+    expect(code_page, "the address didn't name the grove, open again").to_have_url(GROVE_ADDRESS)
 
 
 @pytest.mark.parametrize("key", ["Enter", "ArrowRight"])

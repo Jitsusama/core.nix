@@ -6,7 +6,8 @@
 // known at the edges of the agents daemon's rule. The `a-talk-answers-what-its-session-asks`
 // check copies launcher/AnswerIds.js and launcher/TalkAnswers.js, with the files they read,
 // and tests/lib/Expect.js beside this file and runs `qml -platform offscreen
-// talk-answers.qml`.
+// talk-answers.qml`. Long because every case is built on the one want, its answers and the
+// answers given to it that the cases before it made, so each reads against what it follows.
 import QtQuick
 import "Expect.js" as Expect
 import "launcher/AnswerIds.js" as AnswerIds
@@ -22,7 +23,9 @@ QtObject {
             const words = { asks: "{name} asks you", choices: "{choices}, or your own words",
                 only: "{choices}", sent: "sent", unsent: "not delivered", answered: "answered",
                 working: "working on it", unheard: "not known whether it arrived",
-                answeredTo: "{words} \u00b7 to: {asked}" };
+                answeredTo: "{words} \u00b7 to: {asked}",
+                alsoAsks: "{name} also asks, each on its row in For You",
+                alsoMore: "and {more} more" };
             // As the agents daemon serves a want (modules/agents/src/wants.rs), for the
             // session Joel was asked by from the realm's map on 24 November.
             const asked = "2. The signing pause: yes, no or partly? The commits stay unsigned "
@@ -432,6 +435,37 @@ QtObject {
             Expect.same("words to take back from his field are never those of an answer "
                 + "given on a row beside the first", [backOf(pushed), backOf(deleted)],
                 ["", "delete"]);
+            // Its Talk said nothing of a thing asked beside until he had answered it. What
+            // else it asks now stands in one short exchange after his answers to the first,
+            // each thing by its line and none with choices, since his Return there answers
+            // the first alone and the launcher's Talk is clipped and doesn't scroll.
+            const shipAsk = { said: "  ", whole: "\nShip it?\n\nTo the fleet.\n" };
+            const offAsk = { said: "Put me off?", putOff: true };
+            const unsaidAsk = { said: "  ", answers: pushAsk.answers };
+            const longAsk = { said: "b".repeat(200) };
+            const alsoOf = (also, asking) => Answers.alsoAsked(
+                { want: Object.assign({}, twoAsks, { also }), asking }, "Skiff", words);
+            const alsoSaid = lines => ({ line: "Skiff also asks, each on its row in For You",
+                answers: lines, waiting: "", stands: "", by: "", takes: "", side: "" });
+            Expect.same("what a session asks beside its first stands in its Talk as one "
+                + "exchange: who asks and where each is answered, then each thing's line, its "
+                + "first line where it says only a whole, with no choices; one he put off and "
+                + "one saying nothing of what it asks aren't said",
+                alsoOf([pushAsk, offAsk, shipAsk, unsaidAsk], true),
+                alsoSaid(["Push it?", "Ship it?"]));
+            Expect.same("three things beside are each said, and of more the first two and "
+                + "how many more, so it's never past three lines; a long line is cut short",
+                [alsoOf([pushAsk, shipAsk, { said: "Third?" }], true).answers,
+                    alsoOf([pushAsk, shipAsk, { said: "Third?" }, { said: "Fourth?" },
+                        { said: "Fifth?" }], true).answers,
+                    alsoOf([longAsk], true).answers[0].length],
+                [["Push it?", "Ship it?", "Third?"], ["Push it?", "Ship it?", "and 3 more"],
+                    80]);
+            Expect.same("none is said of a session asking nothing, one asking its first "
+                + "alone, one whose every thing beside is put off, or one whose want isn't held",
+                [alsoOf([pushAsk], false), alsoOf([], true), alsoOf([offAsk, unsaidAsk], true),
+                    Answers.alsoAsked({ want: null, asking: true }, "Skiff", words)],
+                [null, null, null, null]);
             // Each press of a stale row is refused again: one is kept a session, the newest,
             // so a run of them never pushes out the answers that hold a second Return.
             const earlier = stamp => Object.assign({}, putTo,

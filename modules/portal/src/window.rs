@@ -5209,7 +5209,7 @@ mod tests {
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.type_in(" b");
         hears(&mut opened, "LISTS1", "quiet");
-        said_in_normal(&opened, "no cell before this one");
+        said_in_normal(&opened, "E23: No alternate file");
     }
 
     #[test]
@@ -5248,7 +5248,7 @@ mod tests {
             assert_eq!(rows[1..7], [""; 6], "a float was drawn with no room");
             // A verb ends it, and the row says what it did.
             opened.press(KeyCode::Char('b'), KeyModifiers::NONE);
-            assert_eq!(opened.rows()[8], "no cell before this one");
+            assert_eq!(opened.rows()[8], "E23: No alternate file");
         }
     }
 
@@ -6985,7 +6985,7 @@ mod tests {
         runs(&mut opened, "b room");
         asked_for_and_shown(&mut opened, "ROOM07");
         runs(&mut opened, "b la");
-        said_in_normal(&opened, "E93: More than one match for la");
+        notes(&opened, &["E93: More than one match for la"]);
         // A cell that is no buffer is none of `:b`'s to open.
         runs(&mut opened, "b builds");
         said_in_normal(&opened, "E94: No matching buffer for builds");
@@ -7119,13 +7119,13 @@ mod tests {
         shows_in_normal(&opened, "ROOMS1");
         // What names no buffer, or more than one, unlists none.
         runs(&mut opened, "bd 9");
-        said_in_normal(&opened, "E86: Buffer 9 does not exist");
+        notes(&opened, &["E86: Buffer 9 does not exist"]);
         runs(&mut opened, "bd zebra");
         said_in_normal(&opened, "E94: No matching buffer for zebra");
         runs(&mut opened, "bd lanes");
         said_in_normal(&opened, "E94: No matching buffer for lanes");
         runs(&mut opened, "bd o");
-        said_in_normal(&opened, "E93: More than one match for o");
+        notes(&opened, &["E93: More than one match for o"]);
         runs(&mut opened, "bp");
         asked_for_and_shown(&mut opened, "MIRROR");
     }
@@ -7177,7 +7177,7 @@ mod tests {
         // selection ended as any note that stands there ends one.
         opened.type_in("v");
         opened.press(KeyCode::Char('^'), KeyModifiers::CONTROL);
-        said_in_normal(&opened, "no cell before this one");
+        said_in_normal(&opened, "E23: No alternate file");
         assert_eq!(opened.asked(), [""; 0], "back asked the node of no cell");
         runs(&mut opened, "e NEARBY");
         asked_for_and_shown(&mut opened, "NEARBY");
@@ -7197,7 +7197,7 @@ mod tests {
         asked_for_and_shown(&mut opened, "GATE01");
         opened.pressed_at(KeyCode::Char('7'), after(8));
         opened.struck_at(KeyCode::Char('6'), KeyModifiers::CONTROL, after(8));
-        said_in_normal(&opened, "E86: Buffer 7 does not exist");
+        said_in_normal(&opened, "E92: Buffer 7 not found");
         assert_eq!(opened.asked(), [""; 0], "a number no buffer has asked");
         // And one that says the Shift the caret takes beside it.
         let both = KeyModifiers::CONTROL | KeyModifiers::SHIFT;
@@ -7239,13 +7239,13 @@ mod tests {
         runs(&mut opened, "ls");
         let _looked = opened.asked();
         opened.struck_at(caret, KeyModifiers::CONTROL, after(2));
-        notes(&opened, &["no cell before this one"]);
+        notes(&opened, &["E23: No alternate file"]);
         assert!(one_of_one(&opened), "{:?}", opened.rows());
         // So it does under a count no buffer has, and under a command
         // that opens none.
         opened.pressed_at(KeyCode::Char('7'), after(4));
         opened.struck_at(six, KeyModifiers::CONTROL, after(4));
-        notes(&opened, &["E86: Buffer 7 does not exist", ":ls lists them"]);
+        notes(&opened, &["E92: Buffer 7 not found"]);
         assert!(one_of_one(&opened), "{:?}", opened.rows());
         runs(&mut opened, "bn");
         notes(&opened, &["no other buffer", ":e opens a cell"]);
@@ -8025,7 +8025,7 @@ mod tests {
         drop(opened);
         let mut opened = next(&state, "GATE01");
         caret(&mut opened, 60);
-        said_in_normal(&opened, "no cell before this one");
+        said_in_normal(&opened, "E23: No alternate file");
         let asked = opened.asked();
         assert_eq!(asked, [""; 0], "a cell that is no buffer was asked for");
     }
@@ -8035,7 +8035,7 @@ mod tests {
         let mut opened = opened_in("echo ready; sleep 30", (60, 15));
         opened.until("ready");
         opened.leads('b');
-        said_in_normal(&opened, "no cell before this one");
+        said_in_normal(&opened, "E23: No alternate file");
         assert_eq!(opened.asked(), [""; 0], "back asked the node of no cell");
         // The mirror needs him. Refused, it isn't the cell shown, so
         // there is still no cell before this one.
@@ -8049,7 +8049,7 @@ mod tests {
         opened.hears_refused("MIRROR");
         said_in_normal(&opened, "MIRROR has nothing to join");
         opened.type_in(" b");
-        said_in_normal(&opened, "no cell before this one");
+        said_in_normal(&opened, "E23: No alternate file");
         // Asked for again, the letter is let go and tapped once more,
         // long after, while the node is waited on: that asks nothing
         // new and leaves it opening.
@@ -11062,12 +11062,21 @@ mod tests {
         for (line, keys) in lines {
             runs(&mut among, line);
             said_in_normal(&among, neovim(keys));
+            // And nothing after it, as his editor says nothing more.
+            notes(&among, &[neovim(keys)]);
         }
-        // A mark not set, nothing sought before, and a pattern the
-        // cell holds nowhere.
+        // No buffer before this one, and a count no buffer has, which
+        // that key says otherwise than `:b` does.
         let mut opened = opened("printf 'one two\\ntwo one\\none end'; sleep 30");
         opened.until("end");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        for (count, keys) in [("", "<C-^>"), ("9", "9<C-^>")] {
+            opened.type_in(count);
+            opened.press(KeyCode::Char('^'), KeyModifiers::CONTROL);
+            assert_eq!(under(&opened), neovim(keys), "{keys}");
+        }
+        // A mark not set, nothing sought before, and a pattern the
+        // cell holds nowhere.
         for keys in ["'a", "y'a", "n"] {
             opened.type_in(keys);
             assert_eq!(under(&opened), neovim(keys), "{keys}");
@@ -11075,7 +11084,7 @@ mod tests {
         opened.type_in("/zz");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
         assert_eq!(under(&opened), neovim("/zz<CR>"), "/zz");
-        assert_eq!(REFUSALS.lines().count(), 14, "a line no case reads");
+        assert_eq!(REFUSALS.lines().count(), 16, "a line no case reads");
     }
 
     #[test]
@@ -13936,7 +13945,7 @@ mod tests {
         opened.until("at GATE01");
         // No buffer has the number: said as `:b` says it.
         runs(&mut opened, "Record 9");
-        notes(&opened, &["E86: Buffer 9 does not exist", ":ls lists them"]);
+        notes(&opened, &["E86: Buffer 9 does not exist"]);
         assert_eq!(opened.window.record_says(), None, "a record of none");
         // The mirror's record stands over the gate, which stays the
         // cell shown, and the line says whose it is.

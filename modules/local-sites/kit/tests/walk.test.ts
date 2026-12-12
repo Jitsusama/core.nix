@@ -263,12 +263,14 @@ it("starting over leaves nothing open and the cursor no hand's", () => {
 it("the keys every outline answers alike step, open and shut on the walk they're made from", () => {
   windowed(THEME, true);
   const { walk } = walked(["a", "a/x", "b", "c"]);
-  assert.deepEqual(pressed(walk, "j"), ["b", []], "j didn't step a row down");
-  assert.deepEqual(pressed(walk, "ArrowDown"), ["c", []], "the down arrow didn't step down");
-  assert.deepEqual(pressed(walk, "k"), ["b", []], "k didn't step a row up");
-  assert.deepEqual(pressed(walk, "ArrowUp"), ["a", []], "the up arrow didn't step a row up");
-  assert.deepEqual(pressed(walk, "G"), ["c", []], "G didn't go to the last row");
-  assert.deepEqual(pressed(walk, "g"), ["a", []], "g didn't go to the first row");
+  // Three rows are drawn, and each key is pressed from the end where a step of one row and a
+  // step to an end land apart: a step down from the first, a step up from the last.
+  assert.deepEqual(pressed(walk, "j"), ["b", []], "j didn't step one row down");
+  assert.deepEqual(pressed(walk, "g", "ArrowDown"), ["b", []], "the down arrow, not one row down");
+  assert.deepEqual(pressed(walk, "g", "G"), ["c", []], "G didn't go to the last row");
+  assert.deepEqual(pressed(walk, "k"), ["b", []], "k didn't step one row up");
+  assert.deepEqual(pressed(walk, "G", "ArrowUp"), ["b", []], "the up arrow, not one row up");
+  assert.deepEqual(pressed(walk, "G", "g"), ["a", []], "g didn't go to the first row");
   assert.deepEqual(pressed(walk, "End"), ["c", []], "End didn't go to the last row");
   assert.deepEqual(pressed(walk, "Home"), ["a", []], "Home didn't go to the first row");
   assert.deepEqual(pressed(walk, "Enter"), ["a", ["a"]], "Return didn't open the cursor's row");
