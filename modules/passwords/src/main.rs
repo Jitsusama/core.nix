@@ -913,20 +913,24 @@ enum Lost {
 }
 
 impl Lost {
-    /// What the person reads on his launcher: what is wrong and what
-    /// mends it, which where a session is told to tell is his to do.
+    /// What the person reads on his launcher after an act of his own:
+    /// what is wrong, what mends it and where that is, since where a
+    /// session is told to tell, he is the one told.
     fn to_him(&self, manager: &str) -> String {
+        // Where passwords' settings are set, so a change to them is one
+        // he can name to whoever makes it.
+        const SET: &str = "which this machine's configuration sets \
+             (jitsusama.passwords.managers); a change there mends it";
         match self {
             Lost::Unnamed => {
                 format!("no password manager is called {manager}; passwords' settings name them")
             }
-            Lost::NoProgram => format!(
-                "{manager} names no program in passwords' settings, which only a change to \
-                 them mends"
-            ),
+            Lost::NoProgram => {
+                format!("{manager} names no program in passwords' settings, {SET}")
+            }
             Lost::Unstartable(why) => format!(
                 "{manager} can't be started ({why}); passwords' settings name its program, \
-                 which only a change to them mends"
+                 {SET}"
             ),
             Lost::NotRunning => {
                 let soon = back_soon(manager, "isn't running");
@@ -941,6 +945,24 @@ impl Lost {
                 format!("{manager} didn't answer within {waited} s; try again")
             }
             Lost::Said(message) => message.clone(),
+        }
+    }
+
+    /// What the person reads on the row of a secret ask he said yes to:
+    /// what came of his yes and what follows by itself. The asking again
+    /// is the session's, which is told to, so nothing here is his to do
+    /// but where only the settings mend it.
+    fn on_his_row(&self, manager: &str) -> String {
+        const UNRELEASED: &str = "so nothing was released; the session is told to ask again once";
+        match self {
+            Lost::NotRunning => format!("{manager} isn't running, {UNRELEASED}"),
+            Lost::Stopped => format!("{manager} stopped before it answered, {UNRELEASED}"),
+            Lost::Silent(patience) => {
+                let waited = patience.div_ceil(1000);
+                format!("{manager} didn't answer within {waited} s, {UNRELEASED}")
+            }
+            Lost::Said(message) => format!("{manager} said: {message}"),
+            Lost::Unnamed | Lost::NoProgram | Lost::Unstartable(_) => self.to_him(manager),
         }
     }
 

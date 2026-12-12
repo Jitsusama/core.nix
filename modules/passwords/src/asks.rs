@@ -43,7 +43,7 @@ use std::sync::{Mutex, PoisonError};
 
 use regex_lite::Regex;
 use secret_asks::ask::Ask;
-use secret_asks::engine::{self, Releaser, Secret};
+use secret_asks::engine::{self, Releaser, Secret, Unread};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -650,18 +650,25 @@ impl Releaser for Passwords {
     }
 
     /// The value, asked of its manager as Joel's own ask, which has the
-    /// manager ask him through its app where it must.
-    fn read_value(&self, ask: &Ask) -> Result<Secret, String> {
-        let manager = self.manager_of(&ask.item)?;
+    /// manager ask him through its app where it must. A manager lost
+    /// is said to the session as what it can do, and on his row as what
+    /// came of his yes.
+    fn read_value(&self, ask: &Ask) -> Result<Secret, Unread> {
+        let manager = self
+            .manager_of(&ask.item)
+            .map_err(|why| Unread::from(why.to_owned()))?;
         let asked = asking(
             "release",
             &[("reference", json!(ask.item)), ("asked", json!(true))],
         );
-        let mut answer = ask_of(&self.shared, manager, asked, RELEASE_PATIENCE)
-            .map_err(|(_, lost)| lost.to_session(manager))?;
+        let mut answer =
+            ask_of(&self.shared, manager, asked, RELEASE_PATIENCE).map_err(|(_, lost)| Unread {
+                session: lost.to_session(manager),
+                person: lost.on_his_row(manager),
+            })?;
         match answer.remove("value") {
             Some(serde_json::Value::String(value)) => Ok(Secret::new(value)),
-            _ => Err(format!("{manager} gave no value")),
+            _ => Err(Unread::from(format!("{manager} gave no value"))),
         }
     }
 
