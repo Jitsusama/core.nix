@@ -66,6 +66,16 @@ function leftOff(addresses, shown) {
 function noLongerLeftOff(addresses, shown) {
     return addressLines("sessions: no longer left off what waits on Joel: ", addresses, shown);
 }
+// A want that keeps its place while its machine's link is made again (Sessions.qml's
+// notReached), said as it begins to and as it no longer does, back in reach or left off.
+function keptThrough(addresses, shown) {
+    return addressLines("sessions: kept in what waits on Joel, its machine's link being made "
+        + "again: ", addresses, shown);
+}
+function keptNoLonger(addresses, shown) {
+    return addressLines("sessions: kept so no longer, in reach again or its minute over: ",
+        addresses, shown);
+}
 
 // What of a session's record's `env` it's started with again (Sessions's
 // startedWith): each name in `passed` whose value is a plain word, as
