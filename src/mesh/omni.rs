@@ -61,8 +61,8 @@ pub fn omni(said: Option<&Value>) -> Result<Option<&Value>, OmniRefused> {
 
 /// Why a worker's message's `omni` is refused ([`omni`]), said as the
 /// home end of a link writes it in its log. Which of these it is
-/// says whose the mending is, and so how the refusal ends where a
-/// session is told it ([`omni_said`]).
+/// says how the refusal ends where a session is told it
+/// ([`omni_said`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OmniRefused {
     /// It is something other than an object.
@@ -118,19 +118,21 @@ const LONG_FOR_A_SESSION: &str = "One within the bound isn't refused so. Where w
      orchestrator, as a finding";
 
 /// How the refusal of one that nests past its bound ends as its
-/// session is told it. How deep a record nests is its harness's
-/// making and nothing its session said, so the session is told of
-/// nothing to do itself, where saying less would be refused the same:
-/// what isn't refused so, and that it is a finding for whoever
-/// orchestrates it.
-const DEEP_FOR_A_SESSION: &str = "One that nests no deeper than the bound isn't refused so; how \
-     deep an omni nests is its harness's making, and mending that is neither the session's \
-     nor the person's: tell your orchestrator, as a finding";
+/// session is told it. A node reads nothing in an `omni`, so it
+/// can't tell whose making the nesting is: the session is told what
+/// isn't refused so, that giving it flatter is its to do where what
+/// it gave nests it so, and whom to tell where its harness does. It
+/// isn't told to say less, since one of fewer bytes that nests as
+/// deep is refused the same.
+const DEEP_FOR_A_SESSION: &str = "One that nests no deeper than the bound isn't refused so. \
+     Where what the session itself gave nests it so, giving that flatter is the session's to \
+     do; where its harness nests it so, mending that is neither the session's nor the \
+     person's: tell your orchestrator, as a finding";
 
 /// As [`omni`], refusing in the words a worker's own session is told:
 /// why, then how a refusal for that ends, so each says what isn't
-/// refused so and whom to tell, and the one a session's own words may
-/// have caused says what the session does. The ending is chosen by
+/// refused so and whom to tell, and the two a session's own words may
+/// have caused say what the session does. The ending is chosen by
 /// what refused it, never by what was said, so a refusal [`omni`]
 /// gains has no ending until one is written for it. The home end of a
 /// link says [`omni`]'s own words in its log, where no session reads
@@ -184,5 +186,79 @@ fn depth(value: &Value) -> usize {
         Value::Object(within) => 1 + within.values().map(depth).max().unwrap_or(0),
         Value::Array(within) => 1 + within.iter().map(depth).max().unwrap_or(0),
         _ => 0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! What [`omni`] says of one it refuses, as it is written: the why
+    //! and no more, which the home end of a worker's link says in its
+    //! log, and which bound refuses one past its bytes that nests deep.
+
+    use serde_json::{Value, json};
+
+    use super::{OMNI_AT_MOST, OMNI_DEEPEST, OmniRefused, omni};
+
+    /// An object that nests `deep` objects, itself counted.
+    fn nesting(deep: usize) -> Value {
+        (1..deep).fold(json!({}), |within, _| json!({"in": within}))
+    }
+
+    /// An object one deep that a node writes in exactly `bytes`.
+    fn taking(bytes: usize) -> Value {
+        let bare = json!({"pad": ""}).to_string().len();
+        json!({"pad": "x".repeat(bytes - bare)})
+    }
+
+    /// What [`omni`] refuses `said` for.
+    fn refused(said: &Value) -> OmniRefused {
+        omni(Some(said)).expect_err("an omni a worker may not say")
+    }
+
+    // How a refusal ends is a session's to read, and the home end of a
+    // link writes these in a log no session reads, where an ending would
+    // say «tell your orchestrator» to nobody (round 000318 on #2846,
+    // F11).
+    #[test]
+    fn one_that_is_no_object_is_written_as_that_and_no_more() {
+        assert_eq!(
+            refused(&json!(["a list"])).to_string(),
+            "its omni isn't an object"
+        );
+    }
+
+    #[test]
+    fn one_past_its_depth_is_written_as_its_depth_and_the_bound_and_no_more() {
+        assert_eq!(
+            refused(&nesting(OMNI_DEEPEST + 1)).to_string(),
+            "its omni nests 9 deep, and a worker says one at most 8 deep"
+        );
+    }
+
+    #[test]
+    fn one_past_its_bytes_is_written_as_its_bytes_and_the_bound_and_no_more() {
+        assert_eq!(
+            refused(&taking(OMNI_AT_MOST + 1)).to_string(),
+            "its omni is 8193 bytes as the node writes it, and a worker says one of at most \
+             8192"
+        );
+    }
+
+    // Which bound refuses it decides what its session is told to do, so
+    // the order is held where nothing ahead of it can fail first (round
+    // 000318 on #2846, F13).
+    #[test]
+    fn one_past_both_bounds_is_refused_for_how_deep_it_nests() {
+        let mut both = taking(OMNI_AT_MOST + 1);
+        both["deep"] = nesting(OMNI_DEEPEST);
+        assert_eq!(refused(&both), OmniRefused::Deep(OMNI_DEEPEST + 1));
+    }
+
+    #[test]
+    fn one_past_its_bytes_that_nests_as_deep_as_one_may_is_refused_for_its_bytes() {
+        let mut long = nesting(OMNI_DEEPEST);
+        long["pad"] = json!("x".repeat(OMNI_AT_MOST));
+        let bytes = long.to_string().len();
+        assert_eq!(refused(&long), OmniRefused::Long(bytes));
     }
 }
