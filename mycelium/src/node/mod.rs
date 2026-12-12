@@ -24912,7 +24912,7 @@ impl<S: Store> Shared<S> {
         (asked, by): (&Run, By),
     ) -> String {
         let why = if nowhere.away {
-            nowhere_now(&placement::reasons_to(&asked.work, &nowhere.misses))
+            nowhere_now(&placement::said_to(&asked.work, &nowhere.misses))
         } else {
             self.run_refused(asked, by, &nowhere.misses)
         };

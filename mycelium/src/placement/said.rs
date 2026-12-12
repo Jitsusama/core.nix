@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use super::{
     Because, DISK_FULL, LACKS, LACKS_FOLDER, LIFTS_FENCE, LOOSER_GROUND, LOW_BATTERY, Miss, Need,
-    RUNS_NOTHING, WORKER, Work,
+    RUNS_NOTHING, Taint, WORKER, Work,
 };
 
 /// Each machine's reasons, in words a person reads: `skiff lacks system
@@ -43,17 +43,19 @@ const NEVER_LIFTED: [&str; 5] = [
 /// condition's own why.
 const WOULD_FAIL: [&str; 2] = [LOW_BATTERY, DISK_FULL];
 
-/// Whether no flag is told for the refusal keyed `key`. One no
+/// Whether no flag is told for the refusal `taint`. One no
 /// toleration lifts has none, since a flag would change nothing.
 /// The rest a toleration does lift, and a session told the flag
 /// follows it: what a room says a session started there would
-/// lack, where it would land to fail in its first minute, so its
-/// key is named, as its why names it, and nothing is urged; a
-/// condition its work would fail under ([`WOULD_FAIL`]); and a
-/// key that isn't one plain word ([`one_word`]), which after the
-/// flag would read as more of the call than a key.
-fn unurged(key: &str) -> bool {
-    NEVER_LIFTED.contains(&key) || rooms_lack(key) || WOULD_FAIL.contains(&key) || !one_word(key)
+/// lack ([`lack_said`]), where it would land to fail in its first
+/// minute, so its key is named, as its why names it, and nothing
+/// is urged; a condition its work would fail under
+/// ([`WOULD_FAIL`]); and a key that isn't one plain word
+/// ([`one_word`]), which after the flag would read as more of the
+/// call than a key.
+fn unurged(taint: &Taint) -> bool {
+    let key = taint.key.as_str();
+    NEVER_LIFTED.contains(&key) || lack_said(taint) || WOULD_FAIL.contains(&key) || !one_word(key)
 }
 
 /// Whether `key` is letters, digits and hyphens alone and opens
@@ -78,6 +80,53 @@ fn rooms_lack(key: &str) -> bool {
 /// those do, and its why is its own: this is what tells the two
 /// apart.
 pub(super) const LACK_SAID: &str = "its room says a session there would lack";
+
+/// Whether `taint` is one laid for what a session started on its
+/// machine would lack: a taint a machine declares, or is given,
+/// under such a key is told as any taint is.
+fn lack_said(taint: &Taint) -> bool {
+    rooms_lack(&taint.key) && taint.why.starts_with(LACK_SAID)
+}
+
+/// Whether `taint` goes by a key that isn't one plain word
+/// ([`one_word`]).
+fn misshapen(taint: &Taint) -> bool {
+    !one_word(&taint.key)
+}
+
+/// What is taken while a machine refuses the work that named it,
+/// said of work, since a run and a start are refused in these
+/// words alike and a session a node brings back named no machine
+/// itself.
+const MEANWHILE: &str = "work that names no machine goes wherever one takes it";
+
+/// What the refusal of work naming one machine ends with where
+/// nobody is told of what refuses it: a machine that is away,
+/// full, stopped, leaving, low or other than the work needs is as
+/// it should be. Where `flagless`, a reason no toleration lifts is
+/// among them, and the refusal says that no flag asks past it, so
+/// none is tried; then, and for a condition the work would fail
+/// under ([`WOULD_FAIL`]), which a toleration does lift, it says
+/// what is taken meanwhile.
+fn unlifted_ending(flagless: bool) -> String {
+    if flagless {
+        format!("; no flag asks past that, and {MEANWHILE}")
+    } else {
+        format!("; {MEANWHILE}")
+    }
+}
+
+/// What the refusal of work naming `machine` ends with where a key
+/// that isn't one plain word is among its reasons: that is a fault
+/// of what the machine's node says, so the refusal says whose it is
+/// to mend, what is taken meanwhile, and who is told.
+fn key_ending(machine: &str) -> String {
+    format!(
+        "; the key it refuses by isn't one plain word, which is for whoever keeps {machine} \
+         to mend, and {MEANWHILE}: {}",
+        crate::acts::TELLS
+    )
+}
 
 /// What the refusal of a start ends with where what `machine`'s
 /// room lacks is among its reasons: no flag, and no ask of that
@@ -115,10 +164,13 @@ pub fn reasons_to(work: &Work, misses: &[Miss]) -> String {
 /// What a refusal of `work` ends with, after [`reasons_to`] and
 /// whatever else it says: the flags that ask again, where taints the
 /// work could tolerate are all that refuses on the machine it names;
-/// whose it is to mend and who is told, where what that machine's
-/// room lacks is among its reasons ([`lack_ending`]); or the call
-/// that lists the realm's machines, where none is the one named;
-/// and nothing for any other work.
+/// whose it is to mend and who is told, where what a session on
+/// that machine would lack is among its reasons ([`lack_ending`])
+/// or a key that isn't one plain word is ([`key_ending`]); what is
+/// taken meanwhile, for any other reason of that machine's
+/// ([`unlifted_ending`]); or the call that lists the realm's
+/// machines, where none is the one named; and nothing for work
+/// that names no machine, or two.
 #[must_use]
 pub fn ending_to(work: &Work, misses: &[Miss]) -> String {
     told(work, misses).1
@@ -162,19 +214,26 @@ fn told(work: &Work, misses: &[Miss]) -> (String, String) {
 /// other reason they follow it and no flag does, since asked again
 /// with one the work is refused again. Where one of those other
 /// reasons is what its room lacks, the refusal ends as a lack's
-/// does ([`lack_ending`]).
+/// does ([`lack_ending`]); where none is and one is a key that
+/// isn't one plain word, as that does ([`key_ending`]); and for
+/// any other, on what is taken meanwhile ([`unlifted_ending`]).
 fn its_own(miss: &Miss) -> (String, String) {
-    let lacking = |because: &Because| match because {
-        Because::Refuses(taint) => rooms_lack(&taint.key),
-        _ => false,
+    let refuses = |by: fn(&Taint) -> bool| {
+        (miss.because.iter()).any(|because| matches!(because, Because::Refuses(taint) if by(taint)))
     };
-    let unflagged = if miss.because.iter().any(lacking) {
+    let flagless = |because: &Because| match because {
+        Because::Refuses(taint) => NEVER_LIFTED.contains(&taint.key.as_str()),
+        _ => true,
+    };
+    let unflagged = if refuses(lack_said) {
         lack_ending(&miss.machine)
+    } else if refuses(misshapen) {
+        key_ending(&miss.machine)
     } else {
-        String::new()
+        unlifted_ending(miss.because.iter().any(flagless))
     };
     let lifted = |because: &&Because| match because {
-        Because::Refuses(taint) => !unurged(&taint.key),
+        Because::Refuses(taint) => !unurged(taint),
         _ => false,
     };
     let (minds, flags): (Vec<String>, Vec<String>) = (miss.because.iter())

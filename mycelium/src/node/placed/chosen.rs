@@ -287,7 +287,7 @@ impl<S: Store> Shared<S> {
             answer = match self.place(&placed_as(one), Counts::Never, fence, screen, &admits) {
                 placed @ Placement::Placed { .. } => Ok(Response::Placement(placed)),
                 Placement::Pending { misses } => {
-                    return Err(nowhere_now(&placement::reasons_to(&one.work, &misses)));
+                    return Err(nowhere_now(&placement::said_to(&one.work, &misses)));
                 }
                 Placement::Refused { misses } => {
                     return Err(fenced_out(&one.work, &misses, fence).unwrap_or_else(|| {
@@ -587,7 +587,9 @@ impl<S: Store> Shared<S> {
                 (misses, nowhere)
             }
         };
-        // Said last, whatever road refuses it after this one.
+        // Said last, where a road after this one refuses it for want
+        // of a machine; a machine started again that then fails to
+        // start it answers in its own words.
         let ending = placement::ending_to(&asked.work, &misses);
         // Placement here gave it no machine: unless what follows
         // sends it on, nothing of it left this one.
@@ -607,7 +609,19 @@ impl<S: Store> Shared<S> {
             Ok(answered) => return answered,
             Err(stopped) => stopped,
         };
-        let made = if asked.may_cost {
+        // A start that never said it may cost is told to say so of
+        // a machine kept stopped, which is a flag, so nothing after
+        // it says that no flag asks past its machine's reasons.
+        let ending = match &stopped {
+            Some(_) if !asked.may_cost => String::new(),
+            _ => ending,
+        };
+        // No offer is of a machine by its name, one not yet made
+        // having none, so a start that names its machine asks no
+        // provider what it offers and is told no provider's words.
+        let made = if asked.work.needs.iter().any(names) {
+            Err(nowhere)
+        } else if asked.may_cost {
             self.start_on_made(asked, &misses, fence, who).await
         } else {
             self.start_on_free(asked, nowhere, fence, who).await
