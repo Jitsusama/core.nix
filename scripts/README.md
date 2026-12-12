@@ -43,7 +43,16 @@ Programs run beside the repository rather than built into the command:
   own copy, so a branch can't loosen the gate it's judged by. It also
   runs main's `nix/counts.sh` over the head, and refuses a head whose
   lists of what
-  waits hold a line or a count main's don't. The one rise it lets through
+  waits hold a line or a count main's don't. It refuses as well a head
+  that lengthens a code file past 800 lines, or brings one, whether
+  or not the file says why it is long or waits in a list: it writes
+  main's tree out beside the head's, asks main's
+  `nix/counts.sh --name-grown` which files those are, and says each
+  with its lines on main before and at the head after, so a head
+  moves out of such a file, in a `refactor` commit, at least what it
+  adds to it. A file moved to another path reads as one brought,
+  what moved out isn't compared with what came in, and a file short
+  of the line may grow to it. The one rise it lets through
   is by a sharper reader the head brings: in a regular Rust file the head
   leaves as main has it, by the lines that reader names in its check
   `counts-name-their-lines` and main's doesn't count, each counted once.
@@ -792,4 +801,14 @@ command in a checkout of the head until a script says it: each
 ```sh
 git ls-tree -r --name-only HEAD | grep '\.rs$' |
   xargs wc -l | awk '$2 != "total" && $1 > 800' | wc -l
+```
+
+What the gate would say of a head's long files is said in a checkout
+of the head by the rule itself, a line for each file that grew, its
+lines on main before and at the head after, and nothing where none
+did:
+
+```sh
+was=$(mktemp -d) && git archive origin/main | tar -x -C "${was}" &&
+  bash nix/counts.sh --name-grown "${was}"
 ```
