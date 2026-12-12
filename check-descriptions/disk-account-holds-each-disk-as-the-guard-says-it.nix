@@ -6,8 +6,11 @@
   the guard's list names as told and none said only as nothing, with a budget for each thing
   the guard's own type holds to one, asks in a burst read the disk once a second, a kept file
   that moved is read at the next look and told to a watch, a look that saw nothing move reads
-  nothing, a watch of another disk's key isn't counted as a watch, a disk that won't read has
-  no record and health says why by its kind and the kernel's number, a folder within a mount
-  and a mount with a colon in its path are refused, and it says "disk-account: ready in N ms"
-  once its socket answers, the program on its error stream, and nothing where it can't listen
+  nothing, a watch of another disk's key isn't counted as a watch, an ask that names no disk
+  it serves reads none whole, a disk that won't read has no record and health says why by its
+  kind and the kernel's number, a mount named by hand that the kernel no longer lists has no
+  record until it's mounted again, health says since when a whole read is under way, a folder
+  within a mount and a mount with a colon in its path are refused, the second with what to do,
+  and it says "disk-account: ready in N ms" once its socket answers, the program on its error
+  stream, and nothing where it can't listen
 ''

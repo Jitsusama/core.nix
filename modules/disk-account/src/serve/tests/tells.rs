@@ -301,17 +301,8 @@ fn drawn() -> Value {
 /// under which names, is what `serve.rs` adds and nothing written here.
 fn served_of_the_root() -> Value {
     let folder = tempfile::tempdir().expect("the case has a folder");
-    let set = Arc::new(Mutex::new(Set {
-        now: 100.0,
-        step: 0.0,
-        used: Some(HELD),
-        answer: Some(account()),
-        fails: false,
-        writes: None,
-        reads: 0,
-        holder: Weak::new(),
-        unheld: 0,
-    }));
+    let set = Set::of_a_disk();
+    locked(&set).answer = Some(account());
     let root = vec![PathBuf::from("/")];
     let (_shared, holder, _wakes) = serving(places(folder.path()), root, reads(&set));
     holder.read();

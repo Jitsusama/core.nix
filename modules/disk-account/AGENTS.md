@@ -72,17 +72,28 @@ nothing and clears nothing.
   mount is `/` or one the kernel lists (`/proc/self/mountinfo`), and
   the key is the kernel's spelling of it. A folder within a mount is
   refused as usage: a path in a home is never a key. So is a mount
-  whose path holds a `:`, where whoever reads keys ends a key's place.
+  whose path holds a `:`, where whoever reads keys ends a key's place,
+  and the mounts named with it go unserved too: mount it at a path
+  with none, or leave it unnamed.
   A mount's own path
   is its key and is said in health, so name none after the socket whose
   path says more than a page may read; the unit names none.
+  A mount named by hand that the kernel no longer lists has no record
+  from the next whole read on, and health says it `is no mount now`:
+  its folder is then of the disk beneath, which a read there would say
+  under this one's key. Mounted again, it's read at the next look.
 - **Health:** daemon-serve's own fields, `sources` keyed by each disk's
   path (`answering`, or `not answering` with the kind of failure and
   the kernel's number for it; a disk that won't read has no record that
-  round), with `read_at`, `looked_at`, `watched` and `disks`. `watched`
+  round), with `read_at`, `reading_since`, `looked_at`, `watched` and
+  `disks`. `reading_since` is when the whole read under way began, and
+  null while none is: asks wait on a read, so one stuck on a disk that
+  went shows here as a read minutes old. `watched`
   is of the disks it serves: a watch of another disk's key is none. The
   guard's own words for a failure may name a file or a folder, so they
-  go to the daemon's log and never to health.
+  go to the daemon's log and never to health. A kept file that won't
+  load is outside what health says: the guard reads it as none kept,
+  the record says what the command says, and no source stops answering.
 - **Its log:** `disk-account: ready in N ms` once it accepts asks on
   its socket, which systemd hands it or it binds by hand. That is all
   a start takes, since it reads no disk until asked; the first get,
@@ -94,10 +105,13 @@ nothing and clears nothing.
 
 It reads as much as it's asked ([`src/serve.rs`][serve]):
 
-- Before a get, a list or a watch is answered it reads each disk whole,
-  as the command does, though at most once a second however many ask.
+- Before a get, a list or a watch that names a disk it serves is
+  answered it reads each disk whole, as the command does, though at
+  most once a second however many ask. An ask that names none of its
+  disks, by key or by place, reads nothing.
 - While a watch of a disk it serves is open it looks once a minute: one
-  `statvfs` a disk, the kernel's list of swap files, and the time, size
+  `statvfs` a disk, the kernel's list of mounts for each disk that
+  isn't `/`, its list of swap files, and the time, size
   and identity of the nine files the answer reads (what the guards
   kept, the account's own guard's config, and the machine's declared
   classes, a link into a store where every file is dated the same),
