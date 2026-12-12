@@ -516,7 +516,7 @@ impl<Out: Write> Window<Out> {
     /// and why there is none, or gone where nothing is known of it.
     fn numbered(&mut self, number: u32) {
         let Some(address) = self.buffers.numbered(number).map(str::to_owned) else {
-            let none = format!("buffer {number} does not exist");
+            let none = format!("E86: Buffer {number} does not exist");
             self.opens_none(&[&none, ":ls lists them"]);
             return;
         };
@@ -592,7 +592,7 @@ impl<Out: Write> Window<Out> {
                 self.opens_none(&["no word of the cells", "the node isn't answering"]);
             }
             [] => {
-                let none = format!("no buffer matches {said_short}");
+                let none = format!("E94: No matching buffer for {said_short}");
                 self.opens_none(&[&none, ":e opens any cell"]);
             }
             // By its number, so one with no cell says why, or is
@@ -603,7 +603,7 @@ impl<Out: Write> Window<Out> {
                 self.numbered(number.unwrap_or_default());
             }
             _ => {
-                let many = format!("more than one buffer matches {said_short}");
+                let many = format!("E93: More than one match for {said_short}");
                 self.opens_none(&[&many, ":ls lists them"]);
             }
         }
@@ -772,7 +772,7 @@ impl<Out: Write> Window<Out> {
         if let Some(number) = figure(said) {
             let address = self.buffers.numbered(number).map(str::to_owned);
             if address.is_none() {
-                let none = format!("buffer {number} does not exist");
+                let none = format!("E86: Buffer {number} does not exist");
                 self.notes(&[&none, ":ls lists them"]);
             }
             return address;
@@ -788,9 +788,9 @@ impl<Out: Write> Window<Out> {
         let said_short = cut(said, NAMED);
         match meant(&buffered, said).as_slice() {
             [cell] => return Some(cell.address.clone()),
-            [] => self.notes(&[&format!("no buffer matches {said_short}")]),
+            [] => self.notes(&[&format!("E94: No matching buffer for {said_short}")]),
             _ => {
-                let many = format!("more than one buffer matches {said_short}");
+                let many = format!("E93: More than one match for {said_short}");
                 self.notes(&[&many, ":ls lists them"]);
             }
         }
