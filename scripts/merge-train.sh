@@ -529,9 +529,9 @@ make_train() {
       exit 1
     fi
     if ((owed != 0)); then
-      echo "merge-train: the gate ended ${owed} without saying whether" \
-        "${tip:0:12} owes tests, so no train is pushed. What stopped it is" \
-        "said above: make the train again." >&2
+      echo "merge-train: the gate ended ${owed} of ${tip:0:12}, asked what tests it" \
+        "owes, so no train is pushed. What stopped it is said above: mend what" \
+        "it names of a head, where it names one, then make the train again." >&2
       exit 1
     fi
   fi

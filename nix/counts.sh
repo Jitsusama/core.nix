@@ -11,7 +11,7 @@
 # head it merges, with whatever bash and awk the machine has, so this keeps
 # to what a Mac's bash 3.2 and its awk do too.
 #
-#   counts.sh [--name-lines | --name-grown FOLDER]
+#   counts.sh [--name-lines | --name-grown FOLDER | --name-raised FOLDER]
 #
 # With --name-lines it compares nothing and says each line it reads as
 # turning a linter off, as `PATH LINE`, so the gate can see which lines a
@@ -21,6 +21,12 @@
 # was, as `PATH: N before, M after`, with 0 before where FOLDER has no
 # such file: whether it says why or waits in a list is not asked, so the
 # gate can keep every long file from growing and a new one from arriving.
+# With --name-raised it reads the two lists alone, against those of
+# FOLDER, main's tree as the gate writes it out: each line main's list
+# lacks or counts lower, as `LIST: PATH N, main has M` for the long
+# files and `rise PATH M N` for the suppressions, whose count the gate
+# may let rise, and each line the plain run would misread, as it stands,
+# so the gate can keep both lists from rising.
 set -euo pipefail
 
 naming=""
@@ -28,17 +34,18 @@ was=""
 case ${1:-} in
   "") ;;
   --name-lines) naming=lines ;;
-  --name-grown)
-    naming=grown
+  --name-grown | --name-raised)
+    naming=${1#--name-}
     was=${2:-}
     if [[ ! -d ${was} ]]; then
-      echo "counts.sh: --name-grown FOLDER compares with a copy of the tree as it" \
+      echo "counts.sh: $1 FOLDER compares with a copy of the tree as it" \
         "was, and ${was:-nothing} is no folder" >&2
       exit 64
     fi
     ;;
   *)
-    echo "counts.sh: say nothing, --name-lines or --name-grown FOLDER, not $1" >&2
+    echo "counts.sh: say nothing, --name-lines, --name-grown FOLDER or" \
+      "--name-raised FOLDER, not $1" >&2
     exit 64
     ;;
 esac
@@ -50,6 +57,39 @@ export LC_ALL=C
 
 long_list=nix/long-files-waiting.txt
 suppression_list=nix/suppressions-waiting.txt
+
+# Each line of a list against the list as it was, read as the lists are
+# below: the long list's whole, as one path, and the suppressions' as
+# "path count". A suppression line that isn't a path and a count above 0
+# is said as it stands, as is a line with a space at either end, which
+# is read below as another path than the one it is keyed by here. A list
+# that is no file is read as empty, and each is given a last line, so
+# the first is never taken for the second.
+if [[ ${naming} == raised ]]; then
+  for list in "${long_list}" "${suppression_list}"; do
+    before=""
+    if [[ -f ${was}/${list} ]]; then before=$(< "${was}/${list}"); fi
+    after=""
+    if [[ -f ${list} ]]; then after=$(< "${list}"); fi
+    whole=0
+    if [[ ${list} == "${long_list}" ]]; then whole=1; fi
+    awk -v list="${list}" -v whole="${whole}" '
+      { line = $0; sub(/^[[:space:]]+/, ""); sub(/[[:space:]]+$/, "") }
+      /^#/ || $0 == "" { next }
+      whole { key = $0; n = 1 }
+      !whole { key = $1; n = NF > 1 ? $2 : 1 }
+      FNR == NR { was[key] = n; next }
+      $0 != line { print list ": \"" line "\" begins or ends with a space"; next }
+      !whole && (NF != 2 || $2 !~ /^[1-9][0-9]*$/) {
+        print list ": \"" $0 "\" is not a path and a count above 0"
+        next
+      }
+      n + 0 > was[key] + 0 && whole { print list ": " key " " n ", main has " was[key] + 0 }
+      n + 0 > was[key] + 0 && !whole { print "rise " key " " was[key] + 0 " " n }
+    ' <(printf '%s\n' "${before}") <(printf '%s\n' "${after}")
+  done
+  exit 0
+fi
 
 # The files git keeps or would keep, as nix/tree.sh reads them; in a copy
 # of the tree with no git, every file but links, found as a Mac's find
@@ -264,6 +304,9 @@ FNR == 1 {
 }
 {
   lines = FNR
+  if (lengths) {
+    next
+  }
   if (FNR <= 40 && opens_sentence($0, "Long because")) {
     said = 1
   }
@@ -275,9 +318,14 @@ END {
   ended()
 }
 AWK
+# Asked which long files grew, only the lengths are read: reading each
+# line for what it says of length or of a linter took the gate about
+# seven seconds of this tree, on each tip a train is made of.
+lengths=0
+if [[ ${naming} == grown ]]; then lengths=1; fi
 measured=""
 if ((${#code[@]} > 0)); then
-  measured="$(awk "${characters}
+  measured="$(awk -v lengths="${lengths}" "${characters}
 ${measure}" "${code[@]}")"
 fi
 if [[ ${naming} == lines ]]; then

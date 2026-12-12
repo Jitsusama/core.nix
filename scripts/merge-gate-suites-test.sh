@@ -683,17 +683,7 @@ git push -q -f origin "${main}:main"
 # Asked only what tests a tip owes, before anything is built at it,
 # as making a train asks: until 9 December 2026 the tests were first
 # said as a tip landed, once its checks had been built, and no build
-# at a tip answers them. What the gate said is left in `said`.
-owed() {
-  local meant=$1 sha=$2 words=$3 why=$4 code=0
-  said=$(bash "${gate}" --owes "${sha}" 2>&1) || code=$?
-  local did="owes none"
-  ((code == 0)) || did="ends ${code}"
-  if [[ ${did} != "${meant}" || ${said} != *"${words}"* ]]; then
-    echo "FAIL ${why}: it ${did}, saying: ${said}" >&2
-    failed=1
-  fi
-}
+# at a tip answers them.
 none="owes no tests ${kept_said} lacks"
 # A tip that changes nothing under src/share owes none, with no check
 # kept at it, and that is no yes: asked whether it merges, the same
@@ -724,15 +714,15 @@ fi
 tested "${share}"
 owed "owes none" "${share_tip}" "${none}" \
   "a tip whose head's tests are kept owes none, nothing built at the tip"
-# The counts aren't read: a tip that raises a list is refused as it
+# The lists aren't read: a tip that raises one is refused as it
 # lands, as any head is, and owes no tests.
 lister=$(head_that lister writes nix/long-files-waiting.txt src/long.rs)
 lister_tip=$(laid "${main}" "${lister}")
 pass "${lister_tip}"
 expect refuses "${lister_tip}" "raises a list that only shrinks" \
   "a tip that raises a list doesn't merge"
-owed "owes none" "${lister_tip}" "no count and no check was read" \
-  "and asked only what tests it owes, it owes none, its counts unread"
+owed "owes none" "${lister_tip}" "of its counts only its long files were read, and no check" \
+  "and asked only what tests it owes, it owes none, its lists unread"
 # A main that moved since the tip was made refuses nothing here: the
 # tip is read against the main it was made on, and whether it holds
 # main is asked as it lands.

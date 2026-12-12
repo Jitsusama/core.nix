@@ -65,11 +65,11 @@
 # tests for a file under `src`, `tests/NAME.rs` for that file, whether
 # a test was added there or an old one changed, since an old test
 # changed to ask what only the change adds doesn't build on main's
-# code. For a file anywhere else, as `src/main.rs`, a folder under
-# `tests` or `Cargo.toml`, for one under `src` or `tests` that is no
-# Rust (a folder's README.md that no Rust names for the compiler
-# aside), for a name git quotes, for a program the commits remove,
-# and where the targets built
+# code. For a file anywhere else, as `src/main.rs`, one under
+# `src/main`, a folder under `tests` or `Cargo.toml`, for one under
+# `src` or `tests` that is no Rust (a folder's README.md that no Rust
+# names for the compiler aside), for a name git quotes, for a program
+# the commits remove, and where the targets built
 # name no result for a test, every target is built, as all were for
 # every run until that change; so a test of the same name in a target
 # the change touches nothing of is no longer run, and can't disagree.
@@ -2446,7 +2446,7 @@ while IFS= read -r file; do
   [[ -n ${in_file} ]] || continue
   held_names+=${in_file}$'\n'
   case ${file} in
-    src/main.rs | src/bin/* | tests/*/*) every=1 ;;
+    src/main.rs | src/main/* | src/bin/* | tests/*/*) every=1 ;;
     src/*) library=1 ;;
     tests/*)
       program=${file#tests/}
@@ -2483,7 +2483,7 @@ while IFS= read -r file; do
     \"*) every=1 ;;
     *.rs)
       case ${file} in
-        src/main.rs | src/bin/* | tests/*/*) every=1 ;;
+        src/main.rs | src/main/* | src/bin/* | tests/*/*) every=1 ;;
         src/*) library=1 ;;
         tests/*)
           if git cat-file -e "${main_code}:./${file}" 2> /dev/null; then

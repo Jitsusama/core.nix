@@ -73,10 +73,11 @@ let
   # first run rather than after it, so the check takes no longer for it
   # where a builder has a second core; each suite of that run is said as
   # it is asked, so a red there names the suite and how to ask it again.
-  # The rise cases, the cases of the files no head lengthens and the
-  # red-first check's run again under the one true awk, a Mac's own,
-  # since the gate weighs a rise, the counts read each long file as it
-  # was, and the check reads Rust, with whatever awk its host has.
+  # The rise cases, the cases of the lists and of the files no head
+  # lengthens and the red-first check's run again under the one true
+  # awk, a Mac's own, since the gate weighs a rise, the counts read each
+  # list and each long file as it was, and the check reads Rust, with
+  # whatever awk its host has.
   # On Linux the red-first check's cases have util-linux's flock, so the two
   # of a place another shell really holds run there; a Mac's say they didn't.
   gateTools = [
@@ -106,14 +107,15 @@ let
           under scripts/merge-gate-test.sh scripts/merge-gate.sh nix/counts.sh &&
           under scripts/merge-gate-ends-test.sh scripts/merge-gate.sh nix/counts.sh &&
           under scripts/merge-gate-lists-test.sh scripts/merge-gate.sh nix/counts.sh &&
-          under scripts/merge-gate-grows-test.sh scripts/merge-gate.sh nix/counts.sh &&
+          under scripts/merge-gate-grows-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
+            nix/counts.sh &&
           under scripts/merge-gate-suites-test.sh scripts/merge-gate.sh nix/counts.sh &&
           under scripts/merge-gate-back-test.sh scripts/merge-gate.sh nix/counts.sh &&
           under scripts/merge-train-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
             nix/counts.sh &&
           under scripts/merge-train-lints-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
             nix/counts.sh &&
-          under scripts/merge-gate-rise-test.sh scripts/merge-gate.sh &&
+          under scripts/merge-gate-rise-test.sh scripts/merge-gate.sh nix/counts.sh &&
           under scripts/writers-gate-test.sh scripts/writers-gate.sh
       ) > "$TMPDIR/under-a-folder" 2>&1 &
       under_a_folder=$!
@@ -122,20 +124,24 @@ let
       bash scripts/merge-gate-test.sh scripts/merge-gate.sh nix/counts.sh
       bash scripts/merge-gate-ends-test.sh scripts/merge-gate.sh nix/counts.sh
       bash scripts/merge-gate-lists-test.sh scripts/merge-gate.sh nix/counts.sh
-      bash scripts/merge-gate-grows-test.sh scripts/merge-gate.sh nix/counts.sh
+      bash scripts/merge-gate-grows-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
+        nix/counts.sh
       bash scripts/merge-gate-suites-test.sh scripts/merge-gate.sh nix/counts.sh
       bash scripts/merge-gate-back-test.sh scripts/merge-gate.sh nix/counts.sh
       bash scripts/merge-train-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
         nix/counts.sh
       bash scripts/merge-train-lints-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
         nix/counts.sh
-      bash scripts/merge-gate-rise-test.sh scripts/merge-gate.sh
+      bash scripts/merge-gate-rise-test.sh scripts/merge-gate.sh nix/counts.sh
       bash scripts/writers-gate-test.sh scripts/writers-gate.sh
       mkdir "$TMPDIR/bwk"
       ln -s ${pkgs.nawk}/bin/nawk "$TMPDIR/bwk/awk"
       [[ $(PATH="$TMPDIR/bwk:$PATH" awk --version) == "awk version "* ]]
-      PATH="$TMPDIR/bwk:$PATH" bash scripts/merge-gate-rise-test.sh scripts/merge-gate.sh
+      PATH="$TMPDIR/bwk:$PATH" bash scripts/merge-gate-rise-test.sh scripts/merge-gate.sh \
+        nix/counts.sh
       PATH="$TMPDIR/bwk:$PATH" bash scripts/merge-gate-grows-test.sh scripts/merge-gate.sh \
+        scripts/merge-train.sh nix/counts.sh
+      PATH="$TMPDIR/bwk:$PATH" bash scripts/merge-gate-lists-test.sh scripts/merge-gate.sh \
         nix/counts.sh
       PATH="$TMPDIR/bwk:$PATH" bash scripts/red-first-test.sh scripts/red-first.sh
       PATH="$TMPDIR/bwk:$PATH" bash scripts/red-first-names-test.sh scripts/red-first.sh

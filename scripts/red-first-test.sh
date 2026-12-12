@@ -3216,23 +3216,24 @@ commit 'fix(src): make it hold and stand'
 kept_run "${work}/tree" main both
 kept 0 "2 red first" built-for "--lib --test outside" \
   "tests added under src and in a program have both built"
-git checkout -q -b command main
-printf '%s\n' '#[test]' 'fn holds() {}' > src/main.rs
-commit 'test(cli): hold it at the command'
-echo 'plain weak holds' > src/lib.rs
-commit 'fix(src): make it hold'
-kept_run "${work}/tree" main command
-kept 0 "red: holds" built-for "every target" \
-  "a test added in the command's own file has every target built"
-git checkout -q -b kit main
-mkdir -p tests/kit
-printf '%s\n' '#[test]' 'fn holds() {}' > tests/kit/mod.rs
-commit 'test(tests): hold it in what programs share'
-echo 'plain weak holds' > src/lib.rs
-commit 'fix(src): make it hold'
-kept_run "${work}/tree" main kit
-kept 0 "red: holds" built-for "every target" \
-  "a test added in a folder under tests has every target built"
+# The command's cases lie in its own file and in the folder beside it,
+# src/main: until the change after 12 December 2026 one added in that
+# folder had the library's tests built, where it is not.
+while IFS='|' read -r branch file why; do
+  git checkout -q -b "${branch}" main
+  mkdir -p "$(dirname "${file}")"
+  printf '%s\n' '#[test]' 'fn holds() {}' > "${file}"
+  commit "test: hold it in ${file}"
+  echo 'plain weak holds' > src/lib.rs
+  commit 'fix(src): make it hold'
+  kept_run "${work}/tree" main "${branch}"
+  kept 0 "red: holds" built-for "every target" \
+    "a test added in ${why} has every target built"
+done << 'ADDED'
+command|src/main.rs|the command's own file
+commands|src/main/tests/guarded.rs|a file under the command's folder
+kit|tests/kit/mod.rs|a folder under tests
+ADDED
 git checkout -q -b elsewhere main
 add_test holds '#[test]'
 echo holds > elsewhere
@@ -3368,24 +3369,22 @@ commit 'fix(src): make it hold'
 kept_run "${work}/tree" older old-edited
 kept 0 "red: holds" built-for "--lib --test old" \
   "a program a test commit edits, adding no test to it, is built too"
-git checkout -q -b shared-edited older
-add_test holds '#[test]'
-echo '// shared, asking what only the fix adds' > tests/shared/mod.rs
-commit 'test(src): hold it, and ask more of what tests share'
-echo 'plain weak holds' > src/lib.rs
-commit 'fix(src): make it hold'
-kept_run "${work}/tree" older shared-edited
-kept 0 "red: holds" built-for "every target" \
-  "what tests share, edited by a test commit, has every target built"
-git checkout -q -b built-by older
-add_test holds '#[test]'
-echo '# what the crate is built by' > Cargo.toml
-commit 'test(src): hold it, with what its test is built by'
-echo 'plain weak holds' > src/lib.rs
-commit 'fix(src): make it hold'
-kept_run "${work}/tree" older built-by
-kept 0 "red: holds" built-for "every target" \
-  "what the crate is built by, edited by a test commit, has every target built"
+while IFS='|' read -r branch file text why; do
+  git checkout -q -b "${branch}" older
+  add_test holds '#[test]'
+  mkdir -p "$(dirname "${file}")"
+  echo "${text}" > "${file}"
+  commit "test(src): hold it, and ask more of ${file}"
+  echo 'plain weak holds' > src/lib.rs
+  commit 'fix(src): make it hold'
+  kept_run "${work}/tree" older "${branch}"
+  kept 0 "red: holds" built-for "every target" \
+    "${why}, edited by a test commit, has every target built"
+done << 'EDITED'
+shared-edited|tests/shared/mod.rs|// shared, asking what only the fix adds|what tests share
+built-by|Cargo.toml|# what the crate is built by|what the crate is built by
+commands-edited|src/main/tests/guarded.rs|// asking more|a file under the command's folder
+EDITED
 
 # The kept place lies straight above the tree cargo runs in, and
 # outlives every run, so a config another laid in it is looked for
