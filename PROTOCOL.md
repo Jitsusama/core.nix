@@ -21216,10 +21216,14 @@ line within 30 s. A token that is a JSON web token whose claims say
 `every_s` says; one whose `exp` isn't whole seconds is refused, as a
 mint failed, so `every_s` never stands in for it. One that says none
 stands for twice its feed's `every_s`, a whole number of seconds at
-least 600, how often a hand carries it, and is minted again once the
-`every_s` the file says now has passed since its mint; with no
+least 600, how often a hand carries it; with no
 `every_s` it is never fed, so no time is made up for it. One run out
-is never fed. A file not taken, as one opened to others' writes a
+is never fed. A feed's `every_s` bounds every token of it, whether
+or not it says an `exp`, since a token's maker may stop honouring it
+sooner than it says: one is minted again once the `every_s` the file
+says now has passed since its mint. Until 12 December 2026 that held
+only for a token saying no `exp`, and one saying an `exp` was minted
+again by that alone. A file not taken, as one opened to others' writes a
 while, mints nothing and feeds only the tokens held still standing,
 saying why in the log once a change: so a worker keeps what it was
 fed till it runs out, unless the lender holds none standing and a
@@ -21241,10 +21245,12 @@ only a cut, or a name only said, stops both. None is carried either
 to an end that isn't a worker, and an end of an older build reads none. Feeds
 ride a hand said, so while none can be made, its key not had or its
 lend file unread, none is fed. A token is minted as a hand is made,
-when none is held or the one held runs out within two hours, or half
-its life where that is less: with tokens that last a day each is
+when none is held, the one held runs out within two hours, or half
+its life where that is less, or its feed's `every_s` has passed
+since its mint: with tokens that last a day and no `every_s` each is
 minted about once in 22 hours and reaches every worker within ten
-minutes, and one lasting an hour is minted each half hour. A hand
+minutes, one lasting an hour is minted each half hour, and one of a
+day whose feed says `every_s` 21600 is minted each six hours. A hand
 waits for its mints, at most 30 s a feed. A mint that fails is tried
 again no sooner than five minutes on, and leaves the token held fed
 while it stands; its why says how it failed, never what it printed.
