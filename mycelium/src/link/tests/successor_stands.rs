@@ -9,7 +9,7 @@
 use tokio::io::AsyncReadExt;
 
 use super::successor::{Goes, Keeping, Piped, ended};
-use super::taken_over::carries;
+use super::taken_over::{carries, taken_over};
 use super::*;
 use crate::link::dial::Dial;
 use crate::link::refused::Refusals;
@@ -158,6 +158,56 @@ async fn a_newer_link_that_never_stood_is_never_counted_as_a_dial_heard() {
         before,
         "the node's budget counts a link seen to stand since the way's second dial, which \
          nothing answered: skiff's keeping ended {ended:?}"
+    );
+}
+
+// The line and the count stand as they did where the newer link is
+// the one the older let go for: once each, by the time the newer
+// link carries a session begun after the node's budget saw it stand.
+#[tokio::test(start_paused = true)]
+async fn a_link_handed_on_is_said_so_once_and_its_newer_links_dial_counted_once() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let way = Piped::to(&Memory::default(), &[]);
+    let refusals = Refusals::default();
+    let stood = refusals.bringing.budget().stood();
+    let (skiff, kestrel, keeping) = kept_by(&way, dir.path(), refusals).await;
+    let before = *stood.borrow();
+
+    way.dialled(2).await;
+    taken_over(way.first_far(), "skiff").await;
+    let mut counted = stood.clone();
+    let seen = within_patience(counted.wait_for(|count| *count > before)).await;
+    assert!(
+        seen.is_some_and(|seen| seen.is_ok()),
+        "the node's budget never counted the newer link as one seen to stand"
+    );
+    // Read once the newer link carries a session begun since: a
+    // line said twice as it stood would be here by then. A second
+    // hand-on, which a link ten hours younger isn't due, is not
+    // waited for, and the count is held to one by the budget.
+    kestrel.start_here("gannet", json!({"session": "gannet"}), true);
+    until(&skiff, |store| carries(store, "gannet", "kestrel")).await;
+
+    let said = said_handed_on();
+    assert_eq!(
+        said.len(),
+        1,
+        "skiff's log says other than once that its link was handed on: {said:?}"
+    );
+    assert_eq!(
+        *stood.borrow(),
+        before + 1,
+        "the node's budget counts other than one link seen to stand since the way's second dial"
+    );
+    assert_eq!(
+        said_taken_over(),
+        Vec::<String>::new(),
+        "skiff's log dates its link's end as one taken over while a newer one was being \
+         made, though it was handed on"
+    );
+    assert!(
+        !keeping.is_finished(),
+        "skiff's keeping of the way ended once its link was handed on"
     );
 }
 
