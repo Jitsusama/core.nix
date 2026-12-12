@@ -122,6 +122,8 @@ impl Asking {
                     };
                 }
                 Err(_) if began.elapsed() < PATIENCE => {
+                    // The node binds its socket as it starts and
+                    // tells nobody: it is tried again shortly.
                     std::thread::sleep(Duration::from_millis(20));
                 }
                 Err(error) => panic!("the node never bound {}: {error}", path.display()),
@@ -211,7 +213,8 @@ async fn a_seat_says_its_presence_and_stands_while_its_node_reads_its_store() {
         seat.say(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
         assert_eq!(
             seat.next("its presence is taken while the store is read"),
-            json!({"Ok": "Present"})
+            json!({"Ok": "Present"}),
+            "a seat's presence is taken while the store is read"
         );
         let row = (store.presences().into_iter()).find(|kept| kept.session == "01b2");
         assert!(
@@ -231,7 +234,8 @@ async fn a_seat_says_its_presence_and_stands_while_its_node_reads_its_store() {
         assert!(answered["Ok"]["Sent"].is_object(), "{answered}");
         assert_eq!(
             seat.next("then the presence behind it"),
-            json!({"Ok": "Present"})
+            json!({"Ok": "Present"}),
+            "the presence said behind what waited is taken after it"
         );
     })
     .await
@@ -252,7 +256,8 @@ async fn a_process_is_counted_present_while_its_node_reads_its_store() {
         present.say(&json!("Present"));
         assert_eq!(
             present.next("it is counted present while the store is read"),
-            json!({"Ok": "Present"})
+            json!({"Ok": "Present"}),
+            "a process is counted present while the store is read"
         );
         held.let_go();
     })
@@ -275,13 +280,15 @@ async fn a_links_end_is_answered_while_its_node_reads_its_store() {
         starters.say(&json!({"StartedBy": ["5e551011"]}));
         assert_eq!(
             starters.next("who started its sessions is said while the store is read"),
-            json!({"Ok": {"StartedBy": {}}})
+            json!({"Ok": {"StartedBy": {}}}),
+            "a node that booked no start says none started the session asked of"
         );
         let mut returns = Asking::of(&socket);
         returns.say(&json!({"Returns": ["01b2"]}));
         assert_eq!(
             returns.next("how their returns stand is said while the store is read"),
-            json!({"Ok": {"Returns": {}}})
+            json!({"Ok": {"Returns": {}}}),
+            "a node that keeps no line says no return of the session asked of"
         );
         held.let_go();
     })
@@ -322,13 +329,16 @@ async fn every_other_word_waits_until_its_node_has_read_its_store() {
         let mut watch = Asking::of(&worker);
         watch.say(&json!({"Watch": {"session": "01b2"}}));
         asking.push(watch);
-        std::thread::sleep(QUIET);
+        // The first is given the whole quiet stretch to be answered
+        // in, and each after it, said before that began, an instant
+        // more.
         for (at, one) in asking.iter_mut().enumerate() {
-            assert_eq!(
-                one.answer(Duration::from_millis(1)),
-                None,
-                "word {at} waits for the read"
-            );
+            let within = if at == 0 {
+                QUIET
+            } else {
+                Duration::from_millis(1)
+            };
+            assert_eq!(one.answer(within), None, "word {at} waits for the read");
         }
         held.let_go();
         for (at, one) in asking.iter_mut().enumerate() {
@@ -382,7 +392,10 @@ async fn a_read_that_ended_badly_holds_no_ask_back() {
 /// Waits until this thread's log, past its first `before` lines,
 /// says a line that holds `what`, and answers that line. Nothing
 /// tells a case of a line the log takes but the log itself, so it is
-/// read again every ten milliseconds, for [`PATIENCE`] at most.
+/// read again every ten milliseconds, for [`PATIENCE`] at most. The
+/// log a case reads is its own thread's: these cases run their node
+/// on the one thread their runtime has, and a case on a runtime of
+/// many threads would read a log its node never wrote to.
 async fn logged(before: usize, what: &str) -> String {
     let said = async {
         loop {
@@ -492,14 +505,18 @@ async fn the_first_word_that_waits_is_said_in_the_log() {
     stopped(running).await;
 }
 
-/// What the log says of the first ask it lets go.
+/// What the log says of the first ask it lets go: read by the
+/// cases of a hang-up, which only Linux tells.
+#[cfg(target_os = "linux")]
 const LET_GO: &str = "is let go unanswered, since its asker hung up";
 
 // A seat that gave up while what it sent waited leaves at once: its
 // row goes from the store while the node still reads its messages,
 // where it stood until the read's end and a link's end said it lived.
 // What it sent is not done: nothing of it is put once the read is
-// over, as nobody was left to be told how it went.
+// over, as nobody was left to be told how it went. The control is
+// `a_seat_says_its_presence_and_stands_while_its_node_reads_its_store`,
+// whose seat stays and whose same send is answered `Sent`.
 #[cfg(target_os = "linux")]
 #[tokio::test]
 async fn a_seat_that_hangs_up_while_its_ask_waits_leaves_before_the_read_ends() {
@@ -587,7 +604,8 @@ async fn an_ask_whose_asker_hung_up_is_let_go_while_the_store_is_read() {
 }
 
 // A worker whose first word waits and who gives up is let go too,
-// holding nothing.
+// holding nothing. The log's line is all this shows: a watch that
+// never began leaves nothing else to read.
 #[cfg(target_os = "linux")]
 #[tokio::test]
 async fn a_workers_first_ask_is_let_go_as_its_asker_hangs_up() {
@@ -612,7 +630,8 @@ async fn a_workers_first_ask_is_let_go_as_its_asker_hangs_up() {
 // A line that fills the node's reader whole leaves the socket's
 // word that something could be read standing, with nothing behind
 // it: that is not taken for more said, and its asker's hang-up is
-// told all the same.
+// told all the same. The log's line is all this shows: the ask
+// names no word and changes nothing.
 #[cfg(target_os = "linux")]
 #[tokio::test]
 async fn an_ask_that_filled_the_readers_buffer_is_let_go_as_its_asker_hangs_up() {
@@ -705,11 +724,15 @@ async fn a_line_of_two_keys_waits_whatever_its_first_is() {
         seat.say(&json!({"Presence": {"presence": presence}, "id": 1, "ask": "hello"}));
         // The first is given the whole quiet stretch to be answered
         // in, and the second, said before it began, an instant more.
-        for (one, within) in [(&mut hello, QUIET), (&mut seat, Duration::from_millis(1))] {
+        let instant = Duration::from_millis(1);
+        for (whose, one, within) in [
+            ("the node's", &mut hello, QUIET),
+            ("the worker's", &mut seat, instant),
+        ] {
             assert_eq!(
                 one.answer(within),
                 None,
-                "a line of two keys waits for the read"
+                "{whose} line of two keys waits for the read"
             );
         }
         held.let_go();
@@ -717,15 +740,17 @@ async fn a_line_of_two_keys_waits_whatever_its_first_is() {
         // is what a line of those keys is: the node's socket answers
         // it, and a worker's refuses a process that runs in no hold.
         let answered = hello.next("the node's is answered once the store is read");
-        assert!(
-            answered["domain"] == "node" && answered["id"] == 1,
+        assert_eq!(
+            answered["domain"], "node",
             "the node's socket answers the hello it was: {answered}"
         );
+        assert_eq!(answered["id"], 1, "by the id it was asked with: {answered}");
         let answered = seat.next("the worker's is answered once the store is read");
-        assert!(
-            answered["error"]["code"] == "refused" && answered["id"] == 1,
+        assert_eq!(
+            answered["error"]["code"], "refused",
             "the worker's socket refuses it in that interface's words: {answered}"
         );
+        assert_eq!(answered["id"], 1, "by the id it was asked with: {answered}");
     })
     .await
     .expect("the askers' run");
