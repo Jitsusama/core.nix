@@ -135,5 +135,6 @@ grow no further:
   keeps nothing.
 - `refused_roads.rs`: what a refusal ends by where this end starts
   nothing for a worker and where the other end is too old for an
-  ask. How the same gate is asked so that it is answered, and that
-  no ask of its asker's does it and whom its asker tells.
+  ask. How the same gate is asked so that it is answered, that no
+  ask of its asker's does it and whom its asker tells, and the words
+  this machine's node reads, which gain none.

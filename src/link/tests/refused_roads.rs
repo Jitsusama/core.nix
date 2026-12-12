@@ -106,3 +106,54 @@ async fn an_ask_of_an_end_too_old_for_it_says_that_no_ask_does_it_and_whom_its_a
         );
     }
 }
+
+/// What an ask tern is too old for hears first.
+fn too_old_to(cannot: &str) -> String {
+    format!("tern's mycelium is too old to {cannot}")
+}
+
+// What this machine's node reads whole, or by its last words, stays
+// as it was: a node tells a build from before an ask from an ask
+// unanswered by these words, and says what follows in its own.
+#[tokio::test]
+async fn an_ask_a_node_reads_the_refusal_of_is_refused_in_the_words_it_reads() {
+    use crate::wire::StartsAct;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let older = Hello {
+        stands: false,
+        starts_of: false,
+        stops: false,
+        hyphae: false,
+        ..realm("tern").hello()
+    };
+    let (_lines, _far_writing, asks) = skiff_asking_tern(dir.path(), older).await;
+    let dropped = crate::stop_kept::Act::Drop("s1".to_owned());
+    let said = [
+        (
+            asks.stands("tern", vec!["s1".to_owned()]).await,
+            crate::link::stands::CANNOT,
+        ),
+        (
+            asks.starts_of("tern", StartsAct::List).await,
+            crate::starts_of::AN_OLDER_END_CANNOT,
+        ),
+        (
+            asks.stops("tern", dropped).await,
+            crate::stop_kept::AN_OLDER_END_CANNOT,
+        ),
+        (
+            Ok(asks
+                .hypha("tern", "QEST-20261124-SKIFF1", None, "20KSI7")
+                .await),
+            "answer a quest asked of it",
+        ),
+    ];
+    for (reply, cannot) in said {
+        assert_eq!(
+            reply,
+            Ok(Err(too_old_to(cannot))),
+            "what a node reads whole as an end from before the ask gained words it doesn't \
+             read: {cannot}"
+        );
+    }
+}
