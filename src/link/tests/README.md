@@ -127,7 +127,9 @@ grow no further:
   something crosses is waited on those twenty minutes before its way
   is dialled again, and no longer than something crosses it. The log
   says a link is being handed on with something crossing it only once
-  its way's dial answered. The log says what may still end a link not
+  its way's dial answered, and where the newer one then never stands;
+  a dial that failed is made again a whole wait on, whatever crosses
+  the link. The log says what may still end a link not
   handed on; a way's name alone says when its link moves, and the link
   of a way nothing ends by age is never handed on.
 - `taken_over.rs`: what a link a newer one takes over leaves of its
