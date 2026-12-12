@@ -1066,11 +1066,14 @@ what one ask may hold, and for how long.
    entries of a session HERE for that long. While the link is
    awaited and the ask is being put, neither its asker's hang-up
    nor that clock is watched.
-3. TWO OVER ONE LINK. The other machine's end answers 2 at once
-   over one link (`AT_ONCE` in `src/link/entries.rs`) and its node 4
-   made over links in all (`AFAR_AT_ONCE`); one past either is
-   refused there, which the asker hears as the answer's end, after
-   it was told which machine is asked.
+3. TWO OVER ONE LINK, AND EIGHT THAT FOLLOW. The other machine's
+   end answers 2 at once over one link (`AT_ONCE` in
+   `src/link/entries.rs`) and, apart from them, 8 that follow
+   (`FOLLOWS_AT_ONCE`, which is its node's 8); its node answers 4
+   made over links in all (`AFAR_AT_ONCE`) and 8 that follow
+   (`FOLLOWS_AFAR_AT_ONCE`); one past any of them is refused
+   there, which the asker hears as the answer's end, after it was
+   told which machine is asked.
 4. NO MORE THAN EIGHT AHEAD. The other end says no more than eight
    pieces ahead of those this end handed its asker (`RUN_WINDOW`;
    over a link that machine dialled, `RUN_AHEAD` between this node
@@ -1099,7 +1102,8 @@ what one ask may hold, and for how long.
    again, here or over a link, and no node keeps a follow across
    its own restart. WHAT AN ASK AGAIN COSTS: one reader run on the
    session's machine, handed `after`, and one turn; over a link,
-   one of the 2 its far end answers at once besides (item 3). A
+   one of the 8 follows its far end answers at once besides (item
+   3). A
    session followed for an hour has a reader run for it twelve
    times at the least, but one followed on its own machine, which
    has the one (item 8). WHAT BOUNDS THE HERD: follows take turns of
@@ -1114,11 +1118,12 @@ what one ask may hold, and for how long.
    asks to follow again at once after each refusal is refused as
    often as it asks, each a line written and no reader run; and 8
    pages that follow refuse a ninth its follow for as long as they
-   stay open, though never a read of a session here. Of a session
-   on another machine a read IS refused while two asks stand over
-   that machine's link, follows among them (item 3): two pages
-   that follow sessions of one machine have every further ask for
-   that machine's entries fail for as long as they stay open.
+   stay open, though never a read for want of a turn a follow
+   holds, of a session here or on another machine: over a link a
+   follow takes none of the 2 turns a read has (item 3). An end
+   from before that count answers 2 of both kinds together, so of
+   a machine on such a build two pages that follow have every
+   further ask for its entries fail for as long as they stay open.
 7. THE COMMAND THAT FOLLOWS ASKS AGAIN AT A `Cut` AND NOWHERE
    ELSE. `mycelium entries --follow` is such an asker. WHAT ASKS
    AGAIN, AND ON WHAT: the command, at once, on a connection of
