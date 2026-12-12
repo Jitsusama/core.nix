@@ -64,6 +64,14 @@ impl Returns {
         }
     }
 
+    /// When the newest failed carry noted of `session` began, or none
+    /// where none is noted.
+    #[must_use]
+    pub(in crate::node) fn newest(&self, session: &str) -> Option<Timestamp> {
+        let returns = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        returns.get(session)?.iter().max().copied()
+    }
+
     /// When an agent may next ask a carry of `session`, as from `now`,
     /// where it ran here again after [`MOST`] failed carries that
     /// began within [`WITHIN`] before `now`: once the earliest of

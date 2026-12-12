@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use super::super::weighed::Owing;
 use super::super::{
-    CARRIED_ON_WITHIN, CarryStarts, FailedHere, ForWhom, Shared, Vouched, answered, asks_in,
-    carries_whole,
+    CARRIED_ON_WITHIN, CarryStarts, FailedHere, ForWhom, Shared, ToldCarry, Vouched, answered,
+    asks_in, carries_whole,
 };
 use super::paced;
 use crate::carry::{ease, easing, through};
@@ -14,6 +14,25 @@ use crate::record::Session;
 use crate::share::exchange::Places;
 use crate::store::Store;
 use crate::wire::{Answer, By, Taking};
+
+/// Whether this node told `session` a carry, among those it keeps
+/// as `told`, that began after `noted`, the newest failed carry it
+/// noted the session ran here again after: so no return it noted of
+/// that session is of that carry. A carry of several is carried on
+/// as one and noted, where it fails, from the earliest telling of
+/// it, so the carry is taken to begin at the earliest telling kept
+/// of the same quest, ordered by the same cell, to the same machine,
+/// as any telling of the session.
+fn told_since_noted(told: &[ToldCarry], session: &str, noted: Option<jiff::Timestamp>) -> bool {
+    let its = |carry: &&ToldCarry| {
+        (told.iter()).any(|one| {
+            easing::id(&one.session) == session
+                && (one.quest == carry.quest && one.by == carry.by && one.to == carry.to)
+        })
+    };
+    let began = told.iter().filter(its).map(|one| one.began).min();
+    began.is_some_and(|began| Some(began) > noted)
+}
 
 impl<S: Store> Shared<S> {
     /// Refuses the carry of `session`, going by `address`, that
@@ -69,6 +88,22 @@ impl<S: Store> Shared<S> {
     /// order alone. The person's look is asked nothing, as the
     /// person's carry is, and who asks is judged only where a
     /// session is at its count.
+    ///
+    /// A session this node told a carry that no return noted of it
+    /// is of ([`told_since_noted`]) is passed over: its order was
+    /// asked the count and let, and a command whose later order is
+    /// refused looks again at those it told, which a return noted
+    /// since, of a carry begun before, would otherwise refuse as
+    /// though they were yet to be ordered. Only the look passes one
+    /// over. An order is asked the count as it was
+    /// ([`Self::came_back_its_most`]), so a new order of that
+    /// session waits, and no agent gains a carry by this.
+    ///
+    /// The node's record of whom it told is read under its lock,
+    /// which an order holds while it is judged and told. The look
+    /// holds no other lock as it asks for it, takes it only where a
+    /// session is at its count, so a look of sessions below theirs
+    /// waits on no order, and awaits nothing while it holds it.
     pub(in crate::node) async fn none_came_back_its_most(
         &self,
         asked: &Taking,
@@ -77,13 +112,23 @@ impl<S: Store> Shared<S> {
             return Ok(());
         }
         let now = jiff::Timestamp::now();
-        let last = (asked.starts.iter())
+        let waits: Vec<_> = (asked.starts.iter())
             .filter_map(|one| crate::carry::arrives(&one.command))
             .filter_map(|arrives| {
                 let again = self.carry_returns.again(arrives.session, now)?;
                 Some((again, arrives.session))
             })
-            .max();
+            .collect();
+        if waits.is_empty() {
+            return Ok(());
+        }
+        let last = {
+            let told = self.carrying.lock().await;
+            let noted = |session: &str| self.carry_returns.newest(session);
+            (waits.into_iter())
+                .filter(|(_, session)| !told_since_noted(&told, session, noted(session)))
+                .max()
+        };
         let Some((again, session)) = last else {
             return Ok(());
         };
