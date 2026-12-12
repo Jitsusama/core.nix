@@ -340,13 +340,16 @@
   # For You's to-dos hold only what Joel can do, now or later, in the order he
   # does them, and a session's want is his only while it's true, as
   # modules/quickshell/tests/waiting-on-you.qml holds Waiting.js to the agents'
-  # own files, as the mycelium node serves them.
+  # own files, as the mycelium node serves them. What he put off, and what
+  # the bell rings for, modules/quickshell/tests/wants-left.qml holds
+  # WantsLeft.js to.
   needs-you-is-true =
     let
       qt = pkgs.qt6.qtdeclarative;
     in
     pkgs.runCommandLocal "needs-you-is-true" { } ''
       cp ${../tests/waiting-on-you.qml} waiting-on-you.qml
+      cp ${../tests/wants-left.qml} wants-left.qml
       ${copied [
         "Waiting.js"
         "WantsLeft.js"
@@ -357,6 +360,7 @@
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-on-you.qml
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml wants-left.qml
       touch $out
     '';
 
