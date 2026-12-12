@@ -13,5 +13,5 @@ node.
 
 `run_taken.rs` holds the cases of a run asked until a machine takes
 it: one a machine's queue turned away asked of another, the runs
-asked once, and what a first refusal for cores or memory busy now
-ends with.
+asked once, what a first refusal for cores or memory busy now ends
+with, and the flag that tolerates a taint read each time it is said.
