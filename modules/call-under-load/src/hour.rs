@@ -244,7 +244,8 @@ fn launcher(read: &Opened) -> [Measure; 3] {
     if !hangs.is_empty() {
         // The figure is taken over these too, so its count says so.
         said[0] = format!(
-            "{}, and {} viewer's command lines that took a second or more, timed with them",
+            "{}, and {} command lines over a viewer that took a second or more, timed with \
+             them",
             said[0],
             hangs.len()
         );
@@ -309,7 +310,7 @@ fn untimed(read: &Opened) -> Measure {
         ("the first not reading past its wait", &read.first_unshaped),
         ("the first saying no time past the bar", &read.first_slow),
         (
-            "the first of a viewer's that hung with an earliest time under a second",
+            "the first over a viewer that hung with an earliest time past the bar",
             &read.first_viewer_slow,
         ),
     ] {
