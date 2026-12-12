@@ -43,7 +43,10 @@ end's methods stand in; a folder's note; and what rustfmt lays anew
 of a line a word of visibility made too long. A file its tests keep
 past the bar leaves them in a file of their own, in a folder of its
 name: each case as it stood less the module's indent, and what
-rustfmt lays anew of a line the lesser indent lets fit.
+rustfmt lays anew of a line the lesser indent lets fit. A line that
+carries a string on after a `\` keeps its blanks all the same:
+`scripts/red-first.sh` reads them as the string's own, and a case
+that lost them would read as added.
 
 A folder's module is the file of its name beside it, as `ways.rs` is
 for `ways/`, and a file that has a folder of its own, as `hands.rs`
@@ -52,8 +55,9 @@ has `hands/`, moves with it.
 A piece has moved once its file stands in its folder and the folder's
 note names it. What else a move must see to:
 
-- A file that holds a case moves once the proof for moved cases is
-  main, so code moves first and the files above follow.
+- A file that holds a case may move: the proof for moved cases is
+  main, where `scripts/red-first.sh` reads a case that only changed
+  file as moved and the gate holds that one of its name passed.
 - A case of `mod.rs` reaches a moved item through its `use super::*`
   only while `mod.rs` itself still names the item: the head greps
   the cases for each name it moves, and gives their own `use` block

@@ -7,6 +7,7 @@ reading cuts of a session's body, what a stub holds and says of the
 code its session runs, and that a body moved only in what is cut
 away gives the cut before.
 
-They are of the cut alone. Which fields a quest kept home keeps from
-a worker is proved over a running link, by a case of the end's file,
-`mod.rs` three folders above.
+Of a quest kept home they hold one thing: that what is said of its
+session holds no `code`. What else such a quest keeps from a worker
+is proved over a running link, by a case of the end's file, `mod.rs`
+three folders above, and only for the fields that case's row names.
