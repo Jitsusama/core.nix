@@ -2546,28 +2546,28 @@ fn told_children(path: &Path, read: &mut [u8]) -> std::io::Result<String> {
 
 /// Whether process `pid` in `procs` holds open the log pi keeps of
 /// `session` in `logs`, `<folder>/<time>_<session>.jsonl`, as the kernel
-/// gives each open file's real path in its `fd` folder. Pi holds its
-/// session's log open as it owns it, and a host each it hosts, so this
-/// says the process means to own it, which a helper writing another's
-/// presence by habit doesn't.
+/// names each open file in its `fd` folder. Pi holds its session's log
+/// open as it owns it, and a host each it hosts, so this says the
+/// process means to own it, which a helper writing another's presence
+/// by habit doesn't. Only a name shaped as that log is looked at, so no
+/// other file's mount is asked, and it must lie where it is named as the
+/// node sees it: a process names a file from its own mount namespace.
 fn holds_log(procs: &Path, pid: i32, logs: &Path, session: &str) -> bool {
     let Ok(open) = fs::read_dir(procs.join(pid.to_string()).join("fd")) else {
         return false;
     };
     let named = format!("_{session}.jsonl");
-    open.flatten()
-        .filter_map(|file| fs::canonicalize(file.path()).ok())
-        .any(|log| is_log(&log, logs, &named))
+    let lies = |log: &PathBuf| fs::canonicalize(log).is_ok_and(|real| real == *log);
+    let held = |log: PathBuf| is_log(&log, logs, &named) && lies(&log);
+    (open.flatten()).any(|file| fs::read_link(file.path()).is_ok_and(held))
 }
 
 /// Whether `log` is a file in a folder of `logs` whose name ends as
 /// `named` does, as the log pi keeps of a session is.
 fn is_log(log: &Path, logs: &Path, named: &str) -> bool {
+    let name = log.file_name().and_then(|name| name.to_str());
     log.parent().and_then(Path::parent) == Some(logs)
-        && log
-            .file_name()
-            .and_then(|name| name.to_str())
-            .is_some_and(|name| name.ends_with(named))
+        && name.is_some_and(|name| name.ends_with(named))
 }
 
 /// The tool at `name` under `root`, the folder a machine's tools are
