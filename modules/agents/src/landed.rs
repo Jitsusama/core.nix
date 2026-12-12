@@ -222,16 +222,36 @@ const ACTS: [&str; 40] = [
 ];
 
 /// Whether `line` names something for Joel to do: a part of it, between
-/// its stops and commas or after an "and" or "then", opens with one of
-/// `ACTS`.
+/// its stops and commas or after an "and" or "then", asks (`asks`).
 fn acts(line: &str) -> bool {
-    line.split(['.', ';', ':', '?', '!', ','])
-        .flat_map(|part| part.split(" and ").flat_map(|part| part.split(" then ")))
-        .filter_map(|part| {
-            part.split(|letter: char| !letter.is_alphabetic() && letter != '\'')
-                .find(|word| !word.is_empty())
-        })
-        .any(|first| ACTS.iter().any(|act| first.eq_ignore_ascii_case(act)))
+    line.split(['.', ';', ':', '?', '!']).any(|sentence| {
+        sentence
+            .split(',')
+            .flat_map(|part| part.split(" and ").flat_map(|part| part.split(" then ")))
+            .enumerate()
+            .any(|(at, part)| asks(part, at == 0))
+    })
+}
+
+/// Whether a part of a sentence asks Joel to do something: it opens with
+/// one of `ACTS`, and not to do nothing, as "Read nothing new" opens,
+/// which stood in To Try on 2026-12-12 over a change to notes alone.
+/// Inside its sentence (`opens` false) only one written small asks: a
+/// capital there names a thing, as "with Deal With It, Go To and Put It
+/// Off" names three acts of a row, a line that asked him nothing and
+/// stood in To Try the same day.
+fn asks(part: &str, opens: bool) -> bool {
+    let mut words = part
+        .split(|letter: char| !letter.is_alphabetic() && letter != '\'')
+        .filter(|word| !word.is_empty());
+    let Some(first) = words.next() else {
+        return false;
+    };
+    ACTS.iter().any(|act| first.eq_ignore_ascii_case(act))
+        && (opens || first.starts_with(char::is_lowercase))
+        && !words
+            .next()
+            .is_some_and(|next| next.eq_ignore_ascii_case("nothing"))
 }
 
 /// A line's first sentence, its stop kept, or given one where the line
@@ -1181,6 +1201,48 @@ mod tests {
                 .is_some_and(|facts| facts.iter().all(|fact| fact["label"] != "On the Machine")),
             "no switch told brought it, so nothing says when: {}",
             drawer_of(&records, 0)["facts"]
+        );
+    }
+
+    #[test]
+    fn a_verb_with_nothing_after_it_and_an_acts_name_inside_a_sentence_ask_nothing() {
+        let landings = [
+            kept(
+                "s",
+                "o#1",
+                "2026-11-11T01:00:00Z",
+                "Read nothing new: the notes now match what landed; no program changed.",
+            ),
+            kept(
+                "s",
+                "o#2",
+                "2026-11-11T02:00:00Z",
+                "For You gives each ask a row, with Deal With It, Go To and Put It Off.",
+            ),
+            kept(
+                "s",
+                "o#3",
+                "2026-11-11T03:00:00Z",
+                "After the next switch, open Agents.",
+            ),
+            kept(
+                "s",
+                "o#4",
+                "2026-11-11T04:00:00Z",
+                "The list is shorter: Press d to put one off.",
+            ),
+        ];
+        let (records, _) = landed(landings.iter(), &[], &Reading::default(), now());
+        let tries: Vec<&Value> = records[..4]
+            .iter()
+            .map(|one| &one["landed"]["tries"])
+            .collect();
+        assert_eq!(
+            tries,
+            [&json!(true), &json!(true), &json!(false), &json!(false)],
+            "newest first: an act opening a sentence and one written small after a comma ask; \
+             a verb with nothing after it, and an act's name in capitals inside a sentence, \
+             ask nothing"
         );
     }
 
