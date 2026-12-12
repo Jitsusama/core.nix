@@ -243,6 +243,14 @@ if [[ ${said_rc} != rc=0 ]]; then
   echo "FAIL a run that ended well says rc=0 in its rc file: ${said_rc}" >&2
   failed=1
 fi
+# Whatever takes the run as a pass reads its end from the log, whose
+# last line is the run's own `rc=`: `rc.txt` is the folder's, and a
+# later head's run in that folder writes over it.
+closed=$(tail -n 1 "${work}/out/gate-${plain:0:8}.log")
+if [[ ${closed} != rc=0 ]]; then
+  echo "FAIL a run that ended well closes its log with rc=0: ${closed}" >&2
+  failed=1
+fi
 # A second run in that folder reads nothing the first left: its `rc`
 # is gone before a step of the next runs.
 orders
@@ -788,6 +796,11 @@ echo 101 > "${STUB}/rc-lib"
 ran "${work}/origin" "${plain}"
 check 1 has "${log}" "test a_lend_is_refused ... FAILED" "a failed test is named in the log"
 check 1 has "${log}" "tests: programs 4 of 4 listed, passed 9, failed 1" "and counted"
+closed=$(tail -n 1 "${work}/out/gate-${plain:0:8}.log")
+if [[ ${closed} != rc=1 ]]; then
+  echo "FAIL a run that ended red closes its log with rc=1: ${closed}" >&2
+  failed=1
+fi
 orders
 echo "test result: ok. 2 passed; 0 failed; 0 ignored" > "${STUB}/rest"
 ran "${work}/origin" "${plain}"
