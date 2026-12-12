@@ -63,17 +63,18 @@ it("says how long a lease has left, and when it ends", () => {
   assert.deepEqual(
     said,
     [
-      "1 h 30 min left, until 11:30",
-      "2 h left, until 12:00",
-      "5 min left, until 10:05",
-      "0 min left, until 10:00",
+      "1\u00a0h 30\u00a0min left, until 11:30",
+      "2\u00a0h left, until 12:00",
+      "5\u00a0min left, until 10:05",
+      "0\u00a0min left, until 10:00",
       "its time is up",
       "its time is up",
-      "47 h 59 min left, until 21 Nov at 09:59",
-      "2 days left, until 21 Nov at 10:00",
-      "395 days left, until 19 Dec 2027 at 10:00",
+      "47\u00a0h 59\u00a0min left, until 21 Nov at 09:59",
+      "2\u00a0days left, until 21 Nov at 10:00",
+      "395\u00a0days left, until 19 Dec 2027 at 10:00",
     ],
-    "a lease should count hours up to two days and days past them, or say its time is up",
+    "a lease should count hours up to two days and days past them, or say its time is up, " +
+      "with no figure parted from its unit where a line breaks",
   );
 });
 

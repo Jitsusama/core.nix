@@ -1591,8 +1591,12 @@ def balance_read(page: Page, words: str = "even") -> None:
 
 
 def said_of(of: Locator) -> str:
-    """Give what a row's own line reads, a space between its parts."""
-    parts = of.locator(":scope > :is(.line, .kid) > span:not(.g)").all_inner_texts()
+    """Give what a row's own line says, a space between its parts.
+
+    Its words as they are written, which is what a screen reader says and a copy takes: a
+    fold's name is drawn in capitals by the sheet, and is no shout.
+    """
+    parts = of.locator(":scope > :is(.line, .kid) > span:not(.g)").all_text_contents()
     return " ".join(part for part in parts if part)
 
 
@@ -1624,7 +1628,8 @@ def test_the_outline_says_each_row_in_a_phrase_with_balance_and_spend_last(page:
     needs, stuck, machine = said[f"c:{NEEDS}"], said[f"c:{STUCK}"], said["m:osprey"]
     assert needs.startswith("Mend The Sails Which thread: the waxed or the plain?"), needs
     assert stuck.startswith("Chart The Harbour stuck, waiting to be resumed"), stuck
-    assert machine.startswith("osprey 3 cells; cpu 81%, memory 0%, io 0%; cpu short"), machine
+    # A machine's row says how many cells it holds and why it wants tending, and no more.
+    assert machine == "osprey 3 cells; cpu short", machine
     assert said["f:moving"].startswith("At work 2 cells"), said["f:moving"]
     assert said["f:quiet"].startswith("Waiting 2 cells"), said["f:quiet"]
     assert said["f:dormant"] == "Parked 1 cell", said["f:dormant"]
@@ -1886,6 +1891,10 @@ def test_a_machine_in_trouble_opens_to_its_cells_the_worst_first(page: Page) -> 
     expect(row(page, held[0]), "a machine's cell wasn't set inside it").to_have_attribute(
         "aria-level", "2"
     )
+    # How it stands in figures is its facts, under its cells, each fact a part of its own.
+    facts = row(page, "m:osprey").locator(":scope > [role=group] > .fact > span")
+    said = [" ".join(each.split()) for each in facts.all_inner_texts()]
+    assert said[:2] == ["cpu 81%, memory 0%, io 0% ·", "cpu short ·"], f"its facts read {said}"
 
 
 def test_the_ways_out_of_a_row_open_in_the_outline_are_taken_by_their_keys(page: Page) -> None:
@@ -2011,8 +2020,8 @@ def test_an_address_naming_a_cell_not_told_yet_opens_it_once_it_comes(
 @pytest.mark.parametrize(
     ("address", "name", "says"),
     [
-        ("#machine=osprey", "m:osprey", "3 cells; cpu 81%, memory 0%, io 0%; cpu short"),
-        ("#machine=kestrel", "m:kestrel", "5 cells; cpu 13%, memory 0%, io 0%"),
+        ("#machine=osprey", "m:osprey", "3 cells; cpu short"),
+        ("#machine=kestrel", "m:kestrel", "5 cells; well"),
         ("#builder=tern", "b:tern", "a builder, lent, running, 16 builds at once"),
         ("#balance", "balance", "even"),
         ("#spend", "spend", "$8.10 at list prices"),

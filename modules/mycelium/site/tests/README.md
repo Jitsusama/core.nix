@@ -29,10 +29,15 @@ What proves the map, each in the cheapest tier that can show it.
 | `spend.test.ts`            | what each cell spent today, and what the rest spent        | `mycelium-site-holds`      |
 | `when.test.ts`             | a time said against the reading's own                      | `mycelium-site-holds`      |
 | `sprout.test.ts`           | the link new work hands the launcher, and what it offers   | `mycelium-site-holds`      |
+| `fleet.test.ts`            | the made-up fleet the size it says, read as an outline     | `mycelium-site-holds`      |
 | `map-reads-live-test.py`   | the built page live in Chromium, beside a stand-in node    | `mycelium-site-reads-live` |
-| `map_live.py`              | what stands the page up for that test: realms, server, tab | `mycelium-site-reads-live` |
+| `fleet-reads-live-test.py` | the list and an opened cell laid out right on a fleet      | `mycelium-site-reads-live` |
+| `map_live.py`              | what stands the page up for those: realms, server, tab     | `mycelium-site-reads-live` |
+| `fleet_live.py`            | what the fleet's cases read of the layout, and its faults  | `mycelium-site-reads-live` |
 | `live-reach-test.py`       | the page this machine serves, asked whether it reaches all | `mycelium-map-check`       |
 | `realm.ts`, `cell.ts`      | a made-up realm of 243 cells, and one cell, for the tests  |                            |
+| `fleet.ts`                 | a made-up fleet of a real one's size, shape and long names |                            |
+| `tell-fleet.ts`            | that fleet said as JSON, for the live test's stand-in node | `mycelium-site-reads-live` |
 | `node.json`                | the stand-in node's small realm, three forages in it       | `mycelium-site-reads-live` |
 
 The node tests run in Node's own runner, with no browser, as the site
@@ -50,6 +55,23 @@ the record the map was drawn to, told as the node tells a reading, so the
 layout and the page's words are tried at a real day's size and at a
 thousand cells. `sprout.test.ts` judges addresses by `addresses.txt` and
 a link's machine names by `machines.txt`.
+
+`fleet.ts` is a second made-up realm, of the size and shape of a real
+fleet: 131 cells, 120 of them named by their windows in 44 to 70
+characters of Title Case, nine that need him and ask it in 62 to 153
+characters, fifty machines, all but the home's named in 37 characters, one
+of them unreachable with a cell on it, and plans titled in up to 93. The
+page's layout is held to it, since every case before it read a realm of a
+few short names and passed while, on a real fleet, the list set each name
+on four lines and an opened cell's name ran out of its outline. It is told
+as the node tells a reading, a record a kind, so one fleet serves both
+tiers: `fleet.test.ts` reads it through the page's own model, and the
+live check has Node run `tell-fleet.ts` once and hands the JSON to
+`fleet-reads-live-test.py` (`FLEET`), which moves every time in it to the
+moment a case starts. Those cases measure the page as it is laid out, at
+1728, 1280 and 1024 px wide and a phone's 390, and `fleet_live.py` says
+each fault it finds in words. Every name in it is made up of boats, birds
+and plain words.
 
 ## The Address Cases
 
