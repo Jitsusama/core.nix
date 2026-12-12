@@ -596,3 +596,39 @@ async fn each_hold_a_boot_ended_is_told_with_the_fence_it_ran_in() {
         "one whose line says none is told as strictly fenced: {unsaid}"
     );
 }
+
+/// What `holds kept` tells of the line of the hold `was`.
+fn told_of(skiff: &Shared<Memory>, was: &str) -> Value {
+    let asks: Request = serde_json::from_value(json!("HoldsKept")).expect("an ask");
+    let told = serde_json::to_value(skiff.answer(asks)).expect("an answer in JSON");
+    let told = told["Ok"]["HoldsKept"].as_array().expect("a list").clone();
+    let one = told.iter().find(|one| one["was"] == was);
+    one.unwrap_or_else(|| panic!("{was} among {told:?}"))
+        .clone()
+}
+
+// Where one of two lines took the other over, that tells which is
+// the session's: the look lets the older go and begins the session
+// by the newer, so its row says its node begins it, as before.
+#[tokio::test]
+async fn a_session_whose_newer_line_took_the_older_over_is_still_its_nodes_to_begin() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    // Both lines lie there before the node first reads them, as a
+    // boot leaves them.
+    kept_before(dir.path(), "o1", "s-one");
+    let newer = json!({"since": "2026-12-09T06:00:00Z", "ran": "none", "took": "o1"});
+    left_by_a_boot(&skiff, dir.path(), "n1", ("s-one", "LANE01"), &newer);
+    let says = row(&skiff, "s-one")["returning"].clone();
+    assert!(
+        says["state"] == "waits" && says["begins"] == "node" && says["cause"].is_null(),
+        "its node begins it by the newer line: {says}"
+    );
+    for was in ["o1", "n1"] {
+        let told = told_of(&skiff, was);
+        assert!(
+            told["begins"] == "node" && told["cause"].is_null(),
+            "and each line is told so: {told}"
+        );
+    }
+}
