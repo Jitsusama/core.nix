@@ -10810,9 +10810,10 @@ mod tests {
             opened.type_in(typed);
             assert_eq!(stands(&opened), wanted, "{typed} went elsewhere");
         }
-        // A count that waits for its key is said where a note is.
+        // A count that waits for its key is said nowhere, as his
+        // editor says none with its `showcmd` off.
         opened.type_in("3");
-        assert_eq!(under(&opened), "3");
+        assert_eq!(under(&opened), "", "a count that waits is said");
         opened.type_in("l");
         assert_eq!(stands(&opened), (8, 1), "3l went elsewhere");
         assert_eq!(under(&opened), "", "a count spent is said");
@@ -10993,11 +10994,10 @@ mod tests {
         };
         // Normal first stands a square past the cell's last letter.
         assert_eq!(stands(&opened), (9, 3));
-        // The count waits with the g, said before it as his editor
-        // says the two, and the pair goes to the line of that number
-        // in the cursor's column.
+        // The count waits with the g, neither said, and the pair
+        // goes to the line of that number in the cursor's column.
         opened.type_in("2g");
-        assert_eq!(under(&opened), "2g");
+        assert_eq!(under(&opened), "", "2 g was said while it waits");
         opened.type_in("g");
         assert_eq!(stands(&opened), (9, 1), "2 g g");
         // On a shorter line it's on the last letter, and a longer one
@@ -11157,9 +11157,9 @@ mod tests {
         };
         opened.type_in("k0");
         assert_eq!(stands(&opened), (0, 0));
-        // The key waits, said with its count as his editor says one.
+        // The key waits with its count, and neither is said.
         opened.type_in("2f");
-        assert_eq!(under(&opened), "2f");
+        assert_eq!(under(&opened), "", "2 f was said while it waits");
         assert_eq!(stands(&opened), (0, 0));
         opened.type_in("o");
         assert_eq!(stands(&opened), (8, 0));
@@ -11448,12 +11448,12 @@ mod tests {
         let mut opened = opened("printf 'on two  ab.cd  five\\nend'; sleep 30");
         opened.until("five");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
-        // `viw` is in his hand: its i waits for the object's key, said
-        // as his editor says a key that waits, and the w goes to no
-        // cell.
+        // `viw` is in his hand: its i waits for the object's key,
+        // said nowhere as his editor says no key that waits, and the
+        // w goes to no cell.
         opened.type_in("k0wvi");
         assert_eq!(sides(&opened.rows()[7]), ("VIS", "1 character"));
-        assert_eq!(under(&opened), "i", "the i isn't said waiting");
+        assert_eq!(under(&opened), "", "the i is said waiting");
         opened.type_in("w");
         assert_eq!(sides(&opened.rows()[7]), ("VIS", "3 characters"));
         assert_eq!(lit(&opened), [(3, 0), (4, 0), (5, 0)]);
@@ -11652,11 +11652,11 @@ mod tests {
             String::from_utf8_lossy(&opened.window.aside[before..]).into_owned()
         };
         opened.type_in("k0ll");
-        // The keys that wait are said as his editor says them, and
-        // nothing is selected while they do.
+        // Nothing is said of the keys that wait, as his editor says
+        // nothing of them, and nothing is selected while they do.
         let before = opened.window.aside.len();
         opened.type_in("yi");
-        assert_eq!(under(&opened), "yi");
+        assert_eq!(under(&opened), "", "y i was said while it waits");
         assert_eq!(lit(&opened), vec![], "y i selected something");
         let copied = Instant::now();
         opened.pressed_at(KeyCode::Char('w'), copied);

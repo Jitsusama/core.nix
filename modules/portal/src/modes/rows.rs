@@ -64,9 +64,9 @@ pub(super) mod tests {
     #[test]
     fn y_y_copies_the_chosen_row_or_a_count_of_rows_which_stay_lit_a_moment() {
         let mut modes = over_the_list();
-        // The first y waits for the second, and the line says so.
+        // The first y waits for the second, and nothing is said of it.
         assert_eq!(pressed(&mut modes, &[letter('y')]), []);
-        assert_eq!(noted(&modes), ["y"]);
+        assert_eq!(noted(&modes), [""; 0], "a y that waits was said");
         let now = Instant::now();
         assert_eq!(modes.take(&letter('y'), pi(), now), [Does::Copy(1)]);
         assert!(modes.flashes(), "the row copied went dark at once");
@@ -76,7 +76,7 @@ pub(super) mod tests {
         assert!(!modes.flashes(), "it stayed lit past its moment");
         // A count before it is that many rows, from the chosen one.
         assert_eq!(pressed(&mut modes, &[letter('3'), letter('y')]), []);
-        assert_eq!(noted(&modes), ["3y"]);
+        assert_eq!(noted(&modes), [""; 0], "3 y that waits was said");
         assert_eq!(pressed(&mut modes, &[letter('y')]), [Does::Copy(3)]);
         // Any key puts the light out sooner, and does what it does.
         let down = [Does::Choose(Step::By(1))];
@@ -88,7 +88,7 @@ pub(super) mod tests {
         assert_eq!(noted(&modes), ["y j not here", "i types", ":q closes"]);
         let let_go = [letter('y'), key(KeyCode::Esc, NONE), letter('y')];
         assert_eq!(pressed(&mut modes, &let_go), []);
-        assert_eq!(noted(&modes), ["y"], "Escape kept the first y waiting");
+        assert_eq!(noted(&modes), [""; 0], "the y after Escape was said");
         assert!(!modes.flashes(), "a y let go lit rows");
     }
 
