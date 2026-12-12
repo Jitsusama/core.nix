@@ -101,8 +101,8 @@ impl Scan {
     /// Asks the system daemon at `socket` about the processes this account
     /// can't read, for what they touch beneath `roots`. Its answer is kept
     /// as long as a scan is, even across a move, unless a process it wasn't
-    /// asked about has started since: one it couldn't vouch for stays
-    /// unknown without its being asked again.
+    /// asked about has started since or one's start went unread (`vouched`):
+    /// one it couldn't vouch for stays unknown without its being asked again.
     #[must_use]
     pub fn vouched_by(mut self, socket: &Path, roots: &[PathBuf]) -> Self {
         self.voucher = Some(Voucher {

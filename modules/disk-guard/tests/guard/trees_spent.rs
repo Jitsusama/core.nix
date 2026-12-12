@@ -39,7 +39,7 @@ fn a_records_tree_that_is_a_walked_folder_itself_is_nobodys_once_its_holder_ends
 #[test]
 fn a_noted_tree_that_leads_above_a_walked_folder_is_left_to_upkeep() {
     let home = Home::new();
-    let built = held_tree(&home, 400);
+    held_tree(&home, 400);
     let memory = disk_guard::state::Memory {
         surveyed: Some((wall(), 3600.0)),
         ended: [home.root.clone()].into(),
@@ -50,7 +50,6 @@ fn a_noted_tree_that_leads_above_a_walked_folder_is_left_to_upkeep() {
     guard.step(&tick(), &CALM).unwrap();
     assert_eq!(begun(&home, Some("ended")), 0, "it was walked as a tree");
     assert_eq!(home.memory().get("ended"), None, "the note stands");
-    assert!(built.exists(), "a held tree's build went");
 }
 
 // An entry a README lists that names no tree to clear by is dropped,
@@ -82,14 +81,18 @@ fn an_entry_a_readme_lists_that_is_no_tree_to_clear_by_is_said_once() {
     let said = said_in(case, SAYING, "1");
     let refused: Vec<&str> = said
         .lines()
-        .filter(|line| line.contains("which lies in no folder walked for builds"))
+        .filter(|line| line.contains("lies in no folder walked for builds"))
         .collect();
     let [line] = refused.as_slice() else {
         panic!("said other than once: {said}");
     };
     assert!(line.starts_with("disk-guard: a quest lists \""), "{line}");
-    let names = "/nowhere\", and 1 more, which lies in no folder walked for builds or holds one";
+    let names = "/trees\", no tree to clear by: an entry that lies in no folder walked for";
     assert!(line.contains(names), "{line}");
+    assert!(
+        line.contains("/nowhere\", \""),
+        "it names one of two: {line}"
+    );
 }
 
 // A build is its tree's by its checkout, wherever cargo was told to

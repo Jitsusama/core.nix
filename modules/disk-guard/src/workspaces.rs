@@ -18,7 +18,7 @@ mod holds;
 mod quests;
 
 pub use holds::{Holds, holds};
-pub use quests::{Quest, Quests, Standing, Stood, Unread, cut_under, standing};
+pub use quests::{Quest, Quests, Standing, Stood, Unread, cut_under, kept_under, standing};
 
 /// A quest's workspace and what the quest's README says of it.
 #[derive(Clone, Debug, PartialEq)]
@@ -445,8 +445,14 @@ pub(crate) fn hosted(rosters: &Path) -> HashSet<String> {
 /// that isn't there was then lost, not never made (`Quests::read`).
 /// Only a session that goes on keeps a quest's tree from being
 /// cleared as idle, and each such session's record names its quest:
-/// so where none names one, a folder lost keeps nothing that one
-/// that read would have. A folder of sessions that is there and
+/// so where none names one, a folder lost keeps no tree from the
+/// idle that one that read would have. It does give up what a going
+/// quest's listing keeps of a record's tree whose holder ended
+/// (`unheld_trees`), which asks no session: a guard that never
+/// listed the folder, as one first started with its volume not
+/// mounted, clears such a tree as nobody's where nothing here
+/// names a quest. From its first listing on, the guard's own note
+/// of the folder holds. A folder of sessions that is there and
 /// won't list may hold such a record, and says one was made.
 #[must_use]
 pub fn names_a_quest(sessions: Option<&Path>, rosters: Option<&Path>) -> bool {
@@ -731,7 +737,12 @@ pub fn session_trees(
         .collect();
     trees.sort();
     trees.dedup();
-    Worked { trees, unlisted }
+    let unsaid = quests.unsaid_to(live.as_ref());
+    Worked {
+        trees,
+        unlisted,
+        unsaid,
+    }
 }
 
 /// The trees `session_trees` found a live session works in.
@@ -742,6 +753,10 @@ pub struct Worked {
     /// Why the sessions' records wouldn't list, where they are there
     /// and wouldn't: every quest going is then among the lived on.
     pub unlisted: Option<String>,
+    /// Whether a session lives on a quest that says nothing, or may:
+    /// it works in trees nobody can name, a finished quest's perhaps
+    /// among them.
+    pub unsaid: bool,
 }
 
 /// Whether the workspace's quest is over, which a workspace has to be for

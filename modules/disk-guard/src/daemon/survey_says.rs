@@ -195,27 +195,31 @@ impl Unread {
     }
 
     /// The line the guard's log wants of the entries READMEs list
-    /// that are no trees to clear by, each said once in a daemon's
+    /// that are no trees to clear by, each named once in a daemon's
     /// life: a concluded quest whose builds never go looked the same
-    /// as one with none, and nothing told its README to mend. It
-    /// asks for no hand, since a quest may list a folder it never
-    /// built in.
+    /// as one with none, and nothing told its README to mend. A line
+    /// names a few, and those it counts wait for a later look's
+    /// line: counted as said, only the first of many was ever named
+    /// anywhere. It asks for no hand, since a quest may list a
+    /// folder it never built in.
     pub(super) fn refused_anew(&mut self) -> Option<String> {
         let (said, found) = &mut self.refused;
-        let anew: Vec<PathBuf> = std::mem::take(found)
-            .into_iter()
-            .filter(|tree| said.insert(tree.clone()))
-            .collect();
-        let (first, more) = anew.split_first()?;
-        let more = match more.len() {
+        let found = std::mem::take(found);
+        let mut anew = found.into_iter().filter(|tree| !said.contains(tree));
+        let few: Vec<PathBuf> = anew.by_ref().take(REFUSED_A_LINE).collect();
+        let more = match anew.count() {
             0 => String::new(),
-            others => format!(", and {others} more"),
+            others => format!(", and {others} more that later lines name"),
         };
+        few.first()?;
+        let names: Vec<String> = few.iter().map(|tree| crate::quoted(tree)).collect();
+        said.extend(few);
         Some(format!(
-            "disk-guard: a quest lists {}{more}, which lies in no folder walked for builds or \
-             holds one, so no build is cleared as its quest's by it: a build goes with its \
-             quest where the README lists its tree itself, inside such a folder",
-            crate::quoted(first)
+            "disk-guard: a quest lists {}{more}, no tree to clear by: an entry that lies in \
+             no folder walked for builds, or holds one, clears no build as its quest's, and \
+             a build goes with its quest where the README lists its tree itself, inside \
+             such a folder",
+            names.join(", ")
         ))
     }
 
@@ -256,6 +260,10 @@ impl Unread {
         Some(line)
     }
 }
+
+/// The most entries one line of those refused names: a README is text
+/// a session wrote, and lists as many as it likes.
+const REFUSED_A_LINE: usize = 3;
 
 impl Guard {
     /// Journals what the last whole survey did, once: the roots it
@@ -460,11 +468,11 @@ mod tests {
         };
         assert_eq!(anew(&[]), None, "with nothing refused");
         let both = anew(&["/b", "/a"]).expect("two unsaid");
-        let named = "disk-guard: a quest lists \"/a\", and 1 more, which lies in no folder";
+        let named = "disk-guard: a quest lists \"/a\", \"/b\", no tree to clear by: an";
         assert!(both.starts_with(named), "{both}");
         assert_eq!(anew(&["/a", "/b"]), None, "both said");
         let third = anew(&["/b", "/c"]).expect("one more, unsaid");
-        let alone = "disk-guard: a quest lists \"/c\", which lies in no folder";
+        let alone = "disk-guard: a quest lists \"/c\", no tree to clear by: an entry";
         assert!(
             third.starts_with(alone),
             "said with those said before: {third}"
@@ -475,6 +483,15 @@ mod tests {
             None,
             "said again once they went unfound"
         );
+        // A line names a few, and each look's line the next few.
+        let many = ["/a", "/c", "/d", "/e", "/f", "/g", "/h"];
+        let first = anew(&many).expect("five unsaid");
+        let few = "lists \"/d\", \"/e\", \"/f\", and 2 more that later lines name, no tree";
+        assert!(first.contains(few), "{first}");
+        let rest = anew(&many).expect("two unsaid");
+        let last = "lists \"/g\", \"/h\", no tree";
+        assert!(rest.contains(last), "those a line counted: {rest}");
+        assert_eq!(anew(&many), None, "each named");
     }
 
     // The line of what a pass left for sessions is said as the count

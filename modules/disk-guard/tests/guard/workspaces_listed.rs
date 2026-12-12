@@ -27,7 +27,15 @@ fn a_tree_a_readme_lists_is_cleared_by_only_inside_a_folder_walked_for_builds() 
     std::os::unix::fs::symlink(home.join("elsewhere"), src.join("out")).unwrap();
     std::os::unix::fs::symlink(src.join("app"), home.join("elsewhere/in")).unwrap();
     std::os::unix::fs::symlink(src.join("loop"), src.join("loop")).unwrap();
-    let roots = [src.clone(), cache.clone(), nested.clone()];
+    // The folders walked, as they resolve, and one as a config
+    // spells it through a link.
+    std::os::unix::fs::symlink(&src, home.join("linked")).unwrap();
+    let roots = [
+        src.clone(),
+        cache.clone(),
+        nested.clone(),
+        home.join("linked"),
+    ];
     let led = |tree: &str| disk_guard::workspaces::cut_under(&home.join(tree), &roots);
     let cut = |tree: &str| led(tree).is_some();
     let taken: Vec<&str> = [
@@ -72,19 +80,48 @@ fn a_tree_a_readme_lists_is_cleared_by_only_inside_a_folder_walked_for_builds() 
     }
     // An entry that isn't whole leads from wherever the guard stands,
     // which no README means: judged by where it leads alone, one
-    // that led inside a walked folder from there was a tree.
+    // that led inside a walked folder from there was a tree, as one
+    // written under a root that isn't whole either would be.
     let here = std::env::current_dir().unwrap().canonicalize().unwrap();
-    assert!(here.join("src").is_dir(), "the cases run outside the crate");
+    let inside = here.join("src/daemon");
+    assert!(inside.is_dir(), "the cases run outside the crate");
     assert_eq!(
-        disk_guard::workspaces::cut_under(Path::new("src"), &[here]),
+        disk_guard::workspaces::cut_under(Path::new("src/daemon"), &[here, "src".into()]),
         None,
         "an entry that isn't a whole path is a tree by where the guard stands"
     );
     // Each is handed on as it leads, which is how a build's checkout
-    // is named, and one that is gone as it is spelled.
+    // is named, and one that is gone as what is left of its way
+    // leads: a tree removed from a home reached through a link was
+    // held to its spelling, and refused.
     assert_eq!(led("src/same"), Some(src.join("app")), "through a link");
-    assert_eq!(led("elsewhere/in"), Some(src.join("app")), "from outside");
+    assert_eq!(led("linked/app"), Some(src.join("app")), "by a root's link");
     assert_eq!(led("src/gone"), Some(src.join("gone")), "one that is gone");
+    let gone = Some(src.join("gone/deep"));
+    assert_eq!(led("linked/gone/deep"), gone, "one gone, by a root's link");
+    assert_eq!(led("linked"), None, "a root as it is spelled");
+    // The disk is asked only of an entry written under a walked
+    // folder, as spelled or as it resolves: one written elsewhere
+    // is refused wherever it leads.
+    assert_eq!(led("elsewhere/in"), None, "written outside, leading in");
+    // What keeps is held to the same folders, and one that won't
+    // say where it leads keeps as it is spelled, where one to clear
+    // by is refused.
+    let kept = |tree: &str| disk_guard::workspaces::kept_under(&home.join(tree), &roots);
+    assert_eq!(
+        kept("src/same"),
+        Some(src.join("app")),
+        "kept through a link"
+    );
+    assert_eq!(kept("src/loop"), Some(src.join("loop")), "one that loops");
+    assert_eq!(led("src/loop"), None, "one that loops, to clear by");
+    for tree in ["", "src", "src/up", "src/out", "elsewhere/in", "src/app/.."] {
+        assert_eq!(
+            kept(tree),
+            None,
+            "{tree:?} keeps as a tree a session works in"
+        );
+    }
 }
 
 // A folder of quests that is a link to one gone is there and holds

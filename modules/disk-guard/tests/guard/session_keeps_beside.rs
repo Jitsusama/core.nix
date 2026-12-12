@@ -4,6 +4,7 @@
 use crate::daemon::{CALM, Home, held_tree, tick, tick_at, touch};
 use crate::discover::{dir, file};
 use crate::parked::parking;
+use crate::quests_unread::begun;
 use crate::session_keeps::{HOUR, listing, recorded};
 use crate::store_roots::tree_linking;
 use disk_guard::config::{Config, Source};
@@ -132,18 +133,37 @@ fn a_nearly_full_disk_leaves_a_live_sessions_build_up_to_a_day_unused() {
 // A tree a finished quest lists is spent, and its build went at
 // once, though a session lived on another quest that lists the
 // same tree: a build is its nearest listed tree's, and one a
-// session works in is no finished quest's to spend.
+// session works in is no finished quest's to spend. Nor is one
+// while that session's quest says nothing, its README cut short
+// as it is written: it lists trees nobody can name, and a quest
+// that says nothing with nobody living on it keeps none. Records
+// that won't list rule no quest out of being lived on, one that
+// says nothing among them.
 #[test]
 fn a_finished_quests_listing_spends_no_build_in_a_tree_a_live_session_works_in() {
-    for (lives, stays) in [(false, false), (true, true)] {
+    for (lives, reads, stays) in [
+        ("no", true, false),
+        ("yes", true, true),
+        ("yes", false, true),
+        ("no", false, false),
+        ("unlisted", false, true),
+    ] {
         let home = Home::new();
         let built = held_tree(&home, 400);
         fs::remove_file(home.root.join("cut/app.json")).unwrap();
         let (quests, tree) = (home.root.join("quests"), home.root.join("trees/app"));
         listing(&quests, "QEST-20200101-ISOVER", &tree, true);
-        if lives {
+        if lives == "yes" || !reads {
             listing(&quests, QUEST, &tree, false);
-            recorded(&home.root.join("sessions"), QUEST, 400, "test");
+        }
+        if !reads {
+            let readme = quests.join(QUEST).join("README.md");
+            file(&readme, "---\nstatus: active\ntrees:\n");
+        }
+        match lives {
+            "yes" => recorded(&home.root.join("sessions"), QUEST, 400, "test"),
+            "unlisted" => file(&home.root.join("sessions"), "not a folder"),
+            _ => (),
         }
         unused_for(&built, 0.5);
         let mut guard = home.guard(full(&home, false));
@@ -152,30 +172,70 @@ fn a_finished_quests_listing_spends_no_build_in_a_tree_a_live_session_works_in()
             built.exists(),
             stays,
             "a build half an hour unused in a finished quest's tree, a session living \
-             on another quest that lists it ({lives}), stayed or went wrongly"
+             ({lives}) on another quest that lists it, whose README reads ({reads}), \
+             stayed or went wrongly"
         );
     }
 }
 
+// A finished quest's tree a live session keeps the builds of was
+// counted among the spent all the same: it had a pass that took
+// nothing, and none when that session ended, so its build waited
+// for upkeep, six hours off on a healthy disk. Left out until the
+// session ends, that end is the tree's, with a pass of its own.
+#[test]
+fn a_finished_quests_tree_has_its_pass_once_the_session_that_kept_it_ends() {
+    let home = Home::new();
+    let built = held_tree(&home, 400);
+    fs::remove_file(home.root.join("cut/app.json")).unwrap();
+    let (quests, tree) = (home.root.join("quests"), home.root.join("trees/app"));
+    listing(&quests, "QEST-20200101-ISOVER", &tree, true);
+    listing(&quests, QUEST, &tree, false);
+    recorded(&home.root.join("sessions"), QUEST, 400, "test");
+    let mut guard = home.guard(parking(&home));
+    guard.step(&tick(), &CALM).unwrap();
+    assert!(built.exists(), "taken while a session lives in its tree");
+    let before = begun(&home, Some("ended"));
+    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
+    guard.step(&tick_at(3661.0), &CALM).unwrap();
+    assert_eq!(
+        begun(&home, Some("ended")),
+        before + 1,
+        "the passes begun for a tree's end, as its session ended"
+    );
+    assert!(!built.exists(), "kept, the session that kept it gone");
+}
+
 // A tree keeps its build as it resolves, which is how the build's
-// checkout is named: a quest's README, or a broker's record, that
-// spells the folder of trees through a link named no tree a build
-// lay in, and the build went as one nobody works in.
+// checkout is named: on a home reached through a link, whose
+// config, READMEs and records all spell the link, a quest's README
+// or a broker's record named no tree a build lay in, and the build
+// went as one nobody works in. A held tree is no finished quest's
+// to spend either: held as its record spelled it, a finished
+// quest's listing of the same tree spent what its holder ran in.
 #[test]
 fn a_tree_spelled_through_a_link_keeps_its_build_for_a_session_or_a_holder() {
     for works in [Works::Quest, Works::Holder] {
         let home = Home::new();
         let built = built(&home, works, 3.0);
-        std::os::unix::fs::symlink(home.root.join("trees"), home.root.join("linked")).unwrap();
-        let spelled = home.root.join("linked/app");
+        let linked = home.root.join("linked");
+        std::os::unix::fs::symlink(home.root.join("trees"), &linked).unwrap();
+        let (quests, spelled) = (home.root.join("quests"), linked.join("app"));
         if matches!(works, Works::Quest) {
-            listing(&home.root.join("quests"), QUEST, &spelled, false);
+            listing(&quests, QUEST, &spelled, false);
         } else {
             let record = home.root.join("cut/app.json");
             let named = fs::read_to_string(&record).unwrap();
             file(&record, &named.replace("/trees/app\"", "/linked/app\""));
+            listing(&quests, "QEST-20200101-ISOVER", &spelled, true);
         }
-        let mut guard = home.guard(full(&home, false));
+        let mut config = full(&home, false);
+        for source in config.sources.values_mut() {
+            if let Source::Cargo { roots, .. } = source {
+                *roots = vec![linked.clone()];
+            }
+        }
+        let mut guard = home.guard(config);
         guard.step(&tick(), &CALM).unwrap();
         assert!(
             built.exists(),

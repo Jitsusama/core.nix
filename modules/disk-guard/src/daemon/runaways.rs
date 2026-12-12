@@ -555,7 +555,13 @@ impl Guard {
         let running = |pid: u32, started: f64| boot.runs(processes, pid, started);
         let listed = &mut self.memory.quests_listed;
         let trees = spent_trees(&self.config, running, (&tick.boot, &boot), &parks, listed);
-        let (spent, unread, lived) = (trees.spent, trees.unread, trees.lived);
+        // A spent tree whose builds a session that lives keeps
+        // (`Trees::spends`) isn't among the spent until that session
+        // ends: counted spent now, it had a pass that took nothing,
+        // and was owed none once the session left.
+        let spent = trees.spent.iter().filter(|tree| trees.spends(tree));
+        let mut spent: BTreeSet<PathBuf> = spent.filter(|tree| tree.exists()).cloned().collect();
+        let (unread, lived) = (trees.unread, trees.lived);
         self.said.quests.finished(trees.over);
         // What a record's holder keeps now, read by the same processes
         // where a quest says nothing, for what is carried below.
@@ -570,7 +576,6 @@ impl Guard {
         self.date_quests(&unread, tick.wall);
         self.said.quests.found(&unread, &trees.refused);
         self.say_quests();
-        let mut spent: BTreeSet<PathBuf> = spent.into_iter().filter(|tree| tree.exists()).collect();
         // While a quest says nothing, the trees found spent before it
         // stay as found: once every quest reads, only a tree that ended
         // meanwhile is new, where each one still there would be walked

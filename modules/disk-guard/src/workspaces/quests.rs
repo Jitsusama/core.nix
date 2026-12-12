@@ -5,6 +5,7 @@
 //! clears nothing as nobody's or idle while one won't read.
 
 use super::{FIELD, QUEST_ID};
+use std::collections::HashSet;
 use std::ffi::OsString;
 use std::fs;
 use std::io;
@@ -87,34 +88,66 @@ const LOST: &str = "it isn't there, where a quest was made once: mount what hold
 
 /// The tree to clear by that `tree`, an entry a README lists, names,
 /// if it names one: where it leads, which lies strictly inside one of
-/// `roots`, the folders walked for builds as they resolve, and holds
-/// none of them. A README is text a session wrote, and a build is a
-/// spent tree's by lying under it: an entry left empty, the root, a
-/// home folder or a link to one would make every build beneath it
-/// its quest's, and a tree whose owner ended is walked whole. It is
-/// judged by where it leads and not as it is spelled, which is how a
-/// build's checkout is named: a home reached through a link has its
-/// roots resolve and its READMEs spell the link, and held to its
-/// spelling every tree of such a home was refused.
+/// `roots`, the folders walked for builds as they are spelled and as
+/// they resolve, and holds none of them. A README is text a session
+/// wrote, and a build is a spent tree's by lying under it: an entry
+/// left empty, the root, a home folder or a link to one would make
+/// every build beneath it its quest's, and a tree whose owner ended
+/// is walked whole. It is judged by where it leads and not as it is
+/// spelled, which is how a build's checkout is named: a home reached
+/// through a link has its roots resolve and its READMEs spell the
+/// link, and held to its spelling every tree of such a home was
+/// refused. One that won't say where it leads, as a link that loops
+/// or a folder on its way that won't search, may lead anywhere, and
+/// is no tree to clear by.
 #[must_use]
 pub fn cut_under(tree: &Path, roots: &[PathBuf]) -> Option<PathBuf> {
+    let led = leads(tree, roots)?.ok()?;
+    inside(&led, roots).then_some(led)
+}
+
+/// The tree that `tree`, one a session works in, keeps builds by, if
+/// it names one: as `cut_under` holds it, but one that won't say
+/// where it leads keeps as it is spelled, where that lies inside a
+/// root. Refused, it kept nothing, and stood no more between its
+/// builds and a finished quest's listing above it: a filesystem in
+/// trouble then spent what a session was building.
+#[must_use]
+pub fn kept_under(tree: &Path, roots: &[PathBuf]) -> Option<PathBuf> {
+    let led = leads(tree, roots)?.unwrap_or_else(|_| tree.to_owned());
+    inside(&led, roots).then_some(led)
+}
+
+/// Whether `led` lies strictly inside one of `roots` and holds none.
+fn inside(led: &Path, roots: &[PathBuf]) -> bool {
+    roots.iter().any(|root| led.starts_with(root))
+        && !roots.iter().any(|root| root.starts_with(led))
+}
+
+/// Where `tree` leads, or why it won't say: none where it is no entry
+/// to ask the disk of. The disk is asked only of a whole path under
+/// one of `roots` as written: a README is text a session wrote, and
+/// resolved wherever it pointed, one entry under a mount that hangs
+/// stopped the guard's step at every look. A tree that is gone holds
+/// no build to take, and leads where what is left of its way does:
+/// held to its spelling, each tree removed from a home reached
+/// through a link was refused, and said as one to mend.
+fn leads(tree: &Path, roots: &[PathBuf]) -> Option<io::Result<PathBuf>> {
     use std::path::Component;
     let named = |part: Component| matches!(part, Component::RootDir | Component::Normal(_));
-    if !tree.is_absolute() || !tree.components().all(named) {
+    let fenced = roots.iter().any(|root| tree.starts_with(root));
+    if !tree.is_absolute() || !tree.components().all(named) || !fenced {
         return None;
     }
-    let led = match fs::canonicalize(tree) {
-        Ok(led) => led,
-        // A tree that is gone leads nowhere and holds no build to
-        // take, so it is held to as it is spelled.
-        Err(error) if error.kind() == io::ErrorKind::NotFound => tree.to_owned(),
-        // One that won't say where it leads, as a link that loops or
-        // a folder on its way that won't search, may lead anywhere.
-        Err(_) => return None,
-    };
-    let within = roots.iter().any(|root| led.starts_with(root))
-        && !roots.iter().any(|root| root.starts_with(&led));
-    within.then_some(led)
+    let mut there = tree;
+    loop {
+        match fs::canonicalize(there) {
+            Ok(led) if there == tree => return Some(Ok(led)),
+            Ok(led) => return Some(Ok(led.join(tree.strip_prefix(there).ok()?))),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => there = there.parent()?,
+            Err(error) => return Some(Err(error)),
+        }
+    }
 }
 
 /// What `standing` says of the folder at `path` as it listed.
@@ -147,8 +180,7 @@ pub struct Quests {
     /// Why each quest that said nothing did, and why the folder or an
     /// entry of it wouldn't list where one wouldn't.
     pub(super) unread: Vec<Unread>,
-    /// Whether the folder was there to list, which a guard notes: one
-    /// that listed once and isn't there later was lost.
+    /// Whether the folder was there to list.
     listed: bool,
 }
 
@@ -170,6 +202,17 @@ impl Quests {
         self.listed
     }
 
+    /// Whether the folder listed a quest, read or not, which a guard
+    /// notes: one a quest was made in that isn't there later was
+    /// lost. One that listed none says nothing of the kind: noted,
+    /// a folder made ahead and taken away again on an account that
+    /// never had a quest waited on a hand, by a line that said a
+    /// quest was made there once.
+    #[must_use]
+    pub fn held_a_quest(&self) -> bool {
+        self.listed && !(self.read.is_empty() && self.unread.is_empty())
+    }
+
     /// What `read` says of the folder at `path` as it listed.
     fn of(path: &Path, folder: Folder) -> Quests {
         let mut found = Quests::default();
@@ -183,6 +226,22 @@ impl Quests {
             found.unread.push(unlisted(path, &error));
         }
         found
+    }
+
+    /// Whether a session lives on a quest that says nothing, by the
+    /// quests `live` says are lived on, or by none where the
+    /// sessions' records wouldn't list, which rules no quest out. A
+    /// quest's folder is named by its id; what else is unread is a
+    /// folder of quests, any of whose quests a session may live on.
+    pub(super) fn unsaid_to(&self, live: Option<&HashSet<String>>) -> bool {
+        self.unread.iter().any(|unread| {
+            let name = unread.at.file_name().and_then(|name| name.to_str());
+            match (live, name.filter(|name| QUEST_ID.is_match(name))) {
+                (None, _) => true,
+                (Some(live), Some(id)) => live.contains(id),
+                (Some(live), None) => !live.is_empty(),
+            }
+        })
     }
 
     /// Why each quest that said nothing did. While any is named, no

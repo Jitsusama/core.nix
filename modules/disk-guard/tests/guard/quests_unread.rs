@@ -303,6 +303,7 @@ fn listing_spends_its_own_tree_alone(status: &str) {
         "/".to_owned(),
         home.root.display().to_string(),
         walked.clone(),
+        format!("{walked}/app/.."),
     ];
     fs::write(&readme, listing(&above)).unwrap();
     {
