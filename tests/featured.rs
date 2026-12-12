@@ -40,9 +40,9 @@ const CLOSED: &str = "mycelium: Conversation closed\n";
 /// What an attach says, and all it says, of a list of its viewer's
 /// features it refuses, written out so words that moved fail a case.
 const REFUSED: &str = "mycelium: MYCELIUM_VIEWER_FEATURES is no list of a viewer's features: \
-                       it takes 8 names at most with a comma between, each 1 to 32 ASCII \
-                       lowercase letters, digits and dashes, and none of edit, suspend and \
-                       direct, which attach says for itself\n";
+                       it takes 8 names at most with a comma between, none said twice, each \
+                       1 to 32 ASCII lowercase letters, digits and dashes, and none of edit, \
+                       suspend and direct, which attach says for itself\n";
 
 /// A temporary home short enough for the socket kept under it, as
 /// tests/joined.rs makes one: a host's socket lies some 30 bytes below
@@ -234,6 +234,7 @@ fn a_list_of_a_viewers_features_out_of_shape_is_refused_whole_and_its_host_asked
         (OsStr::from_bytes(b"status,\xff"), "what is no UTF-8"),
         (OsStr::new(nine), "a ninth name"),
         (OsStr::new(&too_long), "a name of 33 bytes"),
+        (OsStr::new("status,wide,status"), "a name said twice"),
         (OsStr::new("status,direct"), "one attach judges for itself"),
         (OsStr::new("edit"), "another of them"),
         (OsStr::new("suspend,status"), "and the third"),

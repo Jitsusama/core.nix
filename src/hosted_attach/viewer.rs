@@ -206,6 +206,26 @@ mod tests {
     }
 
     #[test]
+    fn a_name_said_twice_refuses_the_whole_list() {
+        for list in ["status,status", "status,wide,status", "a,b,c,d,e,f,g,a"] {
+            assert_eq!(
+                names(list),
+                None,
+                "{list:?} says a name twice, and a host is not told one feature as two"
+            );
+        }
+        assert_eq!(
+            names("status,status-2,statu").map(|names| names.len()),
+            Some(3),
+            "names that only open alike are each their own"
+        );
+        assert!(
+            REFUSED.contains("none said twice"),
+            "and the refusal says so: {REFUSED}"
+        );
+    }
+
+    #[test]
     fn what_attach_judges_for_itself_is_never_a_viewers_to_say() {
         for own in FEATURES {
             assert_eq!(

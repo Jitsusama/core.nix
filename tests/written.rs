@@ -661,3 +661,28 @@ fn what_is_written_of_a_viewers_features_is_what_an_attach_refuses_a_list_by() {
         assert!(protocol.contains(&said), "PROTOCOL.md says: {said}");
     }
 }
+
+// A host told one feature twice would have to choose what two of it
+// mean, and a viewer that said it so got its list wrong. So a name
+// said twice is refused as a ninth name is, in the same words, which
+// say it, and the page says it beside the other bounds.
+#[test]
+fn what_is_written_of_a_viewers_name_said_twice_is_what_an_attach_refuses_it_by() {
+    let protocol = protocol();
+    let refused = features_refused("status,wide,status");
+    assert_eq!(
+        refused,
+        features_refused("a,b,c,d,e,f,g,h,i"),
+        "a name said twice and a name too many are refused in the same words"
+    );
+    assert!(
+        refused.contains("none said twice"),
+        "and the words say a name goes once: {refused}"
+    );
+    for said in [
+        format!("whose words are `{refused}`"),
+        "and no name said twice".to_owned(),
+    ] {
+        assert!(protocol.contains(&said), "PROTOCOL.md says: {said}");
+    }
+}
