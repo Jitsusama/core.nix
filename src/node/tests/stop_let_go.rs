@@ -154,7 +154,7 @@ fn agents_started_their_most(skiff: &Shared<Memory>) {
 }
 
 /// How skiff lists HARBOR's session, if it lists it.
-fn listed(skiff: &Shared<Memory>) -> Option<record::State> {
+pub(super) fn listed(skiff: &Shared<Memory>) -> Option<record::State> {
     (skiff.lock().state.sessions().into_iter())
         .find(|one| one.id == "s-harbour")
         .map(|one| one.state)
@@ -163,7 +163,7 @@ fn listed(skiff: &Shared<Memory>) -> Option<record::State> {
 /// Has agents start their most through skiff, then asks the start
 /// of its carry of HARBOR's session, which the limits pace, and
 /// answers what the carry is then told it failed for.
-async fn paced_at_its_start(skiff: &Shared<Memory>) -> String {
+pub(super) async fn paced_at_its_start(skiff: &Shared<Memory>) -> String {
     agents_started_their_most(skiff);
     let refused = tokio::time::timeout(PATIENCE, arrival_answered(skiff))
         .await
@@ -229,9 +229,9 @@ async fn a_start_the_limits_paced_is_kept_as_a_failure_arisen_here() {
         "a start of pi here, and no carry's arrival: {back}"
     );
     assert_eq!(
-        (&back["resumes"], &back["refused"]),
-        (&json!("s-harbour"), &Value::Null),
-        "booked as that session's own resume, which the limits pace none of: {back}"
+        (&back["resumes"], &back["refused"], &back["failed"]),
+        (&json!("s-harbour"), &Value::Null, &Value::Null),
+        "booked as that session's own resume, which the limits pace none of and which held: {back}"
     );
 }
 
@@ -240,9 +240,10 @@ async fn a_start_the_limits_paced_is_kept_as_a_failure_arisen_here() {
 // whether the node still lists it, and no case held the other way.
 // Where sessions write their own presence, an ended one's file
 // outlasts it, so skiff lists HARBOR's session as ended: the start
-// that brings it back is that session's own resume, its first this
-// hour, which the limits pacing new work leave uncounted, and its
-// holder is given it though agents started their most this hour.
+// that brings it back is the node's own return of a session that
+// stood here, booked as that session's resume, which the limits
+// pacing new work leave uncounted, and its holder is given it
+// though agents started their most this hour.
 // That the limits stood in the way is shown by the pacing start's
 // own assert, before the carry fails. The presence says the folder
 // its session ran in, as a session's own does, and the carry's line
@@ -281,9 +282,14 @@ async fn a_paced_starts_session_still_listed_as_ended_is_resumed_past_the_limits
     let back = booked_last(dir.path());
     let of = &back["left_with_no_starter"];
     assert_eq!(
-        (of, &back["resumes"], &back["refused"]),
-        (&json!("s-harbour"), &json!("s-harbour"), &Value::Null),
-        "the book's newest line is that resume, which no limit refused: {back}"
+        (of, &back["resumes"], &back["refused"], &back["failed"]),
+        (
+            &json!("s-harbour"),
+            &json!("s-harbour"),
+            &Value::Null,
+            &Value::Null
+        ),
+        "the book's newest line is that resume, which no limit refused and which held: {back}"
     );
     assert_eq!(
         back["reopens"],

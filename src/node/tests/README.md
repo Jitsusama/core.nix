@@ -614,7 +614,11 @@ areas sharing one would hide one from a reader:
   back after its carry failed. A carry's line kept before it kept
   the folder its session ran in names none, so the start that
   brings the session back names none, and the row the node lists
-  gives the folder its presence says.
+  gives the folder its presence says, within the fence the agent
+  asking declares, and past the limits pacing agents as well where
+  the line keeps the steps its harness believes. Where the line and
+  the presence name different folders, the resume is given in the
+  line's.
 - `named_before.rs`: a carry's start asked under a name an earlier
   ask went out by and was never answered. The first ask may have
   begun where it went, so the name stays one to ask again under
