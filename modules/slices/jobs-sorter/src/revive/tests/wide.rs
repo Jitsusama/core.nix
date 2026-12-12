@@ -346,7 +346,8 @@ fn where_the_groups_cache_covers_the_shortfall_nothing_is_asked_of_the_jobs_slic
 /// folder, what the kernel is told, and the moment so many seconds
 /// in.
 fn short_twice(name: &str, later: &[usize]) -> (OwnDir, Reviver, Heard, impl Fn(u64) -> Instant) {
-    let mut answers: Vec<io::Result<()>> = (0..8 + later.len()).map(|_| Ok(())).collect();
+    let asks = 8 + later.iter().max().map_or(0, |last| last + 1);
+    let mut answers: Vec<io::Result<()>> = (0..asks).map(|_| Ok(())).collect();
     for at in [0, 6].into_iter().chain(later.iter().map(|at| 8 + at)) {
         answers[at] = short();
     }
@@ -430,6 +431,47 @@ fn a_short_answer_from_a_group_leaves_its_cache_alone_as_the_jobs_slices_own_was
              besides 1594 MiB asked of idle cache that gave less, last 1 s before."
         ),
         "both short asks are counted besides what was asked in all"
+    );
+}
+
+#[test]
+fn an_ask_a_group_meets_ends_its_row() {
+    // The group's third ask for cache, at 316 s, is met, and its
+    // fourth, at 616 s, answered short.
+    let (_own, mut reviver, heard, at) = short_twice("met-ends", &[2]);
+    for seconds in [156, 316, 616] {
+        assert!(
+            reviver.step(&laptop(23_044, 1), at(seconds)),
+            "asked {seconds} s in, as the spacing doubles to its longest"
+        );
+    }
+    assert_eq!(
+        heard.lock().unwrap()[8..],
+        [
+            plain(WHOLE),
+            cache("agents.slice", WHOLE),
+            cache("agents.slice", WHOLE),
+            plain(WHOLE)
+        ],
+        "left alone at 156 s, the group meets its ask at 316 s and is asked again at 616 s"
+    );
+    assert!(
+        !reviver.step(&laptop(461_199, 0), at(617)),
+        "cleared: no ask"
+    );
+    assert!(
+        reviver.step(&laptop(23_044, 1), at(620)),
+        "the same trouble, come back 3 s on, is asked of at once"
+    );
+    let last = reviver.said.last().unwrap();
+    assert!(
+        last.contains(
+            ", and agents.slice's idle cache gave less 4 s ago and is left alone for 60 s \
+             from then, "
+        ),
+        "a short answer after an ask the group met was taken for the third of the old \
+         row, which leaves the group alone four minutes: an ask a group meets ends its \
+         row, so the next short answer is the first of a new one, and a minute: {last}"
     );
 }
 
