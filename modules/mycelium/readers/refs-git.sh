@@ -18,11 +18,21 @@
 # not asked each minute by every machine at once. A read that comes
 # before its wait is over ends 75 the same way, asking nothing.
 #
+# A unit of the word alone, `refs/WORD`, names every branch beneath it,
+# which the reader's table holds as `main` alone, so it is read as that.
+# Anything else that fails ends 75 as a read that failed does, keeping
+# what wait it can, since 1 would tell the reader some units were read.
+# git asks no one for a sign-in it lacks: a round runs with no terminal
+# and no person to answer, and a prompt on the desktop from a timer would
+# be a stranger's, so a repository that wants one is a read that fails.
+#
 # Usage: refs-git read URL
 #
 # Asked otherwise it ends 64 and reads nothing. Its help takes the shape
 # every command of ours does (docs/commands.md), by hand.
-set -euo pipefail
+set -Eeuo pipefail
+trap 'exit 75' ERR
+export GIT_TERMINAL_PROMPT=0 GIT_ASKPASS='' SSH_ASKPASS='' SSH_ASKPASS_REQUIRE=never
 
 case "${1:-}" in
 -h | --help)
@@ -77,7 +87,9 @@ if [ "$until" -gt "$now" ] && [ "$until" -le $((now + 600)) ]; then
 	exit 75
 fi
 
-units=$(jq -r '.unit')
+# Each wanted unit as the branch heads it names, the word's alone as
+# its main.
+units=$(jq -r '.unit | if test("^refs/[^/]+$") then . + "/main" else . end')
 branches=()
 while IFS= read -r unit; do
 	[ -n "$unit" ] || continue

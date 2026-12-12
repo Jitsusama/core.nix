@@ -288,8 +288,8 @@ let
   # (senses.nix).
   senses = import ./senses.nix { inherit config lib pkgs; };
   # What reads the outside sources those cells sense, and the unit that
-  # makes its rounds (readers.nix).
-  readers = import ./readers.nix {
+  # makes its rounds (readers/default.nix).
+  readers = import ./readers {
     inherit
       config
       lib
@@ -299,8 +299,8 @@ let
       ;
   };
   # The heads of the branches those cells may sense, and the reader that
-  # reads them, made as the changes reader's rounds are (refs.nix).
-  refs = import ./refs.nix {
+  # reads them, made as the changes reader's rounds are (readers/refs.nix).
+  refs = import ./readers/refs.nix {
     inherit
       config
       lib

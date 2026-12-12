@@ -1,5 +1,5 @@
 # The units that make a reader's rounds of one outside source, for every
-# source a reader reads (readers.nix's changes, refs.nix's branch heads):
+# source a reader reads (default.nix's changes, refs.nix's branch heads):
 # the rounds themselves, the timer that starts them, and the unit that
 # says the reader off once they end for good. What differs between
 # sources is said by their callers; how a round is run, stopped and said

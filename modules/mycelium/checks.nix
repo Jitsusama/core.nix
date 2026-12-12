@@ -597,19 +597,48 @@ onLinux {
   # Each wanted branch is read with one ls-remote of its repository and
   # said with its head, a branch the repository doesn't hold is left
   # unsaid, and a read that fails says nothing and waits twice its last
-  # wait, asking nothing until it is over (refs-git.sh). The script is
+  # wait, asking nothing until it is over (readers/refs-git.sh). The script is
   # held to each case in tests/refs-git.sh with a stand-in git, which
   # the program the unit runs would put behind its own, so the script
-  # is run as it is kept; the reader a machine names is built beside
-  # it, which holds the program to shellcheck as it is made.
+  # is run as it is kept. Then the program a machine's reader is told
+  # for its word, with the real git, reads a repository made here, at
+  # the path the machine named for it, as that branch's commit.
   mycelium-refs-git-reads-each-head =
+    let
+      # Read by a path from where the program runs, so the repository
+      # made in the build's own folder is the one the machine names.
+      running = linux (
+        both
+        // {
+          senses.open = [ "refs/library" ];
+          readers.refs.repositories.library = "library.git";
+        }
+      );
+    in
     pkgs.runCommandLocal "mycelium-refs-git-reads-each-head"
       {
-        nativeBuildInputs = [ pkgs.jq ];
-        reader = toString refsReading.systemd.user.services.sense-reader-refs.Service.ExecStart;
+        nativeBuildInputs = [
+          pkgs.git
+          pkgs.jq
+        ];
+        reader = toString running.systemd.user.services.sense-reader-refs.Service.ExecStart;
       }
       ''
-        bash ${./tests/refs-git.sh} ${./refs-git.sh}
+        bash ${./tests/refs-git.sh} ${./readers/refs-git.sh}
+
+        export HOME=$PWD
+        git init -q -b main work
+        git -C work -c user.name=someone -c user.email=someone@git.example \
+          commit -q --allow-empty -m first
+        git clone -q --bare work library.git
+        told=$(sed 's/.* --hosts \([^ ]*\) .*/\1/' <<<"$reader")
+        program=$(jq -r '.hosts.library.programs[0]' "$told")
+        mkdir state
+        said=$(echo '{"unit":"refs/library/main","fields":{}}' |
+          STATE_DIRECTORY=$PWD/state "$program" read)
+        want=$(jq -cn --arg head "$(git -C work rev-parse HEAD)" \
+          '{unit: "refs/library/main", fields: {head: $head}, ends: false}')
+        [ "$said" = "$want" ] || { echo "the word's program said: $said" >&2; exit 1; }
         touch "$out"
       '';
 }
@@ -5651,7 +5680,7 @@ onLinux {
   # ends a round in flight before the off is said, and a switch that only
   # changes the unit keeps it standing, so a reader that stays is never
   # said off. That is what systemd and sd-switch do given those words,
-  # which nothing here runs (readers.nix says where each was read), so
+  # which nothing here runs (readers/default.nix says where each was read), so
   # the unit is held to what they rest on: no word of its own lets
   # another unit's stop or restart take it down, its stop is given at
   # least as long as saying the reader off can take, by the reader's own
@@ -5917,7 +5946,7 @@ onLinux {
   # until it names one.
   mycelium-refs-reader-reads-the-heads-named =
     holds "mycelium-refs-reader-reads-the-heads-named"
-      "A Linux machine naming a repository and opening it to its cells' senses doesn't say the refs source as a unit for each word with main its branch and a hex head, has no reader of its own state on a timer each minute at a second its identity sets, or one naming none says the source or has a reader, one opening none has a reader, a Mac has one, a word no table takes isn't refused, or a minute isn't the least between reads."
+      "A Linux machine naming a repository and opening it to its cells' senses doesn't say the refs source as a unit for each word with main its branch and a hex head, has no reader of its own state on a timer each minute at a second its identity sets, or one naming none says the source or has a reader, one opening none has a reader, a Mac has one, a word no table takes or a URL holding a password isn't refused, or a minute isn't the least between reads."
       (
         let
           inherit (refsReading.systemd.user) services timers;
@@ -5969,6 +5998,21 @@ onLinux {
           (mac (both // library // { senses.open = [ "refs/library" ]; })).launchd.agents ? sense-reader-refs
         )
         && refusesWord "Library"
+        &&
+          lib.any
+            (
+              check:
+              !check.assertion
+              && lib.hasPrefix "jitsusama.mycelium.readers.refs.repositories gives a URL holding a password for library:" check.message
+            )
+            (named {
+              readers.refs.repositories.library = "https://someone:secret@git.example/library.git";
+            }).assertions
+        &&
+          lib.all (check: check.assertion)
+            (named {
+              readers.refs.repositories.library = "ssh://git@git.example/library.git";
+            }).assertions
         && refusesWord "lib.rary"
         && !refusesWord "library-2"
         && typeRefuses { every = 59; }

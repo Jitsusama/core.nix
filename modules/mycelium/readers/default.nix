@@ -3,15 +3,15 @@
 # timer that make its rounds. It changes only when what a reader may be
 # told or how it runs does, apart from how the node is run.
 #
-# A reader is sense-reader (sense-reader/src/lib.rs): each round it asks
+# A reader is sense-reader (../sense-reader/src/lib.rs): each round it asks
 # every realm's node what its cells sense of the source, runs the programs
 # named here for each host that holds some of it, and hands each node what
 # they found, and then says to each how it stands as the source's
-# receptor (sense-reader/src/stand.rs), so the reader is a cell on
+# receptor (../sense-reader/src/stand.rs), so the reader is a cell on
 # mycelium's networks whose record says how many units are wanted of it.
 # A unit beside the rounds' says it off once they end for good, as a
 # machine stops opening changes or the account's units stop.
-# GitHub's program is built in (changes-github/src/lib.rs), wherever the
+# GitHub's program is built in (../changes-github/src/lib.rs), wherever the
 # machine has the broker it asks GitHub through.
 {
   config,
@@ -25,7 +25,7 @@
 let
   cfg = config.jitsusama.mycelium;
   inherit (cfg.readers) changes;
-  reader = pkgs.callPackage ./sense-reader/package.nix { };
+  reader = pkgs.callPackage ../sense-reader/package.nix { };
   # The units that make a reader's rounds, whatever it reads.
   rounds = import ./rounds.nix {
     inherit
@@ -36,7 +36,7 @@ let
       realms
       ;
   };
-  github = pkgs.callPackage ./changes-github/package.nix { };
+  github = pkgs.callPackage ../changes-github/package.nix { };
   # Whether the machine opens any unit of `changes` to a cell: while it
   # opens none, no node takes a sense of one, so there is nothing to read
   # and no unit to run.
@@ -66,7 +66,7 @@ let
   # The longest a round can take: a node has 15 s to say what is wanted,
   # 30 s to take what was found and 30 s to take how the reader stands,
   # and a program a minute and a few seconds to be stopped
-  # (sense-reader/src/round.rs and run.rs).
+  # (../sense-reader/src/round.rs and run.rs).
   longest = 30 + 75 * lib.length realms + 65 * lib.length programs;
   # A host is a part of the units it holds, `changes/HOST/...`, which
   # mycelium takes as 1 to 100 letters, digits, `.`, `_` and `-`, not only

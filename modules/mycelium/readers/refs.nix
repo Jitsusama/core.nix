@@ -53,7 +53,9 @@ let
       hosts = lib.mapAttrs (word: url: {
         programs = [ (toString (program word url)) ];
         credential = null;
-        inherit (refs) every;
+        # Half a round short of `every`, so a round that comes a
+        # moment sooner than the one a minute before isn't passed by.
+        every = refs.every - 30;
       }) refs.repositories;
     }
   );
@@ -61,9 +63,14 @@ let
     cfg.senses.open ++ cfg.senses.fenced ++ cfg.senses.unfenced
   );
   # The longest a round can take, as the changes reader's is counted
-  # (readers.nix), with one program a word.
+  # (default.nix), with one program a word.
   longest = 30 + 75 * lib.length realms + 65 * lib.length words;
   isWord = word: builtins.match "[a-z][a-z0-9-]{0,31}" word != null;
+  # A URL that holds a password in it, which the reader would write to
+  # its journal and the store would show every account.
+  signedIn = lib.filterAttrs (
+    _: url: builtins.match "[a-z][a-z0-9+.-]*://[^/@]*:[^/@]*@.*" url != null
+  ) refs.repositories;
 in
 {
   options.readers.refs = {
@@ -77,7 +84,9 @@ in
         The repositories whose main branch this machine's cells may
         sense, each by the word its units go by, `refs/WORD/main`, with
         the URL git reads it from, as the account's own git signs in to
-        it. Naming one says the `refs` source to the node and reads it
+        it; a URL holding a password is refused, since the reader writes
+        its URLs to its journal and the store shows them to every account,
+        and git asks nobody for a sign-in it lacks. Naming one says the `refs` source to the node and reads it
         for cells; which cells may sense it is `senses`' to say, so a
         unit of it is opened there too. None by default, and with none
         nothing is said or read.
@@ -87,10 +96,11 @@ in
       type = lib.types.ints.between 60 86400;
       default = 60;
       description = ''
-        How many seconds at least pass between two reads of one
-        repository. The rounds come each minute, at a second of it set
-        by the machine's identity; a repository is read only in a round
-        where a cell wants it and its `every` has passed.
+        How many seconds pass between two reads of one repository, to
+        the nearest minute. The rounds come each minute, at a second of
+        it set by the machine's identity, and a repository is read only
+        in a round where a cell wants it and at least half a minute less
+        than this has passed since its last read.
       '';
     };
   };
@@ -115,7 +125,8 @@ in
     source = "refs";
     reads = "the branch heads";
     inherit told longest;
-    inherit (refs) every;
+    # The rounds come each minute, whatever each repository's `every`.
+    every = 60;
     # Each minute at a second of it the machine's identity sets
     # (systemd.timer(5)'s RandomizedOffsetSec, derived as
     # FixedRandomDelay's is), the same second on each round and on
@@ -134,6 +145,10 @@ in
       message = "jitsusama.mycelium.readers.refs.repositories names a word no table takes: ${
         lib.concatStringsSep ", " (lib.filter (word: !isWord word) words)
       }. A word is a lowercase letter, then up to 31 lowercase letters, digits and '-'.";
+    }
+    {
+      assertion = signedIn == { };
+      message = "jitsusama.mycelium.readers.refs.repositories gives a URL holding a password for ${lib.concatStringsSep ", " (lib.attrNames signedIn)}: the reader writes its URLs to its journal, so give the URL alone and sign in by git's own credential helper.";
     }
   ];
 }

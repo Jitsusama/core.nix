@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Holds refs-git.sh to what the refs reader needs of it: each wanted
+# Holds readers/refs-git.sh to what the refs reader needs of it: each wanted
 # branch read by one `git ls-remote` of the repository and said with its
 # head, a branch the repository doesn't hold left unsaid, and a read that
 # fails saying nothing, ending 75 and waiting twice the last wait before
@@ -33,23 +33,32 @@ standin() {
 	cat >"$work/bin/git" <<EOF
 #!$BASH
 echo "\$*" >>"$work/calls"
+echo "\${GIT_TERMINAL_PROMPT-unset}|\${GIT_ASKPASS-unset}|\${SSH_ASKPASS-unset}" >"$work/env"
 cat "$work/says"
 exit $2
 EOF
 	chmod +x "$work/bin/git"
 }
 
-# Runs refs-git asked for each unit given, keeping what it said and how
-# it ended.
+# Runs refs-git asked for each unit given, keeping how it ended, what
+# it said, why, and what it asked git: the calls and how many.
 asked() {
 	ended=0
 	for unit in "$@"; do
 		printf '{"unit":"%s","fields":{}}\n' "$unit"
 	done | bash "$refs" read "$url" >"$work/said" 2>"$work/why" || ended=$?
+	kept
 }
 
-calls() {
-	if [ -e "$work/calls" ]; then wc -l <"$work/calls"; else echo 0; fi
+# Keeps what the last run said and asked in variables, so each case
+# compares words rather than commands.
+kept() {
+	said=$(<"$work/said")
+	why=$(<"$work/why")
+	saidLines=$(wc -l <"$work/said")
+	called=""
+	if [ -e "$work/calls" ]; then called=$(<"$work/calls"); fi
+	calls=$(grep -c . <<<"$called" || true)
 }
 
 # Two branches are read with one ls-remote, each said with its head.
@@ -58,55 +67,73 @@ $two	refs/heads/next
 " 0
 asked refs/library/main refs/library/next
 [ "$ended" -eq 0 ] || fail "a read of two standing branches ended $ended"
-[ "$(cat "$work/calls")" = "ls-remote --heads -- $url refs/heads/main refs/heads/next" ] ||
-	fail "the repository wasn't asked once for both: $(cat "$work/calls")"
+[ "$called" = "ls-remote --heads -- $url refs/heads/main refs/heads/next" ] ||
+	fail "the repository wasn't asked once for both: $called"
 want="{\"unit\":\"refs/library/main\",\"fields\":{\"head\":\"$one\"},\"ends\":false}
 {\"unit\":\"refs/library/next\",\"fields\":{\"head\":\"$two\"},\"ends\":false}"
-[ "$(cat "$work/said")" = "$want" ] || fail "the heads weren't said: $(cat "$work/said")"
+[ "$said" = "$want" ] || fail "the heads weren't said: $said"
+
+# git is asked with no way to ask anybody for a sign-in, whatever the
+# account's own environment holds.
+standin "$one	refs/heads/main
+" 0
+GIT_ASKPASS=/bin/askpass SSH_ASKPASS=/bin/askpass GIT_TERMINAL_PROMPT=1 asked refs/library/main
+env=$(<"$work/env")
+[ "$env" = "0||" ] || fail "git could ask for a sign-in: $env"
+
+# A unit of the word alone is read as its main.
+standin "$one	refs/heads/main
+" 0
+asked refs/library
+[ "$called" = "ls-remote --heads -- $url refs/heads/main" ] ||
+	fail "the word alone wasn't read as its main: $called"
+[[ $said == *'"refs/library/main"'*"\"$one\""* ]] ||
+	fail "the word alone wasn't said as its main: $said"
 
 # A branch the repository doesn't hold is left unsaid, and never ended.
 standin "$one	refs/heads/main
 " 0
 asked refs/library/main refs/library/gone
 [ "$ended" -eq 0 ] || fail "a read with a branch missing ended $ended"
-[ "$(wc -l <"$work/said")" -eq 1 ] || fail "a missing branch was said: $(cat "$work/said")"
-grep -q '"refs/library/main"' "$work/said" || fail "the standing branch wasn't said"
+[ "$saidLines" -eq 1 ] || fail "a missing branch was said: $said"
+[[ $said == *'"refs/library/main"'* ]] || fail "the standing branch wasn't said"
 
 # A head that only ends like the branch's name is not taken for it.
 standin "$two	refs/heads/not/main
 " 0
 asked refs/library/main
-[ ! -s "$work/said" ] || fail "another branch's head was said: $(cat "$work/said")"
+[ -z "$said" ] || fail "another branch's head was said: $said"
 
 # Nothing wanted asks nothing.
 standin "" 0
 asked
 [ "$ended" -eq 0 ] || fail "a read of nothing ended $ended"
-[ "$(calls)" -eq 0 ] || fail "a read of nothing asked git"
+[ "$calls" -eq 0 ] || fail "a read of nothing asked git"
 
 # A read that fails says nothing, ends 75 and waits two minutes.
 standin "" 128
 asked refs/library/main
 [ "$ended" -eq 75 ] || fail "a failed read ended $ended, not 75"
-[ ! -s "$work/said" ] || fail "a failed read said something: $(cat "$work/said")"
+[ -z "$said" ] || fail "a failed read said something: $said"
 read -r pause until <"$STATE_DIRECTORY/waits"
 [ "$pause" -eq 120 ] || fail "a first failure waits $pause s, not 120"
 now=$(date +%s)
 ((until > now + 110 && until <= now + 120)) || fail "the wait ends at $until, not 120 s on"
-grep -q "asked again in 120 s" "$work/why" || fail "the wait wasn't said: $(cat "$work/why")"
+[[ $why == *"asked again in 120 s"* ]] || fail "the wait wasn't said: $why"
 
 # A read while that wait stands asks nothing and ends 75.
 standin "$one	refs/heads/main
 " 0
 asked refs/library/main
 [ "$ended" -eq 75 ] || fail "a read inside the wait ended $ended, not 75"
-[ "$(calls)" -eq 0 ] || fail "a read inside the wait asked git"
-[ ! -s "$work/said" ] || fail "a read inside the wait said something"
+[ "$calls" -eq 0 ] || fail "a read inside the wait asked git"
+[ -z "$said" ] || fail "a read inside the wait said something"
 
 # Each failure after a wait doubles it, to ten minutes at most.
 for case in "120 240" "240 480" "480 600" "600 600"; do
 	read -r before after <<<"$case"
-	printf '%s %s\n' "$before" $(($(date +%s) - 1)) >"$STATE_DIRECTORY/waits"
+	now=$(date +%s)
+	printf '%s %s\n' "$before" $((now - 1)) >"$STATE_DIRECTORY/waits"
 	standin "" 128
 	asked refs/library/main
 	read -r pause until <"$STATE_DIRECTORY/waits"
@@ -115,7 +142,8 @@ done
 
 # A wait that ends further off than the longest, as after the clock is
 # set back, is over, and a read that succeeds takes the wait away.
-printf '600 %s\n' $(($(date +%s) + 3600)) >"$STATE_DIRECTORY/waits"
+now=$(date +%s)
+printf '600 %s\n' $((now + 3600)) >"$STATE_DIRECTORY/waits"
 standin "$one	refs/heads/main
 " 0
 asked refs/library/main
@@ -123,22 +151,35 @@ asked refs/library/main
 [ ! -e "$STATE_DIRECTORY/waits" ] || fail "a read that succeeded kept its wait"
 
 # A wait that isn't two numbers, as one cut short, keeps no wait.
-for kept in "" "120" "x y" "120 12ab"; do
-	printf '%s\n' "$kept" >"$STATE_DIRECTORY/waits"
+for wait in "" "120" "x y" "120 12ab"; do
+	printf '%s\n' "$wait" >"$STATE_DIRECTORY/waits"
 	standin "$one	refs/heads/main
 " 0
 	asked refs/library/main
-	[ "$ended" -eq 0 ] || fail "a wait kept as '$kept' ended the read $ended"
+	[ "$ended" -eq 0 ] || fail "a wait kept as '$wait' ended the read $ended"
 done
+
+# A failure of anything else, as a state folder it can't write to,
+# ends 75 too, never 1, which the reader takes as some units read.
+chmod 500 "$STATE_DIRECTORY"
+standin "" 128
+asked refs/library/main
+chmod 700 "$STATE_DIRECTORY"
+[ "$ended" -eq 75 ] || fail "a failed read it couldn't keep a wait for ended $ended, not 75"
+standin "" 0
+ended=0
+printf 'not json\n' | bash "$refs" read "$url" >/dev/null 2>&1 || ended=$?
+[ "$ended" -eq 75 ] || fail "input it couldn't read ended $ended, not 75"
 
 # Asked otherwise than its usage it ends 64, reading nothing; asked for
 # its help it says it and ends 0.
 standin "" 0
-for words in "" "read" "look $url" "read $url more"; do
+for typed in "" "read" "look $url" "read $url more"; do
+	read -ra words <<<"$typed"
 	ended=0
-	# shellcheck disable=SC2086 # each case's words are split as typed
-	bash "$refs" $words </dev/null 2>"$work/why" || ended=$?
-	[ "$ended" -eq 64 ] || fail "asked as '$words' it ended $ended, not 64"
-	[ "$(calls)" -eq 0 ] || fail "asked as '$words' it still asked git"
+	bash "$refs" "${words[@]}" </dev/null >"$work/said" 2>"$work/why" || ended=$?
+	kept
+	[ "$ended" -eq 64 ] || fail "asked as '$typed' it ended $ended, not 64"
+	[ "$calls" -eq 0 ] || fail "asked as '$typed' it still asked git"
 done
 bash "$refs" --help | grep -q '^USAGE' || fail "its help wasn't said"
