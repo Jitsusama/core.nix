@@ -587,11 +587,15 @@ fn a_kernel_that_takes_no_ask_for_cache_alone_says_so_of_the_group_then_of_itsel
             )
             .as_str(),
             NONE,
-            "kswapd gave up reclaiming, 285 MiB short of its high marks, and the kernel takes \
-             no ask for cache alone, so the jobs slice gave back 570 MiB off cache and \
-             programs alike to bring it back.",
+            format!(
+                "kswapd gave up reclaiming, 285 MiB short of its high marks, and agents.slice \
+                 took no ask for 570 MiB of idle cache ({error}), and the kernel takes no \
+                 ask for cache alone, so the jobs slice gave back 570 MiB off cache and \
+                 programs alike to bring it back."
+            )
+            .as_str(),
         ],
-        "the group's refusal is said in its line, and the kernel's in the ask's"
+        "the group's refusal is said in its line and the ask's, and the kernel's in the ask's"
     );
 }
 

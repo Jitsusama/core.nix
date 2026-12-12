@@ -326,12 +326,16 @@ fn a_hold_on_an_ask_the_kernel_took_none_of_is_not_said_of_the_asks_after_it() {
                  asked for none until the sorter starts again."
             )
             .as_str(),
-            "kswapd gave up reclaiming, 285 MiB short of its high marks, so background.slice \
-             gave back 250 MiB of idle cache above its floors and the jobs slice 320 MiB more \
-             off cache and programs alike to bring it back.",
+            format!(
+                "kswapd gave up reclaiming, 285 MiB short of its high marks, and agents.slice \
+                 took no ask for 300 MiB of idle cache ({error}), so background.slice gave \
+                 back 250 MiB of idle cache above its floors and the jobs slice 320 MiB more \
+                 off cache and programs alike to bring it back."
+            )
+            .as_str(),
         ],
-        "the ask's line says nothing held the asking: the one ask that was held was taken \
-         by no group, and the one that was made was whole"
+        "the ask's line says which group took no ask, and nothing held the asking: the \
+         one ask that was held was taken by no group, and the one that was made was whole"
     );
 }
 

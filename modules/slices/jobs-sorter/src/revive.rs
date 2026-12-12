@@ -231,6 +231,9 @@
 //! while that is so. Each of these but the group gone is said once,
 //! in a line of its own, however often it clears and comes back while
 //! the sorter runs: the line of one that may says it is said once.
+//! A write that failed is said in the line of each ask it failed at
+//! too, so no ask's line reads as if that group had held too little
+//! to ask for, long after the line said once.
 //! What is asked the plain way is asked of the jobs slice and of no
 //! other group, so no ask of this takes a page of a program outside
 //! the jobs slice.

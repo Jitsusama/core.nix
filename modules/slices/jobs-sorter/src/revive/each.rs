@@ -130,9 +130,10 @@ enum Took {
     All(Option<String>),
     /// Less than was asked, with what to say of that.
     Less(String),
-    /// No ask: the group wouldn't be written to, or doesn't say its
-    /// floors taken from by now.
-    None,
+    /// No ask: the group doesn't say its floors taken from by now,
+    /// or is gone, or its write failed, with what to say of that
+    /// failure in this ask's line, begun «and».
+    None(Option<String>),
 }
 
 /// What the user's service and the groups over it leave to ask the
@@ -538,7 +539,7 @@ impl Groups {
                 if let Unread::Why(why) = unread {
                     self.mute(name, &why, said);
                 }
-                return Took::None;
+                return Took::None(None);
             }
         };
         let began = (through.clock)();
@@ -562,6 +563,15 @@ impl Groups {
             }
         };
         let called = self.called(name);
+        // What this ask's own line says of a write that failed, so it
+        // never reads as if the group had held too little to ask
+        // for: the line said once is long gone by a later ask.
+        let failed = |error: &io::Error| {
+            let size = mib(bytes);
+            Took::None(Some(format!(
+                "and {called} took no ask for {size} MiB of idle cache ({error})"
+            )))
+        };
         match (told, floor) {
             (Ok(()), Some(floor)) => {
                 let alone = self.leave(name, now + took, Some(floor), false);
@@ -602,7 +612,7 @@ impl Groups {
             // as work does all the time: no ask is counted and
             // nothing said, and a group of its name is looked at
             // again at the next ask.
-            (Err(error), _) if floors::gone(&error) => Took::None,
+            (Err(error), _) if floors::gone(&error) => Took::None(None),
             // The kernel took no ask, so none is counted, and the
             // group is asked no more: a group's leave to be written
             // and the kernel's words don't change under a running
@@ -619,7 +629,7 @@ impl Groups {
                     said,
                 );
                 self.refused.insert(name.to_owned());
-                Took::None
+                failed(&error)
             }
             // Anything else may pass, files open at once or memory
             // for the write among them, so it is this ask's failure
@@ -635,7 +645,7 @@ impl Groups {
                     ),
                     said,
                 );
-                Took::None
+                failed(&error)
             }
         }
     }
@@ -750,7 +760,8 @@ impl Groups {
                     leads.push(lead);
                     false
                 }
-                Took::None => {
+                Took::None(lead) => {
+                    leads.extend(lead);
                     askable -= 1;
                     little -= 1;
                     continue;
