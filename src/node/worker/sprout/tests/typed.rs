@@ -239,7 +239,7 @@ const UNCOUNTED: &str = "asked a sprout from a hold that counts no terminals joi
 /// sees as its root and that it stands in `cwd`, so the node judges
 /// a sprout it asks at the node's own socket on the disk as it sees
 /// it.
-fn sees_as(dir: &Path, cwd: &Path) {
+pub(super) fn sees_as(dir: &Path, cwd: &Path) {
     let client = dir.join("proc").join(std::process::id().to_string());
     for (name, to) in [("root", Path::new("/")), ("cwd", cwd)] {
         std::os::unix::fs::symlink(to, client.join(name)).expect("it is said");
