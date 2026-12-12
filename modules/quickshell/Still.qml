@@ -89,14 +89,19 @@ Singleton {
     }
 
     // What one thing heard gives (Stillness.js): kept, and where it has
-    // words for the journal, said there and on the line.
+    // words for the journal, written on the line and then said there, as
+    // Away.qml's settle does, so the journal's word means the line is
+    // written. Said first, a reader of the journal found the line of a
+    // moment before: a check of a start that had done the right thing
+    // failed at a gate on the line the shell wrote as it started
+    // (2026-12-12).
     function take(heard: var): void {
         all = heard.all;
         if (heard.said === "") {
             return;
         }
-        console.info(`still: ${heard.said}`);
         say();
+        console.info(`still: ${heard.said}`);
     }
 
     // A second with no key, or a key after one. The first second without
