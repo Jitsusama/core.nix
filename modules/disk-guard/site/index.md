@@ -25,7 +25,9 @@ terminal says the same account.
   disk's own lines, and the way to your machines. The
   classes are as last counted and the disk as read now, so once more is
   cleared than written after a count the hold says what has gone since,
-  and draws its crates only as far as the water.
+  and draws its crates only as far as the water. Once the count has
+  missed a night, a sentence under the outline says how many nights old
+  it is.
 - **Then each class past its line,** the furthest past first: its crate
   as large as what it holds, a tick at its line, gold for what is past
   it, and by how much. A class within its own line with a folder past

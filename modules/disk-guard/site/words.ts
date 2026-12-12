@@ -159,6 +159,18 @@ function countedSaid(countedAt: number, now: number): string {
 }
 
 /**
+ * That the classes' count has missed a night, as a sentence of its own, or nothing while
+ * it is fresh or was never made: "Classes counted three nights ago." It stands where the
+ * reader needn't open a row for it, as the rows are that old and the disk's figures aren't.
+ */
+function missedSaid(countedAt: number | null, now: number): string {
+  if (countedAt === null || now - countedAt <= STALE_AFTER) {
+    return "";
+  }
+  return `Classes counted ${nightsOld(countedAt, now)} ago.`;
+}
+
+/**
  * A row's state in words, with by how much: never a colour alone. A class within its line
  * with folders past theirs says the folders, which the row then draws once opened. A
  * class told with no name is told no line either, whether or not its machine set one.
@@ -414,6 +426,7 @@ export {
   inWords,
   listed,
   margin,
+  missedSaid,
   moment,
   mountSaid,
   NONE_HERE,

@@ -31,7 +31,16 @@ import {
   withinHolds,
   withinSaid,
 } from "./outline.ts";
-import { addressOf, capital, counted, inWords, share, size, standingSaid } from "./words.ts";
+import {
+  addressOf,
+  capital,
+  counted,
+  inWords,
+  missedSaid,
+  share,
+  size,
+  standingSaid,
+} from "./words.ts";
 
 /** Where the count's own words are, which the daemon leaves out for the paths in them. */
 const COMMAND = "<code>disk-guard account</code> in a terminal";
@@ -260,15 +269,15 @@ function unnamedSaid(account: Account): string {
 
 /**
  * What stands under the outline, or nothing: that the classes can't be judged or aren't
- * counted, that some are told with no name, and that no day of the drive's writes is kept
- * yet, which is why no row is the drive's.
+ * counted, that their count has missed a night, that some are told with no name, and that
+ * no day of the drive's writes is kept yet, which is why no row is the drive's.
  */
 function caveatOf(account: Account, now: number): string {
   const undrawn =
     logOf(account.days, now) === undefined
       ? "The guard keeps each day's writes here once it has run a day."
       : "";
-  return [unjudgedSaid(account), unnamedSaid(account), undrawn]
+  return [unjudgedSaid(account), missedSaid(account.countedAt, now), unnamedSaid(account), undrawn]
     .filter((said) => said !== "")
     .join(" ");
 }
