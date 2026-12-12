@@ -5,8 +5,9 @@ pragma Singleton
 // comes without a sound, so this is how he knows one's for him (Joel,
 // 2026-11-12: "the slack sound is the only way i notice"). Never while a
 // call is on, and once for a burst, so three lines sent together knock
-// once, as does one behind his safe word's knock. One the daemon says `alarms`, someone stopping his agents with his
-// safe word, knocks whatever holds, and the calls program isn't asked.
+// once, as does one behind his safe word's knock. One the daemon says
+// `alarms`, someone stopping his agents with his safe word, knocks
+// whatever holds, and the calls program isn't asked.
 //
 // It is held by what holds the want bell, read where the bell reads it
 // (Sessions.qml's sounds): held notices, his away mark, his locked screen
@@ -19,6 +20,7 @@ pragma Singleton
 import qs
 import Quickshell
 import QtQuick
+import KeyTimes
 import "Knock.js" as Knock
 import "SessionLines.js" as SessionLines
 
@@ -26,11 +28,18 @@ Singleton {
     id: root
 
     // When the last burst of each kind began (Knock.js's kind), in
-    // milliseconds since 1970: none of a kind that never was.
+    // milliseconds on `clock`: none of a kind that never was.
     property var last: ({})
 
-    // The time a knock is made at: now, but for a case that says its own.
-    property var clock: () => Date.now()
+    // The time a knock is made at: the shell's monotonic clock, which
+    // nothing sets, but for a case that says its own. On the wall's
+    // clock a burst was told by a time that is set, back as well as on:
+    // a stamp left ahead of it took his safe word's sound, with no
+    // line, when the clock came round to it again (a council,
+    // 2026-12-12). This one stands still while the machine sleeps, so a
+    // sleep begun inside two seconds of a knock leaves what was left of
+    // them to run after the wake.
+    property var clock: () => KeyTimes.now()
 
     // The want bell's word for `sound` now. Asked only as a knock is due
     // (chime), so a shell that shows notices alone reads nothing of the
