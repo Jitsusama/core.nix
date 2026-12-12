@@ -83,7 +83,7 @@ Singleton {
     // What a session asks him beside its first that has a row of its own: each thing but
     // the look that stands among his looks so (ForYouAsks.js's beside).
     function besideOf(session) {
-        return ForYouAsks.beside(Sessions.standingHere(session), session.presence,
+        return ForYouAsks.beside(Sessions.standingThrough(session), session.presence,
             ledBy(session)?.presence.wants ?? null);
     }
     // Run as the notices' history is set while an opening listens, it says

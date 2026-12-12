@@ -5519,6 +5519,41 @@ ShellRoot {
             JSON.stringify(besideDid));
         Sessions.steered = Sessions.steered.slice(0, besideSteers);
         Sessions.putOffAsked = [];
+        // Its machine's link being made again, its row keeps its place under its own key,
+        // held still and saying for how long, its Put It Off still naming that ask alone;
+        // the row went with the link and came back with it, the cursor losing it. It is
+        // among what stands through a redial, and none he can act on from here.
+        Sessions.beside = {};
+        Sessions.through = { WANTB: [pushIt] };
+        Sessions.besideRides = { "WANTB approval@2": 20 };
+        const besideRiding = forYou().find(row => row.key === besideKey);
+        const besideRode = JSON.stringify([besideRiding?.note, besideRiding?.still,
+            besideRiding?.stillWhy, typeof besideRiding?.run, besideRiding?.verbs,
+            besideRiding?.operands().map(act => act.key)]);
+        besideRiding?.operands()[0].run();
+        const rodeOff = JSON.stringify(Sessions.putOffAsked);
+        Sessions.putOffAsked = [];
+        Sessions.besideRides = { "WANTB approval@2": 30 };
+        const besideOn = forYou().find(row => row.key === besideKey);
+        Sessions.besideRides = {};
+        Sessions.through = {};
+        const rideGone = forYou().some(row => row.key === besideKey);
+        Sessions.beside = { WANTB: [pushIt] };
+        const rideBack = forYou().find(row => row.key === besideKey);
+        expect("a thing asked beside a first keeps its row while its machine isn't reached, "
+            + "held still under its own key, its Put It Off naming that ask",
+            besideRode === JSON.stringify(["not reached 20 s", true,
+                "Session B isn't reached just now \u00b7 try again in a moment", "undefined",
+                null, [`verb:on:waiting:notNow:${besideKey}`]])
+                && rodeOff === '["WANTB WANTB approval@2"]',
+            JSON.stringify([besideRode, rodeOff]));
+        expect("ten seconds on its row says the longer count, and its machine reached again "
+            + "it says its ask and offers its acts once more",
+            besideOn?.note === "not reached 30 s" && besideOn !== besideRiding && !rideGone
+                && rideBack?.note === "Push it?" && rideBack !== besideOn
+                && actsOf(rideBack ?? { verbs: () => [] }).length === 3,
+            JSON.stringify([besideOn?.note, rideBack?.note,
+                actsOf(rideBack ?? { verbs: () => [] })]));
         // Where the daemon serves answers of it, its row gives them first, each naming
         // that ask's own want and held to what that ask says, never its session's first:
         // the row gave none, so a session he could reach by answers alone had no row.

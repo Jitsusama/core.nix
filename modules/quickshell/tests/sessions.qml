@@ -983,6 +983,28 @@ ShellRoot {
         told([look, stuck]);
         const farAll = [Sessions.standingHere({ address: "live01", here: false, attach: null })
             .map(one => one.known), Sessions.asksStanding.LIVE01.map(one => one.known)];
+        // Its machine's link being made again, each thing he could act on before the mark
+        // keeps its place for a minute (standingThrough): by the answers the daemon serves
+        // of it, or, the words that joined its session kept, whatever it is; none a minute
+        // on. Of what he can act on from here (standingHere) it has none throughout.
+        const lostAt = Date.now();
+        const lost = { address: "live01", here: false, attach: null, reachable: false,
+            presence: { unreachableSince: lostAt } };
+        const through = () => [Sessions.standingThrough(lost).map(one => one.known),
+            Sessions.standingHere(lost).length, Sessions.besideNotReached(lost, stuck),
+            Sessions.besideNotReached(lost, look)];
+        const joinedWas = Sessions.joinedBy.held;
+        Sessions.redialClock = () => lostAt + 20000;
+        Sessions.redialTick();
+        const servedRode = through();
+        Sessions.joinedBy.held = Object.assign({ live01: "mycelium attach l" }, joinedWas);
+        const joinedRode = through();
+        Sessions.redialClock = () => lostAt + 61000;
+        Sessions.redialTick();
+        const rodeOver = through();
+        Sessions.joinedBy.held = joinedWas;
+        Sessions.redialClock = () => Date.now();
+        Sessions.redialTick();
         Sessions.wantsLeave({});
         told(null);
         Sessions.rung = rungWas;
@@ -1003,6 +1025,13 @@ ShellRoot {
                 ["LIVE01 question-1", stuck.known],
                 [[look.known], ["LIVE01 question-1", look.known, stuck.known]]]),
             JSON.stringify([daemonOff, farAll]));
+        expect("what a session asks rides a minute of its machine's redial by what he could "
+            + "act on it by before, and none past it",
+            JSON.stringify([servedRode, joinedRode, rodeOver]) === JSON.stringify([
+                [[look.known], 0, 0, 20],
+                [["LIVE01 question-1", look.known, stuck.known], 0, 20, 20],
+                [[], 0, 0, 0]]),
+            JSON.stringify([servedRode, joinedRode, rodeOver]));
         expect("a newer ask of a kind he put off is none he put off while the one put off "
             + "stands beside it under its own name, and its session stays put off by its first",
             JSON.stringify(besideOff) === "[true,[false]]", JSON.stringify(besideOff));
