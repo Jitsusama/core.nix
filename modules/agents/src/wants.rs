@@ -1843,6 +1843,209 @@ mod tests {
         );
     }
 
+    /// The hour's lines were counted by a session's address alone, a
+    /// word its presence picks, so one spelling its address anew at
+    /// each making was given a line each time with no end, and what is
+    /// kept of lines grew with it (a council, 2026-12-12). So every
+    /// session's lines together are held to so many an hour and told
+    /// of once more, and what is kept is bounded whatever is spelt.
+    #[test]
+    fn every_sessions_lines_together_are_held_to_so_many_an_hour() {
+        let since = "2026-12-12T01:06:00.000Z";
+        let began = clock::ms_of(&json!(since)).expect("a time");
+        let question = json!({"kind": "question", "id": "question-1", "said": "And this?",
+            "since": since});
+        let respelt = |at: i64| served(&[asking(&format!("KELP{at}"), "running", &question)]);
+        let none: Vec<Value> = Vec::new();
+        let held = Wants::default();
+        let _ = held.hold(none.iter(), began - 5_000);
+        let said: Vec<Vec<String>> = (0..5_000)
+            .map(|at| held.hold(respelt(at).iter(), began + at))
+            .collect();
+        assert_eq!(
+            (
+                said.iter().map(Vec::len).sum::<usize>(),
+                said[511..=512].concat(),
+            ),
+            (
+                513,
+                vec![
+                    "agents: a want of KELP511 (question) reached here 511 ms after it began"
+                        .to_owned(),
+                    "agents: says no more this hour of wants reaching here, 512 said".to_owned(),
+                ],
+            ),
+            "how many lines a session spelling its address anew at each of five thousand \
+             makings is given, its five hundred and twelfth and the one after it"
+        );
+        let kept = {
+            let kept = held.0.lock().unwrap_or_else(PoisonError::into_inner);
+            (kept.said.lines.len(), kept.said.stood.len())
+        };
+        assert_eq!(
+            kept,
+            (513, 4_096),
+            "how many sessions' counts and how many things come are kept after them"
+        );
+        assert_eq!(
+            [
+                held.hold(respelt(5_000).iter(), began + 3_599_999),
+                held.hold(respelt(5_001).iter(), began + 3_600_000),
+            ]
+            .map(|lines| lines.len()),
+            [0, 1],
+            "how many lines one more spelling is given a millisecond short of an hour \
+             after the first line, and at the hour"
+        );
+    }
+
+    /// A want that reached here while its session's lines were held
+    /// back was kept nowhere, so the hour's turn said it as one come
+    /// that late, a line of an hour that matched no ring (a council,
+    /// 2026-12-12). It is kept as come, unsaid. And a session held
+    /// back costs the one beside it in a making nothing, nor does one
+    /// of no address go unnamed in the line that says no more.
+    #[test]
+    fn a_want_come_while_lines_are_held_back_is_never_said_as_late() {
+        let since = "2026-12-12T01:06:00.000Z";
+        let began = clock::ms_of(&json!(since)).expect("a time");
+        let of = |address: &str, id: &str| {
+            let want = json!({"kind": "question", "id": id, "said": "And this?", "since": since});
+            asking(address, "running", &want)
+        };
+        let none: Vec<Value> = Vec::new();
+        let renaming = |address: &str, times: i64| {
+            let held = Wants::default();
+            let _ = held.hold(none.iter(), began - 5_000);
+            let told: Vec<String> = (0..times)
+                .flat_map(|at| {
+                    let again = served(&[of(address, &format!("again-{at}"))]);
+                    held.hold(again.iter(), began + at)
+                })
+                .collect();
+            (held, told)
+        };
+        let line = |whose: &str, ms: i64| {
+            format!("agents: a want of {whose} (question) reached here {ms} ms after it began")
+        };
+        let no_more = |whose: &str| {
+            format!("agents: says no more this hour of wants of {whose} reaching here, 32 said")
+        };
+        let (held, _) = renaming("KELP", 32);
+        let last = served(&[of("KELP", "last"), of("SKIFF", "one")]);
+        let late = served(&[of("KELP", "late"), of("SKIFF", "two")]);
+        assert_eq!(
+            [
+                held.hold(last.iter(), began + 40),
+                held.hold(late.iter(), began + 50),
+                held.hold(late.iter(), began + 3_599_999),
+                held.hold(late.iter(), began + 3_600_000),
+                held.hold(late.iter(), began + 7_300_000),
+            ],
+            [
+                vec![no_more("KELP"), line("SKIFF", 40)],
+                vec![line("SKIFF", 50)],
+                vec![],
+                vec![],
+                vec![],
+            ],
+            "what is told as a session's thirty-third want comes beside another \
+             session's, then of a want of each come after, and of those two standing \
+             still a millisecond short of the hour, at it, and an hour on"
+        );
+        let (_, nameless) = renaming("", 34);
+        assert_eq!(
+            (nameless.len(), nameless.last()),
+            (33, Some(&no_more("a session of no address"))),
+            "how many lines a session of no address renaming its want thirty-four times \
+             is given, and the last of them"
+        );
+    }
+
+    /// What is kept of lines was let go by how far the clock had run
+    /// on, and the daemon's beginning was its first making's time for
+    /// good: a clock set back kept a name said and a session silent
+    /// until it caught up, and marked each new want as begun before
+    /// the daemon (a council, 2026-12-12). So each is let go by how
+    /// far the clock stands from it either way, and the beginning is
+    /// the earliest time a making was held. With it, the mark of one
+    /// begun before the daemon where it comes at a later making than
+    /// the first, as after a restart it does.
+    #[test]
+    fn what_is_kept_of_lines_is_let_go_by_how_far_the_clock_stands_from_it() {
+        let since = "2026-12-12T01:06:00.000Z";
+        let began = clock::ms_of(&json!(since)).expect("a time");
+        let asked = |address: &str, id: &str, at: i64| {
+            let want = json!({"kind": "question", "id": id, "said": "And this?",
+                "since": clock::text_of(at)});
+            served(&[asking(address, "running", &want)])
+        };
+        let none: Vec<Value> = Vec::new();
+        let held = Wants::default();
+        let _ = held.hold(none.iter(), began);
+        let back = began - 7_200_000;
+        assert_eq!(
+            [
+                held.hold(asked("SKIFF", "old", began - 60_000).iter(), began + 10_000),
+                held.hold(asked("SKIFF", "new", began + 9_000).iter(), began + 10_000),
+                held.hold(asked("REEF", "newer", back + 5).iter(), back + 10),
+            ],
+            [
+                vec![
+                    "agents: a want of SKIFF (question) reached here 70000 ms after it began, \
+                     having begun before this daemon did"
+                ],
+                vec!["agents: a want of SKIFF (question) reached here 1000 ms after it began"],
+                vec!["agents: a want of REEF (question) reached here 5 ms after it began"],
+            ],
+            "what is told of a want begun before the daemon that comes at a later making, \
+             of one begun since, and, the clock set back two hours, of one begun then"
+        );
+        let gone_and_back = |to: i64| {
+            let held = Wants::default();
+            let _ = held.hold(none.iter(), began - 5_000);
+            let _ = held.hold(asked("SKIFF", "one", began).iter(), began + 10);
+            let _ = held.hold(none.iter(), began + 20);
+            held.hold(asked("SKIFF", "one", began).iter(), to)
+        };
+        assert_eq!(
+            [
+                gone_and_back(began + 20 - 3_599_999),
+                gone_and_back(began + 20 - 3_600_000),
+            ],
+            [
+                vec![],
+                vec![
+                    "agents: a want of SKIFF (question) reached here 3599980 ms before the \
+                     time it says it began"
+                ],
+            ],
+            "what is told of a want gone and back with the clock set back a millisecond \
+             short of an hour from when it was found gone, and an hour"
+        );
+        let past_its_lines = |to: i64| {
+            let held = Wants::default();
+            let _ = held.hold(none.iter(), began - 5_000);
+            for at in 0..33 {
+                let _ = held.hold(
+                    asked("KELP", &format!("again-{at}"), began).iter(),
+                    began + at,
+                );
+            }
+            held.hold(asked("KELP", "after", to).iter(), to).len()
+        };
+        assert_eq!(
+            [
+                past_its_lines(began + 40),
+                past_its_lines(began - 3_599_999),
+                past_its_lines(began - 3_600_000),
+            ],
+            [0, 0, 1],
+            "how many lines a session past its hour's lines is given at once, with the \
+             clock set back a millisecond short of an hour from its first line, and an hour"
+        );
+    }
+
     #[test]
     fn not_now_names_the_want_its_session_asks() {
         let held = Wants::default();
