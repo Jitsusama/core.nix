@@ -121,7 +121,7 @@ pub(super) async fn sprout<S: Store>(
         work: Work {
             needs: needs.chain(asked.needs.iter().cloned()).collect(),
             prefers: Vec::new(),
-            tolerates: Vec::new(),
+            tolerates: asked.tolerates.clone(),
             may_wait: false,
             lasts: None,
             fence: Some(DeclaredFence {
