@@ -162,6 +162,14 @@ let
   besideItsSense = pkgs.testers.testBuildFailure (
     standsAlone "planted-word-beside-its-other-sense-is-read" beside [ ]
   );
+  # What the planted trees show: a listed file read past, its namesake
+  # refused, and a word refused beside its other sense.
+  shown = pkgs.runCommandLocal "stands-alone-reads-past-and-refuses" { } ''
+    test -e ${readPastIt}
+    grep -qF "deep/listed.txt:1:" ${notItsNamesake}/testBuildFailure.log
+    grep -qF "beside.txt:1:" ${besideItsSense}/testBuildFailure.log
+    touch $out
+  '';
   rows = pkgs.writeText "stands-alone-dated-rows" (
     lib.concatStrings (
       lib.mapAttrsToList (path: row: "${row.by}\t${toString row.lines}\t${row.head}\t${path}\n") dated
@@ -173,8 +181,7 @@ in
   stands-alone-dated =
     pkgs.runCommandLocal "stands-alone-dated" { nativeBuildInputs = [ pkgs.ripgrep ]; }
       ''
-        test -e ${readPastIt} && grep -qF "deep/listed.txt:1:" ${notItsNamesake}/testBuildFailure.log
-        grep -qF "beside.txt:1:" ${besideItsSense}/testBuildFailure.log
+        test -e ${shown}
         ${lib.getExe pkgs.bash} ${./stands-alone-dated-test.sh} ${./stands-alone-dated.sh}
         ${lib.getExe pkgs.bash} ${./stands-alone-dated.sh} ${../..} ${rows} "$(date --utc +%F)" \
           ${lib.escapeShellArgs patterns}
