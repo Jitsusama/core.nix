@@ -39,12 +39,13 @@ A session has ended there when the node here lists it as running nowhere, its lo
 and one of three holds: the harness's record it kept closed since the log's last write for a
 reason that ends its pi, the node itself said it ended or went, or the log has been quiet a
 day. One parked is dormant and is left. One that moved gets no line where it left: a session
-the node still runs elsewhere, one whose log this machine holds, any but the longest copy of
-a log among the machines a pass reads, and one the humus has a line for under another
-machine at that length or longer. Only the second is kept for good, being this machine's own
-word; the rest are another machine's, and are judged again each pass. So a machine that
-lists a longer log under another's session keeps that session's line unwritten for as long
-as it does, and a pass of machines named compares those alone, and the humus.
+the node still runs elsewhere, one whose log this machine holds as long, any but the longest
+copy of a log among the machines a pass reads, and one the humus has a line for under
+another machine at that length or longer. A shorter log here is what a session carried from
+here left behind, and it ended where it went. Only the second is kept for good, being this
+machine's own word; the rest are another machine's, and are judged again each pass. So a
+machine that lists a longer log under another's session keeps that session's line unwritten
+for as long as it does, and a pass of machines named compares those alone, and the humus.
 
 `watch` is how it runs unasked: it gathers from every machine as it starts and once a day,
 which is the fail-safe for an end the node never told, and whenever the node says a session
@@ -246,6 +247,8 @@ UNPLACED = "it didn't say where its logs lie, or its clock"
 OVERLISTED = f"it listed more than {LISTED_AT_MOST} logs"
 HUNG_UP = "the node hung up"
 FAILING = "its pass failed"
+# Why a log this machine holds as long gets no line where it lies.
+HERE = "this machine holds its log, and writes its line"
 # What necromass says first of a log it couldn't read, and of what is this machine's own to
 # mend, the humus; it ends 66 where the log it was given isn't there, which is this
 # machine's too. checks.nix holds each to what necromass says.
@@ -457,10 +460,15 @@ def running(ask: Ask) -> dict[str, str]:
     }
 
 
-def held_here(sessions: Path) -> set[str]:
-    """Name each session this machine holds a log of, which its own sweep answers for."""
-    logs = [*sessions.glob("*.jsonl"), *sessions.glob("*/*.jsonl")]
-    return {found.group(1) for log in logs if (found := LOG.fullmatch(log.name))}
+def held_here(sessions: Path) -> dict[str, int]:
+    """Give each session this machine holds a log of, with its longest log's size here."""
+    held: dict[str, int] = {}
+    for log in [*sessions.glob("*.jsonl"), *sessions.glob("*/*.jsonl")]:
+        if found := LOG.fullmatch(log.name):
+            # One gone since it was named is no log this machine holds.
+            with contextlib.suppress(OSError):
+                held[found.group(1)] = max(log.stat().st_size, held.get(found.group(1), 0))
+    return held
 
 
 def carried(command: list[str]) -> int:
@@ -501,16 +509,15 @@ def far(ask: Ask, machine: str, within_seconds: float, *asked: str) -> Generator
     complained = bytearray()
     hears = threading.Thread(target=last_of, args=(run.stderr, complained), daemon=True)
     hears.start()
-    ended = False
+    ended, cut = False, False
     try:
         if run.stdout is None:
             raise UnreachedError(SILENT)
         while line := run.stdout.readline(LINE_AT_MOST):
-            if not line.endswith(b"\n"):
-                raise UnreachedError(CUT_SHORT)
+            cut = not line.endswith(b"\n")
             said = line[:-1].decode("ascii", errors="replace")
-            if said == "end":
-                ended = True
+            if cut or said == "end":
+                ended = not cut
                 break
             yield said
     finally:
@@ -523,7 +530,8 @@ def far(ask: Ask, machine: str, within_seconds: float, *asked: str) -> Generator
     # on for long.
     hears.join(COMPLAINED_WITHIN)
     lines = bytes(complained).decode(errors="replace").strip().splitlines()
-    unended = plain(lines[-1]) if lines else UNENDED
+    # A run that died mid-line says why itself, where it said anything.
+    unended = plain(lines[-1]) if lines else CUT_SHORT if cut else UNENDED
     # Stopped here for its time, which is no word of the machine's.
     if over.is_set():
         unended = f"it took longer than {within_seconds:.0f} seconds"
@@ -792,7 +800,8 @@ class Known:
     """What this machine knows before it asks any other of one log."""
 
     runs: dict[str, str]
-    here: set[str]
+    # Each session this machine holds a log of, with its longest log's size here.
+    here: dict[str, int]
     # Each log the humus has a line for, by its name and size, under each machine.
     held: dict[str, set[tuple[str, int]]]
     # Each session's longest log among the machines reached, by where it lies.
@@ -818,8 +827,10 @@ class Known:
 
     def passes_over(self, machine: str, log: Log) -> tuple[str, str] | None:
         """Say why a log gets no line where it lies, by what is known here alone."""
-        if log.session in self.here:
-            return MOVED, "this machine holds its log, and writes its line"
+        # A session carried from here left a shorter log behind it, which is no word of
+        # its end: this machine's sweep answers only for a log as long as the one there.
+        if self.here.get(log.session, -1) >= log.size:
+            return MOVED, HERE
         if log.session in self.runs:
             return LIVES, f"the node lists it on {self.runs[log.session]}"
         if (longer := self.longest[log.session][2]) != machine:
@@ -968,7 +979,7 @@ def judged(
         elif passed := known.passes_over(machine, log):
             became[log.name] = passed
             # Kept only on this machine's own word: what another lists is judged each pass.
-            if log.session in known.here:
+            if passed == (MOVED, HERE):
                 roster.keep(log, *passed)
         elif listing.now - log.written < ask.settled:
             became[log.name] = (UNSETTLED, "its log was written too lately to have ended")
@@ -1252,7 +1263,7 @@ def unfinished(one: From | None, session: str | None) -> str | None:
     """Say why a pass left an end's line unwritten for now, or nothing where it is settled.
 
     Of no session, it says why a pass isn't done with the machine: it wasn't reached, or
-    logs of it were left for later.
+    logs of it were left for later or unsent.
     """
     # A machine that is none of this one's was asked nothing, and nothing is said of it.
     if one is None:
@@ -1260,7 +1271,7 @@ def unfinished(one: From | None, session: str | None) -> str | None:
     if not one.reached:
         return f"its machine wasn't reached: {one.why}"
     if session is None:
-        return next((log.why for log in one.logs if log.did == LATER), None)
+        return next((log.why for log in one.logs if log.did in {LATER, UNSENT}), None)
     unsettled = (log.why for log in one.logs if log.session == session and log.did in AGAIN)
     return next(unsettled, None)
 
@@ -1279,6 +1290,9 @@ class Watch:
     unwatched: str | None = None
     # The machines a pass has named as this one's, so an end on one since let go is said.
     made: set[str] = field(default_factory=set)
+    # What a pass the node didn't answer for failed on, as last said, so one that stands
+    # while the node is gone is said once.
+    unanswered: tuple[str, str] | None = None
 
     def step(self) -> None:
         """Make the pass that is due, or wait for the node to tell of an end."""
@@ -1305,10 +1319,14 @@ class Watch:
         try:
             machines = gather(ask)
         except FailedError as failed:
-            failed.say()
+            said = (failed.what, failed.why) if failed.unasked else None
+            if said is None or said != self.unanswered:
+                failed.say()
+            self.unanswered = said
             # A node that didn't answer was asked for no machine, so asking it again holds
             # none from being let go.
             return None, ask.paces.dials if failed.unasked else ask.paces.again
+        self.unanswered = None
         if machines or not ask.machines:
             tell(ask, machines)
         self.made |= {one.machine for one in machines}
@@ -1455,6 +1473,9 @@ def asked(arguments: list[str]) -> Ask:
         script = spare((Path(__file__).resolve().parent / "far.sh").read_text(encoding="utf-8"))
     except OSError as why:
         fail(FAILED, "what a machine is asked couldn't be read", str(why))
+    # Named by the program it is, so what is kept of a log it failed on is kept alike
+    # whether it was named by a word or by its path.
+    found = shutil.which(read.necromass)
     return Ask(
         read.command,
         read.machines,
@@ -1467,7 +1488,7 @@ def asked(arguments: list[str]) -> Ask:
         read.longest << 20,
         read.node,
         read.mycelium,
-        read.necromass,
+        str(Path(found).resolve()) if found else read.necromass,
         as_json=read.format == "json",
         script=script,
         paces=Paces(read.dials_again, read.again_after, read.daily_after),

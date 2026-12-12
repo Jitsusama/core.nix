@@ -24,8 +24,12 @@
 //! clock read years ahead as a machine starts lets nothing go. A log
 //! forgotten has its turns taken out of the hours until it is read again,
 //! and were the floor to rise meanwhile they would be refused for good:
-//! nothing is let go from a log's forgetting until every log has been
-//! read whole (`OWED`). And all of one letting-go is one transaction.
+//! so a forgetting keeps, for its session, the floor as it stood then
+//! (`OWED`), and until that session's log has been read to its end its
+//! turns come back in down to that floor and none of them is let go. The
+//! floor rises freely meanwhile, and a log that never reads holds back
+//! its own session's turns alone. And all of one letting-go is one
+//! transaction.
 //!
 //! Nothing is vacuumed: the pages a turn leaves are written over by the
 //! turns that come, so the file holds its size and doesn't shrink.
@@ -50,22 +54,38 @@ pub const MOST: i64 = 10_000;
 /// held or taken, in seconds.
 pub const FLOOR: &str = "turns_floor";
 
-/// The key that says a log was forgotten and its turns taken out of the
-/// hours, until every log has been read whole again: "1" while it is so.
-pub const OWED: &str = "turns_owed";
+/// What begins the key a forgotten session's floor is kept under, its
+/// session after it: the floor as it stood when its only log was
+/// forgotten and its turns taken out of the hours, 0 where none was
+/// kept. It stays until a log of that session is read to its end.
+pub const OWED: &str = "turns_owed:";
+
+/// The sessions owed their turns, as a query a statement reads them by.
+const OWED_SESSIONS: &str = "(SELECT substr(key, 12) FROM meta \
+                             WHERE key >= 'turns_owed:' AND key < 'turns_owed;')";
 
 /// The key the reason old turns last weren't let go is kept under, so it
 /// is said once while it stands, through a restart too.
 const UNAGED: &str = "turns_unaged";
 
 /// What keeps a turn from before the floor out, whoever adds it: the
-/// insert of that one turn is passed over, as one held already is. Where
-/// no floor is kept it passes nothing over. A shape that makes `turns`
-/// again loses it until the next letting-go makes it again.
-const GUARD: &str = "CREATE TRIGGER IF NOT EXISTS turns_floor BEFORE INSERT ON turns \
+/// insert of that one turn is passed over, as one held already is, but
+/// for a session owed its turns, down to the floor kept for it. Where no
+/// floor is kept it passes nothing over. Every letting-go makes it where
+/// it is missing or reads otherwise, whether or not anything goes, so a
+/// shape that makes `turns` again loses it for a pass at most.
+const GUARD: &str = "BEFORE INSERT ON turns \
                      WHEN NEW.at < (SELECT CAST(value AS REAL) FROM meta \
                      WHERE key = 'turns_floor') \
+                     AND NEW.at < COALESCE((SELECT CAST(value AS REAL) FROM meta \
+                     WHERE key = 'turns_owed:' || NEW.session), 1e308) \
                      BEGIN SELECT RAISE(IGNORE); END";
+
+/// The oldest turn that may be let go, read from the oldest end of the
+/// index of turns by time, and the newest turn held, from its other end:
+/// asked for in one statement, SQLite walks the whole index.
+const OLDEST: &str = "SELECT at FROM turns WHERE session NOT IN {owed} ORDER BY at LIMIT 1";
+const NEWEST: &str = "SELECT MAX(at) FROM turns";
 
 /// What takes a turn's cost out of the hours as it's forgotten, and says
 /// its hour moved: off while old turns go, since their hours keep them.
@@ -99,24 +119,24 @@ pub fn let_go(history: &History, now: f64) -> Result<usize, String> {
 /// rises to the time let go up to. Waiting for a day's worth means the
 /// triggers are taken off and put back a few times a day, not every
 /// pass: each time, every statement any reader holds is made again. The
-/// days are counted back from the newest turn held where `now` is later.
+/// days are counted back from the newest turn held where `now` is later,
+/// and no turn of a session owed its turns goes (`OWED`).
 ///
 /// # Errors
 ///
-/// As `let_go`, and while a log forgotten hasn't been read again whole.
+/// As `let_go`.
 pub fn let_go_at_most(history: &History, now: f64, most: i64) -> Result<usize, String> {
-    if history.meta(OWED).as_deref() == Some("1") {
-        return Err(
-            "a log was forgotten and not every log has been read whole since, so its \
-             turns may be out of the hours yet"
-                .into(),
-        );
-    }
-    let (oldest, newest): (Option<f64>, Option<f64>) = history
+    guarded(history)?;
+    let oldest: Option<f64> = history
         .db
-        .query_row("SELECT MIN(at), MAX(at) FROM turns", [], |row| {
-            Ok((row.get(0)?, row.get(1)?))
+        .query_row(&OLDEST.replace("{owed}", OWED_SESSIONS), [], |row| {
+            row.get(0)
         })
+        .optional()
+        .map_err(sql)?;
+    let newest: Option<f64> = history
+        .db
+        .query_row(NEWEST, [], |row| row.get(0))
         .map_err(sql)?;
     let (Some(oldest), Some(newest)) = (oldest, newest) else {
         return Ok(0);
@@ -131,7 +151,10 @@ pub fn let_go_at_most(history: &History, now: f64, most: i64) -> Result<usize, S
     let upto: Option<f64> = history
         .db
         .query_row(
-            "SELECT at FROM turns WHERE at < ?1 ORDER BY at LIMIT 1 OFFSET ?2",
+            &format!(
+                "SELECT at FROM turns WHERE at < ?1 AND session NOT IN {OWED_SESSIONS} \
+                 ORDER BY at LIMIT 1 OFFSET ?2"
+            ),
             rusqlite::params![aged, most],
             |row| row.get(0),
         )
@@ -162,23 +185,25 @@ fn gone_before(history: &History, upto: f64) -> Result<usize, String> {
         made.push(text);
     }
     history.db.execute_batch(MINUTES).map_err(sql)?;
+    let old = format!("at < ?1 AND session NOT IN {OWED_SESSIONS}");
     history
         .db
         .execute(
-            "INSERT INTO aged_minutes SELECT CAST(at / 60 AS INTEGER), SUM(cost) FROM turns
-             WHERE at < ?1 GROUP BY 1
-             ON CONFLICT (minute) DO UPDATE SET cost = cost + excluded.cost",
+            &format!(
+                "INSERT INTO aged_minutes SELECT CAST(at / 60 AS INTEGER), SUM(cost) FROM turns
+                 WHERE {old} GROUP BY 1
+                 ON CONFLICT (minute) DO UPDATE SET cost = cost + excluded.cost"
+            ),
             [upto],
         )
         .map_err(sql)?;
     let gone = history
         .db
-        .execute("DELETE FROM turns WHERE at < ?1", [upto])
+        .execute(&format!("DELETE FROM turns WHERE {old}"), [upto])
         .map_err(sql)?;
     for text in &made {
         history.db.execute_batch(text).map_err(sql)?;
     }
-    history.db.execute_batch(GUARD).map_err(sql)?;
     let floor = floor(history).map_or(upto, |floor| floor.max(upto));
     history.set_meta(FLOOR, &floor.to_string())?;
     Ok(gone)
@@ -222,17 +247,38 @@ pub fn told(history: &History, now: f64) -> Option<String> {
     line
 }
 
-/// Says every log has been read whole, so no log forgotten is owed its
-/// turns any more and old turns may be let go.
+/// Makes what refuses a turn from before the floor where the history
+/// lacks it or holds another text of it.
+fn guarded(history: &History) -> Result<(), String> {
+    if made_by(history, "turns_floor")?.is_some_and(|text| text.ends_with(GUARD)) {
+        return Ok(());
+    }
+    history.within(|| {
+        history
+            .db
+            .execute_batch(&format!(
+                "DROP TRIGGER IF EXISTS turns_floor; CREATE TRIGGER turns_floor {GUARD}"
+            ))
+            .map_err(sql)
+    })
+}
+
+/// Says a log of `session` has been read to its end, so the session is
+/// owed no turn any more: its turns from before the floor are let go as
+/// any are, and none comes back in.
 ///
 /// # Errors
 ///
 /// When the history can't be written.
-pub fn read_whole(history: &History) -> Result<(), String> {
-    if history.meta(OWED).as_deref() == Some("1") {
-        history.set_meta(OWED, "")?;
-    }
-    Ok(())
+pub fn returned(history: &History, session: &str) -> Result<(), String> {
+    history
+        .db
+        .execute(
+            "DELETE FROM meta WHERE key = ?1 || ?2",
+            rusqlite::params![OWED, session],
+        )
+        .map(|_| ())
+        .map_err(sql)
 }
 
 /// Each minute anything was spent in by pi's logs, with what was spent,
@@ -282,458 +328,5 @@ fn made_by(history: &History, name: &str) -> Result<Option<String>, String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::logs::{Cost, Event, Kind, Tokens, Turn};
-    use rusqlite::params;
-
-    /// A time the tests call now: far enough on that days before it are
-    /// times too.
-    const NOW: f64 = 400.0 * DAY;
-
-    /// A turn of `session` `days` before now, a minute on for each turn
-    /// held already, costing `cost`, as a log's reading adds one.
-    fn turn(history: &History, session: &str, days: f64, cost: f64) {
-        let at = NOW - days * DAY + sum(history, "SELECT COUNT(*) * 60.0 FROM turns");
-        history
-            .add_event(&Event::Turn(logged(session, at, cost)))
-            .expect("a turn is added");
-    }
-
-    /// A turn as a log says one.
-    fn logged(session: &str, at: f64, cost: f64) -> Turn {
-        Turn {
-            session: session.into(),
-            at,
-            model: "opus".into(),
-            provider: "anthropic".into(),
-            kind: Kind::Agent,
-            tokens: Tokens::default(),
-            cost: Cost {
-                total: cost,
-                ..Cost::default()
-            },
-            quest: None,
-            budget: None,
-            gap: None,
-            rebuilt: 0.0,
-            rebuilt_cost: 0.0,
-            cause: None,
-        }
-    }
-
-    fn count(history: &History, read: &str) -> i64 {
-        history
-            .db
-            .query_row(read, [], |row| row.get(0))
-            .expect("a count")
-    }
-
-    fn sum(history: &History, read: &str) -> f64 {
-        history
-            .db
-            .query_row(read, [], |row| row.get(0))
-            .expect("a sum")
-    }
-
-    /// Three turns from seventy days back, one from ten and one from now.
-    fn old_and_new() -> History {
-        let history = History::memory();
-        turn(&history, "old", 70.0, 1.0);
-        turn(&history, "old", 70.0, 2.0);
-        turn(&history, "older", 71.0, 4.0);
-        turn(&history, "new", 10.0, 8.0);
-        turn(&history, "new", 0.0, 16.0);
-        history
-    }
-
-    #[test]
-    fn old_turns_go_and_their_hours_keep_what_they_cost() {
-        let history = old_and_new();
-        let moved = count(&history, "SELECT MAX(move) FROM hour_moves");
-        let gone = let_go(&history, NOW).expect("old turns are let go");
-        assert_eq!(gone, 3, "the three turns past the days kept didn't all go");
-        assert_eq!(
-            count(&history, "SELECT COUNT(*) FROM turns"),
-            2,
-            "a turn inside the days kept went, or an old one stayed"
-        );
-        let hours = sum(&history, "SELECT SUM(cost) FROM turn_hours");
-        assert!(
-            (hours - 31.0).abs() < 1e-9,
-            "the hours hold {hours} and not the 31 every turn cost: old spend got cheaper"
-        );
-        let waste = sum(&history, "SELECT SUM(cost) FROM waste_hours");
-        assert!(
-            (waste - 31.0).abs() < 1e-9,
-            "the waste hours hold {waste} and not the 31 every turn cost"
-        );
-        assert_eq!(
-            count(&history, "SELECT MAX(move) FROM hour_moves"),
-            moved,
-            "an hour was said to have moved, though its sums stand"
-        );
-    }
-
-    #[test]
-    fn a_turn_forgotten_after_old_ones_went_still_leaves_its_hour() {
-        let history = old_and_new();
-        let_go(&history, NOW).expect("old turns are let go");
-        history
-            .db
-            .execute("DELETE FROM turns WHERE cost = 16.0", [])
-            .expect("a turn is forgotten");
-        let hours = sum(&history, "SELECT SUM(cost) FROM turn_hours");
-        assert!(
-            (hours - 15.0).abs() < 1e-9,
-            "the hours hold {hours}, not 15: a forgotten turn's cost was not taken out again"
-        );
-        let waste = sum(&history, "SELECT SUM(cost) FROM waste_hours");
-        assert!(
-            (waste - 15.0).abs() < 1e-9,
-            "the waste hours hold {waste}, not 15, after a turn was forgotten"
-        );
-    }
-
-    #[test]
-    fn a_turn_from_before_the_floor_is_never_counted_again() {
-        let history = old_and_new();
-        let_go(&history, NOW).expect("old turns are let go");
-        let floor = floor(&history).expect("a floor is kept once turns went");
-        assert!(
-            (floor - (NOW - 63.0 * DAY)).abs() < 1e-6,
-            "the floor is {floor}, not sixty-three days back"
-        );
-        // A log read again from its start says its old turn once more.
-        // The statement that adds it is the one every spend-watch before
-        // floors runs, so one of those is refused the same.
-        history
-            .add_event(&Event::Turn(logged("old", NOW - 70.0 * DAY, 1.0)))
-            .expect("an old turn is passed over");
-        assert_eq!(
-            count(&history, "SELECT COUNT(*) FROM turns"),
-            2,
-            "a turn from before the floor was held again"
-        );
-        let hours = sum(&history, "SELECT SUM(cost) FROM turn_hours");
-        assert!(
-            (hours - 31.0).abs() < 1e-9,
-            "the hours hold {hours}, not 31: a turn let go was counted twice"
-        );
-        history
-            .add_event(&Event::Turn(logged("new", floor, 32.0)))
-            .expect("a turn at the floor is added");
-        assert_eq!(
-            count(&history, "SELECT COUNT(*) FROM turns"),
-            3,
-            "a turn at the floor itself wasn't taken"
-        );
-    }
-
-    #[test]
-    fn nothing_goes_until_a_day_of_turns_has_aged() {
-        let history = History::memory();
-        turn(&history, "a", 63.5, 1.0);
-        turn(&history, "a", 0.0, 2.0);
-        let gone = let_go(&history, NOW).expect("the history is read");
-        assert_eq!(gone, 0, "a turn went before a day's worth had aged");
-        assert_eq!(
-            floor(&history),
-            None,
-            "a floor was laid though nothing went"
-        );
-        turn(&history, "a", -1.0, 4.0);
-        let gone = let_go(&history, NOW + DAY).expect("old turns are let go");
-        assert_eq!(gone, 1, "a turn a day past the days kept stayed");
-    }
-
-    #[test]
-    fn a_pass_lets_go_of_its_most_and_the_floor_rises_only_that_far() {
-        let history = History::memory();
-        for _ in 0..5 {
-            turn(&history, "old", 80.0, 1.0);
-        }
-        turn(&history, "new", 0.0, 0.0);
-        let gone = let_go_at_most(&history, NOW, 2).expect("old turns are let go");
-        assert_eq!(gone, 2, "a pass let go of more or fewer than its most");
-        let floor = floor(&history).expect("a floor is kept once turns went");
-        let below: i64 = history
-            .db
-            .query_row(
-                "SELECT COUNT(*) FROM turns WHERE at < ?1",
-                params![floor],
-                |row| row.get(0),
-            )
-            .expect("a count");
-        assert_eq!(below, 0, "a turn from before the floor is still held");
-        assert!(
-            floor < NOW - 79.0 * DAY,
-            "the floor rose past the turns still to go, to {floor}: one read again would be lost"
-        );
-        let gone = let_go_at_most(&history, NOW, 2).expect("old turns are let go");
-        assert_eq!(gone, 2, "the next pass didn't go on from the floor");
-        let gone = let_go_at_most(&history, NOW, 2).expect("old turns are let go");
-        assert_eq!(gone, 1, "the last old turn stayed");
-        let hours = sum(&history, "SELECT SUM(cost) FROM turn_hours");
-        assert!(
-            (hours - 5.0).abs() < 1e-9,
-            "the hours hold {hours}, not the 5 the turns cost"
-        );
-    }
-
-    #[test]
-    fn the_floor_never_falls() {
-        let history = old_and_new();
-        let_go(&history, NOW).expect("old turns are let go");
-        let floor = floor(&history).expect("a floor is kept once turns went");
-        // Turns from before the floor, as could only be added where what
-        // refuses them is gone, as after a shape that made turns again.
-        history
-            .db
-            .execute_batch("DROP TRIGGER turns_floor")
-            .expect("what refuses a turn from before the floor is dropped");
-        for minute in 0..3 {
-            history
-                .db
-                .execute(
-                    "INSERT INTO turns (session, at, hour, model, provider, kind, quest, input,
-                     output, cache_read, cache_write, cache_write_long, cost, cost_cache_write,
-                     cost_output, gap, rebuilt, rebuilt_cost, cause) VALUES
-                     ('back', ?1, ?2, 'opus', 'anthropic', 'agent', NULL,
-                     0, 0, 0, 0, 0, 1, 0, 0, NULL, 0, 0, NULL)",
-                    params![
-                        NOW - 80.0 * DAY + f64::from(minute) * 60.0,
-                        crate::time::hour_of(NOW - 80.0 * DAY)
-                    ],
-                )
-                .expect("a turn from before the floor is added");
-        }
-        let gone = let_go_at_most(&history, NOW, 1).expect("old turns are let go");
-        assert_eq!(gone, 1, "a pass let go of more or fewer than its most");
-        assert_eq!(
-            super::floor(&history),
-            Some(floor),
-            "the floor fell to the turns just let go, so a turn let go before could be \
-             counted again"
-        );
-    }
-
-    #[test]
-    fn turns_at_one_instant_all_go_rather_than_none() {
-        let history = History::memory();
-        for session in ["a", "b", "c"] {
-            history
-                .add_event(&Event::Turn(logged(session, NOW - 80.0 * DAY, 1.0)))
-                .expect("a turn is added");
-        }
-        turn(&history, "new", 0.0, 0.0);
-        let gone = let_go_at_most(&history, NOW, 2).expect("old turns are let go");
-        assert_eq!(
-            gone, 3,
-            "turns logged at one instant, more than a pass's most, never went"
-        );
-    }
-
-    #[test]
-    fn each_minute_s_spend_is_kept_as_its_turns_go() {
-        let history = old_and_new();
-        let before = minutes(&history).expect("the minutes are read");
-        assert_eq!(before.len(), 5, "each turn here is in a minute of its own");
-        let_go(&history, NOW).expect("old turns are let go");
-        let after = minutes(&history).expect("the minutes are read");
-        assert_eq!(
-            before, after,
-            "a minute's spend changed as its turns were let go"
-        );
-    }
-
-    // Two turns of one minute can go in two passes: the second adds to
-    // the minute the first kept, and doesn't take its place.
-    #[test]
-    fn a_minute_whose_turns_go_in_two_passes_keeps_both() {
-        let history = History::memory();
-        let then = NOW - 80.0 * DAY;
-        for (seconds, cost) in [(0.0, 1.0), (10.0, 2.0)] {
-            history
-                .add_event(&Event::Turn(logged("old", then + seconds, cost)))
-                .expect("a turn is added");
-        }
-        history
-            .add_event(&Event::Turn(logged("new", NOW, 4.0)))
-            .expect("a turn is added");
-        for pass in 1..=2 {
-            let gone = let_go_at_most(&history, NOW, 1).expect("old turns are let go");
-            assert_eq!(gone, 1, "pass {pass} let go of more or fewer than one turn");
-        }
-        let minutes = minutes(&history).expect("the minutes are read");
-        assert_eq!(
-            minutes.len(),
-            2,
-            "the two old turns share a minute: {minutes:?}"
-        );
-        assert!(
-            (minutes[0].1 - 3.0).abs() < 1e-9,
-            "the minute holds {}, not the 3 its two turns cost",
-            minutes[0].1
-        );
-    }
-
-    // A clock read years ahead, as a machine starts before its time is
-    // set, must not take every turn for old: the floor would then stand in
-    // the future and refuse every turn the logs say until time caught up.
-    #[test]
-    fn a_clock_read_ahead_lets_nothing_go() {
-        let history = History::memory();
-        turn(&history, "a", 30.0, 1.0);
-        turn(&history, "a", 0.0, 2.0);
-        let gone = let_go(&history, NOW + 3650.0 * DAY).expect("the history is read");
-        assert_eq!(
-            gone, 0,
-            "turns inside the days kept went by a clock read ahead"
-        );
-        assert_eq!(
-            floor(&history),
-            None,
-            "a floor was laid by a clock read ahead"
-        );
-    }
-
-    // A log forgotten has its turns out of the hours until it is read
-    // again. Were the floor to rise meanwhile, those it rose past would
-    // be refused as the log is read: in neither the turns nor the hours.
-    #[test]
-    fn nothing_goes_while_a_forgotten_log_is_not_yet_read_again() {
-        let history = old_and_new();
-        turn(&history, "other", 5.0, 32.0);
-        history
-            .set_file("other.jsonl", "identity", 10, "{}", Some("other"))
-            .expect("a log is kept");
-        history
-            .forget_file("other.jsonl")
-            .expect("the log is forgotten");
-        let refused = let_go(&history, NOW).expect_err("a forgotten log holds old turns in");
-        assert!(
-            refused.contains("forgotten"),
-            "the refusal doesn't say a log was forgotten: {refused}"
-        );
-        assert_eq!(
-            (
-                count(&history, "SELECT COUNT(*) FROM turns"),
-                floor(&history)
-            ),
-            (5, None),
-            "a turn went, or a floor was laid, while a forgotten log was unread"
-        );
-        read_whole(&history).expect("the logs are said read whole");
-        let gone = let_go(&history, NOW).expect("old turns are let go");
-        assert_eq!(gone, 3, "old turns stayed once every log was read whole");
-        history
-            .forget_copied("new", NOW)
-            .expect("a copy's turns are forgotten");
-        assert_eq!(
-            history.meta(OWED).as_deref(),
-            Some("1"),
-            "a copy's turns were forgotten and nothing says they're owed"
-        );
-    }
-
-    // Why none could go is kept in the history, so a watch that starts
-    // again doesn't say it again.
-    #[test]
-    fn a_reason_that_stands_is_told_once_and_what_went_is_told() {
-        let history = old_and_new();
-        let takes = made_by(&history, "hour_moves_take")
-            .expect("the schema is read")
-            .expect("the history has the trigger");
-        history
-            .db
-            .execute_batch("DROP TRIGGER hour_moves_take")
-            .expect("a trigger is dropped");
-        let first = told(&history, NOW).expect("why none went is told");
-        assert!(
-            first.contains("hour_moves_take"),
-            "the line doesn't name the trigger that's missing: {first}"
-        );
-        assert_eq!(
-            told(&history, NOW),
-            None,
-            "a reason that stands was told again"
-        );
-        history
-            .db
-            .execute_batch(&takes)
-            .expect("the trigger is made again");
-        assert_eq!(
-            told(&history, NOW).as_deref(),
-            Some("let go of 3 turns older than 63 days; their hours keep what they cost"),
-            "what went wasn't told"
-        );
-    }
-
-    #[test]
-    fn the_journal_says_what_went_and_a_reason_once_while_it_stands() {
-        let mut last = None;
-        assert_eq!(
-            said(Ok(0), &mut last),
-            None,
-            "a pass that let nothing go said something"
-        );
-        assert_eq!(
-            said(Ok(3), &mut last).as_deref(),
-            Some("let go of 3 turns older than 63 days; their hours keep what they cost"),
-            "what went wasn't said, with the days kept"
-        );
-        let first = said(Err("no trigger".into()), &mut last);
-        assert_eq!(
-            first.as_deref(),
-            Some("old turns weren't let go: no trigger"),
-            "why none went wasn't said"
-        );
-        assert_eq!(
-            said(Err("no trigger".into()), &mut last),
-            None,
-            "a reason that stands was said again"
-        );
-        assert!(
-            said(Err("a full disk".into()), &mut last).is_some(),
-            "another reason wasn't said"
-        );
-        said(Ok(0), &mut last);
-        assert!(
-            said(Err("a full disk".into()), &mut last).is_some(),
-            "a reason that came back after a pass that worked wasn't said"
-        );
-    }
-
-    #[test]
-    fn a_history_without_one_of_the_triggers_lets_nothing_go() {
-        let history = old_and_new();
-        history
-            .db
-            .execute_batch("DROP TRIGGER hour_moves_take")
-            .expect("a trigger is dropped");
-        let refused = let_go(&history, NOW).expect_err("a history short a trigger is refused");
-        assert!(
-            refused.contains("hour_moves_take"),
-            "the refusal doesn't name the trigger that's missing: {refused}"
-        );
-        assert_eq!(
-            count(&history, "SELECT COUNT(*) FROM turns"),
-            5,
-            "a turn went from a history that was refused"
-        );
-        for name in ["turn_hours_take", "waste_hours_take"] {
-            assert!(
-                made_by(&history, name)
-                    .expect("the schema is read")
-                    .is_some(),
-                "{name} was left off after a refusal"
-            );
-        }
-        assert_eq!(
-            floor(&history),
-            None,
-            "a floor was laid though nothing went"
-        );
-    }
-}
+#[path = "aged_tests.rs"]
+mod tests;

@@ -52,7 +52,6 @@ import "Presented.js" as Presented
 import "SessionRow.js" as SessionRow
 import "Sprouting.js" as Sprouting
 import "TalkAnswers.js" as TalkAnswers
-import "../Waiting.js" as Waiting
 import "../pieces/Holding.js" as Holding
 
 Provider {
@@ -3153,18 +3152,19 @@ Provider {
     // stands there too. The same list while none says another thing, as wantingHeard is,
     // since the sessions move every few seconds. Read from every session that runs or is
     // parked, not from those wanting him: one whose first ask he put off, or only shows
-    // him something, is in neither list and may still ask this. Only from one he can
-    // act on by more than the daemon's answers, these rows giving none yet, and so not
-    // while its machine is out of reach: the row goes and comes back with its link.
+    // him something, is in neither list and may still ask this. Not while its machine
+    // is out of reach, when nothing of it rings: the row goes and comes back with its
+    // link.
     readonly property var besideKept: ({ said: null, held: [] })
     readonly property var besideAsks: besideAlike(besideKept,
         Sessions.running.concat(Sessions.parked))
     function besideAlike(kept, sessions) {
         const all = sessions.reduce((rows, session) => rows.concat(
-            ForYouAsks.beside(Sessions.things(session), session.presence,
-                Waiting.reachable(session, null)).map(one => ({ session, one }))), []);
+            ForYouAsks.beside(Sessions.things(session), session.presence)
+                .map(one => ({ session, one }))), []);
         const said = all.map(each => [each.session.address, each.session.title, each.one.known,
-            each.one.since, each.one.said].join(" ")).join("\n");
+            each.one.since, each.one.said, each.one.whole,
+            JSON.stringify(each.one.answers ?? null)].join(" ")).join("\n");
         if (said !== kept.said) {
             kept.said = said;
             kept.held = all;
@@ -3451,16 +3451,22 @@ Provider {
     // row for its session, saying that ask's line, under a key of its own (ForYouAsks.js's
     // besideKey), so the cursor and a put-off find it and never the first. Inside it is
     // Deal With It, which names that ask, Talk, Go To and Put It Off, which puts off that
-    // ask alone. It offers no answers yet: the daemon takes an answer only to the want a
-    // session leads with, so one given here would be refused.
+    // ask alone; and where the daemon serves answers of it, each answer first, as its
+    // session's first has them (answerRow), named by that ask's own want, which the daemon
+    // finds among what the session asks beside its first (wants.rs's offered) and the
+    // shell holds his answer to (Agents.qml's answerKept).
     function besideRow(made, session, one) {
         const asked = String(one.said || session.title);
         const resting = Sessions.parkedAs(session.address);
         const key = ForYouAsks.besideKey(session.address, one);
+        const answers = (one.answers ?? null) === null ? null
+            : Object.assign({}, one.answers, { says: TalkAnswers.asksOf(one) });
         wantsNow[session.address] = session;
-        return keptAlike(besidesKept, key, [made, asked, resting, session.title, one.known],
-            () => madeWantRow(made, session, asked, resting, null, { key, known: one.known,
-                note: asked }));
+        return keptAlike(besidesKept, key,
+            [made, asked, resting, session.title, one.known, JSON.stringify(answers),
+                one.whole],
+            () => madeWantRow(made, session, asked, resting, answers, { key, known: one.known,
+                note: asked, whole: TalkAnswers.whole(one) }));
     }
     readonly property var besidesKept: keeper()
     // Each session wanting Joel as For You last read it, which a kept
@@ -3470,14 +3476,14 @@ Provider {
     readonly property var wantsNow: ({})
 
     // `beside`, where given, is a thing asked beside the session's first (besideRow): its
-    // own key, the name Put It Off puts off, and its line as the row's note; it rides no
-    // redial and takes no answers here.
+    // own key, the name Put It Off puts off, its line as the row's note and its whole
+    // question; it rides no redial.
     function madeWantRow(made, madeFrom, asked, resting, answers, beside) {
         const seconds = beside ? 0 : Sessions.notReached(madeFrom);
         if (seconds > 0)
             return notReachedRow(made, madeFrom, seconds);
         if (answers !== null)
-            return answerRow(made, madeFrom, asked, resting, answers);
+            return answerRow(made, madeFrom, asked, resting, answers, beside);
         const key = beside?.key ?? `on:waiting:want:${madeFrom.address}`;
         const address = madeFrom.address;
         // The ask this row shows, which Put It Off names (wantRow remakes
@@ -3619,18 +3625,21 @@ Provider {
     // says it took the answer by its want leaving, which takes the row
     // out of For You. Its answers are the agents daemon's, which takes the
     // answer too, naming the want this row was made from; the rows are still made here
-    // until it serves For You's rows ready, as it does Agents'.
-    function answerRow(made, madeFrom, asked, resting, answers) {
-        const key = `on:waiting:want:${madeFrom.address}`;
+    // until it serves For You's rows ready, as it does Agents'. `beside`, where given, is
+    // a thing asked beside the session's first (madeWantRow's): the row stands under its
+    // key, says its line, and puts off and answers that thing alone.
+    function answerRow(made, madeFrom, asked, resting, answers, beside) {
+        const key = beside?.key ?? `on:waiting:want:${madeFrom.address}`;
         const address = madeFrom.address;
-        const known = Sessions.wantKnown(address);
+        const known = beside?.known ?? Sessions.wantKnown(address);
         const said = Words.of("on:waiting").said ?? {};
         const session = () => provider.wantsNow[address] ?? madeFrom;
         // What it asks in full, read as its drawer is drawn, where the want says more than
         // its short line (wants.rs's `whole`), so its drawer says the question as it was put,
         // paragraphs and list lines kept (Joel's bar of 2026-11-24, that any surface he's in
         // answers a question in full); "" where it says no more.
-        const whole = () => TalkAnswers.whole(provider.source("agents")?.wantOf(address) ?? null);
+        const whole = () => (beside ? beside.whole
+            : TalkAnswers.whole(provider.source("agents")?.wantOf(address) ?? null));
         // Said answered only once the node has put it in the session's
         // inbox, since one it couldn't put never reached the session. It names the want this
         // row was made from (a changed one makes it anew), so the node refuses it once the
@@ -3736,7 +3745,7 @@ Provider {
             verbs: inside,
             targets: inside,
             run: () => provider.launcher?.enter(row)
-        }));
+        }, beside ? { note: beside.note } : {}));
         return row;
     }
 

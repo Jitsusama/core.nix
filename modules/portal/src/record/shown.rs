@@ -19,7 +19,8 @@
 //!
 //! A tool it called is one row on the ground pi tints a call's box
 //! with, its name strong and bold as pi titles one, and one that
-//! failed stands on the alert's tint in the alert's ink. A call and
+//! failed stands on the alert's tint in the alert's ink, as a job
+//! that failed does under its number. A call and
 //! a thing said in his place are cut to the one row: a command may
 //! be a script and a peer's message a wall, each said by its start,
 //! and a second row of either read as a second call.

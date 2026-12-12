@@ -95,13 +95,6 @@ fn holding(state: &Path, name: &str) -> Vec<String> {
         .collect()
 }
 
-/// Whether something is kept at `path` that can't be read as a
-/// record: there and not to be opened, or no JSON. Nothing there
-/// isn't unread, the machine itself saying nothing is.
-pub(in crate::pause) fn unread_there(path: &Path) -> bool {
-    unread_as(path, |_| true)
-}
-
 /// Whether something is kept at `path` that can't be read as what
 /// `reads` takes: there and not to be opened, no JSON, or JSON it
 /// doesn't take.

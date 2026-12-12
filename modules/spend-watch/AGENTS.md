@@ -219,11 +219,14 @@ feed speaks.
   turn from before it, by a trigger, so a log read again never counts
   one twice, by this spend-watch or one from before a system was taken
   back; a log first met with turns that old adds nothing for them.
-  Nothing is let go in a pass that couldn't read a log, nor after a log
-  was forgotten until every log is read whole, since a forgotten log's
-  turns are out of the hours until it reads; and the days are counted
-  back from the newest turn held where the clock reads later, so a clock
-  read ahead lets nothing go. The file doesn't shrink by this: its freed
+  A session whose only log was forgotten has its turns out of the hours
+  until the log reads again, so the history keeps for it how far down
+  they are owed back (`turns_owed:<session>` in `meta`): until a log of
+  that session is read to its end its turns come back in down to there
+  and none of them is let go, while every other session's go as ever. A
+  log that never reads holds back its own session's turns alone. The
+  days are counted back from the newest turn held where the clock reads
+  later, so a clock read ahead lets nothing go. The file doesn't shrink by this: its freed
   pages are written over, and only a `VACUUM` with the watch stopped
   gives them back to the disk.
 - **History.** A shape that only grows is brought up to date where it

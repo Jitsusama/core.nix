@@ -1,4 +1,4 @@
-// What the system page draws, read from the system daemon's records: the
+// What the machines' page draws, read from the system daemon's records: the
 // summary, a part record for each part and a record for each thing in one
 // (modules/system/src/record.rs). Nothing here touches the page, so every
 // case is proven in node, and a reading the page couldn't make sense of is
@@ -6,7 +6,7 @@
 
 import type { Fields, Held, Record } from "../../local-sites/kit/records.ts";
 import { isObject, object, text, texts } from "../../local-sites/kit/records.ts";
-import { copyable, type Ties, tiesOf } from "./ties.ts";
+import { type Ties, tiesOf } from "./ties.ts";
 
 /** How a part or thing stands, as the daemon words it. */
 type Health = "good" | "watch" | "bad" | "unread";
@@ -57,13 +57,6 @@ interface ThingLook {
   readonly health?: Health;
 }
 
-/** The ways deeper into a part. */
-interface Deeper {
-  readonly command: string;
-  readonly site: string;
-  readonly launcher: string;
-}
-
 /** One part of the system, as the page draws it. */
 interface Part {
   readonly part: string;
@@ -78,9 +71,10 @@ interface Part {
   readonly named: readonly string[];
   /** How many things it names whose records haven't arrived yet. */
   readonly untold: number;
-  /** How many of those are machines, as a headline counts them. */
+  /** How many of those are machines, which a landing may be waiting for. */
   readonly machinesUntold: number;
-  readonly deeper: Deeper;
+  /** Its own site, from the sites' root, as the daemon says it. */
+  readonly site: string;
 }
 
 /** The whole system as the page draws it. */
@@ -106,25 +100,7 @@ const HEALTHS: ReadonlyMap<string, Health> = new Map([
   ["not read", "unread"],
 ]);
 
-const NAMES: { readonly [part: string]: string } = {
-  machines: "Machines",
-  mycelium: "Mycelium",
-  network: "Network",
-  code: "Code",
-};
-
-/**
- * How each health is said, in the system's own words as the `system`
- * command says them: in the legend and to a screen reader.
- */
-const WORDS: { readonly [health in Health]: string } = {
-  good: "Good",
-  watch: "Watch",
-  bad: "Bad",
-  unread: "Not read",
-};
-
-/** The numbers a headline says in words, as a sentence would. */
+/** The numbers a sentence says in words. */
 const NUMBERS = [
   "no",
   "one",
@@ -142,11 +118,6 @@ const NUMBERS = [
 /** The health the daemon's word `value` says, or unread when it says none. */
 function healthOf(value: string | undefined): Health {
   return (value === undefined ? undefined : HEALTHS.get(value)) ?? "unread";
-}
-
-/** The part's name as the page says it. */
-function named(part: string): string {
-  return Object.hasOwn(NAMES, part) ? (NAMES[part] ?? part) : part;
 }
 
 /** Figures as en-CA writes them, their thousands grouped. */
@@ -342,10 +313,6 @@ function partOf(parts: Held, things: Holds, name: string, unread: string[]): Par
     return undefined;
   }
   const deeper = object(record, "deeper") ?? {};
-  const says = (field: string): string => {
-    const value = deeper[field];
-    return typeof value === "string" ? value : "";
-  };
   const keys = texts(record, "things") ?? [];
   const untold = keys.filter((key) => things.get(key) === undefined);
   return {
@@ -358,11 +325,7 @@ function partOf(parts: Held, things: Holds, name: string, unread: string[]): Par
     named: keys.map((key) => key.slice(key.indexOf(":") + 1)),
     untold: untold.length,
     machinesUntold: untold.filter((key) => kindOf(key) === "machine").length,
-    deeper: {
-      command: copyable(says("command")) ? says("command") : "",
-      site: says("site"),
-      launcher: says("launcher"),
-    },
+    site: text(deeper, "site") ?? "",
   };
 }
 
@@ -408,18 +371,5 @@ function allTold(
   });
 }
 
-export type { Deeper, Health, Part, System, Thing, ThingLook };
-export {
-  allTold,
-  capital,
-  keyName,
-  isHere,
-  keyOf,
-  mapName,
-  named,
-  numbered,
-  systemOf,
-  thingsHeld,
-  thingsOf,
-  WORDS,
-};
+export type { Health, Part, System, Thing, ThingLook };
+export { allTold, capital, isHere, keyOf, mapName, numbered, systemOf, thingsHeld, thingsOf };

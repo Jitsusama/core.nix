@@ -133,6 +133,20 @@ heard "no bell rung for an ask he put off, said once" 1 \
 heard "no bell rung for an ask come up from beneath one heard before it, said each time" 2 \
   "sessions: rang no want bell for LIVE01 (approval), since an ask raised after it was heard first"
 heard "a bell not rung, the five above and no other" 5 "sessions: rang no want bell for "
+# What the shell asks the daemon by itself says which it is: an ask he
+# put off, asked again as the daemon's hour for it ends, or one under
+# another name that is shown to be that ask raised anew. Said alike,
+# the line told him he had put off a name he never saw. And a not-now
+# the daemon won't do is said, by its code where it says one.
+again="sessions: asking the agents daemon to put off "
+heard "an ask shown to be one he put off raised anew, asked of the daemon by itself" 1 \
+  "${again}an ask of OUTRCH raised anew, the same in whole as the one he put off there"
+heard "a not-now the daemon wouldn't do, said with its code" 1 \
+  "sessions: the agents daemon wouldn't put off an ask of LIVE01 (not-an-ask), so"
+heard "a not-now the daemon wouldn't do that says no code, said so" 1 \
+  "sessions: the agents daemon wouldn't put off an ask of LIVE01 (no code said), so"
+heard "a not-now refused, the two above and no other" 2 \
+  "sessions: the agents daemon wouldn't put off an ask of "
 unbelieved="sessions: the portal's file FARAWY isn't believed, "
 heard "a portal's line that is no line, once, though another reason came between" 1 \
   "${unbelieved}its line being no cell, a space, a pid and its end, so its window shows no cell"

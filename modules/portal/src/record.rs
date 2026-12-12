@@ -101,6 +101,7 @@ pub enum Kind {
     /// message, a job's report, the harness's word.
     Heard,
     /// A call that failed: its tool's name, and what it printed.
+    /// A job that failed is one too, by its number (`reported`).
     Failed,
     /// Where the model was given a summary in place of the talk
     /// before, which the page still holds above it.
@@ -340,14 +341,15 @@ fn line(kind: Kind, words: &str) -> Vec<(Kind, String)> {
 }
 
 /// What was said to the session that he didn't type: a job's
-/// report as the line of how it ended (`reported`), a line for each
+/// report as the line of how it ended, of the kind a failed call
+/// is where the job failed (`reported`), a line for each
 /// message the mesh delivered, of who said it and what (`told`),
 /// and else its words as the one line. The harness's line after a
 /// summary is no line (`resumed`): the summary's note says it.
 fn heard(words: &str) -> Vec<(Kind, String)> {
     let words = resumed::beyond(words);
-    if let Some(report) = reported::reported(words) {
-        return line(Kind::Heard, &report);
+    if let Some((kind, report)) = reported::reported(words) {
+        return line(kind, &report);
     }
     let Some(rows) = told::told(words) else {
         return line(Kind::Heard, words);
@@ -669,6 +671,7 @@ mod tests {
             // What pi tells the model alone is on no screen of his.
             told("e4", false, json!("[Quest workflow context] Now: loaded")),
             told("e5", true, json!("  \n")),
+            typed("e6", &report.replace("\n`", "\nFailed. `")),
         ];
         let read = page(&entries);
         let short = [
@@ -682,7 +685,9 @@ mod tests {
             long.ends_with('\u{2026}'),
             "a cut wall says it goes on: {long}"
         );
-        assert_eq!(read.len(), 3, "what pi doesn't show, and what says nothing");
+        let failed = "Failed e6: j1 Failed. `cargo test` exited 0 after 2 seconds. (no output)";
+        assert_eq!(read[3], failed, "a job the harness says failed");
+        assert_eq!(read.len(), 4, "what pi doesn't show, and what says nothing");
     }
 
     #[test]
