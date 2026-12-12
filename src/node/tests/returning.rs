@@ -670,6 +670,36 @@ async fn a_session_two_lines_keep_says_a_hand_begins_it_until_a_hold_resumes_it(
     }
 }
 
+// Two lines that keep one session may say two fences, and nothing
+// tells which hold it stood in, so a hand that begins it by its row
+// must begin it in no looser fence than either says. Its row said
+// the fence of whichever line was read last, and with the row now
+// a hand's to act on that could begin a strictly fenced session in
+// none. The row says the strictest, whichever way round the lines
+// lie, and `holds kept` still tells each line's own.
+#[tokio::test]
+async fn a_session_two_lines_keep_says_the_strictest_fence_either_ran_in() {
+    for (first, second) in [("none", "strict"), ("strict", "none")] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        kept_ran(dir.path(), "g1", "s-twin", &json!(first));
+        kept_ran(dir.path(), "g2", "s-twin", &json!(second));
+        let skiff = booted(dir.path());
+        ended_here(&skiff, "s-twin", "LANE01");
+        let says = row(&skiff, "s-twin")["returning"].clone();
+        assert_eq!(
+            says["ran"], "strict",
+            "one line says {first} and the other {second}, so the row says strict: {says}"
+        );
+        for (was, ran) in [("g1", first), ("g2", second)] {
+            let told = told_of(&skiff, was);
+            assert_eq!(
+                told["ran"], ran,
+                "the line of {was} is told as its own: {told}"
+            );
+        }
+    }
+}
+
 // Where one of two lines took the other over, that tells which is
 // the session's: the look lets the older go and begins the session
 // by the newer, so its row says its node begins it, as before.
