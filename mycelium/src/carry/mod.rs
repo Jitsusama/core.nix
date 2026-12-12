@@ -901,7 +901,10 @@ fn told_in_part<F: FnMut(&Value)>(
 /// still start on `to`, as this machine's node judges it and as
 /// [`find`] asked of every session before any was told: asked
 /// again once the node refused to tell one after them, since what
-/// refused it may refuse their starts too.
+/// refused it may refuse their starts too. The look says they were
+/// told ([`Taking::told`]), so the node asks it no count of failed
+/// carries: an agent's tell of each was asked that count as it was
+/// made.
 fn takes_still(
     hands: &mut impl Hands,
     (quest, here, to): (&str, &str, &str),
@@ -917,10 +920,7 @@ fn takes_still(
         })
         .map(|one| arriving(quest, here, to, &one, None))
         .collect();
-    hands.takes(&Taking {
-        ordered,
-        ..Taking::of(starts)
-    })
+    hands.takes(&Taking::of_those_told(starts, ordered))
 }
 
 /// Whether a carry that failed at `step` started nothing on the
