@@ -1,5 +1,6 @@
 //! What a room's maker gave the room beside, unread, said in the
-//! log at a pace no asker chooses.
+//! log at a pace no asker chooses; and nothing given, said to the
+//! seat with what it can ask and who to tell.
 //!
 //! A seat's own carry and a program's are refused where the room
 //! can't read what the machine that made it said the room beside
@@ -11,6 +12,7 @@
 
 use super::carried_beside::as_its_links_end;
 use super::carries_itself::{asks as seat_asks, carry_to};
+use super::seated::QUEST;
 use super::weighed::{asks_tern, skiff_seated};
 use super::*;
 
@@ -86,5 +88,50 @@ async fn a_programs_carry_refused_for_what_was_given_unread_is_said_once_in_a_wh
     assert!(
         lines[0].contains("siblings-unkept") && lines[0].ends_with(PACED),
         "naming what couldn't be read, and that it is paced: {lines:?}"
+    );
+}
+
+// KP0L6A ce089263, on the person's words of 11 December 2026: a
+// refusal that says only what was wrong sends its reader nowhere. A
+// seat can give no room a quest, so its carry to a room that wasn't
+// given its quest says what it can ask where it named no room, and
+// ends by who to tell, and of what, where it named one. The room it
+// named is its own word: said back, a backtick in it is written as
+// its code point, so it reads as no call to run, and a word that can
+// be no room's name is named in no finding.
+#[tokio::test]
+async fn a_seats_carry_to_a_room_given_nothing_says_who_to_tell_and_of_what() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let _stops = Stops(room.stopped.clone());
+    let told = |to: &str| {
+        format!(
+            "skiff keeps no word of the machine that made it that {to} was given {QUEST}, and \
+             a seat carries itself only to a room beside skiff that was, so 7WRKR1 isn't \
+             carried. Where {to} is no room beside skiff, ask the same carry to one that was \
+             given {QUEST}; where it is one, no ask of a seat's gives it a quest or brings \
+             that word: tell your orchestrator, as a finding, that skiff holds no word that \
+             {to} was given {QUEST}"
+        )
+    };
+    let said = seat_asks(&room, carry_to("heron")).await;
+    assert_eq!(
+        said["Err"].as_str(),
+        Some(told("\"heron\"").as_str()),
+        "heron was given another quest, and the seat is told who to tell: {said}"
+    );
+    let said = seat_asks(&room, carry_to("`mycelium holds self end`")).await;
+    let odd = "\"\\u{60}mycelium holds self end\\u{60}\"";
+    let no_name = format!(
+        "skiff keeps no word of the machine that made it that {odd} was given {QUEST}, and a \
+         seat carries itself only to a room beside skiff that was, so 7WRKR1 isn't carried. \
+         {odd} can be no room's name: ask the same carry to a room beside skiff that was \
+         given {QUEST}"
+    );
+    assert_eq!(
+        said["Err"].as_str(),
+        Some(no_name.as_str()),
+        "a word of its own is said back with no backtick, and in no finding: {said}"
     );
 }

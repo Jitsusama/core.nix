@@ -768,3 +768,30 @@ fn no_seats_run_asks_the_nodes_own_socket(home: &Path, worker: &Path, asked: &Mu
     }
     assert_eq!(taken(asked), [""; 0], "and the worker socket is asked none");
 }
+
+// A seat starts no node, so where its node was started before it
+// took a seat's share, the refusal names no call: it says the build
+// that node wants and who to tell of it. The node's own answer is
+// said back in quotes, with no backtick left in it.
+#[test]
+fn a_seats_share_asked_of_a_node_started_before_it_took_one_says_who_to_tell() {
+    let quest = "QEST-20261210-MADE01";
+    let home = tempfile::tempdir().expect("a home");
+    let (worker, asked) = worker_of(home.path(), Node::Older);
+    let (ran, printed) = read(home.path(), &worker, &["share", quest]);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    let ask = format!(r#">{{"ShareOwn":{{"quest":"{quest}"}}}}"#);
+    assert_eq!(taken(&asked), [ask], "asked of the worker socket, once");
+    let told = "so nothing is shared, and no ask of a seat's shares a quest here until this \
+        room's node runs a build that does. Starting it on one isn't the person's to do by \
+        hand: tell your orchestrator, as a finding, that this room's node runs a build from \
+        before a seat's share of a quest (\"not an ask of the worker socket: unknown variant \
+        \\u{60}Sessions\\u{60}";
+    assert!(!ran.status.success(), "it fails: {said}");
+    assert!(
+        said.contains(told),
+        "saying who to tell and of what: {said}"
+    );
+    assert!(!said.contains('`'), "with no backtick, so no call: {said}");
+    assert!(printed.is_empty(), "and prints nothing: {printed}");
+}

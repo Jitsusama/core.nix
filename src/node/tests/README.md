@@ -389,7 +389,9 @@ areas sharing one would hide one from a reader:
   with a reason: one frame to the room the seat runs on, naming the
   unit and never the person's mark; only between rooms made for
   agents; a reason that holds; one seat at a time for a pair of rooms,
-  a refusal letting the turn go.
+  a refusal letting the turn go; a room not given the quest to write,
+  refused with whose the gift is and its call; and a word that is no
+  quest's id, refused with no call and with who is told.
 - `room_eases.rs`: a room's node easing its machine. Serving no
   quests' record, reading for itself the machine that made it and
   running its sessions as another account, its look tells
@@ -1001,7 +1003,9 @@ areas sharing one would hide one from a reader:
 - `given_unread.rs`: what a room's maker gave the room beside,
   unread. A seat's own carry and a program's are each refused at
   every ask, and the log says so once in a while for a seat,
-  however often either asks.
+  however often either asks. A seat's carry to a room given nothing
+  says what it can ask and who to tell, its word said back with no
+  backtick.
 - `told_once.rs`: a seat told one carry at a time, whoever asked
   it. A seat's own asking is refused while a program's carry of it
   is on its way, a program's while the seat's own is, and a seat's

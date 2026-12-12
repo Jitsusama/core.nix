@@ -34,6 +34,17 @@ fn ledger_of(dir: &Path, id: &str) -> PathBuf {
     shared.join(format!("{id}.json"))
 }
 
+/// What a seat is told of a share of `id`, whose record is no folder here.
+fn no_folder(id: &str) -> String {
+    format!(
+        "{id} is no folder of this room's quests, so its node shares nothing of it. A seat's \
+         share takes the id of a quest whose record is a folder here, never a link or a file; \
+         where {id} is right and nothing is kept under it here, no ask of a seat's shares it, \
+         nor is it the person's to do by hand: tell your orchestrator, as a finding, that {id} \
+         has no record on this room"
+    )
+}
+
 /// What the node said of the share it made, or why it made none.
 fn said_of(answer: &Value) -> Result<&str, &str> {
     match answer["Ok"]["Shared"]["said"].as_str() {
@@ -69,11 +80,8 @@ async fn a_rooms_seat_asks_its_own_node_to_share_a_quest_made_there() {
     let refused = asks(&room, share_of(none)).await;
     assert_eq!(
         said_of(&refused),
-        Err(
-            "QEST-20261210-NONE01 is no folder of this room's quests, so its node shares \
-             nothing of it"
-        ),
-        "a quest that isn't here is shared by no ask"
+        Err(no_folder(none).as_str()),
+        "a quest that isn't here is shared by no ask, which says who to tell"
     );
     assert!(
         !ledger_of(dir.path(), none).exists(),
@@ -146,11 +154,11 @@ async fn a_seats_share_is_refused_where_it_would_do_more_than_share_a_quest_made
         "the one made here is shared: {shared}"
     );
 
-    let worded = asks(&room, share_of("../state")).await;
+    let worded = asks(&room, share_of("../`state`")).await;
     assert_eq!(
         said_of(&worded),
-        Err("\"../state\" is no quest's id, so nothing is shared"),
-        "a path is no quest"
+        Err("\"../\\u{60}state\\u{60}\" is no quest's id, so nothing is shared"),
+        "a path is no quest, and is said back with no backtick"
     );
     let fields = asks(&room, json!({"ShareOwn": {"quest": MADE, "to": "tern"}})).await;
     let why = said_of(&fields).expect_err("a field beside the quest refuses the ask");
@@ -162,10 +170,7 @@ async fn a_seats_share_is_refused_where_it_would_do_more_than_share_a_quest_made
     let refused = asks(&room, share_of(linked)).await;
     assert_eq!(
         said_of(&refused),
-        Err(
-            "QEST-20261210-LINK01 is no folder of this room's quests, so its node shares \
-             nothing of it"
-        ),
+        Err(no_folder(linked).as_str()),
         "a link to a quest's folder is no folder"
     );
     assert!(
@@ -234,11 +239,12 @@ async fn a_seats_share_is_refused_where_it_would_do_more_than_share_a_quest_made
     );
     fs::remove_dir(&made_by).expect("skiff keeps no maker");
     let unmade = asks(&room, share_of(other)).await;
-    let why = said_of(&unmade).expect_err("a machine nothing made is no room");
-    assert!(
-        why.starts_with("skiff keeps no machine as having made it, so it is no room"),
-        "{why}"
-    );
+    let told = "skiff keeps no machine as having made it, so its node takes it for no room, \
+        and no ask through its worker socket shares a quest here: its node's own account \
+        shares one by name. That isn't the person's to do by hand: tell your orchestrator, as \
+        a finding, that skiff keeps no machine as having made it, so its node takes no seat's \
+        share of a quest";
+    assert_eq!(said_of(&unmade), Err(told), "nothing made the machine");
     assert!(
         !ledger_of(dir.path(), other).exists(),
         "and nothing is shared"
@@ -318,9 +324,11 @@ async fn a_quest_shared_only_as_one_above_another_is_left_so_by_a_seats_ask() {
         said_of(&above),
         Ok(
             "QEST-20261210-TOP001 is shared here already as a quest above another, its \
-             README alone; a seat's ask makes it no more, and `mycelium share \
-             QEST-20261210-TOP001` asked by the node's account makes it whole; kestrel, \
-             the machine that made this room, has said nothing of it yet"
+             README alone; a seat's ask makes it no more, and only a share of it by name \
+             asked as the node's own account makes it whole, which isn't the person's to do \
+             by hand: where it is wanted whole, tell your orchestrator, as a finding, that \
+             QEST-20261210-TOP001 is shared on this room only as a quest above another; \
+             kestrel, the machine that made this room, has said nothing of it yet"
         ),
         "one shared for its README alone is left so"
     );
@@ -414,7 +422,10 @@ async fn a_seats_share_shares_one_quest_and_keeps_nothing_where_it_is_refused() 
         said_of(&waiting),
         Err(
             "QEST-20261210-CHLD01 is shared from kestrel, so the copy here moves aside as \
-             kestrel's comes; share or carry it from here once it has"
+             kestrel's comes, and nothing shares or carries it from here until then: ask the \
+             same again once the first file of kestrel's copy of its record is written here. \
+             Where none comes while kestrel is linked, tell your orchestrator, as a finding, \
+             that QEST-20261210-CHLD01 here waits for kestrel's copy"
         ),
         "one whose record waits to move aside is refused"
     );
@@ -451,8 +462,8 @@ async fn a_handover_a_seat_lays_is_judged_before_any_ledger_is_kept() {
     assert_eq!(
         said_of(&linked),
         Err(
-            "QEST-20261210-TOP001 isn't shared, since its handover can't be: it is a link, \
-             which a seat's ask doesn't follow"
+            "QEST-20261210-TOP001 isn't shared, since its handover is a link, which a \
+             seat's ask doesn't follow: make it a folder, or take it away, and ask again"
         ),
         "a handover that is a link is not followed"
     );
@@ -522,8 +533,7 @@ async fn a_scratch_folder_a_seat_lays_as_a_link_leads_to_no_handover() {
     // to a handover is: what lies there may be laid after.
     let refused = Err(
         "QEST-20261210-TOP001 isn't shared, since its scratch folder is a link, which a \
-         seat's ask doesn't follow; `mycelium share QEST-20261210-TOP001` asked by the \
-         node's account does",
+         seat's ask doesn't follow: make it a folder and ask again",
     );
     let elsewhere = dir.path().join("elsewhere");
     fs::create_dir_all(&elsewhere).expect("a folder elsewhere");

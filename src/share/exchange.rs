@@ -17537,6 +17537,10 @@ mod tests {
             "the refusal says why, naming the machine: {refused}"
         );
         assert!(
+            (refused.to_string()).ends_with("of skiff's copy of its record is written here"),
+            "and it ends by when to ask the same again: {refused}"
+        );
+        assert!(
             kestrel
                 .places
                 .shareable(QUEST)
@@ -26587,10 +26591,11 @@ mod tests {
                 && told[0].contains("own word")
                 && told[0].contains("changes nothing")
                 && told[0].contains("owner's to say")
-                && told[0].contains("--seat"),
+                && told[0].contains("as a seat, said on skiff"),
             "who says it wrote how many files of which quest, whose word that is and whose \
              the mark is to change, and what gives a seat: {told:?}"
         );
+        assert!(!told[0].contains('`'), "in words, with no call: {told:?}");
         assert!(
             !told[0].contains("notes-of-tern") && !told[0].contains("README"),
             "and no file's name, which is the worker's word: {told:?}"
@@ -29508,7 +29513,7 @@ mod tests {
         let before = crate::lines::said().len();
         near.hear(asks_by_name(LOGIN)).expect("heard");
         let said = crate::lines::said();
-        let word = format!("`mycelium share {QUEST} --to tern --seat`");
+        let word = format!("`mycelium share {QUEST} --to tern --wait --seat`");
         let refused = |line: &&String| line.contains("names a secret") && line.contains(&word);
         assert_eq!(
             said.iter().skip(before).filter(refused).count(),

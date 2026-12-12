@@ -268,7 +268,9 @@ reader.
   where that socket refuses it the realm's; another realm than the
   one it was told never asked of that socket; and a run it asks of a
   room beside its own, asked of that socket where it names the room
-  and nothing else, ending 255 with why where it never ran
+  and nothing else, ending 255 with why where it never ran; and a
+  share of a quest it asks of that socket where its node was started
+  before it took one, failing with who to tell and no backtick
 - `roomed_cells.rs`: `mycelium cells` asked by a session with no node
   socket, as on a room, of the worker socket its node named to it:
   each of thirty-one cells listed by its address where `--all` is
