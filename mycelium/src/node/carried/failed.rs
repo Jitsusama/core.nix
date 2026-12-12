@@ -585,3 +585,61 @@ impl Owed {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // The limits' refusal of the start that brings a session back
+    // and the minute they would let it were read under two takings
+    // of the book's lock. A start that failed between the two left
+    // room, so the refusal stood with no minute beside it, and the
+    // session was kept as owed nothing and told it is asked no
+    // more: closed for good, though the limits would let it at
+    // once. What that reading left is laid here as it reached this
+    // unit, the limits' refusal and no minute, or one that is no
+    // time: the start is owed from the whole minute at or after
+    // now, so the next look asks it, and the telling says so.
+    #[test]
+    fn a_return_the_limits_refuse_with_no_minute_said_is_owed_its_start_from_now() {
+        let why = format!(
+            "agents filled their hour; there is room again in 5 minutes, at 10:05, so ask \
+             again then. {}",
+            starts::PACED_FOR_AN_AGENT
+        );
+        let up = jiff::TimestampRound::new()
+            .smallest(jiff::Unit::Minute)
+            .mode(jiff::RoundMode::Ceil);
+        for (case, said) in [("no minute", None), ("one that is no time", Some(i64::MAX))] {
+            let before = jiff::Timestamp::now().round(up).expect("a whole minute");
+            let owed = Owed::of(&why, said);
+            let after = jiff::Timestamp::now().round(up).expect("a whole minute");
+            let kept = owed.held("s-harbour");
+            let Some((id, Some(minute))) = kept else {
+                panic!("with {case}, it is kept as owed its start from a minute: {kept:?}");
+            };
+            assert_eq!(id, "s-harbour", "with {case}, kept by its session's id");
+            assert!(
+                minute >= before,
+                "with {case}, owed from no earlier than the minute at or after now, {before}: \
+                 {minute}"
+            );
+            assert!(
+                minute <= after,
+                "with {case}, owed from no later than the minute at or after now, {after}: \
+                 {minute}"
+            );
+            assert_eq!(
+                owed.said(&why, "skiff"),
+                format!(
+                    "agents filled their hour; there is room again in 5 minutes, at 10:05, so \
+                     ask again then. That was said to skiff's node, which asked the start: it \
+                     asks it again by itself at its first look from {} on, so nothing is asked \
+                     of whoever reads this",
+                    minute.strftime("%H:%MZ")
+                ),
+                "with {case}, whoever answers for it is told that its node asks again"
+            );
+        }
+    }
+}

@@ -122,12 +122,11 @@ fn minute_with_room(filled: jiff::Timestamp) -> jiff::Timestamp {
         .expect("a whole minute")
 }
 
-// A lead's order of 11 December 2026: past the returns a node
-// leaves uncounted an hour, its own return of a session whose
-// carry failed is new work, and one the limits then paced was told
-// of and left closed for good. It is kept as owed that start, with
-// the whole minute the limits said they would let it, which lies
-// within the hour they count.
+// Past the returns a node leaves uncounted an hour, its own return
+// of a session whose carry failed is new work, and one the limits
+// then paced was told of and left closed for good. It is kept as
+// owed that start, with the whole minute the limits said they
+// would let it, which lies within the hour they count.
 #[tokio::test]
 async fn a_return_the_limits_paced_is_kept_as_owed_with_when_there_is_room() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -157,7 +156,7 @@ async fn a_return_the_limits_paced_is_kept_as_owed_with_when_there_is_room() {
     );
 }
 
-// The same order: a look before the limits said there is room asks
+// The same rule: a look before the limits said there is room asks
 // nothing of the session and tells nobody again, though it is a
 // millisecond before; the look at that time brings the
 // session back as its carry's failing would have, by this run of
@@ -213,7 +212,7 @@ async fn a_look_before_there_is_room_asks_nothing_and_the_look_at_it_brings_it_b
     );
 }
 
-// The same order, where the limits still stand at the look that
+// The same rule, where the limits still stand at the look that
 // asks again: the start is paced once more, so the carry is kept
 // as owed again, with when there is room by then, and nobody is
 // told of it a second time. Whoever answers for it heard once that
@@ -243,11 +242,11 @@ async fn a_return_paced_again_as_it_is_asked_is_kept_owed_again_and_told_to_nobo
     );
 }
 
-// A hand fault of 12 December 2026 lived: the minute kept rounded
-// down passed every case here, and a look at a minute rounded down
-// asks before the limits have room and is paced again for nothing.
-// And the case above held only that a second minute is kept, which
-// was the first one written again. So the book is one whose hour
+// A minute kept rounded down passes every other case here, and a
+// look at a minute rounded down asks before the limits have room
+// and is paced again for nothing. And the case above holds only
+// that a second minute is kept, which may be the first one written
+// again. So the book is one whose hour
 // agents filled twenty seconds past a whole minute, a little ahead
 // of now as a clock set back leaves it: the minute kept is the
 // first whole one after the hour from then, which rounding down
@@ -354,12 +353,11 @@ async fn a_return_the_stop_held_that_the_limits_then_pace_says_so_in_the_log_and
     );
 }
 
-// The fix's own known wrong, 12 December 2026: nothing held that a
-// return owed since the limits paced it is passed over while the
-// person's stop of agents' starts stands, as one the stop itself
-// held is. Asked then, the stop would refuse it and whoever answers
-// for it would be told again of a session nothing changed for. The
-// look after the stop is let go brings it back.
+// A return owed since the limits paced it is passed over while
+// the person's stop of agents' starts stands, as one the stop
+// itself held is. Asked then, the stop would refuse it and whoever
+// answers for it would be told again of a session nothing changed
+// for. The look after the stop is let go brings it back.
 #[tokio::test]
 async fn a_look_while_the_persons_stop_stands_asks_nothing_of_a_paced_return() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -439,7 +437,7 @@ fn told_whole(skiff: &Shared<Memory>) -> String {
 
 // The limits' refusal ends by telling its asker to tell its
 // orchestrator, and the asker of the start that brings a session
-// back is the node: until 12 December 2026 whoever was told the
+// back is the node: told with that ending, whoever was told the
 // session rests closed read an order given to nobody they are.
 // What they are told is held whole: the refusal with that ending
 // off it, then that the node, said by its machine's name since
@@ -548,8 +546,8 @@ async fn whoever_ordered_a_carry_is_told_whole_of_a_return_held_while_the_stop_c
         "{}agents' starts are held, since whether the person stopped them can't be told \
          from {}: {fault}. That was said to skiff's node, which asked the start: it asks it \
          again by itself at its first look after it can read that path and finds no stop \
-         there. Making the path one skiff's node can read mends it; no call of mycelium's \
-         does: {}.",
+         there. Making the path one skiff's node can read mends it, which is for whoever \
+         keeps skiff to do; no call of mycelium's does: {}.",
         told_until_why(),
         stop.display(),
         crate::acts::TELLS
@@ -563,9 +561,9 @@ async fn whoever_ordered_a_carry_is_told_whole_of_a_return_held_while_the_stop_c
 }
 
 // A return owed since the limits paced it, asked again as the
-// person's stop is made, is refused by the stop. Until 12 December
-// 2026 it was then told of once more, in words that said the limits
-// have room now, of a session nothing changed for. It is kept as
+// person's stop is made, is refused by the stop. Told of once
+// more then, it would be in words that say the limits have room
+// now, of a session nothing changed for. It is kept as
 // owed its start once the stop is let go and told to nobody, as one
 // paced again is, so the node's log is where it says why and until
 // when. What a look hands its task is done here in the case's own
