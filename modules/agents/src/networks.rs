@@ -306,7 +306,8 @@ fn counted_as(row: &Value) -> &'static str {
 
 /// The count the node puts a cell standing so, wanting nothing, in the
 /// node's order: paused is stuck, parked dormant, working moving, and the
-/// rest quiet (mycelium's site, view.js).
+/// rest quiet, the node's own words for how a cell stands, which
+/// mycelium's site reads (modules/mycelium/site/cells.ts's standingOf).
 fn node_counts(stands: Option<&str>) -> &'static str {
     match stands {
         Some("paused") => "stuck",

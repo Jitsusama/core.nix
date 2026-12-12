@@ -1,4 +1,4 @@
-// When things happened, as the drawer says it against the reading's own
+// When things happened, as the page says it against the reading's own
 // time. Every time here is written in the reader's own zone, with no offset,
 // so the words are the same wherever the tests run. The zone is set half an
 // hour off any whole one before when.ts loads, since a build runs in UTC,
@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { test as it } from "node:test";
 
 process.env["TZ"] = "Asia/Kolkata";
-const { agoWords, atWords, clock, dayClock, leftWords, minutesWord } = await import("../when.ts");
+const { age, clock, dayClock, leftWords } = await import("../when.ts");
 
 const AT = "2026-11-19T10:00:00";
 
@@ -48,43 +48,6 @@ it("says a time's day only off the reading's own", () => {
   );
 });
 
-it("puts a time after a verb with the word it takes", () => {
-  const said = [
-    atWords("2026-11-19T06:49:00", AT),
-    atWords("2026-11-03T06:49:00", AT),
-    atWords("2026-11-18T06:49:00", AT),
-  ];
-  assert.deepEqual(
-    said,
-    ["at 06:49", "on 3 Nov at 06:49", "yesterday at 06:49"],
-    "a clock should take at, a date on, and yesterday nothing",
-  );
-});
-
-it("says how long ago by the minute within the hour, and by the clock past it", () => {
-  const said = [
-    agoWords("2026-11-19T09:59:30", AT),
-    agoWords("2026-11-19T09:55:00", AT),
-    agoWords("2026-11-19T09:00:01", AT),
-    agoWords("2026-11-19T09:00:00", AT),
-    agoWords("2026-11-19T08:00:00", AT),
-    agoWords("2026-11-19T10:05:00", AT),
-  ];
-  assert.deepEqual(
-    said,
-    ["under a minute ago", "5 min ago", "60 min ago", "at 09:00", "at 08:00", "at 10:05"],
-    "a time ahead of the reading should be said by the clock",
-  );
-});
-
-it("says a wait under a minute, or in whole minutes", () => {
-  assert.deepEqual(
-    [minutesWord(59_999), minutesWord(90_000)],
-    ["under a minute", "2 min"],
-    "a wait should round to the nearest minute once it's one",
-  );
-});
-
 it("says how long a lease has left, and when it ends", () => {
   const said = [
     leftWords("2026-11-19T11:30:00", AT),
@@ -111,5 +74,22 @@ it("says how long a lease has left, and when it ends", () => {
       "395 days left, until 19 Dec 2027 at 10:00",
     ],
     "a lease should count hours up to two days and days past them, or say its time is up",
+  );
+});
+
+it("says an age short, by the minute, the hour and the day", () => {
+  const said = [
+    age("2026-11-19T09:59:50", AT),
+    age("2026-11-19T09:48:00", AT),
+    age("2026-11-19T08:00:00", AT),
+    age("2026-11-17T10:00:00", AT),
+    age("2026-11-19T10:05:00", AT),
+    age(null, AT),
+    age("no time", AT),
+  ];
+  assert.deepEqual(
+    said,
+    ["1m", "12m", "2h", "2d", "", "", ""],
+    "an age is a minute at the least, and a time ahead or none says nothing",
   );
 });
