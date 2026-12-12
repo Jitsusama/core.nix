@@ -18340,10 +18340,15 @@ maker's start or run. An ask with no `from` for the node's own
 machine is refused, `MACHINE lays and lifts its mark only at the
 word of the machine that made it, which the end of its link with
 that machine hands on: ask at that machine`, with the command to
-say there; a `from` beside another machine's name is refused; and
-any other asker is refused in words that name nothing it chose. The
-node lays the mark as a new file that says which machine had it
-laid, in a folder it makes where none stands, and syncs both; a
+say there as it is typed, `mycelium --realm REALM stays MACHINE`
+and `--lift` after it for a lift, the realm the node's own, and a
+room named as no one plain word standing in it as `MACHINE`; a
+`from` beside another machine's name is refused; and any other
+asker is refused in words that name nothing it chose. The node
+lays the mark as a new file that says which machine had it laid,
+the command that asks it laid and the one that lifts it, each as
+the refusal says it, in a folder it makes where none stands, and
+syncs both; a
 mark that stands already is left as it is, whoever laid it. It
 lifts it by removing the file, and one that doesn't stand is lifted
 as readily. Then it reads the mark as a build passed on would, and
