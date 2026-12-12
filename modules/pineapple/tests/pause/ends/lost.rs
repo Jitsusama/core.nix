@@ -1,0 +1,229 @@
+//! A stop said here that stands with nothing kept of what it paused,
+//! as a power loss can leave it: the look keeps that afresh and holds
+//! by it, so work started since is paused and the stop's resume
+//! undoes it, and the journal is told; and one a look can't keep, or
+//! isn't to.
+
+use std::fs;
+use std::path::PathBuf;
+
+use pineapple::pause::{self, Tending};
+
+use super::super::{FROZEN, Machine, asked_with, json, machine, plan, resumed, running, scratch};
+use super::told;
+
+/// Where what the stop each case says paused is kept, under its state.
+const PAUSED: &str = "paused/stop-all-1.json";
+
+/// What a look says first of a pause it kept afresh, and last.
+const AFRESH: &str = "<4>nothing was kept of what the stop stop-all-1 paused here (";
+const BY_HAND: &str = " stay so past the resume until each is let go by hand";
+
+/// What a look says first of a pause it couldn't keep afresh, and last.
+const UNKEPT: &str = "<4>couldn't keep afresh what the stop stop-all-1 pauses here (";
+const UNTIL_KEPT: &str = ": Is a directory (os error 21); until it is kept no look pauses \
+    agents' work or timers here for the stop or asks their starts refused, and its resume \
+    undoes nothing here; it is tried again at each look; told again hourly while it fails \
+    the same way, line 1 of at most 4 in the last hour";
+
+/// What is said once a pause a look couldn't keep afresh is kept, or
+/// its stop stands no longer.
+const KEPT: &str = "no stop said here stands with nothing kept of what it pauses";
+
+/// What a look says it paused once it holds by a pause kept afresh.
+const MISSED: &str = "paused agents' work the stop couldn't list, or started since: \
+    ox4wfv-gate.service, jobs.service, timed.service, work-1-2.scope, run-7-8.scope, \
+    work-9-9.scope";
+
+/// A stop on everything said at 1 under a fresh `name`, with what it
+/// paused taken away since, on a machine where one more unit of
+/// agents' work has started.
+fn lost(name: &str) -> (PathBuf, Machine) {
+    let state = scratch(name);
+    let mut here = machine();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    fs::remove_file(state.join(PAUSED)).expect("what it paused is taken away");
+    here.units.push(running("work-9-9.scope", "jobs.slice"));
+    (state, here)
+}
+
+#[test]
+fn a_stop_said_here_with_nothing_kept_of_what_it_paused_is_held_afresh_and_undone_whole() {
+    let (state, mut here) = lost("lost-afresh");
+    let mut tending = Tending::default();
+    let first = told(&mut tending, &plan(), &state, 2, &mut here);
+    assert!(
+        first.len() == 2
+            && first[0].starts_with(AFRESH)
+            && first[0].ends_with(BY_HAND)
+            && first[1] == MISSED,
+        "the look that finds nothing kept says it keeps it afresh, as a warning and \
+         once, and what it paused by it: {first:#?}"
+    );
+    assert_eq!(
+        (
+            asked_with(&here, " freeze "),
+            asked_with(&here, "mycelium ")
+        ),
+        (
+            vec![format!(
+                "systemctl --user freeze -- {FROZEN} work-9-9.scope"
+            )],
+            vec!["mycelium starts list".to_owned()]
+        ),
+        "it freezes all of agents' work, what started since among it, and asks \
+         their starts at once, inside the stop's minute: {:?}",
+        here.asked
+    );
+    let kept = json(&state.join(PAUSED));
+    let all: Vec<&str> = FROZEN.split(' ').chain(["work-9-9.scope"]).collect();
+    assert_eq!(
+        (
+            &kept["froze"],
+            &kept["at"],
+            &kept["starts_asked"],
+            kept.get("unlisted")
+        ),
+        (
+            &serde_json::json!(all),
+            &serde_json::json!(1),
+            &serde_json::json!(2),
+            None
+        ),
+        "what is kept is of the stop's own moment and names what the look froze, \
+         listed whole, with agents' starts asked at this look: {kept:#}"
+    );
+    let second = told(&mut tending, &plan(), &state, 3, &mut here);
+    assert_eq!(
+        (second, asked_with(&here, " freeze ").len()),
+        (Vec::new(), 1),
+        "the look after holds by it as by any record, and says nothing more of it"
+    );
+    resumed(&state, 4);
+    let undone = told(&mut tending, &plan(), &state, 4, &mut here);
+    assert_eq!(
+        (
+            undone,
+            asked_with(&here, " thaw "),
+            asked_with(&here, "--user start "),
+            asked_with(&here, "mycelium ")
+        ),
+        (
+            vec!["resuming every session on here".to_owned()],
+            vec![format!("systemctl --user thaw -- {FROZEN} work-9-9.scope")],
+            Vec::new(),
+            Vec::new()
+        ),
+        "the stop's resume lets go all the look froze, and, as the look said, \
+         neither the timers its press stopped nor the starts it refused, which \
+         the record lost had noted: {:?}",
+        here.asked
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_lost_pause_waits_for_each_record_there_to_read_and_none_is_kept_for_a_stop_said_elsewhere() {
+    let (state, mut here) = lost("lost-beside");
+    let mut tending = Tending::default();
+    let torn = state.join("paused/torn.json");
+    fs::write(&torn, "{").expect("a torn record beside it");
+    let beside = told(&mut tending, &plan(), &state, 2, &mut here);
+    assert!(
+        beside.len() == 1
+            && beside[0].starts_with("<4>couldn't read what a stop paused here (")
+            && asked_with(&here, " freeze ").is_empty()
+            && !state.join(PAUSED).exists(),
+        "beside a record that gave none, which may be the stop's, nothing is kept \
+         afresh or held, and the record unread is what is told: {beside:#?}"
+    );
+    fs::remove_file(&torn).expect("the torn record is taken away");
+    let read = told(&mut tending, &plan(), &state, 3, &mut here);
+    assert!(
+        read.len() == 3
+            && read[0].starts_with(AFRESH)
+            && read[1] == MISSED
+            && read[2] == "no record of what a stop paused here is left unread",
+        "the look that reads each record there keeps the stop's afresh and holds \
+         by it: {read:#?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+
+    let state = scratch("lost-elsewhere");
+    let mut here = machine();
+    let stops = state.join("stops");
+    fs::create_dir_all(&stops).expect("a folder of stops");
+    let said = pause::record("stop-all-5", "mac", 1);
+    fs::write(stops.join("stop-all-5.json"), said.to_string()).expect("a stop said elsewhere");
+    let look = told(&mut tending, &plan(), &state, 4, &mut here);
+    assert_eq!(
+        (
+            look,
+            &here.asked,
+            state.join("paused/stop-all-5.json").exists()
+        ),
+        (Vec::new(), &Vec::new(), false),
+        "a stop said on another machine, kept here by its node or a run, pauses \
+         nothing here for a look to keep afresh"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_pause_a_look_cant_keep_afresh_is_told_while_it_cant_and_kept_by_the_look_that_can() {
+    let (state, mut here) = lost("lost-unkept");
+    let mut tending = Tending::default();
+    let way = state.join("paused/stop-all-1.new");
+    fs::create_dir_all(&way).expect("a folder in the record's way");
+    let unkept = told(&mut tending, &plan(), &state, 2, &mut here);
+    assert!(
+        unkept.len() == 1
+            && unkept[0].starts_with(UNKEPT)
+            && unkept[0].ends_with(UNTIL_KEPT)
+            && here.asked.is_empty(),
+        "a look that can't write down what the stop pauses says why and what that \
+         leaves, as a warning rationed by the hour, and holds nothing: {unkept:#?}"
+    );
+    let again = told(&mut tending, &plan(), &state, 3, &mut here);
+    assert_eq!(
+        (again, &here.asked),
+        (Vec::new(), &Vec::new()),
+        "the look after, which can't either, holds the same words back and holds \
+         nothing"
+    );
+    fs::remove_dir(&way).expect("the record's way is cleared");
+    let torn = state.join("paused/torn.json");
+    fs::write(&torn, "{").expect("a torn record beside it");
+    let untried = told(&mut tending, &plan(), &state, 4, &mut here);
+    assert!(
+        untried.len() == 1 && untried[0].starts_with("<4>couldn't read what a stop paused"),
+        "a look that keeps nothing afresh beside a record unread says no end of \
+         what couldn't be kept, which it didn't try: {untried:#?}"
+    );
+    fs::remove_file(&torn).expect("the torn record is taken away");
+    let kept = told(&mut tending, &plan(), &state, 5, &mut here);
+    assert!(
+        kept.len() == 4
+            && kept[0].starts_with(AFRESH)
+            && kept[1] == MISSED
+            && kept[2..].contains(&KEPT.to_owned()),
+        "the look that can keeps it afresh, holds by it and says that failing over: \
+         {kept:#?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+
+    let (state, mut here) = lost("lost-resumed");
+    let mut tending = Tending::default();
+    let way = state.join("paused/stop-all-1.new");
+    fs::create_dir_all(&way).expect("a folder in the record's way");
+    let unkept = told(&mut tending, &plan(), &state, 2, &mut here);
+    resumed(&state, 3);
+    let over = told(&mut tending, &plan(), &state, 4, &mut here);
+    assert_eq!(
+        (unkept.len(), over, &here.asked, state.join(PAUSED).exists()),
+        (1, vec![KEPT.to_owned()], &Vec::new(), false),
+        "a stop resumed while nothing could be kept of what it pauses has that \
+         failing said over too, with nothing kept for it or undone"
+    );
+    let _ = fs::remove_dir_all(&state);
+}

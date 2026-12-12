@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 
 use super::super::carry::{gave, heard, keep};
 use super::super::realms::NO_LINKS;
+use super::super::standing::tended;
 use super::super::{json as read, machine, resumed, scratch};
 use super::every::{ALL, keeps_at};
 use super::pressing::{ONLY_HERE, journalled};
@@ -577,8 +578,53 @@ fn a_machine_left_out_of_a_stop_whose_press_kept_no_record_here_is_told_nothing_
         (lines, (runs_on(&here, "odd"), runs_on(&here, "mac"))),
         (vec![left("odd"), left("mac")], (0, 0)),
         "a stop whose press kept no record of what it paused here, as one pressed \
-         elsewhere or one whose press couldn't write it, is asked of no machine by \
-         the press's road, and the line of a machine left out says so"
+         elsewhere or one whose press couldn't write it that no look has kept \
+         afresh yet, is asked of no machine by the press's road, and the line of \
+         a machine left out says so"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_stop_whose_pause_a_look_kept_afresh_is_asked_of_each_machine_by_its_press_road() {
+    let state = scratch("node-left-out-afresh");
+    keep(&state, ALL, &pause::record(ALL, "here", 1));
+    let mut here = machine();
+    let named = naming(&["odd"]);
+    let kept = tended(&named, &state, 2, &mut here);
+    let mut looking = Looking::default();
+
+    let lines = journalled(&mut looking, &named, &state, 1_000, &mut here);
+
+    let left = |machine: &str| {
+        format!(
+            "left {machine} out of the stop {ALL}: its node takes no word of this \
+             machine's, so no copy is given it from here: it is the press's own road \
+             that asks it the stop, while it is listed and until it holds it"
+        )
+    };
+    let gave = |machine: &str| format!("gave {machine} the stop {ALL}");
+    let paused = read(&state.join(format!("paused/{ALL}.json")));
+    let noted = |one: &Value| (one["machine"].clone(), one["asked"].clone());
+    let machines = paused["machines"].as_array().expect("the machines noted");
+    assert_eq!(
+        (
+            kept.afresh.len(),
+            lines,
+            (runs_on(&here, "odd"), runs_on(&here, "mac")),
+            machines.iter().map(noted).collect::<Vec<_>>(),
+            &paused["held"]
+        ),
+        (
+            1,
+            vec![left("odd"), left("mac"), gave("odd"), gave("mac")],
+            (1, 1),
+            vec![(json!("odd"), json!(true)), (json!("mac"), json!(true))],
+            &json!(["odd", "mac"])
+        ),
+        "a stop said here whose pause a look kept afresh has a press's record \
+         standing again, so the press's road asks each machine the stop, as that \
+         look said, and notes each in it for the stop's resume to undo"
     );
     let _ = fs::remove_dir_all(&state);
 }

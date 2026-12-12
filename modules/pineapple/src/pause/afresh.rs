@@ -1,0 +1,362 @@
+//! One of Joel's stops on everything said on this machine that stands
+//! with nothing kept of what it paused. A power loss can leave that,
+//! the stop's record written back and the other not, and so can a
+//! press that kept its record and couldn't write what it paused, or
+//! a hand that took the file away. A look holds by what a stop
+//! paused, so with none kept it held nothing for a stop that stood:
+//! work agents started since ran on, and the stop's resume undid
+//! nothing here.
+//!
+//! So a look keeps for such a stop what its press notes first
+//! (src/pause/stopping.rs), as a press cut off there leaves it:
+//! nothing paused yet and nothing listed. The look then holds by it
+//! as by any: agents' work and timers found running are noted and
+//! held, their starts are asked refused at once, and the carrier
+//! gives each machine listed the stop again, none being named as
+//! holding it (src/pause/carry/every.rs), all for the stop's resume
+//! to undo. What the record lost had noted isn't brought back: a
+//! timer the press stopped that is stopped still isn't found
+//! running, and starts found refused already read as refused before
+//! the stop, so the resume lets neither go. The journal is told so
+//! at the look that keeps it.
+
+use std::io;
+use std::path::{Path, PathBuf};
+
+use serde_json::Value;
+
+use super::words::closed;
+use super::{Tended, Unheld, Unpaused, one_line, paused_file, stopping, write_paused};
+use crate::resume::Standing;
+
+/// What a stop said here that stands with nothing kept of what it
+/// pauses is told as being of, where that couldn't be kept afresh.
+pub(super) const AFRESH: &str = "pause kept afresh";
+
+/// Keeps afresh what each of `stops`, those standing, pauses under
+/// `state`, where it was said on this machine, `host`, and nothing is
+/// kept of what it paused: no record among `paused`, those read,
+/// names it. Each kept is added to `paused` in its file's order, so
+/// the look holds by it, and `tended` is given what the journal is
+/// told of it; one that couldn't be written, another stop's record
+/// being kept in its place among them, is left in `tended` as what
+/// the look couldn't hold, and tried again by the next. Nothing is
+/// kept where `unpaused` says a record there gave none or the folder
+/// didn't list whole, since what went unread may be the stop's: that
+/// is told as it is, and this waits for a look that reads them all.
+pub(super) fn kept(
+    state: &Path,
+    host: &str,
+    stops: &[Standing],
+    (paused, unpaused): (&mut Vec<(PathBuf, Value)>, &Unpaused),
+    tended: &mut Tended,
+) {
+    if *unpaused != Unpaused::default() {
+        return;
+    }
+    for stop in stops.iter().filter(|stop| said_here(stop, host)) {
+        let names = |one: &Value| one["id"].as_str() == Some(stop.id.as_str());
+        if paused.iter().any(|(_, one)| names(one)) {
+            continue;
+        }
+        let path = paused_file(state, &stop.id);
+        // As the press notes it first, but for when agents' starts
+        // were asked: no press asked them under this record, so the
+        // look asks at once.
+        let said = stop.record["heard_at"].as_u64().unwrap_or_default();
+        let mut fresh = stopping::first(&stop.id, said);
+        fresh["starts_asked"] = Value::Null;
+        let anothers = paused.iter().find(|(kept, _)| *kept == path);
+        let written = match anothers {
+            Some((_, other)) => Err(io::Error::other(format!(
+                "what the stop {} paused is kept there",
+                one_line(other["id"].as_str().unwrap_or_default(), " ")
+            ))),
+            None => write_paused(state, &stop.id, &fresh),
+        };
+        match written {
+            Ok(()) => {
+                tended.afresh.push(told(&stop.id, &path));
+                paused.push((path, fresh));
+            }
+            Err(why) => tended.unheld.push(unkept(&stop.id, &path, &why)),
+        }
+    }
+    paused.sort_by(|one, other| one.0.cmp(&other.0));
+}
+
+/// Whether `stop` is one of Joel's on everything said on this
+/// machine, `host`, as its record says where it was said
+/// ([`super::record`]) and that no reader's carrier brought it: one
+/// said on another machine pauses nothing here a look holds by,
+/// whether a run or a node kept it here. A machine that goes by the
+/// name of the one a stop was said on takes it for its own.
+fn said_here(stop: &Standing, host: &str) -> bool {
+    let here = super::record(&stop.id, host, 0);
+    let carried = stop.record.get("carried_from").is_some();
+    stop.record["by_joel"] == true && stop.record["where"] == here["where"] && !carried
+}
+
+/// What the journal is told of the stop `id` whose record of what it
+/// paused, kept at `path`, was there no longer, once it is kept
+/// afresh: what the look holds by it from now, and what of the
+/// record lost no resume undoes.
+fn told(id: &str, path: &Path) -> String {
+    format!(
+        "nothing was kept of what the stop {} paused here ({}), so it is kept afresh \
+         from this look, as a press cut off at its first note leaves it: agents' work \
+         and timers found running are held and their starts asked refused, and each \
+         machine listed is given the stop again, all for its resume to undo; what the \
+         record lost had noted is not: a timer its press stopped that is stopped \
+         still, and starts it refused that are refused still, stay so past the resume \
+         until each is let go by hand",
+        one_line(id, " "),
+        closed(&path.display().to_string())
+    )
+}
+
+/// `why` what the stop `id` pauses couldn't be kept afresh at `path`,
+/// as what the look couldn't hold.
+fn unkept(id: &str, path: &Path, why: &io::Error) -> Unheld {
+    Unheld {
+        what: AFRESH.to_owned(),
+        why: format!(
+            "couldn't keep afresh what the stop {} pauses here ({}), nothing being kept \
+             of it: {why}; until it is kept no look pauses agents' work or timers here \
+             for the stop or asks their starts refused, and its resume undoes nothing \
+             here; it is tried again at each look",
+            one_line(id, " "),
+            closed(&path.display().to_string())
+        ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use serde_json::json;
+
+    use super::super::{PAUSED, pauses_read, record};
+    use super::*;
+
+    /// A state folder of its own, `name`, holding the pauses `files`
+    /// by file name.
+    fn state(name: &str, files: &[(&str, Value)]) -> PathBuf {
+        let state =
+            std::env::temp_dir().join(format!("pineapple-afresh-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&state);
+        fs::create_dir_all(state.join(PAUSED)).expect("a scratch state folder");
+        for (file, pause) in files {
+            fs::write(state.join(PAUSED).join(file), pause.to_string()).expect("a pause");
+        }
+        state
+    }
+
+    /// What [`kept`] leaves a look of the stops `records` on the
+    /// machine `here` beside the pauses `files`: what it tends, and those
+    /// kept after by id, which the look holds by.
+    fn looked(name: &str, records: &[Value], files: &[(&str, Value)]) -> (Tended, Vec<String>) {
+        let state = state(name, files);
+        let stops: Vec<Standing> = records
+            .iter()
+            .map(|record| Standing {
+                id: record["id"].as_str().expect("its id").to_owned(),
+                file: PathBuf::new(),
+                record: record.clone(),
+            })
+            .collect();
+        let (mut paused, unpaused) = pauses_read(&state);
+        let mut tended = Tended::default();
+        kept(
+            &state,
+            "here",
+            &stops,
+            (&mut paused, &unpaused),
+            &mut tended,
+        );
+        let (read, _) = pauses_read(&state);
+        assert_eq!(
+            read, paused,
+            "what the look holds by is what is kept, in the files' order"
+        );
+        let _ = fs::remove_dir_all(&state);
+        let ids = |one: &(PathBuf, Value)| one.1["id"].as_str().expect("its id").to_owned();
+        (tended, read.iter().map(ids).collect())
+    }
+
+    #[test]
+    fn only_a_stop_said_here_with_nothing_kept_of_what_it_paused_is_kept_afresh() {
+        let here = |id: &str| record(id, "here", 7);
+        let mut anothers = here("stop-all-4");
+        anothers["by_joel"] = json!(false);
+        let mut carried = here("stop-all-5");
+        carried["carried_from"] = json!("mac");
+        let heard = json!({"id": "slack:C1:1.0", "shadow": false, "where": "a thread"});
+        let stops = [
+            here("stop-all-3"),
+            here("stop-all-1"),
+            record("stop-all-2", "mac", 7),
+            anothers,
+            carried,
+            heard,
+        ];
+        let (tended, read) = looked("which", &stops, &[]);
+        assert_eq!(
+            (tended.afresh.len(), tended.unheld.len(), read),
+            (2, 0, vec!["stop-all-1".to_owned(), "stop-all-3".to_owned()]),
+            "each stop on everything said on this machine is kept afresh, and none \
+             said on another, none that isn't Joel's own, none carried here and no \
+             heard stop: {tended:?}"
+        );
+        let undone = json!({"id": "stop-all-1", "undone": 9});
+        let elsewhere = json!({"id": "stop-all-3", "undone": null});
+        let pauses = [("stop-all-1.json", undone), ("other.json", elsewhere)];
+        let (tended, read) = looked("kept", &stops, &pauses);
+        assert_eq!(
+            (tended, read),
+            (
+                Tended::default(),
+                vec!["stop-all-3".to_owned(), "stop-all-1".to_owned()]
+            ),
+            "a stop whose pause is kept, undone or not and under whatever name, has \
+             none kept afresh"
+        );
+        let unread = [("torn.json", json!("no record"))];
+        let (tended, read) = looked("unread", &stops, &unread);
+        assert_eq!(
+            (tended, read),
+            (Tended::default(), Vec::new()),
+            "and none is kept afresh beside a record there that gave none, which \
+             may be the stop's"
+        );
+    }
+
+    #[test]
+    fn a_pause_kept_afresh_is_as_a_press_first_notes_it_with_starts_to_ask_at_once() {
+        let state = state("first", &[]);
+        fs::remove_dir_all(state.join(PAUSED)).expect("no folder of pauses");
+        let stop = Standing {
+            id: "stop-all-1".to_owned(),
+            file: PathBuf::new(),
+            record: record("stop-all-1", "here", 7),
+        };
+        let mut paused = Vec::new();
+        let mut tended = Tended::default();
+        let unpaused = Unpaused::default();
+        kept(
+            &state,
+            "here",
+            &[stop],
+            (&mut paused, &unpaused),
+            &mut tended,
+        );
+        let path = state.join(PAUSED).join("stop-all-1.json");
+        let mut first = stopping::first("stop-all-1", 7);
+        first["starts_asked"] = Value::Null;
+        let written: Value =
+            serde_json::from_str(&fs::read_to_string(&path).expect("it is kept")).expect("json");
+        assert_eq!(
+            (&written, &paused),
+            (&first, &vec![(path.clone(), first.clone())]),
+            "what is kept is what a press notes first, as of when the stop was said, \
+             with no ask of agents' starts noted, in a folder made for it"
+        );
+        assert_eq!(
+            (tended.afresh, tended.unheld),
+            (vec![told("stop-all-1", &path)], Vec::new()),
+            "and the journal is told it was kept"
+        );
+        let _ = fs::remove_dir_all(&state);
+    }
+
+    #[test]
+    fn a_pause_that_cant_be_kept_afresh_is_told_with_why_and_tried_at_the_next_look() {
+        let other = json!({"id": "stop-all-9", "undone": null});
+        let taken = [("stop-all-1.json", other)];
+        let stops = [record("stop-all-1", "here", 7)];
+        let (tended, read) = looked("taken", &stops, &taken);
+        assert_eq!(
+            (tended.afresh.len(), read),
+            (0, vec!["stop-all-9".to_owned()]),
+            "another stop's record kept in its place is left as it is"
+        );
+        let whys: Vec<&str> = tended.unheld.iter().map(|one| one.why.as_str()).collect();
+        assert!(
+            whys.len() == 1
+                && tended.unheld[0].what == AFRESH
+                && whys[0].contains(": what the stop stop-all-9 paused is kept there; "),
+            "and that is why the stop's own couldn't be kept: {whys:?}"
+        );
+        // A file where the folder of pauses goes: none can be written.
+        let state = state("unwritten", &[]);
+        fs::remove_dir_all(state.join(PAUSED)).expect("no folder of pauses");
+        let stop = Standing {
+            id: "stop-all-1".to_owned(),
+            file: PathBuf::new(),
+            record: stops[0].clone(),
+        };
+        let unpaused = Unpaused::default();
+        let (mut paused, mut tended) = (Vec::new(), Tended::default());
+        fs::write(state.join(PAUSED), "a file").expect("a file in the folder's place");
+        let both = (&mut paused, &unpaused);
+        kept(
+            &state,
+            "here",
+            std::slice::from_ref(&stop),
+            both,
+            &mut tended,
+        );
+        assert!(
+            tended.afresh.is_empty() && paused.is_empty() && tended.unheld.len() == 1,
+            "a pause that can't be written is held by nothing and told: {tended:?}"
+        );
+        fs::remove_file(state.join(PAUSED)).expect("the file taken away");
+        let mut again = Tended::default();
+        kept(
+            &state,
+            "here",
+            &[stop],
+            (&mut paused, &unpaused),
+            &mut again,
+        );
+        assert_eq!(
+            (again.afresh.len(), again.unheld.len(), paused.len()),
+            (1, 0, 1),
+            "and the look after, which can write it, keeps it"
+        );
+        let _ = fs::remove_dir_all(&state);
+    }
+
+    #[test]
+    fn what_is_told_of_a_pause_kept_afresh_names_it_on_one_line_and_says_what_it_leaves() {
+        let path = PathBuf::from("/state/paused/stop\nall-1.json");
+        assert_eq!(
+            told("stop\nall-1", &path),
+            "nothing was kept of what the stop stop all-1 paused here \
+             (/state/paused/stop all-1.json), so it is kept afresh from this look, as \
+             a press cut off at its first note leaves it: agents' work and timers \
+             found running are held and their starts asked refused, and each machine \
+             listed is given the stop again, all for its resume to undo; what the \
+             record lost had noted is not: a timer its press stopped that is stopped \
+             still, and starts it refused that are refused still, stay so past the \
+             resume until each is let go by hand",
+            "the line names the stop and the record on one line, and says what the \
+             look holds from now and what no resume undoes"
+        );
+        let unkept = unkept("stop\nall-1", &path, &io::Error::other("read-only"));
+        assert_eq!(
+            (unkept.what.as_str(), unkept.why.as_str()),
+            (
+                AFRESH,
+                "couldn't keep afresh what the stop stop all-1 pauses here \
+                 (/state/paused/stop all-1.json), nothing being kept of it: read-only; \
+                 until it is kept no look pauses agents' work or timers here for the \
+                 stop or asks their starts refused, and its resume undoes nothing \
+                 here; it is tried again at each look"
+            ),
+            "one that couldn't be written says why, what that leaves and when it is \
+             tried again"
+        );
+    }
+}

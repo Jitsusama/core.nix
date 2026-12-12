@@ -202,7 +202,8 @@ impl Tending {
     }
 
     /// The journal lines for what a tend at `at`, in milliseconds, did:
-    /// the work it froze, the timers a stop had noted that it found
+    /// the work it froze, each stop whose pause it kept afresh, the
+    /// timers a stop had noted that it found
     /// running, the starts it refused again, what it couldn't
     /// hold, and how each machine took each stop's resume. A resume that
     /// finished and starts refused are told each time; a failure of
@@ -443,7 +444,9 @@ impl Tending {
 /// What is said of the work and timers a look paused: those started
 /// since the stop, and apart from them those a stop couldn't list when
 /// it was said, which may have run then; told as of one of them where
-/// more than one stop stands, since the look doesn't say which.
+/// more than one stop stands, since the look doesn't say which. Ahead
+/// of them, as a warning each time, what the look says of each stop
+/// whose pause it kept afresh (src/pause/afresh.rs).
 fn paused(tended: &Tended) -> Vec<String> {
     let told = |what: &str, units: &[String]| {
         (!units.is_empty()).then(|| format!("paused agents' work {what}: {}", named(units)))
@@ -452,7 +455,8 @@ fn paused(tended: &Tended) -> Vec<String> {
     let which = if tended.stood.len() > 1 { "a" } else { "the" };
     let unlisted = format!("{which} stop couldn't list, or started since");
     let missed = told(&unlisted, &tended.missed);
-    since.into_iter().chain(missed).collect()
+    let afresh = tended.afresh.iter().map(|kept| format!("<4>{kept}"));
+    afresh.chain(since).chain(missed).collect()
 }
 
 /// One thing told while it lasts, as [`Hourly`] rations it, and whether

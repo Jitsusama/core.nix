@@ -18,6 +18,7 @@ pub(super) use lists::{Beside, kept, note_parted, part_shown, unlisted_at_stop};
 use lists::{note_shown, shown_again, unkept, unlisted, unnoted};
 pub(super) use unread::{unpaused, unread};
 
+use super::afresh::AFRESH;
 use super::system::unanswered;
 use super::{
     Plan, RETRY_MS, Runs, Tended, Unheld, couldnt, named, names, place_paused, reach, units,
@@ -76,8 +77,9 @@ pub(super) struct Held {
 /// outlasts a power loss: what was frozen runs after one, and a timer
 /// running then is noted and stopped as one started since, by any look
 /// the loss leaves a record for. Where it leaves none, as under a
-/// failure that began before the stop, no look holds a thing: an ask of
-/// agents' starts tells that, and without one it goes untold. Nothing
+/// failure that began before the stop, the look after keeps one
+/// afresh for a stop said here that stands still, and says so
+/// (src/pause/afresh.rs). Nothing
 /// here fails the look, so agents' starts are still looked at after it.
 ///
 /// Work or timers the stop couldn't list whole, which its record says
@@ -290,7 +292,7 @@ pub(super) fn hold_starts(
             why: format!(
                 "couldn't sync the folder a stop's record is kept in: {error}; the record is \
                  in place, but a power loss may leave an earlier one, or none: with none \
-                 no look would hold agents' timers, work or starts after it, and either \
+                 a look keeps one afresh that names nothing this one did, and either \
                  way the starts of any realm still refused then that what is left doesn't \
                  name would stay refused past a resume; it is synced again each time the \
                  record is written"
@@ -528,8 +530,8 @@ const SYNC: &str = "record's sync";
 /// record is in place, so the ask goes on as with one written; only a
 /// power loss could bring back an earlier one, the last whose folder
 /// was synced, or none where none was, as under a failure that began
-/// before the stop. With none, no look tends the stop after it, so a
-/// realm whose node's hold the loss ended is open from then; either
+/// before the stop. With none, the look after keeps one afresh that
+/// names no realm (src/pause/afresh.rs), and asks each again; either
 /// way a resume would leave refused the starts of any realm still
 /// refused then that what is left doesn't name, since a look writes
 /// down only a realm it finds open. It is told whichever write was
@@ -566,9 +568,10 @@ const UNPAUSED: &str = "pause's record";
 /// there; and a record that reads by turns, of a stop resumed whose
 /// undo isn't done, has no stop standing at each look that reads it,
 /// so its lines of the last hour must still count, or it would be
-/// told at every other look.
+/// told at every other look. So too of what couldn't be kept afresh,
+/// whose stop is held by no look and so counted by none.
 pub(super) fn outlasts_its_stop(what: &str) -> bool {
-    what == UNREAD || what == UNPAUSED
+    what == UNREAD || what == UNPAUSED || what == AFRESH
 }
 
 /// What agents' work and timers started since the stop are told as being
@@ -595,8 +598,8 @@ pub(super) const TIMERS: &str = "timers";
 const FROZEN: &str = "work's freeze";
 
 /// Whether `what` couldn't be held is of agents' work or timers, or
-/// is a stop's own record or what a stop paused here left unread,
-/// which unlike the rest are looked at in every look.
+/// is a stop's own record or what a stop paused here left unread, or
+/// kept by none, which unlike the rest are looked at in every look.
 pub(super) fn each_look(what: &str) -> bool {
     [
         WORK,
@@ -608,6 +611,7 @@ pub(super) fn each_look(what: &str) -> bool {
         FROZEN,
         UNREAD,
         UNPAUSED,
+        AFRESH,
     ]
     .contains(&what)
 }
@@ -630,7 +634,9 @@ pub(super) fn each_look(what: &str) -> bool {
 /// list failing after is told again and the last word isn't of a
 /// part held. A stop's own record unread rests on nothing, as what
 /// a stop paused unread does; what rests on the first is every other
-/// thing but the second, which [`unlooked`] says once.
+/// thing but the second, which [`unlooked`] says once. What couldn't
+/// be kept afresh rests on the second: beside a record unread, which
+/// may be the stop's, none is kept.
 fn rests_on(what: &str) -> &'static [&'static str] {
     match what {
         WORK => &[WORK_LISTED, WORK_SHOWN, TIMERS_LISTED],
@@ -639,6 +645,7 @@ fn rests_on(what: &str) -> &'static [&'static str] {
         WORK_SHOWN => &[WORK_LISTED],
         WORK_PARTED => &[WORK_LISTED, WORK_SHOWN],
         RECORD | WORK_LISTED | TIMERS_LISTED | UNREAD | UNPAUSED => &[],
+        AFRESH => &[UNPAUSED],
         _ => &[RECORD],
     }
 }
@@ -697,6 +704,7 @@ pub(super) fn held_again(what: &str, fails: impl Fn(&str) -> bool) -> Option<Str
         SYNC => "the folder a stop's record is kept in is synced again",
         UNREAD => "no stop's own record is left unread",
         UNPAUSED => "no record of what a stop paused here is left unread",
+        AFRESH => "no stop said here stands with nothing kept of what it pauses",
         starts if starts == "starts" || starts.starts_with("starts in ") => {
             return Some(format!("agents' {starts} stand refused"));
         }
