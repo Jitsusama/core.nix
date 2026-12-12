@@ -28192,6 +28192,8 @@ mod tests {
     mod never_answered;
     // And a sprout asked for no repository, begun in a folder it makes.
     mod no_repository;
+    // And what the log says of a sprout, each line by its id.
+    mod sprout_said;
     // And a secret's value handed to a node.
     mod secret;
     // And the holds a node keeps word of past a boot.
@@ -67217,61 +67219,6 @@ exec sleep 30 >/dev/null 2>&1
             panic!("the name is still held for tern");
         };
         assert!(reopens, "and still held as such a reopening");
-    }
-
-    // What a sprout's seed left out goes to the node's log once its
-    // session started, a line naming the session as the start answered;
-    // a sprout whose start was refused logs nothing, since no quest is
-    // made of it.
-    #[tokio::test]
-    async fn the_node_logs_what_a_sprouts_seed_left_out_once_its_session_started() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let mut skiff = forking_skiff(dir.path(), &[], By::Person);
-        let kept = Arc::new(Mutex::new(Vec::<u8>::new()));
-        let log: Arc<Mutex<Vec<u8>>> = Arc::clone(&kept);
-        skiff.log = log;
-        let sprout = |on: &str| Sprout {
-            from: Some("QEST-1".to_owned()),
-            on: Some(on.to_owned()),
-            ..sprout_on_skiff(dir.path())
-        };
-        let logged = || {
-            let kept = kept.lock().expect("the log");
-            String::from_utf8(kept.clone()).expect("words")
-        };
-
-        let sprouting = skiff.sprouted_within(sprout("skiff"), PATIENCE);
-        tokio::pin!(sprouting);
-        let given = holder_given(dir.path(), &mut sprouting).await;
-        let mut let_go = LetGo::default();
-        let (holder, program) =
-            holds_for_real(&dir.path().join("held"), given_after(&given, "--id"));
-        let_go.0.extend([holder, program]);
-        present_running(&skiff, ("s-tea", "TEA001"), program);
-        let started = tokio::time::timeout(PATIENCE, sprouting)
-            .await
-            .expect("it answers once present");
-        let Answer::Ok(Response::Started(started)) = started else {
-            panic!("the person's sprout starts here: {started:?}");
-        };
-        let said = logged();
-        assert_eq!(said.lines().count(), 1, "one line: {said}");
-        assert!(
-            said.starts_with("sprout sprout-")
-                && said.contains(&format!(
-                    " on skiff, held as {}: its seed leaves out the cell it came from",
-                    started.held
-                )),
-            "naming the sprout, where it started and its session: {said}"
-        );
-
-        kept.lock().expect("the log").clear();
-        let refused = skiff.sprout(sprout("tern")).await;
-        assert!(
-            matches!(refused, Answer::Err(_)),
-            "no link reaches tern: {refused:?}"
-        );
-        assert_eq!(logged(), "", "nothing for a start refused");
     }
 
     /// Skiff holding `sessions`, each an id, its address and where it

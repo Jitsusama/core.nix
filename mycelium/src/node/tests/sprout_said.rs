@@ -1,0 +1,136 @@
+//! What the node's log says of a sprout, each line by the sprout's
+//! id: where its start went or why it went nowhere, what its seed
+//! left out, and how the proof of its session ended, so one search by
+//! the id finds all three. The holder is a stand-in and the log a
+//! buffer in memory.
+
+use super::*;
+
+/// Keeps what `skiff` logs from here on in memory, and answers what
+/// reads it whole.
+fn logged_by(skiff: &mut Shared<Memory>) -> impl Fn() -> String + use<> {
+    let kept = Arc::new(Mutex::new(Vec::<u8>::new()));
+    let log: Arc<Mutex<Vec<u8>>> = Arc::clone(&kept);
+    skiff.log = log;
+    move || {
+        let kept = kept.lock().expect("the log");
+        String::from_utf8(kept.clone()).expect("words")
+    }
+}
+
+// A sprout that started says where, then what its seed left out, then
+// that a session of it is present: three lines, each beginning with
+// the first, which names the sprout, its machine and its hold.
+#[tokio::test]
+async fn a_sprout_says_where_it_started_what_it_left_out_and_that_it_is_present() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = forking_skiff(dir.path(), &[], By::Person);
+    let logged = logged_by(&mut skiff);
+    let sprout = Sprout {
+        from: Some("QEST-1".to_owned()),
+        ..sprout_on_skiff(dir.path())
+    };
+    let sprouting = skiff.sprouted_within(sprout, PATIENCE);
+    tokio::pin!(sprouting);
+    let given = holder_given(dir.path(), &mut sprouting).await;
+    let mut let_go = LetGo::default();
+    let (holder, program) = holds_for_real(&dir.path().join("held"), given_after(&given, "--id"));
+    let_go.0.extend([holder, program]);
+    present_running(&skiff, ("s-tea", "TEA001"), program);
+    let started = tokio::time::timeout(PATIENCE, sprouting)
+        .await
+        .expect("it answers once present");
+    let Answer::Ok(Response::Started(started)) = started else {
+        panic!("the person's sprout starts here: {started:?}");
+    };
+    let said = logged();
+    let lines: Vec<&str> = said.lines().collect();
+    let [began, left_out, proved] = lines[..] else {
+        panic!("three lines, its start's, its seed's and its proof's: {said}");
+    };
+    assert!(
+        began.starts_with("sprout sprout-")
+            && began.ends_with(&format!(" on skiff, held as {}", started.held)),
+        "its start's line names the sprout, its machine and its hold alone: {began}"
+    );
+    assert!(
+        left_out.starts_with(&format!(
+            "{began}: its seed leaves out the cell it came from"
+        )),
+        "what its seed left out follows, under the same words: {left_out}"
+    );
+    assert_eq!(
+        proved,
+        format!("{began}: a session of it is present"),
+        "its proof's line says a session is present, under the same words"
+    );
+}
+
+// A sprout whose start is refused says so too, by its id and with the
+// refusal's own words, where it said nothing before.
+#[tokio::test]
+async fn a_sprout_whose_start_is_refused_says_it_began_nowhere_and_why() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = forking_skiff(dir.path(), &[], By::Person);
+    let logged = logged_by(&mut skiff);
+    let sprout = Sprout {
+        on: Some("tern".to_owned()),
+        ..sprout_on_skiff(dir.path())
+    };
+    let refused = skiff.sprout(sprout).await;
+    let Answer::Err(why) = refused else {
+        panic!("no link reaches tern: {refused:?}");
+    };
+    let said = logged();
+    assert_eq!(said.lines().count(), 1, "one line: {said}");
+    assert!(
+        said.starts_with("sprout sprout-") && said.ends_with(&format!(" began nowhere: {why}\n")),
+        "the line names the sprout and says why it began nowhere ({why}): {said}"
+    );
+}
+
+// A sprout no session of which is present in time says so in the log
+// under its id, its machine and its hold, with the words its asker is
+// answered, which the case holds in their own words too.
+#[tokio::test]
+async fn a_sprout_never_present_says_so_under_its_id() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = forking_skiff(dir.path(), &[], By::Person);
+    let logged = logged_by(&mut skiff);
+    let sprouting = skiff.sprouted_within(sprout_on_skiff(dir.path()), Duration::from_secs(1));
+    tokio::pin!(sprouting);
+    let given = holder_given(dir.path(), &mut sprouting).await;
+    let held = given_after(&given, "--id").to_owned();
+    let mut let_go = LetGo::default();
+    let (holder, program) = holds_for_real(&dir.path().join("held"), &held);
+    let_go.0.extend([holder, program]);
+    let sprouted = tokio::time::timeout(PATIENCE, sprouting)
+        .await
+        .expect("it answers once its patience is spent");
+    let Answer::Err(why) = sprouted else {
+        panic!("no session of it was present: {sprouted:?}");
+    };
+    let said = logged();
+    let lines: Vec<&str> = said.lines().collect();
+    let [began, proved] = lines[..] else {
+        panic!("two lines, its start's and its proof's: {said}");
+    };
+    assert!(
+        began.starts_with("sprout sprout-")
+            && began.ends_with(&format!(" on skiff, held as {held}")),
+        "its start's line names the sprout, its machine and its hold alone: {began}"
+    );
+    assert_eq!(
+        why,
+        format!(
+            "it started on skiff as {held}, but no session of it was present within 1 seconds, \
+             so it was ended"
+        ),
+        "its asker is answered where it started and that no session of it was present"
+    );
+    assert_eq!(
+        proved,
+        format!("{began}: {why}"),
+        "its proof's line is its start's line, then what its asker was answered"
+    );
+}
