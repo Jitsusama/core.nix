@@ -40,7 +40,8 @@ Only `tally.rs` has tests beside it, in `tally/`, and those are of
 its counting alone: what a running link counts as sent on between
 workers and what it holds back is proved by cases in the folder
 above. The cases of the other files are there too, in the `tests`
-module of `mod.rs` and under `tests/`, until they move in. And
-`tests/sources/links.rs` reads `copies.rs` and `kinds.rs` by their
-paths, the rule's opening line and each kind letter for letter, so
-a move or a new kind changes that case with it.
+module of `mod.rs` and in `tests/` beside it, until they move in.
+And the repository's `tests/sources/links.rs` opens `copies.rs` and
+`kinds.rs` by their paths, and holds the rule's opening line and
+each kind that crosses letter for letter, so a move, or a new kind
+that crosses, changes that case with it.

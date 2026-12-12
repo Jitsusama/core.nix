@@ -1,6 +1,7 @@
 //! The tests of `../tally.rs`, its `tests` module, kept beside it so
-//! the file that counts a link's frames stays short. Each says a
-//! link's frames and reads the tally they leave.
+//! the file that counts a link's frames stays short. Most say a
+//! link's frames and read the tally they leave; two read how a kind
+//! is named and counted, with no link.
 
 use serde_json::json;
 
