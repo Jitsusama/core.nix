@@ -3649,8 +3649,8 @@ ShellRoot {
                 && shotMissing.tells[0][2].includes("It may have been on its way, and then that "
                     + "press opens it with nothing done. ")
                 && shotMissing.tells[0][2].endsWith("Where the file is yours alone to read, "
-                    + "`chmod 644` it; where the quest was never shared from this room, "
-                    + `\`mycelium share ${wholeQuest}\` shares it where this room's node and `
+                    + "`chmod 644` it; where the quest was never shared from your machine, "
+                    + `\`mycelium share ${wholeQuest}\` shares it where your machine's node and `
                     + "program are new enough; else tell your orchestrator, as a finding, "
                     + `that ${shotFile} did not reach the machine he pressed on.`),
             shotMissing.tells[0]?.[2]);
@@ -3658,6 +3658,9 @@ ShellRoot {
             shotOther.tells[0]?.[2].includes("it is past 5 MiB, or its bytes aren't the ones "
                 + "the look named. ")
                 && !shotOther.tells[0][2].includes("mycelium share")
+                && shotOther.tells[0][2].includes("If you wrote the file again after you "
+                    + "raised the look, point him at it again, so the look names the bytes "
+                    + "that stand now. Else, if it opens at none of his presses, lay a look ")
                 && shotOther.tells[0][2].includes("lay a look of a file that can be copied")
                 && shotOther.tells[0][2].endsWith("tell your orchestrator, as a finding, what "
                     + "this line says."),
@@ -3673,7 +3676,9 @@ ShellRoot {
                 && shotSlow.tells[0][2].endsWith("That is his machine's to mend and nothing "
                     + "of your look's: tell your orchestrator, as a finding, what this line "
                     + "says.")
-                && shotLinked.tells[0]?.[2].includes("lay a look of a file that can be copied"),
+                && shotLinked.tells[0]?.[2].includes("lay a look of a file that can be copied")
+                && shotLinked.tells[0][2].includes(" If it opens at none of his presses, lay ")
+                && !shotLinked.tells[0][2].includes("wrote the file again"),
             JSON.stringify([shotSlow.tells, shotLinked.tells]));
         // Its next Open tries its file again, since a quest's folder may come home a
         // moment after a press, and finding none still it never leads to its session in

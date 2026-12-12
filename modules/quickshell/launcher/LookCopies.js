@@ -32,7 +32,8 @@ const LETTERS_SHOWN = 480;
 const NOT_HERE = 66;
 // How look-whole ends where the file itself can't be copied: a link or no plain file
 // (77), past 5 MiB or of other bytes than its look named (65).
-const OWN_FAULT = [65, 77];
+const SUMMED_OTHER = 65;
+const OWN_FAULT = [SUMMED_OTHER, 77];
 // A step of a path that a line said as the machine's may hold whole.
 const SAID_STEP = /^[\w.-]+$/u;
 // A page of this machine's own sites (modules/local-sites/home.nix's host and port, which
@@ -168,7 +169,11 @@ function whySaid(code) {
 // underscores, else as "its file": whole's rule lets a step hold backticks, spaces and
 // whole sentences, which would speak to a session in the machine's voice (HBZALA, the
 // same day). Only an ending that is the file's own (OWN_FAULT) tells its session to lay
-// another: any other is a fault of his machine, which no look of its mends.
+// another: any other is a fault of his machine, which no look of its mends. One whose
+// bytes may be other than its look named (65) is told first what most often makes them
+// so: a look names its file's bytes as it was raised, and a session that wrote its plan
+// again after pointing him at it left a look that opened nowhere, at every press, until
+// it happened to raise it anew (Joel's press at 17:25Z on 2026-12-12, a 5 KB file).
 function unopenedTold(title, named, code) {
     const plain = String(named?.path ?? "").split("/").every(step => SAID_STEP.test(step));
     const file = `${plain ? named.path : "its file"} of ${named?.quest ?? "its quest"}`;
@@ -180,16 +185,19 @@ function unopenedTold(title, named, code) {
     if (code === NOT_HERE) {
         return `${opened}${file} isn't on his machine. ${stands} It may have been on its way, `
             + "and then that press opens it with nothing done. Where the file is yours "
-            + "alone to read, `chmod 644` it; where the quest was never shared from this room, "
-            + `\`mycelium share ${named?.quest ?? "QUEST"}\` shares it where this room's node and `
-            + `program are new enough; else ${tell} that ${file} did not reach the machine he `
-            + "pressed on.";
+            + "alone to read, `chmod 644` it; where the quest was never shared from your "
+            + `machine, \`mycelium share ${named?.quest ?? "QUEST"}\` shares it where your `
+            + `machine's node and program are new enough; else ${tell} that ${file} did not `
+            + "reach the machine he pressed on.";
     }
     if (!OWN_FAULT.includes(code)) {
         return `${opened}${whySaid(code)}. ${stands} That is his machine's to mend and `
             + `nothing of your look's: ${tell} what this line says.`;
     }
-    return `${opened}${whySaid(code)}. ${stands} If it opens at none of his presses, lay a `
+    const written = code === SUMMED_OTHER ? "If you wrote the file again after you raised the "
+        + "look, point him at it again, so the look names the bytes that stand now. Else, if "
+        : "If ";
+    return `${opened}${whySaid(code)}. ${stands} ${written}it opens at none of his presses, lay a `
         + "look of a file that can be copied there, plain, through no link, 5 MiB at most "
         + `and of the bytes the look names; if that can't be, ${tell} what this line says.`;
 }
