@@ -541,14 +541,13 @@ impl Groups {
     /// first, each for no more than its figure, than is still wanted,
     /// than it holds above its own floors as its write is made, or
     /// than the user's service and the groups over it hold above
-    /// theirs then; until the bytes are
-    /// met, no group has a mebibyte left, or [`AT_ONCE`] have been
-    /// asked. A group whose answer is short, or across whose ask a
-    /// floor in it is taken from, is left alone as the jobs slice's
-    /// own cache is, and the next is asked; one that refuses the
-    /// write for good is asked no more, and one whose write fails
-    /// any other way is asked again at the next ask. Where those
-    /// floors leave under a
+    /// theirs then; until the bytes are met, no group has a mebibyte
+    /// left, or [`AT_ONCE`] have been asked. A group whose answer is
+    /// short, or across whose ask a floor in it is taken from, is
+    /// left alone as the jobs slice's own cache is, and the next is
+    /// asked; one that refuses the write for good is asked no more,
+    /// and one whose write fails any other way is asked again at the
+    /// next ask. Where the floors over the groups leave under a
     /// mebibyte before any group is asked, none is, and the answer
     /// says so alone. Adds each line said once to `said`. Or why the
     /// groups can't be listed.

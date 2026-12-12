@@ -111,14 +111,13 @@
 //! The idle cache is asked of each group right under the user's
 //! service, the group that holds the jobs slice and every slice
 //! beside it, but the two the unit names as never asked: of the
-//! agents', the background's and each other that `AT_ONCE`'s note
-//! in `src/revive/each.rs` names, whose `memory.reclaim` the user
-//! may write as the jobs slice's. At first it was asked of the jobs
-//! slice alone. On 11
-//! December, between 14:45 and 14:57 UTC, kswapd gave up nine times
-//! on one machine, with about 30 GB of idle file cache on it each
-//! time. Each slice's idle cache, in MiB, as read before the first of
-//! the nine and before the last:
+//! agents', the background's and each other that `AT_ONCE`'s note in
+//! `src/revive/each.rs` names, whose `memory.reclaim` the user may
+//! write as the jobs slice's. At first it was asked of the jobs slice
+//! alone. On 11 December, between 14:45 and 14:57 UTC, kswapd gave up
+//! nine times on one machine, with about 30 GB of idle file cache on
+//! it each time. Each slice's idle cache, in MiB, as read before the
+//! first of the nine and before the last:
 //!
 //! | slice      | first | last  |
 //! | ---------- | ----- | ----- |
@@ -163,33 +162,31 @@
 //!
 //! Each group is asked through its own `memory.reclaim`
 //! (`src/revive/each.rs`), for no more than its figure
-//! (`src/revive/floors.rs`): for a group with none inside, the
-//! lesser of its idle cache and what it holds above the greater of
-//! its own floors; for one with groups inside, its own idle cache
-//! less what the floors inside it keep, each group inside worked out
-//! the same way, `DEEPEST` groups deep at the most, and no more
-//! than it holds above its own floors. A group's own count is used,
-//! not the sum of the groups inside, because cache that ended units
-//! left stays in it under no floor. A floor of `max` keeps all.
-//! The group with the most is asked first, each for what is still
-//! wanted or its figure, until the ask is met, no group has a
-//! mebibyte left, or `AT_ONCE` groups have been asked. Each write
-//! is held besides to what its group holds above its own floors and
-//! to the least that the user's service and each group over it
-//! holds above its own, all read just before that write: a figure
-//! is as old as the walk and the writes since, and the asks between
-//! them are to take nothing those floors keep, with a group out of
-//! the asking taking none of that from the next. Where the floors
-//! of the service or of a group over it can't be read, what the
-//! asks may take without reaching under them isn't known, so the
-//! asks are held to nothing while that is so, as a group's are
-//! whose own floors can't be read. The groups the
-//! unit names as never asked, the apps' and the session's, which
-//! hold what the person touches, are asked for
-//! none: above a floor is what reclaim may take, not what it would,
-//! and the machine's own reclaim spreads over every group by size
-//! where these asks reach the account alone, so their share is left
-//! to it.
+//! (`src/revive/floors.rs`): for a group with none inside, the lesser
+//! of its idle cache and what it holds above the greater of its own
+//! floors; for one with groups inside, its own idle cache less what
+//! the floors inside it keep, each group inside worked out the same
+//! way, `DEEPEST` groups deep at the most, and no more than it holds
+//! above its own floors. A group's own count is used, not the sum of
+//! the groups inside, because cache that ended units left stays in it
+//! under no floor. A floor of `max` keeps all. The group with the
+//! most is asked first, each for what is still wanted or its figure,
+//! until the ask is met, no group has a mebibyte left, or `AT_ONCE`
+//! groups have been asked. Each write is held besides to what its
+//! group holds above its own floors and to the least that the user's
+//! service and each group over it holds above its own, all read just
+//! before that write: a figure is as old as the walk and the writes
+//! since, and the asks between them are to take nothing those floors
+//! keep, with a group out of the asking taking none of that from the
+//! next. Where the floors of the service or of a group over it can't
+//! be read, what the asks may take without reaching under them isn't
+//! known, so the asks are held to nothing while that is so, as a
+//! group's are whose own floors can't be read. The groups the unit
+//! names as never asked, the apps' and the session's, which hold what
+//! the person touches, are asked for none: above a floor is what
+//! reclaim may take, not what it would, and the machine's own reclaim
+//! spreads over every group by size where these asks reach the
+//! account alone, so their share is left to it.
 //!
 //! The kernel's own count is the test of the floors inside a group:
 //! its `memory.events` counts each time a soft floor in it is taken
@@ -215,39 +212,39 @@
 //!
 //! Only a refusal that can't pass takes a group out for as long as
 //! the sorter runs: a write refused for want of leave, or of words
-//! the kernel takes, since neither changes under a running sorter.
-//! A group gone by its write, its file there no more or answering
-//! «no such device», is passed over at that ask without a word, as
-//! one that ends mid-read is, and a group of its name is looked at
-//! again at the next: a slice's cgroup is there only while something
-//! runs in it, as tests/vm/admin/slices/asked-cache-vm-test.py has
-//! it. A write that fails any other way is that ask's failure, and
-//! the group is asked again at the next. One whose
-//! files can't be read, or that doesn't count its floors taken from,
-//! is asked for none while that is so. Each of these but the group
-//! gone is said once, in a line of its own, however often it clears
-//! and comes back while the sorter runs: the line of one that may
-//! says it is said once. What is asked the plain
-//! way is asked of the jobs slice and of no other group, so no ask
-//! of this takes a page of a program outside the jobs slice.
+//! the kernel takes, since neither changes under a running sorter. A
+//! group gone by its write, its file there no more or answering «no
+//! such device», is passed over at that ask without a word, as one
+//! that ends mid-read is, and a group of its name is looked at again
+//! at the next: a slice's cgroup is there only while something runs
+//! in it, as tests/vm/admin/slices/asked-cache-vm-test.py has it. A
+//! write that fails any other way is that ask's failure, and the
+//! group is asked again at the next. One whose files can't be read,
+//! or that doesn't count its floors taken from, is asked for none
+//! while that is so. Each of these but the group gone is said once,
+//! in a line of its own, however often it clears and comes back while
+//! the sorter runs: the line of one that may says it is said once.
+//! What is asked the plain way is asked of the jobs slice and of no
+//! other group, so no ask of this takes a page of a program outside
+//! the jobs slice.
 //!
 //! The user's service is the jobs slice's parent, read off the
 //! slice's path ([`Reviver::wide`] says why). Where no group under it
 //! may be asked, or they can't be listed, the ask for cache falls
 //! back to the jobs slice's own, by its own count, as it was at
-//! first, and that is said once. Groups that can't be listed for
-//! want of leave are looked for no more while the sorter runs; for
-//! any other reason, they are looked for again at the next ask. It falls back the same way, at that
-//! ask, where the user's service or a group over it holds under a
-//! mebibyte above its own floors before any group is asked: what is
-//! asked the plain way is asked inside the service too, so an ask
-//! sent whole that way would keep nothing those floors keep, and
-//! would take programs where cache might do. The ask's own line
-//! says so, and whose floors. Each ask's line names each group
-//! that gave and what was asked of it, in the order asked, and the
-//! jobs slice for the rest. Cache charged to no group under the
-//! root, 11.7 GiB of it idle on that machine at 19:13 UTC, is out of
-//! the reach of any group's ask, and so of this.
+//! first, and that is said once. Groups that can't be listed for want
+//! of leave are looked for no more while the sorter runs; for any
+//! other reason, they are looked for again at the next ask. It falls
+//! back the same way, at that ask, where the user's service or a
+//! group over it holds under a mebibyte above its own floors before
+//! any group is asked: what is asked the plain way is asked inside
+//! the service too, so an ask sent whole that way would keep nothing
+//! those floors keep, and would take programs where cache might do.
+//! The ask's own line says so, and whose floors. Each ask's line
+//! names each group that gave and what was asked of it, in the order
+//! asked, and the jobs slice for the rest. Cache charged to no group
+//! under the root, 11.7 GiB of it idle on that machine at 19:13 UTC,
+//! is out of the reach of any group's ask, and so of this.
 //!
 //! What comes off cache and programs alike is held to the need at a
 //! give-up's first two asks: no more than the shortfall read at that
