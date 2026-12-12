@@ -84,6 +84,18 @@ while read -r line; do
 done
 "#;
 
+/// What a releasing daemon's 1Password is, where a test wants another
+/// than RELEASING reading `op://`.
+pub enum Manager<'a> {
+    /// This script, reading `op://`.
+    Script(&'a str),
+    /// RELEASING, reading references that start another way.
+    Reading(&'a str),
+    /// This command as it stands, as one naming a program that isn't
+    /// there, reading `op://`.
+    Command(&'a [&'a str]),
+}
+
 /// The fence's list as the harness publishes it, naming a file, a folder,
 /// a link to a file outside home and a file that isn't there, keeping
 /// SSH's settings and public keys, naming npm's settings, and emptying
@@ -237,12 +249,13 @@ impl Running {
         Running::started(test, managers, set, &words)
     }
 
-    /// The daemon whose one manager, `name`, names no program, as a
-    /// managers file written wrong gives it one.
-    pub fn naming_no_program(test: &str, name: &str) -> Running {
+    /// The daemon whose one manager, `name`, is run by `command` as it
+    /// stands: none, as a managers file written wrong gives it, or a
+    /// program that isn't there.
+    pub fn run_by(test: &str, name: &str, command: &[&str]) -> Running {
         let words = std::env::var("LAUNCHER_WORDS")
             .expect("LAUNCHER_WORDS names no vocabulary; passwords-holds-no-secret hands it one");
-        let managers = json!({"managers": [{"name": name, "command": []}]});
+        let managers = json!({"managers": [{"name": name, "command": command}]});
         Running::started_with(test, &[], &[], &words, &managers)
     }
 
@@ -275,13 +288,28 @@ impl Running {
     /// A daemon releasing as `releasing` does, whose bubblewrap lays
     /// throwaway layers over folders only where `overlays` says.
     pub fn releasing_as(test: &str, releases: &[&str], overlays: bool) -> Running {
+        Running::releasing_through(test, releases, overlays, &Manager::Script(RELEASING))
+    }
+
+    /// A releasing daemon whose 1Password is `manager` and not RELEASING
+    /// reading `op://`.
+    pub fn releasing_of(test: &str, releases: &[&str], manager: &Manager) -> Running {
+        Running::releasing_through(test, releases, true, manager)
+    }
+
+    fn releasing_through(
+        test: &str,
+        releases: &[&str],
+        overlays: bool,
+        manager: &Manager,
+    ) -> Running {
         let words = std::env::var("LAUNCHER_WORDS")
             .expect("LAUNCHER_WORDS names no vocabulary; passwords-holds-no-secret hands it one");
         let folder = Running::folder_of(test);
         let bwrap = folder.join("bwrap");
         let runtime = folder.join("runtime");
         let home = folder.join("home");
-        let also = json!({
+        let mut also = json!({
             "releases": releases,
             // The daemon runs git with no PATH of its own, as a machine
             // hands it git's whole path, so a bare name would read no tree.
@@ -296,9 +324,21 @@ impl Running {
             // names GitHub.
             "forges": [format!("file://{}/", folder.join("forge").display())],
         });
+        let scripts: Vec<(&str, &str)> = match manager {
+            Manager::Script(script) => vec![("1password", script)],
+            Manager::Reading(prefix) => {
+                also["references"] = json!({"1password": prefix});
+                vec![("1password", RELEASING)]
+            }
+            Manager::Command(command) => {
+                also["managers"] =
+                    json!([{"name": "1password", "command": command, "references": "op://"}]);
+                Vec::new()
+            }
+        };
         let running = Running::started_with(
             test,
-            &[("1password", RELEASING)],
+            &scripts,
             &[
                 ("XDG_RUNTIME_DIR", runtime.to_str().unwrap()),
                 ("HOME", home.to_str().unwrap()),
