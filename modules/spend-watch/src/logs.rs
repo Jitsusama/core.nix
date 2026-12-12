@@ -35,6 +35,18 @@ const REBUILD_FLOOR: f64 = 1024.0;
 const CACHE_LIFE: f64 = 300.0;
 const CACHE_LIFE_LONG: f64 = 3600.0;
 
+/// What a log's copies were first read under: a rule that asked the
+/// disk where a fork was made, as a spend-watch of 12 December 2026
+/// did and every log kept from before this says by saying nothing, or
+/// the history alone. One read under the first is settled once more by
+/// that rule and then by the history (`ingest`).
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub enum Copies {
+    #[default]
+    Earlier,
+    History,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Carry {
@@ -56,10 +68,13 @@ pub struct Carry {
     /// What says the turns the log copied are counted already: the session
     /// the header names as its parent, when the history holds any of its
     /// turns from before the fork, read from whichever machine's logs; or
-    /// the snapshot it names, when that was taken for the fork on this
-    /// machine. Given afresh each read, so never kept.
+    /// the snapshot it names, when that was taken for the fork and what
+    /// it copied is held under another session. Given afresh each read,
+    /// so never kept.
     #[serde(skip)]
     pub counted_under: Option<String>,
+    /// Which rule the log's copies were first read under.
+    pub copies: Copies,
     pub session: Option<String>,
     pub cwd: Option<String>,
     pub quest: Option<String>,
