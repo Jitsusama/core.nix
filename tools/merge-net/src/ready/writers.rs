@@ -68,7 +68,7 @@ pub struct Left {
 }
 
 /// The first eight letters of `commit`, as the gate names its log.
-pub(super) fn eight(commit: &str) -> &str {
+fn eight(commit: &str) -> &str {
     commit.get(..8).unwrap_or(commit)
 }
 
@@ -86,7 +86,7 @@ pub fn left_in(folder: &Path, commit: &str) -> Left {
 /// The head, the base and the tip the log's line of them names, where
 /// it reads as a gate writes it: `head SHA base SHA tip TIP`, and more
 /// after.
-pub(super) fn laid(log: &str) -> Option<(&str, &str, &str)> {
+fn laid(log: &str) -> Option<(&str, &str, &str)> {
     let line = log.lines().find(|line| line.starts_with("head "))?;
     let words: Vec<&str> = line.split(' ').collect();
     match words.as_slice() {
@@ -97,7 +97,7 @@ pub(super) fn laid(log: &str) -> Option<(&str, &str, &str)> {
 
 /// How the run a log is of ended, in the gate's own last word of it:
 /// the last line opening `rc=`, or `None` where the run wrote none.
-pub(super) fn ended(log: &str) -> Option<&str> {
+fn ended(log: &str) -> Option<&str> {
     log.lines()
         .rev()
         .map(str::trim)

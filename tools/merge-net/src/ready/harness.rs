@@ -18,14 +18,26 @@
 //! Three things differ. The folder is not carried: it lies where the
 //! run named it, and `ready` is asked on the room that ran the gate.
 //! The gate that runs is the head's own copy, so no line of the log is
-//! held to main's. And the base the run named is read: where main's
+//! held to main's. And the base the run named is read, which is
+//! origin's main as the run's last step read it: where main's
 //! `harness` is no longer that base's, the pass is over a harness main
-//! no longer has, and is refused.
+//! no longer has, and is refused, and a run at the same head names
+//! the newer main.
 //!
-//! What asks for the gate is what its keeper named when the folder
-//! was brought in: a path under `harness/`, the `.gitattributes` at
-//! the top of the tree, and any entry at the top whose name holds
-//! `harness` or `node_modules`.
+//! The two gates leave files of the same names, so the log is held to
+//! the line the harness's gate alone writes of what it judged. A
+//! folder the writers' gate left, or one both gates were pointed at,
+//! is so no pass of this one.
+//!
+//! What asks for the gate is a path under `harness/`. Three more its
+//! keeper named when the folder was brought in can have no pass, since
+//! the gate refuses each before it judges anything, so `ready` refuses
+//! them outright and names no gate: an entry at the top named as the
+//! folder is but for case, an entry at the top named `node_modules` in
+//! any case, and a `.gitattributes` at the top in any case. The first
+//! two never land. The third is judged by neither gate, which read the
+//! folder's tree and not what an attribute above it does to its files
+//! at checkout, and lands only by an owner's hand.
 //!
 //! Nothing signs the folder. It keeps a writer from forgetting the
 //! gate, not from writing the two files by hand.
@@ -43,27 +55,67 @@ pub const FOLDER: &str = "HARNESS_GATE_OUT";
 /// at the top of a tree.
 const JUDGED: &str = "harness";
 
+/// How the line opens that the harness's gate, and no other, writes
+/// in its log of what it judged.
+const JUDGES: &str = "the folder harness, judged";
+
 /// The gate's own text, as the tree keeps it.
 const PROGRAM: &str = "harness/scripts/merge-gate.sh";
+
+/// The entry at the top of a tree that `file` lies in, or is.
+fn top(file: &str) -> &str {
+    file.split('/').next().unwrap_or(file)
+}
 
 /// The first of `files`, a head's change, that the harness's gate
 /// judges, or none where it judges none of them.
 pub fn asked_of(files: &[String]) -> Option<&String> {
-    files.iter().find(|file| {
-        let top = file.split('/').next().unwrap_or(file);
-        *file == ".gitattributes" || top.contains(JUDGED) || top.contains("node_modules")
+    files.iter().find(|file| top(file) == JUDGED)
+}
+
+/// What `commit` is told of the first of `files`, its change, that no
+/// gate's pass lets by, or nothing where it moves none such.
+pub fn barred(commit: &str, files: &[String]) -> Option<String> {
+    files.iter().find_map(|file| {
+        let top = top(file);
+        let why = if top != JUDGED && top.eq_ignore_ascii_case(JUDGED) {
+            "an entry at the top of the tree named as the harness's folder is but for \
+             case, which never lands: take it out of the branch"
+        } else if top.eq_ignore_ascii_case("node_modules") {
+            "a node_modules at the top of the tree, which never lands: take it out of \
+             the branch"
+        } else if file.eq_ignore_ascii_case(".gitattributes") {
+            "the attributes above the harness's folder, which neither the harness's gate \
+             nor this repository's judges for what they do to the harness's files at \
+             checkout: it lands only by an owner's hand with the harness's keeper's \
+             word, as a change of its own"
+        } else {
+            return None;
+        };
+        Some(format!(
+            "{} moves {}, {why}",
+            short(commit),
+            super::plainly(file)
+        ))
     })
 }
 
 /// Whether `left` is a pass of `commit`'s own over a base `stands`
-/// lets by: what is wrong with it where it isn't. A base that isn't a
-/// commit's whole name is asked of nothing.
+/// lets by: what is wrong with it where it isn't. A log without the
+/// harness's gate's own line is another gate's, and a base that isn't
+/// a commit's whole name is asked of nothing.
 pub fn passed(
     commit: &str,
     left: &Left,
     stands: &dyn Fn(&str) -> Result<(), String>,
 ) -> Result<(), String> {
-    let (_, base) = own_run(commit, left)?;
+    let (log, base) = own_run(commit, left)?;
+    if !log.lines().any(|line| line.starts_with(JUDGES)) {
+        return Err(format!(
+            "its log holds no line opening «{JUDGES}», which the harness's gate writes of \
+             what it judged, so it is another gate's run"
+        ));
+    }
     if base.len() != 40 || !base.bytes().all(|letter| letter.is_ascii_hexdigit()) {
         return Err(format!(
             "its log names the base {}, which is no commit's whole name",
@@ -77,9 +129,11 @@ pub fn passed(
 /// judged the head against, is the one `main` has, in the repository
 /// at `repo`: why the pass doesn't stand where it isn't, or where git
 /// didn't say. A tree with no such folder has the same none as
-/// another.
+/// another. Git is asked from the top of the tree: asked from a
+/// folder under it, it would read no harness on either side and call
+/// the two the same.
 fn unmoved(repo: &Path, base: &str, main: &str) -> Result<(), String> {
-    let at = |commit: &str| crate::said_at(repo, &["ls-tree", commit, "--", JUDGED]);
+    let at = |commit: &str| crate::said_at(repo, &["ls-tree", "--full-tree", commit, "--", JUDGED]);
     let based = at(base).map_err(|why| {
         format!(
             "the base its run named, {}, wasn't read here: {why}",
@@ -117,13 +171,17 @@ fn refusal(commit: &str, moved: &str, why: &str) -> String {
 /// Whether the harness's gate lets `commit`, whose change is `files`,
 /// merge, by the folder `named` and what `stands` says of its run's
 /// base: what is told of a pass that stands, nothing where none is
-/// asked, and the refusal where one is owed.
+/// asked, and the refusal where one is owed or where no pass could
+/// let the change by.
 pub fn judged(
     commit: &str,
     files: &[String],
     named: Option<&Path>,
     stands: &dyn Fn(&str) -> Result<(), String>,
 ) -> Result<Option<String>, String> {
+    if let Some(never) = barred(commit, files) {
+        return Err(never);
+    }
     let Some(moved) = asked_of(files) else {
         return Ok(None);
     };

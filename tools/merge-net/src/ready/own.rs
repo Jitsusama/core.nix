@@ -206,15 +206,10 @@ impl Own for At<'_> {
     /// A pass that stands is told, with whose word the gate's copy
     /// is, and each gate is asked whatever the other said.
     fn gated(&self) -> Result<(), String> {
-        let named = |word: &str| std::env::var_os(word);
-        let (commit, main, files) = (self.commit, self.main, self.files);
-        let writers = named(super::writers::FOLDER);
-        let harness = named(super::harness::FOLDER);
         each_gate(
-            [
-                super::writers::here(commit, main, files, writers.as_deref()),
-                super::harness::here(commit, main, files, harness.as_deref()),
-            ],
+            gates(self.commit, self.main, self.files, &|word| {
+                std::env::var_os(word)
+            }),
             &|passed| self.tell(passed),
         )
     }
@@ -249,6 +244,24 @@ impl Own for At<'_> {
     }
 }
 
+/// What each gate of a folder's own says of `commit`, whose change
+/// past `main` is `files`: mycelium's writers' gate, then the
+/// harness's, each read from the folder its own word names in
+/// `named`, this ask's environment.
+fn gates(
+    commit: &str,
+    main: &str,
+    files: &[String],
+    named: &dyn Fn(&str) -> Option<std::ffi::OsString>,
+) -> [Result<Option<String>, String>; 2] {
+    let writers = named(super::writers::FOLDER);
+    let harness = named(super::harness::FOLDER);
+    [
+        super::writers::here(commit, main, files, writers.as_deref()),
+        super::harness::here(commit, main, files, harness.as_deref()),
+    ]
+}
+
 /// What a head's `gates` come to together: each pass that stands is
 /// handed to `tell`, and each one owed is said, the head refused if
 /// any is. A head that moves two gated folders so hears of both in
@@ -275,6 +288,54 @@ fn each_gate(
 mod tests {
     use super::*;
     use std::cell::RefCell;
+
+    #[test]
+    fn each_gate_reads_the_folder_its_own_word_names_and_no_other() {
+        let head = "19d3faf735635eaed94dbe97c44b0450d4a92668";
+        let moves = |file: &str| vec![file.to_owned()];
+        let only = |word: &'static str| {
+            move |asked: &str| (asked == word).then(|| "/no/such/folder".into())
+        };
+        let [writers, harness] = gates(
+            head,
+            "main",
+            &moves("harness/a/b.ts"),
+            &only("HARNESS_GATE_OUT"),
+        );
+        assert!(
+            writers == Ok(None)
+                && harness.as_ref().is_err_and(|why| why
+                    .contains("the folder HARNESS_GATE_OUT names, /no/such/folder, is no pass")),
+            "a harness head with its folder named wasn't asked the harness's gate of that \
+             folder alone: {writers:?} {harness:?}"
+        );
+        let [writers, harness] = gates(
+            head,
+            "main",
+            &moves("harness/a/b.ts"),
+            &only("WRITERS_GATE_OUT"),
+        );
+        assert!(
+            writers == Ok(None)
+                && harness
+                    .as_ref()
+                    .is_err_and(|why| why.contains("HARNESS_GATE_OUT names no folder here")),
+            "the writers' folder was read as the harness's: {writers:?} {harness:?}"
+        );
+        let [writers, harness] = gates(
+            head,
+            "main",
+            &moves("mycelium/src/main.rs"),
+            &only("HARNESS_GATE_OUT"),
+        );
+        assert!(
+            writers
+                .as_ref()
+                .is_err_and(|why| !why.contains("/no/such/folder"))
+                && harness == Ok(None),
+            "the harness's folder was read as the writers': {writers:?} {harness:?}"
+        );
+    }
 
     #[test]
     fn each_gate_is_heard_whatever_the_other_said() {

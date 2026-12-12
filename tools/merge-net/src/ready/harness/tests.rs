@@ -1,6 +1,6 @@
 //! The cases of the harness's gate's pass: which heads are asked for
-//! one, what a folder must hold to be one, which base it stands over,
-//! and what a head is told.
+//! one, which no pass lets by, what a folder must hold to be one,
+//! which base it stands over, and what a head is told.
 
 use std::fs;
 use std::path::PathBuf;
@@ -20,7 +20,8 @@ fn left(head: &str, base: &str, tip: &str, rc: &str) -> Left {
     Left {
         rc: Some(format!("{rc}\n")),
         log: Some(format!(
-            "2026-12-12T13:00:00Z\nhead {head} base {base} tip {tip}\nseconds=612\n{rc}\n"
+            "head {head} base {base} tip {tip}\nthe folder harness, judged as 9c1e against \
+             9c1e\n{rc}\n"
         )),
     }
 }
@@ -47,31 +48,52 @@ fn folder(case: &str, left: &Left) -> PathBuf {
 }
 
 #[test]
-fn the_folder_the_tops_attributes_and_a_top_entry_of_its_names_ask_for_the_gate() {
-    for asks in [
-        "harness/packages/a/src/index.ts",
-        ".gitattributes",
-        "node_modules/a/index.js",
-        "harness-notes.md",
-        "old-harness/README.md",
-    ] {
+fn a_path_under_the_folder_alone_asks_for_the_gate() {
+    for asks in ["harness/packages/a/src/index.ts", "harness"] {
         assert_eq!(
             asked_of(&change(&["docs/net.md", asks])),
             Some(&asks.to_owned()),
             "a change to {asks} wasn't asked for the harness's gate, or another file was named"
         );
     }
+    let beside = change(&[
+        "tools/merge-net/harness-gate.txt",
+        "modules/pi/.gitattributes",
+        "docs/harness.md",
+        "modules/a/node_modules/b.js",
+        "harness-notes.md",
+        "old-harness/README.md",
+        "mycelium/src/main.rs",
+    ]);
     assert_eq!(
-        asked_of(&change(&[
-            "tools/merge-net/harness-gate.txt",
-            "modules/pi/.gitattributes",
-            "docs/harness.md",
-            "modules/a/node_modules/b.js",
-            "mycelium/src/main.rs",
-        ])),
-        None,
-        "a path that only holds one of the names further down was asked for the gate"
+        (asked_of(&beside), barred(HEAD, &beside)),
+        (None, None),
+        "a path that only holds one of the names, at the top or further down, was asked \
+         for the gate or refused"
     );
+}
+
+#[test]
+fn a_twin_of_the_folder_a_top_node_modules_and_the_tops_attributes_have_no_pass() {
+    for (moves, of) in [
+        ("Harness/a.ts", "but for case, which never lands"),
+        ("HARNESS", "but for case, which never lands"),
+        ("node_modules/a/index.js", "a node_modules at the top"),
+        ("Node_Modules/a.js", "a node_modules at the top"),
+        (".gitattributes", "lands only by an owner's hand"),
+        (".GitAttributes", "lands only by an owner's hand"),
+    ] {
+        let files = change(&["harness/a/b.ts", moves]);
+        let good = folder("barred", &left(HEAD, BASE, "none", "rc=0"));
+        let said = judged(HEAD, &files, Some(&good), &|_| Ok(()));
+        fs::remove_dir_all(&good).unwrap();
+        assert!(
+            said.as_ref().is_err_and(|why| why.contains(of)
+                && why.starts_with(&format!("19d3faf73563 moves {moves}, "))
+                && !why.contains("merge-gate.sh")),
+            "a head moving {moves} beside a pass wasn't refused outright as {of}: {said:?}"
+        );
+    }
 }
 
 #[test]
@@ -97,6 +119,12 @@ fn a_run_that_is_not_the_heads_own_ended_zero_with_no_tip_is_no_pass() {
         rc: Some("rc=0\n".to_owned()),
         log: None,
     };
+    let writers = Left {
+        rc: Some("rc=0\n".to_owned()),
+        log: Some(format!(
+            "head {HEAD} base {BASE} tip none targets under /a/gate\nrc=0\n"
+        )),
+    };
     for (left, of) in [
         (left(HEAD, BASE, "none", "rc=1"), "its rc.txt says rc=1"),
         (Left::default(), "it holds no rc.txt"),
@@ -104,6 +132,7 @@ fn a_run_that_is_not_the_heads_own_ended_zero_with_no_tip_is_no_pass() {
         (left(other, BASE, "none", "rc=0"), "another head"),
         (left(HEAD, BASE, other, "rc=0"), "laid the tip"),
         (unended, "holds no line `rc=N`"),
+        (writers, "so it is another gate's run"),
     ] {
         let said = passed(HEAD, &left, &|_| {
             panic!("a base was asked after for no pass")
@@ -158,6 +187,7 @@ fn a_base_stands_while_mains_harness_is_its_own_and_not_once_main_moves_it() {
         unmoved(&repo, &base, &beside),
         unmoved(&repo, &before, &before),
         unmoved(&repo, &base, &moved),
+        unmoved(&repo.join("harness/a"), &base, &moved),
         unmoved(&repo, &before, &base),
         unmoved(&repo, "0000000000000000000000000000000000000000", &base),
         unmoved(&repo, &base, "0000000000000000000000000000000000000000"),
@@ -170,6 +200,7 @@ fn a_base_stands_while_mains_harness_is_its_own_and_not_once_main_moves_it() {
          didn't stand"
     );
     for (said, of) in said.iter().skip(2).zip([
+        "origin's main has moved harness/ since",
         "origin's main has moved harness/ since",
         "origin's main has moved harness/ since",
         "wasn't read here",
@@ -212,7 +243,7 @@ fn a_head_with_no_folder_named_is_told_how_a_pass_is_made_and_read() {
 
 #[test]
 fn a_pass_in_the_folder_named_is_told_and_another_is_refused_with_what_is_wrong() {
-    let files = change(&[".gitattributes"]);
+    let files = change(&["harness/a/b.ts"]);
     let good = folder("pass", &left(HEAD, BASE, "none", "rc=0"));
     let told = judged(HEAD, &files, Some(&good), &|_| Ok(()));
     let stale = judged(HEAD, &files, Some(&good), &|_| Err("main moved".to_owned()));
@@ -234,7 +265,7 @@ fn a_pass_in_the_folder_named_is_told_and_another_is_refused_with_what_is_wrong(
     ] {
         assert!(
             said.as_ref().is_err_and(
-                |why| why.contains(of) && why.starts_with("19d3faf73563 moves .gitattributes")
+                |why| why.contains(of) && why.starts_with("19d3faf73563 moves harness/a/b.ts")
             ),
             "a folder that should be refused as {of} was: {said:?}"
         );
