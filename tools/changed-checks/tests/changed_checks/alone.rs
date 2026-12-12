@@ -3,6 +3,7 @@
 
 use std::fs;
 use std::process::Command;
+use std::time::{Duration, SystemTime};
 
 use super::{
     ALONE, GATING, KEEPING, MOVED, READS, RECORDED, StandIn, TRACE, alone_record, evaluated,
@@ -199,6 +200,38 @@ fn a_gate_on_a_base_past_a_recorded_head_evaluates_there_only_what_main_reached(
         run["recorded"],
         serde_json::json!({ "head": RECORDED, "main": 1, "tree": 1 }),
         "the run didn't say the record it judged from and what moved since: {run}"
+    );
+}
+
+/// A commit of main between `RECORDED` and the base.
+const NEARER: &str = "1a96207100000000000a";
+
+#[test]
+fn a_gate_judges_from_the_recorded_head_nearest_its_base_whenever_each_was_written() {
+    let stand_in = kept_behind("alone-nearest", NEARER, "M\ta.nix\n", "M\ta.nix\n");
+    // On 12 December a gate judged from a head 25 merges behind its base,
+    // whose record another gate had just written, past one 17 behind.
+    let hour_ago = SystemTime::now() - Duration::from_secs(3600);
+    for kept in ["json", "reads.json", "alone.reads.json"] {
+        let at = |commit: &str| {
+            stand_in.path(&format!(
+                "cache/changed-checks/{commit}-x86_64-linux.{kept}"
+            ))
+        };
+        fs::copy(at(NEARER), at(RECORDED)).expect("the further head recorded later");
+        let nearer = fs::File::options().write(true).open(at(NEARER));
+        nearer
+            .and_then(|file| file.set_modified(hour_ago))
+            .expect("the nearer head's record dated an hour back");
+    }
+
+    let ran = stand_in.run(&GATING);
+
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    let run = stand_in.runs().pop().expect("the gate's run");
+    assert_eq!(
+        run["recorded"]["head"], NEARER,
+        "the gate judged from a head further behind its base, written later: {run}"
     );
 }
 

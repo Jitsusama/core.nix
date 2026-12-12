@@ -44,7 +44,9 @@ fn starting() -> MutexGuard<'static, ()> {
 
 /// git as changed-checks asks it: where the repository is, the merge base
 /// with origin's main, with `older`, a commit origin's main holds, and with
-/// `unpushed`, one it doesn't, and no untracked files. Main's quarantine
+/// `unpushed`, one it doesn't, and no untracked files. Asked with
+/// `rev-list` what a base came after, it lists the base, `older`'s commit
+/// and then `RECORDED`, nearest first, or what a test writes `behind`. Main's quarantine
 /// list is `quarantine.json`, once a test writes it, listed as `ls-tree
 /// -z` lists it, ended by a NUL. The working
 /// tree has a change in it, until a test writes `clean`, and then it's its
@@ -90,6 +92,9 @@ case "$1" in
           "--is-ancestor 9876543210fedcba9876") ;;
           *) exit 1 ;;
         esac ;;
+      rev-list)
+        cat "$STAND_IN/behind" 2>/dev/null ||
+          printf '%s\n' 0123456789abcdef0123 1a96207100000000000a 9876543210fedcba9876 ;;
       log)
         if [ "$5" != --no-show-signature ]; then echo "gpg: Signature made"; fi
         cat "$STAND_IN/committed" 2>/dev/null || echo $(( $(date +%s) - 600 )) ;;
