@@ -15,6 +15,7 @@ train=$(realpath "${2:?Name the train: ${usage}}")
 counts=$(realpath "${3:?Name the counts: ${usage}}")
 # shellcheck source=scripts/gate-test-kit.sh
 source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
+train=$(tried_copy "${train}")
 
 # The dev shell's cargo stood in for, as in merge-train-test.sh: it
 # writes how it was asked, a line an asking, in ${work}/checked, and
@@ -82,7 +83,7 @@ PATH="${work}/checker:${PATH}"
 
 git init -q --bare -b main "${work}/origin.git"
 git clone -q "${work}/origin.git" "${work}/tree" 2> /dev/null
-cd "${work}/tree"
+into "${work}/tree"
 # Main holds the counts' rule, a list with one suppression waiting,
 # and the gate, as mycelium's does.
 mkdir nix src scripts

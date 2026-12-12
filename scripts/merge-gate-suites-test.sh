@@ -45,7 +45,7 @@ fi
 
 git init -q --bare -b main "${work}/origin.git"
 git clone -q "${work}/origin.git" "${work}/tree" 2> /dev/null
-cd "${work}/tree"
+into "${work}/tree"
 mkdir -p nix src/share src/link src/node tests/realm
 cp "${counts}" nix/counts.sh
 echo "a ledger" > src/share/ledger.rs
@@ -669,7 +669,7 @@ done
 # that judged here would read the tip as no line of merges.
 git push -q origin "${again}:refs/heads/tip"
 git clone -q --depth 1 "file://${work}/origin.git" "${work}/short"
-cd "${work}/short"
+into "${work}/short"
 pass "${again}"
 expect "ends 4" "${again}" "this checkout holds only part of the history" \
   "a checkout cut short of its history judges nothing"
@@ -684,7 +684,7 @@ if ((code != 4)) || [[ ${said} != *"can't say here what two commits share"* ]]; 
     "landed either: it ends ${code}, saying: ${said}" >&2
   failed=1
 fi
-cd "${work}/tree"
+into "${work}/tree"
 git push -q -f origin "${main}:main"
 
 # Asked only what tests a tip owes, before anything is built at it,

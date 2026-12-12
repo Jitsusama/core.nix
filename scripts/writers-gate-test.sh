@@ -32,6 +32,10 @@ set -euo pipefail
 
 usage="writers-gate-test.sh RUN"
 gate=$(realpath "${1:?Name the run: ${usage}}")
+# The folder the run lies in, where red-first lies beside it: kept
+# before the kit below names a copy of the run where a crate under a
+# folder is asked of.
+beside_run=${gate%/*}
 # A shell that names a main or a cargo to red-first, or a place to
 # fetch main from, names none to these cases.
 unset RED_FIRST_MAIN RED_FIRST_CARGO WRITERS_GATE_FROM
@@ -47,7 +51,12 @@ cat >> "${work}/bin/nix" << 'NIX'
 case ${1-} in
   develop)
     shift
-    while (($#)) && [[ $1 != -c ]]; do shift; done
+    of=
+    while (($#)) && [[ $1 != -c ]]; do
+      of+=" $1"
+      shift
+    done
+    echo "shell${of}" >> "${STUB}/shells"
     shift
     exec "$@"
     ;;
@@ -197,7 +206,7 @@ cut_at() {
 # The repository: a main whose gate named eleven, then the main after
 # it, whose gate names the Mac's type-check as a twelfth.
 git init -q -b main "${work}/origin"
-cd "${work}/origin"
+into "${work}/origin"
 mkdir -p nix scripts src/share tests
 printf '%s\n' 'exit 0' > nix/counts.sh
 printf '%s\n' 'exit 0' > nix/tree.sh
@@ -209,7 +218,7 @@ printf '%s\n' 'exit 0' > nix/tree.sh
 # the change after 10 December 2026's fourth nothing tied these words
 # to those, and the run kept the first line that held them anywhere.
 why="red-first: HEAD isn't read as one that only takes main back"
-if ! grep -qF "echo \"${why}, since " "${gate%/*}/red-first.sh"; then
+if ! grep -qF "echo \"${why}, since " "${beside_run}/red-first.sh"; then
   echo "FAIL red-first.sh beside the run opens its word of why as the run reads it: ${why}" >&2
   failed=1
 fi
@@ -222,7 +231,7 @@ lost_said='" is read here with no place kept in it: '
 # run looks for where the tests ran.
 moved_said='echo "moved, the same words in another file: '
 for words in "${alone_said}" "${lost_said}" "${moved_said}"; do
-  if ! grep -qF "${words}" "${gate%/*}/red-first.sh"; then
+  if ! grep -qF "${words}" "${beside_run}/red-first.sh"; then
     echo "FAIL red-first.sh beside the run says a line the run keeps as the run reads it: ${words}" >&2
     failed=1
   fi
@@ -308,6 +317,38 @@ cut_at unkempt "${main}"
 printf '%s\n' 'exit 1' > nix/counts.sh
 git add nix
 unkempt=$(commit "a head whose counts rose")
+# A main whose gate names two checks of a larger repository's own,
+# which read the crate's folder, after the crate's own, and says
+# them alone where asked for them; a head cut on it, and its tip.
+cut_at roomy "${main}"
+cat > scripts/merge-gate.sh << 'ROOMY'
+own=(counts-only-fall merge-gate-holds mycelium-passes-clippy rust-is-formatted
+  mycelium-type-checks-for-a-mac)
+around=(reads-the-crate reads-it-too)
+left=(mycelium mycelium-tests-pass-in-dev)
+case "$*" in
+  "--asks --after") printf 'checks.x86_64-linux.%s\n' "${left[@]}" ;;
+  "--asks --around") printf 'checks.x86_64-linux.%s\n' "${around[@]}" ;;
+  --asks) printf 'checks.x86_64-linux.%s\n' "${own[@]}" "${around[@]}" ;;
+  *) ;;
+esac
+ROOMY
+git add scripts
+roomy=$(commit "a main whose gate names checks around the crate")
+cut_at roomed "${roomy}"
+echo 'pub fn roomed() {}' >> src/lib.rs
+git add src
+roomed=$(commit "a head on the main whose gate names checks around the crate")
+git checkout -q -b roomed-tip "${roomy}"
+git merge -q --no-ff -m "that head on its main" roomed
+roomed_tip=$(git rev-parse HEAD)
+# And a head on that main whose own gate says, among those around, a
+# line that is no check's name.
+cut_at shapeless "${roomy}"
+sed -i 's|"--asks --around") printf|"--asks --around") echo "no check; a word of its own"; printf|' \
+  scripts/merge-gate.sh
+git add scripts
+shapeless=$(commit "a head whose gate names no check among those around the crate")
 # A main that gained a test program since `plain` was cut, and one
 # after it that gained a test which breaks on what `plain` changes;
 # and the tip of `plain` on each: only a tip's tree holds both what
@@ -333,6 +374,11 @@ git clone -q "${work}/origin" "${work}/later-origin" 2> /dev/null
 git -C "${work}/later-origin" checkout -q -B main "${gained}"
 git -C "${work}/later-origin" branch -q more-tip "${more_tip}"
 git -C "${work}/later-origin" branch -q gained-tip "${gained_tip}"
+# The same repository where main's gate names checks around the
+# crate, to fetch main from.
+git clone -q "${work}/origin" "${work}/roomy-origin" 2> /dev/null
+git -C "${work}/roomy-origin" checkout -q -B main "${roomy}"
+git -C "${work}/roomy-origin" branch -q roomed-tip "${roomed_tip}"
 # The same repository as it stood before the check joined, to fetch
 # main from.
 git clone -q "${work}/origin" "${work}/older-origin" 2> /dev/null
@@ -455,6 +501,8 @@ ran "${work}/origin" "${plain}" "${tip}"
 check 0 has "${asked}" "mycelium/${tip} ${twelve}" "a tip is asked for each check main's gate names"
 check 0 has "${log}" "the 5 checks a merge waits for, as main's gate names them, at the tip ${tip}" \
   "and the log says whose list and where"
+check 0 lacks "${log}" "of those 5" \
+  "a gate that names no check around the crate has none counted apart, though it answers the asking for them with its whole list"
 check 0 has "${log}" "type-checked for a Mac on Linux by that check and this step is not run" \
   "the Mac's step falls away where the tip's checks hold it"
 check 0 lacks "${cargos}" "aarch64-apple-darwin" "and cargo is asked for no Mac's check"
@@ -1045,7 +1093,7 @@ fi
 # keep the next run there out until it ended. The tip here is one
 # only the repository main is fetched from holds, so it is fetched
 # once the checkout is held.
-cd "${work}/later-origin"
+into "${work}/later-origin"
 git checkout -q -b far-tip "${more_tip}"
 far_tip=$(commit "a tip only where main is fetched from")
 git checkout -q main
@@ -1292,12 +1340,13 @@ fi
 # what the first left there, changed or untracked, is gone, and a file
 # the two tips share keeps its date, so cargo builds only what differs.
 kept_tip=$(kept_for "${work}/run" "${work}/target")
-mkdir -p "${kept_tip}/src" "${kept_tip}/tests"
-echo 'pub fn stray() {}' >> "${kept_tip}/src/lib.rs"
-echo '#[test] fn stray() {}' > "${kept_tip}/tests/stray.rs"
+kept_crate=${kept_tip}${crate_under:+/${crate_under}}
+mkdir -p "${kept_crate}/src" "${kept_crate}/tests"
+echo 'pub fn stray() {}' >> "${kept_crate}/src/lib.rs"
+echo '#[test] fn stray() {}' > "${kept_crate}/tests/stray.rs"
 echo "what git is told to pass over" > "${kept_tip}/stray.kept"
 git init -q "${kept_tip}/nested"
-dated=$(stat -c %y "${kept_tip}/Cargo.toml" 2> /dev/null) || dated="no file"
+dated=$(stat -c %y "${kept_crate}/Cargo.toml" 2> /dev/null) || dated="no file"
 orders
 mac_fetched
 shell_says
@@ -1313,7 +1362,7 @@ if [[ -e ${kept_tip}/nested ]]; then
   echo "FAIL a repository of its own, left inside by an earlier run, is gone as well" >&2
   failed=1
 fi
-dated_now=$(stat -c %y "${kept_tip}/Cargo.toml" 2> /dev/null) || dated_now="none"
+dated_now=$(stat -c %y "${kept_crate}/Cargo.toml" 2> /dev/null) || dated_now="none"
 if [[ ${dated} != "${dated_now}" ]]; then
   echo "FAIL a file two tips share keeps its date from run to run: ${dated} then ${dated_now}" >&2
   failed=1
@@ -1365,14 +1414,16 @@ fi
 # folder is named as the run's checkout sees it, `target`: the tests,
 # which run in the tip's checkout, keep their builds beside that
 # checkout all the same, not in a `target` inside it that the next
-# run's clearing would remove.
+# run's clearing would remove. A name that begins at no root is read
+# from the crate's folder of the checkout, where cargo's own lies.
 orders
 mac_fetched
 shell_says
 rm -rf "${work}/run" "${work}/out"
 git clone -q "${work}/later-origin" "${work}/run" 2> /dev/null
 git -C "${work}/run" checkout -q --detach
-target=${work}/run/target
+target=${work}/run/${crate_under:+${crate_under}/}target
+target_in=${target}
 inside=$(kept_for "${work}/run" "${target}")
 mkdir -p "${inside}/.git/objects/info"
 echo "an earlier run's" > "${inside}/left"
@@ -1384,7 +1435,7 @@ check 0 has "${log}" "tests: programs 5 of 5 listed, passed 12, failed 0" \
 tests_at "${more_tip}" "and every test and the count run at the tip there"
 built_under "${inside}.built" "and a target folder named from the checkout keeps them beside the tip's"
 stood=$(git -C "${work}/run" rev-parse HEAD)
-if [[ ${stood} != "${plain}" || ! -d ${work}/run/target/gate ]]; then
+if [[ ${stood} != "${plain}" || ! -d ${target_in}/gate ]]; then
   echo "FAIL the run's own checkout stays at the head with its folders: ${stood}" >&2
   failed=1
 fi
@@ -1794,5 +1845,78 @@ fi
 orders
 attempt "${main}"
 check 0 has "${log}" "head ${main} base ${main} tip none" "a checkout on a branch at the head itself is run"
+
+# Each step of cargo's and each lint is run in the dev shell of the
+# flake the checkout stands in, named by no word where the flake has
+# the one; a gate whose word names one of several asks for that one,
+# at every step and of the tree a Mac's check is laid in, on a main
+# whose gate leaves that check to the writer.
+orders
+mac_fetched
+shell_says
+ran "${work}/older-origin" "${older}" "${old_tip}"
+shells=$(sort -u "${STUB}/shells" | tr '\n' ';')
+if [[ ${shells} != "shell;shell path:${work}/"*"/mac-src;" ]]; then
+  echo "FAIL a gate with no word for its dev shell asks for the flake's own at each step, and" \
+    "for the laid tree's where a Mac's check is run: ${shells}" >&2
+  failed=1
+fi
+unnamed=${gate}
+gate=${work}/gate-shell-named
+sed "s|^shell=\$|shell='named'|" "${unnamed}" > "${gate}"
+changed=$(diff "${unnamed}" "${gate}" | grep -c '^>' || true)
+if ((changed != 1)); then
+  echo "FAIL the gate has ${changed} lines saying the word of its dev shell, where one is" \
+    "looked for, so the case below judges nothing" >&2
+  exit 1
+fi
+orders
+mac_fetched
+shell_says
+ran "${work}/older-origin" "${older}" "${old_tip}"
+gate=${unnamed}
+check 0 has "${log}" "head ${older} base" "a gate that names its dev shell by a word runs as one that names none"
+shells=$(sort -u "${STUB}/shells" | tr '\n' ';')
+if [[ ${shells} != "shell .#named;shell path:${work}/"*"/mac-src#named;" ]]; then
+  echo "FAIL a gate that names its dev shell by a word asks for that shell at each step, and" \
+    "of the laid tree where a Mac's check is run: ${shells}" >&2
+  failed=1
+fi
+
+# Where main's gate names checks of a larger repository's own that
+# read the crate's folder, the tip is asked for each with the
+# crate's own, and the log counts the two kinds apart.
+around_said="5 are the crate's own and 2 the repository's around it that read the crate's folder:"
+around_said+=" checks.x86_64-linux.reads-the-crate checks.x86_64-linux.reads-it-too"
+orders
+mac_fetched
+shell_says
+ran "${work}/roomy-origin" "${roomed}" "${roomed_tip}"
+check 0 has "${asked}" \
+  "mycelium/${roomed_tip} ${twelve} checks.x86_64-linux.reads-the-crate checks.x86_64-linux.reads-it-too" \
+  "a tip is asked for the checks around the crate that main's gate names, after the crate's own"
+check 0 has "${log}" "the 7 checks a merge waits for, as main's gate names them, at the tip ${roomed_tip}" \
+  "and the log counts them among those a merge waits for"
+check 0 has "${log}" $'\n'"of those 7, ${around_said}"$'\n' "and says how many are of each kind, naming those around"
+# And with no tip, where the head's own gate names them.
+orders
+mac_fetched
+shell_says
+ran "${work}/roomy-origin" "${roomed}"
+check 0 has "${log}" "the head's own gate is asked what a merge waits for: 7 checks (main's gate names 7)" \
+  "with no tip the head's own gate is asked, the checks around the crate among its list"
+check 0 has "${log}" $'\n'"of those 7, ${around_said}"$'\n' "and they are counted apart there too"
+check 0 has "${asked}" \
+  "mycelium/${roomed} ${at_head} checks.x86_64-linux.reads-the-crate checks.x86_64-linux.reads-it-too" \
+  "and each is built at the head with the crate's own"
+# The words are the head's own there, so an answer with a line that
+# has no check's shape is kept from the log whole.
+orders
+mac_fetched
+shell_says
+ran "${work}/roomy-origin" "${shapeless}"
+check 0 lacks "${log}" "of those 7" \
+  "a head whose own gate says a line that is no check's among those around has none of them counted"
+check 0 lacks "${log}" "a word of its own" "and no word of that line is in the log"
 
 finish

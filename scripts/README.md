@@ -36,7 +36,10 @@ Programs run beside the repository rather than built into the command:
   names where it can say them, so a check main has named since refuses
   no main from before it. `merge-gate.sh --asks` names each check
   a merge waits for, and `--asks --after` each one left for main, so a
-  builder asks the gate rather than keep a list. A merge tool runs main's
+  builder asks the gate rather than keep a list; `--asks --around`
+  names, of those a merge waits for, the ones a larger repository
+  holds of its own that read the crate's folder, and nothing while
+  the crate is the whole repository. A merge tool runs main's
   own copy, so a branch can't loosen the gate it's judged by. It also
   runs main's `nix/counts.sh` over the head, and refuses a head whose
   lists of what
@@ -706,6 +709,39 @@ Programs run beside the repository rather than built into the command:
   git's settings, the checks kept as passed, and `expect`; it sets
   aside what a shell holds of a repository, as `red-first-test.sh`
   does, so neither commits in a repository a hook named
+- `crate-under-kit.sh`: what each suite here needs to ask its cases
+  of a crate that lies under a folder of a larger repository, where
+  `GATE_TEST_UNDER` names the folder: a copy of the script it tries
+  with that folder as its word and every other word of a repository's
+  own as the cases take it, and the way into a repository it makes
+
+The gate, the train, the red-first check and the writers' gate each
+hold, as a word of their own near their top, the folder the crate
+lies in, said from the repository's top: `crate=`, nothing while the
+crate is the whole repository. Each works from that folder, so a
+path it says or is given is the crate's own, and a file outside the
+folder is none of the crate's: the gate counts and writes out the
+folder alone, and the red-first check reads a file outside it as
+code where cargo reads it from above, it is Rust, or the crate's
+Rust names it for the compiler by a way up; a `test` commit that
+touches any other is passed over for it, and a pin's own commit
+is not. A word is set in the file, never by a shell: a landing
+runs main's copy, so the word a landing is judged by is main's,
+and the kit refuses to try a script that sets one any other way.
+
+Beside it the gate holds `ahead=`, the word a larger repository's
+flake lays ahead of each of the crate's checks, `flake=`, the flake
+a writer is told to build from, and `around=()`, that repository's
+own checks that read the crate's folder, which a merge waits for
+with the crate's. The writers' gate holds `flake=` too, for what
+it builds at a head, and it and the train hold `shell=`, the name
+of the crate's dev shell in that flake. `nix/checks.nix`
+runs every suite twice, at the top and under a folder, whatever
+the words here say.
+
+A landing may be asked from any folder of the checkout: its tip
+is laid whole, from the checkout's top, and judged as one asked
+from the top is.
 
 A landing line's "files past 800" is one count, said by this
 command in a checkout of the head until a script says it: each

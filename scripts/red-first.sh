@@ -241,6 +241,14 @@ if [[ -n ${shell_hands} ]]; then
 fi
 
 usage="red-first.sh BASE HEAD | red-first.sh --reads COMMIT"
+# The crate's folder, said from the checkout's top with no slash at
+# either end: nothing while the crate is the whole repository, and the
+# one word here that changes when it lies under a folder of a larger
+# one. This works from that folder, here and in the clone main's code
+# is laid in, so every path below is said from it: git lists what a
+# change touches as from there, shows a file there as `SHA:./PATH`,
+# and cargo is asked there.
+crate=
 asked_in=${PWD}
 no_top=0
 top=$(git rev-parse --show-toplevel) || no_top=$?
@@ -251,7 +259,10 @@ if ((no_top)); then
   fi
   exit "${no_top}"
 fi
-cd "${top}"
+if ! cd "${top}${crate:+/${crate}}"; then
+  echo "Can't judge: this checkout holds no ${crate} to read the crate in."
+  exit 2
+fi
 read_at=$(git rev-parse --absolute-git-dir)
 if [[ -n ${shell_names} && ${named_at} != "${read_at}" ]]; then
   echo "red-first: the shell names a repository, ${shell_names}, which is set aside:" \
@@ -1189,8 +1200,11 @@ stood_by() {
 # the check said the change added none. A file is paired with one it
 # was renamed from, as git does unasked, and never with one it
 # copies, whatever a writer's settings say of either: a copy's tests
-# are new by name.
-patch_as=(--no-color --no-ext-diff --no-textconv --text --find-renames)
+# are new by name. Each file is named as from the crate's folder,
+# and one outside it is in no patch: a test in Rust there, which a
+# crate may name by a path, is named by none and so judged by
+# nothing here, though a change to such a file is read as code.
+patch_as=(--no-color --no-ext-diff --no-textconv --text --find-renames --relative)
 own_patch=("${patch_as[@]}" --unified=0)
 # And for a patch tests are named from: the same with every line
 # that stands kept, a million being more than any file here holds,
@@ -1199,6 +1213,36 @@ own_patch=("${patch_as[@]}" --unified=0)
 # above a line is known where the line is read: `named` drops what
 # is open at each `@@`, which is right only where a file is one.
 names_patch=("${patch_as[@]}" --unified=1000000)
+# The files git's diff names from the top, a line each, read on:
+# one in the crate's folder named as from there, and one outside it
+# by the shortest way there from the crate's folder, a `../` for
+# each folder of the crate's way that the file is not under and
+# then its own, so it reads as no file of the crate's and as Rust
+# that names it by a path reads it. A name git quotes whatever it
+# is told is left as git says it. Git is asked for those names
+# from the top whatever a writer's settings say (`--no-relative`),
+# and these words are awk's program, read in git's own pipe: a
+# reading that fails ends as a git that failed does, and is never
+# read as no file touched.
+from_crate='
+  BEGIN {
+    folders = split(crate_at, folder, "/")
+    while ((getline name) > 0) {
+      if (name == "") continue
+      if (crate_at == "" || substr(name, 1, 1) == "\"") {
+        print name
+        continue
+      }
+      parts = split(name, part, "/")
+      same = 0
+      while (same < folders && same < parts - 1 && part[same + 1] == folder[same + 1]) same++
+      out = ""
+      for (i = same; i < folders; i++) out = out "../"
+      for (i = same + 1; i <= parts; i++) out = out part[i] (i < parts ? "/" : "")
+      print out
+    }
+  }
+'
 
 # A git that failed listing or showing what changed from `$1` to `$2`
 # has said nothing of it, so nothing is judged: the run ends 2 from
@@ -1213,7 +1257,8 @@ unlisted() {
 # neither, and nothing is judged: until 7 December 2026 a git
 # that failed was read as the commit holding no such file, of the
 # head or of main's code alike, so the question went unasked or
-# was asked of a file nothing had moved.
+# was asked of a file nothing had moved. Asked from the crate's
+# folder, git reads the path, and says the name, as from there.
 held=""
 held_in() {
   if ! held=$(git ls-tree --name-only "$1" -- ":(literal)$2"); then
@@ -1465,7 +1510,7 @@ fi
 # starts inside a string or a comment is none of these. Nothing where
 # it has no such module or the file can't be read.
 tests_of() {
-  git show "$1:$2" 2> /dev/null | awk "${reads_rust}"'
+  git show "$1:./$2" 2> /dev/null | awk "${reads_rust}"'
     { was = open; open = left_open(NR == 1 ? opens_file($0) : $0, open) }
     was != "" || said { next }
     opens && /^\}/ { print opens, NR, lead; opens = 0; said = 1; next }
@@ -1510,7 +1555,7 @@ for_tests_alone() {
     said=""
     for parent in "${parents[@]}"; do
       bounds=$(tests_of "${tree}" "${parent}")
-      word=$(git show "${tree}:${parent}" 2> /dev/null |
+      word=$(git show "${tree}:./${parent}" 2> /dev/null |
         awk -v name="${name}" -v bounds="${bounds}" "${reads_rust}"'
         BEGIN { split(bounds, bound, " ") }
         { was = open; open = left_open(NR == 1 ? opens_file($0) : $0, open) }
@@ -1544,7 +1589,7 @@ for_tests_alone() {
 code_of() {
   local bounds
   bounds=$(tests_of "$1" "$2")
-  git show "$1:$2" 2> /dev/null | awk -v bounds="${bounds}" '
+  git show "$1:./$2" 2> /dev/null | awk -v bounds="${bounds}" '
     BEGIN { split(bounds, bound, " ") }
     bounds == "" || NR < bound[3] + 0 || NR > bound[2] + 0
   ' || true
@@ -1560,7 +1605,7 @@ code_of() {
 # inside either parts nothing, so an attribute whose string wraps
 # is among them whole.
 words_of() {
-  git show "$1:$2" 2> /dev/null | awk -v name="$3" "${reads_rust}"'
+  git show "$1:./$2" 2> /dev/null | awk -v name="$3" "${reads_rust}"'
     # The line up to a `//` that stands outside a plain string.
     function code_in(line,    i, c, quoted) {
       for (i = 1; i <= length(line); i++) {
@@ -1649,11 +1694,29 @@ words_of() {
 not_tests_alone() {
   local from=$1 to=$2 only=${3:-} file before after hunks outside
   local touched by_code moved here
-  touched=$(git -c core.quotePath=false diff --no-renames --name-only "${from}" "${to}") ||
-    unlisted "${from}" "${to}"
+  touched=$(git -c core.quotePath=false diff --no-renames --name-only --no-relative \
+    "${from}" "${to}" | awk -v crate_at="${crate}" "${from_crate}") || unlisted "${from}" "${to}"
   while IFS= read -r file; do
     [[ -n ${file} ]] || continue
     if [[ ${file} == \"* ]]; then
+      echo "${file}"
+      return
+    fi
+    # A file outside the crate's folder is no test's: one cargo
+    # reads from above the folder it runs in steers every build,
+    # a Rust file there may be code the crate names by a path, and
+    # so is one the crate's Rust names for the compiler by a way
+    # up; any other is read as a file of the crate's that is no
+    # Rust and lies in no folder of its code would be.
+    if [[ ${file} == ../* ]]; then
+      case ${file} in
+        ../*Cargo.toml | ../*Cargo.lock | ../*.cargo/* | ../*rust-toolchain* | ../*.rs) ;;
+        *)
+          if [[ ${only} == rust ]] && ! grep -qxF -e "${file}" <<< "${read_by_rust}"; then
+            continue
+          fi
+          ;;
+      esac
       echo "${file}"
       return
     fi
@@ -1766,7 +1829,8 @@ not_tests_alone() {
 # judged.
 changed_since() {
   local sha=$1 file name files shown added was now
-  files=$(git -c core.quotePath=false diff --no-renames --name-only "${sha}^" "${sha}" -- '*.rs') ||
+  files=$(git -c core.quotePath=false diff --no-renames --name-only --relative \
+    "${sha}^" "${sha}" -- '*.rs') ||
     unlisted "${sha}^" "${sha}"
   while IFS= read -r file; do
     [[ -n ${file} ]] || continue
@@ -1828,7 +1892,7 @@ names_read() {
   while IFS= read -r file; do
     [[ -n ${file} ]] || continue
     file=${file#"${main_code}":}
-    if ! git show "${main_code}:${file}" > "${red}/naming"; then
+    if ! git show "${main_code}:./${file}" > "${red}/naming"; then
       echo "Can't judge: git couldn't read ${file} as main's code holds it, so a file it" \
         "names for the compiler could go unseen."
       exit 2
@@ -1842,23 +1906,51 @@ names_read() {
         ;;
     esac
     its_tests=$(tests_of "${main_code}" "${file}")
-    named_here=$(awk -v from="${file}" -v whose="${whose}" -v bounds="${its_tests}" "${reads_rust}"'
-      function from_top(path,    part, kept, n, m, i, out) {
+    named_here=$(awk -v from="${file}" -v whose="${whose}" -v bounds="${its_tests}" \
+      -v crate_at="${crate}" "${reads_rust}"'
+      # The path as from the folder this works in. A way up that
+      # leads above that folder is kept, a `../` for each step,
+      # as a file outside it is said where a change touches one,
+      # for as many steps as the crate lies under folders: no file
+      # git holds lies above the top, so a step past it is dropped,
+      # as every step up is where the crate is the top. A way that
+      # climbs and comes back down by the same folders the crate
+      # lies under names a file of the crate itself, and is said
+      # as any file there is, with neither the climb nor those.
+      function from_top(path,    part, kept, n, m, i, out, above, back, first) {
         if (path !~ /^\//) path = dir "/" path
         n = split(path, part, "/")
         m = 0
+        above = 0
         for (i = 1; i <= n; i++) {
           if (part[i] == "" || part[i] == ".") continue
-          if (part[i] == "..") { if (m) m--; continue }
+          if (part[i] == "..") {
+            if (m) m--
+            else if (above < depth) above++
+            continue
+          }
           kept[++m] = part[i]
         }
+        first = 1
+        if (above && m > above) {
+          back = 1
+          for (i = 1; i <= above; i++) {
+            if (kept[i] != folder_above[depth - above + i]) back = 0
+          }
+          if (back) {
+            first = above + 1
+            above = 0
+          }
+        }
         out = ""
-        for (i = 1; i <= m; i++) out = out (i > 1 ? "/" : "") kept[i]
+        for (i = 1; i <= above; i++) out = out "../"
+        for (i = first; i <= m; i++) out = out (i > first ? "/" : "") kept[i]
         return out
       }
       BEGIN {
         dir = from
         if (!sub(/\/[^\/]*$/, "", dir)) dir = ""
+        depth = split(crate_at, folder_above, "/")
         split(bounds, bound, " ")
       }
       {
@@ -2091,8 +2183,14 @@ anothers() {
 }
 anothers
 cd "${tree}"
-tree_at=$(pwd -P)
 git -c advice.detachedHead=false checkout -q "${head}"
+# Cargo is asked in the crate's folder of the clone, and names that
+# folder as what it compiles.
+if ! cd "${tree}${crate:+/${crate}}"; then
+  echo "Can't judge: ${head:0:12} holds no ${crate} to build the crate in."
+  exit 2
+fi
+tree_at=$(pwd -P)
 # Newest first, so each revert meets the code as its commit left it.
 reverted=0
 while read -r sha subject; do
@@ -2261,8 +2359,8 @@ if ((reverted == 0)) && [[ -n ${pins} && ${pins} == "${names}" ]]; then
     [[ -z ${code} ]] || builds="the change touches ${code}, which isn't a test's alone"
   fi
   if [[ -z ${builds} ]]; then
-    laid=$(git -c core.quotePath=false diff --no-renames --diff-filter=A --name-only \
-      "${base}" "${head}" -- '*.rs') || unlisted "${base}" "${head}"
+    laid=$(git -c core.quotePath=false diff --no-renames --diff-filter=A --relative \
+      --name-only "${base}" "${head}" -- '*.rs') || unlisted "${base}" "${head}"
     laid=${laid%%$'\n'*}
     [[ -z ${laid} ]] || builds="the change adds ${laid}, which nothing may name to be built"
   fi
@@ -2340,7 +2438,7 @@ fi
 # whole change leave `targets` empty, which builds every target.
 targets=() programs=() library="" every="" held_names=""
 holders=$(git -c core.quotePath=false diff --no-color --no-ext-diff --find-renames \
-  --name-only "${base}" "${head}" -- '*.rs') || every=1
+  --relative --name-only "${base}" "${head}" -- '*.rs') || every=1
 while IFS= read -r file; do
   [[ -n ${file} && -z ${every} ]] || continue
   in_file=$(git diff "${names_patch[@]}" "${base}" "${head}" -- ":(literal)${file}") || every=1
@@ -2374,19 +2472,21 @@ held_names=$(sort -u <<< "${held_names}" | sed '/^$/d')
 # in words this can't read, where none is passed by: until the change after
 # 8 December 2026's fourth it had every target built, and it is
 # what a `test` commit here most often touches beside its tests.
-touched=$(git -c core.quotePath=false diff --no-color --no-ext-diff --no-renames \
-  --name-only "${base}" "${main_code}") || every=1
+touched=$(git -c core.quotePath=false diff --no-color --no-ext-diff --no-renames --name-only \
+  --no-relative "${base}" "${main_code}" | awk -v crate_at="${crate}" "${from_crate}") || every=1
 while IFS= read -r file; do
   [[ -n ${file} && -z ${every} ]] || continue
   case ${file} in
     Cargo.toml | Cargo.lock | build.rs | .cargo/* | rust-toolchain*) every=1 ;;
+    ../*Cargo.toml | ../*Cargo.lock | ../*.cargo/* | ../*rust-toolchain* | ../*.rs) every=1 ;;
+    ../*) ! grep -qxF -e "${file}" <<< "${read_by_rust}" || every=1 ;;
     \"*) every=1 ;;
     *.rs)
       case ${file} in
         src/main.rs | src/bin/* | tests/*/*) every=1 ;;
         src/*) library=1 ;;
         tests/*)
-          if git cat-file -e "${main_code}:${file}" 2> /dev/null; then
+          if git cat-file -e "${main_code}:./${file}" 2> /dev/null; then
             program=${file#tests/}
             programs+=("${program%.rs}")
           else

@@ -22,7 +22,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
 # the dull reader misses, and src/old.rs one beside one it counts.
 git init -q --bare -b main "${work}/sharper.git"
 git clone -q "${work}/sharper.git" "${work}/sharper" 2> /dev/null
-cd "${work}/sharper"
+into "${work}/sharper"
 mkdir nix src
 cat > "${work}/dull-counts.sh" << 'EOF'
 # A dull reader: a Rust line counts only where it opens #[allow( or

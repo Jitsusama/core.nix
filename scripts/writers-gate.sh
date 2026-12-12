@@ -211,6 +211,23 @@ TIP=${2:-none}
 [[ ${H} =~ ^[0-9a-f]{40}$ ]] || usage "${H} isn't a whole sha"
 [[ ${TIP} == none || ${TIP} =~ ^[0-9a-f]{40}$ ]] || usage "${TIP} isn't a whole sha"
 work=$(git rev-parse --show-toplevel 2> /dev/null) || usage "it's run inside a checkout"
+# The crate's folder, said from the checkout's top with no slash at
+# either end: nothing while the crate is the whole repository, and the
+# one word here that changes when it lies under a folder of a larger
+# one. The run works from that folder of the checkout, and the tests
+# from that folder of the tip's, so each path below is said from it.
+crate=
+crate_at=${work}${crate:+/${crate}}
+# The repository's address, which a commit's checks are asked of by.
+flake=github:Jitsusama/mycelium
+# The dev shell each step of cargo's and each lint runs in, as the
+# flake at the top of the checkout it stands in names it: nothing
+# where it is the flake's own. A step names no flake where the shell
+# is the flake's own, as it always has, and the one found from where
+# it stands, with the shell's name, where it isn't.
+shell=
+dev=(nix develop)
+[[ -z ${shell} ]] || dev+=(".#${shell}")
 from=${WRITERS_GATE_FROM:-origin}
 out=${WRITERS_GATE_OUT:-${TMPDIR:-/tmp}/writers-gate-${H:0:8}}
 mkdir -p "${out}" || usage "${out} can't be made"
@@ -492,7 +509,9 @@ end() {
   echo "rc=$1" > "${out}/rc.txt"
   echo "writers-gate: rc=$1, said in ${L}"
 }
-cd "${work}" || {
+cd "${crate_at}" || {
+  echo "${crate_at} couldn't be entered${crate:+: this checkout holds no ${crate}, where" \
+    "the crate lies, as it stands before the head is laid}, so nothing was run" >> "${L}"
   end no-tree
   exit 1
 }
@@ -547,7 +566,7 @@ lay() {
   at=$(git rev-parse HEAD)
   [[ ${at} == "${sha}" ]]
 }
-gate=$(git show refs/remotes/origin/main:scripts/merge-gate.sh 2>> "${L}") || {
+gate=$(git show refs/remotes/origin/main:./scripts/merge-gate.sh 2>> "${L}") || {
   end no-gate
   exit 1
 }
@@ -568,7 +587,7 @@ step() {
 built() {
   local sha=$1 log=$2 code=0 drv said failed
   shift 2
-  nix-offload there --here --keep-going "github:Jitsusama/mycelium/${sha}" "$@" \
+  nix-offload there --here --keep-going "${flake}/${sha}" "$@" \
     >> "${log}" 2>&1 9>&- || code=$?
   if ((code != 0)) && ! grep -q 'Cannot build\|test result' "${log}"; then
     code=0
@@ -616,7 +635,7 @@ record() {
 # matched to no line, so a src file's own tests were passed over.
 test_files() {
   local base=$1 sha=$2 f changed
-  changed=$(git diff --name-only --diff-filter=d "${base}" "${sha}" -- tests src)
+  changed=$(git diff --relative --name-only --diff-filter=d "${base}" "${sha}" -- tests src)
   while read -r f; do
     case ${f} in
       *.rs) ;;
@@ -650,6 +669,26 @@ mac_waits() {
   asks=$(bash -c "${gate}" merge-gate.sh --asks 2>> "${L}") || return 1
   grep -q 'mycelium-type-checks-for-a-mac$' <<< "${asks}"
 }
+# Where the gate whose words are given names checks of a larger
+# repository's own among those a merge waits for, the ones that read
+# the crate's folder, how many of the count given they are is said
+# apart from the crate's own. A gate that names none says nothing, and
+# neither does one from before a gate was asked for them: its refusal
+# of the asking is kept from the log, and one that answers with its
+# whole list, as a gate would that reads no word after the first, has
+# not said which are which. Nor is anything said of an answer with a
+# line that has no check's shape: the words may be a head's own, and
+# the log takes none of them it can't read as names.
+apart() {
+  local words=$1 all=$2 named count
+  named=$(bash -c "${words}" merge-gate.sh --asks --around 2> /dev/null) || named=
+  count=$(grep -c . <<< "${named}") || count=0
+  if ((count > 0 && count < all)) &&
+    ! grep -qv '^checks\.x86_64-linux\.[a-z0-9-][a-z0-9-]*$' <<< "${named}"; then
+    echo "of those ${all}, $((all - count)) are the crate's own and ${count} the repository's" \
+      "around it that read the crate's folder: ${named//$'\n'/ }" >> "${L}"
+  fi
+}
 tp=
 hp=
 # Started once the lints have passed, beside red-first and the tests:
@@ -665,18 +704,20 @@ after_lints() {
   if [[ ${TIP} != none ]]; then
     had "${TIP}"
     echo "the ${#waits[@]} checks a merge waits for, as main's gate names them, at the tip ${TIP}: ${waits[*]}" >> "${L}"
+    apart "${gate}" "${#waits[@]}"
     beside at-tip built "${TIP}" "${out}/at-tip-${TIP:0:8}.log" "${waits[@]}" &
     tp=$!
   else
     # At a head the head's own gate names what its flake holds: main's
     # list may name a check that joined it after the head was cut.
-    its=$(git show "${sha}:scripts/merge-gate.sh" 2>> "${L}") || its=
+    its=$(git show "${sha}:./scripts/merge-gate.sh" 2>> "${L}") || its=
     own=
     [[ -z ${its} ]] || own=$(bash -s -- --asks <<< "${its}" 2>> "${L}") || own=
     if [[ -n ${own} ]] && ! grep -qv '^checks\.x86_64-linux\.[a-z0-9-][a-z0-9-]*$' <<< "${own}"; then
       mapfile -t waits <<< "${own}"
       mains=$(grep -c . <<< "${asks}")
       echo "no tip is named, so the head's own gate is asked what a merge waits for: ${#waits[@]} checks (main's gate names ${mains})" >> "${L}"
+      apart "${its}" "${#waits[@]}"
     else
       echo "no tip is named and the head's own gate did not say its list, so main's is asked of the head" >> "${L}"
     fi
@@ -684,7 +725,7 @@ after_lints() {
     [[ -z ${kept} ]] || mapfile -t heads <<< "${kept}"
     echo "those but clippy and the Mac's type-check, which cargo runs here, are built at the head: ${heads[*]}" >> "${L}"
   fi
-  owed=$(git diff --name-only "${base}" "${sha}" -- src/share src/node/hub.rs tests/hubs.rs tests/realm | sed -n '1,3p')
+  owed=$(git diff --relative --name-only "${base}" "${sha}" -- src/share src/node/hub.rs tests/hubs.rs tests/realm | sed -n '1,3p')
   named=$(outside "${base}" "${sha}")
   if [[ -n ${owed} ]]; then
     echo "the head changes ${owed//$'\n'/ }, which main's gate holds to the tests in a debug build" >> "${L}"
@@ -718,28 +759,33 @@ mac_not_run() {
 # and the head where none is. Run beside the others alone, so what it
 # exports and where it stands stay its own.
 mac() {
-  local code=0 path host each name sys=${out}/mac src=${work} flake=. what="the head"
+  local code=0 path host each name sys=${out}/mac src=${crate_at} laid=${K}/mac-src
+  local shell_of=. what="the head"
   if [[ ${TIP} != none ]] && mac_waits; then
     echo "mac: a tip is named and main's gate names checks.x86_64-linux.mycelium-type-checks-for-a-mac among those built at it, so the tip ${TIP:0:12} is type-checked for a Mac on Linux by that check and this step is not run; its rc is the tip's checks' rc" >> "${L}"
     return 0
   fi
   if [[ ${TIP} != none ]]; then
-    src=${K}/mac-src
-    flake=path:${src}
+    src=${laid}${crate:+/${crate}}
+    shell_of=path:${laid}
     what="the tip ${TIP:0:12} (the head as it lands on main)"
     had "${TIP}"
-    rm -rf "${src}"
-    mkdir -p "${src}"
+    rm -rf "${laid}"
+    mkdir -p "${laid}"
     # Each file is dated as it is laid, so cargo reads every one of the
-    # tip's own as changed and none as built by an earlier run.
-    git archive "${TIP}" 2>> "${L}" | tar -xm -C "${src}" 2>> "${L}" || rm -f "${src}/Cargo.toml"
+    # tip's own as changed and none as built by an earlier run. The
+    # tree is laid whole, asked from the checkout's top: from a folder
+    # below it git would lay that folder alone, with no flake to name
+    # a shell by.
+    git -C "${work}" archive "${TIP}" 2>> "${L}" | tar -xm -C "${laid}" 2>> "${L}" ||
+      rm -f "${src}/Cargo.toml"
     if [[ ! -f ${src}/Cargo.toml ]]; then
       mac_not_run "the tip's tree could not be laid beside the checkout" "${what}"
       return 0
     fi
   fi
   cd "${src}" || return 1
-  path=$(nix eval --raw --inputs-from "${flake}" nixpkgs#legacyPackages.aarch64-darwin.rustc.unwrapped.outPath 2>> "${L}") || path=
+  path=$(nix eval --raw --inputs-from "${shell_of}" nixpkgs#legacyPackages.aarch64-darwin.rustc.unwrapped.outPath 2>> "${L}") || path=
   if [[ -n ${path} && ! -d ${path}/lib/rustlib/aarch64-apple-darwin/lib ]]; then
     nix-store --realise "${path}" > "${out}/mac-fetch.out" 2>&1 ||
       nix copy --from https://cache.nixos.org "${path}" >> "${out}/mac-fetch.out" 2>&1
@@ -748,7 +794,7 @@ mac() {
     mac_not_run "the cache lacks the Mac's rustc path (${path:-none named by the nixpkgs it locks})" "${what}"
     return 0
   fi
-  host=$(nix develop "${flake}" -c rustc --print sysroot 2>> "${L}") || host=
+  host=$(nix develop "${shell_of}${shell:+#${shell}}" -c rustc --print sysroot 2>> "${L}") || host=
   if [[ -z ${host} || ! -d ${host}/lib/rustlib ]]; then
     mac_not_run "the dev shell's own rustc did not say where its library is (${host:-nothing said})" "${what}"
     return 0
@@ -790,7 +836,8 @@ EOS
   chmod +x "${sys}/no-cc" "${sys}/no-ar"
   export MAC_SYSROOT=${sys}/root SDKROOT=${sys}/no-sdk
   export CC_aarch64_apple_darwin=${sys}/no-cc AR_aarch64_apple_darwin=${sys}/no-ar
-  step mac "${K}/mac" nix develop "${flake}" -c bash "${sys}/check.sh" || code=$?
+  step mac "${K}/mac" nix develop "${shell_of}${shell:+#${shell}}" -c bash "${sys}/check.sh" ||
+    code=$?
   if ((code == 0)); then
     echo "mac: ${what} is type-checked for a Mac on Linux: the library, the command, the tests and the benches for aarch64-apple-darwin; nothing linked, no test run" >> "${L}"
   else
@@ -802,7 +849,7 @@ EOS
 # Where cargo's tests run: the head, in the checkout, until a tip is
 # laid. And where they are built: under the run's target folders,
 # until a tip's checkout names folders of its own.
-tests_at=${work}
+tests_at=${crate_at}
 tests_keep=${K}
 # The checkout kept for the tip, moved to it: it reads the run's
 # checkout for what git holds, since one kept from an earlier run may
@@ -861,7 +908,7 @@ lay_tip() {
   [[ ${stands} == "${TIP}" ]] || return 1
   left=$(git -C "${at}" status --short 2>> "${L}" | grep -c .)
   echo "the tip's checkout ${at} holds ${left} files changed or untracked as the tests begin" >> "${L}"
-  tests_at=${at}
+  tests_at=${at}${crate:+/${crate}}
   tests_keep=${at}.built
 }
 # A step of the tests, run where the tests run.
@@ -873,14 +920,14 @@ tests() {
 half() {
   local name=$1 target=$2 code=0
   shift 2
-  step "${name}-build" "${target}" nix develop -c cargo test --locked --no-run "$@" || code=1
-  step "${name}" "${target}" nix develop -c cargo test --locked --no-fail-fast "$@" || code=1
+  step "${name}-build" "${target}" "${dev[@]}" -c cargo test --locked --no-run "$@" || code=1
+  step "${name}" "${target}" "${dev[@]}" -c cargo test --locked --no-fail-fast "$@" || code=1
   return "${code}"
 }
 rest() {
   local code=0
   half rest "${tests_keep}/rest" --bins --test '*' || code=1
-  step doc "${tests_keep}/rest" nix develop -c cargo test --locked --no-fail-fast --doc || code=1
+  step doc "${tests_keep}/rest" "${dev[@]}" -c cargo test --locked --no-fail-fast --doc || code=1
   return "${code}"
 }
 # A run with a tip holds its own checkout before it lays anything:
@@ -957,10 +1004,10 @@ left_count=$(grep -c . <<< "${left_there}")
 # The quick lints come first and one after another: where one is red
 # nothing else is run, so a lint's fault is never said after the tests.
 lint=0
-step fmt "${K}/lint" nix develop -c cargo fmt --check || lint=1
+step fmt "${K}/lint" "${dev[@]}" -c cargo fmt --check || lint=1
 step counts "${K}/lint" bash nix/counts.sh || lint=1
 step tree "${K}/lint" bash nix/tree.sh || lint=1
-step rumdl "${K}/lint" nix develop -c rumdl check . || lint=1
+step rumdl "${K}/lint" "${dev[@]}" -c rumdl check . || lint=1
 if ((lint)); then
   echo "a quick lint is red, so clippy, red-first, the Mac's type-check, the tests and the checks in nix were not run" >> "${L}"
   end 1
@@ -986,9 +1033,9 @@ else
     "${base:0:12} is not run against it, and a run with no tip lands nothing" >> "${L}"
 fi
 after_lints "${H}" "${base}" || bad=1
-step clippy "${K}/lint" nix develop -c cargo clippy --all-targets -- -D warnings &
+step clippy "${K}/lint" "${dev[@]}" -c cargo clippy --all-targets -- -D warnings &
 cp=$!
-step red-first "${K}/rf" nix develop -c bash scripts/red-first.sh "${base}" "${H}" &
+step red-first "${K}/rf" "${dev[@]}" -c bash scripts/red-first.sh "${base}" "${H}" &
 rp=$!
 mac &
 mp=$!
@@ -1095,7 +1142,7 @@ fi
 # lists the library, the command and each file under tests/, asked
 # where the tests ran, since the tip may hold a program the head
 # doesn't; the doc tests are one more.
-kinds=$(tests nix develop -c cargo metadata --no-deps --format-version 1 2>> "${L}" 9>&-)
+kinds=$(tests "${dev[@]}" -c cargo metadata --no-deps --format-version 1 2>> "${L}" 9>&-)
 listed=$(grep -o '"kind":\["\(lib\|bin\|test\)"\]' <<< "${kinds}" | grep -c .)
 listed=$((listed + 1))
 said=$(cat "${out}/lib.out" "${out}/rest.out" "${out}/doc.out" | grep -c '^test result:')

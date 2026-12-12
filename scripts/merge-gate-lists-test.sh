@@ -21,7 +21,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
 
 git init -q --bare -b main "${work}/origin.git"
 git clone -q "${work}/origin.git" "${work}/tree" 2> /dev/null
-cd "${work}/tree"
+into "${work}/tree"
 mkdir nix scripts src
 cp "${counts}" nix/counts.sh
 echo '#[allow(dead_code)]' > src/old.rs
@@ -130,5 +130,143 @@ expect refuses "${fewer}" "checks.x86_64-linux.${joined}. Build" \
   "a head bringing a gate that names fewer is still held to main's lists"
 pass "${fewer}"
 expect merges "${fewer}" "holds main" "and merges once every check main names passed at it"
+
+# A gate whose crate lies in a larger repository, its checks standing
+# among that repository's own: the word that goes ahead of a check's
+# name there is said with every name but one that begins with it
+# already, in each list asked for, in what a head is held to and in
+# what a writer is told to build, at the address the gate names.
+worded=${work}/worded-gate.sh
+sed -e "s|^ahead=\$|ahead='mycelium-'|" -e "s|^flake=.*\$|flake='github:someone/larger'|" \
+  "${gate}" > "${worded}"
+changed=$(diff "${gate}" "${worded}" | grep -c '^>' || true)
+if ((changed != 2)); then
+  echo "FAIL the gate has ${changed} lines saying the word ahead of a check's name and its" \
+    "flake, where two are looked for, so the cases below judge nothing" >&2
+  exit 1
+fi
+# The names given as that flake has them, a line each.
+ahead_of() {
+  local name
+  for name in "$@"; do
+    [[ ${name} == mycelium || ${name} == mycelium-* ]] || name=mycelium-${name}
+    echo "${name}"
+  done
+}
+# Whether the gate `$1`, asked for a list as the words after `$2`
+# say, names the checks `$2` holds, a line each, and nothing more.
+names() {
+  local asked=$1 wanted=$2 why=$3 said code=0
+  shift 3
+  said=$(bash "${asked}" "$@" 2>&1) || code=$?
+  [[ -z ${wanted} ]] || wanted=checks.x86_64-linux.${wanted//$'\n'/$'\n'checks.x86_64-linux.}
+  if ((code != 0)) || [[ ${said} != "${wanted}" ]]; then
+    echo "FAIL ${why}: it ended ${code}, saying: ${said}" >&2
+    failed=1
+  fi
+}
+larger_waits=$(ahead_of "${waited_for[@]}")
+names "${worded}" "${larger_waits}" \
+  "a gate with a word ahead of its checks' names says each a merge waits for with it" --asks
+larger_left=$(ahead_of "${left_for_main[@]}")
+names "${worded}" "${larger_left}" \
+  "and each left for main, one that begins with the word left as it is" --asks --after
+cp "${gate}" scripts/merge-gate.sh
+git add scripts
+larger=$(commit "a head in a larger repository")
+pass "${larger}"
+gate=${worded} expect refuses "${larger}" \
+  "as nix-offload there github:someone/larger/${larger} checks.x86_64-linux.mycelium-agents-cargo-goes-through-nix-offload" \
+  "a head whose checks passed under their bare names is held to the names the flake has, and told where to build them"
+mapfile -t larger_names <<< "${larger_waits}"
+keep "${larger}" "" "${larger_names[@]}"
+gate=${worded} expect merges "${larger}" "holds main" \
+  "and merges once each passed there under the name the flake has"
+
+# The larger repository's own checks that read the crate's folder are
+# a list of their own, named as its flake has them, with no word laid
+# ahead: a merge waits for each as for the crate's own, and the gate
+# says them alone where asked, and nothing where it names none.
+around=${work}/around-gate.sh
+sed 's/^around=()$/around=(\n  reads-the-crate\n  reads-it-too\n)/' "${worded}" > "${around}"
+changed=$(diff "${worded}" "${around}" | grep -c '^>' || true)
+if ((changed != 4)); then
+  echo "FAIL the gate has no list of a larger repository's checks to add two to, so the" \
+    "cases below judge nothing" >&2
+  exit 1
+fi
+both=reads-the-crate$'\n'reads-it-too
+names "${around}" "${larger_waits}"$'\n'"${both}" \
+  "a gate that names checks of the repository around the crate says them after the crate's own" \
+  --asks
+names "${around}" "${both}" "and alone where asked for them, as the flake has them" \
+  --asks --around
+names "${gate}" "" "a gate that names none says nothing where asked for them, and ends well" \
+  --asks --around
+gate=${around} expect refuses "${larger}" \
+  "passed at ${larger:0:12}: checks.x86_64-linux.reads-the-crate checks.x86_64-linux.reads-it-too. Build" \
+  "a head is held to the checks around the crate, each named where it lacks them"
+keep "${larger}" "" "${larger_names[@]}" reads-the-crate
+gate=${around} expect refuses "${larger}" \
+  "passed at ${larger:0:12}: checks.x86_64-linux.reads-it-too. Build" \
+  "and to each of them, not to the first alone"
+keep "${larger}" "" "${larger_names[@]}" reads-the-crate reads-it-too
+gate=${around} expect merges "${larger}" "holds main" "and merges once they passed at it too"
+for more in --after --around; do
+  for first in --around --after; do
+    [[ ${first}${more} != --after--after ]] || continue
+    said=$(bash "${around}" --asks "${first}" "${more}" 2>&1) && {
+      echo "FAIL the checks around the crate are asked for by one word, and --asks ${first}" \
+        "${more} is refused: ${said}" >&2
+      failed=1
+    }
+  done
+done
+
+# Every suite tries a copy of its script made of what the script
+# does alone: a gate whose every word is a larger repository's own
+# reads, copied so, letter for letter as the one tried here does.
+elsewhere=${work}/a-larger-gate.sh
+sed -e "s|^crate=.*\$|crate='some/where else'|" -e "s|^ahead=\$|ahead='mycelium-'|" \
+  -e "s|^flake=.*\$|flake='github:someone/larger'|" \
+  -e 's/^around=()$/around=(\n  reads-the-crate\n  reads-it-too\n)/' "${gate}" > "${elsewhere}"
+changed=$(diff "${gate}" "${elsewhere}" | grep -c '^>' || true)
+copied=$(tried_copy "${elsewhere}")
+if ((changed != 7)) || ! cmp -s "${copied}" "${gate}"; then
+  differs=$(diff "${gate}" "${copied}" || true)
+  echo "FAIL a gate with ${changed} lines of a larger repository's words, where seven were" \
+    "laid, is tried as the gate without them is: ${differs:0:600}" >&2
+  failed=1
+fi
+# And it makes no copy of a script that sets one of those words where
+# a copy would hide it, by a word of the shell's, a second time or
+# further in: every suite would pass on a gate no repository runs.
+# The kit's function is asked in a shell of its own, since it ends
+# the shell that asks it where it refuses.
+copies=$(declare -f tried_copy)
+doored=${work}/a-doored-gate.sh
+no_copy() {
+  local why=$1 wanted=$2 told ended=0
+  told=$(work="${work}" crate_under="" bash -c "${copies}"'; tried_copy "$1"' kit "${doored}" 2>&1) ||
+    ended=$?
+  if ((ended != 1)) || [[ ${told} != "FAIL "*"${wanted}"* ]]; then
+    echo "FAIL a gate ${why} is tried by a copy that hides it, or is refused in other" \
+      "words than «${wanted}»: the kit ended ${ended}, saying: ${told:0:600}" >&2
+    failed=1
+  fi
+}
+sed "s|^flake=.*\$|flake=\${MERGE_GATE_FLAKE:-github:Jitsusama/mycelium}|" "${gate}" > "${doored}"
+no_copy "whose flake a shell may name" "sets flake by a \$ or a backtick"
+sed "s|^ahead=\$|ahead=\`cat ahead\`|" "${gate}" > "${doored}"
+no_copy "whose word ahead a command says" "sets ahead by a \$ or a backtick"
+cp "${gate}" "${doored}"
+echo 'ahead=later-' >> "${doored}"
+no_copy "that sets the word ahead a second time" "sets ahead a second time"
+cp "${gate}" "${doored}"
+echo "[[ -z \${ELSEWHERE:-} ]] || crate=\${ELSEWHERE}" >> "${doored}"
+no_copy "that sets the crate's folder further in" "sets crate where the copy writes over nothing"
+sed "s/^around=()\$/around=(\n  \$(cat around)\n)/" "${gate}" > "${doored}"
+no_copy "whose list of checks around the crate a command fills" \
+  "of its list of checks around the crate holds a \$ or a backtick"
 
 finish

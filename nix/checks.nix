@@ -43,9 +43,15 @@ let
   # merges, or of main once it has landed, each in a list of its own
   # (scripts/merge-gate.sh). The merge train
   # lands only as the gate lets its tip. The red-first check's cases run
-  # here too, beside the gate it serves. The rise cases and the red-first
-  # check's run again under the one true awk, a Mac's own, since the gate
-  # weighs a rise, and the check reads Rust, with whatever awk its host has.
+  # here too, beside the gate it serves. Every suite runs a second time
+  # with the crate laid under a folder of a larger repository, as it lies
+  # once it is a part of one (scripts/crate-under-kit.sh), beside the
+  # first run rather than after it, so the check takes no longer for it
+  # where a builder has a second core; each suite of that run is said as
+  # it is asked, so a red there names the suite and how to ask it again.
+  # The rise cases and the red-first check's run again under the one true
+  # awk, a Mac's own, since the gate weighs a rise, and the check reads
+  # Rust, with whatever awk its host has.
   # On Linux the red-first check's cases have util-linux's flock, so the two
   # of a place another shell really holds run there; a Mac's say they didn't.
   # The tree's own Rust is asked of the red-first check's reader as well,
@@ -70,8 +76,28 @@ let
         scripts/merge-train-test.sh scripts/red-first.sh scripts/red-first-test.sh \
         scripts/merge-gate-ends-test.sh scripts/merge-gate-suites-test.sh \
         scripts/merge-gate-back-test.sh scripts/merge-gate-lists-test.sh \
-        scripts/merge-train-lints-test.sh \
+        scripts/merge-train-lints-test.sh scripts/crate-under-kit.sh \
         scripts/writers-gate.sh scripts/writers-gate-test.sh scripts/red-first-names-test.sh
+      under() {
+        echo "GATE_TEST_UNDER='held in/the crate' bash $*"
+        GATE_TEST_UNDER='held in/the crate' bash "$@"
+      }
+      (
+        under scripts/red-first-test.sh scripts/red-first.sh &&
+          under scripts/red-first-names-test.sh scripts/red-first.sh &&
+          under scripts/merge-gate-test.sh scripts/merge-gate.sh nix/counts.sh &&
+          under scripts/merge-gate-ends-test.sh scripts/merge-gate.sh nix/counts.sh &&
+          under scripts/merge-gate-lists-test.sh scripts/merge-gate.sh nix/counts.sh &&
+          under scripts/merge-gate-suites-test.sh scripts/merge-gate.sh nix/counts.sh &&
+          under scripts/merge-gate-back-test.sh scripts/merge-gate.sh nix/counts.sh &&
+          under scripts/merge-train-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
+            nix/counts.sh &&
+          under scripts/merge-train-lints-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
+            nix/counts.sh &&
+          under scripts/merge-gate-rise-test.sh scripts/merge-gate.sh &&
+          under scripts/writers-gate-test.sh scripts/writers-gate.sh
+      ) > "$TMPDIR/under-a-folder" 2>&1 &
+      under_a_folder=$!
       bash scripts/red-first-test.sh scripts/red-first.sh
       bash scripts/red-first-names-test.sh scripts/red-first.sh
       bash scripts/merge-gate-test.sh scripts/merge-gate.sh nix/counts.sh
@@ -91,6 +117,11 @@ let
       PATH="$TMPDIR/bwk:$PATH" bash scripts/merge-gate-rise-test.sh scripts/merge-gate.sh
       PATH="$TMPDIR/bwk:$PATH" bash scripts/red-first-test.sh scripts/red-first.sh
       PATH="$TMPDIR/bwk:$PATH" bash scripts/red-first-names-test.sh scripts/red-first.sh
+      if ! wait "$under_a_folder"; then
+        echo "asked of a crate that lies under a folder of a larger repository, a suite failed:"
+        cat "$TMPDIR/under-a-folder"
+        exit 1
+      fi
       cp -r . "$TMPDIR/read"
       git -C "$TMPDIR/read" init -q -b main
       git -C "$TMPDIR/read" add -A --force

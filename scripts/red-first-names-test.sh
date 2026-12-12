@@ -24,6 +24,11 @@ usage="red-first-names-test.sh RED_FIRST"
 check=$(realpath "${1:?Name the check: ${usage}}")
 work=$(mktemp -d)
 trap 'rm -rf "${work}"' EXIT
+# A crate under a folder of its repository is asked of where
+# GATE_TEST_UNDER names the folder, as crate-under-kit.sh says.
+# shellcheck source=scripts/crate-under-kit.sh
+source "$(dirname "${BASH_SOURCE[0]}")/crate-under-kit.sh"
+check=$(tried_copy "${check}")
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=red GIT_AUTHOR_EMAIL=red@example.org
 export GIT_COMMITTER_NAME=red GIT_COMMITTER_EMAIL=red@example.org
@@ -98,7 +103,7 @@ export RED_FIRST_FLOCK="${work}/flock"
 # in an attribute left open, as one cut short; and a file of one
 # function, which git lists after it.
 git init -q -b main "${work}/tree"
-cd "${work}/tree"
+into "${work}/tree"
 mkdir src tests
 echo 'plain weak calm still spare' > src/lib.rs
 long=('#[expect(')
@@ -1333,11 +1338,11 @@ git update-ref -d refs/remotes/origin/main
 # brought, so a taking back read there is judged: this one holds the
 # taking back, its merge and that merge's two parents, and no more.
 git clone -q --no-local --depth 3 --branch back "${work}/tree" "${work}/short"
-cd "${work}/short"
+into "${work}/short"
 RED_FIRST_MAIN="${taken}" judged "${taken}" back \
   "the repository is cut short of its history" \
   "a taking back read in a repository cut short of its history is judged"
-cd "${work}/tree"
+into "${work}/tree"
 
 # A test that stood and a `test` commit changed is said by name and
 # counted in the line the run ends on, with how it ended on main's

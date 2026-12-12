@@ -18,6 +18,7 @@ train=$(realpath "${2:?Name the train: ${usage}}")
 counts=$(realpath "${3:?Name the counts: ${usage}}")
 # shellcheck source=scripts/gate-test-kit.sh
 source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
+train=$(tried_copy "${train}")
 
 # The dev shell's cargo, which a landing made again asks whether its
 # tip type-checks, stood in for through every case: where this runs
@@ -58,9 +59,9 @@ for file in *; do
 done
 echo "\$* in \${PWD} kept \${CARGO_TARGET_DIR:-nowhere} given \${given}" \\
   "dated \${dated} colour \${CARGO_TERM_COLOR:-unsaid} over \${held}" >> "${work}/checked"
-readlink "\${PWD%/tree}/held" > "${work}/held-by" 2> /dev/null || : > "${work}/held-by"
+readlink "\${PWD%/tree${crate_under:+/${crate_under}}}/held" > "${work}/held-by" 2> /dev/null || : > "${work}/held-by"
 [[ ! -e "${work}/heard" ]] || cp "${work}/heard" "${work}/heard-as-asked"
-[[ ! -e "${work}/retake" ]] || ln -sfn "\$(< "${work}/retake")" "\${PWD%/tree}/held"
+[[ ! -e "${work}/retake" ]] || ln -sfn "\$(< "${work}/retake")" "\${PWD%/tree${crate_under:+/${crate_under}}}/held"
 if [[ -e "${work}/old-mark" ]]; then
   find . -type f ! -newer "${work}/old-mark" | sort | tr '\n' ' ' > "${work}/kept-dates"
 fi
@@ -110,7 +111,7 @@ checked() {
 
 git init -q --bare -b main "${work}/origin.git"
 git clone -q "${work}/origin.git" "${work}/tree" 2> /dev/null
-cd "${work}/tree"
+into "${work}/tree"
 # Main holds the counts' rule and a list with one suppression waiting.
 mkdir nix src
 cp "${counts}" nix/counts.sh
@@ -251,7 +252,7 @@ if ((earliest != dated)); then
   echo "FAIL each of the train's merges is dated alike: ${earliest} and ${dated}" >&2
   failed=1
 fi
-held=$(git show "${tip}:north" "${tip}:south" "${tip}:peer")
+held=$(git show "${tip}:./north" "${tip}:./south" "${tip}:peer")
 if [[ ${held} != north$'\n'south$'\n'peer ]]; then
   echo "FAIL the train's tip holds every rider's change: ${held}" >&2
   failed=1
@@ -486,7 +487,7 @@ rode goes "riding ${north:0:12} ${south:0:12}; 1 left off" \
 yes=$(made)
 merges "${yes}" 2 signed "a checkout whose commit.gpgsign is yes signs each merge"
 parents=$(git rev-parse "${yes}^1^1" "${yes}^1^2" "${yes}^2")
-held=$(git show "${yes}^1:north" "${yes}:north" "${yes}:south")
+held=$(git show "${yes}^1:./north" "${yes}:./north" "${yes}:./south")
 if [[ ${parents} != "${base}"$'\n'"${north}"$'\n'"${south}" ||
   ${held} != north$'\n'north$'\n'south ]]; then
   echo "FAIL a signed train with a head left off is main's merge of north," \
@@ -675,7 +676,7 @@ points refs/heads/main "${remade}" "main moves to the tip made again"
 laid="$(git rev-parse --path-format=absolute --git-common-dir)/merge-train-check"
 asks="develop path:${laid}/tree -c cargo-clippy clippy --color never --locked"
 asks+=" --all-targets -- -D warnings"
-asks+=" in ${laid}/tree kept ${laid}/target given nothing dated as laid colour never over "
+asks+=" in ${laid}/tree${crate_under:+/${crate_under}} kept ${laid}/target given nothing dated as laid colour never over "
 # The check's folder is held by none once a landing has ended,
 # whichever way.
 unheld() {
@@ -767,11 +768,34 @@ if [[ ${said} == *"build the checks at"* ]]; then
     "writer's to mend: ${said}" >&2
   failed=1
 fi
+# A train whose dev shell is one of several a larger repository's
+# flake holds asks for it by the word the train names, of the tree
+# laid, and for nothing else differently.
+unnamed=${train}
+train=${work}/train-shell-named
+sed "s|^shell=\$|shell='named'|" "${unnamed}" > "${train}"
+changed=$(diff "${unnamed}" "${train}" | grep -c '^>' || true)
+if ((changed != 1)); then
+  echo "FAIL the train has ${changed} lines saying the word of its dev shell, where one is" \
+    "looked for, so the case below judges nothing" >&2
+  exit 1
+fi
+rode refuses "doesn't type-check, so nothing landed." \
+  "a tip made again that doesn't type-check in a dev shell named by its word doesn't land" \
+  land "${unsound}"
+train=${unnamed}
+was_asked=$(sed -n '$p' "${work}/checked")
+if [[ ${was_asked} != "${asks/"/tree -c"/"/tree#named -c"}"* ]]; then
+  echo "FAIL a train that names its dev shell by a word asks for that shell of the tree" \
+    "laid: ${was_asked}" >&2
+  failed=1
+fi
+unheld "a landing refused in a dev shell named by its word"
 # Where cargo can't be asked nothing lands either, since nothing has
 # said the tip made again builds: it is named to build the checks at.
 printf '%s\n' 1 "error: unable to download the dev shell" \
   "error: no route to cache.example.org" > "${work}/checks"
-rode refuses "couldn't be type-checked here, so nothing landed: \`nix develop path:${laid}/tree -c cargo-clippy clippy --color never --locked --all-targets -- -D warnings\` ended 1 with no word from cargo that it doesn't compile, saying last: error: no route to cache.example.org" \
+rode refuses "couldn't be type-checked here, so nothing landed: \`nix develop path:${laid}/tree -c cargo-clippy clippy --color never --locked --all-targets -- -D warnings\`${crate_under:+, asked in its folder ${crate_under},} ended 1 with no word from cargo that it doesn't compile, saying last: error: no route to cache.example.org" \
   "a tip made again that cargo can't be asked of doesn't land" land "${unsound}"
 points refs/heads/main "${west}" "and main stays where it was"
 named=$(sed -n 's/.*build the checks at \([0-9a-f]\{12\}\), pushed as train\/\1, then land that.*/\1/p' \
@@ -820,8 +844,8 @@ if [[ -z ${holder} || ${holder} == "${gone}" ]]; then
 fi
 unheld "a landing that took the check's folder over"
 asked=$(checked)
-if [[ ${asked} != 4 ]]; then
-  echo "FAIL cargo is asked once a landing made again, three more since" \
+if [[ ${asked} != 5 ]]; then
+  echo "FAIL cargo is asked once a landing made again, four more since" \
     "the first: it was asked ${asked} times" >&2
   failed=1
 fi
@@ -1541,7 +1565,7 @@ points refs/heads/main "${west}" "and nothing lands"
 mkdir "${work}/unshown"
 printf '#!%s\n' "${BASH}" > "${work}/unshown/git"
 cat >> "${work}/unshown/git" << UNSHOWN
-if [[ \$1 == show && \$2 == *:scripts/merge-gate.sh ]]; then
+if [[ \$1 == show && \$2 == *":${crate_under:+${crate_under}/}scripts/merge-gate.sh" ]]; then
   echo "fatal: the gate can't be shown" >&2
   exit 128
 fi
@@ -1565,7 +1589,7 @@ points refs/heads/main "${west}" "and nothing lands, no gate having run"
 unasked=$(adds "${west}" unasked)
 trains_before=$(git ls-remote origin 'refs/heads/train/*')
 PATH="${work}/unshown:${PATH}" rode refuses \
-  "main's copy of scripts/merge-gate.sh couldn't be read" \
+  "main's copy of ${crate_under:+${crate_under}/}scripts/merge-gate.sh couldn't be read" \
   "a train main's copy of the gate can't be shown for isn't made" make "${unasked}"
 mkdir "${work}/undiffed"
 printf '#!%s\n' "${BASH}" > "${work}/undiffed/git"
@@ -1741,7 +1765,7 @@ points refs/heads/main "${elsewhere}" "a train made elsewhere lands as the gate 
 # The same from a clone that never made a train, so keeps no record at
 # all, as whoever lands another's train is.
 afar=$(stand_in "${elsewhere}" afar -S)
-cd "${work}/peer"
+into "${work}/peer"
 theirs=$(git rev-parse --path-format=absolute --git-common-dir)
 if [[ -e ${theirs}/merge-trains ]]; then
   echo "FAIL the clone that made no train keeps a record of some" >&2
@@ -1750,7 +1774,7 @@ fi
 RACE_FIRST=${elsewhere} rode goes "each of its 1 merges signed. ${headers_only}" \
   "a signed train lands from a clone with no record of any, said the same" \
   land "${afar}"
-cd "${work}/tree"
+into "${work}/tree"
 points refs/heads/main "${afar}" "a train lands from a clone that made none"
 git config --unset commit.gpgsign
 
@@ -2516,6 +2540,27 @@ unheld "a landing that waited its turn"
 if [[ -e ${work}/ps-asked ]]; then
   echo "FAIL a landing asks the shell and /proc whether a holder lives," \
     "never a ps that a room may not have: ps was asked" >&2
+  failed=1
+fi
+
+# A landing may be asked from any folder of the checkout: the tip is
+# laid whole, from the checkout's top, and cargo is asked over what
+# a landing asked from the top lays. Until the change after 11
+# December 2026 git laid the folder the landing was asked from
+# alone, which holds no flake to name a shell by.
+moved_under from-below "is asked from a folder below the checkout's top"
+before=$(checked)
+landing=0
+said=$(cd src && bash "${train}" land "${under}" 2>&1) || landing=$?
+over=""
+[[ ! -e ${work}/checked ]] || over=$(tail -n 1 "${work}/checked")
+over=" ${over##* over }"
+asked=$(checked)
+if ((landing != 0)) || [[ ${asked} == "${before}" || ${over} != *" nix "* || ${over} != *" src "* ||
+  ${said} != *"which type-checked its every target"* ]]; then
+  echo "FAIL a landing asked from a folder below the checkout's top lays" \
+    "the whole tip and lands as one asked from the top does: it ended" \
+    "${landing}, cargo asked $((asked - before)) times over${over}and it said: ${said}" >&2
   failed=1
 fi
 

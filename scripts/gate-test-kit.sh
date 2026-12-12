@@ -30,11 +30,22 @@ failed=0
 # What a case puts ahead of the commit it asks the gate about, as `--after`.
 gate_flag=${gate_flag:-}
 
+# Where GATE_TEST_UNDER names a folder, every case is asked of a crate
+# that lies under that folder of its repository, with a file beside
+# the folder that each commit `commit` makes changes: the gate is a
+# copy whose one word for the crate's folder names it, and each
+# repository a test makes is entered by `into`, as
+# crate-under-kit.sh says.
+# shellcheck source=scripts/crate-under-kit.sh
+source "$(dirname "${BASH_SOURCE[0]}")/crate-under-kit.sh"
+gate=$(tried_copy "${gate}")
+
 # A commit of what's staged here, its words added to a file of its own so
 # no two are alike, said as its sha.
 commit() {
   echo "$1" >> said
   git add said
+  beside_crate "$1"
   git commit -q -m "$1"
   git rev-parse HEAD
 }
