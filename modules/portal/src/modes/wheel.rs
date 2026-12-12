@@ -315,9 +315,8 @@ mod tests {
         for waiting in ['3', 'g'] {
             modes.take(&letter(waiting), TermMode::empty(), now);
         }
-        assert_eq!(noted(&modes), ["3g"], "what waits isn't said");
         assert_eq!(took(&mut modes, left, TermMode::empty()), there);
-        assert!(noted(&modes).is_empty(), "what waited is said still");
+        assert!(noted(&modes).is_empty(), "what waited is said");
         let after = modes.take(&letter('j'), TermMode::empty(), now);
         assert_eq!(after, [Does::Go(Motion::Down, 1)], "they outlived a click");
         // The other buttons, the left one held with a modifier, and

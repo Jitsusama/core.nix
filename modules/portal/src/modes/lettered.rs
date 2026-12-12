@@ -2,8 +2,9 @@
 //! and `F` wait for the letter and go onto the next of it on the line
 //! or the one before, `t` and `T` up to it, and `;` and `,` go again
 //! to the letter last typed, the same way and the other. A count is
-//! that many of the letter on, said with the key while it waits as
-//! his editor's `showcmd` says them. The letter is kept for as long
+//! that many of the letter on, and nothing is said of it or of the
+//! key while it waits, as his editor says nothing with its `showcmd`
+//! off. The letter is kept for as long
 //! as the window stands, whatever cell or line the cursor is on by
 //! then, as Vim keeps one for every buffer.
 
@@ -129,17 +130,18 @@ mod tests {
         for way in WAIT {
             let mut modes = normal();
             assert_eq!(pressed(&mut modes, &[letter(way)]), [], "{way} alone");
-            // The key waiting is said as his editor says one.
-            assert_eq!(noted(&modes), [way.to_string()], "{way} waiting");
+            // Nothing is said of the key waiting, as his editor
+            // says nothing of one.
+            assert_eq!(noted(&modes), [""; 0], "{way} was said while it waits");
             assert_eq!(
                 pressed(&mut modes, &[letter('o')]),
                 [went(way, 'o', false, 1)],
                 "{way} and its letter"
             );
             assert_eq!(noted(&modes), [""; 0], "{way} still said");
-            // A count goes with it, said before the key.
+            // A count goes with it, and neither is said.
             assert_eq!(pressed(&mut modes, &typed(&format!("3{way}"))), []);
-            assert_eq!(noted(&modes), [format!("3{way}")], "{way} after a count");
+            assert_eq!(noted(&modes), [""; 0], "3{way} was said while it waits");
             assert_eq!(
                 pressed(&mut modes, &[letter('X')]),
                 [went(way, 'X', false, 3)],
