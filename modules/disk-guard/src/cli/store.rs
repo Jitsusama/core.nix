@@ -10,6 +10,7 @@ use crate::units::shown as size;
 use crate::workspaces::Quest;
 use serde_json::Value;
 use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
 use terminal_kit::Context;
 use terminal_kit::layout::{self, Align};
 
@@ -54,10 +55,11 @@ const ENDED: &str = "yes";
 const GOING: &str = "no";
 const NOT_SAID: &str = "not said";
 
-/// The quests this account's guard reads, which say whether an owner
-/// has ended, and why they couldn't be read where they couldn't.
+/// What says whether an owner has ended: the quests this account's
+/// guard reads and who holds the trees its broker cut, and why either
+/// couldn't be read where it couldn't.
 #[derive(Default)]
-pub(super) struct Quests {
+pub(super) struct Ends {
     /// Each quest: whether it's over and the trees it lists, or why
     /// its README says neither.
     read: Vec<Quest>,
@@ -67,39 +69,57 @@ pub(super) struct Quests {
     /// Each folder of quests that is there and couldn't be listed,
     /// with why: the quests in it may be going, and may name any owner.
     unlisted: Vec<String>,
+    /// Each tree someone holds: a process that still runs, or a
+    /// session a host holds or a marker parks.
+    held: Vec<PathBuf>,
+    /// Each place that says who holds a tree and couldn't be read,
+    /// with why, the least first: a tree it named a holder of may be
+    /// any.
+    holders_unread: Vec<String>,
 }
 
-impl Quests {
-    /// The quests the account's guard reads, where `kept` names an
+impl Ends {
+    /// What the account's guard reads of them, where `kept` names an
     /// owner they could say anything of: a store with no quest and no
-    /// tree among its owners costs no listing of the quests' folders.
-    pub(super) fn of(env: &Env, kept: Option<&Kept>) -> Quests {
-        let asked = |owner: &Owned| owner.shape != Shape::Folder;
-        if !kept.is_some_and(|kept| kept.owners.iter().any(asked)) {
-            return Quests::default();
+    /// tree among its owners costs no listing of the quests' folders,
+    /// and one with no tree no reading of who holds one.
+    pub(super) fn of(env: &Env, kept: Option<&Kept>) -> Ends {
+        let owned = |shape: Shape| {
+            let named = |owner: &Owned| owner.shape == shape;
+            kept.is_some_and(|kept| kept.owners.iter().any(named))
+        };
+        let trees = owned(Shape::Tree);
+        if !trees && !owned(Shape::Quest) {
+            return Ends::default();
         }
-        let unread = |why: &dyn std::fmt::Display| Quests {
+        let unread = |why: &dyn std::fmt::Display| Ends {
             config_unread: Some(format!("{}: {why}", env.config.display())),
-            ..Quests::default()
+            ..Ends::default()
         };
         let text = match std::fs::read_to_string(&env.config) {
             Ok(text) => text,
             // An account with no guard of its own has no config, and
             // so names no quest: no owner is said to have ended or not.
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                return Quests::default();
+                return Ends::default();
             }
             Err(error) => return unread(&error),
         };
         match Config::parse(&text) {
-            Ok(config) => Quests::named_by(&config),
+            Ok(config) => {
+                let mut ends = Ends::named_by(&config);
+                if trees {
+                    ends.hold(&config, env);
+                }
+                ends
+            }
             Err(why) => unread(&why),
         }
     }
 
     /// The quests the guard's `config` names the folders of.
-    fn named_by(config: &Config) -> Quests {
-        let mut quests = Quests::default();
+    fn named_by(config: &Config) -> Ends {
+        let mut quests = Ends::default();
         // A folder two sources name is read, and said, once.
         let folders: BTreeSet<_> = config
             .sources
@@ -119,6 +139,89 @@ impl Quests {
             }
         }
         quests
+    }
+
+    /// Reads who holds the trees the broker's records name, for each
+    /// source of the guard's `config` that names records, as the guard
+    /// reads them before it clears a tree's builds: a holder runs
+    /// where its process started within two seconds of when its record
+    /// says, by the boot `env`'s processes date. What a marker held
+    /// until a moment ago isn't held here, as the guard holds it for
+    /// five minutes more: an account reads once, and remembers no
+    /// reading before.
+    fn hold(&mut self, config: &Config, env: &Env) {
+        let named = |(name, source): (&String, &Source)| match source {
+            Source::Workspaces {
+                trees: Some(records),
+                rosters,
+                parked,
+                ..
+            } => Some((
+                name.clone(),
+                records.clone(),
+                rosters.clone(),
+                parked.clone(),
+            )),
+            _ => None,
+        };
+        let sources: Vec<_> = config.sources.iter().filter_map(named).collect();
+        if sources.is_empty() {
+            return;
+        }
+        let failed =
+            |path: &Path, why: &dyn std::fmt::Display| format!("{}: {why}", crate::quoted(path));
+        let stat = env.processes.join("stat");
+        let boot = match crate::sys::boot(&stat) {
+            Ok(boot) => boot,
+            // With no boot dated, whether a record's process is the
+            // one that runs under its number can't be told.
+            Err(error) => return self.holders_unread.push(failed(&stat, &error)),
+        };
+        let running = |pid: u32, started: f64| {
+            crate::sys::started(&env.processes, pid).is_some_and(|ticks| {
+                let since = boot.wall + crate::units::float(ticks) / boot.ticks;
+                (since - started).abs() <= 2.0
+            })
+        };
+        let parks = crate::parks::read_each(config, (boot.wall, super::wall()), &awake(env));
+        let none = crate::parks::Parks::default();
+        for (name, records, rosters, parked) in sources {
+            let parks = parks.get(&name).unwrap_or(&none);
+            // A folder of markers that wouldn't list told of no
+            // session parked, and a parked session runs no process.
+            if let Some(parked) = parked.filter(|parked| parks.untold.contains(parked)) {
+                let why = std::fs::read_dir(&parked).err().map_or_else(
+                    || "its listing ended part way".to_owned(),
+                    |error| error.to_string(),
+                );
+                self.holders_unread.push(failed(&parked, &why));
+            }
+            let resting = (rosters.as_deref(), parks);
+            let holds = crate::workspaces::holds(&records, resting, running);
+            self.held.extend(holds.held);
+            self.holders_unread.extend(holds.unread);
+        }
+        // A place two sources name is said once, and the first said is
+        // the least, however a folder lists.
+        self.holders_unread.sort();
+        self.holders_unread.dedup();
+    }
+
+    /// What of who holds the trees went unread and what that leaves
+    /// unsaid, one sentence, none where all was read: a tree whose
+    /// holder went unread would else read as ended by its quests.
+    fn unheld(&self) -> Vec<String> {
+        match (self.holders_unread.len(), self.holders_unread.first()) {
+            (_, None) => Vec::new(),
+            (1, Some(why)) => vec![format!(
+                "One of the places that say who holds this account's trees couldn't be \
+                 read, so no tree is said to have ended: {why}."
+            )],
+            (many, Some(why)) => vec![format!(
+                "{many} of the places that say who holds this account's trees couldn't be \
+                 read, so no tree is said to have ended: the first, {why}."
+            )],
+        }
     }
 
     /// What of the quests went unread and what that leaves unsaid, a
@@ -165,16 +268,34 @@ impl Quests {
     }
 }
 
-/// Whether `owner` has ended, as `quests` say: a quest once it is
+/// When the machine was awake, as the account's guard remembers it,
+/// which says how long a parked session's marker has held.
+fn awake(env: &Env) -> crate::clock::Awake {
+    // A memory that isn't there or won't read as one, as while the
+    // command and the guard are different builds, leaves wall time to
+    // stand in, as it does before the guard's first span: a marker
+    // then ages by the clock, asleep or not.
+    let memory = std::fs::read(env.state.join(crate::state::MEMORY)).ok();
+    let memory: Option<Value> = memory.and_then(|text| serde_json::from_slice(&text).ok());
+    memory
+        .and_then(|memory| serde_json::from_value(memory["awake"].clone()).ok())
+        .unwrap_or_default()
+}
+
+/// Whether `owner` has ended, as `ends` say: a quest once it is
 /// concluded or retired, and a tree once every quest that lists it, or
-/// a folder under it, is. A tree one quest still going lists hasn't,
-/// whoever else is over. One no quest read here names is not said, as
+/// a folder under it, is, and nobody holds it. A tree one quest still
+/// going lists hasn't, whoever else is over; nor has one someone
+/// holds, or that lies in or around a tree someone holds, whatever its
+/// quests say, since a session goes on in the tree of a quest it
+/// concluded. One no quest read here names is not said, as
 /// a folder never is: it may be another account's, or nobody's to end.
 /// Nor is a quest whose README won't read, or a tree while one won't,
 /// since that quest may be going and may list it; nor a quest or a
-/// tree while a folder of quests won't list. It says the quests are
-/// over, and not that nobody works there.
-fn ended(owner: &Owned, quests: &Quests) -> &'static str {
+/// tree while a folder of quests won't list or a place that says who
+/// holds a tree won't read. Of a quest it says the quests are over,
+/// and not that nobody works there.
+fn ended(owner: &Owned, quests: &Ends) -> &'static str {
     // A quest's owner is named by the end of its id, as its folder
     // may be.
     let short = |id: &str| id.rsplit('-').next() == Some(&owner.name);
@@ -198,9 +319,15 @@ fn ended(owner: &Owned, quests: &Quests) -> &'static str {
     // A folder of quests that wouldn't list may hold one that names
     // the owner.
     let unlisted = !quests.unlisted.is_empty();
-    if named.contains(&Some(false)) {
+    let tree = owner.shape == Shape::Tree;
+    let around =
+        |held: &PathBuf| held.starts_with(&owner.name) || Path::new(&owner.name).starts_with(held);
+    let held = tree && quests.held.iter().any(around);
+    // A record that wouldn't read may name a holder of any tree.
+    let unheld = tree && !quests.holders_unread.is_empty();
+    if held || named.contains(&Some(false)) {
         GOING
-    } else if named.is_empty() || unlisted || named.contains(&None) {
+    } else if named.is_empty() || unlisted || named.contains(&None) || unheld {
         NOT_SAID
     } else {
         ENDED
@@ -219,7 +346,7 @@ fn shape(owner: &Owned) -> &'static str {
 /// The owners' rows. A table's first column never shortens, so a
 /// long name is shortened here, in its middle, to leave room for
 /// whether it has ended; into a pipe it's whole.
-fn owners(kept: &Kept, quests: &Quests, context: &Context) -> Vec<Vec<String>> {
+fn owners(kept: &Kept, quests: &Ends, context: &Context) -> Vec<Vec<String>> {
     let room = context.room.cells();
     let room = room.map(|cells| (cells * 2 / 5).max(layout::SHORTENED));
     let said = |owner: &Owned| {
@@ -240,16 +367,20 @@ fn owners(kept: &Kept, quests: &Quests, context: &Context) -> Vec<Vec<String>> {
 
 /// Says in `store`, the account's answer of what keeps the store,
 /// whether each owner of `kept` has ended, and as `quests_unread`
-/// what of the quests went unread, a sentence each, or null where
-/// nothing did: the kept file carries none of it, since only an
-/// account knows its quests.
-pub(super) fn say_ended(store: &mut Value, kept: &Kept, quests: &Quests) {
-    let unread = quests.unread();
-    store["quests_unread"] = if unread.is_empty() {
-        Value::Null
-    } else {
-        unread.into()
+/// and `trees_unread` what of the quests and of who holds the trees
+/// went unread, a sentence each, or null where nothing did: the kept
+/// file carries none of it, since only an account knows its quests
+/// and its trees.
+pub(super) fn say_ended(store: &mut Value, kept: &Kept, quests: &Ends) {
+    let sentences = |unread: Vec<String>| {
+        if unread.is_empty() {
+            Value::Null
+        } else {
+            unread.into()
+        }
     };
+    store["quests_unread"] = sentences(quests.unread());
+    store["trees_unread"] = sentences(quests.unheld());
     let Some(said) = store.get_mut("owners").and_then(Value::as_array_mut) else {
         return;
     };
@@ -322,7 +453,7 @@ fn roots(kept: &Kept) -> Vec<Vec<String>> {
 /// their owners with whether `quests` say each has ended, and what
 /// the sizes are; none where the machine's guard kept nothing
 /// of the store, as where the machine declares no kinds.
-pub(super) fn blocks(kept: Option<&Kept>, quests: &Quests, context: &Context) -> Vec<Vec<String>> {
+pub(super) fn blocks(kept: Option<&Kept>, quests: &Ends, context: &Context) -> Vec<Vec<String>> {
     let Some(kept) = kept else {
         return Vec::new();
     };
@@ -357,11 +488,12 @@ pub(super) fn blocks(kept: Option<&Kept>, quests: &Quests, context: &Context) ->
             "Of the {OTHER}, each owner as its links' paths alone tell it: the quest one \
              names, else the tree it lies under, else its folder. Alone is what no kind and \
              no other owner keeps, and an owner has ended where this account's quests say \
-             they are over, which isn't to say nobody works there:"
+             they are over, a tree only where no session holds it, which isn't to say \
+             nobody works there:"
         );
         blocks.push(prose(&owned));
         blocks.push(table(&OWNERS, &owners(kept, quests, context), &[1, 4, 2]));
-        for unread in quests.unread() {
+        for unread in quests.unread().into_iter().chain(quests.unheld()) {
             blocks.push(prose(&unread));
         }
     }

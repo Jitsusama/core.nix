@@ -73,6 +73,11 @@ fn account() -> Value {
                 "A folder of this account's quests couldn't be listed, so no owner is \
                  said to have ended: \"/hidden/quests\": Not a directory (os error 20).",
             ],
+            "trees_unread": [
+                "One of the places that say who holds this account's trees couldn't be \
+                 read, so no tree is said to have ended: \"/hidden/cut\": Not a \
+                 directory (os error 20).",
+            ],
             "unrooted_paths": 2, "unrooted_bytes": 3,
             "shared_bytes": 5, "keeps_outputs": true,
         },
@@ -142,6 +147,7 @@ fn tells() -> Value {
                 "ended": "not said",
             }],
             "quests_unread": true,
+            "trees_unread": true,
             "unrooted_paths": 2, "unrooted_bytes": 3,
             "shared_bytes": 5, "keeps_outputs": true,
         },

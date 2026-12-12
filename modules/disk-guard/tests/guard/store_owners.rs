@@ -242,7 +242,7 @@ fn every_owner_is_kept_where_only_the_roots_keeping_most_alone_are() {
 }
 
 #[cfg(target_os = "linux")]
-mod said {
+pub(crate) mod said {
     use crate::cli::{Machine, write_file};
     use crate::written::said::account;
     use disk_guard::store_holders::Shape;
@@ -255,7 +255,7 @@ mod said {
 
     /// What a machine's guard kept of a store whose roots no kind
     /// names have these owners, each a GiB alone.
-    fn kept(owners: &[(Shape, &str)]) -> Kept {
+    pub(crate) fn kept(owners: &[(Shape, &str)]) -> Kept {
         let owned = |(shape, name): &(Shape, &str)| Owned {
             shape: *shape,
             name: (*name).to_owned(),
@@ -309,7 +309,7 @@ mod said {
     /// before the other, and a tree named as the concluded one's begins.
     /// The retired one's folder is its short id, as a quest's is now,
     /// and a file named as one lies beside them, which is no quest.
-    fn keeping(kept: &Kept) -> Machine {
+    pub(crate) fn keeping(kept: &Kept) -> Machine {
         let machine = Machine::new();
         let text = serde_json::to_string(kept).unwrap();
         write_file(&machine.env.system_state.join(FILE), &text);
@@ -342,8 +342,8 @@ mod said {
 
     /// What reading a path through a file, and one that isn't there,
     /// says.
-    const NO_FOLDER: &str = "Not a directory (os error 20)";
-    const NOT_THERE: &str = "No such file or directory (os error 2)";
+    pub(crate) const NO_FOLDER: &str = "Not a directory (os error 20)";
+    pub(crate) const NOT_THERE: &str = "No such file or directory (os error 2)";
 
     /// The sentence of one quest unread for `why`, and of `many`.
     fn one_unread(why: &str) -> String {
@@ -361,7 +361,7 @@ mod said {
     }
 
     /// A path under `machine`'s root as a sentence says it.
-    fn quoted(machine: &Machine, path: &str) -> String {
+    pub(crate) fn quoted(machine: &Machine, path: &str) -> String {
         format!("\"{}\"", machine.root.join(path).display())
     }
 
@@ -369,7 +369,7 @@ mod said {
     /// be going and may list any tree: a tree the quests read say is
     /// over may be the unread one's, and one a quest going lists is
     /// going whatever.
-    fn with_one_unread() -> Vec<(String, String)> {
+    pub(crate) fn with_one_unread() -> Vec<(String, String)> {
         let said = |(by, name, ended): &(Shape, &str, &str)| {
             let ended = match (by, *ended) {
                 (Shape::Tree, "yes") => "not said",
@@ -382,7 +382,7 @@ mod said {
 
     /// The owners a kept store names, with whether each has ended as
     /// the account's quests say.
-    const OWNERS: [(Shape, &str, &str); 10] = [
+    pub(crate) const OWNERS: [(Shape, &str, &str); 10] = [
         (Shape::Quest, "AAAAAA", "yes"),
         (Shape::Quest, "DDDDDD", "yes"),
         (Shape::Quest, "BBBBBB", "no"),
@@ -399,7 +399,7 @@ mod said {
     ];
 
     /// The owners of `OWNERS`, as a kept store names them.
-    fn owners() -> Vec<(Shape, &'static str)> {
+    pub(crate) fn owners() -> Vec<(Shape, &'static str)> {
         OWNERS.iter().map(|owner| (owner.0, owner.1)).collect()
     }
 
@@ -414,7 +414,7 @@ mod said {
 
     /// Each owner the account's JSON tells, by its name, with whether
     /// it has ended.
-    fn told(machine: &Machine) -> Vec<(String, String)> {
+    pub(crate) fn told(machine: &Machine) -> Vec<(String, String)> {
         let (_, out, _) = machine.run(&format!("account --json {}", machine.root.display()));
         let answer: Value = serde_json::from_str(&out).unwrap();
         let owners = answer["store"]["owners"].as_array();
@@ -460,6 +460,7 @@ mod said {
         assert_eq!(store["owners"][0]["alone_bytes"], GIB, "{store}");
         assert_eq!(store["owners"][0]["shared_bytes"], 0, "{store}");
         assert_eq!(store["quests_unread"], Value::Null, "{store}");
+        assert_eq!(store["trees_unread"], Value::Null, "{store}");
         assert!(!said.contains("couldn't be"), "{said}");
     }
 

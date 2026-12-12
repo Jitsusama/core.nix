@@ -122,6 +122,7 @@ const STORE: Told = Fields(&[
         ])),
     ),
     ("quests_unread", Whether),
+    ("trees_unread", Whether),
     ("unrooted_paths", Figure),
     ("unrooted_bytes", Figure),
     ("shared_bytes", Figure),

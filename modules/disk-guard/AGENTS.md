@@ -1906,8 +1906,25 @@ or launchd, and [`home.nix`][2] the account's.
   The guard, which clears by the same READMEs, reads them as it did:
   one cut short as far as it goes, so a going quest keeps the trees
   it lists above the cut.
-  `ended` says the quests are over, not that nobody works there: a
-  session may go on in a tree whose quest concluded. An owner is told
+  A tree someone holds reads `no` whatever its quests say, since a
+  session goes on in the tree of a quest it concluded: one the
+  broker's records name a holder of, as the guard reads them before
+  it clears a tree's builds (a process that still runs as it started,
+  or a session a host's roster holds or a marker parks), and one that
+  lies in or around such a tree. The account reads who holds a tree
+  whole or says so: a folder of records, of rosters or of markers that
+  is there and won't list, a record or a roster that won't read as
+  one, and the kernel's word of when the machine booted where that
+  won't read, each leave every tree short of `yes`. They are said in
+  one sentence under the owners, by their count with the least of
+  their paths and why, a list of that sentence as `store.trees_unread`
+  in the JSON: null where all read, where no source names records and
+  where no owner is a tree. Only a file named `.json` is a record or a
+  roster, as the harness reads its own: it stages each write beside
+  them under another name. What a marker held until a moment ago isn't
+  held, as the guard holds it five minutes more, since an account
+  remembers no reading before. Of a quest, `ended` says the quests are
+  over, not that nobody works there. An owner is told
   by a path any account may write, so `ended` is
   a word to read and never leave to clear. Nix's own links to links
   gone aren't counted: Nix removes them each time it lists its roots,
@@ -1927,7 +1944,8 @@ or launchd, and [`home.nix`][2] the account's.
   acted on. `src/store_holders.rs` holds the sorting,
   `src/store_holders/owners.rs` the owners,
   `src/store_kept.rs` the read and the file,
-  `src/daemon/counting/store.rs` the night's read and
+  `src/daemon/counting/store.rs` the night's read,
+  `src/workspaces/holds.rs` who holds a tree and
   `src/cli/store.rs` its words.
 - **Swap's most.** A swap file is real disk whether it's used or not, and
   what it needs to be is answered only by how much was in use at its
@@ -2571,6 +2589,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/parks.rs`            | the sessions the harness parked, and what each still holds |
 | `src/workspaces/quests.rs` | a folder of quests, as the guard and an account each read it |
 | `src/workspaces/quests/tests.rs` | its cases of an entry that won't list             |
+| `src/workspaces/holds.rs` | who holds a broker's trees, as an account reads it       |
 | `src/ledger.rs`           | what held each disk over two days, and what grew         |
 | `src/swap.rs`             | each day's most swap in use and on the disk, kept 30 days |
 | `src/least.rs`            | each day's least use of each disk, kept 30 days          |

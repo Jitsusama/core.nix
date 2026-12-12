@@ -14,8 +14,10 @@ use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use std::time::UNIX_EPOCH;
 
+mod holds;
 mod quests;
 
+pub use holds::{Holds, holds};
 pub use quests::{Quest, Standing, finished, standing};
 use quests::{frontmatters, listed};
 
