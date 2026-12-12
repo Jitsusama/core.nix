@@ -106,6 +106,13 @@ grow no further:
 - `starts_read.rs`: when a start's line was read off the link, kept
   until the link's loop hears it. One read past the most kept takes
   the place of the one read longest ago.
+- `successor.rs`: a link its node keeps, handed on to a newer one once
+  it is ten hours old, with no drop marked at either machine. A newer
+  one that can't be made, or says nothing, leaves the older standing
+  and another is made; an older link that ends of itself as the newer
+  is made marks no drop at its node; a way's name alone says when its
+  link moves, and the link of a way nothing ends by age is never
+  handed on.
 - `taken_over.rs`: what a link a newer one takes over leaves of its
   machine. It lays no mark of a drop at either machine; a newer link
   that ends before it stands lays them, and so does an older one whose

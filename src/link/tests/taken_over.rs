@@ -27,7 +27,7 @@ type Ends = (
 );
 
 /// Whether `store` holds `session` as one `machine` carries, in reach.
-fn carries(store: &Memory, session: &str, machine: &str) -> bool {
+pub(super) fn carries(store: &Memory, session: &str, machine: &str) -> bool {
     store.presences().iter().any(|one| {
         one.session == session
             && one.elsewhere.as_deref() == Some(machine)
@@ -65,7 +65,7 @@ async fn standing() -> (Memory, Memory, Ends) {
 /// out of reach. A mark laid and taken off before the look's turn
 /// comes passes unseen, so a case counts the link's endings as
 /// well, which stay.
-fn watched(store: &Memory, machine: &'static str) -> Arc<AtomicBool> {
+pub(super) fn watched(store: &Memory, machine: &'static str) -> Arc<AtomicBool> {
     let seen = Arc::new(AtomicBool::new(false));
     let (store, saw) = (store.clone(), Arc::clone(&seen));
     let mut changes = store.changes().expect("a memory store tells its changes");
@@ -81,7 +81,7 @@ fn watched(store: &Memory, machine: &'static str) -> Arc<AtomicBool> {
 
 /// Waits for `older`, an end of a link with `machine`, to end as one
 /// a newer link with it took over.
-async fn taken_over(older: tokio::task::JoinHandle<io::Result<()>>, machine: &str) {
+pub(super) async fn taken_over(older: tokio::task::JoinHandle<io::Result<()>>, machine: &str) {
     let ended = tokio::time::timeout(PATIENCE, older)
         .await
         .expect("the older end lets its claim go in time")

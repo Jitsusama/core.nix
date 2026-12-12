@@ -34,6 +34,7 @@
 use std::io;
 use std::time::Duration;
 
+use super::successor::Told;
 use super::takeover::{self, Name, TAKEN_OVER_WITHIN};
 use super::{Asking, End, Ending, Housed, LOOK_EVERY, Starting, link_stands};
 use crate::facts::{Machine, Readiness};
@@ -106,6 +107,9 @@ pub(super) struct Owed<S: Store> {
     /// Whether another link held the machine's claim as this one
     /// began, so that this one takes it over.
     takes_over: bool,
+    /// What says this owes nothing after all, for a link made to
+    /// succeed another ([`Told::owes_nothing`]).
+    unless: Option<Told>,
 }
 
 impl<S: Store> Owed<S> {
@@ -117,7 +121,15 @@ impl<S: Store> Owed<S> {
             housed,
             owes: true,
             takes_over: matches!(store.claim(machine), Ok(None)),
+            unless: None,
         }
+    }
+
+    /// This, owing nothing once `told` says the link it succeeds
+    /// ended as its machine handed over.
+    pub(super) fn unless(mut self, told: Told) -> Self {
+        self.unless = Some(told);
+        self
     }
 
     /// Puts the machine's record back as the link is let in: as
@@ -131,6 +143,11 @@ impl<S: Store> Owed<S> {
         }
     }
 
+    /// The machine this is owed to.
+    pub(super) fn machine(&self) -> &str {
+        &self.machine
+    }
+
     /// The link's end is made, so this owes nothing more; where that
     /// end runs.
     pub(super) fn end_made(mut self) -> Housed {
@@ -141,7 +158,7 @@ impl<S: Store> Owed<S> {
 
 impl<S: Store> Drop for Owed<S> {
     fn drop(&mut self) {
-        if !self.owes {
+        if !self.owes || self.unless.as_ref().is_some_and(Told::owes_nothing) {
             return;
         }
         // A link that holds the claim marks its own drop, and a claim
@@ -170,7 +187,10 @@ impl<S: Store> End<S> {
     /// out of reach, and gives back how it ended. But for one a newer
     /// link took over, that link having asked within [`ASKED_WITHIN`]
     /// and a link having taken its claim up ([`Self::taken_up`]): its
-    /// machine is handed on, so it lays no mark of a drop.
+    /// machine is handed on, so it lays no mark of a drop. So for one
+    /// its node is making a successor for ([`super::successor`]),
+    /// however it ended short of its machine's handover, where a link
+    /// has taken its claim up.
     pub(super) async fn leave(&mut self, result: io::Result<Ending>) -> io::Result<Ending> {
         let left = left_now();
         self.stands_apart(true);
@@ -179,12 +199,14 @@ impl<S: Store> End<S> {
             .store
             .mark_linked(&self.other, self.hearing.linked_until());
         let taken = (result.as_ref()).is_err_and(|error| takeover::taken_over_by(error).is_some());
+        let handed_over = matches!(result, Ok(Ending::HandedOver));
+        let succeeded = !handed_over && self.succeeds.as_ref().is_some_and(Told::succeeded);
         let asked = taken && asked_lately(&self.store, &self.other, self.name, left);
-        if asked && self.taken_up().await {
+        if (succeeded || asked) && self.taken_up().await {
             return result;
         }
         // A handover is the link's work done, so only a drop counts as one.
-        if !matches!(result, Ok(Ending::HandedOver)) {
+        if !handed_over {
             let _ = self.store.mark_ended(&self.other, left);
         }
         self.housed.drops(&self.store, &self.other, left);
