@@ -567,8 +567,10 @@ AFAR = "GATE01"
 ITS_FAR = "\u03c0 - Gate on a Room, Run in the Sandbox It Builds - core.nix"
 PICTURE = b"\x89PNG\r\n\x1a\n" + bytes(range(256)) * 400
 # The folder is where the portal has a picture written on a cell's machine:
-# nothing here makes a file by a name of its own choosing under it.
-PASTED = re.compile(rf"/tmp/pi-pasted/id-{AFAR}/pi-clipboard-[0-9a-f-]{{36}}\.png")  # noqa: S108
+# nothing here makes a file by a name of its own choosing under it. Which
+# folder of the machine's that one lies in is the crossing's own cases to
+# hold; the walk holds that the path typed leads to the picture.
+PASTED = re.compile(rf"(?:/[\w.-]+)+/pi-pasted/id-{AFAR}/pi-clipboard-[0-9a-f-]{{36}}\.png")
 OWN = 0o600
 SENDING = "\nPORTAL_SAID=sending the picture\n"
 # What the portal's line names the mode by while the keys are the cell's,
