@@ -91,6 +91,16 @@ fn start_asked_by(by: Value) -> Start {
     gate_saying(json!({"asked": {"by": by, "at": 1, "words": words}}))
 }
 
+/// A run of `true`, with `more` said of it beside its command.
+fn run_said(more: Value) -> Run {
+    let mut run = json!({"work": {}, "command": ["true"]});
+    let (Some(said), Value::Object(more)) = (run.as_object_mut(), more) else {
+        panic!("a run and what else is said of it are objects");
+    };
+    said.extend(more);
+    serde_json::from_value(run).expect("a run")
+}
+
 /// What an ask tern is too old for hears first.
 fn too_old_to(cannot: &str) -> String {
     format!("tern's mycelium is too old to {cannot}")
@@ -249,6 +259,55 @@ async fn a_persons_ask_of_an_end_too_old_for_it_is_told_why_alone() {
         asks.entries("tern", entries).await.map(|_| ()),
         Err(too_old_to("say a session's entries")),
         "entries, which don't say who asks them, are told why alone"
+    );
+}
+
+// The ending goes only where an ask says a cell made it. These say
+// nothing of a cell, and the person may ask each: a steer and a
+// carry no node saw them ask, as from a machine whose node is from
+// before that word, a run that doesn't say who asks it, and a
+// cell's view, which they read at their own prompt.
+#[tokio::test]
+async fn an_ask_that_says_no_cell_made_it_of_an_end_too_old_for_it_is_told_why_alone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let older = Hello {
+        steers: false,
+        carries: false,
+        runs: false,
+        views: false,
+        ..realm("tern").hello()
+    };
+    let (_lines, _far_writing, asks) = skiff_asking_tern(dir.path(), older).await;
+    let view = crate::wire::CELL;
+    let said = [
+        (
+            Ok(asks.steer("tern", steer_of_a_cell()).await),
+            "carry steers",
+        ),
+        (
+            asks.carry("tern", "QEST-20261124-SKIFF1", "wren", false)
+                .await,
+            "carry sessions",
+        ),
+        (
+            Ok(asks
+                .hypha("tern", "20KSI7", Some(view), "the worker's session in h1")
+                .await),
+            "answer a quest's view",
+        ),
+    ];
+    for (reply, cannot) in said {
+        assert_eq!(
+            reply,
+            Ok(Err(too_old_to(cannot))),
+            "an ask that says nothing of a cell, told that tern is too old to {cannot}, is \
+             told to tell an orchestrator as well"
+        );
+    }
+    assert_eq!(
+        asks.run("tern", run_said(json!({}))).await.map(|_| ()),
+        Err(too_old_to("run commands")),
+        "a run that doesn't say who asks it is told to tell an orchestrator as well"
     );
 }
 
