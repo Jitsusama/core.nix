@@ -97,6 +97,18 @@ inside the harness's fence writes both through its GitHub door, which
 carries that one status (`tools/merge-net/src/ready/stamped.rs`,
 `modules/pi/github-door/src/judge.rs`).
 
+A head that moves a file under `mycelium/` merges on its writers' gate as
+well: main's copy of `mycelium/scripts/writers-gate.sh`, run at the head
+with no tip on a machine lent for builds. `ready` reads the folder that run
+left, carried back to where it is asked and named there by
+`WRITERS_GATE_OUT`: its `rc.txt` saying `rc=0`, and its log naming the head
+whole with no tip laid over it. With the word unset, or naming a folder
+whose run was another head's, had a tip or didn't end 0, it refuses and says
+how to ask again. It reads no folder by default, since the gate's own
+default would be met only by a gate run beside a writer's seat. Where the
+log says which copy of the gate ran, that is held to main's; nothing signs
+the folder (`tools/merge-net/src/ready/writers.rs`).
+
 ## A Head Behind Main
 
 A head behind origin's main merges as it stands where
