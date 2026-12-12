@@ -50,3 +50,54 @@ pub(in crate::node) fn ended(why: String, misses: &[Miss], here: &str) -> String
          starts it there until then: {tells}"
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A refusal as placement says one, before any ending.
+    const NOWHERE: &str = "nowhere: skiff lacks reach basin; tern hasn't said its node keeps a \
+        start as one nobody attends";
+
+    /// Tern, passed over only for not having said the word.
+    fn tern_for_the_word() -> Miss {
+        Miss {
+            machine: "tern".to_owned(),
+            because: vec![Because::Unknown(Need::KeepsUnattended)],
+        }
+    }
+
+    // A miss that gives no reason names no machine the word kept the
+    // start from: every reason of none is the word, as every reason
+    // of none is anything, and a node there that keeps the word
+    // would mend nothing known. So a refusal whose only miss gives
+    // none is left as it is. By hand: with a miss of no reason read
+    // as kept off by the word alone, this fails.
+    #[test]
+    fn a_miss_that_gives_no_reason_is_no_machine_the_word_alone_kept_a_start_from() {
+        let gull = Miss {
+            machine: "gull".to_owned(),
+            because: Vec::new(),
+        };
+        assert_eq!(
+            ended(NOWHERE.to_owned(), &[gull], "skiff"),
+            NOWHERE,
+            "the refusal of a start whose one miss, gull's, gives no reason"
+        );
+    }
+
+    // A refusal that already ends on who is told, as a link's of a
+    // start nobody attends does, is left as it is though the word
+    // alone kept the start from a machine: its asker reads whom to
+    // tell once. By hand: with that return taken out, this fails.
+    #[test]
+    fn a_refusal_that_ends_on_who_is_told_gains_no_second_ending() {
+        let told =
+            format!("{NOWHERE}: a session that meets this tells its orchestrator, as a finding");
+        assert_eq!(
+            ended(told.clone(), &[tern_for_the_word()], "skiff"),
+            told,
+            "the refusal of a start the word alone kept from tern, ending already on who is told"
+        );
+    }
+}
