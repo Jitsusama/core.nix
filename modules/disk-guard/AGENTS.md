@@ -1413,7 +1413,9 @@ or launchd, and [`home.nix`][2] the account's.
   src/accounting.rs), and a joiner of no width as itself, and the
   daemon keys the disk by the name so read. Its own unit names no
   mount (modules/disk-account/home.nix), so the daemon it starts
-  tells `/` alone.
+  tells `/` alone. The two kinds are counted of a mount that is whole
+  text: one holding half a surrogate pair is neither, the page can
+  write no address of it, and no daemon tells one, its key being text.
   The disks are then a row of places under
   the head, laid out of the flow over room the page already keeps,
   between the standing line and the hold's first ink, so a disk told

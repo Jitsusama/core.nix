@@ -405,9 +405,10 @@ it("a key ending on a slash reads into an account whose own address names anothe
 it("a key whose mount the address refuses reads into an account whose address names none", () => {
   // The address refuses a name for what it holds or for its length and a key isn't held to
   // either, so such a record is a place whose press moves the address and no disk (MOUNTED,
-  // model.ts). A daemon can tell the first two: a joiner of no width in a volume's label
-  // and a line separator in a folder's name reach its key as written.
+  // model.ts). A daemon can tell the first three: it reads the kernel's `\011` back into a
+  // tab, and a joiner of no width and a line separator reach its key as written.
   const mounts = [
+    ["/run/media/someone/a\tb", "a tab"],
     ["/run/media/someone/a\u200Db", "a joiner of no width"],
     ["/run/media/someone/a\u2028b", "a line separator"],
     [`/${"m".repeat(4096)}`, "4,097 units"],

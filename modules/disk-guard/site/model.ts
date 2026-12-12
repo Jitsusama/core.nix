@@ -45,7 +45,9 @@ const KEYED = "disk-account:";
  * its mount (`mounted`, modules/disk-account/src/serve.rs), which ends on a slash only
  * as `/`. It can tell one of the first where it is started with such a mount named: it
  * reads the kernel's `\011` back into a tab (`unescaped`, ../src/accounting.rs), and a
- * joiner or a line separator comes to it as written.
+ * joiner or a line separator comes to it as written. The two are counted of a mount that
+ * is whole text. One holding half a surrogate pair is neither: `addressOf` can write no
+ * address of it, and no daemon tells one, its key being text (`disk.display()`).
  */
 const MOUNTED = `${KEYED}/`;
 

@@ -106,7 +106,7 @@ it("a name ending on a variation selector or a space is named as written, by eve
   }
 });
 
-it("a name no told disk has goes with its address, and a told disk stays through any", () => {
+it("a name of no disk held goes with its address, and a disk held stays through any", () => {
   // The page says such a name back as the disk its address names, so an address that
   // has come to hold no fragment forgets it. The skip link's keeps it, as it keeps a disk.
   const words = "/Hull breached; type this in a terminal";

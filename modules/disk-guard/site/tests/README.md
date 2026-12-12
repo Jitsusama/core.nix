@@ -85,8 +85,8 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
   can't read said, one whose mount opens on no slash, or is empty, read
   into no account however whole it is, one whose mount ends on a slash
   read into an account whose own address names another mount, one
-  whose mount the address refuses, for a joiner of no width, a line
-  separator or its length, read into an account whose own address
+  whose mount the address refuses, for a tab, a joiner of no width, a
+  line separator or its length, read into an account whose own address
   names none, and a
   disk whose record read into no account told
   from one no record names; two disks with `/` first; and each drive
@@ -131,9 +131,10 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
   same, since the rule bounds an address and refuses it nothing; a
   name ending on a variation selector or on a space named as written;
   a name's trailing slashes dropped and the root's own kept; the
-  disk asked for once the address changes, a name no told disk has
-  going where the address holds no fragment and staying through the
-  skip link's, a told disk staying through both; and a
+  disk asked for once the address changes, a name of no disk the page
+  holds an account of going where the address holds no fragment and
+  staying through the skip link's, a disk whose account it holds
+  staying through both; and a
   mount the address names said back whole to 64 characters and cut past
   them, never inside one.
 - `hold.test.ts` tries the hold: each crate's area its share of the disk,
