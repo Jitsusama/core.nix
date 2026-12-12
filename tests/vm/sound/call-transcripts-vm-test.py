@@ -51,6 +51,10 @@ STARTS = 2
 HOW_MADE = "These are the lines a language model on this laptop picked"
 # Who holds a delay on sleep while a call is summed up, as systemd-inhibit lists it.
 HOLDER = "Summing up a call"
+# The soft bar the group the model's process runs in is held to, in bytes, and the unit
+# that group goes with.
+BAR = 2 << 30
+DAEMON = "call-transcripts.service"
 
 
 class Joel:
@@ -120,6 +124,16 @@ class Joel:
     def sleep_held(self) -> bool:
         """Say whether the summarizer holds a delay on sleep."""
         return HOLDER in self.run("systemd-inhibit --list --no-pager")
+
+    def summarizers_group(self) -> dict[str, str]:
+        """Give the group the model's process runs in, its soft bar and what it goes with."""
+        group = self.run(f"cut -d: -f3 /proc/$(cat {SUMMARIZER_PID})/cgroup").strip()
+        unit = group.rsplit("/", 1)[-1]
+        return {
+            "group": group,
+            "bar": self.machine.succeed(f"cat /sys/fs/cgroup{group}/memory.high").strip(),
+            "goes with": self.run(f"systemctl --user show -P PartOf {unit}").strip(),
+        }
 
     def starts(self) -> int:
         """Give how many times the stand-in for the summarizer's model has started."""
@@ -203,11 +217,25 @@ def call(joel: Joel) -> dict[str, Any]:
 
 
 @pytest.fixture(scope="module")
-def interrupted(joel: Joel, call: dict[str, Any]) -> dict[str, bool]:
-    """Wait for the call to be summed up, then start another call, which stops it."""
-    seen = {}
+def summing(joel: Joel, call: dict[str, Any]) -> dict[str, str]:
+    """Wait for the call to be summed up, giving the group the model's process runs in."""
+    # Asked for only so the call is written down, which is what starts its summary.
+    del call
     try:
         joel.wait_for(f"test -s {SUMMARIZER_LOG}", ANSWERS_WITHIN)
+        return joel.summarizers_group()
+    except Exception:
+        joel.explain()
+        raise
+
+
+@pytest.fixture(scope="module")
+def interrupted(joel: Joel, call: dict[str, Any], summing: dict[str, str]) -> dict[str, bool]:
+    """Start another call while the first is summed up, which stops its summary."""
+    # Asked for only so the model's group is read before the other call ends its process.
+    del summing
+    seen = {}
+    try:
         seen["held while summing"] = joel.sleep_held()
         joel.meeting_on("e3", INTERRUPTION)
         joel.run(
@@ -334,6 +362,17 @@ def test_an_ended_call_lets_the_machine_go_idle(joel: Joel, call: dict[str, Any]
     joel.wait_for(
         "! systemd-inhibit --list --no-legend | grep -qF call-transcripts", ANSWERS_WITHIN
     )
+
+
+def test_the_model_runs_in_a_group_of_its_own_held_to_a_soft_bar(
+    summing: dict[str, str],
+) -> None:
+    """The model's process runs in a barred scope of background.slice that ends with the daemon."""
+    group = summing["group"]
+    assert "/background.slice/" in group, f"the model's process runs in {group}"
+    assert group.endswith(".scope"), f"the model's process runs in {group}, no scope of its own"
+    assert summing["bar"] == str(BAR), f"its group's soft bar is {summing['bar']}"
+    assert summing["goes with"] == DAEMON, f"its group goes with {summing['goes with']!r}"
 
 
 def test_a_summary_holds_off_sleep_while_it_runs(interrupted: dict[str, bool]) -> None:

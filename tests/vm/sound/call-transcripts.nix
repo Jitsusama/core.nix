@@ -42,6 +42,7 @@ let
       }/bin/python3 ${../../stand-ins/stand-in-notices.py} "$@"
     '';
   };
+  barred = pkgs.callPackage ../../../modules/call-transcripts/barred.nix { };
   summarizer = pkgs.writeShellApplication {
     name = "stand-in-summarizer";
     text = ''exec ${pkgs.python3}/bin/python3 ${./stand-in-summarizer.py} "$HOME"'';
@@ -107,7 +108,9 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
     pkgs.writeText "call-transcripts-values.json" (
       builtins.toJSON {
         inherit model;
-        summarizer = "${summarizer}/bin/stand-in-summarizer";
+        # Run as the service runs the model's own program: in a group
+        # of its own, held to a soft bar.
+        summarizer = "${barred "${summarizer}/bin/stand-in-summarizer"}";
         # The library the service names, given as it gives it.
         tokenizers = "${dictation.openvino-tokenizers}/lib/libopenvino_tokenizers.so";
       }
