@@ -312,11 +312,13 @@ onLinux {
   # Code, built on the theme's own web kit as a machine builds it, read in
   # headless Chromium through the server beside a stand-in repos daemon and a
   # stand-in node (modules/repos/site/tests/code-reads-live-test.py): live
-  # with every repository drawn, one growing once a tree is written, one
-  # going, a cell at work drawn and linked to its home on the map, broken
-  # while the daemon is away and live once it's back, stale once the server
-  # goes, the web-design skill's page checks passing at two widths in both
-  # looks, and nothing logged. Chromium builds only on Linux.
+  # with its outline drawn, a repository in leaf once a tree is written, one
+  # going, each row opened in place and stepped out of by key and pointer,
+  # the address following what is open, a cell at work drawn and linked to
+  # its home on the map, broken while the daemon is away and live once it's
+  # back, stale once the server goes, the look's measures kept, the
+  # web-design skill's page checks passing at two widths in both looks, and
+  # nothing logged. Chromium builds only on Linux.
   code-site-reads-live =
     let
       page = sites.localSite {

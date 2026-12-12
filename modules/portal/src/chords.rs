@@ -368,7 +368,7 @@ mod tests {
         modes.note.iter().flatten().any(|part| {
             part.ends_with("not here")
                 || part.ends_with("does nothing")
-                || part.starts_with("no command")
+                || part.starts_with("E492:")
         })
     }
 

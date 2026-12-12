@@ -152,5 +152,10 @@
   counting that session's ask alone and a link to the look stopping at its row; and a look
   raised as a want and said in its presence too is the want's one row, which answered
   stays off his list while its presence says it as it stood, one said anew being listed
-  and one whose answer was refused, or that its session took nothing of, kept off nothing
+  and one whose answer was refused, or that its session took nothing of, kept off
+  nothing; and a session's ask whose machine isn't reached keeps its row under its
+  own key, saying for how long, held still with why said and no run, its answers though
+  served offered by none, Put It Off alone to act by, the list heard anew as the count
+  turns ten and at no other move; and its look says the count at its side, a choice
+  pressed on it saying on the foot to try again in a moment and sending nothing
 ''

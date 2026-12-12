@@ -28,6 +28,29 @@ impl Drop for Secret {
     }
 }
 
+/// Why a value couldn't be read after a yes, said to the two who read
+/// it and can do different things about it: the session in its ask's
+/// answer, which can ask again or tell its orchestrator, and the person
+/// on his row, who is told what came of his yes and never what is a
+/// session's to do.
+pub struct Unread {
+    /// What the session's answer says.
+    pub session: String,
+    /// What the person's row says.
+    pub person: String,
+}
+
+/// One saying for both, as a releaser with nothing more to tell the
+/// one than the other gives.
+impl From<String> for Unread {
+    fn from(why: String) -> Unread {
+        Unread {
+            session: why.clone(),
+            person: why,
+        }
+    }
+}
+
 /// What a daemon decides of its own: what it may release, whether the
 /// session is locked, how a value is read, and what command it runs in.
 pub trait Releaser: Send + Sync {
@@ -40,8 +63,9 @@ pub trait Releaser: Send + Sync {
     ///
     /// # Errors
     ///
-    /// Where it can't be read, saying why.
-    fn read_value(&self, ask: &Ask) -> Result<Secret, String>;
+    /// Where it can't be read, saying why to the session and to the
+    /// person.
+    fn read_value(&self, ask: &Ask) -> Result<Secret, Unread>;
     /// The command an ask runs, given the value; its standard input,
     /// output and error are the engine's to set.
     ///

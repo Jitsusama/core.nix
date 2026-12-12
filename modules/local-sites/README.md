@@ -63,7 +63,9 @@ straight after the page's skip link: the way home and that the page is an
 app, nothing more, since the page's own line says how live it is. A page
 carries no strip of its own; one that does fails its build. The home
 writes the same strip into the documents it may change, so both read
-alike.
+alike. A page redrawn to the head that ends the bar across its top (the
+kit's `quiet-head.css` says why; Code is the first) draws its own way home on
+its mark's line, and the build writes no strip over it.
 
 A live site can also be laid out as one folder that stands alone, for a
 host that serves a folder as it is: `site.nix`'s `standalone` puts its
@@ -113,7 +115,8 @@ map's `mycelium-site-reads-live`. `live-page-test.py` holds the budget
 `live-page-says-its-budget`, and `live-page-rests-test.py` the hold on what
 a page shows at rest, with the list of rules each page still breaks, as
 `live-page-holds-what-rests`. `heads.py` there reads every page's
-markup alone, with no browser, holding each to the kit's head.
+markup alone, with no browser, holding each to the kit's head, or to the
+head that replaces it where the page is named redrawn.
 
 [browsers]: ./headless-browsers.nix
 [code]: ../repos/site

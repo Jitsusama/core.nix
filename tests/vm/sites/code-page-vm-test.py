@@ -110,10 +110,12 @@ def served(machine: BaseMachine) -> BaseMachine:
 
 
 def test_the_server_serves_the_code_page(served: BaseMachine) -> None:
-    """The page and its script are served by the server's own name, the page with its strip."""
+    """The page and its script are served by the server's own name, the page as it was built."""
     page = served.succeed(f"curl -sf {SITES}/code/")
-    assert '<nav class="sites-strip"' in page, (
-        "the page was served without the strip its build writes"
+    # Code draws its own way home on its mark's line, so its build writes no strip over it.
+    assert '<a class="way-home" href="../">' in page, "the page was served without its way home"
+    assert '<nav class="sites-strip"' not in page, (
+        "the page was served with the strip its head was drawn to end"
     )
     served.succeed(f"curl -sf {SITES}/code/site.js")
 

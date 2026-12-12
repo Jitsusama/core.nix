@@ -2421,17 +2421,24 @@ works the same way everywhere.
   key; or typing after he came back and told no session so, since the
   mark's "away" holds the bell whatever the keys say. It leaves one
   ringing to an empty room for the hour after his last key, where
-  something keeps the screen unlocked. The desktop says the same
-  reading in `$XDG_RUNTIME_DIR/quickshell-still` for what outside it
-  asks whether he's at the machine: the word, still or here, its
-  times, and whether the lock is asked for or up, since keys at a
-  locked screen are a password being typed, by him or not; and nothing
-  of what he typed or where. Nor
-  does it sound while the screen is locked, from the lock being asked
-  for until it is let go (his words, 2026-12-11: "my machine being
-  locked would be another example. under any of those we should be
-  silent"), so the desktop locking itself at five still minutes holds
-  it from then. What gathered is listed in For You, and none of it
+  something keeps the screen unlocked. Nor does the bell sound while
+  the screen is locked, from the lock being asked for until it is let
+  go (his words, 2026-12-11: "my machine being locked would be another
+  example. under any of those we should be silent"), so the desktop
+  locking itself at five still minutes holds it from then. The desktop
+  says both in `$XDG_RUNTIME_DIR/quickshell-still`, for what outside
+  it asks whether he's at the machine: a word, which is here or still
+  and turns still at ten minutes with no key, not at the bell's hour;
+  the word's times; and whether the lock is asked for or up as the
+  line is said. Keys at a locked screen are a password being typed, by
+  him or not, so they move neither the word nor its times: a stillness
+  lasts through them, ten minutes under a lock are still from its
+  asking, and he's here again from the lock let go with keys in use,
+  or from his first key after one let go with none. Someone pressing
+  keys as a program lets the lock go is taken for him. The line holds
+  no key he typed nor the window it went to, and Still.qml says how a
+  reader takes one that is old, unreadable or without the lock's word.
+  What gathered is listed in For You, and none of it
   rings as he sits down. Of where he is, away, notices held and the
   lock are the three silences he named, and there are no others (his
   words, 2026-12-10: "otherwise, let the bell ring"). Three wants
