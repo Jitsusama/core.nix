@@ -280,6 +280,17 @@ pub fn asks_next(key: &KeyEvent) -> bool {
     is_press(key) && is_next(key)
 }
 
+/// Whether what the terminal said is Ctrl+V, which has pi paste
+/// what the clipboard holds: whether it was pressed, rather than
+/// held on or let go, and nothing for anything else.
+pub fn pastes(event: &Event) -> Option<bool> {
+    let Event::Key(key) = event else {
+        return None;
+    };
+    let is = key.modifiers == KeyModifiers::CONTROL && key.code == KeyCode::Char('v');
+    is.then_some(key.kind == KeyEventKind::Press)
+}
+
 #[cfg(test)]
 mod tests {
     use crossterm::event::KeyEventState;
