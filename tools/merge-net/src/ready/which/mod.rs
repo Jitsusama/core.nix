@@ -507,7 +507,8 @@ fn lays_a_taker(repo: &Path, base: &str, commit: &str, moves: &[&str]) -> Option
             "{}, as {head} has it, holds both an `include` macro and the name `{NOTE}`, \
              which no Rust under {JUDGED} did at its base: once it is main, no folder's \
              note is read by its own lines alone, and a head whose note main laid a row \
-             beside is remade",
+             beside is remade; a file that takes no note in keeps the name `{NOTE}` out of \
+             it, and one that does is said to mycelium's lead before it lands",
             super::plainly(&file)
         )),
         Err(why) => Some(format!(

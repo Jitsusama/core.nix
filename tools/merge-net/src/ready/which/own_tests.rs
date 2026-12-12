@@ -234,7 +234,9 @@ fn a_head_that_lays_the_first_rust_read_to_take_a_note_in_is_told_so_with_its_ro
             "nothing is run again; and {taker}, as {} has it, holds both an `include` \
              macro and the name `README.md`, which no Rust under mycelium/ did at its \
              base: once it is main, no folder's note is read by its own lines alone, and \
-             a head whose note main laid a row beside is remade",
+             a head whose note main laid a row beside is remade; a file that takes no note \
+             in keeps the name `README.md` out of it, and one that does is said to \
+             mycelium's lead before it lands",
             short(&first)
         )),
         "a head that lays the first Rust read to take a folder's note in wasn't told \
