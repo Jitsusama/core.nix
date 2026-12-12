@@ -18,7 +18,9 @@ use crate::room::{self, Room};
 use crate::update;
 use crate::within;
 
+mod attended;
 mod kit;
+pub use attended::Attended;
 pub use kit::{Kit, kit};
 
 /// Whom a machine is held for, as the node deciding where work goes holds
@@ -139,61 +141,6 @@ impl From<ArrivalFence> for bool {
     }
 }
 
-/// Whether a person works at a machine, as its node alone says it, by
-/// how it was started: nothing else a machine says tells it, not what
-/// it costs, when it leaves or who lent it. It crosses as `true` or
-/// `false`, and not at all where it can't be told.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(from = "Option<bool>", into = "Option<bool>")]
-pub enum Attended {
-    /// Not told: a node too old to say, or a machine only measured.
-    #[default]
-    Untold,
-    /// A person works there, whose link's end relays as theirs.
-    ByAPerson,
-    /// No person works there, as in a room: every asker is an agent.
-    ByNone,
-}
-
-impl Attended {
-    /// Whether it can't be told, as of a machine measured.
-    #[must_use]
-    pub fn is_untold(&self) -> bool {
-        *self == Self::Untold
-    }
-
-    /// The word as another machine's node said it, or untold where it
-    /// is neither `true` nor `false`, so that a newer node's word costs
-    /// its record only this, never the whole machine, and what can't be
-    /// read is never taken as either.
-    ///
-    /// # Errors
-    ///
-    /// Fails only where what was said can't be read as a value at all.
-    pub fn or_untold<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
-        Ok(match serde_json::Value::deserialize(said)? {
-            serde_json::Value::Bool(by_a_person) => by_a_person.into(),
-            _ => Self::Untold,
-        })
-    }
-}
-
-impl From<bool> for Attended {
-    fn from(by_a_person: bool) -> Self {
-        if by_a_person {
-            Self::ByAPerson
-        } else {
-            Self::ByNone
-        }
-    }
-}
-
-impl From<Option<bool>> for Attended {
-    fn from(said: Option<bool>) -> Self {
-        said.map_or(Self::Untold, Self::from)
-    }
-}
-
 /// The longest name a machine is kept as having been made by, as
 /// another machine's node says it.
 const LONGEST_MAKER: usize = 255;
@@ -257,16 +204,6 @@ fn talk_heard<'de, D: serde::Deserializer<'de>>(
         talked.pop_last();
     }
     Ok(Some(talked).filter(|talked| !talked.is_empty()))
-}
-
-impl From<Attended> for Option<bool> {
-    fn from(attended: Attended) -> Self {
-        match attended {
-            Attended::Untold => None,
-            Attended::ByAPerson => Some(true),
-            Attended::ByNone => Some(false),
-        }
-    }
 }
 
 /// Whether the person is at a machine, the word of [`HereMark`].
