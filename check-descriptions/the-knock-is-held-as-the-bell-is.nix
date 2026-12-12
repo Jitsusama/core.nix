@@ -2,9 +2,12 @@
   a message to Joel knocks unless the calls program says a call, and makes no knock while
   notices are held, his desktop marks him away, his screen is locked or his keys have been an
   hour still, each as the want bell reads it, the journal saying which held one the notices
-  daemon let chime, in the order they were held; the first knock is made on the clock a
-  desktop runs and its burst is kept on the shell's monotonic clock, which nothing sets; at
-  a time the cases say, a burst of knocks sounds once, two at one moment too, and one two
+  daemon let chime, in the order they were held; the first knock is made on the clocks a
+  desktop runs and its burst is kept by the time the shell's plugin says it is and by the
+  wall's, the plugin's having moved on when read again; a burst is what both clocks call
+  one, so a sleep, either clock gone back, the running one stood still and a clock that
+  answers nothing each knock, each said in the journal; at a time the cases say, a burst of
+  knocks sounds once, two at one moment too, and one two
   seconds on sounds again, and a burst held says one line, each kind keeping its own burst,
   so behind a message held, or one that knocked, his safe word still knocks, the calls
   program unasked, and so does a message once the hold lifts, and a message held behind
