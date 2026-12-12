@@ -775,10 +775,15 @@ class Opened:
         """Give what the skill's `probe` answers in the page, run after what the probes share.
 
         seen.js holds the one answer seven of them ask for, so it goes before each as one
-        text with it, a semicolon between, since each file ends as an expression.
+        text with it, a semicolon between, since each file ends as an expression. An
+        answer that is no list of lines fails here, naming the probe, rather than as its
+        letters or as nothing further on.
         """
         parts = [Path(os.environ["WEB_SKILL"], part).read_text() for part in ("seen.js", probe)]
-        return list(self.page.evaluate(";\n".join(parts)))
+        found = self.page.evaluate(";\n".join(parts))
+        where = f"at {self.size} in the {self.look} look"
+        assert isinstance(found, list), f"{probe} {where} answered {found!r}, not a list of lines"
+        return found
 
     def holds_at_rest(self, found: list[str], *, fed: bool) -> None:
         """Hold the page to what rest.js `found` on it: no rule but its listed ones, and those owed.

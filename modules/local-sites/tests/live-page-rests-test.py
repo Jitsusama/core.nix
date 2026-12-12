@@ -7,8 +7,9 @@ at that width, a rule listed as broken only at times may show and isn't
 owed, and a test that opened the page with nothing feeding it owes none of
 them. The lists here are the case's own, so these hold as the real ones
 shrink. Two more give the tab a page standing in for the browser's: one
-that never shows fails naming its window and look, and a probe is run
-after what the probes share (the skill's seen.js), as one text.
+that never shows fails naming its window and look, a probe is run after
+what the probes share (the skill's seen.js), as one text, and a probe
+that answers no list of lines fails naming itself.
 """
 
 from dataclasses import dataclass, field
@@ -119,6 +120,7 @@ class StandIn:
     """A page in the browser's place: it keeps what it was asked to run, and may never show."""
 
     shown: bool
+    answers: object = field(default_factory=list)
     ran: list[str] = field(default_factory=list)
 
     def wait_for_function(self, _expression: str, *, timeout: float) -> None:
@@ -127,10 +129,10 @@ class StandIn:
             late = f"Timeout {timeout}ms exceeded."
             raise PlaywrightTimeoutError(late)
 
-    def evaluate(self, expression: str) -> list[str]:
-        """Keep `expression` and answer as a probe that found nothing."""
+    def evaluate(self, expression: str) -> object:
+        """Keep `expression` and answer as told, which is as a probe that found nothing."""
         self.ran.append(expression)
-        return []
+        return self.answers
 
 
 def test_a_page_never_shown_fails_naming_its_window_and_look(
@@ -155,6 +157,21 @@ def test_a_probe_is_run_after_what_the_probes_share(
     monkeypatch.setattr(opened, "page", page, raising=False)
     assert opened.probed("rest.js") == []
     assert page.ran == ["(() => { globalThis.webSkill = {}; })()\n;\n(() => [])()\n"]
+
+
+def test_a_probe_answering_no_list_fails_naming_itself(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A string read as a list is its letters, and nothing at all fails far from its probe."""
+    for name in ("seen.js", "rest.js"):
+        (tmp_path / name).write_text("(() => undefined)()\n")
+    monkeypatch.setenv("WEB_SKILL", str(tmp_path))
+    for answer in ("no main", None):
+        opened = tab("forage/", DESK)
+        monkeypatch.setattr(opened, "page", StandIn(shown=True, answers=answer), raising=False)
+        said = rf"rest\.js at \(1440, 900\) in the dark look answered {answer!r}, not a list"
+        with pytest.raises(AssertionError, match=said):
+            opened.probed("rest.js")
 
 
 # The lists as live_page.py holds them, read before any case replaces them.
