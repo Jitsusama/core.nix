@@ -258,7 +258,9 @@ pub enum Source {
     /// a tree nobody works in keeps one two hours or six: a first
     /// figure, to lengthen where a build goes and is made again inside
     /// it, and to shorten where a pass that kept builds only for
-    /// sessions left its disk as full (`plan::windows`).
+    /// sessions left its disk as full (`plan::windows`). A span
+    /// shorter than a band's own clock, `0s` too, leaves that clock,
+    /// and none keeps longer than a healthy disk does.
     Workspaces {
         path: PathBuf,
         quests: PathBuf,

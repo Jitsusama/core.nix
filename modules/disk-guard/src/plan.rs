@@ -352,31 +352,33 @@ pub fn group(candidate: &Candidate, band: Band) -> Option<Group> {
 /// with what a session that lives keeps.
 ///
 /// A build or a store root in a tree a live session's quest lists is
-/// that session's working set, by the best sign there is: on a disk
-/// that sat nearly full all day each was taken two hours unused and
-/// built again by the session that wanted it, which freed nothing
-/// that lasts and wrote the same bytes twice. So a filling disk and a
+/// that session's working set, by the best sign there is. By the
+/// table alone a disk nearly full takes each two hours unused, and
+/// one its session wants again is built again, which frees nothing
+/// that lasts and writes the same bytes twice: that is read from the
+/// table and not yet measured, and the line a pass says of what it
+/// left for sessions is there to measure it. So a filling disk and a
 /// nearly full one wait for it as long as its session keeps it, where
-/// their own clock is shorter. Sessions live for weeks, so the keeping
+/// their own clock is shorter; a keeping shorter than a band's clock
+/// leaves that clock as it is. Sessions live for weeks, so the keeping
 /// is bounded, by a day unless its source says otherwise: past that
 /// unbuilt or unwritten it is no working set, and goes as any would.
-/// A critically full disk waits for nothing it wouldn't anyway.
+/// No band waits longer for it than a healthy disk does, which for a
+/// store root is as long as its source keeps one. A build someone
+/// sits in is kept as long as an empty tree's, so the stronger sign
+/// never has the shorter clock. A critically full disk waits for
+/// nothing it wouldn't anyway.
 pub fn windows(candidate: &Candidate) -> (Group, Windows) {
     let (group, mut windows) = unheld(candidate);
     let kept = match candidate.class {
-        Class::Target => !candidate.occupied && !candidate.spent,
+        Class::Target => !candidate.spent,
         Class::StoreRoot { .. } => true,
         _ => false,
     };
     if let Some(keeps) = candidate.session_keeps.filter(|_| kept) {
+        let longest = windows[Band::Healthy as usize].unwrap_or(f64::INFINITY);
         for band in [Band::Filling, Band::NearlyFull] {
             let window = &mut windows[band as usize];
-            // A store root's source may keep it less long than a
-            // session does, and what its source lets go, goes.
-            let longest = match candidate.class {
-                Class::StoreRoot { unused } => unused,
-                _ => f64::INFINITY,
-            };
             *window = window.map(|window| window.max(keeps.min(longest)));
         }
     }

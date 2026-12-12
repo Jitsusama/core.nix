@@ -447,6 +447,15 @@ fn resting(rosters: Option<&Path>, parks: &Parks) -> HashSet<String> {
     resting
 }
 
+/// When a session's record says its process started: in clock ticks
+/// since boot, as Linux keeps it, or in wall seconds, as the second a
+/// Mac's record notes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Began {
+    Ticks(u64),
+    Wall(f64),
+}
+
 /// A session's process: its pid, the boot it ran in, and when it started,
 /// in clock ticks since boot, as `/proc/<pid>/stat` gives it. Records from
 /// before the harness kept the ticks have none.
@@ -464,6 +473,27 @@ struct Started {
 }
 
 impl Started {
+    /// Whether the process lives in the boot `boot` as the one its
+    /// record says started, which `alive` says of a pid and its start:
+    /// by its ticks where the record keeps them, else by the second it
+    /// noted, as `runs` reads one. Read by its boot alone, a record
+    /// that keeps no ticks would live until the next boot whether its
+    /// process ended or not, and one that names no boot, as a Mac's
+    /// may, never would. So another boot's process is no live one's,
+    /// and one that names no boot is judged by its start. One of this
+    /// boot that says no start can't be ruled out, so lives; one that
+    /// says neither says nothing to live by.
+    fn lives(&self, boot: &str, alive: impl Fn(u32, Began) -> bool) -> bool {
+        if self.boot.as_deref().is_some_and(|kept| kept != boot) {
+            return false;
+        }
+        let noted = || self.token.as_deref().and_then(lstart).map(Began::Wall);
+        match self.ticks.map(Began::Ticks).or_else(noted) {
+            Some(began) => alive(self.pid, began),
+            None => self.boot.is_some(),
+        }
+    }
+
     /// Whether the process runs as the one that started then: by its
     /// start ticks where the record keeps them, as on Linux, else by the
     /// second it noted, as on a Mac. One that can't be read can't be ruled
@@ -561,8 +591,8 @@ pub fn worked_on(
 /// again, so they go with the last session, as a tree's go with its
 /// holders. A tree a quest with a live session lists too is kept. A
 /// session lives while its process runs in this boot, `boot`, as the one
-/// that started at its ticks, which `alive` says; one of this boot whose
-/// ticks weren't kept can't be ruled out, so lives. A conversation a pi
+/// that started when its record says, which `alive` says
+/// (`Started::lives`). A conversation a pi
 /// host's roster in `rosters` holds lives too, whether its host runs or
 /// not: its record names the host's process, which a crash or a restart
 /// ends for a moment, and the host resumes everything its roster holds
@@ -577,7 +607,7 @@ pub fn idle_trees(
     sessions: &Path,
     (rosters, parks): (Option<&Path>, &Parks),
     boot: &str,
-    alive: impl Fn(u32, u64) -> bool,
+    alive: impl Fn(u32, Began) -> bool,
 ) -> Vec<PathBuf> {
     let Ok(entries) = fs::read_dir(sessions) else {
         return Vec::new();
@@ -621,17 +651,17 @@ fn lived_on(
     entries: impl IntoIterator<Item = fs::DirEntry>,
     (rosters, parks): (Option<&Path>, &Parks),
     boot: &str,
-    alive: impl Fn(u32, u64) -> bool,
+    alive: impl Fn(u32, Began) -> bool,
 ) -> HashSet<String> {
     let mut live: HashSet<String> = entries
         .into_iter()
         .filter_map(|entry| Session::recorded(&entry))
         .filter(|session| {
             session.rests(parks)
-                || session.process.as_ref().is_some_and(|process| {
-                    process.boot.as_deref() == Some(boot)
-                        && process.ticks.is_none_or(|ticks| alive(process.pid, ticks))
-                })
+                || session
+                    .process
+                    .as_ref()
+                    .is_some_and(|process| process.lives(boot, &alive))
         })
         .filter_map(|session| session.quest)
         .collect();
@@ -646,32 +676,51 @@ fn lived_on(
 /// keeps longer than a tree nobody works in (`plan::windows`). A quest
 /// whose README won't read lists what nobody can say, so its trees
 /// are told from no others. Session records that are there and won't
-/// list rule no quest out, so every quest going is taken as lived on,
-/// which keeps for a while and loses nothing; a machine with no
-/// folder of them has only what its hosts hold and what is parked.
+/// list, or list short of an entry, rule no quest out, so every quest
+/// going is taken as lived on, which keeps for a while and loses
+/// nothing, and why they won't is told with the trees, for the guard
+/// to say. A source that names no folder of them, as a machine that
+/// has none, has only what its hosts hold and what is parked.
 pub fn session_trees(
     quests: &Quests,
-    sessions: &Path,
+    sessions: Option<&Path>,
     resting: (Option<&Path>, &Parks),
     boot: &str,
-    alive: impl Fn(u32, u64) -> bool,
-) -> Vec<PathBuf> {
-    let recorded = match fs::read_dir(sessions) {
-        Ok(entries) => Some(entries.filter_map(Result::ok).collect()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Some(Vec::new()),
-        Err(_) => None,
+    alive: impl Fn(u32, Began) -> bool,
+) -> Worked {
+    let why =
+        |sessions: &Path, error: &std::io::Error| format!("{}: {error}", crate::quoted(sessions));
+    let listed = |sessions: &Path| match fs::read_dir(sessions) {
+        Ok(entries) => entries
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|error| why(sessions, &error)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(error) => Err(why(sessions, &error)),
     };
-    let live = recorded.map(|entries: Vec<_>| lived_on(entries, resting, boot, alive));
+    let (live, unlisted) = match sessions.map_or_else(|| Ok(Vec::new()), listed) {
+        Ok(entries) => (Some(lived_on(entries, resting, boot, alive)), None),
+        Err(why) => (None, Some(why)),
+    };
     let lived = |id: &String| live.as_ref().is_none_or(|live| live.contains(id));
-    let mut found: Vec<PathBuf> = quests
+    let mut trees: Vec<PathBuf> = quests
         .read
         .iter()
         .filter(|(id, quest)| !quest.over && lived(id))
         .flat_map(|(_, quest)| quest.trees.iter().cloned())
         .collect();
-    found.sort();
-    found.dedup();
-    found
+    trees.sort();
+    trees.dedup();
+    Worked { trees, unlisted }
+}
+
+/// The trees `session_trees` found a live session works in.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Worked {
+    /// Each once, in order.
+    pub trees: Vec<PathBuf>,
+    /// Why the sessions' records wouldn't list, where they are there
+    /// and wouldn't: every quest going is then among the lived on.
+    pub unlisted: Option<String>,
 }
 
 /// Whether the workspace's quest is over, which a workspace has to be for

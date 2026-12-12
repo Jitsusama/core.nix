@@ -1,22 +1,22 @@
 //! What a session that lives keeps on a disk that fills: the builds
 //! and the store roots in the trees its quest lists or its broker's
 //! record holds, up to a day unused, where a tree nobody works in
-//! keeps one two hours or six. On 11 December a disk that sat nearly
-//! full all day took each build two hours unused, and the session
-//! that wanted it built it again, which freed nothing that lasted.
+//! keeps one two hours or six. By the table alone a disk nearly
+//! full takes each build two hours unused, and one its session wants
+//! again is built again, which frees nothing that lasts: read from
+//! the table, not yet measured.
 
-#[cfg(target_os = "linux")]
-use crate::daemon::{CALM, Home, held_tree, tick, tick_at, touch};
 use crate::discover::{dir, file};
 use crate::survey::{DAY, real};
 use disk_guard::band::Band;
 use disk_guard::parks::Parks;
-use disk_guard::pass::{SessionKept, session_kept, session_kept_line};
+use disk_guard::pass::{End, Goal, Report, SessionKept};
+use disk_guard::pass::{left_for_sessions, session_kept, session_kept_line};
 use disk_guard::plan::{Candidate, Class, kept_for_a_session, plan, ripens, windows};
-use disk_guard::workspaces::{Quests, session_trees};
+use disk_guard::workspaces::{Began, Quests, session_trees};
 use std::path::{Path, PathBuf};
 
-const HOUR: f64 = 3600.0;
+pub(crate) const HOUR: f64 = 3600.0;
 const GIB: u64 = 1 << 30;
 const BANDS: [Band; 4] = [
     Band::Healthy,
@@ -75,19 +75,20 @@ fn a_live_sessions_build_waits_its_day_on_a_disk_that_fills_and_no_other() {
     );
 }
 
-// Only a build nobody sits in and no quest has finished with is kept
-// so, and a store root; what someone sits in has its own, longer
-// clock, a spent build serves no one, and an install or a temporary
-// folder is no working set a session's quest names.
+// Only a build no quest has finished with is kept so, and a store
+// root: a spent build serves no one. The ruling that set this named
+// builds and store roots, so an install, a temporary folder and the
+// trash keep their own clocks, and so does a crate's incremental
+// directory, as in a tree someone sits in: a session that iterates
+// on a crate writes it, and its last write is its clock. Two days
+// tell where a day couldn't: the trash's own clock is a day.
 #[test]
-fn a_session_keeps_nothing_of_what_is_sat_in_or_spent_or_no_build() {
-    let mut sat_in = kept(Class::Target, 0.0, Some(24.0));
-    sat_in.occupied = true;
-    let mut spent = kept(Class::Target, 0.0, Some(24.0));
+fn a_session_keeps_nothing_of_what_is_spent_or_no_build() {
+    let mut spent = kept(Class::Target, 0.0, Some(48.0));
     spent.spent = true;
     let others = [Class::Install, Class::Temp, Class::Variant, Class::Trash];
-    let others = others.map(|class| kept(class, 0.0, Some(24.0)));
-    for candidate in [sat_in, spent].into_iter().chain(others) {
+    let others = others.map(|class| kept(class, 0.0, Some(48.0)));
+    for candidate in [spent].into_iter().chain(others) {
         let alone = Candidate {
             session_keeps: None,
             ..candidate.clone()
@@ -98,6 +99,49 @@ fn a_session_keeps_nothing_of_what_is_sat_in_or_spent_or_no_build() {
             "a live session changed what the bands wait for {candidate:?}"
         );
     }
+}
+
+// A build someone sits in waits a day on a nearly full disk by its
+// own clock, and as long as a session keeps an empty tree's where
+// that is longer: the stronger sign of use never has the shorter
+// clock. A filling disk never takes it, as before. No band waits
+// longer for a build than a healthy disk does, so a keeping past its
+// week is the week, and a keeping of no time leaves every clock.
+#[test]
+fn a_sat_in_build_waits_as_long_as_an_empty_trees_and_none_past_a_healthy_disks_week() {
+    let sat_in = |keeps| {
+        let mut sat_in = kept(Class::Target, 0.0, keeps);
+        sat_in.occupied = true;
+        waits(&sat_in)
+    };
+    assert_eq!(
+        (sat_in(None), sat_in(Some(24.0))),
+        (
+            [None, None, Some(24.0), Some(0.0)],
+            [None, None, Some(24.0), Some(0.0)]
+        ),
+        "the table for a build someone sits in moved, or a session's day moved it"
+    );
+    assert_eq!(
+        sat_in(Some(48.0)),
+        [None, None, Some(48.0), Some(0.0)],
+        "a build someone sits in went sooner than an empty tree's a session keeps two days"
+    );
+    assert_eq!(
+        waits(&kept(Class::Target, 0.0, Some(48.0))),
+        [Some(168.0), Some(48.0), Some(48.0), Some(0.0)],
+        "an empty tree's build a session keeps two days"
+    );
+    assert_eq!(
+        waits(&kept(Class::Target, 0.0, Some(192.0))),
+        [Some(168.0), Some(168.0), Some(168.0), Some(0.0)],
+        "a session kept a build longer than a healthy disk does"
+    );
+    assert_eq!(
+        waits(&kept(Class::Target, 0.0, Some(0.0))),
+        waits(&kept(Class::Target, 0.0, None)),
+        "a keeping of no time moved a band's own clock"
+    );
 }
 
 // A store root's source says how long unused it is kept at all, and a
@@ -216,8 +260,50 @@ fn a_pass_counts_what_it_left_only_for_a_session_and_says_it_in_a_line() {
     );
 }
 
+// Only a pass over a survey of every source judged every build, and
+// only one that ran out short of its room left any for a session
+// alone. A healthy disk's upkeep and a reach that got its room left
+// none, and say so, which ends what was said. A collect's reach, a
+// producers' pass and a clear's judge their own offers, and a pass
+// that stopped, stalled, waited or ran out of time judged part:
+// each says nothing, or it would end what a whole pass said and
+// have it said anew at the next.
+#[test]
+fn only_a_whole_pass_that_ran_its_course_says_what_it_left_for_sessions() {
+    let candidates = [kept(Class::Target, 3.0, Some(24.0))];
+    let builds = |goal, end: End, whole| {
+        let report = Report {
+            end,
+            band: Band::NearlyFull,
+            freed: 0,
+            actions: Vec::new(),
+        };
+        left_for_sessions(&candidates, &report, (goal, whole)).map(|kept| kept.builds)
+    };
+    for (goal, end, whole, said) in [
+        (Goal::Reach, End::Exhausted, true, Some(1)),
+        (Goal::Reach, End::Reached, true, Some(0)),
+        (Goal::Upkeep, End::Exhausted, true, Some(0)),
+        (Goal::Reach, End::Exhausted, false, None),
+        (Goal::Produce, End::Exhausted, false, None),
+        (Goal::Clear, End::Exhausted, false, None),
+        (Goal::Reach, End::Waiting, true, None),
+        (Goal::Reach, End::Stopped, true, None),
+        (Goal::Reach, End::Stalled, true, None),
+        (Goal::Reach, End::Unfinished, true, None),
+        (Goal::Reach, End::Failed("no".to_owned()), true, None),
+    ] {
+        assert_eq!(
+            builds(goal, end.clone(), whole),
+            said,
+            "the builds a pass towards {goal:?} that ended {end:?}, whole ({whole}), said it \
+             left for sessions"
+        );
+    }
+}
+
 /// A quest in `quests` that lists the tree `tree`, going or `over`.
-fn listing(quests: &Path, id: &str, tree: &Path, over: bool) {
+pub(crate) fn listing(quests: &Path, id: &str, tree: &Path, over: bool) {
     let status = if over { "concluded" } else { "active" };
     file(
         &quests.join(format!("{id}/README.md")),
@@ -230,12 +316,17 @@ fn listing(quests: &Path, id: &str, tree: &Path, over: bool) {
 
 /// The record in `sessions` of a session on quest `id`, run by
 /// process `pid` in the boot `boot`.
-fn recorded(sessions: &Path, id: &str, pid: u32, boot: &str) {
+pub(crate) fn recorded(sessions: &Path, id: &str, pid: u32, boot: &str) {
+    let process = format!(r#""pid":{pid},"bootToken":"{boot}","startTicks":9000"#);
+    recorded_as(sessions, id, &process);
+}
+
+/// The record in `sessions` of a session on quest `id` whose process
+/// is as `process` says, in the harness's keys.
+fn recorded_as(sessions: &Path, id: &str, process: &str) {
     file(
         &sessions.join(format!("s-{id}.json")),
-        &format!(
-            r#"{{"quest":"{id}","process":{{"pid":{pid},"bootToken":"{boot}","startTicks":9000}}}}"#
-        ),
+        &format!(r#"{{"quest":"{id}","process":{{{process}}}}}"#),
     );
 }
 
@@ -276,11 +367,12 @@ fn the_trees_a_session_works_in_are_those_a_going_quest_it_lives_on_lists() {
     let read = Quests::read(&quests, true);
     let found = session_trees(
         &read,
-        &sessions,
+        Some(&sessions),
         (Some(&rosters), &parks),
         "now",
         |pid, _| pid == 7,
     );
+    let found = found.trees;
     let lived = [
         "QEST-20200101-HOSTED",
         "QEST-20200101-LIVING",
@@ -295,11 +387,76 @@ fn the_trees_a_session_works_in_are_those_a_going_quest_it_lives_on_lists() {
     );
 }
 
-// A machine with no folder of sessions' records has the rosters and
-// the parks alone to say who lives. One whose folder is there and
-// won't list rules no quest out, so every going quest's trees are
-// taken as worked in: that keeps a build a while longer, and loses
-// nothing.
+// A Mac's record notes the second its process started, keeps no
+// ticks and may name no boot. It lives while its pid runs as the
+// process that started that second, as the scratch's reading has it
+// (`workspaces::worked_on`), whether it names this boot or none:
+// read by its boot alone, one naming this boot would live until the
+// next whether its process ended or not, and one naming none never
+// would. Another boot's is no live one's, one of this boot that says
+// no start can't be ruled out, and one that says neither says nothing.
+#[test]
+fn a_record_that_notes_its_second_lives_while_its_process_runs_as_started_then() {
+    let home = tempfile::tempdir().unwrap();
+    let home = real(home.path());
+    let quests = dir(&home.join("quests"));
+    let sessions = dir(&home.join("sessions"));
+    let tree = |name: &str| home.join("trees").join(name);
+    let noted = r#""startToken":"Sun Nov 15 17:43:08 2026""#;
+    for (id, process) in [
+        ("QEST-20200101-NOBOOT", format!(r#""pid":7,{noted}"#)),
+        (
+            "QEST-20200101-BOOTED",
+            format!(r#""pid":7,"bootToken":"now",{noted}"#),
+        ),
+        ("QEST-20200101-ENDEDA", format!(r#""pid":8,{noted}"#)),
+        (
+            "QEST-20200101-ENDBOO",
+            format!(r#""pid":8,"bootToken":"now",{noted}"#),
+        ),
+        (
+            "QEST-20200101-BEFORE",
+            format!(r#""pid":7,"bootToken":"then",{noted}"#),
+        ),
+        ("QEST-20200101-SILENT", r#""pid":7"#.to_owned()),
+        (
+            "QEST-20200101-UNTIME",
+            r#""pid":7,"bootToken":"now""#.to_owned(),
+        ),
+    ] {
+        listing(&quests, id, &tree(id), false);
+        recorded_as(&sessions, id, &process);
+    }
+    let second = crate::quest_temp::lstart_wall(2026, 11, 15, [17, 43, 8]);
+    let second = disk_guard::units::float(second);
+    let alive = |pid: u32, began: Began| pid == 7 && began == Began::Wall(second);
+    let read = Quests::read(&quests, true);
+    let found = session_trees(
+        &read,
+        Some(&sessions),
+        (None, &Parks::default()),
+        "now",
+        alive,
+    );
+    let lived = [
+        "QEST-20200101-BOOTED",
+        "QEST-20200101-NOBOOT",
+        "QEST-20200101-UNTIME",
+    ];
+    assert_eq!(
+        found.trees,
+        lived.map(tree),
+        "the trees of quests whose session's process runs as it started at the second its \
+         record notes, in this boot or none named, or is of this boot and says no start"
+    );
+}
+
+// A machine with no folder of sessions' records, or a source that
+// names none, has the rosters and the parks alone to say who lives.
+// One whose folder is there and won't list rules no quest out, so
+// every going quest's trees are taken as worked in: that keeps a
+// build a while longer, and loses nothing. Why it won't list goes
+// with them, for the guard to say.
 #[test]
 fn records_that_wont_list_keep_every_going_quests_trees_and_none_there_keeps_the_hosted() {
     let home = tempfile::tempdir().unwrap();
@@ -316,23 +473,31 @@ fn records_that_wont_list_keep_every_going_quests_trees_and_none_there_keeps_the
     );
     let read = Quests::read(&quests, true);
     let parks = Parks::default();
-    let found = |sessions: &Path| {
-        session_trees(&read, sessions, (Some(&rosters), &parks), "now", |_, _| {
-            false
-        })
+    let found = |sessions: Option<&Path>| {
+        let resting = (Some(rosters.as_path()), &parks);
+        let found = session_trees(&read, sessions, resting, "now", |_, _| false);
+        (found.trees, found.unlisted)
     };
-    assert_eq!(
-        found(&home.join("absent")),
-        [tree("hosted")],
-        "with no folder of records, other than the hosted quest's tree"
-    );
-    // A file where the folder should be lists as no folder does.
+    for none in [None, Some(home.join("absent"))] {
+        assert_eq!(
+            found(none.as_deref()),
+            (vec![tree("hosted")], None),
+            "with no folder of records ({none:?}), other than the hosted quest's tree"
+        );
+    }
+    // A file where the folder should be is there and won't list.
     let unlistable = home.join("sessions");
     file(&unlistable, "not a folder");
+    let (trees, unlisted) = found(Some(&unlistable));
     assert_eq!(
-        found(&unlistable),
+        trees,
         [tree("hosted"), tree("nobody")],
         "with records that won't list, other than every going quest's trees"
+    );
+    let unlisted = unlisted.expect("records that wouldn't list went unsaid");
+    assert!(
+        unlisted.contains("/sessions") && unlisted.contains("directory"),
+        "why the records wouldn't list names other than the folder and its error: {unlisted}"
     );
 }
 
@@ -356,212 +521,4 @@ fn a_workspaces_source_keeps_a_day_for_a_session_unless_it_says_otherwise() {
         (24.0, 6.0),
         "how long a session keeps a build, unsaid and said"
     );
-}
-
-/// The cases beside a guard, which only Linux runs.
-#[cfg(target_os = "linux")]
-mod beside_a_guard {
-    use super::*;
-    use crate::parked::parking;
-    use crate::store_roots::tree_linking;
-    use disk_guard::config::{Config, Source};
-    use disk_guard::units::{Size, Span};
-    use std::fs;
-
-    /// Set where a case runs again as a process of its own, since a
-    /// guard says its log's lines on its process's standard error.
-    const SAYING: &str = "DISK_GUARD_TEST_SESSIONS_SAID";
-    const QUEST: &str = "QEST-20200101-LISTED";
-
-    /// As `parking`, on a disk that reads nearly full, or critically
-    /// full where `critically`.
-    fn full(home: &Home, critically: bool) -> Config {
-        let mut config = parking(home);
-        config.bands.filling = Size::Percent(100.0);
-        config.bands.target = Size::Percent(100.0);
-        config.bands.nearly_full = Size::Percent(100.0);
-        if critically {
-            config.bands.critically_full = Size::Percent(100.0);
-        }
-        config
-    }
-
-    /// Who works in the tree `held_tree` builds.
-    #[derive(Clone, Copy, Debug)]
-    enum Works {
-        /// Nobody: no record of its cutting, and no quest lists it.
-        Nobody,
-        /// A session that lives on a quest that lists it.
-        Quest,
-        /// A process that runs, by the broker's record of who cut it.
-        Holder,
-        /// A live session's quest that lists the folder walked for
-        /// builds, the tree's parent, and not the tree.
-        QuestOfAll,
-    }
-
-    /// A home whose one tree has a build last built `hours` ago, and
-    /// `works` in it: the build's one file.
-    fn built(home: &Home, works: Works, hours: f64) -> PathBuf {
-        let built = held_tree(home, 400);
-        if !matches!(works, Works::Holder) {
-            fs::remove_file(home.root.join("cut/app.json")).unwrap();
-        }
-        let listed = match works {
-            Works::Quest => Some("trees/app"),
-            Works::QuestOfAll => Some("trees"),
-            Works::Nobody | Works::Holder => None,
-        };
-        if let Some(listed) = listed {
-            listing(
-                &home.root.join("quests"),
-                QUEST,
-                &home.root.join(listed),
-                false,
-            );
-            recorded(&home.root.join("sessions"), QUEST, 400, "test");
-        }
-        unused_for(&built, hours);
-        built
-    }
-
-    /// Dates the build whose file is `built` as last built `hours` ago.
-    fn unused_for(built: &Path, hours: f64) {
-        let target = built.parent().and_then(Path::parent).unwrap();
-        touch(target, crate::whole_seconds(tick().wall - hours * HOUR));
-    }
-
-    // The fault itself: on a nearly full disk a build three hours
-    // unused went, though a session lived on the quest that lists its
-    // tree, or held the tree by its broker's record. Now it stays for
-    // either, goes past the day, and goes as before where nobody
-    // works in its tree or the disk is critically full. A quest that
-    // lists the whole folder walked for builds names no tree, and
-    // would keep every build beneath it, so it keeps none.
-    #[test]
-    fn a_nearly_full_disk_leaves_a_live_sessions_build_up_to_a_day_unused() {
-        for (works, hours, critically, stays) in [
-            (Works::Nobody, 3.0, false, false),
-            (Works::Quest, 3.0, false, true),
-            (Works::Holder, 3.0, false, true),
-            (Works::Quest, 25.0, false, false),
-            (Works::Holder, 25.0, false, false),
-            (Works::Quest, 3.0, true, false),
-            (Works::QuestOfAll, 3.0, false, false),
-        ] {
-            let home = Home::new();
-            let built = built(&home, works, hours);
-            let mut guard = home.guard(full(&home, critically));
-            guard.step(&tick(), &CALM).unwrap();
-            assert_eq!(
-                built.exists(),
-                stays,
-                "a build {hours} hours unused, {works:?} at work in its tree, on a disk \
-                 critically full ({critically}), stayed or went wrongly"
-            );
-        }
-    }
-
-    /// A config as `full`'s that takes the development shells' links
-    /// under the trees a day unused, its roots in `gcroots`.
-    fn rooted(home: &Home, gcroots: &Path) -> Config {
-        let mut config = full(home, false);
-        gcroots.clone_into(&mut config.nix.roots);
-        config.nix.store = dir(&home.root.join("store"));
-        config.sources.insert(
-            "envs".to_owned(),
-            Source::StoreRoots {
-                roots: vec![home.root.join("trees")],
-                pattern: r"^(?P<place>.*/\.dev)/shell-envs/[^/]+$".to_owned(),
-                unused: Span::parse("1d").unwrap(),
-            },
-        );
-        config
-    }
-
-    // A development shell's link, entered eight hours ago, is past the
-    // six hours a nearly full disk waits: it goes where nobody works
-    // in its tree, and the shell's environment with it at the next
-    // collection, which the session then fetches again. It stays
-    // where a session lives on the quest that lists the tree.
-    #[test]
-    fn a_nearly_full_disk_leaves_a_live_sessions_store_root() {
-        for (works, stays) in [(Works::Nobody, false), (Works::Quest, true)] {
-            let home = Home::new();
-            built(&home, works, 1.0);
-            let gcroots = dir(&home.root.join("gcroots"));
-            dir(&gcroots.join("auto"));
-            let env = dir(&home.root.join("store/abc-env"));
-            let trees = home.root.join("trees");
-            let link = tree_linking(&gcroots, &trees, "app", 8.0 * HOUR, env.to_str().unwrap());
-            let mut guard = home.guard(rooted(&home, &gcroots));
-            guard.step(&tick(), &CALM).unwrap();
-            assert_eq!(
-                link.symlink_metadata().is_ok(),
-                stays,
-                "a shell's link eight hours unused, {works:?} at work in its tree, stayed \
-                 or went wrongly"
-            );
-        }
-    }
-
-    /// How many passes that reached for room `home`'s journal tells of.
-    fn passes(home: &Home) -> usize {
-        let journal = home.journal();
-        let passes = journal.iter().filter(|line| line["event"] == "pass");
-        passes.filter(|line| line["why"] == "reach").count()
-    }
-
-    /// Four passes of a nearly full disk beside a live session's
-    /// build: two that leave it for the session, one after it was
-    /// built again, which leaves it as any build so lately used, and
-    /// one more that leaves it for the session.
-    fn passes_beside_a_live_sessions_build() {
-        let home = Home::new();
-        let built = built(&home, Works::Quest, 3.0);
-        let mut guard = home.guard(full(&home, false));
-        for (step, hours) in [3.0, 3.0, 0.0, 3.0].into_iter().enumerate() {
-            unused_for(&built, hours);
-            let monotonic = 3600.0 + 4000.0 * disk_guard::units::float(step as u64);
-            guard.step(&tick_at(monotonic), &CALM).unwrap();
-            let journal = home.journal();
-            assert_eq!(
-                passes(&home),
-                step + 1,
-                "no pass at step {step}: {journal:?}"
-            );
-        }
-        assert!(built.exists(), "a live session's build went");
-    }
-
-    // A nearly full disk passes every few minutes, and the same builds
-    // left is one fact: the line is said as the count changes, so
-    // once for two passes alike, and anew after a pass that left none
-    // for a session.
-    #[test]
-    fn what_a_pass_left_for_sessions_is_said_once_until_it_changes() {
-        if std::env::var_os(SAYING).is_some() {
-            return passes_beside_a_live_sessions_build();
-        }
-        let case = "session_keeps::beside_a_guard::\
-                    what_a_pass_left_for_sessions_is_said_once_until_it_changes";
-        let said = crate::quests_unread::said_in(case, SAYING, "all");
-        let lines: Vec<_> = said
-            .lines()
-            .filter(|line| line.contains("only because a session that lives works in"))
-            .collect();
-        assert_eq!(
-            lines.len(),
-            2,
-            "said other than twice in four passes: {said}"
-        );
-        for line in lines {
-            assert!(
-                line.starts_with("disk-guard: at ")
-                    && line.contains("a pass while nearly full left 1 build of ")
-                    && line.contains(" and 0 store roots only because"),
-                "the line counts other than the one build: {line}"
-            );
-        }
-    }
 }

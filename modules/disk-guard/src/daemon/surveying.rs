@@ -314,6 +314,7 @@ impl Guard {
         };
         let trees = spent_trees(&self.config, running, (&tick.boot, &boot), &parks);
         self.said.quests.found(&trees.unread);
+        self.said.records.found(trees.unlisted.clone());
         let held = held_trees(&self.config, running, &parks);
         let snapshots = pinned_trees(&self.config);
         // A build's checkout is its sources' git top, which is the path a

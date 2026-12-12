@@ -206,23 +206,36 @@ or launchd, and [`home.nix`][2] the account's.
   source), where a tree nobody works in keeps one six hours and two:
   the tree is one a quest still going lists while a session lives on
   it, as a session lives for a quest's scratch, or one a broker's
-  record names a running holder or a parked session of. On 11
-  December a disk nearly full all day took each build two hours
-  unused, and the session that wanted it built it again, which freed
-  nothing that lasted. A critically full disk waits for neither, a
-  link is kept no longer than its own source keeps one, and a tree
-  must lie in a folder walked for builds or searched for links, as
-  one a README spends must. A quest whose README won't read lists
-  what nobody can say, so its trees keep the shorter clocks; sessions'
-  records that won't list rule no quest out, so every quest going
-  keeps its trees so. A pass that reaches for room says in the log
-  how many builds, with their bytes, and how many links it left only
-  for a session, each time the count on a disk changes
-  (`pass::session_kept_line`). That line and the journal set the day:
+  record names a running holder or a parked session of. A session's
+  process lives by its start ticks or, where its record keeps none,
+  by the second it noted, as a Mac's does. By the table alone a disk
+  nearly full takes each build two hours unused, and one its session
+  wants again is built again, which frees nothing that lasts: that is
+  read from the table and not yet measured, and the day is a first
+  figure. A critically full disk waits for neither, no band waits
+  longer than a healthy disk does, which for a link is as long as its
+  own source keeps one, and a build someone sits in is kept as long
+  as an empty tree's. A span shorter than a band's own clock, `0s`
+  too, leaves that clock as it is. The keeping is for builds and
+  links alone: an install keeps its own clocks, and so does a crate's
+  incremental directory, as it does in a tree someone sits in, where
+  a session that iterates on a crate dates the directory by writing
+  it. A tree must lie in a folder walked for builds or
+  searched for links, as one a README spends must, whether a quest
+  lists it or a broker's record names it. A quest whose README won't
+  read lists what nobody can say, so its trees keep the shorter
+  clocks; sessions' records that won't list rule no quest out, so
+  every quest going keeps its trees so, and the log says why they
+  won't, asking for a hand, until they list (`survey_says::Unlisted`).
+  A pass over a whole survey that ran out short of its room says in
+  the log how many builds, with their bytes, and how many links it
+  left only for a session, each time the count or the band on a disk
+  changes, and the first pass to leave none says that once
+  (`src/pass/sessions.rs`). Those lines and the journal set the day:
   a build that goes and is made again inside it wants it longer, and
-  a pass that left builds only for sessions yet left its band as full
-  wants it shorter, towards six hours. What belongs to something that
-  has ended goes once it
+  builds left only for sessions from one line to the next, with the
+  band as full, want it shorter, towards six hours. What belongs to
+  something that has ended goes once it
   rests: a concluded or retired quest's scratch ten minutes after its last
   write, and the builds in every tree its README lists, at once, whatever
   the band. So do the builds in a tree the tree broker's records say no
@@ -2732,6 +2745,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/disks.rs`            | how hard each disk is written, and how worn              |
 | `src/keeps.rs`            | the folders Joel keeps, and why                          |
 | `src/parks.rs`            | the sessions the harness parked, and what each still holds |
+| `src/pass/sessions.rs`    | what a pass left only for a live session, and the lines that say so |
 | `src/workspaces/quests.rs` | a folder of quests, as the guard and an account each read it |
 | `src/workspaces/quests/tests.rs` | its cases of an entry that won't list             |
 | `src/workspaces/holds.rs` | who holds a broker's trees, as an account reads it       |

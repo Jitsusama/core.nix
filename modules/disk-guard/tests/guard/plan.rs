@@ -81,7 +81,7 @@ impl Draw {
                 + float(self.below(2)) * float(self.below(14 * whole(DAY))),
             size: self.below(4 * GIB),
             occupied: self.below(4) == 0,
-            session_keeps: None,
+            session_keeps: [None, Some(DAY)][self.index(2)],
             spent: self.below(4) == 0,
             checkout: None,
         }
