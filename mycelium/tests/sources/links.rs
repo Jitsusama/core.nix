@@ -222,6 +222,114 @@ fn every_kind_of_frame_is_named_where_a_link_of_copies_asks_what_crosses_it() {
     );
 }
 
+/// The names of the functions the one `impl` of what an end takes
+/// each machine for gives, in its order: each line of it at a
+/// function's depth that opens one, whatever is written before its
+/// `fn`.
+fn homed_gives() -> Vec<String> {
+    let link = std::fs::read_to_string(src().join("link/mod.rs")).expect("the link");
+    let from = link
+        .find("\nimpl Homed {")
+        .expect("what an end takes each machine for");
+    let rest = &link[from..];
+    let to = rest.find("\n}\n").expect("it ends at the margin");
+    let of_a_function = |line: &str| {
+        let opens = line.strip_prefix("    ")?;
+        if opens.starts_with([' ', '/']) {
+            return None;
+        }
+        let (_, named) = opens.split_once("fn ")?;
+        Some(named.split(['(', '<']).next()?.to_owned())
+    };
+    rest[..to].lines().filter_map(of_a_function).collect()
+}
+
+/// Each line under the link's code, its tests apart, that opens an
+/// `impl` of what an end takes each machine for, by whatever path
+/// it names the type, with its file.
+fn impls_of_homed() -> Vec<String> {
+    let src = src();
+    let mut found = Vec::new();
+    walk(&src.join("link"), &["tests", "tests.rs"], &mut found);
+    found.sort();
+    let mut impls = Vec::new();
+    for path in &found {
+        let text = std::fs::read_to_string(path).expect("a source");
+        let code = before_its_tests(&text);
+        let file = path.strip_prefix(&src).expect("a file under src");
+        let opens = |line: &&str| {
+            let of = line.trim_end().trim_end_matches('{').trim_end();
+            line.starts_with("impl") && (of.ends_with(" Homed") || of.ends_with("::Homed"))
+        };
+        for line in code.lines().filter(opens) {
+            impls.push(format!("{}: {line}", file.display()));
+        }
+    }
+    impls
+}
+
+// A lead's ruling of 12 December 2026: at each end of a link a
+// machine held by its reach is taken as one not known to be a
+// worker, and a case of the link's holds what an end answers of it
+// beside what it answers of one yet to declare itself, at each
+// thing an end is asked, by name (`answers` in
+// src/link/declared_heard.rs). This holds that list to the source:
+// each function of that `impl` either moves what an end takes a
+// machine for or says a line, as listed here, or is asked there by
+// its name. So one added and left out of both fails here, and a
+// later arm that forgets a held machine can't land unasked: not by
+// a function written with a word before its `fn`, and not by a
+// second `impl` of the type, in that file or another of the link's
+// (our council 000018). What matches on the two machines outside
+// the type is held by each file's count, in the case below.
+#[test]
+fn each_thing_an_end_is_asked_of_what_it_takes_a_machine_for_is_asked_of_a_held_one() {
+    const MOVES_OR_SAYS: [&str; 12] = [
+        "new",
+        "said",
+        "kept",
+        "spoke",
+        "heard",
+        "settle",
+        "keeps_back",
+        "unheard_said",
+        "lets_go",
+        "apart_said",
+        "moved_said",
+        "began_said",
+    ];
+    let heard = std::fs::read_to_string(src().join("link/declared_heard.rs")).expect("its cases");
+    let table = body_of(
+        &heard,
+        "    fn answers(here: Here, there: There, made: bool)",
+    );
+    let gives = homed_gives();
+    let asked = |name: &str| table.contains(&format!("\"{name}\""));
+    let unasked: Vec<&String> = gives
+        .iter()
+        .filter(|name| !MOVES_OR_SAYS.contains(&name.as_str()) && !asked(name))
+        .collect();
+    assert!(
+        unasked.is_empty(),
+        "asked of an end and of no held one, in the case's list: {unasked:?}"
+    );
+    let gone: Vec<&&str> = MOVES_OR_SAYS
+        .iter()
+        .filter(|name| !gives.iter().any(|given| given == *name))
+        .collect();
+    assert!(gone.is_empty(), "listed here and given no more: {gone:?}");
+    assert_eq!(
+        gives.len(),
+        30,
+        "thirty in all, eighteen of them asked: {gives:?}"
+    );
+    assert_eq!(
+        impls_of_homed(),
+        ["link/mod.rs: impl Homed {"],
+        "and the type has the one `impl` read here"
+    );
+}
+
 /// How often each file of the link's code, its tests apart, writes
 /// a machine taken as yet to say what it declares and one held by
 /// its reach, of this end's machine and then of the other's: those
@@ -351,4 +459,58 @@ fn a_held_ends_refusal_of_a_carry_ordered_back_ends_by_what_it_waits_on_and_who_
         said.trim_end().ends_with(closes),
         "a held end's arm: {said}"
     );
+}
+
+// The same ruling's sixth term: what a held end keeps waiting is
+// bounded at each of the five places it waits, and this holds each
+// bound to where it is written, so none leaves unseen. The first
+// two are held by cases that drive them, the first across a
+// link's end too, and the fifth by the
+// case that lists the five; the ways that wait and the talks
+// asked to be followed are held by the lines that bound them,
+// since their files are past the length that takes a case: that
+// holds each line written, and nothing of what it does.
+#[test]
+fn each_bound_on_a_held_ends_waits_is_written_where_its_case_or_its_line_is_listed() {
+    const BOUNDS: [(&str, &str); 11] = [
+        (
+            "link/messages/sent/held_back.rs",
+            "fn no_more_words_that_wait_are_read_again_a_minute_than_the_most_and_the_rest_are_set_aside(",
+        ),
+        (
+            "link/messages/sent/held_back.rs",
+            "fn what_was_set_aside_while_words_waited_is_kept_for_the_next_link_as_this_one_ends(",
+        ),
+        (
+            "link/messages/sent/held_back.rs",
+            "fn a_links_end_keeps_for_the_next_no_more_words_that_waited_than_a_minute_reads_again(",
+        ),
+        (
+            "link/messages/sent/held_back.rs",
+            "fn a_link_that_judged_all_again_or_opened_on_what_was_kept_ends_by_the_same_bound(",
+        ),
+        (
+            "link/ahead.rs",
+            "fn what_is_owed_again_counts_toward_the_most_remembered(",
+        ),
+        (
+            "link/ahead.rs",
+            "fn a_keep_lets_go_a_line_owed_again_that_went_an_hour_ago(",
+        ),
+        ("link/ways_passed.rs", "if self.waiting.len() > MOST_HELD {"),
+        ("link/ways_passed.rs", "self.waiting.remove(longest);"),
+        (
+            "link/ways_passed.rs",
+            "self.waiting.retain(|(waits, _)| *waits != name);",
+        ),
+        ("link/mod.rs", "self.awaited_follow = Some(talks.to_vec());"),
+        (
+            "link/declared_heard.rs",
+            "fn a_held_end_waits_at_each_of_the_five_places_one_yet_to_declare_itself_waits(",
+        ),
+    ];
+    for (file, bound) in BOUNDS {
+        let text = std::fs::read_to_string(src().join(file)).expect("a source");
+        assert!(text.contains(bound), "{file} no longer writes {bound}");
+    }
 }
