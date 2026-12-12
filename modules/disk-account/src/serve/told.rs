@@ -14,6 +14,7 @@
 //! list marks how each is told: this suite holds `ACCOUNT` to the
 //! marks, and the guard's holds what its answer says to them.
 
+use disk_guard::accounting::names_no_place;
 use serde_json::{Map, Value};
 
 /// How one field of the answer is told.
@@ -25,8 +26,10 @@ pub(super) enum Told {
     /// A word the machine declared, the guard chose or the kernel gave,
     /// or nothing, as the answer says it. One holding a `/` is told as
     /// nothing: none of those words is a path, and a path that came to
-    /// stand under a word's name would be. A list or an object is told
-    /// by `Each` or `Fields` alone, so none passes whole.
+    /// stand under a word's name would be. The rule is the guard's own
+    /// (`names_no_place`), which its config check refuses a declared
+    /// word by, so the two can't part. A list or an object is told by
+    /// `Each` or `Fields` alone, so none passes whole.
     Word,
     /// An object, by the fields named here and no other.
     Fields(&'static [(&'static str, Told)]),
@@ -201,7 +204,7 @@ pub(super) const ACCOUNT: Told = Fields(&[
 pub(super) fn told(answer: &Value, how: &Told) -> Value {
     match (how, answer) {
         (Figure, Value::Number(_) | Value::Bool(_)) => answer.clone(),
-        (Word, Value::String(word)) if !word.contains('/') => answer.clone(),
+        (Word, Value::String(word)) if names_no_place(word) => answer.clone(),
         (Fields(named), Value::Object(fields)) => {
             let mut tells = Map::new();
             for (name, how) in *named {

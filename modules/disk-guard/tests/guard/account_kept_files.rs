@@ -15,7 +15,7 @@
 
 use crate::accounting::{account, counted, sysfs};
 use crate::cli::{Machine, write_file};
-use disk_guard::accounting::pool;
+use disk_guard::accounting::{names_no_place, pool};
 use disk_guard::cli::{account_answer, account_kept_files, owed_at_a_glance, used_at_a_glance};
 use disk_guard::least::{Least, Place};
 use disk_guard::written::{Count, Reading, Written, note};
@@ -52,7 +52,7 @@ fn fields<'said>(said: &'said Value, at: &str, into: &mut BTreeMap<String, Vec<&
 fn shaped(mark: &str, said: &Value) -> bool {
     match mark {
         "" => said.is_number() || said.is_boolean() || said.is_null(),
-        "word" => said.is_null() || said.as_str().is_some_and(|word| !word.contains('/')),
+        "word" => said.is_null() || said.as_str().is_some_and(names_no_place),
         "count" => said.is_array(),
         "whether" | "untold" => true,
         other => panic!("the list marks a field {other:?}, which no case knows"),
