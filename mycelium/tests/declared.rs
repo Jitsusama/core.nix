@@ -254,10 +254,11 @@ fn asked(socket: &Path, ask: &str) -> Value {
 // them in its journal too, as it starts, so a name given wrongly
 // shows where the start is read (our council 000009): once, where
 // its unit's word has it start itself again as where none does
-// (our council 000010), and nothing where it is started to guard
-// none. The names are of each kind a name may be made of. That the
-// node did start itself again shows by what it says on its way to
-// that alone, which stands before the networks (our council
+// (our council 000010), and that it guards none where it is started
+// so (our council 000016), since no network is guarded but by a
+// start's word. The names are of each kind a name may be made of.
+// That the node did start itself again shows by what it says on its
+// way to that alone, which stands before the networks (our council
 // 000011), and, where the system says what a process was started
 // with, by its unit's word being gone from what runs (our council
 // 000012); the node that guards none is started so too, so its
@@ -314,9 +315,17 @@ fn a_node_started_to_guard_networks_says_them_at_its_socket_and_in_its_journal()
         json!({"Ok": {"Guarded": []}}),
         "none named, none said"
     );
+    let unguarded = " alone, the one network the source names, since its start names none, \
+                     and reads a machine that always reaches it as a worker\n";
+    assert_eq!(
+        (journal.matches(opens).count(), journal.contains(unguarded)),
+        (1, true),
+        "and its journal says so, in one line of guarding: {journal}"
+    );
+    let starts_again = journal.find(STARTS_AGAIN);
     assert!(
-        journal.contains(STARTS_AGAIN) && !journal.contains("guards"),
-        "and its journal, read, says nothing of guarding: {journal}"
+        starts_again.is_some() && starts_again < journal.find(unguarded),
+        "after it has started itself again: {journal}"
     );
 }
 

@@ -3261,7 +3261,7 @@ pub(crate) mod tests {
         }
     }
 
-    fn placed(placement: &Placement) -> Option<&str> {
+    pub(crate) fn placed(placement: &Placement) -> Option<&str> {
         match placement {
             Placement::Placed { machine, .. } => Some(machine),
             _ => None,
