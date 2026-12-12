@@ -388,19 +388,21 @@ function reachable(session, answers) {
 const REDIAL_MS = 60000;
 
 // For how many seconds a session's machine has been out of reach while its want rides a
-// redial, to the nearest ten (10 to 60), or 0 where it rides none: its machine in reach; marked a minute
-// ago or longer, or at no instant its node says (`presence.unreachableSince`, in
-// milliseconds); or with nothing Joel could act on it by were it in reach (`reachable`, its
-// `beyond` the words that joined it before the mark). `now` is the instant it's weighed at.
+// redial, to the nearest ten (10 to 60), or 0 where it rides none: its machine in reach;
+// marked a minute ago or longer, or at no instant its node says
+// (`presence.unreachableSince`, in milliseconds); or with nothing Joel could act on it by
+// were it in reach (`reachable`), `joined` being the words that joined it before the mark
+// (joinedStill), since the node says none for a machine no link reaches. `now` is the
+// instant it's weighed at.
 // A mark may stand ahead of the clock by up to a day (mycelium's PROTOCOL, a clock set back
 // or a hand): one a minute ahead or more rides nothing, so no mark holds a row for a day.
 // In tens, so a list that says the count is made again six times in the minute, not sixty.
-function ridesOut(session, answers, now) {
+function ridesOut(session, answers, now, joined) {
     if (session?.reachable !== false) {
         return 0;
     }
     const since = Number(session.presence?.unreachableSince ?? Number.NaN);
-    const stood = Object.assign({}, session, { reachable: true, attach: session.beyond ?? null });
+    const stood = Object.assign({}, session, { reachable: true, attach: joined ?? null });
     const within = Number.isFinite(since) && Math.abs(now - since) < REDIAL_MS;
     if (!(within && reachable(stood, answers))) {
         return 0;
@@ -408,8 +410,26 @@ function ridesOut(session, answers, now) {
     return Math.max(1, Math.round((now - since) / 10000)) * 10;
 }
 
-// Which addresses moved between two lists of those left off what waits on Joel, each a string
-// of addresses split by spaces as Sessions.qml's `unreached` is: `left`, those newly off it,
+// The words that join each session elsewhere from here, by its address: what its record
+// says while its machine is in reach, and what `earlier` kept for it once its machine is
+// marked out of reach, when the node says none (mycelium gives words only while a link
+// reaches the machine). `records` are PiSource.js's entries; one no longer among them is
+// kept no more, so the list is never longer than the sessions heard.
+function joinedStill(earlier, records) {
+    const still = {};
+    for (const record of records) {
+        const address = String((record.presence?.addresses ?? [])[0] ?? "");
+        const words = record.reachable === false ? earlier[address] : record.attach;
+        const joins = Array.isArray(words) ? words.length > 0 : !!words;
+        if (record.here === false && address !== "" && joins) {
+            still[address] = words;
+        }
+    }
+    return still;
+}
+
+// Which addresses moved between two lists of sessions, each a string of addresses split by
+// spaces as Sessions.qml's `unreached` is: `left`, those newly off it,
 // and `back`, those no longer, so the journal says only what moved as a machine flaps.
 function moved(earlier, latest) {
     const listed = addresses => (addresses === "" ? [] : addresses.split(" "));

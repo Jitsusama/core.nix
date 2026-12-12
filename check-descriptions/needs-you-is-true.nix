@@ -13,5 +13,7 @@
   and an entry saying less than a whole one is read the way that hides least;
   and a want whose machine is marked out of reach rides it out for a minute from the node's
   mark, said in tens of seconds, still at 59 s and no longer at 61 s, the clock given, only
-  where he could act on it but for the mark
+  where he could act on it but for the mark, by answers served, a window here or the words
+  that joined it, which are kept by its address while its machine is in reach, held
+  through its mark and let go with its record
 ''

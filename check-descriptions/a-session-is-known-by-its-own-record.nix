@@ -64,5 +64,7 @@
   most and the eighth saying so, a program's name said plainly less its line end, and one
   asked with no cell read reading it itself; and a want whose machine's link is being made
   again keeps its place in what waits on him for a minute from the node's mark, ringing
-  nothing, and is named as left off only once that minute is over
+  nothing, and is named as left off only once that minute is over, one with no window or
+  answers riding by the words that joined it before the mark alone, and one that only
+  seems to ride by an instant read long ago having the clock read again and riding none
 ''

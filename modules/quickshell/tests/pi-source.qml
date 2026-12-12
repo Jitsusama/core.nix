@@ -90,11 +90,6 @@ QtObject {
         expect("one elsewhere says where, how to join it and when it changed",
             away.machine === "lantern" && away.attach[0] === "kitty"
                 && away.changed === Date.parse("2026-11-08T01:00:00Z"), JSON.stringify(away));
-        // What joined one before its machine went is kept apart, so its want can ride out a
-        // redial (Waiting.js's ridesOut); one in reach keeps none apart.
-        expect("one out of reach keeps apart the words that joined it, one in reach none",
-            JSON.stringify([out.beyond, away.beyond]) === '[["kitty"],null]',
-            JSON.stringify([out.beyond, away.beyond]));
 
         // One pi's host runs here keeps the words the node gives to view
         // it, which Go To and Reopen Them All open its viewer by.
@@ -129,10 +124,9 @@ QtObject {
             attach: "mycelium attach s-gone",
             presence: presence("s-gone", "A011", { state: "parked" }) } }).resting[0];
         const outSays = JSON.stringify([parkedOut?.reachable, parkedOut?.attach,
-            parkedAt(false)?.reachable, parkedOut?.beyond, parkedAt(false)?.beyond]);
-        expect("one parked out of reach keeps no way in, the words that joined it kept apart",
-            outSays === JSON.stringify([false, null, true, "mycelium attach s-gone", null]),
-            outSays);
+            parkedAt(false)?.reachable]);
+        expect("one parked out of reach keeps no way in",
+            outSays === JSON.stringify([false, null, true]), outSays);
         // A session writes its own presence: an address out of an
         // address's shape is none, and a session whose first, its own, is
         // out of it is passed over, as one naming none is.

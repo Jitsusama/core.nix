@@ -58,9 +58,7 @@ function placed(key, session) {
     // words to view it, since one asleep in pi's host wakes only as it's
     // viewed. One parked on another machine says so, as one running there
     // does, so Wake never reopens it here (Sessions' reopensUnwoken).
-    // One parked on a machine out of reach has no words that reach it, as one running there;
-    // the words that reached it are kept apart (`beyond`), so a want can be judged as it stood
-    // before the mark while its link is made again (Waiting.js's ridesOut).
+    // One parked on a machine out of reach has no words that reach it, as one running there.
     // The node names a session elsewhere parked nowhere today (mycelium's node/standing.rs
     // gives `parked` only to one here): one on a machine lost comes as running, its state
     // `unreachable` (mesh.rs's session), so the live branch below is the one that marks it.
@@ -70,8 +68,7 @@ function placed(key, session) {
         return { into: "resting", entry: Object.assign({
             file: id, presence, window: session.window ?? null, held: session.held ?? null,
             attach: there && out ? null : session.attach ?? null
-        }, there ? { machine: String(session.machine), here: false, reachable: !out,
-            beyond: out ? session.attach ?? null : null } : {}) };
+        }, there ? { machine: String(session.machine), here: false, reachable: !out } : {}) };
     }
     if (session.standing === "closed") {
         return { into: "ending", entry: { file: id, presence, window: null, held: null, changed } };
@@ -91,7 +88,6 @@ function placed(key, session) {
         file: id, presence, window, held: null,
         machine: String(session.machine), here: false,
         attach: out ? null : session.attach ?? null,
-        beyond: out ? session.attach ?? null : null,
         reachable: !out, changed
     } };
 }

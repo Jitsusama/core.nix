@@ -1989,12 +1989,14 @@ Provider {
         const heardNow = LookWants.heardAs(wantLooksHeard, one);
         if (one.want !== undefined && heardNow.unreached === true) {
             if (heardNow.shows !== true || !LookWants.saysSeen(choice)) {
-                // Said on the foot too, so no press goes unanswered: its row stays while
-                // its machine's link is made again (Sessions.notReached), his to press.
-                const from = wantingHeard.concat(beyondHeard)
-                    .find(session => session.address === one.want.address);
-                provider.launcher?.say([[filledIn((Words.of("on:waiting").said ?? {})
-                    .notReachedYet ?? "", { name: from?.title ?? one.want.address }), ""]], true);
+                // One whose want rides out its machine's redial (Sessions.notReached) keeps
+                // its row, his to press, so its press is answered on the foot as its ask's
+                // own row answers a Return; one gone longer says nothing here, as before.
+                const from = wantingHeard.find(session => session.address === one.want.address);
+                if (from && Sessions.notReached(from) > 0) {
+                    provider.launcher?.say([[waitingSaid("notReachedYet",
+                        { name: from.title ?? one.want.address }), ""]], true);
+                }
                 console.info(`Now: look ${Presented.quoted(one.id)} wasn't answered: its `
                     + "session's machine is out of reach, and only that he saw it is kept");
                 return;
@@ -2581,14 +2583,27 @@ Provider {
         return true;
     }
 
+    // What a look's side says first of a session out of reach: for how long
+    // it hasn't been reached while its want rides out its machine's redial
+    // (Sessions.notReached), as its ask's own row says it, else that it is
+    // out of reach; nothing of one in reach.
+    function lookAway(one) {
+        if (one.unreached !== true)
+            return "";
+        const from = wantingHeard.find(session => session.address === one.want?.address);
+        const seconds = from ? Sessions.notReached(from) : 0;
+        return seconds > 0 ? waitingSaid("notReached", { seconds })
+            : waitingSaid("outOfReach", {});
+    }
+
     // What a look's row says at its side: the answer given, while it may
     // yet take, or that it didn't go, else, while it waits, in its second
     // form "asks you" where it wants an answer, then the strongest reason it
     // waits, so those that want something read apart down the column
     // (QGB4ON's layout), and in its first form what it asks, else that
     // reason; or, in History, how it went and when. One whose session's
-    // machine is out of reach says so first, since a look that leads to
-    // its session opens none then, and what he gives it waits for it.
+    // machine is out of reach says so first (lookAway), since a look that
+    // leads to its session opens none then, and what he gives it waits.
     function lookSide(one, now, say) {
         const given = Looks.answering(one, lookAnswers, now);
         if (given !== "")
@@ -2603,7 +2618,7 @@ Provider {
         // One that opening answers only shows him something, so it never says it asks.
         const asked = LookWants.openAnswers(one) === null
             && LookForm.asksBack(one, lookOffers(one));
-        const away = one.unreached === true ? waitingSaid("outOfReach", {}) : "";
+        const away = lookAway(one);
         const said = LookForm.secondForm(one)
             ? [away, asked ? waitingSaid("asksYou", {}) : "", reason]
             : [away, Looks.askOf(one) || reason];
@@ -3396,10 +3411,13 @@ Provider {
     // What a session asks Joel while its machine's link is being made again
     // (Sessions.notReached): its row under its own key, so it keeps its
     // place and the cursor on it, saying for how long it hasn't been
-    // reached. Nothing he pressed would reach it, so it has no acts but Put
-    // It Off, which is kept here, and its Return says so in the foot and
-    // answers nothing; the row with its answers is made again the moment
-    // its machine is back (wantRow).
+    // reached. Nothing he pressed would reach it, so it is held still as
+    // the launcher holds a row with nothing to do yet (Arming.js): it has
+    // no run and nothing to step into, its Return keeps the launcher and
+    // says why on the foot, and a walk from outside is refused with the
+    // same words. Put It Off, which is kept here, still takes it. The row
+    // with its answers is made again the moment its machine is back
+    // (wantRow).
     function notReachedRow(made, madeFrom, seconds) {
         const key = `on:waiting:want:${madeFrom.address}`;
         const address = madeFrom.address;
@@ -3413,13 +3431,14 @@ Provider {
             // Not gone, whatever Agents' row says of one out of reach: a
             // gone row's Return does nothing and says nothing.
             gone: false,
+            still: true,
+            stillWhy: filledIn(said.notReachedYet ?? "", { name: madeFrom.title ?? address }),
+            run: undefined,
             returns: null,
             verb: "",
             verbs: null,
             targets: null,
-            stays: true,
-            run: () => provider.launcher?.say([[filledIn(said.notReachedYet ?? "",
-                { name: madeFrom.title ?? address }), ""]], true)
+            stays: false
         }));
     }
 
