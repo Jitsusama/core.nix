@@ -31,8 +31,18 @@ on it acts on the network.
   cell the keys are on.
 - **Names stand beside few marks:** the cell the keys are on, each cell
   that needs him or is stuck, and the eight busiest others; a phone names
-  three. Every other cell is a mark until the keys or the pointer are on
-  it.
+  three. A long name is cut short at rest, and whole on the cell the keys
+  or the pointer are on. A name stands only where it hides nothing of the
+  web: one of the busiest with no clear spot is not said, and one that
+  needs him stands off the web's dense middle, on a hair back to its
+  mark. Every other cell is a mark until the keys or the pointer are on
+  it, or the view goes closer.
+- **The map goes closer** as any map does: the wheel or a pinch where the
+  pointer is, a drag to move the web, a double press on open ground, and
+  plus, minus and 0 by key. Closer, a mark is a little larger, lines and
+  names keep their size, and more cells in sight say their names, every
+  one from three times in, each where it stands clear. The view goes
+  from the whole web to six times in; it is not kept in the address.
 - **A cell opens where it lies.** The map goes in to it and the cells it
   talks with, the rest falls back, and its outline hangs beside it: its
   name, what it says and when; what it is for; each plan it keeps; who
@@ -68,7 +78,9 @@ on it acts on the network.
 | ---------------- | ------------------------------------------------------------ |
 | Arrows, h j k l  | Walk to the nearest cell in sight that way                   |
 | Return           | Go in to the cell the keys are on, or back out of it         |
-| -                | Step back out of what is open                                |
+| +                | Go closer to the web, about the cell the keys are on         |
+| 0                | Show the whole web again                                     |
+| -                | Step back out of what is open, then out of a closer view     |
 | n                | Go in to the next cell that needs him                        |
 | /                | Find a cell by its name; Return goes to the first found      |
 | Esc              | Let go of the name being found                               |
