@@ -25,6 +25,7 @@ use mycelium::client::Client;
 use mycelium::flow::Flows;
 use mycelium::group::{Group, Pattern};
 use mycelium::guarded::Guarded;
+use mycelium::hold::attach::{ended_line, gone_before_joining};
 use mycelium::hold::environment::ServiceManager;
 use mycelium::hold::journal::{Broke, SystemJournal};
 use mycelium::hold::start::{Scope, Starter, login_shell};
@@ -11590,28 +11591,6 @@ fn attach(dir: &Path, id: &str, joining: Joining) -> io::Result<()> {
     };
     tell!("{}", ended_line(id, kept));
     Ok(())
-}
-
-/// Whether joining a hold failed as `error` says because it ended between
-/// its socket being found and joined: its socket gone, or no longer
-/// answered.
-fn gone_before_joining(error: &io::Error) -> bool {
-    matches!(
-        error.kind(),
-        io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused
-    )
-}
-
-/// What attach says once the session held as `id` has ended, with how,
-/// where its holder `kept` it.
-fn ended_line(id: &str, kept: io::Result<Option<hold::outcome::Outcome>>) -> String {
-    match kept {
-        Ok(Some(ended)) => format!(
-            "mycelium: the session held as {id} has ended: it {}",
-            ended.how()
-        ),
-        _ => format!("mycelium: the session held as {id} has ended"),
-    }
 }
 
 /// Says in `journal` that the attach of `session` through `host` of

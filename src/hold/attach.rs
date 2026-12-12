@@ -164,6 +164,28 @@ async fn type_into(
     }
 }
 
+/// Whether joining a hold failed as `error` says because it ended between
+/// its socket being found and joined: its socket gone, or no longer
+/// answered.
+pub fn gone_before_joining(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused
+    )
+}
+
+/// What attach says once the session held as `id` has ended, with how,
+/// where its holder `kept` it.
+pub fn ended_line(id: &str, kept: io::Result<Option<super::outcome::Outcome>>) -> String {
+    match kept {
+        Ok(Some(ended)) => format!(
+            "mycelium: the session held as {id} has ended: it {}",
+            ended.how()
+        ),
+        _ => format!("mycelium: the session held as {id} has ended"),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
