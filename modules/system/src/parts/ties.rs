@@ -16,6 +16,12 @@ const GIGABYTE: f64 = 1e9;
 /// core where it has more than ten.
 const TENTHS: f64 = 10.0;
 
+/// The most steps a processor's share is said in, more than any room has
+/// cores: the count is the machine's own word, and one that says more is
+/// said no finer, so how often a watch is told a machine stays the
+/// daemon's to say.
+const STEPS_AT_MOST: f64 = 1024.0;
+
 /// The longest name mycelium-link takes for a machine.
 const LONGEST_NAME: usize = 64;
 
@@ -259,12 +265,13 @@ fn figures(said: &Value) -> Value {
 /// of 96 cores in steps of one of them, where a tenth is nearly ten cores
 /// and seven busy read as none or as ten. A machine of ten cores or fewer,
 /// or one that says no cores, keeps the tenth, so none is said coarser than
-/// it was.
+/// it was, and one that says more cores than any room has is said in
+/// `STEPS_AT_MOST`, so none is told again at every reading.
 fn busy(said: &Value) -> Value {
     let steps = said
         .pointer("/cpu/cores")
         .and_then(Value::as_f64)
-        .map_or(TENTHS, |cores| cores.max(TENTHS));
+        .map_or(TENTHS, |cores| cores.clamp(TENTHS, STEPS_AT_MOST));
     match said.pointer("/cpu/busy").and_then(Value::as_f64) {
         Some(share) => json!((share * steps).round() / steps),
         None => said.pointer("/cpu/busy").cloned().unwrap_or(Value::Null),
@@ -543,6 +550,20 @@ mod tests {
             json!(1.0),
             "a processor all busy wasn't said so"
         );
+        // A step finer than any view says it would tell every watch of the
+        // machine again at each reading, on the machine's own word.
+        for cores in [json!(4_000_000_000_u32), json!(1e12), json!(100_000)] {
+            assert_eq!(
+                busy(cores.clone(), 0.071_234_567),
+                json!(73.0 / 1024.0),
+                "a machine saying {cores} cores was told finer than a room of 1,024"
+            );
+        }
+        assert_eq!(
+            busy(json!(1024), 0.5 + 0.4 / 1024.0),
+            json!(0.5),
+            "a room of 1,024 cores isn't said to the core"
+        );
     }
 
     #[test]
@@ -710,6 +731,9 @@ mod tests {
                 Value::Null,
                 "{what}, stopped, was told so too"
             );
+            // The node leaves the word out of one unheard and never says it
+            // as false (its facts.rs); a false is how it reads one back, so
+            // a build that said it would be told the same.
             let mut unheard = room_out_of_reach(&declared);
             unheard["heard_this_run"] = json!(false);
             assert_eq!(

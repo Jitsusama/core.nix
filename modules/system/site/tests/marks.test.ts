@@ -1,6 +1,7 @@
 // The outline's drawings: a heap of squares for a part of the cloud, a machine at hand as its
 // screen, a reading as a meter, cells as dots and days as bars, each drawn by class and a
-// reading that wasn't read drawn hollow, never empty.
+// reading that wasn't read drawn hollow, never empty; the ground just under its heap; and the
+// words a drawing says made safe for markup.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
@@ -136,7 +137,7 @@ it("stands a heap on a ground filled as far as its machines hold the cells they 
     "a heap whose machines declare no most drew a ground",
   );
   const half = heap(kinds, 0.5, "one of the two they hold at most");
-  assert.match(half, pattern(String.raw`<path class="ground" d="M1 47H79"/>`));
+  assert.match(half, pattern(String.raw`<path class="ground" d="M1 [\d.]+H79"/>`));
   assert.match(
     half,
     pattern(String.raw`<title>one of the two they hold at most</title>`),
@@ -144,12 +145,49 @@ it("stands a heap on a ground filled as far as its machines hold the cells they 
   );
   assert.match(
     half,
-    pattern(String.raw`<path class="held" d="M1 47h39"/>`),
+    pattern(String.raw`<path class="held" d="M1 [\d.]+h39"/>`),
     "the ground wasn't filled as far as the cells held of those it could hold",
   );
   assert.equal(all(half, String.raw`(<rect )`).length, 3, "the ground was drawn as a square");
   assert.doesNotMatch(heap(kinds, 0), pattern(String.raw`held`), "none held drew a mark");
-  assert.match(heap(kinds, 3), pattern(String.raw`class="held" d="M1 47h78"`), "past its most");
+  assert.match(heap(kinds, 3), pattern(String.raw`class="held" d="M1 [\d.]+h78"`), "past its most");
+});
+
+it("lays the ground just under its heap, however short the heap stands", () => {
+  for (const count of [1, 3, 15, 59, HEAP_MOST]) {
+    const kinds = squares(count);
+    const foot = Math.max(...heapOf(kinds).map(({ y, side }) => y + side));
+    const drawn = heap(kinds, 0.5, "half");
+    const [ground] = all(drawn, String.raw`class="ground" d="M1 ([\d.]+)H`).map(Number);
+    const [held] = all(drawn, String.raw`class="held" d="M1 ([\d.]+)h`).map(Number);
+    assert.ok(ground !== undefined, `a heap of ${count} drew no ground`);
+    const clear = ground - foot;
+    assert.ok(
+      clear >= 2 && clear <= 3,
+      `the ground lies ${clear.toFixed(2)} under a heap of ${count}, not just under it`,
+    );
+    assert.equal(held, ground, "the ground's fill is drawn off its rail");
+  }
+});
+
+it("makes the words a drawing says safe, though only figures are handed it today", () => {
+  const words = `<b title="x">&'`;
+  const safe = "&#60;b title=&#34;x&#34;&#62;&#38;&#39;";
+  for (const [drawn, what] of [
+    [heap(squares(3), 0.5, words), "a heap's ground"],
+    [meter(0.5, { said: words }), "a meter"],
+    [
+      laptop(
+        { processor: 0.5, memory: 0.5, disk: 0.5, battery: undefined },
+        new Map(),
+        () => words,
+      ),
+      "a bar",
+    ],
+  ] as const) {
+    assert.ok(drawn.includes(`<title>${safe}</title>`), `${what} wrote its words as markup`);
+    assert.doesNotMatch(drawn, pattern(String.raw`<b `), `${what} let a tag through`);
+  }
 });
 
 it("draws cells as dots, filled busy and hollow idle, sixty at most", () => {

@@ -1,10 +1,12 @@
 /* The machines' marks: a machine at hand as its screen on its base, holding a
    bar for what it has in use; a part of the cloud as a heap of squares, a
    square a machine, brighter when busier, hollow when out of reach, gold when
-   worth a look, on a ground filled as far as it holds the cells it could; and
-   inside an opened row, a reading as a meter, cells as dots and days as bars.
-   Of a machine's three readings the one nearest full is the brightest. Each is
-   drawn by class, in the roles site.css names, which is loaded after this. */
+   worth a look, on a ground just under it, filled as far as it holds the cells
+   it could; and inside an opened row, a reading as a meter, cells as dots and
+   days as bars. Of a machine's three readings the one nearest full is the
+   brightest, short of the strongest ink, which in the light look is black and
+   heavy beside the rest. Each is drawn by class, in the roles site.css names,
+   which is loaded after this. */
 
 .storey {
   display: block;
@@ -31,7 +33,7 @@
 
 .storey .busy,
 :is(.storey, .meter) .lit.near {
-  fill: var(--lit);
+  fill: color-mix(in oklab, var(--lit) 85%, transparent);
 }
 
 /* The ground a heap stands on: a meter's rail, and its fill. */
@@ -108,7 +110,7 @@
 }
 
 .meter .lit {
-  fill: color-mix(in oklab, var(--lit) 70%, transparent);
+  fill: color-mix(in oklab, var(--lit) 55%, transparent);
 }
 
 /* Three readings a machine, in three columns under one line of heads. */

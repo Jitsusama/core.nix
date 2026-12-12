@@ -3,13 +3,15 @@
 // cloud's machines, the ones lent or paid for, are three rows between them: at work (holding
 // cells), idle (ready, holding none) and out of reach. Those stopped on purpose are one quiet
 // line, and the parts across the machines the last row. A row with nothing in it isn't listed.
-// Rows stand by name, so a reading that tells the machines in another order moves none, and a
-// row the reader has open or is on stays where they have it through a reading.
+// Rows stand by name, at hand and inside each part of the cloud, so a reading that tells the
+// machines in another order, or another machine's cells or trouble, moves none; and a row the
+// reader has open or is on stays in the row that listed it through a reading, whatever the
+// reading makes of it, but one stopped on purpose, which is named with those stopped.
 // What is read of one machine is readings.ts's. Nothing here touches the page, so each case is
 // tried in Node (tests/outline.test.ts).
 
 import { isHere, type System, type Thing, thingsOf } from "./model.ts";
-import { asksOf, cellsOn, RANK, type Tone, toneOf, worse } from "./readings.ts";
+import { asksOf, cellsOn, type Tone, toneOf, worse } from "./readings.ts";
 import { lost } from "./ties.ts";
 
 /** The rows that stand for many machines, and the two that stand for none, as each is named. */
@@ -75,61 +77,83 @@ interface Listed {
    * not told from the cloud's, which never stands whole as one of his own.
    */
   readonly more: readonly Thing[];
-  /** The cloud's machines holding cells: what is worth a look first, then the most cells. */
+  /** The cloud's machines holding cells, by name. */
   readonly work: readonly Thing[];
-  /** The cloud's machines ready and holding none, what is worth a look first. */
+  /** The cloud's machines ready and holding none, by name. */
   readonly idle: readonly Thing[];
-  /** The cloud's machines the node can't reach: those still holding cells first, the most first. */
+  /** The cloud's machines the node can't reach, by name. */
   readonly away: readonly Thing[];
   /** Every machine stopped on purpose, at hand or the cloud's. */
   readonly stopped: readonly Thing[];
+  /** The machines listed where the reader holds them, by key, whatever a reading made of them. */
+  readonly held: ReadonlySet<string>;
+  /** Those of them a reading would list in another row, which the row keeping them isn't about. */
+  readonly strays: ReadonlySet<string>;
 }
 
+/** A row a machine the reader holds may be kept in: at hand whole, or one of the rows for many. */
+type Kept = "hand" | typeof MORE | typeof WORK | typeof IDLE | typeof AWAY;
+
 /**
- * The machines at hand the reader holds through a reading: those that stay drawn whole and
- * those that stay in the fold, whatever the reading would make of them.
+ * The machines the reader holds through a reading, each by its key with the row that listed
+ * it, where it stays whatever the reading would make of it.
  */
-interface Stays {
-  readonly whole: ReadonlySet<string>;
-  readonly folded: ReadonlySet<string>;
-}
-
-/** No machine stays: the listing of a page nobody has touched. */
-const NONE_STAY: Stays = { whole: new Set(), folded: new Set() };
+type Stays = ReadonlyMap<string, Kept>;
 
 /**
- * The machines at hand a reading leaves where they are: each of `rows`, the rows the reader
- * has open and the one the cursor is on, as `before` listed it, whole or folded. So no reading
- * folds away the row they are reading, or lifts one out of the fold they opened.
+ * The machines a reading leaves where they are: each of `rows`, the rows the reader has open
+ * and the one the cursor is on, in the row `before` listed it in. So no reading folds away
+ * the row they are reading, lifts one out of the fold they opened, or takes a room out of the
+ * part of the cloud they are reading it in.
  */
 function staysOf(before: Listed | undefined, rows: readonly (string | null)[]): Stays {
-  const among = (machines: readonly Thing[] = []): ReadonlySet<string> =>
-    new Set(machines.map((each) => each.key).filter((key) => rows.includes(key)));
-  return { whole: among(before?.hand), folded: among(before?.more) };
+  const kept = new Map<string, Kept>();
+  if (before !== undefined) {
+    const { hand, more, work, idle, away } = before;
+    for (const [row, machines] of [
+      ["hand", hand],
+      [MORE, more],
+      [WORK, work],
+      [IDLE, idle],
+      [AWAY, away],
+    ] as const) {
+      for (const { key } of machines.filter((each) => rows.includes(each.key))) {
+        kept.set(key, row);
+      }
+    }
+  }
+  return kept;
 }
 
-/** The machines of `system`, each in the row it falls in, those `stays` names where they were. */
-function listedOf(system: System, stays: Stays = NONE_STAY): Listed {
+/**
+ * The machines of `system`, each in the row it falls in, by name, those `stays` names kept
+ * in the row they were in. One stopped on purpose is never kept: it is named with those
+ * stopped, since no row for many can say of one of its machines that it was stopped.
+ */
+function listedOf(system: System, stays: Stays = new Map()): Listed {
   const machines = thingsOf(
     system.parts.find((part) => part.part === "machines"),
     "machine",
   );
   const here = system.machine;
-  const of = (place: InRow): Thing[] => machines.filter((each) => placeOf(each, here) === place);
-  const byCells = (one: Thing, other: Thing): number =>
-    (cellsOn(other) ?? 0) - (cellsOn(one) ?? 0) || one.name.localeCompare(other.name);
-  const byTone = (one: Thing, other: Thing): number =>
-    RANK.indexOf(toneOf(one.health)) - RANK.indexOf(toneOf(other.health));
+  const keptIn = (each: Thing): Kept | undefined =>
+    placeOf(each, here) === STOPPED ? undefined : stays.get(each.key);
+  // By name, never as told or by what a machine holds: the daemon tells the worst first, so a
+  // machine whose health turned, or whose cells came or went, would move every row under it.
   const hereFirst = (one: Thing, other: Thing): number =>
     Number(isHere(other, here)) - Number(isHere(one, here));
-  // By name, never as told: the daemon tells the worst first, so a machine whose health turned
-  // would move every row under it.
-  const hand = of("hand").sort(
+  const named = [...machines].sort(
     (one, other) =>
       hereFirst(one, other) ||
       one.name.localeCompare(other.name) ||
       one.key.localeCompare(other.key),
   );
+  const of = (row: InRow): Thing[] =>
+    named.filter((each) => {
+      const kept = keptIn(each);
+      return (kept === MORE ? "hand" : (kept ?? placeOf(each, here))) === row;
+    });
+  const hand = of("hand");
   // Past eight, those drawn whole are this machine and then those in reach, since a fleet gone
   // quiet would take every row.
   const first = new Set(
@@ -139,14 +163,19 @@ function listedOf(system: System, stays: Stays = NONE_STAY): Listed {
       .slice(0, HAND_WHOLE),
   );
   const whole = (each: Thing): boolean =>
-    stays.whole.has(each.key) || (first.has(each) && !stays.folded.has(each.key));
+    keptIn(each) === "hand" || (first.has(each) && keptIn(each) !== MORE);
+  const kept = machines.filter((each) => keptIn(each) !== undefined);
+  const strayed = (each: Thing): boolean =>
+    (keptIn(each) === MORE ? "hand" : keptIn(each)) !== placeOf(each, here);
   return {
     hand: hand.filter(whole),
     more: hand.filter((each) => !whole(each)),
-    work: of(WORK).sort((one, other) => byTone(one, other) || byCells(one, other)),
-    idle: of(IDLE).sort((one, other) => byTone(one, other) || byCells(one, other)),
-    away: of(AWAY).sort(byCells),
+    work: of(WORK),
+    idle: of(IDLE),
+    away: of(AWAY),
     stopped: of(STOPPED),
+    held: new Set(kept.map((each) => each.key)),
+    strays: new Set(kept.filter(strayed).map((each) => each.key)),
   };
 }
 
@@ -183,11 +212,12 @@ function idleNamed(idle: readonly Thing[], kept: ReadonlySet<string>): readonly 
 }
 
 /**
- * The machines out of reach that are named, the rest only counted: those that still hold cells
- * and those that carry a look of their own, a disk nearly full when they went quiet.
+ * The machines of a row of those out of reach that are named, the rest only counted: those
+ * that still hold cells, those that carry a look of their own, a disk nearly full when they
+ * went quiet, and any in `kept`, which the reader holds, one back in reach among them.
  */
-function namedAway(away: readonly Thing[]): readonly Thing[] {
-  return away.filter(asking);
+function namedAway(away: readonly Thing[], kept: ReadonlySet<string> = new Set()): Thing[] {
+  return away.filter((each) => asking(each) || kept.has(each.key) || !lost(each.ties));
 }
 
 /** How one machine's square is drawn in its row's heap. */
@@ -222,7 +252,7 @@ function squaresOf(machines: readonly Thing[]): readonly Square[] {
   return [...machines].sort((one, other) => one.key.localeCompare(other.key)).map(squareOf);
 }
 
-export type { InRow, Listed, Square, Stays };
+export type { InRow, Kept, Listed, Square, Stays };
 export {
   ACROSS,
   AWAY,

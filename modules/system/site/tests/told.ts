@@ -65,13 +65,20 @@ function machineTold(name: string, told: Told = {}): Machine {
   };
 }
 
-/** A cloud machine's figures: 96 cores, and `used` of its processor, memory and disk. */
+/** The most cells each cloud machine of these tests declares it holds. */
+const CELLS_AT_MOST = 20;
+
+/**
+ * A cloud machine's figures: 96 cores, `used` of its processor, memory and disk, and the most
+ * cells it declares it holds.
+ */
 function cloudFigures(used: readonly [number, number, number] = [0, 0.1, 0.1]): object {
   return {
     system: "linux",
     os: "NixOS 26.11",
     cores: 96,
     cpu_busy: used[0],
+    cells_at_most: CELLS_AT_MOST,
     memory: 378 * GB,
     memory_available: Math.round(378 * (1 - used[1])) * GB,
     disk: 492 * GB,
@@ -180,7 +187,8 @@ const NEARLY_FULL = {
 /**
  * The scale the page was drawn at: kestrel at hand and 106 in the cloud, 15 at work holding 79
  * cells, one of them with a disk nearly full, 32 idle, and 59 out of reach, each last heard on
- * `heardAt`, six of them still holding 11 cells.
+ * `heardAt`, six of them still holding 11 cells. One out of reach keeps the figures it last
+ * said, as its node keeps its record, the most cells it declares among them.
  */
 function fleetTold(heardAt = "2026-12-09T12:00:00Z"): readonly Machine[] {
   const work = AT_WORK.map(([digits, cells, ...used], at) =>
@@ -200,7 +208,6 @@ function fleetTold(heardAt = "2026-12-09T12:00:00Z"): readonly Machine[] {
       reached: false,
       heardAt,
       cells: [0, STRANDED[at] ?? 0],
-      figures: { costs_money: true, lent: true },
     }),
   );
   const kestrel = machineTold("kestrel", {
@@ -283,6 +290,7 @@ function read(markup: string): string {
 export {
   all,
   AT_WORK,
+  CELLS_AT_MOST,
   CLOUD,
   cloudFigures,
   cloudTold,
