@@ -38,7 +38,8 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use super::comes_back::{Again, Line};
+use super::comes_back::{Again, Kept, Line};
+use super::line_kept::keepers_of;
 use super::{Shared, kept_told};
 use crate::carry::easing;
 use crate::declared::Kind;
@@ -102,8 +103,12 @@ pub(super) struct Book {
     /// for where no presence here makes one ([`row_of`]).
     rows: Mutex<HashMap<String, Session>>,
     /// The fence each line an earlier boot left says its session
-    /// ran in, strict where it says none, by session.
+    /// ran in, strict where it says none, by session: the
+    /// strictest of them where more lines than one keep it.
     fences: Mutex<HashMap<String, Kind>>,
+    /// The sessions two or more of those lines each keep as theirs
+    /// ([`keepers_of`]).
+    twice: Mutex<HashSet<String>>,
     /// The folder whose lines were last read into it, where any
     /// were.
     read: Mutex<Option<String>>,
@@ -125,13 +130,24 @@ impl Book {
         before.as_ref() != says.get(session)
     }
 
-    /// Has the rows say `kept`, what the lines say now, and what
-    /// they said of each session let go that `kept` holds no word
-    /// of, and keeps `rows`, the row each line makes, and `fences`,
-    /// the fence each ran in; whether that moved any.
-    fn read(&self, (mut kept, rows, fences): Lines) -> bool {
+    /// Has the rows say what the lines say now, and what they said
+    /// of each session let go that they hold no word of, and keeps
+    /// the row each line makes, the fence each ran in and the
+    /// sessions two keep; whether that moved any.
+    fn read(&self, lines: Lines) -> bool {
+        let Lines {
+            says: mut kept,
+            rows,
+            fences,
+            twice,
+        } = lines;
         let ran = self.fences.lock();
         *ran.unwrap_or_else(PoisonError::into_inner) = fences;
+        let doubled = self.twice.lock();
+        let mut doubled = doubled.unwrap_or_else(PoisonError::into_inner);
+        let retold = *doubled != twice;
+        *doubled = twice;
+        drop(doubled);
         let made = self.rows.lock();
         let mut made = made.unwrap_or_else(PoisonError::into_inner);
         let remade = *made != rows;
@@ -146,7 +162,7 @@ impl Book {
         }
         let moved = *says != kept;
         *says = kept;
-        moved || remade
+        moved || remade || retold
     }
 
     /// The row of each session a line an earlier boot left is still
@@ -199,14 +215,27 @@ impl Book {
     }
 }
 
-/// What the lines an earlier boot left say of each session's return,
-/// the row each makes of its session, and the fence each says its
-/// session ran in, all by session.
-type Lines = (
-    HashMap<String, Returning>,
-    HashMap<String, Session>,
-    HashMap<String, Kind>,
-);
+/// What the lines an earlier boot left say, by session.
+struct Lines {
+    /// What each says of its session's return.
+    says: HashMap<String, Returning>,
+    /// The row each makes of its session.
+    rows: HashMap<String, Session>,
+    /// The fence each says its session ran in, strict where it
+    /// says none, and the strictest where more than one keep it.
+    fences: HashMap<String, Kind>,
+    /// The sessions two or more of them each keep as theirs
+    /// ([`keepers_of`]).
+    twice: HashSet<String>,
+}
+
+/// The sessions two or more of `ended`, lines an earlier boot left,
+/// each keep as theirs ([`keepers_of`]).
+pub(super) fn kept_twice(kept: &Kept, ended: &[Line]) -> HashSet<String> {
+    let twice = |line: &&Line| keepers_of(kept, &line.session, ended).len() > 1;
+    let sessions = ended.iter().filter(twice);
+    sessions.map(|line| line.session.clone()).collect()
+}
 
 /// Whether this machine's own launcher runs a command in each fence
 /// asked of so far, read once for all that one telling says.
@@ -304,8 +333,9 @@ impl<S: Store> Shared<S> {
     /// `boot` left, says of its return: asked where this boot's ask
     /// says no why, failed where it says one and counts no wait,
     /// and else waiting, as [`kept_told`] tells a line; each with
-    /// why but the asked one.
-    fn returns_of(&self, line: &Line, boot: &str) -> Returning {
+    /// why but the asked one. `twice` says another line an earlier
+    /// boot left keeps its session too.
+    fn returns_of(&self, line: &Line, boot: &str, twice: bool) -> Returning {
         let asked = line.again.as_ref().filter(|again| again.boot == boot);
         let (state, why, said) = match asked {
             Some(Again { why: None, .. }) => (Returns::Asked, None, None),
@@ -319,7 +349,7 @@ impl<S: Store> Shared<S> {
                 (Returns::Waits, Some(short), Some(why.clone()))
             }
             None => {
-                let (short, said) = self.waits_on(line);
+                let (short, said) = self.waits_on(line, twice);
                 (Returns::Waits, Some(short), Some(said))
             }
         };
@@ -338,12 +368,14 @@ impl<S: Store> Shared<S> {
     /// Who begins again a session whose return stands as `state`
     /// and that ran in `fence`, and why where a hand does: none of
     /// one let go. Its node does, by itself at a look, but for
-    /// three: one whose fence this machine's own launcher runs no
+    /// four: one whose fence this machine's own launcher runs no
     /// command in now, read from what it declares and never from a
     /// refusal's words, and held in `runs` for the rest of one
-    /// telling; one refused for good; and every one where this
-    /// node was started to begin none. One the node asked already
-    /// is its own, whatever the machine declares since.
+    /// telling; one refused for good; every one where this node
+    /// was started to begin none; and one kept `twice`, by two
+    /// lines that each name it, which no look begins while both
+    /// stand. One the node asked already is its own, whatever the
+    /// machine declares since.
     ///
     /// What it gives: a shell that brings its person's sessions
     /// back begins only what its node won't, so no session is begun
@@ -351,7 +383,7 @@ impl<S: Store> Shared<S> {
     pub(super) fn who_begins(
         &self,
         state: Returns,
-        fence: Kind,
+        (fence, twice): (Kind, bool),
         runs: &mut Runs,
     ) -> (Option<Begins>, Option<Cause>) {
         let mut unrun =
@@ -363,6 +395,7 @@ impl<S: Store> Shared<S> {
             Returns::Failed | Returns::Waits if unrun() => hand(Cause::Fence),
             Returns::Failed => hand(Cause::Refused),
             Returns::Waits if none => hand(Cause::BeginsNone),
+            Returns::Waits if twice => hand(Cause::KeptTwice),
             Returns::Asked | Returns::Waits => (Some(Begins::Node), None),
         }
     }
@@ -377,10 +410,13 @@ impl<S: Store> Shared<S> {
         let fences = self.returns.fences.lock();
         // Let go before what the machine declares is read.
         let fences = fences.unwrap_or_else(PoisonError::into_inner).clone();
+        let twice = self.returns.twice.lock();
+        let twice = twice.unwrap_or_else(PoisonError::into_inner).clone();
         let mut runs = Runs::new();
         for (session, one) in &mut says {
             let fence = fences.get(session).copied().unwrap_or(Kind::Strict);
-            (one.begins, one.cause) = self.who_begins(one.state, fence, &mut runs);
+            let kept = (fence, twice.contains(session));
+            (one.begins, one.cause) = self.who_begins(one.state, kept, &mut runs);
             one.ran = one.begins.map(|_| fence);
         }
         says
@@ -391,13 +427,29 @@ impl<S: Store> Shared<S> {
     /// this boot's id or the lines can't be read.
     fn returns_kept(&self) -> Option<Lines> {
         let boot = crate::store::folders::boot_id()?;
-        let lines = self.kept_holds().lines().ok()?;
-        let left = || lines.iter().filter(|line| line.boot != boot);
-        let says = left().map(|line| (line.session.clone(), self.returns_of(line, &boot)));
+        let kept = self.kept_holds();
+        let mut left = kept.lines().ok()?;
+        left.retain(|line| line.boot != boot);
+        let twice = kept_twice(&kept, &left);
+        let left = || left.iter();
+        let of = |line: &Line| self.returns_of(line, &boot, twice.contains(&line.session));
+        let says = left().map(|line| (line.session.clone(), of(line)));
         let rows = left().map(|line| (line.session.clone(), row_of(line, &self.machine)));
-        let ran = |line: &Line| line.ran.unwrap_or(Kind::Strict);
-        let fences = left().map(|line| (line.session.clone(), ran(line)));
-        Some((says.collect(), rows.collect(), fences.collect()))
+        // Two lines may keep one session and say two fences, and
+        // nothing tells which hold it stood in: the strictest is
+        // the one no hand may begin it looser than.
+        let mut fences: HashMap<String, Kind> = HashMap::new();
+        for line in left() {
+            let ran = line.ran.unwrap_or(Kind::Strict);
+            let strictest = fences.entry(line.session.clone()).or_insert(ran);
+            *strictest = (*strictest).max(ran);
+        }
+        Some(Lines {
+            says: says.collect(),
+            rows: rows.collect(),
+            fences,
+            twice,
+        })
     }
 
     /// Reads the lines into the book where none were read yet: at
@@ -432,7 +484,12 @@ impl<S: Store> Shared<S> {
     /// Has the row of the session of `line` say what `line`, as
     /// just asked in `boot`, says of its return.
     pub(super) fn returns_asked(&self, line: &Line, boot: &str) {
-        if self.returns.say(&line.session, self.returns_of(line, boot)) {
+        let twice = self.returns.twice.lock();
+        let twice = (twice.unwrap_or_else(PoisonError::into_inner)).contains(&line.session);
+        if self
+            .returns
+            .say(&line.session, self.returns_of(line, boot, twice))
+        {
             self.returns_moved();
         }
     }

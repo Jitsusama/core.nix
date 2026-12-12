@@ -187,10 +187,17 @@ impl<S: Store> Shared<S> {
             .filter(|line| line.boot == boot)
             .map(|line| line.id.clone())
             .collect();
+        let ended: Vec<Line> = (lines.iter().filter(|line| line.boot != boot))
+            .cloned()
+            .collect();
+        let twice = returning::kept_twice(&folder, &ended);
         let mut runs = returning::Runs::new();
         let tells = |line: Line| {
-            let (_, unasked) = self.waits_on(&line);
-            let fence = line.ran.unwrap_or(Kind::Strict);
+            let kept = (
+                line.ran.unwrap_or(Kind::Strict),
+                twice.contains(&line.session),
+            );
+            let (_, unasked) = self.waits_on(&line, kept.1);
             let mut told = told(line, &boot, &lying, &unasked)?;
             let state = match told.state.as_str() {
                 KeptHold::ASKED => Returns::Asked,
@@ -198,8 +205,8 @@ impl<S: Store> Shared<S> {
                 KeptHold::WAITS => Returns::Waits,
                 _ => return Some(told),
             };
-            (told.begins, told.cause) = self.who_begins(state, fence, &mut runs);
-            told.ran = told.begins.map(|_| fence);
+            (told.begins, told.cause) = self.who_begins(state, kept, &mut runs);
+            told.ran = told.begins.map(|_| kept.0);
             Some(told)
         };
         let mut said: Vec<KeptHold> = lines.into_iter().filter_map(tells).collect();
@@ -223,30 +230,34 @@ impl<S: Store> Shared<S> {
     }
 
     /// What `line`, one an earlier boot left that this boot's looks
-    /// haven't asked, waits on, in words a person can act on: the
-    /// cause the last look said held it back, read from what the
-    /// node remembers of that look ([`super::begins_again::Pace`]),
-    /// else the node's next look, which begins every one. First in
+    /// haven't asked, waits on, in words a person can act on: that
+    /// another line keeps its session too, where `twice` says so,
+    /// as the lines themselves show it
+    /// ([`super::line_kept::keepers_of`]); else the cause the last
+    /// look said held it back, read from what the node remembers
+    /// of that look ([`super::begins_again::Pace`]); else the
+    /// node's next look, which begins every one. First in
     /// a few words read cold, which name nothing, as the session's
     /// row says it ([`super::returning`]); then whole.
     ///
     /// What it gives: a hand reading `holds kept` after a boot reads
     /// why a session isn't back yet, where it read `waits` and no
     /// more.
-    pub(super) fn waits_on(&self, line: &Line) -> (&'static str, String) {
+    pub(super) fn waits_on(&self, line: &Line, twice: bool) -> (&'static str, String) {
         let pace = &self.begun_again;
-        let twice = pace.twice.lock().unwrap_or_else(PoisonError::into_inner);
         let held = pace.held.lock().unwrap_or_else(PoisonError::into_inner);
         let (short, whole) = if self.after_boot == AfterBoot::BeginsNone {
             (
                 "its machine's node begins no session after a restart: a hand begins it",
                 BEGINS_NONE.to_owned(),
             )
-        } else if twice.contains(&line.session) {
+        } else if twice {
             (
-                "two kept records name this session, so neither is begun",
+                "two kept records name this session, so its node begins neither: a hand \
+                 begins it",
                 "another line keeps this session as its own, and nothing here tells which \
-                 hold it stood in: it is begun once one line stands alone"
+                 hold it stood in, so no look begins it while both stand: a hand begins it, \
+                 and the look that finds its hold lets both lines go"
                     .to_owned(),
             )
         } else if pace.stopped.load(Ordering::Acquire) && line.ran != Some(Kind::None) {

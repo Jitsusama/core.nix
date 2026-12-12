@@ -596,3 +596,132 @@ async fn each_hold_a_boot_ended_is_told_with_the_fence_it_ran_in() {
         "one whose line says none is told as strictly fenced: {unsaid}"
     );
 }
+
+/// What `holds kept` tells of the line of the hold `was`.
+fn told_of(skiff: &Shared<Memory>, was: &str) -> Value {
+    let asks: Request = serde_json::from_value(json!("HoldsKept")).expect("an ask");
+    let told = serde_json::to_value(skiff.answer(asks)).expect("an answer in JSON");
+    let told = told["Ok"]["HoldsKept"].as_array().expect("a list").clone();
+    let one = told.iter().find(|one| one["was"] == was);
+    one.unwrap_or_else(|| panic!("{was} among {told:?}"))
+        .clone()
+}
+
+// Two lines that each keep one session are that session and one
+// that took its name, and no look of their node begins either while
+// both stand. Its row said its node begins it all the same, so a
+// shell that leaves such a session to its node waited on one
+// nothing would bring back. The row says a hand begins it and that
+// the two lines are the cause, from the first judgement and before
+// any look; `holds kept` says the same of each line. A hold a hand
+// begins it in is named on the row, and the look that finds that
+// hold lets both lines go.
+#[tokio::test]
+async fn a_session_two_lines_keep_says_a_hand_begins_it_until_a_hold_resumes_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    // Both lines lie there before the node first reads them, as a
+    // boot leaves them.
+    kept_before(dir.path(), "g2", "s-twin");
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "g1", ("s-twin", "LANE01"), &none);
+    ended_here(&skiff, "s-twin", "LANE01");
+    let says = row(&skiff, "s-twin")["returning"].clone();
+    assert!(
+        says["state"] == "waits" && says["begins"] == "hand" && says["cause"] == "kept-twice",
+        "a hand begins it, since two lines keep it, before any look: {says}"
+    );
+    assert_eq!(says["ran"], "none", "with the fence it ran in: {says}");
+    let why = says["why"].as_str().unwrap_or_default();
+    assert!(
+        why.ends_with(": a hand begins it") && reads_cold(&says["why"], "g1"),
+        "and its why ends by who brings it back, naming no hold: {says}"
+    );
+    for was in ["g1", "g2"] {
+        let told = told_of(&skiff, was);
+        assert!(
+            told["state"] == "waits" && told["begins"] == "hand" && told["cause"] == "kept-twice",
+            "each line is told as a hand's to begin: {told}"
+        );
+    }
+    let resumes = json!({"command": ["pi", "--session", "s-twin"]});
+    comes_back::holds(dir.path(), "h3", &resumes);
+    skiff.read_sessions();
+    let says = row(&skiff, "s-twin")["returning"].clone();
+    assert!(
+        says["hold"] == "h3" && says["begins"] == "hand",
+        "the hold a hand began it in is named while it still waits: {says}"
+    );
+    skiff.settle_carries();
+    let says = returning(&skiff, "s-twin", "let-go").await;
+    assert!(
+        says["begins"].is_null() && says["cause"].is_null(),
+        "let go, it is nobody's to begin: {says}"
+    );
+    for was in ["g1", "g2"] {
+        let line = dir.path().join("comes-back").join(format!("{was}.json"));
+        tokio::time::timeout(PATIENCE, async {
+            while line.exists() {
+                judged(&skiff).await;
+            }
+        })
+        .await
+        .unwrap_or_else(|_| panic!("the line of {was} is taken away"));
+    }
+}
+
+// Two lines that keep one session may say two fences, and nothing
+// tells which hold it stood in, so a hand that begins it by its row
+// must begin it in no looser fence than either says. Its row said
+// the fence of whichever line was read last, and with the row now
+// a hand's to act on that could begin a strictly fenced session in
+// none. The row says the strictest, whichever way round the lines
+// lie, and `holds kept` still tells each line's own.
+#[tokio::test]
+async fn a_session_two_lines_keep_says_the_strictest_fence_either_ran_in() {
+    for (first, second) in [("none", "strict"), ("strict", "none")] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        kept_ran(dir.path(), "g1", "s-twin", &json!(first));
+        kept_ran(dir.path(), "g2", "s-twin", &json!(second));
+        let skiff = booted(dir.path());
+        ended_here(&skiff, "s-twin", "LANE01");
+        let says = row(&skiff, "s-twin")["returning"].clone();
+        assert_eq!(
+            says["ran"], "strict",
+            "one line says {first} and the other {second}, so the row says strict: {says}"
+        );
+        for (was, ran) in [("g1", first), ("g2", second)] {
+            let told = told_of(&skiff, was);
+            assert_eq!(
+                told["ran"], ran,
+                "the line of {was} is told as its own: {told}"
+            );
+        }
+    }
+}
+
+// Where one of two lines took the other over, that tells which is
+// the session's: the look lets the older go and begins the session
+// by the newer, so its row says its node begins it, as before.
+#[tokio::test]
+async fn a_session_whose_newer_line_took_the_older_over_is_still_its_nodes_to_begin() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    // Both lines lie there before the node first reads them, as a
+    // boot leaves them.
+    kept_before(dir.path(), "o1", "s-one");
+    let newer = json!({"since": "2026-12-09T06:00:00Z", "ran": "none", "took": "o1"});
+    left_by_a_boot(&skiff, dir.path(), "n1", ("s-one", "LANE01"), &newer);
+    let says = row(&skiff, "s-one")["returning"].clone();
+    assert!(
+        says["state"] == "waits" && says["begins"] == "node" && says["cause"].is_null(),
+        "its node begins it by the newer line: {says}"
+    );
+    for was in ["o1", "n1"] {
+        let told = told_of(&skiff, was);
+        assert!(
+            told["begins"] == "node" && told["cause"].is_null(),
+            "and each line is told so: {told}"
+        );
+    }
+}

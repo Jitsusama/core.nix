@@ -87,22 +87,39 @@ fn a_room(socket: &Path, worker: &Path) -> Given {
     }
 }
 
+/// How long one read of an [`Asking`] waits before its clock is
+/// looked at again.
+const STEP: Duration = Duration::from_millis(5);
+
 /// One connection to a socket of the node's, a line at a time.
 struct Asking {
     lines: BufReader<UnixStream>,
     writing: UnixStream,
+    /// What was read of a line the node hadn't ended yet.
+    part: Vec<u8>,
 }
 
 impl Asking {
     /// Connects to the socket at `path`, once the node has bound it.
+    /// How long a read waits is set here, once, before a line is
+    /// said: a Mac refuses a timeout on a stream whose far end has
+    /// shut, as a node's is once it has answered and gone.
     fn of(path: &Path) -> Self {
         let began = std::time::Instant::now();
         loop {
             match UnixStream::connect(path) {
                 Ok(stream) => {
+                    stream
+                        .set_read_timeout(Some(STEP))
+                        .expect("the stream takes a timeout");
                     let writing = stream.try_clone().expect("the stream clones");
                     let lines = BufReader::new(stream);
-                    return Self { lines, writing };
+                    let part = Vec::new();
+                    return Self {
+                        lines,
+                        writing,
+                        part,
+                    };
                 }
                 Err(_) if began.elapsed() < PATIENCE => {
                     std::thread::sleep(Duration::from_millis(20));
@@ -122,15 +139,24 @@ impl Asking {
     }
 
     /// The next line the node answers with, read for `within` at
-    /// most: none where it says nothing in that time.
+    /// most, to a [`STEP`]: none where it says nothing in that time
+    /// or has hung up. A read that ends with no line ended only
+    /// looks at the clock and reads on, keeping what it read.
     fn answer(&mut self, within: Duration) -> Option<Value> {
-        self.writing
-            .set_read_timeout(Some(within))
-            .expect("the stream takes a timeout");
-        let mut line = String::new();
-        match self.lines.read_line(&mut line) {
-            Ok(read) if read > 0 => Some(serde_json::from_str(&line).expect("a line of JSON")),
-            _ => None,
+        let began = std::time::Instant::now();
+        loop {
+            match self.lines.read_until(b'\n', &mut self.part) {
+                Ok(read) if read > 0 => {
+                    let line = std::mem::take(&mut self.part);
+                    return Some(serde_json::from_slice(&line).expect("a line of JSON"));
+                }
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+                    ) && began.elapsed() < within => {}
+                _ => return None,
+            }
         }
     }
 
@@ -677,22 +703,29 @@ async fn a_line_of_two_keys_waits_whatever_its_first_is() {
         let mut seat = Asking::of(&worker);
         let presence = presence("01b2", "7WRKR1");
         seat.say(&json!({"Presence": {"presence": presence}, "id": 1, "ask": "hello"}));
-        std::thread::sleep(QUIET);
-        for (at, one) in [&mut hello, &mut seat].into_iter().enumerate() {
+        // The first is given the whole quiet stretch to be answered
+        // in, and the second, said before it began, an instant more.
+        for (one, within) in [(&mut hello, QUIET), (&mut seat, Duration::from_millis(1))] {
             assert_eq!(
-                one.answer(Duration::from_millis(1)),
+                one.answer(within),
                 None,
-                "line {at}, of two keys, waits for the read"
+                "a line of two keys waits for the read"
             );
         }
         held.let_go();
-        for (at, one) in [&mut hello, &mut seat].into_iter().enumerate() {
-            let answered = one.next("each is answered once the store is read");
-            assert!(
-                answered.is_object(),
-                "line {at} is answered or refused in words: {answered}"
-            );
-        }
+        // Each is then heard as the daemon interface's hello, which
+        // is what a line of those keys is: the node's socket answers
+        // it, and a worker's refuses a process that runs in no hold.
+        let answered = hello.next("the node's is answered once the store is read");
+        assert!(
+            answered["domain"] == "node" && answered["id"] == 1,
+            "the node's socket answers the hello it was: {answered}"
+        );
+        let answered = seat.next("the worker's is answered once the store is read");
+        assert!(
+            answered["error"]["code"] == "refused" && answered["id"] == 1,
+            "the worker's socket refuses it in that interface's words: {answered}"
+        );
     })
     .await
     .expect("the askers' run");
