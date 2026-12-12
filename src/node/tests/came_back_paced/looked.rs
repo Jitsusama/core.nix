@@ -11,7 +11,8 @@
 //! was for every other. That a command whose look is refused tells no
 //! session is the command's, held by its own cases.
 
-use super::asked::{ago, came_back_from, skiff_orchestrated};
+use super::super::weighed::refused;
+use super::asked::{ORDERERS, ago, came_back_from, lifts, skiff_orchestrated, told};
 use super::*;
 use crate::wire::Taking;
 
@@ -79,5 +80,70 @@ async fn a_look_ahead_the_count_does_not_hold_is_answered_as_with_nothing_counte
         answers(&skiff, looks(QUEST, &THREE, true)).await,
         persons,
         "the person's look of a carry said ordered is asked nothing"
+    );
+}
+
+// Our council on the order's count (000319, 12 December 2026): a
+// command ordering several sessions of a quest, one at its count
+// behind one below its own, told those before it and carried them
+// without it, the quest in two for up to the hour. The look is asked
+// before any is told, so it is asked the count of each: of two at
+// their count it names the one whose wait ends last, so an asker
+// that orders at the minute it is told is let for both, and it is
+// refused whichever stands first among those asked.
+#[tokio::test]
+async fn an_agents_look_ahead_of_an_order_waits_for_the_session_whose_wait_ends_last() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, socket) = skiff_orchestrated(dir.path()).await;
+    let now = jiff::Timestamp::now();
+    let jettys = ago(now, 45);
+    came_back_from(&skiff, "s-wren", &[ago(now, 20), ago(now, 10)]);
+    let harbours = [ago(now, 50), ago(now, 40), ago(now, 30)];
+    came_back_from(&skiff, "s-harbour", &harbours);
+    came_back_from(&skiff, "s-jetty", &[jettys, ago(now, 35), ago(now, 25)]);
+    let waits = format!(
+        "JETTYS was closed and run again here by 3 failed carries begun within the hour, so \
+         an agent's order to carry it waits until {}: order it again then. Nothing an agent \
+         asks lifts that wait: where it must move sooner, a session that meets this tells \
+         its orchestrator, as a finding",
+        lifts(jettys)
+    );
+    for sessions in [
+        ["s-wren", "s-harbour", "s-jetty"],
+        ["s-jetty", "s-harbour", "s-wren"],
+    ] {
+        let said = answered(&skiff, Ok(looks(QUEST, &sessions, true))).await;
+        assert_eq!(
+            refused(&said),
+            waits,
+            "the look of {sessions:?} waits for the one whose wait ends last: {said:?}"
+        );
+    }
+    for address in ["WRENNS", "HARBOR", "JETTYS"] {
+        assert_eq!(told(&socket, address), 0, "{address} is told nothing");
+    }
+}
+
+// A session's own carry asks the same look, said ordered too, of
+// itself alone: it is told in its own carry's words, which name what
+// it may do, and not as one that orders another.
+#[tokio::test]
+async fn the_look_ahead_of_a_sessions_own_carry_waits_in_its_own_carrys_words() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _) = skiff_orchestrated(dir.path()).await;
+    let now = jiff::Timestamp::now();
+    let first = ago(now, 50);
+    came_back_from(&skiff, "s-osprey", &[first, ago(now, 40), ago(now, 30)]);
+    let said = answered(&skiff, Ok(looks(ORDERERS, &["s-osprey"], true))).await;
+    assert_eq!(
+        refused(&said),
+        format!(
+            "OSPREY was closed and run again here by 3 failed carries begun within the hour, \
+             so an agent's carry of it waits until {}: ask it again then. Nothing asked from \
+             here lifts that wait: where it must move sooner, tell your orchestrator, as a \
+             finding",
+            lifts(first)
+        ),
+        "its own look waits out the hour its first carry began: {said:?}"
     );
 }

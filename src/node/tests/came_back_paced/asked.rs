@@ -15,7 +15,7 @@ use super::super::weighed::{asks_tern, refused, skiff_seated, untold};
 use super::*;
 
 /// The quest of the session that orders.
-const ORDERERS: &str = "QEST-20261118-OSPREY";
+pub(super) const ORDERERS: &str = "QEST-20261118-OSPREY";
 
 /// The sessions that stand on skiff: the one that orders, and three
 /// of HARBOR's quest, each by its id, its address and its pi.
@@ -134,7 +134,7 @@ pub(super) fn came_back_from(skiff: &Shared<Memory>, id: &str, began: &[jiff::Ti
 /// The minute a wait counted from a carry begun at `began` ends, as
 /// a refusal says it: the whole minute at or after an hour on, in
 /// UTC, with its `Z` and no day.
-fn lifts(began: jiff::Timestamp) -> String {
+pub(super) fn lifts(began: jiff::Timestamp) -> String {
     let to_the_minute = jiff::TimestampRound::new()
         .smallest(jiff::Unit::Minute)
         .mode(jiff::RoundMode::Ceil);
@@ -145,7 +145,7 @@ fn lifts(began: jiff::Timestamp) -> String {
 }
 
 /// How many steers the session going by `address` was handed.
-fn told(socket: &Path, address: &str) -> usize {
+pub(super) fn told(socket: &Path, address: &str) -> usize {
     fs::read_dir(inboxes(socket).join(address)).map_or(0, Iterator::count)
 }
 
