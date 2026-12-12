@@ -161,8 +161,9 @@ reader.
   by words of its title: the one session named joined on whichever
   machine holds it, and a name that joins nothing saying why, one
   that two cells go by but for its case ending on who is told
-- `joined_rig/`: the stand-in node, pi host and holder that the cases
-  of `joined.rs` share, and the command run against them
+- `joined_rig/`: what the stand-in node of the cases of `joined.rs`
+  lists as its cells, says of its sessions and its machine, and
+  answers as each case has it stand
 - `judged.rs`: a plain run's path judged by `mycelium kept-path`, its
   words read as the run's shell gives them, an empty `HOME` among them
 - `keyed.rs`: a node given more keys than one to take mycelium by, by

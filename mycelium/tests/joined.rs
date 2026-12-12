@@ -7,13 +7,162 @@
 //! joins the cell that has needed its person longest.
 
 use std::fs;
-use std::time::Duration;
+use std::io::{BufRead as _, BufReader};
+use std::os::unix::fs::DirBuilderExt;
+use std::os::unix::net::UnixListener;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+use std::time::{Duration, Instant};
 
 use mycelium::acts::TELLS;
 
 mod joined_rig;
 
-use joined_rig::{Stand, attach, attach_by, holder, host, node, node_at, short_home};
+use joined_rig::{Stand, answered};
+
+/// A temporary home short enough for the sockets kept under it, as
+/// tests/gone.rs makes one: a hold's socket lies some 46 bytes below
+/// its home and a socket's path holds a hundred or so, so under a
+/// temporary folder longer than this one is made in `/tmp` instead
+/// (a gate whose own was 46 bytes long, with a shell's below it,
+/// could bind none).
+fn short_home() -> tempfile::TempDir {
+    const ROOMY: usize = 40;
+    let within = Some(std::env::temp_dir())
+        .filter(|within| within.as_os_str().len() <= ROOMY)
+        .unwrap_or_else(|| "/tmp".into());
+    tempfile::tempdir_in(&within)
+        .unwrap_or_else(|error| panic!("no temporary home in {}: {error}", within.display()))
+}
+
+/// A stand-in node's socket under `home`, and the realm's folder of held
+/// sessions there, made; and, first on the search path `attach` is
+/// given, a `mycelium` that is not this one and says so (round 000020,
+/// F8), so a join that ran what the path finds shows.
+fn node(home: &Path) -> (PathBuf, PathBuf) {
+    use std::os::unix::fs::PermissionsExt as _;
+    let held = home.join("r").join("mycelium").join("work.held");
+    for folder in [held.clone(), home.join("bin")] {
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(folder)
+            .expect("a folder under its home");
+    }
+    let decoy = home.join("bin").join("mycelium");
+    fs::write(&decoy, "#!/bin/sh\necho the search path ran\n").expect("a decoy");
+    fs::set_permissions(&decoy, fs::Permissions::from_mode(0o755)).expect("it may run");
+    (node_at(home, "node.sock", Stand::Whole), held)
+}
+
+/// A stand-in node's socket `file` under `home`, answering as it
+/// `stands`.
+fn node_at(home: &Path, file: &str, stands: Stand) -> PathBuf {
+    let path = home.join(file);
+    let listener = UnixListener::bind(&path).expect("a node's socket");
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(stream) = stream else { return };
+            std::thread::spawn(move || answered(stream, stands));
+        }
+    });
+    path
+}
+
+/// A stand-in pi host's socket for `key` under `home`, which says the
+/// first line each join opens with and hangs up.
+fn host(home: &Path, key: &str) -> std::sync::mpsc::Receiver<String> {
+    let folder = home.join("r").join("pi-host");
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&folder)
+        .expect("the hosts' folder");
+    let listener = UnixListener::bind(folder.join(format!("{key}.sock"))).expect("a host's socket");
+    let (asked, heard) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(stream) = stream else { return };
+            let mut opening = String::new();
+            let _ = BufReader::new(stream).read_line(&mut opening);
+            if asked.send(opening).is_err() {
+                return;
+            }
+        }
+    });
+    heard
+}
+
+/// A stand-in holder's socket for `id` in `held`, which says each time
+/// it is dialled and hangs up.
+fn holder(held: &Path, id: &str) -> std::sync::mpsc::Receiver<()> {
+    let listener = UnixListener::bind(held.join(format!("{id}.sock"))).expect("a hold's socket");
+    let (dialled, heard) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            if stream.is_err() || dialled.send(()).is_err() {
+                return;
+            }
+        }
+    });
+    heard
+}
+
+/// `mycelium attach NAME` asked of the node at `node`, its home `home`,
+/// with what it said on its standard error. It is given a minute to
+/// end, so a join that came back to itself without end fails its test
+/// rather than holding it (round 000018, F4, F22), and nothing of a
+/// hold this test may itself run in (F11).
+fn attach(home: &Path, node: &Path, name: &str) -> (Output, String) {
+    attach_by(home, node, &[name])
+}
+
+/// `mycelium attach` with `words` after it, as [`attach`] asks one.
+fn attach_by(home: &Path, node: &Path, words: &[&str]) -> (Output, String) {
+    const WITHIN: Duration = Duration::from_secs(60);
+    let name = words.join(" ");
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let path =
+        std::env::join_paths(std::iter::once(home.join("bin")).chain(std::env::split_paths(&path)))
+            .expect("a search path");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+        .args(["--realm", "work", "--socket"])
+        .arg(node)
+        .arg("attach")
+        .args(words)
+        .env("PATH", path)
+        .env("HOME", home)
+        .env("XDG_RUNTIME_DIR", home.join("r"))
+        .env("XDG_STATE_HOME", home.join("s"))
+        .env_remove("AGENTS_RUNTIME_DIR")
+        .env_remove("MYCELIUM_WORKER_SOCKET")
+        .env_remove("MYCELIUM_REALM")
+        .env_remove("MYCELIUM_GONE")
+        .env_remove("MYCELIUM_REACHED")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("mycelium runs");
+    let since = Instant::now();
+    let mut ended = true;
+    while child.try_wait().expect("it is waited on").is_none() {
+        if since.elapsed() > WITHIN {
+            child.kill().expect("it is stopped");
+            ended = false;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let ran = child.wait_with_output().expect("what it said is read");
+    assert!(
+        ended,
+        "attach {name} never ended: {}",
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    let said = String::from_utf8_lossy(&ran.stderr).into_owned();
+    (ran, said)
+}
 
 #[test]
 fn a_cell_named_is_joined_by_the_words_its_node_says_join_it() {
