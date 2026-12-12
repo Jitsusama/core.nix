@@ -1584,8 +1584,44 @@ or launchd, and [`home.nix`][2] the account's.
   nearly full, since it keeps its runs on one, a few bytes a run. Under
   way, it stands down as a writers' hold begins, the hours end, power
   runs low or a disk comes to be nearly full, through the tally too,
-  and goes on from the subvolumes it finished. When it last ran a count
-  to its end is the guard's own note, `account/last.json`, so a count
+  and goes on from the subvolumes it finished. A pass says in the
+  guard's log that it begins, or goes on, before it reads, and as it
+  ends what it read of how many disks and whether it goes on
+  (`src/daemon/counting/says.rs`): a count reads gigabytes, and what
+  else was slow beside one is told only by a log that says when it
+  read. Both are said only where a root lies where a count reads, so
+  a machine with no such disk keeps its silent night. Where
+  `account.reads_lock` names a file, a pass holds the kernel's lock
+  on it while it reads and lets it go as it ends
+  (`src/daemon/counting/lock.rs`), so whatever else reads the disk
+  hard by night and locks the same file never reads beside a count.
+  A count that finds the lock held waits, said as the wait begins and
+  each hour it goes on, with `lslocks` named as what tells the
+  holder; hours that end on the wait say, as a warning, that the
+  night's count wasn't made, since a holder that never lets go, as a
+  process left running with a job's lock, costs every night's.
+  Whoever may read the file can hold a count off so. One that finds
+  no file there, as while the account whose folder holds it is
+  signed out, or one that can't be held, reads with no lock and says
+  so as it begins: the guard never makes the file, opens it through
+  no link anywhere along its path, and never blocks opening it. A
+  pass asks once, as it begins, so the lock holds the two apart only
+  where the file stands before either reads and is never replaced:
+  whoever names one makes the file as its account signs in, not as
+  its first job runs, and never unlinks it. A job may also only ask
+  the lock and let it go, kept off by a writers' mark while it reads:
+  it lays its mark and then asks the lock, and the pass, its lock in
+  hand, looks for the marks once more and lets the lock go, counting
+  nothing, where one stands. A step looks for the marks as it opens
+  and asks the lock last, so without that look a mark laid between
+  the two met a lock still free and a count that saw no mark. The
+  pass reads at idle priority and holds the lock to its end, minutes
+  on a busy machine, so a side that waits for it does so with a
+  bound it can afford and says when it gave up. The store's read
+  after the night holds no lock, and neither does a count by hand,
+  which is its asker's to time.
+  When it last ran a
+  count to its end is the guard's own note, `account/last.json`, so a count
   by hand or one that stood down costs no night. A count that counted
   no disk where one could have been, each having failed or had no
   root there, writes no note and the guard says so: the guard that
@@ -2702,7 +2738,10 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon.rs`, `serve.rs` | a daemon's step and its loop                           |
 | `src/daemon/asked.rs`     | the clears asked for, and the collects run for them      |
 | `src/daemon/counting.rs`  | the thread that counts the disks by night, and its standing down |
+| `src/daemon/counting/lock.rs` | the lock a count reads under, where its machine names one |
 | `src/daemon/counting/night.rs` | a night's count as far as it got, which a pass that didn't end it hands on |
+| `src/daemon/counting/roots.rs` | where a count finds each root a machine declares |
+| `src/daemon/counting/says.rs` | what the log says as a pass of the count begins and ends |
 | `src/daemon/counting/store.rs` | the store's holders read where a night's count is over |
 | `src/daemon/deletes.rs`   | how a pass spaces Nix's deletes, and their rest after it |
 | `src/daemon/hearing.rs`   | marking builds for fanotify, and what says a path is in use |
