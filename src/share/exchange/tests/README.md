@@ -20,6 +20,9 @@ an area, each a module of that `tests` that shares its helpers:
   the watcher takes them all, holds no more, or refuses a record or a
   folder; a look that fails has the next ask for nothing it watched;
   a quest withheld is put to no watcher; and a quest the link said
-  before asks as it is looked at.
+  before asks as it is looked at. Past the counts: a quest passed
+  over is asked of no ledger by the batch of a look after; and the
+  paths of each ask, kept by a watcher wrapped round the counting
+  one, after a look that failed and for a quest said before.
 - `watcher_failed.rs`: after a look that failed, the next asks the
   watcher nothing for a quest whose record a batch had watched.
