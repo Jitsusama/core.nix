@@ -1706,6 +1706,9 @@ Provider {
             return;
         }
         Niri.spawn(fell === "whole" ? to.whole.by.concat([to.dest]) : to.copy.by.concat([to.at]));
+        // Said where it opened too, so a reader of the journal needn't infer it.
+        if (fell === "whole")
+            console.info(`Now: look ${Presented.quoted(one.id)}'s whole file opened`);
         if (fell === "start" && to.his)
             provider.launcher?.tellOnOpen([[waitingSaid(LookCopies.shortSaid(code, fell), {}),
                 ""]], true, one.id);
