@@ -118,8 +118,8 @@ moved the script is still one; nothing signs the folder
 Such a head is held to mycelium's counts as well, which no pass carries:
 `ready` runs main's copy of `mycelium/scripts/merge-gate.sh --lists`, in
 the `mycelium` folder of the checkout it is asked in, on the commit the
-head lands as, saying each ask as it begins and stopping one past fifteen
-minutes. It ends 0 where no held count rises and no waiting list grows.
+head lands as, saying each ask as it begins and stopping one five minutes
+past the bound on the script's build. It ends 0 where no held count rises and no waiting list grows.
 It ends 1 where one does, and 1 as well where it judged nothing of the
 commit, its last line saying which; any other end judged nothing. So where
 it says no yes, `ready` asks the same of main itself. A yes there leaves
@@ -129,11 +129,15 @@ is main's own red, and nothing judged of either is the machine's or the
 checkout's, as where it holds no `mycelium` folder: each is said and holds
 nothing. Where one ask judged and the other judged nothing, as one failed
 fetch makes them, that one is asked once more; still so, the head gets a no
-that learnt nothing of it, to ask again. A yes of a head that moves
-`nix/counts.sh` or the script reads nothing of that move, and says so. Where a head brings its own
-`nix/counts.sh` the script may build the head's reader, for ten minutes
-unless `MERGE_GATE_BUILD_SECONDS` says otherwise
-(`tools/merge-net/src/ready/lists.rs`).
+that learnt nothing of it, to ask again. The script fetches main itself,
+so where main moved since `ready` read it and no yes was said of the head,
+what was said is of a main that is gone: it is told as that, never as
+main's own red, and the weighing `ready` makes again over a main that
+moved asks the counts over the newer. A yes of a head that
+moves `nix/counts.sh` or the script reads nothing of that move, and says
+so. Where a head brings its own `nix/counts.sh` the script may build the
+head's reader, for ten minutes unless `MERGE_GATE_BUILD_SECONDS` says
+otherwise (`tools/merge-net/src/ready/lists.rs`).
 
 A head that moves a path under `harness/` merges on the harness's gate the
 same way: main's copy of `harness/scripts/merge-gate.sh`, called from a tree
