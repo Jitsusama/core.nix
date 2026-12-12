@@ -44,6 +44,8 @@ use crate::crossing::sum::sha256;
 use crate::journal::unseen;
 use crate::shell::{self, Unanswered};
 
+pub mod told;
+
 /// A look's whole file, by how it is had on this machine.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Whole {
@@ -224,22 +226,39 @@ fn uncopied(ended: Option<i32>, said: &[u8]) -> String {
     why.to_owned()
 }
 
+/// Why nothing was made of a look's whole file, in words for the
+/// line, and how the copier ended where it ran to an end of its
+/// own or was ended for taking too long, as `timeout` says that:
+/// what its session is told is chosen by that (told.rs).
+#[derive(Debug, PartialEq, Eq)]
+pub struct Short {
+    pub why: String,
+    pub ended: Option<i32>,
+}
+
+impl From<String> for Short {
+    fn from(why: String) -> Self {
+        let ended = None;
+        Self { why, ended }
+    }
+}
+
 /// Copies the whole file a look names out of its quest's folder on
 /// this machine, or writes out the words its want carried, and
 /// gives the path of what it made, for the opener.
 ///
 /// # Errors
 ///
-/// Why nothing was made, in words for the line: no runtime folder
-/// here, `look-whole` not on the path, how it ended, words that
-/// couldn't be written, or a file that isn't what its name's end
-/// says.
-pub fn fetched(whole: &Whole) -> Result<String, String> {
+/// Why nothing was made: no runtime folder here, `look-whole` not
+/// on the path, how it ended, words that couldn't be written, or a
+/// file that isn't what its name's end says.
+pub fn fetched(whole: &Whole) -> Result<String, Short> {
     let folders = Folders::of(|name| std::env::var(name).ok());
-    let folders = folders.ok_or("no runtime folder is named here to copy it into")?;
+    let unnamed = || "no runtime folder is named here to copy it into".to_owned();
+    let folders = folders.ok_or_else(unnamed)?;
     match whole {
         Whole::Copy(kept) => copied(bounded(), &folders, kept, BACKSTOP),
-        Whole::Words(carried) => written(&folders, carried),
+        Whole::Words(carried) => Ok(written(&folders, carried)?),
     }
 }
 
@@ -310,7 +329,7 @@ fn copied(
     folders: &Folders,
     whole: &Kept,
     within: Duration,
-) -> Result<String, String> {
+) -> Result<String, Short> {
     let into = made(folders)?;
     let ending = Path::new(&whole.path).extension();
     let ending = ending.and_then(|ending| ending.to_str()).unwrap_or("");
@@ -322,17 +341,23 @@ fn copied(
         .arg(&copy);
     let said = match shell::answered(copier, within) {
         Ok(said) => said,
-        Err(Unanswered::Late) => return Err(LATE.to_owned()),
-        Err(Unanswered::Unrun(why)) => return Err(format!("the copier couldn't be run: {why}")),
+        Err(Unanswered::Late) => {
+            let (why, ended) = (LATE.to_owned(), Some(told::LATE));
+            return Err(Short { why, ended });
+        }
+        Err(Unanswered::Unrun(why)) => {
+            return Err(format!("the copier couldn't be run: {why}").into());
+        }
     };
     let ended = said.status.code();
     if ended != Some(0) {
-        return Err(uncopied(ended, &said.stderr));
+        let why = uncopied(ended, &said.stderr);
+        return Err(Short { why, ended });
     }
     let copy = copy.to_string_lossy().into_owned();
     let held = here::holds(&copy);
-    held.then_some(copy)
-        .ok_or_else(|| "its copy is no words or picture, as its name says it is".to_owned())
+    let unheld = || "its copy is no words or picture, as its name says it is".to_owned();
+    Ok(held.then_some(copy).ok_or_else(unheld)?)
 }
 
 #[cfg(test)]
@@ -607,14 +632,14 @@ mod tests {
         let runs = copier(&folder, "printf '#!/bin/sh\\n' > \"$5\"");
         let script = copied(runs, &at, &whole("plan.md"), minute);
         let no_words = "its copy is no words or picture, as its name says it is";
-        assert_eq!(script, Err(no_words.to_owned()));
+        assert_eq!(script, Err(no_words.to_owned().into()));
         let nothing = copied(
             copier(&folder, "rm -f \"$5\""),
             &at,
             &whole("plan.md"),
             minute,
         );
-        assert_eq!(nothing, Err(no_words.to_owned()));
+        assert_eq!(nothing, Err(no_words.to_owned().into()));
     }
 
     #[test]
@@ -631,14 +656,14 @@ mod tests {
         fs::create_dir_all(&portal).expect("a folder is made");
         std::os::unix::fs::symlink(&elsewhere, &at.copies).expect("a link is laid");
         let through = copied(copier(&folder, writes), &at, &whole("plan.md"), minute);
-        assert_eq!(through, Err(linked.to_owned()), "the copies' folder");
+        assert_eq!(through, Err(linked.to_owned().into()), "the copies' folder");
         // And the one that holds it, the copies' folder real behind.
         fs::remove_file(&at.copies).expect("the link is taken away");
         fs::remove_dir(&portal).expect("the folder is taken away");
         fs::create_dir_all(elsewhere.join("looks")).expect("a folder is made");
         std::os::unix::fs::symlink(&elsewhere, &portal).expect("a link is laid");
         let through = copied(copier(&folder, writes), &at, &whole("plan.md"), minute);
-        assert_eq!(through, Err(linked.to_owned()), "the folder over it");
+        assert_eq!(through, Err(linked.to_owned().into()), "the folder over it");
         // Nothing was run either time, and nothing written.
         assert!(!folder.0.join("asked").exists(), "the copier was run");
         let left = fs::read_dir(elsewhere.join("looks")).map(Iterator::count);
@@ -689,8 +714,15 @@ mod tests {
             ("exit 127", "look-whole couldn't be run here"),
             ("kill -9 $$", "the copier was ended by a signal"),
         ];
+        // And how it ended is kept beside why, a signal's as none.
         for (does, why) in said {
-            assert_eq!(ended(does), Err(why.to_owned()), "{does}");
+            let short = ended(does).expect_err("a copier that failed made a copy");
+            assert_eq!(short.why, why, "{does}");
+            let code = does
+                .rsplit("exit ")
+                .next()
+                .and_then(|code| code.parse().ok());
+            assert_eq!(short.ended, code, "how it ended: {does}");
         }
         // The copier is the launcher's, under the launcher's bound.
         let run = bounded();
@@ -700,13 +732,18 @@ mod tests {
         // One that never ends is ended, and one that isn't there said.
         let brief = Duration::from_millis(200);
         let hangs = copied(copier(&folder, "sleep 60"), &at, &whole("plan.md"), brief);
-        assert_eq!(
-            hangs,
-            Err("its copy took too long and was ended".to_owned())
-        );
+        let late = Short {
+            why: "its copy took too long and was ended".to_owned(),
+            ended: Some(124),
+        };
+        assert_eq!(hangs, Err(late), "one ended for taking too long");
         let absent = Command::new("no-such-program-as-this");
         let unrun = copied(absent, &at, &whole("plan.md"), minute);
         let unrun = unrun.expect_err("a program that isn't there ran");
-        assert!(unrun.starts_with("the copier couldn't be run: "), "{unrun}");
+        let why = "the copier couldn't be run: ";
+        assert!(
+            unrun.why.starts_with(why) && unrun.ended.is_none(),
+            "{unrun:?}"
+        );
     }
 }
