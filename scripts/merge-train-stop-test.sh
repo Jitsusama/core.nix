@@ -220,6 +220,25 @@ if [[ ${last} != *"landing/${tip:0:12}, couldn't be read: "*"Nothing landed and 
   failed=1
 fi
 
+# A word moved to another commit is no longer this landing's, and the
+# landing says that, not that it was taken down: it pushes nothing,
+# and leaves the branch, which may be its pusher's only copy. Until
+# the change after 12 December 2026's that reads a merge's address it said of a branch
+# still standing that it was taken down.
+printf 'cd %q && git push -q origin +%s:refs/heads/landing/%s\n' \
+  "${work}/elsewhere" "${base}" "${tip}" > "${work}/meanwhile"
+rode refuses "no longer stands at its tip" \
+  "a landing whose word was moved doesn't land" land "${tip}"
+meanwhile_said "" "and the word was moved as it type-checked"
+points refs/heads/main "${west}" "and main stays where it was"
+points "refs/heads/landing/${tip}" "${base}" "and the branch is left"
+if [[ ${said} == *"was taken down"* ]]; then
+  echo "FAIL and it doesn't say a branch that stands was taken down:" \
+    "${said}" >&2
+  failed=1
+fi
+git push -q origin --delete "refs/heads/landing/${tip}"
+
 # The same landing run again lands, and takes its word down as it
 # ends: nothing asked of its own word keeps a landing nobody stopped
 # from main.
