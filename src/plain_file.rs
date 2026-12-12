@@ -2,7 +2,8 @@
 //! reader: a pipe opened to read waits for a writer. The files a lend
 //! turns on are read so, its lend, its cuts, the day's tally and
 //! spend-watch's word, since the lend is read at every ask and every
-//! `health`.
+//! `health`; and so is what a machine declares, which its node reads
+//! on the thread that serves it.
 
 use std::fs;
 use std::io::{self, Read as _};
