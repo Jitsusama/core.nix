@@ -247,6 +247,8 @@ fn launcher(read: &Opened) -> [Measure; 4] {
     let late = read.untold.iter().filter(|least| **least > USABLE_WITHIN);
     let timed: Vec<f64> = read.usable.iter().chain(late).copied().collect();
     let usable = noted(usable_said(read, timed.len() - read.usable.len()));
+    let mut hangs = viewers_hung(read);
+    hangs.behind = noted(std::mem::take(&mut hangs.behind));
     let of = |owner, figure| Measure { owner, ..figure };
     [
         of(
@@ -258,7 +260,7 @@ fn launcher(read: &Opened) -> [Measure; 4] {
             measure(USABLE, p99(&timed), USABLE_WITHIN, true, usable),
         ),
         of(LAUNCHER, untimed(read)),
-        of(VIEWERS, viewers_hung(read)),
+        of(VIEWERS, hangs),
     ]
 }
 
@@ -267,8 +269,10 @@ fn launcher(read: &Opened) -> [Measure; 4] {
 /// never told usable a second or more in, or behind a stall, with no
 /// earliest time of a second or more. With it the worst time of those
 /// that gave one and the first line of those that gave none past a
-/// second, so what hung shows. A journal not read whole that shows
-/// none can't say there were none, and reads as unread.
+/// second, so what hung shows, and how many of a viewer's lines the
+/// reader couldn't read, which are counted with the lines not timed.
+/// A journal not read whole that shows none can't say there were
+/// none, and reads as unread; why is said by the launcher's notes.
 fn viewers_hung(read: &Opened) -> Measure {
     let timed = read.viewer_hangs();
     let count = timed.len() + read.viewer_slow;
@@ -280,8 +284,9 @@ fn viewers_hung(read: &Opened) -> Measure {
     if let Some(worst) = timed.iter().copied().reduce(f64::max) {
         behind.push(format!(
             "{} took a second or more until usable, told so or by the earliest its line \
-             says, the worst {worst} ms",
-            timed.len()
+             says, the worst {worst} ms{}",
+            timed.len(),
+            past_the_longest(read.viewer_over)
         ));
     }
     if read.viewer_slow > 0 {
@@ -294,12 +299,16 @@ fn viewers_hung(read: &Opened) -> Measure {
     if let Some(line) = &read.first_viewer_slow {
         // Words from outside the launcher, their own quotes turned.
         behind.push(format!(
-            "the first never told usable: \"{}\"",
+            "the first that said no such time: \"{}\"",
             line.replace(['"', '`'], "'")
         ));
     }
-    if let Some(why) = &read.unread {
-        behind.push(format!("the shell's journal wasn't read whole: {why}"));
+    if read.viewer_unread > 0 {
+        behind.push(format!(
+            "{} more of a viewer's lines gave no time the hour could read, and are counted \
+             in «{UNTIMED}»",
+            read.viewer_unread
+        ));
     }
     let told = count > 0 || read.unread.is_none();
     let now = told.then(|| f64::from(u32::try_from(count).unwrap_or(u32::MAX)));
@@ -770,3 +779,7 @@ mod tests;
 #[cfg(test)]
 #[path = "hour_slow_tests.rs"]
 mod slow_tests;
+
+#[cfg(test)]
+#[path = "hour_viewer_tests.rs"]
+mod viewer_tests;
