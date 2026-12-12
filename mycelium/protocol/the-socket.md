@@ -3551,6 +3551,21 @@ a home it never named, or ran there where that account could. Any
 other run naming a folder its machine hasn't still begins in that
 machine's home, as a start begun under its asker's own home does,
 until its caller names none.
+A `"Run"`'s process the node starts itself, as its own account,
+standing in the folder the run begins in, whatever account a launcher
+then runs it as. So a run that would begin where the node's own
+account can't enter is refused before anything runs, that account
+judged before its launcher's, as `` tern can't begin this in
+/home/worker, since its node starts it as account 1000 (mycelium),
+which can't enter /home/worker; ask again naming a folder that
+account can enter too: --folder /tmp names one on every machine ``;
+and one that would begin in what is no folder, as a home the
+machine's records name that isn't there, is refused as `` tern can't
+begin this in /home/worker, which is no folder there; ask again
+naming a folder that is: --folder /tmp names one on every machine ``.
+A room beside's run, which may name no folder, is told neither: it
+begins in the scratch of its quest or is refused as beginning
+nowhere.
 A start's holder runs as the node's own account and stands in the
 start's folder before any launcher runs. So a start is refused the
 same way, launcher or none, where the node's own account can't enter

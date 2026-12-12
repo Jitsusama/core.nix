@@ -520,7 +520,9 @@ areas sharing one would hide one from a reader:
   naming a folder that isn't there; any other still begins at home.
   Such a run reads the home of the account its launcher runs it as:
   it begins there naming no folder and told no scratch, and a folder
-  it names from home is found under it.
+  it names from home is found under it. An agent's run or the person's
+  that would begin in a folder the node's own account can't enter, or
+  in what is no folder, is refused before it runs.
 - `nowhere.rs`: a line that reached nobody. Its sender is told a minute
   after the node kept it, and which it is; one that reached a session
   here or a far end, a group's and the node's own are never told; a
