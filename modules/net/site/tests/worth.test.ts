@@ -1,0 +1,168 @@
+// What is worth a look, and where it is said: on the row it belongs to, in
+// a few words while it's shut, and as a row of its own once it opens.
+
+import assert from "node:assert/strict";
+import { test as it } from "node:test";
+import type { Device } from "../model.ts";
+import { houseOf } from "../storeys.ts";
+import {
+  about,
+  lineLooks,
+  losing,
+  onDevice,
+  onLine,
+  onStorey,
+  saidOf,
+  storeyLooks,
+} from "../worth.ts";
+import { changed, first, IDS, networkFrom, records, type Told } from "./house.ts";
+
+function read(these: readonly Told[] = records) {
+  const network = networkFrom(these);
+  return { network, house: houseOf(network) };
+}
+
+/** The device `id` of `house`, which the case's house holds. */
+function held(house: ReturnType<typeof houseOf>, id: string): Device {
+  const device = house.byId.get(id);
+  assert.ok(device, `the house holds ${id}`);
+  return device;
+}
+
+const concern = (kind: string, device: string, more: object = {}): Told => ({
+  key: `concern:${kind}:${device}`,
+  kind: "concern",
+  concern: kind,
+  device,
+  says: `Something ${kind} about it.`,
+  rank: 9,
+  ...more,
+});
+
+it("each concern is said on the row it belongs to: its storey, or the line in", () => {
+  const { network, house } = read();
+  const kinds = (concerns: readonly { readonly kind: string }[]) =>
+    concerns.map((each) => each.kind);
+  assert.deepEqual(kinds(onStorey(network, house, IDS.upstairs)), ["busy", "weak"]);
+  assert.deepEqual(kinds(onStorey(network, house, IDS.main)), []);
+  assert.deepEqual(kinds(onLine(network, house)), ["lost"]);
+});
+
+it("the internet's own ceiling is the line's speed and no fault, so no row says it", () => {
+  const ceiling = concern("ceiling", "modem", { on: "down", rank: 3 });
+  const { network, house } = read([...records, ceiling]);
+  assert.deepEqual(
+    onLine(network, house).map((each) => each.kind),
+    ["lost"],
+  );
+});
+
+it("a shut row says the worst alone, in a few words", () => {
+  const { network, house } = read();
+  assert.equal(saidOf(onStorey(network, house, IDS.upstairs), house), "its 2.4 GHz radio is busy");
+  assert.equal(saidOf(onLine(network, house), house), "one channel is losing data");
+  assert.equal(saidOf([], house), "");
+});
+
+it("a storey whose only concern is a device's names the device", () => {
+  const { network, house } = read(
+    records.filter((record) => !record.key.startsWith("concern:busy")),
+  );
+  assert.equal(
+    saidOf(onStorey(network, house, IDS.upstairs), house),
+    "Hall printer is faintly heard",
+  );
+});
+
+it("several channels losing data are one saying, counted", () => {
+  const second = concern("lost", "modem", { on: "downstream channel 13", rank: 0.5 });
+  const { network, house } = read([...records, { ...second, key: "concern:lost:modem:13" }]);
+  assert.equal(saidOf(onLine(network, house), house), "2 channels are losing data");
+  assert.deepEqual(
+    [...losing(network, house)].sort((one, other) => one - other),
+    [13, 16],
+  );
+});
+
+it("a device filling the line and one on a slow cable are said by name", () => {
+  const fills = concern("fills", IDS.kestrel, { on: "up" });
+  const slow = concern("slow", IDS.tern, { other: IDS.main });
+  const { network, house } = read([...records, fills, slow]);
+  assert.equal(saidOf(about(network, IDS.kestrel), house), "kestrel fills the line up");
+  assert.equal(saidOf(about(network, IDS.tern), house), "tern is on a slow cable");
+  assert.equal(
+    onDevice(first(about(network, IDS.kestrel)), network, held(house, IDS.kestrel)),
+    "fills the line up",
+  );
+});
+
+it("a device's own row says what is asked of it: faint, with its signal", () => {
+  const { network, house } = read();
+  const [weak] = about(network, IDS.printer);
+  assert.ok(weak, "the printer is faintly heard");
+  assert.equal(onDevice(weak, network, held(house, IDS.printer)), "faint, \u221278 dBm");
+});
+
+it("a slow cable on a device's row names its speed where net gave one", () => {
+  const slow = concern("slow", IDS.tern, { other: IDS.main });
+  const wired = changed(`link:${IDS.main}|${IDS.tern}`, (record) => ({
+    ...record,
+    speed_mbps: 100,
+  }));
+  const { network, house } = read([...wired, slow]);
+  assert.equal(
+    onDevice(first(about(network, IDS.tern)), network, held(house, IDS.tern)),
+    "slow cable, 100 Mb/s",
+  );
+});
+
+it("a concern of a kind the page doesn't know is said in net's own words", () => {
+  const odd = concern("odd", IDS.tern);
+  const { network, house } = read([...records, odd]);
+  assert.equal(saidOf(about(network, IDS.tern), house), "Something odd about it");
+});
+
+it("a storey opened says its own concerns as rows: a busy radio with its meter", () => {
+  const { network, house } = read();
+  assert.deepEqual(storeyLooks(network, house, IDS.upstairs), [
+    {
+      name: "2.4 GHz radio",
+      says: "busy",
+      share: 0.55,
+      figure: "55%",
+      whole: "Upstairs' 2.4 GHz radio is busy 55% of the time.",
+    },
+  ]);
+});
+
+it("a point on a slow cable says its port and the cable's speed", () => {
+  const slow = concern("slow", IDS.main, { other: IDS.basement });
+  const wired = changed(`link:${IDS.basement}|${IDS.main}`, (record) => ({
+    ...record,
+    speed_mbps: 100,
+  }));
+  const { network, house } = read([...wired, slow]);
+  assert.deepEqual(
+    storeyLooks(network, house, IDS.main).map((look) => [look.name, look.says, look.figure]),
+    [["Its cable, port 1", "slow", "100 Mb/s"]],
+  );
+});
+
+it("the line in opened says the channel losing data, what it lost and over how long", () => {
+  const { network, house } = read();
+  assert.deepEqual(
+    lineLooks(network, house).map((look) => [look.name, look.says, look.share, look.figure]),
+    [["Channel 16, down", "data lost past mending, in 12 days", undefined, "878"]],
+  );
+  assert.deepEqual([...losing(network, house)], [16]);
+});
+
+it("a concern about the modem that names no channel is said in net's words", () => {
+  const odd = concern("odd", "modem");
+  const { network, house } = read([...records.filter((record) => record.kind !== "concern"), odd]);
+  assert.deepEqual(
+    lineLooks(network, house).map((look) => [look.name, look.says]),
+    [["The modem", "Something odd about it"]],
+  );
+  assert.deepEqual([...losing(network, house)], []);
+});

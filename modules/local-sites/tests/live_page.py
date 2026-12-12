@@ -175,23 +175,21 @@ PHONE, DESK = SIZES[0][0], SIZES[-1][0]
 # keeps every rule its entry doesn't name, and a rule put back is a way past the hold that
 # review alone catches.
 # Code left the list when it was redrawn as one outline, the first page to wear that look,
-# and the machines' page, mounted as system, and the disk's when each was redrawn to the same.
+# and the machines' page, mounted as system, the disk's and the network's when each was
+# redrawn to the same.
 _FORAGE = frozenset({EXPLAINS, TWICE, HEAD_TALL, EDGES, BAND})
 AT_REST_STILL: dict[str, dict[int, frozenset[str]]] = {
     # The home: its title is centred, and at a desk's width starts where its rows do.
     "": {PHONE: frozenset({HEAD_TALL, EDGES}), DESK: frozenset({HEAD_TALL})},
     "forage": {PHONE: _FORAGE, DESK: _FORAGE},
     "mycelium": {PHONE: frozenset({TWICE, HEAD_TALL}), DESK: frozenset({TWICE})},
-    "network": {PHONE: frozenset({BOX}), DESK: frozenset({BOX})},
 }
 # A rule a page breaks only at times, which it may show and doesn't owe, so its test is
-# neither red by the clock nor excused for good. The network's drawing sets how long ago
-# its speed was measured beside the next card's label, and the age is told from the clock:
-# "1122 days, 23 hours ago" ran 9 px into the label, and an hour later "1123 days ago"
-# cleared it. Take it off once the drawing gives the age room at any length.
-AT_REST_AT_TIMES: dict[str, dict[int, frozenset[str]]] = {
-    "network": {DESK: frozenset({OVER})},
-}
+# neither red by the clock nor excused for good. None does now. The network's map did: it
+# set how long ago its speed was measured beside the next card's label, and the age is told
+# from the clock, so "1122 days, 23 hours ago" ran 9 px into the label and an hour later
+# "1123 days ago" cleared it, until the page was redrawn with every figure at one edge.
+AT_REST_AT_TIMES: dict[str, dict[int, frozenset[str]]] = {}
 # Where the head's "?" stands with the page at its top: said empty when it is in the page's
 # top corner, at the top edge and a target's width or less from the far one, and otherwise
 # said where it is. A head under a mark or in a narrow column once kept it in its own corner,

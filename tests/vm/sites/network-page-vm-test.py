@@ -91,11 +91,11 @@ def eero_written(served: BaseMachine) -> Iterator[BaseMachine]:
 
 
 def test_the_server_serves_the_network_page(served: BaseMachine) -> None:
-    """The page and its script are served by name, with the strip its build writes."""
+    """The page and its script are served by name, the page's way home its own, with no strip."""
     page = served.succeed(f"curl -sf {SITES}/network/")
-    assert '<nav class="sites-strip"' in page, (
-        "the page was served without the strip its build writes"
-    )
+    # The page draws its own way home on its mark's line, so its build writes no strip over it.
+    assert '<a class="way-home" href="../">' in page, "the page was served without its way home"
+    assert '<nav class="sites-strip"' not in page, "a strip was written over its own way home"
     served.succeed(f"curl -sf {SITES}/network/site.js")
 
 
