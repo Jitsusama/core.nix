@@ -25,7 +25,8 @@ reader finds the file before reading any.
 ## What a Machine Is
 
 - `facts.rs`, `facts/`: what a node measures of its machine.
-- `declared.rs`: what the machine's configuration says of it.
+- `declared.rs`, `declared/`: what the machine's configuration says of
+  it.
 - `guarded.rs`: the networks a node guards, as its judges are handed
   them.
 - `busy.rs`, `disk.rs`, `room.rs`, `within.rs`, `reach.rs`,

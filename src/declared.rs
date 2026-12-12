@@ -1856,6 +1856,7 @@ pub(crate) fn ceiling_read(said: &str) -> (Option<Lively>, Vec<String>) {
 
 #[cfg(test)]
 mod tests {
+    mod on_no_pipe;
     use std::os::unix::fs::PermissionsExt;
 
     use super::*;
