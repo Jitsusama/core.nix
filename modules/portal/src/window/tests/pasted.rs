@@ -270,13 +270,7 @@ fn a_picture_the_clipboard_held_is_sent_to_the_cell_s_machine_and_its_path_paste
         &opened,
         &["nothing pasted", "MIRROR is no longer the cell shown"],
     );
-    // Nor is one where the cell's record has since come to name
-    // the node's own machine, or the thread has gone.
-    the_gate_runs_on(&mut opened, "wren");
-    held_for(&mut opened, "GATE01", Ok(picture()));
-    let here = "the node names no other machine this cell runs on";
-    notes(&opened, &["nothing pasted", here, "Ctrl+V sends it again"]);
-    runs_afar_from_a_desk(&mut opened);
+    // Nor is one where the thread has gone.
     let (gone, _) = mpsc::channel();
     opened.window.clipboard.sends = gone;
     held_for(&mut opened, "GATE01", Ok(picture()));
@@ -399,4 +393,53 @@ fn p_says_why_where_nothing_can_be_put() {
     opened.type_in("kept");
     opened.press(KeyCode::Enter, KeyModifiers::NONE);
     opened.until("got [kept]");
+}
+
+#[test]
+fn a_picture_put_over_a_cell_on_this_machine_hands_the_cell_its_own_ctrl_v() {
+    let mut opened = opened(&says_its_bytes(2));
+    opened.until("ready");
+    // A desk with a clipboard, and a cell whose record names the
+    // machine the node says is its own: the clipboard is that
+    // machine's too, and the cell's own paste reads it at Ctrl+V.
+    runs_afar_from_a_desk(&mut opened);
+    the_gate_runs_on(&mut opened, "wren");
+    let (ends, bytes) = ("png", b"\x89PNG\r\n\x1a\n".to_vec());
+    let picture = || clipboard::Held::Picture {
+        ends,
+        bytes: bytes.clone(),
+    };
+    let handed = "handed the cell its own Ctrl+V for the picture";
+    opened.type_in("p");
+    assert_eq!(put(&opened), [1], "p asked the clipboard");
+    held_for(&mut opened, "GATE01", Ok(picture()));
+    notes(&opened, &[handed]);
+    assert_eq!(under(&opened).trim(), handed, "the row");
+    // Ctrl+V in Normal puts as `p` does, and finds one as it did.
+    ctrl_v(&mut opened, KeyEventKind::Press);
+    assert_eq!(put(&opened), [1], "Ctrl+V asked the clipboard");
+    held_for(&mut opened, "GATE01", Ok(picture()));
+    notes(&opened, &[handed]);
+    let (rows, _) = opened.until("026 026");
+    let only = rows.iter().any(|row| row.trim() == "026 026");
+    assert!(only, "the cell heard other than the key twice: {rows:?}");
+    assert_eq!(opened.sent.try_iter().count(), 0, "a picture was sent");
+    assert_eq!(opened.window.modes.mode, Mode::Normal, "a put left normal");
+}
+
+#[test]
+fn a_cell_on_this_machine_that_asked_for_kitty_s_keys_is_handed_ctrl_v_in_them() {
+    // It asks to be told keys apart, as pi does, then says the
+    // seven bytes it reads after the escape's own.
+    let script = "stty -echo; printf '\\033[>1u'; printf asked; IFS= read -r -s -n 8 key; \
+        printf ' got%s' \"${key#?}\"; sleep 30";
+    let mut opened = opened(script);
+    opened.until("asked");
+    runs_afar_from_a_desk(&mut opened);
+    the_gate_runs_on(&mut opened, "wren");
+    let (ends, bytes) = ("png", b"\x89PNG\r\n\x1a\n".to_vec());
+    let picture = clipboard::Held::Picture { ends, bytes };
+    held_for(&mut opened, "GATE01", Ok(picture));
+    let (rows, _) = opened.until("got");
+    assert_eq!(rows[0], "asked got[118;5u", "Ctrl+V wasn't spelt apart");
 }
