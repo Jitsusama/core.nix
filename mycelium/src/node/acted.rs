@@ -10,12 +10,13 @@
 //! And on the machine that runs it nothing of the asker's is read:
 //! no folder, quest, need or fence of theirs, no launcher and no
 //! shell, only the words this machine declares for the name
-//! ([`crate::acts::words`]), run as the node's own account
+//! ([`crate::acts::asked`]), run as the node's own account
 //! ([`crate::run::declared`]).
 //!
 //! The declaration is the grant: whoever a run is taken from may ask
 //! a declared act, since no word of theirs reaches what runs. One act
-//! of a name runs here at a time ([`crate::acts::Going`]).
+//! of a name runs here at a time, and no sooner after the last than
+//! this machine declares for it ([`crate::acts::Going`]).
 
 use tokio::sync::mpsc;
 
@@ -178,10 +179,11 @@ impl<S: Store> Shared<S> {
         });
         let said = if on == self.machine {
             let declarers = &self.runs.declarers;
-            let words = acts::words(&self.declared, &name, declarers, &self.machine)
+            let declared = acts::asked(&self.declared, &name, declarers, &self.machine)
                 .inspect_err(|why| refused(why))?;
+            let (words, apart) = (declared.runs, declared.apart_s);
             let held = (self.acts)
-                .begin(&name, &who(cell.as_deref(), by), &self.machine)
+                .begin(&name, &who(cell.as_deref(), by), &self.machine, apart)
                 .inspect_err(|why| refused(why))?;
             started["command"] = serde_json::json!(run::kept_command(&words));
             let (ran, said) = mpsc::channel(run::BACKLOG);
