@@ -8204,6 +8204,7 @@ fn refusal(reason: String) -> io::Error {
 mod tests {
     // The tests past this file's, by area, a file or a folder each.
     mod catch_up_left;
+    mod catch_up_week;
     mod copies_alone;
     mod copies_in;
     mod copies_in_alone;

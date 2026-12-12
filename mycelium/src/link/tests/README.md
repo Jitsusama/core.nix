@@ -189,6 +189,10 @@ grow no further. An area of more than one file is a folder, and
   words; and that a catch-up leaves a line under an address one
   session long out of reach holds though another that answers to it
   ended.
+- `catch_up_week.rs`: that a catch-up reads no line sent over a week
+  before it, on a link whose own reach is further back, and that
+  the link forgets an id it noted once that id is so old, on a link
+  that has stood an hour of the runtime's clock.
 - `person_ends.rs`: the person's end of a hold held here, asked over
   a link its key proved. Asked under a name that is a path it ends
   nothing and takes away nothing beside the held sessions. Asked of
