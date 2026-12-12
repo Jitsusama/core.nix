@@ -60,7 +60,10 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
       DirectoryMode = "0700";
       # Stopped by hand, or by a switch that drops this module, it
       # takes its node with it: one left with nothing behind it refuses
-      # whoever asks, where no daemon runs here is what is so.
+      # whoever asks, where no daemon runs here is what is so. systemd
+      # removes the node at that path whenever the unit stops listening,
+      # so one that failed is gone too, and then only the machine's
+      # failed units say a daemon is meant here.
       RemoveOnStop = true;
     };
     Install.WantedBy = [ "sockets.target" ];

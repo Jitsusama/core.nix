@@ -204,17 +204,6 @@ struct Holder {
 }
 
 impl Holder {
-    /// The time now, which only whoever holds the last whole read may
-    /// ask: asks that raced for it are so timed in the order they
-    /// read, and a read that took seconds isn't followed by one for
-    /// each ask that waited on it. Read before the lock was held, an
-    /// ask that waited was timed from before the read it waited on,
-    /// and read the disk again; no case can hold an ask at the lock,
-    /// so the order is held here, by what the time is asked with.
-    fn now(&self, _held: &Last) -> f64 {
-        (self.reads.clock)()
-    }
-
     /// What a look shows now.
     fn glance(&self) -> Glance {
         let marked = |file: PathBuf| {
@@ -251,7 +240,10 @@ impl Holder {
     /// clock set back since reads again.
     fn read(&self) {
         let mut last = locked(&self.last);
-        let now = self.now(&last);
+        // The clock is read once the lock is held, so asks that raced
+        // for it are timed in the order they read, and a read that took
+        // seconds isn't followed by one for each ask that waited on it.
+        let now = (self.reads.clock)();
         let burst = |ended: f64| (0.0..BURST).contains(&(now - ended));
         if !last.ended.is_some_and(burst) {
             let seen = self.glance();
@@ -265,7 +257,7 @@ impl Holder {
     /// read.
     fn look(&self) -> bool {
         let mut last = locked(&self.last);
-        let now = self.now(&last);
+        let now = (self.reads.clock)();
         locked(&self.stamps).looked_at = Some(now);
         let seen = self.glance();
         let moved = match &last.glance {
@@ -312,7 +304,7 @@ impl Holder {
         }
         *last = Last {
             glance: Some(seen),
-            ended: Some(self.now(last)),
+            ended: Some((self.reads.clock)()),
             records: records.clone(),
             answered,
         };

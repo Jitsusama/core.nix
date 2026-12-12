@@ -25,8 +25,8 @@ onLinux {
   # that says the same keeps its record's time; a disk that won't read
   # has no record, health says why and answers while one is read; a
   # folder within a mount, a mount with a colon in its path, or no
-  # socket named, is refused; a watch of another disk's key has it look
-  # at nothing; and it says
+  # socket named, is refused; a watch of another disk's key isn't
+  # counted as a watch; and it says
   # `disk-account: ready in N ms` once its socket answers, the program
   # on its error stream, and nothing where it can't listen.
   disk-account-holds-each-disk-as-the-guard-says-it = pkgs.callPackage ./package.nix { };
@@ -55,7 +55,7 @@ onLinux {
         && socket.Install.WantedBy == [ "sockets.target" ]
         && socket.Socket.ListenStream == "%t/daemons/disk-account.sock"
         && socket.Socket.SocketMode == "0600"
-        && socket.Socket.RemoveOnStop
+        && (socket.Socket.RemoveOnStop or false)
         && service.Unit.X-SwitchMethod == "restart"
         && service.Unit.Requires == [ "disk-account.socket" ]
         && service.Service.Slice == "background.slice"

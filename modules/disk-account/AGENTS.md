@@ -10,7 +10,9 @@ nothing and clears nothing.
 
 - **Where:** `$XDG_RUNTIME_DIR/daemons/disk-account.sock`, held by systemd
   ([`home.nix`][home]) and removed once its unit stops, so a machine
-  that came to run none leaves no node that refuses whoever asks. Its
+  that came to run none leaves no node that refuses whoever asks. A
+  socket unit that failed has none either: the machine's failed units
+  then say a daemon is meant here, and no node does. Its
   path under the runtime folder is written
   once, in [`socket.nix`][socket], which the unit and the disk's page's
   feed (`modules/local-sites/disk.nix`) both read, so change it there.
@@ -21,7 +23,8 @@ nothing and clears nothing.
   `serve` must be told its socket (`--socket`), as the unit tells it:
   it takes none as meant. One named by hand is bound in the place of
   whatever is at that name, the unit's own socket where that is the one
-  named, so name another.
+  named, and the unit's next stop removes the node at its name whoever
+  bound it, so name another.
 - **What:** domain and kind `disk-account`, one record a disk, keyed
   `disk-account:<mount>`, so the laptop's is `disk-account:/`. A record is
   what `disk-guard.account/2` says less what names a place (below), with

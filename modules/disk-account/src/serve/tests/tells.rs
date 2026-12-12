@@ -198,6 +198,8 @@ fn served_of_the_root() -> Value {
         fails: false,
         writes: None,
         reads: 0,
+        holder: Weak::new(),
+        unheld: 0,
     }));
     let root = vec![PathBuf::from("/")];
     let (_shared, holder, _wakes) = serving(places(folder.path()), root, reads(&set));
