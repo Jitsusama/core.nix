@@ -9,7 +9,10 @@
 //! opened itself and found in a tree, wherever the broker cut it, whose
 //! every holding session works, as this machine's own record of that
 //! session says, a quest whose ledger names the machine that asks,
-//! shared in its own right rather than only as a quest above another. The run then enters the folder it opened, not
+//! shared in its own right rather than only as a quest above another. A
+//! ledger that is there and can't be read shows nothing of its quest,
+//! and is said as that where no ledger that reads refuses the run. The
+//! run then enters the folder it opened, not
 //! its path again, so a link swapped meanwhile moves nothing. What the
 //! ask says never spares it, nor anything a share carries in.
 
@@ -23,6 +26,7 @@ use std::path::{Component, Path, PathBuf};
 use serde::Deserialize;
 
 use crate::share::exchange::Places;
+use crate::share::ledger::is_quest;
 
 /// Where a far agent's run stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -144,9 +148,19 @@ fn judged(
     // Every quest the tree is held for must be shared, since a session
     // of any other works in it too.
     let ledgers = places.ledgers();
-    let (mut unshared, mut above) = (Vec::new(), Vec::new());
+    let (mut unshared, mut above, mut unread) = (Vec::new(), Vec::new(), None);
     for quest in &quests {
         match ledgers.read(quest) {
+            // One that is there and can't be read shows nothing of
+            // whom its quest is shared with. The first such in the
+            // order of their ids is kept, to say where no ledger
+            // that reads refuses the run: one that does is the
+            // reason, and sends its asker nowhere.
+            Err(error) if is_quest(quest) && error.kind() != io::ErrorKind::NotFound => {
+                if unread.is_none() {
+                    unread = Some((quest.as_str(), error));
+                }
+            }
             // A record waiting for another machine's copy is still this
             // one's alone, so no far machine's run is let in for it.
             Ok(ledger) if !ledger.aside && ledger.theirs.contains_key(asker) => {
@@ -173,12 +187,37 @@ fn judged(
             "{refused} of {named}, shared with {asker} only as above another: {}",
             above.join(", ")
         ))
+    } else if let Some((quest, error)) = unread {
+        Err(unknown(asker, &tree, &named, quest, &error))
     } else {
         Ok(Ground::Shared {
             folder: real.to_owned(),
             quests: quests.into_iter().collect(),
         })
     }
+}
+
+/// What refuses a run `asker` asked in `tree`, a work tree of the
+/// quests `named`, where the ledger of `quest`, one of them, is there
+/// and can't be read for `error`, which the log is told, and every
+/// ledger of theirs that reads shares its quest with `asker` in its
+/// own right: the refusal says what mends it and whose that is to
+/// bring about, as an act's does ([`crate::acts::TELLS`]), and names
+/// no path of the ledger's.
+fn unknown(asker: &str, tree: &Path, named: &str, quest: &str, error: &io::Error) -> String {
+    let tree = tree.display();
+    said!(
+        "a run {asker} asked in {tree} is refused, the ledger of {quest} being there and \
+         unread: {error}"
+    );
+    format!(
+        "{asker} asked to run in {tree}, a work tree of {named}, of which the ledger of \
+         {quest} is there and can't be read, so whether {quest} is shared with {asker} \
+         isn't known. What mends it is that ledger read again, which is for whoever keeps \
+         the machine asked to bring about. No run {asker} asks is let into {tree} until \
+         then: {}",
+        crate::acts::TELLS
+    )
 }
 
 /// `folder`, opened, and the path the opened folder has: what the run

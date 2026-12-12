@@ -188,10 +188,10 @@ pub(super) fn joined(
 /// names a file, written five times inside five reads, and no build
 /// writes such a ledger. Callers that take a read that fails as an
 /// answer would then say it of a sound ledger, among them:
-/// `node::spares` says the quest isn't shared with its asker,
-/// `node::shared_here` fails the ask it serves, and
-/// `written_by_worker` and `keeps_changed` in `share::exchange` drop
-/// what a worker said it wrote.
+/// `node::spares` refuses a far machine's run as of a ledger that
+/// can't be read, `node::shared_here` fails the ask it serves, and
+/// `written_by_worker` and `keeps_changed` in `share::exchange` keep
+/// what a worker said it holds until a look finds the ledger read.
 pub(super) fn read_standing<T>(
     path: &Path,
     mut once: impl FnMut() -> io::Result<ControlFlow<T>>,

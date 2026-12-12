@@ -1,9 +1,12 @@
 //! What a worker says it holds of a quest, kept on its link to hear at
-//! a later look: of one not yet given it, and of one whose record here
-//! waits for a lasting machine's copy.
+//! a later look: of one not yet given it, of one whose record here
+//! waits for a lasting machine's copy, and of one whose ledger here
+//! is there and can't be read.
 
 use std::collections::BTreeMap;
+use std::io;
 
+use super::ended_here::{Waits, unread};
 use super::{Exchange, MOST_FILES, Say, State};
 
 impl Exchange {
@@ -54,6 +57,15 @@ impl Exchange {
         files: &BTreeMap<String, State>,
         from: Option<&str>,
     ) {
+        self.says_waiting(id, from);
+        self.keep_to_hear(id.to_owned(), files.clone());
+    }
+
+    /// Marks that a worker's word of quest `id` is kept while the
+    /// quest's record here waits for the copy of `from`, so that
+    /// copy's README is waited for once the record has moved
+    /// ([`Self::waits_readme`]), and tells the log so once a wait.
+    fn says_waiting(&mut self, id: &str, from: Option<&str>) {
         if self.untaken.mark.waited.insert(id.to_owned()) {
             said!(
                 "{} holds {id}, whose record here waits to move aside for {}'s copy, so \
@@ -62,7 +74,51 @@ impl Exchange {
                 from.unwrap_or("another machine"),
             );
         }
+    }
+
+    /// Keeps `files`, what a worker says it holds of quest `id`, whose
+    /// ledger is there and can't be read for `error`, so nothing it
+    /// holds can be weighed against this machine's: to hear at the
+    /// first look that finds the ledger read and the quest's record
+    /// not waiting ([`Self::hear_ungiven_holds`]) and, of a worker
+    /// given the quest to write, waited on until then
+    /// ([`Self::waiting`]), so one that leaves meanwhile isn't let go
+    /// holding the only copy. The log says so once a wait
+    /// ([`Self::says_unread`]). Nothing is kept for a ledger that
+    /// isn't there, a quest shared no longer, nor under an id that is
+    /// no quest's.
+    pub(super) fn keep_unread(
+        &mut self,
+        id: &str,
+        files: &BTreeMap<String, State>,
+        error: &io::Error,
+    ) {
+        if !unread(id, error) {
+            return;
+        }
+        self.says_unread(id, error);
         self.keep_to_hear(id.to_owned(), files.clone());
+    }
+
+    /// Tells the log, once a wait, that what a worker holds of quest
+    /// `id` is kept while the quest's ledger can't be read for
+    /// `error`: from the first failed read that kept a word of it to
+    /// the look that finds the ledger read, or the word kept no
+    /// longer ([`Self::hear_ungiven_holds`]).
+    fn says_unread(&mut self, id: &str, error: &io::Error) {
+        if !self.untaken.mark.unread.insert(id.to_owned()) {
+            return;
+        }
+        let then = if self.writes(id) {
+            "kept, waited on and asked for"
+        } else {
+            "kept and heard"
+        };
+        said!(
+            "{} holds {id}, whose ledger is there and can't be read, so what it holds of it \
+             is {then} once the ledger reads: {error}",
+            self.other
+        );
     }
 
     /// Whether quest `id`, whose record this link kept a worker's
@@ -101,6 +157,16 @@ impl Exchange {
     /// ([`Exchange::ungiven_holds`]), as a live Holds is, answering what
     /// this end asks for of them. One whose hearing fails is kept for the
     /// next look, since that Holds isn't said again until it changes.
+    /// One whose ledger is there and can't be read is passed by, its
+    /// hearing not tried, and the log told so once a wait
+    /// ([`Self::says_unread`]). One a worker writes whose record is
+    /// found to wait is passed by too, and that wait marked as a
+    /// live word marks it ([`Self::says_waiting`]): a word kept
+    /// before the give, or while the ledger couldn't be read, marked
+    /// none, and would be heard as the record moved, before the
+    /// copy's README. One whose ledger is found gone, its quest
+    /// shared here no longer, is let go unheard, and a wait marked
+    /// for it ends.
     pub(super) fn hear_ungiven_holds(&mut self) -> Vec<Say> {
         // What a worker said it changed of a quest it only read is
         // heard as it is found given the quest to write, and from
@@ -114,13 +180,38 @@ impl Exchange {
                 self.keep_to_hear(quest, files);
             }
         }
-        let given: Vec<String> = self
-            .ungiven_holds
-            .keys()
-            .filter(|id| self.serves(id) && !self.places.waits_aside(id))
-            .filter(|id| !self.waits_readme(id))
-            .cloned()
-            .collect();
+        let kept = &self.ungiven_holds;
+        self.untaken.mark.unread.retain(|id| kept.contains_key(id));
+        let served: Vec<String> = kept.keys().filter(|id| self.serves(id)).cloned().collect();
+        let mut given = Vec::new();
+        for id in served {
+            let hear = match self.places.waits(&id) {
+                Waits::Unread(error) => {
+                    self.says_unread(&id, &error);
+                    continue;
+                }
+                Waits::Aside(from) => {
+                    if self.writes(&id) {
+                        self.says_waiting(&id, from.as_deref());
+                    }
+                    false
+                }
+                Waits::No => !self.waits_readme(&id),
+                // A quest shared here no longer has no copy to wait
+                // for and no ledger to weigh a word against: what was
+                // kept of it is let go unheard, and a wait marked for
+                // it ends.
+                Waits::Gone => {
+                    self.ungiven_holds.remove(&id);
+                    self.untaken.mark.waited.remove(&id);
+                    false
+                }
+            };
+            self.untaken.mark.unread.remove(&id);
+            if hear {
+                given.push(id);
+            }
+        }
         let mut wants = Vec::new();
         for quest in given {
             let Some(files) = self.ungiven_holds.remove(&quest) else {

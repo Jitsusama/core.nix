@@ -3971,6 +3971,11 @@ struct MarkKept {
     /// each from the worker's first word of it while it waits to the
     /// first heard once it waits no longer.
     waited: BTreeSet<String>,
+    /// The quests whose ledger was there and couldn't be read as a
+    /// worker's word of them was kept ([`Exchange::keep_unread`]),
+    /// which the log says once a wait: each until a look finds its
+    /// ledger read, or the word kept no longer.
+    unread: BTreeSet<String>,
 }
 
 /// This end's part in the talk.
@@ -4290,7 +4295,9 @@ pub struct Exchange {
     /// would never be entered otherwise. And what it said it holds of
     /// each quest given it to write whose record here waits for a
     /// lasting machine's copy, heard once that copy's README is here
-    /// ([`Self::keep_waiting`]).
+    /// ([`Self::keep_waiting`]). And what it said it holds of each
+    /// quest whose ledger here is there and couldn't be read, heard
+    /// once that reads ([`Self::keep_unread`]).
     ungiven_holds: BTreeMap<String, BTreeMap<String, State>>,
     /// The quests whose whole record was last said, rather than their
     /// README alone ([`Self::whole`]).
@@ -6273,14 +6280,20 @@ impl Exchange {
     /// those are outranked instead ([`Self::outrank`]). None is asked
     /// of a quest whose record here waits for a lasting machine's copy:
     /// what the worker holds of it is kept until that copy's README is
-    /// here ([`Self::keep_waiting`]). Of the quest's scratch, only
+    /// here ([`Self::keep_waiting`]), and what it holds of one whose
+    /// ledger is there and can't be read until that reads
+    /// ([`Self::keep_unread`]). Of the quest's scratch, only
     /// what the worker hands over for a carry asked back is asked
     /// ([`Self::handed_home`]), in its turn as a file of the record
     /// is, and one at a path longer than a worker may write is only
     /// said in the log.
     fn written_by_worker(&mut self, id: &str, files: &BTreeMap<String, State>) -> Vec<Say> {
-        let Ok(ledger) = self.places.ledgers().read(id) else {
-            return Vec::new();
+        let ledger = match self.places.ledgers().read(id) {
+            Ok(ledger) => ledger,
+            Err(error) => {
+                self.keep_unread(id, files, &error);
+                return Vec::new();
+            }
         };
         // A record that waits to move aside for a lasting machine's
         // copy takes no file of a worker's ([`Self::moves_none_aside`]),
@@ -8537,11 +8550,17 @@ impl Exchange {
     /// change: both as a file of a worker that writes is judged
     /// ([`Self::written_by_worker`]). One said again as changed no
     /// longer is kept no longer. None is counted of a quest shared
-    /// here no longer, which has no ledger to read.
+    /// here no longer, which has no ledger to read, nor of one whose
+    /// ledger is there and can't be read, of which all it says is
+    /// kept to hear once that reads ([`Self::keep_unread`]).
     fn keeps_changed(&mut self, id: &str, files: &BTreeMap<String, State>) -> usize {
         // Read as kept, so one shared no longer has none to read.
-        let Ok(ledger) = self.places.ledgers().read(id) else {
-            return 0;
+        let ledger = match self.places.ledgers().read(id) {
+            Ok(ledger) => ledger,
+            Err(error) => {
+                self.keep_unread(id, files, &error);
+                return 0;
+            }
         };
         let changed = |(key, theirs): &(&String, &State)| {
             let ours = ledger.state_of(key);
