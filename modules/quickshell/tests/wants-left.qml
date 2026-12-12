@@ -337,6 +337,12 @@ QtObject {
                 WantsLeft.again(off, { SKIFF: record(call(9, "git push", true)) }, {})],
             [true, { ask: [{ address: "SKIFF", known: ninth.known }],
                 asked: { [ninth.known]: "SKIFF" } }, [], none]);
+        // Two he put off of that call, neither standing now: the one
+        // standing is held to be each, and is asked for once.
+        const twice = WantsLeft.left(off, "SKIFF", call(7, "git push", false), putAt);
+        expect("an ask standing for two he put off is asked for once",
+            [twice.SKIFF.length, WantsLeft.again(twice, { SKIFF: record(ninth) }, {}).ask],
+            [2, [{ address: "SKIFF", known: ninth.known }]]);
         const forced = call(9, "git push --force", false);
         expect("a call of the same line and answers that asks another thing in whole is a "
             + "new ask: it rings, and the daemon is asked nothing of it",
