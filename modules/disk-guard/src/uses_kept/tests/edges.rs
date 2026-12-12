@@ -143,7 +143,12 @@ fn a_guard_started_within_a_refusal_says_it_again_and_one_after_its_end_nothing(
     fs::remove_file(&path).unwrap();
     fs::create_dir(&path).unwrap();
     opened(&uses, LIB0, 9.0);
-    kept.save(&uses, 400.0).unwrap_err();
+    // A save that fails, its line having no file to go to: the disk
+    // is left as a refusal leaves it, with nothing said of one.
+    assert!(
+        kept.save(&uses, 400.0).is_err(),
+        "a line was kept in a folder"
+    );
     let (next, mut kept, said) = started_heard(dir.path());
     let told = || said.lock().unwrap().clone();
     assert_eq!(told().len(), 1, "a start over a refusal: {:?}", told());
@@ -193,9 +198,26 @@ fn a_refusal_whose_reason_changes_is_said_again() {
     kept.save(&uses, 100.0).unwrap();
     opened(&uses, LIB0, 9.0);
     assert_eq!(kept.save(&uses, 400.0).unwrap(), Saved::Whole, "no whole");
-    let said = said.lock().unwrap().clone();
-    assert_eq!(said.len(), 2, "one line a reason: {said:?}");
-    assert_ne!(said[0], said[1], "the case's two refusals read the same");
+    let told = || said.lock().unwrap().clone();
+    assert_eq!(told().len(), 2, "one line a reason: {:?}", told());
+    assert_ne!(
+        told()[0],
+        told()[1],
+        "the case's two refusals read the same"
+    );
+    // Held to its first reason still, the second was said at every
+    // whole for as long as it lasted.
+    opened(&uses, LIB1, 9.5);
+    assert_eq!(kept.save(&uses, 700.0).unwrap(), Saved::Whole, "no whole");
+    assert_eq!(told().len(), 2, "a reason said twice: {:?}", told());
+    fs::remove_dir(dir.path().join(CHANGED)).unwrap();
+    opened(&uses, LIB2, 9.7);
+    assert_eq!(kept.save(&uses, 1_000.0).unwrap(), Saved::Whole, "no whole");
+    assert!(
+        told().len() == 3 && told()[2].contains("kept as a line once more"),
+        "a refusal whose reason changed didn't say its end the once: {:?}",
+        told()
+    );
 }
 
 /// What one mangling does to the two files in a guard's state.
@@ -231,8 +253,11 @@ fn what_a_start_leaves_unread_is_said_a_line_each() {
         (&["names whole 0 and the whole kept is 1"], |state| {
             fs::write(state.join(CHANGED), "{\"of\":\n").unwrap();
         }),
+        // Two such lines, as a guard from before the rule left one
+        // for each folder it forgot or dated later, said the once.
         (&["stops a folder counting as watched"], |state| {
             let mut text = fs::read(state.join(CHANGED)).unwrap();
+            text.extend(b"{\"watched\":{\"/t/a\":50.0}}\n");
             text.extend(b"{\"watched\":{\"/t/a\":null}}\n");
             fs::write(state.join(CHANGED), text).unwrap();
         }),
@@ -354,7 +379,12 @@ fn a_line_left_that_watches_a_folder_newly_owes_nothing() {
     let (uses, mut kept) = kept_whole(dir.path());
     uses.lock().unwrap().watching(Path::new("/t/b"), 2.0);
     assert_eq!(kept.save(&uses, 400.0).unwrap(), Saved::Changes, "no line");
-    let (next, mut kept) = started(dir.path());
+    let (next, mut kept, said) = started_heard(dir.path());
+    assert_eq!(
+        *said.lock().unwrap(),
+        Vec::<String>::new(),
+        "a line read that watches a folder newly was said as one that stops one counting"
+    );
     assert_eq!(
         kept.save(&next, 700.0).unwrap(),
         Saved::Nothing,

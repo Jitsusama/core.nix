@@ -394,6 +394,9 @@ fn a_guard_takes_no_build_from_a_folder_mounted_again_until_it_has_watched_it_an
         // from before the lines were kept, or one whose lines won't
         // read.
         let kept: Uses = disk_guard::state::load(&whole).unwrap().unwrap();
+        // Half of what was seeded, and ten times what the size
+        // needs: a guard that rightly forgets a few of them fails
+        // for what it took, not here for a whole too small.
         assert!(
             kept.opened.len() >= 100,
             "the whole keeps {} opens, so a change beside them is written whole for \

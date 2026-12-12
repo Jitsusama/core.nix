@@ -407,8 +407,8 @@ fn changes(text: &[u8], whole: u64, uses: &mut Uses, tells: &Tells) -> Read {
     if distrusts {
         tells.say(format_args!(
             "a line of what changed of what uses each source stops a folder counting \
-             as watched, as a guard from before none waited as a line could leave, so \
-             the whole is written next"
+             as watched, or as watched since as early, as a guard from before that \
+             rule could leave, so the whole is written next"
         ));
     }
     Read {
