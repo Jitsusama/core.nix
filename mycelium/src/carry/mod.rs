@@ -3274,6 +3274,8 @@ mod tests {
     use crate::timings::{Clock, Took};
     use crate::wire::{Start, Started, Taking};
 
+    mod told;
+
     const QUEST: &str = "QEST-20261107-HARBOR";
 
     /// What a carry waits for as it looks at the sessions: the starts

@@ -156,3 +156,69 @@ async fn a_look_said_told_is_refused_before_the_count_as_one_not_said_so() {
         "a look not said told carries no such word: {written}"
     );
 }
+
+// The look a command asks again of those it told is asked no count:
+// of three sessions, one at its count and one a return short of
+// its own, the look said `told` is answered word for word as it was
+// with nothing counted, where the same look not said so waits for
+// the one at its count.
+#[tokio::test]
+async fn a_look_said_told_is_asked_no_count() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _) = skiff_orchestrated(dir.path()).await;
+    let three = look("tern", &THREE);
+    let uncounted = asks(&skiff, &three, false).await;
+    assert!(
+        matches!(
+            &uncounted,
+            Answer::Ok(Response::Placement(Placement::Placed { machine, .. }))
+                if machine == "tern"
+        ),
+        "with nothing counted the starts are taken on tern: {uncounted:?}"
+    );
+    let first = at_their_count(&skiff, &["s-harbour"]);
+    let now = jiff::Timestamp::now();
+    came_back_from(&skiff, "s-jetty", &[ago(now, 20), ago(now, 10)]);
+    let plain = asks(&skiff, &three, false).await;
+    assert_eq!(
+        refused(&plain),
+        waits("HARBOR", first),
+        "not said told, it waits: {plain:?}"
+    );
+    let told = asks(&skiff, &three, true).await;
+    assert_eq!(
+        format!("{told:?}"),
+        format!("{uncounted:?}"),
+        "said told, it is answered as with nothing counted"
+    );
+}
+
+// What stands after the count stands for a look said `told` too. A
+// carry to a machine the realm doesn't hold is refused as starting
+// nowhere: with the session it names at its count, the look said
+// `told` is refused in those words, where the same look not said
+// so is refused in the count's.
+#[tokio::test]
+async fn a_look_said_told_is_refused_past_the_count_as_with_nothing_counted() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _) = skiff_orchestrated(dir.path()).await;
+    let nowhere = look("gull", &["s-harbour"]);
+    let uncounted = asks(&skiff, &nowhere, false).await;
+    assert!(
+        refused(&uncounted).contains("gull"),
+        "with nothing counted it is refused for where it goes: {uncounted:?}"
+    );
+    let first = at_their_count(&skiff, &["s-harbour"]);
+    let plain = asks(&skiff, &nowhere, false).await;
+    assert_eq!(
+        refused(&plain),
+        waits("HARBOR", first),
+        "not said told, it waits: {plain:?}"
+    );
+    let told = asks(&skiff, &nowhere, true).await;
+    assert_eq!(
+        refused(&told),
+        refused(&uncounted),
+        "said told, it is refused as with nothing counted: {told:?}"
+    );
+}
