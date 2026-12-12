@@ -21,17 +21,15 @@ its browser, its two windows and the page it opens from probe_browser.py,
 loaded as a plugin.
 """
 
-import os
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from probe_browser import PHONE, answered
+from probe_browser import PHONE, answered, text_of
 
 if TYPE_CHECKING:
     from playwright.sync_api import Page
 
-PROBE = (Path(os.environ["WEB_SKILL"]) / "rest.js").read_text()
+PROBE = text_of("rest.js")
 # Every part a block of a set height, so a case says where each thing ends.
 STYLE = """
 * { box-sizing: border-box; margin: 0; padding: 0; }

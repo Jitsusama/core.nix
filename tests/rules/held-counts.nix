@@ -239,7 +239,10 @@
 # counted, for the rest probe, whose forEarsOnly repeats first.js's as six
 # probes' does: each is run whole as one expression in a page, so a probe
 # can import nothing, and one that told ears-only text another way would
-# disagree with the rest over what a reader sees,
+# disagree with the rest over what a reader sees, then lowered on 12
+# December to the 10693 counted, below the figure they were held at, as
+# seen.js took the seven copies: whatever runs a probe in a page puts it
+# before the probe's expression, so the probes still import nothing,
 # then raised by 41 on 11 December to the 47707 counted, for the copies
 # kept going with their session: only an account's own manager shows the
 # copies' directory gone once a session's target has stopped, and the
@@ -314,12 +317,12 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 10771;
+    duplicated-lines = 10693;
     suppressions = 564;
     vm-test-lines = 48564;
   };
   setOn = {
-    duplicated-lines = "2026-12-11";
+    duplicated-lines = "2026-12-12";
     suppressions = "2026-11-30";
     vm-test-lines = "2026-12-11";
   };
