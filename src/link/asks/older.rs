@@ -1,7 +1,7 @@
 //! What an end is too old to be asked: what each ask needs the other
 //! end to have said in its hello.
 
-use crate::hold;
+use crate::hold::end::Asker;
 use crate::link::asks::roads;
 use crate::link::membership::Hello;
 use crate::link::starts::Asked;
@@ -45,11 +45,11 @@ pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'sta
         Asked::Entries(..) => (said.entries, "say a session's entries"),
         Asked::Carry { .. } => (said.carries, "carry sessions"),
         Asked::End {
-            by: hold::end::Asker::Starter(_),
+            by: Asker::Starter(_),
             ..
         } => (said.ends && said.ends_starts, "end a start for its starter"),
         Asked::End {
-            by: hold::end::Asker::Orphaned(_),
+            by: Asker::Orphaned(_),
             ..
         } => (
             said.ends && said.ends_starts && said.ends_orphans,
@@ -86,27 +86,30 @@ pub(in crate::link) fn refusal(asked: &Asked, why: &str, other: &str) -> String 
     format!("{why}: {}", roads::of_an_older_end(other))
 }
 
-/// Whether `asked` says a cell asked it, and so not the person: a
-/// start or a reopening its node counted as a cell's; a steer no node
-/// saw the person ask; a carry neither the person nor a program asked;
-/// a run an agent asked for itself; an end of a hold by its starter or
-/// that starter's orchestrator; a quest's view. One that says the
-/// person asked isn't, and neither is one that can't say who did, which
-/// the person may be the asker of: a start no node counted, a lend and
-/// a session's entries.
+/// Whether `asked` says a cell made it, by a word a node proved or
+/// counted: a start or a reopening its node counted as a cell's; a
+/// run that says an agent asked it, and for itself; an end of a hold
+/// by a session, by its starter or by that starter's orchestrator.
+/// One that says the person asked isn't, and neither is one that
+/// says nothing of a cell, which the person may be the asker of: a
+/// start no node counted, a steer, a carry, a run that doesn't say
+/// who asks, a lend, a session's entries and a quest's view, whose
+/// `by` is words for a log.
 fn a_cells(asked: &Asked) -> bool {
-    let view = |name: &str| crate::wire::View::named(name).is_some();
     match asked {
         Asked::Start(start) | Asked::Reopen(start) => start
             .asked
             .as_ref()
             .is_some_and(|counted| matches!(counted.by, Maker::Cell(_))),
-        Asked::Steer(steer) => !steer.checked,
-        Asked::Carry { checked, asked, .. } => !checked && asked.is_none(),
-        Asked::Run(run, _) => run.asked_by.is_none() && run.by != Some(By::Person),
-        Asked::End { by, .. } => !matches!(by, hold::end::Asker::Person),
-        Asked::Hypha { document, .. } => document.as_deref().is_some_and(view),
-        Asked::Lend(..)
+        Asked::Run(run, _) => run.asked_by.is_none() && matches!(run.by, Some(By::Agent(_))),
+        Asked::End { by, .. } => match by {
+            Asker::Session(_) | Asker::Starter(_) | Asker::Orphaned(_) => true,
+            Asker::Person => false,
+        },
+        Asked::Steer(_)
+        | Asked::Carry { .. }
+        | Asked::Hypha { .. }
+        | Asked::Lend(..)
         | Asked::Entries(..)
         | Asked::Update
         | Asked::Stood
