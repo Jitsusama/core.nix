@@ -1458,7 +1458,12 @@ says nothing: its quest reads neither as ended nor as live again
 by it, and the walk of the quests above it ends there. A link at
 its name is followed. While a shared quest's README says nothing,
 a quest shared only as one above others is kept, as it is while a
-README hasn't come. Each look asks whether a quest has ended of
+README hasn't come. No quest reads as ended by the README of a
+record that waits to move aside for the sharing end's copy, nor by
+one beside a ledger of the quest that is there and can't be read,
+of which whether its record waits so isn't known; to a quest shared
+only as one above it, either counts as a README that hasn't come.
+Each look asks whether a quest has ended of
 each quest it serves, and for that ask reads the README only
 where something was heard of the quest's record since a look of
 that link last read it. The README is read at every look where
