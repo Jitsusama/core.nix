@@ -16,27 +16,15 @@ use crate::resume::Missed;
 ///
 /// [`settle`]: super::super::settle
 pub(in super::super) fn unread(id: &str, missed: Missed<'_>) -> Unheld {
-    let (id, kept) = (one_line(id, " "), one_line(&file_of(id), "-"));
-    let kept = format!("stops/{kept}.json in pineapple's state folder");
-    let (told, until) = match missed {
-        Missed::Record(why) => (
-            couldnt(
-                &format!("read the record of the stop {id}, {kept}"),
-                &why.to_string(),
-            ),
+    let told = missing(id, &file_of(id), missed);
+    let until = match missed {
+        Missed::Record(_) => {
             "a look reads it, or finds it taken away as one that will never read has to be, \
              which undoes it here alone: what it holds on each machine it reached holds \
              on until its record there is resumed, or dropped where the machine's own \
-             node keeps its stops, and any starts the stop itself refused there are let go",
-        ),
-        Missed::Folder(why) => (
-            couldnt(
-                &format!("list the folder the record of the stop {id} is kept in, as {kept}"),
-                &why.to_string(),
-            ),
-            "a look lists the folder, which taking the record away meanwhile doesn't bring \
-             about",
-        ),
+             node keeps its stops, and any starts the stop itself refused there are let go"
+        }
+        Missed::Folder(_) => LISTED,
     };
     Unheld {
         what: UNREAD.to_owned(),
@@ -46,6 +34,53 @@ pub(in super::super) fn unread(id: &str, missed: Missed<'_>) -> Unheld {
              {until}; meanwhile a pineapple resume typed here, whatever it names, undoes what \
              this stop paused on this machine unless another stands, and ends no stop it can't \
              read: one that then reads as standing holds again until resumed"
+        ),
+    }
+}
+
+/// What ends the wait on a folder of stops that didn't list.
+const LISTED: &str = "a look lists the folder, which taking the record away meanwhile doesn't \
+    bring about";
+
+/// What a look couldn't do of the record of the stop `id`, kept
+/// under the file name `stem`, and why: read it, or list the folder
+/// it is kept in, as `missed` has it.
+fn missing(id: &str, stem: &str, missed: Missed<'_>) -> String {
+    let (id, kept) = (one_line(id, " "), one_line(stem, "-"));
+    let kept = format!("stops/{kept}.json in pineapple's state folder");
+    match missed {
+        Missed::Record(why) => couldnt(
+            &format!("read the record of the stop {id}, {kept}"),
+            &why.to_string(),
+        ),
+        Missed::Folder(why) => couldnt(
+            &format!("list the folder the record of the stop {id} is kept in, as {kept}"),
+            &why.to_string(),
+        ),
+    }
+}
+
+/// The stop `id`, its record kept under the file name `stem`, of
+/// which a look `missed` the record or the folder's listing while
+/// nothing is kept of what it pauses here (src/pause/afresh.rs), as
+/// what that look couldn't hold. It is worded apart from [`unread`]:
+/// with nothing kept there is nothing a look leaves as it is for
+/// this stop or a typed resume undoes for it, and no other stop's
+/// undo waits on it.
+pub(in super::super) fn unread_unkept(id: &str, stem: &str, missed: Missed<'_>) -> Unheld {
+    let until = match missed {
+        Missed::Record(_) => {
+            "a look reads it, or finds it taken away, as one that will never read has to be"
+        }
+        Missed::Folder(_) => LISTED,
+    };
+    Unheld {
+        what: UNREAD.to_owned(),
+        why: format!(
+            "{}; whether it stands is not known, and the look that last read it read \
+             nothing kept of what it pauses here, so no look holds anything for it, or \
+             keeps that afresh, until {until}",
+            missing(id, stem, missed)
         ),
     }
 }

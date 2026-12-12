@@ -27,7 +27,7 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 use super::words::closed;
-use super::{Tended, Unheld, Unpaused, file_of, one_line, paused_file, standing, stopping};
+use super::{Tended, Unheld, Unpaused, one_line, paused_file, standing, stopping};
 use crate::resume::{Standing, Unread};
 
 /// What a stop said here that stands with nothing kept of what it
@@ -45,21 +45,23 @@ pub(super) const AFRESH: &str = "pause kept afresh";
 /// kept where `unpaused` says a record there gave none or the folder
 /// didn't list whole, since what went unread may be the stop's: that
 /// is told as it is, and this waits for a look that reads them all.
-/// Answers each stop it couldn't keep the pause of, by its id.
+/// Answers each stop said here that it left with nothing kept of what
+/// it pauses, as far as it read: one whose pause it couldn't keep, and
+/// one it didn't try beside what went unread.
 pub(super) fn kept(
     state: &Path,
     host: &str,
     stops: &[Standing],
     (paused, unpaused): (&mut Vec<(PathBuf, Value)>, &Unpaused),
     tended: &mut Tended,
-) -> Vec<String> {
-    let mut failed = Vec::new();
+) -> Vec<Left> {
     if *unpaused != Unpaused::default() {
-        return failed;
+        let lacking = stops.iter().filter(|stop| lacks(stop, host, paused));
+        return lacking.map(Left::of).collect();
     }
-    for stop in stops.iter().filter(|stop| said_here(stop, host)) {
-        let names = |one: &Value| one["id"].as_str() == Some(stop.id.as_str());
-        if paused.iter().any(|(_, one)| names(one)) {
+    let mut left = Vec::new();
+    for stop in stops {
+        if !lacks(stop, host, paused) {
             continue;
         }
         let path = paused_file(state, &stop.id);
@@ -76,9 +78,12 @@ pub(super) fn kept(
                 one_line(other["id"].as_str().unwrap_or_default(), " ")
             ))),
             // A name no look lists, as a stop that gives no id has.
-            None if path.extension().is_none() => Err(io::Error::other(
-                "the stop gives no id for it to be kept under by a name a look reads",
-            )),
+            None if path.extension().is_none() => Err(io::Error::other(format!(
+                "the stop's record, stops/{}.json in pineapple's state folder, gives no \
+                 id for it to be kept under by a name a look reads, which lasts until \
+                 that record gives one or the stop is resumed",
+                one_line(&Left::of(stop).stem, "-")
+            ))),
             None => super::write_paused(state, &stop.id, &fresh),
         };
         match written {
@@ -88,38 +93,73 @@ pub(super) fn kept(
             }
             Err(why) => {
                 tended.unheld.push(unkept(&stop.id, &path, &why));
-                failed.push(stop.id.clone());
+                left.push(Left::of(stop));
             }
         }
     }
     paused.sort_by(|one, other| one.0.cmp(&other.0));
-    failed
+    left
 }
 
-/// Each stop whose pause a look couldn't keep afresh, by its id,
-/// minded from look to look by whoever tends until a look reads its
-/// record again.
+/// Whether `stop` was said on this machine, `host`, and no record
+/// among `paused`, those read, names it.
+fn lacks(stop: &Standing, host: &str, paused: &[(PathBuf, Value)]) -> bool {
+    let names = |one: &Value| one["id"].as_str() == Some(stop.id.as_str());
+    said_here(stop, host) && !paused.iter().any(|(_, one)| names(one))
+}
+
+/// A stop a look left with nothing kept of what it pauses.
+#[derive(Debug)]
+pub(super) struct Left {
+    /// Its id.
+    id: String,
+    /// The name of the file its record is kept in, without the
+    /// `.json`, which a read of the stops says what went unread by.
+    /// It isn't always the name the id is kept under: a record may
+    /// give an id, an empty one among them, that its file isn't
+    /// named for.
+    stem: String,
+}
+
+impl Left {
+    /// `stop` as one left so.
+    fn of(stop: &Standing) -> Self {
+        let stem = stop.file.file_stem().unwrap_or_default();
+        Self {
+            id: stop.id.clone(),
+            stem: stem.to_string_lossy().into_owned(),
+        }
+    }
+}
+
+/// Each stop a look left with nothing kept of what it pauses, minded
+/// from look to look by whoever tends until a look reads its record
+/// and leaves it so no longer.
 #[derive(Default)]
-pub(super) struct Unkept(Vec<String>);
+pub(super) struct Unkept(Vec<Left>);
 
 impl Unkept {
     /// Tells in `tended`, of each stop minded whose own record this
-    /// look's read of the stops left `unread`, that it went unread,
-    /// as of any stop that may stand ([`standing::unread`]): the look
-    /// didn't see whether it stands with nothing kept still, and so
-    /// says no end of what couldn't be kept, which waits on that
-    /// record as every other thing told does. One the look read,
-    /// standing or resumed, or found gone is minded no longer; each
-    /// of `failed`, those this look couldn't keep, is minded from
-    /// now.
-    pub(super) fn mind(&mut self, failed: Vec<String>, unread: &Unread, tended: &mut Tended) {
-        self.0.retain(|id| {
-            let missed = unread.of(&file_of(id));
-            let told = missed.map(|missed| standing::unread(id, missed));
+    /// look's read of the stops left `unread`, that it went unread
+    /// with nothing kept of what it pauses
+    /// ([`standing::unread_unkept`]): the look didn't see whether it
+    /// stands with nothing kept still, and so says no end of what
+    /// couldn't be kept, which waits on that record as every other
+    /// thing told does. One the look read, standing or resumed, or
+    /// found gone is minded no longer, nor is one this look read
+    /// something kept of what it paused for, which it told unread
+    /// as any stop's is; each of `left`, those this look left with
+    /// nothing kept, is minded from now, a look that tried none of
+    /// them minding each as one that failed does.
+    pub(super) fn mind(&mut self, left: Vec<Left>, unread: &Unread, tended: &mut Tended) {
+        self.0.retain(|one| {
+            let lacking = !tended.unread.contains(&one.id);
+            let missed = unread.of(&one.stem).filter(|_| lacking);
+            let told = missed.map(|missed| standing::unread_unkept(&one.id, &one.stem, missed));
             tended.unheld.extend(told);
             missed.is_some()
         });
-        self.0.extend(failed);
+        self.0.extend(left);
     }
 }
 
@@ -207,7 +247,7 @@ mod tests {
             .collect();
         let (mut paused, unpaused) = pauses_read(&state);
         let mut tended = Tended::default();
-        kept(
+        let _ = kept(
             &state,
             "here",
             &stops,
@@ -332,27 +372,37 @@ mod tests {
         let state = state("unwritten", &[]);
         let way = state.join(PAUSED).join("stop-all-1.new");
         fs::create_dir(&way).expect("a folder in the record's way");
-        let standing = |record: &Value| Standing {
+        let standing = |record: &Value, file: &str| Standing {
             id: record["id"].as_str().expect("its id").to_owned(),
-            file: PathBuf::new(),
+            file: state.join("stops").join(file),
             record: record.clone(),
         };
-        let both = [standing(&stops[0]), standing(&record("", "here", 7))];
+        let both = [
+            standing(&stops[0], "stop-all-1.json"),
+            standing(&record("", "here", 7), "no\nid.json"),
+        ];
         let (mut paused, unpaused) = pauses_read(&state);
         let mut tended = Tended::default();
         let failed = kept(&state, "here", &both, (&mut paused, &unpaused), &mut tended);
+        let named = |one: &Left| (one.id.clone(), one.stem.clone());
+        let failed: Vec<(String, String)> = failed.iter().map(named).collect();
         let whys: Vec<&str> = tended.unheld.iter().map(|one| one.why.as_str()).collect();
-        let unnamed = ": the stop gives no id for it to be kept under by a name a look reads; ";
+        let unnamed = ": the stop's record, stops/no-id.json in pineapple's state folder, \
+                       gives no id for it to be kept under by a name a look reads, which \
+                       lasts until that record gives one or the stop is resumed; ";
+        let both_left = [("stop-all-1", "stop-all-1"), ("", "no\nid")]
+            .map(|(id, stem)| (id.to_owned(), stem.to_owned()));
         assert!(
             tended.afresh.is_empty()
                 && paused.is_empty()
-                && failed == ["stop-all-1", ""]
+                && failed == both_left
                 && whys.len() == 2
                 && whys[1].contains(unnamed)
                 && !state.join(PAUSED).join(".json").exists(),
             "a pause that can't be written is held by nothing, told and answered as \
-             failed, and so is that of a stop that gives no id, written under no \
-             name that no look would list: {tended:?} {failed:?}"
+             left unkept, by its stop's id and its record's file; so is that of a \
+             stop that gives no id, written under no name that no look would list, \
+             which names the record to mend on one line: {tended:?} {failed:?}"
         );
         fs::remove_dir(&way).expect("the record's way is cleared");
         let mut again = Tended::default();
@@ -364,9 +414,14 @@ mod tests {
             &mut again,
         );
         assert_eq!(
-            (again.afresh.len(), again.unheld.len(), paused.len(), failed),
-            (1, 0, 1, Vec::<String>::new()),
-            "and the look after, which can write it, keeps it"
+            (
+                again.afresh.len(),
+                again.unheld.len(),
+                paused.len(),
+                failed.len()
+            ),
+            (1, 0, 1, 0),
+            "and the look after, which can write it, keeps it and leaves none unkept"
         );
         let _ = fs::remove_dir_all(&state);
     }

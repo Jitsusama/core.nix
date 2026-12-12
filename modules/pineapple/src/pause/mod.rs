@@ -75,7 +75,7 @@ const RETRY_MS: u64 = 60_000;
 /// its id. One whose pause is then taken away, its record never
 /// reading, stays minded, so no end is said until the daemon starts
 /// again: the record is unread still, and an end would say it reads.
-/// And each stop whose pause a look couldn't keep afresh.
+/// And each stop a look left with nothing kept of what it pauses.
 #[derive(Default)]
 struct Minding {
     starts: standing::Minded,

@@ -81,6 +81,37 @@ fn a_stop_whose_record_went_unread_isnt_taken_for_standing_in_what_is_told_of_it
 }
 
 #[test]
+fn a_stops_record_unread_with_nothing_kept_says_what_ends_the_wait_either_way() {
+    use crate::resume::Missed;
+    let why = std::io::Error::other("no");
+    let unkept = |missed| crate::pause::standing::unread_unkept("stop\nall-1", "un\nnamed", missed);
+    let stands = "; whether it stands is not known, and the look that last read it read \
+                  nothing kept of what it pauses here, so no look holds anything for it, \
+                  or keeps that afresh, until a look ";
+    assert_eq!(
+        (
+            unkept(Missed::Record(&why)).why,
+            unkept(Missed::Folder(&why)).why
+        ),
+        (
+            format!(
+                "couldn't read the record of the stop stop all-1, stops/un-named.json in \
+                 pineapple's state folder: no{stands}reads it, or finds it taken away, \
+                 as one that will never read has to be"
+            ),
+            format!(
+                "couldn't list the folder the record of the stop stop all-1 is kept in, \
+                 as stops/un-named.json in pineapple's state folder: no{stands}lists the \
+                 folder, which taking the record away meanwhile doesn't bring about"
+            )
+        ),
+        "a record unread and a folder unlisted each say, on one line and by the \
+         record's own file, what ends the wait, and promise nothing left as it is \
+         or undone for a stop with nothing kept"
+    );
+}
+
+#[test]
 fn a_stops_record_unread_is_told_on_one_line_whatever_its_stop_is_called() {
     let why = std::io::Error::other("no");
     let unread = crate::pause::standing::unread(

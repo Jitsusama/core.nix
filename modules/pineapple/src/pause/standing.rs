@@ -16,7 +16,7 @@ mod unread;
 
 pub(super) use lists::{Beside, kept, note_parted, part_shown, unlisted_at_stop};
 use lists::{note_shown, shown_again, unkept, unlisted, unnoted};
-pub(super) use unread::{unpaused, unread};
+pub(super) use unread::{unpaused, unread, unread_unkept};
 
 use super::afresh::AFRESH;
 use super::system::unanswered;

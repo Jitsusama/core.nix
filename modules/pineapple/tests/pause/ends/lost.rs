@@ -11,6 +11,7 @@ use pineapple::pause::{self, Tending};
 
 use super::super::{FROZEN, Machine, asked_with, json, machine, plan, resumed, running, scratch};
 use super::told;
+use super::unread::{Swapped, minded};
 
 /// Where what the stop each case says paused is kept, under its state.
 const PAUSED: &str = "paused/stop-all-1.json";
@@ -25,6 +26,17 @@ const UNTIL_KEPT: &str = ": Is a directory (os error 21); until it is kept no lo
     agents' work or timers here for the stop or asks their starts refused, and its resume \
     undoes nothing here; it is tried again at each look; told again hourly while it fails \
     the same way, line 1 of at most 4 in the last hour";
+
+/// What a look says first of a stop's own record it couldn't read.
+const UNREAD: &str = "<4>couldn't read the record of the stop stop-all-1, ";
+
+/// What a look says of such a stop while nothing is kept of what it
+/// pauses, after why its record went unread.
+const NONE_KEPT: &str = "; whether it stands is not known, and the look that last read it \
+    read nothing kept of what it pauses here, so no look holds anything for it, or keeps \
+    that afresh, until a look reads it, or finds it taken away, as one that will never \
+    read has to be; told again hourly while it fails the same way, line 1 of at most 4 in \
+    the last hour";
 
 /// What is said once a pause a look couldn't keep afresh is kept, or
 /// its stop stands no longer.
@@ -125,11 +137,10 @@ fn a_stop_said_here_with_nothing_kept_of_what_it_paused_is_held_afresh_for_its_r
 
 #[test]
 fn a_pause_a_look_couldnt_keep_afresh_has_no_end_said_by_a_look_that_cant_read_its_stop() {
-    const UNREAD: &str = "<4>couldn't read the record of the stop stop-all-1, ";
     // Looks as the daemon does, minding from each to the next.
     let (state, mut here) = lost("lost-unread");
     let mut tending = Tending::default();
-    let mut look = |at: u64, here: &mut Machine| tending.tend(&plan(), &state, "here", at, here);
+    let mut look = |at: u64, here: &mut Machine| minded(&mut tending, &state, at, here);
     let way = state.join("paused/stop-all-1.new");
     fs::create_dir_all(&way).expect("a folder in the record's way");
     let unkept = look(2, &mut here);
@@ -151,10 +162,12 @@ fn a_pause_a_look_couldnt_keep_afresh_has_no_end_said_by_a_look_that_cant_read_i
         unkept.len() == 1
             && unkept[0].starts_with(UNKEPT)
             && unread.len() == 1
-            && unread[0].starts_with(UNREAD),
+            && unread[0].starts_with(UNREAD)
+            && unread[0].ends_with(NONE_KEPT),
         "a look that can't read the stop whose pause couldn't be kept afresh didn't \
          see whether it stands with nothing kept still: it says the record went \
-         unread, and no end of what couldn't be kept: {unkept:#?} {unread:#?}"
+         unread with nothing kept, in words that promise no undo held back, and no \
+         end of what couldn't be kept: {unkept:#?} {unread:#?}"
     );
     swap(false);
     let read = look(4, &mut here);
@@ -174,9 +187,9 @@ fn a_pause_a_look_couldnt_keep_afresh_has_no_end_said_by_a_look_that_cant_read_i
     swap(true);
     let once = look(6, &mut here);
     assert!(
-        once.len() == 1 && once[0].starts_with(UNREAD),
-        "a stop whose pause is kept is minded as unkept no longer: its record \
-         unread after is told once, as any stop's: {once:#?}"
+        once.len() == 1 && once[0].starts_with(UNREAD) && !once[0].ends_with(NONE_KEPT),
+        "a stop whose pause is kept has its record unread after told once, as any \
+         stop's with something kept is: {once:#?}"
     );
     swap(false);
     resumed(&state, 7);
@@ -190,6 +203,113 @@ fn a_pause_a_look_couldnt_keep_afresh_has_no_end_said_by_a_look_that_cant_read_i
         "nor is it minded once it is resumed and what it paused undone: its record \
          unread after that holds nothing here, and nothing is told of it: {undone:#?}"
     );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_look_that_waits_on_a_record_unread_minds_the_stop_it_tried_nothing_for() {
+    let (state, mut here) = lost("lost-untried");
+    let mut tending = Tending::default();
+    let mut look = |at: u64, here: &mut Machine| minded(&mut tending, &state, at, here);
+    let way = state.join("paused/stop-all-1.new");
+    fs::create_dir_all(&way).expect("a folder in the record's way");
+    let unkept = look(2, &mut here);
+    let torn = state.join("paused/torn.json");
+    fs::write(&torn, "{").expect("a torn record beside it");
+    let untried = look(3, &mut here);
+    fs::remove_file(&torn).expect("the torn record is taken away");
+    let swapped = Swapped::of(&state, "stops/stop-all-1.json");
+    let unread = look(4, &mut here);
+    assert!(
+        unkept.len() == 1
+            && unkept[0].starts_with(UNKEPT)
+            && untried.len() == 1
+            && untried[0].starts_with("<4>couldn't read what a stop paused")
+            && unread.len() == 2
+            && unread[0] == "no record of what a stop paused here is left unread"
+            && unread[1].starts_with(UNREAD)
+            && unread[1].ends_with(NONE_KEPT),
+        "a look that tried nothing beside a record unread read the stop standing with \
+         nothing kept, and minds it as the look that failed did: the look after, \
+         which can't read the stop, says its record went unread and no end of what \
+         couldn't be kept: {unkept:#?} {untried:#?} {unread:#?}"
+    );
+    drop(swapped);
+    let read = look(5, &mut here);
+    fs::remove_dir(&way).expect("the record's way is cleared");
+    let kept = look(6, &mut here);
+    assert!(
+        read == ["no stop's own record is left unread"]
+            && kept.len() == 3
+            && kept[0].starts_with(AFRESH)
+            && kept[2] == KEPT,
+        "that end is said by the look that keeps it, after one that read the stop \
+         and couldn't: {read:#?} {kept:#?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+
+    // A stop no look failed for, waited on from the first.
+    let (state, mut here) = lost("lost-untried-first");
+    let mut tending = Tending::default();
+    let mut look = |at: u64, here: &mut Machine| minded(&mut tending, &state, at, here);
+    let torn = state.join("paused/torn.json");
+    fs::write(&torn, "{").expect("a torn record beside it");
+    let untried = look(2, &mut here);
+    // What is kept of what it paused turns up, by a hand's work.
+    fs::rename(&torn, state.join(PAUSED)).expect("the torn record in the stop's place");
+    fs::write(
+        state.join(PAUSED),
+        r#"{"id": "stop-all-1", "undone": null}"#,
+    )
+    .expect("what the stop paused, written whole");
+    let swapped = Swapped::of(&state, "stops/stop-all-1.json");
+    let unread = look(3, &mut here);
+    assert!(
+        untried.len() == 1
+            && unread.len() == 2
+            && unread[0] == "no record of what a stop paused here is left unread"
+            && unread[1].starts_with(UNREAD)
+            && !unread[1].ends_with(NONE_KEPT),
+        "a stop minded with nothing kept, whose record goes unread at a look that \
+         reads something kept of what it paused, is told unread once, as any stop's \
+         with something kept is: {untried:#?} {unread:#?}"
+    );
+    drop(swapped);
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_stop_that_gives_no_id_is_minded_by_the_file_its_record_is_kept_in() {
+    let state = scratch("lost-no-id");
+    let mut here = machine();
+    let stops = state.join("stops");
+    fs::create_dir_all(&stops).expect("a folder of stops");
+    let said = pause::record("", "here", 1);
+    fs::write(stops.join("unnamed.json"), said.to_string()).expect("a stop that gives no id");
+    let mut tending = Tending::default();
+    let mut look = |at: u64, here: &mut Machine| minded(&mut tending, &state, at, here);
+    let unkept = look(2, &mut here);
+    let swapped = Swapped::of(&state, "stops/unnamed.json");
+    let unread = look(3, &mut here);
+    let again = look(4, &mut here);
+    let kept = "stops/unnamed.json in pineapple's state folder";
+    assert!(
+        unkept.len() == 1
+            && unkept[0].starts_with("<4>couldn't keep afresh what the stop  pauses here (")
+            && unkept[0].contains(&format!(": the stop's record, {kept}, gives no id "))
+            && unread.len() == 1
+            && unread[0].starts_with(&format!(
+                "<4>couldn't read the record of the stop , {kept}: "
+            ))
+            && unread[0].ends_with(NONE_KEPT)
+            && again.is_empty(),
+        "a stop that gives no id is told as unkept with the record to mend named, \
+         and minded by that record's file: a look that can't read the file says so \
+         by its name, and no end of what couldn't be kept; nor does the look after, \
+         which can't either and holds the same words back: {unkept:#?} {unread:#?} \
+         {again:#?}"
+    );
+    drop(swapped);
     let _ = fs::remove_dir_all(&state);
 }
 
