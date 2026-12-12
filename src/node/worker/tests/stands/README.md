@@ -53,9 +53,12 @@ helpers:
 - `refused.rs`: what the store refused of that telling: a finding
   it refuses for a cell is told that cell once more as its hold's
   pace ends, whichever other cell it took it for.
-- `restarts.rs`: a session that says its end where no hold starts
-  it again, or once its done file says it left for a carry: the
-  end is written as it is said.
+- `restarts.rs`: a session that says its end in a hold that starts
+  it again: the end is held and the presence reads as living, at a
+  worker socket too, until the session presents again; and is
+  written once nothing vouches for a start, each way said in the
+  log, or at once where no hold starts that session again, or its
+  done file says it left for a carry within fifteen minutes.
 - `raced.rs`: what that node owes a seat where a judgement of the
   sessions meets a look at what is owed, where a line its store
   held as it started meets a seat that ran across the start or a
