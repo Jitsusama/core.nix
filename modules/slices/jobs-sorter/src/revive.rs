@@ -222,12 +222,21 @@
 //! short, is left alone as is said above of the jobs slice's idle
 //! cache, by itself: the row, the time alone and its doubling are
 //! each group's own, and the groups beside it are asked on. The jobs
-//! slice's row is one, whichever way its cache was asked for, as a
-//! group or by its own count: both are writes to its one file, so a
-//! short answer to either leaves it alone for both, and doubles the
-//! time alone the other began. A count that can't be read after the
-//! write leaves the group alone as a rise does, the test not having
-//! passed, unless the group is gone by then, which keeps no floor.
+//! slice keeps one row for its short answers, whichever way its
+//! cache was asked for, as a group or by its own count: both are
+//! writes to its one file, so a short answer to either leaves it
+//! alone for both, and doubles the time alone the other began. That
+//! row ends at an ask it meets by its own count and at no ask it
+//! meets as a group: as a group it is asked for what it holds above
+//! the floors, often little and met, and ended there each short
+//! answer by its own count would be the first of a row, so a
+//! give-up that lasts would wait on it at every ask. A floor in it
+//! taken from keeps a row apart, which leaves it unasked as a group
+//! alone and doubles no time its short answers began; of any group,
+//! a short answer doubles only a short answer's row. A count that
+//! can't be read after the write leaves the group alone as a rise
+//! does, the test not having passed, unless the group is gone by
+//! then, which keeps no floor.
 //!
 //! That count is of any reclaim, not of this ask alone. While
 //! kswapd has given up every program reclaims for itself, and the

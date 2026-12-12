@@ -100,3 +100,88 @@ fn a_floor_in_the_jobs_slice_taken_from_lengthens_no_time_its_own_count_is_left_
         lines[2]
     );
 }
+
+#[test]
+fn an_ask_the_jobs_slice_meets_as_a_group_ends_no_row_of_its_short_answers() {
+    // Whether the kernel meets each ask of the jobs slice as a group
+    // from under a floor in it, and counts that.
+    for from_under_a_floor in [false, true] {
+        met_as_a_group_and_short_by_its_own_count(from_under_a_floor);
+    }
+}
+
+/// Holds the case above where the kernel meets each ask of the jobs
+/// slice as a group, `from_under_a_floor` in it or not, and answers
+/// each by its own count short but the third.
+fn met_as_a_group_and_short_by_its_own_count(from_under_a_floor: bool) {
+    let own = held_to_100("group-met-own-short");
+    let (mut own_count, mut low) = (0, 0);
+    let answer = of_cache(move |jobs, as_a_group, _| {
+        own_count += usize::from(!as_a_group);
+        if as_a_group && from_under_a_floor {
+            low += 1;
+            fs::write(jobs.join("memory.events"), events(low))
+        } else if as_a_group || own_count == 3 {
+            Ok(())
+        } else {
+            short()
+        }
+    });
+    let (mut reviver, heard) = asking(&own.0, &[], answer);
+    let began = Instant::now();
+    let lines = asked_at(&mut reviver, began, &[0, 1, 6, 16, 36, 76, 156, 316, 616]);
+    // What the kernel hears at an ask of a gibibyte that asks the
+    // jobs slice for its cache, both ways, and what is left the
+    // plain way where its own count answered short.
+    let both = [
+        cache("jobs.slice", 100 * MIB),
+        cache("jobs.slice", WHOLE - 100 * MIB),
+    ];
+    let rest = plain(WHOLE - 100 * MIB);
+    assert_eq!(
+        heard.lock().unwrap()[3..],
+        [
+            vec![plain(REST), plain(WHOLE), plain(WHOLE), plain(WHOLE)],
+            both.to_vec(),
+            vec![rest.clone(), plain(WHOLE)],
+            both.to_vec(),
+            both.to_vec(),
+            vec![rest],
+        ]
+        .concat(),
+        "the jobs slice's cache was asked for by its own count 80 s after its second \
+         short answer in a row, which leaves it alone for two minutes: the ask it met as \
+         a group before each had ended the row, so each short answer was the first of \
+         one, a minute, and every ask of a give-up that lasts waited on the kernel for \
+         the same answer. Only an ask it meets by its own count ends that row: it is \
+         asked again at 316 s, meets that, and is asked at 616 s (met as a group from \
+         under a floor: {from_under_a_floor})"
+    );
+    assert!(
+        lines[6].contains(
+            ", and the jobs slice's idle cache gave less 80 s ago and is left alone for \
+             120 s from then, so the jobs slice gave back 1024 MiB off cache and programs"
+        ),
+        "the second short answer by its own count doubles the time alone, whatever the \
+         jobs slice met as a group between the two: {}",
+        lines[6]
+    );
+    assert!(
+        !reviver.step(&laptop(461_199, 0), began + Duration::from_secs(617)),
+        "cleared: no ask"
+    );
+    assert!(
+        reviver.step(&laptop(23_044, 1), began + Duration::from_secs(620)),
+        "the same trouble, come back 3 s on, is asked of at once"
+    );
+    let last = reviver.said.last().unwrap();
+    assert!(
+        last.contains(
+            ", and the jobs slice's idle cache gave less 4 s ago and is left alone for 60 s \
+             from then, "
+        ),
+        "a short answer after an ask the jobs slice met by its own count was taken for \
+         the third of the old row, four minutes alone: such an ask ends the row, so the \
+         next short answer is the first of a new one, a minute: {last}"
+    );
+}

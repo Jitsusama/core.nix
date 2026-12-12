@@ -239,7 +239,9 @@ pub(super) struct Slice {
     /// by each short answer in a row, up to `ALONE`. Counted on a
     /// clock that stops while the machine sleeps, so a sleep is no
     /// part of it. The groups take this row while they are asked, so
-    /// it is one, whichever way an ask reaches the jobs slice.
+    /// it is one, whichever way an ask reaches the jobs slice. It
+    /// is of short answers alone: a floor in the jobs slice taken
+    /// from keeps a row apart, among the groups'.
     left_alone: Option<Row>,
     pub(super) clock: Clock,
 }
@@ -441,7 +443,7 @@ impl Slice {
         // But where the jobs slice answered short as a group at this
         // very ask: the same file would give the same answer.
         let row = self.left_alone.as_ref();
-        let short_now = row.is_some_and(|row| row.short && Some(row.then) != stood);
+        let short_now = row.is_some_and(|row| Some(row.then) != stood);
         if mib(wanted) > 0 && !short_now {
             let mut own = self.own(wanted, left, of_groups > 0, now);
             first.own = own.own;
@@ -466,7 +468,7 @@ impl Slice {
     fn own(&mut self, bytes: u64, left: Option<u64>, gave: bool, now: Instant) -> First {
         // An ask this soon after the cache gave less would wait on the
         // kernel for the same answer, whichever way that ask was made.
-        let row = self.left_alone.as_ref().filter(|row| row.short);
+        let row = self.left_alone.as_ref();
         if let Some(alone) = row.and_then(|row| row.gave_less(JOBS, now)) {
             return First::none(Some(alone));
         }
@@ -489,10 +491,11 @@ impl Slice {
         let asked = (self.clock)();
         match (self.tell)(&reclaim, &format!("{cache} swappiness=0")) {
             Ok(()) => {
-                // An ask the cache meets ends the row a short answer
-                // began. One kept for a floor in the jobs slice taken
-                // from stands: this ask read no floor.
-                self.left_alone.take_if(|row| row.short);
+                // An ask the cache meets by this count ends the row
+                // its short answers began, and no other ask does. The
+                // row a floor in the jobs slice began is the groups'
+                // and stands: this ask read no floor.
+                self.left_alone = None;
                 First {
                     own: cache,
                     ..First::none(None)

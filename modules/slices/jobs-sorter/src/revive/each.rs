@@ -230,8 +230,15 @@ pub(super) struct Groups {
     never: Vec<String>,
     /// Each group left alone, by name: for `AGAIN` after a short
     /// answer or a floor taken from, doubled by each in a row up to
-    /// `ALONE`, as the jobs slice's own cache is.
+    /// `ALONE`, as the jobs slice's own cache is. Of the jobs slice
+    /// this holds the row a floor in it began, which leaves it
+    /// unasked as a group alone.
     rows: BTreeMap<String, Row>,
+    /// The jobs slice's row of short answers, for the time the
+    /// groups are asked: its cache is asked for two ways through the
+    /// one file, as a group here and by its own count after, and a
+    /// short answer through either leaves it alone for both.
+    lent: Option<Row>,
     /// The groups that refused a write for want of leave or of
     /// words the kernel takes, asked no more while the sorter runs:
     /// such a refusal doesn't pass.
@@ -251,6 +258,7 @@ impl Groups {
             jobs,
             never: never.to_vec(),
             rows: BTreeMap::new(),
+            lent: None,
             refused: BTreeSet::new(),
         }
     }
@@ -293,7 +301,14 @@ impl Groups {
     /// `short` answer or for what its count of floors taken from
     /// said, and says for how many seconds.
     fn leave(&mut self, name: &str, then: Instant, floor: Option<Floor>, short: bool) -> u64 {
-        let before = self.rows.get(name);
+        // The jobs slice's short answers keep the row its own count
+        // reads, apart from the one a floor in it began.
+        let of_jobs = short && self.jobs == name;
+        let before = if of_jobs {
+            self.lent.as_ref()
+        } else {
+            self.rows.get(name)
+        };
         let row = if short {
             Row {
                 floor,
@@ -311,25 +326,27 @@ impl Groups {
             }
         };
         let alone = row.alone.as_secs();
-        self.rows.insert(name.to_owned(), row);
+        if of_jobs {
+            self.lent = Some(row);
+        } else {
+            self.rows.insert(name.to_owned(), row);
+        }
         alone
     }
 
-    /// Takes the jobs slice's `row` for the time the groups are
-    /// asked, where it has one. Its cache is asked for two ways, as a
-    /// group here and by its own count after, through the one file,
-    /// so the two keep one row: a short answer through either leaves
-    /// it alone for both, and doubles the time the other began.
+    /// Takes the jobs slice's `row` of short answers for the time
+    /// the groups are asked, where it has one. Its cache is asked
+    /// for two ways, as a group here and by its own count after,
+    /// through the one file, so the two keep one such row: a short
+    /// answer through either leaves it alone for both, and doubles
+    /// the time the other began.
     pub(super) fn lend(&mut self, row: Option<Row>) {
-        if let Some(row) = row {
-            self.rows.insert(self.jobs.clone(), row);
-        }
+        self.lent = row;
     }
 
-    /// Hands the jobs slice's row back, as the asks of the groups
-    /// left it.
+    /// Hands that row back, as the asks of the groups left it.
     pub(super) fn back(&mut self) -> Option<Row> {
-        self.rows.remove(&self.jobs)
+        self.lent.take()
     }
 
     /// The least the user's service and the groups over it hold above
@@ -396,31 +413,33 @@ impl Groups {
             }
             // An ask this soon after the group gave less, or a floor
             // in it was taken from, would wait on the kernel for the
-            // same answer.
-            if let Some(row) = self.rows.get(&name) {
-                let since = now.saturating_duration_since(row.then);
-                if since < row.alone {
-                    let (since, left) = (since.as_secs(), row.alone.as_secs());
-                    let kept = self.kept(&name, false);
-                    let of_jobs = self.jobs == name;
-                    let name = self.called(&name);
-                    // A short answer leaves the jobs slice's cache
-                    // alone both ways it is asked, which its line
-                    // says whatever was read of a floor besides.
-                    let floor = row.floor.filter(|_| !(of_jobs && row.short));
-                    alone.push(match floor {
-                        None => row.gave_less(&name, now).unwrap_or_default(),
-                        Some(Floor::Taken) => format!(
-                            "and a floor in {name} was taken from {since} s ago and {kept} \
-                             for {left} s from then"
-                        ),
-                        Some(Floor::Unread) => format!(
-                            "and whether a floor in {name} was taken from couldn't be read \
-                             {since} s ago and {kept} for {left} s from then"
-                        ),
-                    });
-                    continue;
-                }
+            // same answer. Of the jobs slice, its short answers' row
+            // first: that leaves its cache alone both ways.
+            let of_jobs = self.jobs == name;
+            let short = self.lent.as_ref().filter(|_| of_jobs);
+            let alone_still = |row: &&Row| now.saturating_duration_since(row.then) < row.alone;
+            let mut rows = short.into_iter().chain(self.rows.get(&name));
+            if let Some(row) = rows.find(alone_still) {
+                let since = now.saturating_duration_since(row.then).as_secs();
+                let left = row.alone.as_secs();
+                let kept = self.kept(&name, false);
+                let name = self.called(&name);
+                // A short answer leaves the jobs slice's cache alone
+                // both ways it is asked, which its line says
+                // whatever was read of a floor besides.
+                let floor = row.floor.filter(|_| !(of_jobs && row.short));
+                alone.push(match floor {
+                    None => row.gave_less(&name, now).unwrap_or_default(),
+                    Some(Floor::Taken) => format!(
+                        "and a floor in {name} was taken from {since} s ago and {kept} for \
+                         {left} s from then"
+                    ),
+                    Some(Floor::Unread) => format!(
+                        "and whether a floor in {name} was taken from couldn't be read \
+                         {since} s ago and {kept} for {left} s from then"
+                    ),
+                });
+                continue;
             }
             // A group that doesn't count how often a floor in it is
             // taken from is asked for none: an ask of it couldn't
@@ -538,7 +557,15 @@ impl Groups {
                 Took::All(Some(format!("and {what}, which {kept} for {alone} s")))
             }
             (Ok(()), None) => {
-                // An ask the group meets ends its row.
+                // An ask the group meets ends its row: of the jobs
+                // slice, the one a floor in it began. Its row of
+                // short answers ends at an ask it meets by its own
+                // count, which is for all it counts as idle, where
+                // this one was for what it holds above the floors,
+                // often little and met. Ended here, each short
+                // answer by its own count would be the first of a
+                // row, and a give-up that lasts would wait on the
+                // kernel for it at every ask.
                 self.rows.remove(name);
                 Took::All(None)
             }
