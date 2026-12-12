@@ -9,8 +9,10 @@
   nothing, a watch of another disk's key isn't counted as a watch, an ask that names no disk
   it serves reads none whole, a disk that won't read has no record and health says why by its
   kind and the kernel's number, a mount named by hand that the kernel no longer lists has no
-  record until it's mounted again, health says since when a whole read is under way, a folder
-  within a mount and a mount with a colon in its path are refused, the second with what to do,
-  and it says "disk-account: ready in N ms" once its socket answers, the program on its error
-  stream, and nothing where it can't listen
+  record until it's mounted again, a list of mounts that won't read is said as that and the
+  root alone asks for none, health says since when its disks are being read, from the glance
+  on and not once the read ended or unwound, a folder within a mount and a mount with a colon
+  in its path are refused, the second with what to do, and it says "disk-account: ready in
+  N ms" once its socket answers, the program on its error stream, and nothing where it can't
+  listen
 ''
