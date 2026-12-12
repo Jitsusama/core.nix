@@ -8,17 +8,31 @@
 //!
 //! It fills a history in a scratch folder with `PICTURE_ROWS` hour rows
 //! (263,634, home's on 2026-12-12) over `PICTURE_SESSIONS` sessions
-//! (57,000), reads the picture `PICTURE_PASSES` times (8) as a daemon's
-//! passes do, keeping what a daemon keeps between them, and says after
-//! each what the process holds resident by `ps`. Nothing is asserted and
-//! no gate runs it: a figure differs by machine and allocator, and is
-//! worth reading only beside the one before a change.
+//! (57,000) and reads the picture `PICTURE_PASSES` times (8), handing
+//! each read the hours and plans the one before kept, as a daemon's pass
+//! hands its picture's. Before each read after the first a minute passes
+//! and one session spends a turn, so that read takes the newest hour
+//! again and no other, as a pass does on a machine one session is working
+//! on. After each it says what the process holds resident by `ps`, with
+//! the picture held and with it let go: the guide's figures are the first
+//! of the two.
+//!
+//! It is a picture's memory and no more of a daemon's: no log is read, no
+//! detector runs and no status is written, and the history holds no turns
+//! but the ones spent between reads, since its hour rows are written as
+//! rows (`turn_hours` and `hour_moves`, by their columns as they stood on
+//! 2026-12-12), not as the turns that make them. The crate's checks
+//! compile it and none runs it, so a change to those two tables' columns
+//! breaks it only when it is next run. Nothing is asserted: a figure
+//! differs by machine and allocator, and is worth reading only beside the
+//! one before a change, taken on the same machine.
 
 use std::process::Command;
 use std::time::Instant;
 
 use spend_watch::config::Config;
 use spend_watch::history::History;
+use spend_watch::logs::{Cost, Event, Kind, Tokens, Turn};
 use spend_watch::picture::{Kept, Picture};
 
 /// The hours the rows are spread over: 120 days.
@@ -37,12 +51,14 @@ fn resident() -> u64 {
     kilobytes / 1024
 }
 
-/// The count the environment gives under `name`, else `usual`.
+/// The count the environment gives under `name`, else `usual`. One that
+/// isn't a count stops the run, so a figure is never read as another
+/// size's.
 fn count(name: &str, usual: u32) -> u32 {
-    std::env::var(name)
-        .ok()
-        .and_then(|said| said.parse().ok())
-        .unwrap_or(usual)
+    std::env::var(name).map_or(usual, |said| {
+        said.parse()
+            .unwrap_or_else(|_| panic!("{name} isn't a count: {said}"))
+    })
 }
 
 /// A session's id, as long as pi's are.
@@ -54,26 +70,45 @@ fn id(session: u32) -> String {
     )
 }
 
-/// `sessions` sessions, four in five on one of sixty other machines, in
-/// forty repos.
+/// `sessions` sessions, four in five on one of 48 other machines, in
+/// forty repos, each as its log's first line would add it.
 fn sessions(history: &History, sessions: u32, now: f64) {
     for session in 0..sessions {
-        let machine = (session % 5 != 0).then(|| format!("machine-{:05}", session % 60));
         history
-            .db
-            .execute(
-                "INSERT INTO sessions (id, cwd, repo, started, kind, name, machine)
-                 VALUES (?1, ?2, ?3, ?4, NULL, NULL, ?5)",
-                rusqlite::params![
-                    id(session),
-                    format!("/home/someone/src/a-host/someone/repo-{}", session % 40),
-                    format!("a-host/someone/repo-{}", session % 40),
-                    now - 3_600.0 * f64::from(session % SPAN),
-                    machine,
-                ],
-            )
+            .add_event(&Event::Session {
+                id: id(session),
+                cwd: format!("/home/someone/src/a-host/someone/repo-{}", session % 40),
+                at: now - 3_600.0 * f64::from(session % SPAN),
+                kind: None,
+                machine: (session % 5 != 0).then(|| format!("machine-{:05}", session % 60)),
+            })
             .expect("a session");
     }
+}
+
+/// A turn of a quarter dollar the first session spends at `at`, as its
+/// log would add it: the history marks its hour as moved.
+fn spend(history: &History, at: f64) {
+    history
+        .add_event(&Event::Turn(Turn {
+            session: id(0),
+            at,
+            model: "a-large-model".into(),
+            provider: "anthropic".into(),
+            kind: Kind::Agent,
+            tokens: Tokens::default(),
+            cost: Cost {
+                total: 0.25,
+                ..Cost::default()
+            },
+            quest: None,
+            budget: None,
+            gap: None,
+            rebuilt: 0.0,
+            rebuilt_cost: 0.0,
+            cause: None,
+        }))
+        .expect("a turn");
 }
 
 /// `rows` hour rows, spread over the sessions and the span, on three
@@ -111,11 +146,11 @@ fn main() {
     let passes = count("PICTURE_PASSES", 8);
     let dir = tempfile::tempdir().expect("a scratch folder");
     let history = History::open(&dir.path().join("history.db")).expect("a history");
-    let now = spend_watch::time::now();
+    let began = spend_watch::time::now();
     println!("an empty history: {} MB resident", resident());
     history.db.execute_batch("BEGIN").expect("a transaction");
-    sessions(&history, known, now);
-    hours(&history, rows, known, now);
+    sessions(&history, known, began);
+    hours(&history, rows, known, began);
     history
         .db
         .execute_batch(
@@ -139,12 +174,16 @@ fn main() {
     .expect("a config");
     let mut kept = Kept::default();
     for pass in 1..=passes {
-        let began = Instant::now();
+        let now = began + 60.0 * f64::from(pass - 1);
+        if pass > 1 {
+            spend(&history, now);
+        }
+        let read = Instant::now();
         let picture = Picture::read_keeping(&history, &config, now, &mut kept).expect("a picture");
         println!(
             "pass {pass}: {} pieces in {:.2} s, {} MB resident with the picture held",
             picture.pieces.len(),
-            began.elapsed().as_secs_f64(),
+            read.elapsed().as_secs_f64(),
             resident()
         );
         drop(picture);
