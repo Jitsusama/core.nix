@@ -466,6 +466,8 @@ reader.
 - `unanswered.rs`: what waits on the mesh into a pipe, text for a person
   with nothing cut and each time stamped with its date and zone, and as
   JSON lines with `-o json` or `--json`
+- `unpacked.rs`: a line naming the pack loop, which left mycelium,
+  by `mycelium pack` or a node's `--cordon`, ending at the parser
 - `unread.rs`: a command's failure said to a pipe nobody reads any more
   ending as a failure, not a panic
 - `windowed.rs`: `mycelium attach --on` run as a holder's own
