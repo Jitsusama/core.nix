@@ -404,16 +404,42 @@ fn entry(kept: &Value, now_ms: u128) -> Option<(u128, String)> {
     Some((until, sum.to_owned()))
 }
 
+/// How many characters of a name from the put-off file a line says.
+const NAME_AT_MOST: usize = 48;
+
+/// A name from the put-off file as a journal line says it: as Rust
+/// escapes it, since the file is one anyone under his user may write
+/// and the journal is read in a terminal, and cut to its first
+/// characters where it is long, with how long it was. Said whole, one
+/// name was a line as long as its writer chose, at every start; and
+/// by journald's manual a line past its limit is broken into records
+/// of its own, so the later ones would begin with whatever the name
+/// holds there, which no escape stops (a council, 2026-12-12; the
+/// breaking was read, not tried).
+fn named(name: &str) -> String {
+    let long = name.chars().count();
+    if long <= NAME_AT_MOST {
+        return format!("{name:?}");
+    }
+    let cut: String = name.chars().take(NAME_AT_MOST).collect();
+    format!("{cut:?} cut from {long} characters")
+}
+
+/// Whether an entry of the put-off file says a time that is over at
+/// `now_ms`. Left out, such a one is no news: read whole it would ask
+/// again all the same, and said with the rest it stood among the
+/// three named, ahead of the one that rang (a council, 2026-12-12).
+fn over(kept: &Value, now_ms: u128) -> bool {
+    kept["until"]
+        .as_u64()
+        .is_some_and(|until| u128::from(until) <= now_ms)
+}
+
 /// The journal's one line for the entries named `names` that a reading
 /// of `path` left out, none where it left none. It names three at
-/// most, each as Rust escapes it, since the file is one anyone under
-/// his user may write and the journal is read in a terminal.
+/// most, each as `named` says it.
 fn left_out(path: &Path, names: &[&str]) -> Option<String> {
-    let first: Vec<String> = names
-        .iter()
-        .take(3)
-        .map(|name| format!("{name:?}"))
-        .collect();
+    let first: Vec<String> = names.iter().take(3).map(|name| named(name)).collect();
     let more = match names.len().saturating_sub(first.len()) {
         0 => String::new(),
         more => format!(" and {more} more"),
@@ -451,7 +477,10 @@ impl PutOff {
     /// What `path` keeps at `now_ms`, each held at most an hour from then
     /// whatever the file says or the clock did, or none put off when it
     /// isn't there or can't be read whole; what each entry is read as,
-    /// `entry` says.
+    /// `entry` says. The cases' alone: it says nothing of what it left
+    /// out, and the daemon's start reading through it again would be
+    /// silent with nothing red (a council, 2026-12-12).
+    #[cfg(test)]
     pub fn read(path: &Path, now_ms: u128) -> Self {
         Self::read_noting(path, now_ms).0
     }
@@ -461,7 +490,9 @@ impl PutOff {
     /// that is there can't be read, with why; none where there is no
     /// file, as on a first start. Said nowhere, a want he put off that
     /// stood again after a switch explained itself to nobody (a
-    /// council, 2026-12-12).
+    /// council, 2026-12-12). An entry left out whose own time is over
+    /// is not among those said (`over`).
+    #[must_use = "its lines are the journal's"]
     pub fn read_noting(path: &Path, now_ms: u128) -> (Self, Vec<String>) {
         let by = match tabled(path) {
             Ok(Some(by)) => by,
@@ -477,7 +508,7 @@ impl PutOff {
             .iter()
             .filter_map(|(known, kept)| {
                 let entry = entry(kept, now_ms);
-                if entry.is_none() {
+                if entry.is_none() && !over(kept, now_ms) {
                     left.push(known.as_str());
                 }
                 Some((known.clone(), entry?))
@@ -513,17 +544,28 @@ impl PutOff {
 
     /// Joel puts off the want `known`, which sums as `sum`, at `now_ms`,
     /// for an hour; those whose hour is over are let go, so what's kept
-    /// never grows.
+    /// never grows. It hands back the journal's line where the sum said
+    /// was kept as none, none otherwise: held by its name alone, the
+    /// want holds every ask under that name, the reading `entry`
+    /// refuses for the same sum, and taken in silence the day a sum is
+    /// shaped otherwise than `is_sum` takes, every Not Now would quiet
+    /// a name with nothing to show it (a council, 2026-12-12).
     pub fn put(&mut self, known: &str, sum: &str, now_ms: u128) -> Option<String> {
         self.0.retain(|_, (until, _)| *until > now_ms);
         // A sum that is no sum as one is written is kept as none: kept
         // as said it held by that sum until the daemon started again
         // and was left out of the reading after, so his press held for
         // less than its hour (a council, 2026-12-12).
-        let sum = Some(sum).filter(|sum| summed::is_sum(sum)).unwrap_or("");
+        let kept = Some(sum).filter(|sum| summed::is_sum(sum)).unwrap_or("");
         self.0
-            .insert(known.to_owned(), (now_ms + PUT_OFF_FOR_MS, sum.to_owned()));
-        None
+            .insert(known.to_owned(), (now_ms + PUT_OFF_FOR_MS, kept.to_owned()));
+        (kept != sum).then(|| {
+            format!(
+                "agents: put off {} by its name alone, the sum said of it being no sum as \
+                 this daemon writes one, so every ask under that name is held for the hour",
+                named(known)
+            )
+        })
     }
 
     /// Whether a want's hour ended after `after_ms` and by `by_ms`, so it
