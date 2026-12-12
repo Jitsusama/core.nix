@@ -50,7 +50,9 @@ terminal says the same account.
   set, the row they stand behind is Not judged, and a sentence under the
   outline says so. A class whose name holds a slash is told with no name
   and no line: it is a row called a class not named, among these, and a
-  sentence under the outline says how many there are.
+  sentence under the outline says how many there are. The guard's check
+  of its config refuses such a name as a machine is built, so the row
+  shows only for a count a guard from before that check kept.
 - **Within their lines** is one row for every class held to a line and
   inside it, with the lines beside the classes: the filesystem's own
   records, what classes share and what none has counted, each saying how

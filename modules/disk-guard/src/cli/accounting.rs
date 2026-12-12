@@ -566,5 +566,11 @@ mod tests {
             0,
             "a disk said to have more blocks free than it has holds something"
         );
+        assert_eq!(
+            in_use(&said(u64::MAX, 0, 0)),
+            u64::MAX,
+            "a disk said to hold more bytes than can be counted isn't said to hold the most \
+             that can"
+        );
     }
 }

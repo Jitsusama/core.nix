@@ -99,4 +99,20 @@ fn a_declared_word_with_no_slash_is_taken_whatever_else_it_holds() {
         ("a switch, and the boot", "the system's own"),
         "a kind's words are read as declared, beside links that are paths"
     );
+    // The names core declares hold an apostrophe and spaces, and a
+    // rule over a name alone reads none of the words above.
+    let named = with_account(
+        r#"{"classes": {"agents' work trees": {"roots": ["/a"]}},
+            "store": {"holders": {"the system running and booted": {"links": ["/result$"]}}}}"#,
+    );
+    let taken = Config::parse(&named).expect("names with no slash are taken");
+    assert!(
+        taken.account.classes.contains_key("agents' work trees")
+            && taken
+                .account
+                .store
+                .holders
+                .contains_key("the system running and booted"),
+        "a class's and a kind's names are read as declared"
+    );
 }

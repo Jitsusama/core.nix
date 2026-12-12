@@ -55,8 +55,10 @@ nothing and clears nothing.
   stay: they're the machine's declared words and the kernel's. A word
   that holds a `/` is told as nothing, as is text under a size's name.
   The guard's check of its config refuses a declared word that holds
-  one as a machine is built, so the rule here is the backstop for a
-  guard from before that check and for a word the kernel says.
+  one as a machine is built, by the one function the table here reads
+  (`disk_guard::accounting::names_no_place`), so the two can't part.
+  The rule here is the backstop for a count kept by a guard from
+  before that check and for a word the kernel says.
   A field added to the command's answer is in no record until `told.rs`
   names how it's told, and one added at any depth fails a case until
   then: the guard's suite holds its answer to one list of fields
