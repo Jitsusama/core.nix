@@ -22,7 +22,8 @@ fn an_ask_is_refused_unseen_without_the_fences_list_or_with_one_it_cant_read() {
     let answered = answer(&running, missing);
     assert_eq!(answered["state"], "refused", "the answer: {answered}");
     assert_eq!(
-        answered["why"], "no fence list to hide by",
+        answered["why"],
+        "no fence list to hide by, and no ask writes one; tell your orchestrator, as a finding",
         "the answer: {answered}"
     );
     // Every unread list's line opens with the list's path, so a missing
@@ -86,8 +87,10 @@ fn an_ask_is_refused_unseen_without_the_fences_list_or_with_one_it_cant_read() {
     assert!(!released(&running), "the manager was asked to release");
 }
 
-/// Why an ask is refused while the fence's list is there but unread.
-const UNREAD: &str = "a fence list this daemon can't read";
+/// Why an ask is refused while the fence's list is there but unread, to
+/// its end: no ask mends a list, so it names who hears of it.
+const UNREAD: &str = "a fence list this daemon can't read: its journal says why, and no ask \
+     mends it; tell your orchestrator, as a finding";
 
 #[test]
 fn a_fence_list_of_version_2_hides_what_version_1_does_and_empties() {

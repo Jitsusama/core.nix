@@ -622,11 +622,11 @@ impl<Out: Write> Window<Out> {
             [] if !self.answering => {
                 self.opens_none(&["no word of the cells", "the node isn't answering"]);
             }
-            [] => self.opens_none(&[&format!("no cell matches {said_short}")]),
             [cell] => self.turns_to((*cell).clone()),
-            _ => {
-                let many = format!("more than one cell matches {said_short}");
-                self.opens_none(&[&many, ":Ex lists them"]);
+            found => {
+                let how = found.first().map_or("no", |_| "more than one");
+                let unmet = format!("{how} cell matches {said_short}");
+                self.opens_none(&[&unmet, ":Ex lists them"]);
             }
         }
     }

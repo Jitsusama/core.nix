@@ -28,19 +28,26 @@ const KEYED = "disk-account:";
 /**
  * What the key of a record that names a disk opens with: a mount is a path from the
  * root, as the page's address has it too (`namedBy`, words.ts). That is the one rule of
- * the address's a key is held to, so two kinds of record are still read into an account
- * and drawn as a place whose own address opens no such disk. One's mount holds a control
- * or a mark of format, the joiner of no width in a volume's label among them: its
- * address names no disk, and a press on that place, or its digit, moves the address and
- * leaves the disk shown as it was. The other's mount ends on a slash and isn't `/`: its
- * address names the mount less the slashes it ends on, which the address drops. A press
- * on that place, or its digit, shows the disk told at that shorter mount with that
- * disk's place marked, as `/home` for `/home/` and `/` for `//`. Where none is told
- * there it takes the account off the page, which says no account of the shorter mount
- * and that it may be unmounted, and the sentence's link to the place pressed leads back
- * to the same. The daemon tells no key of the second kind: it keys a disk by the
- * kernel's spelling of its mount (`mounted`, modules/disk-account/src/serve.rs), which
- * ends on a slash only as `/`.
+ * the address's a key is held to, so of a mount from the root `namedBy` may still answer
+ * nothing, or another mount, and two kinds of record are read into an account and drawn
+ * as a place whose own address opens no such disk. The first is a mount the address
+ * refuses: for what it holds, a control, a mark of format or a line break (`UNSEEN`'s
+ * four categories, words.ts), the joiner of no width in a volume's label among them, or
+ * for its length, past `NAME_MOST`. Its address names no disk, and a press on that
+ * place, or its digit, moves the address and leaves the disk shown as it was. The second
+ * is a mount the address doesn't refuse that ends on a slash and isn't `/`: its address
+ * names the mount less the slashes it ends on, which the address drops. A press on that
+ * place, or its digit, shows the disk told at that shorter mount with that disk's place
+ * marked, as `/home` for `/home/` and `/` for `//`. Where none is told there it takes
+ * the account off the page, which says no account of the shorter mount and that it may
+ * be unmounted, and the sentence's link to the place pressed leads back to the same.
+ * The daemon tells no key of the second kind: it keys a disk by the kernel's spelling of
+ * its mount (`mounted`, modules/disk-account/src/serve.rs), which ends on a slash only
+ * as `/`. It can tell one of the first where it is started with such a mount named: it
+ * reads the kernel's `\011` back into a tab (`unescaped`, ../src/accounting.rs), and a
+ * joiner or a line separator comes to it as written. The two are counted of a mount that
+ * is whole text. One holding half a surrogate pair is neither: `addressOf` can write no
+ * address of it, and no daemon tells one, its key being text (`disk.display()`).
  */
 const MOUNTED = `${KEYED}/`;
 

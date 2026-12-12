@@ -3,5 +3,7 @@
 What `watch.rs` hands off, reaching its private search and settle steps:
 `settling.rs` settles what a round found beside the rounds after it,
 `trailing.rs` runs a test that runs long behind its round,
-`unwatched.rs` tells rounds that go on not ending as main unwatched, and
-`built.rs` tells by a run's log whether it built anything.
+`unwatched.rs` tells rounds that go on not ending as main unwatched,
+`built.rs` tells by a run's log whether it built anything, and
+`folded.rs` holds a main that moved a folder with a gate of its own to
+the checks that gate is owed.

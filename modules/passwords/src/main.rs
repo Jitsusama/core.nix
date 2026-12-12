@@ -721,7 +721,7 @@ fn run(shared: &Shared, manager: &Manager) {
             stand(
                 shared,
                 &manager.name,
-                Standing::Refused("it names no program".to_owned()),
+                Standing::Refused(NO_PROGRAM.to_owned()),
             );
             return;
         };
@@ -846,6 +846,55 @@ fn took_in(shared: &Shared, manager: &str, line: &str) {
     }
 }
 
+/// What is said of a manager that isn't there to ask, ending on what
+/// works for whoever asked, a session's secret ask as much as Joel's own
+/// key (KP0L6A's rule for every refusal, after Joel, 2026-12-11: "we
+/// need this entire system to be way less fragile"): `run` tries one
+/// that stopped again, at most `AGAIN_AT_MOST` on, and an ask waits for
+/// it within its patience, so the same ask is the road. `how` is how it
+/// stands, as "isn't running".
+fn back_soon(manager: &str, how: &str) -> String {
+    format!("{manager} {how}; passwords tries to start it again within a minute, so ask again")
+}
+
+/// Why a manager whose command is empty stands refused, which `run`
+/// never tries again.
+const NO_PROGRAM: &str = "it names no program";
+
+/// What is said of a manager with no command, which asking again never
+/// mends.
+fn no_program(manager: &str) -> String {
+    format!(
+        "{manager} names no program in passwords' settings, and no ask gives it one; tell \
+         your orchestrator, as a finding"
+    )
+}
+
+/// What is said of a manager the managers' file doesn't name, which
+/// nothing asked of the daemon adds.
+fn no_manager(manager: &str) -> String {
+    format!(
+        "no password manager is called {manager}, and no ask adds one; tell your \
+         orchestrator, as a finding"
+    )
+}
+
+/// What is said of a manager that let its `patience`, in milliseconds,
+/// go by unanswered: it runs still, so the same ask is the one road.
+fn unanswered(manager: &str, patience: u64) -> String {
+    format!(
+        "{manager} didn't answer in {} s; ask again",
+        patience.div_ceil(1000)
+    )
+}
+
+/// What is said where asks are off, to whatever walks to one: with no
+/// reference listed nothing is said of it, and a need gone missing is
+/// in the journal (`answer_asks`).
+const ASKS_OFF: &str = "no secret ask is answered here: none is listed to release, or \
+     passwords' journal says what it lacks, and no ask changes either; tell your \
+     orchestrator, as a finding";
+
 /// Asks a manager one thing, waiting at most `patience` for its answer:
 /// the answer, or the interface's error code and what to say.
 fn ask_of(
@@ -862,9 +911,18 @@ fn ask_of(
         // One asked as the daemon starts, or as its manager starts again,
         // waits for it within its patience rather than being refused.
         while !daemon.inputs.contains_key(manager) {
+            if !daemon.held.managers().iter().any(|name| name == manager) {
+                return Err(("refused", no_manager(manager)));
+            }
+            // Waiting on one that is never started again would only end
+            // in words that say to ask again.
+            if matches!(daemon.held.standing(manager), Some(Standing::Refused(why)) if why == NO_PROGRAM)
+            {
+                return Err(("refused", no_program(manager)));
+            }
             let left = patience_for.saturating_sub(started.elapsed());
-            if left.is_zero() || !daemon.held.managers().iter().any(|name| name == manager) {
-                return Err(("not-ready", format!("{manager} isn't running")));
+            if left.is_zero() {
+                return Err(("not-ready", back_soon(manager, "isn't running")));
             }
             daemon = shared
                 .1
@@ -877,21 +935,31 @@ fn ask_of(
         asked.insert("id".to_owned(), json!(id));
         let line = Value::Object(asked).to_string();
         let Some(input) = daemon.inputs.get_mut(manager) else {
-            return Err(("refused", format!("{manager} isn't running")));
+            return Err(("refused", back_soon(manager, "isn't running")));
         };
         if writeln!(input, "{line}")
             .and_then(|()| input.flush())
             .is_err()
         {
-            return Err(("refused", format!("{manager} stopped")));
+            return Err(("refused", back_soon(manager, "stopped before it answered")));
         }
         daemon.pending.insert(id, (manager.to_owned(), sent));
         id
     };
     let answer = answered.recv_timeout(patience_for.saturating_sub(started.elapsed()));
     lock(shared).pending.remove(&id);
-    let Ok(answer) = answer else {
-        return Err(("not-ready", format!("{manager} didn't answer in time")));
+    let answer = match answer {
+        Ok(answer) => answer,
+        // `run` lets go of whoever waits on a manager as it stops.
+        Err(mpsc::RecvTimeoutError::Disconnected) => {
+            return Err((
+                "not-ready",
+                back_soon(manager, "stopped before it answered"),
+            ));
+        }
+        Err(mpsc::RecvTimeoutError::Timeout) => {
+            return Err(("not-ready", unanswered(manager, patience)));
+        }
     };
     if let Some(error) = answer.get("error") {
         let code = match error.get("code").and_then(Value::as_str) {
@@ -1045,11 +1113,7 @@ fn answer(shared: &Shared, asked: Ask, told: &Sender<String>) -> Value {
         Ask::Audit { id, asked } => audit_all(shared, &id, asked),
         Ask::LetIn { id, manager } => {
             if !lock(shared).held.managers().contains(&manager) {
-                return error(
-                    &id,
-                    "refused",
-                    &format!("no password manager is called {manager}"),
-                );
+                return error(&id, "refused", &no_manager(&manager));
             }
             // Letting in waits on Joel, for as long as he takes to answer.
             match ask_of(shared, &manager, asking("let-in", &[]), 120_000) {
@@ -1077,7 +1141,7 @@ fn answer(shared: &Shared, asked: Ask, told: &Sender<String>) -> Value {
 fn answer_ask(shared: &Shared, id: &Value, answered: impl Fn(&Arc<Engine>) -> Value) -> Value {
     let engine = lock(shared).asks.clone();
     let Some(engine) = engine else {
-        return error(id, "refused", "not listed");
+        return error(id, "refused", ASKS_OFF);
     };
     let mut answer = answered(&engine);
     answer["id"] = id.clone();

@@ -65,6 +65,12 @@ nothing and clears nothing.
   round), with `read_at`, `looked_at`, `watched` and `disks`. The
   guard's own words for a failure may name a file or a folder, so they
   go to the daemon's log and never to health.
+- **Its log:** `disk-account: ready in N ms` once it accepts asks on
+  its socket, which systemd hands it or it binds by hand. That is all
+  a start takes, since it reads no disk until asked; the first get,
+  list or watch after it still waits on a whole read, which no line
+  times. The machine's health times each restart to that line; a
+  daemon that says none is timed only to its start.
 
 ## What It Costs
 
@@ -133,7 +139,10 @@ every disk each time. A look reads the one figure from it.
   with a folder of its own for a disk, and set what the daemon reads:
   the time, what a disk holds at a glance and, where a case is of when
   a disk is read, the account itself. None waits on the wall but the one
-  proving the loop looks by itself.
+  proving the loop looks by itself. One more
+  ([`tests/starts.rs`][starts]) starts the program itself, since no
+  case inside the crate reaches `serve::run`, and holds that it says
+  its ready line on its error stream.
 - The guard's own suite holds that each of the nine files moves a field
   of the account
   (`modules/disk-guard/tests/guard/account_kept_files.rs`): add a file
@@ -145,4 +154,5 @@ every disk each time. A look reads the one figure from it.
 [serve]: src/serve.rs
 [socket]: socket.nix
 [told]: src/serve/told.rs
+[starts]: tests/starts.rs
 [tests]: src/serve/tests.rs

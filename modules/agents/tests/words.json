@@ -459,9 +459,16 @@
         "folderGone": "folder gone",
         "foldersGone": "folders gone",
         "byNode": "its node brings it back",
+        "byHold": "runs already, so Reopen only opens its window",
         "byPress": "ran in a fence, so only your Reopen brings it back",
-        "fenceUnsaid": "can't be reopened here: its node doesn't say the fence it ran in",
-        "fenceDiffers": "can't be reopened here: its node and its record disagree on its fence"
+        "byUnsaid": "its node doesn't say who begins it, so only your Reopen brings it back",
+        "byUnknown": "its node says {word}, so only your Reopen brings it back",
+        "fenceUnsaid": "can't be reopened here: its node doesn't say the fence it ran in \u00b7 Forget It clears its row",
+        "fenceDiffers": "can't be reopened here: its node and its record disagree on its fence \u00b7 Forget It clears its row",
+        "unknownUnsaid": "can't be reopened here: its node says {word}, and no fence it ran in \u00b7 Forget It clears its row",
+        "unknownDiffers": "can't be reopened here: its node says {word}, and its record names another fence \u00b7 Forget It clears its row",
+        "wordNamed": "{word}, a word this launcher doesn't know",
+        "wordUnnamed": "a word this launcher doesn't know"
       }
     },
     {

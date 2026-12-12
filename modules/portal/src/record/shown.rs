@@ -925,6 +925,21 @@ mod tests {
     }
 
     #[test]
+    fn what_is_said_under_a_page_too_short_for_what_it_says_writes_the_row_it_kept() {
+        let mut talk = page(&[replied("e1", "reply 1")]);
+        talk.comes_whole(true);
+        let mut shown = Shown::default();
+        shown.to(Some(139));
+        let first = written(&mut shown, &talk, &INKS);
+        assert_eq!(first, "", "one row, kept until the page has two");
+        // Nothing was said under the page, so nothing is taken off:
+        // the row it kept is written, then a row of nothing and why.
+        let failed = waited(&mut shown, &["the node stopped"]);
+        let rows = format!(" reply 1{END}\r\n\u{1b}[38;5;7m the node stopped{END}");
+        assert_eq!(failed, rows, "the row read, then why");
+    }
+
+    #[test]
     fn what_a_page_waits_on_is_a_row_its_first_lines_take_the_place_of() {
         let talk = page(&[replied("e1", "reply 1")]);
         let mut shown = Shown::default();
