@@ -36,6 +36,7 @@ mod shape;
 mod shown;
 mod subjects;
 mod unpicked;
+mod window;
 pub mod woven;
 
 pub use doubled::Doubles;
@@ -48,6 +49,7 @@ pub use made::{
 pub use shown::{cell, cells, network, overview};
 pub use subjects::Subjects;
 pub use unpicked::read_asked;
+pub use window::{Footer, PARTS_MOST, Part, TEXT_MOST, Window};
 
 /// The machines' own network's name.
 pub const MACHINES: &str = "machines";
@@ -323,9 +325,10 @@ pub struct Cell {
     /// nothing, and most sessions say no more than those two.
     #[serde(skip)]
     pub also: Box<[Box<str>]>,
-    /// A session's window's title, where it is not its `title`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub window: Option<String>,
+    /// A session's `window`, its title where that is not its `title`,
+    /// and the `footer` its presence says for a viewer to draw.
+    #[serde(flatten)]
+    pub window: Window,
     /// How a session stands, by the word it is counted by.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub standing: Option<&'static str>,

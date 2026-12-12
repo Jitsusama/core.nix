@@ -25009,7 +25009,15 @@ such as `slack@kestrel`. Each is the very cell that
 `mycelium networks -o json` prints, made by the same model from the
 same records as the `network` kind, less its `kind`: its `type`
 (`session`, `machine` or `receptor`), and where it says them its
-`title`, a session's `id`, `window`, `standing` (`needs-you`, `stuck`,
+`title`, a session's `id`, `window`, `footer` (the status line its
+presence says in parts for a viewer to draw, said whole and only
+where it holds its shape: `drawn`, a boolean, whether the session
+still draws the line itself, and `left` and `right`, each a list of
+at most 12 parts of `text`, at most 80 characters a terminal draws as
+plain text, and `rank`, a whole number from 0 to 255, the greatest
+giving way first where the line is too narrow; one with any other
+key, or past a bound, is not said at all, and its cell says the rest
+as it would), `standing` (`needs-you`, `stuck`,
 `moving`, `quiet` or `dormant`), `doing`, `asks`, `asked` (the whole
 text its want asks in, where the session says one: its lines and
 paragraphs kept, nothing else that steers a terminal, cut past 4096
