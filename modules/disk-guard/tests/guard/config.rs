@@ -692,7 +692,7 @@ fn a_machine_holds_its_disks_account_to_budgets_said_apart_from_its_classes() {
 }
 
 /// A machine's config whose account section is `account`.
-fn with_account(account: &str) -> String {
+pub(crate) fn with_account(account: &str) -> String {
     format!(
         r#"{{"version": 1, "scope": "system", "boot": "/boot", "account": {account},
              "sources": {{"cores": {{"kind": "coredumps", "path": "/var/lib/systemd/coredump"}}}}}}"#

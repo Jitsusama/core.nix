@@ -203,6 +203,23 @@ pub const SWAP: &str = "swap files";
 /// What's counted of files under no class's root.
 pub const NO_CLASS: &str = "in no class";
 
+/// Refuses a word a machine declares for its account, `what` it is,
+/// that holds a `/`. The account says a class's name, a store kind's
+/// name and who makes each and what it's for beside its bytes, and the
+/// disk-account daemon's records tell them on, but tell no path, so a
+/// word that holds a `/` reaches a page as nothing with nothing saying
+/// why. Refused where it's declared, the reason is said as the machine
+/// is built.
+pub(crate) fn told_whole(what: &str, word: &str) -> Result<(), String> {
+    if word.contains('/') {
+        return Err(format!(
+            "{what}, {word:?}, holds a `/`, and a record of the account tells a word \
+             that holds one as nothing, since a path does: say it without one"
+        ));
+    }
+    Ok(())
+}
+
 /// A disk as the machine's guard counted it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Counted {
