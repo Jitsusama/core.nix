@@ -18,6 +18,7 @@ that day, in the look he took for Code (the web-design skill's
 | `model.ts`     | the node's records made into a reading, the one reader      |
 | `cells.ts`     | each cell's record read into what the page holds of it      |
 | `lineage.ts`   | which cell made which, as far as the node knows             |
+| `forage.ts`    | a cell's forage: what it is for, and the documents it keeps |
 | `names.ts`     | what each cell is called, and its repository and tree       |
 | `web.ts`       | the web of a reading: marks, pairs, makings, receptors      |
 | `layout.ts`    | the web laid out whole once, by pushes and pulls            |
@@ -30,8 +31,8 @@ that day, in the look he took for Code (the web-design skill's
 | `lines.ts`     | a line knocked out round a name, and the lines as said      |
 | `paint.ts`     | the lines painted on the canvas                             |
 | `stage.ts`     | the map written into the page: marks, names, what is open   |
-| `opened.ts`    | what a cell opens to: rows, facts and ways out              |
-| `rows.ts`      | an opened cell and the outline's rows as markup             |
+| `opened.ts`    | what a cell opens to: its purpose, rows, facts and ways out |
+| `rows.ts`      | an opened cell and the outline's rows as markup, bars too   |
 | `walk.ts`      | how the arrows walk the marks in sight                      |
 | `address.ts`   | where the address lands, and what it says as a cell opens   |
 | `foot.ts`      | the foot's one line, and a machine or builder in trouble    |
@@ -108,9 +109,40 @@ thing that has stopped.
 Opening a cell goes in to it and the cells it talks with, 1.9 times at a
 desk and 1.5 on a phone; the rest recedes, the ground clears under its
 outline, and the outline hangs from it by a thread: its name, what it
-says and when; a row for who made it, for its strongest tie, for how many
-more it talks with and for its repository and tree; a line of facts; and
-its ways out, each a word with its key.
+says and when; what it is for; a row for each plan it keeps; a row for who
+made it, for its strongest tie, for how many more it talks with and for
+its repository and tree; a line of facts; and its ways out, each a word
+with its key.
+
+What a cell is for, and its plans, are its forage's (the node's `forage`
+kind, read in `forage.ts`), which the node serves only for the cells of
+the machine at hand that work on a quest, so a cell of another machine, or
+one on no quest, says neither and leaves no room for them. They came here
+on 12 December 2026 from a page of their own at `/forage/`, which went.
+
+- Its purpose is the first sentence of its quest's Summary, under its
+  name. A quest may write a paragraph there, so the page cuts it at two
+  lines, as `mycelium forage` cuts it in a terminal; its whole text stays
+  in the page, up to the node's own 280 characters.
+- Each document it keeps is a row, plans first, then research, briefs and
+  reports, as its forage lists them: its title, a bar for each step, the
+  ticked ones filled, and its kind and count in the mono, as
+  `plan · 7 of 12 steps`. The bars and the count say steps and nothing
+  more, never that a plan is done nor a share of it, since a plan in build
+  can have every step ticked. One with no steps says its kind alone. A
+  strip draws twenty bars at the most: a plan of more draws twenty, filled
+  in its share, with one ticked step still a bar and one left still a gap.
+  Past seven documents, six are rows and the rest are counted.
+- Both are its quest's own words, a stranger's: written as text, never as
+  markup, and marked `data-said-by`, so the page's checks read them as
+  quoted and not as its own; the purpose is a `blockquote`, since a
+  paragraph of the page's own standing there would be the page explaining
+  itself. Neither is a stop for the keys or for Tab: a
+  plan has no page to lead to.
+
+On a phone the outline hangs under its cell, and one taller than the room
+there scrolls inside itself, down to its ways out, rather than rise over
+the cell it hangs from.
 
 With a cell open the arrows land only on those of its own a person can
 see: one the map pushed off the window as it went in, or that lies under
@@ -160,7 +192,10 @@ kit's file, masked from `rows.css`.
   out round a name said as two; `data-strokes` is how many it painted and
   `data-paint-ms` how long the last painting took.
 - Each name is a `text[data-name]`; the opened cell's outline is
-  `#opened`; the outline view is `#outline`, a tree, shown while the root
+  `#opened`, what it is for its `.for`, and a document's row the `.kid`
+  holding a `.steps`, whose `.bars` draw a `.ticked` path of one closed
+  shape a ticked bar and a second path of the rest, and whose `.count` is
+  the words; the outline view is `#outline`, a tree, shown while the root
   says `data-view="outline"`; the foot's line is `#asof`, the page's one
   live region.
 - Opened with `?reach`, the page writes whether it reaches every cell on

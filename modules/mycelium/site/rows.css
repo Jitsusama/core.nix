@@ -43,6 +43,30 @@
   margin-block-start: var(--mark);
 }
 
+/* What the cell is for, in its quest's own words, under its name and on its
+   edge: the serif, upright, since it is read and not said aside. A quest
+   may write a paragraph, so the page cuts it at two lines, as the terminal
+   cuts it. A cell with none written has no such line. */
+.for {
+  grid-column: 1 / -1;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  max-inline-size: 30rem;
+  margin: 0 0 var(--mark);
+  font-family: var(--serif);
+  font-size: 1.125rem;
+  line-height: 1.4;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+/* Under a name on the map it is tied to the name, closer than the rows are. */
+.opened .in:has(> .for) {
+  margin-block-start: var(--tie);
+}
+
 /* A row inside takes its holder's columns: the grid's own tracks where a
    browser draws subgrids, and otherwise a copy of them. */
 .kid {
@@ -121,6 +145,36 @@
 
 .kid .says {
   color: var(--muted);
+}
+
+/* How far a plan has come: a bar a step, the ticked ones in the page's
+   colour and the rest a rail, as a meter's is on the other pages, then the
+   count in the mono, since it is a figure. Where a row hasn't room for
+   both on a line the count goes under its bars, whole. The line is as tall
+   as any row's phrase, so a plan's row keeps the rows' pitch. */
+.kid .says.steps {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--mark);
+  min-block-size: 1lh;
+}
+
+.steps .count {
+  font: var(--step-small) / 1.5 var(--mono);
+  font-feature-settings: var(--mono-features);
+}
+
+/* The bars stand on the count's line, a little under it, as tall as its
+   capitals and their room. */
+.bars {
+  flex: none;
+  translate: 0 1.5px;
+  fill: color-mix(in oklab, var(--muted) 35%, transparent);
+}
+
+.bars .ticked {
+  fill: var(--tint);
 }
 
 /* The quiet line of facts of a thing open, and under it the ways out of it:
@@ -329,6 +383,10 @@
   .kid .says {
     grid-column: 2 / span 2;
     grid-row: 2;
+  }
+
+  .for {
+    font-size: 1rem;
   }
 
   .ol {

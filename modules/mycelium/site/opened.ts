@@ -1,20 +1,23 @@
 // What a cell opens to, on the map and in the outline alike: its name, what
-// it says and when; a row for who made it, for its strongest tie, for how
-// many more it talks with and for its repository and tree; one quiet line
-// of facts; and its ways out, each a word with its key. A receptor opens to
-// the cells that took what it heard, and a husk to the cells it made, since
-// the node holds nothing else of one. Decided from the web alone, apart from
-// the drawing, so each can be tried alone.
+// it says and when; what it is for, in its quest's own words; a row for each
+// plan it keeps, with how many of its steps are ticked; a row for who made
+// it, for its strongest tie, for how many more it talks with and for its
+// repository and tree; one quiet line of facts; and its ways out, each a
+// word with its key. A receptor opens to the cells that took what it heard,
+// and a husk to the cells it made, since the node holds nothing else of one.
+// Decided from the web alone, apart from the drawing, so each can be tried
+// alone.
 
 import { cellLink } from "../../local-sites/kit/cell.ts";
+import type { Document } from "./forage.ts";
 import { contextWords } from "./health.ts";
 import { repoName } from "./names.ts";
 import { type Mark, talkOf, type Web } from "./web.ts";
 import { age, dayClock } from "./when.ts";
-import { type Cell, plural, turnedWords } from "./words.ts";
+import { type Cell, NUMBER, plural, turnedWords } from "./words.ts";
 
 /** What a row is of, which its mark draws. */
-type RowKind = "made" | "talk" | "more" | "place" | "cell";
+type RowKind = "document" | "made" | "talk" | "more" | "place" | "cell";
 
 /** A row inside an opened cell: what it names, what it says of it, and where it leads. */
 interface Row {
@@ -23,6 +26,10 @@ interface Row {
   readonly says: string;
   /** Whether what it says is a folder, set as code. */
   readonly folder?: true;
+  /** Whether what it names is its quest's own words, drawn as written. */
+  readonly quoted?: true;
+  /** The steps of a document, drawn as a strip of bars before what it says. */
+  readonly strip?: Pick<Document, "ticked" | "steps">;
   /** Where pressing it goes, or nowhere for a row that only says. */
   readonly href: string | null;
 }
@@ -43,6 +50,8 @@ interface Opened {
   readonly asks: boolean;
   /** How long ago its last turn ended, or it began, said short. */
   readonly when: string;
+  /** What it is for, as its quest says it, or nothing where none is written or known. */
+  readonly purpose: string;
   readonly rows: readonly Row[];
   readonly facts: readonly string[];
   readonly ways: readonly Way[];
@@ -53,6 +62,13 @@ const ENDED = "A cell that has ended";
 
 /** How many of the cells a husk made, or a receptor fed, are rows before the rest are counted. */
 const LISTED = 3;
+
+/**
+ * How many of the documents a cell keeps are rows before the rest are
+ * counted, though one more is a row too, since its name says more than
+ * "1 more" would.
+ */
+const KEPT_LISTED = 6;
 
 /** Where a cell is home on this page. */
 function cellAddress(id: string): string {
@@ -184,6 +200,38 @@ function talkRows(web: Web, id: string): Row[] {
   return rows;
 }
 
+/**
+ * What a document's row says: its kind in the node's word, then how many
+ * of its steps are ticked. Steps only: a plan with every step ticked may
+ * still be in build, so it is never said done, nor as a share.
+ */
+function keptWords(kept: Document): string {
+  const steps =
+    kept.steps === 0 ? "" : `${NUMBER.format(kept.ticked)} of ${plural(kept.steps, "step")}`;
+  return [kept.kind, steps].filter(Boolean).join(" · ");
+}
+
+/**
+ * A row for each document a cell keeps, plans first as its forage lists
+ * them, each named by its title: its quest's words. They lead nowhere,
+ * since no page is home to a plan.
+ */
+function keptRows(documents: readonly Document[]): Row[] {
+  const listed = documents.length > KEPT_LISTED + 1 ? KEPT_LISTED : documents.length;
+  const rows: Row[] = documents.slice(0, listed).map((kept) => ({
+    kind: "document",
+    what: kept.title,
+    says: keptWords(kept),
+    ...(kept.steps === 0 ? {} : { strip: { ticked: kept.ticked, steps: kept.steps } }),
+    quoted: true,
+    href: null,
+  }));
+  const more = documents.length - listed;
+  return more > 0
+    ? [...rows, { kind: "more", what: `${more} more it keeps`, says: "", href: null }]
+    : rows;
+}
+
 /** Rows for the first few of `ids`, each a cell said as `says`, and a count of the rest. */
 function cellRows(web: Web, ids: readonly string[], says: string): Row[] {
   const rows: Row[] = ids.slice(0, LISTED).map((id) => ({
@@ -250,6 +298,7 @@ function openedOf(web: Web, id: string): Opened | undefined {
       says: `it made ${plural(made.length, "cell")} still here`,
       asks: false,
       when: "",
+      purpose: "",
       rows: cellRows(web, made, "it made this"),
       facts: [],
       ways: [],
@@ -263,6 +312,7 @@ function openedOf(web: Web, id: string): Opened | undefined {
       says: saysOf(cell),
       asks: false,
       when: "",
+      purpose: "",
       rows: cellRows(web, fed, "took what it heard"),
       facts: [fed.length === 0 ? "no cell took what it heard in the last ten minutes" : ""].filter(
         Boolean,
@@ -270,13 +320,15 @@ function openedOf(web: Web, id: string): Opened | undefined {
       ways: [],
     };
   }
+  const forage = web.forages.get(id);
   return {
     id,
     name: cell.short,
     says: saysOf(cell),
     asks: cell.standing === "asks",
     when: age(cell.usage?.last_turn ?? cell.since, web.at),
-    rows: [...talkRows(web, id), ...placeRow(cell)],
+    purpose: forage?.purpose ?? "",
+    rows: [...keptRows(forage?.documents ?? []), ...talkRows(web, id), ...placeRow(cell)],
     facts: factsOf(cell, web.at),
     ways: waysOf(cell),
   };

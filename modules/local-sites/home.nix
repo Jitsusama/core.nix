@@ -32,10 +32,10 @@
 # modules/net/site, declared here rather than in their daemons' modules,
 # so a machine with a daemon and no local sites still evaluates.
 #
-# mycelium/ and forage/ are watched live from the machine's mycelium
-# node: the realm's map (modules/mycelium/site) and what each cell is for
-# (modules/mycelium/forage). A machine in no realm has no node to read, so
-# it has neither.
+# mycelium/ is watched live from the machine's mycelium node: the realm's
+# map (modules/mycelium/site), whose opened cell says what the cell is for
+# and the plans it keeps. A machine in no realm has no node to read, so it
+# has no map.
 #
 # disk/ accounts for every gigabyte on a disk, watched live from the
 # disk-account daemon (modules/disk-guard/site). Its mount, row and feed are
@@ -354,14 +354,6 @@ in
       };
     }
     // lib.optionalAttrs (realm != null) {
-      # What each of this machine's cells is for, from its node's forage
-      # records (modules/mycelium/forage), in the programs' hue.
-      forage = sites.localSite {
-        name = "forage";
-        src = ../mycelium/forage;
-        inherit webKit;
-        tint = "program";
-      };
       # The realm drawn as a map, live from its node (modules/mycelium/site).
       mycelium = sites.localSite {
         name = "mycelium";
@@ -419,19 +411,12 @@ in
       };
     }
     // lib.optionalAttrs (realm != null) {
-      forage = {
-        name = "What each cell is for";
-        what = lib.concatStrings [
-          "Every agent session on this machine with its forage: what it's for, what "
-          "it found and planned, and which sessions it started."
-        ];
-        asks = "Open the orchestrator's session; say whether its purpose reads at a glance.";
-      };
       mycelium = {
         name = "Your mycelium, now";
         what = lib.concatStrings [
           "A live map of every cell at work for you, each set where its talk puts "
-          "it, with a line for each pair that talks and each making."
+          "it, with a line for each pair that talks and each making; a cell opens "
+          "to what it is for and how far its plans have come."
         ];
         asks = "Keep it open a while; say what you'd want to see that it doesn't show.";
         # Each cell's address on the map, which every other site links a
@@ -491,14 +476,14 @@ in
       };
     }
     // lib.optionalAttrs (realm != null) {
-      # The realm's node on this machine. The forage page reads only each
-      # cell's purpose, standing, documents, lineage, what its quest
-      # waits on its person for, and the needs it serves and relies on:
-      # each entry whole as the node sends it, of which the page draws the
-      # cell at the other end, the need's own words, escaped, and since
-      # when. The map reads, of each forage, only its cell and who started
-      # it, from its lineage, though every page is passed what the forage
-      # page reads. It reads its cells whole, as `mycelium networks` draws
+      # The realm's node on this machine. The map reads, of each forage,
+      # only its cell, the purpose its quest states, the documents it keeps
+      # (each one's kind, title and steps ticked and open) and its lineage,
+      # for who started it or what it split from: the four fields its
+      # forage.ts reads, and no other is passed
+      # (forage-feed-passes-only-what-the-map-reads), so what a quest waits
+      # on its person for, and the needs a cell serves and relies on, reach
+      # no page. It reads its cells whole, as `mycelium networks` draws
       # them; of each machine only what its foot and its outline say; and
       # the balance service's latest reading whole, for each machine's
       # share of the work. Of each tie between two cells, when they last
@@ -517,15 +502,9 @@ in
         kinds = {
           forage.fields = [
             "cell"
-            "machine"
-            "quest"
             "purpose"
-            "status"
             "documents"
             "lineage"
-            "waits"
-            "serves"
-            "relies"
           ];
           cell = { };
           machine.fields = [

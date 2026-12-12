@@ -17,7 +17,12 @@
   stepping through the cells that need him; new work's line handing his words to the launcher,
   from the open cell until its tick is cleared; Tab reaching each control once; a pointer taking
   the cursor; an opened cell saying who made it, its strongest tie, how many more it talks with,
-  its place, its facts and its three ways out, each taken by its key, a receptor and an ended
+  its place, its facts and its three ways out, each taken by its key, what it is for under its
+  name, cut by the page at two lines, and a row for each document it keeps, plans first, a
+  plan's steps a strip of bars with its count in the mono saying steps and never done, neither
+  a stop for Tab, both following the node and gone with the forage, a cell with neither
+  showing no line and no room for one, and on a phone its outline never over its own cell and
+  scrolled to its ways out, a receptor and an ended
   maker opening to what the node holds of them, the rest fallen back, the ground cleared under
   its outline and the lit ties staying its own while the keys walk its neighbours; the same
   cells as an outline, those that need him and are stuck first, then a machine in trouble, the

@@ -7,6 +7,7 @@
 // mark, a husk, so its making has somewhere to start.
 
 import { cellsOf } from "./cells.ts";
+import type { Forage } from "./forage.ts";
 import type { Body, Spring } from "./layout.ts";
 import type { Now, Tie } from "./model.ts";
 import type { Cell } from "./words.ts";
@@ -54,6 +55,8 @@ interface Web {
   readonly pairs: readonly Pair[];
   readonly makings: readonly Making[];
   readonly wants: readonly Want[];
+  /** What a cell is for and keeps, by its id, where its forage says: no mark is drawn by it. */
+  readonly forages: ReadonlyMap<string, Forage>;
 }
 
 /** A strength this great or greater is drawn at a line's full width: a busy hour's talk. */
@@ -173,7 +176,8 @@ function webOf(now: Now): Web | undefined {
     marks.set(id, { id, drawn: "husk", degree: degrees.get(id) ?? 0, cell: null });
   }
   pairs.sort((one, other) => one.fresh - other.fresh || one.share - other.share);
-  return { at: now.at, marks, pairs, makings, wants };
+  const forages = new Map(now.forages.map((each) => [each.cell, each]));
+  return { at: now.at, marks, pairs, makings, wants, forages };
 }
 
 /** The pairs of `web` that `id` is an end of, each with the mark at its other end. */

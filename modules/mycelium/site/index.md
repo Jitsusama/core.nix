@@ -35,9 +35,17 @@ on it acts on the network.
   it.
 - **A cell opens where it lies.** The map goes in to it and the cells it
   talks with, the rest falls back, and its outline hangs beside it: its
-  name, what it says and when; who made it; its strongest tie; how many
-  more it talks with; its repository and tree; one line of facts; and its
-  ways out, as words wearing a key each: the launcher, its window, Code.
+  name, what it says and when; what it is for; each plan it keeps; who
+  made it; its strongest tie; how many more it talks with; its repository
+  and tree; one line of facts; and its ways out, as words wearing a key
+  each: the launcher, its window, Code.
+- **What a cell is for** is the first sentence of its quest's Summary,
+  under its name, cut at two lines. **A plan it keeps** is a row: its
+  title, a bar for each step, the ticked ones filled, and a count such as
+  `plan · 7 of 12 steps`. Both say what the quest wrote and no more: the
+  count is of steps ticked, never that a plan is done. Research, briefs
+  and reports are rows after the plans. Only a cell of this machine that
+  works on a quest has either; any other shows neither.
 - **At the foot, one small line:** how many cells there are, how many
   pairs talk, how many need him, and when it was read; reaching, until
   the node has said who talks with whom, or that no map can be drawn,
@@ -105,6 +113,9 @@ and says so. What it draws holds:
 - `made`: the cell that made each cell, where the node's book of starts
   names one, its record says one asked for it, or its forage says what
   it split from.
+- `forages`: for each cell of this machine on a quest, the purpose its
+  quest states and each document it keeps: its kind, its title and how
+  many of its steps are ticked. Nothing else of a forage reaches the page.
 - `fed`: which receptor fed which cell, each for ten minutes.
 - `machines`: each machine's state, memory, disk, power and pressure,
   a basin's machines as one; read only for the foot's line and the
@@ -115,7 +126,8 @@ and says so. What it draws holds:
   machine's share of the work, and what it holds wrong.
 
 `mycelium networks -o json` and `mycelium machines` print the same cells
-and machines in a terminal.
+and machines in a terminal, and `mycelium forage` each cell's purpose and
+plans, whole.
 
 ## Not Drawn Yet
 
