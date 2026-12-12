@@ -64,8 +64,9 @@ carries no strip of its own; one that does fails its build. The home
 writes the same strip into the documents it may change, so both read
 alike. A page redrawn to the head that ends the bar across its top (the
 kit's `quiet-head.css` says why; Code is the first, the machines' page the
-next and the disk's the third) draws its own way home on its mark's line,
-and the build writes no strip over it.
+next, the disk's the third and the network's
+([`modules/net/site`][network]) the fourth) draws its own way home on its
+mark's line, and the build writes no strip over it.
 
 A live site can also be laid out as one folder that stands alone, for a
 host that serves a folder as it is: `site.nix`'s `standalone` puts its
@@ -134,6 +135,7 @@ head that replaces it where the page is named redrawn.
 [kit]: ./kit
 [main]: ./src/main.rs
 [module]: ./home.nix
+[network]: ../net/site
 [package]: ./package.nix
 [rows-homes]: ./rows-homes.nix
 [site]: ./site.nix

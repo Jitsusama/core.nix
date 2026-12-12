@@ -70,6 +70,7 @@ pub fn candidate(build: &Build, size: u64, awake: &Awake, now: f64) -> Candidate
         idle: awake.since(from.min(now), now).max(0.0),
         size,
         occupied: false,
+        session_keeps: None,
         spent: false,
         checkout: None,
     }

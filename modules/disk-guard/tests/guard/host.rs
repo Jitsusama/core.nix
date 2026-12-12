@@ -236,6 +236,7 @@ pub(crate) fn offer(path: &Path, class: Class, action: Action) -> Offer {
             idle: 0.0,
             size: 0,
             occupied: false,
+            session_keeps: None,
             spent: false,
             checkout: None,
         },
@@ -469,8 +470,7 @@ fn a_live_quests_entry_heard_opened_since_its_survey_is_kept() {
         "a script heard run since its survey went"
     );
     assert!(run.exists(), "the script heard run is gone");
-    // Its date is the survey's, so an open the survey already counted
-    // keeps nothing.
+    // Its date is the survey's, so an open the survey counted keeps nothing.
     let went = reclaim.reclaim(&offers[1].candidate);
     assert!(
         !matches!(&went, Outcome::Kept(why) if why.starts_with("opened")),

@@ -617,14 +617,15 @@ fn read_apart(
     ));
 }
 
-/// Counts the landings that gave Joel nothing to see into `measures`, from
+/// Counts the landings that gave Joel nothing to see into `measures`, and
+/// those that didn't say what they gave him, from
 /// this machine's mesh under `state_home`. None of it is a realm's, so it
 /// is counted though no realm is named, as the heavy runs are.
 fn landings_to_see(measures: &mut Vec<Measure>, state_home: &Path, now: i64) {
     let mesh = Mesh {
         root: state_home.join("pi/agentic-harness.pi"),
     };
-    measures.push(measures::to_see::measure(
+    measures.extend(measures::to_see::measures(
         &mesh,
         now,
         measures::ORCHESTRATOR,

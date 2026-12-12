@@ -1,0 +1,598 @@
+# Mycelium
+
+A nimble core for agent networks. One small node runs on each machine,
+whether it is the one Joel sits at, one on his network or one in a cloud,
+and the nodes of a realm make one network of agents that talk and share in
+groups. A node with no links is the whole network, so nothing here needs a
+cloud.
+
+## What It Does Today
+
+The harness mesh's messages and presence, carried between machines:
+
+- A message any pi session sends reaches the sessions of every linked
+  machine, and theirs reach it.
+- A session on another machine is seen with the machine it runs on, let
+  go when it ends, and shown as unreachable while no link reaches its
+  machine.
+- A quest shared with `mycelium share` keeps the same record on every
+  linked machine, with a journal written on both keeping both entries,
+  and the same folders of its scratch, those named with `--scratch`.
+- A quest carried with `mycelium carry --to` goes to another machine with
+  its sessions: each carries its work into the quest's handover and ends
+  here, and starts again there once its trees have arrived.
+- `mycelium fork <SESSION> [-- words]` starts a new session from one of
+  this machine's: it begins with the session's conversation up to its
+  last finished turn, in the same folder and quest, fenced no looser,
+  held in no window, with the words as its first prompt. Only the
+  person, or an agent that could reopen the session, forks it, and it
+  answers once the new session is present (`--join` to join it then).
+- A program started with `mycelium holds add` outlives the window it
+  started in, `mycelium holds` lists what is held, and `mycelium holds
+  <ID> attach` takes one up again from any terminal on the machine. The
+  older `hold`, `held`, `attach <ID>` and `again` still work. One that
+  exits 75 is parked: its window stays, and a key or its wake file
+  starts it again. One that resumes a session waits its turn, so a
+  restart's sessions come back four at a time, those waiting on their
+  person first; a key typed in its window starts it now. While one
+  held there is at work (a turn, queued
+  work, or a program that is no session), the node keeps it from
+  sleeping when idle, until its battery drops below 20%. Shutting its
+  lid or asking it to sleep always sleeps it.
+- `mycelium attach --host` shows a conversation a pi host holds until
+  the host lets it go. It exits 3 when the host let the conversation go
+  back to plain pi, as a release does, so whatever runs in the window
+  next can carry on as that pi, and 69 when the host stayed gone past
+  its two minutes for a restart, never answered the join, or couldn't be
+  reached at all, telling its holder so first; any other leaving exits
+  0. A holder on the pi host's own machine keeps the window on such a
+  69 as it does on 75, saying the host is away, or that none by that
+  name has run here since the window opened, and starts attach
+  again at a key, a focus or its wake file, and by itself after a pause
+  that doubles from 15 seconds to two minutes while the host stays away.
+  A window on another machine's session, through SSH, still closes.
+- A session on another machine linked over SSH is joined with
+  `mycelium attach --on <MACHINE>`, the words the node serves for it,
+  which runs SSH there and runs it again each time the link drops,
+  putting back the terminal modes the program there left set, waiting
+  a second, then twice as long each time up to 30, and saying as each
+  try begins, on two short rows, when the link was lost and which try
+  it is (`Lost the link to <MACHINE> at <HH:MM:SS>.` and `Trying again
+  (try <N>). Ctrl+C closes this window.`), so what a failed try said
+  can be read through the wait after it. It ends as the join there
+  ends, with its
+  code; with 0 once the node says the session has ended; and with 130
+  on Ctrl+C, so a window outlives a dropped link rather than closing.
+  Each try after a drop runs the words the node says join the session
+  now, where it says any, so a window that stands through its node's
+  restart dials by the provider that node has now.
+  A machine reached through a provider's program is joined the same,
+  the program's own words run again each time they end as SSH does
+  when its link drops, though how soon a dead way ends a try there is
+  the program's own to say. A join that fails otherwise, on a session the
+  node still lists running, keeps its window where somebody is at it:
+  it says which session it was and the code its join ended with,
+  joins again at Return, and closes at Ctrl+C or Ctrl+D, with 130
+  whatever the join ended with, or once the node says the session
+  ended. A join that ended with 3, as one does whose pi host let the
+  conversation go back to plain pi, keeps no window: it says so, one
+  line, and exits 3 at once, so what runs in the window next
+  reads that code. A window that kept the id of a hold its session
+  stands in no more, as from before that machine booted, is led on:
+  it says both ids and joins the hold this machine's node says the
+  session stands in now.
+- Links run over SSH, so a machine needs nothing but the `mycelium`
+  command and an SSH login.
+- Each node serves a local socket in niri's shape, which pi, Quickshell
+  or a terminal reads, and says on it what each machine is (`mycelium
+  machines`, or `machines <NAME>` for one), the facts work will be
+  placed by. To a terminal they are drawn as a row each, with a line
+  beneath for an update that failed, a disk nearly full or a queue at
+  its limit; through a pipe they stay the node's JSON lines, and `-o`
+  chooses either. Beside them it says the builders this machine sends Nix
+  builds to, read from Nix machines files given as `--builders` and
+  `--lent-builders`: what each builds and whether it answers, a lent one
+  never dialled so as not to wake what costs to run. Given its machine's
+  own health daemon's socket as `--health-socket`, it carries in its
+  machine the words that daemon says of the whole machine and each
+  part, so every machine reads how every other stands. Given its
+  realm's kit as `--kit`, a folder whose `bin` holds the tools every
+  machine in the realm is to have, each session and run it starts finds
+  them first on its path, its machine names them as its `kit`, and work
+  needing one (`--need tool=gcloud`) goes only where the kit holds it.
+  Its tools come first for agents too, so the kit belongs where none
+  can write, such as the Nix store; one an account but root could
+  change is put on the path of nothing it starts, and the node says
+  why. A client that opens
+  with `hello` is answered in the daemon interface every daemon on the machine
+  speaks, and watches the realm's sessions, machines, messages, teams
+  and networks change, each network made as `mycelium networks` makes
+  it.
+- `mycelium health` prints how the realm's network stands as one JSON
+  line for a daily read: each link and how often it dropped in the last
+  day, for how long a link not up has been down, why a link was refused
+  (such as a machine on another link version, saying which to update)
+  while none reaches it, each machine's sessions (busy, idle, parked,
+  ended or unreachable), the presences
+  written in the last day still saying they run with their process
+  gone, how long the node took to answer, what each link up has sent
+  by the kind of frame, how much of that this machine only passed on
+  for another at the least (a file a worker sent home counts as this
+  machine's own), about how much of what a link sent a worker another
+  worker wrote (roughly, and of workers alone: a file one ever
+  changed counts, and nothing sent before this node heard of the
+  other), the ten quests most of it was shared of and what of
+  each was passed on, and, while this machine's node refuses its kit
+  until it starts again, why.
+- `mycelium balance` says how evenly the realm's machines carry its
+  work: a row for each machine's load (the largest of the memory it
+  uses, how busy its processors are and how long its work stalls),
+  whether it is over (a machine kept lively is over once past its
+  ceiling) or has room, and its busy and idle sessions; how
+  far the loads spread; and a sentence for each thing wrong, saying what
+  follows: a machine over while another has room, one resource spent
+  while the other idles, loads spread too far, or facts too old to
+  place by. Of each machine over it says too, as `would move`, the
+  idle session that would leave it and the machine it would go to:
+  its session idle longest that leads no other, to the next in turn
+  of the machines with room that refuse no work and whose facts are
+  fresh, the lightest first, and one new work is kept off only where
+  no other has room; where it names no machine, it says which with
+  room were passed over, for facts that aren't fresh or for refusing
+  work. The turns go by the names of the machines over
+  that name a session, so nodes that read the same rows and sessions
+  at the same time, each by its own clock, say the same in whatever
+  order they hold them. A node marks the rows it answers with (a
+  cordon its maker's marks give, its own taints file and its saying
+  a machine it hasn't heard is out of reach are among its marks),
+  and so may name
+  another machine than the rest. It
+  is said only: nothing carries a session by it, and a machine's
+  own node still judges what may leave it (`--eases`). Its head
+  also says what the machines that cost money
+  carry between them: how many there are, are stopped, are out of
+  reach and take work, the sessions held on those that take work, as a
+  least where not all say now what they hold, and how many of their
+  cores are busy, on how many of them where not all say now how busy
+  theirs are. A machine's sessions are the more of what its node holds
+  and what the mesh knows running there, so where it has both kinds
+  the count can be short, by the fewer at most. Each figure is the machine's own
+  word, and it is no count of what is rented: it counts the machines
+  the node answers `machines` with that declare they cost money, so
+  one that declares nothing, one rented that never linked, one past the end it
+  was made to, or, while the node's book of what it made is in doubt,
+  one with no end known, is its provider's to say, and with none left
+  it says nothing of them, which is not none rented. In a terminal its
+  table keeps the columns that fit whole and
+  names those left out; into a pipe it has every one, and each of its
+  sentences is one line. Its last sentence, `pack`, says whether the
+  machines that cost money and take work fit on one fewer, want one
+  more or stay as they are this minute, with the reason the pack
+  shows and no other, the cores taken and kept free, the share of
+  their memory in use and the machine that would go first; where
+  the reading is followed, whether a watch holds that verdict, how
+  many of its last readings it counts saying the same (the same
+  verdict of the same machines, the same one to go) and, where it
+  doesn't hold it, why; and, while any doesn't say its figures,
+  how many do where one fewer is said of those, and the machines
+  that don't with what they lack: those lacking the same
+  counted together, three of them named, and each way runs in hand
+  stay unsaid where a machine doesn't say them. It ends with the machines
+  that cost money and refuse work, which aren't weighed. Where each
+  of them refuses it says that alone; where none costs money it says
+  nothing. A machine that takes no work stands
+  `stopped` in its row where its way in says it is stopped, and
+  `not ready` otherwise. Before it, a sentence `cordoned` names
+  each machine new work is kept off while another machine fits as
+  well, and why, in 120 characters at most with `…` after a why
+  this build cut short: a machine that says of itself that it would
+  rather not, by the key `cordoned`, and one its maker's marks say
+  it of. The marks stand on the node that holds them alone, so a
+  machine cordoned by them is named by that node and no other: a
+  sentence naming none is not that none is cordoned. The why may
+  be any words. A
+  machine that refuses work, by a taint of any key that says never,
+  takes only work that tolerates that key: its row stands as
+  `refuses`, a sentence `refuses` names the machines of each such
+  key, three at most and the rest counted, with why where they
+  share one, and no sentence offers it as a place for new work,
+  though a flag in `-o json` still names it where it has room
+  beside a machine that is over. Where all that refuses is what
+  its room says a session there would lack, the sentences say it
+  takes runs, and of sessions only those that tolerate the key,
+  apart from a machine that declares the same key and takes none:
+  a run starts no session, so none is kept off; the pack still
+  names it in `refusing`, since no session of a machine to go
+  would land there.
+  Work that tolerates `cordoned` weighs a cordoned machine as any
+  other too. A machine that is over while others have room is one
+  sentence `hot while cool`, however many they are: how many have
+  room, how many of those are cordoned, and the one or two new work
+  should go to, the least loaded of those not cordoned, or of the
+  cordoned still where no machine that isn't cordoned is within
+  its limits, since a cordoned machine goes before one that is
+  over. Where each with room refuses it says that, and that runs
+  still go to them, or to how many, where they do. A machine whose
+  facts are too old to place by, dated too far ahead, or say no
+  time is no place new work should go either: it is counted out
+  of those new work should go to, and the flags held count it out
+  of those with room too. The
+  sentence `imbalanced` leans new work
+  to the least loaded machine that doesn't refuse and whose facts
+  are fresh, and says so
+  where that one is cordoned, or where the only one left that
+  doesn't refuse has facts that aren't fresh. In `pack`,
+  `cordoned`, `refuses` and
+  `would move` alone, a name that couldn't be a machine's, or
+  that holds no letter or digit, is said in quotes as it was given,
+  in plain ASCII with any other character as its escape, and cut
+  short past 64 characters drawn.
+  `-o json` prints the same as one JSON line, what the machines that
+  cost money carry as its `paid`, why new work is kept off a machine
+  as that machine's `cordoned`, left out where it isn't, why a
+  machine refuses as its `refuses` and by which key as its
+  `refuses_by`, both left out where it doesn't, that runs go there
+  still as its `takes_runs`, said only where all that refuses is
+  what its room says a session there would lack, what a machine's
+  way in said where that says it is stopped as its `stopped`, left
+  out where it isn't, what a machine over would move as its
+  `would_move`, the `session` by its address and the machine `to`,
+  each left out where there is none, and whether they
+  could carry it on one fewer as its `pack`. That weighs those
+  that cost money and take
+  work, how many as `machines` and how many of them with room as
+  `roomy`, but for one that runs within another, whose cores and
+  memory are its host's, and but for each that refuses work by a
+  taint that says never, named in `refusing`, in order, since
+  placement sends it no work that doesn't tolerate its key and its
+  free cores are no room for what another carries: the `cores` work
+  may use on them and the
+  `cores_taken`, counted as a run that names its cores is placed and
+  held on each between none and all of its cores; their `memory` and
+  the `memory_used`, in bytes; the `overhead_cores` kept free between
+  them, which is the cores of the largest of them (`overhead_by`
+  `largest`) until a realm declares the number; and the `emptiest`,
+  the one holding the fewest sessions, then with the fewest cores
+  taken, then first by name, where there are two or more, passing
+  over each that declares itself `kept`, which is never the one to
+  go. Those are named in `kept`, in order, whatever else is said
+  and whether weighed or refusing,
+  and where every one is kept the `emptiest` is null and the verdict
+  `as_is`, unless they want one more. A machine's word reaches the
+  reading only through builds that say it, so `kept` is where to
+  check that it arrived, and a machine that runs within another
+  keeps nothing by it: its host says it. Its
+  `verdict` is `one_more` where fewer cores than the overhead are free
+  between them or none of them has room, so one machine alone wants
+  another as soon as a core of it is taken; `one_fewer` where there
+  are two or more and, with the emptiest gone, one of the rest has
+  room, the cores taken and the cores of the largest of the rest fit
+  in their cores, and the memory in use fits in four fifths of theirs;
+  and `as_is` otherwise. While any of them doesn't say its figures now
+  it is listed in `unsaid` as `{"machine": "tern", "lacks":
+  ["runs_in_hand"]}` and counted as no room and no load: the sums
+  and the emptiest are of those that say, a silent one is never the
+  one to go, and the rest keep free the cores of the largest of
+  themselves or of the silent. Of such a part only `one_fewer` is
+  said, where two or more say and it holds of them; otherwise the
+  sums, the emptiest and the verdict are null rather than guessed,
+  since a silent one may hold the cores the rest are short of, as
+  they and `overhead_cores` are null where one shows no cores. Then
+  `short` is true where those that say lack the overhead among
+  themselves, and is said in no other line. Nor is anything said of
+  a part beside a machine that lacks `fresh_facts` or `room`: it
+  may be down, with its work about to land on the rest. `roomy` and
+  `machines` stay of every machine weighed, a silent one among them. What
+  it `lacks` is each of these that holds, in this order:
+  `fresh_facts`, where its facts are dated more than 150 seconds from
+  now, before or after, or at no time it says; `busy_share`, where it
+  says no share of its cores busy and declares no cores; `cores`,
+  where it says none; `runs_in_hand`, where it says its cores and what
+  its runs in hand take of them isn't known; `memory`, where it says
+  none; and `room`, where it says none. Facts and a room are late by
+  minutes and said again by a machine that is up. A share, cores and
+  memory stay lacking until its node says them. Runs in hand stay
+  lacking for good where no queue's record is read there or its node
+  is too old to pass them on, or its harness too old to say them,
+  and otherwise until its room is heard again, the record its node
+  reads is kept again, or no run in hand is left whose cores nothing
+  says or covers. Its `weighed`
+  names the machines weighed, in order, those in `unsaid` among
+  them. A reading acts on
+  nothing, and a verdict is one minute's word, which one run starting
+  or ending turns. So in each line `--follow` writes, the pack's
+  `held` says what the follower's watch holds of it, as `{"verdict":
+  "one_fewer", "machine": "skiff", "readings": 9}`. Its `readings` is
+  in how many of the last ten readings, the line's own among them and
+  none from ten minutes before it or more, the line's verdict was
+  said of the same machines weighed, the same of them saying their
+  figures and, where it is `one_fewer`, of the same
+  emptiest; its `verdict` is that verdict where that is eight or more,
+  and null otherwise; its `machine` is the emptiest, said only where
+  `one_fewer` is held. `one_fewer` isn't held while any of those
+  readings said `one_more`, was `short` or kept the machine it
+  names; `one_more`
+  is held whatever they said. Nor is `one_fewer` held until the watch
+  has taken ten readings since its count began, so a follower started
+  again names no machine on fewer than it looks back over, nor does
+  one left fewer than eight readings to look back over, as by four
+  missed of the last ten, together or apart, whose count begins
+  again there, so one that keeps missing a reading in four names
+  none; a line
+  that holds one off for that alone says, as its `taken`, how many
+  the watch has taken, and no other line says it. A
+  minute that says no verdict counts for none, and so does a minute
+  nobody read, since only readings of the last ten minutes count: so
+  nothing is held on a guess, nor with more than two of those minutes
+  unread or saying otherwise, and a verdict said of other machines,
+  as before one was made or let go, silent or not, or a silent one
+  spoke, earns its
+  eight again. The
+  minutes are the follower's clock's, as each line's `at` says them:
+  a reading dated before the one it follows, as by a clock set back,
+  begins the count again, and so does one that says no time.
+  A `pack` with no `held` was written with no watch that holds one: a
+  reading that isn't followed, or a follower of an older build; and a
+  `held` with a part this build doesn't know reads as none.
+  Whatever drains a machine or has one made begins only on a
+  `verdict` held in a line whose `at` is within two minutes of now,
+  since the latest line outlives a follower that stopped, and from
+  one follower's lines, since two on one folder each hold their own.
+  `held` says when to begin and never whether to go on: it is gone the
+  minute its verdict isn't said. It knows nothing of what is under
+  way either: a machine being made isn't weighed until it is ready,
+  so `one_more` stays held while it starts, and each figure is the
+  machines' own word. A
+  `pack` this build can't read, as one a later build wrote, reads as
+  none, and the rest of its line stands.
+  `--follow` reads
+  each minute, a minute after the reading before began however long
+  that took, says the flags seen in most of the last ten, and keeps
+  each reading as a JSON line in the state folder's `balance`, one file
+  a day, and the latest whole in `now.json` beside them, written and
+  renamed into place, for a node to serve as a kind. `--hours N` reads
+  those kept lines back rather than a node, and says what the machines
+  that cost money carried over the last N hours: the mean of what each
+  reading said, the share of their cores busy over the whole stretch,
+  and the reading with the most cores busy, in a line or with `-o json`
+  as one JSON line. Its sessions are a least where a machine that took
+  work didn't say how many it held. Only readings that say it count,
+  and where none of the stretch does it fails, naming `--follow`, so a
+  unit sending the figure each hour fails aloud rather than say an idle
+  hour. The lines are those of the machine asked: one that runs no
+  `--follow` keeps none, so the figure is asked where it runs.
+- `mycelium node --eases` has the node say what its machine would do to
+  ease itself while over its limits: put its waiting sessions to sleep
+  while short of memory, and while another has room, carry one to the
+  person's ground in the cloud or a worker that takes carries and
+  that `--eases-onto` names, never to one of their other machines,
+  each choice a line in the state folder's `eases`, one file a day. It
+  does none of it yet; PROTOCOL.md says how it chooses.
+- `mycelium timings` says how long the carries, resumes and forks this
+  machine kept over the last day took (`--hours` for more), as one JSON
+  line: for each act, how many there were and how many failed, the
+  middle, the ninetieth and the worst of the whole and of each step, and
+  the slowest step. PROTOCOL.md says what each line in its `timings`
+  folder holds.
+- `mycelium placements` judges in hindsight how well this node placed
+  work over the last hour (`--hours` for more), from the placements it
+  kept and the balance kept beside them, as one JSON line: each start
+  whose machine, a minute on, carried more than another it could have
+  gone to with room, by more than the dead band; each herd of three or
+  more starts onto one machine within a minute while another had more
+  headroom; how many cores each busy session used on each machine, in
+  the middle and at the high; and flags for regrets past a tenth and for
+  herds. A start onto a rented room being filled tightest first passed
+  the roomier ones on purpose, so it is neither: those are counted apart,
+  with each whose room was over a minute on and a flag past a tenth of
+  them. `--replay WEIGHTS.json` places each kept start again under
+  other weights, any left out taking the starting ones and any it
+  doesn't know, or that isn't a number, refused by name, keeping the kept
+  choice wherever those weights would have drawn it too, and says which
+  starts they would have placed elsewhere and hindsight on both. The
+  readings carry the work where it was kept, so a set that changes much
+  is flattered, and the count of changes says by how far. Every other
+  kept answer, an ask of where or a run, is answered again too, and
+  counted with those that would have differed, but only starts are
+  judged. An answer that was no start and was weighed filling no room,
+  as every run is, is answered again filling none, by the other weights
+  given. An answer today's rules wouldn't give under the weights that
+  gave it, as work on a worker that didn't name it, is counted as stale
+  and left as it was, so a rule's change isn't read as the weights'.
+- `mycelium unanswered` shows what holds the mesh up, oldest first:
+  each question of the last two hours still waiting on a peer it was
+  put to, with who asks whom and how long it has waited, and each hold
+  still standing, with until when, each with its id and how it opens.
+  It draws text into a pipe too, as `swarm` and `forage` do, each time
+  there with its date and zone so a kept copy still says when, as
+  every page drawn into a pipe says its times; a script reading the
+  JSON lines it once printed asks for them with `-o json`, which prints
+  each whole as a JSON line. `mycelium said` prints what you said to
+  sessions through this machine, with when each was taken up and
+  answered. On a room, where a session has no node's socket,
+  `unanswered`, `forage` and `messages` ask the worker socket it is
+  told for what that room's node holds, and no other machine: a hold
+  its node started looser than strict reads them, every seat's among
+  them, and a strict one is refused, since what a strict session
+  reads, a stranger's text may ask it to say.
+- `mycelium swarm` shows the realm's teams in a terminal, nested as
+  they are and those needing you first, with how many of each one's
+  sessions need you, are stuck, move or wait; `mycelium swarm <TEAM>`
+  shows one team's sessions and where it meets the others, and
+  `--json` prints each team's record.
+- `mycelium networks` draws the realm's networks as a tree under their
+  shapes (orchestrations, projects, repositories, trees two cells or
+  more held at once while one still does, groups and the machines),
+  with how many of each one's sessions need you, are stuck, move, wait
+  or lie dormant;
+  `--cells` puts each network's sessions under it, and
+  `mycelium networks <NAME>` draws one with its cells.
+  `mycelium cells` lists every session worst first, then the machines
+  and the builders, and `mycelium cells <NAME>` says what one is, which
+  networks it joined and the trees it holds alone. A long list folds,
+  so a realm of thousands of sessions still fits a screen: the
+  worrying first, then the busiest few, then one row
+  counting the rest; `--all` unfolds it, and a name opens any one.
+  `mycelium cells --standing needs-you,stuck` lists only the cells
+  standing so. Into a pipe, as `watch` and `less` read it, swarm's,
+  networks' and cells' tables, and machines' asked for with `-o
+  text`, are drawn whole: nothing is
+  cut, every column is there, and each is as wide as what is in it.
+  A row whose name would push its counts past 80 columns, or a cell's
+  past 48 before its doing, runs on alone and sets them on the next
+  line, under their column, rather than moving every row's, so a
+  `grep` for such a row wants `-A1` to see its counts. `watch` and
+  `less` wrap a line wider than the terminal unless told not to, so a
+  row stays one line under `watch -w` and `less -S`.
+  `-w` on either draws it again in place every two
+  seconds, as it changes, until stopped. Both print JSON lines with
+  `-o json`, networks first,
+  then cells, then what the cells did, the model a page draws the
+  mycelium from: a session's cell also says its id, what it asks, its
+  repository, the folder it works in as `cwd`, its plan's next line and
+  last choice as `plan`, its usage today and the orchestrations it
+  leads, and each `event` line says a cell's commit, push, change
+  proposed or merged, or stage moved, newest first. `mycelium networks -o json --counts`
+  prints the networks alone, a summary for an agent to read. On a
+  room, where a session has no node's socket, both read through the
+  worker socket it is told: the realm's where its hold may read the
+  realm, and its own machine's alone, saying so, where it may not.
+  A read that prints only JSON lines, as `sessions`, `holds`,
+  `messages` and `watch` do, takes `-o json` too and prints what it
+  prints without, so a line written for one read runs on another;
+  and `send`, `messages` and `watch` take a group as the mesh writes
+  it, `@4UHC5Q` or `#quest/4uhc5q`, beside the node's `peer.4uhc5q`
+  and `quest.4uhc5q`.
+- A receptor senses one outside source for its person, such as Slack,
+  intake only, and says how it stands with `mycelium receptors say`:
+  counts and times, and of what it read only the names below. The
+  node judges each,
+  marking one whose process is gone `off` and one fallen late
+  `failing`, and the networks draw it as a cell of its source's
+  `outside` network, beyond the machines; `mycelium cells` lists each
+  with what it brought in today. GitHub may also name the changes
+  asking the person's review, as `owner/name#N`, and calls the events
+  whose summary is written, by id alone, in a second file the node
+  never serves. When the node starts with a stimuli table (`--stimuli`)
+  naming that source, it tells each to the live sessions on its
+  machine whose quest, of the node's realm, claims it and lists them.
+  `mycelium receptors wants SOURCE` prints what the machine's cells
+  want read of a source such as `changes`, a unit a line and nothing
+  of which cell wants it, so a receptor reads once for them all.
+  `mycelium receptors found SOURCE` takes what it read, a line a
+  unit, and the node tells each cell what moved of what it senses;
+  `mycelium sensed --cell ADDRESS` prints what a cell was told, to
+  that cell and to the person's own login alone, so no cell reads the
+  source itself, and with `--wait SECONDS` waits for something of the
+  cell's to move. On a room, where the reader and every lane run as
+  one account with no node's socket, each of the three asks the worker
+  socket it is told (`MYCELIUM_WORKER_SOCKET`, where `MYCELIUM_REALM`
+  names the realm asked of), which answers them only where the node
+  was started with `--worker-senses`, and what a reader says there is
+  told as that account's word, a pointer and never proof. None of
+  them waits on a node without end, however little at a time it
+  answers, nor reads an answer without end, and what the asker's own
+  account put where the node's socket would stand is passed over for
+  another account's worker socket, since no node on a room is a
+  lane's.
+- `mycelium forage` says what each cell is for: its purpose, the first
+  sentence of its quest's Summary, and each of its plans, research and
+  reports with its stage and how many steps are ticked. The cells
+  that wait on the person come first, each purpose takes two lines at
+  most, and closed documents are counted rather than listed. Named by
+  its address or its quest's id, it says one cell's, its purpose as
+  far as its node read it and every document listed, as it says every
+  cell's into a pipe; `-o json` prints a JSON line each, whole.
+  Each node serves its own cells' forages as the `forage` kind, read
+  from its quest store as it changes.
+- `mycelium hyphae list` says the quests this machine's node holds, a
+  row each with its id, status, priority and title: on a room a page
+  at a time, with how many more there are and the `--after` that asks
+  on, and on a machine every quest in one. A machine's node that is
+  still at its first look at its store lists none, where a room's
+  says to ask again.
+  `mycelium hyphae show ID` says one quest's record and each document
+  it names with its size, and `mycelium hyphae show ID DOCUMENT`
+  prints one of them whole. `mycelium hyphae show ID --open` says
+  what the quest leaves open, for a cell that has none of its files:
+  each document's stage and the first line of each unticked item,
+  the README's Summary, and the sessions working on it. On a room
+  whose machine gives no answer it may be read of the one machine a
+  line of the room's keys says keeps copies, and then says so first:
+  whose copy, how new, and that it knows only its own sessions.
+  `mycelium
+  hyphae show MACHINE cells` says how each cell of a machine stands,
+  as the node that holds its own word says it, for a cell that can't
+  read them: its state, when its last turn ended, and of a cell on
+  the answering machine whether it still holds a process and how
+  much memory. Each reads
+  what the node answers and
+  never a quest store, so a document its node keeps isn't read, and
+  why is said: its quest is marked to keep its documents home, it
+  holds something shaped like a token, or it is longer than an answer
+  may be. On a room, where a session has no node's socket, each asks
+  the worker socket it is told (`MYCELIUM_WORKER_SOCKET`). A node has
+  30 seconds to answer, each piece of a machine's list within that,
+  and a room's 110 for one quest or a document of one, since it may
+  ask the machine it hangs from. A quest a room's node read from
+  another machine says which: `list` prints those under the quests
+  the node holds, each row opening with the machine it was last read
+  from, `show ID` says `read from` and the machine on its first
+  line, and a document read so is said on stderr to be that
+  machine's copy. Those lines are for a person; a program asks for
+  JSON. `-o json`
+  prints the node's answer in one line, each field as it gave it:
+  `{"records", "more"}` for a list and `{"record", "document"}` for a
+  quest, with `document` only where one was asked for, a kept one
+  among them and no failure; on a room a list's first page says
+  `elsewhere` too where its node read any, each quest read from
+  another machine as `{"from", "record"}`, and a quest read so says
+  `from`. To a
+  terminal a document is shown with what would steer it escaped;
+  into a pipe, and as JSON, it is whole.
+- `mycelium swarm say <NAME> <WORDS>` says something as the person to
+  a team, which its lead hears, or to one session;
+  `mycelium swarm pause|resume <NAME>` pauses or resumes every session
+  of a team and the teams within it, or one session, and says back who
+  was told.
+- `mycelium web <QUEST> say|tie|settle` speaks in a quest's web, the
+  murmurs and ties its sessions share: each machine appends to its own
+  file in the quest's `web` scratch folder, which a share carries like
+  any other, and `mycelium web <QUEST> fold --into <FILE>` folds every
+  machine's into what the web says now, for a page to read. The node
+  serves each murmur this machine's cells said in the last day as a
+  `murmur` record, newest first, for a page to watch.
+- The node serves who talks with whom as the `tie` kind: a record for
+  each pair of cells that talked in the last day, with its messages
+  this hour and today, their intents, its groups and a strength that
+  halves every two hours, and one for each cell's own talk. They are
+  made from who sent each message, when and where, never its words.
+
+[PROTOCOL.md](PROTOCOL.md) says how, and what comes next: shared scratch,
+the node's own log, connections of its own and providers for machines
+such as hosted sandboxes.
+
+## Running It
+
+```sh
+# On each machine the node reaches, only the command is needed.
+# On the machine that dials:
+mycelium --realm work node --ssh jsama@192.0.2.32
+
+# Then, on either machine, share a quest with every machine it links:
+mycelium --realm work share QEST-20261013-4UHC5Q
+
+# Hold a session, close its window, and take it up again elsewhere:
+mycelium --realm work holds add -- pi
+mycelium --realm work holds
+mycelium --realm work holds 5b992038 attach
+```
+
+Bare `mycelium` says what it is, an example and where its help is;
+`mycelium --help` lists every command, and each command's `--help` says
+what it does in a line and gives an example to type.
+
+## Lineage
+
+An earlier experiment of the same name proved the concept on NATS. This
+core keeps the concept and none of the code.

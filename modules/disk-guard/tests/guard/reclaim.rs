@@ -83,6 +83,7 @@ fn candidate(path: &Path, occupied: bool) -> Candidate {
         idle: 0.0,
         size: 0,
         occupied,
+        session_keeps: None,
         spent: false,
         checkout: None,
     }

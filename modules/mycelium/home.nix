@@ -73,7 +73,12 @@
 # the assertions that refuse a wrong one change together: each option is
 # read in the words and checked in the assertions, so splitting them would
 # part what one change touches.
-{ mycelium }:
+{
+  mycelium,
+  # When core's own commit was made, in seconds since 1970 began, or
+  # null where nothing says: the bound on a kit's date (`kitMade`).
+  coreMade ? null,
+}:
 {
   config,
   options,
@@ -99,6 +104,10 @@ let
   inherit (pkgs.stdenv.hostPlatform) isDarwin isLinux;
   linking = cfg.links != [ ] || cfg.vias != [ ] || cfg.providers != [ ];
   serving = cfg.realm != null;
+  # Whether `made` is a date: seconds since 1970 from 2020 on. A tree
+  # with edits says 0 or 1, and a build named at such a count says no
+  # revision.
+  counts = made: builtins.isInt made && made >= 1577836800;
   agentsKey = config.systemd.user.sockets ? agent-signing;
   callIsOnPackage = pkgs.callPackage ../calls/package.nix { };
   # The probe names a-call-is-on where the system links the account's
@@ -165,20 +174,30 @@ let
   # When the sources the kit's programs are built from were made, in
   # seconds since 1970 began, which the node reads from the file `made`
   # at the kit's root and says in its machine's record, so work that
-  # weighs kits is placed where the newest stands: the later of the
-  # mycelium the kit's command is built from, core's and never the one
-  # a machine names for its nodes (`nodeFrom`), and what the machine
-  # says of its own (`kitSourcesMade`). Never a build's clock, and not
-  # core's own commit: that moves at every pin of core, whatever the commit
-  # touched, and written into the kit it would move the kit's path, a
-  # word of each node, so a Mac's node would start again at every switch
-  # that moved core. A count from before 2020 began is no date, as a
-  # tree with edits says 0 or 1, and is left out; where none counts no
-  # file is laid and the node says none.
+  # weighs kits is placed where the newest stands: the later of what
+  # the machine says of its own (`kitSourcesMade`) and the date of the
+  # mycelium it names for its nodes (`nodeFrom`), held to core's own
+  # where a node is named ahead of core. The kit's command is built
+  # from the mycelium core holds, which says no date of its own, so
+  # the node's stands for it: that share of a kit's date may be
+  # earlier than its command's sources and is never later, and what
+  # the machine says of its own inputs is the machine's word, held
+  # to nothing here. The node's date moves only
+  # when a node is named, which starts the node again anyway. Core's
+  # own commit alone is never said: it moves at every pin of core,
+  # whatever the commit touched, and written into the kit it moves
+  # the kit's path, a word of each node, so a Mac's node would start
+  # again at every switch that moved core; a machine whose node is
+  # named ahead of core pays that at each pin until core passes the
+  # node. Never a build's clock. A count from before 2020 began is no
+  # date, as a tree with edits says 0 or 1, and is left out; where
+  # none counts no file is laid and the node says none.
   kitMade =
     let
-      dated = lib.filter (made: builtins.isInt made && made >= 1577836800) [
-        (mycelium.lastModified or null)
+      named = if cfg.nodeFrom == null then null else cfg.nodeFrom.lastModified or null;
+      nodeMade = if counts named && counts coreMade then lib.min named coreMade else null;
+      dated = lib.filter counts [
+        nodeMade
         cfg.kitSourcesMade
       ];
     in
@@ -774,14 +793,21 @@ in
         When the sources this machine's own part of each kit is built
         from were made, in seconds since 1970 began: the newest
         `lastModified` its repository's lock says of the inputs its
-        nixpkgs and the tools it adds to a kit are built from. Not the
+        nixpkgs and the tools it adds to a kit are built from. Its pin
+        of core counts among them on a machine whose switch starts no
+        node, since the kit's command is built from core. Not the
         repository's own date, since a change of it that moves no
         program of a kit should rank no kit over another, and never a
         build's clock. Each kit says the later of this and the date of
-        the mycelium its node is built from, in the file `made` at its
+        the mycelium the machine names for its nodes (`nodeFrom`), or
+        core's own where that is the earlier, in the file `made` at its
         root, which the node reads and says in its machine's record,
-        so work that weighs kits goes where the newest stands. Null,
-        the default, leaves the mycelium's date alone. A count from
+        so work that weighs kits goes where the newest stands. The
+        node's share of a kit's date may so be earlier than the
+        sources its command is built from, and is never later; this
+        option's share is the machine's own word, held to nothing
+        here. Null,
+        the default, leaves the node's date alone. A count from
         before 2020 began is taken as no date, as an input with edits
         says 0 or 1, and where neither counts the kit says none. A
         count of a hundred billion or more is refused: no seconds of
@@ -795,23 +821,27 @@ in
     nodeFrom = lib.mkOption {
       type = lib.types.nullOr lib.types.raw;
       default = null;
-      example = lib.literalExpression "inputs.mycelium-for-nodes";
+      example = lib.literalExpression "inputs.core-for-nodes.lib.myceliumNamed";
       description = ''
         The mycelium this machine's nodes start as, a source with its
-        builds as a flake's input is, or null for the one core builds
-        everything else here from. Where it is set, a node's own build
+        builds as a flake's input is, or null for the one core holds
+        and builds everything else here from, which says no commit
+        and so is never taken. A core pinned for the nodes alone
+        gives its own as the build of that commit
+        (`lib.myceliumNamed`). Where it is set, a node's own build
         and what the switch reads of a node's source come from it: the
         guards a node carries by, the mark of the person's being here,
         its taints' file, the networks it guards and its two readers,
         each told only where that source names its flag. Every other word a node is told is the
-        one core's module writes, held to core's own lock alone, so a
+        one core's module writes, held to the mycelium core holds alone, so a
         build from before such a word ends as it starts: name a build
         that knows them. The command, each program that asks a node,
-        the kit with its date and the end of a link stay core's. So a
+        the kit and the end of a link stay core's; the kit's date is
+        this source's (`kitSourcesMade`). A machine that takes builds
+        (`takeKey`) must name one here that says its commit. So a
         machine can hold its nodes at a build it has named while what
-        asks them moves with core. A node named at any commit but
-        core's lock is told no reader by default, as pi's module would
-        tell it one: the machine says `recallsWith` and `entriesWith`
+        asks them moves with core. A named node is told no reader by
+        default, as pi's module would tell it one: the machine says `recallsWith` and `entriesWith`
         itself. A Linux node takes it at its next start, since no
         switch restarts it, and one a take pointed at a build starts as
         that build whichever this is.
@@ -836,7 +866,11 @@ in
         starts as its own build with no key, and only then remove
         mycelium.taken and mycelium.before, the roots of the taken build
         and the one before it, as the script's help says. A Mac's node
-        reads none of this yet, so it is left unset there.
+        reads none of this yet, so it is left unset there. A node
+        judges each take by the revision its own build says and lets a
+        taken build go for a newer own one, and the build core holds
+        says none, so where a node is given a key it is refused unless
+        `nodeFrom` names a build that says its commit and its date.
       '';
     };
     takeKeysAlso = lib.mkOption {
@@ -1098,6 +1132,19 @@ in
         {
           assertion = cfg.takeKeysAlso != [ ] -> cfg.takeKey != null;
           message = "jitsusama.mycelium.takeKeysAlso names keys beside jitsusama.mycelium.takeKey, which is unset: a node with no takeKey takes no build, so name the first key there, or name no keys here to have the node take none.";
+        }
+        {
+          # A node judges each take by the revision its own build says,
+          # and lets a taken build go for a newer own one. Core's own
+          # build says none, as does any source with no date or one
+          # that is no date, so such a node would take any signed
+          # build however old and keep starting it over what a switch
+          # brings. Asked only where a node is given the key: a Mac's
+          # is handed none, and an account in no realm runs no node.
+          assertion =
+            (isLinux && serving && cfg.takeKey != null)
+            -> cfg.nodeFrom != null && counts (cfg.nodeFrom.lastModified or null);
+          message = "jitsusama.mycelium.takeKey is set where jitsusama.mycelium.nodeFrom names no build that says its commit: such a node takes any signed build however old and keeps starting it over what a switch brings, so set jitsusama.mycelium.nodeFrom to a core pinned for the nodes at a commit (inputs.core-for-nodes.lib.myceliumNamed).";
         }
         {
           assertion = linking -> cfg.realm != null;

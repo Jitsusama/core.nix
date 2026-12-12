@@ -32,6 +32,7 @@ fn candidate(path: &Path) -> Candidate {
         idle: 0.0,
         size: 0,
         occupied: false,
+        session_keeps: None,
         spent: false,
         checkout: None,
     }

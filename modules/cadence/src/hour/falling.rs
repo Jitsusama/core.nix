@@ -8,7 +8,9 @@
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use super::measures::{BY_CLASS, Class, HELD_BY_A_HOLD, Measure, count, rounds, uncarried, wear};
+use super::measures::{
+    BY_CLASS, Class, HELD_BY_A_HOLD, Measure, count, rounds, to_see, uncarried, wear,
+};
 use crate::DAY;
 
 /// The measure's key, from one hour to the next.
@@ -57,7 +59,12 @@ const ONLY_RED: [&str; 1] = [rounds::FRUITLESS];
 /// so from the start were in every kept hour's count and stay in it. The
 /// page's test holds each line it lists as never judged to this list or
 /// to those; one made by a reader of its own it doesn't see.
-pub(super) const SHOWN_ONLY: [&str; 3] = [BY_CLASS, uncarried::OPEN_WORK, uncarried::ASKS];
+pub(super) const SHOWN_ONLY: [&str; 4] = [
+    BY_CLASS,
+    uncarried::OPEN_WORK,
+    uncarried::ASKS,
+    to_see::UNSAID,
+];
 
 /// This hour's count at `now`, in seconds, of `measures`, this one left
 /// out, since it can't count itself, and a worn drive left out, since it
@@ -329,8 +336,13 @@ mod tests {
     #[test]
     fn a_line_only_ever_shown_leaves_the_fall_judged_the_week_it_first_shows() {
         // Named here, not taken from the list: one dropped from it fails.
-        let shown = [BY_CLASS, uncarried::OPEN_WORK, uncarried::ASKS]
-            .map(|key| Measure::unjudged(key, Class::Cells, String::new(), "O"));
+        let shown = [
+            BY_CLASS,
+            uncarried::OPEN_WORK,
+            uncarried::ASKS,
+            to_see::UNSAID,
+        ]
+        .map(|key| Measure::unjudged(key, Class::Cells, String::new(), "O"));
         let before = hour(&[past("a")], NOW - WEEK);
         let mut measures = vec![past("a")];
         measures.extend(shown);

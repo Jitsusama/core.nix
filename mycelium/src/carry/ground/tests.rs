@@ -1,0 +1,724 @@
+//! The cases of a carry's ground ([`super`]): the fence a session is
+//! judged to run in, where one lands, and which machine is a worker,
+//! one of the person's own in the cloud, or a room its node names for
+//! agents. The cases of the doors a carry gains, of where an agent
+//! may start, of a Mac's fence, of a fence that holds no agent, of
+//! an arrival that turns strict and of how a refusal quotes a
+//! machine's word are kept in [`doors`], which shares these helpers
+//! and makes three of its own.
+
+use std::collections::BTreeMap;
+
+use super::*;
+use crate::{facts, placement};
+
+mod doors;
+
+#[test]
+fn a_session_claiming_a_looser_fence_than_its_process_shows_is_refused() {
+    assert_eq!(
+        as_shown(Some(Kind::None), Kind::Fence, "HARBOR"),
+        Err(
+            "HARBOR says it runs unfenced, but its process shows it fenced, so where it \
+                 may land can't be told"
+                .to_owned()
+        ),
+        "never carried as looser than it runs"
+    );
+    assert_eq!(
+        as_shown(Some(Kind::Fence), Kind::Strict, "HARBOR"),
+        Err(
+            "HARBOR says it runs fenced, but its process shows it strictly fenced, so \
+                 where it may land can't be told"
+                .to_owned()
+        ),
+        "nor fenced where it runs strictly"
+    );
+    for (claimed, shown) in [
+        (Kind::Strict, Kind::None),
+        (Kind::Strict, Kind::Strict),
+        (Kind::Fence, Kind::Fence),
+        (Kind::None, Kind::None),
+    ] {
+        assert_eq!(
+            as_shown(Some(claimed), shown, "HARBOR"),
+            Ok(Some(claimed)),
+            "the stricter of the two, claimed {claimed} and shown {shown}"
+        );
+    }
+    assert_eq!(
+        as_shown(None, Kind::Strict, "HARBOR"),
+        Ok(None),
+        "no claim is left for the ground to refuse"
+    );
+}
+
+#[test]
+fn a_strict_session_is_carried_by_a_node_only_within_its_system() {
+    let strict = Some(Kind::Strict);
+    let linux = Some("linux");
+    assert_eq!(alike(strict, ("skiff", linux), ("osprey", linux)), None);
+    assert_eq!(
+        alike(strict, ("skiff", linux), ("tern", Some(MAC))).as_deref(),
+        Some(
+            "tern runs macos, whose strict fence reads and writes other than linux's, so \
+                 only the person carries a strict session there"
+        )
+    );
+    assert_eq!(
+        alike(strict, ("skiff", linux), ("tern", None)).as_deref(),
+        Some("tern doesn't say its system, so only the person carries a strict session there"),
+        "a node too old to say is taken as another system"
+    );
+    for theirs in [None, linux] {
+        assert_eq!(
+            alike(strict, ("skiff", None), ("tern", theirs)).as_deref(),
+            Some(
+                "skiff can't say its own system, so only the person carries a strict \
+                     session from it"
+            ),
+            "where this machine can't say, none is its own, whatever tern says"
+        );
+    }
+    for kind in [None, Some(Kind::None), Some(Kind::Fence)] {
+        assert_eq!(
+            alike(kind, ("skiff", linux), ("tern", Some(MAC))),
+            None,
+            "only a strict session is held to its system, so {kind:?} isn't"
+        );
+    }
+}
+
+#[test]
+fn a_look_judges_a_fence_as_a_carry_would() {
+    for (claimed, shown, judged) in [
+        (None, Kind::Strict, None),
+        (Some(Kind::None), Kind::Fence, None),
+        (Some(Kind::Fence), Kind::Strict, None),
+        (Some(Kind::Strict), Kind::None, Some(Kind::Strict)),
+        (Some(Kind::Fence), Kind::Fence, Some(Kind::Fence)),
+    ] {
+        assert_eq!(
+            judged_as_carried(claimed, shown),
+            judged,
+            "claimed {claimed:?} and shown {shown}"
+        );
+    }
+}
+
+fn doors(builders: &[&str], forges: &[&str], secrets: &[&str]) -> Doors {
+    let names = |all: &[&str]| all.iter().map(|&one| one.to_owned()).collect();
+    Doors {
+        builders: names(builders),
+        forges: names(forges),
+        secrets: names(secrets),
+        runs: Vec::new(),
+        runs_beside: None,
+        accepts: BTreeMap::new(),
+        holds_no_agent: false,
+    }
+}
+
+fn declaring(fence: Option<BTreeMap<Kind, Doors>>) -> Declared {
+    Declared {
+        fence,
+        ..Declared::default()
+    }
+}
+
+fn strict(doors: Doors) -> BTreeMap<Kind, Doors> {
+    BTreeMap::from([(Kind::Strict, doors)])
+}
+
+fn tern(fence: Option<BTreeMap<Kind, Doors>>, state: Readiness) -> Machine {
+    Machine {
+        state,
+        declared: Some(declaring(fence)),
+        ..facts::measure("tern", &facts::Sources::nowhere())
+    }
+}
+
+fn here() -> Declared {
+    declaring(Some(strict(doors(&["remote"], &["github"], &["registry"]))))
+}
+
+#[test]
+fn a_session_lands_where_its_fence_is_as_shut() {
+    let there = tern(Some(strict(doors(&["remote"], &[], &[]))), Readiness::Ready);
+    assert_eq!(
+        firm(
+            Some(Kind::Strict),
+            Some(&here()),
+            "tern",
+            Some(&there),
+            &Guarded::of(&[])
+        ),
+        Ok(()),
+        "the same fence with fewer doors is firm ground"
+    );
+}
+
+#[test]
+fn a_machine_not_of_this_realm_or_out_of_reach_takes_nothing() {
+    assert_eq!(
+        firm(
+            Some(Kind::Strict),
+            Some(&here()),
+            "elsewhere",
+            None,
+            &Guarded::of(&[])
+        ),
+        Err("elsewhere isn't one of this realm's machines, so nothing is carried there".to_owned()),
+        "a machine the realm doesn't know, as one of another realm"
+    );
+    let away = tern(Some(strict(doors(&[], &[], &[]))), Readiness::Unreachable);
+    assert_eq!(
+        firm(
+            Some(Kind::Strict),
+            Some(&here()),
+            "tern",
+            Some(&away),
+            &Guarded::of(&[])
+        ),
+        Err("tern is out of reach, so nothing is carried there now".to_owned()),
+        "a machine no link reaches now"
+    );
+    let stopped = tern(Some(strict(doors(&[], &[], &[]))), Readiness::Stopped);
+    assert_eq!(
+        firm(
+            Some(Kind::Strict),
+            Some(&here()),
+            "tern",
+            Some(&stopped),
+            &Guarded::of(&[])
+        ),
+        Err("tern is stopped, so nothing is carried there now".to_owned()),
+        "a machine said stopped, said as stopped rather than lost"
+    );
+}
+
+#[test]
+fn a_fence_that_cant_be_told_refuses_the_carry() {
+    let there = tern(Some(strict(doors(&[], &[], &[]))), Readiness::Ready);
+    assert_eq!(
+        firm(None, Some(&here()), "tern", Some(&there), &Guarded::of(&[])),
+        Err(
+            "the session doesn't say which fence it runs in, so where it lands can't be \
+                 judged"
+                .to_owned()
+        ),
+        "a session whose presence says no fence"
+    );
+    let bare = tern(None, Readiness::Ready);
+    assert_eq!(
+        firm(
+            Some(Kind::Strict),
+            Some(&here()),
+            "tern",
+            Some(&bare),
+            &Guarded::of(&[])
+        ),
+        Err(
+            "tern declares no fence, so the session can't be told to land as \
+                 strictly fenced there"
+                .to_owned()
+        ),
+        "a machine declaring no fence"
+    );
+    assert_eq!(
+        firm(
+            Some(Kind::Strict),
+            Some(&declaring(None)),
+            "tern",
+            Some(&there),
+            &Guarded::of(&[])
+        ),
+        Err(
+            "this machine declares no strictly fenced session, so tern's can't be \
+                 judged against it"
+                .to_owned()
+        ),
+        "this machine declaring no fence"
+    );
+}
+
+#[test]
+fn a_fenced_session_never_lands_looser() {
+    let fenced_only = tern(
+        Some(BTreeMap::from([(Kind::Fence, doors(&[], &[], &[]))])),
+        Readiness::Ready,
+    );
+    assert_eq!(
+        firm(
+            Some(Kind::Strict),
+            Some(&here()),
+            "tern",
+            Some(&fenced_only),
+            &Guarded::of(&[])
+        ),
+        Err(
+            "tern runs no strictly fenced session, so the session would land \
+                 looser there"
+                .to_owned()
+        ),
+        "a machine without the session's fence"
+    );
+    let wide = tern(
+        Some(strict(doors(
+            &["remote", "big"],
+            &["github"],
+            &["registry", "cloud"],
+        ))),
+        Readiness::Ready,
+    );
+    assert_eq!(
+        firm(
+            Some(Kind::Strict),
+            Some(&here()),
+            "tern",
+            Some(&wide),
+            &Guarded::of(&[])
+        ),
+        Err(
+            "tern's strictly fenced session opens builders big and secrets cloud, \
+                 which here's doesn't, so the session would land looser there"
+                .to_owned()
+        ),
+        "a machine whose doors are wider names each"
+    );
+}
+
+/// A worker, as its link marks it, declaring both fences with no
+/// doors, and whether it `takes` carries.
+fn worker(takes: bool) -> Machine {
+    let both = BTreeMap::from([
+        (Kind::Fence, doors(&[], &[], &[])),
+        (Kind::Strict, doors(&[], &[], &[])),
+    ]);
+    Machine {
+        worker: true,
+        declared: Some(Declared {
+            takes_carries: takes,
+            ..declaring(Some(both))
+        }),
+        ..tern(None, Readiness::Ready)
+    }
+}
+
+#[test]
+fn a_worker_takes_a_carry_only_where_it_declares_it_does() {
+    let here = declaring(Some(BTreeMap::from([
+        (Kind::Fence, doors(&[], &[], &[])),
+        (Kind::Strict, doors(&[], &[], &[])),
+    ])));
+    for kind in [Kind::Fence, Kind::Strict] {
+        assert_eq!(
+            firm(
+                Some(kind),
+                Some(&here),
+                "tern",
+                Some(&worker(false)),
+                &Guarded::of(&[])
+            ),
+            Err(
+                "tern is a worker that doesn't declare it takes carries, so nothing is \
+                     carried there (a worker is lent by a provider's link, reaches a guarded \
+                     network, or leaves within 30 days)"
+                    .to_owned()
+            ),
+            "a worker saying nothing takes no {kind} session"
+        );
+    }
+    assert_eq!(
+        firm(
+            Some(Kind::Fence),
+            Some(&here),
+            "tern",
+            Some(&worker(true)),
+            &Guarded::of(&[])
+        ),
+        Ok(()),
+        "one that declares it takes a fenced session on ground as firm"
+    );
+    assert_eq!(
+        firm(
+            Some(Kind::Strict),
+            Some(&here),
+            "tern",
+            Some(&worker(true)),
+            &Guarded::of(&[])
+        ),
+        Err(
+            "tern is a worker, whose strict fence is its own word, so no node carries a \
+                 strict session there"
+                .to_owned()
+        ),
+        "but never a strict one"
+    );
+    let lent = Machine {
+        worker: false,
+        declared: Some(Declared {
+            costs_money: true,
+            reach: vec!["moorage".to_owned()],
+            ..declaring(None)
+        }),
+        ..tern(None, Readiness::Ready)
+    };
+    assert_eq!(
+        worker_takes(Some(Kind::Fence), "tern", &lent, &Guarded::of(&["moorage"])),
+        Err(takes_none("tern")),
+        "a machine that reaches what only a lent one does is a worker, whatever its link \
+             says"
+    );
+    assert_eq!(
+        worker_takes(
+            Some(Kind::Strict),
+            "tern",
+            &tern(None, Readiness::Ready),
+            &Guarded::of(&[])
+        ),
+        Ok(()),
+        "one of the person's own machines is no worker"
+    );
+}
+
+/// One of the person's own machines in the cloud: paid for, and saying
+/// it lasts as long as time can, as a provider's machine made to stay
+/// does, with the same fences as `here`.
+fn in_the_cloud(fence: BTreeMap<Kind, Doors>) -> Machine {
+    Machine {
+        worker: false,
+        declared: Some(Declared {
+            costs_money: true,
+            leaves_at: Some("9999-01-01T00:00:00Z".parse().expect("a time")),
+            ..declaring(Some(fence))
+        }),
+        ..tern(None, Readiness::Ready)
+    }
+}
+
+#[test]
+fn a_machine_of_the_persons_in_the_cloud_takes_any_carry_on_ground_as_firm() {
+    let fences = BTreeMap::from([
+        (Kind::None, doors(&[], &[], &[])),
+        (Kind::Fence, doors(&[], &[], &[])),
+        (Kind::Strict, doors(&[], &[], &[])),
+    ]);
+    let here = declaring(Some(fences.clone()));
+    let cloud = in_the_cloud(fences.clone());
+    let now: jiff::Timestamp = "2026-11-26T15:00:00Z".parse().expect("a time");
+    assert_eq!(
+        Lent::at(&cloud, now, &Guarded::of(&[])),
+        Lent::Not,
+        "paid for, but no provider lent it"
+    );
+    for kind in [Kind::None, Kind::Fence, Kind::Strict] {
+        assert_eq!(
+            firm(
+                Some(kind),
+                Some(&here),
+                "tern",
+                Some(&cloud),
+                &Guarded::of(&[])
+            ),
+            Ok(()),
+            "a {kind:?} session lands there under its own fence, as on any of the \
+                 person's machines"
+        );
+    }
+    assert!(
+        firm(None, Some(&here), "tern", Some(&cloud), &Guarded::of(&[])).is_err(),
+        "one that doesn't say its fence is refused, as it is everywhere"
+    );
+    let looser = in_the_cloud(BTreeMap::from([(Kind::Fence, doors(&[], &[], &[]))]));
+    assert!(
+        firm(
+            Some(Kind::Strict),
+            Some(&here),
+            "tern",
+            Some(&looser),
+            &Guarded::of(&[])
+        )
+        .is_err(),
+        "but never onto looser ground"
+    );
+    let mut gone = cloud.clone();
+    gone.state = Readiness::Unreachable;
+    assert!(
+        firm(
+            Some(Kind::Fence),
+            Some(&here),
+            "tern",
+            Some(&gone),
+            &Guarded::of(&[])
+        )
+        .is_err(),
+        "nor out of reach"
+    );
+    let mut lent = cloud.clone();
+    lent.worker = true;
+    assert_eq!(
+        Lent::at(&lent, now, &Guarded::of(&[])),
+        Lent::TakesNone,
+        "one a provider's link lent is a worker still"
+    );
+    let mut leaving = cloud.clone();
+    leaving.declared.as_mut().expect("declared").leaves_at =
+        Some(now + jiff::SignedDuration::from_hours(24));
+    assert_eq!(
+        Lent::at(&leaving, now, &Guarded::of(&[])),
+        Lent::TakesNone,
+        "and one that leaves within the month, since a carried session lasts"
+    );
+    let leaving_in = |days: i64| {
+        let mut one = cloud.clone();
+        one.declared.as_mut().expect("declared").leaves_at =
+            Some(now + jiff::SignedDuration::from_hours(24 * days));
+        Lent::at(&one, now, &Guarded::of(&[]))
+    };
+    assert_eq!(
+        leaving_in(29),
+        Lent::TakesNone,
+        "29 days is within the month"
+    );
+    assert_eq!(
+        leaving_in(30),
+        Lent::TakesNone,
+        "30 days to the minute is within it too"
+    );
+    assert_eq!(leaving_in(31), Lent::Not, "31 days stays the month");
+    let mut staying = cloud;
+    staying.declared.as_mut().expect("declared").leaves_at = None;
+    assert_eq!(
+        Lent::at(&staying, now, &Guarded::of(&[])),
+        Lent::Not,
+        "one that names no time it leaves stays"
+    );
+}
+
+#[test]
+fn a_room_its_node_names_for_agents_takes_any_carry_on_ground_as_firm() {
+    let fences = BTreeMap::from([
+        (Kind::None, doors(&[], &[], &[])),
+        (Kind::Fence, doors(&[], &[], &[])),
+        (Kind::Strict, doors(&[], &[], &[])),
+    ]);
+    let here = declaring(Some(fences.clone()));
+    let now: jiff::Timestamp = "2026-11-26T17:00:00Z".parse().expect("a time");
+    // Lent by a provider's link, leaving within the day, and named a
+    // room by its node.
+    let mut room = in_the_cloud(fences);
+    room.worker = true;
+    let said = room.declared.as_mut().expect("declared");
+    said.leaves_at = Some(now + jiff::SignedDuration::from_hours(12));
+    said.reach = vec!["experiments".to_owned(), "basin".to_owned()];
+    assert_eq!(
+        Lent::at(&room, now, &Guarded::of(&[])),
+        Lent::TakesNone,
+        "unnamed, it is a worker that takes no carries"
+    );
+    room.held_for = HeldFor::Agents;
+    assert_eq!(
+        Lent::at(&room, now, &Guarded::of(&[])),
+        Lent::Not,
+        "named, it is a full place for sessions, with no word of its own"
+    );
+    for kind in [Kind::None, Kind::Fence, Kind::Strict] {
+        assert_eq!(
+            firm(
+                Some(kind),
+                Some(&here),
+                "tern",
+                Some(&room),
+                &Guarded::of(&[])
+            ),
+            Ok(()),
+            "a {kind:?} session lands there under its own fence"
+        );
+    }
+    let mut cell = room.clone();
+    cell.declared.as_mut().expect("declared").reach = vec!["moorage".to_owned()];
+    assert_eq!(
+        Lent::at(&cell, now, &Guarded::of(&["moorage"])),
+        Lent::TakesNone,
+        "but one reaching a guarded network stays a worker, whatever its node names it"
+    );
+}
+
+// #501's council (26 November): a room reaching a guarded network only by a
+// probe, or as its node last reached, passed as the person's own.
+#[test]
+fn a_room_reaching_a_guarded_network_by_a_probe_or_as_last_reached_stays_a_worker() {
+    let guarded = Guarded::of(&["moorage"]);
+    let now: jiff::Timestamp = "2026-11-26T17:00:00Z".parse().expect("a time");
+    let mut room = in_the_cloud(BTreeMap::new());
+    room.worker = true;
+    room.held_for = HeldFor::Agents;
+    assert_eq!(
+        Lent::at(&room, now, &guarded),
+        Lent::Not,
+        "a room, reaching nothing"
+    );
+    let mut probed = room.clone();
+    probed.declared.as_mut().expect("declared").probes = BTreeMap::from([(
+        "moorage".to_owned(),
+        crate::declared::Probe::Connect("192.0.2.7:443".to_owned()),
+    )]);
+    assert_eq!(
+        Lent::at(&probed, now, &guarded),
+        Lent::TakesNone,
+        "one that probes for a guarded network stays a worker"
+    );
+    let mut reached = room.clone();
+    reached.reached = BTreeMap::from([("moorage".to_owned(), true)]);
+    assert_eq!(
+        Lent::at(&reached, now, &guarded),
+        Lent::TakesNone,
+        "and so does one its node last reached one from"
+    );
+    let mut unreached = room;
+    unreached.reached = BTreeMap::from([("moorage".to_owned(), false)]);
+    assert_eq!(
+        Lent::at(&unreached, now, &guarded),
+        Lent::Not,
+        "while one that tried and failed to reach it, declaring no probe, is a room"
+    );
+}
+
+/// What two judges make of `network`, each handed in turn what a
+/// node started to guard `moorage` says, what a node that answered
+/// `moorage` and `cove` says, what a node started to guard nothing
+/// says, that no node stands behind it and that its node gave no
+/// answer: whether a machine that declares it always
+/// reaches `network`, and nothing else of itself, is a worker by
+/// its own word ([`Declared::is_worker`]); and what a room its
+/// node names for agents is ([`Lent::at`]) that reaches it
+/// always, by a probe, and as its node last reached it.
+fn judged(network: &str) -> Vec<(bool, [Lent; 3])> {
+    let now: jiff::Timestamp = "2026-12-11T17:00:00Z".parse().expect("a time");
+    let said = Declared {
+        reach: vec![network.to_owned()],
+        ..Declared::default()
+    };
+    let mut room = in_the_cloud(BTreeMap::new());
+    room.worker = true;
+    room.held_for = HeldFor::Agents;
+    let (mut always, mut probed, mut reached) = (room.clone(), room.clone(), room);
+    always.declared.as_mut().expect("declared").reach = vec![network.to_owned()];
+    probed.declared.as_mut().expect("declared").probes = BTreeMap::from([(
+        network.to_owned(),
+        crate::declared::Probe::Connect("192.0.2.7:443".to_owned()),
+    )]);
+    reached.reached = BTreeMap::from([(network.to_owned(), true)]);
+    let rooms = [always, probed, reached];
+    let answered = vec!["moorage".to_owned(), "cove".to_owned()];
+    [
+        Guarded::started_with(vec!["moorage".to_owned()]),
+        Guarded::asked(|_| Some(crate::wire::Response::Guarded(answered))),
+        Guarded::started_with(Vec::new()),
+        Guarded::of_no_node(),
+        Guarded::asked(|_| None),
+    ]
+    .iter()
+    .map(|guarded| {
+        let lent = |room: &Machine| Lent::at(room, now, guarded);
+        (said.is_worker(guarded), rooms.each_ref().map(lent))
+    })
+    .collect()
+}
+
+// A lead's ruling of 11 December 2026, its second step: a node is
+// started with the networks it guards, and a judge holds a machine
+// to a worker's rules for each its node named, by its start or by
+// its answer, and for the one name whatever it is handed. A judge
+// whose node named none, or gave no answer, holds the one name
+// alone until that name leaves the source, so a network a node
+// was never started with judges nothing there. Not run here: the
+// other judges, each of which judges through one of these two.
+#[test]
+fn a_network_its_node_named_makes_a_worker_as_the_one_name_does_and_no_other_does() {
+    let (held, free) = ((true, [Lent::TakesNone; 3]), (false, [Lent::Not; 3]));
+    assert_eq!(
+        judged("aquifer"),
+        vec![held; 5],
+        "the one name: a worker by its word, and a room that stays a worker each way"
+    );
+    assert_eq!(
+        judged("moorage"),
+        vec![held, held, free, free, free],
+        "a name the first was started with and the second answered, and no other was"
+    );
+    assert_eq!(
+        judged("cove"),
+        vec![free, held, free, free, free],
+        "the second name of an answer, which the node started with one never said"
+    );
+    for near in ["basin", "moor", "Moorage", "moorage2"] {
+        let all = judged(near);
+        assert_eq!(
+            all,
+            vec![free; 5],
+            "{near}: no node said it, letter for letter"
+        );
+    }
+}
+
+#[test]
+fn a_room_probing_for_a_guarded_network_in_a_later_builds_way_stays_a_worker() {
+    let now: jiff::Timestamp = "2026-11-26T17:00:00Z".parse().expect("a time");
+    let mut room = in_the_cloud(BTreeMap::new());
+    room.worker = true;
+    room.held_for = HeldFor::Agents;
+    let said = serde_json::json!({
+        "reach": [], "outlives": [], "costs_money": false, "taints": [],
+        "probes": {"moorage": {"ping": "192.0.2.7"}},
+    });
+    let heard: Declared = serde_json::from_value(said).expect("it reads");
+    room.declared.as_mut().expect("declared").probes = heard.probes;
+    assert_eq!(
+        Lent::at(&room, now, &Guarded::of(&["moorage"])),
+        Lent::TakesNone,
+        "its probe keeps its name, whatever its kind"
+    );
+}
+
+#[test]
+fn a_room_that_declares_nothing_is_a_worker_taking_none_until_it_does() {
+    let now: jiff::Timestamp = "2026-11-26T17:00:00Z".parse().expect("a time");
+    let mut room = in_the_cloud(BTreeMap::new());
+    room.worker = true;
+    room.held_for = HeldFor::Agents;
+    room.declared = None;
+    assert_eq!(
+        Lent::at(&room, now, &Guarded::of(&[])),
+        Lent::TakesNone,
+        "what it reaches can't be told, so it keeps the worker's rules"
+    );
+}
+
+#[test]
+fn a_carry_is_kept_in_the_log_wherever_a_providers_link_lent_the_machine() {
+    let now: jiff::Timestamp = "2026-11-26T17:00:00Z".parse().expect("a time");
+    let ours = in_the_cloud(BTreeMap::new());
+    assert_eq!(
+        Lent::at(&ours, now, &Guarded::of(&[])),
+        Lent::Not,
+        "the person's own"
+    );
+    assert!(!kept_as_lent(&ours, &Guarded::of(&[])), "keeps no line");
+    let mut room = ours.clone();
+    room.worker = true;
+    room.held_for = HeldFor::Agents;
+    assert_eq!(
+        Lent::at(&room, now, &Guarded::of(&[])),
+        Lent::Not,
+        "a room, as a carry counts it"
+    );
+    assert!(
+        kept_as_lent(&room, &Guarded::of(&[])),
+        "keeps one, since a provider's link lent it"
+    );
+    let mut worker = room;
+    worker.held_for = HeldFor::AsBooked;
+    assert!(kept_as_lent(&worker, &Guarded::of(&[])), "as a worker does");
+}

@@ -120,7 +120,13 @@ if ((code != 64)); then
   printf '%s\n' "site.sh answered ${code}, not 64, for an http feed" >&2
   failed=yes
 fi
-if compgen -G "${work}/state/cadence/site/*.jsonl" >/dev/null; then
+# Listed by the shell's own matching: the bash a check is built with has no
+# compgen, and an `if` over a command that isn't there passes whatever was
+# written.
+shopt -s nullglob
+written=("${work}/state/cadence/site/"*.jsonl)
+shopt -u nullglob
+if ((${#written[@]} > 0)); then
   printf '%s\n' "site.sh wrote a sample for an http feed, which isn't one" >&2
   failed=yes
 fi

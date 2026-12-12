@@ -76,20 +76,33 @@ let
   # The serde attributes over FOUND, as written.
   serdeOf = found: lib.filter (lib.hasPrefix "#[serde") found.over;
 
-  # A variant as `{ name, holds }`: its one word lowercased, as serde's
-  # rename_all to snake_case or lowercase names it, and the one type it
-  # holds, by its path where it's written with one, or null.
+  # A name of capitalised words as serde's rename_all to snake_case
+  # names it: each word lowercased, an underscore between two.
+  snake =
+    name:
+    lib.toLower (
+      lib.concatStrings (
+        lib.imap0 (at: letter: if at > 0 && lib.toUpper letter == letter then "_${letter}" else letter) (
+          lib.stringToCharacters name
+        )
+      )
+    );
+
+  # A variant as `{ name, holds }`: its words as serde's rename_all to
+  # snake_case names them, which for one word is what lowercase names
+  # it too, and the one type it holds, by its path where it's written
+  # with one, or null.
   variant =
     line:
     let
-      read = builtins.match "    ([A-Z][a-z]*)([(]([A-Za-z][A-Za-z0-9_]*(::[A-Za-z][A-Za-z0-9_]*)*)[)])?," line;
+      read = builtins.match "    (([A-Z][a-z]*)+)([(]([A-Za-z][A-Za-z0-9_]*(::[A-Za-z][A-Za-z0-9_]*)*)[)])?," line;
     in
     if read == null then
       null
     else
       {
-        name = lib.toLower (lib.elemAt read 0);
-        holds = lib.elemAt read 2;
+        name = snake (lib.elemAt read 0);
+        holds = lib.elemAt read 3;
       };
 
   # A field line as `{ name, type }`, or null.

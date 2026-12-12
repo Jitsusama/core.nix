@@ -179,6 +179,10 @@
         "docs/modules.md modules/jq/checks.nix"
         # A file in the kernel's own source tree.
         "docs/hardware.md tools/power/x86/turbostat/Makefile"
+        # A place in the tree of another repository.
+        "mycelium/PROTOCOL.md tools/reef"
+        # The shape of a test file's name, for any file.
+        "mycelium/scripts/README.md tests/NAME.rs"
       ];
     }).overrideAttrs
       (old: {

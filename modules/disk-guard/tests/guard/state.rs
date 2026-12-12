@@ -277,6 +277,7 @@ fn a_survey_with_a_candidate_idle_forever_is_read_back() {
         idle: f64::INFINITY,
         size: 0,
         occupied: false,
+        session_keeps: None,
         spent: false,
         checkout: None,
     };
@@ -462,6 +463,7 @@ fn a_survey_offering_a_path_that_isnt_utf8_is_read_back() {
                 idle: 60.0,
                 size: 5,
                 occupied: false,
+                session_keeps: None,
                 spent: false,
                 checkout: Some(crate::odd(b"/t/caf\xe9")),
             },

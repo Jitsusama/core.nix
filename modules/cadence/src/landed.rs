@@ -1,7 +1,9 @@
 //! `cadence landed`: what landed in the last day, what each change gave
 //! Joel to see, and each session's run of landings that gave him nothing,
 //! so he can see for himself whether plumbing comes mixed with things he
-//! can work with, as he asked on 6 December. A look: it keeps nothing.
+//! can work with, as he asked on 6 December. A landing no line says
+//! anything of is counted apart, as it is in no run. A look: it keeps
+//! nothing.
 //! The hour holds the longest run to his rule (`hour/measures/to_see.rs`),
 //! and this reads the same landings by the same rule.
 
@@ -53,6 +55,7 @@ pub fn run(context: &Context, mut args: impl Iterator<Item = String>) -> Result<
     };
     let answer = Answer {
         runs: to_see::runs(&landed),
+        unsaid: to_see::unsaid_by(&landed),
         landed: &landed,
         now,
     };
@@ -67,11 +70,13 @@ pub fn run(context: &Context, mut args: impl Iterator<Item = String>) -> Result<
 }
 
 /// What the look answers with: the landings, oldest first, each
-/// session's run of one or more, longest first, and when it was read, in
-/// seconds.
+/// session's run of one or more, longest first, each session's that
+/// didn't say what they gave him, the most first, and when it was read,
+/// in seconds.
 struct Answer<'a> {
     landed: &'a [Landing],
     runs: Vec<Run>,
+    unsaid: Vec<Run>,
     now: i64,
 }
 
@@ -91,20 +96,25 @@ fn changes(count: usize) -> String {
 
 impl Answer<'_> {
     /// The landings and runs for a script, as they were read: when, each
-    /// landing with when the note that landed it was sent, and each run.
+    /// landing with when the note that landed it was sent, each run, and
+    /// each session's landings that didn't say, which are in no run.
+    /// A landing's `gave` is null both where it gave him nothing and
+    /// where no line says, which `said` tells apart.
     fn json(&self) -> Value {
         let landings: Vec<Value> = self
             .landed
             .iter()
             .map(|one| {
-                json!({"change": one.change, "by": one.by, "at": stamp(one.at), "gave": one.gave})
+                json!({"change": one.change, "by": one.by, "at": stamp(one.at),
+                    "gave": one.gave.words(), "said": one.gave.said()})
             })
             .collect();
-        let runs: Vec<Value> = self
-            .runs
-            .iter()
-            .map(|run| json!({"by": run.by, "changes": run.changes}))
-            .collect();
+        let by_session = |some: &[Run]| -> Vec<Value> {
+            some.iter()
+                .map(|run| json!({"by": run.by, "changes": run.changes}))
+                .collect()
+        };
+        let (runs, unsaid) = (by_session(&self.runs), by_session(&self.unsaid));
         json!({
             "schema": "cadence.landed/1",
             "at": stamp(self.now * 1000),
@@ -112,6 +122,7 @@ impl Answer<'_> {
             "in_a_row_at_most": IN_A_ROW,
             "landings": landings,
             "runs": runs,
+            "unsaid": unsaid,
         })
     }
 
@@ -126,7 +137,8 @@ impl Answer<'_> {
 
     /// The answer for a person: how many landed and how many gave him
     /// something; those that did, newest first, each with what it gave;
-    /// then each run of one or more that gave him nothing.
+    /// then each run of one or more that gave him nothing; then each
+    /// session's that didn't say, which are in no run.
     fn said(&self, pen: &Pen, room: Room) -> String {
         let title = pen.title("Landed in the last day");
         if self.landed.is_empty() {
@@ -138,25 +150,37 @@ impl Answer<'_> {
             .iter()
             .rev()
             .filter_map(|one| {
-                let words = one.gave.clone()?;
+                let words = one.gave.words()?;
                 Some(vec![
                     one.change.clone(),
                     self.ago(one.at),
                     one.by.clone(),
-                    words,
+                    words.to_owned(),
                 ])
             })
             .collect();
+        // One merged with no word of what it gave him is in no run, so
+        // it is counted here, where he reads how the day's changes
+        // split, and named last, under whose it was.
+        let quiet: usize = self.unsaid.iter().map(|run| run.changes.len()).sum();
+        let unsaid = match quiet {
+            0 => String::new(),
+            unsaid => format!(", {unsaid} that didn't say"),
+        };
         let head = vec![
             title,
             format!(
-                "{}, {} with something for you to see; at most {IN_A_ROW} in a row may give \
-                 you none",
+                "{}, {} with something for you to see{unsaid}; at most {IN_A_ROW} in a row \
+                 may give you none",
                 changes(self.landed.len()),
                 gave.len()
             ),
         ];
-        let seen = if gave.is_empty() {
+        let seen = if quiet == self.landed.len() {
+            vec![pen.voice("none of them said what it gave you")]
+        } else if gave.is_empty() && quiet > 0 {
+            vec![pen.voice("none of those that said gave you something to see")]
+        } else if gave.is_empty() {
             vec![pen.voice("none of them gave you something to see")]
         } else {
             let columns = [
@@ -167,22 +191,27 @@ impl Answer<'_> {
             ];
             layout::table_in(&columns, &gave, pen, room, &[2, 1])
         };
-        let unseen: Vec<Vec<String>> = self
-            .runs
-            .iter()
-            .map(|run| vec![run.by.clone(), run.changes.len().to_string(), run.named()])
-            .collect();
-        let rows = if unseen.is_empty() {
-            Vec::new()
-        } else {
+        let by_session = |some: &[Run], counted: &'static str| {
+            let rows: Vec<Vec<String>> = some
+                .iter()
+                .map(|run| vec![run.by.clone(), run.changes.len().to_string(), run.named()])
+                .collect();
+            if rows.is_empty() {
+                return Vec::new();
+            }
             let columns = [
                 ("Session", Align::Left),
-                ("In a row", Align::Right),
+                (counted, Align::Right),
                 ("Changes", Align::Left),
             ];
-            layout::table_in(&columns, &unseen, pen, room, &[])
+            layout::table_in(&columns, &rows, pen, room, &[])
         };
-        layout::joined(vec![head, seen, rows])
+        layout::joined(vec![
+            head,
+            seen,
+            by_session(&self.runs, "In a row"),
+            by_session(&self.unsaid, "Didn't say"),
+        ])
     }
 }
 

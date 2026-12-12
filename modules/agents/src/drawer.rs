@@ -1087,7 +1087,8 @@ fn last(session: Session, title: &str, words: &Words, known: &Known) -> Vec<Told
         (fact.to_owned(), said)
     })
     .collect();
-    let summary = about(said("/worksOn"), &[title, said("/questInfo/title")]);
+    let doing = crate::kept_titles::works(said("/worksOn"), said("/questInfo/id"));
+    let summary = about(doing, &[title, said("/questInfo/title")]);
     if !summary.is_empty() {
         let said = json!({"label": words.names.word("works"), "value": summary, "words": true});
         facts.push(("works".to_owned(), said));
@@ -2972,6 +2973,29 @@ mod tests {
             "its summary"
         );
         assert_eq!(about("its summary", &["A Quest"]), "its summary");
+    }
+
+    #[test]
+    fn a_session_on_a_quest_kept_home_says_nothing_of_what_it_works_on() {
+        let works = |on: &str| {
+            let record = record(&json!({"addresses": ["A"], "worksOn": on,
+                "questInfo": {"id": "QEST-HOME", "title": "QEST-HOME"}}));
+            last(
+                Session(&record),
+                "Mend the Reef",
+                &words(),
+                &known(None, None),
+            )
+            .into_iter()
+            .filter(|(fact, _)| fact == "works")
+            .map(|(_, said)| said["value"].as_str().unwrap_or("").to_owned())
+            .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            [works("QEST-HOME"), works("mends the reef")],
+            [vec![], vec!["mends the reef".to_owned()]],
+            "its quest's id alone is nothing it works on; words are said"
+        );
     }
 
     #[test]

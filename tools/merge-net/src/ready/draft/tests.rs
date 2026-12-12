@@ -294,6 +294,9 @@ impl crate::ready::own::Own for Again<'_> {
     fn each_passed(&self, _: &crate::gated::Heard) -> crate::ready::passes::Tests {
         unreachable!("the lift asked whether the VM tests passed")
     }
+    fn gated(&self) -> Result<(), String> {
+        unreachable!("the lift asked whether the writers' gate passed")
+    }
     fn mark_macs(&self) {
         unreachable!("the lift marked the head for a Mac's checks")
     }

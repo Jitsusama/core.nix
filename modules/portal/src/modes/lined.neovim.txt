@@ -1,0 +1,11 @@
+:7<CR>	7 G	same
+:3<CR>	3 G	same
+:1<CR>	1 G	same
+:0<CR>	1 G	same
+:007<CR>	7 G	same
+:30<CR>	3 0 G	same
+:31<CR>	3 1 G	same
+:99<CR>	9 9 G	same
+:$<CR>	G	same
+:7<Space><CR>	7 G	same
+:<Space>7<CR>	7 G	same

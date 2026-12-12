@@ -73,7 +73,9 @@
 //! slice is given back, as `src/leftovers.rs` says why and how.
 //!
 //! With `--revive`, a cgroup gives memory back when the kernel's reclaim
-//! thread gives up, as `src/revive.rs` says why and how.
+//! thread gives up, after the idle cache each group beside it holds
+//! above its floors, but those `--revive-never` names, as
+//! `src/revive.rs` says why and how.
 //!
 //! With `--orchestrators`, a window holding a session others report to,
 //! as the mesh's presence folder there says, keeps a memory floor and is
@@ -175,6 +177,8 @@ struct Settings {
     low_weight: u64,
     weigh: Vec<String>,
     revive: Option<String>,
+    /// The slices beside that cgroup never asked for their idle cache.
+    revive_never: Vec<String>,
     orchestrators: Option<PathBuf>,
     door: Option<String>,
     /// The slice whose memory ceiling follows the room, and the ceiling it
@@ -3065,6 +3069,10 @@ fn settings(mut args: impl Iterator<Item = String>) -> Result<Settings, Failure>
             "--background" => settings.background = Some(PathBuf::from(value()?)),
             "--weigh" => settings.weigh.push(value()?),
             "--revive" => settings.revive = Some(value()?),
+            "--revive-never" => {
+                let slice = slice_from("--revive-never", &value()?)?;
+                settings.revive_never.push(slice);
+            }
             "--door" => settings.door = Some(value()?),
             "--ceiling" => settings.ceiling = Some(ceiling_from(&value()?)?),
             "--spare" => settings.spare.push(slice_from("--spare", &value()?)?),
@@ -3127,6 +3135,7 @@ fn unset() -> Settings {
         low_weight: 10,
         weigh: Vec::new(),
         revive: None,
+        revive_never: Vec::new(),
         orchestrators: None,
         door: None,
         ceiling: None,
@@ -3178,6 +3187,35 @@ fn paired(settings: Settings) -> Result<Settings, Failure> {
         return Err(wrongly(
             "--test-call is heard beside --calls' pw-dump, and none is given",
         ));
+    }
+    // A slice never asked is one beside the cgroup that revives, and
+    // alone would leave nothing unasked, unseen.
+    if !settings.revive_never.is_empty() && settings.revive.is_none() {
+        return Err(wrongly(
+            "--revive-never names a slice beside the --revive cgroup, and none is given",
+        ));
+    }
+    if let (Some(revive), false) = (&settings.revive, settings.revive_never.is_empty()) {
+        // The groups asked are those beside the cgroup that revives,
+        // so beside one a level down a slice's name matches none of
+        // them, and the line that says it is never asked would be
+        // said of a name that took no effect.
+        if revive.contains('/') {
+            return Err(wrongly(&format!(
+                "--revive-never names a slice beside the --revive cgroup, directly under \
+                 the account's, and {revive} is not there"
+            )));
+        }
+        // Named never asked, the cgroup that revives would be left
+        // out of the groups asked for idle cache and still be asked
+        // for the rest, with a line that says its share is left to
+        // the kernel.
+        if settings.revive_never.contains(revive) {
+            return Err(wrongly(&format!(
+                "--revive-never names a slice beside the --revive cgroup, and {revive} is \
+                 that cgroup"
+            )));
+        }
     }
     // A ceiling that nothing's wait could bring down would only ever rise.
     if settings.ceiling.is_some() == settings.spare.is_empty() {
@@ -3294,6 +3332,93 @@ mod settings_tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn the_slices_never_asked_are_named_beside_the_cgroup_that_revives_and_not_alone() {
+        let parsed = |words: &str| settings(words.split_whitespace().map(str::to_owned));
+        let got =
+            parsed("--revive jobs.slice --revive-never app.slice --revive-never session.slice")
+                .expect("a cgroup that revives and two slices never asked");
+        assert_eq!(
+            got.revive_never,
+            ["app.slice", "session.slice"],
+            "each slice named is kept, in the order given"
+        );
+        assert!(
+            parsed("--revive-never app.slice").is_err(),
+            "a slice never asked was taken with no cgroup that revives beside it, where it \
+             would leave nothing unasked, unseen"
+        );
+        for wrong in ["app.slice/chrome.scope", "app", "app-chrome.slice"] {
+            assert!(
+                parsed(&format!("--revive jobs.slice --revive-never {wrong}")).is_err(),
+                "{wrong} was taken for a slice right under the user's service, where it \
+                 would match no group that is asked and leave the slice meant asked, unseen"
+            );
+        }
+        let refused = |words: &str| parsed(words).err().map(|refused| refused.what);
+        assert_eq!(
+            refused("--revive jobs.slice --revive-never app.slice --revive-never jobs.slice")
+                .as_deref(),
+            Some(
+                "--revive-never names a slice beside the --revive cgroup, and jobs.slice is \
+                 that cgroup"
+            ),
+            "the cgroup that revives was taken for a slice never asked, which would leave \
+             its idle cache unasked as a group while all the rest comes off it"
+        );
+        assert_eq!(
+            refused("--revive jobs.slice/jobs-work.slice --revive-never app.slice").as_deref(),
+            Some(
+                "--revive-never names a slice beside the --revive cgroup, directly under \
+                 the account's, and jobs.slice/jobs-work.slice is not there"
+            ),
+            "a slice never asked was taken beside a cgroup that revives a level down, \
+             where the groups asked are those inside jobs.slice and the name matches none: \
+             the line would say app.slice is never asked while nothing took effect"
+        );
+        assert!(
+            parsed("--revive jobs.slice/jobs-work.slice").is_ok(),
+            "a cgroup that revives a level down is taken where no slice is named never asked"
+        );
+    }
+
+    #[test]
+    fn the_reviver_the_sorter_runs_is_handed_the_cgroup_and_the_slices_never_asked() {
+        let parsed = |words: &str| settings(words.split_whitespace().map(str::to_owned));
+        let own = crate::tests::own_dir("revive-handed");
+        let jobs = own.0.join("jobs.slice");
+        std::fs::create_dir(&jobs).unwrap();
+        assert!(
+            super::reviver(&own.0, &parsed("--jobs jobs.slice").unwrap()).is_none(),
+            "a sorter told of no cgroup that revives was given a reviver"
+        );
+        let told = "--revive jobs.slice --revive-never app.slice --revive-never session.slice";
+        let mut reviver = super::reviver(&own.0, &parsed(told).unwrap())
+            .expect("a reviver for the cgroup the settings name");
+        // A node that gave up, 99 pages short of its high watermark.
+        let zoneinfo = own.0.join("zoneinfo");
+        let gave_up = "Node 0, zone Normal\n  pages free 1\n        high 100\n  \
+                       node_unreclaimable: 1\n";
+        std::fs::write(&zoneinfo, gave_up).unwrap();
+        let mut journal = Vec::new();
+        reviver.turn(&zoneinfo, std::time::Instant::now(), &mut journal);
+        let journal = String::from_utf8(journal).unwrap();
+        assert!(
+            journal.lines().any(|line| line
+                == "No idle cache is asked of app.slice or session.slice when kswapd gives \
+                    up: the sorter is told never to ask them, and their share is left to \
+                    the kernel's own reclaim."),
+            "the reviver the sorter runs wasn't handed the slices its settings name as \
+             never asked, so the two that hold what Joel touches would be asked first, \
+             holding the most: {journal}"
+        );
+        assert!(
+            jobs.join("memory.reclaim").is_file(),
+            "the reviver the sorter runs asked nothing of the cgroup its settings name, \
+             under the account's own: {journal}"
+        );
     }
 
     #[test]
@@ -3788,6 +3913,16 @@ fn sends_from(root: &Path, settings: &Settings) -> Result<Vec<PathBuf>, String> 
     Ok(sends)
 }
 
+/// The reviver `settings` ask for, where they name a cgroup that
+/// revives: one for that cgroup under the account's own at `root`,
+/// which never asks the slices they name so. It is made here, apart
+/// from `run`, which wants a user manager's cgroup to run at all, so
+/// a case can hold that the names reach the reviver.
+fn reviver(root: &Path, settings: &Settings) -> Option<revive::Reviver> {
+    let cgroup = settings.revive.as_ref()?;
+    Some(revive::watching(&root.join(cgroup), &settings.revive_never))
+}
+
 fn run(settings: &Settings) -> Result<(), String> {
     let own = fs::read_to_string("/proc/self/cgroup").map_err(|e| e.to_string())?;
     let manager = manager_of(&own).ok_or("not running under a user manager")?;
@@ -3802,8 +3937,8 @@ fn run(settings: &Settings) -> Result<(), String> {
         settings.jobs.split('/').next().unwrap_or(&settings.jobs)
     );
     let sends = sends_from(&root, settings)?;
-    if let Some(cgroup) = &settings.revive {
-        revive::watch(&root.join(cgroup));
+    if let Some(reviver) = reviver(&root, settings) {
+        revive::watch(reviver);
     }
     if let Some((held_down, _)) = &settings.ceiling {
         leftovers::watch(&root.join(held_down));
@@ -5162,7 +5297,6 @@ mod tests {
             background: None,
             low_weight: 10,
             weigh: Vec::new(),
-            revive: None,
             orchestrators: None,
             door: None,
             ceiling: None,
@@ -5177,6 +5311,8 @@ mod tests {
             slots: None,
             sessions: None,
             sends: vec![None],
+            // No reviver, and so no slice it never asks, as before any flag.
+            ..unset()
         }
     }
 
