@@ -603,6 +603,8 @@ impl Inputs {
         let kept = self.kept.running(&far);
         let restore = unjoined::listed(self.restore.as_ref(), &held);
         let mut offered = reopen::offered(restore.as_ref(), &self.boot, &kept, &here);
+        let returns = crate::returning::said(self.sessions.records().map(|(_, one)| one));
+        crate::returning::passed_said(&returns.let_go(&mut offered));
         let there = |folder: &str| std::path::Path::new(folder).is_dir();
         let wording = reopen::Wording {
             words: &self.words,
@@ -610,8 +612,7 @@ impl Inputs {
             there: &there,
         };
         let place = reopen::worded(&mut offered, &wording);
-        let rows = self.sessions.records().map(|(_, one)| one);
-        crate::returning::laid(&mut offered, rows, &self.words.to_reopen);
+        returns.laid(&mut offered, &self.words.to_reopen);
         offered.extend(place);
         offered
     }
@@ -2712,13 +2713,17 @@ mod tests {
         inputs.boot = "this-one".into();
         inputs.restore = Some(json!({"boot": "the-last", "sessions": [
             {"id": "s-waits", "cwd": "/tmp", "env": {"PI_SANDBOX": "fence"}},
-            {"id": "s-unsaid", "cwd": "/tmp"}
+            {"id": "s-unsaid", "cwd": "/tmp"},
+            {"id": "s-let-go", "cwd": "/tmp"}
         ]}));
         inputs.sessions.took(&json!({"records": [
             {"key": "session:s-waits", "id": "s-waits", "here": true, "state": "ended",
              "presence": {"kept": "h-old"},
              "returning": {"state": "waits", "was": "h-old", "begins": "hand",
-                 "cause": "fence", "ran": "fence", "why": "it ran in a fence"}}
+                 "cause": "fence", "ran": "fence", "why": "it ran in a fence"}},
+            {"key": "session:s-let-go", "id": "s-let-go", "here": true, "state": "ended",
+             "presence": {"kept": "h-gone"},
+             "returning": {"state": "let-go", "why": "it runs already"}}
         ]}));
         let served = served(&inputs);
         assert_eq!(
@@ -2744,6 +2749,16 @@ mod tests {
                 .map(|one| one.get("returning").is_none()),
             Some(true),
             "one its node says no return of is served with none"
+        );
+        assert_eq!(
+            (
+                served.get("reopen:agents:s-let-go").is_none(),
+                served
+                    .get(reopen::TO_REOPEN)
+                    .map(|one| one["toReopen"]["side"].clone()),
+            ),
+            (true, Some(json!("2 sessions"))),
+            "one its node let go is offered no row and counted among none"
         );
     }
 

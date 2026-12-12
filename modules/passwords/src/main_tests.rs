@@ -106,3 +106,26 @@ fn a_copiers_reason_is_read_no_further_than_4_kib() {
     let said = refused_by(copier_ended_by(script), "it never said it was ready");
     assert_eq!(said, format!("couldn't copy: {}", "x".repeat(4096)));
 }
+
+// The two words below are reached only once an ask has waited out its
+// whole patience, a minute or two, so their makers are read here rather
+// than walked to.
+#[test]
+fn a_manager_that_isnt_running_is_said_with_the_ask_that_works() {
+    assert_eq!(
+        back_soon("1password", "isn't running"),
+        "1password isn't running; passwords tries to start it again within a minute, so ask again",
+        "the words don't end on the ask that works"
+    );
+}
+
+#[test]
+fn a_manager_that_never_answered_says_how_long_it_was_given_in_whole_seconds() {
+    for (patience, said) in [(120_000, "120 s"), (10_000, "10 s"), (1_500, "2 s")] {
+        assert_eq!(
+            unanswered("1password", patience),
+            format!("1password didn't answer in {said}; ask again"),
+            "{patience} ms of patience was said another way"
+        );
+    }
+}

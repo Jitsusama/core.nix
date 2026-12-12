@@ -83,12 +83,15 @@ universal." And: "I really don't like a lot of chrome, wasted space, busy
 space. i care about effective communication, joy, whimsy, but also
 utility." (2026-12-11)
 
-He hasn't named them. The four below are a reading, not his list: each is
-something he had already said, that the Your Sites home he loves holds
-(`rulings.md`, What He's Loved), that can be measured at a desk's window
-and a phone's, and that a live page broke when all eight were measured
-that day. `rest.js` holds an interface to each as it stands at rest, before
-anything is pressed, hovered or opened (`checks.md`, The Gate).
+He hasn't named them. The seven below are a reading, not his list: each is
+something he said, that can be measured at a desk's window and a phone's,
+and that a live page broke when all eight of his local pages were measured
+that day. The first two and the last came from his earlier words. The four
+between came that night, from his verdict on every local page and from the
+look of the Code page he then accepted (The Look He Accepted, below; his
+words whole in `rulings.md`, The Local Pages). `rest.js` holds an interface
+to each as it stands at rest, before anything is pressed, hovered or opened
+(`checks.md`, The Gate).
 
 - **Nothing on the working surface explains itself.** What a mark means
   shows on the mark, at hover, focus and tap, and in the Keys list: numbers
@@ -103,43 +106,154 @@ anything is pressed, hovered or opened (`checks.md`, The Gate).
   or a drawing's caption list repeating the part under it, is told twice.
   Two rows saying alike things of different things aren't, and neither is
   a name: a drawer's heading names what's open, as its row does.
-- **The first thing to act on is whole in the first window.** He wants no
-  "large header areas that require you to scroll to see any content"
-  (2026-12-11). The first row, or the walked map, shows whole on arrival
-  at both sizes; a map taller than half a window starts above its middle.
-  Two pages' first row was cut by a phone's window, and one's began under
-  it at both sizes.
+- **The head is a quarter of the window at most.** He "can't have frames
+  and large amounts of space before I can engggage with things", and wants
+  no "large header areas that require you to scroll to see any content"
+  (both 2026-12-11). The head is the mark on a line of its own, the title,
+  and one sentence saying what the page is for, since a page with none
+  "does not have quite enough text, we need something to center and explain
+  a page and its purpose" (2026-12-11). The first row to act on, or the
+  walked map, starts in the first quarter of the window at both sizes: the
+  look he accepted starts it 210 px down a desk's 900 and 193 px down a
+  phone's 844. Seven of the eight began lower at one size or both, the
+  Code page's 415 px down a desk's window and 675 px down a phone's.
+- **The page has one left edge.** "I don't like how the text and graphics
+  have different margins, it makes them feel very misaligned" (2026-12-11),
+  of rows whose drawings hung in a gutter left of the title. The mark, the
+  title, its sentence, every row's drawing and the foot start on one edge,
+  measured to the ink and not to a drawing's box, and names stand one
+  column in. `rest.js` holds the first row's ink to within 4 px of the
+  title's. Six pages had two edges.
+- **The cursor is ink and a mark, never a band.** "i like the ink and
+  sprig, but each page will probably have an iteration of this"
+  (2026-12-11), of the home's cursor: the name in the tint and a sprig in
+  the margin. What holds the cursor paints no fill, no shadow and no edge
+  round itself. A pointer and a key move the same cursor, and what isn't on
+  the way to what is open recedes, which is how a page comes to "really
+  centre the user on what they are eengaging with" (2026-12-11). Three
+  pages filled a band.
+- **No control draws a box at rest.** "i despise the buttons on all of the
+  pages right now", and every local page had "shitty ass buttons and
+  padding" (2026-12-11). A way out is words with its key drawn beside them,
+  the way home and the Keys list are words on the mark's line, and a field
+  is one line that shows when it is asked for. A button, a field or a link
+  paints no fill, no shadow and no edge on two sides or more; the key
+  drawn inside one is no box. Three pages boxed a control.
 - **No drawn word stands on another.** "text overflowing into other text"
   (2026-11-07). A drawing's words are set by hand, so each keeps its own
   room at every width and at every length its data can run to: an age of
   "1122 days, 23 hours ago" ran under the next card's label.
 
-What the home shows is no fault, so none of these is a rule. It's among the
-barest of the eight; its column is 688 px of a 1440 px window; its first
-row begins three quarters of the way down. Bareness, a narrow column and a
-tall threshold are how it was made, and the wide-window rule stays a page
-to read's (`rulings.md`, The First Screen). Where he has called room
-wasted, it cost an eye's jump or a scroll: a row whose facts sat far from
-its title "wastes way too much horizontal space" (2026-11-05), and a
-large head makes him "scroll to see any content" (2026-12-11). Empty room
-that costs neither is the page breathing.
+The home is held as the others are. He loved it (`rulings.md`, What He's
+Loved), and on 11 December said "literally every localhost page has a shit
+header, way too much chrome, and shitty ass buttons and padding", which
+read to the letter takes it in: its first row begins 665 px down a desk's
+window. What he kept of it by name is its cursor. A narrow column is still
+no fault: the wide-window rule stays a page to read's (`rulings.md`, The
+First Screen), and where he has called room wasted it cost an eye's jump or
+a scroll, as a row whose facts sat far from its title "wastes way too much
+horizontal space" (2026-11-05).
 
-Two more wait on his word and are judged by eye until then, since no line
-a probe could hold has been said:
+Five more are his and no probe holds them, so judge them by eye against
+the look he accepted:
 
-- **What stands as a control at rest.** The home shows the way home, the
-  "?" and its numbered beds, and nothing else to press that isn't a row.
-  `sites.md` allows a real button in the body for an act a phone needs, and
-  a row may link to what it mentions, so a count of controls proves
-  nothing. Ask of each control what it's for when nothing has been asked
-  of the page yet; a row of boxed buttons over a drawing rarely has an
-  answer.
-- **One cursor across a family.** The home marks its row with a sprig and
-  the name in gold; three of its siblings fill a band, as the launcher's
-  rows do edge to edge (the aesthetic skill). He loves the page that holds
-  the first and ruled on the second's padding, and hasn't seen the two
-  side by side. Within one site, pick one and keep it; across the live
-  sites, it's the kit's to settle.
+- **Nothing frames the work.** "frames" is his word, and the look he took
+  draws no bar across the top, no box round a group and no rule between
+  rows, which are set apart by their space. That last is a reading: the
+  home parts its rows with hairlines, and he hasn't ruled on those alone.
+- **Detail is reached in place.** "i need to be able to drill down into
+  deep detail still", with no "hard way to drill down into thinggs"
+  (2026-12-11). A row opens where it stands, as deep as the thing goes,
+  with no pane beside it and no second set of keys.
+- **What is quiet folds.** Against "informmation overload" (2026-12-11),
+  only what is active has a row at rest, and the rest is one row, shut,
+  that opens at the same level. The fold is his own: "i'm also wondering
+  if the resting ones should be their grouping that wheeen opened doees
+  not get indented and allows you to drill in to the same level but
+  doesn't fill out by default?" (2026-12-11)
+- **Few words at rest.** A page mustn't "fill the screeen with text that
+  removes me from content" (2026-12-11). The look he took shows 84 words
+  on a desk's first screen, where the page before it, holding the same
+  eleven repositories, showed 336.
+- **Each page keeps its own world.** "I want the whimsy" (2026-12-11). A
+  row's drawing is the thing itself, a repository as its tree, never an
+  icon for its kind, since a name alone "feels weird, what about smmaller
+  images next to eeeach to represent them better" (2026-12-11); and each
+  page's cursor mark is its own iteration of the home's sprig.
+
+## The Look He Accepted
+
+On 11 December 2026 the Code page was redrawn four times in an evening, as
+pictures at a desk's window and a phone's, and of the fourth he said "i
+really like that new look." That it is the target for all eight local
+pages is a reading, of that and of his verdict on every one of them the
+same night. What the picture held, so a page can be built to it without
+the picture:
+
+- **No bar across the top.** The mark stands on a line of its own. At that
+  line's far end are two links in words: "Your Sites", a sprig turned back
+  before it, and "Keys", its key drawn after it. They answer "i don't like
+  the navigation buttons for help/home much, i want something a bit more
+  pleasant and obvious for those" (2026-12-11), of two bare glyphs in the
+  corners.
+- **A head of three things.** The mark, the title, then one sentence of
+  what the page is for and what can be done from it. No eyebrow, no
+  standing line, no legend. When the page was read is one small line at
+  the foot.
+- **One outline.** A row for each thing that is active: its drawing, its
+  name, one phrase (what asks, else what happened) and its age. No second
+  drawing of the same things, no tabs, and no find field at rest.
+- **Opened in place, as deep as it goes.** Return or a press opens a row
+  under itself: what it holds as rows of their own, one quiet line of
+  facts, then its ways out. A row inside opens the same way.
+- **The quiet ones fold.** Everything with nothing to say is one row, "At
+  rest", shut. Opened, they are rows at the same level as the others, not
+  indented, a size smaller, each opened the same way.
+- **One left edge.** The mark, the title, the sentence, each row's drawing
+  and the foot, to the ink. A name stands one column in; an opened row's
+  own marks stand on the names' edge, and a level inside that on its
+  words' edge.
+- **The cursor** is the name in the page's tint and the sprig in the
+  margin, left of the edge. Once something is open, every row not on the
+  way to it drops to 45%.
+- **Ways out are words**, each with its key: "open in the launcher o,
+  GitHub g", and "the map m" from a cell. He wants to "ultimately engage
+  with things whether through the luancher, the portal or otherwise"
+  (2026-12-11), and a page links only to what exists, so each way is drawn
+  once a page can hand its thing over.
+
+Its measures, in the dark look, px from the window's top left:
+
+| Measure | 1440 by 900 | 390 by 844 |
+| --- | --- | --- |
+| Column | 736 wide, centred | the window less 23 each side |
+| The one left edge | x 369 | x 23 |
+| The mark's line | y 16, 44 high | y 4, 44 high |
+| Title | y 64, 44 px on 48 | y 52, 30 px on 33 |
+| Sentence | y 120, 16 px on 23, 3 lines, 576 wide | y 92, 14 px on 21, 4 lines |
+| First row starts | y 210, 23% of the window | y 193, 23% of the window |
+| Words on the first screen | 84 | 84 |
+| A row's pitch | 65 | 72, the phrase under the name |
+| A row's drawing | 52 by 60, its ground on the edge | 44 by 51 |
+| Name | x 429, 25 px | x 71, 20 px |
+| Phrase | 16 px italic, one column for all rows | 14 px italic |
+| Age | 12.8 px, at the column's far edge | 12 px |
+| A folded row, opened: pitch, drawing, name | 48, 40 by 46, 20 px | 61, 36 by 41, 17 px |
+| A row inside: mark, words, pitch | x 429, x 457, 36 | x 71, x 94, 47 |
+| A row inside that: mark | x 457 | x 94 |
+| Facts line | 12.8 px italic | 12 px italic |
+| Ways out | 16 px, a 19 px key after each | 14 px, an 18 px key |
+| The sprig | 17.6 by 11.2, 24 left of the edge | 16 by 11.2, 20 left |
+
+Hover and motion weren't in the picture and he hasn't seen them. As built:
+a pointer moving onto a row gives it the cursor exactly as a key does, and
+nothing else changes on hover, no fill, no rule and no lift; an opening
+row's block grows to its height while the rows below ride down and the
+others recede, and the page scrolls only as far as shows the row's first
+line and its ways out; with reduced motion nothing travels or fades, and
+each is there at once. Find, the Keys list, the light and more-contrast
+looks, and a page that isn't a list (a walked map) weren't drawn either:
+build each from the kit, and say in the change that he hasn't seen it.
 
 ## Replays
 

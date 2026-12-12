@@ -389,11 +389,11 @@ const ENDING = /(?<!\/)\/+$/u;
  * no link its words: a name that passes them is a link's choosing all the same, and
  * where the daemon tells no disk of it the page says it back under its title, cut
  * (`mountSaid`), with the account off the page until the reader follows a link to a
- * disk that is told or the address comes to hold no fragment (`wantedAt`). Any other
- * name leaves the page as it is, with none named. The daemon keys a disk by the kernel's
- * spelling of its mount, which ends on no slash, so the slashes a name ends on are
- * dropped, `/` itself kept: `#disk=/home/` names `/home`, and never a disk not told
- * beside a link to the one it is.
+ * disk that is told or the address comes to hold no fragment, or an empty one
+ * (`wantedAt`). Any other name leaves the page as it is, with none named. The daemon
+ * keys a disk by the kernel's spelling of its mount, which ends on no slash, so the
+ * slashes a name ends on are dropped, `/` itself kept: `#disk=/home/` names `/home`, and
+ * never a disk not told beside a link to the one it is.
  */
 function namedBy(hash: string): string | undefined {
   if (!hash.startsWith(DISK)) {
@@ -418,15 +418,17 @@ function addressOf(mount: string): string {
  * asked for until then, and `told` whether the page holds an account to show for it. An
  * address that names a disk asks for that one. Any other leaves the one asked for, as
  * the skip link's `#main` does, so following one never swaps the disk under the reader.
- * One alone forgets it: an address that has come to hold no fragment while no told disk
- * has the name asked for. The page says such a name back as the disk its address names,
- * and it was a link's to choose, so it goes with the address that carried it, and the
- * page shows the first disk, as a load of that address would. The name is weighed so
- * only as the address changes, and not when an account goes later: a told disk kept
- * through an address with no fragment stays the one asked for once its account goes. The
- * page then says no account of it, still as the disk its address names under an address
- * that names none, and shows it again once it is told again, where a load of that
- * address would show the first disk.
+ * One alone forgets it: an address that has come to hold no fragment, or an empty one,
+ * while the name asked for is of no disk the page holds an account of. That is a name the
+ * daemon tells no disk of, and one it tells in a record the page couldn't read. The page
+ * says such a name back as the disk its address names, and it was a link's to choose,
+ * so it goes with the address that carried it, and the page shows the first disk, as a
+ * load of that address would. The name is weighed so only as the address changes, and
+ * not when an account goes later: a disk whose account the page held through an address
+ * with no fragment stays the one asked for once its account goes. The page then says no
+ * account of it, still as the disk its address names under an address that names none,
+ * and shows it again once it is told again, where a load of that address would show the
+ * first disk.
  */
 function wantedAt(hash: string, wanted: string | undefined, told: boolean): string | undefined {
   return hash === "" && !told ? undefined : (namedBy(hash) ?? wanted);

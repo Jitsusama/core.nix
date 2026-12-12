@@ -673,6 +673,17 @@ impl Real {
 /// `false`, and an error for anything else. A hold is cleared for a check
 /// gone from main, and an answer that isn't one, as an empty one or one
 /// with a wrapper's words beside it, read as the check being gone.
+/// The Nix function that gives, of a flake's checks, which of `names`
+/// it holds none of. Each name is spelt as a check's is
+/// (`watch/folded.rs`), so none ends the string it is written in.
+fn lacking_asked(names: &[String]) -> String {
+    let quoted: Vec<String> = names.iter().map(|name| format!("\"{name}\"")).collect();
+    format!(
+        "checks: builtins.filter (name: !(builtins.hasAttr name checks)) [ {} ]",
+        quoted.join(" ")
+    )
+}
+
 fn has(said: &str) -> Result<bool, String> {
     match said.trim() {
         "true" => Ok(true),
@@ -1438,6 +1449,38 @@ impl World for Real {
             .and_then(|()| fs::write(&kept, &said))
             .map_err(|error| format!("keeping what changed: {error}"))?;
         Ok(changed)
+    }
+
+    fn moved_under(&self, base: &str, head: &str, folder: &str) -> Result<bool, String> {
+        let moved = self.git(&[
+            "diff",
+            "--name-only",
+            "--no-renames",
+            "-z",
+            base,
+            head,
+            "--",
+            folder,
+        ])?;
+        Ok(!moved.is_empty())
+    }
+
+    fn text_at(&self, commit: &str, path: &str) -> Result<Option<String>, String> {
+        // Asked of the tree first, so a commit that holds no such file
+        // is told from a git that failed.
+        let held = self.git(&["ls-tree", "--name-only", commit, "--", path])?;
+        if held.trim().is_empty() {
+            return Ok(None);
+        }
+        self.git(&["show", &format!("{commit}:{path}")]).map(Some)
+    }
+
+    fn lacking(&self, commit: &str, checks: &[String]) -> Result<Vec<String>, String> {
+        let attribute = format!("{}#checks.{}", self.flake(commit), self.system);
+        let said = self.evaluated(&attribute, &["--json", "--apply", &lacking_asked(checks)])?;
+        serde_json::from_str(said.trim()).map_err(|error| {
+            format!("asked which checks {commit} lacks, a builder said {said:?}: {error}")
+        })
     }
 
     fn has_check(&self, commit: &str, check: &str) -> Result<bool, String> {
@@ -2679,6 +2722,77 @@ mod tests {
         assert!(
             lost.is_err(),
             "a base the checkout lacks listed files: {lost:?}"
+        );
+    }
+
+    #[test]
+    fn a_folder_is_moved_only_where_a_file_under_it_differs_and_a_file_reads_as_held() {
+        let (net, root) = a_net("folder-moved", &json!([]));
+        let main = root.join("main");
+        let put = |path: &str, text: &str| {
+            let file = main.join(path);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, text).unwrap();
+        };
+        let commit = |subject: &str| {
+            git_in(&main, &["add", "-A"]);
+            git_in(&main, &["commit", "-qm", subject]);
+            git_in(&main, &["rev-parse", "HEAD"])
+        };
+        put("list.txt", "gate-a\n");
+        put("mycelium-notes/a.md", "beside the folder\n");
+        let older = commit("older");
+        put("list.txt", "gate-a\ngate-b\n");
+        put("mycelium-notes/a.md", "moved, beside the folder\n");
+        let beside = commit("beside");
+        put("mycelium/src/a.rs", "fn a() {}\n");
+        let under = commit("under");
+        git_in(&main, &["rm", "-q", "-r", "mycelium"]);
+        let back = commit("back");
+        git_in(&main, &["push", "-q", "origin", "HEAD:main"]);
+        assert_eq!(net.head().as_deref(), Ok(back.as_str()));
+        let moved = [
+            net.moved_under(&older, &beside, "mycelium/"),
+            net.moved_under(&older, &under, "mycelium/"),
+            net.moved_under(&older, &back, "mycelium/"),
+        ];
+        let texts = [
+            net.text_at(&older, "list.txt"),
+            net.text_at(&under, "list.txt"),
+            net.text_at(&older, "mycelium/src/a.rs"),
+        ];
+        let lost = (
+            net.moved_under(&"0".repeat(40), &back, "mycelium/"),
+            net.text_at(&"0".repeat(40), "list.txt"),
+        );
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!(
+            moved,
+            [Ok(false), Ok(true), Ok(false)],
+            "a folder wasn't told moved only where a file under it differs: a file beside \
+             it, one made under it, and that one taken away again"
+        );
+        assert_eq!(
+            texts,
+            [
+                Ok(Some("gate-a".to_owned())),
+                Ok(Some("gate-a\ngate-b".to_owned())),
+                Ok(None)
+            ],
+            "a file didn't read as each commit holds it, or one a commit lacks read as held"
+        );
+        assert!(
+            lost.0.is_err() && lost.1.is_err(),
+            "a commit the checkout lacks read as an unmoved folder or a missing file: {lost:?}"
+        );
+    }
+
+    #[test]
+    fn the_checks_a_commit_lacks_are_asked_of_a_builder_in_one_expression() {
+        assert_eq!(
+            lacking_asked(&["gate-a".to_owned(), "b.c_d".to_owned()]),
+            "checks: builtins.filter (name: !(builtins.hasAttr name checks)) \
+             [ \"gate-a\" \"b.c_d\" ]"
         );
     }
 

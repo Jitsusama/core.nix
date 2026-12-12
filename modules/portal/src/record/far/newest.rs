@@ -414,6 +414,37 @@ mod tests {
     }
 
     #[test]
+    fn a_block_the_node_cut_short_leaves_the_newest_entry_read_as_it_was() {
+        let (two, three) = (entry(&typed("e2", "Two")), entry(&replied("e3", "Three")));
+        let four = entry(&typed("e4", "Four"));
+        // The node names the last entry it said of the block, which
+        // is older than every entry the page shows.
+        let cut = json!({"Cut": {"after": "e2", "why": "32 MiB an answer: ask again"}});
+        // It is cut after a piece of the block, or before any.
+        for (at, piece) in [Some(out(&two)), None].into_iter().enumerate() {
+            let mut block = vec![entering()];
+            block.extend(piece);
+            block.push(cut.to_string());
+            let newest = [three.clone(), four.clone(), caught("e3", true)];
+            let answers = vec![answer(&newest), block, answer(&[])];
+            let node = Node::of(&format!("record-far-block-cut-{at}"), answers);
+            let mut far = read(&node.socket()).expect("the node says the record's newest");
+            let why = far.more().expect_err("no whole block was read").to_string();
+            let unread = "the node said none of the entries before those read";
+            assert_eq!(why, unread, "cut {at}: the block is none");
+            let coming = format!("Missing : {COMING}");
+            let newest = [&coming, "Model e3: Three", "Person e4: Four"];
+            assert_eq!(said(far.page()), newest, "cut {at}: the page stands");
+            let asked = [
+                json!({"lean": true, "last": NEWEST}),
+                json!({"lean": true, "last": BLOCK, "before": "e3"}),
+                json!({"lean": true, "after": "e4"}),
+            ];
+            assert_eq!(node.asked(), asked, "cut {at}: its gain, after its newest");
+        }
+    }
+
+    #[test]
     fn a_record_with_nothing_before_its_newest_is_whole_at_once() {
         let lines = [entry(&typed("e1", "One")), caught("e1", false)];
         let node = Node::of("record-far-short", vec![answer(&lines), answer(&[])]);

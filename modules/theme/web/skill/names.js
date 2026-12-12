@@ -9,8 +9,9 @@
 //   only a mark such as "/" shows a word too, in it or, for a keycap, after
 //   it in its line of keys. One drawn only as a picture is named by its
 //   label. The one mark that stands alone is "?", the Keys list's control,
-//   named "?" and then what it opens ("? Keys and look"), since every
-//   page's "?" opens the same thing and a word beside it is room spent.
+//   named "?" and then what it opens ("? Keys and look"). A head that says
+//   "Keys" beside the key, as the look accepted on 11 December 2026 does,
+//   shows a word and is held as any control is.
 // - A drawing's numbers that run 1, 2 and on are each a
 //   link or a button named for what it means, by a <title> or a label
 //   holding a word, which a browser shows on hover and a screen reader says

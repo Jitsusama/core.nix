@@ -97,6 +97,7 @@ MOST_DRAWN = """() => {
 # long, since a loaded builder's frames come late, and says nothing of when the cap came.
 UNSEEN_MS = 1000
 CAPPED_MS = 10_000
+BODY_SHOWN = "() => document.body.checkVisibility({ opacityProperty: true })"
 # A page's cap held still, so only what a test does can show a page held unseen, however
 # slowly a loaded builder runs it, and a page shown anyway was shown by the act and not the
 # clock. Kept on the document itself, so it holds from the first paint.
@@ -153,30 +154,42 @@ requestAnimationFrame(seeing);"""
 PAGE_CHECKS = ["gate.js", "help.js", "first.js", "layout.js", "svgtext.js"]
 # The rules of the skill's rest.js, by the words its lines open with: what an interface shows
 # before anything is pressed that it shouldn't.
-EXPLAINS, TWICE, FIRST_CUT, OVER = (
+EXPLAINS, TWICE, HEAD_TALL, EDGES, BAND, BOX, OVER = (
     "explains at rest",
     "said twice",
-    "first thing cut",
+    "head too tall",
+    "two left edges",
+    "cursor is a band",
+    "boxed control",
     "words over words",
 )
 PHONE, DESK = SIZES[0][0], SIZES[-1][0]
-# The rules each live page still broke when all eight were first measured, on 11 December
-# 2026, by the name its test mounts it under and the window's width; the home, mounted at
-# the root, broke none. A page is held to exactly its entry: a fault not listed fails, and
-# so does a rule listed that the page now keeps, so take each off as its page is mended,
-# and a mended page can't slip back. Nothing joins the list: a page not named keeps every
-# rule, and a rule put back is a way past the hold that review alone catches.
+# The rules each live page still broke when all eight were measured, on 11 December 2026,
+# by the name its test mounts it under and the window's width: first against the rules of
+# that morning, then against the four drawn from the look of the Code page he accepted that
+# night (a head a quarter of the window at most, one left edge, a cursor that is no band, no
+# control boxed), which every page breaks somewhere, the home at the root among them. A
+# page is held to exactly its entry: a fault not listed fails, and so does a rule listed
+# that the page now keeps, so take each off in the change that redraws its page, and a
+# mended page can't slip back. Nothing joins the list but with a rule that is new: a page
+# keeps every rule its entry doesn't name, and a rule put back is a way past the hold that
+# review alone catches.
+_CODE = frozenset({EXPLAINS, HEAD_TALL, EDGES, BAND, BOX})
+_DISK = frozenset({EXPLAINS, HEAD_TALL, EDGES})
+_FORAGE = frozenset({EXPLAINS, TWICE, HEAD_TALL, EDGES, BAND})
+_MURMURS = frozenset({EXPLAINS, HEAD_TALL, EDGES, BAND})
+_SYSTEM = frozenset({EXPLAINS, TWICE, HEAD_TALL, EDGES, BOX})
 AT_REST_STILL: dict[str, dict[int, frozenset[str]]] = {
-    "code": {PHONE: frozenset({EXPLAINS}), DESK: frozenset({EXPLAINS})},
-    "disk": {PHONE: frozenset({EXPLAINS, FIRST_CUT}), DESK: frozenset({EXPLAINS, FIRST_CUT})},
-    "forage": {
-        PHONE: frozenset({EXPLAINS, TWICE, FIRST_CUT}),
-        DESK: frozenset({EXPLAINS, TWICE}),
-    },
-    "mycelium": {PHONE: frozenset({TWICE}), DESK: frozenset({TWICE})},
-    "system": {PHONE: frozenset({EXPLAINS, TWICE}), DESK: frozenset({EXPLAINS, TWICE})},
+    # The home: its title is centred, and at a desk's width starts where its rows do.
+    "": {PHONE: frozenset({HEAD_TALL, EDGES}), DESK: frozenset({HEAD_TALL})},
+    "code": {PHONE: _CODE, DESK: _CODE},
+    "disk": {PHONE: _DISK, DESK: _DISK},
+    "forage": {PHONE: _FORAGE, DESK: _FORAGE},
+    "mycelium": {PHONE: frozenset({TWICE, HEAD_TALL}), DESK: frozenset({TWICE})},
+    "network": {PHONE: frozenset({BOX}), DESK: frozenset({BOX})},
+    "system": {PHONE: _SYSTEM, DESK: _SYSTEM},
     # Murmurs, as its test mounts it.
-    "web": {PHONE: frozenset({EXPLAINS, FIRST_CUT}), DESK: frozenset({EXPLAINS})},
+    "web": {PHONE: _MURMURS, DESK: _MURMURS},
 }
 # A rule a page breaks only at times, which it may show and doesn't owe, so its test is
 # neither red by the clock nor excused for good. The network's drawing sets how long ago
@@ -743,6 +756,9 @@ class Opened:
         """
         skill = Path(os.environ["WEB_SKILL"])
         self.unfolded = True
+        # A page held unseen until it draws (index.html's `waits`) can hold what a test
+        # waited for before it is shown, and rest.js measures only what is.
+        self.page.wait_for_function(BODY_SHOWN, timeout=CAPPED_MS)
         self.holds_at_rest(self.page.evaluate((skill / "rest.js").read_text()), fed=fed)
         for held in (HELP_CORNER, KEYS_EDGED):
             astray = self.page.evaluate(held)
