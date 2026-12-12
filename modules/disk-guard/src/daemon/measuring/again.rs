@@ -67,9 +67,10 @@ pub(in crate::daemon) struct Again {
     /// until it goes: this guard made its clear, and makes it no
     /// second time.
     pub(in crate::daemon) stayed: Stayed,
-    /// When each of those files was last said to stay, in wall
-    /// seconds: it is said again a day on.
-    stays_said: BTreeMap<PathBuf, f64>,
+    /// The folder each of those files asks cleared, and when the
+    /// file was last said to stay, in wall seconds: it is said again
+    /// a day on, with its folder.
+    stays_said: BTreeMap<PathBuf, (PathBuf, f64)>,
     /// Each path a clear took from within the day, with when. A place
     /// one lies in, or under, is sized whatever rest its last walk
     /// earned where the clear is no older than the walk, so no holder
@@ -103,11 +104,12 @@ const NAMED: usize = 3;
 impl Again {
     /// Says `line` of a measure, or of a clear's ask whose file
     /// stayed, in the guard's log, at `level`, and hands it to what
-    /// a case has listen.
+    /// a case has listen, its level before it: a warning said
+    /// plainly is one `journalctl -p warning` doesn't find.
     pub(in crate::daemon) fn says(&self, level: &str, line: &str) {
         say!("{level}disk-guard: {line}");
         if let Some(hears) = &self.hears {
-            hears(line);
+            hears(&format!("{level}{line}"));
         }
     }
 
@@ -121,21 +123,27 @@ impl Again {
     ) {
         let (level, line) = says::stays(folder, file, error);
         self.says(level, &line);
-        self.stays_said.insert(file.to_owned(), now);
+        let said = (folder.to_owned(), now);
+        self.stays_said.insert(file.to_owned(), said);
     }
 
     /// Says that the `file` of a clear's ask stays still, for the
     /// `error` it gave at `now`, in wall seconds, where a day has
     /// gone since it was last said, or the clock reads before then:
-    /// tried at each step, it isn't said at each.
+    /// tried at each step, it isn't said at each. It names the
+    /// folder the first line did, which has left the journal by the
+    /// time a guard started next clears it again. A file never said
+    /// to stay is none this guard tries.
     pub(in crate::daemon) fn stays_still(&mut self, file: &Path, error: &std::io::Error, now: f64) {
-        let said = self.stays_said.get(file).copied();
-        if said.is_some_and(|said| (0.0..RESTS).contains(&(now - said))) {
+        let Some((folder, said)) = self.stays_said.get_mut(file) else {
+            return;
+        };
+        if (0.0..RESTS).contains(&(now - *said)) {
             return;
         }
-        let (level, line) = says::stays_still(file, error);
+        *said = now;
+        let (level, line) = says::stays_still(folder, file, error);
         self.says(level, &line);
-        self.stays_said.insert(file.to_owned(), now);
     }
 
     /// Says that the `file` of a clear's ask, which stayed, is gone.

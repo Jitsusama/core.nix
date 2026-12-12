@@ -1777,7 +1777,7 @@ fn a_clear_shows_as_clearing_before_the_command_ends() {
     );
     assert_eq!(holder(&machine)["clearing"], true);
     assert_eq!(
-        disk_guard::clears::clearing_around(&machine.env.state, None).0,
+        crate::cli_marks::asked(&machine.env.state),
         [photos.canonicalize().unwrap()]
     );
 }
@@ -1797,7 +1797,7 @@ fn a_clear_refuses_what_is_kept_or_not_there() {
     assert_eq!(code, 66, "{err}");
     assert!(err.contains("isn't there"), "{err}");
     assert_eq!(
-        disk_guard::clears::clearing_around(&machine.env.state, None).0,
+        crate::cli_marks::asked(&machine.env.state),
         Vec::<PathBuf>::new(),
         "nothing refused is asked"
     );

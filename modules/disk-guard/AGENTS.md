@@ -2205,7 +2205,8 @@ or launchd, and [`home.nix`][2] the account's.
   that filled and eased as that one read is owed nothing for it, and
   one a clear asked for asks for no other. A folder that first step
   finds kept as cleared with nothing owed or asked for it is asked for
-  then (`Owed::settles`): a guard from before a staying ask was a
+  then, whether or not the ledger gives a whole measure to settle by
+  (`Owed::asks_for_kept`): a guard from before a staying ask was a
   clear made could leave one so, marked with no measure to come. A
   night's measure rests a
   costly place only on a walk made since its hours began, and no
@@ -2533,7 +2534,10 @@ or launchd, and [`home.nix`][2] the account's.
   command marks the status file's holders itself before it ends, so
   the holder has changed by the time the answer is heard, and the
   guard marks each status it writes, and each heartbeat, the same
-  way. A machine declares its own keeps in the guard's config,
+  way, but for the beats of a guard only starting: those move the
+  heartbeat of the status the last guard left and mark nothing, until
+  its first step writes its own. A machine declares its own keeps in
+  the guard's config,
   `keep`, a reason by path: the
   daemon writes them into `keeps.json` marked `declared` as it starts,
   takes back those the config stops naming, and leaves a hand keep on

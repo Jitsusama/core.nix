@@ -74,7 +74,12 @@ pub fn asked(state: &Path) -> io::Result<Vec<(PathBuf, Ask)>> {
 /// it knows which of them it made and couldn't let go of, so of a
 /// folder asked before only the file says whether it clears still. A
 /// status that says no time is no word on any ask, and each is one
-/// asked since.
+/// asked since, as one asked the very second it was written is. A
+/// guard only starting moves the heartbeat of the status the last one
+/// left and marks nothing (`daemon::status::restamp`): until its
+/// first step writes its own, a folder whose clear the last guard
+/// made and whose file stays reads as clearing no longer, though
+/// that step makes the clear again.
 pub fn clearing_around(state: &Path, written: Option<f64>) -> (Vec<PathBuf>, Vec<PathBuf>) {
     // Asks that can't be listed mark nothing, and the guard's own step
     // says why as it takes them.

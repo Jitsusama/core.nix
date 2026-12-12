@@ -184,20 +184,23 @@ pub(in crate::daemon) fn stays(
     (crate::WARNING_LEVEL, line)
 }
 
-/// As the file of a clear's ask stays still a day on from when it
-/// was last said, for the `error` it gives now, with its level, a
-/// warning. Said the once, as its clear was made, the one line left
-/// the journal in weeks while the file stood, and the guard started
-/// next made the clear again of a folder nothing had named since.
+/// As the file of the ask whose clear of `folder` is made stays
+/// still a day on from when it was last said, for the `error` it
+/// gives now, with its level, a warning. Said the once, as its clear
+/// was made, the one line left the journal in weeks while the file
+/// stood, and the guard started next made the clear again of a
+/// folder nothing had named since: so it names the folder too.
 pub(in crate::daemon) fn stays_still(
+    folder: &Path,
     file: &Path,
     error: &std::io::Error,
 ) -> (&'static str, String) {
     let line = format!(
-        "the file {} of a clear's ask, whose clear is made, stands still \
+        "the file {} of the ask whose clear of {} is made stands still \
          ({error}): a guard started while it stands makes the clear again, and asks \
          for its measure again, so remove it to end the ask: rm -- {}",
         crate::quoted(file),
+        crate::quoted(folder),
         crate::cli::shell_path(file)
     );
     (crate::WARNING_LEVEL, line)
@@ -372,17 +375,18 @@ mod tests {
             "the line doesn't name the folder, the file, why it stays and a word to type"
         );
         assert_eq!(
-            stays_still(file, &refused),
+            stays_still(Path::new("/home/a b/target"), file, &refused),
             (
                 crate::WARNING_LEVEL,
                 format!(
-                    "the file \"/state/clears/$(reboot).json\" of a clear's ask, whose clear \
-                     is made, stands still ({refused}): a guard started while it \
-                     stands makes the clear again, and asks for its measure again, so remove \
-                     it to end the ask: rm -- '/state/clears/$(reboot).json'"
+                    "the file \"/state/clears/$(reboot).json\" of the ask whose clear of \
+                     \"/home/a b/target\" is made stands still ({refused}): a guard started \
+                     while it stands makes the clear again, and asks for its measure again, \
+                     so remove it to end the ask: rm -- '/state/clears/$(reboot).json'"
                 )
             ),
-            "a file that stays a day on isn't said as a warning with why and a word to type"
+            "a file that stays a day on isn't said as a warning with its folder, why and \
+             a word to type"
         );
         assert_eq!(
             gone(file),

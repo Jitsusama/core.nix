@@ -259,10 +259,11 @@ pub(crate) fn staying_until(home: &Home, guard: &mut Guard, wall: f64, done: &dy
     }
 }
 
-/// Steps `guard` once at `wall` with the whole state folder read-only,
-/// the asks' folder in it too, as a filesystem remounted so leaves
-/// it: no ask's file is let go, and the memory and the journal take
-/// nothing either.
+/// Steps `guard` once at `wall` with the whole state folder shut to
+/// making, renaming and removing, the asks' folder in it too: no
+/// ask's file is let go and the memory takes no save, as on a
+/// filesystem remounted read-only, though a journal that stands
+/// still takes its lines, which a folder's mode can't refuse.
 pub(crate) fn read_only_at(home: &Home, guard: &mut Guard, wall: f64) -> std::io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
     let state = home.root.join("state");

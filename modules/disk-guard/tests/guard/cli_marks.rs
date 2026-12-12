@@ -4,8 +4,23 @@
 //! which of them it made.
 
 use crate::cli::{Machine, write_file};
+use std::collections::BTreeSet;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+/// Every folder asked cleared under `state`, by its asks' files.
+pub(crate) fn asked(state: &Path) -> Vec<PathBuf> {
+    disk_guard::clears::clearing_but(state, &BTreeSet::new())
+}
+
+/// A folder of each of `names` on `machine`, by its whole path.
+fn folders<const N: usize>(machine: &Machine, names: [&str; N]) -> [PathBuf; N] {
+    names.map(|name| {
+        let folder = machine.root.join(name);
+        fs::create_dir_all(&folder).unwrap();
+        folder.canonicalize().unwrap()
+    })
+}
 
 /// A status file the guard wrote at `written`, holding each of
 /// `folders` with whether it said a clear of it waits or is under way.
@@ -52,11 +67,7 @@ fn clearing(machine: &Machine) -> Vec<bool> {
 fn a_command_leaves_a_folder_asked_before_the_status_as_the_guard_said_it() {
     let machine = Machine::new();
     let state = &machine.env.state;
-    let [made, waits, gone, fresh] = ["made", "waits", "gone", "fresh"].map(|name| {
-        let folder = machine.root.join(name);
-        fs::create_dir_all(&folder).unwrap();
-        folder.canonicalize().unwrap()
-    });
+    let [made, waits, gone, fresh] = folders(&machine, ["made", "waits", "gone", "fresh"]);
     disk_guard::clears::ask(state, &made, 5.0).unwrap();
     disk_guard::clears::ask(state, &waits, 6.0).unwrap();
     // As the guard wrote it after both: one clear made, its file
@@ -91,5 +102,61 @@ fn a_command_leaves_a_folder_asked_before_the_status_as_the_guard_said_it() {
         clearing(&machine),
         [true, true, false, true],
         "beside a status of no time, each folder asked isn't marked as the files say"
+    );
+}
+
+// A folder whose clear was made and whose file stays reads as not
+// clearing, so it is the one most likely asked for again: the second
+// ask is one since the status, and marks it whatever the status says
+// of the first. An ask dated the very second the status was written
+// is one the guard may not have listed, so it is one asked since.
+#[test]
+fn a_folder_asked_again_since_the_status_clears_though_an_earlier_asks_file_stays() {
+    let machine = Machine::new();
+    let state = &machine.env.state;
+    let [again, edge, kept] = folders(&machine, ["again", "edge", "kept"]);
+    disk_guard::clears::ask(state, &again, 5.0).unwrap();
+    disk_guard::clears::ask(state, &again, 20.0).unwrap();
+    disk_guard::clears::ask(state, &edge, 10.0).unwrap();
+    let said = [again, edge, kept.clone()];
+    told(
+        &machine,
+        10.0,
+        &said.each_ref().map(|folder| (folder.as_path(), false)),
+    );
+    let ran = machine.run(&format!("keep {} the old camera's copies", kept.display()));
+    assert_eq!((ran.0, ran.2.as_str()), (0, ""), "the keep");
+    assert_eq!(
+        clearing(&machine),
+        [true, true, false],
+        "a folder asked again since the status went by its first ask's file alone, or \
+         one asked the second the status was written counted as asked before it"
+    );
+}
+
+// A clear's ask is dated before its file is saved, so a status the
+// guard writes inside that save is later than the ask and holds no
+// word of it, as any status is after a clock set back: the command
+// ended saying it clears a folder its status said it didn't, until
+// the guard's next write. It marks the folder it asked for itself,
+// whatever the times say.
+#[test]
+fn a_clear_marks_its_own_folder_though_the_status_is_dated_after_its_ask() {
+    let machine = Machine::new();
+    let [own, made] = folders(&machine, ["own", "made"]);
+    disk_guard::clears::ask(&machine.env.state, &made, 5.0).unwrap();
+    // A status dated long after any clock reads now.
+    told(
+        &machine,
+        1e18,
+        &[(own.as_path(), false), (made.as_path(), false)],
+    );
+    let cleared = machine.run(&format!("clear {}", own.display()));
+    assert_eq!((cleared.0, cleared.2.as_str()), (0, ""), "the clear");
+    assert_eq!(
+        clearing(&machine),
+        [true, false],
+        "a clear left its own folder unmarked beside a status dated after its ask, or \
+         marked one whose clear the guard said it made"
     );
 }

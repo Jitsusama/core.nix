@@ -356,6 +356,8 @@ fn a_clears_ask_whose_file_stays_is_said_again_a_day_on_and_at_no_step_before() 
     let mut guard = keeping(&home, day);
     let heard = hearing(&mut guard);
     clear_asked(&home, NIGHT);
+    let state = home.root.join("state");
+    let folder = disk_guard::clears::asked(&state).unwrap().remove(0).1.path;
     guard.clear_let_go_by(std::sync::Arc::new(|_| {
         Err(std::io::Error::other("held by the case"))
     }));
@@ -374,6 +376,29 @@ fn a_clears_ask_whose_file_stays_is_said_again_a_day_on_and_at_no_step_before() 
     assert!(
         again.len() == 1 && again[0].contains("held by the case"),
         "a file that stays wasn't said the once more a day on, with why it stays: {again:?}"
+    );
+    // The first line has left the journal by the time a guard started
+    // next clears the folder again, so the line a day on names it,
+    // and both are warnings, which is how a person finds them.
+    let first = saying(&heard, STAYS);
+    let level = disk_guard::WARNING_LEVEL;
+    assert!(
+        again[0].contains(&disk_guard::quoted(&folder))
+            && again[0].starts_with(level)
+            && first[0].starts_with(level),
+        "a file that stays isn't said as a warning each time, or the line a day on \
+         doesn't name its folder {folder:?}: {first:?}, {again:?}"
+    );
+    // A clock that ran ahead as it was last said, set back since,
+    // reads before then: waiting for it to pass that date by a day
+    // would leave the line unsaid as long.
+    step_at(&mut guard, NIGHT - 60.0).unwrap();
+    step_at(&mut guard, NIGHT - 55.0).unwrap();
+    assert_eq!(
+        still(&heard).len(),
+        2,
+        "a file that stays wasn't said the once at a clock set back before it was \
+         last said"
     );
 }
 
@@ -569,16 +594,31 @@ fn a_clear_made_in_a_state_folder_gone_read_only_goes_on_to_its_passes_and_statu
     if status.exists() {
         std::fs::remove_file(&status).unwrap();
     }
+    let memory = home.root.join("state/memory.json");
+    let kept = std::fs::read(&memory).ok();
     let stepped = read_only_at(&home, &mut guard, NIGHT);
     assert!(
         stepped.is_ok(),
         "a step in a state folder gone read-only failed: {stepped:?}"
     );
     assert_eq!(
+        std::fs::read(&memory).ok(),
+        kept,
+        "the memory took a save in a state folder gone read-only: the case staged no \
+         fault"
+    );
+    assert_eq!(
         (cold.exists(), status.exists(), saying(&heard, STAYS).len()),
         (false, true, 1),
         "a step in a state folder gone read-only ended before its passes or its \
          status, or didn't say the once that its ask's file stays"
+    );
+    // A status is written before the clear's survey and before the
+    // passes too: only the step's last says no pass is at work.
+    assert_eq!(
+        home.status()["passing"],
+        serde_json::Value::Null,
+        "a step in a state folder gone read-only never wrote its last status"
     );
 }
 
