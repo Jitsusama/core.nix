@@ -79,6 +79,8 @@
   "launcher/ChangesPresented.js"
   "launcher/Spots.js"
   "launcher/Wanted.js"
+  # What each turn of a kept opening's waking does, and which refresh waits for one.
+  "launcher/WakeTurns.js"
   "launcher/Standing.js"
   "launcher/Steady.js"
   "launcher/Joined.js"
