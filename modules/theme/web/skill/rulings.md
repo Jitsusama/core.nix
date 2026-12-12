@@ -300,6 +300,17 @@ visualize things better."
 About 02:18, of the same page with its opened rows redrawn and a device's
 way out drawn hop by hop when it is opened: "build it!"
 
+About 02:28, of the pages still to come: "not even sure if murmurs
+should just be deleted or not, or whether cells could be made more useful
+than it is, because we have so many cells, not entirely sure about that,
+but am open to it." He was brought one recommendation for each, with a
+picture. The cells page listed one machine's cells, and the map shows
+every machine's; only two things it said were not on the map, what a cell
+is for and how far its plan has come, so those would join the map's
+opened cell and the page would go. Murmurs would go too: nothing in the
+harness said a murmur and the one machine read held none, so the page was
+taken to stand empty. About 03:10: "agree with both recommendations."
+
 He accepted pictures of three pages, not a list of rules. What was read
 from them and from the redraws before them, which of those a probe now
 measures and which are judged by eye, and the first picture's own measures
@@ -329,6 +340,13 @@ Things to carry from the two nights themselves:
   never the fault. Each sentence written to explain an opened thing was
   "heavy on text"; the same facts as a meter, a strip of bars and a figure
   were not.
+- **A page that mostly repeats another is folded into it.** What only it
+  says moves to the page he already uses, as lines where he would look for
+  them, and the page goes. A page nothing feeds goes as well; what would
+  feed it stays, so it can come back.
+- **A page's fate is his, and is brought as one recommendation.** Each was
+  put with what the page gives him today, what would be lost and what the
+  other answer leads to, and he ruled on both in four words.
 
 ## What Holds on Every Site
 
