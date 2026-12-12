@@ -1,26 +1,12 @@
-// How things stand, as the drawer's health rows say it: a verdict of well,
-// watch or tend for a set of cells, one cell or a machine, the words that
-// say why, what form a machine takes, and the realm's balance in the words
-// `mycelium balance` says it in. Decided from the reading alone, apart from
-// the drawing (view.js), which only wraps each in its row.
+// How things stand, as the page says it: how full a cell's context is, a
+// verdict of well, watch or tend for a machine with the words that say why,
+// and the realm's balance in the words `mycelium balance` says it in.
+// Decided from the reading alone, apart from the drawing, which only sets
+// each in its row.
 
 import { leftWords } from "./when.ts";
-import {
-  AT_LIST,
-  type Cell,
-  countsOf,
-  type Machine,
-  money,
-  NUMBER,
-  plural,
-  STANDING_WORD,
-  spentOf,
-} from "./words.ts";
+import { type Cell, type Machine, NUMBER, plural } from "./words.ts";
 
-/** A context this full is worth a look. */
-export const CONTEXT_WATCH = 0.75;
-/** And this full wants tending. */
-export const CONTEXT_TEND = 0.9;
 // Percent of a machine's cpu or memory worth a look.
 const PRESSURE_WATCH = 85;
 // Percent of battery left that wants tending.
@@ -36,9 +22,6 @@ const MILLION = 1e6;
 
 /** How a thing stands: well, watch or tend, as 0, 1 and 2. */
 export type Verdict = 0 | 1 | 2;
-
-/** Each verdict in words, by its number. */
-export const VERDICT: readonly string[] = ["Well", "Watch", "Tend"];
 
 /** A verdict and the words saying why. */
 export interface Health {
@@ -66,58 +49,10 @@ export const contextWords = (s: Cell): string => {
     : "";
 };
 
-/**
- * Tend where anything waits on the person or is stuck, owes an answer or is
- * nearly out of context; watch where a context is filling; else well.
- */
-export const verdictOf = (cells: readonly Cell[]): Verdict => {
-  let v: Verdict = 0;
-  for (const s of cells) {
-    const share = contextShare(s);
-    if (
-      s.standing === "asks" ||
-      s.standing === "stuck" ||
-      s.owes.length > 0 ||
-      share >= CONTEXT_TEND
-    ) {
-      return 2;
-    }
-    if (share >= CONTEXT_WATCH) {
-      v = 1;
-    }
-  }
-  return v;
-};
-
-const QUIETER = ["moving", "quiet", "dormant"] as const;
-
-/** How a set of cells stands, and why, with what it spent today. */
-export const groupHealth = (cells: readonly Cell[]): Health => {
-  const n = countsOf(cells);
-  const owes = cells.reduce((t, s) => t + s.owes.length, 0);
-  const full = cells.filter((s) => contextShare(s) >= CONTEXT_TEND).length;
-  const filling = cells.filter((s) => {
-    const share = contextShare(s);
-    return share >= CONTEXT_WATCH && share < CONTEXT_TEND;
-  }).length;
-  const bits = [
-    n.asks > 0 ? `${n.asks} ${n.asks === 1 ? "needs" : "need"} you` : "",
-    n.stuck > 0 ? `${n.stuck} stuck` : "",
-    owes > 0 ? `${plural(owes, "answer")} owed` : "",
-    full > 0 ? `${full} nearly out of context` : "",
-    filling > 0 ? `${filling} with context filling` : "",
-    ...QUIETER.filter((s) => n[s] > 0).map((s) => `${n[s]} ${STANDING_WORD[s]}`),
-  ].filter(Boolean);
-  const spent = spentOf(cells);
-  const today = spent ? `; ${money(spent)} today ${AT_LIST}` : "";
-  return { v: verdictOf(cells), words: `${bits.join(", ") || "no cells"}${today}` };
-};
-
 /** A machine as the map's reading holds it, of what its health reads. */
 export interface MachineFacts extends Machine {
   readonly leaves_at?: string | null | undefined;
   readonly declared?: { readonly leaves_at?: string | null | undefined } | null | undefined;
-  readonly basin?: unknown;
   /** How pressed it is, as a peer's node says it, so in no shape for sure. */
   readonly pressure?: unknown;
   readonly power?:
@@ -140,24 +75,6 @@ export interface MachineFacts extends Machine {
 export const leavesAt = (x: MachineFacts | null | undefined): string | null =>
   x?.leaves_at || x?.declared?.leaves_at || null;
 
-/** Whether a machine was lent, and leaves at its lease's end. */
-export const isSandbox = (x: MachineFacts | null | undefined): boolean => leavesAt(x) !== null;
-
-/**
- * Whether a machine is a box borrowed from a pool of cloud machines, which
- * says which basin it is in, in what it declares; never by its name, which
- * the node makes up. A basin's machines are drawn as the basin (model.ts).
- */
-export const isBasin = (x: MachineFacts | null | undefined): boolean => Boolean(x?.basin);
-
-/** The form a machine is drawn in: a basin, lent or bare metal. */
-export const machineForm = (x: MachineFacts): "basin" | "lent" | "shut" => {
-  if (isBasin(x)) {
-    return "basin";
-  }
-  return isSandbox(x) ? "lent" : "shut";
-};
-
 /** Bytes, in whole gibibytes, or nothing where there are none to say. */
 export const gib = (bytes: number | null | undefined): string =>
   bytes === null || bytes === undefined ? "" : `${(bytes / GIB).toFixed(0)} GiB`;
@@ -174,12 +91,6 @@ const kept = (end: string, at: string): boolean => Date.parse(end) - Date.parse(
 /** How long a lease has left, or that it is kept. */
 const leaseWords = (end: string, at: string): string =>
   kept(end, at) ? "kept until you let it go" : leftWords(end, at);
-
-/** What a lent machine is, and how long it has left; nothing for bare metal. */
-export const sandboxWords = (x: MachineFacts, at: string): string => {
-  const end = leavesAt(x);
-  return end === null ? "" : `a cloud machine, ${leaseWords(end, at)}`;
-};
 
 /** A machine's pressure, only where each share of it is a number. */
 interface Pressure {
@@ -221,12 +132,28 @@ const FULL: Readonly<Record<string, string>> = {
 /** Every band the disk guard says that a machine's free disk is said with. */
 const BAND_WORDS: Readonly<Record<string, string>> = { filling: ", filling", ...FULL };
 
-const machineVerdict = (x: MachineFacts, at: string): Verdict => {
-  const p = pressureOf(x);
+/**
+ * Why a machine wants tending, each reason short, or none where it doesn't:
+ * it isn't ready, it runs short of something, its battery is nearly out, or
+ * its disk is nearly or critically full. The foot's one line says these, and
+ * the machine's own row everything else beside them.
+ */
+export const machineTrouble = (x: MachineFacts): readonly string[] => {
+  const over = overOf(x);
   const charge = x.power?.on_battery ? x.power.charge : null;
   const low = charge !== null && charge !== undefined && charge < CHARGE_TEND;
-  const full = typeof x.disk_band === "string" && Object.hasOwn(FULL, x.disk_band);
-  if (x.state !== "ready" || overOf(x).length > 0 || low || full) {
+  const band = typeof x.disk_band === "string" ? x.disk_band : "";
+  return [
+    x.state === "ready" ? "" : x.state || "not ready",
+    over.length > 0 ? `${over.join(" and ")} short` : "",
+    low ? `battery at ${charge}%` : "",
+    Object.hasOwn(FULL, band) ? `disk ${band.replaceAll("-", " ")}` : "",
+  ].filter(Boolean);
+};
+
+const machineVerdict = (x: MachineFacts, at: string): Verdict => {
+  const p = pressureOf(x);
+  if (machineTrouble(x).length > 0) {
     return 2;
   }
   const pressed = p && (p.cpu >= PRESSURE_WATCH || p.memory >= PRESSURE_WATCH);

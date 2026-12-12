@@ -1,27 +1,19 @@
-// What the map draws, made from the node's records as a watch holds them:
-// the same `now` that now.json held while a timer wrote it, so the drawing
-// (view.js) reads the live feed without a change to how it draws.
+// What the map draws, made from the node's records as a watch holds them, and
+// the page's one reader of them.
 //
-// The networks and cells are the very objects `mycelium networks -o json`
-// prints, made by the node's own model (its `network` and `cell` kinds), so
-// the map and the command never differ and nothing here re-derives them. A
-// record adds its `key` and `heard`, and drops its `kind`, which is the
-// interface's; both are put back as the command says them. The machines add
-// what their cells leave out (memory, disk, power, room), a basin's machines
-// folded into the one stand the map draws of it, and the messages only who
-// sent, to whom and when, which is all the feed passes of them. The
-// builders the machine sends its builds to are the node's own records too
-// (its `builder` kind), apart from the cells, since nothing runs on them
-// but builds.
-// What waits on the mesh, each question still waiting on a peer and each
-// hold still standing, is the node's own judgement (its `unanswered` kind),
-// read likewise without its words. The ties between cells, each pair that
+// The cells are the very objects `mycelium networks -o json` prints, made by
+// the node's own model (its `cell` kind), so the map and the command never
+// differ and nothing here re-derives them. A record adds its `key` and
+// `heard`, and drops its `kind`, which is the interface's; both are put back
+// as the command says them. The machines add what their cells leave out
+// (memory, disk, power, room), a basin's machines folded into the one stand
+// the page says of it. The builders the machine sends its builds to are the
+// node's own records too (its `builder` kind), apart from the cells, since
+// nothing runs on them but builds. The ties between cells, each pair that
 // talked in the last day, are the node's too (its `tie` kind): how many
-// messages each end sent and of what kinds, never what they said, with a
-// strength the map fades to now. Who works with whom now, the node's
-// networks of ties (its `woven` kind), is each network's cells and bridges,
-// joined by the strongest of those ties. A feeding (its `fed` kind) is who fed
-// whom, when and the kind in a word, never the change itself; who started
+// messages each end sent, never what they said, with a strength the map
+// fades to now. A feeding (its `fed` kind) is which receptor fed which cell
+// and when, the one record of a cell taking what a receptor hears; who made
 // each cell is read off its record, else its forage (lineage.ts).
 
 import {
@@ -29,31 +21,12 @@ import {
   type Held,
   isObject,
   number,
-  object,
   text,
   texts,
 } from "../../local-sites/kit/records.ts";
 import { BALANCE_FRESH_MS, type Balance, balanceOf, latestReading, sharesOf } from "./balance.ts";
-import {
-  type Found,
-  foragedOf,
-  foundOf,
-  madeOf,
-  type Split,
-  type Started,
-  splitsOf,
-  startedOf,
-} from "./lineage.ts";
-import { tiesByCell, tiesWithin } from "./ties.ts";
-import type { Made } from "./weave.ts";
+import { type Made, madeOf } from "./lineage.ts";
 import type { Builder } from "./words.ts";
-
-/**
- * How many messages the map hears, the latest, as `mycelium messages` says.
- * The sites' node feed asks the node for no more (`latest` in
- * modules/local-sites/home.nix), so the two move together.
- */
-const LATEST_MESSAGES = 20;
 
 /**
  * How long a tie's strength takes to halve, as the node grows it: two
@@ -76,131 +49,61 @@ const FED_SHOWN_MS = 600_000;
  */
 const FED_AHEAD_MS = 60_000;
 
-/** What a network of ties is named by on the map, before its name: its own group's. */
-const TIES_PREFIX = "ties.";
-
 /** What joins a tie's two ends in its key, which no cell's name holds. */
 const TIE_SEPARATOR = "~";
 
 /**
  * The node's records, a watch's for each kind the map reads. The balance is
  * the balance service's latest reading, which a node serves only where the
- * service runs, so a map without it draws as before; the builders are
- * watched the same way, so a node too old to serve them draws none. What waits on the
- * mesh is there only once its watch has answered, since a node too old to
- * serve it would otherwise read as one with nothing waiting.
+ * service runs, so a page without it says none; the builders are watched
+ * the same way, so a node too old to serve them names none. The ties, the
+ * feedings and the forages are there only once their watch has answered,
+ * since a node too old to serve one would otherwise read as one with none.
  */
 interface Heard {
-  readonly network: Held;
   readonly cell: Held;
   readonly machine: Held;
-  /** None until the node first answers, as a slow node's may come last. */
-  readonly message?: Held | undefined;
   readonly balance?: Held;
   readonly builder?: Held;
-  readonly unanswered?: Held | undefined;
   readonly tie?: Held | undefined;
   readonly fed?: Held | undefined;
   readonly forage?: Held | undefined;
-  readonly woven?: Held | undefined;
 }
 
-/**
- * A network of ties: its name, `ties.<name>` as the node names its network
- * and its group; the title the node gives that network, where it gives one;
- * its cells, the most strongly tied first; those of them tied as much
- * outside it; and the ties drawn between its cells, the strongest first,
- * none at all where the node serves no ties.
- */
-interface Woven {
-  readonly name: string;
-  readonly title: string | null;
-  readonly cells: readonly string[];
-  readonly bridges: readonly string[];
-  readonly ties: readonly (readonly [string, string])[] | null;
-}
-
-/**
- * A receptor feeding a cell: the receptor's address, the cell's, when it
- * was fed and of what kind, a word such as `review`.
- */
+/** A receptor feeding a cell: the receptor's address, the cell's, and when it was fed. */
 interface Fed {
   readonly receptor: string;
   readonly cell: string;
   readonly at: string;
-  readonly kind: string | null;
 }
 
 /**
  * Two cells that talked in the last day: their names, the one that sorts
  * first first; when the last message between them was sent; how many each
- * sent in the last hour and the day, in the order of `ends`; the kinds
- * their messages were; and the tie's strength as it stands now.
+ * sent in the last hour and the day, in the order of `ends`; and the tie's
+ * strength as it stands now.
  */
 interface Tie {
   readonly ends: readonly [string, string];
   readonly at: string;
   readonly hour: unknown;
   readonly today: unknown;
-  readonly intents: unknown;
   readonly strength: number;
 }
 
-/**
- * What waits on the mesh as the map draws it: who sent it, a question or a
- * hold, where it went and since when; for a question, whom it waits on, and
- * for a hold, until when it stands at most.
- */
-interface Wait {
-  readonly id: unknown;
-  readonly from: unknown;
-  readonly intent: unknown;
-  readonly groups: unknown;
-  readonly since: string;
-  readonly re: unknown;
-  readonly waiting_on: unknown;
-  readonly until: unknown;
-}
-
-/** A message as the map draws it: who sent, of what intent, to which groups. */
-interface Message {
-  readonly at: string;
-  readonly from: unknown;
-  readonly intent: unknown;
-  readonly groups: unknown;
-}
-
-/** What the map draws, as now.json held it. */
+/** What the map draws of one reading. */
 interface Now {
   readonly at: string;
-  readonly networks: readonly Fields[];
   readonly cells: readonly Fields[];
   readonly machines: readonly Fields[];
   readonly builders: readonly Builder[];
-  /** None while the node hasn't told them, which the drawing says. */
-  readonly messages: readonly Message[] | null;
   readonly balance: Balance | null;
-  readonly waits: readonly Wait[] | null;
+  /** None while the node hasn't told them: the web is laid out once they are heard. */
   readonly ties: readonly Tie[] | null;
-  readonly fed: readonly Fed[] | null;
   /** None while the node hasn't told them, as an older node serves none. */
-  readonly woven: readonly Woven[] | null;
-  readonly started: readonly Started[];
-  /**
-   * The cell that made each cell, where the node knows one made it or
-   * its start names the cell that asked for it: the one edge, with a
-   * tie, that the map lays its cells out by (weave.ts).
-   */
+  readonly fed: readonly Fed[] | null;
+  /** The cell that made each cell, where the node knows one did (lineage.ts). */
   readonly made: readonly Made[];
-  /**
-   * Who each cell's node found asking for it, read off its own book: said
-   * and drawn apart from `made`, and the map lays nothing out by it.
-   */
-  readonly found: readonly Found[];
-  /** What each of this machine's cells split from, as its forage says. */
-  readonly split: readonly Split[];
-  /** Every cell the forage page lists, by its address. */
-  readonly foraged: readonly string[] | null;
 }
 
 /**
@@ -360,57 +263,6 @@ function standsOf(machines: readonly Fields[]): Fields[] {
 }
 
 /**
- * The latest messages, the newest last, each only who sent it, how and
- * where; none while the node hasn't told them.
- */
-function messagesOf(held: Held | undefined): Message[] | null {
-  if (held === undefined) {
-    return null;
-  }
-  const told: Message[] = [];
-  for (const record of held.all()) {
-    const at = text(record, "at");
-    if (at !== undefined) {
-      told.push({
-        at,
-        from: record["from"],
-        intent: record["intent"],
-        groups: record["groups"],
-      });
-    }
-  }
-  told.sort((one, other) => one.at.localeCompare(other.at));
-  return told.slice(-LATEST_MESSAGES);
-}
-
-/**
- * What waits on the mesh, the oldest first, without what was said; none
- * at all when the node serves nothing of it.
- */
-function waitsOf(held: Held | undefined): Wait[] | null {
-  if (held === undefined) {
-    return null;
-  }
-  const waits: Wait[] = [];
-  for (const record of held.all()) {
-    const since = text(record, "since");
-    if (since !== undefined) {
-      waits.push({
-        id: record["id"],
-        from: record["from"],
-        intent: record["intent"],
-        groups: record["groups"],
-        since,
-        re: record["re"] ?? null,
-        waiting_on: record["waiting_on"] ?? [],
-        until: record["until"] ?? null,
-      });
-    }
-  }
-  return waits.sort((one, other) => one.since.localeCompare(other.since));
-}
-
-/**
  * The feedings still drawn at `at`, the latest first, each said in the last
  * ten minutes; none at all when the node serves nothing of them.
  */
@@ -428,10 +280,7 @@ function fedOf(held: Held | undefined, at: number): Fed[] | null {
     // until something else moves, but never one so far ahead that it would
     // stay up past its ten minutes, or that the clocks can't both be right.
     if (receptor && cell && said && at - when < FED_SHOWN_MS && when - at < FED_AHEAD_MS) {
-      // The record's own `kind` is the interface's, so the node moves the
-      // feeding's, its word for what was fed, under `source`.
-      const kind = text(object(record, "source") ?? {}, "kind") ?? null;
-      fed.push({ when, said: { receptor, cell, at: new Date(when).toISOString(), kind } });
+      fed.push({ when, said: { receptor, cell, at: new Date(when).toISOString() } });
     }
   }
   return fed.sort((one, other) => other.when - one.when).map((each) => each.said);
@@ -478,52 +327,11 @@ function tiesOf(held: Held | undefined, at: number): Tie[] | null {
         at: new Date(heard).toISOString(),
         hour: record["hour"] ?? [0, 0],
         today: record["today"] ?? [0, 0],
-        intents: record["intents"] ?? [],
         strength: Math.round(faded * 1000) / 1000,
       });
     }
   }
   return ties.sort((one, other) => other.strength - one.strength);
-}
-
-/**
- * The networks of ties, by name, each of two cells or more, its cells
- * each once and its bridges only among them, titled as the node titles
- * its network of that name; none at all when the node serves none. Two
- * records of one name are drawn as one, the one with more cells, else
- * the first, since the map keys a network by its name.
- */
-function wovenOf(
-  held: Held | undefined,
-  networks: readonly Fields[],
-  ties: readonly Tie[] | null,
-): Woven[] | null {
-  if (held === undefined) {
-    return null;
-  }
-  const titles = new Map(
-    networks
-      .filter((network) => network["shape"] === "ties")
-      .map((network) => [text(network, "name"), text(network, "title") ?? null]),
-  );
-  const indexed = ties === null ? null : tiesByCell(ties);
-  const woven = new Map<string, Woven>();
-  for (const record of held.all()) {
-    const name = text(record, "name");
-    const cells = [...new Set(texts(record, "cells") ?? [])];
-    const named = `${TIES_PREFIX}${name}`;
-    if (name && cells.length >= 2 && cells.length > (woven.get(named)?.cells.length ?? 0)) {
-      const members = new Set(cells);
-      woven.set(named, {
-        name: named,
-        title: titles.get(named) ?? null,
-        cells,
-        bridges: (texts(record, "bridges") ?? []).filter((cell) => members.has(cell)),
-        ties: indexed === null ? null : tiesWithin(members, indexed),
-      });
-    }
-  }
-  return [...woven.values()].sort((one, other) => collate(one.name, other.name));
 }
 
 /** Whether a cell is drawn as one: a session or a receptor, not a machine. */
@@ -558,12 +366,10 @@ function buildersOf(records: readonly Fields[]): Builder[] {
 function nowOf(heard: Heard, at: number): Now {
   const reading = latestReading(heard.balance, at);
   const shares = sharesOf(reading);
-  // The cells it draws, and so the only ones that may name a starter.
+  // The cells it draws, and so the only ones that may name a maker.
   const cells = heard.cell.all().filter(drawn);
-  const ties = tiesOf(heard.tie, at);
   const now: Now = {
     at: new Date(at).toISOString(),
-    networks: heard.network.all().map((record) => asPrinted(record, "network")),
     cells: cells.map((record) => asPrinted(record, "cell")),
     machines: standsOf(
       heard.machine.all().map((record) => ({
@@ -572,21 +378,14 @@ function nowOf(heard: Heard, at: number): Now {
       })),
     ),
     builders: buildersOf(heard.builder?.all() ?? []),
-    messages: messagesOf(heard.message),
     balance: balanceOf(reading),
-    waits: waitsOf(heard.unanswered),
-    ties,
+    ties: tiesOf(heard.tie, at),
     fed: fedOf(heard.fed, at),
-    woven: wovenOf(heard.woven, heard.network.all(), ties),
-    started: startedOf(cells, heard.forage),
     made: madeOf(cells, heard.forage),
-    found: foundOf(cells),
-    split: splitsOf(heard.forage),
-    foraged: foragedOf(heard.forage),
   };
   // Every field is untyped JSON from the node, and plain keeps its shape.
   return plain(now) as Now;
 }
 
-export type { Balance, Fed, Heard, Message, Now, Split, Started, Tie, Wait, Woven };
-export { expiryOf, FED_AHEAD_MS, FED_SHOWN_MS, LATEST_MESSAGES, nowOf };
+export type { Balance, Fed, Heard, Made, Now, Tie };
+export { expiryOf, FED_AHEAD_MS, FED_SHOWN_MS, nowOf };

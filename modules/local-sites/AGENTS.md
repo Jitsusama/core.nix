@@ -46,7 +46,8 @@ What holds it together:
   refuses a page that carries its own, reads no theme from the shared
   copy, names a `kit/` of its own, or has other than one skip link
   ([`site.sh`][sitesh]). A page redrawn to the head that replaces the
-  first draws its own way home on its mark's line and is given no strip.
+  first, as Code and the mycelium map are, draws its own way home on its
+  mark's line and is given no strip.
 - **A file is answered by its tag.** The server sends an ETag with every
   file and answers a browser that already holds it with a 304, so a
   second visit sends no body again.

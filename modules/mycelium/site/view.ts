@@ -1,0 +1,168 @@
+// What the window shows of the web: the whole of it, or one cell and the
+// cells it talks with drawn large, the rest fallen back. Opening a cell goes
+// in to it, sets it where its outline has room to hang beside it, or under
+// it in a narrow window, and says where the ground clears under that
+// outline. Decided from the window's shape alone, apart from the drawing.
+
+import { type Box, type Frame, keepOf, type Place } from "./layout.ts";
+
+/** How a place on the map falls on screen: scaled by `z`, then moved by `dx` and `dy`. */
+interface View {
+  readonly z: number;
+  readonly dx: number;
+  readonly dy: number;
+}
+
+/** The whole map, each mark where it was laid out. */
+const WHOLE: View = { z: 1, dx: 0, dy: 0 };
+
+/** A window narrower than this hangs an opened cell's outline under the cell, not beside it. */
+const STACKED_UNDER = 1024;
+
+/** How wide an opened cell's outline is at the most, in px: 33 rem. */
+const HUNG_WIDTH = 528;
+
+/** Whether an opened cell's outline hangs under the cell in `frame`, as on a phone. */
+function stacked(frame: Frame): boolean {
+  return frame.width < STACKED_UNDER;
+}
+
+/** Where an opened cell is set on screen in `frame`. */
+function seatOf(frame: Frame): Place {
+  return stacked(frame)
+    ? { x: frame.width * 0.5, y: keepOf(frame).y1 + 126 }
+    : { x: frame.width * 0.3, y: frame.height * 0.6 };
+}
+
+/** The view that goes in to the mark at `at`, drawing it large at its seat in `frame`. */
+function viewOf(frame: Frame, at: Place): View {
+  const z = stacked(frame) ? 1.5 : 1.9;
+  const seat = seatOf(frame);
+  return { z, dx: seat.x - at.x * z, dy: seat.y - at.y * z };
+}
+
+/** Where `at` falls on screen in `view`. */
+function onScreen(at: Place, view: View): Place {
+  return { x: at.x * view.z + view.dx, y: at.y * view.z + view.dy };
+}
+
+/** The view `share` of the way from `from` to `to`, as the map glides between them. */
+function between(from: View, to: View, share: number): View {
+  const mix = (one: number, other: number): number => one + (other - one) * share;
+  return { z: mix(from.z, to.z), dx: mix(from.dx, to.dx), dy: mix(from.dy, to.dy) };
+}
+
+/** How much of the window's foot an opened cell's outline keeps clear of, in px. */
+const FOOT = 56;
+
+/** The least room down a wide window an opened cell's outline is given, in px. */
+const ROOM_TALL = 240;
+
+/** How far past the foot of an outline taller than that the ground stays clear, in px. */
+const ROOM_PAST = 30;
+
+/** Where an opened cell's outline hangs, its top left corner, and how tall its words stand. */
+interface Hung extends Place {
+  readonly tall: number;
+}
+
+/**
+ * Where an opened cell's outline hangs in `frame`, its top left corner:
+ * beside the cell in a wide window and under it in a narrow one, and, where
+ * the outline is `tall` enough to run under the foot's line there, as much
+ * higher as keeps it clear, though never up under the head's words.
+ */
+function hangOf(frame: Frame, tall = 0): Hung {
+  const seat = seatOf(frame);
+  const keep = keepOf(frame).y1;
+  const held = (y: number): number => Math.max(keep + 8, Math.min(y, frame.height - FOOT - tall));
+  if (stacked(frame)) {
+    return { x: frame.words.left, y: held(keep + 250 + 24), tall };
+  }
+  // Beside the cell, and no further right than leaves the outline its width.
+  const inset = frame.words.left;
+  const width = Math.min(HUNG_WIDTH, frame.width - 2 * inset);
+  return { x: Math.min(seat.x + 300, frame.width - inset - width), y: held(seat.y - 110), tall };
+}
+
+/**
+ * The room an opened cell's outline, hung at `hang`, takes, which the
+ * ground clears under: as far down a wide window as the outline's words
+ * stand, so no line runs under its last row, however many rows it holds.
+ */
+function roomOf(frame: Frame, hang: Hung): Box {
+  if (stacked(frame)) {
+    return { x0: 0, y0: hang.y - 24, x1: frame.width, y1: frame.height };
+  }
+  // One taller than the window has room for scrolls inside itself, down to the foot's room.
+  const shown = Math.min(hang.tall, frame.height - FOOT - hang.y);
+  return {
+    x0: hang.x - 50,
+    y0: hang.y - 40,
+    x1: hang.x + 550,
+    y1: hang.y + Math.max(ROOM_TALL, shown + ROOM_PAST),
+  };
+}
+
+/**
+ * The boxes the ground clears under while a cell is open: the room of its
+ * outline, hung at `hang`, and the head's words. A side that lies on the
+ * window's edge runs past it, so only the inner sides are soft.
+ */
+function clearings(frame: Frame, hang: Hung): Box[] {
+  const past = 120;
+  return [roomOf(frame, hang), keepOf(frame)].map((box) => ({
+    x0: box.x0 <= 0 ? -past : box.x0,
+    y0: box.y0 <= 0 ? -past : box.y0,
+    x1: box.x1 >= frame.width ? frame.width + past : box.x1,
+    y1: box.y1 >= frame.height ? frame.height + past : box.y1 + (stacked(frame) ? 22 : 0),
+  }));
+}
+
+/** How far up from the window's foot the ground has thinned out to nothing, in px (site.css). */
+const THINNED = 34;
+
+/**
+ * Whether a mark whose middle falls at `at` on screen can be seen: inside
+ * the window, above where the ground thins out to nothing at its foot, and
+ * under none of `cleared`, the boxes the ground clears under while a cell
+ * is open.
+ */
+function seen(at: Place, frame: Frame, cleared: readonly Box[]): boolean {
+  const inside = at.x >= 0 && at.x <= frame.width && at.y >= 0 && at.y <= frame.height - THINNED;
+  return (
+    inside &&
+    !cleared.some((box) => at.x > box.x0 && at.x < box.x1 && at.y > box.y0 && at.y < box.y1)
+  );
+}
+
+/** An opened cell on screen, as its thread leaves it: its middle, and how far out its ring is. */
+interface Ringed extends Place {
+  readonly off: number;
+}
+
+/**
+ * The thread from an opened cell to its outline's name, as a path: from
+ * the cell's ring to just before the name at `hang`; down and round in a
+ * narrow window, across in a wide one.
+ */
+function leaderOf(frame: Frame, hang: Place, cell: Ringed): { path: string; end: Place } {
+  const { off } = cell;
+  if (stacked(frame)) {
+    const end = { x: hang.x + 8, y: hang.y - 6 };
+    const from = `M${cell.x} ${cell.y + off}`;
+    return {
+      path: `${from}C${cell.x} ${cell.y + 80} ${end.x} ${end.y - 60} ${end.x} ${end.y}`,
+      end,
+    };
+  }
+  const end = { x: hang.x - 30, y: hang.y + 19 };
+  const from = `M${cell.x + off} ${cell.y}`;
+  return {
+    path: `${from}C${cell.x + 110} ${cell.y} ${end.x - 90} ${end.y} ${end.x} ${end.y}`,
+    end,
+  };
+}
+
+export type { Hung, Ringed, View };
+export { between, clearings, hangOf, leaderOf, onScreen, roomOf, seen, stacked, viewOf, WHOLE };
