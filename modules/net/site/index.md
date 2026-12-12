@@ -1,81 +1,85 @@
 # Your Home Network, Now
 
-Every device on the home network this minute, drawn floor by floor. The
-page watches net's records live over the sites' server, and redraws the
-moment net has read the network again (about once a minute). The line
-under the title says whether it's live, and since when. Nothing on it
-changes the network or any device on it.
+Every device in the house, on the floor whose Wi-Fi point it hangs from.
+The page watches net's records live over the sites' server, and redraws
+the moment net has read the network again (about once a minute). The one
+line at its foot says whether it's live, since when, and which of net's
+sources it was read from. Nothing on it changes the network or any device
+on it.
 
 ## How to Read It
 
-- **One band per floor.** Each floor is named at the left with how many
-  devices are on it, and holds that floor's eero.
-- **An eero's box** gives its model, what it does (router, access point)
-  and its address, then a row for each radio: its band, its channel, how
-  busy the air on that channel is, and how many devices are on it. Its
-  last line says how it reaches the eero it hangs from, or, for the
-  router, its firmware and how long it has been up.
-- **Devices sit beside the eero they're on**, in columns, each with its
-  name, its address and its signal in dBm (nearer 0 is stronger), or the
-  switch port or cable it comes in on.
-- **The switch and the modem sit with the router.** The switch shows its
-  ports, lit when linked; the modem shows its cable's channels, their
-  power and signal-to-noise, and how many codewords it couldn't correct.
-  The internet's provider and its last measured speeds sit left of the
-  modem.
-- **Links:** a solid line is a cable, a dashed one is Wi-Fi. Lines between
-  eeros run down the left, one lane each.
-- **Gold with a diamond means worth a look:** a radio busy half the time
-  or more, a device heard at −70 dBm or weaker, a link slower than the
-  rest of its route, one modem channel losing far more data than the
-  others, or a device using 80% or more of the internet's speed one way.
-  Each is also named in words in the panel under Worth a Look,
-  so nothing is told by colour alone. The internet being the narrowest
-  point is said under The Internet, since it isn't a fault.
-
-## A Device's Route to the Internet
-
-Opening a device (Return, or a click) lights its way to the internet on
-the map and lists it in the panel, hop by hop: each hop's medium, speed
-and signal. Below it, for each way (down and up), the hop with the least
-room, as a rate. A Wi-Fi hop's room is its speed less the time its busier
-radio is busy; a hop with no figure is counted and never guessed.
+- **The house is the outline.** Each storey is a row, named for its Wi-Fi
+  point, top floor first: the roof is on the top one and the ground lies
+  at the top of a basement. Under the storeys is the line in, the modem
+  and the provider; last, the devices at rest.
+- **A window is a device heard on that floor now**: lit, brighter when it
+  carries 5 Mb/s or more, and hollow in gold when it is faintly heard.
+- **A gold diamond means something there is worth a look**, and the row
+  says what in gold words: a radio busy half the time or more, a device
+  heard at −70 dBm or weaker, a slow cable, a device filling the line, a
+  modem channel losing far more data than the others. What counts is
+  net's to say; the page only says where.
+- **Each row ends in one figure** at the page's far edge: what the floor's
+  devices carry now, both ways together, or what the house does.
+- **The join between storeys is how one Wi-Fi point reaches the next**:
+  whole for a wire, dashed for Wi-Fi.
+- **A floor opens in place.** First what is worth a look there, a busy
+  radio with a meter of how busy; then its devices, each a signal mark
+  (a plug on a wire), a name, its band and one figure; then what the
+  point reaches and how, its address, and how many devices at rest were
+  last heard on it.
+- **A device opens inside its floor to its trace**: a line of stops, the
+  device, its Wi-Fi point, each storey after it, the modem, the provider.
+  How each stop reaches the next is above the link, Wi-Fi dashed and a
+  wire whole, and how fast below it, where net measured a rate. The same
+  way lights through the house's joins. A device net gave no way out has
+  no trace, and says so first. Under the trace are its signal, address,
+  channel, when it was heard and when it joined, and for a machine
+  mycelium runs on, its cells and the way to the mycelium map.
+- **The line in opens** to the channel losing data, if one is; down and up
+  as a strip of the modem's channels, a bar each by how clear it is down
+  and how strong up, the one losing data whole and gold and one with no
+  reading hollow; when the line was last tested and what it measured; and
+  the modem's address, how the router reaches it and when it was read.
+- **At rest is one row**, the devices net names that nothing carries now.
+  Opened, they are rows at the storeys' own level, the last heard first,
+  each saying where it was last heard and how long ago, as far as eero
+  said.
+- **Find** in the head turns into what is typed, and the outline becomes
+  the devices that match by name, address or maker, wherever they are.
+- **Where the reader is:** the row's name in the page's colour and a sprig
+  in the margin. Once something is open, everything off the way to it
+  steps back: its words go quiet and its drawing faint.
 
 Opening a device puts its name after the address's #, so the address
-opens the page on it, with the map holding the keys there:
-`#kitchen-printer` opens the printer. Where two devices share a name, it
-takes net's id instead, and a link by id opens the device too, as the
-launcher's do.
-
-A device eero counts gets Its Speed: what it carries each way now, and
-the most it carried in eero's last hour, with when, each as a rate.
+opens the page on it, its floor opened and the device inside it:
+`#device=kitchen-printer` opens the printer. Where two devices share a
+name, it takes net's id instead, and a link by id opens the device too,
+as the launcher's do.
 
 ## Keys
 
-| Key               | Does                                         |
-| ----------------- | -------------------------------------------- |
-| Arrows, h j k l   | Walk the map to the nearest device that way  |
-| Return            | Open the device the keys rest on             |
-| -                 | Step out to the eero it hangs from           |
-| Escape            | Close the details of the opened device       |
-| Shift+arrows      | Scroll the map                               |
-| i, +, o           | Zoom in and out                              |
-| 0                 | Fit the map to the room                      |
-| /                 | Find a device by name, address or maker      |
-| Tab               | Move between the map, the panel and the tree |
-| ? or F1           | List every key                               |
-
-In the tree, j and k (or the arrows) move, l and h open and close a
-floor, g and G go to the first and last, and Return opens a device.
+| Key            | Does                                                    |
+| -------------- | ------------------------------------------------------- |
+| j, k, arrows   | Step to the next or the last row                        |
+| g, G           | Go to the first or the last                             |
+| Return         | Open the row in place, or shut it                       |
+| Right arrow    | Open the row                                            |
+| -, left arrow  | Step out: shut what is open deepest                     |
+| /              | Find a device by name, address or maker                 |
+| Escape         | Step out, or let go of what was found                   |
+| m              | Open a machine on the mycelium map                      |
+| o              | Open the modem's own page, where it keeps one           |
+| ? or F1        | List every key                                          |
 
 ## What the Data Holds
 
 The page watches net's daemon at /feed/net, one kind of record at a
-time: each source and whether it answered (eero, the modem's status
-pages, the switch's own reader, Sony's receivers, HP's printers, the
-Apple TVs and the Samsung TVs), every device with its roles, maker, model, addresses, ports,
-radios and speed, and its path to the modem with its narrowest hop each
-way, every link between two devices with its medium, speed and signal,
-the internet's provider and speeds, and the concerns worth a look, each
-with its rank, worst first. At a terminal, `net` shows the same record,
-and `net devices NAME` one device in full.
+time: each source and whether it answered, every device with its roles,
+addresses, radios and speed and its path to the modem, every link between
+two devices with its medium, speed and signal, the internet's provider
+and speeds, and the concerns worth a look, each with its rank, worst
+first. At a terminal, `net` shows the same record, and `net devices
+NAME` one device in full: its maker, its hardware address, its ports and
+the modem's channels as a table, which this page leaves there.

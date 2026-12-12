@@ -1,0 +1,202 @@
+// What a thing open says under its rows: short pairs of a label and a
+// value, and the ways out of it as words wearing a key each. A value is
+// markup, each word of a record made safe before it joins one. Nothing
+// here touches the page, so each case is proven in node.
+
+import { pageOf } from "./line.ts";
+import type { Device, Network } from "./model.ts";
+import { homeOf, type Machine, type Mycelium } from "./mycelium.ts";
+import { lastOn, strengthOf } from "./outline.ts";
+import { endAt, type House, linkBetween, mediumOf, via } from "./storeys.ts";
+import { ago, dbm, escaped, lasted, linkSpeed, plural, v4 } from "./words.ts";
+
+/** A label and its value, the value markup. */
+type Fact = readonly [label: string, value: string];
+
+/** A way out of a thing: where it goes, the words for it and the key that follows it. */
+interface Way {
+  readonly href: string;
+  readonly words: string;
+  readonly key: string;
+}
+
+/** What each of net's sources is called where a fact says who read it. */
+const READ_BY: { readonly [source: string]: string } = { modem: "the modem's own pages" };
+
+/** Words set in the mono face: an address. */
+function code(words: string): string {
+  return `<span class="code" translate="no">${escaped(words)}</span>`;
+}
+
+/** The pairs drawn as a list of terms, or nothing where there is none. */
+function facts(pairs: readonly (Fact | undefined)[]): string {
+  const said = pairs.filter((pair) => pair !== undefined);
+  return said.length === 0
+    ? ""
+    : `<dl class="facts">${said.map(([label, value]) => `<dt>${escaped(label)}</dt><dd>${value}</dd>`).join("")}</dl>`;
+}
+
+/** The ways out of the thing open deepest, each a link wearing its own key. */
+function ways(found: readonly (Way | undefined)[]): string {
+  const links = found
+    .filter((each) => each !== undefined)
+    .map(
+      (each) =>
+        `<a href="${escaped(each.href)}" data-way="${each.key}">${escaped(each.words)} <kbd>${each.key}</kbd></a>`,
+    );
+  return links.length === 0 ? "" : `<p class="ways"><i>open in</i> ${links.join(" ")}</p>`;
+}
+
+/** The machine `device` is, as mycelium sees it, where mycelium runs on it. */
+function machineOf(mycelium: Mycelium, device: Device): Machine | undefined {
+  return mycelium.machines.find((each) => each.name === device.name);
+}
+
+/** A machine's cells in a few words: how many, and how many of them wait on Joel. */
+function cellsSaid(machine: Machine): string {
+  const count = [...machine.cells.values()].reduce((sum, n) => sum + n, 0);
+  const waiting = machine.cells.get("needs-you") ?? 0;
+  return waiting === 0 ? plural(count, "cell") : `${plural(count, "cell")}, ${waiting} waiting`;
+}
+
+/** What `device` is addressed by, as a fact. */
+function addressFact(device: Device): Fact | undefined {
+  const address = v4(device);
+  return address === undefined ? undefined : ["address", code(address)];
+}
+
+/** When eero first saw `device`, and what mycelium runs on it, as the facts that end a device's. */
+function standingFacts(
+  device: Device,
+  mycelium: Mycelium,
+  now: number,
+): readonly (Fact | undefined)[] {
+  const machine = machineOf(mycelium, device);
+  return [
+    device.joinedAt === undefined ? undefined : ["joined", ago(device.joinedAt, now)],
+    machine === undefined ? undefined : ["in the mycelium", escaped(cellsSaid(machine))],
+  ];
+}
+
+/** What the facts of a device read beside the device itself. */
+interface Reading {
+  readonly network: Network;
+  readonly house: House;
+  readonly mycelium: Mycelium;
+  /** Now, in seconds since the epoch. */
+  readonly now: number;
+}
+
+/**
+ * The facts of a device heard now, opened on its storey: that its way out
+ * isn't known first, where net gave it none, then its signal, its address,
+ * its channel, when it was heard and by whom, and what stands of it.
+ */
+function deviceFacts(device: Device, traced: boolean, reading: Reading): string {
+  const { network, mycelium, now } = reading;
+  const link = linkBetween(network, device.id, via(network, device));
+  const signal = link?.signalDbm;
+  const by = device.source === undefined ? "" : `, by ${escaped(device.source)}`;
+  return facts([
+    traced ? undefined : ["way out", "not known"],
+    signal === undefined ? undefined : ["signal", `${dbm(signal)} dBm, ${strengthOf(signal).word}`],
+    addressFact(device),
+    link?.channel === undefined ? undefined : ["channel", String(link.channel)],
+    device.readAt === undefined ? undefined : ["heard", `${ago(device.readAt, now)}${by}`],
+    ...standingFacts(device, mycelium, now),
+  ]);
+}
+
+/** The facts of a device at rest: where and when it was last heard, and what stands of it. */
+function restingFacts(device: Device, reading: Reading): string {
+  const { house, mycelium, now } = reading;
+  const on = lastOn(device, house);
+  const at = device.heardAt;
+  return facts([
+    on === undefined ? undefined : ["last on", `<span translate="no">${escaped(on)}</span>`],
+    at === undefined ? undefined : ["last heard", ago(at, now)],
+    addressFact(device),
+    ...standingFacts(device, mycelium, now),
+  ]);
+}
+
+/** The ways out of a device: the mycelium map, for a machine mycelium runs on. */
+function deviceWays(device: Device, mycelium: Mycelium): string {
+  const machine = machineOf(mycelium, device);
+  return ways([
+    machine === undefined
+      ? undefined
+      : { href: `../${homeOf(machine.name)}`, words: "the mycelium map", key: "m" },
+  ]);
+}
+
+/**
+ * The facts of a storey: what its point reaches and how, its address, and
+ * how many devices at rest were last heard on it.
+ */
+function storeyFacts(point: Device, reading: Reading): string {
+  const { network, house } = reading;
+  const up = via(network, point);
+  const far = up === undefined ? undefined : house.byId.get(up);
+  const link = linkBetween(network, point.id, up);
+  const channel = link?.channel === undefined ? "" : ` on channel ${link.channel}`;
+  const how = mediumOf(link) === "wifi" ? `by Wi-Fi${channel}` : "by wire";
+  const name = far === house.modem ? "the modem" : (far?.name ?? "");
+  const rested = house.resting.filter((device) => device.lastOn === point.id).length;
+  return facts([
+    far === undefined
+      ? undefined
+      : ["reaches", `<span translate="no">${escaped(name)}</span>, ${how}`],
+    addressFact(point),
+    rested === 0 ? undefined : ["at rest", `${plural(rested, "more device")}`],
+  ]);
+}
+
+/** The modem's own fact: its address in the house, and how long it has been on. */
+function modemFact(modem: Device): Fact {
+  const address = v4(modem);
+  const on = modem.upS === undefined ? "" : `on for ${lasted(modem.upS)}`;
+  return ["the modem", [address === undefined ? "" : code(address), on].filter(Boolean).join(", ")];
+}
+
+/** How the router reaches the modem: by wire, from which of its ports and how fast. */
+function routerFact(modem: Device, { network, house }: Reading): Fact | undefined {
+  const { gateway } = house;
+  const link = linkBetween(network, modem.id, gateway?.id);
+  if (link === undefined || gateway === undefined) {
+    return undefined;
+  }
+  const { port } = endAt(link, gateway.id);
+  const from = port === undefined ? "" : ` from its port ${escaped(port)}`;
+  const speed = link.speedMbps === undefined ? "" : `, ${linkSpeed(link.speedMbps)}`;
+  return ["the router", `by wire${from}${speed}`];
+}
+
+/** When the modem was last read, and from where. */
+function readFact(modem: Device, now: number): Fact | undefined {
+  if (modem.readAt === undefined) {
+    return undefined;
+  }
+  const by = READ_BY[modem.source ?? ""] ?? modem.source;
+  const from = by === undefined ? "" : `, from ${escaped(by)}`;
+  return ["read", `${ago(modem.readAt, now)}${from}`];
+}
+
+/** The facts of the line in: the modem, how the router reaches it, and when it was read. */
+function lineFacts(reading: Reading): string {
+  const { modem } = reading.house;
+  return modem === undefined
+    ? ""
+    : facts([modemFact(modem), routerFact(modem, reading), readFact(modem, reading.now)]);
+}
+
+/** The ways out of the line in: the modem's own page, where its address is one a browser opens. */
+function lineWays(house: House): string {
+  const page = pageOf(house.modem?.modem?.address);
+  return ways([
+    page === undefined ? undefined : { href: page, words: "the modem's page", key: "o" },
+  ]);
+}
+
+export type { Reading };
+export { deviceFacts, deviceWays, lineFacts, lineWays, restingFacts, storeyFacts };

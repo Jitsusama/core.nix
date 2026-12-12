@@ -5,35 +5,45 @@ and drawn live from net's daemon through the local sites' `/feed/net`. It
 is built on the local sites' kit by [`site.nix`][site], which leaves this
 note behind.
 
-| File          | What it holds                                                  |
-| ------------- | -------------------------------------------------------------- |
-| `site.ts`     | the page: its watches, its keys, and what's open               |
-| `hearing.ts`  | what net's watches told beside their records, for the lede     |
-| `model.ts`    | net's records read back as the network they describe           |
-| `shape.ts`    | the network's shape: floors, who hangs from whom, the gateway  |
-| `words.ts`    | how figures and devices are said                               |
-| `map.ts`      | the floors drawn as SVG, stacked on a phone, with `wires.ts`   |
-| `grid.ts`     | where the map's parts sit, and the least room across takes     |
-| `svg.ts`      | drawing SVG: elements, words fitted to room, the look mark     |
-| `view.ts`     | the map's zoom, its edges, and walking it by arrow             |
-| `elements.ts` | the panel's HTML: facts, tables and the look mark              |
-| `panel.ts`    | the panel when nothing is open, and what a search finds        |
-| `device.ts`   | one device in full, with `cable.ts` for the modem's channels   |
-| `machine.ts`  | a machine as mycelium sees it, in its panel                    |
-| `mycelium.ts` | the mycelium node's cells and machines, as `beside.ts` watches |
-| `tree.ts`     | every device as a tree, walked by its own keys                 |
-| `where.ts`    | what's said as the keys land, and how an address names one     |
-| `index.html`  | the page, with `site.css`, `map.css` and `panel.css` its styles |
-| `index.md`    | its Markdown twin, with `llms.txt` for a model                 |
-| `tests/`      | the reading of the records, the words and the view, tried      |
+The page is the house as one outline, in the look accepted for Code: a
+storey a row, then the line in, then the devices at rest folded into one
+row, each row opened in place under itself. Where the reader is, what
+they have open and each step they take are the kit's walk (`walk.ts` and
+`outline.ts` there), as on Code, so the two behave alike: the page hands it
+its drawing, what a press on a fold does and what the address follows.
+What the kit has none of is the page's own, in `site.ts`: the outline
+written only where it differs, a press and the pointer on a row, the list
+of keys as one stop for Tab, and the find, whose rows the walk can't open
+or shut, so a press on one goes to where it is and a step out lets go of
+the name.
 
-In `tests/`, `network-reads-live-test.py` is `network-site-reads-live`: the page
-Nix builds, read in a headless browser through the sites' server beside a
-stand-in net holding `net.json` and a stand-in node holding `node.json`, as
-the records change, stop and come back, every device within a phone's width,
-a house with switches and a full floor stacked within a phone's width and a
-laptop's, stacked in a window just short of the room across takes, drawn across
-again as the room grows, within its budget and passing the web-design skill's
-page checks.
+| File          | What it holds                                                   |
+| ------------- | --------------------------------------------------------------- |
+| `site.ts`     | the page: its watches, its walk, its presses, keys and find     |
+| `model.ts`    | net's records read back as the network they describe            |
+| `storeys.ts`  | the house: a storey a Wi-Fi point, those at rest, the joins     |
+| `worth.ts`    | what is worth a look, and the row each thing is said on         |
+| `outline.ts`  | each row's few words and one figure, its name, what a find hits |
+| `trace.ts`    | a device's way out as stops, and how each reaches the next      |
+| `line.ts`     | the line in: the channels as bars, and the modem's page         |
+| `facts.ts`    | the pairs of a label and a value, and the ways out, under a row |
+| `draw.ts`     | the outline drawn, each row opened in place under itself        |
+| `marks.ts`    | the marks: a storey's windows, a signal, a meter, a strip       |
+| `where.ts`    | how an address names a device, and what landing on one opens    |
+| `standing.ts` | the one line at the foot, and what stands where nothing's drawn |
+| `hearing.ts`  | what net's watches couldn't read, for the foot                  |
+| `words.ts`    | how figures, times and names are said                           |
+| `mycelium.ts` | the mycelium node's cells and machines, as `beside.ts` watches  |
+| `index.html`  | the page, with `site.css` and `inside.css` its styles           |
+| `marks.css`   | the marks, alike wherever they're drawn                         |
+| `index.md`    | its Markdown twin, with `llms.txt` for a model                  |
+| `favicon.svg` | its mark, a house with a signal in it                           |
+| `tests/`      | each reading tried in Node, and the page tried live             |
+
+The drawing it was built to has no map of every link at once, so the map,
+its zoom and pan, the tree beside it and the panel are gone. What each
+device's own page said in full (its maker, hardware address, firmware,
+ports, the modem's channels as a table) is still `net devices NAME` at a
+terminal.
 
 [site]: ../../local-sites/site.nix

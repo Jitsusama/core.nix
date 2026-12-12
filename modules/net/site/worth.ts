@@ -1,0 +1,220 @@
+// What is worth a look, and where it is said. net names each concern in a
+// whole sentence; the outline says each on the row it belongs to, in a few
+// gold words on the storey or the line in, and when that row opens as a row
+// of its own or on its device's. The page draws the line where net does,
+// so nothing here decides what is a concern, only where one stands and
+// how briefly it reads. Nothing here touches the page.
+
+import type { Concern, Device, Network } from "./model.ts";
+import { endAt, type House, linkBetween, via } from "./storeys.ts";
+import { dbm, lasted, linkSpeed } from "./words.ts";
+
+/** A sentence's own stop, which a phrase joined to others drops. */
+const STOP = /\.$/u;
+/** The channel a concern about the modem's line names, by its number. */
+const CHANNEL = /channel (?<number>\d+)/u;
+const PERCENT = 100;
+
+/** The row a concern is said on: a storey, by its point, or the line in. */
+type Place = { readonly storey: string } | "line";
+
+/** A row of its own for something worth a look, inside the row it belongs to. */
+interface Look {
+  readonly name: string;
+  readonly says: string;
+  /** How full its meter is drawn, from none to whole, where it has one. */
+  readonly share: number | undefined;
+  readonly figure: string;
+  /** net's own sentence, said where the pointer rests on it. */
+  readonly whole: string;
+}
+
+/**
+ * The concerns the outline says: every one but the internet's own ceiling,
+ * which is the line's speed and no fault, in net's order, worst first.
+ */
+function looksOf(network: Network): readonly Concern[] {
+  return network.concerns.filter((concern) => concern.kind !== "ceiling");
+}
+
+/** Where `concern` is said: the line in for the modem's, else the storey its device is on. */
+function placeOf(concern: Concern, house: House): Place | undefined {
+  if (concern.device === house.modem?.id) {
+    return "line";
+  }
+  const row = house.rowOf(concern.device);
+  const point = row === undefined ? undefined : house.storeys[row]?.point.id;
+  return point === undefined ? undefined : { storey: point };
+}
+
+/** The concerns said on the storey of the point `id`, worst first. */
+function onStorey(network: Network, house: House, id: string): readonly Concern[] {
+  return looksOf(network).filter((concern) => {
+    const place = placeOf(concern, house);
+    return place !== undefined && place !== "line" && place.storey === id;
+  });
+}
+
+/** The concerns said on the line in, worst first. */
+function onLine(network: Network, house: House): readonly Concern[] {
+  return looksOf(network).filter((concern) => placeOf(concern, house) === "line");
+}
+
+/** The concerns about the device `id` itself. */
+function about(network: Network, id: string): readonly Concern[] {
+  return looksOf(network).filter((concern) => concern.device === id);
+}
+
+/** The channel of the modem's line `concern` names, when it names one. */
+function channelOf(concern: Concern): number | undefined {
+  const named = CHANNEL.exec(concern.on ?? "")?.groups?.["number"];
+  return named === undefined ? undefined : Number(named);
+}
+
+/** The signal `device` is heard at by what it hangs from, where net gives one. */
+function signalOf(network: Network, device: Device): number | undefined {
+  return linkBetween(network, device.id, via(network, device))?.signalDbm;
+}
+
+/** `concern` in a few words, as its row says it shut. */
+function phraseOf(concern: Concern, house: House): string {
+  const name = house.byId.get(concern.device)?.name ?? concern.device;
+  switch (concern.kind) {
+    case "busy":
+      return `its ${concern.on ?? "Wi-Fi"} radio is busy`;
+    case "weak":
+      return `${name} is faintly heard`;
+    case "slow":
+      return `${name} is on a slow cable`;
+    case "fills":
+      return `${name} fills the line ${concern.on ?? ""}`.trim();
+    default:
+      return concern.says.replace(STOP, "");
+  }
+}
+
+/**
+ * What a shut row says of `concerns`, its own: the worst alone, in a few
+ * words, since the rest are said once the row opens; and nothing where
+ * there is none. Several channels losing data are one saying, counted.
+ */
+function saidOf(concerns: readonly Concern[], house: House): string {
+  const [worst] = concerns;
+  if (worst === undefined) {
+    return "";
+  }
+  const lost = concerns.filter((concern) => concern.kind === "lost").length;
+  if (worst.kind === "lost") {
+    return lost === 1 ? "one channel is losing data" : `${lost} channels are losing data`;
+  }
+  return phraseOf(worst, house);
+}
+
+/** What a device's own row says of `concern` about it, after its band. */
+function onDevice(concern: Concern, network: Network, device: Device): string {
+  const signal = signalOf(network, device);
+  const link = linkBetween(network, device.id, via(network, device));
+  switch (concern.kind) {
+    case "weak":
+      return signal === undefined ? "faint" : `faint, ${dbm(signal)} dBm`;
+    case "slow":
+      return link?.speedMbps === undefined
+        ? "slow cable"
+        : `slow cable, ${linkSpeed(link.speedMbps)}`;
+    case "fills":
+      return `fills the line ${concern.on ?? ""}`.trim();
+    default:
+      return concern.says.replace(STOP, "");
+  }
+}
+
+/** A busy radio as a row: its name, the word, a meter of how busy and the share. */
+function busyLook(concern: Concern, point: Device): Look {
+  const radio = point.radios.find((each) => each.name === concern.on);
+  const busy = radio?.busyPct;
+  return {
+    name: `${concern.on ?? "Wi-Fi"} radio`,
+    says: "busy",
+    share: busy === undefined ? undefined : Math.min(1, Math.max(0, busy / PERCENT)),
+    figure: busy === undefined ? "" : `${busy}%`,
+    whole: concern.says,
+  };
+}
+
+/** A storey's own concern as a row inside it; one about a device on it is that device's row's. */
+function storeyLook(concern: Concern, network: Network, house: House): Look | undefined {
+  const point = house.byId.get(concern.device);
+  if (point === undefined || !point.roles.includes("access-point")) {
+    return undefined;
+  }
+  if (concern.kind === "busy") {
+    return busyLook(concern, point);
+  }
+  if (concern.kind === "slow") {
+    const far = concern.other ?? via(network, point);
+    const link = linkBetween(network, point.id, far);
+    const end = link === undefined ? undefined : endAt(link, point.id).port;
+    return {
+      name: end === undefined ? "Its cable" : `Its cable, port ${end}`,
+      says: "slow",
+      share: undefined,
+      figure: link?.speedMbps === undefined ? "" : linkSpeed(link.speedMbps),
+      whole: concern.says,
+    };
+  }
+  return {
+    name: point.name,
+    says: concern.says.replace(STOP, ""),
+    share: undefined,
+    figure: "",
+    whole: concern.says,
+  };
+}
+
+/** The rows of what is worth a look on the storey of the point `id`, its own alone. */
+function storeyLooks(network: Network, house: House, id: string): readonly Look[] {
+  return onStorey(network, house, id).flatMap(
+    (concern) => storeyLook(concern, network, house) ?? [],
+  );
+}
+
+/** A concern on the line in as a row: a channel losing data by its number, else net's words. */
+function lineLook(concern: Concern, house: House): Look {
+  const channel = channelOf(concern);
+  const { modem } = house;
+  const lost = modem?.modem?.downstream.find((each) => each.channel === channel)?.uncorrectable;
+  if (concern.kind !== "lost" || channel === undefined) {
+    return {
+      name: "The modem",
+      says: concern.says.replace(STOP, ""),
+      share: undefined,
+      figure: "",
+      whole: concern.says,
+    };
+  }
+  const since = modem?.upS === undefined ? "" : `, in ${lasted(modem.upS)}`;
+  return {
+    name: `Channel ${channel}, down`,
+    says: `data lost past mending${since}`,
+    share: undefined,
+    figure: lost === undefined ? "" : lost.toLocaleString("en-CA"),
+    whole: concern.says,
+  };
+}
+
+/** The rows of what is worth a look on the line in. */
+function lineLooks(network: Network, house: House): readonly Look[] {
+  return onLine(network, house).map((concern) => lineLook(concern, house));
+}
+
+/** The channels down that net names as losing data. */
+function losing(network: Network, house: House): ReadonlySet<number> {
+  return new Set(
+    onLine(network, house)
+      .filter((concern) => concern.kind === "lost")
+      .flatMap((concern) => channelOf(concern) ?? []),
+  );
+}
+
+export type { Look };
+export { about, lineLooks, losing, onDevice, onLine, onStorey, saidOf, storeyLooks };
