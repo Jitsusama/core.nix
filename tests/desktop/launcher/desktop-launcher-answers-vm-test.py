@@ -1103,8 +1103,12 @@ def begins_at_sunset(drawer: Json) -> bool:
     )
 
 
-def date_steps_into_its_calendars(desktop: Desktop) -> None:
-    """Step Date into today in other calendars, once without the reader and once with it."""
+def test_date_steps_into_today_in_other_calendars(desktop: Desktop) -> None:
+    """Date steps into today in other calendars, once without the reader and once with it.
+
+    A subtest of its own since 2026-12-12: it opened the one below, whose failures read to a
+    place each fell here, so the list that excuses one excused the clock's cases with it.
+    """
     # Seen from Greenwich, as whereabouts would say it, with no zone to move the clock to,
     # so the Hebrew day says when the sun sets there to begin it. What was there before is
     # put back after, or nowhere.
@@ -1209,11 +1213,7 @@ def calendars_asked(desktop: Desktop) -> None:
 
 
 def test_the_time_here_says_how_the_clock_is_kept(desktop: Desktop) -> None:
-    """The time here says how chrony keeps the clock, each server a thing to dig into.
-
-    The same reader reckons the date in other calendars, which Date steps into.
-    """
-    date_steps_into_its_calendars(desktop)
+    """The time here says how chrony keeps the clock, each server a thing to dig into."""
     kept_by_the_stand_in(desktop)
     time_inside(desktop)
     reads = [str(thing["reads"]) for thing in desktop.showing()["things"]]
