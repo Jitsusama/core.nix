@@ -21289,8 +21289,11 @@ Tokens are held in memory alone and never logged, nor said in
 afresh, `{"name": "feeds", "file", "state", "why"?, "feeds": {NAME:
 {"until", "left_s"}}}`, naming only the feeds the file names:
 `refused` with why while the file isn't taken, a token held runs out
-within the hour, or a quarter of its life where that is less, or a
-mint failed with none standing, and `answering` otherwise.
+within the hour, or a quarter of its life where that is less, a
+mint failed with none standing, or, where its feed says `every_s`,
+its last mint failed, said `NAME stands N s more, and its mint
+failed: WHY` from the first that fails till a mint stands, since its
+maker may have dropped the token held; and `answering` otherwise.
 
 A worker takes them only as it takes a hand, from the machine
 `--lends-from` names and by the paths above, and writes each standing

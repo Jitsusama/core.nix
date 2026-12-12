@@ -52,7 +52,11 @@ What the lender hands the machines it lends to, and says of itself:
 
 - `looked.rs`: one look at what a lender hands one machine, its cuts and
   its lend file read once.
-- `feeds.rs`: the tokens a lender feeds the workers it hands to.
+- `feeds.rs`: the tokens a lender feeds the workers it hands to, each
+  minted here and held while it stands.
+- `fed.rs`: those tokens as a worker's node writes them where its
+  programs read them, a folder for each feed named and one for every
+  other, and takes away only what it wrote.
 - `noted.rs`: why each machine was last said to be handed nothing, so
   the log says a reason once.
 - `health.rs`: how the lend stands, for the node's `health`.
