@@ -84,7 +84,8 @@ fn leaves_for_a_carry(skiff: &Shared<Memory>, minutes: i64) -> jiff::Timestamp {
 /// harness's join does while a hold of it stands ([`joined`]). The
 /// node asks a session it saw run here again to go on, so one it
 /// didn't see inside its wait, as a loaded machine may leave it,
-/// fails here and not at a count further on. When that carry began.
+/// fails here and not at a count further on: in the person's case
+/// too, where nothing is counted. When that carry began.
 async fn comes_back_from_a_carry(
     skiff: &Shared<Memory>,
     session: &Session,
@@ -270,8 +271,8 @@ async fn the_wait_is_counted_from_the_third_last_carry_begun_within_the_hour() {
         waits_from(first),
         "it waits out the hour of the earliest of the three"
     );
-    // As the node's own carry to ease its machine brings one: counted,
-    // and asked nothing.
+    // A fourth noted within the hour, as a road that is noted and
+    // asked nothing may bring one: laid here as one more of KESTRL's.
     comes_back_from_a_carry(&skiff, &session, 20).await;
     assert_eq!(
         harbor_asks(&skiff, AGENT).await,
