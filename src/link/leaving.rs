@@ -14,24 +14,28 @@
 //! would have shown the person a room lost.
 //!
 //! Such a link lays none of them now, where the newer link asked
-//! within [`ASKED_WITHIN`] of its leaving. The newer link owes them
-//! instead, from before it asks until its own end is made ([`Owed`]):
-//! one that fails in between lays them as it goes, where no link
-//! holds the machine's claim and the machine still reads as linked.
-//! Its record keeps every word it said through a takeover, as it
-//! does while one link stands: nothing was out of reach, so nothing
-//! is put back ([`store::reached`]).
+//! within [`ASKED_WITHIN`] of its leaving and a link holds the
+//! machine's claim [`TAKEN_UP_WITHIN`] after the older let it go
+//! ([`End::taken_up`]). The newer link owes them instead, from
+//! before it asks until its own end is made ([`Owed`]): one that
+//! fails in between lays them as it goes, where no link holds the
+//! machine's claim and the machine still reads as linked. A newer
+//! link that asked and is gone takes no claim up, so the older one
+//! marks its own drop, a second late. The sessions the record names
+//! stay in reach through a takeover; what the machine's node alone
+//! said is dropped as after a drop, since the newer link may be
+//! another run's ([`store::taken_over`]).
 //!
-//! What stays unmarked: a newer link ended before the older one
-//! lets go, which then leaves to no link, and one killed outright,
-//! as any link killed outright marks nothing. Both are ended by the
-//! next link let in, or by the node's next start.
+//! What stays unmarked: a newer link killed outright once it holds
+//! the claim, as any link killed outright marks nothing, and one
+//! that ends where the claim can't be asked for. Both are ended by
+//! the next link let in, or by the node's next start.
 
 use std::io;
 use std::time::Duration;
 
-use super::takeover::{self, TAKEN_OVER_WITHIN};
-use super::{Asking, End, Ending, Housed, Starting, link_stands};
+use super::takeover::{self, Name, TAKEN_OVER_WITHIN};
+use super::{Asking, End, Ending, Housed, LOOK_EVERY, Starting, link_stands};
 use crate::facts::{Machine, Readiness};
 use crate::link::presence::heard::left::left_now;
 use crate::store::{self, Store};
@@ -44,15 +48,22 @@ use crate::store::{self, Store};
 /// is gone, so the older link marks its own drop, as any link does.
 const ASKED_WITHIN: Duration = Duration::from_secs(TAKEN_OVER_WITHIN.as_secs() / 2);
 
+/// How long a link that leaves its marks to a newer one waits, its
+/// claim let go, for a link to take the claim up: four of the looks
+/// a newer link makes for it ([`takeover::claimed_as`]).
+const TAKEN_UP_WITHIN: Duration = LOOK_EVERY;
+
 /// Whether a newer link with `machine` asked for its claim within
-/// [`ASKED_WITHIN`] of `left`, by either kind of ask: the newest of
-/// the two marks that read. One that can't be read is no ask, so the
-/// link marks its drop.
-fn asked_lately(store: &impl Store, machine: &str, left: i64) -> bool {
-    let asks = [
-        store.superseded(machine),
-        store.superseded_unproved(machine),
-    ];
+/// [`ASKED_WITHIN`] of `left`, by an ask a link whose far end's name
+/// is proved as `name` says heeds: the newest of the marks that
+/// read. One that can't be read is no ask, so the link marks its
+/// drop.
+fn asked_lately(store: &impl Store, machine: &str, name: Name, left: i64) -> bool {
+    let unproved = match name {
+        Name::Proved => Ok(None),
+        Name::Unproved => store.superseded_unproved(machine),
+    };
+    let asks = [store.superseded(machine), unproved];
     let newest = asks.into_iter().filter_map(|ask| ask.ok().flatten()).max();
     newest.is_some_and(|asked| u128::from(left.abs_diff(asked)) <= ASKED_WITHIN.as_millis())
 }
@@ -92,6 +103,9 @@ pub(super) struct Owed<S: Store> {
     machine: String,
     housed: Housed,
     owes: bool,
+    /// Whether another link held the machine's claim as this one
+    /// began, so that this one takes it over.
+    takes_over: bool,
 }
 
 impl<S: Store> Owed<S> {
@@ -102,6 +116,18 @@ impl<S: Store> Owed<S> {
             machine: machine.to_owned(),
             housed,
             owes: true,
+            takes_over: matches!(store.claim(machine), Ok(None)),
+        }
+    }
+
+    /// Puts the machine's record back as the link is let in: as
+    /// ready where it read out of reach, and without what its node
+    /// alone said where this link takes another over.
+    pub(super) fn let_in(&self) -> store::Revived {
+        if self.takes_over {
+            store::taken_over(&self.store, &self.machine)
+        } else {
+            store::reached(&self.store, &self.machine)
         }
     }
 
@@ -115,12 +141,15 @@ impl<S: Store> Owed<S> {
 
 impl<S: Store> Drop for Owed<S> {
     fn drop(&mut self) {
-        if !self.owes || !stands_unmarked(&self.store, &self.machine) {
+        if !self.owes {
             return;
         }
         // A link that holds the claim marks its own drop, and a claim
-        // that can't be asked for may be held.
-        if let Ok(Some(_claim)) = self.store.claim(&self.machine) {
+        // that can't be asked for may be held. Asked for before the
+        // marks are read, so two that owe them lay them once.
+        if let Ok(Some(_claim)) = self.store.claim(&self.machine)
+            && stands_unmarked(&self.store, &self.machine)
+        {
             let left = left_now();
             let _ = self.store.mark_ended(&self.machine, left);
             self.housed.drops(&self.store, &self.machine, left);
@@ -139,9 +168,10 @@ fn stands_unmarked(store: &impl Store, machine: &str) -> bool {
 impl<S: Store> End<S> {
     /// Marks the link left as it ends, however it ended, and its machine
     /// out of reach, and gives back how it ended. But for one a newer
-    /// link took over, that link having asked within [`ASKED_WITHIN`]:
-    /// its machine is handed on, so it lays no mark of a drop.
-    pub(super) fn leave(&mut self, result: io::Result<Ending>) -> io::Result<Ending> {
+    /// link took over, that link having asked within [`ASKED_WITHIN`]
+    /// and a link having taken its claim up ([`Self::taken_up`]): its
+    /// machine is handed on, so it lays no mark of a drop.
+    pub(super) async fn leave(&mut self, result: io::Result<Ending>) -> io::Result<Ending> {
         let left = left_now();
         self.stands_apart(true);
         // Had the link died outright, the last minute's mark would stand.
@@ -149,7 +179,8 @@ impl<S: Store> End<S> {
             .store
             .mark_linked(&self.other, self.hearing.linked_until());
         let taken = (result.as_ref()).is_err_and(|error| takeover::taken_over_by(error).is_some());
-        if taken && asked_lately(&self.store, &self.other, left) {
+        let asked = taken && asked_lately(&self.store, &self.other, self.name, left);
+        if asked && self.taken_up().await {
             return result;
         }
         // A handover is the link's work done, so only a drop counts as one.
@@ -158,5 +189,25 @@ impl<S: Store> End<S> {
         }
         self.housed.drops(&self.store, &self.other, left);
         result
+    }
+
+    /// Lets the machine's claim go to the newer link that asked for
+    /// it, and says [`TAKEN_UP_WITHIN`] on whether the marks of this
+    /// link's leaving are another's to lay: a link holds the claim,
+    /// which carries the machine or owes it its marks ([`Owed`]), or
+    /// a drop was marked meanwhile. Where the claim is free then and
+    /// nothing is marked, the link that asked is gone, so this one
+    /// takes the claim back to mark its own drop under it. A claim
+    /// that can't be asked for may be held, so nothing is laid.
+    async fn taken_up(&mut self) -> bool {
+        drop(self.claim.take());
+        tokio::time::sleep(TAKEN_UP_WITHIN).await;
+        match self.store.claim(&self.other) {
+            Ok(Some(claim)) if stands_unmarked(&self.store, &self.other) => {
+                self.claim = Some(claim);
+                false
+            }
+            _ => true,
+        }
     }
 }

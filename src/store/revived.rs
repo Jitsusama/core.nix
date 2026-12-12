@@ -27,10 +27,28 @@ use crate::facts::{ArrivalFence, Attended, Readiness};
 /// within the moment, so a line said here was said of every link made
 /// again (round 000057).
 pub fn reached(store: &impl Store, machine: &str) -> Revived {
+    put_back(store, machine, false)
+}
+
+/// As [`reached`], for a link let in where another held `machine`'s
+/// claim as it began: it takes that link over, which marks no drop
+/// where it leaves its machine to this one, so the record may stand
+/// ready with the words of a node that has started again since. A
+/// record that reads ready drops them too, so a takeover leaves of
+/// them what a drop and a new link do. One that reads stopped is
+/// left as it reads.
+pub fn taken_over(store: &impl Store, machine: &str) -> Revived {
+    put_back(store, machine, true)
+}
+
+/// What [`reached`] does, and for a record that reads ready as well
+/// where `standing` says a link stood with its machine.
+fn put_back(store: &impl Store, machine: &str, standing: bool) -> Revived {
     let Some(mut said) = store.machines().into_iter().find(|one| one.name == machine) else {
         return Revived::Whole;
     };
-    if said.state != Readiness::Unreachable {
+    let stood = standing && said.state == Readiness::Ready;
+    if said.state != Readiness::Unreachable && !stood {
         return Revived::Whole;
     }
     let told = said.attended != Attended::Untold || said.arrival_fence.is_as_declared();
@@ -58,7 +76,8 @@ pub fn reached(store: &impl Store, machine: &str) -> Revived {
     }
 }
 
-/// What [`reached`] made of a machine's record as its link was let in.
+/// What [`reached`] or [`taken_over`] made of a machine's record as
+/// its link was let in.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[must_use]
 pub enum Revived {

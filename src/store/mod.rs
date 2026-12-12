@@ -32,7 +32,7 @@ mod waited;
 
 pub use far::{FarEnds, NOTED_WITHIN};
 pub use left::{Ended, Leavings};
-pub use revived::{Revived, reached, unsaid_still};
+pub use revived::{Revived, reached, taken_over, unsaid_still};
 pub use tidy::{Tidied, hourly as tidy_hourly};
 pub use waited::Waited;
 

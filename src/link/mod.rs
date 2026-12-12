@@ -1821,7 +1821,7 @@ async fn run_paced(
     let unsaid = if keeper || record == copies::Record::LeftOut {
         store::Revived::Whole
     } else {
-        store::reached(&store, &other.machine)
+        owed.let_in()
     };
     let (answering, mut answered) = mpsc::unbounded_channel();
     let (runs, mut run_said) = Runs::new();
@@ -2006,6 +2006,7 @@ async fn run_paced(
         unheld,
         awaited,
         housed: owed.end_made(),
+        name,
         node: starting.map(|starting| starting.node),
         fared: None,
         handed_on,
@@ -2088,7 +2089,7 @@ async fn run_paced(
         unjudged_next: tokio::time::Instant::now(),
         refusals: Refusals::default(),
         at_rest,
-        _claim: claim,
+        claim: Some(claim),
     };
     let mut fared_heard = end.fares();
     end.stands_apart(false);
@@ -2113,7 +2114,7 @@ async fn run_paced(
     if let Err(error) = opened {
         end.keep_tally(&writing.tally);
         let waited = end.leave_waiting();
-        let result = end.leave(Err(error));
+        let result = end.leave(Err(error)).await;
         end.watch_left(Vec::new(), waited);
         return result;
     }
@@ -2234,7 +2235,7 @@ async fn run_paced(
     end.tell_filed(true).await;
     let waited = end.leave_waiting();
     let held = end.leave_held();
-    let result = end.leave(result);
+    let result = end.leave(result).await;
     end.watch_left(held, waited);
     result
 }
@@ -4125,8 +4126,8 @@ fn let_in_by_word(store: &impl Store, machine: &str) -> bool {
 
 /// Whether a link of this machine's own with `machine` stands, as the
 /// store's marks say: one was let in ([`admitted`]) and none has
-/// dropped since ([`End::leave`]). One that a newer link took over
-/// marks none, and the newer is let in after it, so the newer stands. A
+/// dropped since ([`End::leave`]). One a newer link took over, and
+/// took the claim of, marks none: the newer is let in, so it stands. A
 /// drop stamped at the millisecond the next link was let in reads as
 /// one since, as does any where the clock was set back between the
 /// two, and one stamped ahead of the clock
@@ -4757,6 +4758,9 @@ struct End<S: Store> {
     awaited_follow: Option<Vec<crate::steer::Talk>>,
     /// Where this end runs, in its node or apart from it.
     housed: Housed,
+    /// How far the other end's name is proved, which says whose asks
+    /// for its claim this link heeds.
+    name: takeover::Name,
     /// What this end has to say to its node of how its lines fare,
     /// where it runs apart from it ([`Self::fares`]).
     fared: Option<fared::Fared>,
@@ -5224,7 +5228,7 @@ struct End<S: Store> {
     /// log last said so ([`Self::say_filed`]), and under which names
     /// since each was told ([`Self::tell_filed`]).
     filed: filed::Filed,
-    _claim: Claim,
+    claim: Option<Claim>,
 }
 
 /// The paths a worker named for its lines since the log last said
