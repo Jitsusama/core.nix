@@ -48,6 +48,7 @@ mod log;
 mod marked;
 mod notes;
 mod reported;
+mod resumed;
 mod shown;
 mod told;
 mod when;
@@ -341,8 +342,10 @@ fn line(kind: Kind, words: &str) -> Vec<(Kind, String)> {
 /// What was said to the session that he didn't type: a job's
 /// report as the line of how it ended (`reported`), a line for each
 /// message the mesh delivered, of who said it and what (`told`),
-/// and else its words as the one line.
+/// and else its words as the one line. The harness's line after a
+/// summary is no line (`resumed`): the summary's note says it.
 fn heard(words: &str) -> Vec<(Kind, String)> {
+    let words = resumed::beyond(words);
     if let Some(report) = reported::reported(words) {
         return line(Kind::Heard, &report);
     }
@@ -491,6 +494,11 @@ mod tests {
         );
     }
 
+    /// What the harness says to a session after a summary.
+    const RESUMED: &str = "[Automated message, no human input: the context was compacted to \
+                           keep this session affordable.] Carry on with what you were working \
+                           on, from where you left off.";
+
     #[test]
     fn a_summary_given_in_place_of_the_talk_is_said_as_pi_s_screen_says_it() {
         let summed = |id: &str, tokens: Value| {
@@ -505,6 +513,8 @@ mod tests {
             summed("e5", json!(999)),
             summed("e6", json!(12_000_000)),
             summed("e7", Value::Null),
+            typed("e8", RESUMED),
+            typed("e9", &format!("{RESUMED}\n\nA quest is loaded.")),
         ];
         let read = [
             "Person e1: Run the gate",
@@ -514,6 +524,7 @@ mod tests {
             "Compacted e5: Compacted from 999 tokens",
             "Compacted e6: Compacted from 12,000,000 tokens",
             "Compacted e7: Compacted",
+            "Heard e9: A quest is loaded.",
         ];
         assert_eq!(page(&entries), read, "the talk before a summary stays");
     }
