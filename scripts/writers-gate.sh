@@ -581,10 +581,10 @@ step() {
   return "${code}"
 }
 # Checks by name at one commit, built in nix's sandbox on this room, so
-# the keeper keeps them as passed there. Where nix ends red naming no
-# check that failed, as where the address can't hand the commit over,
-# nothing is built from the checkout, where the keeper keeps no pass,
-# and the run is told so. What failed is asked of nix, its words kept.
+# the keeper keeps them as passed there. Where nix-offload ends red and
+# its words name no check that failed, as where the address can't hand
+# the commit over, nothing is built from the checkout, where no pass
+# is kept, and it says so. What failed is asked of nix, its words kept.
 built() {
   local sha=$1 log=$2 code=0 drv said failed
   shift 2
