@@ -1,7 +1,9 @@
-# The Paced Carries' Tests, Past the First Road
+# The Paced Carries' Tests, Kept Apart
 
-The tests of `../came_back_paced.rs` that hold the count on the roads
-past a session's own carry, each a module of it:
+The tests of `../came_back_paced.rs` kept apart from it, each a
+module of it: two hold the count on the roads past a session's own
+carry, and one holds what a session's own carry is answered before a
+return is noted.
 
 - `asked.rs`: an agent's order of a session at its count, and the
   carry a program on a room's maker asks of a seat at its count. Two
@@ -23,3 +25,10 @@ past a session's own carry, each a module of it:
   are each answered word for word as with nothing counted. No case
   here runs the command: that a refused look tells no session is
   held by `src/carry/mod.rs`'s own cases.
+- `unnoted.rs`: a session's own carry asked after its own holder
+  took it back from a third failed carry and before its node saw it
+  run here again, which is when the node notes the return. Asked
+  then it is let past the count, and asked once the node has noted
+  the return it waits. It holds no order and no look: that either
+  is answered so in that time is read from the one count they ask,
+  and run by no case.
