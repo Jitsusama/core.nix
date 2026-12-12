@@ -2309,6 +2309,10 @@ fn found_here() -> Option<PathBuf> {
 mod tests {
     use super::*;
 
+    // The word a machine says of its node: that it keeps a start as
+    // one nobody attends.
+    mod keeps_the_word;
+
     /// When `file` was last written, in milliseconds since 1970, as
     /// the reading of a mark has it.
     fn written(file: &Path) -> i64 {
