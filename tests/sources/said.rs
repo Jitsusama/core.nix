@@ -127,9 +127,14 @@ const SHARE_RAW: [&str; 7] = [
 
 #[test]
 fn the_exchange_and_its_clones_print_only_through_said() {
-    for file in ["exchange.rs", "clones.rs"] {
-        let source = std::fs::read_to_string(src().join("share").join(file))
-            .expect("a file of the share's is read");
+    let share = src().join("share");
+    // The exchange's folder too, so a piece cut from its file into
+    // that folder is held as it was; its tests there are left.
+    let mut files = vec![share.join("exchange.rs"), share.join("clones.rs")];
+    walk(&share.join("exchange"), &["tests", "tests.rs"], &mut files);
+    for path in files {
+        let file = path.display();
+        let source = std::fs::read_to_string(&path).expect("a file of the share's is read");
         let code = code(&source);
         let raw: Vec<&str> = code
             .lines()
