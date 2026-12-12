@@ -2,20 +2,14 @@
 // command says them (`shown`, modules/disk-guard/src/units.rs), in binary
 // units to a tenth with no comma and a tie rounded to the even digit, so
 // the page and `disk-guard account` agree to the digit and a budget set as
-// 135 GiB reads as 135; the moments its figures were read and counted; the
-// sentence that opens the page; and which disk the page's address names.
-// Nothing here touches the page, so every case is proven in node.
+// 135 GiB reads as 135; the moments its figures were read and counted; how a
+// row stands against its line; which disk the page's address names; and
+// what the page says of a daemon it never heard. Nothing here touches the
+// page, so every case is proven in node.
 
-import {
-  type Account,
-  atLine,
-  type Cargo,
-  foldersPast,
-  judged,
-  type Mark,
-  overOf,
-  TWENTIETH,
-} from "./model.ts";
+import type { Standing } from "../../local-sites/kit/feed.ts";
+import { said } from "../../local-sites/kit/status.ts";
+import { atLine, type Cargo, type Mark, TWENTIETH } from "./model.ts";
 
 const GIB = 2 ** 30;
 /** The units a size is said in, the largest it fills first, as the guard's `shown` has them. */
@@ -112,9 +106,9 @@ function setPoint(part: number, whole: number): string {
 
 /** The clock's hour and minute at `at`, in seconds since 1970, locally. */
 function clock(at: number): string {
-  const moment = new Date(at * 1000);
-  const hours = String(moment.getHours()).padStart(2, "0");
-  return `${hours}:${String(moment.getMinutes()).padStart(2, "0")}`;
+  const then = new Date(at * 1000);
+  const hours = String(then.getHours()).padStart(2, "0");
+  return `${hours}:${String(then.getMinutes()).padStart(2, "0")}`;
 }
 
 /** How many midnights lie between `at` and `now`, both in seconds, locally. */
@@ -123,19 +117,23 @@ function nightsBetween(at: number, now: number): number {
   return Math.round((midnight(now) - midnight(at)) / (DAY * 1000));
 }
 
-/** When `at` was, to follow a verb: "at 06:32", "yesterday at 06:32", "on 7 Dec at 06:32". */
-function when(at: number, now: number): string {
+/**
+ * When `at` was, as a value beside its label: "06:32" today, "yesterday, 06:32", and
+ * "7 Dec, 06:32" before that, with the year where it isn't this one. It is said against
+ * `now`, so it is said again as that moves: "14:04" is yesterday's once midnight passes.
+ */
+function moment(at: number, now: number): string {
   const nights = nightsBetween(at, now);
   if (nights === 0) {
-    return `at ${clock(at)}`;
+    return clock(at);
   }
   if (nights === 1) {
-    return `yesterday at ${clock(at)}`;
+    return `yesterday, ${clock(at)}`;
   }
   const day = new Date(at * 1000);
   const year =
     day.getFullYear() === new Date(now * 1000).getFullYear() ? "" : ` ${day.getFullYear()}`;
-  return `on ${day.getDate()} ${MONTHS[day.getMonth()]}${year} at ${clock(at)}`;
+  return `${day.getDate()} ${MONTHS[day.getMonth()]}${year}, ${clock(at)}`;
 }
 
 /** A day the guard kept, "2026-12-08", as "8 Dec"; said as written where it isn't one. */
@@ -145,11 +143,6 @@ function dayOf(day: string): string {
   return named === undefined ? day : `${Number(date)} ${named}`;
 }
 
-/** Whether the classes' count is old enough to have missed a night. */
-function stale(account: Account, now: number): boolean {
-  return account.countedAt !== null && now - account.countedAt > STALE_AFTER;
-}
-
 /** How many nights old a count is, in words: "three nights". */
 function nightsOld(countedAt: number, now: number): string {
   const nights = Math.max(1, nightsBetween(countedAt, now));
@@ -157,177 +150,35 @@ function nightsOld(countedAt: number, now: number): string {
 }
 
 /**
- * The two moments the page's figures come from, on its face: when the disk
- * itself was read, and when its classes were counted, with how old that
- * count is once it has missed a night. Both are said against `now`, so they
- * are said again as it moves: "at 14:04" is yesterday's once midnight passes.
+ * When the classes were counted, as a value beside its label, with how old the count is
+ * once it has missed a night: "yesterday, 23:32", "7 Dec, 23:32, three nights ago".
  */
-function stamps(account: Account, now: number): string {
-  const read = account.readAt === null ? "Disk read" : `Disk read ${when(account.readAt, now)}`;
-  if (account.countedAt === null) {
-    return `${read} · ${account.btrfs ? "classes not yet counted" : "classes not counted"}`;
-  }
-  const old = stale(account, now) ? `, ${nightsOld(account.countedAt, now)} ago` : "";
-  return `${read} · classes counted ${when(account.countedAt, now)}${old}`;
-}
-
-/** The page's sentence, as a lead and its turn. */
-interface Headline {
-  readonly lead: string;
-  readonly turn: string;
-}
-
-/** How full the disk is, and what is over: the sentence the page opens on. */
-function headline(account: Account): Headline {
-  const lead = `${share(account.used, account.size)} full,`;
-  const over = overOf(account).length;
-  const folders = foldersPast(account);
-  if (account.line !== null && account.line.over > 0) {
-    return { lead, turn: "past your line." };
-  }
-  if (over > 0) {
-    return { lead, turn: `${inWords(over)} over.` };
-  }
-  if (folders > 0) {
-    return { lead, turn: `${inWords(folders)} folder${folders === 1 ? "" : "s"} over.` };
-  }
-  if (account.unjudged) {
-    return { lead, turn: "held to no line." };
-  }
-  // Only a Btrfs disk is counted, so only one waits for a count.
-  if (account.countedAt === null && account.btrfs) {
-    return { lead, turn: "not yet counted." };
-  }
-  if (judged(account)) {
-    return { lead, turn: "all within." };
-  }
-  return { lead, turn: account.line === null ? "held to no line." : "under your line." };
-}
-
-/** What the disk holds against Joel's line, in a sentence. */
-function againstTheLine(account: Account): string {
-  const { line, used } = account;
-  if (line === null) {
-    return `The disk holds ${size(used)} of its ${size(account.size)}.`;
-  }
-  const set = setPoint(line.may, account.size);
-  // Nearer the line than a tenth can say, to either side, is at it: never "0 under".
-  if (atLine(used, line.may)) {
-    return `The disk holds ${size(used)}, at your ${set} line.`;
-  }
-  return line.over > 0
-    ? `The disk holds ${size(used)}, ${margin(line.over)} past your ${set} line.`
-    : `The disk holds ${size(used)}, ${margin(line.may - used)} under your ${set} line.`;
-}
-
-/**
- * How the classes stand against what each may hold, in a sentence, or nothing to say.
- * It counts and names classes alone: the rows beside them are `besideTheirs` to say.
- */
-function againstTheirOwn(account: Account): string {
-  if (account.unjudged) {
-    return "What its machine holds it to couldn't be read, so no class is judged.";
-  }
-  if (account.countedAt === null) {
-    return account.btrfs
-      ? "Its classes aren't counted yet: the guard counts them by night, once its machine declares some."
-      : "Its classes aren't counted: the guard counts a Btrfs disk's, and this isn't one.";
-  }
-  const classes = account.cargo.filter((row) => row.kind === "class");
-  const over = overOf(account).filter((row) => row.kind === "class");
-  const [worst] = over;
-  if (worst === undefined) {
-    const held = classes.some((row) => row.may !== null);
-    return held ? "Every class is within what it may hold." : "";
-  }
-  const by = `by ${size(worst.over)}`;
-  // The sentence over this one counts them, but for a disk past its own line, which leads.
-  if (account.line !== null && account.line.over > 0) {
-    return over.length === 1
-      ? `One class is past its own line too: ${worst.name}, ${by}.`
-      : `${capital(inWords(over.length))} classes are past their own too, ${worst.name} furthest, ${by}.`;
-  }
-  return over.length === 1
-    ? `Past its own line: ${worst.name}, ${by}.`
-    : `Furthest past its own: ${worst.name}, ${by}.`;
-}
-
-/**
- * The rows beside the classes that are past what they may hold, what none has counted
- * and what classes share, each by its own name, or nothing to say. They are no classes,
- * so they have a sentence of their own, which says "too" where the disk or a class was
- * said as past a line before it. One alone is said with by how much; both are named and
- * no more, the furthest past first, so the lede keeps to the lines its box holds and
- * their rows say by how much.
- */
-function besideTheirs(account: Account): string {
-  const over = overOf(account);
-  const [one, other] = over.filter((row) => row.kind !== "class");
-  if (one === undefined) {
-    return "";
-  }
-  const classes = over.some((row) => row.kind === "class");
-  const too = classes || (account.line !== null && account.line.over > 0) ? " too" : "";
-  return other === undefined
-    ? `Past its own line${too}: ${one.name}, by ${size(one.over)}.`
-    : `Past their own lines${too}: ${one.name} and ${other.name}.`;
-}
-
-/**
- * The line under the sentence: the disk against Joel's line, its classes against theirs,
- * then one thing more at most, so the lede keeps to the lines its box holds: the rows
- * beside the classes that are past their own lines, which nothing else in it counts, or
- * else that the count has missed a night, which the stamps say too, or else that folders
- * are past their own lines.
- */
-function lede(account: Account, now: number): string {
-  const folders = foldersPast(account);
-  const beside = besideTheirs(account);
-  const said = [againstTheLine(account), againstTheirOwn(account)];
-  if (beside !== "") {
-    said.push(beside);
-  } else if (account.countedAt !== null && stale(account, now)) {
-    said.push(`The count is ${nightsOld(account.countedAt, now)} old.`);
-  } else if (folders > 0 && overOf(account).length > 0) {
-    said.push(
-      folders === 1
-        ? "One folder is past its own line too."
-        : `${capital(inWords(folders))} folders are past their own lines too.`,
-    );
-  }
-  return said.filter((sentence) => sentence !== "").join(" ");
-}
-
-/** How a row stands against what it may hold: over, within or held to nothing. */
-type Standing = "over" | "within" | "unheld";
-
-function standingOf(row: Cargo): Standing {
-  if (row.may === null) {
-    return "unheld";
-  }
-  return row.over > 0 ? "over" : "within";
+function countedSaid(countedAt: number, now: number): string {
+  const old = now - countedAt > STALE_AFTER ? `, ${nightsOld(countedAt, now)} ago` : "";
+  return `${moment(countedAt, now)}${old}`;
 }
 
 /**
  * A row's state in words, with by how much: never a colour alone. A class within its line
- * with folders past theirs says the folders, which the fold then counts. A class told
- * with no name is told no line either, whether or not its machine set one.
+ * with folders past theirs says the folders, which the row then draws once opened. A
+ * class told with no name is told no line either, whether or not its machine set one.
  */
 function standingSaid(row: Cargo): string {
-  if (row.may === null) {
-    return row.named ? "no line set" : "no line told";
-  }
   if (row.over > 0) {
     return `over by ${margin(row.over)}`;
   }
+  // A folder may be held to a line where its class is held to none.
   const past = row.each?.past.length ?? 0;
   if (past > 0) {
-    return `within, ${past === 1 ? "one folder" : `${inWords(past)} folders`} over`;
+    return past === 1
+      ? "one folder is past its own line"
+      : `${inWords(past)} folders are past their own lines`;
+  }
+  if (row.may === null) {
+    return row.named ? "no line set" : "no line told";
   }
   // Nearer its line than a tenth can say, to either side, is at it: never "under 0.1".
-  return atLine(row.holds, row.may)
-    ? "at its line"
-    : `within, ${margin(row.may - row.holds)} to spare`;
+  return atLine(row.holds, row.may) ? "at its line" : `${margin(row.may - row.holds)} to spare`;
 }
 
 /** Since when the disk's use has been past `mark`, as far as the days kept say. */
@@ -435,16 +286,16 @@ function wantedAt(hash: string, wanted: string | undefined, told: boolean): stri
 }
 
 /**
- * The most characters of a mount the page's address names that the lede says back. The
+ * The most characters of a mount the page's address names that the page says back. The
  * name is whatever follows `#disk=` in a link from anywhere, of any length, and it is said
- * at the lede's largest step. Sixty-four say whole any mount a machine is likely to have,
+ * where the outline would stand. Sixty-four say whole any mount a machine is likely to have,
  * a disk mounted by its filesystem's own name of 36 characters under a folder of an
  * account's among them, and hold any other words to a few lines.
  */
 const MOUNT_MOST = 64;
 
 /**
- * `mount` as the lede says it back: cut to MOUNT_MOST characters, never inside one, with
+ * `mount` as the page says it back: cut to MOUNT_MOST characters, never inside one, with
  * three stops where it was cut, as the daemons' own client cuts a daemon's words
  * (modules/daemon-serve/src/watch.rs, `bounded`).
  */
@@ -493,7 +344,7 @@ function runsNone(reason: string | undefined): boolean {
  * machine that runs it, so a socket that isn't there is a machine that runs none: one that
  * imports the local sites without the daemon's module, which the workstation role brings
  * to every account, or one whose socket is gone. The page says so in its own words. Any
- * other reason is a daemon that is there and didn't answer. The standing line says why
+ * other reason is a daemon that is there and didn't answer. The foot's line says why
  * while the watch stands broken, and these words point at no line, since they stay while
  * the sites' server is away and that line says another thing.
  */
@@ -508,16 +359,16 @@ function unheardSaid(reason: string | undefined): string {
  * no command: a machine without the daemon needn't have the guard's either.
  */
 const NONE_HERE = "The disk's account shows on a machine that runs its daemon.";
-/** What the standing line says with no disk drawn while the sites' server itself is away. */
+/** What the foot's line says with no disk drawn while the sites' server itself is away. */
 const SERVER_AWAY = "Not reaching the sites' server. Trying again.";
 
 /**
- * What the standing line says of a watch that broke with no disk drawn, by the server's
+ * What the foot's line says of a watch that broke with no disk drawn, by the server's
  * `reason`. The kit's words for a feed that stopped end "This is how it stood then", and
  * here nothing stood; and the server's line for a socket it couldn't reach opens with the
- * socket's whole path, which takes lines the head keeps no room for. So the page says why
- * without the path, and where the socket isn't there only that no daemon is here to reach,
- * since its lede has said the rest. The kit's own reason for a watch that gave none says
+ * socket's whole path, which takes lines a foot of one line keeps no room for. So the page
+ * says why without the path, and where the socket isn't there only that no daemon is here
+ * to reach, since the outline's place has said the rest. The kit's own reason for a watch that gave none says
  * nothing the line's opening hasn't, so nothing follows it.
  */
 function unheardStands(reason = UNSAID): string {
@@ -530,33 +381,50 @@ function unheardStands(reason = UNSAID): string {
   return why.endsWith(NO_SOCKET) ? "No daemon to reach here." : `Not reaching its daemon: ${why}.`;
 }
 
-export type { Headline, Standing };
+/**
+ * What the foot says of how live the page is, by the watch's `standing` and whether the
+ * page holds `none` of any disk's account. With no account held, nothing stood to say
+ * "how it stood then" of, so the page says a watch that broke and a server that went in
+ * its own words, and the kit's stay wherever a figure is on the page. The server's reason
+ * for a socket it couldn't reach reaches neither whole: its socket's path first takes
+ * lines the foot keeps no room for. A disk asked for and not told still shows the others
+ * as places to go, so only a page holding no account at all has nothing that stood.
+ */
+function footSaid(standing: Standing | undefined, none: boolean): string {
+  if (standing === undefined) {
+    return "Reaching its daemon.";
+  }
+  if (none && standing.state === "broken") {
+    return unheardStands(standing.reason);
+  }
+  if (none && standing.state === "stale") {
+    return SERVER_AWAY;
+  }
+  const why = unreached(standing.reason);
+  return said(why === undefined ? standing : { ...standing, reason: why });
+}
+
 export {
   addressOf,
   capital,
   counted,
+  countedSaid,
   dayOf,
-  gib,
-  headline,
+  footSaid,
   inWords,
-  lede,
   listed,
+  margin,
+  moment,
   mountSaid,
   NONE_HERE,
   namedBy,
   runsNone,
-  SERVER_AWAY,
   setPoint,
   share,
   sinceSaid,
   size,
-  stale,
-  stamps,
-  standingOf,
   standingSaid,
   unheardSaid,
   unheardStands,
-  unreached,
   wantedAt,
-  when,
 };

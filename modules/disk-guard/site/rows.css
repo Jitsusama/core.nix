@@ -1,0 +1,342 @@
+/* What a row is drawn with, and what it opens on: its drawing, the hull, a
+   crate, the crates stowed away or the drive; inside it, lines that each
+   open with a 16px mark and end on a figure, the meters, shares and bars
+   those figures are drawn as, labels with their values, and the hold drawn
+   large, the whole disk to one scale. Gold is what is past a line on every
+   one of them, and nothing else. Their pigments are site.css's, which is
+   loaded before this. */
+
+/* A row's drawing: one box for all, so each reads against the next. */
+
+.drawn {
+  display: block;
+  inline-size: var(--wide);
+  block-size: var(--tall);
+  overflow: visible;
+}
+
+.drawn .wall {
+  fill: none;
+  stroke: var(--wall);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.drawn .sea {
+  fill: none;
+  stroke: color-mix(in oklab, var(--muted) 55%, transparent);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+
+.drawn .lit {
+  fill: color-mix(in oklab, var(--lit) 42%, transparent);
+}
+
+.drawn .lit.busy {
+  fill: var(--lit);
+}
+
+.drawn .dim {
+  fill: color-mix(in oklab, var(--muted) 38%, transparent);
+}
+
+.drawn .over,
+.meter .over,
+.strip .gold {
+  fill: var(--gold);
+}
+
+/* The 16px marks an opened row's lines open with, and the small crate of a
+   row inside its line: its box its line, drawn faint where it has none. */
+.mk {
+  inline-size: 1.05rem;
+  block-size: 1.05rem;
+  overflow: visible;
+  fill: none;
+  stroke: var(--lit);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mk.small {
+  inline-size: 1.4rem;
+  block-size: 1.4rem;
+}
+
+.small .held {
+  fill: color-mix(in oklab, var(--lit) 42%, transparent);
+  stroke: none;
+}
+
+.small .edge {
+  stroke: color-mix(in oklab, var(--muted) 45%, transparent);
+}
+
+.small .edge.held-to {
+  stroke: var(--lit);
+}
+
+/* ---- Inside a row: the same grid, a step in. One line for marks, each on
+   the first line of its words, and one edge for figures. ---- */
+
+.in {
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template-columns: 1.75rem fit-content(20rem) minmax(0, 1fr) auto;
+  padding-block-end: var(--items);
+}
+
+.kid {
+  align-items: baseline;
+  margin: 0;
+  padding-block: 0.3rem;
+  color: var(--text);
+  line-height: 1.5rem;
+}
+
+.kid .g {
+  align-self: start;
+  display: grid;
+  place-items: center start;
+  block-size: 1.5rem;
+}
+
+.kid .dia {
+  margin: 0 0.2rem;
+}
+
+.kid .what {
+  padding-inline-end: var(--items);
+  overflow-wrap: anywhere;
+  font-family: var(--serif);
+  font-size: var(--step-body);
+  color: var(--strong);
+}
+
+.num {
+  justify-self: end;
+  padding-inline-start: var(--items);
+  font-size: var(--step-small);
+  line-height: 1.5rem;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.kid.worth .num {
+  color: var(--gold-word);
+}
+
+.quiet {
+  color: var(--muted);
+}
+
+/* A label and its value, pair under pair, then a sentence of fact where
+   one is owed, and on the hold the way out of it: words wearing their key. */
+.facts {
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template-columns: fit-content(45%) minmax(0, 1fr);
+  column-gap: var(--items);
+  margin: var(--mark) 0 var(--tie);
+}
+
+/* Each pair takes the two columns of the grid holding it, as a row takes
+   the outline's. */
+.facts > div {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: inherit;
+}
+
+@supports (grid-template-columns: subgrid) {
+  .facts > div {
+    grid-template-columns: subgrid;
+  }
+}
+
+.facts dt {
+  color: var(--muted);
+  font: italic var(--step-small) / 1.5rem var(--serif);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font: var(--step-small) / 1.5rem var(--serif);
+}
+
+.fact {
+  grid-column: 2 / -1;
+  margin: var(--tie) 0;
+  overflow-wrap: anywhere;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: var(--step-small);
+  color: var(--muted);
+}
+
+.ways {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tie) var(--items);
+  margin: var(--mark) 0 var(--tie);
+  font-family: var(--serif);
+  font-size: var(--step-body);
+}
+
+.ways a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mark);
+  min-block-size: var(--target);
+  color: var(--strong);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--tint) 70%, transparent);
+  text-underline-offset: 0.2em;
+}
+
+.ways i {
+  color: var(--muted);
+}
+
+/* What is data is drawn: a meter with its line ticked, a share, and like
+   things as bars to one scale. */
+.meter {
+  display: inline-block;
+  inline-size: 4.5rem;
+  block-size: 0.6rem;
+  margin-inline-end: 0.5em;
+}
+
+.meter.load {
+  inline-size: 6rem;
+  block-size: 0.7rem;
+}
+
+.meter .rail {
+  fill: color-mix(in oklab, var(--muted) 35%, transparent);
+}
+
+.meter .held {
+  fill: color-mix(in oklab, var(--lit) 70%, transparent);
+}
+
+.meter .tick {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.2;
+}
+
+.strip {
+  display: inline-block;
+  vertical-align: -0.15em;
+}
+
+.strip .plain {
+  fill: color-mix(in oklab, var(--lit) 55%, transparent);
+}
+
+.strip .hollow {
+  fill: none;
+  stroke: color-mix(in oklab, var(--lit) 55%, transparent);
+  stroke-width: 0.6;
+}
+
+/* ---- The hold, large: the hull's height is the whole disk, each class a
+   crate placed by its share of it, what is past a crate's own line gold at
+   its top, and the line Joel set dashed across it. A crate's name is cut
+   rather than spilt should it ever outrun its crate; hold.ts names only
+   the crates a name fits. ---- */
+
+.plate {
+  grid-column: 1 / -1;
+  margin-block: 0.3rem var(--mark);
+}
+
+.hull {
+  position: relative;
+  block-size: 9.5rem;
+  overflow: hidden;
+  border: 1.4px solid var(--wall);
+  border-block-start: 0;
+  border-radius: 0 0 0.5rem 0.5rem;
+}
+
+.crate {
+  position: absolute;
+  inset: auto auto var(--y) var(--x);
+  box-sizing: border-box;
+  inline-size: var(--across);
+  block-size: var(--up);
+  border: 1px solid var(--background);
+  background: color-mix(in oklab, var(--lit) 62%, var(--background));
+}
+
+.crate i {
+  position: absolute;
+  inset: 0 0 auto;
+  block-size: var(--past);
+  background: var(--gold);
+}
+
+.crate b {
+  position: absolute;
+  inset: 0.3rem 0.4rem auto;
+  overflow: hidden;
+  color: var(--background);
+  font: italic 400 var(--step-small) / 1.2 var(--serif);
+  white-space: nowrap;
+}
+
+.load-line {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: var(--y);
+  border-block-start: 1.5px dashed var(--tint);
+}
+
+.load-line em {
+  position: absolute;
+  inset: auto 0.5rem 0.2rem auto;
+  color: var(--tint-word);
+  font: italic var(--step-small) / 1 var(--serif);
+}
+
+/* Where the system paints its own colours, what is past a line stays told
+   apart from what is held. */
+@media (forced-colors: active) {
+  .drawn .over,
+  .meter .over,
+  .strip .gold,
+  .dia {
+    fill: Highlight;
+  }
+
+  .crate i {
+    background: Highlight;
+  }
+}
+
+/* A phone: what a row holds says its figure beside its label, and the
+   rest under it. */
+@media (max-width: 40rem) {
+  .in {
+    grid-template-columns: 1.6rem minmax(0, 1fr) auto;
+  }
+
+  .kid .says {
+    grid-column: 2 / span 2;
+    grid-row: 2;
+  }
+
+  .kid .num {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}

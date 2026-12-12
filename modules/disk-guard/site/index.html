@@ -28,94 +28,61 @@
 <link rel="preload" href="../local-sites/web/fonts/monaspace.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../local-sites/web/theme.css">
 <link rel="stylesheet" href="../local-sites/web/base.css">
-<link rel="stylesheet" href="../local-sites/web/parts.css">
 <link rel="stylesheet" href="../local-sites/kit/switch.css">
-<link rel="stylesheet" href="../local-sites/kit/head.css">
+<link rel="stylesheet" href="../local-sites/kit/quiet-head.css">
 <link rel="stylesheet" href="site.css">
-<link rel="stylesheet" href="hold.css">
-<link rel="stylesheet" href="manifest.css">
-<link rel="stylesheet" href="log.css">
-<link rel="stylesheet" href="keys.css">
-<link rel="modulepreload" href="kept.js">
-<link rel="modulepreload" href="read.js">
+<link rel="stylesheet" href="rows.css">
 <link rel="alternate" type="text/markdown" href="index.md">
 <link rel="describedby" type="text/plain" href="llms.txt">
 </head>
 <body>
 
-<a class="skip" href="#main">Skip to the manifest</a>
+<a class="skip" href="#main">Skip to the hold</a>
 
-<div class="hero">
-  <header class="page-head" data-axis="centre">
-  <button type="button" class="help" aria-label="? Keys and look" aria-haspopup="dialog" commandfor="keys" command="show-modal">?</button>
-  <p class="eyebrow">the disk, class by class<span class="sep">·</span>below <a href="../system/">your machines</a>' deck</p>
-  <h1>Every Gigabyte, <em>Stowed</em></h1>
-  <!-- Not a live region: it is written again as the disk's figures move, and a screen reader
-       would say it whole every time; the standing line's status speaks for the feed. -->
-  <p class="lede" id="lede"><span id="said">Sounding the hold.</span></p>
-  <p class="standing"><svg class="glyph" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4.5"/><path d="M1 8H15"/></svg><span id="standing" role="status" data-state="connecting">Reaching its daemon.</span><span id="stamps">Disk not yet read · classes not yet counted</span></p>
-  </header>
-  <div class="hatch">
-  <nav class="disks" id="disks" aria-label="Each disk" hidden></nav>
-  <figure class="hold" aria-hidden="true">
-    <div id="hull" class="drawn">
-      <svg class="crest" viewBox="0 0 240 120" aria-hidden="true">
-        <path class="hull" d="M58 10V78A24 24 0 0 0 82 102H158A24 24 0 0 0 182 78V10"/>
-        <path class="deck" d="M58 22H84v-7M182 22H156v-7"/>
-        <path class="keel" d="M100 102v6h40v-6"/>
-        <path class="wave swell-0" d="M10 58q4 -3 8 0t8 0t8 0t8 0t8 0M190 58q4 -3 8 0t8 0t8 0t8 0t8 0"/>
-        <path class="wave swell-1" d="M10 65q4 -3 8 0t8 0t8 0t8 0t8 0M190 65q4 -3 8 0t8 0t8 0t8 0t8 0"/>
-        <path class="load-line" d="M44 48H196"/>
-        <circle class="disc" cx="182" cy="48" r="7"/>
+<div class="page">
+<header class="page-head">
+  <p class="crest-line">
+    <span class="crest-mark">
+      <svg class="crest" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="13" cy="16" r="7.5"/>
+        <path d="M2.5 16h21M27 6v20M27 8h3.5M27 16h3.5M27 24h3.5"/>
       </svg>
-    </div>
-  </figure>
-  </div>
-</div>
+    </span>
+    <span class="out">
+      <a class="way-home" href="../">Your Sites</a>
+      <button type="button" class="way-keys" aria-haspopup="dialog" commandfor="keys" command="show-modal">Keys <kbd>?</kbd></button>
+    </span>
+  </p>
+  <h1 id="title" tabindex="-1">Every Gigabyte, <em>Stowed</em></h1>
+  <p class="purpose">What fills this machine's disk, by what put it there, against the line you set for each. Open the hold for the whole, and anything past its line for why.</p>
+</header>
 
-<main id="main" class="work" tabindex="-1">
+<main id="main" tabindex="-1">
+  <nav class="disks" id="disks" aria-label="Each disk" hidden></nav>
+  <p class="empty" id="lede"><span id="said">Sounding the hold.</span></p>
   <p class="empty" id="waiting">The disk's account shows here once its daemon tells one. Until then, <code>disk-guard account</code> says it in a terminal.</p>
+  <div id="outline" class="ol" role="tree" aria-label="The disk, and what is stowed in it" tabindex="0" hidden></div>
+  <p class="empty" id="caveat" hidden></p>
   <noscript><p class="empty">The hold is drawn in the browser, live from the disk guard's account; without scripts, read <a href="index.md">the page as text</a>, or type <code>disk-guard account</code> in a terminal.</p></noscript>
-  <div id="parts" hidden>
-    <section class="part" aria-labelledby="manifest-title">
-      <h2 id="manifest-title">The Manifest, <em>Largest First</em></h2>
-      <p class="legend">In the hold above, each crate is a class drawn to scale, the largest lowest, and the part in red lead is what it holds past its own line. The classes are as last counted, so what was cleared since shows at the next count: until then the crates are drawn only as far as the water, and the sum under the rows says what has gone.</p>
-      <p class="empty" id="caveat" hidden></p>
-      <ul class="manifest" id="manifest" aria-labelledby="manifest-title"></ul>
-      <p class="sum" id="sum"></p>
-      <details class="fold">
-        <summary><svg class="turn" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>How does the disk itself count this?</summary>
-        <div id="lines"></div>
-      </details>
-      <p class="noted" id="notes" hidden></p>
-    </section>
-    <section class="part" aria-labelledby="log-title">
-      <h2 id="log-title">The Log, <em>What the Drive Wrote</em></h2>
-      <div id="log"></div>
-    </section>
-    <section class="part" aria-labelledby="stores-title">
-      <h2 id="stores-title">The Stores, <em>and What Keeps Them</em></h2>
-      <div id="stores"></div>
-    </section>
-    <footer class="colophon">
-      <svg class="close" viewBox="0 0 64 16" aria-hidden="true"><path d="M2 8H62"/><circle cx="32" cy="8" r="5"/></svg>
-      <p>This page reads the disk guard's account and changes nothing: nothing is cleared for being over a line. Sizes are in binary units, as the guard says them, and <code>disk-guard account</code> says the same in a terminal.</p>
-    </footer>
-  </div>
 </main>
+
+<p class="foot"><span class="dot" aria-hidden="true"></span><span id="asof" role="status" data-state="connecting">Reaching its daemon.</span></p>
+</div>
 
 <dialog class="keypanel" id="keys" aria-labelledby="keys-title">
   <h2 id="keys-title">Keys</h2>
   <h3>Getting Around</h3>
   <dl>
-    <div><dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>Step down or up through the manifest; the row's crate is marked in the hold</dd></div>
+    <div><dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>Step to the next or the last row, whatever it is</dd></div>
     <div><dt><kbd>a</kbd></dt><dd>Go to the next class over its line, the first again after the last</dd></div>
     <div><dt><kbd>g</kbd> <kbd>G</kbd></dt><dd>Go to the first or the last row</dd></div>
+    <div><dt><kbd>Return</kbd></dt><dd>Open the row in place, under itself, or shut it; a folded row opens to the rows it stands for</dd></div>
+    <div><dt><kbd>-</kbd> <kbd>Esc</kbd></dt><dd>Step out: shut what is open</dd></div>
     <div><dt><kbd>1</kbd> to <kbd>9</kbd></dt><dd>Show another disk, where the guard accounts for more than one</dd></div>
   </dl>
-  <h3>Going</h3>
+  <h3>On What Is Open</h3>
   <dl>
-    <div><dt><kbd>Return</kbd></dt><dd>Open the row you're on: what its class is for, who makes it and what it shares</dd></div>
+    <div><dt><kbd>m</kbd></dt><dd>Go from the hold to your machines</dd></div>
     <div><dt><kbd>?</kbd> <kbd>F1</kbd></dt><dd>This list, and again to close it; <kbd>Esc</kbd> closes it too</dd></div>
   </dl>
   <div class="look">
