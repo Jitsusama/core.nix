@@ -357,13 +357,9 @@ impl Owed {
     /// again warned of a measure owed for days that was made every
     /// night. A clear's ask stands, none being lost for it: where it
     /// is as old, a disk pressed at the first step measures once by
-    /// day, and on healthy disks it ends as any does. A folder that
-    /// stays kept as cleared with nothing owed or asked for it is
-    /// asked for: a guard from before a staying ask was kept as made
-    /// lowered the ask of a clear whose file stayed as a measure
-    /// read, and stopped between that measure's end and its next
-    /// step, it left the folder marked as sized again at the next
-    /// measure with none to come until a disk was next pressed.
+    /// day, and on healthy disks it ends as any does. A folder
+    /// cleared before that measure began was sized by it, and is
+    /// kept as cleared no more.
     pub fn settles(&mut self, whole: f64) -> bool {
         self.cleared.retain(|cleared| cleared.at >= whole);
         let stale = self.since.is_some_and(|since| since <= whole);
@@ -371,9 +367,24 @@ impl Owed {
             (self.since, self.waited, self.began, self.failed) = (None, None, None, None);
             (self.for_clear, self.week_said) = (false, false);
         }
+        stale
+    }
+
+    /// Asks, at a guard's first step and after `settles` where a
+    /// whole measure is known, for a folder that stays kept as
+    /// cleared with nothing owed or asked for it, and says whether
+    /// it did: a guard from before a staying ask was kept as made
+    /// lowered the ask of a clear whose file stayed as a measure
+    /// read, and stopped between that measure's end and its next
+    /// step, it left the folder marked as sized again at the next
+    /// measure with none to come until a disk was next pressed. It
+    /// goes by no whole measure: asked only where the ledger gave
+    /// one, a ledger lost since, or one dated ahead of a clock set
+    /// back, left the mark standing as before.
+    pub fn asks_for_kept(&mut self) -> bool {
         let unasked = !self.cleared.is_empty() && self.since.is_none() && !self.asked;
         self.asked |= unasked;
-        stale || unasked
+        unasked
     }
 
     /// Since when a measure is owed for a clear alone, in wall
@@ -395,7 +406,10 @@ impl Owed {
     /// second hasn't read it:
     /// one cleared in the step a measure begins is cleared after it
     /// began (`ends` keeps it), and each made before is dated before
-    /// it as it begins.
+    /// it as it begins. One whose thread failed began after it too:
+    /// the clear stands as read, its folder's mark kept, and the
+    /// next measure goes by the disks or the hours as any does, since
+    /// made again as the spacing ended, what felled it would again.
     pub fn clear_kept(&self) -> Option<f64> {
         self.cleared
             .iter()

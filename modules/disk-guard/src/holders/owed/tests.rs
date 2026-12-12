@@ -250,7 +250,7 @@ fn a_folder_left_cleared_with_nothing_owed_is_asked_for_at_a_guards_first_step()
         ..Owed::default()
     };
     assert!(
-        owed.settles(300.0),
+        owed.settles(300.0) && owed.asks_for_kept(),
         "settling a folder left cleared with nothing owed changed nothing to keep"
     );
     assert_eq!(
@@ -271,8 +271,12 @@ fn a_folder_left_cleared_with_nothing_owed_is_asked_for_at_a_guards_first_step()
         ..Owed::default()
     };
     assert!(
-        left.settles(300.0) && left.asked,
+        !left.settles(300.0) && left.asks_for_kept() && left.asked,
         "an ask raised for a folder left cleared, nothing owed before, isn't kept"
+    );
+    assert!(
+        !left.asks_for_kept() && left.asked,
+        "a folder asked for already is said to be asked for anew"
     );
     // One cleared before the last whole measure began was sized
     // by it, and one owed since is asked for no second time.
@@ -282,7 +286,7 @@ fn a_folder_left_cleared_with_nothing_owed_is_asked_for_at_a_guards_first_step()
         ..Owed::default()
     };
     assert!(
-        sized.settles(300.0) && sized.is_nothing(),
+        sized.settles(300.0) && !sized.asks_for_kept() && sized.is_nothing(),
         "a folder cleared before the last whole measure began is asked for"
     );
     let mut owing = Owed {
@@ -292,7 +296,7 @@ fn a_folder_left_cleared_with_nothing_owed_is_asked_for_at_a_guards_first_step()
         ..Owed::default()
     };
     assert!(
-        !owing.settles(300.0) && !owing.asked,
+        !owing.settles(300.0) && !owing.asks_for_kept() && !owing.asked,
         "a folder whose clear is owed its measure already is asked for again"
     );
 }
