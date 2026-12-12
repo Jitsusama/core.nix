@@ -25,14 +25,14 @@ mkdir -p "${work}/bin" "${work}/scenes" "${work}/state"
 scene() {
   printf '%s\n' "${@:2}" >"${work}/scenes/$1"
 }
-scene network '{"id":2,"state":"live"}' '{"id":2,"records":[]}'
+scene balance '{"id":2,"state":"live"}' '{"id":2,"records":[]}'
 scene cell '{"id":2,"records":[]}' 'not json' '{"id":2,"state":"live"}'
 scene machine '{"id":2,"records":[]}' '{"id":2,"state":"broken","reason":"its daemon stopped"}' \
   'sleep 1' '{"id":2,"state":"live"}' '{"id":2,"records":[]}'
-scene message '{"id":2,"records":[]}' \
+scene builder '{"id":2,"records":[]}' \
   '{"id":2,"state":"broken","reason":"its daemon did not answer"}'
 scene tie '{"id":2,"error":{"code":"unknown","message":"no such kind"}}'
-scene woven 'die websocat: Connection refused (os error 111)'
+scene fed 'die websocat: Connection refused (os error 111)'
 
 cat >"${work}/bin/websocat" <<EOF
 #!${BASH}
@@ -40,7 +40,7 @@ cat >"${work}/bin/websocat" <<EOF
 # answered, and a watch is sent its kind's scene.
 asked=\$(cat)
 kind=\$(printf '%s\n' "\${asked}" | jq --raw-output 'select(.ask == "watch") | .kind')
-printf '%s\n' '{"id":1,"kinds":["tie","woven","network","cell","machine","message"]}'
+printf '%s\n' '{"id":1,"kinds":["tie","fed","balance","cell","machine","builder"]}'
 [[ -n \${kind} ]] || exit 0
 while IFS= read -r line; do
   case \${line} in
@@ -65,19 +65,19 @@ holds() {
     failed=yes
   fi
 }
-holds "didn't time a fresh watch, live then records" '.kinds.network | numbers'
+holds "didn't time a fresh watch, live then records" '.kinds.balance | numbers'
 holds "didn't time a held watch, records then live, or stopped at a line not JSON" \
   '.kinds.cell | numbers'
 holds "didn't wait through a broken watch to its records and live again" \
   '.kinds.machine | numbers | . >= 1'
 holds "kept why a watch was broken once it came live" '.why.machine == null'
-holds "read records then broken as answered" '.kinds.message == null'
+holds "read records then broken as answered" '.kinds.builder == null'
 holds "didn't say why records then broken went unanswered" \
-  '.why.message == "broken: its daemon did not answer"'
+  '.why.builder == "broken: its daemon did not answer"'
 holds "didn't say a refusal by its message" \
   '.kinds.tie == null and .why.tie == "error: no such kind"'
 holds "didn't say why a watch's connection failed" \
-  '.kinds.woven == null and .why.woven == "connection: websocat: Connection refused (os error 111)"'
+  '.kinds.fed == null and .why.fed == "connection: websocat: Connection refused (os error 111)"'
 
 # Each feed the door can't admit is refused, its refusal written as a
 # failed sample the hour reads.

@@ -2370,9 +2370,11 @@ def test_carry_to_a_session_offering_none_or_gone_opens_agents_saying_why_and_ca
 ) -> None:
     """A carry step naming a session with no Carry Home opens Agents, its foot saying so.
 
-    The realm's map offers Carry It Home on a cell a room holds, a link at the cell's carry
-    step (modules/mycelium/site/acts.ts), since the page can't carry anything. Every session
-    here runs on this machine, so its row offers no Carry Home: the click opens Agents and
+    A page can't carry anything, so one that offers a carry holds a link at the cell's carry
+    step, mycelium:cell/<ADDRESS>/carry, which mycelium-link hands the launcher. The realm's
+    map held one, Carry It Home on a cell a room holds, until it was redrawn by its cells'
+    talk; the carry is the launcher's alone now, and the link still means what it did. Every
+    session here runs on this machine, so its row offers no Carry Home: the click opens Agents and
     says so in Carry Home's own words, never the link's, and one no longer here is said gone
     as a Go To's is, so neither goes nowhere unsaid. Only the first word names one. The walk
     to a row that does offer it is tests/carry-back.qml's, over rows as the daemon serves
