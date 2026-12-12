@@ -68,7 +68,9 @@ const FOLDER: &str = "/tmp";
 /// 126,976 bytes the far end's fence holds a run's whole command
 /// to, with room for the script and the values it is handed beside
 /// and for the fence's own words (9,839 bytes when it was read),
-/// and a whole count of base64's fours.
+/// and a whole count of base64's fours. A case holds a piece's
+/// run at its longest to that, with what is put around it there
+/// counted twice, so a longer piece or script is refused here.
 const PIECE: usize = 96 * 1024;
 
 /// How many pieces are on their way at once.
@@ -714,5 +716,53 @@ mod tests {
             Err(named.to_owned())
         );
         assert_eq!(asked.lock().expect("the words").len(), 1, "the runs made");
+    }
+
+    /// What the far end's fence holds a run's whole command to, and
+    /// what it and the node put around a run's words there, by
+    /// what it said to two runs from his home on 2026-12-12: one
+    /// of twelve words, 786,485 bytes of them, made 796,916, and
+    /// one of twenty, eight pieces more, the same and nine a word.
+    const HELD: usize = 126_976;
+    const A_WORD: usize = 9;
+    const AROUND: usize = 796_916 - (786_485 + 12 * A_WORD);
+
+    #[test]
+    fn a_piece_s_run_at_its_longest_fits_what_the_far_end_holds_a_run_to() {
+        let asked = Asked::default();
+        let kept = Arc::clone(&asked);
+        let runs: Runs = Box::new(move |words, _| {
+            kept.lock().expect("the words").push(words.to_vec());
+            Ok(String::new())
+        });
+        let node = unnamed();
+        let road = road(&runs, &node, Path::new(TOP), SOON);
+        // The longest id a session may have, a uuid, the last of
+        // the pieces the most a clipboard is read to goes as, and
+        // a whole piece.
+        let session = "s".repeat(128);
+        assert!(names_a_folder(&session), "the longest id");
+        assert!(!names_a_folder(&format!("{session}s")), "a longer id");
+        let id = "0c9d8b2e-1f3a-4b5c-8d7e-6f5a4b3c2d1e";
+        let last = crate::clipboard::MOST.div_ceil(PIECE / 4 * 3) - 1;
+        let values = [TOP, &session, id, &last.to_string(), &"A".repeat(PIECE)];
+        road.run(PIECES, &values).expect("it was asked");
+        let asked = asked.lock().expect("the words");
+        let after = asked[0].iter().position(|word| word == "--");
+        let far = &asked[0][after.expect("a run") + 1..];
+        // The fence quotes each word, then all of them again,
+        // where a quote takes four: nine bytes a word with the
+        // blank after it, while no word holds a quote itself.
+        let quotes = far.iter().any(|word| word.contains('\''));
+        assert!(!quotes, "a word of a piece's run holds a quote");
+        let own: usize = far.iter().map(|word| word.len() + A_WORD).sum();
+        // Beside what is put around them twice over, so that it
+        // may grow before a piece is refused at his home.
+        assert_eq!(AROUND, 10_323, "what was around the runs seen");
+        assert!(
+            own + AROUND * 2 <= HELD,
+            "a piece's run is {own} bytes of the {HELD} a run is held to, \
+             beside the {AROUND} put around it twice over"
+        );
     }
 }

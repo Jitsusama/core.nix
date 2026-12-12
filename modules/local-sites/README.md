@@ -71,15 +71,16 @@ A live site can also be laid out as one folder that stands alone, for a
 host that serves a folder as it is: `site.nix`'s `standalone` puts its
 page at the root, copies the kit and the theme's web kit in beside it as
 `kit/` and `web/`, points every page, style and import at them, and
-leaves the strip out, since the home it leads to stays here. The two stay
+leaves the strip out, since the home it leads to stays here, as it does
+the way home a redrawn page draws in the strip's place. The two stay
 apart, unlike the one `kit/` a document carries. Anything the folder
 still loads from outside fails the build, naming the file and the
 address, while a link to another of the sites stays as drawn. Its feed is
 still asked of `/feed/<name>`, so on a host that bridges none the page
 says the sites' server can't be reached and keeps trying. On a host that
-answers there, whatever answers is what the page draws, the commands it
-offers to copy among them, so a folder belongs only on a host whose feed
-the reader trusts. How a folder reaches a host stays outside core.
+answers there, whatever answers is what the page draws, and where its
+ways out lead, so a folder belongs only on a host whose feed the reader
+trusts. How a folder reaches a host stays outside core.
 
 A document takes its keys and its theme switch from the kit, loading
 `/local-sites/kit/document.js` as a module rather than a copy of its own,

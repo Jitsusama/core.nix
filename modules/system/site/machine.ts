@@ -5,7 +5,7 @@
 // and nothing is said of what wasn't read but that it wasn't.
 
 import { isHere, type Thing } from "./model.ts";
-import { asksOf, cellsOn, type Tone, tailOf, worse } from "./outline.ts";
+import { asksOf, cellsOn, dayOf, daysBack, type Tone, tailOf, worse } from "./outline.ts";
 import { type Figures, lost, type Place, type Ties } from "./ties.ts";
 
 /** A gigabyte and a terabyte, as a node counts bytes. */
@@ -71,16 +71,6 @@ function size(bytes: number): string {
 /** The months as a date says them, short. */
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** A day's milliseconds. */
-const DAY = 86_400_000;
-
-/** The start of the local day `time` falls in. */
-function dayOf(time: number): number {
-  const day = new Date(time);
-  day.setHours(0, 0, 0, 0);
-  return day.getTime();
-}
-
 /** The day of `time` as a date says it, with its year when that isn't `now`'s. */
 function daySaid(time: number, now: number): string {
   const day = new Date(time);
@@ -100,11 +90,10 @@ function whenSaid(at: string, now: number): string {
   const when = new Date(time);
   const clock = `${String(when.getHours()).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")}`;
   const today = dayOf(now);
-  // Half a day past a day, so a day of 23 or 25 hours still lands on the next.
-  if (time >= today && time < dayOf(today + DAY + DAY / 2)) {
+  if (time >= today && time < daysBack(today, -1)) {
     return `today, ${clock}`;
   }
-  if (time < today && time >= dayOf(today - DAY / 2)) {
+  if (time < today && time >= daysBack(today, 1)) {
     return `yesterday, ${clock}`;
   }
   return `${daySaid(time, now)}, ${clock}`;
@@ -144,7 +133,8 @@ function asksSaid(thing: Thing): Pick<Phrase, "asks" | "tone"> {
 /**
  * What the row of a machine at hand says: that it's this machine, or what it is, then what
  * asks, else how it's powered. One out of reach says so and when it was last heard, with the
- * cells still on it as what asks; one not read says so.
+ * cells still on it and anything else it carries as what asks, since the tab counts both; one
+ * not read says so.
  */
 function handPhrase(thing: Thing, here: string, now: number): Phrase {
   const { figures, heardAt } = thing.ties;
@@ -152,11 +142,14 @@ function handPhrase(thing: Thing, here: string, now: number): Phrase {
   if (lost(thing.ties)) {
     const heard =
       heardAt === undefined ? "not heard here yet" : `last heard ${whenSaid(heardAt, now)}`;
+    // Cells that weren't read are said of in its opened row, never here as none.
     const cells = cellsOn(thing) ?? 0;
+    const carried = asksSaid(thing);
+    const left = cells === 0 ? "" : `${cellsSaid(cells)} still on it`;
     return {
       said: `out of reach · ${heard}`,
-      asks: cells === 0 ? "" : `${cellsSaid(cells)} still on it`,
-      tone: cells === 0 ? "well" : "look",
+      asks: [left, carried.asks].filter(Boolean).join(" · "),
+      tone: worse(cells === 0 ? "well" : "look", carried.tone),
     };
   }
   const asked = asksSaid(thing);
@@ -348,13 +341,14 @@ interface Fact {
 }
 
 /**
- * The pairs of a machine opened: its whole name where its row shows only the end of it, its
- * model, its system, when it was last heard where the node can't reach it, and its last update.
+ * The pairs of a machine opened: its whole name where its row is `tailed`, showing only the end
+ * of it, its model, its system, when it was last heard where the node can't reach it, and its
+ * last update.
  */
-function factsOf(thing: Thing, now: number): readonly Fact[] {
+function factsOf(thing: Thing, now: number, tailed = false): readonly Fact[] {
   const { figures, heardAt } = thing.ties;
   const pairs: readonly (Fact | undefined)[] = [
-    tailOf(thing.name).cut && figures.costsMoney === true
+    tailed && tailOf(thing.name).cut
       ? { label: "whole name", value: thing.name, code: true }
       : undefined,
     figures.model === undefined ? undefined : { label: "model", value: figures.model },

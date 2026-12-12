@@ -1774,7 +1774,8 @@ Singleton {
             .find(one => String(one.known ?? "") === String(known ?? "")) ?? null;
         wantsLeave(WantsLeft.left(wantsLeft, address, { known: known,
             wants: named?.wants ?? "", said: named?.said, whole: named?.whole,
-            withheld: named?.withheld, answers: named?.answers }, wantsClock()));
+            withheld: named?.withheld, sum: named?.sum, answers: named?.answers },
+            wantsClock()));
     }
     // The asks he put off that the daemon was asked to put off and hasn't
     // yet said are, each name with its session's address: once its hour

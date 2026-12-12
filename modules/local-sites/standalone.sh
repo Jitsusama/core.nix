@@ -2,7 +2,8 @@
 # Lays a built live site out as one folder that stands alone (site.nix says
 # why): its page at the root, the kit and the theme's web kit copied in
 # beside it as kit/ and web/, everything the page loads within the folder,
-# and the strip left out, since the home it leads to isn't in the folder.
+# and the strip left out, since the home it leads to isn't in the folder,
+# as is the way home a redrawn page draws on its mark's line in its place.
 #
 # The folder's pages, styles and modules, the kit's and web kit's whole
 # copies among them, are read for the addresses written into them, and each
@@ -68,6 +69,9 @@ chmod -R u+w "${out}/kit" "${out}/web"
 # the page, so each must, before the next opens.
 strip_opens='<!-- sites strip: localSite writes this -->'
 strip_closes='<!-- /sites strip -->'
+# The way home a redrawn page draws for itself, as site.sh reads it to write
+# no strip over it: the link whole, from its opening to its close.
+way_home='<a class="way-home" href="\.\./">[^<]*</a>'
 strips=()
 unpaired="the strip's ends don't pair, each on its own line and closing before the next opens"
 for file in "${out}"/*.html; do
@@ -90,19 +94,23 @@ if ((${#strips[@]} == 0)); then
     sed -i -e 's|\(\.\./\)\{1,2\}local-sites/kit/|./kit/|g' \
       -e 's|\(\.\./\)\{1,2\}local-sites/web/|./web/|g' "${file}"
     if [[ ${file} == *.html ]]; then
-      sed -i -e "\\|${strip_opens}|,\\|${strip_closes}|d" "${file}"
+      sed -i -e "\\|${strip_opens}|,\\|${strip_closes}|d" -e "s|${way_home}||g" "${file}"
     fi
   done
   still="the strip is still here, so its markers no longer read as site.sh writes them"
+  home_still="the way home is still here, so it no longer reads as a redrawn page writes it"
   for file in "${out}"/*.html; do
     [[ -f ${file} ]] || continue
     if grep -qF 'sites-strip' "${file}"; then
       strips+=("${file#"${out}/"}: ${still}")
     fi
+    if grep -qF 'way-home' "${file}"; then
+      strips+=("${file#"${out}/"}: ${home_still}")
+    fi
   done
 fi
 if ((${#strips[@]} > 0)); then
-  printf '%s\n' "these pages' strips can't be taken out whole:" "${strips[@]}" >&2
+  printf '%s\n' "these pages' ways home can't be taken out whole:" "${strips[@]}" >&2
   exit 1
 fi
 

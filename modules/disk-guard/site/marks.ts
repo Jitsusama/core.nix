@@ -2,7 +2,7 @@
 // water standing where the disk's use is and the ring on its side where
 // Joel's line is; a class as its crate, as large as what the class holds,
 // a tick at its line and gold for what is past it; the small crate of a row
-// inside its line; and, in a row opened, the 16px marks its lines open with
+// past no line; and, in a row opened, the 16px marks its lines open with
 // and the meters, strips of bars and shares its figures are drawn as. Gold
 // means one thing on every one of them: past a line. Each is markup alone,
 // so every case is tried in Node (tests/marks.test.ts); their inks are
@@ -24,7 +24,7 @@ const RING = { round: 3.2, reach: 4.6 } as const;
 /** A crate's sides: the least a class is drawn at, and the side of the largest. */
 const CRATE = { least: 9, most: 38, middle: 40, level: 22, tick: 4 } as const;
 
-/** The small crate of a row inside its line: its box, and where its floor is. */
+/** The small crate of a row past no line: its box, and where its floor is. */
 const SMALL = { side: 11, edge: 2.5, floor: 13.5 } as const;
 
 /** A meter's measures: how wide a share's and a load's are, and how tall both. */
@@ -120,15 +120,16 @@ function crate(row: Cargo, largest: number): string {
 }
 
 /**
- * The small crate of a row inside its line: the box is its line and what fills it what the
- * class holds of it. A row held to no line is filled whole, and its box is drawn faint.
+ * The small crate of a row past no line: the box is its line and what fills it what the
+ * class holds of it. A row held to no line has no box to fill: it is its cargo alone, whole.
  */
 function small(row: Cargo): string {
   const part = row.may === null || row.may === 0 ? 1 : within(row.holds / row.may);
   const box = `x="${SMALL.edge}" width="${SMALL.side}"`;
   const tall = SMALL.side * part;
-  const edge = row.may === null ? "edge" : "edge held-to";
-  return `<svg class="mk small" viewBox="0 0 16 16" aria-hidden="true"><rect class="held" ${box} y="${px(SMALL.floor - tall)}" height="${px(tall)}"/><rect class="${edge}" ${box} y="${SMALL.edge}" height="${SMALL.side}"/></svg>`;
+  const line =
+    row.may === null ? "" : `<rect class="edge" ${box} y="${SMALL.edge}" height="${SMALL.side}"/>`;
+  return `<svg class="mk small" viewBox="0 0 16 16" aria-hidden="true"><rect class="held" ${box} y="${px(SMALL.floor - tall)}" height="${px(tall)}"/>${line}</svg>`;
 }
 
 /** The fold's row: crates stowed away, drawn dim. */

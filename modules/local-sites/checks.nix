@@ -339,6 +339,50 @@ import ./ask-checks.nix args
       )
     );
 
+  # The day the disk's page is tried on
+  # (modules/disk-guard/site/tests/disk-account.json) says each kind of
+  # root for what the machine's module declares a kind for, and holds the
+  # class that module names for the Nix store
+  # (modules/disk-guard/nixos.nix). The page calls six kinds by fewer
+  # words, each matched by that sentence, and opens the class of that
+  # name on what keeps the store, and its tests hold both to the day
+  # (modules/disk-guard/site/tests/inside.test.ts, outline.test.ts). So a
+  # sentence reworded in the module, or the class renamed, fails here
+  # until the day says it after, and then fails the page's tests until
+  # the page does: neither can move and leave the page's words behind
+  # unseen. A kind the day tells with no sentence is the guard's own,
+  # which the module declares nothing for. All of it is evaluated, so it
+  # builds on every system.
+  disk-day-says-what-the-machine-declares =
+    let
+      inherit (workstation.config.jitsusama.disk-guard.settings) account;
+      told = lib.importJSON ../disk-guard/site/tests/disk-account.json;
+      day = lib.head told.kinds.disk-account;
+      declared = lib.mapAttrsToList (_: kind: kind.for or null) (
+        lib.filterAttrs (_: kind: kind != null) account.store.holders
+      );
+      said = lib.filter (what: what != null) (map (kind: kind.for or null) day.store.kinds);
+      store = "Nix store";
+    in
+    saysEach "disk-day-says-what-the-machine-declares" (
+      map (
+        what:
+        "the day's store has a kind for \"${what}\", which modules/disk-guard/nixos.nix "
+        + "declares no kind for: say it in modules/disk-guard/site/tests/disk-account.json as "
+        + "the module does, then in SHORTER of modules/disk-guard/site/inside.ts"
+      ) (lib.subtractLists declared said)
+      ++ lib.optional (said == [ ]) (
+        "the day's store says what no kind is for, so nothing holds the page's shorter names "
+        + "to modules/disk-guard/nixos.nix"
+      )
+      ++
+        lib.optional (!(account.classes ? ${store} && lib.any (class: class.name == store) day.classes))
+          (
+            "the machine's module or the day has no class named ${store}, which the page opens "
+            + "on what keeps the store: NIX_STORE, in modules/disk-guard/site/outline.ts"
+          )
+    );
+
   # The network page typechecks on the kit and builds, its tests passing
   # (modules/net/site/tests), on the same plain theme as the system page's.
   network-site-holds = sites.localSite {
@@ -637,23 +681,26 @@ import ./ask-checks.nix args
     pkgs.callPackage ./package.nix { }
   );
 
-  # The machines' page as one not yet redrawn (stripSource), laid out as a
-  # folder that stands alone, loads nothing from outside it and opens with
-  # no strip; a site that still loads
-  # something from outside fails its build, saying which file and address;
-  # and a link to another site stays
-  # (tests/a-live-site-stands-alone-as-a-folder.sh). Its web kit is the
-  # Linux workstation's, so it builds only here too.
+  # The machines' page, laid out as a folder that stands alone, loads
+  # nothing from outside it and leads nowhere out of it: as it ships,
+  # redrawn, with no way home on its mark's line, and as one not yet redrawn
+  # (stripSource), with no strip. A site that still loads something from
+  # outside fails its build, saying which file and address; and a link to
+  # another site stays (tests/a-live-site-stands-alone-as-a-folder.sh). Its
+  # web kit is the Linux workstation's, so it builds only here too.
   a-live-site-stands-alone-as-a-folder =
     let
       # Built on the real web kit, as a folder that leaves would be, so the
       # one it carries in is the theme's own.
-      site = sites.localSite {
-        name = "system";
-        src = stripSource;
-        inherit webKit;
-        tint = "person";
-      };
+      onTheKit =
+        src:
+        sites.localSite {
+          name = "system";
+          inherit src webKit;
+          tint = "person";
+        };
+      site = onTheKit stripSource;
+      redrawn = onTheKit ../system/site;
     in
     pkgs.runCommandLocal "a-live-site-stands-alone-as-a-folder" { } ''
       ${lib.getExe pkgs.bash} ${./tests/a-live-site-stands-alone-as-a-folder.sh} ${
@@ -666,6 +713,10 @@ import ./ask-checks.nix args
           "${site}"
           "${sites.kit}/kit"
           "${site.webKit}"
+          "${sites.standalone {
+            name = "system";
+            site = redrawn;
+          }}"
         ]
       }
       touch $out

@@ -99,7 +99,8 @@
             "on_battery": false,
             "updated_at": "2026-11-16T12:00:00Z",
             "update_step": "done",
-            "costs_money": false
+            "costs_money": false,
+            "lent": false
           },
           "acts": {
             "link": "mycelium:machine/kestrel?from=system",
@@ -127,7 +128,8 @@
             "disk": 500000000000,
             "disk_free": 178000000000,
             "cpu_busy": 0.2,
-            "costs_money": null
+            "costs_money": null,
+            "lent": false
           },
           "acts": {
             "link": "mycelium:machine/osprey?from=system",

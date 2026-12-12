@@ -82,6 +82,8 @@ PACKED = 19
 HIDDEN = "it lets this run read none of its session logs"
 # A line as it is laid back, packed: the smallest there is, `{}`.
 BARE = "KLUv/SACEQAAe30="
+# And one that unpacks whole, to nothing at all.
+EMPTY = "KLUv/SAAAQAA"
 # What has a shell run a command with no room to write a file in, and told so rather than
 # ended by it, as a full disk tells a write.
 FULL = 'trap "" XFSZ; ulimit -f 0; exec "$@"'
@@ -908,8 +910,13 @@ def the_watch_goes_on_past_a_pass_that_fails_and_a_node_that_refuses(realm: Real
 
 
 def a_pass_of_every_machine_that_reaches_none_is_said_once(realm: Realm) -> None:
-    for name in ("far-one", "far-two"):
-        realm.machine(name, reached=False)
+    # One machine out of reach is said as itself, and is no pass that reached none.
+    realm.machine("far-one", reached=False)
+    with watched(realm, "--json", f"--daily-after={SOON}") as watching:
+        assert [one["reached"] for one in watching.passed()] == [False]
+    assert "x none of the" not in watching.said.rest(), "one machine was said as a pass of none"
+    (realm.root / "node.sock").unlink()
+    realm.machine("far-two", reached=False)
     none = "x none of the 2 machines this one made was reached"
     with watched(realm, "--json", f"--daily-after={SOON}") as watching:
         # Said as a failure is, with the first machine's own why, and the watch goes on.
@@ -1118,7 +1125,8 @@ def a_line_written_is_laid_back_where_its_cell_ended(realm: Realm) -> None:
     shorter = asked_as_a_machine_is(realm, far, *lay, str(size)[:-1], BARE)
     assert (shorter.returncode, shorter.stdout) == (0, "laid\nend\n"), shorter
     # Whether it is held and its append are one step: a line waits on whoever lays one in
-    # that folder, and is held where they laid it meanwhile.
+    # that folder, and is held where they laid it meanwhile. That it gives up after its
+    # minute, saying so, no case here waits out.
     folder = os.open(day.parent, os.O_RDONLY)
     try:
         fcntl.flock(folder, fcntl.LOCK_EX)
@@ -1151,21 +1159,40 @@ def what_is_laid_goes_only_into_a_day_of_the_machines_own_humus(realm: Realm) ->
         words = [*whole[:at], name, *whole[at + 1 :]]
         past = asked_as_a_machine_is(realm, far, "lay", *words, BARE)
         assert (past.returncode, past.stdout) == (USAGE, ""), past
-    # A line that doesn't unpack lays nothing, and makes no day for itself.
-    torn = asked_as_a_machine_is(
-        realm, far, "lay", "far-one", "2000-01-01.jsonl", *whole[2:], "e30K"
-    )
-    assert (torn.returncode, torn.stdout) == (1, ""), torn
+    # A line that doesn't unpack, or unpacks to nothing, lays nothing, makes no day for
+    # itself, and says why, as each refusal here does.
+    for word in ("e30K", EMPTY):
+        torn = asked_as_a_machine_is(
+            realm, far, "lay", "far-one", "2000-01-01.jsonl", *whole[2:], word
+        )
+        assert (torn.returncode, torn.stdout) == (1, ""), torn
+        assert torn.stderr.endswith("the line came unpacked to nothing\n"), torn
     assert days_of(far.home) == before
-    # Nor does one go where a link leads, in place of the day or of the folder.
+    # One held under another day is held, and laid in no day anew.
+    held = int(json.loads(day.read_text())["log_bytes"])
+    other = asked_as_a_machine_is(
+        realm, far, "lay", "far-one", "2000-01-03.jsonl", named(1), str(held), BARE
+    )
+    assert (other.returncode, other.stdout) == (0, "held\nend\n"), other
+    # Nor does one go where a link leads, in place of the day, of the folder or of the
+    # humus, and nothing is made past the link.
     linked = day.with_name("2000-01-02.jsonl")
     linked.symlink_to(aside / "a-day")
     led = asked_as_a_machine_is(realm, far, "lay", "far-one", linked.name, *whole[2:], BARE)
     assert (led.returncode, led.stdout) == (1, ""), led
+    assert led.stderr == "its file for that day is a link\n", led
     linked.unlink()
     day.parent.with_name("far-led").symlink_to(aside)
     led = asked_as_a_machine_is(realm, far, "lay", "far-led", *whole[1:], BARE)
     assert (led.returncode, led.stdout) == (1, ""), led
+    assert led.stderr == "its folder of the humus is a link\n", led
+    kept = far.home / "kept"
+    kept.mkdir()
+    (kept / "humus").symlink_to(aside)
+    around = {"XDG_STATE_HOME": str(kept)}
+    led = asked_as_a_machine_is(realm, far, "lay", "far-one", *whole[1:], BARE, around=around)
+    assert (led.returncode, led.stdout) == (1, ""), led
+    assert led.stderr == "its humus is a link\n", led
     assert list(aside.iterdir()) == []
 
 
@@ -1199,7 +1226,7 @@ def a_line_that_cant_be_laid_back_is_said_once(realm: Realm) -> None:
     gone.log(3, written=LONG_QUIET)
     gone.says("lay", "laid")
     [wrote, count] = realm.run("once", "far-gone").stdout.splitlines()
-    assert f"not laid back there: the machine didn't take the line of {named(3)}, " in wrote, wrote
+    assert f": the machine didn't say it took the line of {named(3)}, " in wrote, wrote
     assert count == "far-gone  1 logs, 1 lines written, 1 not laid back there"
     assert realm.run("once", "far-gone").stdout == "far-gone  1 logs, 0 lines written\n"
     assert realm.asked_of("far-gone") == ["lists", "about", "bytes", "lay", "lists"]
@@ -1257,15 +1284,35 @@ def a_line_that_cant_be_laid_back_is_said_once(realm: Realm) -> None:
     assert far.humus() == {f"far-one/{day}": json.dumps(whole, ensure_ascii=True) + "\n"}
 
 
+def a_line_a_machine_refuses_is_said_with_its_why(realm: Realm) -> None:
+    # A line is laid once, so what a machine says as it refuses one is all that is ever
+    # said of it: here, a humus that is a link, past which nothing is made.
+    led = realm.machine("far-led")
+    led.log(5, written=LONG_QUIET)
+    (led.home / "aside").mkdir()
+    (led.home / ".local/state").mkdir(parents=True, exist_ok=True)
+    (led.home / ".local/state/humus").symlink_to(led.home / "aside")
+    [said] = realm.gather("far-led")["far-led"].logs
+    refused = f": the machine didn't say it took the line of {named(5)}, its humus is a link"
+    assert (said["laid"], said["why"].endswith(refused)) == ("unlaid", True), said
+    assert list((led.home / "aside").iterdir()) == []
+
+
 def a_line_necromass_doesnt_say_it_wrote_is_said_not_laid(realm: Realm) -> None:
     # What necromass answers of a line it wrote is what is laid back, so one it answers
     # nothing of, or names no day's file for, is written, said and not laid.
-    for name, number, into in (("far-mute", 1, None), ("far-astray", 2, "/a/humus/notes.jsonl")):
+    astray, a_day = "/a/humus/notes.jsonl", "/a/humus/2026-11-29.jsonl"
+    for name, number, into in (
+        ("far-mute", 1, None),
+        ("far-astray", 2, astray),
+        ("far-bare", 3, a_day),
+    ):
         log = realm.machine(name).log(number, written=LONG_QUIET)
         line: dict[str, object] = {"session": session(number), "machine": name}
         line |= {"log": str(log), "log_bytes": log.stat().st_size}
         realm.stands_in(line, "2026-11-29.jsonl")
-        answer = {"into": into, "line": line} if into else {}
+        # The last names a day and no line with it.
+        answer = {"into": into, "line": line if into == astray else None} if into else {}
         (realm.root / "written").write_text(json.dumps(answer) + "\n")
         [wrote, count] = realm.run("once", name).stdout.splitlines()
         unsaid = f"not laid back there: necromass didn't say what it wrote of {named(number)}"
@@ -1340,9 +1387,46 @@ def a_machine_let_go_owing_a_line_is_said_by_how_it_ends(realm: Realm) -> None:
     # What could be written was, and said first.
     assert left.stdout.endswith("far-one  2 logs, 1 lines written\n"), left.stdout
     assert [line["session"] for line in realm.humus("far-one")] == [session(1)]
+    # It ends so though nobody reads its answer: what is owed is worked out first.
+    reads, writes = os.pipe()
+    os.close(reads)
+    try:
+        deaf = subprocess.run(
+            realm.asked(*leaving, "far-one", "far-dark"),
+            stdout=writes,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+            env=realm.around,
+            cwd=realm.root,
+            timeout=LONG,
+        )
+    finally:
+        os.close(writes)
+    said = "far-dark wasn't reached\n  far-one holds 1 logs with no line here\n"
+    assert (deaf.returncode, deaf.stderr.endswith(said)) == (OWED, True), deaf
     # With nothing owed it ends as any pass does.
     (far.sessions / named(2)).unlink()
     assert realm.run(*leaving, "far-one").returncode == 0
+    # A session the node lists as running, on no machine it names, may run on this one.
+    far.log(3)
+    realm.running((3, ""))
+    unnamed = realm.run(*leaving, "far-one")
+    said = "far-one holds 1 logs the node lists on no machine it names\n"
+    assert (unnamed.returncode, unnamed.stderr.endswith(said)) == (OWED, True), unnamed
+    # And a machine that lists no log, though the humus holds its lines, wasn't shown them.
+    realm.running()
+    for log in far.sessions.iterdir():
+        log.unlink()
+    bare = realm.run(*leaving, "far-one")
+    said = "far-one lists no log, though one is known of there\n"
+    assert (bare.returncode, bare.stderr.endswith(said)) == (OWED, True), bare
+    # So does one the node lists a session on; one that never held any owes none.
+    realm.machine("far-new")
+    realm.running((4, "far-new"))
+    assert realm.run(*leaving, "far-new").returncode == OWED
+    realm.running()
+    assert realm.run(*leaving, "far-new").returncode == 0
 
 
 def the_gatherer_answers_as_a_command_does(realm: Realm) -> None:
@@ -1358,6 +1442,7 @@ def the_gatherer_answers_as_a_command_does(realm: Realm) -> None:
         realm.run("watch", "far-one", "--node=/nowhere"),
         realm.run("--at-most=-1"),
         realm.run("--leaving"),
+        realm.run("once", "--leaving", "--by=a-tender"),
         realm.run("once", "far-one", "--leaving"),
         realm.run("watch", "--leaving", "--by=a-tender", "--node=/nowhere"),
         realm.run("once", "far-one", "--by=a-tender"),
@@ -1397,6 +1482,7 @@ def main() -> None:
         what_is_laid_goes_only_into_a_day_of_the_machines_own_humus,
         a_line_is_laid_whole_or_not_said_to_be,
         a_line_that_cant_be_laid_back_is_said_once,
+        a_line_a_machine_refuses_is_said_with_its_why,
         a_line_necromass_doesnt_say_it_wrote_is_said_not_laid,
         a_machine_being_let_go_leaves_every_line,
         a_machine_let_go_owing_a_line_is_said_by_how_it_ends,

@@ -1,10 +1,12 @@
 // The drives' log reckoned for the drive's row: what each drive was written
 // a day over the days the guard keeps, a drive followed from day to day by
 // the name the kernel gives it, since a day holds only the drives that were
-// there; the day it was written most; what it last said of its wear, all
-// three parts from one day; and what memory the machine swapped out on the
-// newest day, said once since it is no one drive's. Nothing here touches
-// the page, so every case is tried in Node (tests/drive.test.ts).
+// there; the day it was written most; what it was written on its newest
+// day, which is no day's writes while it is the newest kept; what it last
+// said of its wear, all three parts from one day; and what memory the
+// machine swapped out on the newest day, said once since it is no one
+// drive's. Nothing here touches the page, so every case is tried in Node
+// (tests/drive.test.ts).
 
 import { type Day, upTo } from "./kept.ts";
 import { dayOf } from "./words.ts";
@@ -33,12 +35,15 @@ interface Drive {
   /** What it was written on each day kept, a day it wasn't there for left empty. */
   readonly days: readonly (number | undefined)[];
   /**
-   * What it was written a day: the mean of the days before its newest, which is still
-   * being written, or that newest day's where it is the only one.
+   * What it was written a day: the mean of the days before its newest, or that newest
+   * day's where it is the only one and is over. Nothing where its one day is the newest
+   * kept: that day is still being written, and part of a day is no day's writes.
    */
-  readonly aDay: number;
+  readonly aDay: number | undefined;
   /** The day it was written most, of those the mean is taken over. */
-  readonly most: Written;
+  readonly most: Written | undefined;
+  /** Its newest day, and what it was written on it. */
+  readonly newest: Written;
   /** Whether its newest day is the newest kept, and so still being written. */
   readonly open: boolean;
   /** What it last said of its wear, where it has said all three parts on one day. */
@@ -90,15 +95,17 @@ function driveOf(days: readonly Day[], name: string): Drive | undefined {
   if (newest === undefined) {
     return undefined;
   }
-  const before = told.length > 1 ? told.slice(0, -1) : told;
+  const open = newest.day === days.at(-1)?.day;
+  const before = told.length > 1 || open ? told.slice(0, -1) : told;
   const sum = before.reduce((bytes, each) => bytes + each.bytes, 0);
-  const most = before.reduce((one, other) => (other.bytes > one.bytes ? other : one));
+  const none = before.length === 0;
   return {
     name,
     days: written,
-    aDay: sum / before.length,
-    most,
-    open: told.length > 1 && newest.day === days.at(-1)?.day,
+    aDay: none ? undefined : sum / before.length,
+    most: none ? undefined : before.reduce((one, other) => (other.bytes > one.bytes ? other : one)),
+    newest,
+    open,
     worn: wornOn(days, name),
   };
 }
