@@ -130,8 +130,43 @@ for named in "half 8" "50" "50 8 2" "-50 8" "50 8.5" "50000 8" "50 1000000" "050
 done
 CHUNKS_GIVEN_BACK_PACKED_OVER="half 8" CLOCK=09:00:00 give
 expect "" 64 "packing misnamed is refused by day too, where a unit's fault is seen at once"
+expect_said "  CHUNKS_GIVEN_BACK_PACKED_OVER was 'half 8', not a percentage up to 9999 and GiB" \
+  "packing misnamed says which was misnamed and what it was read as"
+expect_unsaid "CHUNKS_GIVEN_BACK_PACKED_TO was" "packing misnamed over names only what was misnamed"
 expect_said 'OVER="50 8" CHUNKS_GIVEN_BACK_PACKED_TO="25 4" chunks-given-back /' \
   "packing misnamed says a command to try, with both as they are unnamed"
+
+# A refusal names each of the two that was misnamed, on a line of its
+# own, with what it was read as: nothing where it was nothing, bash's
+# own escapes where a terminal couldn't draw it or quotes wouldn't
+# hold it, and only its first 40 bytes where it is longer; and it
+# says what is taken, since a number too long reads as two whole ones.
+taken="not a percentage up to 9999 and GiB up to 999999, each written with no zero before it"
+CHUNKS_GIVEN_BACK_PACKED_TO="" give
+expect_said "  CHUNKS_GIVEN_BACK_PACKED_TO was '', $taken" \
+  "packing down to nothing says it was nothing"
+expect_unsaid "CHUNKS_GIVEN_BACK_PACKED_OVER was" \
+  "packing misnamed down to names only what was misnamed"
+CHUNKS_GIVEN_BACK_PACKED_OVER="50000 8" CHUNKS_GIVEN_BACK_PACKED_TO="25 04" give
+expect_said "  CHUNKS_GIVEN_BACK_PACKED_OVER was '50000 8', $taken" \
+  "packing over a number too long says how long one may be"
+expect_said "  CHUNKS_GIVEN_BACK_PACKED_TO was '25 04', $taken" \
+  "packing misnamed twice names the second on a line of its own"
+CHUNKS_GIVEN_BACK_PACKED_OVER=$'50 8\n25 4' give
+expect_said "CHUNKS_GIVEN_BACK_PACKED_OVER was \$'50 8\\n25 4', not" \
+  "packing over two lines says them on one, as bash escapes them"
+CHUNKS_GIVEN_BACK_PACKED_OVER="it's 8" give
+expect_said "CHUNKS_GIVEN_BACK_PACKED_OVER was it\\'s\\ 8, not" \
+  "packing over a quote says it as bash escapes it"
+CHUNKS_GIVEN_BACK_PACKED_OVER="a\\b 8" give
+expect_said "CHUNKS_GIVEN_BACK_PACKED_OVER was a\\\\b\\ 8, not" \
+  "packing over a backslash says it as bash escapes it"
+LC_ALL=$wide CHUNKS_GIVEN_BACK_PACKED_OVER="caf$letter 8" give
+expect_said "CHUNKS_GIVEN_BACK_PACKED_OVER was \$'caf\\303\\251 8', not" \
+  "packing over a letter past the plain ones says its bytes, whatever the locale"
+CHUNKS_GIVEN_BACK_PACKED_OVER="0123456789012345678901234567890123456789 and so on" give
+expect_said "OVER was '0123456789012345678901234567890123456789' and 10 bytes more, not" \
+  "packing over a long value says its first 40 bytes and how many more there were"
 
 # One number named alone is refused beside the other's as it stands
 # unnamed, so the refusal says all four as it read them.
@@ -293,6 +328,44 @@ expect_said_once "what packing left metadata chunks taking couldn't be read, and
 expect_said "under / was written 1.0 GiB during its steps" \
   "a night ended with a metadata step under way counts the step it ended"
 expect_unsaid "a copy" "a night ended with a metadata step under way says no figure of the chunks"
+
+# A step the signal ends may write on until it dies: the night waits
+# for it, so what it wrote to its end is counted.
+disk 950 50 "m10 lasts"
+metadata 48 22
+: >"$work/writes-on"
+give_ended
+expect "m10 " 143 "a night ended with a step that writes on as it dies ends by the signal"
+expect_said "under / was written 2.1 GiB during its steps" \
+  "a night ended with a step that writes on as it dies counts what it wrote to its end"
+
+# The mount's device is found however a hand names the mount, as
+# btrfs takes it: with a blank, a tab or a backslash in its name, which
+# the kernel writes in octal, by a folder under it, a slash after it or
+# a link to it, and under another mount, whose device isn't its own.
+# The table names each mount point resolved, as the kernel's does,
+# and its device's name in octal too. It holds a mount this one was
+# mounted over, the mounts around it after it, and one whose name
+# only starts as a folder's under it does.
+real=$(readlink -f "$work")
+mkdir -p "$work/mnt/a b/sub" "$work/mnt/a"$'\t'"b" "$work/mnt/a\\b"
+ln -s "a b" "$work/mnt/link"
+for named in "a b|a\\040b" "a b/sub|a\\040b" "a b/|a\\040b" "link|a\\040b" \
+  "a"$'\t'"b|a\\011b" "a\\b|a\\134b"; do
+  disk 950 50 "m10 6" "m25 15"
+  metadata 48 22
+  ln -s ../dm-3 "$work/devices/mapper/my root"
+  printf '%s\n' "40 33 8:1 / $real/mnt/${named#*|} rw shared:4 - ext4 /dev/sda1 rw" \
+    "41 40 0:27 /root $real/mnt/${named#*|} rw - btrfs $work/devices/mapper/my\\040root rw" \
+    "29 21 8:1 / / rw,noatime shared:2 - ext4 /dev/sda1 rw" \
+    "33 29 8:2 / $real/mnt rw,relatime shared:3 - ext4 /dev/sda2 rw" \
+    "45 41 8:2 / $real/mnt/${named#*|}/su rw shared:5 - ext4 /dev/sda2 rw" \
+    >"$work/mounts"
+  AT="$work/mnt/${named%|*}" give
+  expect "m10 m25 " 0 "a night on a mount named '${named%|*}' packs as any other"
+  expect_said "was written 2.1 GiB during its steps" \
+    "a night on a mount named '${named%|*}' says what its own device was written"
+done
 
 # A device whose sectors can't be read, named by no line, no device
 # at all, gone as a step ran or come again as one did, is said so with

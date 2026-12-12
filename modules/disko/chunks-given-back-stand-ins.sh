@@ -52,7 +52,8 @@ real_timeout=$(command -v timeout)
 cat >"$work/bin/btrfs" <<EOF
 #!$BASH
 set -euo pipefail
-if [ "\$*" = "filesystem usage -b /" ]; then
+at=\$(cat "$work/at")
+if [ "\$*" = "filesystem usage -b \$at" ]; then
   if [ -s "$work/garbled" ]; then
     exit 1
   fi
@@ -73,7 +74,7 @@ if [ "\$*" = "filesystem usage -b /" ]; then
   fi
   exit 0
 fi
-if [ "\$#" -ne 4 ] || [ "\$1 \$2" != "balance start" ] || [ "\$4" != / ] \
+if [ "\$#" -ne 4 ] || [ "\$1 \$2" != "balance start" ] || [ "\$4" != "\$at" ] \
   || ! [[ \$3 =~ ^-[dm]usage=[0-9]+,limit=[0-9]+$ ]]; then
   echo "the stand-in for btrfs was asked: \$*" >&2
   exit 99
@@ -173,6 +174,14 @@ lasts() {
   if [ "\$ended" -eq 0 ]; then
     echo "\$step" >>"$work/outlived"
     exit 0
+  fi
+  # Where a case says so, the step writes as much again once it is
+  # signalled, a moment on, as one that ends the chunk it was moving
+  # does, and only then is noted as ended.
+  if [ -e "$work/writes-on" ]; then
+    "$real_sleep" 0.2
+    awk '{ \$7 += 2301952; print }' "\$written" >"\$written.new"
+    mv "\$written.new" "\$written"
   fi
   echo "\$step" >>"$work/ended"
   echo \$((\$(cat "\$room") + sign * \$1)) >"\$room"
@@ -442,7 +451,7 @@ disk() {
   rm -f "$work/real-timeout" "$work/begun" "$work/takes" "$work/goes"
   rm -f "$work/overrun" "$work/misplaced" "$work/garbles" "$work/took"
   rm -f "$work/step-garbles" "$work/frees" "$work/came-again" "$work/goes-unread"
-  rm -f "$work/step-breaks"
+  rm -f "$work/step-breaks" "$work/writes-on"
   rm -rf "$work/run" "$work/kept" "$work/tmp"
   mkdir -p "$work/run/1000" "$work/kept" "$work/tmp"
   echo 0 >"$work/stays"
@@ -536,6 +545,7 @@ system() {
 # The script as a machine's unit runs it, with the folder a step's
 # words are kept in a folder of the check's own, and another where a
 # temporary file falls on a machine's disk.
+echo / >"$work/at"
 as_given=(
   env CHUNKS_GIVEN_BACK_RUNTIME="$work/run" RUNTIME_DIRECTORY="$work/kept"
   CHUNKS_GIVEN_BACK_MOUNTS="$work/mounts" CHUNKS_GIVEN_BACK_BLOCKS="$work/blocks"
@@ -562,6 +572,8 @@ $work/tmp:" ]; then
 
 # Runs the script at CLOCK (03:00:00 unless given), on a night whose
 # 06:00 is SHIFT seconds off the clock face's, and notes how it ended.
+# It is given the mount AT names, / unless one is, and the stand-in
+# for btrfs answers for that one alone.
 # It runs with the folder its unit names for the word of a short
 # night, or by hand with none named where STATELESS says so. What it
 # says goes to no journal, and it is told of none, unless JOURNAL says
@@ -571,7 +583,9 @@ $work/tmp:" ]; then
 # a unit's terminal inherits one.
 give() {
   local status=0 journal=(-u JOURNAL_STREAM) folder=(-u CHUNKS_GIVEN_BACK_STATE) stream
+  local but_mount=$((${#as_given[@]} - 1))
   : >"$work/err"
+  printf '%s\n' "${AT:-/}" >"$work/at"
   if [ "${JOURNAL:-}" = own ]; then
     stream=$(stat -c %d:%i "$work/err")
     journal=("JOURNAL_STREAM=$stream")
@@ -583,7 +597,8 @@ give() {
   fi
   echo "${CLOCK:-03:00:00}" >"$work/clock"
   echo "${SHIFT:-0}" >"$work/shift"
-  env "${journal[@]}" "${folder[@]}" "${as_given[@]}" >"$work/out" 2>"$work/err" || status=$?
+  env "${journal[@]}" "${folder[@]}" "${as_given[@]:0:but_mount}" "${AT:-/}" \
+    >"$work/out" 2>"$work/err" || status=$?
   echo "$status" >"$work/status"
   expect_nothing_kept
   if [ -e "$work/overrun" ]; then

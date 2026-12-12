@@ -225,12 +225,40 @@ tried() {
   try[0]+=" chunks-given-back $word"
 }
 tried "$mount"
-if ! [[ $over_percent =~ ^(0|[1-9][0-9]{0,3})$ && $to_percent =~ ^(0|[1-9][0-9]{0,3})$ &&
-  $over_gib =~ ^(0|[1-9][0-9]{0,5})$ && $to_gib =~ ^(0|[1-9][0-9]{0,5})$ ]] ||
-  [ -n "$over_more$to_more" ] ||
-  [[ ${CHUNKS_GIVEN_BACK_PACKED_OVER-}${CHUNKS_GIVEN_BACK_PACKED_TO-} == *$'\n'* ]]; then
+# Each of the two that isn't a percentage and GiB is added to wrong, a
+# line of its own, by its name with what it was read as and what is
+# taken, so a refusal found in a journal says which the unit misnamed
+# and what the script saw, a number too long or led by a zero too.
+# The value is said on one line whatever it holds: as it is between
+# single quotes where every byte is one a terminal draws and none is
+# a quote or a backslash, and else as bash escapes it; its first 40
+# bytes, with how many more there were, where it is longer.
+wrong=()
+misnamed() {
+  local LC_ALL=C name=$1 value=$2 percent=$3 gib=$4 more=$5 shown rest=""
+  if [[ $percent =~ ^(0|[1-9][0-9]{0,3})$ && $gib =~ ^(0|[1-9][0-9]{0,5})$ &&
+    -z $more && $value != *$'\n'* ]]; then
+    return
+  fi
+  if [ "${#value}" -gt 40 ]; then
+    rest=" and $((${#value} - 40)) bytes more"
+    value=${value:0:40}
+  fi
+  if [[ $value == *[![:print:]]* || $value == *"'"* || $value == *"\\"* ]]; then
+    printf -v shown '%q' "$value"
+  else
+    shown="'$value'"
+  fi
+  wrong+=("  $name was $shown$rest, not a percentage up to 9999 and GiB up to 999999")
+  wrong[-1]+=", each written with no zero before it"
+}
+misnamed CHUNKS_GIVEN_BACK_PACKED_OVER "${CHUNKS_GIVEN_BACK_PACKED_OVER-50 8}" \
+  "$over_percent" "$over_gib" "$over_more"
+misnamed CHUNKS_GIVEN_BACK_PACKED_TO "${CHUNKS_GIVEN_BACK_PACKED_TO-25 4}" \
+  "$to_percent" "$to_gib" "$to_more"
+if [ "${#wrong[@]}" -gt 0 ]; then
   printf '%s\n' "chunks-given-back packs by a percentage and GiB, two whole numbers each" \
-    "${try[@]}" >&2
+    "${wrong[@]}" "${try[@]}" >&2
   exit 64
 fi
 if [ "$to_percent" -ge "$over_percent" ] || [ "$to_gib" -ge "$over_gib" ]; then
@@ -255,8 +283,12 @@ fi
 # room does neither. A line opens with a priority only where standard
 # error is the journal's own stream, as JOURNAL_STREAM names it by
 # device and inode: a night run by hand from a unit's terminal inherits
-# the name and not the stream. All in the trap's own words, since a
-# function a trap names is taken by shellcheck for one never called.
+# the name and not the stream. A step under way is ended and waited
+# for before anything is said, so what the device was written is read
+# once the step writes no more: it may write on until it dies, and
+# timeout kills, a minute on, one that outlives the signal. All in
+# the trap's own words, since a function a trap names is taken by its
+# lint, shellcheck, for one never called.
 gib=$((1024 * 1024 * 1024))
 heard=""
 unseen=0
@@ -284,6 +316,7 @@ if [ -n "$stream" ] && [ "$stream" = "${JOURNAL_STREAM:-}" ]; then
   priority="<3>"
 fi
 trap 'kill -TERM %% 2>/dev/null || true
+  wait 2>/dev/null || true
   rm -f "$heard"
   say_under || true
   say_written || true
@@ -336,13 +369,36 @@ say_under() {
 # counts them, and nothing where that can't be read. The device is
 # the one the kernel names last for the mount point, an opened
 # volume's own, which every write to the file system goes through:
-# the file system's own device number names no block device.
+# the file system's own device number names no block device. The
+# mount is found as btrfs takes it: a link to it, a folder under it or
+# a slash after it resolved first, and the mount point the deepest one
+# that holds it, each read as the kernel writes it, with a blank, a
+# tab, a line break or a backslash as three octal digits. It reaches
+# awk in the environment, since a value awk is given by -v has its
+# backslashes read as escapes.
 read_written() {
-  local source
+  local source at
   sectors=""
   if [ -z "$written" ]; then
-    source=$(awk -v at="$mount" '
-      $5 == at { for (i = 7; i < NF; i++) if ($i == "-") found = $(i + 2) }
+    at=$(readlink -f -- "$mount" 2>/dev/null) || at=$mount
+    source=$(CHUNKS_GIVEN_BACK_AT=$at awk '
+      function plain(word,    out, at) {
+        out = ""
+        while ((at = match(word, /\\[0-7][0-7][0-7]/)) > 0) {
+          out = out substr(word, 1, at - 1) sprintf("%c", \
+            substr(word, at + 1, 1) * 64 + substr(word, at + 2, 1) * 8 + substr(word, at + 3, 1))
+          word = substr(word, at + 4)
+        }
+        return out word
+      }
+      {
+        point = plain($5)
+        under = point == "/" ? "/" : point "/"
+        if (index(ENVIRON["CHUNKS_GIVEN_BACK_AT"] "/", under) == 1 && length(point) >= deepest) {
+          deepest = length(point)
+          for (i = 7; i < NF; i++) if ($i == "-") found = plain($(i + 2))
+        }
+      }
       END { print found }
     ' "$mounts" 2>/dev/null) || source=""
     if [ -z "$source" ] || ! source=$(readlink -f "$source" 2>/dev/null); then

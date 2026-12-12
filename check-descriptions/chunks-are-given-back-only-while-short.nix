@@ -15,18 +15,24 @@
   unit names in their place, the longest numbers a setting holds taken, a pair that packs
   down to no less than it begins over in either number and one that isn't two whole
   numbers, a line after them too, refused by day as by night, before anything is read, the
-  pair with the numbers it read and each with a command to try that names the mount in
+  pair with the numbers it read, the other with each one misnamed on a line of its own, by
+  its name, what it was read as, in bash's escapes where quotes wouldn't hold it and its
+  first 40 bytes where it is longer, and what is taken, and each with a command to try
+  that names the mount in
   single quotes where it isn't plain, a quote or a backslash of its own outside them, so
   bash reads it back whole, and is left out where a line can't hold it, the mount read
   byte by byte in a locale of wider letters; a night
   that ran a step of packing says as it ends, once, what the chunks take less or more, a
   copy, and what the device under the mount was written as those steps ran, to a tenth of
-  a GiB, by the last line the mount table gives the mount point and the device's own
+  a GiB, by the last line the mount table gives the deepest mount point that holds the
+  mount as it resolves, a link, a folder under it or a slash after it too, the point and
+  its device read as the kernel writes a blank, a tab or a backslash, and the device's own
   count of sectors, what it was written before the night, in a wait for someone between
   two steps and by data steps after left out, each reading said for itself where the
   other can't be had, a count named by no line, no device, gone or come again as a step
   ran said as unread with no figure, the chunks said as unread where Btrfs failed after
-  a step or the night was ended with one under way, whose writes are counted, and packing
+  a step or the night was ended with one under way, whose writes are counted to the
+  step's own end, and packing
   that ran no step, or whose first had nowhere to keep its words, saying nothing; and
   neither is balanced while someone is at the
   machine, by the mark an account's session keeps, a link or not, a folder that can't be
