@@ -29,6 +29,9 @@ fn a_slip_over_a_cell_is_said_in_neovim_s_own_letters() {
         // them, is said otherwise than the same number after it.
         ("9b", ":9b<CR>"),
         ("0b", ":0b<CR>"),
+        // And so is one before `:bd`.
+        ("9bd", ":9bd<CR>"),
+        ("0bd", ":0bd<CR>"),
     ];
     for (line, keys) in lines {
         runs(&mut among, line);
@@ -65,7 +68,13 @@ fn a_slip_over_a_cell_is_said_in_neovim_s_own_letters() {
     buffered(&mut among, &["MIRROR", "NEARBY"]);
     runs(&mut among, "2b");
     assert_eq!(among.asked(), ["join MIRROR"], "what :2b asks");
-    assert_eq!(REFUSALS.lines().count(), 25, "a line no case reads");
+    // And one before `:bd` takes that buffer off the list, as
+    // `:bd` with the number after it does.
+    let mut among = among_turns();
+    buffered(&mut among, &["MIRROR", "NEARBY"]);
+    runs(&mut among, "2bd");
+    notes(&among, &["buffer 2 deleted", "its cell runs on"]);
+    assert_eq!(REFUSALS.lines().count(), 28, "a line no case reads");
 }
 
 #[test]

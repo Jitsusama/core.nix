@@ -16,7 +16,7 @@ use super::became::{became, returns, worked_on};
 use crate::buffers::{self, Became, Buffers, Was};
 use crate::cells::{self, Cell, Standing};
 use crate::finder::{self, Found, Lists};
-use crate::modes::{Does, Mode, Step};
+use crate::modes::{Counted, Does, Mode, Step};
 use crate::reach::Asked;
 use crate::window::{By, Ended, Window};
 
@@ -87,6 +87,7 @@ impl<Out: Write> Window<Out> {
             Does::Numbered(number, by) if self.buffers.numbered(number).is_none() => {
                 self.opens_none(&[&by.none(number)]);
             }
+            Does::Numbered(number, Counted::Unlists) => self.deletes(&number.to_string()),
             Does::Numbered(number, _) => self.numbered(number),
             Does::Edit(said) => self.edits(&said),
             Does::Delete(said) => self.deletes(&said),

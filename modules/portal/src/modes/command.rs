@@ -637,23 +637,31 @@ impl Modes {
         }
     }
 
-    /// Runs a command a count came before, as his editor does: `:3b`
-    /// opens the buffer of that number, as `:b 3` does, and a command
-    /// that takes no count says so in that editor's words. A command
-    /// it gives a count some other meaning is no command here yet.
-    fn ranged(&mut self, runs: Runs, count: u32, line: &str, after: &str) -> Vec<Does> {
+    /// Runs a command a count came before, as his editor does, or
+    /// gives none where the count changes nothing and the command
+    /// runs as it would alone. `:3b` opens the buffer of that number,
+    /// as `:b 3` does, and `:3bd` takes it off the list. `:3bf` and
+    /// `:3bl` go where they go with none. The count before `:q` is
+    /// a window's, and this window is the first and the only one, so
+    /// nought and one close it and any other is out of range. A
+    /// command that takes no count says so in that editor's words,
+    /// and one it gives a count some other meaning is no command
+    /// here yet.
+    fn ranged(&mut self, runs: Runs, count: u32, line: &str, after: &str) -> Option<Vec<Does>> {
+        let bare = after.is_empty();
         let said = match runs {
-            Runs::Opens if after.is_empty() => return vec![Does::Numbered(count, Counted::Line)],
-            Runs::Closes
-            | Runs::Opens
-            | Runs::Steps { .. }
-            | Runs::Ends { .. }
-            | Runs::Unlists
-            | Runs::Messages => format!("E492: Not an editor command: {line}"),
+            Runs::Opens if bare => return Some(vec![Does::Numbered(count, Counted::Line)]),
+            Runs::Unlists if bare => return Some(vec![Does::Numbered(count, Counted::Unlists)]),
+            Runs::Ends { .. } => return None,
+            Runs::Closes if count < 2 => return None,
+            Runs::Closes => "E16: Invalid range".to_owned(),
+            Runs::Opens | Runs::Steps { .. } | Runs::Unlists | Runs::Messages => {
+                format!("E492: Not an editor command: {line}")
+            }
             _ => "E481: No range allowed".to_owned(),
         };
         self.note = Some(parts(&[&said]));
-        vec![]
+        Some(vec![])
     }
 
     /// Runs the line at Return. Over the finder's list the command
@@ -682,8 +690,11 @@ impl Modes {
         if let Some(goes) = lined(line, over) {
             return vec![goes];
         }
-        if let (Some(runs), Some((count, _))) = (runs, count) {
-            return self.ranged(runs, count, line, after);
+        let counted = runs.zip(count);
+        if let Some(does) =
+            counted.and_then(|(runs, (count, _))| self.ranged(runs, count, line, after))
+        {
+            return does;
         }
         match runs {
             _ if line.is_empty() => vec![],
@@ -1850,7 +1861,56 @@ mod tests {
             assert_eq!(noted(&modes).first(), Some(&message), ":{line}");
             read += 1;
         }
-        assert_eq!(read, 10, "the lines that are the command line's own");
+        assert_eq!(read, 11, "the lines that are the command line's own");
+    }
+
+    #[test]
+    fn a_count_before_bd_bf_bl_and_q_is_taken_as_his_editor_takes_each() {
+        // The buffer of that number is the window's to take off the
+        // list, or to say none has it, nought and one too long too.
+        let third = [Does::Numbered(3, Counted::Unlists)];
+        for line in ["3bd", "3bdelete", "3 bd", "3bd!"] {
+            let mut modes = normal();
+            assert_eq!(ran(&mut modes, line), third, "what :{line} does");
+            assert_eq!(modes.note, None, "what :{line} says");
+        }
+        let none = [Does::Numbered(0, Counted::Unlists)];
+        assert_eq!(ran(&mut normal(), "0bd"), none, "what :0bd does");
+        let past = [Does::Numbered(u32::MAX, Counted::Unlists)];
+        let long = "99999999999bd";
+        assert_eq!(ran(&mut normal(), long), past, "what :{long} does");
+        // The first and the last are the same whatever came before.
+        let ends = [
+            ("2bf", false),
+            ("0bf", false),
+            ("9bf", false),
+            ("2br", false),
+            ("2bl", true),
+            ("0bl", true),
+            ("9bl", true),
+        ];
+        for (line, last) in ends {
+            let mut modes = normal();
+            assert_eq!(ran(&mut modes, line), [Does::Edge { last }], ":{line}");
+            assert_eq!(modes.note, None, "what :{line} says");
+        }
+        // The one window is the first: nought and one close it, as
+        // `:q` alone does, and over a list they close the list.
+        for line in ["1q", "0q", "1quit", "1q!", "1 q"] {
+            let mut modes = normal();
+            assert_eq!(ran(&mut modes, line), [Does::Leave], "what :{line} does");
+            assert_eq!(modes.note, None, "what :{line} says");
+        }
+        let mut modes = listing();
+        assert_eq!(ran(&mut modes, "1q"), [], "what :1q does over a list");
+        assert_eq!(modes.mode, Mode::Normal, ":1q over a list");
+        // No window is the second, nor any past it.
+        for line in ["2q", "9q", "99999999999q"] {
+            let mut modes = normal();
+            assert_eq!(ran(&mut modes, line), [], "what :{line} does");
+            let said = ["E16: Invalid range"];
+            assert_eq!(noted(&modes), said, "what :{line} says");
+        }
     }
 
     #[test]
@@ -1874,7 +1934,7 @@ mod tests {
         assert_eq!(modes.mode, Mode::Listed(String::new()), ":2b over a list");
         // A name after it, and a command his editor gives a count
         // another meaning, are no command here yet.
-        for line in ["2b 3", "2bd", "2bn", "2bl", "2q", "2mes", "2w"] {
+        for line in ["2b 3", "2bd 3", "2bn", "2bp", "2bN", "2mes", "2w"] {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), [], "what :{line} does");
             let unknown = format!("E492: Not an editor command: {line}");
@@ -1905,6 +1965,7 @@ mod tests {
             assert_eq!(noted(&modes), said, "what :2{named} says");
         }
         assert_eq!(Counted::Line.none(9), "E16: Invalid range", "of :9b");
+        assert_eq!(Counted::Unlists.none(9), "E16: Invalid range", "of :9bd");
         assert_eq!(
             Counted::Key.none(9),
             "E92: Buffer 9 not found",
