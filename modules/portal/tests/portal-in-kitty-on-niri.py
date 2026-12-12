@@ -2430,8 +2430,10 @@ def through_a_record(desk: Desk, pictures: Path, title: str) -> None:
         lambda: not (shows(SOUGHT) or shows(THOUGHT) or shows(PRINTED)),
         "a record was shown with what its cell printed, a tool printed or the model thought",
     )
-    for row in OTHER_ROWS:
-        held(lambda row=row: shows(row), f"the record showed no row that reads {row!r}")
+    held(
+        lambda: all(shows(row) for row in OTHER_ROWS),
+        f"the record hadn't a row of each other kind, which read {OTHER_ROWS!r}",
+    )
     held(
         lambda: not (shows(REPORTING) or shows("Mesh message")),
         "a record's row still began by the harness's own sentence over a job or a message",
@@ -2585,7 +2587,7 @@ def logged(home: Path) -> None:
     ]
     for nth, one in enumerate(said):
         kept = one if "type" in one else {"type": "message", "message": one}
-        entries.append({"id": f"e{nth}"} | kept)
+        entries.append({"id": f"e{nth}", **kept})
     log = home / ".pi" / "agent" / "sessions" / LOG
     log.parent.mkdir(parents=True)
     # With nothing between a name and what it holds, as pi writes a line: the
