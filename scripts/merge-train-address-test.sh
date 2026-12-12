@@ -20,7 +20,18 @@ train=$(tried_copy "${train}")
 # passes whatever it is asked.
 mkdir "${work}/checker"
 printf '#!%s\nexit 0\n' "${BASH}" > "${work}/checker/nix"
-chmod +x "${work}/checker/nix"
+# Git stood in for where a case orders it: with `unread` beside it
+# the read of a head's addresses ends as a broken git's would, and
+# every other call is git's own.
+real=$(command -v git)
+cat > "${work}/checker/git" << EOF
+#!${BASH}
+if [[ -f ${work}/checker/unread && \$* == *--format=%ae%n%ce* ]]; then
+  exit 128
+fi
+exec ${real} "\$@"
+EOF
+chmod +x "${work}/checker/nix" "${work}/checker/git"
 PATH="${work}/checker:${PATH}"
 
 git init -q --bare -b main "${work}/origin.git"
@@ -129,6 +140,16 @@ if [[ ${said} != *"git log --format='%h %ae %ce' ${base:0:12}..${mixed:0:12}"* ]
   echo "FAIL and it says the call that names each commit's: ${said}" >&2
   failed=1
 fi
+
+# A head whose commits git can't read bears an address nobody read,
+# so no merge of it is made: a read that failed is no empty range.
+# Until the change after 12 December 2026's that tells the two apart
+# such a head was merged unheld, as one that brings no commit is.
+touch "${work}/checker/unread"
+rode refuses "git could not read the commits of ${plain:0:12}" \
+  "a head whose commits can't be read isn't merged" make "${plain}"
+rm "${work}/checker/unread"
+trains 0 "and no train of it is pushed"
 
 # A head of another address, whole, is merged by a checkout that
 # writes that one: the train holds a merge to its head, and which

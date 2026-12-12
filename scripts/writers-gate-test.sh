@@ -42,145 +42,10 @@ unset RED_FIRST_MAIN RED_FIRST_CARGO WRITERS_GATE_FROM
 # shellcheck source=scripts/gate-test-kit.sh
 source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
 
-# The stand-ins, first on the path. STUB names the folder a case's
-# orders lie in and what each was asked is kept in.
-export STUB="${work}/orders" XDG_STATE_HOME="${work}/state"
-mkdir "${work}/bin"
-printf '#!%s\n' "${BASH}" > "${work}/bin/nix"
-cat >> "${work}/bin/nix" << 'NIX'
-case ${1-} in
-  develop)
-    shift
-    of=
-    while (($#)) && [[ $1 != -c ]]; do
-      of+=" $1"
-      shift
-    done
-    echo "shell${of}" >> "${STUB}/shells"
-    shift
-    exec "$@"
-    ;;
-  eval)
-    [[ -f ${STUB}/mac-path ]] || exit 1
-    cat "${STUB}/mac-path"
-    ;;
-  log) echo "test a_check_went_red ... FAILED" ;;
-  *) exit 1 ;;
-esac
-NIX
-printf '#!%s\n' "${BASH}" > "${work}/bin/nix-offload"
-cat >> "${work}/bin/nix-offload" << 'OFFLOAD'
-echo "$*" >> "${STUB}/offload"
-sha=${4##*/}
-sha=${sha##*rev=}
-shift 4
-if [[ -f ${STUB}/offload-red ]]; then
-  echo "error: Cannot build '/nix/store/a-check.drv'."
-  exit 1
-fi
-mkdir -p "${XDG_STATE_HOME}/nix-offload/passed"
-printf '{"check":"%s","dir":null}\n' "$@" > "${XDG_STATE_HOME}/nix-offload/passed/${sha}"
-OFFLOAD
-printf '#!%s\n' "${BASH}" > "${work}/bin/cargo"
-cat >> "${work}/bin/cargo" << 'CARGO'
-echo "$*" >> "${STUB}/cargo"
-stands=$(git rev-parse HEAD 2> /dev/null) || stands=nowhere
-left=$(git status --short 2> /dev/null | grep -c .) || left=0
-echo "${stands} left=${left} $*" >> "${STUB}/cargo-at"
-echo "${CARGO_TARGET_DIR:-none} $*" >> "${STUB}/cargo-kept"
-# Whether the run handed this program the file it holds its own
-# checkout by, and whether that file is held as this is asked.
-if { true >&9; } 2> /dev/null; then echo "open $*"; else echo "closed $*"; fi >> "${STUB}/cargo-fd"
-if [[ -n ${HELD_ASKED:-} ]]; then
-  exec {probe}>> "${HELD_ASKED}"
-  if flock -n "${probe}" 2> /dev/null; then echo "free $*"; else echo "held $*"; fi >> "${STUB}/cargo-held"
-  exec {probe}>&-
-fi
-ordered() {
-  local code=0
-  [[ ! -f ${STUB}/rc-$1 ]] || code=$(< "${STUB}/rc-$1")
-  exit "${code}"
-}
-said() {
-  if [[ -f ${STUB}/$1 ]]; then cat "${STUB}/$1"; else printf '%s\n' "${@:2}"; fi
-}
-case "$*" in
-  "fmt --check") ordered fmt ;;
-  clippy*) ordered clippy ;;
-  metadata*)
-    printf '{"targets":[{"kind":["lib"]},{"kind":["bin"]}'
-    for each in tests/*.rs; do
-      [[ ! -e ${each} ]] || printf ',{"kind":["test"]}'
-    done
-    echo ',{"kind":["bench"]}]}'
-    ;;
-  check*)
-    [[ ! -f ${STUB}/rc-mac ]] || printf '%s\n' "error[E0425]: a name only a Mac reads" "  --> src/lib.rs:1:1"
-    ordered mac
-    ;;
-  *--no-run*) ;;
-  *--lib)
-    said lib "test result: ok. 5 passed; 0 failed; 0 ignored"
-    ordered lib
-    ;;
-  *--doc) echo "test result: ok. 1 passed; 0 failed; 0 ignored" ;;
-  *)
-    if [[ -f ${STUB}/rest ]]; then
-      cat "${STUB}/rest"
-      exit 0
-    fi
-    # The command's own tests, then each file under tests/ in the tree
-    # this is run in.
-    code=0
-    echo "test result: ok. 2 passed; 0 failed; 0 ignored"
-    for each in tests/*.rs; do
-      [[ -e ${each} ]] || continue
-      if grep -q breaks_on_plain "${each}" && grep -q 'fn plain' src/lib.rs; then
-        echo "test breaks_on_plain ... FAILED"
-        echo "test result: FAILED. 0 passed; 1 failed; 0 ignored"
-        code=101
-      else
-        echo "test result: ok. 2 passed; 0 failed; 0 ignored"
-      fi
-    done
-    exit "${code}"
-    ;;
-esac
-CARGO
-# rumdl's says whether the last run's `rc` still stood as a step ran.
-printf '#!%s\n' "${BASH}" > "${work}/bin/rumdl"
-cat >> "${work}/bin/rumdl" << 'RUMDL'
-[[ ! -e ${STUB%/*}/out/rc ]] || echo "rc stood" > "${STUB}/stale"
-exit 0
-RUMDL
-printf '#!%s\n%s\n' "${BASH}" 'exit 1' > "${work}/bin/nix-store"
-printf '#!%s\n' "${BASH}" > "${work}/bin/rustc"
-cat >> "${work}/bin/rustc" << 'RUSTC'
-echo "${STUB}/host"
-RUSTC
-# A host with no flock, as a Mac's check is, is given one that says
-# a file is held while ${work}/held-said stands: the gate ends every
-# run with a tip where it finds none. The cases of a file another
-# shell really holds run only with the host's own.
-real_flock=1
-if ! command -v flock > /dev/null 2>&1; then
-  real_flock=0
-  printf '#!%s\n' "${BASH}" > "${work}/bin/flock"
-  cat >> "${work}/bin/flock" << 'FLOCK'
-[[ ! -e ${STUB%/*}/held-said ]]
-FLOCK
-  echo "writers-gate-test: no flock here, so the cases of a hold really held weren't run." >&2
-fi
-holds() {
-  exec {others}> "$1"
-  if ((real_flock)); then flock -n "${others}"; else : > "${work}/held-said"; fi
-}
-lets_go() {
-  exec {others}>&-
-  rm -f "${work}/held-said"
-}
-chmod +x "${work}"/bin/*
-export PATH="${work}/bin:${PATH}"
+# The stand-ins, first on the path, as writers-gate-stand-ins.sh
+# makes them: STUB names the folder a case's orders lie in.
+# shellcheck source=scripts/writers-gate-stand-ins.sh
+source "$(dirname "${BASH_SOURCE[0]}")/writers-gate-stand-ins.sh"
 
 # A gate that names the checks given as those a merge waits for, and
 # one more as left for main, laid in the tree here.
@@ -693,7 +558,7 @@ check 1 has "${log}" "fetch -q --no-tags 'an address not said'" \
   "as is its trace of the fetch"
 check 1 lacks "${log}" "a=k" "so a traced run lays no part of the key in the log"
 check 1 lacks "${log}" "127.0.0.1:1/main" "nor a host that only one reading of the address names"
-if compgen -G "${work}/out/fetch-*.words" > /dev/null; then
+if ls "${work}"/out/fetch-*.words > /dev/null 2>&1; then
   echo "FAIL git's own words of an asking are left in no file once they are read" >&2
   failed=1
 fi
@@ -1280,6 +1145,19 @@ check 1 has "${log}" "at-tip-rc=1" "a tip a check fails at is red"
 check 1 has "${log}" "at the tip: Cannot build said 1 times" "and the log counts what nix could not build"
 tips_log=$(< "${work}/out/at-tip-${tip:0:8}.log")
 check 1 has "${tips_log}" "test a_check_went_red ... FAILED" "and the failed check's own words are kept beside it"
+# A tip the repository's address hands over to no one is built
+# nowhere and is a red that says what its asker does. Until the
+# change after 12 December 2026's that readied the gate for a larger
+# repository it was built from the checkout, where the keeper keeps
+# no pass, so the run ended 0 and main's gate then found none.
+orders
+touch "${STUB}/offload-unread"
+ran "${work}/origin" "${plain}" "${tip}"
+check 1 has "${log}" "at-tip-rc=1" "a tip the repository's address can't hand over is red"
+check 1 has "${log}" "nix-offload ended 1 at " "and its end is said as nix-offload's, with its code"
+check 1 has "${log}" "/${tip} and named no check that failed: at-tip-${tip:0:8}.log keeps its words. This run is red, and nothing is built from this checkout in its place, where the keeper keeps no pass. If its words say nix can't have the commit, push ${tip} to a branch of its own, never main, of the repository that flake names, then run this again." \
+  "and the log says so, and what its asker does"
+check 1 lacks "${asked}" "git+file" "and nothing is built from the checkout"
 
 # With a tip the tests are the tip's: a program main gained since the
 # head was cut is run and counted, in the tip's tree with nothing

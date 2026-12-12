@@ -57,8 +57,8 @@
 #   git fetch -q --no-tags origin +refs/heads/main:refs/remotes/origin/main &&
 #     gate=$(git show refs/remotes/origin/main:scripts/merge-gate.sh) &&
 #     asks=$(bash -c "${gate}" merge-gate.sh --asks) &&
-#     printf '%s\n' "${asks}" |
-#       xargs nix-offload there github:Jitsusama/mycelium/TIP
+#     flake=$(sed -n 's/^flake=//p' <<< "${gate}") &&
+#     printf '%s\n' "${asks}" | xargs nix-offload there "${flake}/TIP"
 #
 # land asks main's own merge gate whether the tip may merge (it holds main
 # and every check a merge waits for passed at it), then moves main to it
@@ -251,9 +251,10 @@ amiss=""
 addressed() {
   local bears author committer writes
   amiss=""
-  bears=$(git log --no-show-signature --format='%ae%n%ce' "$1..$2" | sort -u)
+  bears=$(git log --no-show-signature --format='%ae%n%ce' "$1..$2" | sort -u) ||
+    amiss="git could not read the commits of ${2:0:12}"
   # A head `$1` holds brings no commit, so no address to hold it to.
-  [[ -n ${bears} ]] || return 0
+  [[ -n ${bears} && -z ${amiss} ]] || return 0
   if [[ ${bears} == *$'\n'* ]]; then
     amiss="the commits of ${2:0:12} bear more than one address, author's"
     amiss+=" and committer's together, and a head lands under one. \`git log"
@@ -261,8 +262,7 @@ addressed() {
     amiss+=" write its commits again under one"
     return 0
   fi
-  # An address git can't say is one it can't write: the merge's own
-  # making says so, in git's words.
+  # Git can't write an address it can't say: the merge's making says so.
   author=$(git var GIT_AUTHOR_IDENT 2> /dev/null) || return 0
   committer=$(git var GIT_COMMITTER_IDENT 2> /dev/null) || return 0
   author=${author%>*}
@@ -1181,7 +1181,7 @@ rides_with() {
         addressed "${try}" "${head}"
         if [[ -n ${amiss} ]]; then
           why="${head:0:12}, a head of its, bears more than one address"
-          why+=" or another than this checkout writes"
+          why+=" or another than this checkout writes, or git can't read it"
           break
         fi
         try=$(merge_of "${tree}" "${try}" "${head}" "${now}")

@@ -581,18 +581,18 @@ step() {
   return "${code}"
 }
 # Checks by name at one commit, built in nix's sandbox on this room, so
-# the keeper keeps them as passed there. Where the commit can't be had
-# by the repository's address it is read from the checkout. What failed
-# is asked of nix by its derivation and its last words kept in the log.
+# the keeper keeps them as passed there. Where nix-offload ends red and
+# its words name no check that failed, as where the address can't hand
+# the commit over, nothing is built from the checkout, where no pass
+# is kept, and it says so. What failed is asked of nix, its words kept.
 built() {
   local sha=$1 log=$2 code=0 drv said failed
   shift 2
   nix-offload there --here --keep-going "${flake}/${sha}" "$@" \
     >> "${log}" 2>&1 9>&- || code=$?
   if ((code != 0)) && ! grep -q 'Cannot build\|test result' "${log}"; then
-    code=0
-    nix-offload there --here --keep-going "git+file://${work}?rev=${sha}" "$@" \
-      >> "${log}" 2>&1 9>&- || code=$?
+    echo "nix-offload ended ${code} at ${flake}/${sha} and named no check that failed: ${log##*/} keeps its words. This run is red, and nothing is built from this checkout in its place, where the keeper keeps no pass. If its words say nix can't have the commit, push ${sha} to a branch of its own, never main, of the repository that flake names, then run this again." |
+      tee -a "${log}" >> "${L}"
   fi
   if ((code != 0)); then
     failed=$(sed -n "s/^error: Cannot build '\(.*\.drv\)'.*/\1/p" "${log}" | sort -u)

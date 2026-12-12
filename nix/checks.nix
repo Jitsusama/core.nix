@@ -10,6 +10,11 @@
   static,
   staticTested,
   source,
+  # The crate's folder as a path, which a source cut to some of its
+  # files is cut from: `source` itself where that is one, and the
+  # folder it was copied from where the crate lies in a larger
+  # repository and `source` is its copy in the store.
+  tree ? source,
   # The Mac's own rustc of the same nixpkgs, or null on a Mac.
   macRustc,
 }:
@@ -54,8 +59,8 @@ let
     "nix/counts.sh"
   ];
   gateSource = pkgs.lib.fileset.toSource {
-    root = source;
-    fileset = pkgs.lib.fileset.unions (map (path: source + "/${path}") gateReads);
+    root = tree;
+    fileset = pkgs.lib.fileset.unions (map (path: tree + "/${path}") gateReads);
   };
 
   # The merge gate refuses a head that doesn't hold main or lacks a check
@@ -98,7 +103,7 @@ let
         scripts/merge-train-stop.sh scripts/merge-train-stop-test.sh \
         scripts/merge-train-address-test.sh \
         scripts/writers-gate.sh scripts/writers-gate-test.sh scripts/red-first-names-test.sh \
-        scripts/merge-gate-grows-test.sh
+        scripts/merge-gate-grows-test.sh scripts/writers-gate-stand-ins.sh
       under() {
         echo "GATE_TEST_UNDER='held in/the crate' bash $*"
         GATE_TEST_UNDER='held in/the crate' bash "$@"
@@ -164,7 +169,19 @@ let
         waits=$(bash scripts/merge-gate.sh --asks)
         leaves=$(bash scripts/merge-gate.sh --asks --after)
         asked=$(printf '%s\n' "$waits" "$leaves" | sed 's/^checks\.x86_64-linux\.//' | sort)
-        has=$(printf '%s\n' ${pkgs.lib.escapeShellArgs named} merge-gate-holds | sort)
+        ahead=$(sed -n 's/^ahead=//p' scripts/merge-gate.sh)
+        has=$(
+          {
+            for name in ${pkgs.lib.escapeShellArgs named} merge-gate-holds; do
+              if [[ -z "$ahead" || "$name" == "''${ahead%-}" || "$name" == "$ahead"* ]]; then
+                echo "$name"
+              else
+                echo "$ahead$name"
+              fi
+            done
+            bash scripts/merge-gate.sh --asks --around | sed 's/^checks\.x86_64-linux\.//'
+          } | sort
+        )
         if [[ "$asked" != "$has" ]]; then
           echo "the merge gate asks for these checks:"; echo "$asked"
           echo "but the flake has these:"; echo "$has"
@@ -512,7 +529,9 @@ let
       mkdir "$TMPDIR/bwk"
       ln -s ${pkgs.nawk}/bin/nawk "$TMPDIR/bwk/awk"
       [[ $(PATH="$TMPDIR/bwk:$PATH" awk --version) == "awk version "* ]]
-      cp -r . "$TMPDIR/read"
+      under=$(sed -n 's/^crate=//p' scripts/red-first.sh)
+      mkdir -p "$TMPDIR/read''${under:+/$under}"
+      cp -r . "$TMPDIR/read''${under:+/$under}"
       git -C "$TMPDIR/read" init -q -b main
       git -C "$TMPDIR/read" add -A --force
       git -C "$TMPDIR/read" -c user.name=check -c user.email=check@localhost \
@@ -524,8 +543,8 @@ let
         echo "the repository the red-first check's reader is asked of keeps $kept of the tree's $laid files, so a line in the rest would pass unread"
         exit 1
       fi
-      (cd "$TMPDIR/read" && bash scripts/red-first.sh --reads HEAD)
-      (cd "$TMPDIR/read" && PATH="$TMPDIR/bwk:$PATH" bash scripts/red-first.sh --reads HEAD)
+      (cd "$TMPDIR/read''${under:+/$under}" && bash scripts/red-first.sh --reads HEAD)
+      (cd "$TMPDIR/read''${under:+/$under}" && PATH="$TMPDIR/bwk:$PATH" bash scripts/red-first.sh --reads HEAD)
     '';
 
     # The repository is public, so no file names a real machine, employer,

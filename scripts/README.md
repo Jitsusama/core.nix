@@ -17,7 +17,7 @@ Programs run beside the repository rather than built into the command:
   failed are kept. What is said below of `src/share` is said of
   those two files and that folder with it, and the refusal names
   which a tip changes and why that one waits. The command's
-  own tests, those in `src/main.rs`, and those of `tests/sources.rs`,
+  own tests, those in `src/main.rs`, and those of `tests/sources/`,
   which read the source alone, are not left for main: the
   check `mycelium-passes-clippy`, which a merge waits for, runs
   them once clippy has ended, at the tip that was built as every
@@ -704,6 +704,8 @@ Programs run beside the repository rather than built into the command:
 - `writers-gate-test.sh`: its cases, with stand-ins for nix,
   nix-offload, cargo, rumdl and rustc that keep what they were asked,
   which `merge-gate-holds` runs
+- `writers-gate-stand-ins.sh`: those stand-ins, sourced by each suite
+  of the writers' gate's cases once the kit has named its folder
 - `red-first-test.sh`: its cases, with a stand-in cargo and flock, which
   `merge-gate-holds` runs, and runs again under the one true awk
 - `red-first-names-test.sh`: its cases of a test whose function's line
@@ -809,7 +811,7 @@ clippy's check also runs the command's own tests, those in src/main.rs
 no name of their own here), so a red `mycelium-passes-clippy` is
 clippy's or those tests', its last lines saying which; alone and cold
 on a shared room that day the check took 209 seconds with them and 206
-without. Since 9 December 2026 it runs tests/sources.rs with them, the
+without. Since 9 December 2026 it runs tests/sources/ with them, the
 tests that read the source alone, at no second more, and
 tests/written.rs, those that read PROTOCOL.md against what the crate
 makes public. Since 10 December 2026 a twelfth,
