@@ -664,16 +664,15 @@ expect 0 worded suffixed "red: holds" \
   "a test added below a string that follows another's suffix of r is named"
 unsaid worded suffixed "no place kept" "and by the reader, which kept its place"
 
-# Each line below is Rust that rustc 1.99.1 builds, and the test
-# under it runs; each was read, the day the reader of comments
-# landed, as leaving a comment open, and hid that test with nothing
-# said. The file's end would catch each, so each case asks that the
-# reader kept its place too. Those that turn on a character outside
-# ASCII are asked a second time where this awk counts characters in
-# a locale of UTF-8, as `wide` names one; where it counts bytes in
-# every locale there is no second way to ask. A letter outside ASCII
-# before the `r` is a suffix's or a name's: the string after is
-# plain.
+# Each line below is Rust that rustc 1.99.1 builds, and the test under
+# it runs; each was read, the day the reader of comments landed, as
+# leaving a comment open, and hid that test with nothing said. The
+# file's end would catch each, so each case asks that the reader kept
+# its place too. Those that turn on a character outside ASCII are asked
+# a second time where this awk counts characters in a locale of UTF-8,
+# as `wide` names one; where it counts bytes in every locale there is no
+# second way to ask. A letter outside ASCII before the `r` is a suffix's
+# or a name's: the string after is plain.
 wide=""
 counted=$(LC_ALL=C.UTF-8 awk 'BEGIN { print length("\303\251") }' 2> /dev/null) || true
 if [[ ${counted} == 1 ]]; then
@@ -702,10 +701,9 @@ commit 'fix(src): make it hold'
 held_placed worded outside-suffixed \
   "a test below a string whose suffix ends a letter outside ASCII and r is named"
 
-# A raw name, `r#r` or `r#br`, is a name, and the string after it
-# plain; an `r` straight after a string's close, or a character's,
-# is its suffix, and the `#r` after that opens a raw string all the
-# same.
+# A raw name, `r#r` or `r#br`, is a name, and the string after it plain;
+# an `r` straight after a string's close, or a character's, is its
+# suffix, and the `#r` after that opens a raw string all the same.
 git checkout -q -b raw-named worded
 printf '%s\n' 'const D: &str = stringify!(r#r"\"/*");' 'const E: &str = stringify!(r#br"\"/*");' \
   'const H: &str = stringify!("a"r#r"\", "/*");' \
@@ -736,10 +734,9 @@ held_placed worded suffix-hashed \
 
 # The `r` a raw name is named by opens no raw name of its own: in
 # `r#r#r"` the second `r` is the name the first `r#` opens, the `#`
-# after it stands alone and the `r"` after that opens a raw string,
-# as a `br"` there does. A third `r#` opens a raw name again, and
-# so does one after a suffix of `r` and its `#`: the string after
-# each is plain.
+# after it stands alone and the `r"` after that opens a raw string, as a
+# `br"` there does. A third `r#` opens a raw name again, and so does one
+# after a suffix of `r` and its `#`: the string after each is plain.
 git checkout -q -b raw-named-twice worded
 printf '%s\n' 'const Q: &str = stringify!(r#r#r"\", "/*");' \
   'const R: &str = stringify!(r#r#br"\", "/*");' \
@@ -765,11 +762,10 @@ commit 'fix(src): make it hold'
 held_placed worded lifetimed \
   "a test below a lifetime outside ASCII, a space outside ASCII and a character is named"
 
-# Each of Rust's spaces parts an `r` from what came before, the
-# five outside ASCII and the form feed, the vertical tab and a
-# carriage return inside a line as any other: the string after it
-# is raw, and an `r#r` after it is a raw name, the string after
-# that plain.
+# Each of Rust's spaces parts an `r` from what came before, the five
+# outside ASCII and the form feed, the vertical tab and a carriage
+# return inside a line as any other: the string after it is raw, and an
+# `r#r` after it is a raw name, the string after that plain.
 git checkout -q -b wide-spaced worded
 for space in $'\302\205' $'\342\200\216' $'\342\200\217' $'\342\200\250' $'\342\200\251' \
   $'\f' $'\v' $'\r'; do
@@ -817,9 +813,8 @@ held_placed worded marked \
   "a test below such a first line that the mark of bytes' order stands before is named"
 
 # Each of Rust's spaces is a space after the `#!` too, and after a
-# comment there: the `[` behind them makes the line an attribute's,
-# read as code, and the comment it opens ends where the next line
-# closes it.
+# comment there: the `[` behind them makes the line an attribute's, read
+# as code, and the comment it opens ends where the next line closes it.
 git checkout -q -b bang-spaced worded
 printf '%s\n' \
   $'#! \t\f\v\r\302\205\342\200\216\342\200\217\342\200\250\342\200\251[allow(unused)] /*' \
@@ -987,11 +982,10 @@ expect 0 worded noted \
   "1 red first, 0 pins that passed before. Named by the plain reading alone: 0." \
   "a test the reader alone names is judged, and the plain reading alone names none"
 
-# The plain reading takes a comment's line between a test's
-# attribute and its function as no line at all, as the reading
-# before comments were read did: a test given a new name below
-# one, in a file the reader lost its place in, is named by the
-# plain reading and judged.
+# The plain reading takes a comment's line between a test's attribute
+# and its function as no line at all, as the reading before comments
+# were read did: a test given a new name below one, in a file the reader
+# lost its place in, is named by the plain reading and judged.
 git checkout -q -b parted worded
 printf '%s\n' '#!/*' '#[test]' '// said' 'fn stood() {}' '// */' > src/parted.rs
 commit 'test(src): stand'
@@ -1152,9 +1146,8 @@ git revert -m 1 --no-commit "${taken}" > /dev/null
 git commit -q -m 'fix(src): take it back'
 judged "${taken}" back-hand "prove nothing of HEAD's change: calm" \
   "a taking back that doesn't say what it reverts is judged"
-# Nor are words a signature's check shows the commit's own: the
-# same taking back, signed, where git shows signatures with each
-# commit.
+# Nor are words a signature's check shows the commit's own: the same
+# taking back, signed, where git shows signatures with each commit.
 # The signer stands in for gpg: it signs anything, and calls any
 # signature good, showing the words in `shown`.
 printf '#!%s\n' "${BASH}" > "${work}/signer"
@@ -2746,13 +2739,20 @@ across strung $'        let it = "a \\\nb";' $'    let it = "a \\\034b";' \
 # lost the backslash as it moved is another string to Rust, its
 # line's end and blanks now its own, and reads as one. A raw string
 # under a hash is kept as written, as one under an `r` is, and a
-# carrying line that holds `//` keeps the blanks under it.
+# carrying line that holds `//` keeps the blanks under it. One that
+# lost its line's end and kept the backslash is another string too, and
+# a plain string that blanks part from an `r` never reads as the raw
+# string it would be without them.
 across unbacked $'        let it = "a\\\n            b";' $'    let it = "a\n      b";' \
   "a string that lost the backslash that carried it as it moved is another string"
 across hashed $'        let it = r#"a \\\n            b"#;' $'    let it = r#"a \\\n      b"#;' \
   "a raw string under a hash that is set in less under its backslash is another string"
 across marked $'        let it = "//a \\\n            b";' $'    let it = "//a \\\n      b";' \
   "a carried string set in less under a line that holds the comment's mark is another string"
+across unended $'        let it = "a\\\n            n";' $'    let it = "a\\n";' \
+  "a carried string whose line end is lost and whose backslash stays is another string"
+across parted $'        let it = m!(r"a \\\nb");' $'    let it = m!(r "a \\\n      b");' \
+  "a plain string that blanks part from an r is not the raw string it reads as without them"
 # A name is moved as often as it arrives in its own words, and no
 # oftener: one more test of that name, added in a file that held
 # the name already and so tells nothing of it, is a test added.

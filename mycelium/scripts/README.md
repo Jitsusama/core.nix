@@ -180,8 +180,8 @@ Programs run beside the repository rather than built into the command:
   what closes a bracket out too, since rustfmt lays lines again
   where the margin moves; what stands between two double quotes
   on a line is kept as written, less the blanks that open a line a
-  `\` carries a plain string onto, and a line that holds `//` keeps
-  its end, since what follows a comment on its line is the
+  `\` carries a plain string onto from a line that holds no `//`, and
+  a line that holds `//` keeps its end, since what follows a comment on its line is the
   comment's. It is said on a line of its own,
   asked of no run and counted last on those lines, `Cases that
   only changed file: N.`, where there is one. A name that arrives in
