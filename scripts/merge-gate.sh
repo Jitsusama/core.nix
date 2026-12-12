@@ -35,38 +35,12 @@ trap '
 #   merge-gate.sh --remade PASSED SHA [RIDING...]
 #   merge-gate.sh --owes SHA
 #
-# A merge waits for the checks that prove the join, and no longer for the
-# release builds and their tests: on 5 December 2026 those took 29 of a
-# train's 32 minutes, rustc building the crate and every test in release
-# twice, while the tests themselves ran in two; the same tests in a debug
-# build took under six. The release tests have since been built in a
-# profile of their own (nix/checks.nix), and the three checks together
-# still took 15 to 17 minutes that day on a room building a tip beside
-# them, against 8 to 10 for the twelve a merge then waited for. Nor does
-# a merge wait any longer for the tests in a debug build: on 7 December
-# 2026 the trains ended, each writer merging its own change, and twelve
-# checks of 12 to 13 minutes at a tip that must hold main as it is let
-# one change land in that time and sent every other tip back to build
-# them again. The eleven left took 2 minutes 40 to 49 seconds that
-# night on four rooms, clippy the long one. Since 8 December 2026
-# clippy's check also runs the command's own tests, those in
-# src/main.rs (nix/checks.nix says what landed green without them,
-# and why they have no name of their own here), so a red
-# `mycelium-passes-clippy` is clippy's or those tests', its last
-# lines saying which; alone and cold on a shared room that day the
-# check took 209 seconds with them and 206 without. Since 9 December
-# 2026 it runs tests/sources.rs with them, the tests that read the
-# source alone, at no second more, and tests/written.rs, those that
-# read PROTOCOL.md against what the crate makes public. Since 10
-# December 2026 a twelfth, `mycelium-type-checks-for-a-mac`,
-# type-checks the crate for a Mac on Linux (nix/checks.nix says what
-# lay in main for 66 merges without it); cold and beside other runs
-# it took 178 to 189 seconds as a step of the writers' own. The other
-# tests a change can break are its writer's to run
-# before it merges, and a change under src/share is held to it, as
-# said where the gate reads what a tip changes, below; the debug
-# build's run of them all is left for main
-# with the release builds, named as a head merges, and --after
+# A merge waits for the checks that prove the join; scripts/README.md
+# says what each took, and when it came to wait for it. The other tests
+# a change can break are its writer's to run before it merges, and a
+# change under src/share is held to it, as said where the gate reads
+# what a tip changes, below; the debug build's run of them all is left
+# for main with the release builds, named as a head merges, and --after
 # says whether main at SHA may be taken, by a lock in core.nix or by a
 # node: SHA is on main, and every Linux check passed there, those left
 # for main among them, by the lists the gate at SHA itself names where
@@ -784,6 +758,32 @@ if ((!owes)); then
     echo "${raised}" >&2
     echo "merge-gate: ${sha:0:12} raises a list that only shrinks, above main's:" \
       "fix the code the line names rather than listing it." >&2
+    end_as 1
+  fi
+  # No code file past 800 lines grows and none arrives, whatever it says
+  # of its length: main's rule names each the head holds longer than
+  # main's tree does, written out here, so a head moves out what it adds.
+  write_out "${main}" main-index main-tree
+  if ((unwritten)); then
+    echo "merge-gate: git can't write main's tree, ${main:0:12}, out beside" \
+      "${sha:0:12}'s, as it says above, so the gate judged nothing. Ask once more." >&2
+    exit 4
+  fi
+  unsaid=0
+  grown=$(cd "${scratch}/tree" && GIT_DIR="${scratch}/none" bash "${scratch}/counts.sh" \
+    --name-grown "${scratch}/main-tree" 2>&1 < /dev/null) || unsaid=$?
+  if ((unsaid)); then
+    echo "${grown}" >&2
+    echo "merge-gate: main's ${rule} can't say which long files ${sha:0:12} lengthens," \
+      "ending ${unsaid} as it says above, so it doesn't merge." >&2
+    end_as 1
+  fi
+  if [[ -n ${grown} ]]; then
+    echo "${grown}" >&2
+    echo "merge-gate: ${sha:0:12} lengthens a code file past 800 lines, or brings one:" \
+      "above, each with its lines on main before and at ${sha:0:12} after. Move at least" \
+      "after less before lines out of each, into a file of its own, in a refactor" \
+      "commit of this head: none grows, whatever it says of why it is long." >&2
     end_as 1
   fi
 fi

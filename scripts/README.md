@@ -43,7 +43,16 @@ Programs run beside the repository rather than built into the command:
   own copy, so a branch can't loosen the gate it's judged by. It also
   runs main's `nix/counts.sh` over the head, and refuses a head whose
   lists of what
-  waits hold a line or a count main's don't. The one rise it lets through
+  waits hold a line or a count main's don't. It refuses as well a head
+  that lengthens a code file past 800 lines, or brings one, whether
+  or not the file says why it is long or waits in a list: it writes
+  main's tree out beside the head's, asks main's
+  `nix/counts.sh --name-grown` which files those are, and says each
+  with its lines on main before and at the head after, so a head
+  moves out of such a file, in a `refactor` commit, at least what it
+  adds to it. A file moved to another path reads as one brought,
+  what moved out isn't compared with what came in, and a file short
+  of the line may grow to it. The one rise it lets through
   is by a sharper reader the head brings: in a regular Rust file the head
   leaves as main has it, by the lines that reader names in its check
   `counts-name-their-lines` and main's doesn't count, each counted once.
@@ -701,12 +710,14 @@ Programs run beside the repository rather than built into the command:
 - `merge-gate-lists-test.sh`: the gate's cases for the lists a landing
   is judged by, its own gate's where that gate can say them, run
   beside them
+- `merge-gate-grows-test.sh`: the gate's cases for the files it lets
+  no head lengthen, a code file past 800 lines, run beside them
 - `merge-gate-suites-test.sh`: the gate's cases for the tests a change
   under `src/share`, or to either file named with it, waits for
   before it merges, run beside them
 - `merge-gate-back-test.sh`: the gate's cases for a head that takes
   back one merge of main's, run beside them
-- `gate-test-kit.sh`: what the nine share, sourced by each: their folder,
+- `gate-test-kit.sh`: what the ten share, sourced by each: their folder,
   git's settings, the checks kept as passed, and `expect`; it sets
   aside what a shell holds of a repository, as `red-first-test.sh`
   does, so neither commits in a repository a hook named
@@ -751,6 +762,34 @@ which any change builds again: that each file of this folder is in
 the cut, that the tree holds each folder or file the gate names in
 `suites_for`, and `red-first.sh --reads` over the tree's Rust.
 
+A merge waits for the checks that prove the join, and no longer for
+the release builds and their tests: on 5 December 2026 those took 29
+of a train's 32 minutes, rustc building the crate and every test in
+release twice, while the tests themselves ran in two; the same tests
+in a debug build took under six. The release tests have since been
+built in a profile of their own (nix/checks.nix), and the three checks
+together still took 15 to 17 minutes that day on a room building a tip
+beside them, against 8 to 10 for the twelve a merge then waited for.
+Nor does a merge wait any longer for the tests in a debug build: on 7
+December 2026 the trains ended, each writer merging its own change,
+and twelve checks of 12 to 13 minutes at a tip that must hold main as
+it is let one change land in that time and sent every other tip back
+to build them again. The eleven left took 2 minutes 40 to 49 seconds
+that night on four rooms, clippy the long one. Since 8 December 2026
+clippy's check also runs the command's own tests, those in src/main.rs
+(nix/checks.nix says what landed green without them, and why they have
+no name of their own here), so a red `mycelium-passes-clippy` is
+clippy's or those tests', its last lines saying which; alone and cold
+on a shared room that day the check took 209 seconds with them and 206
+without. Since 9 December 2026 it runs tests/sources.rs with them, the
+tests that read the source alone, at no second more, and
+tests/written.rs, those that read PROTOCOL.md against what the crate
+makes public. Since 10 December 2026 a twelfth,
+`mycelium-type-checks-for-a-mac`, type-checks the crate for a Mac on
+Linux (nix/checks.nix says what lay in main for 66 merges without it);
+cold and beside other runs it took 178 to 189 seconds as a step of the
+writers' own.
+
 A landing may be asked from any folder of the checkout: its tip
 is laid whole, from the checkout's top, and judged as one asked
 from the top is.
@@ -762,4 +801,14 @@ command in a checkout of the head until a script says it: each
 ```sh
 git ls-tree -r --name-only HEAD | grep '\.rs$' |
   xargs wc -l | awk '$2 != "total" && $1 > 800' | wc -l
+```
+
+What the gate would say of a head's long files is said in a checkout
+of the head by the rule itself, a line for each file that grew, its
+lines on main before and at the head after, and nothing where none
+did:
+
+```sh
+was=$(mktemp -d) && git archive origin/main | tar -x -C "${was}" &&
+  bash nix/counts.sh --name-grown "${was}"
 ```

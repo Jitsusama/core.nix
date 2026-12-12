@@ -214,6 +214,101 @@ names $'a.ts 1\nb.py 2\nb.py 3' \
 tree
 put a.ts "let a = 1;"
 names "" "a tree turning nothing off names nothing"
+
+# What the gate holds a head's long files to: each code file past 800
+# lines that is longer than the file of its name in another tree, as
+# main has it, named with both lengths, whether or not it says why or
+# waits in the list, and nothing compared with the lists.
+was=""
+# A file at `path` of `count` lines in the tree as it was.
+was_lines() {
+  mkdir -p "$(dirname "${was}/$1")"
+  awk -v count="$2" 'BEGIN { for (n = 1; n <= count; n++) print "# line " n }' > "${was}/$1"
+}
+# A fresh tree and, beside it, the tree as it was.
+trees() {
+  tree
+  was="${work}/was-${made}"
+  mkdir "${was}"
+}
+# Whether --name-grown says exactly `meant` of the tree against the one
+# as it was.
+grown() {
+  local meant=$1 why=$2 said code=0
+  said=$(cd "${dir}" && GIT_DIR="${git_dir}" "${shell}" "${counts}" --name-grown "${was}" 2>&1) ||
+    code=$?
+  if ((code != 0)) || [[ ${said} != "${meant}" ]]; then
+    echo "FAIL ${why}: it exits ${code}, saying: ${said}" >&2
+    failed=1
+  fi
+}
+trees
+lines a.sh 801
+was_lines a.sh 801
+lines b.rs 900
+was_lines b.rs 1000
+lines c.sh 800
+was_lines c.sh 700
+lines d.md 900
+was_lines d.md 100
+put nix/long-files-waiting.txt "$(printf '%s\n' a.sh b.rs)"
+grown "" "a long file no longer than it was, a file that grew to 800 and a page that grew name none"
+expect passes "" "and the counts pass that tree"
+trees
+lines a.sh 802
+was_lines a.sh 801
+grown "a.sh: 801 before, 802 after" "a long file a line longer than it was is named with both lengths"
+trees
+lines a.sh 801
+was_lines a.sh 800
+grown "a.sh: 800 before, 801 after" "so is one that crossed the line"
+trees
+lines a.sh 801
+grown "a.sh: 0 before, 801 after" "and a new one, as 0 before"
+trees
+lines a.sh 801
+mkdir "${was}/a.sh"
+grown "a.sh: 0 before, 801 after" "a folder of its name was no file, so 0 before"
+trees
+lines a.sh 900 40 "# Long because it reads one file whole."
+was_lines a.sh 850
+lines deep/b.nix 1200
+was_lines deep/b.nix 1199
+put nix/long-files-waiting.txt "deep/b.nix"
+grown $'a.sh: 850 before, 900 after\ndeep/b.nix: 1199 before, 1200 after' \
+  "one that says why and one that waits in the list are held as any, each named, in order"
+expect passes "" "though the counts pass that tree"
+trees
+lines a.sh 801
+printf '%s' "$(< "${dir}/a.sh")" > "${dir}/a.sh"
+was_lines a.sh 801
+grown "" "a last line that ends in no newline is a line, so losing the newline grows nothing"
+trees
+lines a.sh 802
+was_lines a.sh 802
+printf '%s' "$(< "${was}/a.sh")" > "${was}/a.sh"
+grown "" "nor does gaining it"
+trees
+lines a=1.sh 802
+was_lines a=1.sh 801
+grown "a=1.sh: 801 before, 802 after" "a long file named as an assignment is read, not assigned"
+trees
+repository
+lines skipped.sh 801
+put .gitignore "skipped.sh"
+grown "" "in a repository, a long file git ignores isn't named"
+for wrongly in "" "${work}/no-such-folder"; do
+  code=0
+  said=$(cd "${dir}" && GIT_DIR="${git_dir}" "${shell}" "${counts}" --name-grown ${wrongly:+"${wrongly}"} 2>&1) ||
+    code=$?
+  if [[ ${code} != 64 || ${said} != *"--name-grown FOLDER"* ]]; then
+    echo "FAIL --name-grown with no folder to compare with is refused as asked wrongly:" \
+      "it exits ${code}, saying: ${said}" >&2
+    failed=1
+  fi
+done
+code=0
+
 tree
 put a.ts "// @ts-ignore"
 said=$(cd "${dir}" && GIT_DIR="${git_dir}" "${shell}" "${counts}" --name 2>&1) || code=$?
