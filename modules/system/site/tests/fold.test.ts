@@ -2,14 +2,14 @@
 // every one its node's entry can't tell from the cloud's, however few, which the row says. A
 // fleet of more than eight is eight rows and that one, never a row a machine, on a ground of
 // the cells its machines in reach hold of those they could; opened, the
-// fold names each machine in reach and each out of reach that asks, and counts the rest,
-// saying of cells that weren't read only that they weren't; and a machine in it opens to what
-// any machine holds.
+// fold names each machine in reach, each out of reach that asks and one the reader holds
+// there, and counts the rest, saying of cells that weren't read only that they weren't; and
+// a machine in it opens to what any machine holds.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { outline } from "../draw.ts";
-import { ACROSS, MORE } from "../outline.ts";
+import { ACROSS, listedOf, MORE, staysOf } from "../outline.ts";
 import { all, CLOUD, fleetTold, machineTold, own, pattern, read, systemTold } from "./told.ts";
 
 const NOW = new Date(2026, 11, 12, 2, 47).getTime();
@@ -117,6 +117,27 @@ it("says of those the fold only counts whose cells weren't read that they weren'
   assert.match(
     read(outline(mixed, [MORE], NOW)),
     pattern(String.raw`and 3 more out of reach, 2 with cells not read`),
+  );
+});
+
+it("names in the fold a machine the reader holds there, though it is out of reach", () => {
+  const terns = Array.from({ length: 8 }, (_, at) => machineTold(`tern${at}`));
+  const hand = (last: Parameters<typeof machineTold>[1]) =>
+    systemTold([machineTold("kestrel"), ...terns.slice(0, 7), machineTold("tern7", last)]);
+  const stays = staysOf(listedOf(hand({})), [MORE, "machine:tern7"]);
+  const quiet = hand(GONE);
+  assert.match(
+    read(outline(quiet, [MORE], NOW)),
+    pattern(String.raw`and 1 more out of reach, holding nothing`),
+    "with nobody on it, one out of reach that asks nothing is only counted",
+  );
+  const kept = outline(quiet, [MORE, "machine:tern7"], NOW, { stays });
+  assert.deepEqual(rows(kept).slice(8, 10), [MORE, "machine:tern7"]);
+  assert.match(read(kept), pattern(String.raw`tern7 not heard here yet`));
+  assert.doesNotMatch(
+    read(kept),
+    pattern(String.raw`more out of reach`),
+    "a machine the reader holds in the fold was counted there, its row taken from under them",
   );
 });
 

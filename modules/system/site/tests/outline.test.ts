@@ -212,10 +212,27 @@ it("stands a part's rows by name, so another room's cells or its trouble moves n
     order,
     "a room that took cells, or one whose disk filled, moved the rows around it",
   );
-  assert.deepEqual(tails(listedOf(systemTold(rooms([0, 0, 0]))).idle), order);
+  // The last by name is in trouble and told first, as the daemon tells the worst: a part
+  // listed by tone would lead with it, as one listed as told would.
+  const idle = rooms([0, 0, 0]).map((each, at) =>
+    at === 0
+      ? cloudTold("000003", { health: "bad", side: [NEARLY_FULL.side], looks: [NEARLY_FULL] })
+      : each,
+  );
+  assert.deepEqual(
+    tails(listedOf(systemTold(idle)).idle),
+    order,
+    "an idle room's trouble moved it ahead of those before it by name",
+  );
+  // The later by name still holds cells and is told first: a part listed by cells would
+  // lead with it too.
   const gone = { reached: false, health: "bad", side: ["out of reach"] };
-  const away = [cloudTold("000002", gone), cloudTold("000001", { ...gone, cells: [0, 4] })];
-  assert.deepEqual(tails(listedOf(systemTold(away)).away), ["000001", "000002"]);
+  const away = [cloudTold("000002", { ...gone, cells: [0, 4] }), cloudTold("000001", gone)];
+  assert.deepEqual(
+    tails(listedOf(systemTold(away)).away),
+    ["000001", "000002"],
+    "the cells left on a room out of reach moved it ahead of one before it by name",
+  );
 });
 
 it("leaves a cloud room the reader has open or is on in the part it was in", () => {
