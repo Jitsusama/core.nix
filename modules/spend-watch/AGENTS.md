@@ -209,21 +209,26 @@ feed speaks.
   its network comes; then a note, or a warning when only a sign-in mends
   it. It clears on the first pass that finds it back. The history keeps
   since when each source has been as it is, so a restart doesn't reset it.
-- **Old turns.** A turn older than 63 days is let go as the watch reads
-  the logs, at most 10,000 a pass and only once a day's worth has aged,
-  so the history stops growing with the months (`src/aged.rs`). Its hour
-  keeps what it cost, and its minute's spend is kept for the backtest, so
-  no figure gets cheaper with age; only what reads a turn itself (the
-  burn, yesterday's notice, a span's unfinished hour) reads the weeks
-  kept. The history keeps each session the time of its latest turn let
-  go (`aged_sessions`) and itself refuses a turn of that session from
-  then or before, by a trigger, so a log read again never counts one
-  twice, by this spend-watch or one from before a system was taken
-  back; a log met late, with turns however old, is counted and they go
-  at the next letting-go. A history a spend-watch of 12 December 2026
-  let turns go from holds that one's floor for every session
-  (`turns_floor` in `meta`) where it stood, and a log first met there
-  with turns older than it adds nothing for them.
+- **Old turns.** A turn older than eight days is let go as the watch
+  reads the logs, at most 10,000 a pass and only once a day's worth has
+  aged, so the history stops growing with the months (`src/aged.rs`).
+  Its hour keeps what it cost, and its minute's spend is kept for the
+  burn's eight weeks and the backtest (`aged_minutes`), so no figure
+  gets cheaper with age; only what reads a turn itself (yesterday's
+  notice, a refusal's provider, a span's ragged hours) reads the week
+  kept, and a span with a ragged edge further back is read from that
+  edge's hour. A history that holds an index of turns by session alone
+  (`turns_session`) loses it as old turns are first looked for, and
+  none is built with one. The history keeps each session the time of
+  its latest turn let go (`aged_sessions`) and itself refuses a turn of
+  that session from then or before, by a trigger, so a log read again
+  never counts one twice, by this spend-watch or one from before a
+  system was taken back; a log met late whose session has let nothing
+  go here, with turns however old, is counted and they go at the next
+  letting-go. A history a spend-watch of 12 December 2026 let turns go
+  from holds that one's floor for every session (`turns_floor` in
+  `meta`) where it stood, and a log first met there with turns older
+  than it adds nothing for them.
   A session whose only log was forgotten has its turns out of the hours
   until the log reads again, so the history says it is owed them
   (`turns_owed:<session>` in `meta`, the forgotten log's path beside it
