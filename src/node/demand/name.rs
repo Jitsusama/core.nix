@@ -1,5 +1,9 @@
-//! What a machine's name may be wherever a file or a word names one,
-//! so nothing else its writer might put there is ever said or taken.
+//! What a machine's name may be where a take's word names a room or
+//! a reading's sentence draws a name, the two that ask it, so
+//! nothing else that might stand there is ever taken or said. A
+//! take's word is held to it as it is asked at a socket and again as
+//! it is read back from the file a node keeps it in, which another
+//! hand may have laid.
 
 /// The most bytes a machine's name holds.
 pub const MOST_NAME_BYTES: usize = 64;

@@ -42,8 +42,7 @@ pub(super) const NAMED_NEXT: &str = ".mycelium.onward-to.new";
 /// How many rooms a take may name.
 pub const ROOMS_MOST: usize = 64;
 
-/// How many bytes a room's name may be: what a machine's name holds
-/// wherever a file or a word names one ([`names_a_machine`]).
+/// How many bytes a room's name may be ([`names_a_machine`]).
 pub const NAME_MOST: usize = MOST_NAME_BYTES;
 
 /// The most bytes the file that keeps a take's word holds: the most
