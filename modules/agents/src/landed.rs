@@ -221,46 +221,48 @@ const ACTS: [&str; 40] = [
     "select", "send", "speak", "start", "step", "talk", "try", "type",
 ];
 
-/// How a sentence opens when what follows its comma can be what it asks,
-/// as "After the next switch, open Agents" does.
-const LEADS: [&str; 16] = [
-    "after", "at", "before", "first", "from", "if", "in", "next", "now", "on", "once", "then",
-    "until", "when", "while", "with",
+/// What a statement puts between an act's name and the verb said of it, as
+/// "Reopen Them All no longer puts a window back" does.
+const ADVERBS: [&str; 6] = ["also", "always", "never", "no", "now", "still"];
+
+/// What a statement says straight after an act's name, as "Put It Off is
+/// on d in every list" does.
+const HELPERS: [&str; 8] = [
+    "can", "doesn't", "has", "is", "isn't", "was", "will", "won't",
 ];
 
-/// What follows an act's name where the sentence goes on to say what the
-/// act does, as "Reopen Them All no longer puts a window back" does.
-const SAYS: [&str; 14] = [
-    "also", "always", "can", "doesn't", "has", "is", "isn't", "never", "no", "now", "still", "was",
-    "will", "won't",
-];
+/// The acts that take a whole clause as what they ask, as "Check Agents
+/// still lists a session" does, so what follows a name there is the order.
+const CLAUSED: [&str; 7] = ["ask", "check", "find", "look", "read", "say", "try"];
 
-/// Whether `line` names something for Joel to do: a sentence of it, between
-/// its stops, opens with what asks (`asks`), or opens as `LEADS` do, or goes
-/// on after a "but", and a part after a comma, an "and" or a "then" asks.
-/// A part after a comma in any other sentence is one of a list or an aside,
-/// and asks nothing: of the sixteen lines in his To Try at 11:45 UTC on
-/// 2026-12-12, "A merge, close or comment a session holds for your word
-/// now shows as a row" and "the same call asked again while another ask of
-/// its kind stands (a look under it, say) rings" asked him nothing.
+/// Whether `line` names something for Joel to do: a part of it, between
+/// its stops and commas or after an "and" or "then", asks (`asks`), and
+/// a part inside its sentence is no list's item and no aside's end
+/// (`beside`).
 fn acts(line: &str) -> bool {
     line.split(['.', ';', ':', '?', '!']).any(|sentence| {
-        let mut parts = sentence
+        sentence
             .split(',')
-            .flat_map(|part| part.split(" and ").flat_map(|part| part.split(" then ")));
-        let Some(first) = parts.next() else {
-            return false;
-        };
-        let leads = worded(first)
-            .next()
-            .is_some_and(|word| LEADS.iter().any(|lead| word.eq_ignore_ascii_case(lead)));
-        let but = |part: &str| {
-            worded(part)
-                .next()
-                .is_some_and(|word| word.eq_ignore_ascii_case("but"))
-        };
-        asks(first, true) || parts.any(|part| (leads || but(part)) && asks(part, false))
+            .flat_map(|part| part.split(" and ").flat_map(|part| part.split(" then ")))
+            .enumerate()
+            .any(|(at, part)| asks(part, at == 0) && (at == 0 || !beside(part)))
     })
+}
+
+/// Whether a part inside a sentence is one of a list or the end of an
+/// aside, which ask nothing: its second word is "or", or a bracket closes
+/// after its first word. Two of the sixteen lines in his To Try at 11:45
+/// UTC on 2026-12-12 were these: "A merge, close or comment a session
+/// holds for your word now shows as a row" and "the same call asked again
+/// while another ask of its kind stands (a look under it, say) rings".
+fn beside(part: &str) -> bool {
+    let listed = worded(part)
+        .nth(1)
+        .is_some_and(|next| next.eq_ignore_ascii_case("or"));
+    let aside = part
+        .find(')')
+        .is_some_and(|close| worded(&part[..close]).count() < 2);
+    listed || aside
 }
 
 /// The words of a part of a line, an apostrophe kept inside one.
@@ -269,22 +271,33 @@ fn worded(part: &str) -> impl Iterator<Item = &str> {
         .filter(|word| !word.is_empty())
 }
 
+/// Whether `word` is one of `list`, in either case.
+fn among(word: &str, list: &[&str]) -> bool {
+    list.iter().any(|one| word.eq_ignore_ascii_case(one))
+}
+
 /// Whether `words` open with an act's name and go on to say what the act
-/// does: two words or more in capitals, then a verb said of it, which ends
-/// in an s, as "Go To opens on one key" does, or one of `SAYS` with more
-/// after it. An act's name with nothing after it, with one such word alone
-/// or with what an order goes on with is an order, as "Open Agents",
-/// "Open Agents now" and "Press Ctrl+G in Normal mode" are.
-fn named(words: &[&str]) -> bool {
-    let run = words
+/// does: after its capitals comes one of `HELPERS`, or one of `ADVERBS`
+/// and then a verb said of the act, which ends in an s, as "Reopen Them
+/// All no longer puts a window back" does, the third of the lines that
+/// asked nothing that day. An order goes on otherwise, as "Open Agents
+/// now to see the row" and "Press Ctrl+V across two cells" do; and one
+/// opening with an act of `CLAUSED` asks whatever its clause says.
+fn says_of_an_act(words: &[&str]) -> bool {
+    let mut after = words
         .iter()
-        .take_while(|word| word.starts_with(char::is_uppercase))
-        .count();
-    run >= 2
-        && words.get(run).is_some_and(|next| {
-            (words.len() > run + 1 && SAYS.iter().any(|says| next.eq_ignore_ascii_case(says)))
-                || (next.len() > 3 && next.ends_with('s'))
-        })
+        .skip_while(|word| word.starts_with(char::is_uppercase));
+    let (Some(first), Some(next)) = (words.first(), after.next()) else {
+        return false;
+    };
+    if among(first, &CLAUSED) {
+        return false;
+    }
+    among(next, &HELPERS)
+        || (among(next, &ADVERBS)
+            && after
+                .find(|word| !word.eq_ignore_ascii_case("longer"))
+                .is_some_and(|verb| verb.len() > 3 && verb.ends_with('s')))
 }
 
 /// Whether a part of a sentence asks Joel to do something: it opens,
@@ -296,8 +309,8 @@ fn named(words: &[&str]) -> bool {
 /// thing and asks nothing, as "with Deal With It, Go To and Put It Off"
 /// names three acts of a row, a line that stood in To Try the same day;
 /// one with a word written small asks, as "Go To a session" does. Nor
-/// where it opens with an act's name and says what the act does (`named`),
-/// as "Reopen Them All no longer puts an open window back" did there too.
+/// where it opens with an act's name and says what the act does
+/// (`says_of_an_act`).
 fn asks(part: &str, opens: bool) -> bool {
     let words: Vec<&str> = worded(part)
         .skip_while(|word| word.eq_ignore_ascii_case("but"))
@@ -311,7 +324,7 @@ fn asks(part: &str, opens: bool) -> bool {
             .is_some_and(|next| next.eq_ignore_ascii_case("nothing"));
     ACTS.iter().any(|act| first.eq_ignore_ascii_case(act))
         && !idle
-        && !named(&words)
+        && !says_of_an_act(&words)
         && (opens
             || words
                 .iter()
@@ -1348,8 +1361,10 @@ mod tests {
     #[test]
     fn what_stood_in_his_to_try_is_read_as_he_would_read_it() {
         // The sixteen lines his To Try held at 11:45 UTC on 2026-12-12, as the daemon
-        // served them, cut at 120 letters, then four more of the same kinds: thirteen
-        // asked him to press or type something, and three asked him nothing.
+        // read them: a landing's line reaches it cut at 120 letters. Thirteen asked him
+        // to press or type something, and three asked him nothing. Then lines of the
+        // same kinds: what must ask nothing however it opens, and orders the rules that
+        // tell those must leave be.
         let lines = [
             "A merge, close or comment a session holds for your word now shows as a row in your \
              launcher that you answer there, wher…",
@@ -1383,21 +1398,38 @@ mod tests {
              :restart: it now has time to cross (about 1…",
             "Press g then a over a letter in the portal's normal mode, after the update that \
              carries it and a :restart: the row unde…",
-            "Go To opens on one key.",
+            "After the next laptop update, the same call asked again while another ask of its \
+             kind stands (a look under it, say) rings.",
+            "In For You, a merge, close or comment a session holds now shows as a row.",
+            "Go To now opens on one key.",
+            "Paste now waits for the picture to cross.",
+            "Put It Off is on d in every list.",
             "Open Agents now.",
-            "The row stays, press d to see it.",
+            "Open Agents now to see the row.",
+            "Hold Shift always.",
+            "Press Ctrl+V across two cells.",
+            "Press Ctrl+G now as you did before.",
+            "Check Agents still lists a session after a boot.",
             "Check sessions reopen after a boot.",
+            "The row stays, press d to see it.",
+            "To see it, press d.",
+            "Update the laptop and press Ctrl+V over a cell.",
+            "Switch, then open Agents.",
+            "Type or paste a path in the box.",
+            "After the update (on a room, press d over it) the row stays.",
         ];
-        let asked: Vec<bool> = lines.iter().map(|line| tries(line)).collect();
+        let asked: Vec<(&str, bool)> = lines.iter().map(|line| (*line, tries(line))).collect();
+        let meant = [
+            false, true, true, true, true, true, true, true, false, true, true, true, false, true,
+            true, true, false, false, false, false, false, true, true, true, true, true, true,
+            true, true, true, true, true, true, true,
+        ];
+        let meant: Vec<(&str, bool)> = lines.iter().copied().zip(meant).collect();
         assert_eq!(
-            asked,
-            [
-                false, true, true, true, true, true, true, true, false, true, true, true, false,
-                true, true, true, false, true, false, true,
-            ],
-            "a part after a comma asks only in a sentence that opens as an order's lead-in \
-             does, so a list and an aside ask nothing; an act's name that goes on to say \
-             what it does asks nothing; an order naming a key in capitals still asks"
+            asked, meant,
+            "a list's item and an aside's end ask nothing; an act's name that goes on to \
+             say what it does asks nothing; an order still asks, whatever opens its \
+             sentence, comes after its capitals or stands in its brackets"
         );
     }
 
