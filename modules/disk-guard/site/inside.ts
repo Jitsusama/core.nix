@@ -28,7 +28,7 @@ import {
   WATER,
 } from "./marks.ts";
 import { type Account, atLine, type Cargo, type Mark, TWENTIETH } from "./model.ts";
-import { inAHundred, lineSet, NIX_STORE } from "./outline.ts";
+import { inAHundred, lineSet, NIX_STORE, oneDaySaid } from "./outline.ts";
 import { capital, counted, countedSaid, dayOf, inWords, moment, sinceSaid, size } from "./words.ts";
 
 /** The class the guard counts swap files in, and the one for files under no class's root. */
@@ -41,16 +41,30 @@ const RATED = 100;
 
 /**
  * A kind of root by fewer words than its machine says it is for, so its name and its figure
- * read together; a kind not among these is said as its machine says it.
+ * read together; a kind not among these is said as its machine says it. A map, since what
+ * a kind is for is a record's word: one every object answers to, as `constructor`, names
+ * no kind here. Each sentence is one the machine's module declares
+ * (modules/disk-guard/nixos.nix), which the day the tests read says after it: a check
+ * holds that day to the module (disk-day-says-what-the-machine-declares) and a case holds
+ * these to that day, so a sentence reworded there can't leave its shorter name behind.
  */
-const SHORTER: { readonly [whatFor: string]: string } = {
-  "systems to boot back into": "Systems to boot into",
-  "that folder's shell, so it opens at once": "Folders' shells",
-  "what was built, until its link is removed": "Builds still linked",
-  "the system that runs now and the one booted from": "The system running",
-  "programs an account installed by hand, and its channels": "Installed by hand",
-  "each account's home as it stands": "Accounts' homes",
-};
+const SHORTER: ReadonlyMap<string, string> = new Map([
+  ["systems to boot back into", "Systems to boot into"],
+  ["that folder's shell, so it opens at once", "Folders' shells"],
+  ["what was built, until its link is removed", "Builds still linked"],
+  ["the system that runs now and the one booted from", "The system running"],
+  ["programs an account installed by hand, and its channels", "Installed by hand"],
+  ["each account's home as it stands", "Accounts' homes"],
+]);
+
+/**
+ * The most bars a strip of a class's folders draws: thirty, as many as the drive's strip
+ * draws of the days the guard keeps, so the widest strip on the page is one it already
+ * draws, 144px, which the narrowest window held gives room for whole and no bar is drawn
+ * thinner for there being more. A record may tell any number of folders, and the rest are
+ * said by how many they are and what they hold.
+ */
+const BARS_MOST = 30;
 
 /** What every row's inside reads besides its own. */
 interface Context {
@@ -236,9 +250,27 @@ function meterRow(row: Cargo): string {
 }
 
 /**
+ * How many folders a class counts apart, said beside their bars: "of 14", and how many are
+ * past the line each is held to. Where there are more than a strip draws, it says how many
+ * are drawn, and the rest by how many they are and what they hold together.
+ */
+function foldersSaid(folders: readonly number[], past: number): string {
+  const count = counted(folders.length);
+  const over =
+    past === 0 ? "" : past === 1 ? ", one past its line" : `, ${inWords(past)} past their line`;
+  const rest = folders.slice(BARS_MOST);
+  if (rest.length === 0) {
+    return `of ${count}${over}`;
+  }
+  const hold = size(rest.reduce((bytes, holds) => bytes + holds, 0));
+  return `the ${BARS_MOST} largest of ${count}${over}, and ${counted(rest.length)} more holding ${hold}`;
+}
+
+/**
  * A class's folders as bars to one scale, the largest first and its size the row's figure:
  * the daemon tells no folder's name, so a size is all there is to say. A folder past the
- * line each is held to is gold, and the row is then the one worth a look.
+ * line each is held to is gold, and the row is then the one worth a look. No more than
+ * BARS_MOST are drawn, the largest, and the rest are said.
  */
 function foldersRow(row: Cargo): string {
   const [largest] = row.folders;
@@ -246,11 +278,10 @@ function foldersRow(row: Cargo): string {
     return "";
   }
   const past = row.each?.past.length ?? 0;
-  const strip: readonly Bar[] = row.folders.map((holds, at) =>
-    at < past ? { size: holds, drawn: "gold" } : { size: holds },
-  );
-  const over = past === 1 ? ", one past its line" : `, ${inWords(past)} past their line`;
-  const says = `${bars(strip)}${quiet(`of ${counted(row.folders.length)}${past > 0 ? over : ""}`)}`;
+  const strip: readonly Bar[] = row.folders
+    .slice(0, BARS_MOST)
+    .map((holds, at) => (at < past ? { size: holds, drawn: "gold" } : { size: holds }));
+  const says = `${bars(strip)}${quiet(foldersSaid(row.folders, past))}`;
   return past > 0
     ? kid({ mark: LOOK, what: "Largest folder", says, figure: size(largest), worth: true })
     : kid({ mark: FOLDER, what: "Largest folder", says, figure: size(largest) });
@@ -350,16 +381,18 @@ function classFacts(row: Cargo, account: Account, now: number): readonly Pair[] 
 
 /** What a kind of root is called: by fewer words where the page has them, else as declared. */
 function keeperSaid(whatFor: string, name: string): string {
-  return SHORTER[whatFor] ?? capital(whatFor || name || "roots their machine says nothing of");
+  return SHORTER.get(whatFor) ?? capital(whatFor || name || "roots their machine says nothing of");
 }
 
 /**
  * What keeps the Nix store: what no root keeps first, then a row for each kind of root
  * with what it alone keeps, all to one scale; then the store's own figures. What no root
  * keeps is plain however much it is: it is kept a day on purpose, and the account tells
- * no line for it. The sizes are Nix's own, of each path unpacked.
+ * no line for it. The sizes are Nix's own, of each path unpacked. Where the store's class
+ * is past its line, `past` is what any class past its line says first: its meter as a
+ * line before these, and what it may hold before the store's figures.
  */
-function storeInside(store: Store, now: number): string {
+function storeInside(store: Store, now: number, past?: Cargo): string {
   const most = Math.max(store.unrooted, ...store.keepers.map((keeper) => keeper.alone));
   const paths = quiet(
     `${counted(store.unrootedPaths)} path${store.unrootedPaths === 1 ? "" : "s"}`,
@@ -378,24 +411,28 @@ function storeInside(store: Store, now: number): string {
       figure: size(keeper.alone),
     }),
   );
+  const may = past === undefined || past.may === null ? "" : size(past.may);
   const pairs: readonly Pair[] = [
+    ["may hold", may],
     ["unpacked", size(store.bytes)],
     ["paths", counted(store.paths)],
     ["a collection frees", `${size(store.unrooted)} at most`],
     ["kept by more than one kind", store.shared > 0 ? size(store.shared) : ""],
     ["read", moment(store.at, now)],
   ];
-  return `${unrooted}${kinds.join("")}${facts(pairs)}`;
+  const line = past === undefined ? "" : meterRow(past);
+  return `${line}${unrooted}${kinds.join("")}${facts(pairs)}`;
 }
 
 /**
  * What a class's row opens on: how it stands to its line as a meter, its folders as bars,
  * the fullest its swap was where it is the swap files', who makes it, then its facts. The
- * Nix store's opens on what keeps the store instead, once the guard has read that.
+ * Nix store's opens on what keeps the store instead, once the guard has read that, and
+ * past its line on how far past first, as every class past its line does.
  */
 function classInside(row: Cargo, account: Account, now: number): string {
   if (row.key === NIX_STORE && account.store !== null) {
-    return storeInside(account.store, now);
+    return storeInside(account.store, now, row.over > 0 ? row : undefined);
   }
   const unread =
     row.key === NIX_STORE
@@ -416,6 +453,25 @@ function classInside(row: Cargo, account: Account, now: number): string {
   ].join("");
 }
 
+/**
+ * What a drive's days are said as, beside their bars: its label where it is the only drive,
+ * what follows the bars, and its figure. A drive with days that are over says what it was
+ * written a day over the days drawn. One whose only day is still being written says that
+ * day's writes as that day's, and claims no mean.
+ */
+function writtenSaid(
+  drive: Drive,
+  log: Log,
+): readonly [label: string, aside: string, figure: string] {
+  const several = log.drives.length > 1;
+  if (drive.aDay === undefined) {
+    const aside = escaped(oneDaySaid(drive));
+    return ["Written", several ? `written ${aside}` : aside, size(drive.newest.bytes)];
+  }
+  const span = `${escaped(log.span)}${several ? ", written a day" : ""}`;
+  return ["Written a day", span, size(drive.aDay)];
+}
+
 /** One drive's lines: what it was written a day as bars, and its rated life as a meter. */
 function driveRows(drive: Drive, log: Log): string {
   const several = log.drives.length > 1;
@@ -424,12 +480,12 @@ function driveRows(drive: Drive, log: Log): string {
   const strip: readonly Bar[] = drive.days.map((bytes, at) =>
     drive.open && at === newest ? { size: bytes, drawn: "hollow" } : { size: bytes },
   );
-  const span = `${escaped(log.span)}${several ? ", written a day" : ""}`;
+  const [label, aside, figure] = writtenSaid(drive, log);
   const written = kid({
     mark: PEN,
-    what: several ? name : "Written a day",
-    says: `${bars(strip)}${quiet(span)}`,
-    figure: size(drive.aDay),
+    what: several ? name : label,
+    says: `${bars(strip)}${quiet(aside)}`,
+    figure,
   });
   const { worn } = drive;
   if (worn === undefined) {
@@ -444,7 +500,10 @@ function driveRows(drive: Drive, log: Log): string {
   return written + wear;
 }
 
-/** One drive's facts: what it was written in all, on its fullest day, and when it said so. */
+/**
+ * One drive's facts: what it was written in all, on its fullest day where a day of its is
+ * over, and when it said so.
+ */
 function driveFacts(drive: Drive, several: boolean): readonly Pair[] {
   const of = several ? `${escaped(drive.name)}, ` : "";
   const { worn, most } = drive;
@@ -453,7 +512,10 @@ function driveFacts(drive: Drive, several: boolean): readonly Pair[] {
       `${of}written in all`,
       worn === undefined ? "" : `${size(worn.writtenInLife)}, in ${counted(worn.hoursOn)} hours on`,
     ],
-    [`${of}the most in a day`, `${size(most.bytes)}, on ${escaped(dayOf(most.day))}`],
+    [
+      `${of}the most in a day`,
+      most === undefined ? "" : `${size(most.bytes)}, on ${escaped(dayOf(most.day))}`,
+    ],
     [`${of}as the drive said`, worn === undefined ? "" : escaped(dayOf(worn.day))],
   ];
 }
@@ -480,4 +542,4 @@ function driveInside(log: Log): string {
 }
 
 export type { Context };
-export { classInside, driveInside, holdInside, keeperSaid, storeInside };
+export { BARS_MOST, classInside, driveInside, holdInside, keeperSaid, SHORTER, storeInside };

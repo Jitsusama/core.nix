@@ -1,8 +1,9 @@
 // The outline drawn: the hold as its first row, each row past its line
-// after it, the rows inside their lines folded into one row that opens at
-// the same level, and the drive last; each row its drawing on the page's
-// one left edge, its name, one phrase and one figure, and under a row on
-// the open path what it holds (inside.ts). Which rows there are and what
+// after it, the classes held to no line after those, as rows or behind a
+// fold of their own, the rows inside their lines folded into one row that
+// opens at the same level, and the drive last; each row its drawing on the
+// page's one left edge, its name, one phrase and one figure, and under a
+// row on the open path what it holds (inside.ts). Which rows there are and what
 // each says is outline.ts's, the drawings marks.ts's. The cursor is never
 // in the markup: the kit's outline.ts marks it on the rows drawn, so moving
 // it draws nothing. Beside the outline, what stands under it of a disk the rows
@@ -18,18 +19,20 @@ import {
   DRIVE,
   driveLife,
   driveSaid,
+  foldedHolds,
+  foldedSaid,
+  type Group,
   HOLD,
   holdSaid,
   largestOf,
   listedOf,
-  MORE,
   moreSaid,
   type Phrase,
+  RESTS,
   type Shown,
   STORE,
+  UNHELD,
   WITHIN,
-  withinHolds,
-  withinSaid,
 } from "./outline.ts";
 import {
   addressOf,
@@ -109,8 +112,8 @@ function holdNode(account: Account, shown: Shown, context: Context): string {
 
 /**
  * One class, or one of the three lines beside them: past a line, its crate with what is
- * past in gold and its phrase in gold too; inside its lines, a row a size smaller whose
- * small crate is filled as far as its line.
+ * past in gold and its phrase in gold too; past none, a row a size smaller whose small
+ * crate is filled as far as its line, or is its cargo alone where it is held to none.
  */
 function cargoNode(row: Cargo, account: Account, shown: Shown, context: Context): string {
   const past = pastALine(row);
@@ -131,33 +134,62 @@ function cargoNode(row: Cargo, account: Account, shown: Shown, context: Context)
   );
 }
 
-/** The fold's row, standing for the rows inside their lines. */
-function withinNode(rows: readonly Cargo[], shown: Shown): string {
+/**
+ * What each fold of rows is called, by the one thing true of every class behind it: within
+ * the line it is held to, or held to none. No row judged against no line stands behind a
+ * name that judges it.
+ */
+const FOLDS: ReadonlyMap<string, string> = new Map([
+  [WITHIN, "Within their lines"],
+  [UNHELD, "Held to no line"],
+]);
+
+/** The row of the fold named `id`, standing for `rows`. */
+function foldNode(id: string, rows: readonly Cargo[], shown: Shown): string {
   return node(
     {
-      id: WITHIN,
+      id,
       classes: "fold group",
       cells: cellsOf({
         mark: STOWED,
-        name: "Within their lines",
-        says: { asks: "", rest: withinSaid(rows) },
-        figure: size(withinHolds(rows)),
+        name: FOLDS.get(id) ?? "",
+        says: { asks: "", rest: foldedSaid(rows) },
+        figure: size(foldedHolds(rows)),
       }),
     },
     shown,
   );
 }
 
-/** The second fold, standing for the rows inside their lines past the nine listed. */
-function moreNode(said: string, shown: Shown): string {
+/** The second fold named `id`, standing for the rows of a fold past the nine listed. */
+function moreNode(id: string, said: string, shown: Shown): string {
   return node(
     {
-      id: MORE,
+      id,
       classes: "fold more resting",
       cells: `<span class="sap"></span><span class="rest">${escaped(said)}</span>`,
     },
     shown,
   );
+}
+
+/**
+ * A group of rows past no line: each a row of its own where it doesn't fold, and else the
+ * row of the fold named `fold`, with those it lists after it once it is open and the rest
+ * behind its second fold.
+ */
+function groupNodes(
+  group: Group,
+  fold: string,
+  shown: Shown,
+  cargo: (row: Cargo) => string,
+): readonly string[] {
+  if (!group.folds) {
+    return group.listed.map(cargo);
+  }
+  const more = group.more > 0 ? moreNode(RESTS.get(fold) ?? "", moreSaid(group), shown) : "";
+  const open = shown.unfolded.has(fold) ? [...group.listed.map(cargo), more] : [];
+  return [foldNode(fold, group.rows, shown), ...open];
 }
 
 /** What keeps the Nix store, as a row of its own where no class opens on it. */
@@ -203,22 +235,22 @@ function driveNode(log: Log, shown: Shown): string {
 }
 
 /**
- * The outline of `account`: the hold, the rows past a line, the rows inside their lines
- * behind their fold or, where no class is among them, standing as they are, what keeps the
- * Nix store where no class opens on it, and the drive where a day of its writes is kept.
+ * The outline of `account`: the hold, the rows past a line, the rows held to no line as
+ * they are or, where more than a few classes are among them, behind their fold, the rows
+ * inside their lines behind theirs or, where no class is among them, as they are, what
+ * keeps the Nix store where no class opens on it, and the drive where a day of its writes
+ * is kept. The rows held to no line come before the fold of those within theirs, so a row
+ * of theirs is never read as one that fold has opened to.
  */
 function outline(account: Account, shown: Shown, context: Context): string {
   const listed = listedOf(account, shown);
-  const { within } = listed;
   const cargo = (row: Cargo): string => cargoNode(row, account, shown, context);
-  const unfolded = !within.folds || shown.unfolded.has(WITHIN);
-  const more = within.more > 0 ? moreNode(moreSaid(within), shown) : "";
   const log = logOf(account.days, context.now);
   return [
     holdNode(account, shown, context),
     ...listed.past.map(cargo),
-    within.folds ? withinNode(within.rows, shown) : "",
-    ...(unfolded ? [...within.listed.map(cargo), more] : []),
+    ...groupNodes(listed.unheld, UNHELD, shown, cargo),
+    ...groupNodes(listed.within, WITHIN, shown, cargo),
     listed.store ? storeNode(account, shown, context) : "",
     log === undefined ? "" : driveNode(log, shown),
   ].join("");
