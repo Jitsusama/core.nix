@@ -402,6 +402,9 @@ enum By {
     /// The leader's b and the command line's, which show a cell he
     /// has yet to be in.
     Back,
+    /// A buffer he asked for before its cell was up, shown once the
+    /// node holds it: as the command line's, at no key of his then.
+    Up,
     /// The leader's n, which goes on past a cell that couldn't be
     /// opened.
     Next,
@@ -5939,8 +5942,11 @@ mod tests {
         hears(&mut opened, holds(&[&gate]));
         notes(&opened, &waits);
         assert_eq!(opened.asked(), [""; 0], "a cell not held was asked for");
+        let _ = opened.gathers();
         hears(&mut opened, holds(&[&gate, &mirror, &lanes]));
         asked_for_and_shown(&mut opened, "NEARBY");
+        // It came at no key of his then: no look is asked after.
+        assert_eq!(opened.gathers(), 0, "a buffer come up asked of a look");
         // One he asks for and then goes from the cell he asked from
         // is said once it's up, and nothing moves under his hands.
         hears(&mut opened, holds(&[&gate, &lanes]));
@@ -6502,6 +6508,9 @@ mod tests {
         node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "quiet")]);
         asked_for_and_shown(&mut opened, "NEARBY");
         assert_eq!(sprouts_asked(&opened), [""; 0], "an address names it");
+        // It came at no key of his, who may not be looking: nothing
+        // is asked of what it points him at, so no look is told.
+        assert_eq!(opened.gathers(), 0, "a sprout's cell asked of a look");
         // It is shown once: what the node says of it after opens
         // nothing again, though he has gone back to the gate.
         runs(&mut opened, "b 1");

@@ -832,15 +832,22 @@ def test_no_source_follows_a_viewers_command_line(shell: Shell) -> None:
     """
     opened: list[Json] = []
     try:
-        made, _, opening, began = viewers_line_made(
+        made, searches, opening, began = viewers_line_made(
             shell, lambda: opened.append(shell.opened(f"Petrel {len(opened)}"))
         )
         following = json.loads(shell.as_account(shell.ipc("following")))
+        # A shut launcher answers that nothing follows it too, so the line is read as still
+        # standing once the answer is in.
+        shown = shell.showing()
     finally:
         for window in opened:
             shell.close(window)
+    assert (shown.get("command") or {}).get("over") == ["picture.png"], (
+        f"the viewer's line no longer stood as who follows it was asked: {shown}"
+    )
     assert not following, f"sources followed a viewer's line as it opened: {following}"
     assert not made, f"a viewer's line after a window opened, sources made rows: {made}: {opening}"
+    assert searches == 0, f"a viewer's line after a window opened searched {searches} times"
     assert opening.get("over") == "swayimg", f"the opening didn't say its viewer: {opening}"
     took: list[str] = []
 
@@ -854,17 +861,24 @@ def test_no_source_follows_a_viewers_command_line(shell: Shell) -> None:
 
 
 def test_a_viewers_command_line_over_an_open_launcher_searches_nothing(shell: Shell) -> None:
-    """A viewer's line said while home isn't held puts home back as kept, searching nothing.
+    """A viewer's line said over an open launcher searches nothing and stops no source.
 
-    Home is held only by a closed card that has kept it, a turn after it fades. Said before
-    then the line emptied the steps and searched home, every source home names making its rows
-    for a list the line hides. An open launcher is one that doesn't hold home, whatever let
-    it go, so the line is said over one here, where nothing races the closed card's keeping.
+    An open launcher doesn't hold home, and the line searched home wherever it wasn't held,
+    every source home names making its rows for a list the line hides.
 
     Its sources follow the open already and go on following: stopped under the line, each
-    would take the launcher as shut while its rows still stand behind the line.
+    would take the launcher as shut while its rows still stand behind the line. Windows and
+    Applications stand for them, as the two that made the most rows under his lines.
+
+    The line is said once the opening's sources have all woken (its `slices`), not as it's
+    filled in: one still waking then made its rows as the opening's own work, which would be
+    counted against the line, and a line that wrongly put them back to wait would be hidden
+    by the waking that went on.
     """
-    opened_from_kept(shell)
+    nth = opened_from_kept(shell)["nth"]
+    shell.launcher_until(
+        lambda _: any("slices" in each for each in openings(shell) if each.get("nth") == nth)
+    )
     searched = launcher_on_niri.searched(shell)
     before = json.loads(shell.as_account(shell.ipc("made")))["rows"]
     told("command-line swayimg 1 picture.png")
@@ -872,9 +886,128 @@ def test_a_viewers_command_line_over_an_open_launcher_searches_nothing(shell: Sh
     searches = launcher_on_niri.searched(shell) - searched
     made = made_past(shell, before)
     following = json.loads(shell.as_account(shell.ipc("following")))
-    assert following, "a viewer's line over an open launcher stopped its sources following"
+    stopped = {"windows", "applications"} - set(following)
+    assert not stopped, f"a viewer's line over an open launcher stopped {sorted(stopped)}"
     assert searches == 0, f"a viewer's line over an open launcher searched {searches} times"
     assert not made, f"a viewer's line over an open launcher, sources made rows: {made}"
+
+
+def test_a_viewers_line_said_before_home_is_kept_keeps_home_not_the_place(shell: Shell) -> None:
+    """A viewer's line said over a shut card that hasn't kept home yet leaves home kept.
+
+    A launcher shut from inside a place stands in it until the card is put back to home, a
+    turn after it fades, and for as long as a parting word shows: 600 ms after a copy. Said
+    then, the line's opening empties the steps and searches nothing, so the place's rows
+    stood under an empty line with no step held, and the line's closing kept them as home:
+    the next chord drew that place's rows as home (a council, 2026-12-12). With a word typed
+    the closing keeps what it kept before, so the copy here is an emoji's, from inside a
+    group of Emoji's with nothing typed. The word is held (holdParting), so the line is said
+    inside it however long the calls take.
+    """
+    shell.unshared()
+    shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+    home = shell.showing()["rows"]
+    shell.as_account(shell.ipc("collection", "emoji"))
+    shell.launcher_ready()
+    settled(shell)
+    shell.step_in()
+    settled(shell)
+    inside = shell.showing()
+    assert inside["rows"] != home, f"the group's rows are home's, so the case shows nothing: {home}"
+    # With no window under to paste into, an emoji's Return copies, and says so as it shuts.
+    assert inside["selected"]["verb"] == "copy", f"the group's first row copies nothing: {inside}"
+    shell.as_account(shell.ipc("holdParting", "true"))
+    try:
+        with shell.told("parted copied"):
+            shell.send_key("ret")
+        shell.launcher_closed()
+        shut = shell.showing()
+        assert not shut.get("kept"), f"home was kept while the parting word stood: {shut}"
+        searched = launcher_on_niri.searched(shell)
+        told("command-line swayimg 1 picture.png")
+        shell.until_or_niri_says(
+            lambda shown: (
+                shown["keys"] and (shown.get("command") or {}).get("over") == ["picture.png"]
+            )
+        )
+        searches = launcher_on_niri.searched(shell) - searched
+    finally:
+        shell.as_account(shell.ipc("holdParting", "false"))
+    # Leaving the line closes the launcher, back to the viewer.
+    shell.send_key("esc")
+    shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+    kept = shell.showing()["rows"]
+    assert searches == 0, f"a viewer's line said before home was kept searched {searches} times"
+    assert kept == home, f"the line's closing kept {kept} as home, which was {home}"
+
+
+def test_a_key_after_a_command_that_failed_on_a_viewers_line_wakes_no_source(shell: Shell) -> None:
+    """The key after a command that failed on a viewer's line has no source follow the open.
+
+    A command that doesn't read keeps the launcher up over the viewer, what went wrong said
+    where the line was, and the keys go back to the launcher's own line. Every key there
+    first has the sources still waiting to wake follow the open, which under a viewer's line
+    is all of them: the : to try again had each ask its daemon and make its rows behind a
+    line that hides them, and the journal said they followed before their turn to wake (a
+    council, 2026-12-12).
+    """
+    _, _, _, began = viewers_line_made(shell, lambda: None)
+    shell.launcher_ready()
+    shell.send_chars("nosuchcommand")
+    shell.send_key("ret")
+    shell.launcher_until(
+        lambda shown: shown["open"] and not shown.get("command") and shown.get("commandSaid")
+    )
+    shell.send_chars(":")
+    shell.launcher_until(lambda shown: (shown.get("command") or {}).get("over") == ["picture.png"])
+    following = json.loads(shell.as_account(shell.ipc("following")))
+    said = launcher_on_niri.logged_since(shell, began)
+    shell.send_key("esc")
+    shell.launcher_closed()
+    assert not following, f"the key after a failed command had sources follow: {following}"
+    early = [line for line in said.splitlines() if "before their turn to wake" in line]
+    assert not early, f"the journal said sources followed for that key: {early}"
+
+
+@pytest.mark.parametrize("key", ["ret", "j", "esc"])
+def test_a_key_after_a_command_that_failed_on_a_viewers_line_only_lets_go(
+    shell: Shell, key: str
+) -> None:
+    """A key after a command that failed on a viewer's line lets the launcher go, and no more.
+
+    The launcher stays up over the viewer for what went wrong to be read, home's rows hidden
+    behind it, one of them selected still. A key there acted on that row, one he can't see:
+    Return walked into Now, the launcher left open in it over the viewer (a run, 2026-12-12).
+    As at Vim's hit-enter prompt, any key but : lets go, back to the viewer.
+    """
+    shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+    home = shell.showing()["rows"]
+    viewers_line_made(shell, lambda: None)
+    shell.launcher_ready()
+    shell.send_chars("nosuchcommand")
+    shell.send_key("ret")
+    shell.launcher_until(
+        lambda shown: shown["open"] and not shown.get("command") and shown.get("commandSaid")
+    )
+    hidden = shell.showing()["selected"]
+    assert hidden, "home has no row selected behind the line, so the case shows nothing"
+    before = shell.showing()
+    at = before["current"]
+    shell.send_key(key)
+    # The key has been taken once the launcher has gone, or has counted a key, as it did
+    # where the key acted on what's hidden or, as Escape there, did nothing at all.
+    shell.launcher_until(lambda shown: not shown["open"] or shown["taken"] != before["taken"])
+    after = shell.showing()
+    if after["open"]:
+        # Left up over the viewer, where :q would be the viewer's line's to read.
+        shell.as_account(shell.ipc("toggle"))
+    shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+    kept = shell.showing()["rows"]
+    assert not after["open"], (
+        f"{key} over a viewer acted on what's hidden, from {hidden['name']} at {at}: "
+        f"in {after.get('held')} at {after['current']}"
+    )
+    assert kept == home, f"{key} over a viewer left {kept} kept as home, which was {home}"
 
 
 def test_help_on_a_viewers_line_opens_shortcuts_with_its_sources_following(shell: Shell) -> None:
@@ -891,6 +1024,9 @@ def test_help_on_a_viewers_line_opens_shortcuts_with_its_sources_following(shell
     most rows under his lines.
     """
     viewers_line_made(shell, lambda: None)
+    # The line says it's open before niri has given it the keys, and a key pressed then goes
+    # to whatever held them.
+    shell.launcher_ready()
     shell.send_chars("help")
     shell.send_key("ret")
     shell.launcher_until(lambda shown: shown["open"] and shown["held"] and not shown.get("command"))

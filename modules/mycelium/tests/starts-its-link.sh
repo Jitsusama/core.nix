@@ -758,4 +758,39 @@ ln -s "$store/$hash-silent" "$links/mycelium"
 [[ $(<"$work/said") != *"takes"* ]] ||
 	fail "a linked build given no late word was asked what it takes: $(<"$work/said")"
 
+# The networks a node guards are a late word too, said once for each: a
+# linked build from before the word is told none of them, the rest as
+# given, and the journal is told of each; one whose help lists the word
+# is told each, in order.
+listing guards '      --guards <NETWORK>
+  -h, --help'
+fresh
+ln -s "$store/$hash-older" "$links/mycelium"
+"$starts" "$work/state" "$own" "" -- --realm here node --guards moor --eases --guards a.net_2 \
+	2>"$work/said"
+[ "$(<"$work/ran")" = "older --realm here node --eases" ] ||
+	fail "a linked build from before --guards ran: $(<"$work/ran")"
+for network in moor a.net_2; do
+	[[ $(<"$work/said") == *"takes no --guards, so it isn't told --guards $network"* ]] ||
+		fail "a network left unsaid went unsaid in the journal: $(<"$work/said")"
+	[[ $(<"$work/said") == *"the network $network is guarded here only if that build holds it by itself"* ]] ||
+		fail "the journal didn't say what a network left unsaid comes to: $(<"$work/said")"
+done
+# Both late words, as a unit that names a network gives them, to a
+# build that knows the one and not the other: told the one it knows.
+fresh
+ln -s "$store/$hash-knows" "$links/mycelium"
+"$starts" "$work/state" "$own" "" -- --realm here node --here-mark /a/mark --guards moor --eases \
+	2>"$work/said"
+[ "$(<"$work/ran")" = "knows --realm here node --here-mark /a/mark --eases" ] ||
+	fail "a linked build that lists --here-mark and no --guards ran: $(<"$work/ran")"
+[[ $(<"$work/said") != *"isn't told --here-mark"* ]] ||
+	fail "a word the linked build lists was said to go unsaid: $(<"$work/said")"
+fresh
+ln -s "$store/$hash-guards" "$links/mycelium"
+"$starts" "$work/state" "$own" "" -- --realm here node --guards moor --guards a.net_2 \
+	2>"$work/said"
+[ "$(<"$work/ran")" = "guards --realm here node --guards moor --guards a.net_2" ] ||
+	fail "a linked build that lists --guards ran: $(<"$work/ran")"
+
 echo "starts-its-link: every case held"

@@ -456,8 +456,14 @@ let
     inherit config lib;
     mycelium = nodeFrom;
   };
-  # The file the home realm's node reads taints from (taints.nix).
-  taints = import ./taints.nix {
+  # The file the home realm's node reads taints from
+  # (placement/taints.nix).
+  taints = import ./placement/taints.nix {
+    inherit config lib;
+    mycelium = nodeFrom;
+  };
+  # The networks the home realm's node guards (placement/guards.nix).
+  guards = import ./placement/guards.nix {
     inherit config lib;
     mycelium = nodeFrom;
   };
@@ -498,6 +504,7 @@ let
     ++ entries.args
     ++ secretAsks.args
     ++ taints.args
+    ++ guards.args
     ++ lib.optionals isLinux builders
     ++ ownAgent cfg.signsInWith
     ++ kitArgs cfg.realm cfg.kit;
@@ -784,8 +791,8 @@ in
         everything else here from. Where it is set, a node's own build
         and what the switch reads of a node's source come from it: the
         guards a node carries by, the mark of the person's being here,
-        its taints' file and its two readers, each told only where that
-        source names its flag. Every other word a node is told is the
+        its taints' file, the networks it guards and its two readers,
+        each told only where that source names its flag. Every other word a node is told is the
         one core's module writes, held to core's own lock alone, so a
         build from before such a word ends as it starts: name a build
         that knows them. The command, each program that asks a node,
@@ -1002,6 +1009,7 @@ in
   // secretAsks.options
   // here.options
   // taints.options
+  // guards.options
   // pace.options
   // tells.options;
 
@@ -1015,6 +1023,7 @@ in
     { inherit (secretAsks) assertions; }
     { inherit (here) warnings; }
     { inherit (taints) warnings; }
+    { inherit (guards) assertions warnings; }
     { inherit (senses) assertions; }
     { inherit (readers) assertions warnings; }
     # The reader runs as a systemd unit, so it reads on Linux alone, where
