@@ -269,7 +269,7 @@ reader.
   node's socket of its own and told a worker socket and its realm,
   that `tray_roomed.rs`, `tray_roomed_ends.rs`, `roomed_cells.rs`,
   `roomed_health.rs`, `roomed_networks.rs`, `roomed_sensed.rs`,
-  `roomed_words.rs` and `seat_hold.rs` share
+  `roomed_words.rs`, `seat_hold.rs` and `share_read.rs` share
 - `roomed.rs`: a session with no node socket, as on a room, reading
   the realm's sessions, machines, balance and placement through the
   worker socket its node named to it; its cells of this machine alone
@@ -297,6 +297,15 @@ reader.
   naming its realm, read through the worker socket where the hold is
   told that realm, through the node's own socket where one stands and
   it is told none, and refused where neither is so
+- `share_read.rs`: what a program reads of `mycelium share QUEST`,
+  each piece held by its letters, since the harness reads them so
+  (`lib/internal/quest/share-asked.ts` there): the code 0 of a share
+  its node made, and a line of output with a string at
+  `Ok.Shared.said` that holds `is shared here`, for each sentence
+  a node says of one; every field a node says beside the sentence
+  printed with it, a word this build doesn't know among them; and
+  the two failures said of a node or a program from before a
+  session's share, each ending other than 0
 - `roomed_words.rs`: `mycelium messages`, `unanswered` and `forage`
   asked by a session with no node socket, as on a room, of the worker
   socket its node named to it, each as a node's own socket is asked
