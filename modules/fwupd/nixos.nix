@@ -33,18 +33,23 @@ in
   security.polkit.extraConfig = builtins.readFile ./firmware-asks.rules;
 
   # The refresh asks polkit, and a switch that changes polkit's settings
-  # restarts it, so a refresh its timer starts in that gap fails. The
-  # timer's random delay is drawn again at each reload, so the switch's own
-  # reload can start it inside the gap. It tries again a minute later,
-  # three times in an hour at most, so a machine with no network still says
-  # so. Between tries it stays activating rather than failed, since a
-  # switch that finds any unit failed as it ends exits 4, and an update
-  # reads that as its switch failing and goes back, though nothing the
-  # switch changed went wrong.
+  # stops it, reloads systemd and starts it again. A refresh started in that
+  # gap fails, and a switch that ends finding it failed, or waiting to try
+  # again after a failed try, exits 4; an update reads that as its switch
+  # failing and goes back, though nothing the switch changed went wrong.
+  # The timer drew its random delay again at each reload, so the switch's
+  # own reload could start the refresh inside the gap; a fixed delay is
+  # drawn once for the machine and stays put. The refresh needs polkit
+  # running to start at all, so one its timer starts in the gap is skipped
+  # until the next hour rather than failing. It still tries again a minute
+  # after a failure of its own, three times in an hour at most, so a
+  # machine with no network still says so.
+  systemd.timers.fwupd-refresh.timerConfig.FixedRandomDelay = true;
   systemd.services.fwupd-refresh = {
+    requisite = [ "polkit.service" ];
+    after = [ "polkit.service" ];
     serviceConfig = {
       Restart = "on-failure";
-      RestartMode = "direct";
       RestartSec = "1min";
     };
     startLimitIntervalSec = 3600;

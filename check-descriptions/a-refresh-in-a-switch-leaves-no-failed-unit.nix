@@ -1,4 +1,4 @@
 ''
-  fwupd-refresh tries again after a failure and stays activating between its tries, so a switch
-  whose reload fires its timer while polkit is stopped ends with no failed unit and doesn't go back
+  fwupd-refresh's timer keeps one random delay through a reload, and the refresh starts only with
+  polkit running, so a switch that stops polkit ends with no failed unit and doesn't go back
 ''
