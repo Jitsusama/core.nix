@@ -12,4 +12,5 @@ an area, each a module of that `tests` that shares its helpers:
   read, as a ledger naming a file but the two does; a ledger written
   or gone while it and its file were read is read again, four times
   at most; and a stop's mark that names a file is taken without its
-  parts, and said.
+  parts, and said. A file no ledger names is opened by none, and
+  one a ledger names stays where that ledger can't be taken away.

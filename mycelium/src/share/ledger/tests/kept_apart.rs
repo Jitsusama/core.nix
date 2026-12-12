@@ -472,3 +472,50 @@ fn a_stops_mark_that_names_a_file_is_taken_without_its_parts() {
         .collect();
     assert_eq!(said.len(), 1, "and said once: {said:?}");
 }
+
+// A ledger that names no file is whole. This build leaves the file
+// it read where it wrote the ledger whole, and a stop cut short may
+// leave one beside no ledger: neither is any ledger's by then.
+#[test]
+fn a_file_no_ledger_names_is_opened_by_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    fs::create_dir_all(dir.path().join("shared")).expect("its folder");
+    fs::write(apart(dir.path(), 1), b"no ledger's parts").expect("laid");
+    let there = Version::default().changed_on("skiff");
+    let sound = parts("a file's that was left", &[(GONE, &there)]);
+    fs::write(apart(dir.path(), 2), sound).expect("laid, sound");
+    let ledgers = Ledgers::in_state(dir.path());
+    let held = ledgers.hold(QUEST).expect("held, beside no ledger");
+    assert_eq!(held.ledger, Ledger::default(), "none is made of them");
+    drop(held);
+    let deleted = Version::default().changed_on("tern");
+    let ours = deleted.clone();
+    let ledgers = kept_with(dir.path(), move |ledger| {
+        ledger.journey = Some("the ledger's".to_owned());
+        ledger.forgotten.insert(OLD.to_owned(), ours);
+    });
+    lay_anew(dir.path());
+    let read = ledgers.read(QUEST).expect("read, beside a whole ledger");
+    assert_eq!(read.journey.as_deref(), Some("the ledger's"), "its journey");
+    let forgotten: Vec<_> = read.forgotten.iter().collect();
+    assert_eq!(
+        forgotten,
+        [(&OLD.to_owned(), &deleted)],
+        "its deletion alone"
+    );
+}
+
+// A ledger that can't be taken away still names its file: taken away,
+// the ledger would be read with neither part. A stop ends so too.
+#[test]
+fn an_end_that_cant_take_the_ledger_away_leaves_the_file_it_names() {
+    let (dir, ledgers, _) = named_one();
+    let held = ledgers.hold(QUEST).expect("held");
+    // A folder where the ledger's file was isn't taken away as one.
+    fs::remove_file(file_of(dir.path())).expect("taken away");
+    fs::create_dir(file_of(dir.path())).expect("a folder in its place");
+    ledgers
+        .end_held(QUEST, &held)
+        .expect_err("the ledger stays");
+    assert!(apart(dir.path(), 1).exists(), "and so does its file");
+}
