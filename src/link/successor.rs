@@ -33,7 +33,8 @@
 //! A link with an ask of its own unanswered, or a run, a lend or a
 //! session's entries crossing it, is waited on for [`IDLE_WITHIN`]
 //! first, since what crosses the older link as it lets go is dropped
-//! with it ([`End::say_idle`]). Where something begins to cross it
+//! with it ([`End::say_idle`]), and the log says so once the way's
+//! second dial has answered. Where something begins to cross it
 //! while the dial waits its turn, the turn is let go and the link is
 //! tried again as after a successor that failed.
 //!
@@ -335,18 +336,23 @@ impl<'a, D: Dial, S: Store, M: Membership> Way<'a, D, S, M> {
         let machine = self.dial.machine().unwrap_or_else(|| described.clone());
         let _ = tokio::time::timeout_at(waited, idle.wait_for(|idle| *idle)).await;
         let turn = self.refusals.bringing.turn(&machine, &described).await;
-        if !*idle.borrow() {
-            if Instant::now() < waited {
-                return Err("something began to cross it as its turn to be dialled came".to_owned());
-            }
-            said!(
-                "{described}'s link is handed on with something crossing it still, \
-                 {IDLE_WITHIN:?} or more after it was first due: what crosses it is dropped as \
-                 it lets go"
-            );
+        let crossed = !*idle.borrow();
+        if crossed && Instant::now() < waited {
+            return Err("something began to cross it as its turn to be dialled came".to_owned());
         }
         match self.dial.dial(&self.membership.hello().realm).await {
-            Ok(connection) => Ok((turn, connection)),
+            Ok(connection) => {
+                // Said of a dial that answered alone: one that failed
+                // hands nothing on, and nothing is dropped for it.
+                if crossed {
+                    said!(
+                        "{described}'s link is being handed on with something crossing it \
+                         still, {IDLE_WITHIN:?} or more after it was first due: what crosses \
+                         it is dropped if it lets go"
+                    );
+                }
+                Ok((turn, connection))
+            }
             Err(error) => Err(format!("its way couldn't be dialled: {error}")),
         }
     }
