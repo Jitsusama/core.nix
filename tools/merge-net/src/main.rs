@@ -303,8 +303,12 @@ fn ready(commit: &str, main: &str) -> Result<ExitCode, String> {
         return Ok(ExitCode::FAILURE);
     }
     if let Some(said) = ready::built::older_than(main) {
-        return Ok(ready::handed::on(commit, main, &said));
+        // The merge-net handed to weighs the head, and tells its own no.
+        return Ok(ready::stands::unjudged(ready::handed::on(
+            commit, main, &said,
+        )));
     }
+    ready::stands::forewarn(commit);
     let on_main = |base: &str| holds(base, main);
     if !holds(main, commit) {
         // On 15 November #4791 rebased four times in 20 minutes as main
