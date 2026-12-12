@@ -1744,9 +1744,13 @@ Provider {
                 answeredTo = Object.assign({}, answeredTo,
                     { [to]: TalkAnswers.letGo(answeredTo[to], standsFor, answers?.says) });
             });
-        return (asked === null ? [] : [asked]).concat(TalkAnswers
-            .standing(answeredTo[to] ?? [], want, Date.now(), answers?.says)
-            .map(one => TalkAnswers.shown(one, working, words, dayOf)));
+        // His answers stand right under the question they answer; after them, in one short
+        // exchange, what else it asks, each answered on its own row.
+        const also = TalkAnswers.alsoAsked(now, session.title, words);
+        return (asked === null ? [] : [asked]).concat(
+            TalkAnswers.standing(answeredTo[to] ?? [], want, Date.now(), answers?.says)
+                .map(one => TalkAnswers.shown(one, working, words, dayOf)),
+            also === null ? [] : [also]);
     }
 
     // Joel's `text` to `session`, which asks `answers`, answering it: shown sent at once, then
