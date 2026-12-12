@@ -333,6 +333,9 @@ pub struct Window<Out: Write> {
     /// them, so a cell that can't be opened hides none after it and
     /// isn't asked for over and over.
     passed: Vec<String>,
+    /// The address of the cell next came to, until the node says
+    /// what its sessions point him at (finding/pointing.rs).
+    came: Option<String>,
     /// The cells he opened, each under its number, as his editor's
     /// buffers: what `:ls` lists and `:b`, `:bn` and `:bp` go
     /// between. Those the realm's last window kept come first, then
@@ -538,6 +541,7 @@ impl<Out: Write> Window<Out> {
             by: By::Back,
             before: None,
             passed: Vec::new(),
+            came: None,
             buffers: Buffers::default(),
             shut: opens.shut,
             unread: matches!(opens.came, Came::Needing | Came::Back),
@@ -9977,6 +9981,156 @@ mod tests {
         let line = &opened.rows()[13];
         assert!(in_normal(&opened), "the keys aren't the window's: {line:?}");
         assert_eq!(at_right(line), "W 1 more needs you");
+    }
+
+    #[test]
+    fn next_opens_the_look_the_cell_it_comes_to_asks_only_to_be_seen() {
+        let chord = (KeyCode::Char('n'), KeyModifiers::ALT);
+        let mut opened = opened_in(ONCE, (80, 15));
+        opened.until("ready");
+        opened.gives();
+        opened.window.opener = Some("opens-it");
+        let page = "https://tern.example/plan";
+        // What the node says its sessions point him at: each by its
+        // key, a look at the page that offers the choices beside it.
+        let lines = |said: &[(&str, &Value)]| {
+            let wants = |choices: &Value| {
+                let look = json!({"title": "A look", "target": page});
+                json!({"kind": "look", "since": "2026-12-08T11:00:00Z",
+                    "ask": {"look": look, "choices": choices, "raised": 2}})
+            };
+            let session =
+                |(key, choices): &(&str, &Value)| json!({"key": key, "wants": wants(choices)});
+            Told::Reach(Answered::Lines(Some(said.iter().map(session).collect())))
+        };
+        let (mirror, gate) = ("session:s2", "session:s1");
+        let seen = json!([{"value": "seen"}]);
+        let handed = |opened: &Opened| {
+            let handed = opened.browsed.try_iter().map(|open| open.target);
+            handed.collect::<Vec<String>>()
+        };
+        // The mirror needs him: next shows it, and asks the node what
+        // its sessions point him at, which no list is open to ask.
+        let _ = opened.gathers();
+        let mut at = Instant::now() + Duration::from_secs(60);
+        opened.struck_at(chord.0, chord.1, at);
+        assert_eq!(opened.asked(), ["join MIRROR"]);
+        opened.hears_joined("MIRROR", "echo at MIRROR; sleep 30");
+        opened.until("at MIRROR");
+        assert_eq!(
+            opened.gathers(),
+            1,
+            "what it points him at wasn't asked for"
+        );
+        // Its look asks only to be seen: the page is handed to the
+        // opener, once, as Return on its row hands it, and its
+        // session is told he saw it once that has opened.
+        let its_look = lines(&[(mirror, &seen)]);
+        opened.window.hear(its_look).expect("it hears");
+        assert_eq!(
+            handed(&opened),
+            [page],
+            "the look it came for wasn't opened"
+        );
+        notes(&opened, &[&format!("opening {page}")]);
+        let went = Ok(());
+        let ended = opener::Opened {
+            target: page.to_owned(),
+            went,
+        };
+        opened
+            .window
+            .hear(Told::Opened(Pointed::Page(ended)))
+            .expect("it hears");
+        let answer = answer::Answer {
+            address: "MIRROR".to_owned(),
+            names: answer::Names::Want("look@2026-12-08T11:00:00.000Z".to_owned()),
+            raised: Some(2),
+            picked: None,
+        };
+        let by = "The Mirror Builds".to_owned();
+        let told: Vec<Tell> = opened.lowered.try_iter().collect();
+        assert_eq!(told, [Tell { answer, by }], "its session, once it opened");
+        // What the node says again opens nothing more: he came once.
+        let its_look = lines(&[(mirror, &seen)]);
+        opened.window.hear(its_look).expect("it hears");
+        assert_eq!(handed(&opened), [""; 0], "one coming opened it twice");
+        // A look that offers him a choice is his to answer, and one
+        // another cell points him at is read there: next opens
+        // neither.
+        at += Duration::from_secs(60);
+        opened.struck_at(KeyCode::Char('^'), KeyModifiers::CONTROL, at);
+        assert_eq!(opened.asked(), ["join GATE01"]);
+        opened.hears_joined("GATE01", "echo at GATE01; sleep 30");
+        opened.until("at GATE01");
+        assert_eq!(
+            opened.gathers(),
+            0,
+            "going back asked what a cell points at"
+        );
+        at += Duration::from_secs(60);
+        opened.struck_at(chord.0, chord.1, at);
+        assert_eq!(opened.asked(), ["join MIRROR"]);
+        opened.hears_joined("MIRROR", "echo at MIRROR again; sleep 30");
+        opened.until("at MIRROR again");
+        let picks = json!([{"value": "keep"}, {"value": "drop"}]);
+        let others = lines(&[(mirror, &picks), (gate, &seen)]);
+        opened.window.hear(others).expect("it hears");
+        let none = "a look that asks, or another cell's, was opened";
+        assert_eq!(handed(&opened), [""; 0], "{none}");
+        // Once he has gone on by the time the node answers, nothing
+        // is opened: not even what the cell he went on to points at,
+        // which next didn't bring him to.
+        at += Duration::from_secs(60);
+        opened.struck_at(KeyCode::Char('^'), KeyModifiers::CONTROL, at);
+        opened.hears_joined("GATE01", "echo back at GATE01; sleep 30");
+        opened.until("back at GATE01");
+        at += Duration::from_secs(60);
+        opened.struck_at(chord.0, chord.1, at);
+        opened.hears_joined("MIRROR", "echo at MIRROR once more; sleep 30");
+        opened.until("at MIRROR once more");
+        at += Duration::from_secs(60);
+        opened.struck_at(KeyCode::Char('^'), KeyModifiers::CONTROL, at);
+        opened.hears_joined("GATE01", "echo at GATE01 last; sleep 30");
+        opened.until("at GATE01 last");
+        let late = lines(&[(mirror, &seen), (gate, &seen)]);
+        opened.window.hear(late).expect("it hears");
+        assert_eq!(handed(&opened), [""; 0], "opened over a cell he went on to");
+        let told: Vec<Tell> = opened.lowered.try_iter().collect();
+        assert_eq!(told, [], "told of a look nothing opened");
+    }
+
+    #[test]
+    fn next_tells_a_look_read_in_the_cell_it_comes_to_that_he_saw_it() {
+        let mut opened = opened_in(ONCE, (80, 15));
+        opened.until("ready");
+        opened.gives();
+        opened.window.opener = Some("opens-it");
+        let at = Instant::now() + Duration::from_secs(60);
+        opened.struck_at(KeyCode::Char('n'), KeyModifiers::ALT, at);
+        opened.hears_joined("MIRROR", "echo at MIRROR; sleep 30");
+        opened.until("at MIRROR");
+        // Its look is at its own window, which nothing here opens:
+        // it is read in the cell next has just shown, so its session
+        // is told at once, as Return on its row tells it.
+        let look = json!({"id": "of-s2", "at": "2026-12-08T11:00:00Z", "title": "Its window",
+            "kind": "terminal", "target": "s2", "state": "waiting"});
+        let says = json!({"key": "session:s2", "presence": {"looks": [look]}});
+        let heard = Told::Reach(Answered::Lines(Some(vec![says])));
+        opened.window.hear(heard).expect("it hears");
+        assert_eq!(
+            opened.browsed.try_iter().count(),
+            0,
+            "its window was opened"
+        );
+        let told: Vec<Tell> = opened.lowered.try_iter().collect();
+        let whom = |tell: &Tell| (tell.answer.address.clone(), tell.by.clone());
+        let mirror = ("MIRROR".to_owned(), "The Mirror Builds".to_owned());
+        assert_eq!(
+            told.iter().map(whom).collect::<Vec<_>>(),
+            [mirror],
+            "untold"
+        );
     }
 
     #[test]

@@ -21,6 +21,11 @@
 //! is answered so as Return shows that cell, where it is read. One
 //! nothing here opened or showed is answered nothing.
 //!
+//! The key to the next cell that needs him does the same for the
+//! cell it comes to, with no list open: where what that cell needs
+//! him for is a look that asks only to be seen, it is opened as
+//! Return on its row opens it, and its session told so.
+//!
 //! Return on a look that offers choices goes a level in instead
 //! (levels.rs): its first row opens it as above and each row under
 //! that is a choice, which Return tells its session as his
@@ -35,6 +40,7 @@
 
 use std::io::Write;
 
+use serde_json::Value;
 use terminal_kit::layout::cut;
 
 use super::super::Window;
@@ -43,6 +49,7 @@ use crate::finder::Found;
 use crate::looks::answer::{self, Lowered, Pointed, Tell, Unsent};
 use crate::looks::{self, Kind, Look};
 use crate::opener::Open;
+use crate::reach::Asked;
 
 /// The most squares of a choice's label a note says, so the name of
 /// the cell told and how it went keep the rest of a narrow line.
@@ -72,6 +79,43 @@ impl<Out: Write> Window<Out> {
         if let Some(answer) = look.answer.clone() {
             // A thread that has gone tells nobody: the look stays.
             let _ = self.lowers.send(Tell { answer, by });
+        }
+    }
+
+    /// Asks the node what its sessions point him at, as the key to
+    /// the next cell that needs him comes to one: what that cell
+    /// needs him for may be a look, which no list is open to read.
+    pub(super) fn comes_for_its_look(&mut self) {
+        // A thread that has gone opens nothing: its ask stays said.
+        if self.gathers.send(Asked::Lines).is_ok() {
+            self.came = Some(self.cell.address.clone());
+        }
+    }
+
+    /// Opens the look the cell shown points him at, among what the
+    /// node's `sessions` say, where being seen is all it asks: the
+    /// key to the next cell that needs him came for it, and a cell
+    /// that only says its look needed him still however often he
+    /// came (Joel, 11 December 2026: "i visit this, 20 times, and
+    /// it doesn't go away"). It is opened and its session told as
+    /// Return on its row would; one that offers him a choice is his
+    /// to answer, and nothing of it is opened.
+    pub(super) fn opens_what_it_came_for(&mut self, sessions: &[Value]) {
+        let all = cells::sessions(&self.held);
+        let by = |id: &str| {
+            let cell = all.iter().find(|cell| cell.session == id)?;
+            Some((cell.address.clone(), cell.name.clone()))
+        };
+        let here = Some(self.cell.address.as_str());
+        let looks = looks::among(sessions, cells::now(), by);
+        let came_for = |look: &&Look| look.address.as_deref() == here && look.answer.is_some();
+        let Some(look) = looks.iter().find(came_for) else {
+            return;
+        };
+        if self.led_by(look).is_some() {
+            self.seen_there(look);
+        } else {
+            self.points(look);
         }
     }
 
