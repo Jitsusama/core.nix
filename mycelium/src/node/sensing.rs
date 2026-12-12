@@ -3729,45 +3729,45 @@ mod tests {
         let sensing = Sensing::at(None);
         let change = |at: i64| one("aaaaaa", &[format!("{TERN}/{at}")]);
         let began = 1_000_000;
-        // A change a second: a sense taken, then each second one lowered
-        // and one taken, 95 lines by the 48th second.
+        // A change each half second: a sense taken, then at each one
+        // lowered and one taken, 191 lines by the 96th, 47.5 s in.
         let mut said = Vec::new();
-        for second in 0..48 {
-            let lines = sensing.keep(change(second), began + second * 1_000);
-            said.extend(lines.iter().map(|_| second));
+        for step in 0..96 {
+            let lines = sensing.keep(change(step), began + step * 500);
+            said.extend(lines.iter().map(|_| step));
             assert!(!sensing.behind(), "nothing waits while there is room");
         }
-        assert_eq!(said.len(), 95, "each change said in full: {said:?}");
+        assert_eq!(said.len(), 191, "each change said in full: {said:?}");
         assert_eq!(
-            sensing.keep(change(48), began + 48_000),
+            sensing.keep(change(96), began + 48_000),
             [
-                format!("mycelium: AAAAAA no longer senses {TERN}/47 (sense@0)"),
+                format!("mycelium: AAAAAA no longer senses {TERN}/95 (sense@0)"),
                 NO_MORE.to_owned(),
             ],
-            "the 96th line is said, and the sense that would be the 97th isn't taken"
+            "the 192nd line is said, and the sense that would be the 193rd isn't taken"
         );
         assert_eq!(covered(&sensing), [""; 0], "so the cell holds neither");
         assert!(sensing.behind(), "and its change waits to be taken");
         assert_eq!(
-            sensing.keep(change(48), began + 59_999),
+            sensing.keep(change(96), began + 59_999),
             [""; 0],
             "which is said once, and nothing more while no line leaves the minute"
         );
         assert_eq!(
-            sensing.keep(change(48), began + 60_000),
-            [format!("mycelium: AAAAAA senses {TERN}/48 (sense@0)")],
+            sensing.keep(change(96), began + 60_000),
+            [format!("mycelium: AAAAAA senses {TERN}/96 (sense@0)")],
             "the first line a minute old, there is room for one"
         );
         assert!(!sensing.behind(), "after which nothing waits");
         assert_eq!(
-            sensing.keep(change(49), began + 60_001),
+            sensing.keep(change(97), began + 60_001),
             [lowered_unsaid("1 sense of 1 cell")],
             "and no more: the minute is any minute, not one that starts over at its turn"
         );
         // Another cell's senses are its own to say.
         assert_eq!(
             sensing.keep(
-                [change(49), one("bbbbbb", &[SKIFF.to_owned()])]
+                [change(97), one("bbbbbb", &[SKIFF.to_owned()])]
                     .into_iter()
                     .flatten()
                     .collect(),

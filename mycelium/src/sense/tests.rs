@@ -357,28 +357,28 @@ fn no_part_or_value_opens_as_a_flag_does() {
 }
 
 #[test]
-fn a_cell_holds_16_senses_and_the_17th_is_refused() {
+fn a_cell_holds_64_senses_and_the_65th_is_refused() {
     let wants = |many: usize| -> Vec<Value> {
         (0..many)
             .map(|n| want(KIND, &format!("sense@{n}"), CHANGE))
             .collect()
     };
-    let all = asked(&json!({"wanting": wants(16)}));
-    assert_eq!((all.taken.len(), all.refused.len()), (16, 0));
-    let past = asked(&json!({"wanting": wants(17)}));
-    assert_eq!(past.taken.len(), 16);
+    let all = asked(&json!({"wanting": wants(64)}));
+    assert_eq!((all.taken.len(), all.refused.len()), (64, 0));
+    let past = asked(&json!({"wanting": wants(65)}));
+    assert_eq!(past.taken.len(), 64);
     assert_eq!(
         past.refused
             .iter()
             .map(|each| &*each.id)
             .collect::<Vec<_>>(),
-        ["sense@16"],
-        "the one past the 16 is refused by its id"
+        ["sense@64"],
+        "the one past the 64 is refused by its id"
     );
 }
 
 #[test]
-fn only_the_first_32_wants_of_the_kind_are_read_whatever_becomes_of_each() {
+fn only_the_first_128_wants_of_the_kind_are_read_whatever_becomes_of_each() {
     let after = |before: Vec<Value>| {
         let mut wants = before;
         wants.push(want(KIND, "sense@last", CHANGE));
@@ -386,31 +386,31 @@ fn only_the_first_32_wants_of_the_kind_are_read_whatever_becomes_of_each() {
     };
     let ids =
         |said: &Asked| -> Vec<String> { said.taken.iter().map(|each| each.id.clone()).collect() };
-    let same = after(vec![want(KIND, "sense@1", CHANGE); 32]);
+    let same = after(vec![want(KIND, "sense@1", CHANGE); 128]);
     assert_eq!(
         (ids(&same), same.refused.len()),
         (vec!["sense@1".to_owned()], 0),
-        "32 of one id are 32 read, so one after them isn't"
+        "128 of one id are 128 read, so one after them isn't"
     );
-    let unnamed = after(vec![want(KIND, "no sense's id", CHANGE); 32]);
+    let unnamed = after(vec![want(KIND, "no sense's id", CHANGE); 128]);
     assert_eq!(
         unnamed,
         Asked::default(),
-        "nor after 32 of no id of the kind"
+        "nor after 128 of no id of the kind"
     );
     let unsound = after(
-        (0..32)
+        (0..128)
             .map(|n| want(KIND, &format!("sense@{n}"), "changes"))
             .collect(),
     );
     assert_eq!(
         (unsound.taken.len(), unsound.refused.len()),
-        (0, 32),
-        "32 that aren't sound are each refused, and one after them unread"
+        (0, 128),
+        "128 that aren't sound are each refused, and one after them unread"
     );
-    let within = after(vec![want(KIND, "sense@1", CHANGE); 31]);
-    assert_eq!(ids(&within), ["sense@1", "sense@last"], "the 32nd is read");
-    let others = after(vec![want("secret-ask", "sense@1", CHANGE); 40]);
+    let within = after(vec![want(KIND, "sense@1", CHANGE); 127]);
+    assert_eq!(ids(&within), ["sense@1", "sense@last"], "the 128th is read");
+    let others = after(vec![want("secret-ask", "sense@1", CHANGE); 140]);
     assert_eq!(
         (ids(&others), others.refused.len()),
         (vec!["sense@last".to_owned()], 0),
