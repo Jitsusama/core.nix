@@ -13,6 +13,7 @@ mod listed;
 mod over;
 mod own;
 mod reads;
+mod rows;
 mod stops;
 mod walk;
 mod wide;

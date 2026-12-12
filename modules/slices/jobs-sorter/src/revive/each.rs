@@ -293,10 +293,22 @@ impl Groups {
     /// `short` answer or for what its count of floors taken from
     /// said, and says for how many seconds.
     fn leave(&mut self, name: &str, then: Instant, floor: Option<Floor>, short: bool) -> u64 {
-        let row = Row {
-            floor,
-            short,
-            ..Row::short(then, self.rows.get(name))
+        let before = self.rows.get(name);
+        let row = if short {
+            Row {
+                floor,
+                ..Row::short(then, before)
+            }
+        } else {
+            // A floor taken from doubles the time alone whatever
+            // began the row before.
+            let alone = Row::after(before);
+            Row {
+                then,
+                alone,
+                floor,
+                short,
+            }
         };
         let alone = row.alone.as_secs();
         self.rows.insert(name.to_owned(), row);

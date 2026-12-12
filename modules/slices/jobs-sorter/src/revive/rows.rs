@@ -34,15 +34,25 @@ pub(super) struct Row {
 }
 
 impl Row {
-    /// A row begun by a short answer that came at `then`, with
-    /// nothing read of a floor, after the row `before` it where the
-    /// group was left alone as the ask was made, however long ago
+    /// How long a group is left alone after the row `before` it,
+    /// where it was left alone as the ask was made, however long ago
     /// that ran out: each in a row doubles the time alone, from
     /// [`AGAIN`] up to [`ALONE`].
+    pub(super) fn after(before: Option<&Row>) -> Duration {
+        before.map_or(AGAIN, |row| (row.alone * 2).min(ALONE))
+    }
+
+    /// A row begun by a short answer that came at `then`, with
+    /// nothing read of a floor, after the row `before` it. Only a
+    /// row that was itself of a short answer is doubled by this
+    /// one: a floor taken from across an ask the group met says
+    /// nothing of how often its answers fall short, and the jobs
+    /// slice's cache is left alone by its own count for no longer
+    /// than its short answers alone would leave it.
     pub(super) fn short(then: Instant, before: Option<&Row>) -> Row {
         Row {
             then,
-            alone: before.map_or(AGAIN, |row| (row.alone * 2).min(ALONE)),
+            alone: Row::after(before.filter(|row| row.short)),
             floor: None,
             short: true,
         }

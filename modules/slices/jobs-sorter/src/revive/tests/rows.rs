@@ -1,0 +1,102 @@
+//! The rows the jobs slice keeps while its idle cache is left alone:
+//! one for its short answers, whichever way it was asked, as a group
+//! under the user's service or by its own count, and one for a floor
+//! in it taken from, which leaves it unasked as a group alone. What
+//! begins each, what doubles it and what ends it, with each line the
+//! reviver says of them held word for word.
+
+use super::cache::{ASKED, MIB, REST, short};
+use super::wide::{Answer, asking, cache, events, floors, loose, plain, service};
+use super::*;
+
+/// A user's service that holds 100 MiB above its own floor, so the
+/// jobs slice, the one group under it, is asked for that much as a
+/// group, and counts 8 GiB as idle above no floor of its own, so by
+/// its own count it is asked for all that is still wanted.
+fn held_to_100(name: &str) -> crate::tests::OwnDir {
+    let own = service(name);
+    floors(&own.0, WHOLE, "0", &(WHOLE - 100 * MIB).to_string());
+    loose(&own.0.join("jobs.slice"), 8 * WHOLE);
+    own
+}
+
+/// A kernel that answers each ask for cache alone, counted from one,
+/// with what `answer` makes of the group's folder, of whether the
+/// ask is the 100 MiB one made of the group above its floors, and
+/// of that count; and meets every plain ask.
+fn of_cache(
+    mut answer: impl FnMut(&Path, bool, usize) -> io::Result<()> + Send + 'static,
+) -> Answer {
+    let mut asks = 0;
+    Box::new(
+        move |group, words| match words.strip_suffix(" swappiness=0") {
+            Some(bytes) => {
+                asks += 1;
+                answer(group, bytes == (100 * MIB).to_string(), asks)
+            }
+            None => Ok(()),
+        },
+    )
+}
+
+/// Asks `reviver` at each of `seconds` after `began`, of a give-up
+/// 285 MiB short that stands throughout, and says each line it said
+/// last as it was asked.
+fn asked_at(reviver: &mut Reviver, began: Instant, seconds: &[u64]) -> Vec<String> {
+    let asked = seconds.iter().map(|seconds| {
+        let at = began + Duration::from_secs(*seconds);
+        assert!(reviver.step(&laptop(23_044, 1), at), "asked {seconds} s in");
+        reviver.said.last().unwrap().clone()
+    });
+    asked.collect()
+}
+
+#[test]
+fn a_floor_in_the_jobs_slice_taken_from_lengthens_no_time_its_own_count_is_left_alone() {
+    let own = held_to_100("floor-then-short");
+    // The kernel meets each ask of the jobs slice as a group from
+    // under a floor in it, and counts that; by its own count it
+    // meets the first ask and the fourth, and answers the second
+    // short.
+    let mut low = 0;
+    let answer = of_cache(move |jobs, as_a_group, asks| {
+        if as_a_group {
+            low += 1;
+            fs::write(jobs.join("memory.events"), events(low))
+        } else if asks == 3 {
+            short()
+        } else {
+            Ok(())
+        }
+    });
+    let (mut reviver, heard) = asking(&own.0, &[], answer);
+    let lines = asked_at(&mut reviver, Instant::now(), &[0, 1, 6, 16, 36, 76]);
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [
+            cache("jobs.slice", 100 * MIB),
+            cache("jobs.slice", ASKED - 100 * MIB),
+            cache("jobs.slice", REST),
+            plain(REST),
+            plain(WHOLE),
+            plain(WHOLE),
+            plain(WHOLE),
+            cache("jobs.slice", 100 * MIB),
+            cache("jobs.slice", WHOLE - 100 * MIB),
+        ],
+        "a floor in the jobs slice taken from as it gave as a group, which leaves it \
+         unasked as a group for a minute, doubled the time its cache was left alone by \
+         its own count after one short answer, a second later: the short answer is the \
+         first of its row, a minute as it was before any group was asked, so the ask \
+         75 s after it is for cache again, both ways"
+    );
+    assert!(
+        lines[2].contains(
+            ", and the jobs slice's idle cache gave less 5 s ago and is left alone for 60 s \
+             from then, so the jobs slice gave back 1024 MiB off cache and programs alike"
+        ),
+        "the first short answer by the jobs slice's own count leaves its cache alone for \
+         a minute, whatever a floor in it began as a group: {}",
+        lines[2]
+    );
+}
