@@ -53,12 +53,13 @@ pub struct Carry {
     /// names is found there. Given afresh each read, so never kept.
     #[serde(skip)]
     pub brought: Option<String>,
-    /// The session the header names as its parent, when the history holds
-    /// any of its turns from before the fork, read from whichever machine's
-    /// logs.
-    /// Given afresh each read, so never kept.
+    /// What says the turns the log copied are counted already: the session
+    /// the header names as its parent, when the history holds any of its
+    /// turns from before the fork, read from whichever machine's logs; or
+    /// the snapshot it names, when that was taken for the fork on this
+    /// machine. Given afresh each read, so never kept.
     #[serde(skip)]
-    pub held_parent: Option<String>,
+    pub counted_under: Option<String>,
     pub session: Option<String>,
     pub cwd: Option<String>,
     pub quest: Option<String>,
@@ -550,9 +551,9 @@ fn session_entry(entry: &Value, at: Option<f64>, carry: &mut Carry, events: &mut
     carry.session = Some(id.clone());
     carry.cwd = Some(cwd.clone());
     let brought = carry.brought.as_deref().map(std::path::Path::new);
-    let held = carry.held_parent.is_some();
-    carry.copies_known = !copies::awaits_parent(entry, brought, held);
-    if copies::carried(entry, brought, held) {
+    let counted = carry.counted_under.is_some();
+    carry.copies_known = !copies::awaits_parent(entry, brought, counted);
+    if copies::carried(entry, brought, counted) {
         carry.copied_until = at;
     }
     if carry.quest.is_none() {
