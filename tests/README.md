@@ -217,6 +217,9 @@ reader.
   taken by turns, is said is held beside the code
 - `piped.rs`: a machine's page drawn into a pipe against a node of its
   own, saying when it was measured with its day, date and zone
+- `plainly/`: the cases of `through.rs` for a room its provider's
+  program reaches, asked as a plain command under no pinned key; a
+  module of that file, sharing its stand-in node
 - `process/`: the `mycelium` command with its folders under a test's own
   home, and the wait for a path it makes, that `counted.rs`, `declared.rs`,
   `handed.rs`, `kept.rs`, `named.rs`, `piped.rs`, `stopped.rs` and
