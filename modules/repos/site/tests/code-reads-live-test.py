@@ -875,8 +875,15 @@ FIND_BOXED = """() => {
     under: Number.parseFloat(style.borderBottomWidth),
   };
 }"""
-# A colour that paints nothing, as the browser computes one.
-CLEAR = "rgba(0, 0, 0, 0)"
+# What a colour that paints nothing computes to, asked of the page that computes it.
+CLEAR = """() => {
+  const probe = document.createElement("span");
+  probe.style.backgroundColor = "transparent";
+  document.body.append(probe);
+  const clear = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  return clear;
+}"""
 
 
 def test_the_find_is_one_line_with_no_box_round_it(code_page: Page) -> None:
@@ -884,7 +891,7 @@ def test_the_find_is_one_line_with_no_box_round_it(code_page: Page) -> None:
     code_page.keyboard.press("/")
     expect(code_page.locator("#find"), "/ didn't show the find").to_be_visible()
     said = code_page.evaluate(FIND_BOXED)
-    assert said["fill"] == CLEAR, f"the find paints a fill: {said}"
+    assert said["fill"] == code_page.evaluate(CLEAR), f"the find paints a fill: {said}"
     assert said["image"] == "none", f"the find paints a ground: {said}"
     assert said["shadow"] == "none", f"the find paints a shadow: {said}"
     assert said["edged"] == [], f"the find draws an edge beside the one under it: {said}"
@@ -2621,8 +2628,12 @@ CURSOR_PAINTS = """() => {
       wide: Number.parseFloat(sprig.width), across: line.getBoundingClientRect().width },
   };
 }"""
-# What an element that paints nothing of its own computes to.
-UNPAINTED = {"fill": CLEAR, "ground": "none", "shadow": "none", "edges": [], "ring": "none"}
+
+
+def unpainted(page: Page) -> dict[str, object]:
+    """Say what an element of `page` that paints nothing of its own computes to."""
+    clear = page.evaluate(CLEAR)
+    return {"fill": clear, "ground": "none", "shadow": "none", "edges": [], "ring": "none"}
 
 
 @pytest.mark.parametrize("size", SIZES)
@@ -2642,8 +2653,9 @@ def test_the_cursor_is_ink_and_a_sprig_and_never_a_band(
             "data-id", named(*AT_REST)
         )
         said = page.evaluate(CURSOR_PAINTS)
-        assert said["row"] == UNPAINTED, f"the cursor's row paints {said['row']}"
-        assert said["line"] == UNPAINTED, f"the cursor's line paints {said['line']}"
+        bare = unpainted(opened.page)
+        assert said["row"] == bare, f"the cursor's row paints {said['row']}"
+        assert said["line"] == bare, f"the cursor's line paints {said['line']}"
         assert said["name"] == said["tint"], f"the cursor's name isn't in the tint: {said}"
         assert said["other"] != said["tint"], f"a row without the cursor wears the tint: {said}"
         sprig = said["sprig"]
