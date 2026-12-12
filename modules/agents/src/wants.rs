@@ -860,22 +860,27 @@ fn rings(wants: &Value) -> bool {
 /// zone is none, and nothing yet says in the journal that one was
 /// refused (a later council, the same day).
 ///
-/// An ask that offers answers says a mark of what it says and offers
-/// after all that (`offering`). The harness keeps one want a kind,
-/// under one id, through every ask of the kind raised while another
-/// stands, and says the topmost (read in its source at 659a251e,
-/// 2026-12-12), so by the id alone an ask raised over one he had put
-/// off was the one put off, silent for its hour, and one raised over
-/// an ask that had rung never rang. The harness's own count of a
-/// raising (`ask.raised`) would tell them apart too, but it is counted
-/// anew from the clock by wants made anew, as after a park or a
-/// host's restart, and every ask standing would then be another and
-/// ring again. A mark is the same however often the ask is said: the
-/// harness rewords only a want that offers no answers, which says no
-/// mark and is known as it was. Two asks under one want that say and
-/// offer the same are one still. And as with a held line's mark, an
-/// ask put off under the name it had before this is put off no longer
-/// once the daemon starts on it.
+/// An ask that offers answers says which raising it is after all that
+/// (`offering`). The harness keeps one want a kind, under one id,
+/// through every ask of the kind raised while another stands, and
+/// says the topmost (read in its source at 659a251e, 2026-12-12), so
+/// by the id alone an ask raised over one he had put off was the one
+/// put off, silent for its hour, and one raised over an ask that had
+/// rung never rang. The harness counts each raising (`ask.raised`),
+/// and that count is the name: two asks under one want are two, the
+/// same call asked anew among them. A mark of what an ask says and
+/// offers stood here in the count's place, since wants made anew, as
+/// after a park or a host's restart, count anew from the clock; but
+/// they say again only a question and a block (the harness's
+/// internal/session/kept-wants.ts, read at the same commit), which
+/// offer no answers and say no count, and under the mark a call
+/// asked anew was the call before it, put off with it and silent
+/// where that one had rung (a council, 2026-12-12). A session whose
+/// harness counts none says a mark still, of everything the ask
+/// says. A want that offers no answers says neither and is known as
+/// it was. And as with a held line's mark, an ask put off under the
+/// name it had before this is put off no longer once the daemon
+/// starts on it.
 fn known(address: &str, wants: &Value) -> String {
     let said = |field: &str| wants[field].as_str().filter(|said| !said.is_empty());
     let named = said("id").map_or_else(
@@ -905,19 +910,34 @@ fn marked(held: &str) -> String {
     format!("held:{:016x}", sum(held))
 }
 
-/// The mark of an ask that offers answers in who its want is, none
-/// where it offers none (`answers`): a sum of its line as its session
-/// said it and of each answer's value and label in the order served,
-/// each set off by a control character, so two asks that part their
-/// words otherwise don't run together into one sum. None of its
+/// Which ask an ask that offers answers is, in who its want is, none
+/// where it offers none (`answers`): the count of its raising where
+/// its session says one, else a mark, a sum of its line and its whole
+/// question as its session said them, whether his own words are
+/// taken, and each answer's value, label and description in the order
+/// served. Each is led by its length, so no ask can be worded to sum
+/// as another whose words fall otherwise, which a character set
+/// between them, one an ask may hold itself, let through. None of its
 /// letters are written, as with a held line's.
 fn offering(wants: &Value) -> Option<String> {
     let offered = answers(wants);
-    let mut summed = wants["said"].as_str().unwrap_or("").to_owned();
-    for one in offered["choices"].as_array()? {
-        for (ahead, field) in [('\u{1f}', "value"), ('\u{1e}', "label")] {
-            summed.push(ahead);
-            summed.push_str(one[field].as_str().unwrap_or(""));
+    let choices = offered["choices"].as_array()?;
+    if let Some(raised) = offered["raised"].as_u64() {
+        return Some(format!("raised:{raised}"));
+    }
+    let mut summed = String::new();
+    let mut add = |text: &str| {
+        summed.push_str(&text.len().to_string());
+        summed.push(':');
+        summed.push_str(text);
+    };
+    for field in ["said", "asked"] {
+        add(wants[field].as_str().unwrap_or(""));
+    }
+    add(if offered["own"] == true { "own" } else { "" });
+    for one in choices {
+        for field in ["value", "label", "description"] {
+            add(one[field].as_str().unwrap_or(""));
         }
     }
     Some(format!("asks:{:016x}", sum(&summed)))
@@ -1168,7 +1188,8 @@ mod tests {
             "said": "which tide?", "since": "2026-12-12T01:06:10.000Z"});
         let look = json!({"id": "approval@2026-12-12T01:26:11.000Z", "kind": "approval",
             "said": "Look: the chart", "since": "2026-12-12T01:26:11.000Z",
-            "ask": {"choices": [{"value": "Keep It"}, {"value": "Roll It Back"}]}});
+            "ask": {"choices": [{"value": "Keep It"}, {"value": "Roll It Back"}],
+                "raised": 7}});
         let stuck = json!({"id": "blocked@2026-12-12T01:30:00.000Z", "kind": "blocked",
             "said": "no road on", "since": "2026-12-12T01:30:00.000Z"});
         let of_kind = |kind: &str| {
@@ -1197,23 +1218,20 @@ mod tests {
             json!([{"wants": "approval", "said": "Look: the chart", "whole": "",
                 "withheld": false, "since": "2026-12-12T01:26:11.000Z",
                 "answers": {"want": "approval@2026-12-12T01:26:11.000Z", "own": false,
-                    "choices": [
+                    "raised": 7, "choices": [
                         {"value": "Keep It", "label": "Keep It", "description": "",
                             "recommended": false},
                         {"value": "Roll It Back", "label": "Roll It Back", "description": "",
                             "recommended": false}]},
                 "rings": true, "putOff": false,
-                "known": "SKIFF approval@2026-12-12T01:26:11.000Z asks:ccac37ff9ca523fd"},
+                "known": "SKIFF approval@2026-12-12T01:26:11.000Z raised:7"},
                 {"wants": "blocked", "said": "no road on", "whole": "", "withheld": false,
                 "since": "2026-12-12T01:30:00.000Z", "answers": null, "rings": false,
                 "putOff": false, "known": "SKIFF blocked@2026-12-12T01:30:00.000Z"}]),
             "what else it asks him isn't served beside its first, each as its first is, \
              in the order its presence lists them, and nothing that isn't his to answer"
         );
-        put_off.put(
-            "SKIFF approval@2026-12-12T01:26:11.000Z asks:ccac37ff9ca523fd",
-            1_000,
-        );
+        put_off.put("SKIFF approval@2026-12-12T01:26:11.000Z raised:7", 1_000);
         let later = served_at(&[asking_all("SKIFF", &question, &all)], &put_off, 2_000);
         assert_eq!(
             (
@@ -1237,12 +1255,13 @@ mod tests {
     /// (read in its source at 659a251e, 2026-12-12). Known by that id
     /// alone, an ask raised over one Joel had put off was the one put
     /// off, held silent for its hour, and one raised over one that had
-    /// rung never rang. So an ask that offers answers is known by a
-    /// mark of what it says and offers beside the id, a sum and none of
-    /// its letters: another ask is another name; the same ask said again
-    /// by wants made anew, as after a park, which count its raising
-    /// anew, keeps its name; and a want that offers none is known as it
-    /// was, so one rewording itself as it counts up is one want still.
+    /// rung never rang. So an ask that offers answers is known by the
+    /// count of its raising beside the id, as its harness counts one:
+    /// another raising is another name, the same call asked anew among
+    /// them, which a mark of its words held to be the ask before it,
+    /// silent for good while its want stood (a council, 2026-12-12). A
+    /// want that offers none is known as it was, so one rewording
+    /// itself as it counts up is one want still.
     #[test]
     fn an_ask_raised_over_another_of_its_kind_is_known_by_itself() {
         let id = "approval@2026-12-12T03:12:00.000Z";
@@ -1254,30 +1273,31 @@ mod tests {
         };
         let look = ask("Look: the chart", &["Keep It", "Roll It Back"], 7);
         let call = ask("Allow bash?", &["yes", "no"], 8);
+        let again = ask("Allow bash?", &["yes", "no"], 9);
         let who = |want: &Value| known("SKIFF", want);
         assert_eq!(
-            [who(&look), who(&call)],
+            [who(&look), who(&call), who(&again)],
             [
-                format!("SKIFF {id} asks:ccac37ff9ca523fd"),
-                format!("SKIFF {id} asks:6cc424832d88be97")
+                format!("SKIFF {id} raised:7"),
+                format!("SKIFF {id} raised:8"),
+                format!("SKIFF {id} raised:9")
             ],
-            "who an ask and the one raised over it are, their want's id one: each by a \
-             mark of what it says and offers, the same at every making"
+            "who an ask, the one raised over it and the same call asked anew are, their \
+             want's id one: each by the count of its raising"
         );
+        let reworded = ask("Look: the chart, redrawn", &["Keep It"], 7);
+        let lead_and_copy = served(&[asking_all(
+            "SKIFF",
+            &look,
+            &[standing(&reworded, true), standing(&call, true)],
+        )]);
         assert_eq!(
-            [
-                who(&ask(
-                    "Look: the chart",
-                    &["Keep It", "Roll It Back"],
-                    1_796_000_000_000
-                )),
-                who(&ask("Look: the chart", &["Keep It"], 7)),
-                who(&ask("Look: the chart", &["Roll It Back", "Keep It"], 7)),
-            ]
-            .map(|other| other == who(&look)),
-            [true, false, false],
-            "whether it is the same ask: said again under another count of raisings, \
-             offering one answer fewer, and offering them the other way round"
+            lead_and_copy[0]["also"]
+                .as_array()
+                .map(|beside| beside.iter().map(|one| &one["known"]).collect::<Vec<_>>()),
+            Some(vec![&json!(format!("SKIFF {id} raised:8"))]),
+            "what is served beside a first whose copy in the list is worded otherwise \
+             under the same raising: never the first again"
         );
         let counting = |said: &str| {
             json!({"id": id, "kind": "approval", "said": said,
@@ -1293,14 +1313,97 @@ mod tests {
         );
         let mut put_off = PutOff::default();
         put_off.put(&who(&look), 1_000);
-        let said = |want: &Value| {
-            let wants = served_at(&[asking("SKIFF", "running", want)], &put_off, 2_000);
+        let said = |want: &Value, put_off: &PutOff| {
+            let wants = served_at(&[asking("SKIFF", "running", want)], put_off, 2_000);
             (wants[0]["putOff"].clone(), wants[0]["rings"].clone())
         };
         assert_eq!(
-            [said(&look), said(&call)],
+            [said(&look, &put_off), said(&call, &put_off)],
             [(json!(true), json!(false)), (json!(false), json!(true))],
             "whether the ask he put off and the one raised over it say so and ring"
+        );
+        put_off.put(&who(&call), 1_000);
+        assert_eq!(
+            [said(&call, &put_off), said(&again, &put_off)],
+            [(json!(true), json!(false)), (json!(false), json!(true))],
+            "whether a call he put off and the same call asked anew say so and ring"
+        );
+    }
+
+    /// A session whose harness counts no raising, as one started before
+    /// it did, says none: its ask is known by a mark of all it says and
+    /// offers, a sum and none of its letters, the same at every making.
+    /// The mark summed the short line and each answer's value and label
+    /// alone, set off by control characters an ask may itself hold, so
+    /// two asks alike in those and unlike in the whole question, an
+    /// answer's description or whether his own words are taken were
+    /// one, and one could be worded to sum as another (a council,
+    /// 2026-12-12).
+    #[test]
+    fn an_ask_of_a_harness_that_counts_no_raising_is_known_by_all_it_says() {
+        let id = "approval@2026-12-12T03:12:00.000Z";
+        let ask = |said: &str, whole: &str, choices: Value, own: bool| {
+            json!({"id": id, "kind": "approval", "said": said, "asked": whole,
+                "since": "2026-12-12T03:12:00.000Z",
+                "ask": {"choices": choices, "allowOther": own}})
+        };
+        let offers = json!([{"value": "yes", "label": "Yes", "description": "runs it"},
+            {"value": "no"}]);
+        let (line, whole) = ("Allow bash?", "Allow bash?\n\nls");
+        let call = ask(line, whole, offers.clone(), false);
+        let who = |want: &Value| known("SKIFF", want);
+        let mark = who(&call);
+        assert!(
+            mark.starts_with(&format!("SKIFF {id} asks:")) && mark.len() == id.len() + 28,
+            "who an ask that says no count is: its want's id and a mark of sixteen \
+             letters, not {mark}"
+        );
+        let mut counted = call.clone();
+        counted["ask"]["raised"] = json!(0);
+        let other = |field: usize, with: Value| {
+            let mut offers = offers.clone();
+            offers[field / 3][["value", "label", "description"][field % 3]] = with;
+            ask(line, whole, offers, false)
+        };
+        let others = [
+            ask(line, whole, offers.clone(), false),
+            counted,
+            ask(line, "Allow bash?\n\nrm -r .", offers.clone(), false),
+            ask("Allow sh?", whole, offers.clone(), false),
+            ask(line, whole, offers.clone(), true),
+            other(0, json!("aye")),
+            other(1, json!("Yes, run it")),
+            other(2, json!("runs it once")),
+            other(3, json!("nay")),
+            ask(line, whole, json!([offers[0]]), false),
+            ask(line, whole, json!([offers[1], offers[0]]), false),
+        ];
+        let mut same = vec![true, true];
+        same.resize(others.len(), false);
+        assert_eq!(
+            others
+                .iter()
+                .map(|other| who(other) == mark)
+                .collect::<Vec<_>>(),
+            same,
+            "whether it is the same ask: made again, and saying a count that is none; \
+             then with another whole question, another line, his own words taken, \
+             and another value, label, description, second value, one answer fewer \
+             and the answers the other way round"
+        );
+        let parted = |said: &str, choices: Value| who(&ask(said, "", choices, false));
+        let two = json!([{"value": "a", "label": "b"}, {"value": "c", "label": "d"}]);
+        assert_ne!(
+            parted("p", two),
+            parted("p\u{1f}a\u{1e}b", json!([{"value": "c", "label": "d"}])),
+            "an ask worded with the marks that set fields apart was known as another \
+             whose fields fall otherwise"
+        );
+        assert_ne!(
+            parted("ab", json!([{"value": "c", "label": "d"}])),
+            parted("a", json!([{"value": "bc", "label": "d"}])),
+            "an ask whose line ends as another's first answer begins was known as that \
+             other, their letters run together"
         );
     }
 
