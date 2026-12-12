@@ -28054,6 +28054,8 @@ mod tests {
     mod apart;
     // And a named act asked of a node, of its machine or another.
     mod acted;
+    // And a run fed its asker's input at a node's socket.
+    mod run_fed;
     // And what a node does as its machine's own addresses move.
     mod addresses_moved;
     // And the one budget its dials are taken from.

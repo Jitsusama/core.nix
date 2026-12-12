@@ -26,6 +26,8 @@ use tokio::sync::mpsc;
 use crate::placement::Work;
 use crate::wire::{By, Ran, Run};
 
+pub mod fed;
+
 /// How long what a run started has to end once asked to stop, before it
 /// is killed.
 pub const GRACE: Duration = Duration::from_secs(10);

@@ -374,6 +374,16 @@ impl Client {
         self.next()
     }
 
+    /// Feeds the run this connection asked for `input`: a stand-in the
+    /// cases name until it does.
+    ///
+    /// # Errors
+    ///
+    /// None yet.
+    pub fn feed(&self, _input: Vec<u8>) -> io::Result<()> {
+        todo!()
+    }
+
     /// The next of what a run says, or nothing once the node has gone.
     pub fn next_ran(&mut self) -> io::Result<Option<crate::wire::Ran>> {
         self.next()
