@@ -14,7 +14,10 @@ use std::path::PathBuf;
 /// sessions is `running` in this boot, `boot`, whose clock is `clock`, nor
 /// parked, as `parks` read the markers of each source that names them.
 /// With them, why each quest that said nothing did: while any is named
-/// no source clears a tree as nobody's or as an idle quest's.
+/// no source clears a tree as nobody's or as an idle quest's. A tree a
+/// README lists is spent only inside a folder walked for builds
+/// (`workspaces::cut_under`); one a broker's record names is the
+/// broker's word, and is taken as it stands.
 pub(super) fn spent_trees(
     config: &Config,
     running: impl Fn(u32, f64) -> bool + Copy,
@@ -25,6 +28,8 @@ pub(super) fn spent_trees(
     let alive =
         |pid: u32, ticks: u64| running(pid, clock.wall + crate::units::float(ticks) / clock.ticks);
     let (mut spent, mut left, mut unread) = (Vec::new(), Vec::new(), Vec::new());
+    let walked = walked(config);
+    let cut = |tree: &PathBuf| crate::workspaces::cut_under(tree, &walked);
     for (name, source) in &config.sources {
         let Source::Workspaces {
             quests,
@@ -38,17 +43,21 @@ pub(super) fn spent_trees(
         };
         let none = Parks::default();
         let resting = (rosters.as_deref(), parks.get(name).unwrap_or(&none));
-        let quests = crate::workspaces::Quests::read(quests);
-        spent.extend(crate::workspaces::finished_trees(&quests));
+        let worked = crate::workspaces::worked(trees.as_deref(), sessions.as_deref());
+        let quests = crate::workspaces::Quests::read(quests, worked);
+        spent.extend(
+            crate::workspaces::finished_trees(&quests)
+                .into_iter()
+                .filter(cut),
+        );
         if let Some(records) = trees.as_deref() {
             left.extend(crate::workspaces::unheld_trees(
                 records, &quests, resting, running,
             ));
         }
         if let Some(sessions) = sessions.as_deref() {
-            left.extend(crate::workspaces::idle_trees(
-                &quests, sessions, resting, boot, alive,
-            ));
+            let idle = crate::workspaces::idle_trees(&quests, sessions, resting, boot, alive);
+            left.extend(idle.into_iter().filter(cut));
         }
         unread.extend_from_slice(quests.unread());
     }
@@ -58,6 +67,19 @@ pub(super) fn spent_trees(
         spent.extend(left);
     }
     (spent, unread)
+}
+
+/// The folders `config` has walked for builds, each as it resolves,
+/// which is how the builds found beneath it are named.
+fn walked(config: &Config) -> Vec<PathBuf> {
+    let roots = config.sources.values().filter_map(|source| match source {
+        Source::Cargo { roots, .. } | Source::Installs { roots, .. } => Some(roots),
+        _ => None,
+    });
+    roots
+        .flatten()
+        .map(|root| crate::survey::resolved(root))
+        .collect()
 }
 
 /// The trees a broker's record names a holder of still `running`, which

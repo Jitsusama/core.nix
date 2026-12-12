@@ -112,9 +112,6 @@ pub struct Env {
     /// pass through to read the journal alone.
     pub system_state: PathBuf,
     pub system_status: PathBuf,
-    /// The system daemon's folder for what need only last until the
-    /// next boot, as `boot` is the user daemon's.
-    pub system_boot: Option<PathBuf>,
     pub system_socket: PathBuf,
     /// Where processes are read from: `/proc`.
     pub processes: PathBuf,
@@ -289,18 +286,29 @@ fn clear() -> Help {
 }
 
 impl Env {
-    /// Where the daemon of `scope` keeps what need only last until the
-    /// next boot: its own folder for that, and none where its state is
-    /// one `named` by hand. Such a guard keeps everything in the folder
-    /// named, so one tried beside the machine's own writes nothing where
-    /// that one reads. One whose state the environment moved is told
-    /// from the machine's own by nothing, here as for its status.
-    pub fn boot_of(&self, scope: crate::config::Scope, named: Option<&Path>) -> Option<PathBuf> {
-        let own = match scope {
-            crate::config::Scope::User => &self.boot,
-            crate::config::Scope::System => &self.system_boot,
+    /// Where the daemon of `scope` keeps its state, the folder `named`
+    /// by hand or else its own, and with it where it keeps what need
+    /// only last until the next boot. An account's guard on its own
+    /// state has a folder for that; one whose state is named by hand
+    /// keeps everything in the folder named, so one tried beside the
+    /// machine's own writes nothing where that one reads. The machine's
+    /// guard has none: what lasts a boot is the survey a plan reads, and
+    /// no plan reads the machine's. The two are answered together, so
+    /// the folder for the boot is never judged by a state already
+    /// replaced by its default. One whose state the environment moved
+    /// is told from the machine's own by nothing, here as for its
+    /// status.
+    pub fn kept_by(
+        &self,
+        scope: crate::config::Scope,
+        named: Option<PathBuf>,
+    ) -> (PathBuf, Option<PathBuf>) {
+        let (own, boot) = match scope {
+            crate::config::Scope::User => (&self.state, self.boot.as_ref()),
+            crate::config::Scope::System => (&self.system_state, None),
         };
-        own.clone().filter(|_| named.is_none())
+        let boot = boot.filter(|_| named.is_none()).cloned();
+        (named.unwrap_or_else(|| own.clone()), boot)
     }
 
     /// The places the XDG base directories, the account and this platform
@@ -348,7 +356,6 @@ impl Env {
             system_config: PathBuf::from("/etc/disk-guard/config.json"),
             system_state: PathBuf::from(system_state),
             system_status: Path::new(system_run).join("status.json"),
-            system_boot: (!mac).then(|| PathBuf::from(system_run)),
             system_socket: Path::new(system_run).join("socket"),
             processes: PathBuf::from("/proc"),
         }

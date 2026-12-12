@@ -1,0 +1,20 @@
+Backspace	h	same
+3 Backspace	3 h	same
+y Backspace	y h	same
+v Backspace	v h	same
+y 2 Backspace	y 2 h	same
+Home	0	same
+y Home	y 0	same
+v Home	v 0	same
+V Home	V 0	same
+End	$	same
+2 End	2 $	same
+y End	y $	same
+v End	v $	same
+y 2 End	y 2 $	same
+Ctrl+Home	g g	same
+2 Ctrl+Home	2 g g	same
+v Ctrl+Home	v g g	same
+Ctrl+End	G $	same
+2 Ctrl+End	2 G $	same
+v Ctrl+End	v G $	same

@@ -48,6 +48,7 @@ mod log;
 mod marked;
 mod notes;
 mod reported;
+mod resumed;
 mod shown;
 mod told;
 mod when;
@@ -100,6 +101,7 @@ pub enum Kind {
     /// message, a job's report, the harness's word.
     Heard,
     /// A call that failed: its tool's name, and what it printed.
+    /// A job that failed is one too, by its number (`reported`).
     Failed,
     /// Where the model was given a summary in place of the talk
     /// before, which the page still holds above it.
@@ -339,12 +341,15 @@ fn line(kind: Kind, words: &str) -> Vec<(Kind, String)> {
 }
 
 /// What was said to the session that he didn't type: a job's
-/// report as the line of how it ended (`reported`), a line for each
+/// report as the line of how it ended, of the kind a failed call
+/// is where the job failed (`reported`), a line for each
 /// message the mesh delivered, of who said it and what (`told`),
-/// and else its words as the one line.
+/// and else its words as the one line. The harness's line after a
+/// summary is no line (`resumed`): the summary's note says it.
 fn heard(words: &str) -> Vec<(Kind, String)> {
-    if let Some(report) = reported::reported(words) {
-        return line(Kind::Heard, &report);
+    let words = resumed::beyond(words);
+    if let Some((kind, report)) = reported::reported(words) {
+        return line(kind, &report);
     }
     let Some(rows) = told::told(words) else {
         return line(Kind::Heard, words);
@@ -491,6 +496,11 @@ mod tests {
         );
     }
 
+    /// What the harness says to a session after a summary.
+    const RESUMED: &str = "[Automated message, no human input: the context was compacted to \
+                           keep this session affordable.] Carry on with what you were working \
+                           on, from where you left off.";
+
     #[test]
     fn a_summary_given_in_place_of_the_talk_is_said_as_pi_s_screen_says_it() {
         let summed = |id: &str, tokens: Value| {
@@ -505,6 +515,8 @@ mod tests {
             summed("e5", json!(999)),
             summed("e6", json!(12_000_000)),
             summed("e7", Value::Null),
+            typed("e8", RESUMED),
+            typed("e9", &format!("{RESUMED}\n\nA quest is loaded.")),
         ];
         let read = [
             "Person e1: Run the gate",
@@ -514,6 +526,7 @@ mod tests {
             "Compacted e5: Compacted from 999 tokens",
             "Compacted e6: Compacted from 12,000,000 tokens",
             "Compacted e7: Compacted",
+            "Heard e9: A quest is loaded.",
         ];
         assert_eq!(page(&entries), read, "the talk before a summary stays");
     }
@@ -658,6 +671,7 @@ mod tests {
             // What pi tells the model alone is on no screen of his.
             told("e4", false, json!("[Quest workflow context] Now: loaded")),
             told("e5", true, json!("  \n")),
+            typed("e6", &report.replace("\n`", "\nFailed. `")),
         ];
         let read = page(&entries);
         let short = [
@@ -671,7 +685,9 @@ mod tests {
             long.ends_with('\u{2026}'),
             "a cut wall says it goes on: {long}"
         );
-        assert_eq!(read.len(), 3, "what pi doesn't show, and what says nothing");
+        let failed = "Failed e6: j1 Failed. `cargo test` exited 0 after 2 seconds. (no output)";
+        assert_eq!(read[3], failed, "a job the harness says failed");
+        assert_eq!(read.len(), 4, "what pi doesn't show, and what says nothing");
     }
 
     #[test]

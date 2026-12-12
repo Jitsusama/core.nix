@@ -1,26 +1,31 @@
-// The system page's own address for a machine, `#machine=<name>`, which
-// the launcher and the map link to: the machine it names, and the row the
-// cursor lands on for it once the page is drawn.
+// The machines' page's own address for a machine, `#machine=<name>`, which the launcher, the
+// map and every other site link to: the machine it names, the rows it opens for it and the
+// row the cursor lands on, and the address that says what is open, so a reload opens it again.
 
-import { AWAY_MORE_ROW, AWAY_NAMED, MACHINES_DRAWN, MORE_ROW, STOPPED_ROW } from "./draw.ts";
-import { keyOf, type System, type Thing } from "./model.ts";
-
-/** A machine as a landing finds it: by its key, which its row is drawn under. */
-type Keyed = Pick<Thing, "key">;
+import { keyOf, mapName, type System, type Thing } from "./model.ts";
+import {
+  AWAY,
+  IDLE,
+  type Listed,
+  placeOf,
+  STOPPED,
+  STOPPED_NAMED,
+  strandedOf,
+  WORK,
+} from "./outline.ts";
 
 /** The page's address for a machine, its name still encoded. */
 const ASKED = /^#machine=(?<name>.+)$/u;
 
 /**
- * What a machine's name may be to be said back: a host's name, as a
- * node gives one. Anything else a link put there is never said in the
- * page's voice, beside the commands it copies.
+ * What a machine's name may be to be said back: a host's name, as a node gives one. Anything
+ * else a link put there is never said in the page's voice.
  */
 const SAYABLE = /^[\w.-]{1,63}$/u;
 
 /**
- * How the records that may name a machine stand: some still coming, some
- * still coming past the wait, or all in.
+ * How the records that may name a machine stand: some still coming, some still coming past
+ * the wait, or all in.
  */
 type Records = "coming" | "overdue" | "in";
 
@@ -31,18 +36,17 @@ interface Watch {
 }
 
 /**
- * What a note adds when the page waited its patience for the records, which
- * may be behind, or whose watch may not be live.
+ * What a note adds when the page waited its patience for the records, which may be behind, or
+ * whose watch may not be live.
  */
 const BEHIND = "the machines may not all be read.";
 
 /**
- * How the records that may name a machine stand in `read`: coming while
- * the machine `watch` hasn't told them or isn't live, while the machines
- * part is untold, or while it names a machine whose record hasn't come
- * (a builder's, on a watch of its own, keeps no machine waiting),
- * as a new machine's can be one push behind its part's; `overdue` once
- * the page has waited long enough for them.
+ * How the records that may name a machine stand in `read`: coming while the machine `watch`
+ * hasn't told them or isn't live, while the machines part is untold, or while it names a
+ * machine whose record hasn't come (a builder's, on a watch of its own, keeps no machine
+ * waiting), as a new machine's can be one push behind its part's; `overdue` once the page has
+ * waited long enough for them.
  */
 function recordsOf(read: System, watch: Watch, overdue: boolean): Records {
   const machines = read.parts.find((part) => part.part === "machines");
@@ -58,10 +62,12 @@ function recordsOf(read: System, watch: Watch, overdue: boolean): Records {
 }
 
 /**
- * Where a machine asked for lands: the row, a note when it isn't its own,
- * or a wait while the records that may name it are still coming.
+ * Where a machine asked for lands: the rows to open for it, the outermost first, the row the
+ * cursor goes to, a note when that isn't its own, or a wait while the records that may name it
+ * are still coming.
  */
 interface Landing {
+  readonly path?: readonly string[];
   readonly row?: string;
   readonly note?: string;
   readonly waits?: true;
@@ -81,84 +87,112 @@ function askedOf(hash: string): string | undefined {
   }
 }
 
-/** The machines drawn apart from those in reach: out of reach, each a row, and stopped, one row. */
-interface Apart {
-  readonly away?: readonly Keyed[];
-  readonly stopped?: readonly Keyed[];
+/** `name` as a note says it, or what stands for one a link wrote that isn't a host's. */
+function called(name: string, otherwise: string): string {
+  return SAYABLE.test(name) ? name : otherwise;
 }
 
-/**
- * Where an address naming `name`, a machine stopped on purpose, lands: the
- * line naming them, which only counts those past the first it names.
- */
-function stoppedLanding(name: string, named: boolean): Landing {
-  const how = named ? "named" : "counted";
-  return {
-    row: STOPPED_ROW,
-    note: SAYABLE.test(name)
-      ? `${name} is stopped on purpose, so it is only ${how} here; the map has it.`
-      : `That machine is stopped on purpose, so it is only ${how} here; the map has it.`,
-  };
-}
-
-/**
- * Where the cursor lands for `name`, among `machines` in reach in the order
- * they are drawn, or those drawn `apart`, as the `records` that may name
- * it stand. The name is the node's own, as the
- * map and the launcher link by, so it finds the machine by its key: one
- * shown alike, by the same plain name or unnamed, is never taken for it.
- * Failing that, the name is taken as a key past its kind, as the home of
- * the second given one name names it (`kite#2`, the daemon's keys.rs).
- */
-function landingOf(
-  machines: readonly Keyed[],
-  name: string,
-  records: Records,
-  { away = [], stopped = [] }: Apart = {},
-): Landing {
-  const keys = [keyOf("machine", name), `machine:${name}`];
-  const known = (each: string) =>
-    [...away, ...stopped, ...machines].some((thing) => thing.key === each);
-  const key = keys.find(known) ?? keyOf("machine", name);
-  const halted = stopped.findIndex((thing) => thing.key === key);
-  if (halted >= 0) {
-    return stoppedLanding(name, halted < AWAY_NAMED);
-  }
-  const gone = away.findIndex((thing) => thing.key === key);
-  if (gone >= AWAY_NAMED) {
-    return {
-      row: AWAY_MORE_ROW,
-      note: `${name} is out of reach, past the first ${AWAY_NAMED} named here; the map has it.`,
-    };
-  }
-  if (gone >= 0) {
-    return { row: key };
-  }
-  const at = machines.findIndex((thing) => thing.key === key);
-  if (at < 0 && records === "coming") {
+/** Where the address of a machine that isn't here lands, as the `records` that may name it stand. */
+function unknown(name: string, records: Records): Landing {
+  if (records === "coming") {
     return { waits: true };
   }
-  if (at < 0 && records === "overdue") {
+  if (records === "overdue") {
     return {
       note: SAYABLE.test(name)
         ? `No machine read here yet is called ${name}; ${BEHIND}`
         : `No machine read here yet has the name this address gives; ${BEHIND}`,
     };
   }
-  if (at < 0) {
-    return {
-      note: SAYABLE.test(name)
-        ? `No machine here is called ${name}.`
-        : "No machine here has the name this address gives.",
-    };
-  }
-  if (at >= MACHINES_DRAWN) {
-    return {
-      row: MORE_ROW,
-      note: `${name} isn't among the first ${MACHINES_DRAWN} machines drawn here; the map has it.`,
-    };
-  }
-  return { row: key };
+  return {
+    note: SAYABLE.test(name)
+      ? `No machine here is called ${name}.`
+      : "No machine here has the name this address gives.",
+  };
 }
 
-export { askedOf, type Landing, landingOf, type Records, recordsOf, type Watch };
+/**
+ * Where the cursor lands for `name` among the machines `listed`, read on the machine `here`
+ * names, as the `records` that may name it stand. The name is the node's own, as the map and
+ * the launcher link by, so it finds the machine by its key: one shown alike, by the same plain
+ * name or unnamed, is never taken for it. Failing that, the name is taken as a key past its
+ * kind, as the home of the second given one name names it (`kite#2`, the daemon's keys.rs).
+ *
+ * A machine at hand opens as its own row; a cloud machine with a row of its own opens inside
+ * its part of the cloud, which opens for it. One that is only counted, out of reach and
+ * holding nothing, lands on the row that counts it, opened, and one stopped on the line that
+ * names those stopped, each saying why.
+ */
+function landingOf(listed: Listed, here: string, name: string, records: Records): Landing {
+  const all = [...listed.hand, ...listed.work, ...listed.idle, ...listed.away, ...listed.stopped];
+  const keys = [keyOf("machine", name), `machine:${name}`];
+  const thing = keys.map((named) => all.find((each) => each.key === named)).find(Boolean);
+  if (thing === undefined) {
+    return unknown(name, records);
+  }
+  const { key } = thing;
+  switch (placeOf(thing, here)) {
+    case STOPPED: {
+      const how = listed.stopped.indexOf(thing) < STOPPED_NAMED ? "named" : "counted";
+      const who = called(name, "That machine");
+      return {
+        row: STOPPED,
+        note: `${who} is stopped on purpose, so it is only ${how} here; the map has it.`,
+      };
+    }
+    case WORK:
+      return { path: [WORK, key], row: key };
+    case IDLE:
+      return { path: [IDLE, key], row: key };
+    case AWAY:
+      return strandedOf(listed.away).includes(thing)
+        ? { path: [AWAY, key], row: key }
+        : {
+            path: [AWAY],
+            row: AWAY,
+            note: `${called(name, "That machine")} is out of reach and holds no cells, so it is only counted here; the map has it.`,
+          };
+    default:
+      return { path: [key], row: key };
+  }
+}
+
+/** This page's path from the sites' root, where a machine's home address starts. */
+const HERE = "system/";
+
+/**
+ * A machine's own address on this page: the one its home gives it, where the sites say this
+ * page is its home, and otherwise the node's name for it; none for one the node named none.
+ */
+function ownAddress(thing: Thing): string | undefined {
+  if (thing.address?.startsWith(`${HERE}#`) === true) {
+    return thing.address.slice(HERE.length);
+  }
+  const name = mapName(thing);
+  return name === undefined ? undefined : `#machine=${encodeURIComponent(name)}`;
+}
+
+/**
+ * The address that says what is open along `path`: the machine open deepest, by its own
+ * address, so a reload or a link opens it again; bare where no machine is open, or the one
+ * open has no address.
+ */
+function addressed(path: readonly string[], machines: readonly Thing[]): string {
+  const open = path
+    .toReversed()
+    .map((id) => machines.find((each) => each.key === id))
+    .find(Boolean);
+  return (open === undefined ? undefined : ownAddress(open)) ?? "";
+}
+
+export {
+  addressed,
+  askedOf,
+  HERE,
+  type Landing,
+  landingOf,
+  ownAddress,
+  type Records,
+  recordsOf,
+  type Watch,
+};

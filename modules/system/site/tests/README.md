@@ -1,77 +1,57 @@
-# The System Page's Tests
+# The Machines' Page's Tests
 
-The tests of how the system page reads the system daemon's records and
-draws them.
+The tests of how the machines' page reads the system daemon's records and
+draws them as one outline.
 
 - `model.test.ts` tries what the page makes of the records, the summary, a
-  record per part and one per thing, without a browser: the order it draws
-  them in, what it says of what isn't told or read, and that a record's
-  words reach the page only as text. It also tries what is drawn: the
-  legend's marks and words, each machine's section and its ties, the rows
-  the keys step through, what a screen reader hears, and that the page's
-  own files wear no weather words.
+  record per part and one per thing, without a browser: the parts in the
+  summary's order, what it says of what isn't told or read, the word that
+  says a machine costs money, and when the page may first draw.
 - `sides.test.ts` tries what the page reads of a machine's looks list and
   its side: each readable, absent, unreadable or torn from the other, the
   side said from the looks where it can't be read, and what the page says
   it couldn't read.
-- `look-health.test.ts` tries what health the page gives each of a machine's
-  looks: the daemon's own word where it says good, watch, bad or not read,
-  none for any other word, and the look then listed as its machine is.
-- `looks.test.ts` tries what the page lists first as worth a look: worst
-  first across the machines and the parts, whose each is and where it
-  leads, a part not read, eight at most and the rest counted, nothing
-  said until every part has told, and every word escaped.
-- `machine.test.ts` tries the words a machine is said in: the headline
-  over the machines, its kind, each of its ties, and when it was
-  updated, today, yesterday or on a date.
-- `builders.test.ts` tries the builders the machines send builds to: read
-  from a watch of their own as things of their own kind after the machines,
-  never counted among them, said in the aside while none is worth a look,
-  none drawn where the node names none, and a look at one led to it on the
-  map, kept apart from a machine's of the same name.
-- `called.test.ts` tries that a machine shown by its name made plain is
-  led to the map by the node's own: its look past those drawn, its name
-  and its cells where it is drawn whole, and its row out of reach.
-- `apart.test.ts` tries that machines shown alike, by one plain name or
-  unnamed, are each a section, a row, a look and a landing of their own, and
-  only the one the node named as this machine is said to be it, its code a
-  failed read where it has none, as the daemon keys each record by the
-  node's own name or its place.
-- `nameless.test.ts` tries that a machine or builder the node gave no name,
-  shown unnamed, never leads to the map, where `#machine=unnamed` opens the
-  one the node named so: its name drawn unlinked, whole or out of reach, no
-  look led there, and the builders' card landing on a builder with a name.
-- `bridge.test.ts` tries the bridge drawing: a pier for each machine, wide
-  and narrow, its name and health over it, a dot for each cell and one
-  for several past what a pier holds, on one scale, what lies past its
-  piers, and every name escaped.
+- `outline.test.ts` tries which row a machine falls in, at hand, at work,
+  idle, out of reach or stopped, by the word its node passes, its cells
+  and whether it is reached; the rows in order and none for one with
+  nothing in it; a heap's squares; and which of the idle are named.
+- `readings.test.ts` tries what the outline reads of one machine: its
+  three readings on one scale and the one a look names, each look's own
+  tone, the last six digits a cloud machine goes by and the part their
+  names share, and when those out of reach were heard, by day.
+- `marks.test.ts` tries the drawings: a heap's squares on a flat ground,
+  one standing for several past what a heap holds, a machine's screen, a
+  meter, dots and bars, and a reading not read drawn hollow.
+- `machine.test.ts` tries the words one machine is said in: its phrase,
+  what asks in its tone, each reading with its figure, a machine not read
+  or out of reach, its pairs, and a time by its day.
+- `rows.test.ts` tries the words of the rows for many machines: what asks
+  among a part of the cloud's machines, the sentence naming those stopped,
+  what a row's machines share, and the days they were heard over.
+- `across.test.ts` tries the words of the parts across the machines: what
+  each says and its one figure, a part not read or read from a kept
+  answer, which of them the last row names, and what the tab counts.
+- `draw.test.ts` tries the outline's markup: a hundred machines as five
+  rows until one opens, what each row opens to, the ways out on the row
+  open deepest, what stands where no machine can be drawn, and that a
+  record's words reach the page only as text.
 - `address.test.ts` tries the page's address for a machine: the name it
-  asks for, and where the cursor lands for one drawn, one past those
-  drawn, and one the page doesn't have, and when the records that may
-  name it are still coming, overdue or all in.
-- `away.test.ts` tries how the page reads with many machines out of
-  reach at once: counted apart in the headline, no pier or section of
-  their own, named together after those in reach with when each was
-  last heard, one look between them, a place to go to them, and where
-  an address for one lands.
-- `stopped.test.ts` tries how the page reads machines the node says were
-  stopped on purpose: counted apart in the headline, good unless
-  something on one is worth a look, named in one quiet line that an
-  address for one lands on, never a section, pier or place, never out of
-  reach, while one lost beside them still is.
+  asks for, the rows it opens and where the cursor lands for one at hand,
+  one in each part of the cloud, one only counted, one stopped and one the
+  page doesn't have, as the records that may name it stand.
 - `page.test.ts` tries that the page preloads every module of its own
   that it reaches only through another, so its first draw comes whole.
-- `told.ts` is no test: it gives the machines' tests the summary and the
-  machines' part around their own machines, as the daemon tells them or as
-  the page has made them, so each names only what it is about.
+- `told.ts` is no test: it gives the tests a machine's record as the
+  daemon tells one, the summary and parts around it, and the scale the
+  page was drawn at, 107 machines.
 - Node's own test runner runs every `*.test.ts` here as the local sites
   build the page, so `system-site-holds` fails when one does.
-- `reads-live-test.py` reads the page Nix builds in a headless browser, beside
-  a stand-in daemon holding `system.json`: the page as the records change,
-  stop and come back, the cursor landing on a machine's address, even
-  one whose record comes after the page has redrawn, and the
-  web-design skill's page checks, its links to
-  each thing's home among them. It is `system-site-reads-live`.
+- `reads-live-test.py` reads the page Nix builds in a headless browser,
+  beside a stand-in daemon holding `system.json` or that scale: the
+  outline as the records change, stop and come back, a machine's address
+  opening it, the page at rest in each state it was drawn in at a phone's
+  width and a desk's, and the web-design skill's page checks. It is
+  `system-site-reads-live`.
 - `system.json` is that stand-in's records, under test names.
 
 That the page and the daemon find each other on a real account is the VM

@@ -246,12 +246,42 @@ fn a_process_whose_stat_or_status_wont_read_is_there_and_cant_be_judged() {
     assert_eq!(started(root.path(), 302).ok(), Some(None), "with no stat");
     let mut all = processes(root.path()).unwrap();
     all.sort_by_key(|process| process.pid);
-    let read: Vec<(u32, u64, bool)> = all
+    let read: Vec<(u32, Option<u64>, bool)> = all
         .iter()
-        .map(|process| (process.pid, process.start_ticks, process.readable))
+        .map(|process| {
+            let start = (!process.start_unread).then_some(process.start_ticks);
+            (process.pid, start, process.readable)
+        })
         .collect();
-    let unjudged = [(300, 0, false), (301, 9, false)];
+    let unjudged = [(300, None, false), (301, Some(9), false)];
     assert_eq!(read, unjudged, "each is there and unreadable, and no other");
+}
+
+// Descriptors run out part way through a scan and are there again a
+// moment later: held to a start of nothing, the process read as gone
+// the moment its stat read, and nothing held what it might use.
+#[test]
+fn a_process_whose_start_was_never_read_has_exited_only_once_its_pid_is_gone() {
+    let root = tempfile::tempdir().unwrap();
+    let process = |start_ticks: u64, start_unread: bool| disk_guard::activity::Process {
+        pid: 300,
+        start_ticks,
+        start_unread,
+        ..Default::default()
+    };
+    text(root.path(), "300/stat", &stat(300, "pi", 0, 9));
+    let (unread, another) = (process(0, true), process(8, false));
+    assert!(!unread.exited(root.path()), "gone, its stat reading again");
+    assert!(another.exited(root.path()), "there, its pid another's now");
+    assert!(
+        !process(9, false).exited(root.path()),
+        "gone, as it started"
+    );
+    fs::remove_dir_all(root.path().join("300")).unwrap();
+    assert!(
+        unread.exited(root.path()),
+        "there, with no process of its pid"
+    );
 }
 
 // A scan drops a process it couldn't read once that process has gone.

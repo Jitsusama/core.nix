@@ -37,6 +37,7 @@ fn root_process() -> Process {
         pid: 300,
         uid: 0,
         start_ticks: 77,
+        start_unread: false,
         name: "rustc".into(),
         exe: Some(PathBuf::from("/nix/store/abc-rustc/bin/rustc")),
         cwd: Some(PathBuf::from("/home/u/src/app")),
@@ -224,6 +225,27 @@ fn what_the_system_vouches_for_replaces_what_the_asker_could_not_read() {
 fn a_reused_pid_is_not_what_the_system_vouched_for() {
     let merged = merge(vec![unreadable(300, 999)], &asked());
     assert!(!merged[0].readable, "vouched for a pid since reused");
+}
+
+// The asker has no start to hold such a process to, so no answer was
+// ever about it, and it kept every candidate for as long as it lived.
+#[test]
+fn a_process_whose_start_the_asker_never_read_is_vouched_for_by_its_pid() {
+    let unread = |pid: u32| Process {
+        start_unread: true,
+        ..unreadable(pid, 0)
+    };
+    let merged = merge(vec![unread(300), unread(301), unread(302)], &asked());
+    let starts: Vec<(bool, bool, u64)> = merged
+        .iter()
+        .map(|process| (process.readable, process.start_unread, process.start_ticks))
+        .collect();
+    let vouched = [(true, false, 77), (true, false, 78), (false, true, 0)];
+    assert_eq!(starts, vouched, "told of, vouched for, never asked about");
+    assert!(
+        !merged[0].files.is_empty(),
+        "told of, with no file it holds"
+    );
 }
 
 #[test]

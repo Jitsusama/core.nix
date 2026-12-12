@@ -28,6 +28,20 @@ fn begun(home: &Home, why: Option<&str>) -> usize {
         .count()
 }
 
+/// A user's config with no band to pass for, walking `{0}/trees` for
+/// cargo's builds beside these `sources`, `{0}` the home's root.
+fn sourced(home: &Home, sources: &str) -> disk_guard::config::Config {
+    let config = format!(
+        r#"{{ "version": 1, "scope": "user", "status_file": true, "notify": false,
+             "bands": {{ "filling": "0%", "nearly_full": "0%", "critically_full": "0%",
+                        "target": "0%" }},
+             "nix": {{ "bin": "{{0}}/no-nix/nix", "store": "{{0}}/no-nix/store" }},
+             "sources": {{ {sources} }} }}"#
+    )
+    .replace("{0}", &home.root.display().to_string());
+    disk_guard::config::Config::parse(&config).unwrap()
+}
+
 /// What an asked clear of nothing surveys, so a step has a survey.
 fn ask_a_survey(home: &Home) {
     let empty = home.root.join("nothing-here");
@@ -221,6 +235,149 @@ fn a_quest_written_ahead_of_the_clock_is_unread_from_the_look_that_found_it() {
     assert_eq!(dated, Some(at.wall), "dated other than by the look");
 }
 
+// A user's guard is started again at each switch. Dated anew by the
+// guard that started, a README written daily while still cut short
+// would never be a day unread, which is when the account says it.
+#[test]
+fn a_quest_dated_by_a_guard_keeps_its_date_under_the_guard_started_after() {
+    let home = Home::new();
+    held_tree(&home, 400);
+    let quest = home.root.join("quests/DEF456");
+    let readme = quest.join("README.md");
+    fs::create_dir_all(&quest).unwrap();
+    fs::write(&readme, CUT_SHORT).unwrap();
+    let before = tick().wall - 7200.0;
+    touch(&readme, disk_guard::units::whole(before).cast_signed());
+    let dated = |home: &Home| home.memory()["quests_unread"][quest.to_str().unwrap()].as_f64();
+    {
+        let mut guard = home.guard(owned_trees(&home));
+        ask_a_survey(&home);
+        guard.step(&tick(), &CALM).unwrap();
+    }
+    assert_eq!(dated(&home), Some(before.floor()), "by its last write");
+    fs::write(&readme, CUT_SHORT).unwrap();
+    let mut again = home.guard(owned_trees(&home));
+    ask_a_survey(&home);
+    again.step(&tick_at(61.0), &CALM).unwrap();
+    assert_eq!(dated(&home), Some(before.floor()), "dated anew");
+}
+
+// A README is text a session wrote, and a build is a spent tree's by
+// lying under it. An entry left empty, the root, or a folder walked
+// for builds or one above it would make every build beneath it the
+// quest's, idle or over, where a tree inside a folder walked gives
+// its own.
+#[test]
+fn a_quest_idle_or_over_listing_a_folder_walked_for_builds_or_one_above_spends_no_build() {
+    for status in ["active", "concluded"] {
+        listing_spends_its_own_tree_alone(status);
+    }
+}
+
+/// A quest of `status` no session is at lists every folder that is
+/// no tree of its own, then its tree.
+fn listing_spends_its_own_tree_alone(status: &str) {
+    let home = Home::new();
+    let built = held_tree(&home, 400);
+    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
+    fs::remove_file(home.root.join("cut/app.json")).unwrap();
+    fs::create_dir_all(home.root.join("sessions")).unwrap();
+    let readme = home.root.join("quests/QEST-20200101-LISTED/README.md");
+    fs::create_dir_all(readme.parent().unwrap()).unwrap();
+    let listing = |trees: &[String]| {
+        let trees = trees.iter().map(|tree| format!("  - path: {tree}\n"));
+        let trees: String = trees.collect();
+        format!("---\nstatus: {status}\ntrees:\n{trees}---\n")
+    };
+    let walked = home.root.join("trees").display().to_string();
+    let above = [
+        String::new(),
+        "/".to_owned(),
+        home.root.display().to_string(),
+        format!("{walked}/app/.."),
+        walked.clone(),
+    ];
+    fs::write(&readme, listing(&above)).unwrap();
+    {
+        let mut guard = home.guard(crate::parked::parking(&home));
+        guard.step(&tick(), &CALM).unwrap();
+    }
+    assert!(
+        built.exists(),
+        "a build went as that of a tree its {status} quest never cut: {above:?}"
+    );
+    fs::write(&readme, listing(&[format!("{walked}/app")])).unwrap();
+    let mut guard = home.guard(crate::parked::parking(&home));
+    guard.step(&tick_at(7300.0), &CALM).unwrap();
+    assert!(
+        !built.exists(),
+        "a {status} quest's own tree kept its build"
+    );
+}
+
+// The folders walked for builds are those of every source that walks
+// any, each as it resolves, which is how a build found beneath one is
+// named. Held to cargo's roots as they are spelled, a tree under a
+// root spelled through a link, or under one walked for installs
+// alone, was no tree to clear by, and its quest's end spent nothing.
+#[test]
+fn a_tree_is_spent_under_a_root_spelled_through_a_link_and_one_walked_for_installs() {
+    let home = Home::new();
+    let built = held_tree(&home, 400);
+    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
+    fs::remove_file(home.root.join("cut/app.json")).unwrap();
+    std::os::unix::fs::symlink(home.root.join("trees"), home.root.join("linked")).unwrap();
+    let web = home.root.join("webs/web");
+    let installed = web.join("node_modules/left-pad");
+    fs::create_dir_all(&installed).unwrap();
+    fs::create_dir_all(web.join(".git")).unwrap();
+    fs::write(web.join("package.json"), "{}").unwrap();
+    fs::write(web.join("pnpm-lock.yaml"), "").unwrap();
+    fs::write(installed.join("index.js"), "x".repeat(8192)).unwrap();
+    let readme = home.root.join("quests/QEST-20200101-LISTED/README.md");
+    fs::create_dir_all(readme.parent().unwrap()).unwrap();
+    let listed =
+        "---\nstatus: concluded\ntrees:\n  - path: {0}/trees/app\n  - path: {0}/webs/web\n---\n";
+    fs::write(&readme, listed.replace("{0}", home.root.to_str().unwrap())).unwrap();
+    let sources = r#""src": { "kind": "cargo", "roots": ["{0}/linked"] },
+        "installs": { "kind": "installs", "roots": ["{0}/webs"] },
+        "workspaces": { "kind": "workspaces", "path": "{0}/workspaces",
+                        "quests": "{0}/quests" }"#;
+    let mut guard = home.guard(sourced(&home, sources));
+    guard.step(&tick(), &CALM).unwrap();
+    assert!(
+        !built.exists(),
+        "a build under a root spelled through a link stayed"
+    );
+    assert!(
+        !installed.exists(),
+        "an install under a root walked for installs stayed"
+    );
+}
+
+// A folder of quests whose parent is gone too, as a volume that didn't
+// mount leaves it, held quests where the harness has worked: read as a
+// folder never made, every tree its records name was nobody's.
+#[test]
+fn a_folder_of_quests_lost_with_its_parent_keeps_a_build_whose_holder_ended() {
+    let home = Home::new();
+    let built = held_tree(&home, 400);
+    let sources = r#""src": { "kind": "cargo", "roots": ["{0}/trees"] },
+        "workspaces": { "kind": "workspaces", "path": "{0}/workspaces",
+                        "quests": "{0}/volume/quests", "trees": "{0}/cut" }"#;
+    let mut guard = home.guard(sourced(&home, sources));
+    guard.step(&tick(), &CALM).unwrap();
+    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
+    guard.step(&tick_at(3661.0), &CALM).unwrap();
+    assert!(built.exists(), "taken with the folder of quests lost");
+    fs::create_dir_all(home.root.join("volume/quests")).unwrap();
+    guard.step(&tick_at(3722.0), &CALM).unwrap();
+    assert!(
+        !built.exists(),
+        "kept once the folder is there and holds none"
+    );
+}
+
 // A quest that says nothing may list a tree another source's records
 // name: gated source by source, the one whose quests all read went on
 // calling the tree nobody's.
@@ -232,20 +389,12 @@ fn a_quest_unread_in_another_sources_folder_keeps_the_build_too() {
     fs::create_dir_all(readme.parent().unwrap()).unwrap();
     fs::create_dir_all(home.root.join("elsewhere/workspaces")).unwrap();
     fs::write(&readme, CUT_SHORT).unwrap();
-    let config = format!(
-        r#"{{ "version": 1, "scope": "user", "status_file": true, "notify": false,
-             "bands": {{ "filling": "0%", "nearly_full": "0%", "critically_full": "0%",
-                        "target": "0%" }},
-             "nix": {{ "bin": "{0}/no-nix/nix", "store": "{0}/no-nix/store" }},
-             "sources": {{
-               "src": {{ "kind": "cargo", "roots": ["{0}/trees"] }},
-               "workspaces": {{ "kind": "workspaces", "path": "{0}/workspaces",
-                                "quests": "{0}/quests", "trees": "{0}/cut" }},
-               "elsewhere": {{ "kind": "workspaces", "path": "{0}/elsewhere/workspaces",
-                               "quests": "{0}/elsewhere/quests" }} }} }}"#,
-        home.root.display()
-    );
-    let mut guard = home.guard(disk_guard::config::Config::parse(&config).unwrap());
+    let sources = r#""src": { "kind": "cargo", "roots": ["{0}/trees"] },
+        "workspaces": { "kind": "workspaces", "path": "{0}/workspaces",
+                        "quests": "{0}/quests", "trees": "{0}/cut" },
+        "elsewhere": { "kind": "workspaces", "path": "{0}/elsewhere/workspaces",
+                       "quests": "{0}/elsewhere/quests" }"#;
+    let mut guard = home.guard(sourced(&home, sources));
     guard.step(&tick(), &CALM).unwrap();
     fs::remove_dir_all(home.root.join("proc/400")).unwrap();
     guard.step(&tick_at(3661.0), &CALM).unwrap();
@@ -308,6 +457,105 @@ fn a_tree_spent_in_another_boot_and_ended_while_a_quest_is_unread_is_walked() {
     assert_eq!(begun(&home, Some("ended")), 1, "with a quest unread");
     fs::write(&readme, WHOLE).unwrap();
     guard.step(&next(3844.0), &CALM).unwrap();
+    assert_eq!(begun(&home, Some("ended")), 2, "once all read again");
+    assert!(
+        !built.exists(),
+        "kept, its holder gone and every quest read"
+    );
+}
+
+// A stop can last days, and a tree found spent before it may be taken
+// up again meanwhile: carried as spent while it was held, its holder's
+// end during the stop was never new, and nothing walked it as ended.
+#[test]
+fn a_tree_held_again_and_ended_while_a_quest_is_unread_is_walked_once_all_read() {
+    let home = Home::new();
+    held_tree(&home, 400);
+    let holder = home.root.join("proc/400");
+    let readme = home.root.join("quests/DEF456/README.md");
+    fs::create_dir_all(readme.parent().unwrap()).unwrap();
+    fs::write(&readme, WHOLE).unwrap();
+    let mut guard = home.guard(owned_trees(&home));
+    guard.step(&tick(), &CALM).unwrap();
+    fs::remove_dir_all(&holder).unwrap();
+    guard.step(&tick_at(3661.0), &CALM).unwrap();
+    assert_eq!(begun(&home, Some("ended")), 1, "as its holder ended");
+    fs::write(&readme, CUT_SHORT).unwrap();
+    guard.step(&tick_at(3722.0), &CALM).unwrap();
+    let built = held_tree(&home, 400);
+    guard.step(&tick_at(3783.0), &CALM).unwrap();
+    fs::remove_dir_all(&holder).unwrap();
+    guard.step(&tick_at(3844.0), &CALM).unwrap();
+    assert_eq!(begun(&home, Some("ended")), 1, "with a quest unread");
+    assert!(built.exists(), "taken with a quest unread");
+    fs::write(&readme, WHOLE).unwrap();
+    guard.step(&tick_at(3905.0), &CALM).unwrap();
+    assert_eq!(begun(&home, Some("ended")), 2, "once all read again");
+    assert!(
+        !built.exists(),
+        "kept, its holder gone and every quest read"
+    );
+}
+
+// A tree's pass waits for a moment the machine can spare, and a quest
+// may stop reading before one comes: run then, the pass found nothing
+// of the tree's to offer and the tree was owed no pass after it.
+#[test]
+fn a_pass_owed_a_tree_as_a_quest_goes_unread_waits_until_all_read() {
+    let home = Home::new();
+    let built = held_tree(&home, 400);
+    let readme = home.root.join("quests/DEF456/README.md");
+    fs::create_dir_all(readme.parent().unwrap()).unwrap();
+    fs::write(&readme, WHOLE).unwrap();
+    let mut guard = home.guard(owned_trees(&home));
+    guard.step(&tick(), &CALM).unwrap();
+    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
+    let saving = disk_guard::daemon::Senses {
+        saver: true,
+        ..CALM
+    };
+    guard.step(&tick_at(3661.0), &saving).unwrap();
+    assert_eq!(begun(&home, Some("ended")), 0, "with nothing to spare");
+    fs::write(&readme, CUT_SHORT).unwrap();
+    guard.step(&tick_at(3722.0), &CALM).unwrap();
+    assert_eq!(begun(&home, Some("ended")), 0, "with a quest unread");
+    assert!(built.exists(), "taken with a quest unread");
+    fs::write(&readme, WHOLE).unwrap();
+    guard.step(&tick_at(3783.0), &CALM).unwrap();
+    assert_eq!(begun(&home, Some("ended")), 1, "once all read again");
+    assert!(
+        !built.exists(),
+        "kept, its holder gone and every quest read"
+    );
+}
+
+// The pass's own survey may be the first to find a quest unread, no
+// look being due between the two: it offers nothing of the tree then,
+// and a tree dropped from the note for it was owed no pass once every
+// quest read.
+#[test]
+fn a_pass_whose_own_survey_first_finds_a_quest_unread_is_owed_again_once_all_read() {
+    let home = Home::new();
+    let built = held_tree(&home, 400);
+    let readme = home.root.join("quests/DEF456/README.md");
+    fs::create_dir_all(readme.parent().unwrap()).unwrap();
+    fs::write(&readme, WHOLE).unwrap();
+    let mut guard = home.guard(owned_trees(&home));
+    guard.step(&tick(), &CALM).unwrap();
+    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
+    let saving = disk_guard::daemon::Senses {
+        saver: true,
+        ..CALM
+    };
+    guard.step(&tick_at(3661.0), &saving).unwrap();
+    assert_eq!(begun(&home, Some("ended")), 0, "with nothing to spare");
+    fs::write(&readme, CUT_SHORT).unwrap();
+    // Ten seconds on no look is due, so only the pass's survey reads it.
+    guard.step(&tick_at(3671.0), &CALM).unwrap();
+    assert_eq!(begun(&home, Some("ended")), 1, "no look having found it");
+    assert!(built.exists(), "taken with a quest unread");
+    fs::write(&readme, WHOLE).unwrap();
+    guard.step(&tick_at(3732.0), &CALM).unwrap();
     assert_eq!(begun(&home, Some("ended")), 2, "once all read again");
     assert!(
         !built.exists(),

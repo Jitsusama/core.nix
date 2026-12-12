@@ -14,7 +14,6 @@ import qs
 import Quickshell
 import QtQuick
 import "Hearing.js" as Hearing
-import "Waiting.js" as Waiting
 import "launcher/ForYouAsks.js" as ForYouAsks
 import "launcher/LookWants.js" as LookWants
 import "pieces/Holding.js" as Holding
@@ -81,6 +80,6 @@ Singleton {
     // Counted with the rest before what he took out is taken off, which counts them.
     readonly property int beside: Sessions.running.concat(Sessions.parked)
         .reduce((sum, session) => sum + ForYouAsks.beside(Sessions.things(session),
-            session.presence, Waiting.reachable(session, null)).length, 0)
+            session.presence).length, 0)
     readonly property int count: Holding.count(holds, out, beside)
 }

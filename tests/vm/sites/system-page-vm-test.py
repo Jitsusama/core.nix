@@ -49,9 +49,10 @@ def test_the_server_serves_the_system_page_and_its_kit(served: BaseMachine) -> N
     the page reads it, beside the kit, as the machine mounts it.
     """
     page = served.succeed(f"curl -sf {SITES}/system/")
-    assert '<nav class="sites-strip"' in page, (
-        "the page was served without the strip its build writes"
-    )
+    # Redrawn as one outline, the page says where home is on its mark's line, and its build
+    # writes no strip across its top.
+    assert 'class="way-home" href="../"' in page, "the page was served with no way home on it"
+    assert "sites-strip" not in page, "the page was served under the strip its head ends"
     served.succeed(f"curl -sf {SITES}/system/site.js")
     served.succeed(f"curl -sf {SITES}/local-sites/kit/feed.js")
     served.succeed(f"curl -sf {SITES}/local-sites/web/theme.css")
