@@ -3137,7 +3137,8 @@ mod tests {
         assert_eq!(modes.mode, listed, "erasing past the line's start");
         pressed(&mut modes, &[letter(':'), letter('x')]);
         pressed(&mut modes, &[key(KeyCode::Enter, NONE)]);
-        assert_eq!(noted(&modes), ["no command x", ":q closes"]);
+        let unknown = "E492: Not an editor command: x";
+        assert_eq!(noted(&modes), [unknown, ":q closes"]);
         assert_eq!(modes.mode, listed, "a command nobody knows left the list");
     }
 
@@ -3350,7 +3351,8 @@ mod tests {
         pressed(&mut modes, &[letter(':'), letter('x')]);
         modes.take(&enter, pi(), now);
         assert!(modes.still_held(&enter, now), "a command's repeated");
-        assert_eq!(noted(&modes), ["no command x", ":q closes"]);
+        let unknown = "E492: Not an editor command: x";
+        assert_eq!(noted(&modes), [unknown, ":q closes"]);
         let mut modes = normal();
         pressed(&mut modes, &[letter('i')]);
         assert!(!modes.still_held(&enter, now), "i held a Return back");
