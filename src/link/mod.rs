@@ -172,7 +172,6 @@ pub use frames::kinds::Frame;
 use frames::lines::{read_frames, send};
 use frames::queued::{Waiting, pull};
 use frames::turns::asks;
-use frames::unread::cut;
 use membership::{Hello, Membership};
 use messages::sent::have::{
     HAVE_LARGEST, LIVING_LARGEST, REACH, newest_that_fit, reach_start, shortest_that_fit,
@@ -1873,6 +1872,10 @@ async fn next<T>(asked: &mut Option<mpsc::UnboundedReceiver<T>>) -> Option<T> {
     }
 }
 
+/// How much of the other end's word, a kind or its machine's name, a
+/// skip says and keeps.
+const WORD_SHOWN: usize = 40;
+
 /// How many of the groups a worker's presence lists that don't count
 /// a line names ([`End::counted`]).
 const UNCOUNTED_SHOWN: usize = 3;
@@ -1906,6 +1909,11 @@ impl Named {
     fn untold(&self, name: &str) -> bool {
         self.elsewhere.contains_key(name) && !self.without.contains(name)
     }
+}
+
+/// The first [`WORD_SHOWN`] characters of `word`.
+fn cut(word: &str) -> String {
+    word.chars().take(WORD_SHOWN).collect()
 }
 
 /// A waiting message's `id` as a line says it: whole where the mesh
@@ -8251,9 +8259,7 @@ mod tests {
     use crate::link::asks::talks::UNFOLLOWED_MOST;
     use crate::link::frames::queued::{HEARD_AHEAD_MOST, next_unheard, next_waiting};
     use crate::link::frames::turns::{heard_ahead, jumps_shares};
-    use crate::link::frames::unread::{
-        SKIPS_SAID, Skipped, Unread, WORD_SHOWN, kinds, say_skipped, unread,
-    };
+    use crate::link::frames::unread::{SKIPS_SAID, Skipped, Unread, kinds, say_skipped, unread};
     use crate::link::membership::{FromAWay, Proven, Realm, VERSION};
     use crate::link::messages::sent::read_back::Slice;
     use crate::link::messages::sent::theirs::LeftToTheirs;

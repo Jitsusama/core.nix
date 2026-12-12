@@ -2,6 +2,7 @@
 //! what such a line is, the kinds an enum reads, and what a link
 //! says of those it skips, each kind once.
 
+use crate::link::cut;
 use crate::link::frames::kinds::Frame;
 use crate::share::exchange::Say;
 use serde::Deserialize;
@@ -15,10 +16,6 @@ use std::marker::PhantomData;
 /// link says only that there are more, so an end sending ever new kinds
 /// grows neither this end's memory nor its log.
 pub(in crate::link) const SKIPS_SAID: usize = 8;
-
-/// How much of the other end's word, a kind or its machine's name, a
-/// skip says and keeps.
-pub(in crate::link) const WORD_SHOWN: usize = 40;
 
 /// The kinds of frame a link has skipped, each cut to [`WORD_SHOWN`], and
 /// whether it has said that there are more than it keeps.
@@ -55,11 +52,6 @@ pub(in crate::link) fn say_skipped(
     );
     skipped.kinds.insert(kind);
     Some(said)
-}
-
-/// The first [`WORD_SHOWN`] characters of `word`.
-pub(in crate::link) fn cut(word: &str) -> String {
-    word.chars().take(WORD_SHOWN).collect()
 }
 
 /// A frame this end can't read but the link can carry on past, by its
