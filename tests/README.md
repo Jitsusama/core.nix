@@ -377,7 +377,8 @@ reader.
   naming a model, what its machine must be, the cell its work comes
   from and a name for its start, each sent to the worker socket below
   its own hold and on a room beside, a join named starting the lane
-  and saying it joins none, and one naming none of them sending none;
+  and saying it joins none, and one naming none of them sending none,
+  its words alone asked once for a lane in no folder named;
   and the word `none` sent as said for a lane with no repository,
   where no folder is so named in the folder it is asked from; and,
   as the person asks it, a zone not checked out here that a rule here

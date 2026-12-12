@@ -527,7 +527,7 @@ pub(super) fn begins<S: Store>(
         }
         return super::folder_within(&tree, asked.folder.as_deref())
             .map(Begins::Here)
-            .map_err(|why| format!("{why}, so {hold} sprouts nothing there"));
+            .map_err(|why| why.said_to(hold, &shared.realm));
     };
     // Judged before the machine it names, so a hold that sprouts
     // nothing beside is told that, and nothing of the machines here.

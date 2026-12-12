@@ -15,6 +15,13 @@ use crate::store::memory::Memory;
 /// The quest the worker's session works on, as its presence says.
 const QUEST: &str = "QEST-20261106-KP0L6A";
 
+/// What a lend asked for a quest other than [`QUEST`] is refused
+/// with, whole, by the session `7WRKR1` in the hold `5e551011`.
+const OF_ANOTHER_QUEST: &str = "7WRKR1 in 5e551011 works on QEST-20261106-KP0L6A, so it borrows \
+                                nothing for QEST-20261106-AAAAAA: a builder is lent only for the \
+                                quest its session is present on, and no call here lends one for \
+                                another: tell your orchestrator, as a finding";
+
 /// A word that names no quest.
 const QEST_OF_NONE: &str = "../KP0L6A";
 
@@ -145,6 +152,17 @@ async fn a_worker_borrows_a_builder_through_the_link_its_maker_dialled() {
 /// says why, and none is handed, since the first start the link is handed
 /// after is the lend asked rightly.
 fn refused_with_the_link_up(worker: &std::path::Path) {
+    // The lead's rule of 11 December 2026 (ce089263): a refusal ends
+    // by naming the call that works, or says none does and who to
+    // tell. No call lends a builder for a quest its asker isn't
+    // present on, so this one is held whole to its end.
+    let other = json!({"quest": "QEST-20261106-AAAAAA", "id": ID});
+    let said = Client::connect(worker).ask(&json!({"Lend": other}));
+    assert_eq!(
+        said,
+        json!({"Err": OF_ANOTHER_QUEST}),
+        "another quest's lend is refused whole, ending on who to tell"
+    );
     for (refused, why, says) in [
         (
             json!({"quest": "QEST-20261106-AAAAAA", "id": ID}),

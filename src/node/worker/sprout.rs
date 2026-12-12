@@ -27,6 +27,7 @@ mod asked;
 mod below;
 mod beside;
 mod ends_with;
+mod within;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -48,6 +49,7 @@ use asked::{a_quests_id, command, first_words, stood};
 pub(super) use beside::{Asks, EndStarted, Ended, ended, lacking, said_looser};
 use beside::{Begins, begins, fenced_as};
 pub(crate) use ends_with::end_with_its_sprouts;
+use within::{asks_none, folder_within};
 
 /// The most bytes of words a sprout takes: a page of what to do, not a
 /// file sent as one.
@@ -88,7 +90,11 @@ pub(super) async fn sprout<S: Store>(
     }
     if words.len() > WORDS_MOST {
         return Err(format!(
-            "a sprout's words may be {WORDS_MOST} bytes at most, so nothing was started"
+            "a sprout's words may be {WORDS_MOST} bytes at most and these are {}, so nothing \
+             was started: say what the lane is for in fewer, with `mycelium --realm {} sprout \
+             -- WORDS`",
+            words.len(),
+            shared.realm
         ));
     }
     // Told to the lane in a command it runs, so held to a cell's name.
@@ -239,49 +245,6 @@ fn named<S: Store>(
             (room, None, Some(zone))
         }
     }
-}
-
-/// Whether `asked` is the word that asks for no repository
-/// ([`crate::sprout::NONE`]), in any case and nothing more, where the
-/// hold's tree `tree` holds nothing so named. A folder so named there,
-/// a link or a file, is meant before the word, as the person's own
-/// sprout means one, and is judged as any folder named
-/// ([`folder_within`]); so is a path that only ends in the word, and
-/// the word where what the tree holds by that name can't be told.
-fn asks_none(tree: &Path, asked: Option<&Path>) -> bool {
-    let word = asked.and_then(Path::to_str);
-    word.is_some_and(|word| word.eq_ignore_ascii_case(crate::sprout::NONE))
-        && asked.is_some_and(|word| {
-            fs::symlink_metadata(tree.join(word))
-                .is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
-        })
-}
-
-/// The folder a sprout from a hold whose tree is `tree` begins in, as
-/// `asked` names it from the tree or whole, or the tree where it names
-/// none: each found as the disk has it, every link followed, so a link
-/// within the tree can't lead out of it. One that isn't a folder, or
-/// isn't the tree or within it, is refused.
-fn folder_within(tree: &Path, asked: Option<&Path>) -> Result<PathBuf, String> {
-    let tree = fs::canonicalize(tree)
-        .map_err(|error| format!("its hold's tree {} isn't there: {error}", tree.display()))?;
-    let Some(asked) = asked else {
-        return Ok(tree);
-    };
-    let named = tree.join(asked);
-    let found = fs::canonicalize(&named)
-        .map_err(|error| format!("{} isn't there: {error}", named.display()))?;
-    if !found.is_dir() {
-        return Err(format!("{} isn't a folder", found.display()));
-    }
-    if !found.starts_with(&tree) {
-        return Err(format!(
-            "{} isn't within its hold's tree, {}",
-            found.display(),
-            tree.display()
-        ));
-    }
-    Ok(found)
 }
 
 /// The folder the node keeps each held sprout's parent in, beside its
