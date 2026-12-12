@@ -69,7 +69,9 @@ const WITHIN: Option<Duration> = if cfg!(debug_assertions) {
 const TIMINGS: usize = 5;
 
 /// How many times each build is timed at most, while the growth isn't
-/// yet within its bar. A machine as loaded as a Mac at a load of 45
+/// yet within its bar or the largest still took longer than
+/// [`WITHIN`]: either is read of the fastest turn, so one more turn
+/// can only bring it nearer. A machine as loaded as a Mac at a load of 45
 /// slows the cells past any cache more than those within it, so more
 /// turns find it a quieter moment for each (04TNWT, 2026-11-16: 3.34
 /// times against 3, of the growth).
@@ -89,7 +91,10 @@ fn ten_thousand_cells_make_their_tie_records_within_the_bar() {
     let per_cell = |at: usize, of: f64| of / f64::from(u32::try_from(SIZES[at]).expect("cells"));
     let grew = |of: &dyn Fn(usize) -> f64| per_cell(2, of(2)) / per_cell(1, of(1));
     for turn in 0..MOST_TIMINGS {
-        if turn >= TIMINGS && grew(&|at| least[at].as_secs_f64()) < TIME_GROWS_AT_MOST {
+        if turn >= TIMINGS
+            && grew(&|at| least[at].as_secs_f64()) < TIME_GROWS_AT_MOST
+            && WITHIN.is_none_or(|within| least[2] < within)
+        {
             break;
         }
         for (at, realm) in realms.iter().enumerate() {

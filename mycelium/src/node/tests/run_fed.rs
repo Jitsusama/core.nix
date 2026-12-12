@@ -1,8 +1,8 @@
-//! A run fed its asker's input at a node's socket: the person, 12
-//! December 2026, of a picture pasted into a cell on another machine,
-//! "we need this to work regardless of where the cell is". A run's
-//! ask says how many bytes follow it and names its command beside
-//! them; the lines after carry the bytes and then say they ended.
+//! A run fed its asker's input at a node's socket, so what is
+//! pasted into a cell on another machine reaches it wherever the
+//! cell is. A run's ask says how many bytes follow it and names its
+//! command beside them; the lines after carry the bytes and then say
+//! they ended.
 //! The node holds what comes to that count, feeds the command while
 //! it hands on what the command says, closes the command's input
 //! only on the end said at the count, and keeps the count, never the
@@ -87,14 +87,14 @@ async fn kept(socket: &Path, lines: usize) -> (String, Vec<Value>) {
     .expect("the record is kept in time")
 }
 
-// A lead's ruling of 12 December 2026, its fourth term: 4 MiB and
+// No end waits to write while it has something to read: 4 MiB and
 // more go through `cat` and come back the same, on one machine. `cat`
 // says each byte back as it reads it, so a node that read its asker's
 // whole input before it wrote what the command said would stand
 // still, and so would a client that wrote it all before it read. The
-// second term: the record's first line says how many bytes the ask
-// said and its last how many reached the command's step, and the
-// record holds none of them.
+// record's first line says how many bytes the ask said and its last
+// how many reached the command's step, and the record holds none of
+// them.
 #[tokio::test]
 async fn a_run_fed_at_a_nodes_socket_reads_its_askers_input_whole_and_is_kept_by_its_count() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -452,12 +452,12 @@ fn socket_of(dir: &Path, machine: &str) -> PathBuf {
     dir.join(machine).join("work.sock")
 }
 
-// The person's words above, met where the cell is on a machine this
-// node dialled: the input crosses the link a piece at a time. The
-// ruling's fourth term across a link: 4 MiB and more through `cat`
-// on kestrel, asked of skiff, come back the same, so no end of the
-// link and neither node waits to write while it has something to
-// read. Each node keeps the count in its own record, and no byte.
+// The same where the cell is on a machine this node dialled: the
+// input crosses the link a piece at a time, and 4 MiB and more
+// through `cat` on kestrel, asked of skiff, come back the same, so
+// no end of the link and neither node waits to write while it has
+// something to read. Each node keeps the count in its own record,
+// and no byte.
 #[tokio::test]
 async fn a_fed_run_placed_on_a_machine_this_node_dialled_is_fed_across_the_link_and_kept_by_both() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -552,7 +552,7 @@ async fn an_asker_that_hangs_up_before_its_input_ended_stops_the_command_on_the_
     stop(nodes).await;
 }
 
-// The ruling's first term: a link that drops while a run is fed
+// A link that drops while a run is fed
 // stops the command on the other machine, which reads no end. The
 // link drops here as skiff's node stops, once the command said it
 // read what had crossed.
