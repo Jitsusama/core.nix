@@ -20702,14 +20702,14 @@ code, or 255 when it couldn't run.
 
 `mycelium run --input` feeds the command its asker's standard input,
 on the machine whose node it asks: no link carries a run's input yet.
-The command reads that input whole before it asks anything, to
+`mycelium run` reads that input whole before it asks anything, to
 16777216 bytes at most (16 MiB), and refuses a longer one with
 nothing asked. Its `Run` then says `"fed": {"command", "bytes"}`,
 the command and how many bytes follow, beside a `"command"` that is
 empty: a node from before the word reads past it, is left a run that
 names no command and refuses it as every node does, `nothing to run:
-name a command`, before anything starts, which the command says as a
-node from before the option, none of the input sent. Once the node
+name a command`, before anything starts, which `mycelium run` says as
+a node older than the option, none of the input sent. Once the node
 answers `Running` the asker writes the input a line a piece,
 `{"Piece": base64}` of 1 to 65536 bytes (64 KiB), then `"End"`. The
 node reads each such line to 87448 bytes, a whole piece in base64
