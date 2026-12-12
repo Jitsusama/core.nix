@@ -1300,3 +1300,161 @@ fn the_guarded_words_makers_and_its_ask_are_written_where_and_as_often_as_listed
         "each maker named `of` there is for tests alone"
     );
 }
+
+/// How many of the calls in tests/calls.md no case runs: a number that
+/// only falls, lowered by the head that runs one.
+const UNRUN: usize = 11;
+
+/// `code` with each string's continuation joined as Rust reads it: a
+/// `\` that ends a line, the break and the next line's leading blanks
+/// struck.
+fn continued(code: &str) -> String {
+    let mut joined = String::new();
+    for line in code.lines() {
+        if joined.ends_with('\\') {
+            joined.pop();
+            joined.push_str(line.trim_start());
+        } else {
+            if !joined.is_empty() {
+                joined.push('\n');
+            }
+            joined.push_str(line);
+        }
+    }
+    joined
+}
+
+/// The shape of a call by `words`, those after `mycelium`: each
+/// `{…}`, `<…>` and word in capitals struck to `_`, every flag kept.
+fn shape(words: &str) -> String {
+    let struck: Vec<&str> = words
+        .split_whitespace()
+        .map(|word| {
+            let filled = (word.starts_with('{') && word.ends_with('}'))
+                || (word.starts_with('<') && word.ends_with('>'));
+            let capitals = !word.starts_with('-')
+                && word.chars().any(char::is_alphabetic)
+                && !word.chars().any(char::is_lowercase);
+            if filled || capitals { "_" } else { word }
+        })
+        .collect();
+    struck.join(" ")
+}
+
+/// The calls `code` names, by their shapes: each «`mycelium …`» set
+/// between a pair of backticks on a line, its strings joined first.
+fn calls_named(code: &str) -> Vec<String> {
+    continued(code)
+        .lines()
+        .flat_map(|line| line.split('`').skip(1).step_by(2))
+        .filter_map(|span| span.strip_prefix("mycelium "))
+        .map(shape)
+        .collect()
+}
+
+// The helpers the case below stands on, held to what they read.
+#[test]
+fn a_call_is_read_across_a_strings_lines_by_its_shape() {
+    let code = "\"say `mycelium --realm {realm} sensed \\\n        --cell {}`, \
+                then `mycelium holds <id> end` or `mycelium act NAME --on \
+                MACHINE`; not `cells`\"";
+    assert_eq!(
+        calls_named(code),
+        ["--realm _ sensed --cell _", "holds _ end", "act _ --on _"],
+        "each call by its words, every filled word struck and every flag kept"
+    );
+}
+
+/// The rows of `table`, tests/calls.md: each call's shape and what
+/// runs it, a case's name in backticks or `unrun` and its keeper.
+fn rows(table: &str) -> Vec<(&str, &str)> {
+    table
+        .lines()
+        .filter_map(|line| {
+            let mut cells = line.strip_prefix("| `")?.split('|');
+            let shape = cells.next()?.trim().strip_suffix('`')?;
+            Some((shape, cells.next()?.trim()))
+        })
+        .collect()
+}
+
+/// Whether `case` is declared a test under tests/ or src/: a function
+/// of that name with an attribute naming a test above it.
+fn declared(case: &str) -> bool {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut found = Vec::new();
+    walk(&root.join("tests"), &[], &mut found);
+    walk(&root.join("src"), &[], &mut found);
+    let named = [format!("fn {case}("), format!("async fn {case}(")];
+    found.iter().any(|path| {
+        let text = std::fs::read_to_string(path).expect("a source");
+        let lines: Vec<&str> = text.lines().map(str::trim).collect();
+        lines.iter().enumerate().any(|(at, line)| {
+            named.iter().any(|name| line.starts_with(name.as_str()))
+                && lines[..at]
+                    .iter()
+                    .rev()
+                    .take_while(|above| above.starts_with("#["))
+                    .any(|above| above.contains("test"))
+        })
+    })
+}
+
+// KP0L6A, on the person's «that sort of idiocy should not be
+// possible» (11 December 2026): four refusals named a call that did
+// not do what their words said, each caught late by a reader. So no
+// reader holds it: each call a source names has a row here, with the
+// case that runs it from where it is said, or its keeper owing one.
+#[test]
+fn each_call_a_source_names_is_run_by_a_case_or_owed_by_its_keeper() {
+    let mut named = std::collections::BTreeSet::new();
+    for path in sources_that_run(&src()) {
+        let text = std::fs::read_to_string(&path).expect("a source");
+        named.extend(calls_named(&uncommented(&outside_its_tests(&text))));
+    }
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/calls.md");
+    let table = std::fs::read_to_string(path).expect("the table of calls");
+    let rows = rows(&table);
+    let listed: std::collections::BTreeSet<&str> = rows.iter().map(|row| row.0).collect();
+    let unlisted: Vec<&String> = named
+        .iter()
+        .filter(|call| !listed.contains(call.as_str()))
+        .collect();
+    assert!(
+        unlisted.is_empty(),
+        "each call a source names has a row in tests/calls.md: {unlisted:?}"
+    );
+    let gone: Vec<&&str> = listed.iter().filter(|row| !named.contains(**row)).collect();
+    assert!(
+        gone.is_empty(),
+        "each row is of a call named still: {gone:?}"
+    );
+    assert_eq!(rows.len(), listed.len(), "and each call has one row");
+    let unsaid: Vec<&str> = rows
+        .iter()
+        .filter(|(_, by)| !by.starts_with('`') && !by.starts_with("unrun "))
+        .map(|row| row.0)
+        .collect();
+    assert!(
+        unsaid.is_empty(),
+        "each row names a case in backticks, or `unrun` and a keeper: {unsaid:?}"
+    );
+    let undeclared: Vec<&str> = rows
+        .iter()
+        .filter_map(|(_, by)| by.strip_prefix('`')?.strip_suffix('`'))
+        .filter(|case| !declared(case))
+        .collect();
+    assert!(
+        undeclared.is_empty(),
+        "each case a row names is a test: {undeclared:?}"
+    );
+    let unrun = rows
+        .iter()
+        .filter(|(_, by)| by.starts_with("unrun "))
+        .count();
+    assert_eq!(
+        unrun, UNRUN,
+        "the calls no case runs number as pinned: it never rises, and \
+         where a head runs one, it lowers the pin with it"
+    );
+}
