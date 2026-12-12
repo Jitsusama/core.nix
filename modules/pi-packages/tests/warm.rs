@@ -75,8 +75,7 @@ impl FakePi {
             seen = seen.display(),
             current = place.current().display(),
         );
-        fs::write(&node, script).expect("the fake");
-        fs::set_permissions(&node, fs::Permissions::from_mode(0o755)).expect("runnable");
+        runnable(&node, &script, scratch.path());
         let said = json!({ "node": node, "bundle": bundle, "tmp": tmp });
         Self {
             _scratch: scratch,
@@ -104,6 +103,27 @@ impl FakePi {
             tmp: path("tmp"),
         }
     }
+}
+
+/// Lays `script` at `file` as a program to run, written there by a child.
+///
+/// This process never holds the program open for writing. Each test runs
+/// on a thread of one process, and a child another thread forks holds
+/// every file this process has open until it execs its own program, so a
+/// program written here could still be open for writing, in a sibling's
+/// child, when the warm runs it, which the kernel refuses as a text file
+/// busy. It failed so once, on a machine of 88 cores under a whole
+/// zone's checks. A child's own copy is open in that child alone.
+fn runnable(file: &Path, script: &str, scratch: &Path) {
+    let words = scratch.join("node.words");
+    fs::write(&words, script).expect("the fake's words");
+    let copied = Command::new(program("cp"))
+        .arg(&words)
+        .arg(file)
+        .status()
+        .expect("cp runs");
+    assert!(copied.success(), "the fake was not copied into place");
+    fs::set_permissions(file, fs::Permissions::from_mode(0o755)).expect("runnable");
 }
 
 /// Warm `pi` alone for the version `current` leads to, as an update would.
