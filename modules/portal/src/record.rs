@@ -47,6 +47,7 @@ mod far;
 mod log;
 mod marked;
 mod notes;
+mod reported;
 mod shown;
 mod told;
 
@@ -315,7 +316,7 @@ fn text(content: &Value) -> String {
 fn typed(content: &Value) -> Vec<(Kind, String)> {
     let text = text(content);
     if !wrote::own(&text) {
-        return line(Kind::Heard, &text);
+        return heard(&text);
     }
     let text = wrote::skill_typed(&text).unwrap_or(text);
     said(Kind::Person, &text)
@@ -330,10 +331,14 @@ fn line(kind: Kind, words: &str) -> Vec<(Kind, String)> {
     line.into_iter().collect()
 }
 
-/// What an extension said to the session: a line for each message
-/// the mesh delivered, of who said it and what (`told`), and else
-/// its words as the one line.
+/// What was said to the session that he didn't type: a job's
+/// report as the line of how it ended (`reported`), a line for each
+/// message the mesh delivered, of who said it and what (`told`),
+/// and else its words as the one line.
 fn heard(words: &str) -> Vec<(Kind, String)> {
+    if let Some(report) = reported::reported(words) {
+        return line(Kind::Heard, &report);
+    }
     let Some(rows) = told::told(words) else {
         return line(Kind::Heard, words);
     };
@@ -630,7 +635,8 @@ mod tests {
             json!({"type": "custom_message", "id": id, "customType": "mesh",
                 "display": display, "content": content})
         };
-        let report = "[Automated message, no human input: work is reporting.]\n\n[j1] exited 0";
+        let report = "[Automated message, no human input: background work is reporting.]\n\n\
+                      [j1] cargo test\n`cargo test` exited 0 after 2 seconds.\n(no output)";
         let wall = "A peer's long word of what it found. ".repeat(40);
         let entries = [
             typed("e1", report),
@@ -648,7 +654,7 @@ mod tests {
         ];
         let read = page(&entries);
         let short = [
-            "Heard e1: [Automated message, no human input: work is reporting.] [j1] exited 0",
+            "Heard e1: j1 `cargo test` exited 0 after 2 seconds. (no output)",
             "Heard e2: 19:38 PUR3W9 fyi: It waits.",
         ];
         assert_eq!(read[..2], short, "each thing said is one line");
