@@ -23,7 +23,7 @@ use std::time::Instant;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::{Does, Mode, Modes, Move, Pressed, Seek, Step, caret, parts};
+use super::{Does, Mode, Modes, Motion, Move, Pressed, Seek, Step, caret, parts};
 
 /// What a command does once it's run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -157,15 +157,59 @@ fn numbered(after: &str) -> Option<u32> {
     after.parse().ok().filter(|_| digits)
 }
 
-/// Where a line that is a number alone, or `$` alone, goes: to the
-/// line of that number or to the last, as `:7` and `:$` do in his
-/// editor, which is where a count before `G`, and `G` alone, go;
-/// and over a list to its row, as those keys do there. Nought is
-/// the first, as his editor takes it, and a number past any there
-/// could be is one past the last, which is the last.
+/// How many lines on a line that is `+` or `-` and a number goes,
+/// back where it's less than none: alone the sign is one line, as
+/// `:+` and `:-` are in his editor. None of them is not said here.
+fn stepped(line: &str) -> Option<i32> {
+    let (back, by) = match (line.strip_prefix('+'), line.strip_prefix('-')) {
+        (Some(by), _) => (false, by),
+        (_, Some(by)) => (true, by),
+        (None, None) => return None,
+    };
+    let digits = by.bytes().all(|byte| byte.is_ascii_digit());
+    let by = if by.is_empty() {
+        Ok(1)
+    } else {
+        by.parse::<i32>()
+    };
+    let by = digits
+        .then(|| by.unwrap_or(i32::MAX))
+        .filter(|by| *by > 0)?;
+    Some(if back { -by } else { by })
+}
+
+/// Where a line that names a line goes, as it does in his editor.
+/// A number alone is the line of that number and `$` alone the
+/// last, which is where a count before `G`, and `G` alone, go; a
+/// sign and a number is that many lines on or back, as a count
+/// before `j` or `k` goes; and of two with a comma between, the
+/// lower first, it is the second. Over a list each is its row, as
+/// those keys are there. Nought is the first, as his editor takes
+/// it, and a number past any there could be is one past the last,
+/// which is the last.
 fn lined(line: &str, over: bool) -> Option<Does> {
-    let digits = !line.is_empty() && line.bytes().all(|byte| byte.is_ascii_digit());
-    let number = digits.then(|| line.parse().unwrap_or(u32::MAX).max(1));
+    if let Some(by) = stepped(line) {
+        let goes = if by < 0 { Motion::Up } else { Motion::Down };
+        let gone = Does::Go(goes, by.unsigned_abs());
+        return Some(if over {
+            Does::Choose(Step::By(by))
+        } else {
+            gone
+        });
+    }
+    let figure = |text: &str| {
+        let digits = !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
+        digits.then(|| text.parse().unwrap_or(u32::MAX))
+    };
+    let line = match line.split_once(',') {
+        Some((from, to)) => {
+            let (from, to) = (figure(from.trim())?, to.trim());
+            // What isn't a number is read below, as it is alone.
+            figure(to).is_none_or(|to| from <= to).then_some(to)?
+        }
+        None => line,
+    };
+    let number = figure(line).map(|number: u32| number.max(1));
     match (number, over) {
         (Some(number), true) => Some(Does::Choose(Step::Row(number))),
         (Some(number), false) => Some(Does::Scroll(Move::Line(number))),
@@ -1043,15 +1087,16 @@ mod tests {
         }
     }
 
-    /// Neovim's own word on a line that is a number alone, or `$`
-    /// alone: a line is the keys typed, the keys of Normal that
+    /// Neovim's own word on a line that names a line and nothing
+    /// else: a line is the keys typed, the keys of Normal that
     /// leave its cursor on the same line and column from the same
     /// place, and `same`, read from Neovim 0.12.6 with no
-    /// configuration over thirty lines, one of them shorter.
+    /// configuration over thirty lines, one of them shorter, from
+    /// the tenth.
     const LINED: &str = include_str!("lined.neovim.txt");
 
     #[test]
-    fn a_number_alone_goes_to_its_line_as_a_count_before_g_does_and_a_dollar_to_the_last() {
+    fn a_line_that_names_a_line_goes_to_it_as_the_keys_of_normal_that_go_there_do() {
         for said in LINED.lines() {
             let mut parts = said.split('\t');
             let (typed, keys) = (parts.next(), parts.next());
@@ -1074,16 +1119,23 @@ mod tests {
             );
             assert_eq!(modes.mode, Mode::Listed(String::new()), ":{line}");
         }
-        assert_eq!(LINED.lines().count(), 11, "the lines read");
+        assert_eq!(LINED.lines().count(), 27, "the lines read");
         // A number longer than any line's is the last, and a line
-        // that is more than a number is no command still.
+        // that is more than what names a line is no command still:
+        // the higher of two first, which his editor asks to turn
+        // round, and no lines on, which it takes and stays.
+        let far = [Does::Go(Motion::Down, i32::MAX.unsigned_abs())];
+        let long = "+99999999999";
+        assert_eq!(ran(&mut normal(), long), far, "what :{long} does");
         let last = [Does::Scroll(Move::Line(u32::MAX))];
         assert_eq!(
             ran(&mut normal(), "99999999999"),
             last,
             "what :99999999999 does"
         );
-        for line in ["7x", "+3"] {
+        for line in [
+            "7x", "+3x", "+-", "5,3", "3,", ",5", "3,5,7", "$,3", "+0", "-0",
+        ] {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), [], "what :{line} does");
             let unknown = format!("E492: Not an editor command: {line}");

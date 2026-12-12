@@ -657,7 +657,10 @@ areas sharing one would hide one from a reader:
   with the whole minute the limits said there is room; a look
   before then asks nothing and tells nobody; the look at it brings
   the session back and asks it to go on; and one paced again as it
-  is asked is kept owed again and told to nobody twice.
+  is asked is kept owed again and told to nobody twice, as is one
+  the person's stop refuses as it is asked. What whoever ordered
+  the carry is told of a return the limits paced, and of one the
+  stop held, is held whole.
 - `back_listed.rs`: where a session its node still lists comes
   back after its carry failed. A carry's line kept before it kept
   the folder its session ran in names none, so the start that
@@ -1030,6 +1033,8 @@ areas sharing one would hide one from a reader:
   line of the person's carry of a session whose hold somebody
   attends says nothing of who attends it, and that of one whose
   hold nobody attends keeps the word, as a seat's own carry's does.
+  `nobody_attends/desk.rs` holds the same two as the person's own
+  login asks the carry at a machine where a person works.
 - `secret.rs`: a secret's value handed to a node. A room takes one
   only from the end of its link with the machine its record says made
   it, refuses one past a bound in fixed words, and, having no place

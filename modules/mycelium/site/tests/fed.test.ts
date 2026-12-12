@@ -1,7 +1,9 @@
 // A receptor feeds one outside change to the one cell whose quest claims
-// it, and the node says each such feeding for ten minutes (its `fed` kind):
-// these prove what the map keeps of one, for how long, in what order, and
-// that a node too old to serve them reads as one that says nothing of them.
+// it, and the node says each such feeding for ten minutes (its `fed` kind),
+// the one record of a cell taking what a receptor hears, so the map ties
+// the two by a dotted line while it stands: these prove what the map keeps
+// of one, for how long, in what order, and that a node too old to serve
+// them reads as one that says nothing of them.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
@@ -25,9 +27,9 @@ function fed(receptor: string, cell: string, ago: number, more: Record<string, u
 /** A word for what was fed, as the node serves it. */
 const REVIEW = { source: { kind: "review" } };
 
-/** The four watches the map waits on, empty, and the fed kind's, told `these`. */
+/** The watches the map waits on, empty, and the fed kind's, told `these`. */
 function told(these: readonly object[] | undefined) {
-  const heard = { network: new Held(), cell: new Held(), machine: new Held(), message: new Held() };
+  const heard = { cell: new Held(), machine: new Held() };
   if (these === undefined) {
     return heard;
   }
@@ -41,17 +43,11 @@ it("a node that serves no feeding says nothing of them, not that none were made"
   assert.deepEqual(nowOf(told([]), AT).fed, []);
 });
 
-it("a feeding is kept as who fed what to whom and when, never more", () => {
+it("a feeding is kept as who fed whom and when, never more", () => {
   const one = fed("github@kestrel", "KESTRL1", MINUTE_MS, { ...REVIEW, title: "words" });
   assert.deepEqual(nowOf(told([one]), AT).fed, [
-    { receptor: "github@kestrel", cell: "KESTRL1", at: "2026-11-18T07:59:00.000Z", kind: "review" },
+    { receptor: "github@kestrel", cell: "KESTRL1", at: "2026-11-18T07:59:00.000Z" },
   ]);
-});
-
-it("a feeding the node gave no word is kept, with no kind, never the interface's", () => {
-  const [kept] = nowOf(told([fed("github@kestrel", "KESTRL1", MINUTE_MS)]), AT).fed ?? [];
-  assert.ok(kept, "the feeding was dropped");
-  assert.equal(kept.kind, null);
 });
 
 it("a feeding goes once its ten minutes are up, whatever the watch still holds", () => {

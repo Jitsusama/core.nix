@@ -7,7 +7,7 @@ use super::{declared, outside_its_tests, rows, shape, sources_that_run, src, unc
 
 /// How many of the calls in tests/calls.md no case runs: a number that
 /// only falls, lowered by the head that runs one.
-const UNRUN: usize = 6;
+const UNRUN: usize = 5;
 
 /// `code` with each string's continuation joined as Rust reads it: a
 /// `\` that ends a line, the break and the next line's leading blanks

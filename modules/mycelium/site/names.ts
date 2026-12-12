@@ -1,7 +1,6 @@
-// What each cell is called on the map, what each kind of network its cells
-// share is called and found by, and the group a cell in no network gathers
-// in, decided from the records apart from the drawing (view.js), so each can
-// be tried on its own.
+// What each cell is called on the map, and the repository and tree it works
+// in, decided from its record apart from the drawing, so each can be tried on
+// its own.
 
 /** Words that never end a cut, since each leads into what was cut off. */
 const SMALL: ReadonlySet<string> = new Set([
@@ -175,14 +174,25 @@ const repositoryOf = (cell: Pick<Nameable, "repo" | "trees">): string | null => 
   return whole ? repoName(whole) : null;
 };
 
+/**
+ * The branch of the tree a cell holds in the repository it works in, by its
+ * last part, or none where it holds no tree there or the tree names none.
+ */
+const branchOf = (cell: Pick<Nameable, "repo" | "trees">): string | null => {
+  const repo = repositoryOf(cell);
+  return (
+    treesOf(cell.trees)
+      .find((tree) => tree.branch && repoName(tree.repo) === repo)
+      ?.branch?.split(BRANCH_PARTS)
+      .filter(Boolean)
+      .at(-1) ?? null
+  );
+};
+
 /** The repository a cell works in, with its tree's branch's last part where it holds one. */
 const repositoryWords = (cell: Nameable): string | null => {
   const repo = repositoryOf(cell);
-  const branch = treesOf(cell.trees)
-    .find((tree) => tree.branch && repoName(tree.repo) === repo)
-    ?.branch?.split(BRANCH_PARTS)
-    .filter(Boolean)
-    .at(-1);
+  const branch = branchOf(cell);
   return repo && branch ? `${branch} in ${repo}` : repo;
 };
 
@@ -275,154 +285,5 @@ const nameOf = (cell: Nameable): Name => {
   return { short: placeWords(cell), from: "place" };
 };
 
-/** The form a machine is drawn in, as health.ts's machineForm says it; none where unlisted. */
-type Form = "basin" | "lent" | "shut" | null | undefined;
-
-/** A group of cells in no network, as the drawing gathers them. */
-interface Gathering {
-  readonly key: string;
-  readonly name: string;
-  readonly carries: string;
-}
-
-/** A network or group as the page holds it, of whether it is gathered and its cells. */
-interface Gathered<Cell> {
-  readonly gathered?: boolean;
-  readonly cells: readonly Cell[];
-}
-
-/** A cell as the drawing holds it, of what its group is read from. */
-interface Gatherable {
-  readonly repo?: unknown;
-  readonly trees?: unknown;
-  readonly machine?: string | null | undefined;
-}
-
-/**
- * The group a cell in no network gathers in: its repository's, keyed by
- * the whole repository, so two of one name stay apart, and named by its
- * last part; else its machine's, named as what the machine is: lanes on
- * one lent or borrowed from a basin, sessions on bare metal or one the
- * node doesn't list. Each kind's keys begin apart (#repository., #machine),
- * and no network's key begins with #, so no two groups share one, and a
- * cell keeps its group's key from one reading to the next. A cell naming
- * its repository by its last part alone gathers with the one repository of
- * that name `wholes` holds, so one repository is never drawn as two.
- */
-const gatheringOf = (
-  cell: Gatherable,
-  form: Form,
-  wholes: ReadonlyMap<string, string> = new Map(),
-): Gathering => {
-  const named = wholeRepositoryOf(cell);
-  const whole = named && named === repoName(named) ? (wholes.get(named) ?? named) : named;
-  if (whole) {
-    const repo = repoName(whole);
-    const at = whole === repo ? "" : ` at ${whole}`;
-    return {
-      key: `#repository.${whole}`,
-      name: repo,
-      carries: `cells working in the ${repo} repository${at}, in no network`,
-    };
-  }
-  const on = cell.machine || "";
-  const kind = form === "lent" || form === "basin" ? "Lanes" : "Sessions";
-  return {
-    key: on ? `#machine.${on}` : "#machine",
-    name: `${kind} on ${on || "no machine"}`,
-    carries: on ? `cells on ${on} in no network` : "cells on no known machine, in no network",
-  };
-};
-
-/**
- * The whole repository each last part names among `cells`' trees and their
- * own words, where only one does: what a cell naming its repository by that
- * part alone works in. A cell whose own word is whole names it too, since a
- * cell holding no tree still says where it works. A part two repositories
- * share names neither.
- */
-const wholesOf = (cells: Iterable<Pick<Nameable, "repo" | "trees">>): Map<string, string> => {
-  const seen = new Map<string, Set<string>>();
-  for (const cell of cells) {
-    const own = saying(cell.repo);
-    const named = [...treesOf(cell.trees).map((tree) => tree.repo), ...(own ? [own] : [])];
-    for (const repo of named) {
-      const part = repoName(repo);
-      if (part !== repo) {
-        seen.set(part, (seen.get(part) ?? new Set()).add(repo));
-      }
-    }
-  }
-  return new Map(
-    [...seen].flatMap(([part, repos]): [string, string][] =>
-      repos.size === 1 ? [[part, [...repos][0] ?? part]] : [],
-    ),
-  );
-};
-
-/**
- * The network a cell in no network is drawn in: that of the cell that
- * started it, else of whoever started that one, and on up, as `networkOf`
- * says each is drawn in; none where nobody up the line is in one, or the
- * line loops back.
- */
-const homeOf = <Home>(
-  address: string,
-  startedBy: ReadonlyMap<string, string>,
-  networkOf: (address: string) => Home | null,
-): Home | null => {
-  const seen = new Set([address]);
-  for (let at = startedBy.get(address); at !== undefined && !seen.has(at); at = startedBy.get(at)) {
-    const home = networkOf(at);
-    if (home !== null) {
-      return home;
-    }
-    seen.add(at);
-  }
-  return null;
-};
-
-/**
- * The groups in no network with cells on one machine, each holding only that
- * machine's: a repository's group gathers cells from every machine they run
- * on, and a machine's drawer counts its own in each, in its glance and in
- * its rows alike.
- */
-const gatheredOn = <Cell extends { machine?: string | null }, Hub extends Gathered<Cell>>(
-  hubs: Iterable<Hub>,
-  machine: string,
-): Hub[] =>
-  [...hubs]
-    .filter((hub) => hub.gathered === true)
-    .map((hub) => ({ ...hub, cells: hub.cells.filter((cell) => cell.machine === machine) }))
-    .filter((hub) => hub.cells.length > 0);
-
-/**
- * What each kind of shared thing a network gathers round is called in words.
- * The model keeps only the networks whose kind is named here, so the panel
- * and the map's drawing never meet a kind without its word.
- */
-const SHARED_WORD: Readonly<Record<string, string>> = {
-  project: "quest",
-  repository: "repository",
-  group: "group",
-  ties: "network of ties",
-};
-
-/**
- * The word for a kind of shared thing, or none for a kind it doesn't name.
- * Only the word list's own kinds count, so a kind such as `constructor`,
- * which every object inherits, finds no word and is never drawn.
- */
-const sharedWordOf = (kind: string): string | undefined =>
-  Object.hasOwn(SHARED_WORD, kind) ? SHARED_WORD[kind] : undefined;
-
-/**
- * What find reads a shared network by: its title and its whole name, the
- * two its knot is labelled by, so a network the map names is one find finds.
- */
-const foundBy = (n: { readonly key: string; readonly title?: string | null }): string =>
-  `${n.title ?? ""} ${n.key}`;
-
-export type { Form, Gathering, Name, NamedFrom };
-export { cut, foundBy, gatheredOn, gatheringOf, homeOf, nameOf, SMALL, sharedWordOf, wholesOf };
+export type { Name, NamedFrom };
+export { branchOf, cut, nameOf, repoName, wholeRepositoryOf };
