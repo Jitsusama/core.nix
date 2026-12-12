@@ -8268,9 +8268,9 @@ fn cells_read<'a>(
     worker: Option<&'a Path>,
     realm: &str,
 ) -> io::Result<(mycelium::networks::Mycelium, Option<&'a Path>)> {
-    use mycelium::networks::{Reach, read, read_roomed};
+    use mycelium::networks::{Reach, read, read_asked, read_roomed};
     let Some(worker) = worker else {
-        return Ok((read(socket, realm, SWARM_WITHIN)?, Some(socket)));
+        return Ok((read_asked(socket, realm, SWARM_WITHIN)?, Some(socket)));
     };
     // This machine's first: every hold may read them, and their answer
     // names the node's realm, so cells of another realm are refused
@@ -11197,12 +11197,12 @@ fn cell_found<T>(
         ))
     };
     answers_as(socket, account).map_err(unread)?;
-    let mycelium = networks::read(socket, realm, SWARM_WITHIN).map_err(unread)?;
+    let mycelium = networks::read_asked(socket, realm, SWARM_WITHIN).map_err(unread)?;
     let cell = match mycelium.named_cell(asked) {
         Ok(cell) => cell,
         // By the whole of what none says, since what several say
         // begins with what was asked.
-        Err(why) if why == format!("no cell is named {asked}") => {
+        Err(why) if why == mycelium.no_cell_named(asked) => {
             return Err(not_found(format!("{unheld}, and {why}")));
         }
         Err(several) => return Err(not_found(several)),

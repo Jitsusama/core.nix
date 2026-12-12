@@ -9,6 +9,8 @@ use crate::daemon::fields::{MOST_FIELDS, projected};
 use crate::forage::one_line;
 use crate::swarm::{ASKS_FIT, Look, Shapes, WHOLE, together};
 
+mod ties;
+
 /// A look 80 columns wide, without colour, at 17:00 on Thursday
 /// 12 November 2026, in UTC.
 fn look() -> Look {
@@ -437,6 +439,32 @@ fn a_worker_socket_that_hangs_up_is_told_as_that() {
     }
 }
 
+// The lead's rule of 11 December 2026: a refusal that names no call
+// that works says none does and who is told. A socket that names no
+// realm has none; and since the realm a socket says is said back as a
+// word of a call to run, one that isn't a realm's name (HBZALA's read
+// of 11 December 2026: whoever answers there chooses its letters) is
+// read as no realm, and none of it is said.
+#[test]
+fn a_worker_socket_that_names_no_realm_is_said_to_have_no_call_that_reads_it() {
+    for said in [None, Some(""), Some("-x"), Some("home`; rm -r ~ #")] {
+        let mut cells = json!({"sessions": [], "machines": []});
+        if let Some(said) = said {
+            cells["realm"] = json!(said);
+        }
+        let (_dir, socket, answering) = worker_answering(json!({"Ok": {"Cells": cells}}));
+        let error = read_here(&socket, "work", std::time::Duration::from_secs(10))
+            .expect_err("a socket of no realm is refused");
+        answering.join().expect("the worker's run");
+        assert_eq!(
+            error.to_string(),
+            "the worker socket here names no realm, so it isn't read as work's. No call reads \
+             it from here and it isn't the person's to mend: tell your orchestrator, as a finding",
+            "it says no call reads it and who is told, and none of {said:?}"
+        );
+    }
+}
+
 #[test]
 fn a_session_that_reaches_only_its_worker_socket_reads_its_own_machines_cells() {
     let [_, sessions, machines] = records();
@@ -487,8 +515,10 @@ fn a_session_that_reaches_only_its_worker_socket_reads_its_own_machines_cells() 
         .expect_err("another realm's read is refused");
     answering.join().expect("the worker's run");
     assert!(
-        error.to_string().contains("of the realm work, not home"),
-        "the realm it is of is said: {error}"
+        error
+            .to_string()
+            .ends_with("is of the realm work, not home: ask the same again under the realm work"),
+        "the realm it is of is said, and the word that asks it: {error}"
     );
 
     // A node that takes the ask and says nothing at all is given up on
@@ -2338,7 +2368,11 @@ fn a_name_matching_none_or_several_networks_is_said_plainly() {
     let mycelium = mycelium();
     assert_eq!(
         mycelium.named_network("ebb").map(|each| &each.name),
-        Err("no network is named ebb".to_owned()),
+        Err(
+            "no network is named ebb; `mycelium --realm work networks --all` lists each network \
+             this command reads, by its name"
+                .to_owned()
+        ),
         "none"
     );
     assert_eq!(
@@ -2350,7 +2384,11 @@ fn a_name_matching_none_or_several_networks_is_said_plainly() {
     );
     assert_eq!(
         mycelium.named_network("ships").map(|each| &each.name),
-        Err("ships could be orchestration.harbor or quest.harbor".to_owned()),
+        Err(
+            "ships could be orchestration.harbor or quest.harbor; ask again by \
+             orchestration.harbor or quest.harbor, whole"
+                .to_owned()
+        ),
         "several, each by its whole name"
     );
     assert_eq!(
@@ -2368,11 +2406,33 @@ fn a_name_matching_none_or_several_networks_is_said_plainly() {
     group.short = "harbor".to_owned();
     group.title = None;
     grouped.networks.push(group);
-    assert!(
-        grouped
-            .named_network("harbor")
-            .is_err_and(|why| why.starts_with("harbor could be ") && why.contains("quest.harbor")),
-        "a peer's group took a network's short name"
+    assert_eq!(
+        grouped.named_network("harbor").map(|each| &each.name),
+        Err(
+            "harbor could be quest.harbor or harbor; ask again by quest.harbor, whole; no word \
+             picks harbor alone"
+                .to_owned()
+        ),
+        "a peer's group took a network's short name, or was said to be asked for by its own"
+    );
+    // A group's name is a peer's text, as a cell's is: each is said on
+    // one line, and one a shell would act on is no word to ask by,
+    // though the judge would take it.
+    for name in ["tide;ebb", "quest.\u{200b}tide\u{fdd0}"] {
+        let mut group = grouped.networks[0].clone();
+        name.clone_into(&mut group.name);
+        "harbor".clone_into(&mut group.short);
+        group.title = None;
+        grouped.networks.push(group);
+    }
+    assert_eq!(
+        grouped.named_network("harbor").map(|each| &each.name),
+        Err(
+            "harbor could be quest.harbor, harbor, tide;ebb or quest.tide; ask again by \
+             quest.harbor, whole; no word picks harbor, tide;ebb or quest.tide alone"
+                .to_owned()
+        ),
+        "a group's name drew otherwise than on one line, or one a shell splits was said to ask by"
     );
 }
 
@@ -2444,13 +2504,36 @@ fn a_network_titled_with_a_part_as_typed_is_found_before_one_holding_it_past_acc
     );
 }
 
+// A cell's name is a peer's text, so each it could be is said on one
+// line. And the word said to ask for one alone is tried against the
+// judge that refused: a name that isn't typed as it is drawn asks for
+// nothing, so the end of its session's id is said in its place. So
+// it is for a name a shell would act on, typed as it is drawn or not.
 #[test]
 fn what_a_name_could_be_names_each_on_one_line() {
-    let (cell, network) = ("ASKS\u{1b}]0;x\u{7}01", "quest.\u{200b}harbor\u{fdd0}");
+    let (first, second) = ("ASKS\u{1b}]0;x\u{7}01", "quest.\u{200b}harbor\u{fdd0}");
+    let third = "tide;ebb";
+    let ending = |mut session: Value, tail: &str| {
+        session["id"] = json!(format!("01a1d045-d585-7000-8000-0000{tail}"));
+        session
+    };
+    let mut mycelium = harbour_with(vec![
+        ending(saying("MARK01", 5, &["TWICE001"]), "00000005"),
+        ending(saying("MARK02", 6, &["TWICE001"]), "00000006"),
+        ending(saying("MARK03", 7, &["TWICE001"]), "00000007"),
+    ]);
+    for (was, is) in [("MARK01", first), ("MARK02", second), ("MARK03", third)] {
+        let cell = (mycelium.cells.iter_mut()).find(|each| each.name == was);
+        cell.expect("the session added").name = is.to_owned();
+    }
     assert_eq!(
-        super::several("as", &[&cell, &network], |each| *each),
-        format!("as could be {} or quest.harbor", one_line(cell)),
-        "a name it could be drew otherwise than on one line"
+        named(&mycelium, "TWICE001"),
+        Err(format!(
+            "TWICE001 could be {}, quest.harbor or {third}; ask again by 00000005, 00000006 \
+             or 00000007, whole",
+            one_line(first)
+        )),
+        "a name it could be drew otherwise than on one line, or was said to ask for its cell"
     );
 }
 
@@ -3068,6 +3151,36 @@ fn receptor(source: &str, machine: &str, state: &str, today: u32) -> Value {
            "machine": machine})
 }
 
+// A receptor's cell has no session, so no id to end: its name, its
+// source and its machine with an `@` between, is the one word that
+// asks for it, and a shell reads it as one. Our council 000028: held
+// to a shell's plainest word, two receptors of one source were said
+// to have no word at all, and their asker sent to tell of it.
+#[test]
+fn receptors_of_one_source_are_each_asked_for_by_the_name_that_holds_its_machine() {
+    let receptors = [
+        receptor("slack", "skiff", "reading", 4),
+        receptor("slack", "kestrel", "off", 0),
+    ];
+    let mycelium = mycelium().sensing(&receptors);
+    assert_eq!(
+        mycelium.named_cell("slack").map(|each| each.name.as_str()),
+        Err(
+            "slack could be slack@skiff or slack@kestrel; ask again by slack@skiff or \
+             slack@kestrel, whole"
+                .to_owned()
+        ),
+        "two receptors of one source weren't each said by the word that asks for it"
+    );
+    for word in ["slack@skiff", "slack@kestrel"] {
+        assert_eq!(
+            mycelium.named_cell(word).map(|each| each.name.as_str()),
+            Ok(word),
+            "the word said to ask by found another, or none"
+        );
+    }
+}
+
 #[test]
 fn each_receptor_is_a_cell_on_its_source_s_outside_network() {
     let receptors = [
@@ -3343,490 +3456,6 @@ fn a_cell_declares_plain_subjects_alone_each_bad_one_passed_over() {
     );
 }
 
-/// A network of ties as a weaving makes it, of `cells` in order, with
-/// `bridges` among them.
-fn woven(name: &str, cells: &[&str], bridges: &[&str]) -> super::woven::Woven {
-    let owned = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
-    super::woven::Woven {
-        name: name.to_owned(),
-        cells: owned(cells),
-        bridges: owned(bridges),
-    }
-}
-
-/// Four sessions across two quests and one repository: Wren and Kite on
-/// the quest of tides, Gull on the quest of oars, and Tern on none.
-fn tied_sessions() -> Mycelium {
-    let on = |address: &str, n: u8, title: &str, quest: Option<(&str, &str)>| {
-        let groups: Vec<String> = quest
-            .map(|(short, _)| format!("quest.{short}"))
-            .into_iter()
-            .chain(["repo.harbour".to_owned()])
-            .collect();
-        let groups: Vec<&str> = groups.iter().map(String::as_str).collect();
-        let made = session(address, n, title, "idle", &groups);
-        match quest {
-            Some((short, title)) => on_quest(made, short, title),
-            None => made,
-        }
-    };
-    let sessions = [
-        on("WREN01", 1, "Wren", Some(("tides", "Tides"))),
-        on("KITE01", 2, "Kite", Some(("tides", "Tides"))),
-        on("GULL01", 3, "Gull", Some(("oars", "Oars"))),
-        on("TERN01", 4, "Tern", None),
-    ];
-    let machines = [json!({"name": "skiff", "state": "ready"})];
-    Mycelium::of("work", &[], &sessions, &machines)
-}
-
-#[test]
-fn a_network_of_ties_holds_its_sessions_strongest_first_titled_by_the_quest_most_share() {
-    let mycelium = tied_sessions().with_ties(&[woven(
-        "kite01",
-        &["KITE01", "GULL01", "WREN01"],
-        &["GULL01"],
-    )]);
-    let tied = mycelium
-        .network("ties.kite01")
-        .expect("the network of ties");
-    assert_eq!(tied.shape, Shape::Ties);
-    assert_eq!(
-        tied.cells,
-        ["KITE01", "GULL01", "WREN01"],
-        "its cells as the weaving put them, the most strongly tied first"
-    );
-    assert_eq!(tied.bridges, ["GULL01"], "and its bridges");
-    assert_eq!(
-        tied.title.as_deref(),
-        Some("Tides"),
-        "titled by the quest two of its three share, across the quest of oars"
-    );
-    assert!(
-        mycelium
-            .cell("GULL01")
-            .expect("Gull")
-            .networks
-            .contains(&"ties.kite01".to_owned()),
-        "each of its cells is in it, beside the networks it was in"
-    );
-    assert_eq!(
-        mycelium.networks.first().map(|network| network.shape),
-        Some(Shape::Ties),
-        "networks of ties come first, as who works with whom now"
-    );
-}
-
-#[test]
-fn the_name_a_network_of_ties_is_drawn_by_finds_it() {
-    let mycelium = tied_sessions().with_ties(&[woven("kite01", &["KITE01", "WREN01"], &[])]);
-    let shown = overview(&mycelium, &look(), false, false);
-    let example = shown
-        .lines()
-        .last()
-        .and_then(|line| line.rsplit(' ').next())
-        .expect("the hint's example");
-    assert_eq!(
-        example, "ties.kite01",
-        "the network of ties, drawn first, is the example:\n{shown}"
-    );
-    assert_eq!(
-        mycelium.named_network(example).map(|network| &network.name),
-        Ok(&"ties.kite01".to_owned()),
-        "and what the overview gives finds it"
-    );
-    assert!(
-        mycelium.named_network("kite01").is_err(),
-        "never its strongest cell's name alone, which a session goes by"
-    );
-}
-
-#[test]
-fn a_network_of_ties_holds_only_live_sessions_and_two_of_them() {
-    let mycelium = tied_sessions().with_ties(&[
-        // A machine and a cell gone leave Tern alone, so no network.
-        woven("tern01", &["TERN01", "skiff", "GONE09"], &[]),
-        // Named in lower case, as a tie never names one, still found.
-        woven("wren01", &["wren01", "KITE01"], &["GONE09"]),
-    ]);
-    let tied: Vec<(&str, &[String], &[String])> = mycelium
-        .networks
-        .iter()
-        .filter(|network| network.shape == Shape::Ties)
-        .map(|network| {
-            (
-                network.name.as_str(),
-                network.cells.as_slice(),
-                network.bridges.as_slice(),
-            )
-        })
-        .collect();
-    assert_eq!(
-        tied,
-        [(
-            "ties.wren01",
-            ["WREN01".to_owned(), "KITE01".to_owned()].as_slice(),
-            [].as_slice()
-        )],
-        "a network of ties is two live sessions or more, each by its own name"
-    );
-    assert!(
-        !mycelium
-            .cell("TERN01")
-            .expect("Tern")
-            .networks
-            .iter()
-            .any(|name| name.starts_with("ties.")),
-        "and a cell left alone is in none"
-    );
-}
-
-// For the map (Joel, 2026-12-05): a cell says the network of ties it is
-// woven in, so a page groups cells by it from their own records. It is
-// the weaving's word, by the name its `woven` record is keyed with,
-// whether or not a network of ties formed of it among the cells held
-// here.
-#[test]
-fn a_session_says_the_network_the_weaving_names_it_in() {
-    let mycelium = tied_sessions().with_ties(&[
-        // Named in lower case, as a tie never names one, still found.
-        woven("kite01", &["KITE01", "wren01"], &[]),
-        // Its other cells are a machine and one gone, so no network
-        // forms here, and Tern is woven there all the same.
-        woven("gone09", &["GONE09", "TERN01", "skiff"], &[]),
-        // A second weaving naming Kite again changes nothing.
-        woven("late", &["KITE01", "GULL01"], &[]),
-    ]);
-    let woven_in = |name: &str| {
-        let cell = mycelium.cell(name).expect("a cell held");
-        serde_json::to_value(cell).expect("a cell as JSON")["woven"].clone()
-    };
-    assert_eq!(
-        (woven_in("KITE01"), woven_in("WREN01")),
-        (json!("kite01"), json!("kite01")),
-        "each session by the name its network's record is keyed with"
-    );
-    assert_eq!(
-        woven_in("TERN01"),
-        json!("gone09"),
-        "though no network of ties formed of it here"
-    );
-    assert_eq!(
-        woven_in("GULL01"),
-        json!("late"),
-        "and one named once is in the network that names it"
-    );
-    assert_eq!(woven_in("skiff"), Value::Null, "a machine is woven in none");
-    // Nor is one named as a session a weaving names is: it says none,
-    // and is told of no network of ties.
-    let sessions = [
-        session("WREN01", 1, "Wren", "idle", &[]),
-        session("KITE01", 2, "Kite", "idle", &[]),
-    ];
-    let machines = [json!({"name": "WREN01", "state": "ready"})];
-    let alike = Mycelium::of("work", &[], &sessions, &machines).with_ties(&[woven(
-        "kite01",
-        &["KITE01", "WREN01"],
-        &[],
-    )]);
-    let said: Vec<Value> = (alike.cells.iter())
-        .filter(|cell| cell.name == "WREN01")
-        .map(|cell| serde_json::to_value(cell).expect("a cell as JSON"))
-        .collect();
-    let tied = |cell: &Value| {
-        let networks = cell["networks"].as_array().cloned().unwrap_or_default();
-        networks.contains(&json!("ties.kite01"))
-    };
-    let woven_and_tied: Vec<(Value, bool)> = (said.iter())
-        .map(|cell| (cell["woven"].clone(), tied(cell)))
-        .collect();
-    assert_eq!(said.len(), 2, "a session and a machine of one name");
-    assert!(
-        woven_and_tied.contains(&(json!("kite01"), true))
-            && woven_and_tied.contains(&(Value::Null, false)),
-        "the session is woven and tied, the machine named as it neither: {woven_and_tied:?}"
-    );
-    // Kite is named by two weavings, so it is in the first alone: its
-    // networks say the one its `woven` does, and the second, left with
-    // Gull only, forms none.
-    let kite = mycelium.cell("KITE01").expect("Kite");
-    let tied: Vec<&str> = (kite.networks.iter())
-        .filter(|network| network.starts_with("ties."))
-        .map(String::as_str)
-        .collect();
-    assert_eq!(
-        tied,
-        ["ties.kite01"],
-        "its networks and its `woven` say one"
-    );
-    assert!(
-        (mycelium.networks.iter()).all(|network| network.name != "ties.late"),
-        "and no network forms of a cell another already holds"
-    );
-    let apart = tied_sessions().with_ties(&[woven("kite01", &["KITE01", "WREN01"], &[])]);
-    let gull = serde_json::to_value(apart.cell("GULL01").expect("Gull")).expect("a cell as JSON");
-    assert!(
-        gull.get("woven").is_none(),
-        "a session tied closely to nobody says none: {gull}"
-    );
-}
-
-#[test]
-fn a_record_read_before_its_answers_id_keeps_all_any_ask_does() {
-    let early = paths(&EARLY);
-    for asked in [paths(&RECORD), paths(&WOVEN)] {
-        for path in asked {
-            assert!(early.contains(&path), "{path} kept early");
-        }
-    }
-}
-
-#[test]
-fn a_network_of_ties_as_the_node_streams_it_keeps_its_cells_and_bridges() {
-    let woven = concat!(
-        r#"{"key":"woven:kite01","name":"kite01","#,
-        r#""cells":["KITE01","GULL01"],"bridges":["GULL01"],"heard":5}"#,
-    );
-    // A node writes an answer's `id` first, as serde_json orders its
-    // fields; one written otherwise is read alike.
-    for (before, after) in [
-        (r#"{"id":7,"records":["#, "]}"),
-        (r#"{"records":["#, r#"],"id":7}"#),
-    ] {
-        let answer = format!("{before}{woven}{after}");
-        let mut lines: Vec<&str> = vec![r#"{"id":1}"#];
-        lines.extend([r#"{"id":2}"#, r#"{"id":3}"#, r#"{"id":4}"#]);
-        lines.extend([r#"{"id":5}"#, r#"{"id":6}"#, &answer, ""]);
-        let sent = lines.join("\n");
-        let mut read = Vec::new();
-        answered(sent.as_bytes(), 7, KEEPING, |id, record| {
-            if id == 7 {
-                read.push(record);
-            }
-        })
-        .expect("answered");
-        assert_eq!(
-            read,
-            [json!({"name": "kite01", "cells": ["KITE01", "GULL01"], "bridges": ["GULL01"]})],
-            "its cells and bridges outlast what the networks keep, sent {before}"
-        );
-    }
-}
-
-#[test]
-fn a_teams_bridges_are_neither_kept_nor_asked_for() {
-    let sent = concat!(
-        r#"{"id":1,"records":[{"address":"HARBOR","bridges":[{"repo":"r"}]}]}"#,
-        "\n",
-        r#"{"id":2}"#,
-        "\n",
-        r#"{"id":3}"#,
-        "\n",
-        r#"{"id":4}"#,
-        "\n",
-        r#"{"id":5}"#,
-        "\n",
-        r#"{"id":6}"#,
-        "\n",
-        r#"{"records":[{"key":"woven:kite01","name":"kite01","#,
-        r#""cells":["KITE01","GULL01"],"bridges":["GULL01"],"heard":5}],"id":7}"#,
-        "\n",
-    );
-    let (mut teams, mut read) = (Vec::new(), Vec::new());
-    answered(sent.as_bytes(), 7, KEEPING, |id, record| match id {
-        1 => teams.push(record),
-        _ => read.push(record),
-    })
-    .expect("answered");
-    assert_eq!(read.len(), 1, "the woven record read");
-    assert_eq!(
-        teams,
-        [json!({"address": "HARBOR"})],
-        "while a team's bridges, which the networks never read, are passed over"
-    );
-    let team_asked = &asks()[0]["fields"];
-    assert!(
-        !team_asked
-            .as_array()
-            .expect("fields")
-            .iter()
-            .any(|field| field == "bridges" || field == "cells"),
-        "nor asked for: {team_asked}"
-    );
-}
-
-#[test]
-fn a_network_of_ties_holds_each_cell_once_and_bridges_only_among_them() {
-    let mycelium = tied_sessions().with_ties(&[woven(
-        "kite01",
-        &["KITE01", "WREN01", "kite01"],
-        &["GULL01", "WREN01", "wren01"],
-    )]);
-    let tied = mycelium
-        .network("ties.kite01")
-        .expect("the network of ties");
-    assert_eq!(tied.cells, ["KITE01", "WREN01"], "each cell once");
-    assert_eq!(
-        tied.bridges,
-        ["WREN01"],
-        "a bridge outside its cells, or named twice, is left out"
-    );
-}
-
-#[test]
-fn a_group_named_as_a_network_of_ties_is_a_group_and_keeps_its_name() {
-    let sessions = [
-        session("WREN01", 1, "Wren", "idle", &["ties.kite01"]),
-        session("KITE01", 2, "Kite", "idle", &["ties.kite01"]),
-    ];
-    let mycelium = Mycelium::of("work", &[], &sessions, &[]).with_ties(&[woven(
-        "kite01",
-        &["KITE01", "WREN01"],
-        &[],
-    )]);
-    let named: Vec<(&str, Shape)> = mycelium
-        .networks
-        .iter()
-        .filter(|network| network.name == "ties.kite01")
-        .map(|network| (network.name.as_str(), network.shape))
-        .collect();
-    assert_eq!(
-        named,
-        [("ties.kite01", Shape::Group)],
-        "the group keeps its name, and the weaving gives way"
-    );
-}
-
-#[test]
-fn a_quest_is_found_by_its_title_beside_the_network_of_ties_it_titles() {
-    let mycelium = tied_sessions().with_ties(&[woven("kite01", &["KITE01", "WREN01"], &[])]);
-    assert_eq!(
-        mycelium
-            .network("ties.kite01")
-            .and_then(|tied| tied.title.as_deref()),
-        Some("Tides"),
-        "the network of ties is drawn under the quest's title"
-    );
-    assert_eq!(
-        mycelium
-            .named_network("Tides")
-            .map(|each| each.name.as_str()),
-        Ok("quest.tides"),
-        "and the title finds the quest alone"
-    );
-    assert_eq!(
-        mycelium
-            .named_network("ties.kite01")
-            .map(|each| each.name.as_str()),
-        Ok("ties.kite01"),
-        "while its name finds the network of ties"
-    );
-}
-
-#[test]
-fn a_network_of_ties_named_as_a_quests_short_leaves_the_short_to_the_quest() {
-    // Named for a cell whose address is the quest's short, as one named
-    // for an orchestrator is its orchestration's.
-    let mycelium = tied_sessions().with_ties(&[woven("tides", &["KITE01", "WREN01"], &[])]);
-    assert_eq!(
-        mycelium
-            .named_network("tides")
-            .map(|each| each.name.as_str()),
-        Ok("quest.tides"),
-        "the short finds the quest alone"
-    );
-    assert_eq!(
-        mycelium
-            .named_network("ties.tides")
-            .map(|each| each.name.as_str()),
-        Ok("ties.tides"),
-        "while its name finds the network of ties"
-    );
-}
-
-#[test]
-fn a_network_of_ties_half_on_a_quest_is_titled_by_it_over_their_repository() {
-    let mycelium = tied_sessions().with_ties(&[woven(
-        "wren01",
-        &["WREN01", "KITE01", "GULL01", "TERN01"],
-        &[],
-    )]);
-    assert_eq!(
-        mycelium
-            .network("ties.wren01")
-            .and_then(|tied| tied.title.as_deref()),
-        Some("Tides"),
-        "a quest holding half comes before the repository holding all"
-    );
-
-    // A session that says its quest's group twice is held by it once:
-    // of these four, one is on tides, so their repository titles them.
-    let harbour = ["repo.harbour"];
-    let twice = ["quest.tides", "quest.tides", "repo.harbour"];
-    let tides = |made: Value| on_quest(made, "tides", "Tides");
-    let sessions = [
-        tides(session("WREN01", 1, "Wren", "idle", &twice)),
-        session("KITE01", 2, "Kite", "idle", &harbour),
-        session("GULL01", 3, "Gull", "idle", &harbour),
-        session("TERN01", 4, "Tern", "idle", &harbour),
-        // A second on tides, tied to none of them, so its quest is a
-        // network.
-        tides(session("SWAN01", 5, "Swan", "idle", &["quest.tides"])),
-    ];
-    let mycelium = Mycelium::of("work", &[], &sessions, &[]).with_ties(&[woven(
-        "wren01",
-        &["WREN01", "KITE01", "GULL01", "TERN01"],
-        &[],
-    )]);
-    assert_eq!(
-        mycelium
-            .network("ties.wren01")
-            .and_then(|tied| tied.title.as_deref()),
-        Some("harbour"),
-        "a quest said twice by one of four holds one, not half"
-    );
-}
-
-#[test]
-fn a_network_of_ties_across_quests_is_titled_by_their_repository_or_by_nothing() {
-    let mycelium = tied_sessions().with_ties(&[
-        // Tern on no quest, Gull on oars: the repository all share.
-        woven("tern01", &["TERN01", "GULL01"], &[]),
-    ]);
-    assert_eq!(
-        mycelium
-            .network("ties.tern01")
-            .and_then(|tied| tied.title.clone()),
-        Some("harbour".to_owned()),
-        "oars holds half, but a quest of one cell is no network, so the repository titles it"
-    );
-    let apart = [
-        session("WREN01", 1, "Wren", "idle", &[]),
-        session("KITE01", 2, "Kite", "idle", &[]),
-    ];
-    let mycelium = Mycelium::of("work", &[], &apart, &[]).with_ties(&[woven(
-        "wren01",
-        &["WREN01", "KITE01"],
-        &[],
-    )]);
-    assert_eq!(
-        mycelium
-            .network("ties.wren01")
-            .map(|tied| tied.title.clone()),
-        Some(None),
-        "cells sharing nothing title it with nothing"
-    );
-}
-
-#[test]
-fn a_realm_with_no_ties_draws_no_heading_for_them() {
-    let drawn = overview(&tied_sessions().with_ties(&[]), &look(), false, false);
-    assert!(!drawn.contains("tied by work"), "{drawn}");
-    let tied = tied_sessions().with_ties(&[woven("kite01", &["KITE01", "WREN01"], &[])]);
-    let drawn = overview(&tied, &look(), false, false);
-    assert!(drawn.contains("tied by work"), "{drawn}");
-}
-
 #[test]
 fn what_is_read_of_a_receptor_keeps_how_many_units_are_wanted_of_it() {
     let mut served = receptor("changes", "skiff", "quiet", 0);
@@ -3878,6 +3507,16 @@ fn named<'a>(mycelium: &'a Mycelium, asked: &str) -> Result<&'a str, String> {
     mycelium.named_cell(asked).map(|each| each.name.as_str())
 }
 
+/// What is said where no cell of the harbour's goes by `asked`,
+/// written out: the lead's rule of 11 December 2026 is that a refusal
+/// ends with the call that works from where its asker stands.
+fn none_named(asked: &str) -> String {
+    format!(
+        "no cell is named {asked}; `mycelium --realm work cells --all` lists each cell this \
+         command reads, by its name"
+    )
+}
+
 // A session says the addresses it goes by, and each session of a
 // quest may say its quest's address, which is one cell's name. So
 // the cell of a name is found before one that says it among its own.
@@ -3921,7 +3560,7 @@ fn a_word_that_could_be_no_address_finds_no_cell_that_says_it_as_one() {
     for asked in ["far-join", long.as_str()] {
         assert_eq!(
             named(&mycelium, asked),
-            Err(format!("no cell is named {asked}")),
+            Err(none_named(asked)),
             "{asked} is no address, and found the cell that says it as one"
         );
     }
@@ -3947,7 +3586,7 @@ fn the_oldest_addresses_a_session_says_past_sixty_four_find_no_cell() {
     for asked in ["PAST0000", "PAST0005", "PAST0006"] {
         assert_eq!(
             named(&mycelium, asked),
-            Err(format!("no cell is named {asked}")),
+            Err(none_named(asked)),
             "{asked} is older than the sixty-four a session is judged by"
         );
     }
@@ -3979,7 +3618,7 @@ fn a_record_cut_for_another_lane_is_found_by_its_name_and_title_alone() {
     for asked in ["EF5B865E", "eba482f1"] {
         assert_eq!(
             named(&mycelium, asked),
-            Err(format!("no cell is named {asked}")),
+            Err(none_named(asked)),
             "{asked} found a cell by what {whole} said before it was cut"
         );
     }
@@ -4027,7 +3666,7 @@ fn a_cell_is_found_by_the_last_eight_of_its_sessions_id_in_either_case() {
     for asked in ["0000eba482f1", "ba482f1"] {
         assert_eq!(
             named(&mycelium, asked),
-            Err(format!("no cell is named {asked}")),
+            Err(none_named(asked)),
             "{asked} found a cell by another part of its id"
         );
     }
@@ -4088,8 +3727,8 @@ fn two_cells_that_go_by_one_address_are_said_by_name_as_either() {
 
     assert_eq!(
         named(&mycelium, "ef5b865e"),
-        Err("ef5b865e could be KELP02 or KELP03".to_owned()),
-        "the words say what was typed and each cell it could be"
+        Err("ef5b865e could be KELP02 or KELP03; ask again by KELP02 or KELP03, whole".to_owned()),
+        "the words say what was typed, each cell it could be, and the word that asks for each"
     );
 }
 
@@ -4134,6 +3773,85 @@ fn a_name_that_ends_another_cells_id_picks_neither() {
         assert!(
             could_be(&found, asked, &["5EA5ED01", "ENDS01"]),
             "{asked} is one cell's name and the end of another's id: {found:?}"
+        );
+    }
+}
+
+// The lead's rule of 11 December 2026: a refusal ends with the call
+// that works. Council 000025 (F1) showed «ask again by one of those
+// names, whole» false here: the name typed whole is what was refused.
+// So each word said is one the same judge takes for that cell alone:
+// its name, else the end of its session's id.
+#[test]
+fn one_of_several_is_asked_for_by_a_word_that_picks_it_alone() {
+    let mycelium = harbour_with(vec![
+        ending_in("5EA5ED01", 5, "00000005"),
+        ending_in("ENDS01", 6, "5ea5ed01"),
+    ]);
+
+    assert_eq!(
+        named(&mycelium, "5EA5ED01"),
+        Err(
+            "5EA5ED01 could be 5EA5ED01 or ENDS01; ask again by 00000005 or ENDS01, whole"
+                .to_owned()
+        ),
+        "the name that was refused is said again as the word to ask by"
+    );
+    for (word, cell) in [("00000005", "5EA5ED01"), ("ENDS01", "ENDS01")] {
+        assert_eq!(
+            named(&mycelium, word),
+            Ok(cell),
+            "the word said picks another"
+        );
+    }
+}
+
+// A machine has no session, so no id to end: one named as a session's
+// id ends is asked for by no word, and is said so beside the word
+// that asks for the session.
+#[test]
+fn one_that_no_word_picks_alone_is_said_beside_the_words_that_pick_the_rest() {
+    let [teams, mut sessions, mut machines] = records();
+    sessions.push(ending_in("ENDS01", 6, "5ea5ed01"));
+    machines.push(json!({"name": "5EA5ED01", "state": "ready"}));
+    let mycelium = Mycelium::of("work", &teams, &sessions, &machines);
+
+    assert_eq!(
+        named(&mycelium, "5ea5ed01"),
+        Err(
+            "5ea5ed01 could be 5EA5ED01 or ENDS01; ask again by ENDS01, whole; no word picks \
+             5EA5ED01 alone"
+                .to_owned()
+        ),
+        "the machine is said to be asked for by a word, or the session by none"
+    );
+    assert_eq!(named(&mycelium, "ENDS01"), Ok("ENDS01"), "the word said");
+}
+
+// Two sessions each named as the other's id ends: every word either
+// goes by is the other's too. No call asks for one, so the refusal
+// says so and who is told, never the person by default.
+#[test]
+fn where_no_word_picks_any_of_several_no_call_is_named_and_who_is_told_is() {
+    let mycelium = harbour_with(vec![
+        ending_in("AAAA0001", 5, "bbbb0002"),
+        ending_in("BBBB0002", 6, "aaaa0001"),
+    ]);
+
+    // Each is said in the order it was found: by its name, then by
+    // the end of its id.
+    for (asked, either) in [
+        ("AAAA0001", "AAAA0001 or BBBB0002"),
+        ("bbbb0002", "BBBB0002 or AAAA0001"),
+    ] {
+        assert_eq!(
+            named(&mycelium, asked),
+            Err(format!(
+                "{asked} could be {either}, and no word picks one of them alone. It isn't the \
+                 person's to mend: a session that meets this tells its orchestrator, as a \
+                 finding"
+            )),
+            "a word that asks for neither alone is said to"
         );
     }
 }

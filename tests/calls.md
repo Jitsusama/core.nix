@@ -15,6 +15,7 @@ row of a call no source names, a case no test declares, and a count of
 | `--realm _ cells --all` | `every_cell_of_thirty_one_is_listed_by_its_address_where_all_are_asked` | |
 | `--realm _ holds kept` | `holds_kept_prints_a_line_for_each_session_the_node_keeps` | Said where its node can't read its boot's id, which no case lays. |
 | `--realm _ hyphae list` | `a_quest_that_is_no_id_is_refused_by_the_command_before_either_socket_is_asked` | Said by a node's socket, in that node's realm; run as a room's session told a worker socket, which a stand-in answers. |
+| `--realm _ networks --all` | `a_name_nothing_goes_by_names_the_call_that_lists_every_one_and_it_does` | Said with `--socket` and the socket after the realm where its asker named one other than the realm's own, and run so too, as `--realm _ cells --all` is by the same case. |
 | `--realm _ sensed --cell _` | `a_read_of_what_a_cell_senses_is_answered_where_its_realm_is_named` | A hold told no realm, with no node's socket at its place, reads with neither form. |
 | `--realm _ sprout -- _` | `a_sprout_below_naming_its_words_alone_asks_the_worker_socket_once_for_a_lane_in_no_folder` | Said by the worker socket to a session below its own hold, which asks it as that case does. |
 | `--realm _ stays _` | `stays_asks_this_machines_node_to_lay_a_rooms_mark_and_lift_lifts_it` | Said by a room's mark, and by the room to an asker at its own socket, for the machine that made it. |
