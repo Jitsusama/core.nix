@@ -336,6 +336,89 @@ async fn an_end_held_is_written_as_another_presents_or_its_connection_closes_unh
     );
 }
 
+// An end held of a session is held still where its connection
+// then says a presence of another session that the node doesn't
+// keep: the connection holds the first as it did, so the end is
+// written at the look that finds nothing vouching for a start of
+// it. Dropped as the other presence was said, before that presence
+// was kept, the first read as living until its connection closed.
+#[tokio::test(start_paused = true)]
+async fn an_end_held_outlasts_a_presence_of_another_session_that_isnt_kept() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::room(room.path(), None);
+    names(&shared.held.join("5e551011.json"), "09e1");
+    let holdings = Holdings::default();
+    let present = connects(&shared, &holdings, Some(500));
+    let answer = present.be(presence("09e1", "3WRKR5"));
+    assert!(answer.is_ok(), "it is present: {answer:?}");
+    let answer = present.be(ended("09e1", "3WRKR5"));
+    assert!(matches!(answer, Ok(Said::Present)), "held: {answer:?}");
+
+    // A folder the account may not write refuses the other once.
+    shared
+        .store
+        .refuse_own_presence(std::io::ErrorKind::PermissionDenied);
+    let answer = present.be(presence("09e2", "3WRKR6"));
+    let refused = answer.expect_err("the other presence isn't kept");
+    assert!(
+        refused.starts_with("the presence of 09e2 isn't kept: "),
+        "and its asker is told so: {refused}"
+    );
+    assert!(
+        !stands(&shared.store, "09e2") && lives_to_a_link(&shared.store, "09e1"),
+        "the first stands as it did, and the other nowhere"
+    );
+
+    tokio::time::advance(Duration::from_secs(5 * 60)).await;
+    holdings.let_go_ended(&shared);
+    assert!(
+        says_ended(&shared.store, "09e1"),
+        "the end held of the first is written once five minutes have passed"
+    );
+    assert_eq!(
+        said_of("09e1", "5 min have passed since it was first said"),
+        (1, 1),
+        "the log says the end was held, and written, and why"
+    );
+}
+
+// A presence of another session that is kept takes the place of the
+// one its connection held, whose presence is let go with the end
+// held of it, written nowhere. So an end the other then says is
+// held since it was said, not since the first's was.
+#[tokio::test(start_paused = true)]
+async fn an_end_held_goes_with_its_session_as_another_is_kept_in_its_place() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::room(room.path(), None);
+    let hold = shared.held.join("5e551011.json");
+    names(&hold, "09e3");
+    let holdings = Holdings::default();
+    let present = connects(&shared, &holdings, Some(500));
+    let answer = present.be(presence("09e3", "3WRKR5"));
+    assert!(answer.is_ok(), "it is present: {answer:?}");
+    let answer = present.be(ended("09e3", "3WRKR5"));
+    assert!(matches!(answer, Ok(Said::Present)), "held: {answer:?}");
+    tokio::time::advance(Duration::from_secs(4 * 60)).await;
+
+    names(&hold, "09e4");
+    let answer = present.be(presence("09e4", "3WRKR6"));
+    assert!(answer.is_ok(), "another is kept in its place: {answer:?}");
+    assert!(!stands(&shared.store, "09e3"), "the first is let go");
+    let answer = present.be(ended("09e4", "3WRKR6"));
+    assert!(matches!(answer, Ok(Said::Present)), "held: {answer:?}");
+    tokio::time::advance(Duration::from_secs(61)).await;
+    holdings.let_go_ended(&shared);
+    assert!(
+        lives_to_a_link(&shared.store, "09e4"),
+        "its end is held a minute after it was said, five after the first's"
+    );
+    assert_eq!(
+        said_of("09e3", "").1,
+        0,
+        "and the log says no end of the first was written"
+    );
+}
+
 // An end is written as it is said where no hold starts its session
 // again. A record whose holder has gone vouches for nothing; nor
 // does a hold whose command names no session, or another; nor one
