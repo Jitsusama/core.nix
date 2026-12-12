@@ -167,6 +167,7 @@ pub use before_it_stood::{closed_unheard, failure_said, never_stood, never_up, t
 use dial::Connection;
 pub use frames::copies;
 pub use frames::kinds::Frame;
+use frames::kinds::says_its_body_alone;
 use frames::queued::{Waiting, pull};
 use frames::read_and_sent::{read_frames, send};
 pub use frames::tally;
@@ -7872,32 +7873,6 @@ fn answers_to(presence: &store::Presence, name: &str) -> bool {
     names(&presence.session, &presence.body)
         .iter()
         .any(|its| its.eq_ignore_ascii_case(name))
-}
-
-/// Whether a presence says no lease: an end says a stub with a list of
-/// no leases, and a word that says no list says none either.
-fn unleased(leases: Option<&[Value]>) -> bool {
-    leases.is_none_or(<[Value]>::is_empty)
-}
-
-/// Whether `frame`, a presence, says its body alone: no lease, no
-/// hold, no starter, no hold stood in before and no return beside
-/// it. A word that is no presence says none of them, and is none.
-/// Every word of a presence is named, so one added later is weighed
-/// here rather than read as said alone.
-fn says_its_body_alone(frame: &Frame) -> bool {
-    matches!(
-        frame,
-        Frame::Presence {
-            session: _,
-            body: _,
-            leases,
-            held: None,
-            started_by: None,
-            held_before,
-            returning: None,
-        } if unleased(leases.as_deref()) && held_before.is_empty()
-    )
 }
 
 /// Whether a presence a worker said speaks only for a session of its own

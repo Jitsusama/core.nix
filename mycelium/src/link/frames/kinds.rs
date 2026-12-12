@@ -1,5 +1,6 @@
 //! The frames a link says, a line each: every kind one end sends the
-//! other, with what it carries.
+//! other, with what it carries, and whether a presence says
+//! its body alone.
 
 use crate::facts::Machine;
 use crate::hold;
@@ -515,4 +516,30 @@ pub enum Frame {
         /// [`kept::MOST_TOLD`]: crate::carry::kept::MOST_TOLD
         carries: Vec<Value>,
     },
+}
+
+/// Whether a presence says no lease: an end says a stub with a list of
+/// no leases, and a word that says no list says none either.
+fn unleased(leases: Option<&[Value]>) -> bool {
+    leases.is_none_or(<[Value]>::is_empty)
+}
+
+/// Whether `frame`, a presence, says its body alone: no lease, no
+/// hold, no starter, no hold stood in before and no return beside
+/// it. A word that is no presence says none of them, and is none.
+/// Every word of a presence is named, so one added later is weighed
+/// here rather than read as said alone.
+pub(in crate::link) fn says_its_body_alone(frame: &Frame) -> bool {
+    matches!(
+        frame,
+        Frame::Presence {
+            session: _,
+            body: _,
+            leases,
+            held: None,
+            started_by: None,
+            held_before,
+            returning: None,
+        } if unleased(leases.as_deref()) && held_before.is_empty()
+    )
 }
