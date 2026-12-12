@@ -264,7 +264,8 @@ impl Carrier {
     /// ([`Carrier::reached`]) that isn't noted as holding it, or one
     /// its press's road is still to ask ([`Carrier::the_presss`]),
     /// which the lock alone keeps it from. A machine waiting to be
-    /// tried again is owed it all the same.
+    /// tried again is owed it all the same. None is noted as lacking
+    /// a stop on everything, which its press puts too (`note.rs`).
     fn owes(&self, here: Here<'_>, (name, record): (&str, &Value), machines: &[Reached]) -> bool {
         let note = self.given(here.state, name);
         let lacks = |machine: &str| note.holds(machine) != Some(record);
