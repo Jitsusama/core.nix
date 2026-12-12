@@ -250,6 +250,47 @@ function besideWants(split, wanted) {
         history: split.history };
 }
 
+// What a session's want's look `one` is told by beside the same look in its presence: its
+// session and its title, each on one line; "" for a look that is no want's.
+function twinNamed(one) {
+    return one?.want === undefined ? ""
+        : `${one.want.address}\n${told(one.title, NAME_MOST)}`;
+}
+
+// `answered` (each look a presence says that he answered as its session's want, by its id
+// with the instant its session said it as) with each look of `split` a presence says that
+// is the look `one` he just answered (twinNamed) laid in, and each let go that no presence
+// says as it stood any more, so it never holds more than the presences say. By the
+// presence's own id and instant, never his answer's: his clock and its session's are two
+// machines', and another look of that session under the same title is another id.
+function answeredAs(answered, split, one) {
+    const twin = twinNamed(one ?? null);
+    const still = {};
+    for (const look of split.waiting.concat(split.reading).filter(stood)) {
+        if (twin !== "" && `${look.address}\n${look.title}` === twin) {
+            still[look.id] = look.since;
+        } else if (answered?.[look.id] === look.since) {
+            still[look.id] = look.since;
+        }
+    }
+    return still;
+}
+
+// A split with each look a presence says left out where he answered it already as its
+// session's want (`answered`, answeredAs's): its session lowers the want at his answer
+// and may say the look in its presence long after, where it read as one unanswered, its
+// choices his to press a second time (2026-12-12: one stood so 48 minutes after his
+// answer). One its session said anew since, at another instant or under another id, is
+// another showing, and stays.
+function besideAnswers(split, answered) {
+    const given = answered ?? {};
+    const done = one => stood(one) && Object.keys(given).includes(one.id)
+        && given[one.id] === one.since;
+    const kept = list => list.filter(one => !done(one));
+    return { waiting: kept(split.waiting), reading: kept(split.reading),
+        history: split.history };
+}
+
 // The session look `one` leads to, among those heard, running before parked: the one at
 // the address that says it, and no other, whatever quest or pi id its presence claims.
 function cellOf(one, running, parked) {
