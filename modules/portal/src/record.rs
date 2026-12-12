@@ -38,7 +38,7 @@
 use std::collections::HashMap;
 
 use serde_json::Value;
-use terminal_kit::layout::{cut, one_line};
+use terminal_kit::layout::one_line;
 
 use crate::wrote;
 
@@ -360,11 +360,13 @@ fn compacted(entry: &Value) -> String {
 }
 
 /// Words as one line of the page, cut at a word: each run of spaces
-/// and line ends in them is one space.
+/// and line ends in them is one space. A word too long for what is
+/// left of the line is shortened as its row would shorten it, so a
+/// path longer than the line still says the file.
 fn one(words: &str) -> String {
     // No more words than squares are read of a wall of them.
     let words: Vec<&str> = words.split_whitespace().take(CALL).collect();
-    cut(&words.join(" "), CALL)
+    broken::fitted(&words.join(" "), CALL)
 }
 
 /// The lines of a turn of the model's: what it wrote and each tool it
@@ -703,6 +705,16 @@ mod tests {
         assert_eq!(read.len(), 7, "a script of forty lines is one line");
         let wrote = "Tool e7: write /src/new.rs //! A new file.";
         assert_eq!(read[6], wrote, "the file ahead of what was written");
+        // A path longer than the line keeps its end, which names
+        // the file: left out whole, the line said `write`.
+        let deep = format!("/src{}/new.rs", "/deeper".repeat(40));
+        let arguments = json!({"content": "//! A new file.", "path": deep});
+        let read = page(&[call("e8", "write", arguments)]);
+        let line = read[0].strip_prefix("Tool e8: ").expect("its line");
+        assert!(line.chars().count() <= CALL, "cut all the same: {line}");
+        let starts = line.starts_with("write /\u{2026}/deeper/");
+        let ends = line.ends_with("/deeper/new.rs\u{2026}");
+        assert!(starts && ends, "a long path by its end: {line}");
         assert!(long.chars().count() <= CALL, "a long call is cut: {long}");
         assert!(
             long.ends_with('\u{2026}'),
