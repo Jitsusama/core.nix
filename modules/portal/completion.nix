@@ -15,6 +15,8 @@ let
 in
 # One script for each name the program is installed under, which asks
 # the program by that name.
+# Kept in Nix because each line reads what Nix gives it by a path only
+# Nix knows: the kit's script, the program's build and this one's output.
 runCommandLocal "portal-zsh-completion" { } ''
   mkdir -p ${scripts}
   for name in portal ostiole; do
