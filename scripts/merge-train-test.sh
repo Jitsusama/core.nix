@@ -795,7 +795,7 @@ unheld "a landing refused in a dev shell named by its word"
 # said the tip made again builds: it is named to build the checks at.
 printf '%s\n' 1 "error: unable to download the dev shell" \
   "error: no route to cache.example.org" > "${work}/checks"
-rode refuses "couldn't be type-checked here, so nothing landed: \`nix develop path:${laid}/tree -c cargo-clippy clippy --color never --locked --all-targets -- -D warnings\` ended 1 with no word from cargo that it doesn't compile, saying last: error: no route to cache.example.org" \
+rode refuses "couldn't be type-checked here, so nothing landed: \`nix develop path:${laid}/tree -c cargo-clippy clippy --color never --locked --all-targets -- -D warnings\`${crate_under:+, asked in its folder ${crate_under},} ended 1 with no word from cargo that it doesn't compile, saying last: error: no route to cache.example.org" \
   "a tip made again that cargo can't be asked of doesn't land" land "${unsound}"
 points refs/heads/main "${west}" "and main stays where it was"
 named=$(sed -n 's/.*build the checks at \([0-9a-f]\{12\}\), pushed as train\/\1, then land that.*/\1/p' \
@@ -2540,6 +2540,27 @@ unheld "a landing that waited its turn"
 if [[ -e ${work}/ps-asked ]]; then
   echo "FAIL a landing asks the shell and /proc whether a holder lives," \
     "never a ps that a room may not have: ps was asked" >&2
+  failed=1
+fi
+
+# A landing may be asked from any folder of the checkout: the tip is
+# laid whole, from the checkout's top, and cargo is asked over what
+# a landing asked from the top lays. Until the change after 11
+# December 2026 git laid the folder the landing was asked from
+# alone, which holds no flake to name a shell by.
+moved_under from-below "is asked from a folder below the checkout's top"
+before=$(checked)
+landing=0
+said=$(cd src && bash "${train}" land "${under}" 2>&1) || landing=$?
+over=""
+[[ ! -e ${work}/checked ]] || over=$(tail -n 1 "${work}/checked")
+over=" ${over##* over }"
+asked=$(checked)
+if ((landing != 0)) || [[ ${asked} == "${before}" || ${over} != *" nix "* || ${over} != *" src "* ||
+  ${said} != *"which type-checked its every target"* ]]; then
+  echo "FAIL a landing asked from a folder below the checkout's top lays" \
+    "the whole tip and lands as one asked from the top does: it ended" \
+    "${landing}, cargo asked $((asked - before)) times over${over}and it said: ${said}" >&2
   failed=1
 fi
 

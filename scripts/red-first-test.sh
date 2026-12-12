@@ -1232,6 +1232,55 @@ if [[ -n ${crate_under} ]]; then
   commit 'test(src): pin that it is plain'
   expect 1 main outside-pin "says it pins, but touches ${crate_ups}Cargo.lock" \
     "a pin in a commit that touches cargo's own file above the crate's folder is judged"
+  # A file outside the crate's folder that the crate's Rust names
+  # for the compiler by a way up is compiled in, so a test commit
+  # that touches it is no test's alone, whatever kind of file it
+  # is.
+  git checkout -q -b names-above main
+  echo 'drawn' > "${crate_ups}words.sql"
+  echo "pub const WORDS: &str = include_str!(\"../${crate_ups}words.sql\");" > src/reads.rs
+  commit 'feat(src): read words that lie above the crate'
+  git checkout -q -b outside-named names-above
+  echo 'more' >> "${crate_ups}words.sql"
+  commit 'test(src): what the tests need'
+  add_test plain '#[test]'
+  commit 'test(src): pin that it is plain'
+  expect 1 names-above outside-named \
+    "touches ${crate_ups}words.sql, which isn't a test's alone, so every pin is judged" \
+    "a test commit that touches a file above the crate's folder which its Rust compiles in sets every pin aside"
+  # One in a folder the crate's way there shares is said, and read,
+  # by the shortest way to it, as Rust that names it by a path does.
+  if [[ ${crate_under} == */* ]]; then
+    git checkout -q -b names-near main
+    mkdir -p "../beside it"
+    echo 'drawn' > "../beside it/words.sql"
+    echo 'pub const WORDS: &str = include_str!("../../beside it/words.sql");' > src/reads.rs
+    commit 'feat(src): read words that lie beside the crate'
+    git checkout -q -b outside-near names-near
+    echo 'more' >> "../beside it/words.sql"
+    commit 'test(src): what the tests need'
+    add_test plain '#[test]'
+    commit 'test(src): pin that it is plain'
+    expect 1 names-near outside-near \
+      "touches ../beside it/words.sql, which isn't a test's alone, so every pin is judged" \
+      "a test commit that touches a file beside the crate's folder which its Rust compiles in sets every pin aside"
+  fi
+  # And one of the crate's own that its Rust names by a way up to
+  # the top and back down is said as any file of the crate's is.
+  git checkout -q -b names-back main
+  mkdir -p data
+  echo 'drawn' > data/words.sql
+  echo "pub const WORDS: &str = include_str!(\"../${crate_ups}${crate_under}/data/words.sql\");" \
+    > src/reads.rs
+  commit 'feat(src): read words by a way up and back down'
+  git checkout -q -b back-named names-back
+  echo 'more' >> data/words.sql
+  commit 'test(src): what the tests need'
+  add_test plain '#[test]'
+  commit 'test(src): pin that it is plain'
+  expect 1 names-back back-named \
+    "touches data/words.sql, which isn't a test's alone, so every pin is judged" \
+    "a test commit that touches a file of the crate's which its Rust compiles in by a way up and back sets every pin aside"
 fi
 
 # One more, from the tree itself: src/link/mod.rs is long, and the
@@ -1672,6 +1721,9 @@ named=0
 while read -r file words; do
   named=$((named + 1))
   git checkout -q -b "named-${named}" main
+  # The last climbs to the repository's top, wherever the crate
+  # lies, and the file it names lies there.
+  [[ ${file} != OVER.md ]] || file=${crate_ups}${file}
   mkdir -p "$(dirname "${file}")"
   echo 'words' > "${file}"
   echo "${words}" >> src/tests.rs

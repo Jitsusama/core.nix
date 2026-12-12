@@ -342,6 +342,13 @@ roomed=$(commit "a head on the main whose gate names checks around the crate")
 git checkout -q -b roomed-tip "${roomy}"
 git merge -q --no-ff -m "that head on its main" roomed
 roomed_tip=$(git rev-parse HEAD)
+# And a head on that main whose own gate says, among those around, a
+# line that is no check's name.
+cut_at shapeless "${roomy}"
+sed -i 's|"--asks --around") printf|"--asks --around") echo "no check; a word of its own"; printf|' \
+  scripts/merge-gate.sh
+git add scripts
+shapeless=$(commit "a head whose gate names no check among those around the crate")
 # A main that gained a test program since `plain` was cut, and one
 # after it that gained a test which breaks on what `plain` changes;
 # and the tip of `plain` on each: only a tip's tree holds both what
@@ -1902,5 +1909,14 @@ check 0 has "${log}" $'\n'"of those 7, ${around_said}"$'\n' "and they are counte
 check 0 has "${asked}" \
   "mycelium/${roomed} ${at_head} checks.x86_64-linux.reads-the-crate checks.x86_64-linux.reads-it-too" \
   "and each is built at the head with the crate's own"
+# The words are the head's own there, so an answer with a line that
+# has no check's shape is kept from the log whole.
+orders
+mac_fetched
+shell_says
+ran "${work}/roomy-origin" "${shapeless}"
+check 0 lacks "${log}" "of those 7" \
+  "a head whose own gate says a line that is no check's among those around has none of them counted"
+check 0 lacks "${log}" "a word of its own" "and no word of that line is in the log"
 
 finish

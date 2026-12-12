@@ -149,7 +149,7 @@ fi
 ahead_of() {
   local name
   for name in "$@"; do
-    [[ ${name} == mycelium* ]] || name=mycelium-${name}
+    [[ ${name} == mycelium || ${name} == mycelium-* ]] || name=mycelium-${name}
     echo "${name}"
   done
 }
@@ -238,5 +238,35 @@ if ((changed != 7)) || ! cmp -s "${copied}" "${gate}"; then
     "laid, is tried as the gate without them is: ${differs:0:600}" >&2
   failed=1
 fi
+# And it makes no copy of a script that sets one of those words where
+# a copy would hide it, by a word of the shell's, a second time or
+# further in: every suite would pass on a gate no repository runs.
+# The kit's function is asked in a shell of its own, since it ends
+# the shell that asks it where it refuses.
+copies=$(declare -f tried_copy)
+doored=${work}/a-doored-gate.sh
+no_copy() {
+  local why=$1 wanted=$2 told ended=0
+  told=$(work="${work}" crate_under="" bash -c "${copies}"'; tried_copy "$1"' kit "${doored}" 2>&1) ||
+    ended=$?
+  if ((ended != 1)) || [[ ${told} != "FAIL "*"${wanted}"* ]]; then
+    echo "FAIL a gate ${why} is tried by a copy that hides it, or is refused in other" \
+      "words than «${wanted}»: the kit ended ${ended}, saying: ${told:0:600}" >&2
+    failed=1
+  fi
+}
+sed "s|^flake=.*\$|flake=\${MERGE_GATE_FLAKE:-github:Jitsusama/mycelium}|" "${gate}" > "${doored}"
+no_copy "whose flake a shell may name" "sets flake by a \$ or a backtick"
+sed "s|^ahead=\$|ahead=\`cat ahead\`|" "${gate}" > "${doored}"
+no_copy "whose word ahead a command says" "sets ahead by a \$ or a backtick"
+cp "${gate}" "${doored}"
+echo 'ahead=later-' >> "${doored}"
+no_copy "that sets the word ahead a second time" "sets ahead a second time"
+cp "${gate}" "${doored}"
+echo "[[ -z \${ELSEWHERE:-} ]] || crate=\${ELSEWHERE}" >> "${doored}"
+no_copy "that sets the crate's folder further in" "sets crate where the copy writes over nothing"
+sed "s/^around=()\$/around=(\n  \$(cat around)\n)/" "${gate}" > "${doored}"
+no_copy "whose list of checks around the crate a command fills" \
+  "of its list of checks around the crate holds a \$ or a backtick"
 
 finish
