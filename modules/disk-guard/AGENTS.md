@@ -1889,13 +1889,20 @@ or launchd, and [`home.nix`][2] the account's.
   lists it, and `not said` of any other, of a quest whose README won't
   read and of a tree while one won't. A README reads only whole,
   between its two fences, so one cut short as it was written is
-  unread, and only a folder, or a link to one, is a quest. A folder
-  of quests that is there and won't list leaves every quest and tree
-  short of `yes`; one that isn't there holds none. What went unread
-  is said under the owners, a sentence each (the account's config
-  with why, a folder with why, the quests by their count and the
-  least of their ids), and those sentences are a list as
-  `store.quests_unread` in the JSON, null where nothing went unread.
+  unread, and one whose frontmatter holds no line is read and says
+  nothing. Only a folder, or a link to one, is a quest, asked of the
+  entry itself: one whose folder or README won't read is unread,
+  whatever reading it said. A folder of quests that is there and won't
+  list, a link to one that is gone among them, leaves every quest and
+  tree short of `yes`; one that isn't there holds none. What went
+  unread is said under the owners, a sentence each, each with the path
+  that wouldn't read and why: the account's config, each folder once
+  however many sources name it, and the quests by their count with
+  the README of the least of their ids. Those sentences are a list as
+  `store.quests_unread` in the JSON, null where nothing went unread,
+  where the account has no config and where no owner is a quest or a
+  tree, so nothing was asked of the quests; `budgets_unread` beside it
+  is one sentence, left out where the budgets were read.
   The guard, which clears by the same READMEs, reads them as it did:
   one cut short as far as it goes, so a going quest keeps the trees
   it lists above the cut.
@@ -2562,6 +2569,8 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/disks.rs`            | how hard each disk is written, and how worn              |
 | `src/keeps.rs`            | the folders Joel keeps, and why                          |
 | `src/parks.rs`            | the sessions the harness parked, and what each still holds |
+| `src/workspaces/quests.rs` | a folder of quests, as the guard and an account each read it |
+| `src/workspaces/quests/tests.rs` | its cases of an entry that won't list             |
 | `src/ledger.rs`           | what held each disk over two days, and what grew         |
 | `src/swap.rs`             | each day's most swap in use and on the disk, kept 30 days |
 | `src/least.rs`            | each day's least use of each disk, kept 30 days          |

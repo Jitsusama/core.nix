@@ -280,13 +280,27 @@ fn a_going_quest_whose_readme_is_cut_short_still_keeps_the_trees_it_lists() {
     fs::create_dir_all(quests.join("DEF456")).unwrap();
     let cut_short = "---\nstatus: active\ntrees:\n  - path: /t/kept\n";
     fs::write(quests.join("DEF456/README.md"), cut_short).unwrap();
-    // A file named as a quest beside it is no quest, and loses none.
+    // A file named as a quest beside it doesn't stop the folder being
+    // read.
     fs::write(quests.join("ABC123"), "kept by a hand\n").unwrap();
     let unheld = |quests: &Path| {
         let nobody = |_: u32, _: f64| false;
         disk_guard::workspaces::unheld_trees(&records, quests, (None, &Parks::default()), nobody)
     };
     assert_eq!(unheld(&quests), Vec::<PathBuf>::new(), "its tree is kept");
+    // Every reader the guard clears by takes it as far as it goes:
+    // the trees of a quest nobody works on, and of one that is over.
+    let sessions = root.path().join("sessions");
+    fs::create_dir_all(&sessions).unwrap();
+    let nobody = |_: u32, _: u64| false;
+    let rests = (None, &Parks::default());
+    let idle = disk_guard::workspaces::idle_trees(&quests, &sessions, rests, "boot", nobody);
+    assert_eq!(idle, [PathBuf::from("/t/kept")], "an idle quest's tree");
+    fs::create_dir_all(quests.join("GHI789")).unwrap();
+    let over = "---\nstatus: concluded\ntrees:\n  - path: /t/spent\n";
+    fs::write(quests.join("GHI789/README.md"), over).unwrap();
+    let spent = disk_guard::workspaces::finished_trees(&quests);
+    assert_eq!(spent, [PathBuf::from("/t/spent")], "a quest over's tree");
     fs::remove_file(quests.join("DEF456/README.md")).unwrap();
     assert_eq!(unheld(&quests), [PathBuf::from("/t/kept")], "with no quest");
 }

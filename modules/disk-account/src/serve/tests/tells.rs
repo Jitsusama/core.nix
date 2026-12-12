@@ -69,7 +69,10 @@ fn account() -> Value {
                 "shape": "folder", "name": "/hidden/folder", "roots": 1,
                 "alone_bytes": 1, "shared_bytes": 0, "ended": "not said",
             }],
-            "quests_unread": ["\"/hidden/quests\": Not a directory (os error 20)."],
+            "quests_unread": [
+                "A folder of this account's quests couldn't be listed, so no owner is \
+                 said to have ended: \"/hidden/quests\": Not a directory (os error 20).",
+            ],
             "unrooted_paths": 2, "unrooted_bytes": 3,
             "shared_bytes": 5, "keeps_outputs": true,
         },
@@ -331,9 +334,9 @@ fn budgets_that_werent_read_are_told_as_that_and_not_as_why() {
         (&Value::Null, &json!(true)),
         "budgets that weren't read aren't told as none and that they weren't"
     );
-    // A guard that came to say the field of budgets it did read, as no
-    // or as no words, says nothing went unread.
-    for read in [Value::Null, json!(false), json!("")] {
+    // A guard that came to say the field of budgets it did read, as no,
+    // as no words or as a list of none, says nothing went unread.
+    for read in [Value::Null, json!(false), json!(""), json!([])] {
         account["budgets_unread"] = read.clone();
         let record = told::told(&account, &told::ACCOUNT);
         assert_eq!(

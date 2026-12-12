@@ -42,7 +42,8 @@ nothing and clears nothing.
   the store's `store`, the `name` of each of its `other_roots` and of
   each of its `owners`, and the `item` of a budget. `count_notes` is
   how many notes the count left, and `budgets_unread` and the store's
-  `quests_unread` are true or false, where the command says sentences.
+  `quests_unread` are true or false, where the command says sentences
+  that name a config, a folder or a quest's README.
   Class names, `made_by`, `for`, the store's kinds and the drives' names
   stay: they're the machine's declared words and the kernel's. A word
   that holds a `/` is told as nothing, as is text under a size's name.

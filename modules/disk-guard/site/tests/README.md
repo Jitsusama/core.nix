@@ -32,7 +32,8 @@ say where anything is:
 - no `item` of a budget, the folder it is on;
 - `count_notes` as how many notes the count had, and `budgets_unread`
   and the store's `quests_unread` as true or false, where the command's
-  answer holds sentences that open on a path.
+  answer holds sentences that name a config, a folder or a quest's
+  README.
 
 It keeps each class's name with who makes it and what it's for, each
 kind of root's name, and the kernel's name for each drive in `written`.

@@ -285,16 +285,16 @@ mod said {
     }
 
     /// Writes `machine`'s account a config whose guard reads quests
-    /// from each of these `folders` under its root.
+    /// from each of these `folders` under its root, a source each.
     fn reading(machine: &Machine, folders: &[&str]) {
-        let source = |folder: &&str| {
+        let source = |(nth, folder): (usize, &&str)| {
             format!(
-                r#""{folder}": {{ "kind": "workspaces", "path": "{}", "quests": "{}" }}"#,
+                r#""source-{nth}": {{ "kind": "workspaces", "path": "{}", "quests": "{}" }}"#,
                 machine.root.join("workspaces").display(),
                 machine.root.join(folder).display()
             )
         };
-        let sources: Vec<String> = folders.iter().map(source).collect();
+        let sources: Vec<String> = folders.iter().enumerate().map(source).collect();
         let config = format!(
             r#"{{ "version": 1, "scope": "user", "sources": {{ {} }} }}"#,
             sources.join(", ")
@@ -333,10 +333,36 @@ mod said {
     }
 
     /// Whether `sentence` opens with `why` and closes, after a reason,
-    /// with a full stop.
+    /// with a full stop: what a config that won't parse is held to,
+    /// whose reason is its parser's.
     fn gives_a_reason(sentence: &Value, why: &str) -> bool {
         let reason = sentence.as_str().and_then(|said| said.strip_prefix(why));
         reason.is_some_and(|reason| reason.len() > 1 && reason.ends_with('.'))
+    }
+
+    /// What reading a path through a file, and one that isn't there,
+    /// says.
+    const NO_FOLDER: &str = "Not a directory (os error 20)";
+    const NOT_THERE: &str = "No such file or directory (os error 2)";
+
+    /// The sentence of one quest unread for `why`, and of `many`.
+    fn one_unread(why: &str) -> String {
+        format!(
+            "One of this account's quests couldn't be read, so it isn't said to have \
+             ended, nor is any tree: {why}."
+        )
+    }
+
+    fn many_unread(many: usize, why: &str) -> String {
+        format!(
+            "{many} of this account's quests couldn't be read, so none of them is said to \
+             have ended, nor is any tree: the first, {why}."
+        )
+    }
+
+    /// A path under `machine`'s root as a sentence says it.
+    fn quoted(machine: &Machine, path: &str) -> String {
+        format!("\"{}\"", machine.root.join(path).display())
     }
 
     /// `OWNERS` with whether each has ended where one quest more may
@@ -458,7 +484,16 @@ mod said {
     fn a_quest_whose_readme_wont_read_says_nothing_of_itself_or_of_any_tree_not_going() {
         let unfenced = "status: active\ntrees:\n  - path: /home/u/trees/done\n";
         let cut_short = "---\nstatus: active\ntrees:\n  - path: /home/u/trees/going\n";
-        for readme in [Some(unfenced), Some(cut_short), None] {
+        // Each is said with its README and what reading it found.
+        let unopened = " opens with no frontmatter";
+        let unclosed = " has a frontmatter that never closes";
+        let absent = format!(": {NOT_THERE}");
+        let torn = [
+            (Some(unfenced), unopened),
+            (Some(cut_short), unclosed),
+            (None, absent.as_str()),
+        ];
+        for (readme, why) in torn {
             let machine = keeping(&kept(&owners()));
             let torn = machine.root.join("quests/QEST-20261122-CCCCCC");
             match readme {
@@ -466,23 +501,37 @@ mod said {
                 None => std::fs::create_dir_all(&torn).unwrap(),
             }
             assert_eq!(told(&machine), with_one_unread(), "with {readme:?}");
-            let one = "One of this account's quests couldn't be read, QEST-20261122-CCCCCC, \
-                       so it isn't said to have ended, nor is any tree.";
+            let readme = quoted(&machine, "quests/QEST-20261122-CCCCCC/README.md");
+            let one = one_unread(&format!("{readme}{why}"));
             let said = account(&machine);
-            assert!(said.contains(one), "{one:?} isn't in: {said}");
-            assert_eq!(unread(&machine), json!([one]), "with {readme:?}");
-            // More than one are counted, and the first by its id named.
+            assert!(said.contains(&one), "{one:?} isn't in: {said}");
+            assert_eq!(unread(&machine), json!([one]), "with {why}");
+            // More than one are counted, and the first by its id said.
             write_file(&machine.root.join("quests/CCCCCB/README.md"), unfenced);
-            let two = "2 of this account's quests couldn't be read, the first CCCCCB, so \
-                       none of them is said to have ended, nor is any tree.";
-            assert_eq!(unread(&machine), json!([two]), "with {readme:?}");
+            let first = quoted(&machine, "quests/CCCCCB/README.md");
+            let two = many_unread(2, &format!("{first}{unopened}"));
+            assert_eq!(unread(&machine), json!([two]), "with {why}");
             // The first is neither the first made nor the last, and a
             // quest unread under both spellings is one.
             write_file(&machine.root.join("quests/CCCCCD/README.md"), unfenced);
             let both = machine.root.join("quests/QEST-20261122-CCCCCB/README.md");
             write_file(&both, unfenced);
-            let three = two.replacen('2', "3", 1);
-            assert_eq!(unread(&machine), json!([three]), "with {readme:?}");
+            let three = many_unread(3, &format!("{first}{unopened}"));
+            assert_eq!(unread(&machine), json!([three]), "with {why}");
+        }
+    }
+
+    // A frontmatter of no lines read as one cut short, so a README
+    // whole between its fences was said unread; and with a rule lower
+    // down, its body above the rule read as its frontmatter.
+    #[test]
+    fn a_readme_whose_frontmatter_is_empty_is_read_whole_and_its_body_says_nothing() {
+        let machine = keeping(&kept(&[(Shape::Quest, "AAAAAA")]));
+        for body in ["# A quest\n", "status: retired\n---\n"] {
+            let empty = format!("---\n---\n{body}");
+            write_file(&machine.root.join("quests/AAAAAA/README.md"), &empty);
+            assert_eq!(told(&machine)[0].1, "no", "with {body:?} under it");
+            assert_eq!(unread(&machine), Value::Null, "with {body:?} under it");
         }
     }
 
@@ -519,9 +568,20 @@ mod said {
             Value::Null,
             "a folder not there is unread"
         );
+        let more = machine.root.join("more");
+        let why = format!(
+            "A folder of this account's quests couldn't be listed, so no owner is said to \
+             have ended: \"{}\": ",
+            more.display()
+        );
+        // A link to a folder that is gone is there, and what it held
+        // may be going.
+        std::os::unix::fs::symlink(machine.root.join("gone"), &more).unwrap();
+        let gone = format!("{why}{NOT_THERE}.");
+        assert_eq!(unread(&machine), json!([gone]), "with a link to nothing");
+        std::fs::remove_file(&more).unwrap();
         // A file where the folder should be lists as nothing, for
         // root as for anyone.
-        let more = machine.root.join("more");
         write_file(&more, "no folder\n");
         let unlisted: Vec<(String, String)> = OWNERS
             .iter()
@@ -534,31 +594,26 @@ mod said {
             })
             .collect();
         assert_eq!(told(&machine), unlisted, "with a folder that won't list");
-        let why = format!(
-            "A folder of this account's quests couldn't be listed, so no owner is said to \
-             have ended: \"{}\": ",
-            more.display()
-        );
+        let why = format!("{why}{NO_FOLDER}.");
         let said = account(&machine);
         assert!(said.contains(&why), "{why:?} isn't in: {said}");
-        let unlisted = unread(&machine);
-        assert!(
-            gives_a_reason(&unlisted[0], &why) && unlisted[1].is_null(),
-            "{unlisted}"
-        );
+        assert_eq!(unread(&machine), json!([why]), "with a file for a folder");
+        // A folder two sources name is read, and said, once.
+        reading(&machine, &["quests", "more", "more"]);
+        assert_eq!(unread(&machine), json!([why]), "with two sources naming it");
         // A quest unread in the folder that did list is said after it,
         // each a sentence of its own.
-        let torn = machine.root.join("quests/QEST-20261122-CCCCCC/README.md");
-        write_file(&torn, "torn\n");
-        let one = "One of this account's quests couldn't be read, QEST-20261122-CCCCCC, \
-                   so it isn't said to have ended, nor is any tree.";
-        let both = unread(&machine);
-        assert!(
-            gives_a_reason(&both[0], &why) && both[1] == one && both[2].is_null(),
-            "{both}"
+        let torn = "quests/QEST-20261122-CCCCCC/README.md";
+        write_file(&machine.root.join(torn), "torn\n");
+        let torn = quoted(&machine, torn);
+        let one = one_unread(&format!("{torn} opens with no frontmatter"));
+        assert_eq!(
+            unread(&machine),
+            json!([why, one]),
+            "with a quest unread too"
         );
         let said = account(&machine);
-        assert!(said.contains(&why) && said.contains(one), "{said}");
+        assert!(said.contains(&why) && said.contains(&one), "{said}");
     }
 
     // A quest whose folder is a link was read through it, and one
@@ -573,10 +628,23 @@ mod said {
         std::os::unix::fs::symlink(machine.root.join("linked"), quests.join("EEEEEE")).unwrap();
         assert_eq!(told(&machine)[0].1, "no", "with one going behind a link");
         assert_eq!(unread(&machine), Value::Null, "the linked one was read");
+        // A quest whose README lies through a file is a quest still:
+        // taken for no quest by what reading it said, it dropped out.
+        let through = quests.join("GGGGGG/README.md");
+        std::fs::create_dir_all(quests.join("GGGGGG")).unwrap();
+        std::os::unix::fs::symlink(quests.join("BACKUP/README.md"), &through).unwrap();
+        let readme = quoted(&machine, "quests/GGGGGG/README.md");
+        let one = one_unread(&format!("{readme}: {NO_FOLDER}"));
+        assert_eq!(
+            unread(&machine),
+            json!([one]),
+            "with a README through a file"
+        );
+        assert_eq!(told(&machine)[0].1, "no", "one unread ends no tree going");
         std::os::unix::fs::symlink(machine.root.join("gone"), quests.join("FFFFFF")).unwrap();
-        let one = "One of this account's quests couldn't be read, FFFFFF, so it isn't said \
-                   to have ended, nor is any tree.";
-        assert_eq!(unread(&machine), json!([one]), "with a link to nothing");
+        let folder = quoted(&machine, "quests/FFFFFF");
+        let two = many_unread(2, &format!("{folder}: {NOT_THERE}"));
+        assert_eq!(unread(&machine), json!([two]), "with a link to nothing");
     }
 
     #[test]
@@ -599,10 +667,15 @@ mod said {
             );
             assert!(said.contains(&why), "{why:?} isn't in: {said}");
             let unread = unread(&machine);
-            assert!(
-                gives_a_reason(&unread[0], &why) && unread[1].is_null(),
-                "{unread}"
-            );
+            if a_folder {
+                let is_one = format!("{why}Is a directory (os error 21).");
+                assert_eq!(unread, json!([is_one]), "with a folder for a config");
+            } else {
+                assert!(
+                    gives_a_reason(&unread[0], &why) && unread[1].is_null(),
+                    "{unread}"
+                );
+            }
             assert!(
                 told(&machine).iter().all(|(_, ended)| ended == "not said"),
                 "an owner was said ended or not by quests nobody read"

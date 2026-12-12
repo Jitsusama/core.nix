@@ -7,7 +7,7 @@ use crate::config::{Config, Source};
 use crate::store_holders::{NO_ROOT, OTHER, Shape};
 use crate::store_kept::{Kept, Owned, Said};
 use crate::units::shown as size;
-use crate::workspaces::Standing;
+use crate::workspaces::Quest;
 use serde_json::Value;
 use std::collections::BTreeSet;
 use terminal_kit::Context;
@@ -58,9 +58,9 @@ const NOT_SAID: &str = "not said";
 /// has ended, and why they couldn't be read where they couldn't.
 #[derive(Default)]
 pub(super) struct Quests {
-    /// Each quest by its id: whether it's over and the trees it lists,
-    /// or neither where its README won't read.
-    read: Vec<(String, Option<Standing>)>,
+    /// Each quest: whether it's over and the trees it lists, or why
+    /// its README says neither.
+    read: Vec<Quest>,
     /// Why the account's config, which names the quests' folders, says
     /// none: it is there and isn't one the guard reads.
     config_unread: Option<String>,
@@ -100,10 +100,15 @@ impl Quests {
     /// The quests the guard's `config` names the folders of.
     fn named_by(config: &Config) -> Quests {
         let mut quests = Quests::default();
-        let folders = config.sources.values().filter_map(|source| match source {
-            Source::Workspaces { quests, .. } => Some(quests),
-            _ => None,
-        });
+        // A folder two sources name is read, and said, once.
+        let folders: BTreeSet<_> = config
+            .sources
+            .values()
+            .filter_map(|source| match source {
+                Source::Workspaces { quests, .. } => Some(quests),
+                _ => None,
+            })
+            .collect();
         for folder in folders {
             match crate::workspaces::standing(folder) {
                 Ok(standing) => quests.read.extend(standing),
@@ -133,24 +138,27 @@ impl Quests {
                  to have ended: {why}."
             ));
         }
-        let unread = self.read.iter().filter(|(_, said)| said.is_none());
-        let unread: Vec<&str> = unread.map(|(id, _)| id.as_str()).collect();
+        let unread = self.read.iter().filter_map(|quest| {
+            let why = quest.said.as_ref().err()?;
+            Some((quest.id.as_str(), why))
+        });
+        let unread: Vec<(&str, &String)> = unread.collect();
         // A quest there under both spellings of its folder is one
-        // quest, and the one named is the least of their ids, so it
-        // never turns on how their folder lists them.
+        // quest, and the one said with why is the least of their ids,
+        // so it never turns on how their folder lists them.
         let ends: BTreeSet<&str> = unread
             .iter()
-            .filter_map(|id| id.rsplit('-').next())
+            .filter_map(|(id, _)| id.rsplit('-').next())
             .collect();
         match (ends.len(), unread.iter().min()) {
             (_, None) => {}
-            (1, Some(id)) => said.push(format!(
-                "One of this account's quests couldn't be read, {id}, so it isn't said to \
-                 have ended, nor is any tree."
+            (1, Some((_, why))) => said.push(format!(
+                "One of this account's quests couldn't be read, so it isn't said to have \
+                 ended, nor is any tree: {why}."
             )),
-            (many, Some(id)) => said.push(format!(
-                "{many} of this account's quests couldn't be read, the first {id}, so none \
-                 of them is said to have ended, nor is any tree."
+            (many, Some((_, why))) => said.push(format!(
+                "{many} of this account's quests couldn't be read, so none of them is said \
+                 to have ended, nor is any tree: the first, {why}."
             )),
         }
         said
@@ -175,10 +183,12 @@ fn ended(owner: &Owned, quests: &Quests) -> &'static str {
     let named: Vec<Option<bool>> = quests
         .read
         .iter()
-        .filter_map(|(id, said)| match (owner.shape, said) {
-            (Shape::Quest, _) => short(id).then_some(said.as_ref().map(|(over, _)| *over)),
-            (Shape::Tree, None) => Some(None),
-            (Shape::Tree, Some((over, trees))) => trees
+        .filter_map(|quest| match (owner.shape, &quest.said) {
+            (Shape::Quest, said) => {
+                short(&quest.id).then_some(said.as_ref().ok().map(|(over, _)| *over))
+            }
+            (Shape::Tree, Err(_)) => Some(None),
+            (Shape::Tree, Ok((over, trees))) => trees
                 .iter()
                 .any(|tree| tree.starts_with(&owner.name))
                 .then_some(Some(*over)),
