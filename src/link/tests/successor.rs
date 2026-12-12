@@ -11,9 +11,10 @@
 //! older link standing, unmarked, where the newer one can't be made
 //! or never says hello, and making another; to going on with the
 //! newer link, no drop marked at the node, where the older ends of
-//! itself as the newer is made; to never dialling a second time a
-//! way nothing ends by age; and hold the moment each way's link
-//! moves to the way's name.
+//! itself as the newer is made; to saying in its log, of a link not
+//! handed on, what may still end it; to never dialling a second
+//! time a way nothing ends by age; and hold the moment each way's
+//! link moves to the way's name.
 
 use std::collections::BTreeSet;
 use std::sync::Mutex;
@@ -306,6 +307,31 @@ async fn a_successor_that_cannot_be_made_leaves_the_link_standing_and_another_is
     until(&skiff, |store| carries(store, "gannet", "kestrel")).await;
     unmarked(&skiff, &kestrel, "once the fourth dial's link took it over");
     still_kept(&keeping, "once the fourth dial's link took it over");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_link_not_handed_on_is_said_to_stand_unless_its_successor_asked_for_its_claim() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let way = Piped::to(&Memory::default(), &[Goes::Answered, Goes::Refused]);
+    let (_skiff, _kestrel, keeping) = kept(&way, dir.path()).await;
+
+    // The third dial comes only once the second's failure was said.
+    way.dialled(3).await;
+    let said: Vec<String> = crate::lines::said()
+        .into_iter()
+        .filter(|line| line.starts_with("kestrel over a pipe's link "))
+        .collect();
+    assert_eq!(
+        said,
+        [format!(
+            "kestrel over a pipe's link wasn't handed on to a newer one (its way couldn't be \
+             dialled: the tunnel wouldn't open): it stands unless the newer had asked for its \
+             machine's claim, which ends it as a drop, and the next is made for it in \
+             {AGAIN_FIRST:?}"
+        )],
+        "what skiff's log says of its link once a successor's dial was refused"
+    );
+    still_kept(&keeping, "once a successor's dial was refused");
 }
 
 #[tokio::test(start_paused = true)]
