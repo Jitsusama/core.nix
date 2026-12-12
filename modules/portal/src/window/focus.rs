@@ -21,11 +21,13 @@
 //! type. Once its terminal has been without the focus for five
 //! minutes, a window with a newer portal installed starts that one
 //! in its place ([`crate::again`]), where nothing he would see is
-//! lost by it: the keys the window's with nothing half typed, the
-//! cell at its newest, no record over it, and nothing he asked for
-//! still on its way. A window left with the keys the cell's stays
-//! as it is. The one that takes its place says so on the
-//! row under the line, and is without the focus as this one was.
+//! lost by it: no key of his waiting on the next, the cell at its
+//! newest, no record over it, and nothing he asked for still on
+//! its way. What he had typed to the cell is the cell's and not
+//! the window's, so a window left with the keys the cell's goes
+//! too, and the one in its place has them the cell's again. That
+//! one says so on the row under the line, and is without the focus
+//! as this one was.
 
 use std::io::Write;
 use std::time::{Duration, Instant};
@@ -144,7 +146,8 @@ impl<Out: Write> Window<Out> {
         if !self.focus.away(now) || !self.newer.stands() {
             return false;
         }
-        let his = self.modes.mode == Mode::Normal && !self.modes.waits();
+        let whose = matches!(self.modes.mode, Mode::Normal | Mode::Cell);
+        let his = whose && !self.modes.waits();
         let newest = !self.reads_a_record() && self.joined.back() == 0;
         let asked = self.opening.is_some() || self.buffers.wanted().is_some();
         let coming = asked || self.counts_on().is_some();
@@ -154,9 +157,15 @@ impl<Out: Write> Window<Out> {
     /// Has a window that took another's place while he was away,
     /// at `now`, say so until his next key, with the `build` it is
     /// where that is known, and be without the focus as that one
-    /// was.
-    pub fn began_again(&mut self, now: Instant, build: Option<String>) {
+    /// was. The keys are the cell's where he left that one
+    /// `typing`, which the journal is told as any change of whose
+    /// they are.
+    pub fn began_again(&mut self, now: Instant, build: Option<String>, typing: bool) {
         self.focus = Focus::left(now);
+        if typing {
+            self.modes.mode = Mode::Cell;
+            self.says_who_he_types_to(false, "the portal before it");
+        }
         let began = "the portal began again on a newer build".to_owned();
         let lost = "marks, registers and jumps are new".to_owned();
         let said = [Some(began), build, Some(lost)];
