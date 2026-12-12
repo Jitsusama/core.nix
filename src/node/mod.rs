@@ -14800,9 +14800,7 @@ impl<S: Store> Shared<S> {
     /// carried it, held for agents where this node names it a room
     /// ([`made::Book::agent_rooms`]), reaching and refusing as its maker
     /// marked it ([`demand::Demand::mark`]), and refusing too what the
-    /// taints file gives it ([`demand::Demand::tainted`]). The one the
-    /// cordon file names would rather not take new work
-    /// ([`demand::Demand::cordon_over`]). One stopped
+    /// taints file gives it ([`demand::Demand::tainted`]). One stopped
     /// reads so only where [`Shared::stop_stands`], else out of reach, so
     /// placement and a start waiting for a redial judge a stop as health
     /// does. One no way in names any more ([`given::Unnamed`]) is left
@@ -14817,8 +14815,7 @@ impl<S: Store> Shared<S> {
             |name: &String| rooms.contains(name) || until.contains_key(name) || doubt.of(name);
         let mut unnamed = self.run.unnamed(&self.store);
         let tainted = self.demand.tainted();
-        let mut others: Vec<facts::Machine> = self
-            .store
+        self.store
             .machines()
             .into_iter()
             .filter(|one| {
@@ -14846,9 +14843,7 @@ impl<S: Store> Shared<S> {
                 demand::taint(&mut one, &tainted);
                 one
             })
-            .collect();
-        self.demand.cordon_over(now, &self.machine, &mut others);
-        others
+            .collect()
     }
 
     /// What health says of `machine`, another machine of the realm, as a

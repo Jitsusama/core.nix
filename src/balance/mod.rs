@@ -26,8 +26,7 @@
 //! keep their name; a line kept before it was said lacks it. It says
 //! too whether those machines could carry their work on one fewer, or
 //! want one more ([`Pack`]), which a reading acts on nothing by; a
-//! watch holds that verdict too, for the one thing that does, a
-//! packer's pass ([`pass`]).
+//! watch holds that verdict too, in the lines it keeps.
 //!
 //! And each machine that is over says, in its row, the idle session
 //! it would move and the machine with room it would move it to
@@ -54,10 +53,7 @@ mod shown;
 
 pub use hours::{Busiest, Mean, Stretch, over, stretch_said, within};
 pub use moves::WouldMove;
-pub use pack::{
-    Act, Beside, Bites, Cordon, Emptiest, Lacks, Overhead, Pack, Standing, Unsaid, Verdict,
-    VerdictHeld, Why, pass,
-};
+pub use pack::{Emptiest, Lacks, Overhead, Pack, Unsaid, Verdict, VerdictHeld};
 pub use paid::Paid;
 pub use shown::said;
 
@@ -278,12 +274,12 @@ pub struct Load {
     /// Why new work is kept off it while another machine fits as
     /// well: what its first taint by the cordon's key
     /// ([`placement::CORDONED`]) that only prefers not says, as
-    /// [`why_kept`] keeps it. The node asked gives that taint to the
-    /// machine its cordon file names, and only a node given such a
-    /// file does; a machine may also say it of itself, which placement
-    /// orders alike, so it is said alike. The row can't tell the two
-    /// apart: the why is the machine's own free text there, and may be
-    /// the node's very words. One that refuses, by that key or any
+    /// [`why_kept`] keeps it. A machine says that taint of itself,
+    /// among those it declares, or its maker's marks give it on the
+    /// node that holds them and no other; the row can't tell the two
+    /// apart, and the why is free text of whoever wrote it. So a
+    /// node asked may say a cordon another doesn't. One that
+    /// refuses, by that key or any
     /// other, isn't said here but in [`Load::refuses`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cordoned: Option<String>,

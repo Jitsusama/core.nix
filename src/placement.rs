@@ -1316,15 +1316,6 @@ impl Kits {
         Some(Unkept { file, lines })
     }
 
-    /// When this node first heard `kit`, or none where it never did or
-    /// the kit is refused, which ranks below one never heard: what
-    /// placement reads of a kit, for whatever asks which is the newest.
-    #[must_use]
-    pub fn heard(&self, kit: &crate::facts::Kit) -> Option<jiff::Timestamp> {
-        let heard = self.heard.get(&kit.path).copied();
-        heard.filter(|_| kit.refused.is_none())
-    }
-
     /// How new the kit `machine` carries is at `now`, before any work
     /// weighs it ([`kits_weighed`]). A kit dated past [`MADE_AHEAD`]
     /// after `now` is read as one that says nothing of when it was made.
