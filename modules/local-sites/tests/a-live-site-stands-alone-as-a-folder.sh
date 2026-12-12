@@ -329,8 +329,12 @@ in-the-script-of-a-frameset|<frameset><script><frame src="../seen.png"></script>
 in-a-noscript|<noscript><img src="../seen.png"></noscript>
 a-desc-left-open|<svg><desc><p></svg></p></desc><style><img src="../seen.png"></style>
 a-select-left-open|<select><template></select></template><style></select><img src="../seen.png">
+a-close-in-a-cdata|<svg><![CDATA[ > </svg> ]]><style><img src="../seen.png"></style></svg>
+a-close-in-the-script-of-a-select|<select><script></select></script><style><img src="../seen.png"></style>
+a-col-in-a-template|<template><col><style></template><img src="../seen.png"></style>
+a-title-after-a-col-in-a-template|<template><col><title></template><img src="../seen.png"></title>
 TAGS
-tags=35
+tags=39
 ((seen == tags)) ||
   fail "the tags a browser makes tried came to ${seen}, not the ${tags} the table holds"
 # The same, with the address each loads: a tag from another host after a
