@@ -704,6 +704,8 @@ Programs run beside the repository rather than built into the command:
 - `writers-gate-test.sh`: its cases, with stand-ins for nix,
   nix-offload, cargo, rumdl and rustc that keep what they were asked,
   which `merge-gate-holds` runs
+- `writers-gate-stand-ins.sh`: those stand-ins, sourced by each suite
+  of the writers' gate's cases once the kit has named its folder
 - `red-first-test.sh`: its cases, with a stand-in cargo and flock, which
   `merge-gate-holds` runs, and runs again under the one true awk
 - `red-first-names-test.sh`: its cases of a test whose function's line
