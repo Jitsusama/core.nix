@@ -6,18 +6,25 @@
 //! cell: a key of his, the pointer's wheel, or a cell the window
 //! came to show by no hand of his. The line named the mode all
 //! along; the journal now keeps when it changed and by what.
+//!
+//! A note the line showed is in the journal word for word, and
+//! his editor's own words for a slip name no key: his journal of
+//! 2026-12-12 holds an E21 with nothing to say which key it came
+//! at. So a key the window took as its own, at rest or over a
+//! list, is named beside the note it drew, and no other key is
+//! (`key`).
 
 use std::io::Write;
 
-use crossterm::event::Event;
+use crossterm::event::{Event, KeyEventKind};
 
 use super::{Told, Window};
-use crate::modes::Mode;
+use crate::modes::{self, Mode};
 
 /// The kind of thing `told` is, as the journal says what the keys
-/// changed hands by. A key is never named: one that went to a cell
-/// is his words there, and one the window took is said by the note
-/// its line showed.
+/// changed hands by. A key is not named here: one that went to a
+/// cell is his words there, and one the window took is said by the
+/// note its line showed, and beside it where it drew one (`key`).
 pub(super) fn by(told: &Told) -> &'static str {
     match told {
         Told::Terminal(Event::Key(_), _) => "a key",
@@ -26,6 +33,23 @@ pub(super) fn by(told: &Told) -> &'static str {
         Told::Cell(..) => "what a cell said",
         Told::Node(_) | Told::Reach(_) => "what the node said",
         _ => "nothing he pressed",
+    }
+}
+
+/// The key `told` is, by the name a note says one in, where it was
+/// pressed while the keys were the window's own at rest or over a
+/// list, which is what `mode` was before it: the one kind of key
+/// the journal names, beside a note it drew. A key typed into a
+/// cell, a command line, the finder or a search is his words and
+/// is never one.
+pub(super) fn key(told: &Told, mode: &Mode) -> Option<String> {
+    match (told, mode) {
+        (Told::Terminal(Event::Key(key), _), Mode::Normal | Mode::Listed(_))
+            if key.kind != KeyEventKind::Release =>
+        {
+            Some(modes::named(key))
+        }
+        _ => None,
     }
 }
 
@@ -50,10 +74,50 @@ mod tests {
     use std::time::Instant;
 
     use alacritty_terminal::event::Event as Said;
-    use crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
+    use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 
-    use super::{Told, by};
+    use super::{Told, by, key};
+    use crate::modes::Mode;
     use crate::node::Heard;
+
+    #[test]
+    fn a_key_is_named_only_where_the_keys_were_the_window_s_own() {
+        let pressed = |code, held| {
+            let key = KeyEvent::new(code, held);
+            Told::Terminal(Event::Key(key), Instant::now())
+        };
+        let letter = pressed(KeyCode::Char('x'), KeyModifiers::NONE);
+        let listed = Mode::Listed("ga".to_owned());
+        for mode in [Mode::Normal, listed] {
+            let named = key(&letter, &mode);
+            assert_eq!(named.as_deref(), Some("x"), "x in {mode:?}");
+        }
+        let held = pressed(KeyCode::Delete, KeyModifiers::CONTROL);
+        let named = key(&held, &Mode::Normal);
+        assert_eq!(named.as_deref(), Some("Ctrl+Delete"), "a key held with");
+        // What he types into a cell, a line, the finder or a search
+        // is his words, and no key of them is named.
+        let typed = [
+            Mode::Cell,
+            Mode::Command("q".to_owned()),
+            Mode::Find(String::new()),
+            Mode::Search {
+                typed: String::new(),
+                back: false,
+            },
+        ];
+        for mode in typed {
+            assert_eq!(key(&letter, &mode), None, "x in {mode:?}");
+        }
+        // A key let go drew nothing, and nothing else is a key.
+        let mut let_go = KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE);
+        let_go.kind = KeyEventKind::Release;
+        let let_go = Told::Terminal(Event::Key(let_go), Instant::now());
+        assert_eq!(key(&let_go, &Mode::Normal), None, "a key let go");
+        let pasted = Told::Terminal(Event::Paste("x".to_owned()), Instant::now());
+        assert_eq!(key(&pasted, &Mode::Normal), None, "a paste");
+        assert_eq!(key(&Told::Stop, &Mode::Normal), None, "a signal");
+    }
 
     #[test]
     fn each_kind_of_thing_the_window_hears_is_named_apart_and_no_key_by_its_letter() {

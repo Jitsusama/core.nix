@@ -658,7 +658,16 @@ impl<Out: Write> Window<Out> {
         };
         self.hears_the_focus(&told);
         let (typed, by) = (self.types_to_the_cell(), typing::by(&told));
+        // A note that changes at a key of the window's own is said
+        // to the journal with that key, and any other with none.
+        let (key, noted) = (
+            typing::key(&told, &self.modes.mode),
+            self.modes.note.clone(),
+        );
         let ended = self.heard(told);
+        if self.modes.note != noted {
+            self.journal.keyed(key);
+        }
         self.says_who_he_types_to(typed, by);
         self.says_the_focus();
         self.reads_newer();
