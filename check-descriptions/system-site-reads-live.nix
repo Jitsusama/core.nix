@@ -1,7 +1,8 @@
 ''
   the machines' page, served by the local sites' server beside a stand-in system daemon, reads
   live in headless Chromium as one outline: a row for each machine at hand and the parts across
-  them, opened in place by a press or a key and shut again, the ways out of what is open each
+  them, opened in place by a press or a key and shut again, minus with nothing open going up
+  to the sites' home by the way home that says its key, the ways out of what is open each
   taken by its key, focus on one kept through a drawing, the pointer giving the cursor to the
   row it moves onto, a machine's address opening it, one in the cloud inside its part, one only
   counted or stopped said so in the window beside the cursor, seen there as it is heard, where

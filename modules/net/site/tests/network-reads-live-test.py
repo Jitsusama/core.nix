@@ -118,17 +118,17 @@ HOUSE = [("storey", UPSTAIRS), ("storey", MAIN), ("storey", BASEMENT), ("line",)
 DEVICES = 7
 WITH_A_T = 5
 # What a first visit to the network page may cost, drawn from the stand-in's house at rest: three
-# storeys and the line in, as measured on 12 December 2026: 37 files, 479.0 KB (490,477 bytes)
+# storeys and the line in, as measured on 12 December 2026: 37 files, 480.0 KB (491,527 bytes)
 # and 185 elements. Before the page was redrawn as a house it was held to 36 files, 505 KB and
 # 335 elements. Its files sit at what the page asks for now, on purpose, since each module is
 # one more a first visit waits on: the page, three faces, the theme's two sheets, the kit's two
 # and the page's three, the sprig the page's sheet masks its cursor with, eight of the kit's
 # modules, the outline's rows and its walk among them, and the page's seventeen. The kilobytes
-# are those files' bodies, 332 of them the three faces, with 19 bytes of room, so a change
+# are those files' bodies, 332 of them the three faces, with 1,017 bytes of room, so a change
 # to a kit module this page loads may ask for it to be measured again. The elements are 68 in
 # the list of keys and its switch, 24 in the document's head, 24 in the page's head, 58 in the
 # outline's four rows and their drawings and 11 round them, with two of room.
-BUDGET = Budget(files=37, kilobytes=479, elements=187)
+BUDGET = Budget(files=37, kilobytes=481, elements=187)
 # What stands in the outline's place while it draws no row.
 UNANSWERED = "Net isn't answering, so no device is drawn."
 NAMELESS = "Net is answering, and has named no device yet."
@@ -1271,6 +1271,14 @@ def test_the_keys_step_the_cursor_through_every_row_in_reading_order(network_pag
     expect(selected, "more than the cursor's row was said selected").to_have_count(1)
     active = network_page.locator("#outline").get_attribute("aria-activedescendant")
     assert active == cursor(network_page).get_attribute("id"), "the tree named another row active"
+
+
+def test_minus_steps_out_and_with_nothing_open_goes_up_to_your_sites(network_page: Page) -> None:
+    """Minus shuts the open storey and stays; pressed again it follows the way home."""
+    network_page.locator("#outline").focus()
+    network_page.keyboard.press("Enter")
+    expect(storey(network_page, UPSTAIRS), "Return didn't open the storey").to_have_class(OPEN)
+    live_page.goes_up_on_minus(network_page, ['[role="treeitem"][aria-expanded="true"]'])
 
 
 def test_return_opens_and_shuts_and_stepping_out_shuts_one_level_a_press(

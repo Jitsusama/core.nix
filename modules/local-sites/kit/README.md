@@ -71,7 +71,21 @@ cursor and no way down of its own: it reads `walk.cursor` and `walk.path`.
 - `part`, where the page has it, gives the part of a row whose strength the
   sheet changes as rows step back. Unsaid, it is the row's line.
 - `letGo`, where the page has it, is what stepping out does with nothing
-  open.
+  open, as letting go of a name being found. It answers whether there was
+  anything to let go of, which is how minus knows not to go up yet.
+
+Minus is the way up. It steps a layer out at a press, as Escape and the left
+arrow do, and with nothing open and nothing for `letGo` to let go of it
+follows the way home the page's head draws, up to the sites' home, where the
+cursor is put on the site left (`home.ts`): minus in an editor's view of a
+folder goes up to the folder holding it, and so does this. Going up takes a
+press of its own: a minus held down steps out of every layer and stops
+there, since `listen` tells each action whether its key is repeating. Escape
+and the left arrow never leave a page. The walk says the key on the way home
+(`aria-keyshortcuts`), which `quiet-head.css` draws after its words, in room
+it holds from the first paint so the link never moves. A page with a step
+out of its own, as the map's out of a cell, makes its minus from the walk's
+`minus`, handing it each layer in the order they come off.
 
 ### The Order of a Drawing Is the Walk's
 

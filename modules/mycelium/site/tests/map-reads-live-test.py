@@ -30,7 +30,7 @@ import re
 from typing import TYPE_CHECKING
 
 import pytest
-from live_page import LOOKS, SIZES, Budget, Opened, Served, readied
+from live_page import LOOKS, SIZES, Budget, Opened, Served, goes_up_on_minus, readied
 from map_live import (
     DAY_CELLS,
     DAY_MARKS,
@@ -1010,6 +1010,22 @@ def test_a_pointer_moved_onto_a_mark_gives_it_the_cursor_and_moves_nothing(page:
     is_shut(page)
 
 
+def test_minus_steps_out_of_a_cell_then_a_name_and_then_goes_up_to_your_sites(page: Page) -> None:
+    """Minus shuts new work's line, comes out of the cell, lets go of a name, then goes up."""
+    page.locator("#web").focus()
+    page.keyboard.press("/")
+    page.keyboard.type("sails")
+    page.keyboard.press("Enter")
+    mark(page, BUSIEST).click()
+    goes_in(page, BUSIEST)
+    page.keyboard.press("s")
+    page.keyboard.type("mend the sails")
+    page.locator("#web").focus()
+    goes_up_on_minus(
+        page, ["#sprouting:not([hidden])", "#opened:not([hidden])", "#finding:not([hidden])"]
+    )
+
+
 def test_a_press_on_a_mark_goes_in_to_it_and_a_press_on_it_again_comes_back_out(
     page: Page,
 ) -> None:
@@ -1896,6 +1912,25 @@ def test_n_in_the_outline_opens_the_row_of_the_next_cell_that_needs_him(
         assert on_row(page) == f"c:{cell}", f"n left the cursor on {on_row(page)}"
 
 
+def test_minus_in_the_outline_shuts_new_works_line_a_row_and_a_name_and_then_goes_up(
+    page: Page,
+) -> None:
+    """In the outline too minus keeps his words: the line, the open row, the name, then up."""
+    outlined(page)
+    page.keyboard.press("/")
+    page.keyboard.type("sails")
+    page.keyboard.press("Enter")
+    page.keyboard.press("Enter")
+    expect(row(page, f"c:{NEEDS}"), "Return didn't open the row").to_have_class(OPEN)
+    page.keyboard.press("s")
+    page.keyboard.type("mend the sails")
+    page.locator("#outline").focus()
+    goes_up_on_minus(
+        page,
+        ["#sprouting:not([hidden])", '#outline [aria-expanded="true"]', "#finding:not([hidden])"],
+    )
+
+
 def test_a_find_narrows_the_outline_to_the_cells_named_like_it(page: Page) -> None:
     outlined(page)
     page.keyboard.press("/")
@@ -2599,11 +2634,11 @@ def test_the_page_keeps_the_measures_of_the_look_he_accepted(
 
 
 # What a first visit to the map may cost, drawn from node.json's realm at rest: its measured
-# cost when this line was last set, on 12 December 2026, 56 files, 542.7 KB (555,705 bytes)
+# cost when this line was last set, on 12 December 2026, 57 files, 551.3 KB (564,558 bytes)
 # and 228 elements, with room for four files, 8 KB and 16 elements, so most changes never
 # touch the line and parallel ones never clash on it (local-sites/AGENTS.md, The map holds
-# room). The files are the page, its two sheets, its icon and its 35 modules, the three
-# faces, the theme's two sheets, and the kit's two sheets, its sprig and nine modules, two
+# room). The files are the page, its two sheets, its icon and its 37 modules, the three
+# faces, the theme's two sheets, and the kit's two sheets and nine modules, two
 # of them the rows and the walk every outline shares, which cost this page 8.3 KB over
 # what its own walk of its rows weighed. The kilobytes are those files' bodies, 332 of them
 # the faces. The elements are 82 in the list of keys and its switch, 24 in the document's
@@ -2611,7 +2646,7 @@ def test_the_page_keeps_the_measures_of_the_look_he_accepted(
 # and 22 round them. A change that grows the map says in its commit what it cost and why;
 # one that would pass the line sets it again to its measured cost plus the room, writing
 # that cost here. Every run's summary says the cost.
-BUDGET = Budget(files=60, kilobytes=551, elements=244)
+BUDGET = Budget(files=61, kilobytes=560, elements=244)
 
 
 def test_the_map_keeps_to_its_budget(opened: Opened) -> None:

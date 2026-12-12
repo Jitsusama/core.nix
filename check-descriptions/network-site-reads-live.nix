@@ -11,6 +11,7 @@
   last read it and why, by the foot while a name is found, and the modem as not answering, its
   router's storey still reaching it, Find turned into what is typed and the outline into what
   matches, Return going to the first found, a find held over an open row let go by a step out,
+  minus with nothing open going up to the sites' home by the way home that says its key,
   one emptied by hand putting the cursor back and one of spaces alone holding nothing, every
   mark on its words' first line and every figure at one far edge, its keys, a key tapped in
   their list and the list one stop for Tab, the cursor a moved pointer's and never a still
